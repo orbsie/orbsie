@@ -16,6 +16,12 @@ while the player stands elsewhere. After restart, teleporting the cart
 across the sensor leaves the score at zero. These checks use synthetic
 generation.
 
+Production serves `8c70eda` on Vercel deployment
+`dpl_3G1vLyerEZf23M8imZqYMr8uii9c`. Signed-out Chromium passed this
+fixture in the WebGL and Canvas2D editors and in the offline ZIP export.
+The production build and 238 targeted tests passed. The public trial
+allowance is 25.
+
 ## Rule-driven game characters
 
 Game rules can make a character follow or retreat from the player or

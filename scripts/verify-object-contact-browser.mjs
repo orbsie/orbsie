@@ -141,6 +141,7 @@ async function makeContext(software = false) {
 async function play(page, editor, renderer) {
   const read = () => page.evaluate(() => window.__ORBSIE_GAMEPLAY_READ__?.());
   await expect.poll(async () => (await read())?.renderer).toBe(renderer);
+  await expect.poll(async () => (await read())?.status).toBe("playing");
   const hud = page.locator(editor ? ".game-hud strong" : ".score");
   await expect(hud).toHaveText(editor ? "0" : "Score: 0");
   const scoreObserver = await hud.evaluateHandle((element) => {
@@ -170,13 +171,23 @@ async function play(page, editor, renderer) {
   );
   assert(displayedScores.includes(editor ? "4" : "Score: 4"));
   await scoreObserver.dispose();
-  assert.deepEqual((await read()).player.position, [0, 0.42, 4]);
+  const completed = await read();
+  assert.deepEqual(completed.player.position, [0, 0.42, 4]);
   await page
     .getByRole("button", {
       name: editor ? "One more adventure" : "Play again",
       exact: true,
     })
     .click();
+  await expect
+    .poll(async () => {
+      const snapshot = await read();
+      return (
+        snapshot?.status === "playing" &&
+        snapshot.sessionGeneration > completed.sessionGeneration
+      );
+    })
+    .toBe(true);
   await expect(hud).toHaveText(editor ? "0" : "Score: 0");
   await page.keyboard.press("ArrowLeft", { delay: 60 });
   await expect
