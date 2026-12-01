@@ -1,5 +1,38 @@
 # Development checkpoint
 
+## Cloud-backed catalog admission
+
+Production serves `7e24bbf` on Vercel deployment
+`dpl_51T9qDSaZUzuA4jVGL1dUCZT3Spt`. The catalog now has 123 approved
+models. The 27 added KayKit Medieval Hexagon models total 1,447,584
+bytes and use checksum-addressed paths in the existing private GCS
+buckets. Create-only uploads and readback verified the 27 GLBs and the
+original license in both buckets. Retrying development admission
+verified the existing objects. The approved publisher archive is cached
+locally as `~/.cache/orbsie/source-archives/kaykit-medieval-hexagon-84fa4e91.zip`.
+All prior 96 asset and five source records compared equal to the
+previous release.
+
+Public Chromium decoded and rendered all 27 additions. The cloud
+windmill loaded in the editor, exported with exact model and license
+bytes, and played offline. A fresh editor imported the ZIP and
+reopened its new session with the same entities. The same-origin
+media endpoint verified the windmill on a cache miss and returned
+identical bytes on a CDN hit. An unlisted checksum returned 404.
+Mixed checked-in and object-backed publication packaging passed
+fixture checks. The free prompt limit is 25.
+
+The publisher release build and 392 targeted tests passed, with one
+optional skip. The admission audit verified all 123 transformed bounds.
+The larger index had exposed a ranking gap where common modifiers hid
+exact usage aliases. The updated lexical matcher restored those matches
+and retrieved the new windmill and river tile in a provider fixture.
+These verifications made zero inference calls.
+
+The approved metadata still ships with each app release. A separately
+promoted index and rollback path, larger licensed batches, richer model
+profiles, and a controlled live comparison remain future work.
+
 ## Bounded catalog downloads for large scenes
 
 Production serves `1c4404a` on Vercel deployment
