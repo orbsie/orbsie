@@ -219,6 +219,15 @@ export function enforceAssetPolicy(
   command: ModelCommand,
   context: AssetPolicyContext,
 ): ModelCommand {
+  if (command.type === "build_grid_layout") {
+    if (context.requestAssetPolicy !== "new-only") return command;
+    if (context.scope === "selected")
+      throw new AssetPolicyError(
+        "scope-violation",
+        "Original-geometry edits cannot create a separate grid layout.",
+      );
+    return { ...command, assetPolicy: "new-only" };
+  }
   if (command.type === "reserve_entity") {
     if (
       context.requestAssetPolicy === "new-only" &&

@@ -22,19 +22,22 @@ const piece = (id, label, position, geometry, behavior, scale = [1, 1, 1]) => [
   { type: "set_behavior", id, behavior: { type: behavior } },
 ];
 
+const jade = "chip-route-r1-c2";
+const amber = "chip-route-r1-c3";
+const dock = "chip-route-r2-c3";
 const game = {
   spawn: [0, 0.42, 0],
   controller,
   variables: [],
   rules: [
-    ...["jade", "amber"].map((entityId) => ({
+    ...[jade, amber].map((entityId) => ({
       id: `score-${entityId}`,
       trigger: { type: "collect", entityId },
       actions: [{ type: "add_score", amount: 5 }],
     })),
     {
       id: "finish",
-      trigger: { type: "collision", entityId: "dock" },
+      trigger: { type: "collision", entityId: dock },
       conditions: [{ operand: { type: "score" }, comparison: "eq", value: 10 }],
       actions: [{ type: "win" }],
     },
@@ -42,6 +45,48 @@ const game = {
 };
 const move = (frames, ...held) => ({ frames, held });
 const commands = [
+  {
+    type: "build_grid_layout",
+    id: "chip-route",
+    label: "Workshop chip route",
+    origin: [-1.6, 0, -3.2],
+    cellSize: 1.6,
+    rows: ["#####", "#.JA#", "#..D#", "#####"],
+    tiles: [
+      {
+        key: "#",
+        label: "Workshop wall",
+        color: "#435c63",
+        shape: "box",
+        behavior: "solid",
+        height: 1.2,
+        merge: true,
+      },
+      ...[
+        ["J", "Jade chip", "#6accaf"],
+        ["A", "Amber chip", "#ffc36b"],
+      ].map(([key, label, color]) => ({
+        key,
+        label,
+        color,
+        shape: "sphere",
+        behavior: "collect",
+        height: 0.34,
+        elevation: 0.25,
+        footprint: 0.26,
+      })),
+      {
+        key: "D",
+        label: "Terminal dock",
+        color: "#8f99ef",
+        shape: "cylinder",
+        behavior: "portal",
+        height: 0.34,
+        elevation: 0.25,
+        footprint: 0.45,
+      },
+    ],
+  },
   ...piece(
     "thin-bar",
     "Thin glass barrier",
@@ -59,30 +104,7 @@ const commands = [
     },
     "solid",
   ),
-  ...piece(
-    "jade",
-    "Jade chip",
-    [1.6, 0.42, -1.6],
-    { kind: "crystal" },
-    "collect",
-    [0.42, 0.42, 0.42],
-  ),
-  ...piece(
-    "amber",
-    "Amber chip",
-    [3.2, 0.42, -1.6],
-    { kind: "crystal" },
-    "collect",
-    [0.42, 0.42, 0.42],
-  ),
-  ...piece(
-    "dock",
-    "Terminal dock",
-    [3.2, 0.42, 0],
-    { kind: "arch" },
-    "portal",
-    [0.55, 0.55, 0.55],
-  ),
+  { type: "set_label", id: dock, label: "Workshop exit dock" },
   { type: "set_game", game },
   {
     type: "commit_revision",
@@ -102,8 +124,8 @@ const commands = [
           ],
           checks: [
             { type: "input-response" },
-            { type: "collect", entityId: "jade" },
-            { type: "collect", entityId: "amber" },
+            { type: "collect", entityId: jade },
+            { type: "collect", entityId: amber },
             { type: "score", comparison: "eq", value: 10 },
             { type: "outcome", outcome: "won" },
             { type: "restart" },
@@ -277,9 +299,20 @@ async function editAndPlay(software) {
     const download = await pending;
     assert.equal(await download.failure(), null);
     files = unzipSync(await readFile(await download.path()));
-    assert.deepEqual(
-      JSON.parse(strFromU8(files["project.json"])).game.controller,
-      controller,
+    const project = JSON.parse(strFromU8(files["project.json"]));
+    assert.deepEqual(project.game.controller, controller);
+    assert.equal(
+      project.groups.find(({ id }) => id === "chip-route")?.label,
+      "Workshop chip route",
+    );
+    assert.equal(
+      project.entities.filter(({ parentId }) => parentId === "chip-route")
+        .length,
+      7,
+    );
+    assert.equal(
+      project.entities.find(({ id }) => id === dock)?.label,
+      "Workshop exit dock",
     );
   }
   await context.close();

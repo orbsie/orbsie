@@ -32,6 +32,59 @@ const assetGeometry = {
 };
 
 describe("request-scoped asset policy", () => {
+  it("protects grid tiles in original worlds and rejects a layout in a selected original edit", () => {
+    const project = { ...blankProject(), entities: [entity("tree")] };
+    const grid: Command = {
+      type: "build_grid_layout",
+      id: "orchard",
+      label: "Orchard",
+      origin: [0, 0, 0],
+      cellSize: 1,
+      rows: ["F"],
+      tiles: [
+        {
+          key: "F",
+          label: "Floor",
+          color: "#ffeeaa",
+          shape: "box",
+          behavior: "static",
+          height: 0.2,
+        },
+      ],
+    };
+    const context = deriveAssetPolicy(
+      "Build a brand-new world from scratch",
+      undefined,
+      project,
+    );
+    const command = enforceAssetPolicy(project, grid, context);
+    const result = applyOperation(
+      project,
+      {
+        version: 1,
+        projectId: project.id,
+        runId: "run",
+        operationId: "grid",
+        sequence: 1,
+        baseRevision: 0,
+        command,
+      },
+      { runId: "run", sequence: 0, seen: new Set() },
+    );
+    expect(result.project.entities[1]).toMatchObject({
+      id: "orchard-r0-c0",
+      assetPolicy: "new-only",
+    });
+    const selected = deriveAssetPolicy(
+      "Make this an original model of a sculpture",
+      "tree",
+      project,
+    );
+    expect(() => enforceAssetPolicy(project, grid, selected)).toThrow(
+      /separate grid layout/,
+    );
+  });
+
   it("derives selected and whole-request original scopes conservatively", () => {
     const project = {
       ...blankProject(),

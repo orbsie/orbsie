@@ -2617,6 +2617,13 @@ export const useOrb = create<State>((setState, getState) => ({
         : undefined;
       if (updatedEntity)
         noteSceneUpdate(project.id, updatedEntity, experienceToken);
+      if (command.type === "build_grid_layout") {
+        for (const entity of result.project.entities) {
+          if (entity.parentId !== command.id) continue;
+          noteSceneUpdate(project.id, entity, experienceToken);
+          authoringDraws?.expect(entity, result.project.revision, "geometry");
+        }
+      }
       if (command.type === "remove_entity") authoringDraws?.forget(command.id);
       if (updatedId && authoringDraws) {
         authoringDraws.forget(updatedId);
@@ -2675,6 +2682,12 @@ export const useOrb = create<State>((setState, getState) => ({
           authoringDraws
             ? `Placed a seed for ${authoringEntityLabel(command.entity.label)} in the scene.`
             : `${authoringEntityLabel(command.entity.label)} is taking shape in the preview.`,
+          result.project.revision,
+        );
+      else if (command.type === "build_grid_layout")
+        publishActivity(
+          "applied",
+          `Built ${authoringEntityLabel(command.label)} in the scene.`,
           result.project.revision,
         );
       else if (command.type === "set_geometry")

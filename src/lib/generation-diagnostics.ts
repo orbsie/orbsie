@@ -44,6 +44,7 @@ export type SceneProtocolSubreason = (typeof sceneProtocolSubreasons)[number];
 const knownSceneProtocolSubreasons = new Set<string>(sceneProtocolSubreasons);
 const sceneCommandTypes = [
   "set_game",
+  "build_grid_layout",
   "reserve_entity",
   "set_geometry",
   "patch_model_recipe",
@@ -107,6 +108,15 @@ export const generationDiagnosticPathKeys = [
   "water",
   "message",
   "behavior",
+  "origin",
+  "cellSize",
+  "rows",
+  "tiles",
+  "key",
+  "height",
+  "footprint",
+  "elevation",
+  "merge",
   "speed",
   "amplitude",
   "collision",

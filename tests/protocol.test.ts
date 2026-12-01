@@ -27,6 +27,33 @@ const seed: Command = {
     stage: "seed",
   },
 };
+const grid: Command = {
+  type: "build_grid_layout",
+  id: "garden",
+  label: "Garden",
+  origin: [1, 0, 2],
+  cellSize: 1.5,
+  rows: ["##", "A."],
+  tiles: [
+    {
+      key: "#",
+      label: "Wall",
+      color: "#aaaaaa",
+      shape: "box",
+      behavior: "solid",
+      height: 1,
+      merge: true,
+    },
+    {
+      key: "A",
+      label: "Fruit",
+      color: "#ffeeaa",
+      shape: "sphere",
+      behavior: "collect",
+      height: 0.4,
+    },
+  ],
+};
 function setup() {
   const project = blankProject();
   const cursor: Cursor = { runId: "run", sequence: 0, seen: new Set() };
@@ -42,6 +69,86 @@ function setup() {
   return { project, cursor, op };
 }
 describe("scene protocol", () => {
+  it("installs a complete editable layout in one operation before applying game rules", () => {
+    const { project, cursor, op } = setup();
+    const layout = applyOperation(project, { ...op, command: grid }, cursor);
+    expect(layout.project.revision).toBe(1);
+    expect(layout.cursor.sequence).toBe(1);
+    expect(layout.project.groups).toMatchObject([
+      { id: "garden", position: [1, 0, 2] },
+    ]);
+    expect(layout.project.entities).toMatchObject([
+      {
+        id: "garden-r0-c0",
+        parentId: "garden",
+        stage: "ready",
+        behavior: { type: "solid" },
+      },
+      {
+        id: "garden-r1-c0",
+        parentId: "garden",
+        stage: "ready",
+        behavior: { type: "collect" },
+      },
+    ]);
+    const next = applyOperation(
+      layout.project,
+      {
+        ...op,
+        operationId: "rules",
+        sequence: 2,
+        baseRevision: 1,
+        command: {
+          type: "set_game",
+          game: {
+            variables: [],
+            rules: [
+              {
+                id: "finish",
+                trigger: { type: "collect", entityId: "garden-r1-c0" },
+                actions: [{ type: "win" }],
+              },
+            ],
+          },
+        },
+      },
+      layout.cursor,
+    );
+    expect(next.project.game?.rules[0].id).toBe("finish");
+  });
+
+  it("rejects a partial-child collision or an over-budget layout as a whole", () => {
+    const { project, cursor, op } = setup();
+    const fixture = {
+      label: "Existing object",
+      position: [0, 0, 0] as [number, number, number],
+      scale: [1, 1, 1] as [number, number, number],
+      color: "#aaaaaa",
+      stage: "seed" as const,
+    };
+    const collisions = {
+      ...project,
+      entities: [{ ...fixture, id: "garden-r1-c0" }],
+    };
+    expect(() =>
+      applyOperation(collisions, { ...op, command: grid }, cursor),
+    ).toThrow(/already exists/);
+    expect(collisions.entities).toHaveLength(1);
+    expect(collisions.groups).toBeUndefined();
+    const full = {
+      ...project,
+      entities: Array.from({ length: 159 }, (_, n) => ({
+        ...fixture,
+        id: `existing-${n}`,
+      })),
+    };
+    expect(() =>
+      applyOperation(full, { ...op, command: grid }, cursor),
+    ).toThrow(/160-object limit/);
+    expect(full.entities).toHaveLength(159);
+    expect(cursor.sequence).toBe(0);
+  });
+
   it("accepts solid as an authorable entity behavior", () => {
     expect(behaviorSchema.parse({ type: "solid" })).toEqual({
       type: "solid",

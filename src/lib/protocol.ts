@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { authoringPlaytestInputSchema } from "./authoring-playtest-input";
 import { gameVerificationPlanSchema } from "./game-verification-plan";
+import { buildGridLayout, buildGridLayoutCommandSchema } from "./grid-layout";
 import {
   gameProgramSchema,
   collectGameProgramEntityIds,
@@ -43,6 +44,7 @@ export const vector = z.tuple([
 // by `vector`. At 1,000,000m, float32 render paths have roughly 6cm steps;
 // renderer-local origins and culling are handled separately from this schema.
 export const MAX_SCENE_POSITION = GAME_PROGRAM_LIMITS.maxNumericValue;
+const MAX_SCENE_ENTITIES = 160;
 export const scenePosition = z.tuple([
   z.number().finite().min(-MAX_SCENE_POSITION).max(MAX_SCENE_POSITION),
   z.number().finite().min(-MAX_SCENE_POSITION).max(MAX_SCENE_POSITION),
@@ -252,7 +254,7 @@ export const projectSchema = z
     title: z.string().max(100),
     seed: z.number().int(),
     revision: z.number().int().min(0),
-    entities: z.array(entitySchema).max(160),
+    entities: z.array(entitySchema).max(MAX_SCENE_ENTITIES),
     groups: z.array(groupSchema).max(MAX_SCENE_GROUPS).optional(),
     environment: z.object({ sky: color, ground: color, water: color }),
     game: gameProgramSchema.optional(),
@@ -389,6 +391,7 @@ function setGeometryCommandSchema<T extends z.ZodType>(
 }
 export const commandSchema = z.discriminatedUnion("type", [
   setGameCommandSchema,
+  buildGridLayoutCommandSchema(),
   reserveEntityCommandSchema(entitySchema),
   setGeometryCommandSchema(geometrySchema),
   setMaterialCommandSchema,
@@ -445,6 +448,7 @@ export function modelCommandSchemaForCapabilities(
   const setGeometry = setGeometryCommandSchema(geometry, true);
   return z.discriminatedUnion("type", [
     setGameCommandSchema,
+    buildGridLayoutCommandSchema(),
     reserveEntity,
     setGeometry,
     setMaterialCommandSchema,
@@ -684,9 +688,9 @@ export function applyOperation(
       throw new SceneApplicationError("Object already exists.", {
         reason: "duplicate-scene-id",
       });
-    if (entities.length >= 160)
+    if (entities.length >= MAX_SCENE_ENTITIES)
       throw new SceneApplicationError(
-        "This world reached its 160-object limit.",
+        `This world reached its ${MAX_SCENE_ENTITIES}-object limit.`,
         { reason: "entity-limit" },
       );
     if (
@@ -695,6 +699,34 @@ export function applyOperation(
     )
       throw Error("A new-only object cannot use a catalog asset.");
     entities = [...entities, { ...c.entity, stage: "seed" }];
+  } else if (c.type === "build_grid_layout") {
+    if ((groups?.length ?? 0) >= MAX_SCENE_GROUPS)
+      throw new SceneApplicationError(
+        `This world reached its ${MAX_SCENE_GROUPS}-group limit.`,
+        { reason: "group-limit" },
+      );
+    const layout = buildGridLayout(c);
+    if (entities.length + layout.entities.length > MAX_SCENE_ENTITIES)
+      throw new SceneApplicationError(
+        `The layout would exceed this world's ${MAX_SCENE_ENTITIES}-object limit.`,
+        { reason: "entity-limit" },
+      );
+    const occupied = new Set([
+      ...entities.map(({ id }) => id),
+      ...(groups ?? []).map(({ id }) => id),
+    ]);
+    if (
+      occupied.has(layout.group.id) ||
+      layout.entities.some(({ id }) => occupied.has(id))
+    )
+      throw new SceneApplicationError(
+        "A grid layout identifier already exists.",
+        {
+          reason: "duplicate-scene-id",
+        },
+      );
+    groups = [...(groups ?? []), layout.group];
+    entities = [...entities, ...layout.entities];
   } else if (c.type === "create_group") {
     if (
       entities.some((e) => e.id === c.group.id) ||

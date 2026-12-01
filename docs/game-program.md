@@ -6,6 +6,25 @@ Finish the geometry of every referenced object before installing rules. A refere
 
 The pure engine supports start, click, collision, collection, input and timer events; variable and score conditions; variable updates, scoring, outcomes, reset, color, visibility, position and movement paths. Execution has explicit numeric, rule, action and timer catch-up bounds and executes no model-supplied code. Runtime state is separate from the saved program.
 
+## Compact grid layouts
+
+`build_grid_layout` creates a new group of ready, editable objects from
+rectangular rows of glyphs and a tile legend. A dot leaves a cell empty.
+The origin is the base of the first cell. Columns advance along +X and rows
+along +Z. The center of a placed object lies half its height above the
+optional tile elevation. Rows and columns are limited to 24 each.
+
+An ordinary tile's ID is `<layout>-r<row>-c<column>`, with zero-based positions.
+A full-cell static or solid box can opt into rectangular merging. Each
+rectangle uses its top-left cell ID, and holes stay open. Pickups, portals
+and other interactive tiles keep independent IDs. The command accepts or
+rejects the whole layout against the existing object and group limits.
+
+Use normal scene edits on the resulting objects. To play the layout as a grid
+game, set the same cell size on the controller, place the spawn on an open
+cell, and define the rules and verification inputs with `set_game` and
+`commit_revision`.
+
 ## Action-triggered countdowns
 
 Rules can use `start_countdown` to arm a named timer for 0.05–3,600 seconds.
