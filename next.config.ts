@@ -25,6 +25,13 @@ const config: NextConfig = {
     ],
     "/api/catalog/provenance": ["./assets/catalog/licenses/**/*"],
   },
+  async rewrites() {
+    return {
+      fallback: [
+        { source: "/materials/:file", destination: "/api/materials/:file" },
+      ],
+    };
+  },
   async headers() {
     return [
       {

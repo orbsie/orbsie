@@ -19,3 +19,4 @@ scripts/verify-standalone.mjs
 scripts/check-export.mjs
 scripts/capture-entrance.mjs
 assets/brand/
+assets/surface-materials/

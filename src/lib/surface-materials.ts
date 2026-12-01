@@ -7,7 +7,7 @@ declare const ORBSIE_SCOPED_PLAYBACK: boolean | undefined;
 
 const scopedPlayback =
   typeof ORBSIE_SCOPED_PLAYBACK !== "undefined" && ORBSIE_SCOPED_PLAYBACK;
-type SurfaceMaterial = (typeof library.materials)[number];
+export type SurfaceMaterial = (typeof library.materials)[number];
 export const surfaceMaterials: readonly SurfaceMaterial[] =
   typeof ORBSIE_SCOPED_PLAYBACK !== "undefined" && ORBSIE_SCOPED_PLAYBACK
     ? []
@@ -80,7 +80,7 @@ const editorMaterialsByPath = new Map(
 
 export function findSurfaceMaterialByPath(
   path: string,
-): SurfacePlaybackMaterial | undefined {
+): SurfaceMaterial | undefined {
   return editorMaterialsByPath.get(path);
 }
 

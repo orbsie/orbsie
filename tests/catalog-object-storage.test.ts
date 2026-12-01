@@ -115,6 +115,26 @@ it("reads model and license bytes from their fixed paths and verifies digest and
   expect(calls[1][1].redirect).toBe("error");
 });
 
+it("reads texture bytes from the fixed content-addressed material namespace", async () => {
+  const storage = await loadStorage();
+  const bytes = new Uint8Array([0x78, 0xda, 0x11]);
+  transport.mockImplementation(async (url: string) =>
+    url.includes("sts.googleapis.com")
+      ? Response.json({ access_token: "test-access-token", expires_in: 3600 })
+      : new Response(responseBytes(bytes)),
+  );
+  const sha256 = digest(bytes);
+  await expect(
+    storage.readCatalogObject("material", sha256, bytes.length),
+  ).resolves.toEqual(bytes);
+  expect(transport.mock.calls[1]?.[0]).toBe(
+    `https://storage.googleapis.com/storage/v1/b/catalog-bucket/o/${encodeURIComponent(`catalog/v1/materials/sha256/${sha256}.pbr`)}?alt=media`,
+  );
+  await expect(
+    storage.readCatalogObject("material", sha256, bytes.length + 1),
+  ).rejects.toMatchObject({ status: 502 });
+});
+
 it("coalesces concurrent token exchanges for the configured audience", async () => {
   const storage = await loadStorage();
   const bytes = new Uint8Array([1, 2, 3, 4]);

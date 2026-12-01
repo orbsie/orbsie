@@ -19,6 +19,7 @@ import {
   referencedSurfaceMaterials,
   surfaceMaterialPath,
 } from "@/lib/surface-materials";
+import { readSurfaceMaterialPackage } from "@/lib/server/surface-material-files";
 import { bundleCatalogAssets } from "../../../lib/asset-bundle";
 import {
   makePublicationManifest,
@@ -229,10 +230,17 @@ export async function POST(request: Request) {
       ...files,
       ...Object.entries(generatedFiles).map(([file, data]) => ({ file, data })),
     ].reduce((total, file) => total + publicationFileBytes(file), 0);
+    const knownBytes =
+      runtimeAndGeneratedBytes +
+      materials.reduce((bytes, material) => bytes + material.bytes, 0);
+    if (knownBytes > PUBLICATION_MAX_TOTAL_BYTES)
+      throw new PublicationCapacityError(
+        "This world exceeds the 64 MiB publishing limit. Remove or simplify some models and try again.",
+      );
     const catalogFiles = await bundleCatalogAssets(
       snapshot,
       undefined,
-      Math.max(0, PUBLICATION_MAX_TOTAL_BYTES - runtimeAndGeneratedBytes),
+      PUBLICATION_MAX_TOTAL_BYTES - knownBytes,
     );
     const assetFiles: PublicationFile[] = Object.entries(catalogFiles)
       .sort(([left], [right]) => left.localeCompare(right))
@@ -242,18 +250,17 @@ export async function POST(request: Request) {
       ...assetFiles,
       ...Object.entries(generatedFiles).map(([file, data]) => ({ file, data })),
     ];
-    for (const material of materials) {
-      const file = surfaceMaterialPath(material);
-      const data = await readFile(`${process.cwd()}/public/${file}`);
-      if (
-        data.byteLength !== material.bytes ||
-        createHash("sha256").update(data).digest("hex") !== material.sha256
-      )
-        throw new HttpError(
-          503,
-          "A surface material could not be verified for publication.",
-        );
-      publicationFiles.push({ file, data });
+    const texturePaths = materials.map(surfaceMaterialPath);
+    for (let offset = 0; offset < texturePaths.length; offset += 6) {
+      const batch = texturePaths.slice(offset, offset + 6);
+      publicationFiles.push(
+        ...(await Promise.all(
+          batch.map(async (file) => ({
+            file,
+            data: await readSurfaceMaterialPackage(file),
+          })),
+        )),
+      );
     }
     const artifact = makePublicationManifest(
       projectId,

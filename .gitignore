@@ -11,3 +11,6 @@ playwright-report/
 
 # Generated isolated ChatGPT host deployment bundle
 .orbsie/chatgpt-host/
+
+# Generated cloud texture packages are staged for upload.
+/assets/surface-materials/*.pbr

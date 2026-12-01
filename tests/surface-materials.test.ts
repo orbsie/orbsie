@@ -30,7 +30,11 @@ describe("original texture materials", () => {
     expect(new Set(surfaceMaterials.map(({ sha256 }) => sha256)).size).toBe(48);
     for (const material of surfaceMaterials) {
       const path = surfaceMaterialPath(material);
-      const bytes = readFileSync(new URL(`../public/${path}`, import.meta.url));
+      const fixture =
+        material.storage === "gcs"
+          ? `../assets/surface-materials/${material.sha256}.pbr`
+          : `../public/${path}`;
+      const bytes = readFileSync(new URL(fixture, import.meta.url));
       expect(isKnownPublicationPath(path)).toBe(true);
       expect(bytes.length).toBe(material.bytes);
       expect(createHash("sha256").update(bytes).digest("hex")).toBe(

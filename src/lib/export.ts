@@ -162,8 +162,16 @@ export async function exportWorld(project: Project) {
     },
   );
   Object.assign(files, catalogFiles);
-  for (const material of materials)
-    files[surfaceMaterialPath(material)] = await fetchSurfaceMaterial(material);
+  for (let offset = 0; offset < materials.length; offset += 6) {
+    const batch = materials.slice(offset, offset + 6);
+    const packages = await Promise.all(
+      batch.map(async (material) => ({
+        path: surfaceMaterialPath(material),
+        bytes: await fetchSurfaceMaterial(material),
+      })),
+    );
+    for (const { path, bytes } of packages) files[path] = bytes;
+  }
   const usedCatalog = catalogFiles[USED_CATALOG_PATH];
   const sourceCatalogPath = "assets/catalog/manifest.json";
   if (usedCatalog && sources[sourceCatalogPath]) {

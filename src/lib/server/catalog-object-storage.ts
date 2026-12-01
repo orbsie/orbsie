@@ -7,6 +7,7 @@ const STS_TIMEOUT_MS = 6_000;
 const STORAGE_TIMEOUT_MS = 8_000;
 const MAX_MODEL_BYTES = 2 * 1024 * 1024;
 const MAX_LICENSE_BYTES = 256 * 1024;
+const MAX_MATERIAL_BYTES = 2 * 1024 * 1024;
 const TOKEN_SAFETY_MARGIN_MS = 60_000;
 const MAX_TOKEN_CACHE_MS = 60 * 60 * 1000;
 
@@ -23,19 +24,33 @@ export class CatalogObjectStorageError extends Error {
   }
 }
 
-type CatalogObjectKind = "model" | "license";
+const catalogObjectLayout = {
+  model: { directory: "models", extension: "glb", maxBytes: MAX_MODEL_BYTES },
+  license: {
+    directory: "licenses",
+    extension: "txt",
+    maxBytes: MAX_LICENSE_BYTES,
+  },
+  material: {
+    directory: "materials",
+    extension: "pbr",
+    maxBytes: MAX_MATERIAL_BYTES,
+  },
+} as const;
+
+type CatalogObjectKind = keyof typeof catalogObjectLayout;
 
 function validateInput(
   kind: CatalogObjectKind,
   sha256: string,
   sizeBytes?: number,
 ): number {
-  if (kind !== "model" && kind !== "license")
+  if (!Object.hasOwn(catalogObjectLayout, kind))
     throw new CatalogObjectStorageError(400, "The catalog object is invalid.");
   if (typeof sha256 !== "string" || !/^[a-f0-9]{64}$/.test(sha256))
     throw new CatalogObjectStorageError(400, "The catalog object is invalid.");
 
-  const maxBytes = kind === "model" ? MAX_MODEL_BYTES : MAX_LICENSE_BYTES;
+  const { maxBytes } = catalogObjectLayout[kind];
   if (
     sizeBytes !== undefined &&
     (!Number.isSafeInteger(sizeBytes) || sizeBytes < 1 || sizeBytes > maxBytes)
@@ -45,9 +60,8 @@ function validateInput(
 }
 
 function objectName(kind: CatalogObjectKind, sha256: string): string {
-  return kind === "model"
-    ? `catalog/v1/models/sha256/${sha256}.glb`
-    : `catalog/v1/licenses/sha256/${sha256}.txt`;
+  const { directory, extension } = catalogObjectLayout[kind];
+  return `catalog/v1/${directory}/sha256/${sha256}.${extension}`;
 }
 
 function storageUrl(bucket: string, object: string): string {
@@ -280,7 +294,7 @@ function verifyBytes(bytes: Uint8Array, sha256: string, sizeBytes?: number) {
 
 /** Read a public catalog object from the private, content-addressed GCS bucket. */
 export async function readCatalogObject(
-  kind: "model" | "license",
+  kind: CatalogObjectKind,
   sha256: string,
   sizeBytes?: number,
 ): Promise<Uint8Array> {

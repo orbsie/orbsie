@@ -400,7 +400,8 @@
       "sha256": "d00a65976e0caf8b858562732603263c3bb918640dec159bd7803976d98d7c0d",
       "bytes": 158979,
       "repeatMeters": 1.45,
-      "color": "#9c5d40"
+      "color": "#9c5d40",
+      "storage": "gcs"
     },
     {
       "id": "saltwashed-coursed-brick",
@@ -417,7 +418,8 @@
       "sha256": "f3816b9224875e9149e0b4d1964e971ee3a423c129d9602250d6be6ecf8a1bcb",
       "bytes": 84992,
       "repeatMeters": 1.4,
-      "color": "#a87c65"
+      "color": "#a87c65",
+      "storage": "gcs"
     },
     {
       "id": "honed-basalt-blocks",
@@ -434,7 +436,8 @@
       "sha256": "a49e1eacec8964c1bdc018ff76e8b2fae2682a5edfcb5ffad2ca20610d89916e",
       "bytes": 85371,
       "repeatMeters": 1.45,
-      "color": "#4f5552"
+      "color": "#4f5552",
+      "storage": "gcs"
     },
     {
       "id": "burnt-clay-hexagons",
@@ -451,7 +454,8 @@
       "sha256": "ddba42b6dc49fb3311066a4b33c14f0568ab53f5ad5aac9760dc65dc0fa11d0f",
       "bytes": 77733,
       "repeatMeters": 0.95,
-      "color": "#b07a57"
+      "color": "#b07a57",
+      "storage": "gcs"
     },
     {
       "id": "ivory-porcelain-hexagons",
@@ -468,7 +472,8 @@
       "sha256": "91a24ba54fdc1675f3f905fa68735cf5bdff6b83d73131c8b47f0b02304b805f",
       "bytes": 72085,
       "repeatMeters": 0.72,
-      "color": "#d5d0bb"
+      "color": "#d5d0bb",
+      "storage": "gcs"
     },
     {
       "id": "brushed-nickel-sheet",
@@ -485,7 +490,8 @@
       "sha256": "22086e2700fab12fe5a2b9d626f626795a6e266e5af4d48ff496b0686efecfd7",
       "bytes": 102970,
       "repeatMeters": 0.58,
-      "color": "#8e9791"
+      "color": "#8e9791",
+      "storage": "gcs"
     },
     {
       "id": "spun-aluminum",
@@ -502,7 +508,8 @@
       "sha256": "e012b971f1726a21084ee2d7c3779aba0d0691ea5b78af27eaabc1517fd63546",
       "bytes": 128426,
       "repeatMeters": 0.58,
-      "color": "#8d9aa1"
+      "color": "#8d9aa1",
+      "storage": "gcs"
     },
     {
       "id": "cast-iron-skin",
@@ -519,7 +526,8 @@
       "sha256": "0bd7b5ffad76ad291f1d942c1b0c44daf12a2a8f4d5a01abf0d69a91cc76a81b",
       "bytes": 166908,
       "repeatMeters": 0.42,
-      "color": "#474e4b"
+      "color": "#474e4b",
+      "storage": "gcs"
     },
     {
       "id": "oxidized-bronze",
@@ -536,7 +544,8 @@
       "sha256": "5539c771fc37162a2c7f32c9c98be38d34c02f8b9cd4860d5e8b9e7f9ce03d97",
       "bytes": 185038,
       "repeatMeters": 0.76,
-      "color": "#805e41"
+      "color": "#805e41",
+      "storage": "gcs"
     },
     {
       "id": "split-bamboo-reeds",
@@ -553,7 +562,8 @@
       "sha256": "c121ff27a4efb22e86aae26da5c317ce19177ac6c52068da4e171e1e0f77ea3d",
       "bytes": 77259,
       "repeatMeters": 0.95,
-      "color": "#a6925d"
+      "color": "#a6925d",
+      "storage": "gcs"
     },
     {
       "id": "quartersawn-ash",
@@ -570,7 +580,8 @@
       "sha256": "adc47306787c4761be5bb09af0de9640a4a481646230e761c8b46f42ca870633",
       "bytes": 179130,
       "repeatMeters": 0.58,
-      "color": "#baa67d"
+      "color": "#baa67d",
+      "storage": "gcs"
     },
     {
       "id": "cork-aggregate",
@@ -587,7 +598,8 @@
       "sha256": "f907b967f09960c09dfd77b7f2890de5e8d21d8469c560258cb1ec47747dfd17",
       "bytes": 213416,
       "repeatMeters": 0.4,
-      "color": "#946b44"
+      "color": "#946b44",
+      "storage": "gcs"
     },
     {
       "id": "natural-vegetable-leather",
@@ -604,7 +616,8 @@
       "sha256": "6578529c01b37412c622ee0af6482941807edfae43c5a89c85affccd15737996",
       "bytes": 185469,
       "repeatMeters": 0.49,
-      "color": "#a87143"
+      "color": "#a87143",
+      "storage": "gcs"
     },
     {
       "id": "dark-creased-leather",
@@ -621,7 +634,8 @@
       "sha256": "2869098663d2d754d50b03b0bf307a5c9f8f736fbab6e7533691ee17f51c84d7",
       "bytes": 249451,
       "repeatMeters": 0.7,
-      "color": "#5a3d30"
+      "color": "#5a3d30",
+      "storage": "gcs"
     },
     {
       "id": "unbleached-burlap",
@@ -638,7 +652,8 @@
       "sha256": "e5436affbd4c00764fbb3b2e6ec495b5a09f050ab5b18667880c789d2cfcf363",
       "bytes": 200141,
       "repeatMeters": 0.28,
-      "color": "#90764e"
+      "color": "#90764e",
+      "storage": "gcs"
     },
     {
       "id": "woven-indigo-stripes",
@@ -655,7 +670,8 @@
       "sha256": "d29e79275a824ced8646176c227e9d24c02ed2ae2b94e452b3dbf78f24a9c95f",
       "bytes": 216655,
       "repeatMeters": 0.45,
-      "color": "#57708d"
+      "color": "#57708d",
+      "storage": "gcs"
     },
     {
       "id": "sea-green-glazed-fishscale",
@@ -672,7 +688,8 @@
       "sha256": "8cede1bf4df0d41be976a33ac7cec0471b5be5d6bbca743c8aea08c9e904de51",
       "bytes": 38840,
       "repeatMeters": 0.55,
-      "color": "#578b78"
+      "color": "#578b78",
+      "storage": "gcs"
     },
     {
       "id": "asphalt-with-aggregate",
@@ -689,7 +706,8 @@
       "sha256": "148d502190e4b46a6b0869b1d5a0b7e5df6d13efe5fcc615279edf9a702b56b7",
       "bytes": 268453,
       "repeatMeters": 1.4,
-      "color": "#50524f"
+      "color": "#50524f",
+      "storage": "gcs"
     },
     {
       "id": "exposed-gravel-concrete",
@@ -706,7 +724,8 @@
       "sha256": "fdf9cf8e93e4f20b6a47f11eeef608069cd84e0176a538cdb5fd9229621fd8fe",
       "bytes": 275139,
       "repeatMeters": 1.15,
-      "color": "#948e7a"
+      "color": "#948e7a",
+      "storage": "gcs"
     },
     {
       "id": "brushed-plaster",
@@ -723,7 +742,8 @@
       "sha256": "1eb41cb9faf04898be1b1ea7e54b2edf9653633bd9425925bd6c58e2de55366f",
       "bytes": 146078,
       "repeatMeters": 1.4,
-      "color": "#b5a58c"
+      "color": "#b5a58c",
+      "storage": "gcs"
     },
     {
       "id": "raked-garden-gravel",
@@ -740,7 +760,8 @@
       "sha256": "8d2e3508e05d61968c6e6873888cd2b1e2ed8620c29fc4da13fc49416f686d35",
       "bytes": 281086,
       "repeatMeters": 1.35,
-      "color": "#a19b86"
+      "color": "#a19b86",
+      "storage": "gcs"
     },
     {
       "id": "crusted-snow",
@@ -757,7 +778,8 @@
       "sha256": "b0517c366edc5cc314c799624af5ae809ced3b55fc8b20123fb28dcca63a43ad",
       "bytes": 156481,
       "repeatMeters": 1.2,
-      "color": "#cdd5d7"
+      "color": "#cdd5d7",
+      "storage": "gcs"
     },
     {
       "id": "blue-glacial-ice",
@@ -774,7 +796,8 @@
       "sha256": "b89434d0fd4bbe9e1cd3f7c091448e9690369ce4c87e18eb98839e3b64a75e48",
       "bytes": 98379,
       "repeatMeters": 1.6,
-      "color": "#7ba4b2"
+      "color": "#7ba4b2",
+      "storage": "gcs"
     },
     {
       "id": "contour-engraved-polymer",
@@ -791,7 +814,8 @@
       "sha256": "58868202648c7b1e18e094ce4e6fc092db38a2a67d35dc57c25ce2b3306b3e8f",
       "bytes": 176891,
       "repeatMeters": 0.85,
-      "color": "#555f85"
+      "color": "#555f85",
+      "storage": "gcs"
     }
   ]
 }

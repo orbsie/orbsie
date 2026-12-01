@@ -139,7 +139,9 @@ describe("generated publication artifacts", () => {
     const project = generatedProject();
     project.entities[0].surface = { id: material.id };
     const file = surfaceMaterialPath(material);
-    const data = readFileSync(`public/${file}`);
+    const data = readFileSync(
+      `assets/surface-materials/${material.sha256}.pbr`,
+    );
     expect(() =>
       deployment([...generatedFiles(project), { file, data }]),
     ).toThrow(/missing its surface material index/);

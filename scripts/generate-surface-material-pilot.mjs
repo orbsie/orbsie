@@ -4,7 +4,10 @@ import { zlibSync } from "fflate";
 
 const size = 256;
 const area = size * size;
-const tile = new URL("../public/materials/", import.meta.url);
+const bundledTiles = new URL("../public/materials/", import.meta.url);
+const stagedTiles = new URL("../assets/surface-materials/", import.meta.url);
+// Preserve the first release as an offline development fallback.
+const BUNDLED_PILOT_COUNT = 24;
 const manifest = new URL("../src/lib/surface-material-library.json", import.meta.url);
 
 // Palettes describe the low and high albedo of each surface. No directional
@@ -451,15 +454,22 @@ function bake(sample, seed) {
   return pixels;
 }
 
-await mkdir(tile, { recursive: true });
+await Promise.all([
+  mkdir(bundledTiles, { recursive: true }),
+  mkdir(stagedTiles, { recursive: true }),
+]);
 const materials = [];
 for (const [index, sample] of samples.entries()) {
   const [id, label, family, tags, low, high, repeatMeters] = sample;
   const compressed = zlibSync(bake(sample, 711 + index * 613), { level: 9 });
   const sha256 = createHash("sha256").update(compressed).digest("hex");
   const color = "#" + rgb(low).map((channel, k) => Math.round(mix(channel, rgb(high)[k], 0.55)).toString(16).padStart(2, "0")).join("");
-  await writeFile(new URL(`${sha256}.pbr`, tile), compressed);
-  materials.push({ id, label, family, tags, size, sha256, bytes: compressed.length, repeatMeters, color });
+  const bundled = index < BUNDLED_PILOT_COUNT;
+  await writeFile(new URL(`${sha256}.pbr`, bundled ? bundledTiles : stagedTiles), compressed);
+  materials.push({
+    id, label, family, tags, size, sha256, bytes: compressed.length, repeatMeters, color,
+    ...(!bundled ? { storage: "gcs" } : {}),
+  });
 }
 await writeFile(manifest, JSON.stringify({ version: 1, materials }, null, 2) + "\n");
 console.log(`Generated ${materials.length} materials (${materials.reduce((sum, material) => sum + material.bytes, 0)} compressed bytes)`);
