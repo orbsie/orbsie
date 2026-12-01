@@ -9,6 +9,7 @@ import {
 } from "../asset-catalog";
 import {
   MAX_CATALOG_LICENSE_TRANSPORT_BYTES,
+  type CatalogLicenseKey,
   type CatalogProvenance,
 } from "../catalog-provenance";
 import { HttpError } from "./auth";
@@ -19,6 +20,7 @@ export const MAX_CATALOG_PROVENANCE_REQUEST_BYTES = 32 * 1024;
 
 export interface CatalogProvenanceResponse extends CatalogProvenance {
   readonly licenseBytes: Readonly<Record<string, string>>;
+  readonly licenseKey?: CatalogLicenseKey;
 }
 
 function invalidSelection(message: string): never {
@@ -80,28 +82,61 @@ export function catalogProvenanceForIds(
 export async function catalogProvenanceResponseForIds(
   assetIds: readonly string[],
   includeLicenses: boolean,
+  licenseKey?: CatalogLicenseKey,
 ): Promise<CatalogProvenanceResponse> {
   const provenance = catalogProvenanceForIds(assetIds);
+  return catalogProvenanceResponseForSelection(
+    provenance,
+    includeLicenses,
+    licenseKey,
+  );
+}
+
+/** Attach license text to a previously approved selection. */
+export async function catalogProvenanceResponseForSelection(
+  provenance: CatalogProvenance,
+  includeLicenses: boolean,
+  licenseKey?: CatalogLicenseKey,
+): Promise<CatalogProvenanceResponse> {
+  if (licenseKey !== undefined && !includeLicenses)
+    invalidSelection("A license key requires license data to be requested.");
+
   const licenseBytes: Record<string, string> = {};
   if (includeLicenses) {
     let transportedBytes = 0;
+    const hashesByPath = new Map<string, string>();
     for (const source of provenance.sources) {
-      const bytes = await readCatalogLicense(source);
-      const base64 = Buffer.from(bytes).toString("base64");
-      const existing = licenseBytes[source.license.textFile];
-      if (existing !== undefined) {
-        if (existing !== base64)
-          throw new HttpError(
-            500,
-            "A catalog license path has conflicting content.",
-          );
+      const { textFile, textSha256 } = source.license;
+      const previousHash = hashesByPath.get(textFile);
+      if (previousHash !== undefined && previousHash !== textSha256)
+        throw new HttpError(
+          500,
+          "A catalog license path has conflicting content.",
+        );
+      hashesByPath.set(textFile, textSha256);
+    }
+
+    for (const source of provenance.sources) {
+      const { textFile, textSha256 } = source.license;
+      const transportKey = licenseKey === "sha256" ? textSha256 : textFile;
+      if (licenseBytes[transportKey] !== undefined) {
+        // A digest-keyed transport shares one verified object across paths.
         continue;
       }
+
+      const bytes = await readCatalogLicense(source);
+      const base64 = Buffer.from(bytes).toString("base64");
+      if (base64.length === 0)
+        throw new HttpError(500, "A catalog license file is empty.");
       transportedBytes += Buffer.byteLength(base64, "ascii");
       if (transportedBytes > MAX_CATALOG_LICENSE_TRANSPORT_BYTES)
         throw new HttpError(413, "The catalog license data is too large.");
-      licenseBytes[source.license.textFile] = base64;
+      licenseBytes[transportKey] = base64;
     }
   }
-  return { ...provenance, licenseBytes };
+  return {
+    ...provenance,
+    licenseBytes,
+    ...(licenseKey === "sha256" ? { licenseKey } : {}),
+  };
 }

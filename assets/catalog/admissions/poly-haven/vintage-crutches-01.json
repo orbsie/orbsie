@@ -1,0 +1,33 @@
+{
+  "sourceId": "poly-haven-vintage-crutches-01",
+  "namespace": "polyhaven.realistic",
+  "title": "Poly Haven Vintage Crutches 01",
+  "publisher": "Poly Haven",
+  "authorAttribution": "James Ray Cock (All)",
+  "sourcePageUrl": "https://polyhaven.com/a/vintage_crutches_01",
+  "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/vintage_crutches_01/vintage_crutches_01_1k.gltf",
+  "version": "1K glTF, files d749b421cc9f59d98c9cb2685fe192c55c064b6f",
+  "downloadedAt": "2026-12-01",
+  "archiveSha256": "362db7afe75f2a5dc0450bfa8d809c11d9c70fc60f48a8f9175600f2f65508f6",
+  "modelRoot": "source",
+  "licenseEntry": "LICENSE.txt",
+  "licenseSha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
+  "storage": "gcs",
+  "textureProfile": "compact",
+  "assets": [
+    {
+      "file": "model.gltf",
+      "id": "vintage-crutches-01",
+      "label": "Vintage crutches",
+      "summary": "Crutches for a clinic, medical display, or rehabilitation scene.",
+      "tags": [
+        "crutches",
+        "mobility aid",
+        "clinic prop",
+        "medical equipment",
+        "realistic"
+      ],
+      "collision": "none"
+    }
+  ]
+}

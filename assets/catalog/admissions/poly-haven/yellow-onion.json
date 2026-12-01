@@ -1,0 +1,33 @@
+{
+  "sourceId": "poly-haven-yellow-onion",
+  "namespace": "polyhaven.realistic",
+  "title": "Poly Haven Yellow Onion",
+  "publisher": "Poly Haven",
+  "authorAttribution": "Kuutti Siitonen (All)",
+  "sourcePageUrl": "https://polyhaven.com/a/yellow_onion",
+  "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/yellow_onion/yellow_onion_1k.gltf",
+  "version": "1K glTF, files f46b76af3140503b588d8569bb3e12285b78e4c9",
+  "downloadedAt": "2026-12-01",
+  "archiveSha256": "c72c9648d0636dd35a21b566043a1f408afb61b63ac2e0df74dae21859c05ddf",
+  "modelRoot": "source",
+  "licenseEntry": "LICENSE.txt",
+  "licenseSha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
+  "storage": "gcs",
+  "textureProfile": "compact",
+  "assets": [
+    {
+      "file": "model.gltf",
+      "id": "yellow-onion",
+      "label": "Yellow onion",
+      "summary": "A whole yellow onion for a market stall or recipe scene.",
+      "tags": [
+        "yellow onion",
+        "onion",
+        "produce",
+        "cooking ingredient",
+        "realistic"
+      ],
+      "collision": "none"
+    }
+  ]
+}

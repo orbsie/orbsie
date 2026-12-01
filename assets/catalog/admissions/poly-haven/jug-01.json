@@ -1,0 +1,33 @@
+{
+  "sourceId": "poly-haven-jug-01",
+  "namespace": "polyhaven.realistic",
+  "title": "Poly Haven Jug 01",
+  "publisher": "Poly Haven",
+  "authorAttribution": "Kuutti Siitonen (All)",
+  "sourcePageUrl": "https://polyhaven.com/a/jug_01",
+  "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/jug_01/jug_01_1k.gltf",
+  "version": "1K glTF, files c9c08b43eee157b95f9f8d0102a7a88259bbccfe",
+  "downloadedAt": "2026-12-01",
+  "archiveSha256": "33b16de6146ff7389ece16eda4a11135a3b665b464f70450f3a13fbd6339afda",
+  "modelRoot": "source",
+  "licenseEntry": "LICENSE.txt",
+  "licenseSha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
+  "storage": "gcs",
+  "textureProfile": "compact",
+  "assets": [
+    {
+      "file": "model.gltf",
+      "id": "jug-01",
+      "label": "Floral ceramic jug",
+      "summary": "A light ceramic pouring jug with a floral decoration for a kitchen or dining table.",
+      "tags": [
+        "ceramic jug",
+        "floral pitcher",
+        "drink vessel",
+        "kitchen prop",
+        "realistic"
+      ],
+      "collision": "none"
+    }
+  ]
+}

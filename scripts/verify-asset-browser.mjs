@@ -171,7 +171,7 @@ try {
   await download.saveAs(directory + "/mixed.zip");
   const files = unzipSync(await readFile(directory + "/mixed.zip"));
   expect(provenanceRequests).toEqual([
-    { assetIds: [assetId], includeLicenses: true },
+    { assetIds: [assetId], includeLicenses: true, licenseKey: "sha256" },
   ]);
   expect(await page.evaluate(() => window.__orbWorkerStarts)).toContain(
     "/player/asset-standalone-worker.js",

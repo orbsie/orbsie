@@ -1,0 +1,33 @@
+{
+  "sourceId": "poly-haven-cardboard-box-01",
+  "namespace": "polyhaven.realistic",
+  "title": "Poly Haven Cardboard Box 01",
+  "publisher": "Poly Haven",
+  "authorAttribution": "Rahul Chaudhary (All)",
+  "sourcePageUrl": "https://polyhaven.com/a/cardboard_box_01",
+  "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/cardboard_box_01/cardboard_box_01_1k.gltf",
+  "version": "1K glTF, files 2a37ded0aeebc15100db0e1d285ad36cf40b8f42",
+  "downloadedAt": "2026-12-01",
+  "archiveSha256": "66e04f702ebea9fcaca287898d089b1682e88238d8a6292f4d1a1122a42fef8c",
+  "modelRoot": "source",
+  "licenseEntry": "LICENSE.txt",
+  "licenseSha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
+  "storage": "gcs",
+  "textureProfile": "compact",
+  "assets": [
+    {
+      "file": "model.gltf",
+      "id": "cardboard-box-01",
+      "label": "Cardboard packing box",
+      "summary": "A cardboard box for moving, parcel storage, or warehouse dressing.",
+      "tags": [
+        "cardboard box",
+        "packing box",
+        "parcel",
+        "warehouse storage",
+        "realistic"
+      ],
+      "collision": "box"
+    }
+  ]
+}

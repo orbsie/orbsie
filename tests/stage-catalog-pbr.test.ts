@@ -7,6 +7,7 @@ import sharp from "sharp";
 import { zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import { assetManifest, type CatalogAsset } from "../src/lib/asset-catalog";
+import { catalogJpegDimensions } from "../src/lib/catalog-jpeg.mjs";
 import {
   inspectCatalogGlb,
   parseCatalogGlb,
@@ -123,76 +124,99 @@ async function makeInput(aoTexture = 2, specularColorFactor = [1, 1, 1]) {
 async function writeInput(
   directory: string,
   input: Awaited<ReturnType<typeof makeInput>>,
+  textureProfile?: "compact",
 ) {
   const archivePath = path.join(directory, "source.zip");
   const recordPath = path.join(directory, "record.json");
   await fs.writeFile(archivePath, input.archive);
-  await fs.writeFile(recordPath, JSON.stringify(input.record));
+  await fs.writeFile(
+    recordPath,
+    JSON.stringify({ ...input.record, textureProfile }),
+  );
   return { archivePath, recordPath };
 }
 
 describe("offline PBR catalog staging", () => {
-  it("pins local GLTF, BIN, opaque maps, and CC0 into content-addressed PNG-backed GLB", async () => {
-    const temporary = await fs.mkdtemp(
-      path.join(os.tmpdir(), "orbsie-pbr-stage-"),
-    );
-    try {
-      const input = await makeInput();
-      const { archivePath, recordPath } = await writeInput(temporary, input);
-      const staged = path.join(temporary, "staged");
-      execFileSync(
-        process.execPath,
-        [
-          path.join(root, "scripts/stage-catalog-pbr.mjs"),
-          recordPath,
-          archivePath,
-          staged,
-        ],
-        { cwd: root, stdio: "pipe" },
+  it.each([undefined, "compact"] as const)(
+    "pins source bytes and encodes the selected texture profile (%s)",
+    async (textureProfile) => {
+      const temporary = await fs.mkdtemp(
+        path.join(os.tmpdir(), "orbsie-pbr-stage-"),
       );
-      const manifest = JSON.parse(
-        await fs.readFile(path.join(staged, "manifest-additions.json"), "utf8"),
-      );
-      const asset = manifest.assets[0];
-      const objectPath = path.join(
-        staged,
-        "objects/catalog/v1/models/sha256",
-        `${asset.sha256}.glb`,
-      );
-      const glb = await fs.readFile(objectPath);
-      const inspection = await inspectCatalogGlb(glb);
-      const parsed = parseCatalogGlb(glb);
-
-      expect(asset.gltf.textureCount).toBe(3);
-      expect(inspection.gltf).toEqual(asset.gltf);
-      expect(parsed.json.images).toHaveLength(3);
-      expect(
-        parsed.json.images.every(
-          (image: any) => image.mimeType === "image/png",
-        ),
-      ).toBe(true);
-      expect(parsed.json.extensionsUsed ?? []).toEqual([]);
-      expect(parsed.json.materials[0].extensions).toBeUndefined();
-      expect(asset.sourceFiles.map((source: any) => source.path)).toContain(
-        "source/cross_pein_hammer.bin",
-      );
-      expect(asset.sourceFiles).toHaveLength(5);
-      expect(asset.path).toBe(`/models/catalog/${asset.sha256}.glb`);
-      expect(glb.byteLength).toBeLessThanOrEqual(2 * 1024 * 1024);
-      expect(
-        await fs.readFile(
-          path.join(
+      try {
+        const input = await makeInput();
+        const { archivePath, recordPath } = await writeInput(
+          temporary,
+          input,
+          textureProfile,
+        );
+        const staged = path.join(temporary, "staged");
+        execFileSync(
+          process.execPath,
+          [
+            path.join(root, "scripts/stage-catalog-pbr.mjs"),
+            recordPath,
+            archivePath,
             staged,
-            "assets/catalog/licenses/pilot-realistic-LICENSE.txt",
+          ],
+          { cwd: root, stdio: "pipe" },
+        );
+        const manifest = JSON.parse(
+          await fs.readFile(
+            path.join(staged, "manifest-additions.json"),
+            "utf8",
           ),
-        ),
-      ).toEqual(
-        Buffer.from("Creative Commons Legal Code\n\nCC0 1.0 Universal\n"),
-      );
-    } finally {
-      await fs.rm(temporary, { recursive: true, force: true });
-    }
-  });
+        );
+        const asset = manifest.assets[0];
+        const objectPath = path.join(
+          staged,
+          "objects/catalog/v1/models/sha256",
+          `${asset.sha256}.glb`,
+        );
+        const glb = await fs.readFile(objectPath);
+        const inspection = await inspectCatalogGlb(glb);
+        const parsed = parseCatalogGlb(glb);
+
+        expect(asset.gltf.textureCount).toBe(3);
+        expect(inspection.gltf).toEqual(asset.gltf);
+        expect(parsed.json.images).toHaveLength(3);
+        const material = parsed.json.materials[0];
+        const color =
+          parsed.json.textures[
+            material.pbrMetallicRoughness.baseColorTexture.index
+          ].source;
+        expect(
+          parsed.json.images.map(
+            (image: { mimeType: string }, index: number) => image.mimeType,
+          ),
+        ).toEqual(
+          Array.from({ length: 3 }, (_, index) =>
+            textureProfile && index === color ? "image/jpeg" : "image/png",
+          ),
+        );
+        expect(parsed.json.extensionsUsed ?? []).toEqual([]);
+        expect(parsed.json.materials[0].extensions).toBeUndefined();
+        expect(asset.sourceFiles.map((source: any) => source.path)).toContain(
+          "source/cross_pein_hammer.bin",
+        );
+        expect(asset.sourceFiles).toHaveLength(5);
+        expect(asset.path).toBe(`/models/catalog/${asset.sha256}.glb`);
+        expect(glb.byteLength).toBeLessThanOrEqual(2 * 1024 * 1024);
+        expect(
+          await fs.readFile(
+            path.join(
+              staged,
+              "assets/catalog/licenses/pilot-realistic-LICENSE.txt",
+            ),
+          ),
+        ).toEqual(
+          Buffer.from("Creative Commons Legal Code\n\nCC0 1.0 Universal\n"),
+        );
+      } finally {
+        await fs.rm(temporary, { recursive: true, force: true });
+      }
+    },
+  );
 
   it("rejects AO that does not share the packed metallic-roughness texture", async () => {
     const temporary = await fs.mkdtemp(
@@ -249,4 +273,16 @@ describe("offline PBR catalog staging", () => {
       await fs.rm(temporary, { recursive: true, force: true });
     }
   });
+});
+
+it("checks baseline JPEG frame dimensions before worker image allocation", async () => {
+  const image = sharp({
+    create: { width: 34, height: 19, channels: 3, background: "red" },
+  });
+  const baseline = await image.clone().jpeg({ progressive: false }).toBuffer();
+  expect(catalogJpegDimensions(baseline)).toEqual([34, 19]);
+  expect(catalogJpegDimensions(baseline.subarray(0, 10))).toBeUndefined();
+  expect(
+    catalogJpegDimensions(await image.jpeg({ progressive: true }).toBuffer()),
+  ).toBeUndefined();
 });

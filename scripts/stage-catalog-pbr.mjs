@@ -22,6 +22,7 @@ const MAX_ARCHIVE_BYTES = 50 * 1024 * 1024;
 const MAX_RESOURCE_BYTES = 2 * 1024 * 1024;
 const MAX_TOTAL_RESOURCE_BYTES = 100 * 1024 * 1024;
 const MAX_IMAGE_EDGE = 512;
+const COMPACT_DATA_EDGE = 256;
 const MAX_IMAGE_PIXELS = 1024 * 1024;
 const MAX_ASSETS = 150;
 const hash = (value) => createHash("sha256").update(value).digest("hex");
@@ -74,6 +75,7 @@ const recordSchema = z
     licenseEntry: entryPath,
     licenseSha256: digest,
     storage: z.literal("gcs").optional(),
+    textureProfile: z.literal("compact").optional(),
     assets: z.array(modelSchema).min(1).max(MAX_ASSETS),
   })
   .strict();
@@ -494,7 +496,7 @@ function sourceReport(path, bytes) {
   return { path, sizeBytes: bytes.length, sha256: hash(bytes) };
 }
 
-async function opaquePng(bytes, role, path) {
+async function encodeOpaqueTexture(bytes, role, path, compact) {
   let metadata;
   try {
     metadata = await sharp(bytes, {
@@ -528,17 +530,26 @@ async function opaquePng(bytes, role, path) {
       if (data[index] !== 255)
         throw Error(`Image ${path} contains transparent pixels.`);
   }
-  input = input.removeAlpha().resize(MAX_IMAGE_EDGE, MAX_IMAGE_EDGE, {
+  const baseColor = role === "baseColor";
+  const edge = compact && !baseColor ? COMPACT_DATA_EDGE : MAX_IMAGE_EDGE;
+  input = input.removeAlpha().resize(edge, edge, {
     fit: "inside",
     withoutEnlargement: true,
     kernel: sharp.kernel.lanczos3,
   });
-  const png = await input
-    .png({ compressionLevel: 9, palette: false })
-    .toBuffer();
-  if (!png.length || png.length > MAX_RESOURCE_BYTES)
+  const jpeg = compact && baseColor;
+  const image = await (
+    jpeg
+      ? input.jpeg({
+          quality: 88,
+          chromaSubsampling: "4:4:4",
+          progressive: false,
+        })
+      : input.png({ compressionLevel: 9, palette: false })
+  ).toBuffer();
+  if (!image.length || image.length > MAX_RESOURCE_BYTES)
     throw Error(`Derivative image ${path} exceeds the 2 MiB limit.`);
-  return png;
+  return { bytes: image, mimeType: jpeg ? "image/jpeg" : "image/png" };
 }
 
 const align4 = (length) => Math.ceil(length / 4) * 4;
@@ -613,10 +624,11 @@ async function stageModel(spec, archiveFiles) {
   });
   for (let index = 0; index < sourceImageBytes.length; index++)
     imageBytes.push(
-      await opaquePng(
+      await encodeOpaqueTexture(
         sourceImageBytes[index].bytes,
         imageRoles[index],
         sourceImageBytes[index].path,
+        record.textureProfile === "compact",
       ),
     );
 
@@ -624,7 +636,7 @@ async function stageModel(spec, archiveFiles) {
   const binaryParts = [Buffer.from(geometryBytes)];
   let byteLength = geometryBytes.byteLength;
   const imageBufferViews = [];
-  for (const png of imageBytes) {
+  for (const { bytes } of imageBytes) {
     const offset = align4(byteLength);
     if (offset > byteLength)
       binaryParts.push(Buffer.alloc(offset - byteLength));
@@ -632,16 +644,16 @@ async function stageModel(spec, archiveFiles) {
     document.bufferViews.push({
       buffer: 0,
       byteOffset: offset,
-      byteLength: png.byteLength,
+      byteLength: bytes.byteLength,
     });
-    binaryParts.push(png);
-    byteLength = offset + png.byteLength;
+    binaryParts.push(bytes);
+    byteLength = offset + bytes.byteLength;
   }
   const paddedLength = align4(byteLength);
   if (paddedLength > byteLength)
     binaryParts.push(Buffer.alloc(paddedLength - byteLength));
   const embeddedImages = document.images.map((image, index) => ({
-    mimeType: "image/png",
+    mimeType: imageBytes[index].mimeType,
     bufferView: imageBufferViews[index],
     ...(typeof image.name === "string" ? { name: image.name } : {}),
   }));
@@ -755,7 +767,10 @@ const source = {
     storedInRepository: false,
     entryRoot: `${record.modelRoot}/`,
   },
-  notes: `Static glTF 2.0 mesh buffers and transforms are preserved. Opaque base-color, normal, and packed metallic-roughness images were embedded as PNG at no more than ${MAX_IMAGE_EDGE}×${MAX_IMAGE_EDGE}; AO is supported only when it shares the packed metallic-roughness texture.`,
+  notes:
+    record.textureProfile === "compact"
+      ? `Static glTF 2.0 mesh buffers and transforms are preserved. Embedded base-color JPEG uses a maximum ${MAX_IMAGE_EDGE}px edge. The normal and packed metallic-roughness maps use opaque lossless PNG at a maximum ${COMPACT_DATA_EDGE}px edge. AO shares the packed texture when present.`
+      : `Static glTF 2.0 mesh buffers and transforms are preserved. Opaque base-color, normal, and packed metallic-roughness images were embedded as PNG at no more than ${MAX_IMAGE_EDGE}×${MAX_IMAGE_EDGE}; AO is supported only when it shares the packed metallic-roughness texture.`,
 };
 outputFiles.set(
   "manifest-additions.json",

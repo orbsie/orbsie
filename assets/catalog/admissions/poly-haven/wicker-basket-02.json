@@ -1,0 +1,33 @@
+{
+  "sourceId": "poly-haven-wicker-basket-02",
+  "namespace": "polyhaven.realistic",
+  "title": "Poly Haven Wicker Basket 02",
+  "publisher": "Poly Haven",
+  "authorAttribution": "Kuutti Siitonen (All)",
+  "sourcePageUrl": "https://polyhaven.com/a/wicker_basket_02",
+  "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/wicker_basket_02/wicker_basket_02_1k.gltf",
+  "version": "1K glTF, files 7c68c52ddfcdec879003c2120929487b0c589837",
+  "downloadedAt": "2026-12-01",
+  "archiveSha256": "5f77751992dba3a8c15339e6f185bb314044b08556079155810ed8f01e7c13c3",
+  "modelRoot": "source",
+  "licenseEntry": "LICENSE.txt",
+  "licenseSha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
+  "storage": "gcs",
+  "textureProfile": "compact",
+  "assets": [
+    {
+      "file": "model.gltf",
+      "id": "wicker-basket-02",
+      "label": "Open wicker basket with lid",
+      "summary": "A woven basket with its lid resting alongside it for a market, storage scene, or interior.",
+      "tags": [
+        "wicker basket",
+        "wicker hamper",
+        "woven container",
+        "market prop",
+        "realistic"
+      ],
+      "collision": "none"
+    }
+  ]
+}

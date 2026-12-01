@@ -74,6 +74,7 @@ export async function readCatalogProvenance(
       body: JSON.stringify({
         assetIds,
         includeLicenses: options.includeLicenses === true,
+        ...(options.includeLicenses === true ? { licenseKey: "sha256" } : {}),
       }),
       signal: options.signal
         ? AbortSignal.any([options.signal, timeout])
@@ -89,7 +90,9 @@ export async function readCatalogProvenance(
     result.assets.length !== assetIds.length ||
     !Array.isArray(result.sources) ||
     result.sources.length > assetIds.length ||
-    !isRecord(result.licenseBytes)
+    !isRecord(result.licenseBytes) ||
+    (result.licenseKey !== undefined &&
+      (result.licenseKey !== "sha256" || options.includeLicenses !== true))
   )
     invalidProvenance();
   const expected = new Set<string>(assetIds);
@@ -113,6 +116,10 @@ export async function readCatalogProvenance(
     sourceIds.add(record.sourceId);
   }
   const { licenseBytes } = result;
+  const licensePaths = new Map<string, string>();
+  const decodedByKey = new Map<string, Uint8Array>();
+  let transportedBytes = 0;
+  const licenseKey = result.licenseKey;
   for (const source of result.sources) {
     const license = source?.license;
     if (
@@ -127,24 +134,31 @@ export async function readCatalogProvenance(
     )
       invalidProvenance();
     if (options.includeLicenses) {
-      const encoded = licenseBytes[license.textFile];
-      if (
-        typeof encoded !== "string" ||
-        !encoded ||
-        encoded.length > MAX_CATALOG_LICENSE_TRANSPORT_BYTES
-      )
+      const previousHash = licensePaths.get(license.textFile);
+      if (previousHash !== undefined && previousHash !== license.textSha256)
         invalidProvenance();
-      try {
-        licenses.set(
-          license.textFile,
-          Uint8Array.from(atob(encoded), (char) => char.charCodeAt(0)),
-        );
-      } catch {
-        invalidProvenance();
+      licensePaths.set(license.textFile, license.textSha256);
+      const transportKey =
+        licenseKey === "sha256" ? license.textSha256 : license.textFile;
+      let bytes = decodedByKey.get(transportKey);
+      if (!bytes) {
+        const encoded = licenseBytes[transportKey];
+        if (typeof encoded !== "string" || !encoded) invalidProvenance();
+        transportedBytes += encoded.length;
+        if (transportedBytes > MAX_CATALOG_LICENSE_TRANSPORT_BYTES)
+          invalidProvenance();
+        try {
+          bytes = Uint8Array.from(atob(encoded), (char) => char.charCodeAt(0));
+        } catch {
+          invalidProvenance();
+        }
+        if (!bytes.byteLength) invalidProvenance();
+        decodedByKey.set(transportKey, bytes);
       }
+      licenses.set(license.textFile, bytes);
     }
   }
-  if (sourceIds.size || Object.keys(licenseBytes).length !== licenses.size)
+  if (sourceIds.size || Object.keys(licenseBytes).length !== decodedByKey.size)
     invalidProvenance();
   return {
     provenance: {

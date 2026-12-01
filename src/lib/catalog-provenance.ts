@@ -9,6 +9,7 @@ export type CatalogProvenance = Pick<
 export const USED_CATALOG_PATH = "assets/catalog/used-assets.json";
 export const MAX_CATALOG_RESPONSE_BYTES = 1024 * 1024;
 export const MAX_CATALOG_LICENSE_TRANSPORT_BYTES = 256 * 1024;
+export type CatalogLicenseKey = "sha256";
 
 export function isCatalogLicensePath(value: unknown): value is string {
   return (

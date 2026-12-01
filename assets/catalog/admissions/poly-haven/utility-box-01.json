@@ -1,0 +1,33 @@
+{
+  "sourceId": "poly-haven-utility-box-01",
+  "namespace": "polyhaven.realistic",
+  "title": "Poly Haven Utility Box 01",
+  "publisher": "Poly Haven",
+  "authorAttribution": "James Ray Cock (All)",
+  "sourcePageUrl": "https://polyhaven.com/a/utility_box_01",
+  "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/utility_box_01/utility_box_01_1k.gltf",
+  "version": "1K glTF, files af6d53ad17db23473c84e6ccf3f09270e76d3583",
+  "downloadedAt": "2026-12-01",
+  "archiveSha256": "22983db5882b84adf1444538776c18f7290d45cbc3994f4bd1c13ca818440923",
+  "modelRoot": "source",
+  "licenseEntry": "LICENSE.txt",
+  "licenseSha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
+  "storage": "gcs",
+  "textureProfile": "compact",
+  "assets": [
+    {
+      "file": "model.gltf",
+      "id": "utility-box-01",
+      "label": "Tall electrical utility cabinet",
+      "summary": "A tall freestanding electrical enclosure for utility rooms or exterior service areas.",
+      "tags": [
+        "utility cabinet",
+        "electrical enclosure",
+        "service cabinet",
+        "industrial prop",
+        "realistic"
+      ],
+      "collision": "box"
+    }
+  ]
+}

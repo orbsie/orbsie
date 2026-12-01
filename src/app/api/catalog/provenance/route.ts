@@ -22,8 +22,13 @@ const requestSchema = z
       .min(1)
       .max(MAX_CATALOG_PROVENANCE_ASSETS),
     includeLicenses: z.boolean().optional(),
+    licenseKey: z.literal("sha256").optional(),
   })
-  .strict();
+  .strict()
+  .refine(
+    (value) => value.licenseKey === undefined || value.includeLicenses === true,
+    { message: "A license key requires license data to be requested." },
+  );
 
 export async function POST(request: Request) {
   try {
@@ -38,6 +43,7 @@ export async function POST(request: Request) {
     const response = await catalogProvenanceResponseForIds(
       parsed.data.assetIds,
       parsed.data.includeLicenses === true,
+      parsed.data.licenseKey,
     );
     const body = JSON.stringify(response);
     if (Buffer.byteLength(body) > MAX_CATALOG_RESPONSE_BYTES)

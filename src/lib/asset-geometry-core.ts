@@ -8,6 +8,7 @@ import {
   type PlaybackAsset,
 } from "./asset-playback-catalog";
 import { AssetGeometryError } from "./asset-geometry-error";
+import { catalogJpegDimensions } from "./catalog-jpeg.mjs";
 import {
   prepareFormationParticles,
   type FormationTextureSample,
@@ -351,7 +352,8 @@ const GLTF_WRAPPINGS = new Set([33071, 33648, 10497]);
 
 interface EmbeddedTextureInfo {
   readonly mapIndex: number;
-  readonly png: Uint8Array;
+  readonly imageBytes: Uint8Array;
+  readonly mimeType: "image/png" | "image/jpeg";
   readonly width: number;
   readonly height: number;
   readonly wrapS: THREE.Wrapping;
@@ -390,6 +392,10 @@ function pngDimensions(png: Uint8Array): [number, number] {
     );
   const width = view.getUint32(16, false);
   const height = view.getUint32(20, false);
+  return [width, height];
+}
+
+function requireBoundedTexture(width: number, height: number): void {
   if (
     width < 1 ||
     height < 1 ||
@@ -399,9 +405,8 @@ function pngDimensions(png: Uint8Array): [number, number] {
   )
     throw new AssetGeometryError(
       "too-large",
-      `Embedded PNG dimensions ${width}x${height} exceed the ${MAX_TEXTURE_DIMENSION}px image limit.`,
+      `Embedded image dimensions ${width}x${height} exceed the ${MAX_TEXTURE_DIMENSION}px image limit.`,
     );
-  return [width, height];
 }
 
 function samplerNumber(
@@ -582,6 +587,7 @@ function readEmbeddedTexture(
   binary: Uint8Array,
   maxAssetBytes: number,
   mapIndex: number,
+  allowJpeg: boolean,
 ): EmbeddedTextureInfo {
   const texture = jsonObject(jsonArray(json.textures)[mapIndex]);
   const image =
@@ -600,16 +606,20 @@ function readEmbeddedTexture(
       "unsafe-url",
       "External and data URI catalog images are unsupported.",
     );
-  if (image.mimeType !== "image/png" || !integer(image.bufferView))
+  const { mimeType } = image;
+  if (
+    (mimeType !== "image/png" && !(mimeType === "image/jpeg" && allowJpeg)) ||
+    !integer(image.bufferView)
+  )
     throw new AssetGeometryError(
       "parse-failed",
-      "Only embedded PNG catalog images are supported.",
+      "Catalog texture requires embedded PNG or an approved JPEG base-color image.",
     );
   const imageView = jsonObject(jsonArray(json.bufferViews)[image.bufferView]);
   if (!imageView || (imageView.buffer !== undefined && imageView.buffer !== 0))
     throw new AssetGeometryError(
       "parse-failed",
-      "Embedded PNG bufferView must reference the GLB BIN chunk.",
+      "Embedded image bufferView must reference the GLB BIN chunk.",
     );
   const byteOffset = imageView.byteOffset ?? 0;
   const byteLength = imageView.byteLength;
@@ -621,21 +631,31 @@ function readEmbeddedTexture(
   )
     throw new AssetGeometryError(
       "parse-failed",
-      "Embedded PNG bufferView range is invalid.",
+      "Embedded image bufferView range is invalid.",
     );
   if (byteLength > Math.min(maxAssetBytes, MAX_TEXTURE_COMPRESSED_BYTES))
     throw new AssetGeometryError(
       "too-large",
-      "Embedded PNG exceeds the compressed image byte limit.",
+      "Embedded image exceeds the compressed image byte limit.",
     );
   const end = byteOffset + byteLength;
   if (end > binary.byteLength)
     throw new AssetGeometryError(
       "parse-failed",
-      "Embedded PNG bufferView exceeds the GLB BIN chunk.",
+      "Embedded image bufferView exceeds the GLB BIN chunk.",
     );
-  const png = binary.subarray(byteOffset, end);
-  const [width, height] = pngDimensions(png);
+  const imageBytes = binary.subarray(byteOffset, end);
+  const dimensions =
+    mimeType === "image/png"
+      ? pngDimensions(imageBytes)
+      : catalogJpegDimensions(imageBytes);
+  if (!dimensions)
+    throw new AssetGeometryError(
+      "parse-failed",
+      "Embedded JPEG has no valid baseline frame header.",
+    );
+  const [width, height] = dimensions;
+  requireBoundedTexture(width, height);
   const sampler = integer(texture.sampler)
     ? jsonObject(jsonArray(json.samplers)[texture.sampler])
     : undefined;
@@ -646,7 +666,8 @@ function readEmbeddedTexture(
     );
   return {
     mapIndex,
-    png,
+    imageBytes,
+    mimeType,
     width,
     height,
     wrapS: gltfWrapping(sampler?.wrapS, "wrapS"),
@@ -690,7 +711,7 @@ function validateEmbeddedTextures(
   )
     throw new AssetGeometryError(
       "parse-failed",
-      "Textured catalog assets must use one PNG image per referenced map.",
+      "Textured catalog assets must use one image per referenced map.",
     );
 
   const doubleSided = materials.some(
@@ -731,12 +752,19 @@ function validateEmbeddedTextures(
     set,
     doubleSided,
     textures: indices.map((index) =>
-      readEmbeddedTexture(json, binary, maxAssetBytes, index),
+      readEmbeddedTexture(
+        json,
+        binary,
+        maxAssetBytes,
+        index,
+        index === set.baseColor &&
+          (set.normal !== undefined || set.packed !== undefined),
+      ),
     ),
   };
 }
 
-async function decodePngRgba(
+async function decodeTextureRgba(
   info: EmbeddedTextureInfo,
   linear: boolean,
 ): Promise<Uint8Array> {
@@ -746,14 +774,14 @@ async function decodePngRgba(
   )
     throw new AssetGeometryError(
       "parse-failed",
-      "PNG catalog decoding requires worker image APIs.",
+      "Catalog decoding requires worker image APIs.",
     );
   let bitmap: ImageBitmap | undefined;
   try {
-    const pngBuffer = new ArrayBuffer(info.png.byteLength);
-    new Uint8Array(pngBuffer).set(info.png);
+    const imageBuffer = new ArrayBuffer(info.imageBytes.byteLength);
+    new Uint8Array(imageBuffer).set(info.imageBytes);
     bitmap = await createImageBitmap(
-      new Blob([pngBuffer], { type: "image/png" }),
+      new Blob([imageBuffer], { type: info.mimeType }),
       linear
         ? { colorSpaceConversion: "none", premultiplyAlpha: "none" }
         : undefined,
@@ -761,14 +789,14 @@ async function decodePngRgba(
     if (bitmap.width !== info.width || bitmap.height !== info.height)
       throw new AssetGeometryError(
         "parse-failed",
-        "Embedded PNG dimensions do not match its IHDR header.",
+        "Embedded texture dimensions do not match its header.",
       );
     const canvas = new OffscreenCanvas(info.width, info.height);
     const context = canvas.getContext("2d", { willReadFrequently: true });
     if (!context)
       throw new AssetGeometryError(
         "parse-failed",
-        "Worker could not create a PNG decode canvas.",
+        "Worker could not create a texture decode canvas.",
       );
     context.clearRect(0, 0, info.width, info.height);
     context.drawImage(bitmap, 0, 0);
@@ -779,7 +807,7 @@ async function decodePngRgba(
     if (error instanceof AssetGeometryError) throw error;
     throw new AssetGeometryError(
       "parse-failed",
-      "Embedded PNG decode failed.",
+      "Embedded texture decode failed.",
       { cause: error },
     );
   } finally {
@@ -996,7 +1024,7 @@ export async function decodeAssetGeometry(
       const prepared = new Map<number, AssetTextureTransfer>();
       for (const info of textureInfo.textures) {
         const texture: AssetTextureTransfer = {
-          pixels: await decodePngRgba(info, info.mapIndex !== baseColor),
+          pixels: await decodeTextureRgba(info, info.mapIndex !== baseColor),
           width: info.width,
           height: info.height,
           colorSpace: info.mapIndex === baseColor ? "srgb" : "",

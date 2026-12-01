@@ -40,6 +40,7 @@ describe("POST /api/catalog/provenance", () => {
     expect(response.status).toBe(200);
     expect(body.schemaVersion).toBe("orbsie.asset-catalog/v1");
     expect(body.catalogVersion).toBe(assetManifest.catalogVersion);
+    expect(body.licenseKey).toBeUndefined();
     expect(body.assets.map((asset: { id: string }) => asset.id)).toEqual(
       assetIds,
     );
@@ -67,6 +68,33 @@ describe("POST /api/catalog/provenance", () => {
     expect(
       body.assets.some((asset: { id: string }) => !assetIds.includes(asset.id)),
     ).toBe(false);
+  });
+
+  it("negotiates hash-keyed license bytes for clients that request the mode", async () => {
+    const response = await POST(
+      request({ assetIds, includeLicenses: true, licenseKey: "sha256" }),
+    );
+    const body = await response.json();
+    const expectedSources = assetManifest.sources.filter((source) =>
+      assetIds.some((assetId) =>
+        assetManifest.assets.some(
+          (asset) => asset.id === assetId && asset.sourceId === source.sourceId,
+        ),
+      ),
+    );
+
+    expect(response.status).toBe(200);
+    expect(body.licenseKey).toBe("sha256");
+    expect(Object.keys(body.licenseBytes).sort()).toEqual(
+      [
+        ...new Set(expectedSources.map((source) => source.license.textSha256)),
+      ].sort(),
+    );
+    for (const source of expectedSources) {
+      expect(
+        Buffer.from(body.licenseBytes[source.license.textSha256], "base64"),
+      ).toEqual(await readFile(source.license.textFile));
+    }
   });
 
   it("omits license text unless requested and leaves unrelated records out", async () => {
@@ -99,5 +127,21 @@ describe("POST /api/catalog/provenance", () => {
 
     expect(unknown.status).toBe(400);
     expect(duplicate.status).toBe(400);
+  });
+
+  it("rejects unknown license-key modes and keys without license data", async () => {
+    const unknown = await POST(
+      request({
+        assetIds: [assetIds[0]],
+        includeLicenses: true,
+        licenseKey: "path",
+      }),
+    );
+    const withoutLicenses = await POST(
+      request({ assetIds: [assetIds[0]], licenseKey: "sha256" }),
+    );
+
+    expect(unknown.status).toBe(400);
+    expect(withoutLicenses.status).toBe(400);
   });
 });

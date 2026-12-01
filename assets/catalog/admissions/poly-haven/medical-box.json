@@ -1,0 +1,33 @@
+{
+  "sourceId": "poly-haven-medical-box",
+  "namespace": "polyhaven.realistic",
+  "title": "Poly Haven Medical Box",
+  "publisher": "Poly Haven",
+  "authorAttribution": "Ulan Cabanilla (All)",
+  "sourcePageUrl": "https://polyhaven.com/a/medical_box",
+  "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/medical_box/medical_box_1k.gltf",
+  "version": "1K glTF, files e88c35fdfce2d2c4e77c406f49bcf39563c2dadc",
+  "downloadedAt": "2026-12-01",
+  "archiveSha256": "5845bb14ff33659e2c4f51642ce256de6f5204e8321d958a3383beb2624c1861",
+  "modelRoot": "source",
+  "licenseEntry": "LICENSE.txt",
+  "licenseSha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
+  "storage": "gcs",
+  "textureProfile": "compact",
+  "assets": [
+    {
+      "file": "model.gltf",
+      "id": "medical-box",
+      "label": "Medical supply box",
+      "summary": "A medical supply box for a clinic, supply room, or gameplay pickup.",
+      "tags": [
+        "medical box",
+        "first aid storage",
+        "clinic prop",
+        "supply case",
+        "realistic"
+      ],
+      "collision": "none"
+    }
+  ]
+}

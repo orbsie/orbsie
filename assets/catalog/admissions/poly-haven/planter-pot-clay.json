@@ -1,0 +1,33 @@
+{
+  "sourceId": "poly-haven-planter-pot-clay",
+  "namespace": "polyhaven.realistic",
+  "title": "Poly Haven Planter Pot Clay",
+  "publisher": "Poly Haven",
+  "authorAttribution": "Amal Kumar (All)",
+  "sourcePageUrl": "https://polyhaven.com/a/planter_pot_clay",
+  "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/planter_pot_clay/planter_pot_clay_1k.gltf",
+  "version": "1K glTF, files 9add1027ddc7f4f0bcc83024d2bdf7715dea8b5d",
+  "downloadedAt": "2026-12-01",
+  "archiveSha256": "dcce0f7da1d0495a6a682c18d23c7d2cd2e6d4d188a022875efe639d2f377a59",
+  "modelRoot": "source",
+  "licenseEntry": "LICENSE.txt",
+  "licenseSha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
+  "storage": "gcs",
+  "textureProfile": "compact",
+  "assets": [
+    {
+      "file": "model.gltf",
+      "id": "planter-pot-clay",
+      "label": "Clay planter pot",
+      "summary": "A standalone clay planter for a garden, greenhouse, or patio.",
+      "tags": [
+        "planter pot",
+        "terracotta pot",
+        "garden container",
+        "patio prop",
+        "realistic"
+      ],
+      "collision": "none"
+    }
+  ]
+}

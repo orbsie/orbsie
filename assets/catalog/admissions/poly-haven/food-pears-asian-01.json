@@ -1,0 +1,33 @@
+{
+  "sourceId": "poly-haven-food-pears-asian-01",
+  "namespace": "polyhaven.realistic",
+  "title": "Poly Haven Pears Asian 01",
+  "publisher": "Poly Haven",
+  "authorAttribution": "Amal Kumar (All)",
+  "sourcePageUrl": "https://polyhaven.com/a/food_pears_asian_01",
+  "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/food_pears_asian_01/food_pears_asian_01_1k.gltf",
+  "version": "1K glTF, files 7b8953bf76ea6fdac29f364d3f3f553240856491",
+  "downloadedAt": "2026-12-01",
+  "archiveSha256": "e09ee9d2f1dbe66f9f6ef358d982113912b994dd13468fb8b2c089b1de06db5e",
+  "modelRoot": "source",
+  "licenseEntry": "LICENSE.txt",
+  "licenseSha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
+  "storage": "gcs",
+  "textureProfile": "compact",
+  "assets": [
+    {
+      "file": "model.gltf",
+      "id": "food-pears-asian-01",
+      "label": "Cluster of Asian pears",
+      "summary": "A cluster of Asian pears for a produce stall, fruit display, or kitchen scene.",
+      "tags": [
+        "asian pears",
+        "pear",
+        "fruit cluster",
+        "market produce",
+        "realistic"
+      ],
+      "collision": "none"
+    }
+  ]
+}

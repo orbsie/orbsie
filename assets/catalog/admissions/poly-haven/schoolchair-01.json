@@ -1,0 +1,33 @@
+{
+  "sourceId": "poly-haven-schoolchair-01",
+  "namespace": "polyhaven.realistic",
+  "title": "Poly Haven School Chair 01",
+  "publisher": "Poly Haven",
+  "authorAttribution": "Ethan Place (All)",
+  "sourcePageUrl": "https://polyhaven.com/a/SchoolChair_01",
+  "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/SchoolChair_01/SchoolChair_01_1k.gltf",
+  "version": "1K glTF, files f78668ddf3cabcf60afe57e8df1e1982a482617c",
+  "downloadedAt": "2026-12-01",
+  "archiveSha256": "e90b7bb9b43bb960f9da88017f040975f4ffa614fc77980cb670f233bd030dab",
+  "modelRoot": "source",
+  "licenseEntry": "LICENSE.txt",
+  "licenseSha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
+  "storage": "gcs",
+  "textureProfile": "compact",
+  "assets": [
+    {
+      "file": "model.gltf",
+      "id": "schoolchair-01",
+      "label": "School chair",
+      "summary": "A classroom chair for school and institutional interiors.",
+      "tags": [
+        "school chair",
+        "classroom furniture",
+        "seating",
+        "student chair",
+        "realistic"
+      ],
+      "collision": "visual-only"
+    }
+  ]
+}

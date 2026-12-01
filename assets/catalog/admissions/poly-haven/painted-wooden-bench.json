@@ -1,0 +1,33 @@
+{
+  "sourceId": "poly-haven-painted-wooden-bench",
+  "namespace": "polyhaven.realistic",
+  "title": "Poly Haven Painted Wooden Bench",
+  "publisher": "Poly Haven",
+  "authorAttribution": "Kirill Sannikov (All)",
+  "sourcePageUrl": "https://polyhaven.com/a/painted_wooden_bench",
+  "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/painted_wooden_bench/painted_wooden_bench_1k.gltf",
+  "version": "1K glTF, files 6784218e3b57df8750c5aa76ece84edfdd53b797",
+  "downloadedAt": "2026-12-01",
+  "archiveSha256": "99e13ccfcf1a549d11decb11d53aff484ad6cd31c7c8d14e03f6cde7866ebfaf",
+  "modelRoot": "source",
+  "licenseEntry": "LICENSE.txt",
+  "licenseSha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
+  "storage": "gcs",
+  "textureProfile": "compact",
+  "assets": [
+    {
+      "file": "model.gltf",
+      "id": "painted-wooden-bench",
+      "label": "Painted wooden bench",
+      "summary": "A painted timber bench with a high back and lower shelf for an entryway or porch.",
+      "tags": [
+        "painted bench",
+        "wooden bench",
+        "entryway seating",
+        "porch furniture",
+        "realistic"
+      ],
+      "collision": "visual-only"
+    }
+  ]
+}

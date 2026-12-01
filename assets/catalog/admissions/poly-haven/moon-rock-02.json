@@ -1,0 +1,33 @@
+{
+  "sourceId": "poly-haven-moon-rock-02",
+  "namespace": "polyhaven.realistic",
+  "title": "Poly Haven Moon Rock 02",
+  "publisher": "Poly Haven",
+  "authorAttribution": "Greg Zaal (Photography), Jenelle van Heerden (Processing), Rico Cilliers (Photography)",
+  "sourcePageUrl": "https://polyhaven.com/a/moon_rock_02",
+  "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/moon_rock_02/moon_rock_02_1k.gltf",
+  "version": "1K glTF, files 91ebdf0b508b44a6cf08a5de1e23e2172d343179",
+  "downloadedAt": "2026-12-01",
+  "archiveSha256": "a9d5eb59f392774ebc75e410ac5038ce1022fee4ccea91ec56b9a88ed1887bcd",
+  "modelRoot": "source",
+  "licenseEntry": "LICENSE.txt",
+  "licenseSha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
+  "storage": "gcs",
+  "textureProfile": "compact",
+  "assets": [
+    {
+      "file": "model.gltf",
+      "id": "moon-rock-02",
+      "label": "Irregular moon rock",
+      "summary": "A standalone rough rock for terrain detail or a lunar surface.",
+      "tags": [
+        "moon rock",
+        "rough rock",
+        "boulder",
+        "terrain prop",
+        "realistic"
+      ],
+      "collision": "visual-only"
+    }
+  ]
+}

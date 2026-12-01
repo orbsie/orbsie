@@ -1,0 +1,33 @@
+{
+  "sourceId": "poly-haven-metal-jug",
+  "namespace": "polyhaven.realistic",
+  "title": "Poly Haven Metal Jug",
+  "publisher": "Poly Haven",
+  "authorAttribution": "Anzor Lezhava (All)",
+  "sourcePageUrl": "https://polyhaven.com/a/metal_jug",
+  "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/metal_jug/metal_jug_1k.gltf",
+  "version": "1K glTF, files 19b56fb1a714da6cb21144ef125ed71a5721318d",
+  "downloadedAt": "2026-12-01",
+  "archiveSha256": "6a1b5bf8bb3af591e2d8d106e6e2d25c9021732aa6695520004f39b6d451b23b",
+  "modelRoot": "source",
+  "licenseEntry": "LICENSE.txt",
+  "licenseSha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
+  "storage": "gcs",
+  "textureProfile": "compact",
+  "assets": [
+    {
+      "file": "model.gltf",
+      "id": "metal-jug",
+      "label": "Metal jug",
+      "summary": "A metal jug for workshops, kitchens, and other utility scenes.",
+      "tags": [
+        "metal jug",
+        "pitcher",
+        "metal vessel",
+        "utility prop",
+        "realistic"
+      ],
+      "collision": "none"
+    }
+  ]
+}

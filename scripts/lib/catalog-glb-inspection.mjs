@@ -1,4 +1,5 @@
 import { transformedCatalogSourceBounds } from "./catalog-source-bounds.mjs";
+import { catalogJpegDimensions } from "../../src/lib/catalog-jpeg.mjs";
 
 const MAX_GLB_BYTES = 2 * 1024 * 1024;
 const MAX_TRIANGLE_VERTICES = 65_000;
@@ -412,12 +413,28 @@ function validateMaterials(json, binary, bufferViews) {
   }
   if (referencedImages.size !== images.length)
     reject("all embedded images must be referenced by catalog textures.");
+  const colorSources = new Set(
+    materialTextureSets.map(({ baseColor }) => textures[baseColor]?.source),
+  );
+  const dataSources = new Set(
+    materialTextureSets.flatMap(({ normal, metallicRoughness }) => [
+      textures[normal]?.source,
+      textures[metallicRoughness]?.source,
+    ]),
+  );
   for (let index = 0; index < images.length; index++) {
     const image = object(images[index], `images[${index}]`);
     if (Object.hasOwn(image, "uri"))
       reject("external and data URI images are unsupported.");
-    if (image.mimeType !== "image/png")
-      reject("only embedded PNG images are supported.");
+    const jpeg =
+      image.mimeType === "image/jpeg" &&
+      hasPbrMaps &&
+      colorSources.has(index) &&
+      !dataSources.has(index);
+    if (image.mimeType !== "image/png" && !jpeg)
+      reject(
+        "catalog textures require embedded PNGs or a JPEG PBR base-color image.",
+      );
     const imageView = object(
       itemAt(bufferViews, image.bufferView, "image.bufferView"),
       "image bufferView",
@@ -427,6 +444,14 @@ function validateMaterials(json, binary, bufferViews) {
       imageOffset,
       imageOffset + imageView.byteLength,
     );
+    if (jpeg) {
+      const dimensions = catalogJpegDimensions(imageBytes);
+      if (!dimensions?.every((axis) => axis > 0 && axis <= 1024))
+        reject(
+          "embedded JPEG must have valid baseline dimensions within 1024px.",
+        );
+      continue;
+    }
     if (
       imageBytes.byteLength < 33 ||
       imageBytes.byteLength > MAX_GLB_BYTES ||

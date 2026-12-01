@@ -1,0 +1,33 @@
+{
+  "sourceId": "poly-haven-planter-box-01",
+  "namespace": "polyhaven.realistic",
+  "title": "Poly Haven Planter Box 01",
+  "publisher": "Poly Haven",
+  "authorAttribution": "James Ray Cock (All)",
+  "sourcePageUrl": "https://polyhaven.com/a/planter_box_01",
+  "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/planter_box_01/planter_box_01_1k.gltf",
+  "version": "1K glTF, files e3e14427dcd99e4141916fa2a581509036657015",
+  "downloadedAt": "2026-12-01",
+  "archiveSha256": "a2d962688f9d5042e8597c20317017f26f92ee52e6e7a8351172b2af88119334",
+  "modelRoot": "source",
+  "licenseEntry": "LICENSE.txt",
+  "licenseSha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
+  "storage": "gcs",
+  "textureProfile": "compact",
+  "assets": [
+    {
+      "file": "model.gltf",
+      "id": "planter-box-01",
+      "label": "Garden planter box",
+      "summary": "A rectangular planter box for planting beds and patios.",
+      "tags": [
+        "planter box",
+        "patio planter",
+        "garden container",
+        "landscape prop",
+        "realistic"
+      ],
+      "collision": "visual-only"
+    }
+  ]
+}
