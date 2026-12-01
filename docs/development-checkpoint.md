@@ -1,5 +1,39 @@
 # Development checkpoint
 
+## DeepSeek recipe recovery and automatic refinement
+
+Production serves `ad76b51` on `dpl_7xsRMS2wFEqmaz8jWe16XUx1NjnP`.
+A post-release request failed at operation 10. Both nodes in its
+browser-manifold plate recipe were unreachable from the declared output.
+The allowlisted raw capture retained the cylinder and transform and omitted
+the declared output string. A matching two-node replay reproduced the
+rejection. The relay now recovers a dangling output only when one terminal
+node leads to a fully valid graph. It preserves an existing valid output
+and still rejects ambiguous roots, broken references, and invalid budgets.
+Future private diagnostics include the rejected output and input references.
+The 159 focused tests and production smoke check passed.
+
+The prior production trace stopped after 20 valid scene commands with no
+commit. The sponsored DeepSeek path now offers one continuation from the
+validated draft if shared inference capacity is available. The extra call
+uses at most 1,024 output tokens and consumes no second visitor prompt.
+The existing terminal and rollback checks still apply. Both the NDJSON and
+structured-response regressions passed.
+
+Refinement starts automatically when available, including for follow-up
+prompts. **Use this version** remains available during review. The visitor
+and daily network caps are 100. The editor displays the remaining allowance
+as a percentage. The shared daily inference ceiling remains separate.
+The preceding release passed 191 tests and targeted Chromium review cases.
+
+The [goal benchmark workflow](goal-benchmark-workflow.md) now runs the
+maze, multipart object, and multi-step edit against one built editor.
+The baseline cases passed in 22.5 s, 51.5 s, and 10.1 s respectively with
+zero provider calls. The first captured missing-commit regression ran at
+17:13:49 UTC and that release passed the production endpoint check by
+17:22:08 UTC on December 1. There are insufficient comparable release
+cycles to report a measured speedup.
+
 ## Editable object refinement in production
 
 Production serves `ec39c68` on `dpl_r5o8mAZBmDYjdgEfmJJWWUwHjj4S`.
