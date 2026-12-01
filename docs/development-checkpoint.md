@@ -1,5 +1,35 @@
 # Development checkpoint
 
+## Editable object refinement in production
+
+Production serves `ec39c68` on `dpl_r5o8mAZBmDYjdgEfmJJWWUwHjj4S`.
+**Refine after building** is available as an unchecked option. The plan
+and review flags are also set for later production releases. A chosen
+run can bake two independent parts concurrently and applies their scene
+updates in order. Review sees model-local dimensions, connected parts,
+named material regions, and three silhouette masks bound to the rendered
+revision and baked mesh hash. Vision-capable connections can also use
+the existing four-view capture.
+
+Generated-object repairs stay provisional until the reviewer accepts the
+rendered candidate. A rejection or interrupted run retains the saved
+model. **Use this version** ends review at the saved checkpoint. A new
+prompt can patch a named node using the latest saved recipe revision.
+Accepted cloud corrections use the same optimistic snapshot guard as
+ordinary cloud saves.
+
+The build, 175 focused tests, and standalone source rebuild passed.
+Chromium cases covered accepted and rejected geometry, resume after
+reload, and a scoped second prompt. The production worker and runtime
+matched the release bytes, and the phone-sized landing showed the
+unchecked option with no model requests. The allowance remains 25.
+
+In a bounded live Gateway test, DeepSeek widened a baked enclosure from
+4 m to 5 m and preserved a separate stand. Its final reply failed the
+review response contract. A separate one-call final check accepted the
+corrected dimensions. Full live quality benchmarks across organic,
+hard-surface, and multipart designs remain open.
+
 ## DeepSeek recipe recovery and 1,000 original materials
 
 Production serves `ab71190` on `dpl_GfywHZLRrgziPFbS5ymVr8nyhjv7`.

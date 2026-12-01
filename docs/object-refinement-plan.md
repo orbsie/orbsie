@@ -5,13 +5,12 @@ recognizable and more precise as Orbsie works. Show the first usable form
 quickly. Keep that form available while later passes improve it, and explain
 which improvements the user can see.
 
-Orbsie already streams validated construction commands, verifies which scene
-revision the renderer actually drew, inspects some dimensions and assembly
-relationships, and generates four-angle review images. It also has a bounded
-review ledger and stable IDs in editable recipes. Automatic review is
-disabled in production. The main work is to connect those pieces into an
-object-specific loop with measurable finish criteria and a reliable visual
-handoff between passes.
+The production **Refine after building** option connects construction,
+inspection, and a bounded repair loop. A generated-object correction stays in
+preview until review accepts the rendered revision. Orbsie can build two
+independent parts concurrently, reports measurements from exact baked meshes,
+and keeps stable recipe node IDs available to follow-up prompts. Vision-capable
+connections can receive four-angle review images.
 
 ## One coordinator and five roles
 
