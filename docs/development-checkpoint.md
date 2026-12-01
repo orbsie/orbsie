@@ -1,5 +1,26 @@
 # Development checkpoint
 
+## Review capture on slow devices
+
+Production serves `ceb8cc8` on `dpl_9xYrJpd4YQEHYugFGQaqXpTPrcAb`.
+The production run immediately before the reported review failure saved
+revision 33 with all three standard review slots still available. Its initial
+DeepSeek reply placed the grid spawn before the controller, and the continuation
+corrected that ordering and committed. No review request reached the server.
+
+A browser replay of the 33 accepted commands and 73 resulting entities
+reproduced the reported message with 400 ms frame gaps. The assets were ready,
+but per-frame caps stretched the descent beyond the ten-second review capture
+deadline. The descent and composer now use elapsed time. Spin and gameplay
+physics retain their frame caps. WebGL and Canvas2D require a painted workspace
+frame of the reviewed revision. Downloaded diagnostics now identify capture
+failures with bounded reason codes.
+
+At the same throttling level the rebuilt editor sent a review request for
+revision 33 with gameplay evidence on both renderers. The replay intercepted
+that request without live inference. The 89 focused tests, build, standalone
+source rebuild, and production smoke passed.
+
 ## Replay completed Extended review passes
 
 Production serves `08b20a2` on `dpl_Hs22wEMKRnLvJX8McbS7AnDkNH7V`.
