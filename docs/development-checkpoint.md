@@ -1,5 +1,32 @@
 # Development checkpoint
 
+## Core-first builds and background gameplay verification
+
+Production serves `61fdb86` on `dpl_BBZXQxixCez1ELuxaR4WcHmEW8Yv`.
+Capped DeepSeek V4.1 Flash 1017 builds request the smallest functional scene
+first. Extended AI Gateway runs can spend one existing slot on a same-draft
+repair for eligible output cutoffs, malformed commands, rejected scene
+changes, or deterministic geometry failures. The binding and draft are
+preserved. The run keeps its ten-call and fifteen-minute limits, including
+the last verdict-only call. Per-round usage is recorded when supplied.
+
+The four single-call DeepSeek retests had no observed output cutoff. The
+rooftop scene saved, but its gameplay trace failed. The garden stream had
+malformed JSON and the first press stream failed on a surface command. A
+separate press request and the wave both returned structural commits, but
+the mesh worker rejected their overlapping solids in `compose`. A synthetic
+repair with the real geometry worker and a verified Boolean union passed.
+That automatic repair path was not exercised with live inference.
+
+Typed gameplay checks run in a browser worker on the exact project and its
+referenced asset and surface records. Chromium loaded the worker, saved and
+reopened rooftop revision 18, and reported that jumping remained unverified.
+Focused unit tests, 26 disposable PostgreSQL tests, the build, standalone
+source rebuild, and production smoke passed. Continuing later passes after
+the tab closes still needs durable scheduling. The next rendering tools are
+editable spline and loft profiles plus intent-aware fit checks on baked
+assemblies.
+
 ## Worker verification for generated review corrections
 
 Production serves `6d949d8` on `dpl_9BtvSE3Q6y9EC96ALdZ1WEuimNqD`.
