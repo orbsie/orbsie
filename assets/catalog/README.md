@@ -4,13 +4,13 @@ This catalog contains a small, reviewed set of self-contained GLB models for nat
 
 The machine-readable contract is [`manifest.json`](manifest.json). Every entry has a stable catalog ID, a local public path, source archive entry, archive hash, per-file SHA-256, structural GLB review, material/texture counts, bounds, and scale/normalization notes. The original archives (10.5 MB for Nature Kit and 54.8 MB for the mushroom kit) are deliberately not checked in: `manifest.json` records their source URLs and SHA-256 hashes. For the mushroom derivative it also records the original FBX and TGA entry hashes, so its provenance does not depend on a third-party download.
 
-The catalog contains 123 GLBs. There are 96 checked-in models totaling 3.81 MB and 27 stored in Google Cloud Storage totaling 1.45 MB. The ten Kenney models rendered in the [Nature Kit contact sheet](preview/kenney-nature-kit-contact-sheet.png). The Asset Quest Fly Agaric Basic was reviewed in front and rear play-camera previews and admitted as a self-contained GLB with its source texture embedded as a 512×512 PNG. Its transformed bounds are centered on X/Z, grounded at Y=0, and normalized to one meter high. The manifest records each asset's source units and collider recommendation.
+The bundled baseline contains 123 records. There are 96 checked-in models totaling 3.81 MB and 27 stored in Google Cloud Storage totaling 1.45 MB. The ten Kenney models rendered in the [Nature Kit contact sheet](preview/kenney-nature-kit-contact-sheet.png). The Asset Quest Fly Agaric Basic was reviewed in front and rear play-camera previews and admitted as a self-contained GLB with its source texture embedded as a 512×512 PNG. Its transformed bounds are centered on X/Z, grounded at Y=0, and normalized to one meter high. The manifest records each asset's source units and collider recommendation.
 
 The [KayKit Space Base Bits](https://github.com/KayKit-Game-Assets/KayKit-Space-Base-Bits-1.0) and [City Builder Bits](https://github.com/KayKit-Game-Assets/KayKit-City-Builder-Bits-1.0) additions are 23 models each. They use the exact mesh buffers and transforms from the source, with their shared color atlases resized to 256×256 and embedded for offline playback. The reviewed records in [`admissions/`](admissions/) pin the publisher revision, bundle and license hashes, and specific model filenames. The manifest preserves hashes for the original JSON, mesh buffer, and atlas per model.
 
 The [KayKit Dungeon Remastered pack](https://github.com/KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0/tree/b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07) adds 39 modular pieces and interior props. Its record pins the original embedded GLBs and license from the creator archive. Each derivative retains the source geometry and scene transforms and resizes the embedded PNG to at most 256×256. Passage and stair models carry visual-only collision recommendations, so a level can place game colliders around the usable openings and steps.
 
-The [KayKit Medieval Hexagon Pack](https://github.com/KayKit-Game-Assets/KayKit-Medieval-Hexagon-Pack-1.0/tree/84fa4e91af6a88989be7c99e0891cede11f2ca38) adds 27 terrain tiles, buildings, and props. The approved derivatives and exact runtime license bytes are stored in Orbsie's private buckets under content hashes. The catalog keeps the source archive hashes and a copy of the license for review. Exports package the same bytes for offline use.
+The [KayKit Medieval Hexagon Pack](https://github.com/KayKit-Game-Assets/KayKit-Medieval-Hexagon-Pack-1.0/tree/84fa4e91af6a88989be7c99e0891cede11f2ca38) contributes 27 terrain tiles, buildings, and props to the baseline and 16 models through independent infrastructure and landmark releases. The approved derivatives and exact runtime license bytes are stored in Orbsie's private buckets under content hashes. The catalog keeps the source archive hashes and a copy of the license for review. Exports package the same bytes for offline use.
 
 To stage another reviewed CC0 pack, save its publisher archive locally and fill out a record. Use [`admissions/kaykit-space-base.json`](admissions/kaykit-space-base.json) for glTF files with sibling BINs and a shared PNG atlas. Use [`admissions/kaykit-dungeon.json`](admissions/kaykit-dungeon.json) for GLBs that embed a single PNG atlas. Run the staging tool from the repository root with an unused output directory.
 
@@ -18,7 +18,7 @@ To stage another reviewed CC0 pack, save its publisher archive locally and fill 
 node scripts/stage-catalog-pack.mjs assets/catalog/admissions/kaykit-space-base.json /path/to/kaykit-space-base-6dfbcac9.zip /tmp/orbsie-model-review
 ```
 
-The output contains the canonical manifest additions, GLBs, and license bytes for review. Compare staged IDs, paths, and hashes with the existing manifest before adjoining a pack. Build the player and run `verify-catalog-admission-browser.mjs` against that build to obtain contact sheets and verify that the actual browser worker decodes each staged asset. The build generates the editor's compact manifest from the reviewed registry. Standalone worlds get the relevant model records from their own `used-assets.json` file. Source and license records travel with the referenced models in exports.
+The output contains the canonical manifest additions, GLBs, and license bytes for review. Compare staged IDs, paths, and hashes with the bundled baseline and approved release history. Build the player and run `verify-catalog-admission-browser.mjs` against that build to obtain contact sheets and verify that the actual browser worker decodes each staged asset. Standalone worlds get the relevant model records from their own `used-assets.json` file. Source and license records travel with the referenced models in exports.
 
 A reviewed record with `storage: "gcs"` writes objects under `objects/catalog/v1/` in the staging directory. After visual and technical review, use the upload command to seed the existing bucket and read back every file against its checksum. The command conditions every upload on the object name being absent. It verifies existing copies on retry. Publish catalog metadata after all objects pass readback.
 
@@ -28,12 +28,20 @@ node scripts/publish-catalog-objects.mjs /tmp/orbsie-model-review gs://orbsie-as
 ORBSIE_CATALOG_OBJECTS_DIR=/tmp/orbsie-model-review/objects node scripts/verify-catalog-assets.mjs
 ```
 
+Promote reviewed metadata after confirming the files in the target bucket. Use `status` to record the prior release checksum. Snapshots are write-once and the active pointer uses a generation precondition to prevent concurrent updates from silently overwriting each other. To roll back search, pass the checksum of a previous release. Saved worlds continue to resolve approved models omitted from the selected search set. Use the development bucket before repeating the verified operation in production.
+
+```sh
+node scripts/catalog-release.mjs status gs://orbsie-assets-dev
+node scripts/catalog-release.mjs promote gs://orbsie-assets-dev 2026-12-01.example /tmp/orbsie-model-review
+node scripts/catalog-release.mjs rollback gs://orbsie-assets-dev 2026-12-01.rollback "$previous_sha256"
+```
+
 Catalog policy for integration:
 
 - Catalog assets and generated/procedural geometry are both valid choices. Use an asset only when its tags and bounds fit the request; otherwise generate a new form.
 - An explicit request for a new/original model sets `assetPolicy` to `new-only` for that object and follow-up edits. A catalog ID must not be selected or silently substituted in that scope.
 - Mixed scenes are expected. Keep asset-backed entities and generated entities under the same stable entity/revision system.
-- Runtime and export code must resolve only IDs from this local manifest and local paths. Reject unknown IDs and arbitrary remote URLs.
+- Runtime and export code resolve approved IDs from the baseline or the verified release registry. They reject unknown IDs and arbitrary remote URLs.
 - Public exports should copy the referenced GLB and this license/provenance record into the export bundle.
 
 Run `node scripts/verify-catalog-assets.mjs` after moving or updating a model. It checks safe local paths, exact file hashes, the preserved license hash, GLB headers, and the catalog byte budget.

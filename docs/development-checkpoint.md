@@ -1,5 +1,38 @@
 # Development checkpoint
 
+## Independent catalog releases
+
+Production serves `0211d21` on Vercel deployment
+`dpl_75jdCydtHX3mSafPvVkmq8znejPf`. The app bundles the 123-model
+baseline. A separately promoted storage release contributes 16 CC0
+infrastructure and landmark models from KayKit Medieval Hexagon,
+bringing the searchable total to 139. These 16 models total 952,496
+bytes. Both existing GCS buckets passed readback of every model and
+the original license. The upload command now writes from verified
+temporary files after stdin uploads timed out in both buckets.
+
+The protected deployment resolved the first 10-model release before
+promotion. The public app discovered the second batch of six without
+another deployment. The rollback retained 16 approved records and
+limited search to 10. Public search omitted the hilltop castle, while
+playback and provenance returned its exact bytes and license. Chromium
+rendered all 16 additions from production. During rollback, a mixed
+scene with the castle exported and played offline. A fresh editor
+imported that ZIP and reopened its new session with the model available.
+
+The final selection is `2026-12-01.restored` at snapshot
+`90ee6b13be16b97e4c29d0c9a0925c5fa5ab8d47679bc48cbb9552308df4bad3`.
+The preceding searchable batches use `f9a49f576565` and `c5ffbcf8271a`.
+The rollback rehearsal uses `f438419beb1d`. The production build passed,
+along with 517 targeted app tests, two release CLI tests, and one
+optional skip. The fixtures made zero inference calls. The public free
+prompt cap is 25.
+
+The full acquisition plan remains in `docs/catalog-integration.md`.
+Further work includes inventory and admission across more publishers
+and styles, additional rendering profiles, labeled retrieval grading,
+and the controlled live comparison.
+
 ## Cloud-backed catalog admission
 
 Production serves `7e24bbf` on Vercel deployment
@@ -29,9 +62,7 @@ exact usage aliases. The updated lexical matcher restored those matches
 and retrieved the new windmill and river tile in a provider fixture.
 These verifications made zero inference calls.
 
-The approved metadata still ships with each app release. A separately
-promoted index and rollback path, larger licensed batches, richer model
-profiles, and a controlled live comparison remain future work.
+At that release, all approved metadata shipped with the app.
 
 ## Bounded catalog downloads for large scenes
 
