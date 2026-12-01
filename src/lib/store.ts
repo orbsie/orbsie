@@ -2365,21 +2365,16 @@ export const useOrb = create<State>((setState, getState) => ({
         activeExperience = undefined;
     };
     const settleWithoutRenderer = () => {
-      if (!initial || parcelTransitionController.hasRenderer) return;
-      // A test or unsupported-renderer fallback has no render loop that can
-      // report the visual handoff. Let the current async turn finish first,
-      // then expose the workspace without inventing a visual completion time.
-      void Promise.resolve().then(() => {
-        queueMicrotask(() => {
-          if (
-            !signal.aborted &&
-            !parcelTransitionController.hasRenderer &&
-            getState().project.id === project.id &&
-            getState().phase === "descending"
-          )
-            setState({ phase: "editing" });
-        });
-      });
+      // Without a renderer there is no transition callback. Settle before the
+      // completed run aborts its controller during cleanup.
+      if (
+        initial &&
+        !signal.aborted &&
+        !parcelTransitionController.hasRenderer &&
+        getState().project.id === project.id &&
+        getState().phase === "descending"
+      )
+        setState({ phase: "editing" });
     };
     const runId = crypto.randomUUID();
     const diagnosticProvider =

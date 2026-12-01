@@ -300,7 +300,7 @@ async function editLanternOpening(
     )
     .toBe(recipe.revision + 1);
   await expect(page.locator(".authoring-activity-latest p")).toHaveText(
-    "Scene verified. Changes are applied.",
+    "Scene structure verified. Changes are applied.",
     { timeout: 15_000 },
   );
   assert.equal(requests.at(-1).kind, "follow-up-review");
@@ -844,7 +844,7 @@ async function runRenderer(
         followUpEdit = await editLanternOpening(page, kept, requests, 0);
         assert.deepEqual(
           requests.map(({ kind }) => kind),
-          ["initial", "review", "follow-up"],
+          ["initial", "review", "follow-up", "follow-up-review"],
         );
       } else {
         const staged = requests.at(-1);
@@ -908,7 +908,7 @@ async function runRenderer(
       await expect(continuation).toBeVisible();
       await expect(resume).toBeVisible();
       await expect(page.locator(".review-continuation-cost")).toHaveText(
-        "Uses one free prompt.",
+        "Uses your free allowance.",
       );
       await page.screenshot({
         path: `${output}/${evidenceName}-desktop.png`,
@@ -1730,7 +1730,7 @@ async function runSignedInJournalScenario(
       const resume = page.getByTestId("interrupted-review-resume");
       await expect(resume).toBeVisible();
       await expect(page.locator(".review-continuation-cost")).toHaveText(
-        "Uses one free prompt.",
+        "Uses your free allowance.",
       );
       if (exactCloudResume) {
         assert(!staleCloudDuringResume);

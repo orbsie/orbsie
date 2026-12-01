@@ -409,7 +409,7 @@ export function createGenerationObservation(
       if (terminalEmitted) return;
       terminalEmitted = true;
       const safeSceneFailure =
-        reason === "parser-failure"
+        reason === "parser-failure" || reason === "clean-eof-without-commit"
           ? safeSceneFailureDetails(sceneFailure)
           : undefined;
       emit({

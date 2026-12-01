@@ -545,6 +545,7 @@ it("reports normal provider EOF without a commit and withholds any success marke
     event: "terminal",
     terminalReason: "clean-eof-without-commit",
     failureCode: "parser",
+    sceneFailure: { protocolSubreason: "missing-commit" },
     requestId: "11111111-1111-4111-8111-111111111111",
     clientRunId: "22222222-2222-4222-8222-222222222222",
   });
