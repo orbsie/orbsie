@@ -1,3 +1,9 @@
+import {
+  safeSceneFailureDetails,
+  sceneFailureDetailsForRecord,
+  type SceneFailureDetails,
+} from "./generation-diagnostics";
+
 export const GENERATION_OBSERVABILITY_VERSION = 1 as const;
 export const GENERATION_DIAGNOSTIC_MAX_RUNS = 20;
 export const GENERATION_DIAGNOSTIC_MAX_BYTES = 64 * 1024;
@@ -146,6 +152,7 @@ export type GenerationObservationEvent = {
   abortSource?: GenerationObservationAbortSource;
   credentialFinalization?: GenerationObservationCredentialOutcome;
   failureCode?: GenerationObservationFailureCode;
+  sceneFailure?: SceneFailureDetails;
   httpStatus?: number;
   durationMs: number;
   inputBytes: number;
@@ -258,6 +265,7 @@ export type GenerationObservation = {
     failureCode?: GenerationObservationFailureCode;
     httpStatus?: number;
     finishReason?: GenerationObservationEvent["finishReason"];
+    sceneFailure?: SceneFailureDetails;
   }): void;
   child(layer: GenerationObservationLayer): GenerationObservation;
 };
@@ -361,9 +369,14 @@ export function createGenerationObservation(
       failureCode,
       httpStatus,
       finishReason,
+      sceneFailure,
     }) {
       if (terminalEmitted) return;
       terminalEmitted = true;
+      const safeSceneFailure =
+        reason === "parser-failure"
+          ? safeSceneFailureDetails(sceneFailure)
+          : undefined;
       emit({
         ...base(),
         event: "terminal",
@@ -396,6 +409,7 @@ export function createGenerationObservation(
         ...(safeFinishReason(finishReason)
           ? { finishReason: safeFinishReason(finishReason) }
           : {}),
+        ...(safeSceneFailure ? { sceneFailure: safeSceneFailure } : {}),
       });
     },
     child: makeChild,
@@ -416,6 +430,7 @@ export function observeGenerationStream(
   let streamError = false;
   let malformedRecord = false;
   let streamFailure: GenerationStreamFailureReason | undefined;
+  let sceneFailure: SceneFailureDetails | undefined;
   let sawCommit = false;
   let observationLimit = false;
   let discardingLine = false;
@@ -451,6 +466,8 @@ export function observeGenerationStream(
           streamFailure = validatedGenerationStreamFailure(
             (item as Record<string, unknown>).failure,
           );
+          if (streamFailure === "parser-failure")
+            sceneFailure = sceneFailureDetailsForRecord(item);
         }
         if (
           item &&
@@ -476,7 +493,7 @@ export function observeGenerationStream(
   ) => {
     if (settled) return;
     settled = true;
-    observation.terminal({ reason, abortSource, failureCode });
+    observation.terminal({ reason, abortSource, failureCode, sceneFailure });
   };
   return new ReadableStream<Uint8Array>({
     async pull(controller) {

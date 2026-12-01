@@ -498,6 +498,7 @@ describe("generation diagnostics", () => {
     expect(record.diagnostic).toEqual({
       operation: 2,
       issues: [],
+      commandType: "set_material",
       protocolSubreason: "command-apply-rejected",
       finishReason: "stop",
     });

@@ -201,45 +201,61 @@ const strictGeneratedRevolve = {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("structured generation envelopes", () => {
-  it("relays a validated plan and a complete reservation before EOF with one provider request", async () => {
-    let upstream!: ReadableStreamDefaultController<Uint8Array>;
-    const fetcher = vi.fn(
-      async () =>
-        new Response(
-          new ReadableStream<Uint8Array>({
-            start(controller) {
-              upstream = controller;
-            },
-          }),
+  it.each([false, true])(
+    "relays plan and scene records before EOF with one provider request (checkpoints: %s)",
+    async (checkpoints) => {
+      let upstream!: ReadableStreamDefaultController<Uint8Array>;
+      const fetcher = vi.fn(
+        async () =>
+          new Response(
+            new ReadableStream<Uint8Array>({
+              start(controller) {
+                upstream = controller;
+              },
+            }),
+          ),
+      );
+      vi.stubGlobal("fetch", fetcher);
+      const stream = await generateCommands({
+        ...generationOptions("json-object"),
+        authoringPlan: true,
+        authoringCheckpoints: checkpoints,
+      });
+      const reader = stream.getReader();
+      const encode = (data?: string, finishReason?: string) =>
+        new TextEncoder().encode(sseEvent(data, finishReason));
+      const line = async () =>
+        JSON.parse(new TextDecoder().decode((await reader.read()).value));
+      upstream.enqueue(
+        encode(
+          `{"commands":[${JSON.stringify(plan)},${JSON.stringify(reservation)},`,
         ),
-    );
-    vi.stubGlobal("fetch", fetcher);
-    const stream = await generateCommands({
-      ...generationOptions("json-object"),
-      authoringPlan: true,
-    });
-    const reader = stream.getReader();
-    const encode = (data?: string, finishReason?: string) =>
-      new TextEncoder().encode(sseEvent(data, finishReason));
-    const line = async () =>
-      JSON.parse(new TextDecoder().decode((await reader.read()).value));
-    upstream.enqueue(
-      encode(
-        `{"commands":[${JSON.stringify(plan)},${JSON.stringify(reservation)},`,
-      ),
-    );
-    expect((await line()).steps.map(({ id }: { id: string }) => id)).toEqual([
-      "place",
-      "finish",
-    ]);
-    expect(await line()).toMatchObject(reservation);
-    upstream.enqueue(encode(`${JSON.stringify(commit)}]}`, "stop"));
-    upstream.close();
-    expect(await line()).toEqual(commit);
-    expect((await reader.read()).done).toBe(true);
-    expect(fetcher).toHaveBeenCalledOnce();
-    expect(bodyOf(fetcher).messages[0].content).toContain("authoring_plan");
-  });
+      );
+      expect((await line()).steps.map(({ id }: { id: string }) => id)).toEqual([
+        "place",
+        "finish",
+      ]);
+      expect(await line()).toMatchObject(reservation);
+      if (checkpoints) {
+        const step = { type: "authoring_step", version: 1, stepId: "place" };
+        upstream.enqueue(
+          encode(
+            `${JSON.stringify({ ...step, stepId: "unknown" })},${JSON.stringify(step)},`,
+          ),
+        );
+        expect(await line()).toEqual(step);
+      }
+      upstream.enqueue(encode(`${JSON.stringify(commit)}]}`, "stop"));
+      upstream.close();
+      expect(await line()).toEqual(commit);
+      expect((await reader.read()).done).toBe(true);
+      expect(fetcher).toHaveBeenCalledOnce();
+      expect(bodyOf(fetcher).messages[0].content).toContain("authoring_plan");
+      expect(
+        bodyOf(fetcher).messages[0].content.includes("authoring_step"),
+      ).toBe(checkpoints);
+    },
+  );
 
   it("rejects a cyclic proposal before allowing preview commands or a commit", async () => {
     const cyclic = structuredClone(plan);

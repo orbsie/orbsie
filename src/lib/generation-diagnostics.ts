@@ -35,6 +35,31 @@ export const sceneProtocolSubreasons = [
 ] as const;
 export type SceneProtocolSubreason = (typeof sceneProtocolSubreasons)[number];
 const knownSceneProtocolSubreasons = new Set<string>(sceneProtocolSubreasons);
+const sceneCommandTypes = [
+  "set_game",
+  "reserve_entity",
+  "set_geometry",
+  "set_material",
+  "set_label",
+  "set_transform",
+  "create_group",
+  "remove_group",
+  "set_group_transform",
+  "set_parent",
+  "set_behavior",
+  "remove_entity",
+  "set_environment",
+  "commit_revision",
+] as const;
+type SceneCommandType = (typeof sceneCommandTypes)[number];
+
+export function safeSceneCommandType(
+  value: unknown,
+): SceneCommandType | undefined {
+  return (sceneCommandTypes as readonly unknown[]).includes(value)
+    ? (value as SceneCommandType)
+    : undefined;
+}
 
 function safeSceneProtocolSubreason(value: unknown): SceneProtocolSubreason {
   return typeof value === "string" && knownSceneProtocolSubreasons.has(value)
@@ -466,6 +491,58 @@ function safeSceneIssues(value: unknown): GenerationDiagnosticIssue[] {
     });
   }
   return issues;
+}
+
+export type SceneFailureDetails = {
+  code: (typeof generationDiagnosticCodes)[number];
+  operation: number;
+  issues: readonly GenerationDiagnosticIssue[];
+  protocolSubreason?: SceneProtocolSubreason;
+  commandType?: SceneCommandType;
+};
+
+/** Only static identifiers and bounded schema paths are eligible for telemetry. */
+export function safeSceneFailureDetails(
+  value: unknown,
+): SceneFailureDetails | undefined {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return;
+  const source = value as Record<string, unknown>;
+  const { code, operation, protocolSubreason } = source;
+  if (
+    !(generationDiagnosticCodes as readonly unknown[]).includes(code) ||
+    typeof operation !== "number" ||
+    !Number.isInteger(operation) ||
+    operation < 0 ||
+    operation > MAX_OPERATION_COUNT
+  )
+    return;
+  const commandType = safeSceneCommandType(source.commandType);
+  return {
+    code: code as SceneFailureDetails["code"],
+    operation,
+    issues: safeSceneIssues(source.issues),
+    ...(protocolSubreason === undefined
+      ? {}
+      : {
+          protocolSubreason: safeSceneProtocolSubreason(protocolSubreason),
+        }),
+    ...(commandType ? { commandType } : {}),
+  };
+}
+
+export function sceneFailureDetailsForRecord(
+  value: unknown,
+): SceneFailureDetails | undefined {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return;
+  const { error, code, diagnostic } = value as Record<string, unknown>;
+  if (
+    typeof error !== "string" ||
+    !diagnostic ||
+    typeof diagnostic !== "object" ||
+    Array.isArray(diagnostic)
+  )
+    return;
+  return safeSceneFailureDetails({ ...diagnostic, code });
 }
 
 function safeSceneDiagnostic(

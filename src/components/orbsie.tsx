@@ -643,6 +643,7 @@ export default function Orbsie() {
     authoringReview: false,
     groundedAuthoringProgress: false,
     authoringPlan: false,
+    authoringCheckpoints: false,
   });
   const [authoringReviewOptOut, setAuthoringReviewOptOut] = useState(false);
   const [email, setEmail] = useState("");
@@ -2185,6 +2186,7 @@ export default function Orbsie() {
         ...selectedConnection,
         authoringReview: reviewOptIn,
         authoringPlan: capabilities.authoringPlan === true,
+        authoringCheckpoints: capabilities.authoringCheckpoints === true,
         groundedAuthoringProgress:
           capabilities.groundedAuthoringProgress === true,
       };
@@ -3591,15 +3593,19 @@ export default function Orbsie() {
                     disabled={s.building}
                     onClick={retryFailedGeneration}
                   >
-                    Try again
+                    {generationRecovery.localBuildCheckpoint
+                      ? "Continue building"
+                      : "Try again"}
                   </button>
-                  <button
-                    type="button"
-                    className="toast-action"
-                    onClick={restoreLastWorking}
-                  >
-                    Use last working
-                  </button>
+                  {!generationRecovery.localBuildCheckpoint && (
+                    <button
+                      type="button"
+                      className="toast-action"
+                      onClick={restoreLastWorking}
+                    >
+                      Use last working
+                    </button>
+                  )}
                 </>
               )}
               <button

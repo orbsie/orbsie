@@ -1,5 +1,27 @@
 # Development checkpoint
 
+## Nov 30 scene validation and local build recovery
+
+A production sponsored DeepSeek Flash request accepted one scene command
+before rejecting the next update. The browser showed the Landing Rocket seed
+and kept the last committed world. The provider's terminal category and the
+size of the error record indicate a command schema rejection. The original
+logs did not retain the specific command or validation paths. Parser terminals
+and browser diagnostic downloads now keep the bounded operation, recognized
+command type, and allowlisted schema issue paths, with the request ID for
+correlation. Raw model output, field values and prompts are excluded.
+
+`ORBSIE_AUTHORING_CHECKPOINTS=1` enables the local checkpoint pilot alongside
+`ORBSIE_AUTHORING_PLAN=1` for eligible connected streams without cloud journals
+or authoring review. Each declared step must pass scope and readiness checks.
+Game checkpoints require one declared trace that covers the completed gameplay
+requirements and passes on that exact scene. One local transaction saves the
+world, history, and remaining plan steps. Chromium verified a synthetic stream
+that saves a finished object, rolls back a later provisional object after an
+error, reopens the saved project after reload, and finishes through a single
+explicit continuation. No inference calls were made. Leave both flags off for
+general production traffic until live provider acceptance and playtest coverage.
+
 ## Nov 30 landing Orbs
 
 The landing canvas selects one of ten procedural themes on each fresh load.

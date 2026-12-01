@@ -1,0 +1,495 @@
+import { describe, expect, it } from "vitest";
+import {
+  authoringStepRecordSchema,
+  isAuthoringStepRecord,
+  prepareAuthoringCheckpoint,
+} from "../src/lib/authoring-checkpoint-policy";
+import { blankProject, projectSchema, type Project } from "../src/lib/protocol";
+import type { AuthoringPlan } from "../src/lib/authoring-plan";
+
+const trace = {
+  expected: "won" as const,
+  segments: [{ frames: 30, held: [] }],
+};
+
+function readyProject(): Project {
+  return projectSchema.parse({
+    ...blankProject(),
+    entities: [
+      {
+        id: "orb",
+        label: "Orb",
+        position: [0, 0, 0],
+        scale: [1, 1, 1],
+        color: "#6ead60",
+        geometry: { kind: "crystal", detail: "refined" },
+        stage: "ready",
+      },
+    ],
+  });
+}
+
+function basePlan(): AuthoringPlan {
+  return {
+    type: "authoring_plan",
+    version: 1,
+    intent: "object",
+    requirements: [
+      { id: "ready", kind: "ready-entities", targets: ["orb"] },
+      { id: "visual", kind: "visual", summary: "A clear silhouette" },
+    ],
+    steps: [
+      {
+        id: "shape-step",
+        summary: "Refine the shape",
+        targets: ["orb"],
+        dependsOn: [],
+        requirements: ["ready", "visual"],
+      },
+    ],
+  };
+}
+
+function candidateFrom(previous: Project): Project {
+  return projectSchema.parse({
+    ...previous,
+    revision: previous.revision + 1,
+    entities: previous.entities.map((entity) =>
+      entity.id === "orb" ? { ...entity, position: [0.25, 0, 0] } : entity,
+    ),
+  });
+}
+
+describe("authoring step records", () => {
+  it("uses a strict record schema and a type discriminant guard", () => {
+    expect(
+      authoringStepRecordSchema.parse({
+        type: "authoring_step",
+        version: 1,
+        stepId: "shape-step",
+      }),
+    ).toEqual({ type: "authoring_step", version: 1, stepId: "shape-step" });
+    expect(
+      authoringStepRecordSchema.safeParse({
+        type: "authoring_step",
+        version: 1,
+        stepId: "shape-step",
+        extra: true,
+      }).success,
+    ).toBe(false);
+    expect(isAuthoringStepRecord({ type: "authoring_step" })).toBe(true);
+    expect(isAuthoringStepRecord({ type: "authoring_plan" })).toBe(false);
+  });
+});
+
+describe("prepareAuthoringCheckpoint", () => {
+  it("qualifies a ready, scoped scene change and leaves visual requirements outstanding", () => {
+    const previous = readyProject();
+    const project = candidateFrom(previous);
+
+    expect(
+      prepareAuthoringCheckpoint({
+        plan: basePlan(),
+        stepId: "shape-step",
+        completedStepIds: [],
+        previous,
+        project,
+      }),
+    ).toEqual({
+      project,
+      completedStepIds: ["shape-step"],
+      remainingRequirementIds: ["visual"],
+    });
+  });
+
+  it("requires dependency closure for the new step and prior completed steps", () => {
+    const previous = readyProject();
+    const project = candidateFrom(previous);
+    const plan: AuthoringPlan = {
+      ...basePlan(),
+      requirements: [
+        { id: "ready", kind: "ready-entities", targets: ["orb"] },
+        { id: "visual", kind: "visual", summary: "A clear silhouette" },
+      ],
+      steps: [
+        {
+          id: "foundation",
+          summary: "Establish the base",
+          targets: ["orb"],
+          dependsOn: [],
+          requirements: ["ready"],
+        },
+        {
+          id: "shape-step",
+          summary: "Refine the shape",
+          targets: ["orb"],
+          dependsOn: ["foundation"],
+          requirements: ["visual"],
+        },
+      ],
+    };
+
+    expect(
+      prepareAuthoringCheckpoint({
+        plan,
+        stepId: "shape-step",
+        completedStepIds: [],
+        previous,
+        project,
+      }),
+    ).toBeUndefined();
+    expect(
+      prepareAuthoringCheckpoint({
+        plan,
+        stepId: "shape-step",
+        completedStepIds: ["foundation"],
+        previous,
+        project,
+      })?.completedStepIds,
+    ).toEqual(["foundation", "shape-step"]);
+    expect(
+      prepareAuthoringCheckpoint({
+        plan,
+        stepId: "shape-step",
+        completedStepIds: ["shape-step"],
+        previous,
+        project,
+      }),
+    ).toBeUndefined();
+    expect(
+      prepareAuthoringCheckpoint({
+        plan,
+        stepId: "shape-step",
+        completedStepIds: ["unknown"],
+        previous,
+        project,
+      }),
+    ).toBeUndefined();
+  });
+
+  it("rejects seed, coarse, geometry-less, and dangling-reference snapshots", () => {
+    const previous = readyProject();
+    const project = candidateFrom(previous);
+    const notReady = (patch: Record<string, unknown>) =>
+      projectSchema.parse({
+        ...project,
+        entities: project.entities.map((entity) =>
+          entity.id === "orb" ? { ...entity, ...patch } : entity,
+        ),
+      });
+
+    expect(
+      prepareAuthoringCheckpoint({
+        plan: basePlan(),
+        stepId: "shape-step",
+        completedStepIds: [],
+        previous,
+        project: notReady({ stage: "seed" }),
+      }),
+    ).toBeUndefined();
+    expect(
+      prepareAuthoringCheckpoint({
+        plan: basePlan(),
+        stepId: "shape-step",
+        completedStepIds: [],
+        previous,
+        project: notReady({
+          geometry: { kind: "crystal", detail: "coarse" },
+        }),
+      }),
+    ).toBeUndefined();
+    expect(
+      prepareAuthoringCheckpoint({
+        plan: basePlan(),
+        stepId: "shape-step",
+        completedStepIds: [],
+        previous,
+        project: notReady({ geometry: undefined }),
+      }),
+    ).toBeUndefined();
+    const dangling = {
+      ...project,
+      entities: project.entities.map((entity) =>
+        entity.id === "orb" ? { ...entity, parentId: "missing-group" } : entity,
+      ),
+    } as unknown as Project;
+    expect(
+      prepareAuthoringCheckpoint({
+        plan: basePlan(),
+        stepId: "shape-step",
+        completedStepIds: [],
+        previous,
+        project: dangling,
+      }),
+    ).toBeUndefined();
+    expect(
+      prepareAuthoringCheckpoint({
+        plan: basePlan(),
+        stepId: "shape-step",
+        completedStepIds: [],
+        previous,
+        project: notReady({
+          geometry: {
+            kind: "generated",
+            detail: "refined",
+            job: {
+              version: 1,
+              parts: [{ id: "body", shape: "box", color: "#123456" }],
+            },
+          },
+        }),
+      }),
+    ).toBeUndefined();
+  });
+
+  it("requires an exact project identity, increasing revision, and in-scope changes", () => {
+    const previous = readyProject();
+    const project = candidateFrom(previous);
+
+    expect(
+      prepareAuthoringCheckpoint({
+        plan: basePlan(),
+        stepId: "shape-step",
+        completedStepIds: [],
+        previous,
+        project: { ...project, id: "another-project" },
+      }),
+    ).toBeUndefined();
+    expect(
+      prepareAuthoringCheckpoint({
+        plan: basePlan(),
+        stepId: "shape-step",
+        completedStepIds: [],
+        previous,
+        project: { ...project, revision: previous.revision },
+      }),
+    ).toBeUndefined();
+    expect(
+      prepareAuthoringCheckpoint({
+        plan: basePlan(),
+        stepId: "shape-step",
+        completedStepIds: [],
+        previous,
+        project: projectSchema.parse({
+          ...previous,
+          revision: project.revision,
+          messages: [{ role: "assistant", text: "Only a message changed." }],
+        }),
+      }),
+    ).toBeUndefined();
+
+    const expandedPrevious = projectSchema.parse({
+      ...previous,
+      entities: [
+        ...previous.entities,
+        {
+          id: "other",
+          label: "Other",
+          position: [3, 0, 0],
+          scale: [1, 1, 1],
+          color: "#6ead60",
+          geometry: { kind: "rock", detail: "refined" },
+          stage: "ready",
+        },
+      ],
+    });
+    const outOfScope = projectSchema.parse({
+      ...expandedPrevious,
+      revision: expandedPrevious.revision + 1,
+      entities: expandedPrevious.entities.map((entity) =>
+        entity.id === "other" ? { ...entity, position: [4, 0, 0] } : entity,
+      ),
+    });
+    expect(
+      prepareAuthoringCheckpoint({
+        plan: basePlan(),
+        stepId: "shape-step",
+        completedStepIds: [],
+        previous: expandedPrevious,
+        project: outOfScope,
+      }),
+    ).toBeUndefined();
+  });
+
+  it("supports a targeted group transform while rejecting unscoped group changes", () => {
+    const previous = projectSchema.parse({
+      ...readyProject(),
+      groups: [
+        {
+          id: "cluster",
+          label: "Cluster",
+          position: [0, 0, 0],
+          scale: [1, 1, 1],
+        },
+      ],
+      entities: readyProject().entities.map((entity) => ({
+        ...entity,
+        parentId: "cluster",
+      })),
+    });
+    const project = projectSchema.parse({
+      ...previous,
+      revision: previous.revision + 1,
+      groups: previous.groups!.map((group) => ({
+        ...group,
+        position: [0.5, 0, 0],
+      })),
+    });
+    const plan: AuthoringPlan = {
+      ...basePlan(),
+      steps: [
+        {
+          id: "shape-step",
+          summary: "Move the group",
+          targets: ["cluster"],
+          dependsOn: [],
+          requirements: ["ready", "visual"],
+        },
+      ],
+    };
+
+    expect(
+      prepareAuthoringCheckpoint({
+        plan,
+        stepId: "shape-step",
+        completedStepIds: [],
+        previous,
+        project,
+      })?.project.groups?.[0].position,
+    ).toEqual([0.5, 0, 0]);
+    expect(
+      prepareAuthoringCheckpoint({
+        plan: basePlan(),
+        stepId: "shape-step",
+        completedStepIds: [],
+        previous,
+        project,
+      }),
+    ).toBeUndefined();
+  });
+
+  it("requires a plan trace for gameplay requirements and any game checkpoint", () => {
+    const previous = projectSchema.parse({
+      ...readyProject(),
+      game: { variables: [], rules: [] },
+    });
+    const project = candidateFrom(previous);
+    const gameplayPlan: AuthoringPlan = {
+      type: "authoring_plan",
+      version: 1,
+      intent: "game",
+      requirements: [
+        {
+          id: "playable",
+          kind: "gameplay",
+          summary: "Reach the goal",
+          playtest: trace,
+        },
+      ],
+      steps: [
+        {
+          id: "game-step",
+          summary: "Tune the game",
+          targets: ["orb"],
+          dependsOn: [],
+          requirements: ["playable"],
+        },
+      ],
+    };
+    const noTracePlan: AuthoringPlan = {
+      ...gameplayPlan,
+      requirements: [
+        { id: "playable", kind: "gameplay", summary: "Reach the goal" },
+      ],
+    };
+
+    expect(
+      prepareAuthoringCheckpoint({
+        plan: noTracePlan,
+        stepId: "game-step",
+        completedStepIds: [],
+        previous,
+        project,
+      }),
+    ).toBeUndefined();
+    expect(
+      prepareAuthoringCheckpoint({
+        plan: gameplayPlan,
+        stepId: "game-step",
+        completedStepIds: [],
+        previous,
+        project,
+      }),
+    ).toMatchObject({
+      project,
+      playtest: trace,
+      remainingRequirementIds: [],
+    });
+
+    const noPlanTrace: AuthoringPlan = {
+      ...gameplayPlan,
+      requirements: [
+        { id: "visual", kind: "visual", summary: "A clear silhouette" },
+      ],
+      steps: [
+        {
+          id: "game-step",
+          summary: "Tune the existing game scene",
+          targets: ["orb"],
+          dependsOn: [],
+          requirements: ["visual"],
+        },
+      ],
+    };
+    expect(
+      prepareAuthoringCheckpoint({
+        plan: noPlanTrace,
+        stepId: "game-step",
+        completedStepIds: [],
+        previous,
+        project,
+      }),
+    ).toBeUndefined();
+
+    const gameOnlyPlan: AuthoringPlan = {
+      ...gameplayPlan,
+      requirements: [
+        { id: "visual", kind: "visual", summary: "A clear silhouette" },
+        {
+          id: "playable",
+          kind: "gameplay",
+          summary: "Reach the goal",
+          playtest: trace,
+        },
+      ],
+      steps: [
+        {
+          id: "game-step",
+          summary: "Tune the game scene",
+          targets: ["orb"],
+          dependsOn: [],
+          requirements: ["visual"],
+        },
+        {
+          id: "future-playtest",
+          summary: "Validate the game",
+          targets: [],
+          dependsOn: ["game-step"],
+          requirements: ["playable"],
+        },
+      ],
+    };
+    expect(
+      prepareAuthoringCheckpoint({
+        plan: gameOnlyPlan,
+        stepId: "game-step",
+        completedStepIds: [],
+        previous,
+        project,
+      }),
+    ).toMatchObject({
+      playtest: trace,
+      remainingRequirementIds: ["visual", "playable"],
+    });
+  });
+});

@@ -450,11 +450,16 @@ describe("generation observability", () => {
       admittedModel: "gateway/luna",
       sink: (event) => events.push(event),
     });
+    const invalidCommand = JSON.stringify({
+      type: "set_geometry",
+      id: "private-entity",
+      geometry: { kind: "private-geometry" },
+    });
     vi.stubGlobal(
       "fetch",
       async () =>
         new Response(
-          `data: ${JSON.stringify({ choices: [{ delta: { content: '{"type":"invalid_recipe"}\\n' } }] })}\n\ndata: [DONE]\n\n`,
+          `data: ${JSON.stringify({ choices: [{ delta: { content: invalidCommand + "\n" } }] })}\n\ndata: [DONE]\n\n`,
           { headers: { "Content-Type": "text/event-stream" } },
         ),
     );
@@ -467,10 +472,38 @@ describe("generation observability", () => {
       signal: new AbortController().signal,
       observability: observation,
     });
-    await new Response(stream).text();
+    const routeObservation = createGenerationObservation({
+      layer: "route",
+      requestId,
+      sink: (event) => events.push(event),
+    });
+    const body = await new Response(
+      observeGenerationStream(stream, routeObservation),
+    ).text();
+    const sceneFailure = {
+      code: "INVALID_SCENE_UPDATE",
+      operation: 1,
+      commandType: "set_geometry",
+      issues: expect.arrayContaining([
+        expect.objectContaining({
+          path: expect.arrayContaining(["geometry"]),
+        }),
+      ]),
+    };
+    expect(JSON.parse(body).diagnostic).toMatchObject({
+      commandType: "set_geometry",
+    });
+    expect(JSON.stringify(events)).not.toContain("private-");
+    expect(events.at(-2)).toMatchObject({
+      layer: "provider",
+      terminalReason: "parser-failure",
+      sceneFailure,
+    });
     expect(events.at(-1)).toMatchObject({
+      layer: "route",
       terminalReason: "parser-failure",
       failureCode: "parser",
+      sceneFailure,
     });
   });
 

@@ -31,6 +31,37 @@ afterEach(() => {
 });
 
 describe("browser generation diagnostics", () => {
+  it("exports only safe fields from a rejected scene command", () => {
+    const diagnostic = beginClientGenerationDiagnostic({
+      runId,
+      provider: "free",
+    });
+    diagnostic.requestId(requestId);
+    diagnostic.terminal({
+      reason: "parser-failure",
+      failureCode: "parser",
+      sceneFailure: {
+        code: "INVALID_SCENE_UPDATE",
+        operation: 2,
+        commandType: "set_geometry",
+        issues: [{ code: "invalid_type", path: ["geometry", "private-field"] }],
+      },
+    });
+    const exported = exportGenerationDiagnostics();
+    expect(JSON.parse(exported).entries[0]).toMatchObject({
+      requestId,
+      terminal: {
+        sceneFailure: {
+          code: "INVALID_SCENE_UPDATE",
+          operation: 2,
+          commandType: "set_geometry",
+          issues: [{ code: "invalid_type", path: ["geometry", "?"] }],
+        },
+      },
+    });
+    expect(exported).not.toContain("private-");
+  });
+
   it("records only bounded applied-scene metadata and one terminal", () => {
     let clock = 100;
     const diagnostic = beginClientGenerationDiagnostic({

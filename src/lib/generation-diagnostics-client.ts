@@ -8,6 +8,11 @@ import {
   validatedClientRunId,
   validatedGenerationRequestId,
 } from "./generation-observability";
+import {
+  safeSceneCommandType,
+  safeSceneFailureDetails,
+  type SceneFailureDetails,
+} from "./generation-diagnostics";
 
 export const CLIENT_GENERATION_DIAGNOSTIC_VERSION = 1 as const;
 export const CLIENT_GENERATION_DIAGNOSTIC_STORAGE_KEY =
@@ -19,23 +24,9 @@ const MAX_COUNTER = 1_000_000;
 const MAX_STATUS = 599;
 const MIN_STATUS = 400;
 const timestampPattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
-const commandTypes = [
-  "set_game",
-  "reserve_entity",
-  "set_geometry",
-  "set_material",
-  "set_label",
-  "set_transform",
-  "create_group",
-  "remove_group",
-  "set_group_transform",
-  "set_parent",
-  "set_behavior",
-  "remove_entity",
-  "set_environment",
-  "commit_revision",
-] as const;
-type ClientDiagnosticCommandType = (typeof commandTypes)[number];
+type ClientDiagnosticCommandType = NonNullable<
+  ReturnType<typeof safeSceneCommandType>
+>;
 type ClientDiagnosticCommandCounts = Partial<
   Record<ClientDiagnosticCommandType, number>
 >;
@@ -127,6 +118,7 @@ type DiagnosticPhase = {
 type DiagnosticTerminal = {
   reason: GenerationObservationTerminalReason;
   failureCode?: GenerationObservationFailureCode;
+  sceneFailure?: SceneFailureDetails;
   abortSource?: "client" | "deadline" | "provider" | "server" | "unknown";
   credentialFinalization?: "not-applicable" | "saved" | "failed" | "unknown";
   httpStatus?: number;
@@ -298,14 +290,6 @@ function safeFinishReason(value: unknown): DiagnosticTerminal["finishReason"] {
     : undefined;
 }
 
-function safeCommandType(
-  value: unknown,
-): ClientDiagnosticCommandType | undefined {
-  return (commandTypes as readonly unknown[]).includes(value)
-    ? (value as ClientDiagnosticCommandType)
-    : undefined;
-}
-
 function byteLength(value: string): number {
   try {
     return new TextEncoder().encode(value).byteLength;
@@ -373,7 +357,7 @@ function validCommandCounts(
   const source = value as Record<string, unknown>;
   return Object.entries(source).every(
     ([key, count]) =>
-      safeCommandType(key) !== undefined &&
+      safeSceneCommandType(key) !== undefined &&
       Number.isSafeInteger(count) &&
       Number(count) >= 0 &&
       Number(count) <= MAX_COUNTER,
@@ -509,6 +493,10 @@ function sanitizeEntry(value: unknown): ClientDiagnosticEntry | undefined {
   }
 
   const terminal = value.terminal;
+  const sceneFailure =
+    terminal?.reason === "parser-failure"
+      ? safeSceneFailureDetails(terminal.sceneFailure)
+      : undefined;
   return {
     schemaVersion: CLIENT_GENERATION_DIAGNOSTIC_VERSION,
     kind: "generation",
@@ -539,7 +527,7 @@ function sanitizeEntry(value: unknown): ClientDiagnosticEntry | undefined {
     commandCount: value.commandCount,
     commandCounts: Object.fromEntries(
       Object.entries(value.commandCounts).flatMap(([key, count]) => {
-        const type = safeCommandType(key);
+        const type = safeSceneCommandType(key);
         return type === undefined ? [] : [[type, count]];
       }),
     ) as ClientDiagnosticCommandCounts,
@@ -551,6 +539,7 @@ function sanitizeEntry(value: unknown): ClientDiagnosticEntry | undefined {
       ? {
           terminal: {
             reason: terminal.reason,
+            ...(sceneFailure ? { sceneFailure } : {}),
             ...(terminal.failureCode
               ? { failureCode: terminal.failureCode }
               : {}),
@@ -838,7 +827,7 @@ export function beginClientGenerationDiagnostic(
     },
     noteCommand(type) {
       commandCount = boundedInteger(commandCount + 1);
-      const commandType = safeCommandType(type);
+      const commandType = safeSceneCommandType(type);
       if (commandType)
         commandCounts[commandType] = boundedInteger(
           (commandCounts[commandType] ?? 0) + 1,
@@ -858,6 +847,10 @@ export function beginClientGenerationDiagnostic(
       const terminalReason = terminalReasons.has(options.reason)
         ? options.reason
         : "unknown";
+      const sceneFailure =
+        terminalReason === "parser-failure"
+          ? safeSceneFailureDetails(options.sceneFailure)
+          : undefined;
       append({
         schemaVersion: CLIENT_GENERATION_DIAGNOSTIC_VERSION,
         kind: "generation",
@@ -883,6 +876,7 @@ export function beginClientGenerationDiagnostic(
           : { lastCommittedRevision }),
         terminal: {
           reason: terminalReason,
+          ...(sceneFailure ? { sceneFailure } : {}),
           ...(failureCodes.has(
             options.failureCode as GenerationObservationFailureCode,
           )

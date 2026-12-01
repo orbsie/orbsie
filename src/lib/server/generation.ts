@@ -6,9 +6,14 @@ import { deriveAssetPolicy, enforceAssetPolicy } from "../asset-policy";
 import { promptCatalogForPolicy } from "../asset-catalog";
 import { authoringHistory } from "../authoring-history";
 import {
+  authoringStepRecordSchema,
+  isAuthoringStepRecord,
+} from "../authoring-checkpoint-policy";
+import {
   authoringPlanSchema,
   compileAuthoringPlan,
   isAuthoringPlanRecord,
+  type AuthoringPlan,
 } from "../authoring-plan";
 import {
   commandSchema,
@@ -24,6 +29,8 @@ import { capturePrivateGenerationRejection } from "./private-generation-capture"
 import { isRecommendedModel, openrouterProviderRouting } from "../model-modes";
 import {
   generationDiagnostic,
+  safeSceneCommandType,
+  safeSceneFailureDetails,
   normalizeFinishReason,
   ProviderStreamError,
   SceneJSONError,
@@ -125,6 +132,8 @@ export const authoringPromptSections = {
 const baseSystemPrompt = Object.values(authoringPromptSections).join("\n\n");
 
 const authoringPlanInstruction = `For a multi-step build, you may begin with one authoring_plan object as the first record. Follow it with ordinary scene commands in dependency order. A plan is optional for small edits. Describe the core object, world or game with concrete editable targets, compact step summaries and observable requirements. For a game, you may supply one short fixed-60Hz keyboard playtest on a gameplay requirement, with the expected terminal outcome and any required collectible IDs. Prioritize the first valid reservation and functional core over decorative detail. Keep each step independent where possible. Plan schema: ${JSON.stringify(z.toJSONSchema(authoringPlanSchema))}`;
+const authoringCheckpointInstruction =
+  'After finishing a whole step and before starting a dependent step, you may emit {"type":"authoring_step","version":1,"stepId":"the-planned-id"} as one record. Emit it only after all affected objects are ready and scene references are intact. Put each step’s object IDs in its targets. A checkpoint does not end your response. Finish with the usual commit_revision.';
 
 const sponsoredDeepSeekFlashBudgetInstruction =
   "Sponsored DeepSeek Flash output budget: start with the smallest complete functional core and essential requested geometry. Add optional detail only while budget remains. Reserve enough output for commit_revision and emit it as soon as the core is complete.";
@@ -235,6 +244,7 @@ export function buildProviderMessages({
   generationFeedback,
   outputFormat,
   authoringPlan,
+  authoringCheckpoints,
   sponsoredDeepSeekFlashOutputBudget,
   reviewImage,
 }: {
@@ -248,6 +258,7 @@ export function buildProviderMessages({
   generationFeedback?: GenerationFeedback;
   outputFormat: GenerationOutputFormat;
   authoringPlan?: boolean;
+  authoringCheckpoints?: boolean;
   sponsoredDeepSeekFlashOutputBudget?: boolean;
   reviewImage?: SceneReviewImage;
 }): ProviderMessage[] {
@@ -284,6 +295,7 @@ export function buildProviderMessages({
           smallerCorePassOnLength: sponsoredDeepSeekFlashOutputBudget,
         }),
         authoringPlan ? authoringPlanInstruction : "",
+        authoringCheckpoints ? authoringCheckpointInstruction : "",
         sponsoredDeepSeekFlashOutputBudget
           ? sponsoredDeepSeekFlashBudgetInstruction
           : "",
@@ -310,6 +322,7 @@ export async function generateCommands({
   generationFeedback,
   outputFormat = "ndjson",
   authoringPlan = false,
+  authoringCheckpoints = false,
   sponsoredDeepSeekFlashOutputBudget = false,
   reviewImage,
   capabilities,
@@ -330,6 +343,7 @@ export async function generateCommands({
   generationFeedback?: GenerationFeedback;
   outputFormat?: GenerationOutputFormat;
   authoringPlan?: boolean;
+  authoringCheckpoints?: boolean;
   /** Set only by the server for the sponsored pinned OpenRouter route. */
   sponsoredDeepSeekFlashOutputBudget?: boolean;
   /** A server-preflight capability snapshot; never supplied by the client. */
@@ -397,6 +411,7 @@ export async function generateCommands({
     generationFeedback: validatedGenerationFeedback,
     outputFormat,
     authoringPlan,
+    authoringCheckpoints: authoringPlan && authoringCheckpoints,
     sponsoredDeepSeekFlashOutputBudget: sponsoredDeepSeekBudget,
     reviewImage: validatedReviewImage,
   });
@@ -501,6 +516,7 @@ export async function generateCommands({
         count = 0,
         lastCommandType = "";
       let missingCommit = false;
+      let commandTypeUnderValidation: ReturnType<typeof safeSceneCommandType>;
       const structuredOutput = outputFormat !== "ndjson";
       const strictStructuredOutput = outputFormat === "json-schema-strict";
       let pendingCommit:
@@ -518,6 +534,7 @@ export async function generateCommands({
         value && typeof value === "object" && !Array.isArray(value)
           ? (value as Record<string, unknown>)
           : undefined;
+      let acceptedPlan: AuthoringPlan | undefined;
       function applyAndEnqueue(command: ModelCommand, deferCommit = false) {
         let applied: ReturnType<typeof applyModelOperation>;
         try {
@@ -561,6 +578,7 @@ export async function generateCommands({
       }
       function emit(line: string) {
         if (!line.trim()) return;
+        commandTypeUnderValidation = undefined;
         if (++count > 250)
           throw Error(
             "This turn reached its scene update limit. Continue from the saved world.",
@@ -572,14 +590,16 @@ export async function generateCommands({
           capturePrivateGenerationRejection({ subreason: "json", text: line });
           throw new SceneJSONError(finishReason);
         }
+        commandTypeUnderValidation = safeSceneCommandType(
+          objectRecord(input)?.type,
+        );
         if (isAuthoringPlanRecord(input)) {
           if (!authoringPlan || count !== 1)
             throw new SceneProtocolError(finishReason, {
               message: "A build plan must be the first record in this run.",
             });
-          let plan;
           try {
-            plan = compileAuthoringPlan(
+            acceptedPlan = compileAuthoringPlan(
               input,
               project.entities.map(({ id }) => id),
             );
@@ -588,9 +608,27 @@ export async function generateCommands({
               message: "The build plan is invalid.",
             });
           }
-          const bytes = encoder.encode(JSON.stringify(plan) + "\n");
+          const bytes = encoder.encode(JSON.stringify(acceptedPlan) + "\n");
           observation?.noteOutputBytes(bytes.byteLength);
           controller.enqueue(bytes);
+          return;
+        }
+        if (
+          authoringPlan &&
+          authoringCheckpoints &&
+          isAuthoringStepRecord(input) &&
+          !pendingCommit
+        ) {
+          const step = authoringStepRecordSchema.safeParse(input);
+          if (
+            step.success &&
+            cursor.sequence > 0 &&
+            acceptedPlan?.steps.some(({ id }) => id === step.data.stepId)
+          ) {
+            const bytes = encoder.encode(JSON.stringify(step.data) + "\n");
+            observation?.noteOutputBytes(bytes.byteLength);
+            controller.enqueue(bytes);
+          }
           return;
         }
         if (strictStructuredOutput) {
@@ -646,9 +684,11 @@ export async function generateCommands({
           });
         if (command.type === "commit_revision") {
           pendingCommit = command;
+          commandTypeUnderValidation = undefined;
           return;
         }
         applyAndEnqueue(command);
+        commandTypeUnderValidation = undefined;
       }
       const envelopeDecoder = structuredOutput
         ? new SceneCommandEnvelopeDecoder({ onCommand: emit })
@@ -785,7 +825,9 @@ export async function generateCommands({
             protocolSubreason: "missing-commit",
           });
         pendingCommit = undefined;
+        commandTypeUnderValidation = commit.type;
         applyAndEnqueue(commit, true);
+        commandTypeUnderValidation = undefined;
         await lifecycleController.complete();
         observation?.commit();
         controller.enqueue(encoder.encode(JSON.stringify(commit) + "\n"));
@@ -794,6 +836,13 @@ export async function generateCommands({
         const aborted = streamSignal.aborted;
         const completionFailed = lifecycleController.completionFailed();
         const diagnostic = generationDiagnostic(error, count, finishReason);
+        const sceneFailure =
+          diagnostic &&
+          safeSceneFailureDetails({
+            ...diagnostic.diagnostic,
+            code: diagnostic.code,
+            commandType: commandTypeUnderValidation,
+          });
         const parserFailure =
           diagnostic !== undefined && !(error instanceof ProviderStreamError);
         const failure: GenerationStreamFailureReason = completionFailed
@@ -862,6 +911,7 @@ export async function generateCommands({
               ? error.providerStatus
               : undefined,
           finishReason: finishReason ?? undefined,
+          ...(failure === "parser-failure" ? { sceneFailure } : {}),
         });
         if (!consumerAbort.signal.aborted)
           controller.enqueue(
@@ -883,6 +933,14 @@ export async function generateCommands({
                               : "The model returned a scene change that could not be applied.",
                 failure,
                 ...(diagnostic ?? {}),
+                ...(sceneFailure?.commandType
+                  ? {
+                      diagnostic: {
+                        ...diagnostic?.diagnostic,
+                        commandType: sceneFailure.commandType,
+                      },
+                    }
+                  : {}),
               }) + "\n",
             ),
           );

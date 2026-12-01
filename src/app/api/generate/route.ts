@@ -131,6 +131,7 @@ export async function POST(request: Request) {
         generationFeedback: generationFeedbackSchema.optional(),
         authoringReview: z.boolean().default(false),
         authoringPlan: z.boolean().optional(),
+        authoringCheckpoints: z.boolean().optional(),
       })
       .safeParse(await boundedJSON(request));
     if (!parsed.success)
@@ -217,17 +218,23 @@ export async function POST(request: Request) {
       free &&
       connection.provider === "openrouter" &&
       connection.model === OPENROUTER_FREE_MODEL;
+    const authoringPlan =
+      !free &&
+      parsed.data.authoringPlan === true &&
+      process.env.ORBSIE_AUTHORING_PLAN === "1" &&
+      (outputFormat === "ndjson" || outputFormat === "json-object");
     const stream = await generateCommands({
       ...parsed.data,
       ...connection,
       maxTokens,
       signal: generationSignal,
       outputFormat,
-      authoringPlan:
-        !free &&
-        parsed.data.authoringPlan === true &&
-        process.env.ORBSIE_AUTHORING_PLAN === "1" &&
-        (outputFormat === "ndjson" || outputFormat === "json-object"),
+      authoringPlan,
+      authoringCheckpoints:
+        authoringPlan &&
+        parsed.data.authoringReview !== true &&
+        parsed.data.authoringCheckpoints === true &&
+        process.env.ORBSIE_AUTHORING_CHECKPOINTS === "1",
       sponsoredDeepSeekFlashOutputBudget,
       observability: providerObservation,
       lifecycle: authoringAdmission?.lifecycle,

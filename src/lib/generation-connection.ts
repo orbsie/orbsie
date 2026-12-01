@@ -11,6 +11,7 @@ export type GenerationConnection = {
   renderer?: "webgl" | "software" | "unknown";
   groundedAuthoringProgress?: boolean;
   authoringPlan?: boolean;
+  authoringCheckpoints?: boolean;
 };
 
 export function isGenerationReady(connection: GenerationConnection): boolean {

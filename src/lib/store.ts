@@ -80,6 +80,10 @@ import {
   clearGenerationDiagnostics,
   type ClientGenerationDiagnosticController,
 } from "./generation-diagnostics-client";
+import {
+  sceneFailureDetailsForRecord,
+  type SceneFailureDetails,
+} from "./generation-diagnostics";
 import { validatedClientRunId } from "./generation-observability";
 import type { GenerationStreamFailureReason } from "./generation-observability";
 import { CHATGPT_STALE_CONNECTION_CODE } from "./chatgpt-connection-errors";
@@ -89,6 +93,17 @@ import {
   isAuthoringPlanRecord,
   type AuthoringPlan,
 } from "./authoring-plan";
+import {
+  authoringStepRecordSchema,
+  isAuthoringStepRecord,
+  prepareAuthoringCheckpoint,
+} from "./authoring-checkpoint-policy";
+import {
+  localBuildContinuation,
+  localBuildResumeSchema,
+  persistLocalBuildCheckpoint,
+  type LocalBuildResume,
+} from "./local-build-checkpoint";
 
 const generationErrorCodes = new Set([
   "FREE_LIMIT_REACHED",
@@ -550,7 +565,12 @@ export function authoringReviewEligibleForConnection(
   );
 }
 export type Phase = "landing" | "descending" | "editing";
-type LocalHistory = { project: Project; history: Project[]; future: Project[] };
+type LocalHistory = {
+  project: Project;
+  history: Project[];
+  future: Project[];
+  buildResume?: LocalBuildResume;
+};
 const HISTORY_LIMIT = 20;
 export type GenerationRecovery = {
   projectId: string;
@@ -558,7 +578,32 @@ export type GenerationRecovery = {
   selected?: string;
   checkpoint: Project;
   feedback?: GenerationFeedback;
+  localBuildCheckpoint?: boolean;
 };
+function localBuildRecovery(
+  history: LocalHistory | undefined,
+  project: Project,
+): GenerationRecovery | undefined {
+  const resume = history?.buildResume;
+  if (
+    !resume ||
+    history.project.id !== project.id ||
+    history.project.revision !== project.revision ||
+    JSON.stringify(history.project) !== JSON.stringify(project)
+  )
+    return;
+  return {
+    projectId: project.id,
+    checkpoint: project,
+    prompt: localBuildContinuation(resume),
+    selected:
+      resume.selected &&
+      project.entities.some(({ id }) => id === resume.selected)
+        ? resume.selected
+        : undefined,
+    localBuildCheckpoint: true,
+  };
+}
 function browserModelingAvailable() {
   return typeof Worker !== "undefined" && typeof WebAssembly !== "undefined";
 }
@@ -588,10 +633,12 @@ function readLocalHistory(
         : [];
     });
   };
+  const buildResume = localBuildResumeSchema.safeParse(record.buildResume);
   return {
     project: saved.data,
     history: valid(record.history),
     future: valid(record.future, true),
+    ...(buildResume.success ? { buildResume: buildResume.data } : {}),
   };
 }
 interface State {
@@ -880,11 +927,15 @@ export const useOrb = create<State>((setState, getState) => ({
         return;
       }
       const snapshot = committed(capturedProject, capturedBaseline);
+      const lastHistory = captured.draftHistory[snapshot.id];
       const history = readLocalHistory(
         {
           project: snapshot,
           history: captured.history,
           future: captured.future,
+          ...(lastHistory && localBuildRecovery(lastHistory, snapshot)
+            ? { buildResume: lastHistory.buildResume }
+            : {}),
         },
         snapshot,
       )!;
@@ -1123,6 +1174,8 @@ export const useOrb = create<State>((setState, getState) => ({
       return false;
     const parsedProject = projectSchema.parse(project);
     const writer = play || activateWriter(project.id);
+    const buildRecovery =
+      writer && !play ? localBuildRecovery(history, parsedProject) : undefined;
     let saved = getState().drafts.some(
       (draft) =>
         draft.id === project.id &&
@@ -1132,7 +1185,7 @@ export const useOrb = create<State>((setState, getState) => ({
       writer && !play
         ? await restorePersistedInterruptedReviewContinuation(parsedProject)
         : undefined;
-    if (interruptedReviewContinuation) saved = true;
+    if (interruptedReviewContinuation || buildRecovery) saved = true;
     if (
       epoch !== loadEpoch ||
       getState().project !== startingProject ||
@@ -1154,7 +1207,7 @@ export const useOrb = create<State>((setState, getState) => ({
       history: history?.history ?? [],
       future: history?.future ?? [],
       recovered: undefined,
-      generationRecovery: undefined,
+      generationRecovery: buildRecovery,
       modelingFeedback: undefined,
       authoringActivity: [],
       reviewContinuation: undefined,
@@ -1165,7 +1218,11 @@ export const useOrb = create<State>((setState, getState) => ({
             error:
               "This world is open in another tab. This copy is read-only until that tab closes.",
           }
-        : { error: "" }),
+        : {
+            error: buildRecovery
+              ? "A build checkpoint was saved on this device. Continue when you’re ready."
+              : "",
+          }),
     });
     return true;
   },
@@ -1202,6 +1259,8 @@ export const useOrb = create<State>((setState, getState) => ({
     active = undefined;
     const s = getState();
     const committedWorld = baseline ?? committed(s.project);
+    const buildHistory = s.draftHistory[committedWorld.id];
+    const buildRecovery = localBuildRecovery(buildHistory, committedWorld);
     const recovery =
       run && baseline?.revision === run.initialRevision
         ? run.recovery
@@ -1233,7 +1292,15 @@ export const useOrb = create<State>((setState, getState) => ({
             future: recovery.future,
           }
         : {}),
-      generationRecovery: undefined,
+      ...(buildRecovery && buildHistory
+        ? {
+            history: buildHistory.history,
+            future: buildHistory.future,
+            saved: true,
+            error: "Build stopped at a saved checkpoint.",
+          }
+        : {}),
+      generationRecovery: buildRecovery,
       notice: "Stopped. Finished objects are safe.",
       reviewContinuation: undefined,
       interruptedReviewContinuation: undefined,
@@ -2125,6 +2192,7 @@ export const useOrb = create<State>((setState, getState) => ({
     };
     let durableRun: GenerationRun | undefined;
     let failureFeedback: GenerationFeedback | undefined;
+    let sceneFailure: SceneFailureDetails | undefined;
     const journalCurrent = () =>
       !signal.aborted &&
       active === controller &&
@@ -2146,7 +2214,13 @@ export const useOrb = create<State>((setState, getState) => ({
       connection.authoringPlan === true &&
       (connection.provider === "openrouter" ||
         connection.provider === "gateway");
+    const checkpointsRequested =
+      planRequested &&
+      connection.authoringCheckpoints === true &&
+      !journal &&
+      !reviewEnabled;
     const buildPlan: { current?: AuthoringPlan } = {};
+    let completedStepIds: string[] = [];
     let streamEnded = false;
     let streamErrorRecord = false;
     let streamFailure: GenerationStreamFailureReason | undefined;
@@ -2452,6 +2526,80 @@ export const useOrb = create<State>((setState, getState) => ({
       (revision === undefined || getState().project.revision === revision) &&
       writerCurrent() &&
       journalCurrent();
+    const savePlannedStep = async (record: unknown) => {
+      if (
+        !checkpointsRequested ||
+        !buildPlan.current ||
+        lastAppliedCommand === "commit_revision" ||
+        !currentAt()
+      )
+        return;
+      const step = authoringStepRecordSchema.safeParse(record);
+      if (!step.success) return;
+      const snapshot = getState().project;
+      const previous = baseline ?? before;
+      const candidate = prepareAuthoringCheckpoint({
+        plan: buildPlan.current,
+        stepId: step.data.stepId,
+        completedStepIds,
+        previous,
+        project: snapshot,
+      });
+      if (!candidate) return;
+      const current = () =>
+        currentAt(snapshot.revision) && getState().project === snapshot;
+      try {
+        if (candidate.playtest) {
+          const { runAuthoringPlaytest } = await import("./authoring-playtest");
+          const outcome = await runAuthoringPlaytest(
+            candidate.project,
+            candidate.playtest,
+            signal,
+          );
+          if (outcome.status !== "passed" || !current()) return;
+        }
+        const prior = stateBeforeRun.draftHistory[before.id];
+        const priorResume =
+          localBuildRecovery(prior, before)?.prompt === prompt
+            ? prior?.buildResume
+            : undefined;
+        const history = {
+          project: candidate.project,
+          history: [...preservedUiState.history, before].slice(-HISTORY_LIMIT),
+          future: [],
+          buildResume: localBuildResumeSchema.parse({
+            version: 1,
+            runId,
+            sequence: cursor.sequence,
+            prompt: priorResume?.prompt ?? prompt,
+            selected,
+            plan: buildPlan.current,
+            completedStepIds: candidate.completedStepIds,
+            remainingRequirementIds: candidate.remainingRequirementIds,
+          }),
+        };
+        const saved = await withDraftWriteLock(project.id, () =>
+          persistLocalBuildCheckpoint(previous, history, signal, current),
+        );
+        if (!saved || !current()) return;
+        baseline = history.project;
+        completedStepIds = candidate.completedStepIds;
+        setState((state) => ({
+          draftHistory: { ...state.draftHistory, [project.id]: history },
+          drafts: [
+            history.project,
+            ...state.drafts.filter(({ id }) => id !== project.id),
+          ],
+        }));
+        publishActivity(
+          "applied",
+          "Saved a build checkpoint on this device.",
+          history.project.revision,
+        );
+      } catch {
+        // A failed optional checkpoint must not interrupt generation or replace the last durable revision.
+      }
+    };
     const appendReviewMessage = (revision: number, message: string) => {
       setState((state) => {
         if (
@@ -2695,6 +2843,7 @@ export const useOrb = create<State>((setState, getState) => ({
             browserModeling,
             authoringReview: reviewEnabled,
             ...(planRequested ? { authoringPlan: true } : {}),
+            ...(checkpointsRequested ? { authoringCheckpoints: true } : {}),
             modelingFeedback:
               getState().modelingFeedback?.projectId === project.id
                 ? getState().modelingFeedback
@@ -2764,6 +2913,7 @@ export const useOrb = create<State>((setState, getState) => ({
           streamFailure =
             generationStreamFailureForRecord(record) ?? streamFailure;
           const feedback = generationFeedbackForFailure(project.id, record);
+          sceneFailure = sceneFailureDetailsForRecord(record) ?? sceneFailure;
           if (feedback?.finishReason)
             providerFinishReason = feedback.finishReason;
           if (
@@ -2777,6 +2927,10 @@ export const useOrb = create<State>((setState, getState) => ({
           else streamErrorRecord = true;
         };
         const consumeRecord = async (record: unknown) => {
+          if (isAuthoringStepRecord(record)) {
+            await savePlannedStep(record);
+            return currentAt();
+          }
           if (isAuthoringPlanRecord(record)) {
             if (!currentAt()) return false;
             if (!planRequested || buildPlan.current || lastAppliedCommand)
@@ -2795,6 +2949,7 @@ export const useOrb = create<State>((setState, getState) => ({
           streamFailure =
             generationStreamFailureForRecord(record) ?? streamFailure;
           const feedback = generationFeedbackForFailure(project.id, record);
+          sceneFailure = sceneFailureDetailsForRecord(record) ?? sceneFailure;
           if (feedback) failureFeedback = feedback;
           if (feedback?.finishReason)
             providerFinishReason = feedback.finishReason;
@@ -2991,12 +3146,15 @@ export const useOrb = create<State>((setState, getState) => ({
               ? "invalid-input"
               : generationFailureCode(reason),
           finishReason: providerFinishReason,
+          sceneFailure,
         });
       }
       if (active === controller && !signal.aborted) {
         finishRunExperience("error");
         publishActivity("failed", "This request could not be completed.");
         const checkpoint = baseline ?? before;
+        const buildHistory = getState().draftHistory[checkpoint.id];
+        const buildRecovery = localBuildRecovery(buildHistory, checkpoint);
         const interruptedReviewContinuation =
           reviewStarted &&
           reviewRequestFailed &&
@@ -3041,6 +3199,7 @@ export const useOrb = create<State>((setState, getState) => ({
                 : restoreUi.phase,
           building: false,
           project: checkpoint,
+          ...(buildRecovery ? { saved: true } : {}),
           selected: recoverySelected,
           playing: restoreUi.playing,
           score: restoreUi.score,
@@ -3049,21 +3208,29 @@ export const useOrb = create<State>((setState, getState) => ({
           gameScore: restoreUi.gameScore,
           ruleRestartCount: restoreUi.ruleRestartCount,
           reset: restoreUi.reset,
-          history: restoreUi.history,
-          future: restoreUi.future,
+          history:
+            buildRecovery && buildHistory
+              ? buildHistory.history
+              : restoreUi.history,
+          future:
+            buildRecovery && buildHistory
+              ? buildHistory.future
+              : restoreUi.future,
           generationRecovery: reviewStarted
             ? undefined
-            : {
+            : (buildRecovery ?? {
                 projectId: project.id,
                 prompt,
                 ...(recoverySelected ? { selected: recoverySelected } : {}),
                 checkpoint,
                 ...(failureFeedback ? { feedback: failureFeedback } : {}),
-              },
+              }),
           interruptedReviewContinuation,
           error: reviewStarted
             ? "Scene saved, but review could not finish. Your world is safe."
-            : generationFailureCopy(failureReason ?? "parser-failure"),
+            : buildRecovery
+              ? "Build paused at a checkpoint saved on this device. Continue building when you’re ready."
+              : generationFailureCopy(failureReason ?? "parser-failure"),
         });
         if (reviewStarted)
           publishActivity(

@@ -30,7 +30,13 @@ export async function GET(request: Request) {
       process.env.BETTER_AUTH_SECRET
     ),
     isAdmin: admin,
-    ...(process.env.ORBSIE_AUTHORING_PLAN === "1" ? { authoringPlan: true } : {}),
+    ...(process.env.ORBSIE_AUTHORING_PLAN === "1"
+      ? { authoringPlan: true }
+      : {}),
+    ...(process.env.ORBSIE_AUTHORING_PLAN === "1" &&
+    process.env.ORBSIE_AUTHORING_CHECKPOINTS === "1"
+      ? { authoringCheckpoints: true }
+      : {}),
     ...(process.env.ORBSIE_GROUNDED_AUTHORING_PROGRESS === "1"
       ? { groundedAuthoringProgress: true }
       : {}),
