@@ -253,7 +253,7 @@ export async function POST(request: Request) {
         parsed.data.authoringCheckpoints === true &&
         process.env.ORBSIE_AUTHORING_CHECKPOINTS === "1",
       sponsoredDeepSeekFlashOutputBudget,
-      claimCommitContinuation: continuationIdentity
+      claimGenerationContinuation: continuationIdentity
         ? (signal) => claimTrialContinuation(continuationIdentity, signal)
         : undefined,
       observability: providerObservation,

@@ -45,6 +45,15 @@ describe("private generation rejected values", () => {
       requestId,
       commandType: "build_grid_layout",
       operation: 5,
+      issues: failure(
+        "build_grid_layout",
+        ["rows", 0, 2],
+        ["rows", 0],
+        ["rows", 0, 3],
+        ["tiles", 0, "key"],
+        ["tiles", 1, "key"],
+        ["tiles", 2, "key"],
+      ).issues,
       fields: [
         { path: ["rows", 0], value: " .😀 " },
         { path: ["tiles", 0, "key"], value: "." },

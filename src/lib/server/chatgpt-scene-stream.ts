@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { createRawProviderOutput } from "./raw-provider-output";
 import {
   projectSchema,
   entitySchema,
@@ -158,6 +159,12 @@ export function createChatGPTSceneStream(
           count = 0,
           pendingCommit: ModelCommand | undefined;
         let providerReturned = false;
+        const capture = createRawProviderOutput({
+          requestId: observation?.requestId,
+          source: "hosted-generation",
+          round: 1,
+          format: "ndjson",
+        });
         let committed = false;
         let failed = false;
         let missingCommit = false;
@@ -252,6 +259,7 @@ export function createChatGPTSceneStream(
             signal: combined,
             onText(delta) {
               combined.throwIfAborted();
+              capture?.append(encoder.encode(JSON.stringify({ delta }) + "\n"));
               observation?.noteInputBytes(Buffer.byteLength(delta));
               observation?.phase("first-byte");
               buffer += delta;
@@ -453,6 +461,7 @@ export function createChatGPTSceneStream(
             );
         } finally {
           const finishedAborted = combined.aborted;
+          await capture?.finish(providerReturned && !finishedAborted);
           const finishedFailed = failed;
           const finishedCommitted = committed;
           local.abort();

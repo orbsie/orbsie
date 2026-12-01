@@ -23,6 +23,7 @@ export type GenerationRejectedValuesEvent = {
   commandType?: SceneFailureDetails["commandType"];
   operation: number;
   code?: SceneFailureDetails["code"];
+  issues?: SceneFailureDetails["issues"];
   protocolSubreason?: SceneFailureDetails["protocolSubreason"];
   application?: SceneFailureDetails["application"];
   finishReason?: GenerationFinishReason;
@@ -399,6 +400,7 @@ export function generationRejectedValuesEvent(
     ...(commandType ? { commandType } : {}),
     operation: failure.operation,
     ...(failure.code ? { code: failure.code } : {}),
+    ...(failure.issues.length ? { issues: failure.issues } : {}),
     ...(failure.protocolSubreason
       ? { protocolSubreason: failure.protocolSubreason }
       : {}),

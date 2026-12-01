@@ -23,6 +23,9 @@ await database.query(
 );
 await database.query(await readFile("scripts/waitlist-schema.sql", "utf8"));
 await database.query(await readFile("scripts/generation-schema.sql", "utf8"));
+await database.query(
+  await readFile("scripts/raw-provider-output-schema.sql", "utf8"),
+);
 await database.query(await readFile("scripts/chatgpt-host-schema.sql", "utf8"));
 await database.query(
   await readFile("scripts/chatgpt-credential-schema.sql", "utf8"),

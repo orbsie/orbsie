@@ -235,6 +235,7 @@ export async function POST(request: Request) {
     });
     observation.phase("provider-start");
     const result = await executeSceneReview({
+      requestId,
       provider,
       model,
       ...(isRecommendedModel(model) ? { effort: "low" as const } : {}),

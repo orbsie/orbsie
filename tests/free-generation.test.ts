@@ -262,6 +262,123 @@ it("never forwards a prompt after quota exhaustion", async () => {
   });
   expect(upstream).not.toHaveBeenCalled();
 });
+
+it.each(["rejected-command", "output-limit", "content-filter"] as const)(
+  "resumes a sponsored draft from its last applied operation for %s",
+  async (reason) => {
+    vi.stubEnv("FREE_GENERATION_PROVIDER", "openrouter");
+    vi.stubEnv("OPENROUTER_API_KEY_FREE", "private-synthetic-openrouter-key");
+    const reserved = {
+      type: "reserve_entity",
+      entity: {
+        id: "islet",
+        label: "Islet",
+        position: [0, 0, 0],
+        scale: [1, 1, 1],
+        color: "#77aa55",
+        stage: "seed",
+      },
+    };
+    const invalid = {
+      type: "set_geometry",
+      id: "islet",
+      geometry: {
+        kind: "generated",
+        assetPolicy: "catalog-allowed",
+        collision: "none",
+        detail: "refined",
+        job: {
+          backend: "browser-manifold",
+          recipe: {
+            version: 1,
+            revision: 0,
+            output: "islet-solid",
+            nodes: [
+              {
+                id: "islet-solid",
+                kind: "cylinder",
+                radius: 1.1,
+                depth: -0.3,
+                axis: "y",
+                segments: 48,
+              },
+            ],
+          },
+        },
+      },
+    };
+    const repaired = {
+      type: "set_geometry",
+      id: "islet",
+      assetPolicy: "catalog-allowed",
+      geometry: {
+        kind: "generated",
+        collision: "none",
+        detail: "refined",
+        job: {
+          backend: "browser-manifold",
+          recipe: {
+            ...invalid.geometry.job.recipe,
+            nodes: [{ ...invalid.geometry.job.recipe.nodes[0], depth: 0.3 }],
+          },
+        },
+      },
+    };
+    const commit = { type: "commit_revision", message: "Your islet is ready." };
+    const frame = (content: string, finishReason: string) =>
+      new Response(
+        `data: ${JSON.stringify({ choices: [{ delta: { content }, finish_reason: finishReason }] })}\n\ndata: [DONE]\n\n`,
+      );
+    const first =
+      reason === "rejected-command"
+        ? frame(
+            `${JSON.stringify(reserved)}\n${JSON.stringify(invalid)}\n`,
+            "stop",
+          )
+        : reason === "output-limit"
+          ? frame(`${JSON.stringify(reserved)}\n{"type":"set_geomet`, "length")
+          : frame(`${JSON.stringify(reserved)}\n`, "content_filter");
+    const upstream = vi
+      .fn(async (_url: string, _options?: RequestInit) => frame("", "stop"))
+      .mockResolvedValueOnce(first)
+      .mockResolvedValueOnce(
+        frame(
+          `${JSON.stringify(repaired)}\n${JSON.stringify(commit)}\n`,
+          "stop",
+        ),
+      );
+    vi.stubGlobal("fetch", upstream);
+    const response = await POST(request({ browserModeling: true }));
+    const records = (await response.text())
+      .trim()
+      .split("\n")
+      .map((record) => JSON.parse(record));
+    expect(quota.claim).toHaveBeenCalledOnce();
+    if (reason === "content-filter") {
+      expect(quota.claimContinuation).not.toHaveBeenCalled();
+      expect(upstream).toHaveBeenCalledOnce();
+      expect(records.some(({ type }) => type === "commit_revision")).toBe(
+        false,
+      );
+      return;
+    }
+    expect(quota.claimContinuation).toHaveBeenCalledOnce();
+    expect(upstream).toHaveBeenCalledTimes(2);
+    const continuation = JSON.parse(String(upstream.mock.calls[1][1]?.body));
+    const context = JSON.parse(continuation.messages.at(-1).content);
+    expect(continuation.max_tokens).toBe(2048);
+    expect(context).toMatchObject({
+      reason,
+      project: { entities: [reserved.entity] },
+    });
+    if (reason === "rejected-command")
+      expect(context).toMatchObject({
+        validationFailure: { code: "INVALID_SCENE_UPDATE", operation: 2 },
+        rejectedCommand: invalid,
+      });
+    expect(records).toEqual([reserved, repaired, commit]);
+  },
+);
 it("leaves anonymous BYOK outside the shared quota", async () => {
   const upstream = vi.fn(async () => new Response("", { status: 401 }));
   vi.stubGlobal("fetch", upstream);

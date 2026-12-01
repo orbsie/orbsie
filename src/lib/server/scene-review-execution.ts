@@ -51,6 +51,10 @@ import {
   strictSceneCommandJSONSchemaForCapabilities,
 } from "./strict-scene-schema";
 import type { ReviewResponseFailure } from "./authoring-review-observability";
+import {
+  captureRejectedProviderResponse,
+  createRawProviderOutput,
+} from "./raw-provider-output";
 
 const MAX_REVIEW_RESPONSE_BYTES = 512 * 1024;
 const MAX_REVIEW_INPUT_BYTES = 256 * 1024;
@@ -79,6 +83,7 @@ export type HostedSceneReviewGenerator = ReturnType<
 >;
 
 export type SceneReviewExecutionInput = {
+  requestId?: string;
   provider: "openrouter" | "gateway" | "chatgpt";
   model: string;
   /** Required for hosted execution; optional for API providers. */
@@ -367,8 +372,13 @@ function cancelResponseBody(response: Response) {
   }
 }
 
-async function readBoundedBody(response: Response, signal: AbortSignal) {
+async function readBoundedBody(
+  response: Response,
+  signal: AbortSignal,
+  capture: ReturnType<typeof createRawProviderOutput>,
+) {
   if (!response.body) {
+    await capture?.finish(false);
     throw safeError(
       "provider-response",
       "The scene review response is unavailable.",
@@ -415,6 +425,7 @@ async function readBoundedBody(response: Response, signal: AbortSignal) {
         );
       }
       if (part.done) break;
+      capture?.append(part.value);
       total += part.value.byteLength;
       if (total > MAX_REVIEW_RESPONSE_BYTES)
         throw safeError(
@@ -424,10 +435,11 @@ async function readBoundedBody(response: Response, signal: AbortSignal) {
         );
       chunks.push(part.value);
     }
-    complete = true;
+    complete = !signal.aborted;
   } finally {
     signal.removeEventListener("abort", cancel);
     if (!complete) cancel();
+    await capture?.finish(complete);
     try {
       reader.releaseLock();
     } catch {
@@ -510,14 +522,20 @@ async function reviewFromProvider(
     cancelResponseBody(response);
     ensureActive(input.signal);
   }
+  const capture = createRawProviderOutput({
+    requestId: input.requestId,
+    source: "review",
+    round: 1,
+    format: "json",
+  });
   if (!response.ok) {
-    cancelResponseBody(response);
+    await captureRejectedProviderResponse(response, capture);
     throw safeError(
       "provider-rejected",
       "The scene review provider rejected the request.",
     );
   }
-  const payload = await readBoundedBody(response, input.signal);
+  const payload = await readBoundedBody(response, input.signal, capture);
   const payloadRecord = record(payload);
   if (payloadRecord?.error)
     throw safeError(
@@ -564,6 +582,13 @@ async function reviewFromHosted(
 ) {
   let output = "";
   let outputBytes = 0;
+  const capture = createRawProviderOutput({
+    requestId: input.requestId,
+    source: "hosted-review",
+    round: 1,
+    format: "ndjson",
+  });
+  let providerComplete = false;
   try {
     await input.hostedGenerator!.generate({
       model: input.model,
@@ -579,6 +604,7 @@ async function reviewFromHosted(
             "The hosted scene review response was invalid.",
           );
         const deltaBytes = bytes(delta);
+        capture?.append(Buffer.from(JSON.stringify({ delta }) + "\n", "utf8"));
         if (deltaBytes > MAX_REVIEW_TEXT_BYTES - outputBytes)
           throw safeError(
             "provider-response",
@@ -588,10 +614,13 @@ async function reviewFromHosted(
         outputBytes += deltaBytes;
       },
     });
+    providerComplete = !input.signal.aborted;
   } catch {
     if (input.signal.aborted)
       throw safeError("aborted", "The scene review was canceled.");
     throw safeError("provider-response", "The hosted scene review failed.");
+  } finally {
+    await capture?.finish(providerComplete);
   }
   ensureActive(input.signal);
   if (!output.trim())

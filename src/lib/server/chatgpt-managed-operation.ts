@@ -645,6 +645,7 @@ export function createChatGPTManagedOperationController(options: {
       };
       const result = await awaitAbort(
         executeSceneReview({
+          requestId: observation?.requestId,
           provider: "chatgpt",
           model: selected.model,
           effort: request.effort,

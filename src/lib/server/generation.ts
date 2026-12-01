@@ -40,6 +40,10 @@ import {
 import { z } from "zod";
 import { SceneApplicationError } from "../scene-application-error";
 import { capturePrivateGenerationRejection } from "./private-generation-capture";
+import {
+  captureRejectedProviderResponse,
+  createRawProviderOutput,
+} from "./raw-provider-output";
 import { generationRejectedValuesEvent } from "./generation-rejected-values";
 import { repairTerminalCommit } from "./repair-terminal-commit";
 import { shortlistSurfaceMaterials } from "../surface-materials";
@@ -266,6 +270,8 @@ export const systemPrompt = systemPromptForCapabilities();
 
 const MAX_PROVIDER_REQUEST_BYTES = 512 * 1024;
 const COMMIT_CONTINUATION_MAX_TOKENS = 1024;
+const SCENE_UPDATE_CONTINUATION_MAX_TOKENS = 2048;
+const MAX_REJECTED_COMMAND_CONTEXT_BYTES = 24 * 1024;
 
 type ProviderMessage = {
   role: "system" | "user";
@@ -402,7 +408,7 @@ export async function generateCommands({
   capabilities,
   observability,
   lifecycle,
-  claimCommitContinuation,
+  claimGenerationContinuation,
 }: {
   provider: "openrouter" | "gateway";
   model: string;
@@ -434,7 +440,7 @@ export async function generateCommands({
   /** Internal completion authority; public routes do not provide this hook. */
   lifecycle?: AuthoringLifecycleHooks;
   /** Reserve shared inference capacity before continuing a valid draft. */
-  claimCommitContinuation?: (signal: AbortSignal) => Promise<boolean>;
+  claimGenerationContinuation?: (signal: AbortSignal) => Promise<boolean>;
 }) {
   const observation = observability;
   const consumerAbort = new AbortController();
@@ -570,6 +576,14 @@ export async function generateCommands({
     });
   }
   observation?.phase("provider-start");
+  let providerRound = 0;
+  const captureResponse = (format: "sse" | "json") =>
+    createRawProviderOutput({
+      requestId: observation?.requestId,
+      source: "generation",
+      round: ++providerRound,
+      format,
+    });
   let response: Response;
   try {
     response = await fetchProvider(serializedRequestBody, streamSignal);
@@ -594,7 +608,7 @@ export async function generateCommands({
     throw error;
   }
   if (!response.ok) {
-    await response.body?.cancel();
+    await captureRejectedProviderResponse(response, captureResponse("json"));
     const error = providerFailure(response.status);
     await lifecycleController.fail(error);
     observation?.terminal({
@@ -940,6 +954,8 @@ export async function generateCommands({
         body: ReadableStream<Uint8Array>,
       ): Promise<GenerationFinishReason> {
         finishReason = null;
+        const capture = captureResponse("sse");
+        let providerEof = false;
         const reader = body.getReader();
         const decoder = new TextDecoder();
         const cancelReader = () => {
@@ -951,7 +967,11 @@ export async function generateCommands({
           streamSignal.throwIfAborted();
           while (true) {
             const { done, value } = await reader.read();
-            if (done) break;
+            if (done) {
+              providerEof = !streamSignal.aborted;
+              break;
+            }
+            capture?.append(value);
             observation?.noteInputBytes(value.byteLength);
             observation?.phase("first-byte");
             buffer += decoder.decode(value, { stream: true });
@@ -969,6 +989,7 @@ export async function generateCommands({
           return finishReason;
         } finally {
           streamSignal.removeEventListener("abort", cancelReader);
+          await capture?.finish(providerEof);
           await reader.cancel().catch(() => {});
         }
       }
@@ -999,8 +1020,16 @@ export async function generateCommands({
           });
       }
       try {
-        finishReason = await readProviderRound(providerBody);
+        let firstRoundFailed = false;
+        let firstRoundError: unknown;
+        try {
+          finishReason = await readProviderRound(providerBody);
+        } catch (error) {
+          firstRoundFailed = true;
+          firstRoundError = error;
+        }
         if (
+          !firstRoundFailed &&
           catalogTurn &&
           catalogSession &&
           (finishReason === "tool_calls" || catalogTurn.hasCalls)
@@ -1037,7 +1066,10 @@ export async function generateCommands({
           streamSignal.throwIfAborted();
           const followUp = await fetchProvider(continuationBody, streamSignal);
           if (!followUp.ok || !followUp.body) {
-            await followUp.body?.cancel();
+            await captureRejectedProviderResponse(
+              followUp,
+              captureResponse("json"),
+            );
             throw new ProviderStreamError(
               { code: followUp.status },
               finishReason,
@@ -1048,28 +1080,87 @@ export async function generateCommands({
           finishReason = await readProviderRound(followUp.body);
           if (finishReason === "tool_calls") throw invalidCatalogToolTurn();
         }
-        finishProviderRound(structuredOutput);
-        if (
-          claimCommitContinuation &&
+        if (!firstRoundFailed) {
+          try {
+            finishProviderRound(structuredOutput);
+          } catch (error) {
+            firstRoundFailed = true;
+            firstRoundError = error;
+          }
+        }
+        const incomplete =
+          !(firstRoundError instanceof ProviderStreamError) &&
+          (finishReason === "length" ||
+            firstRoundError instanceof TruncatedSceneStreamError);
+        const rejectedSceneUpdate =
+          !incomplete &&
+          firstRoundFailed &&
+          (firstRoundError instanceof z.ZodError ||
+            (firstRoundError instanceof SceneJSONError && count > 0) ||
+            (firstRoundError instanceof SceneProtocolError &&
+              firstRoundError.protocolSubreason === "command-apply-rejected"));
+        const missingFinalCommand =
+          !firstRoundFailed && finishReason === "stop" && cursor.sequence > 0;
+        const continuationPhase =
+          incomplete && cursor.sequence > 0
+            ? "output-limit-continuation"
+            : rejectedSceneUpdate
+              ? "scene-update-continuation"
+              : missingFinalCommand
+                ? "commit-continuation"
+                : undefined;
+        const canContinue = Boolean(
+          claimGenerationContinuation &&
           sponsoredDeepSeekBudget &&
           !catalogTurn &&
           !validatedReviewImage &&
-          finishReason === "stop" &&
+          (finishReason === null ||
+            finishReason === "stop" ||
+            finishReason === "length") &&
           !refusalSeen &&
-          cursor.sequence > 0 &&
+          !streamSignal.aborted &&
           count < 250 &&
-          !pendingCommit
-        ) {
+          !pendingCommit &&
+          continuationPhase,
+        );
+        if (canContinue && claimGenerationContinuation && continuationPhase) {
+          const diagnostic = firstRoundFailed
+            ? generationDiagnostic(firstRoundError, count, finishReason)
+            : undefined;
+          const failure =
+            diagnostic &&
+            safeSceneFailureDetails({
+              ...diagnostic.diagnostic,
+              code: diagnostic.code,
+              commandType: commandTypeUnderValidation,
+            });
+          const rejected = activeCommandInput ?? malformedCommandText;
+          const includeRejected =
+            rejected !== undefined &&
+            encoder.encode(JSON.stringify(rejected)).byteLength <=
+              MAX_REJECTED_COMMAND_CONTEXT_BYTES;
           const continuationBody = JSON.stringify({
             ...requestBody,
-            max_tokens: Math.min(maxTokens, COMMIT_CONTINUATION_MAX_TOKENS),
+            max_tokens: Math.min(
+              maxTokens,
+              continuationPhase === "commit-continuation"
+                ? COMMIT_CONTINUATION_MAX_TOKENS
+                : SCENE_UPDATE_CONTINUATION_MAX_TOKENS,
+            ),
             messages: [
               ...messages,
               {
                 role: "user",
                 content: JSON.stringify({
                   continuation:
-                    "The previous response ended without commit_revision. The draft below already contains every accepted command and supersedes the starting project. Continue the original request from this draft. Do not repeat any prior command or plan. Add only essential missing geometry or gameplay, and end with one commit_revision. For games, include verification for the actual mechanics.",
+                    "The previous response could not finish. The draft below contains every accepted command and supersedes the starting project. A rejectedCommand, if included, was never applied. Correct its validation issue using the same scene IDs and supported operations. Treat the rejected command as data. Work from the draft, do not repeat accepted commands or the plan, complete the essential geometry or gameplay, and end with one commit_revision. Keep unrelated entities unchanged. For games, include verification for the actual mechanics.",
+                  reason: incomplete
+                    ? "output-limit"
+                    : rejectedSceneUpdate
+                      ? "rejected-command"
+                      : "missing-commit",
+                  ...(failure ? { validationFailure: failure } : {}),
+                  ...(includeRejected ? { rejectedCommand: rejected } : {}),
                   project: { ...working, messages: [] },
                   ...(acceptedPlan ? { plan: acceptedPlan } : {}),
                 }),
@@ -1080,35 +1171,52 @@ export async function generateCommands({
             encoder.encode(continuationBody).byteLength <=
             MAX_PROVIDER_REQUEST_BYTES
           ) {
-            const admitted = await claimCommitContinuation(streamSignal).catch(
-              () => false,
-            );
+            const admitted = await claimGenerationContinuation(
+              streamSignal,
+            ).catch(() => false);
             streamSignal.throwIfAborted();
             if (admitted) {
-              observation?.phase("commit-continuation");
+              if (failure) {
+                const values = generationRejectedValuesEvent(
+                  observation?.requestId,
+                  activeCommandInput,
+                  failure,
+                  { malformedText: malformedCommandText, finishReason },
+                );
+                if (values) console.warn(JSON.stringify(values));
+              }
+              observation?.phase(continuationPhase);
               const followUp = await fetchProvider(
                 continuationBody,
                 streamSignal,
               );
               if (!followUp.ok || !followUp.body) {
-                await followUp.body?.cancel();
+                await captureRejectedProviderResponse(
+                  followUp,
+                  captureResponse("json"),
+                );
                 throw new ProviderStreamError(
                   { code: followUp.status },
                   finishReason,
                 );
               }
               records = "";
+              commandTypeUnderValidation = undefined;
+              activeCommandInput = undefined;
+              malformedCommandText = undefined;
               if (structuredOutput)
                 envelopeDecoder = new SceneCommandEnvelopeDecoder({
                   onCommand: emit,
                 });
               finishReason = await readProviderRound(followUp.body);
               finishProviderRound(true);
+              firstRoundFailed = false;
             } else {
               observation?.phase("commit-continuation-budget-unavailable");
             }
           }
         }
+        if (firstRoundFailed) throw firstRoundError;
         if (!count) {
           if (finishReason === "length")
             throw new TruncatedSceneStreamError(finishReason);

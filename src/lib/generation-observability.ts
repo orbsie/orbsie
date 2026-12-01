@@ -40,6 +40,8 @@ export const generationObservationPhases = [
   "first-valid-command",
   "catalog-tool-continuation",
   "commit-continuation",
+  "scene-update-continuation",
+  "output-limit-continuation",
   "commit-continuation-budget-unavailable",
   "commit-delimiter-repaired",
   "unused-model-nodes-pruned",
