@@ -1,5 +1,5 @@
 import { useFrame } from "@react-three/fiber";
-import { useLayoutEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import {
   compactOrbLandmark,
@@ -95,16 +95,26 @@ export function LandingOrbLandmarks({
   theme: LandingOrbTheme;
   inverse: THREE.Quaternion;
 }) {
+  const [fineDetailReady, setFineDetailReady] = useState(false);
+  useEffect(() => {
+    // Let the globe and the main models paint before uploading tiny instances.
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => setFineDetailReady(true));
+    });
+    return () => cancelAnimationFrame(frame);
+  }, []);
   const batches = useMemo(() => {
     const result = new Map<string, OrbLandmark[]>();
     for (const landmark of art.landmarks) {
-      const key = `${landmark.shape}-${compactOrbLandmark(landmark)}-${Boolean(landmark.light)}-${Boolean(landmark.drift)}`;
+      const compact = compactOrbLandmark(landmark);
+      if (compact && !fineDetailReady) continue;
+      const key = `${landmark.shape}-${compact}-${Boolean(landmark.light)}-${Boolean(landmark.drift)}`;
       const group = result.get(key);
       if (group) group.push(landmark);
       else result.set(key, [landmark]);
     }
     return result;
-  }, [art]);
+  }, [art, fineDetailReady]);
   return [...batches].map(([key, landmarks]) => (
     <LandmarkBatch
       key={key}
