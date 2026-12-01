@@ -181,6 +181,7 @@ export function installWorldSurfaceMaterials(
 }
 
 export function shortlistSurfaceMaterials(prompt: string, limit = 8) {
+  if (limit <= 0) return [];
   const terms = new Set(prompt.toLowerCase().match(/[a-z0-9]+/g) ?? []);
   const ranked = surfaceMaterials
     .map((material) => {
@@ -198,15 +199,21 @@ export function shortlistSurfaceMaterials(prompt: string, limit = 8) {
       return { material, score };
     })
     .sort((a, b) => b.score - a.score);
-  const top = ranked.filter(({ score }) => score > 0).slice(0, limit);
-  if (top.length === 0) {
-    const families = new Set<string>();
-    for (const entry of ranked) {
-      if (families.has(entry.material.family)) continue;
-      families.add(entry.material.family);
-      top.push(entry);
-      if (top.length === limit) break;
-    }
+  const matches = ranked.filter(({ score }) => score > 0);
+  const matchesPrompt = matches.length > 0;
+  const top: typeof ranked = [];
+  const seen = new Set<string>();
+  for (const entry of matchesPrompt ? matches : ranked) {
+    const { material } = entry;
+    const pattern =
+      "pattern" in material && typeof material.pattern === "string"
+        ? material.pattern
+        : material.id;
+    const key = matchesPrompt ? pattern : material.family;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    top.push(entry);
+    if (top.length === limit) break;
   }
   return top.map(
     ({ material: { id, label, family, repeatMeters, color } }) => ({

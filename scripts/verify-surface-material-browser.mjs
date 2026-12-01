@@ -31,6 +31,7 @@ const initial =
 const legacy = process.env.ORBSIE_SURFACE_LEGACY_PLAYBACK === "1";
 const edited =
   liveEdit?.find((record) => record.type === "set_surface")?.surface.id ??
+  process.env.ORBSIE_TEST_SURFACE_EDIT_ID ??
   (legacy ? "green-veined-marble" : "kiln-fired-herringbone");
 const finishLabel = byId(edited).label;
 const label =

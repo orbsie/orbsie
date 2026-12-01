@@ -25,17 +25,18 @@ import {
 
 describe("original texture materials", () => {
   it("offers distinct content-addressed materials with three complete maps", () => {
-    expect(surfaceMaterials).toHaveLength(48);
-    expect(new Set(surfaceMaterials.map(({ id }) => id)).size).toBe(48);
-    expect(new Set(surfaceMaterials.map(({ sha256 }) => sha256)).size).toBe(48);
+    expect(surfaceMaterials).toHaveLength(1000);
+    expect(new Set(surfaceMaterials.map(({ id }) => id)).size).toBe(1000);
+    expect(new Set(surfaceMaterials.map(({ sha256 }) => sha256)).size).toBe(
+      1000,
+    );
     for (const material of surfaceMaterials) {
       const path = surfaceMaterialPath(material);
-      const fixture =
-        material.storage === "gcs"
-          ? `../assets/surface-materials/${material.sha256}.pbr`
-          : `../public/${path}`;
-      const bytes = readFileSync(new URL(fixture, import.meta.url));
       expect(isKnownPublicationPath(path)).toBe(true);
+      // All staged cloud maps are decoded and verified by the publisher. The
+      // clean-checkout suite exercises the bundled baseline without GCS.
+      if (material.storage === "gcs") continue;
+      const bytes = readFileSync(new URL(`../public/${path}`, import.meta.url));
       expect(bytes.length).toBe(material.bytes);
       expect(createHash("sha256").update(bytes).digest("hex")).toBe(
         material.sha256,
@@ -50,6 +51,22 @@ describe("original texture materials", () => {
         ({ id }) => id,
       ),
     ).toContain("white-oak-grain");
+  });
+
+  it("finds a named finish and returns distinct base designs for broad searches", () => {
+    expect(shortlistSurfaceMaterials("Ginkgo Leaf Imprint")[0]?.id).toBe(
+      "ginkgo-leaf-imprint",
+    );
+    expect(
+      shortlistSurfaceMaterials("Weathered Ginkgo Leaf Imprint")[0]?.id,
+    ).toBe("ginkgo-leaf-imprint-weathered");
+    const candidates = shortlistSurfaceMaterials("tile");
+    const bases = candidates.map(({ id }) => {
+      const material = surfaceMaterials.find((entry) => entry.id === id)!;
+      return ("pattern" in material ? material.pattern : undefined) ?? id;
+    });
+    expect(bases).toHaveLength(8);
+    expect(new Set(bases).size).toBe(bases.length);
   });
 
   it("accepts a scoped index for the exact referenced materials and retains only immutable pilot entries on legacy worlds", () => {

@@ -1,5 +1,14 @@
 import { createHash } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
+import { availableParallelism } from "node:os";
+import {
+  Worker,
+  isMainThread,
+  parentPort,
+  workerData,
+} from "node:worker_threads";
+import sharp from "sharp";
+import { collectionPatterns } from "./surface-material-collection.mjs";
 import { zlibSync } from "fflate";
 
 const size = 256;
@@ -8,11 +17,18 @@ const bundledTiles = new URL("../public/materials/", import.meta.url);
 const stagedTiles = new URL("../assets/surface-materials/", import.meta.url);
 // Preserve the first release as an offline development fallback.
 const BUNDLED_PILOT_COUNT = 24;
-const manifest = new URL("../src/lib/surface-material-library.json", import.meta.url);
+const ornamentMask = new URL(
+  "../assets/surface-materials/sources/ginkgo-fern-relief.png",
+  import.meta.url,
+);
+const manifest = new URL(
+  "../src/lib/surface-material-library.json",
+  import.meta.url,
+);
 
 // Palettes describe the low and high albedo of each surface. No directional
 // lighting is baked into the colors.
-const samples = [
+const pilotSamples = [
   ["packed-earth", "Packed Earth", "earth", ["soil", "ground", "dirt", "dry"], "#49382a", "#977052", 1.2, 0.92, 0, "earth"],
   ["red-sand-ripples", "Red Sand Ripples", "earth", ["desert", "dune", "sand", "rust"], "#86432c", "#cc8657", 0.8, 0.96, 0, "sand"],
   ["mossy-forest-floor", "Mossy Forest Floor", "earth", ["moss", "soil", "green", "forest"], "#373124", "#687d40", 0.9, 0.9, 0, "moss"],
@@ -64,6 +80,86 @@ const samples = [
 
 ];
 
+// Physical finishes of each distinct base pattern. Keep the unmodified
+// recipe first so a generic prompt finds the canonical material.
+const finishes = [
+  { name: "", suffix: "", repeat: 1, relief: 1, contrast: 1, roughness: 0 },
+  {
+    name: "Fine",
+    suffix: "fine",
+    repeat: 0.64,
+    relief: 0.64,
+    contrast: 0.82,
+    roughness: -0.035,
+  },
+  {
+    name: "Broad",
+    suffix: "broad",
+    repeat: 1.65,
+    relief: 1.3,
+    contrast: 1.08,
+    roughness: 0.02,
+  },
+  {
+    name: "Soft",
+    suffix: "soft",
+    repeat: 1.1,
+    relief: 0.62,
+    contrast: 0.61,
+    roughness: 0.075,
+  },
+  {
+    name: "Weathered",
+    suffix: "weathered",
+    repeat: 1,
+    relief: 0.95,
+    contrast: 0.9,
+    roughness: 0.09,
+    patina: 0.28,
+  },
+  {
+    name: "Speckled",
+    suffix: "speckled",
+    repeat: 0.89,
+    relief: 0.9,
+    contrast: 0.97,
+    roughness: 0.05,
+    grain: 0.28,
+  },
+  {
+    name: "Deep Relief",
+    suffix: "deep-relief",
+    repeat: 1.35,
+    relief: 1.75,
+    contrast: 1.28,
+    roughness: 0.025,
+  },
+];
+
+const collection = collectionPatterns.flatMap(
+  ([id, label, family, tags, low, high, repeat, roughness, metal, kind]) =>
+    finishes.map((finish) => [
+      finish.suffix ? `${id}-${finish.suffix}` : id,
+      finish.name ? `${finish.name} ${label}` : label,
+      family,
+      finish.suffix ? [...new Set([...tags, finish.name.toLowerCase()])] : tags,
+      low,
+      high,
+      Math.round(repeat * finish.repeat * 100) / 100,
+      roughness,
+      metal,
+      kind,
+      finish,
+      id,
+    ]),
+);
+const samples = [...pilotSamples, ...collection];
+if (
+  samples.length !== 1_000 ||
+  new Set(samples.map(([id]) => id)).size !== samples.length
+)
+  throw new Error("The surface library must have 1,000 unique materials.");
+
 const clamp = (x) => Math.min(1, Math.max(0, x));
 const frac = (x) => x - Math.floor(x);
 const mix = (a, b, t) => a + (b - a) * t;
@@ -74,7 +170,10 @@ function smooth(a, b, x) {
 }
 
 function hash(x, y, seed) {
-  let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(seed, 144664877);
+  let h =
+    Math.imul(x, 374761393) ^
+    Math.imul(y, 668265263) ^
+    Math.imul(seed, 144664877);
   h = Math.imul(h ^ (h >>> 13), 1274126177);
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
@@ -121,17 +220,198 @@ function cells(u, v, count, seed, jitter = 0.72) {
       }
     }
   }
-  return { radius: Math.sqrt(nearest), edge: Math.sqrt(next) - Math.sqrt(nearest), color };
+  return {
+    radius: Math.sqrt(nearest),
+    edge: Math.sqrt(next) - Math.sqrt(nearest),
+    color,
+  };
 }
 
 // Samples return tonal variation, relief, occlusion, roughness variation, and
 // optionally a chip color. Relief is differentiated with wraparound below.
-function surface(kind, u, v, seed) {
+function surface(kind, u, v, seed, ornament) {
   const n = (x, y, offset = 0) => noise(u, v, x, y, seed + offset);
   const broad = n(4, 4);
   const mid = n(13, 13, 3);
   const fine = n(53, 53, 7);
   switch (kind) {
+    case "lichen": {
+      const crust = smooth(
+        0.44,
+        0.64,
+        0.5 * n(6, 6, 22) + 0.32 * mid + 0.18 * fine,
+      );
+      const pits = smooth(0.65, 0.9, n(89, 74, 12));
+      return [
+        0.15 + 0.7 * crust + 0.16 * fine,
+        0.16 * crust + 0.04 * fine - 0.08 * pits,
+        0.96 - 0.17 * pits,
+        0.47 - crust,
+      ];
+    }
+    case "strata": {
+      const shear = 0.8 * n(5, 3, 14) + 0.22 * wave(u * 2) + 0.22 * mid;
+      const bed = wave(v * 21 + shear);
+      const seam = smooth(0.82, 0.99, wave(v * 9 + shear * 0.6));
+      return [
+        0.2 + 0.36 * bed + 0.22 * broad + 0.12 * fine - 0.18 * seam,
+        0.12 * bed + 0.05 * fine - 0.17 * seam,
+        0.97 - 0.24 * seam,
+        fine - 0.45,
+      ];
+    }
+    case "clay": {
+      const pore = smooth(0.68, 0.91, n(91, 89, 5));
+      const impressions = wave(v * 17 + 0.4 * mid + 0.2 * wave(u * 3));
+      const stain = smooth(0.2, 0.8, 0.55 * broad + 0.45 * mid);
+      return [
+        0.18 + 0.58 * stain + 0.15 * impressions,
+        0.1 * impressions + 0.07 * mid - 0.08 * pore,
+        0.96 - 0.21 * pore,
+        impressions - 0.3,
+      ];
+    }
+    case "basket":
+    case "braid": {
+      const turns = kind === "braid" ? 15 : 12;
+      const x = u * turns;
+      const y = v * turns;
+      const cross =
+        wrap(Math.floor(x) + Math.floor(y), kind === "braid" ? 3 : 2) === 0;
+      const strand =
+        kind === "braid"
+          ? Math.sin(Math.PI * frac(x + 0.31 * Math.sin(2 * Math.PI * y))) **
+            0.73
+          : Math.sin(Math.PI * frac(cross ? x : y)) ** 0.65;
+      const fiber = n(cross ? 88 : 12, cross ? 12 : 88, 5);
+      return [
+        0.18 + 0.45 * strand + 0.18 * fiber + 0.1 * broad,
+        0.29 * strand + 0.035 * fiber,
+        0.66 + 0.32 * strand,
+        strand - 0.5,
+      ];
+    }
+    case "chevron":
+    case "checker":
+    case "quilt": {
+      const tiles = 8;
+      const x = u * tiles;
+      const stripe =
+        kind === "chevron" ? 0.78 * Math.abs(frac(x / 2) - 0.5) : 0;
+      const y = (v + stripe / tiles) * tiles;
+      const col = Math.floor(x);
+      const row = Math.floor(y);
+      const dx = Math.min(frac(x), 1 - frac(x));
+      const dy = Math.min(frac(y), 1 - frac(y));
+      const cushion = kind === "quilt";
+      const face = cushion
+        ? Math.sqrt(Math.sin(Math.PI * frac(x)) * Math.sin(Math.PI * frac(y)))
+        : smooth(
+            0.016,
+            0.075,
+            kind === "chevron" ? Math.min(dx * 2, dy) : Math.min(dx, dy),
+          );
+      const checker = kind === "checker" && wrap(col + row, 2) === 0;
+      const grain = hash(wrap(col, tiles), wrap(row, tiles), seed + 25);
+      return [
+        0.12 + face * ((checker ? 0.14 : 0.56) + 0.2 * grain + 0.08 * fine),
+        0.33 * face + 0.035 * fine,
+        0.7 + 0.27 * face,
+        grain - 0.45,
+      ];
+    }
+    case "mosaic": {
+      const mosaic = cells(u + 0.016 * mid, v + 0.016 * broad, 13, seed);
+      const face = smooth(0.026, 0.092, mosaic.edge);
+      return [
+        0.08 + face * (0.23 + 0.65 * mosaic.color + 0.1 * fine),
+        0.32 * face + 0.05 * fine * face,
+        0.58 + 0.41 * face,
+        mosaic.color - 0.5,
+      ];
+    }
+    case "knit": {
+      const loops = u * 19;
+      const course = v * 24;
+      const a = wave(2 * loops + 0.45 * Math.sin(2 * Math.PI * course));
+      const b = wave(course + 0.2 * wave(loops));
+      const yarn = smooth(0.25, 0.86, 0.66 * a + 0.34 * b);
+      return [
+        0.14 + 0.55 * yarn + 0.14 * fine + 0.08 * broad,
+        0.23 * yarn + 0.04 * fine,
+        0.66 + 0.32 * yarn,
+        fine - 0.45,
+      ];
+    }
+    case "perforated": {
+      const row = Math.floor(v * 14);
+      const x = frac(u * 12 + 0.5 * wrap(row, 2)) - 0.5;
+      const y = frac(v * 14) - 0.5;
+      const plate = smooth(0.18, 0.26, Math.hypot(x, y));
+      const mill = n(83, 5, 12);
+      return [
+        0.07 + plate * (0.48 + 0.24 * mill + 0.1 * mid),
+        0.34 * plate + 0.024 * mill,
+        0.38 + 0.61 * plate,
+        0.55 - 0.7 * plate,
+      ];
+    }
+    case "circuit": {
+      const routes = u * 10 + 0.14 * Math.sin(2 * Math.PI * v * 5);
+      const traces = smooth(0.82, 0.99, wave(routes));
+      const junctions =
+        smooth(0.92, 0.999, wave(v * 12)) * smooth(0.7, 0.95, wave(routes));
+      const concentric = Math.max(traces * 0.65, junctions);
+      return [
+        0.14 + 0.7 * concentric + 0.08 * fine,
+        0.13 * traces + 0.12 * junctions,
+        0.92 + 0.06 * concentric,
+        0.18 - 0.5 * concentric,
+      ];
+    }
+    case "leaf": {
+      const core = wave(3 * u + 0.36 * wave(2 * v));
+      const veins = smooth(0.86, 0.99, wave(12 * v + 3.2 * core + 0.3 * mid));
+      const midrib = smooth(0.9, 0.99, core);
+      return [
+        0.19 + 0.29 * broad + 0.3 * veins + 0.21 * midrib,
+        0.08 * veins + 0.19 * midrib + 0.04 * fine,
+        0.91 + 0.08 * core,
+        0.35 - 0.7 * core,
+      ];
+    }
+    case "water": {
+      const left = wave(8 * v + 4 * u + 0.54 * broad);
+      const right = wave(7 * u - 5 * v + 0.65 * mid);
+      const crest = (left * right) ** 2;
+      return [
+        0.26 + 0.48 * crest + 0.15 * broad,
+        0.3 * (left + right) + 0.14 * crest,
+        1,
+        0.18 - 0.42 * crest,
+      ];
+    }
+    case "paper": {
+      const fibers = n(74, 86, 11) * 0.6 + n(41, 12, 21) * 0.4;
+      const flecks = smooth(0.74, 0.94, n(83, 91, 6));
+      return [
+        0.32 + 0.28 * broad + 0.31 * fibers - 0.39 * flecks,
+        0.08 * fibers - 0.05 * flecks,
+        0.98 - 0.12 * flecks,
+        fibers - 0.52,
+      ];
+    }
+    case "ginkgo-mask": {
+      const x = Math.min(size - 1, Math.floor(wrap(u, 1) * size));
+      const y = Math.min(size - 1, Math.floor(wrap(v, 1) * size));
+      const relief = smooth(0.035, 0.9, ornament[y * size + x] / 255);
+      return [
+        0.12 + 0.72 * relief + 0.11 * mid,
+        0.4 * relief + 0.029 * fine,
+        0.86 + 0.13 * relief,
+        0.37 - 0.6 * relief,
+      ];
+    }
     case "earth": {
       const grit = smooth(0.64, 0.88, n(35, 38, 4));
       return [0.40 * broad + 0.34 * mid + 0.24 * fine + 0.17 * grit, 0.38 * mid + 0.18 * fine + 0.16 * grit, 0.86 + 0.13 * mid, grit - 0.5];
@@ -419,14 +699,16 @@ function surface(kind, u, v, seed) {
 }
 
 function rgb(hex) {
-  return [1, 3, 5].map((offset) => Number.parseInt(hex.slice(offset, offset + 2), 16));
+  return [1, 3, 5].map((offset) =>
+    Number.parseInt(hex.slice(offset, offset + 2), 16),
+  );
 }
 
 const byte = (value) => Math.round(255 * clamp(value));
 const normalByte = (value) => Math.round(127.5 * (value + 1));
 
-function bake(sample, seed) {
-  const [, , , , low, high, , roughness, metallic, kind] = sample;
+function bake(sample, seed, ornament) {
+  const [, , , , low, high, , roughness, metallic, kind, finish] = sample;
   const dark = rgb(low);
   const light = rgb(high);
   const heights = new Float32Array(area);
@@ -434,11 +716,51 @@ function bake(sample, seed) {
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
       const i = y * size + x;
-      const [tone, height, ao, rough, override, metal = metallic] = surface(kind, (x + 0.5) / size, (y + 0.5) / size, seed);
+      const u = (x + 0.5) / size;
+      const v = (y + 0.5) / size;
+      let [tone, height, ao, rough, override, metal = metallic] = surface(
+        kind,
+        u,
+        v,
+        seed,
+        ornament,
+      );
+      let roughnessOffset = 0;
+      if (finish) {
+        const patina = finish.patina
+          ? finish.patina * smooth(0.35, 0.73, noise(u, v, 12, 10, seed + 38))
+          : 0;
+        const fleck = finish.grain
+          ? finish.grain * smooth(0.65, 0.92, noise(u, v, 91, 97, seed + 41))
+          : 0;
+        tone = 0.5 + (tone - 0.5) * finish.contrast - patina + 0.62 * fleck;
+        height = height * finish.relief - 0.17 * patina + 0.17 * fleck;
+        ao -= 0.24 * patina;
+        roughnessOffset = finish.roughness + 0.2 * patina + 0.11 * fleck;
+        metal *= 1 - patina;
+        if (override)
+          override = override.map((channel) =>
+            byte(channel / 255 - 0.49 * patina + 0.18 * fleck),
+          );
+      }
       heights[i] = height;
-      pixels.set(override ?? dark.map((channel, k) => Math.round(mix(channel, light[k], clamp(tone)))), i * 4);
+      pixels.set(
+        override ??
+          dark.map((channel, k) =>
+            Math.round(mix(channel, light[k], clamp(tone))),
+          ),
+        i * 4,
+      );
       pixels[i * 4 + 3] = 255;
-      pixels.set([byte(ao), byte(roughness + 0.12 * rough), byte(metal), 255], (area * 2 + i) * 4);
+      pixels.set(
+        [
+          byte(ao),
+          byte(roughness + 0.12 * rough + roughnessOffset),
+          byte(metal),
+          255,
+        ],
+        (area * 2 + i) * 4,
+      );
     }
   }
 
@@ -448,28 +770,116 @@ function bake(sample, seed) {
       const nx = 1.7 * (heightAt(x - 1, y) - heightAt(x + 1, y));
       const ny = 1.7 * (heightAt(x, y + 1) - heightAt(x, y - 1));
       const nz = 1 / Math.hypot(nx, ny, 1);
-      pixels.set([normalByte(nx * nz), normalByte(ny * nz), normalByte(nz), 255], (area + y * size + x) * 4);
+      pixels.set(
+        [normalByte(nx * nz), normalByte(ny * nz), normalByte(nz), 255],
+        (area + y * size + x) * 4,
+      );
     }
   }
   return pixels;
 }
 
-await Promise.all([
-  mkdir(bundledTiles, { recursive: true }),
-  mkdir(stagedTiles, { recursive: true }),
-]);
-const materials = [];
-for (const [index, sample] of samples.entries()) {
-  const [id, label, family, tags, low, high, repeatMeters] = sample;
-  const compressed = zlibSync(bake(sample, 711 + index * 613), { level: 9 });
-  const sha256 = createHash("sha256").update(compressed).digest("hex");
-  const color = "#" + rgb(low).map((channel, k) => Math.round(mix(channel, rgb(high)[k], 0.55)).toString(16).padStart(2, "0")).join("");
-  const bundled = index < BUNDLED_PILOT_COUNT;
-  await writeFile(new URL(`${sha256}.pbr`, bundled ? bundledTiles : stagedTiles), compressed);
-  materials.push({
-    id, label, family, tags, size, sha256, bytes: compressed.length, repeatMeters, color,
-    ...(!bundled ? { storage: "gcs" } : {}),
-  });
+async function bakeBatch(indices) {
+  const ornament = indices.some((index) => samples[index][9] === "ginkgo-mask")
+    ? await sharp(ornamentMask.pathname)
+        .resize(size, size)
+        .greyscale()
+        .raw()
+        .toBuffer()
+    : undefined;
+  const records = [];
+  for (const index of indices) {
+    const sample = samples[index];
+    const [id, label, family, tags, low, high, repeatMeters, , , , , pattern] =
+      sample;
+    // A pattern retains its exact spatial arrangement across process variants.
+    const seedIndex =
+      index < pilotSamples.length
+        ? index
+        : pilotSamples.length +
+          Math.floor((index - pilotSamples.length) / finishes.length);
+    const compressed = zlibSync(bake(sample, 711 + seedIndex * 613, ornament), {
+      level: 9,
+    });
+    const sha256 = createHash("sha256").update(compressed).digest("hex");
+    const highRgb = rgb(high);
+    const color =
+      "#" +
+      rgb(low)
+        .map((channel, k) =>
+          Math.round(mix(channel, highRgb[k], 0.55))
+            .toString(16)
+            .padStart(2, "0"),
+        )
+        .join("");
+    const bundled = index < BUNDLED_PILOT_COUNT;
+    await writeFile(
+      new URL(`${sha256}.pbr`, bundled ? bundledTiles : stagedTiles),
+      compressed,
+    );
+    records.push([
+      index,
+      {
+        id,
+        label,
+        family,
+        tags,
+        size,
+        sha256,
+        bytes: compressed.length,
+        repeatMeters,
+        color,
+        ...(!bundled ? { storage: "gcs" } : {}),
+        ...(pattern ? { pattern } : {}),
+      },
+    ]);
+  }
+  return records;
 }
-await writeFile(manifest, JSON.stringify({ version: 1, materials }, null, 2) + "\n");
-console.log(`Generated ${materials.length} materials (${materials.reduce((sum, material) => sum + material.bytes, 0)} compressed bytes)`);
+
+if (!isMainThread) {
+  parentPort.postMessage(await bakeBatch(workerData));
+} else {
+  await Promise.all([
+    mkdir(bundledTiles, { recursive: true }),
+    mkdir(stagedTiles, { recursive: true }),
+  ]);
+  const workerCount = Math.min(12, availableParallelism());
+  const groups = Array.from({ length: workerCount }, () => []);
+  for (const index of samples.keys()) groups[index % workerCount].push(index);
+  const records = (
+    await Promise.all(
+      groups.map(
+        (group) =>
+          new Promise((resolve, reject) => {
+            const worker = new Worker(new URL(import.meta.url), {
+              workerData: group,
+            });
+            worker.once("message", resolve);
+            worker.once("error", reject);
+            worker.once("exit", (code) => {
+              if (code !== 0)
+                reject(Error(`Surface baker exited with status ${code}.`));
+            });
+          }),
+      ),
+    )
+  )
+    .flat()
+    .sort(([left], [right]) => left - right);
+  const materials = records.map(([, material]) => material);
+  if (
+    materials.length !== samples.length ||
+    new Set(materials.map(({ sha256 }) => sha256)).size !== materials.length
+  )
+    throw Error(
+      "The baked collection is incomplete or contains duplicate packages.",
+    );
+  await writeFile(
+    manifest,
+    JSON.stringify({ version: 1, materials }, null, 2) + "\n",
+  );
+  console.log(
+    `Generated ${materials.length} materials (${materials.reduce((sum, material) => sum + material.bytes, 0)} compressed bytes)`,
+  );
+}
