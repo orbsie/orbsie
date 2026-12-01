@@ -88,6 +88,8 @@ export const generationDiagnosticPathKeys = [
   "radius",
   "segments",
   "gridRoute",
+  "fromId",
+  "targetId",
   "targets",
   "settleFrames",
   "depth",

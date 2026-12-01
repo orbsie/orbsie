@@ -116,8 +116,8 @@ const commands = [
           gridRoute: { targets: [jade, amber, dock] },
           checks: [
             { type: "input-response" },
-            { type: "collect", entityId: jade },
-            { type: "collect", entityId: amber },
+            { type: "collect-after-input", entityId: jade },
+            { type: "collect-after-input", entityId: amber },
             { type: "score", comparison: "eq", value: 10 },
             { type: "outcome", outcome: "won" },
             { type: "restart" },
@@ -128,7 +128,7 @@ const commands = [
   },
 ];
 const verifiedCopy =
-  "Game saved. Verified controls, collection, score, win, and restart.";
+  "Game saved. Verified controls, input-driven collection, score, win, and restart.";
 const browser = await chromium.launch({
   args: [
     "--use-gl=angle",

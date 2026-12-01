@@ -164,6 +164,27 @@ describe("grid layout authoring", () => {
     expect(gridLayoutEntityId("map", 23, 19)).toBe("map-r23-c19");
   });
 
+  it("uses printable symbols for tiles while keeping dots empty", () => {
+    const entries = [
+      { ...tile, key: "~" },
+      { ...tile, key: "=" },
+      { ...tile, key: "*" },
+    ];
+    const input = { ...command(["~.=*"]), tiles: entries };
+    const ids = buildGridLayout(input).entities.map(({ id }) => id);
+    expect(ids).toEqual(["floor-r0-c0", "floor-r0-c2", "floor-r0-c3"]);
+    const schema = buildGridLayoutCommandSchema();
+    for (const key of [".", " ", "\n", "AB"]) {
+      const parsed = schema.safeParse({
+        ...input,
+        tiles: [...entries, { ...tile, key }],
+      });
+      expect(parsed.error?.issues).toContainEqual(
+        expect.objectContaining({ path: ["tiles", 3, "key"] }),
+      );
+    }
+  });
+
   it("supports the full 24-by-24 extent within protocol vector bounds", () => {
     const { entities } = buildGridLayout(
       command(Array.from({ length: 24 }, () => "A".repeat(24))),

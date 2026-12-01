@@ -73,7 +73,11 @@ function auditSchema(schema: unknown) {
 
 describe("strict scene wire schema", () => {
   it("decodes an ordered grid route with no manual input segments", () => {
-    const checks = [{ type: "outcome", outcome: "won" }];
+    const checks = [
+      { type: "collect-after-input", entityId: "key" },
+      { type: "grid-blocker", entityId: "gate", targetId: "exit" },
+      { type: "outcome", outcome: "won" },
+    ];
     const route = { targets: ["key", "exit"] };
     expect(
       decodeStrictSceneCommand(
@@ -87,7 +91,11 @@ describe("strict scene wire schema", () => {
               {
                 id: "route",
                 gridRoute: { ...route, settleFrames: absent() },
-                checks,
+                checks: checks.map((check) =>
+                  check.type === "grid-blocker"
+                    ? { ...check, fromId: absent() }
+                    : check,
+                ),
               },
             ],
           }),

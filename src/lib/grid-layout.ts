@@ -2,7 +2,12 @@ import { z } from "zod";
 import type { Entity, Group } from "./protocol";
 
 const coordinateSchema = z.number().finite().min(-1_000_000).max(1_000_000);
-const glyphSchema = z.string().regex(/^[#@+_\-A-Za-z0-9]$/);
+// Printable ASCII keeps row offsets and tool-schema character counts aligned.
+// A dot is reserved for empty space.
+const glyphSchema = z
+  .string()
+  .length(1)
+  .regex(/^[\x21-\x2d\x2f-\x7e]$/);
 const layoutIdSchema = z
   .string()
   .min(1)
@@ -43,7 +48,7 @@ const gridLayoutCommandSchema = z
           .string()
           .min(1)
           .max(24)
-          .regex(/^[#@+_\-A-Za-z0-9.]+$/),
+          .regex(/^[\x21-\x7e]+$/),
       )
       .min(1)
       .max(24),

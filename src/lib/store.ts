@@ -2936,6 +2936,8 @@ export const useOrb = create<State>((setState, getState) => ({
                     ...(result?.traversal
                       ? { traversal: result.traversal }
                       : {}),
+                    neutralCollected: result?.neutralCollected,
+                    blocker: result?.blocker,
                   };
                 }),
               };
@@ -3473,7 +3475,24 @@ export const useOrb = create<State>((setState, getState) => ({
                   const label = gameVerificationCheckLabel(check);
                   const result = observed?.checks[index];
                   if (result?.status === "passed") verified.push(label);
-                  else if (check.type === "traverse" && result?.traversal) {
+                  else if (
+                    (check.type === "collect-after-input" &&
+                      result?.neutralCollected) ||
+                    (check.type === "grid-blocker" &&
+                      result?.blocker?.reason === "bypass")
+                  ) {
+                    const entity = candidate.entities.find(
+                      ({ id }) => id === check.entityId,
+                    );
+                    const name = entity && authoringEntityLabel(entity.label);
+                    unverified.push(
+                      !name
+                        ? label
+                        : check.type === "grid-blocker"
+                          ? `${name} blocking the route`
+                          : `collecting ${name} through play`,
+                    );
+                  } else if (check.type === "traverse" && result?.traversal) {
                     const next = check.waypoints[result.traversal.completed];
                     const entity = candidate.entities.find(
                       ({ id }) => id === next?.entityId,

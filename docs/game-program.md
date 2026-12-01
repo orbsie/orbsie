@@ -9,7 +9,8 @@ The pure engine supports start, click, collision, collection, input and timer ev
 ## Compact grid layouts
 
 `build_grid_layout` creates a new group of ready, editable objects from
-rectangular rows of glyphs and a tile legend. A dot leaves a cell empty.
+rectangular rows of glyphs and a tile legend. Each glyph is one printable
+non-space ASCII character. A dot leaves a cell empty.
 The origin is the base of the first cell. Columns advance along +X and rows
 along +Z. The center of a placed object lies half its height above the
 optional tile elevation. Rows and columns are limited to 24 each.
@@ -35,6 +36,20 @@ delayed outcome time to run. The case still needs its usual gameplay
 checks. A route that cannot be found within the search budget or replayed
 leaves the case unverified. Direct input segments remain available for
 timed actions, jump controls, clicks and continuous movement.
+
+Use `collect-after-input` when a pickup must be earned. The same scene runs
+for the same number of frames with no controls or clicks. The check passes
+when the played run collects the object and the neutral run never collects
+it during that window.
+
+Use `grid-blocker` when a solid object must cut off access to a named target.
+The verifier searches collision geometry with the obstacle in place and
+with only that obstacle removed. A path with the obstacle in place is a
+bypass. The played run must also reach the target after the obstacle
+hides or changes position. The probe starts from the neutral spawn by
+default. A distinct `fromId` selects a checkpoint the played run must
+contact while the passage is still closed. Search ceilings leave the
+requirement unverified.
 
 ## Action-triggered countdowns
 

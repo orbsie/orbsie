@@ -16,6 +16,7 @@ import {
   type GridRouteIssue,
 } from "./grid-route-playtest";
 import { GameTraversalWitness } from "./game-traversal-witness";
+import { measureGridBlocker } from "./grid-blocker-check";
 import { GameSession, type GameSessionInput } from "./game-session";
 import { gameObjectPairKey } from "./game-program";
 import { playerGameplayInput } from "./player-input";
@@ -38,6 +39,7 @@ import {
 const STEP_SECONDS = 1 / 60;
 const RUNTIME_BUDGET_MS = 1500;
 const VERIFICATION_BUDGET_MS = 2500;
+const BLOCKER_MEASUREMENT_BUDGET_MS = 240;
 
 function isReadyRenderable(entity: Entity | null): entity is Entity {
   return Boolean(
@@ -67,6 +69,17 @@ type VerificationCheckResult = {
   type: GameVerificationCheck["type"];
   status: "passed" | "failed" | "inconclusive";
   traversal?: { completed: number; total: number };
+  neutralCollected?: boolean;
+  blocker?: ReturnType<typeof measureGridBlocker> & {
+    reachedAfterChange: boolean;
+  };
+};
+
+type BlockerTrack = {
+  check: Extract<GameVerificationCheck, { type: "grid-blocker" }>;
+  measurement?: ReturnType<typeof measureGridBlocker>;
+  closedPosition?: Readonly<Entity["position"]>;
+  reachedAfterChange: boolean;
 };
 
 type VerificationRouteResult = {
@@ -404,6 +417,7 @@ export async function runGameVerification(
     })),
   });
   const cases: VerificationCaseResult[] = [];
+  let blockerMeasurementTime = 0;
   let availableRouteFrames =
     MAX_VERIFICATION_FRAMES -
     parsedPlan.cases.reduce(
@@ -435,7 +449,20 @@ export async function runGameVerification(
     const needsInputResponse = scenario.checks.some(
       (check) => check.type === "input-response",
     );
-    const baselineSession = needsInputResponse ? new GameSession() : undefined;
+    const needsNeutralCollections = scenario.checks.some(
+      ({ type }) => type === "collect-after-input",
+    );
+    const blockerChecks = new Map<number, BlockerTrack>();
+    scenario.checks.forEach((check, index) => {
+      if (check.type === "grid-blocker")
+        blockerChecks.set(index, { check, reachedAfterChange: false });
+    });
+    const blockers = [...blockerChecks.values()];
+    const needsNeutralBlockers = blockers.some(({ check }) => !check.fromId);
+    const baselineSession =
+      needsInputResponse || needsNeutralCollections || needsNeutralBlockers
+        ? new GameSession()
+        : undefined;
     baselineSession?.sync(project.id, project.game);
     const candidate: RuntimeWorld = {
       session: candidateSession,
@@ -451,6 +478,40 @@ export async function runGameVerification(
       : undefined;
     const initialState = candidateSession.state;
     const initialPlayer = candidate.player;
+    const neutralCollections = new Set<string>();
+    const measureBlocker = (
+      track: BlockerTrack,
+      session: GameSession,
+      player: PlayerState,
+      time: number,
+    ) => {
+      const started = performance.now();
+      track.measurement = measureGridBlocker({
+        project,
+        session,
+        player,
+        time,
+        blockerId: track.check.entityId,
+        targetId: track.check.targetId,
+        shouldContinue: () => {
+          signal.throwIfAborted();
+          const now = performance.now();
+          return (
+            now - begin < VERIFICATION_BUDGET_MS &&
+            blockerMeasurementTime + now - started <
+              BLOCKER_MEASUREMENT_BUDGET_MS
+          );
+        },
+      });
+      blockerMeasurementTime += performance.now() - started;
+      const entity = project.entities.find(
+        ({ id }) => id === track.check.entityId,
+      );
+      track.closedPosition =
+        session.state?.entityOverrides[track.check.entityId]?.position ??
+        scene?.entities.get(track.check.entityId)?.worldPosition ??
+        entity?.position;
+    };
     const routeInput = "gridRoute" in scenario ? scenario.gridRoute : undefined;
     const routeWitness = routeInput
       ? new GameTraversalWitness(
@@ -486,7 +547,12 @@ export async function runGameVerification(
           waypoint.type === "touch" ? [waypoint.entityId] : [],
         ),
       )
-      .concat(routeInput?.targets ?? []);
+      .concat(routeInput?.targets ?? [])
+      .concat(
+        blockers.flatMap(({ check }) =>
+          check.fromId ? [check.fromId, check.targetId] : [check.targetId],
+        ),
+      );
     let previousTouches: ReadonlySet<string> | undefined;
     let traversalGeneration = candidateSession.resetGeneration;
     const resetTraversalIfNeeded = () => {
@@ -496,9 +562,15 @@ export async function runGameVerification(
       previousTouches = undefined;
       for (const { witness } of traversals) witness.reset();
       routeWitness?.reset();
+      for (const track of blockers) {
+        track.reachedAfterChange = false;
+        if (track.check.fromId) track.measurement = undefined;
+      }
     };
     const shouldObserveTraversal =
-      traversals.length > 0 || routeWitness !== undefined;
+      traversals.length > 0 ||
+      routeWitness !== undefined ||
+      blockers.length > 0;
     const traversal: TraversalObserver | undefined = shouldObserveTraversal
       ? {
           ...(touchTargets.length
@@ -542,13 +614,42 @@ export async function runGameVerification(
             for (const { witness } of traversals) witness.observe(sample);
             if (routeWitness && touches?.size)
               routeWitness.observe({ ...sample, touched: step.contacts });
+            for (const track of blockers) {
+              const { entityId, targetId, fromId } = track.check;
+              if (!track.measurement && fromId && touches?.has(fromId))
+                measureBlocker(
+                  track,
+                  candidateSession,
+                  step,
+                  frames * STEP_SECONDS,
+                );
+              if (
+                !track.reachedAfterChange &&
+                track.measurement?.status === "passed" &&
+                touches?.has(targetId)
+              ) {
+                const override =
+                  candidateSession.state?.entityOverrides[entityId];
+                track.reachedAfterChange =
+                  override?.visible === false ||
+                  Boolean(
+                    override?.position &&
+                    track.closedPosition &&
+                    !sameState(override.position, track.closedPosition),
+                  );
+              }
+            }
           },
         }
       : undefined;
-    const movingIds = new Set(scenario.checks.flatMap((check) =>
-      check.type === "entity-moved" ? [check.entityId] : [],
-    ));
-    const motionScene = movingIds.size ? resolveRuntimeScene(project) : undefined;
+    const movingIds = new Set(
+      scenario.checks.flatMap((check) =>
+        check.type === "entity-moved" ? [check.entityId] : [],
+      ),
+    );
+    const motionScene = movingIds.size
+      ? resolveRuntimeScene(project)
+      : undefined;
     const motion = project.entities.flatMap((entity) => {
       const start = motionScene?.entities.get(entity.id)?.worldPosition;
       return movingIds.has(entity.id) && start && isReadyRenderable(entity)
@@ -584,7 +685,9 @@ export async function runGameVerification(
         : undefined;
 
     const segments =
-      "segments" in scenario ? scenario.segments : (derivedRoute?.segments ?? []);
+      "segments" in scenario
+        ? scenario.segments
+        : (derivedRoute?.segments ?? []);
     for (const { held, frames: count, click } of segments) {
       if (caseInconclusive) break;
       let pendingClick: Entity | undefined;
@@ -617,6 +720,35 @@ export async function runGameVerification(
           break;
         }
         frames++;
+        const takeNeutralBlockerSample =
+          baseline && frames === 1 && needsNeutralBlockers
+            ? () => {
+                for (const track of blockers)
+                  if (!track.check.fromId)
+                    measureBlocker(
+                      track,
+                      baseline.session,
+                      baseline.player,
+                      STEP_SECONDS,
+                    );
+                return true;
+              }
+            : undefined;
+        const baselineAdvanced =
+          !baseline ||
+          (frames > 1 &&
+            !needsNeutralCollections &&
+            (!needsInputResponse || inputResponded)) ||
+          advanceRuntimeWorld(
+            project,
+            scene,
+            baseline,
+            [],
+            frames,
+            takeNeutralBlockerSample,
+          );
+        if (baseline && baselineAdvanced && needsNeutralCollections)
+          for (const id of baseline.collections) neutralCollections.add(id);
         const candidateAdvanced = advanceRuntimeWorld(
           project,
           scene,
@@ -641,10 +773,6 @@ export async function runGameVerification(
           traversal,
         );
         if (traversal) resetTraversalIfNeeded();
-        const baselineAdvanced =
-          !baseline ||
-          inputResponded ||
-          advanceRuntimeWorld(project, scene, baseline, [], frames);
         if (
           !candidateAdvanced ||
           candidateSession.error ||
@@ -745,28 +873,63 @@ export async function runGameVerification(
               : "failed"
             : "inconclusive";
           break;
-        case "collect": {
+        case "collect":
+        case "collect-after-input": {
           const entity = project.entities.find(
             ({ id }) => id === check.entityId,
           );
+          const neutralCollected = neutralCollections.has(check.entityId);
           status =
-            !entity || entity.behavior?.type !== "collect"
+            !entity || entity.behavior?.type !== "collect" || !frames
               ? "inconclusive"
-              : observedCollections.includes(check.entityId)
+              : observedCollections.includes(check.entityId) &&
+                  (check.type === "collect" || !neutralCollected)
                 ? "passed"
                 : "failed";
+          if (check.type === "collect-after-input")
+            return {
+              type: check.type,
+              status:
+                incompleteRoute && !neutralCollected && status === "failed"
+                  ? "inconclusive"
+                  : status,
+              neutralCollected,
+            };
           break;
         }
+        case "grid-blocker": {
+          const track = blockerChecks.get(index);
+          const measurement = track?.measurement;
+          if (!measurement || !track)
+            return { type: check.type, status: "inconclusive" as const };
+          const reachedAfterChange = track.reachedAfterChange;
+          return {
+            type: check.type,
+            status:
+              measurement.status === "passed" && !reachedAfterChange
+                ? incompleteRoute
+                  ? "inconclusive"
+                  : "failed"
+                : measurement.status,
+            blocker: { ...measurement, reachedAfterChange },
+          };
+        }
         case "entity-moved": {
-          const track = motion.find(({ entity }) => entity.id === check.entityId);
+          const track = motion.find(
+            ({ entity }) => entity.id === check.entityId,
+          );
           status = !track?.seen
             ? "inconclusive"
-            : track.farthest >= check.minMeters ? "passed" : "failed";
+            : track.farthest >= check.minMeters
+              ? "passed"
+              : "failed";
           break;
         }
         case "object-contact": {
           const key = gameObjectPairKey(check.firstId, check.secondId);
-          status = objectContacts.has(`${key}:${check.phase}`) ? "passed" : "failed";
+          status = objectContacts.has(`${key}:${check.phase}`)
+            ? "passed"
+            : "failed";
           break;
         }
         case "countdown-expirations":

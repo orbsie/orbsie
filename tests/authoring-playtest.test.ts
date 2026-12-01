@@ -122,6 +122,93 @@ const gatedRoute: GameVerificationPlan = {
   ],
 };
 
+it.each([
+  { fromId: undefined, moveGate: false },
+  { fromId: "lab-r1-c2", moveGate: false },
+  { fromId: "lab-r1-c2", moveGate: true },
+])(
+  "proves required passage from $fromId when the gate moves = $moveGate",
+  async ({ fromId, moveGate }) => {
+    const scenario = gatedRoute.cases[0];
+    const strong: GameVerificationPlan = {
+      version: 1,
+      cases: [
+        {
+          ...scenario,
+          checks: [
+            { type: "collect-after-input", entityId: "lab-r1-c2" },
+            {
+              type: "grid-blocker",
+              entityId: "lab-r1-c3",
+              targetId: "lab-r1-c4",
+              fromId,
+            },
+            ...scenario.checks.filter(({ type }) => type !== "collect"),
+          ],
+        },
+      ],
+    };
+    const project = gatedGridGame(true);
+    if (!project.game) throw Error("Expected the gated game.");
+    if (moveGate)
+      project.game.rules[0].actions[1] = {
+        type: "set_position",
+        entityId: "lab-r1-c3",
+        position: [3, 3, 0],
+      };
+    const result = await runGameVerification(
+      project,
+      strong,
+      AbortSignal.timeout(4000),
+    );
+    expect(result.status).toBe("passed");
+    expect(result.cases[0].checks.slice(0, 2)).toEqual([
+      {
+        type: "collect-after-input",
+        status: "passed",
+        neutralCollected: false,
+      },
+      {
+        type: "grid-blocker",
+        status: "passed",
+        blocker: {
+          status: "passed",
+          reason: "blocks-target",
+          reachedAfterChange: true,
+        },
+      },
+    ]);
+  },
+);
+
+it("rejects a spawn-overlap pickup even when the player goes on to win", async () => {
+  const project = gatedGridGame(true);
+  if (!project.game) throw Error("Expected the gated game.");
+  project.game.spawn = [1.5, 0.42, 0];
+  const scenario = gatedRoute.cases[0];
+  const result = await runGameVerification(
+    project,
+    {
+      version: 1,
+      cases: [
+        {
+          ...scenario,
+          checks: [
+            { type: "collect-after-input", entityId: "lab-r1-c2" },
+            { type: "outcome", outcome: "won" },
+          ],
+        },
+      ],
+    },
+    AbortSignal.timeout(4000),
+  );
+  expect(result.status).toBe("failed");
+  expect(result.cases[0].checks).toEqual([
+    { type: "collect-after-input", status: "failed", neutralCollected: true },
+    { type: "outcome", status: "passed" },
+  ]);
+});
+
 it("derives real grid inputs after a pickup opens a gate and waits for a delayed win", async () => {
   const project = gatedGridGame(true);
   const result = await runGameVerification(

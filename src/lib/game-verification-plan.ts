@@ -39,6 +39,19 @@ const checkSchema = z.discriminatedUnion("type", [
     type: z.literal("collect"),
     entityId,
   }),
+  z.strictObject({ type: z.literal("collect-after-input"), entityId }),
+  z
+    .strictObject({
+      type: z.literal("grid-blocker"),
+      entityId,
+      targetId: entityId,
+      fromId: entityId.optional(),
+    })
+    .refine(
+      ({ entityId, targetId, fromId }) =>
+        entityId !== targetId && fromId !== entityId && fromId !== targetId,
+      "The blocker, target and optional checkpoint need distinct IDs.",
+    ),
   z.strictObject({
     type: z.literal("entity-moved"),
     entityId,
@@ -126,6 +139,10 @@ export function gameVerificationCheckLabel(check: GameVerificationCheck) {
       return "score";
     case "collect":
       return "collection";
+    case "collect-after-input":
+      return "input-driven collection";
+    case "grid-blocker":
+      return "required passage";
     case "entity-moved":
       return "character movement";
     case "traverse":
@@ -193,6 +210,8 @@ export function missingGameVerificationCoverage(
     checks.some((check) => {
       if (
         check.type === "collect" ||
+        check.type === "collect-after-input" ||
+        check.type === "grid-blocker" ||
         check.type === "entity-moved" ||
         check.type === "object-contact" ||
         check.type === "traverse"
