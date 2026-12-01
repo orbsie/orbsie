@@ -452,6 +452,37 @@ describe("store browser authoring review loop", () => {
     expect(useOrb.getState().interruptedReviewContinuation).toBeUndefined();
   });
 
+  it("sends a separate stop request when the user keeps the current extended build version", async () => {
+    const reviewStarted = Promise.withResolvers<void>();
+    const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body));
+      if (url === "/api/generate")
+        return extendedGeneration(body.project, Date.now() + 15000);
+      if (init?.method === "DELETE") return new Response(null, { status: 204 });
+      reviewStarted.resolve();
+      return new Promise<Response>((_resolve, reject) => {
+        const signal = init?.signal;
+        signal?.addEventListener("abort", () => reject(signal.reason), {
+          once: true,
+        });
+      });
+    });
+    vi.stubGlobal("fetch", fetcher);
+    const start = useOrb.getState().project.revision;
+    const pending = useOrb.getState().run("Refine this scene", extended);
+    await reviewStarted.promise;
+    useOrb.getState().stop("use-version");
+    await pending;
+    expect(fetcher).toHaveBeenCalledWith("/api/generate/review", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ runId: authoringRunId }),
+      keepalive: true,
+    });
+    expect(useOrb.getState().project.revision).toBe(start + 2);
+    expect(useOrb.getState().interruptedReviewContinuation).toBeUndefined();
+  });
+
   it.each([
     { mode: "rewind", remainingCalls: 1 },
     { mode: "correction", remainingCalls: 7 },

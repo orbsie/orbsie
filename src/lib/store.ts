@@ -1100,6 +1100,35 @@ function draftTitleFromPrompt(prompt: string): string {
   return cleaned.length > 40 ? `${cleaned.slice(0, 40).trimEnd()}…` : cleaned;
 }
 let active: AbortController | undefined;
+let cancellableExtendedRun:
+  { controller: AbortController; runId: string } | undefined;
+
+function registerExtendedRun(controller: AbortController, runId: string) {
+  const run = { controller, runId };
+  cancellableExtendedRun = run;
+  controller.signal.addEventListener(
+    "abort",
+    () => {
+      if (cancellableExtendedRun === run) cancellableExtendedRun = undefined;
+    },
+    { once: true },
+  );
+}
+
+async function stopExtendedRun(runId: string) {
+  const request: RequestInit = {
+    method: "DELETE",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ runId }),
+    keepalive: true,
+  };
+  const response = await fetch("/api/generate/review", request).catch(
+    () => undefined,
+  );
+  if (!response || response.status >= 500)
+    await fetch("/api/generate/review", request).catch(() => undefined);
+}
+
 let baseline: Project | undefined;
 let loadEpoch = 0;
 let activeExperience: { projectId: string; token: string } | undefined;
@@ -1630,6 +1659,8 @@ export const useOrb = create<State>((setState, getState) => ({
     });
     finishActiveExperience("cancelled");
     clearActiveAuthoringRun();
+    if (cancellableExtendedRun && cancellableExtendedRun.controller === active)
+      void stopExtendedRun(cancellableExtendedRun.runId);
     active?.abort();
     active = undefined;
     const s = getState();
@@ -1808,6 +1839,7 @@ export const useOrb = create<State>((setState, getState) => ({
         ])
       : controller.signal;
     active = controller;
+    if (extended) registerExtendedRun(controller, continuation.priorRunId);
     let expectedProject = initialProject;
     let recoveryRecord = continuation;
     let latestSavedProject = savedCheckpoint;
@@ -3708,6 +3740,7 @@ export const useOrb = create<State>((setState, getState) => ({
               authoringRunId = undefined;
             } else {
               authoringRunExpiresAt = deadline;
+              registerExtendedRun(controller, authoringRunId);
               extendedReviewSignal = AbortSignal.any([
                 signal,
                 AbortSignal.timeout(remainingMs),

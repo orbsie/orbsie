@@ -7,6 +7,7 @@ import {
   AUTHORING_RUN_REVIEW_SLOTS,
   completeInitialAuthoringRun,
   completeAuthoringReview,
+  extendedReviewLeaseActive,
   failAuthoringRun,
   issueAuthoringRun,
   issueReviewOnlyAuthoringRun,
@@ -75,6 +76,7 @@ export type AuthoringReviewAdmission = {
   reviewPhase: AuthoringReviewPhase;
   remainingReviewSlots: number;
   extendedDeadline?: number;
+  extendedLeaseActive?: () => Promise<boolean>;
   trialCookie?: string;
   complete(
     binding: AuthoritativeSceneBinding,
@@ -600,7 +602,11 @@ export async function admitAuthoringReviewPhase(input: {
   return {
     runId: admitted.runId,
     ...(input.reviewProfile === "extended"
-      ? { extendedDeadline: new Date(admitted.expiresAt).getTime() }
+      ? {
+          extendedDeadline: new Date(admitted.expiresAt).getTime(),
+          extendedLeaseActive: () =>
+            extendedReviewLeaseActive(admitted.runId, admitted.phaseToken),
+        }
       : {}),
     reviewPhase: input.reviewPhase,
     remainingReviewSlots: admitted.remainingReviewSlots,

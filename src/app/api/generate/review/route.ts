@@ -1,4 +1,5 @@
 import { ensureCatalogRelease } from "@/lib/server/catalog-release";
+import { after } from "next/server";
 import { z } from "zod";
 import { projectSchema, entitySchema } from "../../../../lib/protocol";
 import {
@@ -25,8 +26,10 @@ import {
 } from "../../../../lib/server/authoring-run-admission";
 import {
   AuthoringRunLedgerError,
+  stopExtendedAuthoringRun,
   type AuthoringReviewPhase,
 } from "../../../../lib/server/authoring-run-ledger";
+import { resolveAuthoringRequestIdentity } from "../../../../lib/server/authoring-run-identity";
 import {
   executeSceneReview,
   SceneReviewExecutionError,
@@ -135,6 +138,64 @@ function cookieHeaders(admission?: AuthoringReviewAdmission): HeadersInit {
   return admission?.trialCookie ? { "Set-Cookie": admission.trialCookie } : {};
 }
 
+function watchExtendedLease(
+  leaseActive: () => Promise<boolean>,
+  signal: AbortSignal,
+) {
+  const cancellation = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let watching = true;
+  const schedule = () => {
+    if (!watching || signal.aborted || cancellation.signal.aborted) return;
+    timer = setTimeout(async () => {
+      try {
+        if (!(await leaseActive()) && watching) cancellation.abort();
+      } catch {
+        // Transient read failures leave the provider deadline and commit fence in force.
+      }
+      schedule();
+    }, 3000);
+  };
+  schedule();
+  return {
+    signal: AbortSignal.any([signal, cancellation.signal]),
+    stop() {
+      watching = false;
+      clearTimeout(timer);
+    },
+  };
+}
+
+const stopRequestSchema = z.object({ runId: z.uuidv4() }).strict();
+
+export async function DELETE(request: Request) {
+  const headers = { "Cache-Control": "no-store" };
+  try {
+    checkOrigin(request);
+    if (new URL(request.url).search)
+      throw new HttpError(400, "Invalid review request.");
+    const parsed = stopRequestSchema.safeParse(
+      await boundedJSON(request, 1024),
+    );
+    if (!parsed.success) throw new HttpError(400, "Invalid review request.");
+    const owner = await resolveAuthoringRequestIdentity({
+      request,
+      provider: "gateway",
+    });
+    await stopExtendedAuthoringRun(parsed.data.runId, owner.identityHash);
+    return new Response(null, { status: 204, headers });
+  } catch (error) {
+    const safe =
+      error instanceof HttpError
+        ? error
+        : new HttpError(503, "The extended build could not be stopped.");
+    return Response.json(
+      { error: safe.message },
+      { status: safe.status, headers },
+    );
+  }
+}
+
 export async function POST(request: Request) {
   const requestId = generationRequestId();
   const observation = createGenerationObservation({
@@ -144,13 +205,16 @@ export async function POST(request: Request) {
   });
   const respond = (response: Response) =>
     withGenerationRequestId(response, requestId);
-  let signal = AbortSignal.any([request.signal, AbortSignal.timeout(175_000)]);
+  const invocationDeadline = AbortSignal.timeout(175_000);
+  let signal = AbortSignal.any([request.signal, invocationDeadline]);
   let admission: AuthoringReviewAdmission | undefined;
   let identity: TrialIdentity | undefined;
   let reviewScope: AuthoringReviewDiagnosticScope | undefined;
   let reviewCallIndex: ReturnType<typeof authoringReviewCallIndex> | undefined;
   let reviewAdmitted = false;
   let reviewTerminalEmitted = false;
+  let leaseWatch: ReturnType<typeof watchExtendedLease> | undefined;
+  let finishDetachedReview: (() => void) | undefined;
   try {
     checkOrigin(request);
     if (new URL(request.url).search)
@@ -227,7 +291,20 @@ export async function POST(request: Request) {
       const remainingMs = admission.extendedDeadline - Date.now();
       if (remainingMs <= 0)
         throw new HttpError(408, "The extended build reached its time limit.");
-      signal = AbortSignal.any([signal, AbortSignal.timeout(remainingMs)]);
+      const finished = Promise.withResolvers<void>();
+      after(() => finished.promise);
+      finishDetachedReview = finished.resolve;
+      const executionDeadline = AbortSignal.any([
+        invocationDeadline,
+        AbortSignal.timeout(remainingMs),
+      ]);
+      signal = executionDeadline;
+      const leaseActive = admission.extendedLeaseActive;
+      if (!leaseActive || !(await leaseActive()))
+        throw new HttpError(409, "This extended build is no longer running.");
+      signal.throwIfAborted();
+      leaseWatch = watchExtendedLease(leaseActive, executionDeadline);
+      signal = leaseWatch.signal;
     }
     reviewCallIndex = authoringReviewCallIndex(
       input.phase,
@@ -264,6 +341,9 @@ export async function POST(request: Request) {
       capabilities: catalogModel.capabilities,
       signal,
     });
+    // Completion clears the lease itself. The ledger locks and verifies the
+    // token at commit, so the watcher must stop before that transition.
+    leaseWatch?.stop();
     const accepted = result.review.verdict === "accept";
     const response: AuthoringReviewResponse = {
       review: result.review,
@@ -366,5 +446,8 @@ export async function POST(request: Request) {
         },
       ),
     );
+  } finally {
+    leaseWatch?.stop();
+    finishDetachedReview?.();
   }
 }

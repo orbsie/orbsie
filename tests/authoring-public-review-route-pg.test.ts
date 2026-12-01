@@ -2,7 +2,8 @@ import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { Pool } from "pg";
 import { readFile } from "node:fs/promises";
 
-const state = vi.hoisted(() => ({ database: vi.fn() }));
+const state = vi.hoisted(() => ({ database: vi.fn(), after: vi.fn() }));
+vi.mock("next/server", () => ({ after: state.after }));
 vi.mock("../src/lib/server/auth", async (original) => ({
   ...(await original<typeof import("../src/lib/server/auth")>()),
   database: state.database,
@@ -18,7 +19,7 @@ import {
 } from "../src/lib/server/authoring-run-admission";
 import type { AuthoringProvider } from "../src/lib/server/authoring-run-ledger";
 import { readAuthoringRun } from "../src/lib/server/authoring-run-ledger";
-import { POST } from "../src/app/api/generate/review/route";
+import { DELETE, POST } from "../src/app/api/generate/review/route";
 import { POST as startReview } from "../src/app/api/generate/review/start/route";
 
 const databaseUrl = process.env.ORBSIE_LEDGER_TEST_DATABASE_URL;
@@ -61,7 +62,11 @@ async function seedCompletedRun(
 function reviewRequest(
   cookie: string,
   body: Record<string, unknown>,
-  options: { extended?: boolean; replayMode?: "restore" | "restart" } = {},
+  options: {
+    extended?: boolean;
+    replayMode?: "restore" | "restart";
+    signal?: AbortSignal;
+  } = {},
 ) {
   const path = options.replayMode ? "/review/start" : "/review";
   return new Request(`https://orbsie.test/api/generate${path}`, {
@@ -76,6 +81,7 @@ function reviewRequest(
         : {}),
     },
     body: JSON.stringify(body),
+    signal: options.signal,
   });
 }
 
@@ -102,7 +108,7 @@ afterAll(async () => {
 });
 
 it.runIf(process.env.RUN_AUTHORING_LEDGER_DATABASE_TEST === "1")(
-  "restores the exact public Extended review response through PostgreSQL without calling the model",
+  "finishes the admitted Extended review after disconnect and restores it without another model call",
   async () => {
     if (!pool) throw Error("Synthetic PostgreSQL URL required");
     const project = blankProject();
@@ -117,41 +123,50 @@ it.runIf(process.env.RUN_AUTHORING_LEDGER_DATABASE_TEST === "1")(
       undefined,
       "extended",
     );
-    const providerFetch = vi.fn(async (input: RequestInfo | URL) => {
-      const url = String(input);
-      if (url === "https://ai-gateway.vercel.sh/v1/models")
-        return Response.json({
-          data: [
-            {
-              id: model,
-              type: "language",
-              architecture: { output_modalities: ["text"] },
-              modalities: { input: ["text"] },
-            },
-          ],
-        });
-      if (url === "https://ai-gateway.vercel.sh/v1/chat/completions")
-        return Response.json({
-          choices: [
-            {
-              message: {
-                content: JSON.stringify({
-                  version: 1,
-                  projectId: project.id,
-                  reviewedRevision: project.revision,
-                  scope: "structural-only",
-                  verdict: "accept",
-                  summary: "The scene is coherent.",
-                  issues: [],
-                  corrections: [],
-                }),
+    const controller = new AbortController();
+    const providerStarted = Promise.withResolvers<AbortSignal>();
+    const releaseProvider = Promise.withResolvers<void>();
+    const providerFetch = vi.fn(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (url === "https://ai-gateway.vercel.sh/v1/models")
+          return Response.json({
+            data: [
+              {
+                id: model,
+                type: "language",
+                architecture: { output_modalities: ["text"] },
+                modalities: { input: ["text"] },
               },
-              finish_reason: "stop",
-            },
-          ],
-        });
-      throw Error(`Unexpected synthetic fetch: ${url}`);
-    });
+            ],
+          });
+        if (url === "https://ai-gateway.vercel.sh/v1/chat/completions") {
+          providerStarted.resolve(init?.signal as AbortSignal);
+          await releaseProvider.promise;
+          init?.signal?.throwIfAborted();
+          return Response.json({
+            choices: [
+              {
+                message: {
+                  content: JSON.stringify({
+                    version: 1,
+                    projectId: project.id,
+                    reviewedRevision: project.revision,
+                    scope: "structural-only",
+                    verdict: "accept",
+                    summary: "The scene is coherent.",
+                    issues: [],
+                    corrections: [],
+                  }),
+                },
+                finish_reason: "stop",
+              },
+            ],
+          });
+        }
+        throw Error(`Unexpected synthetic fetch: ${url}`);
+      },
+    );
     vi.stubGlobal("fetch", providerFetch);
     try {
       const input = {
@@ -161,7 +176,7 @@ it.runIf(process.env.RUN_AUTHORING_LEDGER_DATABASE_TEST === "1")(
         prompt: "Make a garden",
         project,
       };
-      const result = await POST(
+      const pending = POST(
         reviewRequest(
           cookie,
           {
@@ -169,9 +184,17 @@ it.runIf(process.env.RUN_AUTHORING_LEDGER_DATABASE_TEST === "1")(
             runId: initial.runId,
             phase: "review",
           },
-          { extended: true },
+          { extended: true, signal: controller.signal },
         ),
       );
+      const providerSignal = await providerStarted.promise;
+      controller.abort();
+      expect(providerSignal.aborted).toBe(false);
+      const retained = state.after.mock.calls.at(-1)?.[0]();
+      expect(retained).toBeInstanceOf(Promise);
+      releaseProvider.resolve();
+      const result = await pending;
+      await retained;
       expect(result.status).toBe(200);
       const response = await result.json();
       expect(response).toMatchObject({
@@ -207,6 +230,117 @@ it.runIf(process.env.RUN_AUTHORING_LEDGER_DATABASE_TEST === "1")(
         ),
       ).toHaveLength(1);
     } finally {
+      releaseProvider.resolve();
+      await pool.query("DELETE FROM orbsie_authoring_runs WHERE run_id=$1", [
+        initial.runId,
+      ]);
+    }
+  },
+  15000,
+);
+
+it.runIf(process.env.RUN_AUTHORING_LEDGER_DATABASE_TEST === "1")(
+  "an explicit owner Stop aborts the detached provider call and fences later reviews",
+  async () => {
+    if (!pool) throw Error("Synthetic PostgreSQL URL required");
+    const project = blankProject();
+    const anonymousCookie = () =>
+      trialIdentity(
+        new Request("https://orbsie.test/api/generate"),
+      ).cookie.split(";", 1)[0];
+    const cookie = anonymousCookie();
+    const initial = await seedCompletedRun(
+      project,
+      cookie,
+      model,
+      "gateway",
+      undefined,
+      "extended",
+    );
+    const providerStarted = Promise.withResolvers<void>();
+    const stop = (cookie: string) =>
+      DELETE(
+        new Request("https://orbsie.test/api/generate/review", {
+          method: "DELETE",
+          headers: {
+            cookie,
+            origin: "https://orbsie.test",
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ runId: initial.runId }),
+        }),
+      );
+    const fetcher = vi.fn(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (url.endsWith("/v1/models"))
+          return Response.json({
+            data: [
+              {
+                id: model,
+                type: "language",
+                architecture: { output_modalities: ["text"] },
+                modalities: { input: ["text"] },
+              },
+            ],
+          });
+        if (url.endsWith("/v1/chat/completions")) {
+          providerStarted.resolve();
+          const signal = init?.signal;
+          return new Promise<Response>((_, reject) => {
+            signal?.addEventListener("abort", () => reject(signal.reason), {
+              once: true,
+            });
+          });
+        }
+        throw Error("Unexpected synthetic fetch");
+      },
+    );
+    vi.stubGlobal("fetch", fetcher);
+    const input = {
+      provider: "gateway",
+      model,
+      key: "synthetic-provider-key",
+      prompt: "Make a garden",
+      project,
+    };
+    const start = () =>
+      POST(
+        reviewRequest(
+          cookie,
+          { ...input, runId: initial.runId, phase: "review" },
+          { extended: true },
+        ),
+      );
+    const pending = start();
+    try {
+      await providerStarted.promise;
+      expect((await stop(anonymousCookie())).status).toBe(204);
+      expect(await readAuthoringRun(initial.runId)).toMatchObject({
+        phase: "reviewing",
+        remainingReviewSlots: 8,
+      });
+      expect((await stop(cookie)).status).toBe(204);
+      expect((await pending).status).toBe(499);
+      expect(await readAuthoringRun(initial.runId)).toMatchObject({
+        phase: "failed",
+        remainingReviewSlots: 0,
+        completedRevision: project.revision,
+      });
+      expect((await start()).status).toBe(409);
+      expect(
+        fetcher.mock.calls.filter(([url]) =>
+          String(url).endsWith("/v1/chat/completions"),
+        ),
+      ).toHaveLength(1);
+      const archived = await pool.query(
+        "SELECT 1 FROM orbsie_extended_review_results WHERE run_id=$1",
+        [initial.runId],
+      );
+      expect(archived.rowCount).toBe(0);
+    } finally {
+      await stop(cookie);
+      await pending;
       await pool.query("DELETE FROM orbsie_authoring_runs WHERE run_id=$1", [
         initial.runId,
       ]);

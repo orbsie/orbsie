@@ -807,6 +807,45 @@ export async function failAuthoringRun(
   );
 }
 
+/** Check the private lease before and during a detached provider call. */
+export async function extendedReviewLeaseActive(
+  runId: string,
+  phaseToken: string,
+) {
+  assertRunId(runId);
+  assertPrivateToken(phaseToken);
+  const result = await databaseQuery(
+    `SELECT 1 FROM orbsie_authoring_runs WHERE run_id=$1
+      AND review_profile='extended' AND phase IN ('reviewing','final-review')
+      AND phase_token_hash=$2 AND phase_token_expires_at > clock_timestamp()
+      AND expires_at > clock_timestamp()`,
+    [runId, tokenHash(phaseToken)],
+  );
+  return result.rowCount === 1;
+}
+
+/** Explicit Stop seals this run and fences any in-flight review result. */
+export async function stopExtendedAuthoringRun(
+  runId: string,
+  identityHash: string,
+) {
+  assertRunId(runId);
+  assertDigest(identityHash, "Authoring owner digest");
+  await withDatabaseTransaction(
+    (client) =>
+      client.query(
+        `UPDATE orbsie_authoring_runs SET phase='failed',remaining_review_slots=0,
+        failed_at=clock_timestamp(),phase_token_hash=NULL,phase_token_expires_at=NULL,
+        extended_review_lease_until=NULL,updated_at=clock_timestamp()
+        WHERE run_id=$1 AND identity_hash=$2 AND review_profile='extended'
+        AND (phase <> 'failed' OR remaining_review_slots > 0)
+        AND phase <> 'finalized' AND expires_at > clock_timestamp()`,
+        [runId, identityHash],
+      ),
+    REVIEW_TRANSACTION_OPTIONS,
+  );
+}
+
 export async function admitAuthoringReview(input: AdmitAuthoringReviewInput) {
   assertBinding(input);
   assertRunId(input.runId);
