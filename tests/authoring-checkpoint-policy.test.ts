@@ -3,13 +3,33 @@ import {
   authoringStepRecordSchema,
   isAuthoringStepRecord,
   prepareAuthoringCheckpoint,
+  unfinishedAuthoringRequirements,
 } from "../src/lib/authoring-checkpoint-policy";
 import { blankProject, projectSchema, type Project } from "../src/lib/protocol";
-import type { AuthoringPlan } from "../src/lib/authoring-plan";
+import {
+  AuthoringPlanError,
+  compileAuthoringPlan,
+  type AuthoringPlan,
+} from "../src/lib/authoring-plan";
 
 const trace = {
   expected: "won" as const,
   segments: [{ frames: 30, held: [] }],
+};
+
+const verification = {
+  version: 1 as const,
+  cases: [
+    {
+      id: "finish",
+      segments: [{ frames: 30, held: ["right" as const] }],
+      checks: [
+        { type: "input-response" as const },
+        { type: "outcome" as const, outcome: "won" as const },
+        { type: "restart" as const },
+      ],
+    },
+  ],
 };
 
 function readyProject(): Project {
@@ -368,7 +388,7 @@ describe("prepareAuthoringCheckpoint", () => {
     ).toBeUndefined();
   });
 
-  it("requires a plan trace for gameplay requirements and any game checkpoint", () => {
+  it("requires a declared proof for gameplay requirements and any game checkpoint", () => {
     const previous = projectSchema.parse({
       ...readyProject(),
       game: { variables: [], rules: [] },
@@ -426,6 +446,31 @@ describe("prepareAuthoringCheckpoint", () => {
       remainingRequirementIds: [],
     });
 
+    const verificationPlan: AuthoringPlan = {
+      ...gameplayPlan,
+      requirements: [
+        {
+          id: "playable",
+          kind: "gameplay",
+          summary: "Reach the goal",
+          verification,
+        },
+      ],
+    };
+    expect(
+      prepareAuthoringCheckpoint({
+        plan: verificationPlan,
+        stepId: "game-step",
+        completedStepIds: [],
+        previous,
+        project,
+      }),
+    ).toMatchObject({
+      project,
+      verification,
+      remainingRequirementIds: [],
+    });
+
     const noPlanTrace: AuthoringPlan = {
       ...gameplayPlan,
       requirements: [
@@ -459,7 +504,7 @@ describe("prepareAuthoringCheckpoint", () => {
           id: "playable",
           kind: "gameplay",
           summary: "Reach the goal",
-          playtest: trace,
+          verification,
         },
       ],
       steps: [
@@ -488,8 +533,207 @@ describe("prepareAuthoringCheckpoint", () => {
         project,
       }),
     ).toMatchObject({
-      playtest: trace,
+      verification,
       remainingRequirementIds: ["visual", "playable"],
     });
+  });
+});
+
+describe("authoring plan gameplay proofs", () => {
+  const gamePlan = (
+    requirements: AuthoringPlan["requirements"],
+  ): AuthoringPlan => ({
+    type: "authoring_plan",
+    version: 1,
+    intent: "game",
+    requirements,
+    steps: [
+      {
+        id: "game-step",
+        summary: "Build the game",
+        targets: [],
+        dependsOn: [],
+        requirements: requirements.map(({ id }) => id),
+      },
+    ],
+  });
+
+  it("accepts one full verification suite and keeps legacy playtests valid", () => {
+    const fullSuite = gamePlan([
+      {
+        id: "playable",
+        kind: "gameplay",
+        summary: "Reach the goal",
+        verification,
+      },
+    ]);
+    expect(compileAuthoringPlan(fullSuite, []).requirements).toEqual(
+      fullSuite.requirements,
+    );
+
+    const legacy = gamePlan([
+      {
+        id: "playable",
+        kind: "gameplay",
+        summary: "Reach the goal",
+        playtest: trace,
+      },
+    ]);
+    expect(compileAuthoringPlan(legacy, []).requirements).toEqual(
+      legacy.requirements,
+    );
+  });
+
+  it("rejects multiple offered proofs, both proof forms, and non-game proofs", () => {
+    expect(() =>
+      compileAuthoringPlan(
+        gamePlan([
+          {
+            id: "playable",
+            kind: "gameplay",
+            summary: "Reach the goal",
+            playtest: trace,
+            verification,
+          },
+        ]),
+        [],
+      ),
+    ).toThrow(AuthoringPlanError);
+
+    expect(() =>
+      compileAuthoringPlan(
+        gamePlan([
+          {
+            id: "controls",
+            kind: "gameplay",
+            summary: "Respond to controls",
+            playtest: trace,
+          },
+          {
+            id: "finish",
+            kind: "gameplay",
+            summary: "Reach the goal",
+            verification,
+          },
+        ]),
+        [],
+      ),
+    ).toThrow(AuthoringPlanError);
+
+    expect(() =>
+      compileAuthoringPlan(
+        {
+          ...gamePlan([
+            {
+              id: "playable",
+              kind: "gameplay",
+              summary: "Reach the goal",
+              verification,
+            },
+          ]),
+          intent: "object",
+        },
+        [],
+      ),
+    ).toThrow(AuthoringPlanError);
+  });
+});
+
+describe("unfinishedAuthoringRequirements", () => {
+  const plan: AuthoringPlan = {
+    ...basePlan(),
+    requirements: [
+      { id: "ready", kind: "ready-entities", targets: ["orb", "missing"] },
+      { id: "visual", kind: "visual", summary: "A clear silhouette" },
+      { id: "playable", kind: "gameplay", summary: "Reach the goal" },
+    ],
+    steps: [
+      {
+        id: "shape-step",
+        summary: "Refine the shape",
+        targets: ["orb"],
+        dependsOn: [],
+        requirements: ["ready", "visual", "playable"],
+      },
+    ],
+  };
+
+  it("returns unready structural and unverified gameplay requirements, not visual advice", () => {
+    const ready = readyProject();
+    expect(unfinishedAuthoringRequirements(plan, ready, true)).toEqual([
+      plan.requirements[0],
+    ]);
+    expect(unfinishedAuthoringRequirements(plan, ready, false)).toEqual([
+      plan.requirements[0],
+      plan.requirements[2],
+    ]);
+
+    const coarse = projectSchema.parse({
+      ...ready,
+      entities: ready.entities.map((entity) => ({
+        ...entity,
+        stage: "coarse",
+      })),
+    });
+    expect(unfinishedAuthoringRequirements(plan, coarse, true)).toEqual([
+      plan.requirements[0],
+    ]);
+  });
+
+  it("requires generated geometry to be refined and baked", () => {
+    const generated = projectSchema.parse({
+      ...readyProject(),
+      entities: [
+        {
+          ...readyProject().entities[0],
+          geometry: {
+            kind: "generated",
+            detail: "refined",
+            job: {
+              version: 1,
+              parts: [{ id: "body", shape: "box", color: "#123456" }],
+            },
+          },
+        },
+      ],
+    });
+    const generatedPlan: AuthoringPlan = {
+      ...plan,
+      requirements: [{ id: "ready", kind: "ready-entities", targets: ["orb"] }],
+      steps: [
+        {
+          id: "shape-step",
+          summary: "Bake the shape",
+          targets: ["orb"],
+          dependsOn: [],
+          requirements: ["ready"],
+        },
+      ],
+    };
+    expect(
+      unfinishedAuthoringRequirements(generatedPlan, generated, true),
+    ).toEqual(generatedPlan.requirements);
+
+    const baked = projectSchema.parse({
+      ...generated,
+      entities: generated.entities.map((entity) => ({
+        ...entity,
+        geometry: {
+          ...entity.geometry!,
+          model: {
+            version: 1,
+            sha256: "a".repeat(64),
+            bytes: 32,
+            source: "local-blender",
+            blenderVersion: "4.0.2",
+            bounds: { min: [0, 0, 0], max: [1, 1, 1] },
+            createdAt: "2026-09-08T00:00:00.000Z",
+          },
+        },
+      })),
+    });
+    expect(unfinishedAuthoringRequirements(generatedPlan, baked, true)).toEqual(
+      [],
+    );
   });
 });

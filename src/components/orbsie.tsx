@@ -3780,7 +3780,9 @@ export default function Orbsie() {
                       onPointerDown={(e) => beginPlayerPointerInput(e, key)}
                       onPointerUp={(e) => endPlayerPointerInput(e, key)}
                       onPointerCancel={(e) => endPlayerPointerInput(e, key)}
-                      onLostPointerCapture={(e) => endPlayerPointerInput(e, key)}
+                      onLostPointerCapture={(e) =>
+                        endPlayerPointerInput(e, key)
+                      }
                     >
                       <Icon size={21} />
                     </button>
@@ -3808,7 +3810,7 @@ export default function Orbsie() {
       {(s.error || s.notice) && (
         <div className={`toast ${s.error ? "error" : ""}`} role="status">
           <span className="toast-copy">{s.error || s.notice}</span>
-          {s.error && (
+          {(s.error || generationRecovery?.localBuildCheckpoint) && (
             <div className="toast-actions">
               {generationRecovery && (
                 <>
@@ -3833,13 +3835,15 @@ export default function Orbsie() {
                   )}
                 </>
               )}
-              <button
-                type="button"
-                className="toast-action"
-                onClick={downloadDiagnostics}
-              >
-                Download diagnostics
-              </button>
+              {s.error && (
+                <button
+                  type="button"
+                  className="toast-action"
+                  onClick={downloadDiagnostics}
+                >
+                  Download diagnostics
+                </button>
+              )}
             </div>
           )}
           <button

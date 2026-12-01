@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { authoringPlaytestInputSchema } from "./authoring-playtest-input";
+import { gameVerificationPlanSchema } from "./game-verification-plan";
 
 const planId = z.string().regex(/^[a-z][a-z0-9-]{0,39}$/);
 const entityId = z.string().regex(/^[\w-]{1,80}$/);
@@ -16,6 +17,7 @@ const requirement = z.discriminatedUnion("kind", [
     kind: z.literal("gameplay"),
     summary,
     playtest: authoringPlaytestInputSchema.optional(),
+    verification: gameVerificationPlanSchema.optional(),
   }),
   z.strictObject({
     id: planId,
@@ -74,10 +76,16 @@ export function compileAuthoringPlan(
   const parsed = authoringPlanSchema.safeParse(value);
   if (!parsed.success) throw new AuthoringPlanError();
   const plan = parsed.data;
-  const playtests = plan.requirements.filter(
-    (entry) => entry.kind === "gameplay" && entry.playtest,
+  const offeredProofs = plan.requirements.reduce(
+    (count, entry) =>
+      entry.kind === "gameplay"
+        ? count +
+          Number(entry.playtest !== undefined) +
+          Number(entry.verification !== undefined)
+        : count,
+    0,
   );
-  if (playtests.length > (plan.intent === "game" ? 1 : 0))
+  if (offeredProofs > (plan.intent === "game" ? 1 : 0))
     throw new AuthoringPlanError();
   const requirements = new Set(plan.requirements.map(({ id }) => id));
   const steps = new Map(plan.steps.map((step) => [step.id, step]));

@@ -107,6 +107,7 @@ import {
   authoringStepRecordSchema,
   isAuthoringStepRecord,
   prepareAuthoringCheckpoint,
+  unfinishedAuthoringRequirements,
 } from "./authoring-checkpoint-policy";
 import {
   localBuildContinuation,
@@ -893,7 +894,7 @@ export const useOrb = create<State>((setState, getState) => ({
   readOnly: false,
   reset: 0,
   set(patch) {
-    if ("project" in patch || "reset" in patch) {
+    if ("project" in patch) {
       void removePersistedInterruptedReviewContinuation(getState().project.id);
       if (patch.project)
         void removePersistedInterruptedReviewContinuation(patch.project.id);
@@ -913,13 +914,6 @@ export const useOrb = create<State>((setState, getState) => ({
         building: false,
         generationRecovery: undefined,
         modelingFeedback: undefined,
-        reviewContinuation: undefined,
-        interruptedReviewContinuation: undefined,
-      };
-    if ("reset" in patch)
-      patch = {
-        ...patch,
-        generationRecovery: undefined,
         reviewContinuation: undefined,
         interruptedReviewContinuation: undefined,
       };
@@ -2062,6 +2056,11 @@ export const useOrb = create<State>((setState, getState) => ({
       stateBeforeRun.phase === "landing"
         ? blankProject()
         : committed(stateBeforeRun.project, baseline);
+    const priorBuildHistory = stateBeforeRun.draftHistory[before.id];
+    const resumedBuild =
+      localBuildRecovery(priorBuildHistory, before)?.prompt === prompt
+        ? priorBuildHistory?.buildResume
+        : undefined;
     const retryFeedback = generationFeedbackMatchesProject(
       generationFeedback,
       before.id,
@@ -2283,30 +2282,52 @@ export const useOrb = create<State>((setState, getState) => ({
       !journal &&
       !reviewEnabled;
     const buildPlan: { current?: AuthoringPlan } = {};
+    const completionPlan = () => buildPlan.current ?? resumedBuild?.plan;
+    const plannedGameplay = () =>
+      completionPlan()?.requirements.find(
+        (entry) =>
+          entry.kind === "gameplay" &&
+          (entry.verification !== undefined || entry.playtest !== undefined),
+      );
     let committedPlaytest: AuthoringPlaytestInput | undefined;
     let committedVerification: GameVerificationPlan | undefined;
+    const gameplayPlans = () => {
+      const planned = plannedGameplay();
+      const declared =
+        planned?.kind === "gameplay" ? planned.verification : undefined;
+      return [
+        ...(declared ? [declared] : []),
+        ...(committedVerification &&
+        JSON.stringify(committedVerification) !== JSON.stringify(declared)
+          ? [committedVerification]
+          : []),
+      ];
+    };
     type GameplayWitness = Awaited<
       ReturnType<typeof import("./authoring-playtest").runGameVerification>
     >;
-    let measuredGameplay:
-      | {
-          revision: number;
-          plan: GameVerificationPlan;
-          result: Promise<GameplayWitness | undefined>;
-        }
-      | undefined;
-    const verifyGameplayAt = (candidate: Project, plan: GameVerificationPlan) => {
-      if (
-        measuredGameplay?.revision === candidate.revision &&
-        measuredGameplay.plan === plan
-      )
-        return measuredGameplay.result;
+    let measuredRevision: number | undefined;
+    const measuredGameplay = new Map<
+      string,
+      Promise<GameplayWitness | undefined>
+    >();
+    const verifyGameplayAt = (
+      candidate: Project,
+      plan: GameVerificationPlan,
+    ) => {
+      if (measuredRevision !== candidate.revision) {
+        measuredRevision = candidate.revision;
+        measuredGameplay.clear();
+      }
+      const key = JSON.stringify(plan);
+      const previous = measuredGameplay.get(key);
+      if (previous) return previous;
       const result = import("./authoring-playtest")
         .then(({ runGameVerification }) =>
           runGameVerification(candidate, plan, signal),
         )
         .catch(() => undefined);
-      measuredGameplay = { revision: candidate.revision, plan, result };
+      measuredGameplay.set(key, result);
       return result;
     };
     let authoredRules = false;
@@ -2643,20 +2664,34 @@ export const useOrb = create<State>((setState, getState) => ({
       const current = () =>
         currentAt(snapshot.revision) && getState().project === snapshot;
       try {
-        if (candidate.playtest) {
+        if (candidate.verification && candidate.project.game) {
+          if (
+            missingGameVerificationCoverage(
+              candidate.project.game,
+              candidate.verification,
+              prompt,
+            ).length
+          )
+            return;
+          const outcome = await verifyGameplayAt(
+            candidate.project,
+            candidate.verification,
+          );
+          if (outcome?.status !== "passed" || !current()) return;
+        } else if (candidate.playtest) {
           const { runAuthoringPlaytest } = await import("./authoring-playtest");
           const outcome = await runAuthoringPlaytest(
             candidate.project,
             candidate.playtest,
             signal,
           );
-          if (outcome.status !== "passed" || !current()) return;
+          if (
+            outcome.status !== "passed" ||
+            !outcome.restartVerified ||
+            !current()
+          )
+            return;
         }
-        const prior = stateBeforeRun.draftHistory[before.id];
-        const priorResume =
-          localBuildRecovery(prior, before)?.prompt === prompt
-            ? prior?.buildResume
-            : undefined;
         const history = {
           project: candidate.project,
           history: [...preservedUiState.history, before].slice(-HISTORY_LIMIT),
@@ -2665,7 +2700,7 @@ export const useOrb = create<State>((setState, getState) => ({
             version: 1,
             runId,
             sequence: cursor.sequence,
-            prompt: priorResume?.prompt ?? prompt,
+            prompt: resumedBuild?.prompt ?? prompt,
             selected,
             plan: buildPlan.current,
             completedStepIds: candidate.completedStepIds,
@@ -2770,21 +2805,23 @@ export const useOrb = create<State>((setState, getState) => ({
     ) => {
       if (!authoringRunId || !currentAt(reviewed.revision))
         throw Error("The scene review is unavailable.");
-      const plan = committedVerification;
-      if (reviewed.game && plan) {
-        const witness = await verifyGameplayAt(reviewed, plan);
-        if (!currentAt(reviewed.revision))
-          throw Error("The scene review is stale.");
-        if (witness) {
+      const plans = gameplayPlans();
+      if (reviewed.game && plans.length) {
+        const missingCoverage = missingGameVerificationCoverage(
+          reviewed.game,
+          { version: 1, cases: plans.flatMap(({ cases }) => cases) },
+          prompt,
+        );
+        for (const plan of plans) {
+          const witness = await verifyGameplayAt(reviewed, plan);
+          if (!currentAt(reviewed.revision))
+            throw Error("The scene review is stale.");
+          if (!witness) continue;
           const measurements = JSON.stringify({
             revision: witness.revision,
             digest: witness.digest,
             status: witness.status,
-            missingCoverage: missingGameVerificationCoverage(
-              reviewed.game,
-              plan,
-              prompt,
-            ),
+            missingCoverage,
             cases: plan.cases.map(({ id, segments, checks }) => {
               const observed = witness.cases.find((result) => result.id === id);
               return {
@@ -2850,13 +2887,35 @@ export const useOrb = create<State>((setState, getState) => ({
       kind: AuthoringActivityKind = "completed",
       continuationIssue?: string,
       continuationRevision?: number,
+      buildResume?: LocalBuildResume,
     ) => {
       if (!currentAt(continuationRevision)) return;
       await getState().save();
       if (!currentAt(continuationRevision) || !getState().saved)
         throw Error("The reviewed scene could not be saved.");
+      let recovery: GenerationRecovery | undefined;
+      if (buildResume) {
+        const saved = getState();
+        const history = saved.draftHistory[project.id];
+        if (history?.project.revision === saved.project.revision) {
+          const next = { ...history, buildResume };
+          const current = () =>
+            currentAt(saved.project.revision) &&
+            getState().project === saved.project;
+          const persisted = await withDraftWriteLock(project.id, () =>
+            persistLocalBuildCheckpoint(history.project, next, signal, current),
+          ).catch(() => false);
+          if (!current()) return;
+          if (persisted) {
+            recovery = localBuildRecovery(next, next.project);
+            setState((state) => ({
+              draftHistory: { ...state.draftHistory, [project.id]: next },
+            }));
+          }
+        }
+      }
       markExperience(project.id, "generationComplete", experienceToken);
-      finishRunExperience("success");
+      finishRunExperience(kind === "failed" ? "error" : "success");
       setState({
         reviewContinuation:
           continuationIssue !== undefined && continuationRevision !== undefined
@@ -2871,11 +2930,12 @@ export const useOrb = create<State>((setState, getState) => ({
       publishActivity(kind, message, getState().project.revision);
       setState({
         building: false,
-        notice:
-          getState().ruleRestartCount !== ruleRestartsBeforeGeneration
+        notice: recovery
+          ? "Your draft is saved on this device."
+          : getState().ruleRestartCount !== ruleRestartsBeforeGeneration
             ? GAME_RULES_RESTART_NOTICE
             : "Your world is saved on this device.",
-        generationRecovery: undefined,
+        generationRecovery: recovery,
         modelingFeedback: undefined,
       });
       diagnostic.terminal({ reason: "completed" });
@@ -3217,60 +3277,82 @@ export const useOrb = create<State>((setState, getState) => ({
       if (active === controller && !signal.aborted) {
         await runAuthoringReview();
         if (!currentAt()) return;
-        const testRequirement = buildPlan.current?.requirements.find(
-          (entry) => entry.kind === "gameplay" && entry.playtest !== undefined,
-        );
-        const playtest =
-          committedPlaytest ??
-          (testRequirement?.kind === "gameplay"
+        const plan = completionPlan();
+        const testRequirement = plannedGameplay();
+        const declaredPlaytest =
+          testRequirement?.kind === "gameplay"
             ? testRequirement.playtest
-            : undefined);
+            : undefined;
+        const verification = gameplayPlans();
+        const playtest =
+          declaredPlaytest ??
+          (verification.length ? undefined : committedPlaytest);
         const candidate = getState().project;
         const gameplayRequired = needsGameplayVerification(
           prompt,
           before,
           candidate,
-          buildPlan.current?.intent === "game",
-          committedVerification !== undefined || playtest !== undefined,
+          plan?.intent === "game" ||
+            (plan?.requirements.some(({ kind }) => kind === "gameplay") ??
+              false),
+          verification.length > 0 || playtest !== undefined,
           authoredRules,
         );
+        const list = (items: string[]) =>
+          new Intl.ListFormat("en").format([...new Set(items)]);
         let gameplayMessage: string | undefined;
         let gameplayPassed = false;
         if (!reviewIncomplete && !reviewPartial && gameplayRequired) {
           gameplayMessage = candidate.game
             ? "Game scene saved. Gameplay still needs verification."
             : "Scene saved. This draft still needs gameplay rules.";
-          if (candidate.game && committedVerification) {
-            const plan = committedVerification;
+          if (candidate.game && verification.length) {
             publishActivity(
               "waiting",
               "Testing the game controls and objectives…",
             );
-            const witness = await verifyGameplayAt(candidate, plan);
-            if (
-              !currentAt(candidate.revision) ||
-              getState().project !== candidate
-            )
-              return;
             const unverified = missingGameVerificationCoverage(
               candidate.game,
-              plan,
+              { version: 1, cases: verification.flatMap(({ cases }) => cases) },
               prompt,
             );
-            const verified = [];
-            for (const test of plan.cases) {
-              const observed = witness?.cases.find(({ id }) => id === test.id);
-              for (const [index, check] of test.checks.entries()) {
-                const label = gameVerificationCheckLabel(check);
-                if (observed?.checks[index]?.status === "passed")
-                  verified.push(label);
-                else unverified.push(label);
+            const verified: string[] = [];
+            let allPassed = true;
+            for (const suite of verification) {
+              const witness = await verifyGameplayAt(candidate, suite);
+              if (
+                !currentAt(candidate.revision) ||
+                getState().project !== candidate
+              )
+                return;
+              allPassed &&= witness?.status === "passed";
+              for (const test of suite.cases) {
+                const observed = witness?.cases.find(
+                  ({ id }) => id === test.id,
+                );
+                for (const [index, check] of test.checks.entries()) {
+                  const label = gameVerificationCheckLabel(check);
+                  if (observed?.checks[index]?.status === "passed")
+                    verified.push(label);
+                  else unverified.push(label);
+                }
               }
             }
-            const list = (items: string[]) =>
-              new Intl.ListFormat("en").format([...new Set(items)]);
-            gameplayPassed =
-              witness?.status === "passed" && !unverified.length;
+            if (declaredPlaytest) {
+              const witness = await import("./authoring-playtest")
+                .then(({ runAuthoringPlaytest }) =>
+                  runAuthoringPlaytest(candidate, declaredPlaytest, signal),
+                )
+                .catch(() => undefined);
+              if (
+                !currentAt(candidate.revision) ||
+                getState().project !== candidate
+              )
+                return;
+              if (witness?.status !== "passed" || !witness.restartVerified)
+                unverified.push("the planned objective and restart");
+            }
+            gameplayPassed = allPassed && !unverified.length;
             gameplayMessage = gameplayPassed
               ? `Game saved. Verified ${list(verified)}.`
               : `Game scene saved. Still to verify ${list(unverified.length ? unverified : ["gameplay"])}.`;
@@ -3294,25 +3376,76 @@ export const useOrb = create<State>((setState, getState) => ({
           }
           appendAuthoringMessage(candidate.revision, gameplayMessage);
         }
+        const remaining = plan
+          ? unfinishedAuthoringRequirements(plan, candidate, gameplayPassed)
+          : [];
+        const remainingIds = remaining.map(({ id }) => id);
+        const missingEntities = new Set(
+          remaining
+            .filter(({ kind }) => kind === "ready-entities")
+            .map(({ id }) => id),
+        );
+        const unfinishedSteps =
+          plan?.steps.filter(({ requirements }) =>
+            requirements.some((id) => missingEntities.has(id)),
+          ) ?? [];
+        const structuralMessage = unfinishedSteps.length
+          ? `Scene saved. Still to complete ${list(unfinishedSteps.slice(0, 3).map(({ summary }) => `“${authoringEntityLabel(summary)}”`))}${unfinishedSteps.length > 3 ? " and other steps" : ""}.`
+          : undefined;
+        if (structuralMessage)
+          appendAuthoringMessage(candidate.revision, structuralMessage);
+        let resume: LocalBuildResume | undefined;
+        if (
+          plan &&
+          remainingIds.length &&
+          (checkpointsRequested || resumedBuild) &&
+          !journal
+        ) {
+          const outstanding = new Set(remainingIds);
+          const done = new Set<string>();
+          for (const step of plan.steps) {
+            if (
+              step.dependsOn.every((id) => done.has(id)) &&
+              step.requirements.every((id) => !outstanding.has(id))
+            )
+              done.add(step.id);
+          }
+          const parsed = localBuildResumeSchema.safeParse({
+            version: 1,
+            runId,
+            sequence: cursor.sequence,
+            prompt: resumedBuild?.prompt ?? prompt,
+            selected,
+            plan,
+            completedStepIds: [...done],
+            remainingRequirementIds: remainingIds,
+            finalPartial: true,
+          });
+          if (parsed.success) resume = parsed.data;
+        }
         await finishReviewedRun(
           reviewIncomplete
             ? "Scene saved, but review could not finish."
             : reviewPartial
               ? `The correction was applied; the final review still found: ${reviewRemainingIssue}`
-              : gameplayMessage
-                ? gameplayMessage
-                : reviewEnabled
-                  ? reviewImageSupported
-                    ? "Scene verified. Changes are applied."
-                    : "Scene structure verified. Changes are applied."
-                  : "Generation complete. Changes are applied.",
+              : structuralMessage
+                ? structuralMessage
+                : gameplayMessage
+                  ? gameplayMessage
+                  : reviewEnabled
+                    ? reviewImageSupported
+                      ? "Scene verified. Changes are applied."
+                      : "Scene structure verified. Changes are applied."
+                    : "Generation complete. Changes are applied.",
           reviewIncomplete ||
             reviewPartial ||
+            remaining.length > 0 ||
             (gameplayRequired && !gameplayPassed)
             ? "failed"
             : "completed",
           reviewPartial ? reviewRemainingIssue : undefined,
           reviewPartial ? reviewContinuationRevision : undefined,
+          resume,
         );
       }
     } catch (error) {

@@ -46,6 +46,76 @@ const plan = {
     },
   ],
 };
+const checkScore = (value) => ({ type: "score", comparison: "eq", value });
+const coreProof = {
+  version: 1,
+  cases: [
+    {
+      id: "finish",
+      segments: [{ frames: 12, held: ["jump"] }],
+      checks: [
+        { type: "input-response" },
+        checkScore(4),
+        { type: "outcome", outcome: "won" },
+        { type: "restart" },
+      ],
+    },
+    {
+      id: "idle",
+      segments: [{ frames: 12, held: [] }],
+      checks: [checkScore(0)],
+    },
+  ],
+};
+const gamePlan = {
+  type: "authoring_plan",
+  version: 1,
+  intent: "game",
+  requirements: [
+    { id: "pad-ready", kind: "ready-entities", targets: ["pad"] },
+    {
+      id: "controls-ready",
+      kind: "gameplay",
+      summary: "Jump for four points and finish",
+      verification: coreProof,
+    },
+    { id: "marker-ready", kind: "ready-entities", targets: ["marker"] },
+  ],
+  steps: [
+    {
+      id: "core",
+      summary: "Make the game playable",
+      targets: ["pad"],
+      dependsOn: [],
+      requirements: ["pad-ready", "controls-ready"],
+    },
+    {
+      id: "marker",
+      summary: "Build a signal marker",
+      targets: ["marker"],
+      dependsOn: ["core"],
+      requirements: ["marker-ready"],
+    },
+  ],
+};
+const game = {
+  type: "set_game",
+  game: {
+    variables: [],
+    rules: [
+      {
+        id: "jump-to-finish",
+        trigger: { type: "input", action: "jump" },
+        conditions: [],
+        actions: [{ type: "add_score", amount: 4 }, { type: "win" }],
+      },
+    ],
+  },
+};
+let finishGame;
+const gameGate = new Promise((resolve) => {
+  finishGame = resolve;
+});
 let interrupt;
 const interruptGate = new Promise((resolve) => {
   interrupt = resolve;
@@ -72,10 +142,37 @@ const server = createServer(async (request, response) => {
     send(part("handle", "Lantern handle", 1));
     await interruptGate;
     send({ error: "Fixture interrupted", failure: "stream-error" });
-  } else {
+  } else if (requests.length === 2) {
     send(part("handle", "Lantern handle", 1));
     send(shape("handle"));
     send({ type: "commit_revision", message: "Lantern complete." });
+  } else if (requests.length === 3) {
+    send(gamePlan);
+    send(part("pad", "Launch pad", 0));
+    send(shape("pad"));
+    send(game);
+    send({ type: "authoring_step", version: 1, stepId: "core" });
+    await gameGate;
+    send({ type: "commit_revision", message: "The game is complete." });
+  } else if (requests.length === 4) {
+    send(part("marker", "Signal marker", 3));
+    send(shape("marker"));
+    send({ type: "commit_revision", message: "The marker is ready." });
+  } else if (requests.length === 5) {
+    const failingPlan = structuredClone(gamePlan);
+    failingPlan.requirements[1].verification.cases[0].checks[1] = checkScore(8);
+    send(failingPlan);
+    send(part("pad", "Launch pad", 0));
+    send(shape("pad"));
+    send(game);
+    send({ type: "authoring_step", version: 1, stepId: "core" });
+    send(part("marker", "Signal marker", 3));
+    send(shape("marker"));
+    send({
+      type: "commit_revision",
+      message: "The game is complete.",
+      verification: coreProof,
+    });
   }
   response.end();
 });
@@ -91,38 +188,47 @@ try {
       "--enable-unsafe-swiftshader",
     ],
   });
-  const context = await browser.newContext();
-  await context.route("**/*", async (route) => {
-    const origin = new URL(route.request().url()).origin;
-    if (origin === url.origin) await route.fallback();
-    else await route.abort();
-  });
-  await context.route("**/api/config", (route) =>
-    route.fulfill({
-      json: {
-        authoringPlan: true,
-        authoringCheckpoints: true,
-        groundedAuthoringProgress: true,
-      },
-    }),
-  );
-  await context.route("**/api/trial", (route) =>
-    route.fulfill({
-      json: { enabled: true, remaining: 10, limit: 10 },
-    }),
-  );
-  await context.route("**/api/models", (route) =>
-    route.fulfill({
-      json: { models: [{ id: "openai/gpt-6-luna", name: "Luna" }] },
-    }),
-  );
-  await context.route("**/api/generate", (route) =>
-    route.continue({ url: fixture }),
-  );
-  const page = await context.newPage();
-  page.setDefaultTimeout(25_000);
-  const connect = async (button) => {
-    await button.click();
+  const openPage = async () => {
+    const context = await browser.newContext({ reducedMotion: "reduce" });
+    await context.addInitScript(() => {
+      window.__ORBSIE_GAMEPLAY_READ_REQUESTED__ = true;
+    });
+    await context.route("**/*", async (route) => {
+      const origin = new URL(route.request().url()).origin;
+      if (origin === url.origin) await route.fallback();
+      else await route.abort();
+    });
+    await context.route("**/api/config", (route) =>
+      route.fulfill({
+        json: {
+          authoringPlan: true,
+          authoringCheckpoints: true,
+          groundedAuthoringProgress: true,
+        },
+      }),
+    );
+    await context.route("**/api/trial", (route) =>
+      route.fulfill({
+        json: { enabled: true, remaining: 10, limit: 10 },
+      }),
+    );
+    await context.route("**/api/models", (route) =>
+      route.fulfill({
+        json: { models: [{ id: "openai/gpt-6-luna", name: "Luna" }] },
+      }),
+    );
+    await context.route("**/api/generate", (route) =>
+      route.continue({ url: fixture }),
+    );
+    const page = await context.newPage();
+    page.setDefaultTimeout(25_000);
+    await page.goto(url.href);
+    return page;
+  };
+  const connect = async (page) => {
+    await page
+      .getByRole("button", { name: "10 free prompts", exact: true })
+      .click();
     await page
       .getByRole("group", { name: "Creation quality" })
       .getByRole("button", { name: "Balanced" })
@@ -135,10 +241,8 @@ try {
       .click();
   };
 
-  await page.goto(url.href);
-  await connect(
-    page.getByRole("button", { name: "10 free prompts", exact: true }),
-  );
+  const page = await openPage();
+  await connect(page);
   await page
     .getByPlaceholder("What experience to build?")
     .fill("Build a lantern with a handle");
@@ -160,13 +264,13 @@ try {
     exact: true,
   });
   await expect(continueButton).toBeVisible();
+  await page.waitForURL((url) => url.searchParams.has("session"));
+  const lanternUrl = page.url();
   await page.reload();
   assert.equal(requests.length, 1);
   assert.deepEqual((await storageSnapshot(page)).project, saved.project);
-  await connect(
-    page.getByRole("button", { name: "10 free prompts", exact: true }),
-  );
-  await page.getByRole("button", { name: "Continue your saved world" }).click();
+  await connect(page);
+  await expect(page).toHaveURL(lanternUrl);
   await expect(continueButton).toBeVisible();
   await continueButton.click();
   await expect(
@@ -189,7 +293,6 @@ try {
     ],
   );
   await page.reload();
-  await page.getByRole("button", { name: "Continue your saved world" }).click();
   await expect(
     page.getByRole("heading", { name: "Build a lantern with a handle" }),
   ).toBeVisible();
@@ -197,8 +300,105 @@ try {
   console.log(
     "Local checkpoint, rollback, reload and explicit continuation passed.",
   );
+  await page.context().close();
+
+  const gamePage = await openPage();
+  await connect(gamePage);
+  await gamePage
+    .getByPlaceholder("What experience to build?")
+    .fill(
+      "Build a game where I jump for four points and win. Add a signal marker.",
+    );
+  await gamePage.getByRole("button", { name: "Create", exact: true }).click();
+  await expect.poll(() => requests.length).toBe(3);
+  await expect(
+    gamePage.getByText("Saved a build checkpoint on this device.", {
+      exact: true,
+    }),
+  ).toBeVisible();
+  const core = (await storageSnapshot(gamePage)).project;
+  assert.ok(core?.game);
+  assert.deepEqual(
+    core.entities.map(({ id }) => id),
+    ["pad"],
+  );
+  finishGame();
+  const continueGame = gamePage.getByRole("button", {
+    name: "Continue building",
+    exact: true,
+  });
+  await expect(continueGame).toBeVisible();
+  await expect(
+    gamePage.getByRole("status", { name: "Latest creation update" }),
+  ).toContainText("Build a signal marker");
+  const partial = (await storageSnapshot(gamePage)).project;
+  assert.ok(partial.revision > core.revision);
+  await gamePage.waitForURL((url) => url.searchParams.has("session"));
+  const gameUrl = gamePage.url();
+  await gamePage.reload();
+  await connect(gamePage);
+  await expect(gamePage).toHaveURL(gameUrl);
+  await expect(continueGame).toBeVisible();
+  await gamePage.getByRole("button", { name: "Play", exact: true }).click();
+  await expect(
+    gamePage.getByRole("region", { name: "Gameplay area" }),
+  ).toBeFocused();
+  await gamePage.waitForFunction(
+    () => window.__ORBSIE_GAMEPLAY_READ__?.()?.status === "playing",
+  );
+  await gamePage.keyboard.down("Space");
+  await expect(
+    gamePage.getByText("Final score: 4", { exact: true }),
+  ).toBeVisible();
+  await gamePage.keyboard.up("Space");
+  await gamePage.getByRole("button", { name: "One more adventure" }).click();
+  await gamePage.waitForFunction(
+    () => window.__ORBSIE_GAMEPLAY_READ__?.()?.status === "playing",
+  );
+  await gamePage.getByRole("button", { name: "Edit", exact: true }).click();
+  assert.equal(requests.length, 3);
+  await continueGame.click();
+  await expect(gamePage.locator(".authoring-activity-latest")).toContainText(
+    "Game saved. Verified controls, score, win, and restart.",
+  );
+  await expect(continueGame).toHaveCount(0);
+  assert.equal(requests.length, 4);
+  assert.match(requests[3].prompt, /planned entity IDs.*marker/);
+  assert.deepEqual(
+    requests[3].project.entities.map(({ id }) => id),
+    ["pad"],
+  );
+  const finished = (await storageSnapshot(gamePage)).project;
+  assert.deepEqual(
+    finished.entities.map(({ id }) => id),
+    ["pad", "marker"],
+  );
+  assert.deepEqual(finished.game, core.game);
+  await gamePage.context().close();
+
+  const broken = await openPage();
+  await connect(broken);
+  await broken
+    .getByPlaceholder("What experience to build?")
+    .fill(
+      "Build a game with a planned eight-point requirement and a signal marker.",
+    );
+  await broken.getByRole("button", { name: "Create", exact: true }).click();
+  await expect.poll(() => requests.length).toBe(5);
+  await expect(
+    broken.getByRole("status", { name: "Latest creation update" }),
+  ).toContainText("Still to verify score");
+  await expect(
+    broken.getByText("Saved a build checkpoint on this device.", {
+      exact: true,
+    }),
+  ).toHaveCount(0);
+  console.log(
+    "Playable core, partial final save, explicit reload continuation, and preservation of a failing planned check passed with synthetic streams.",
+  );
 } finally {
   interrupt();
+  finishGame();
   await browser?.close();
   server.closeAllConnections();
   server.close();

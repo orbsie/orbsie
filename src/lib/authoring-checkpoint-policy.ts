@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { compileAuthoringPlan, type AuthoringPlan } from "./authoring-plan";
 import type { AuthoringPlaytestInput } from "./authoring-playtest-input";
+import type { GameVerificationPlan } from "./game-verification-plan";
 import { projectSchema, type Project } from "./protocol";
 
 const planId = z.string().regex(/^[a-z][a-z0-9-]{0,39}$/);
@@ -30,7 +31,13 @@ export type AuthoringCheckpoint = {
   completedStepIds: string[];
   remainingRequirementIds: string[];
   playtest?: AuthoringPlaytestInput;
+  verification?: GameVerificationPlan;
 };
+
+type GameplayRequirement = Extract<
+  AuthoringPlan["requirements"][number],
+  { kind: "gameplay" }
+>;
 
 function canonicalJson(value: unknown): string | undefined {
   const normalize = (current: unknown): unknown => {
@@ -62,17 +69,49 @@ function changedIds<T extends { id: string }>(
   return changed;
 }
 
+function isAuthoringEntityReady(entity: Project["entities"][number]): boolean {
+  const geometry = entity.geometry;
+  return (
+    entity.stage === "ready" &&
+    geometry?.detail === "refined" &&
+    (geometry.kind !== "generated" ||
+      (geometry.model !== undefined &&
+        /^[a-f0-9]{64}$/.test(geometry.model.sha256)))
+  );
+}
+
 function isReadySnapshot(project: Project): boolean {
-  return project.entities.every((entity) => {
-    const geometry = entity.geometry;
-    return (
-      entity.stage === "ready" &&
-      geometry !== undefined &&
-      geometry.detail !== "coarse" &&
-      (geometry.kind !== "generated" ||
-        (geometry.model !== undefined &&
-          /^[a-f0-9]{64}$/.test(geometry.model.sha256)))
-    );
+  return project.entities.every(isAuthoringEntityReady);
+}
+
+function hasGameplayProof(requirement: GameplayRequirement) {
+  return (
+    requirement.playtest !== undefined || requirement.verification !== undefined
+  );
+}
+
+function requirementEntitiesReady(
+  targets: readonly string[],
+  project: Project,
+) {
+  return targets.every((id) =>
+    project.entities.some(
+      (entity) => entity.id === id && isAuthoringEntityReady(entity),
+    ),
+  );
+}
+
+/** Return structural and gameplay requirements that still need work.
+ * Visual requirements remain advisory and are deliberately omitted. */
+export function unfinishedAuthoringRequirements(
+  plan: AuthoringPlan,
+  project: Project,
+  gameplayVerified: boolean,
+): AuthoringPlan["requirements"] {
+  return plan.requirements.filter((requirement) => {
+    if (requirement.kind === "ready-entities")
+      return !requirementEntitiesReady(requirement.targets, project);
+    return requirement.kind === "gameplay" && !gameplayVerified;
   });
 }
 
@@ -163,37 +202,21 @@ export function prepareAuthoringCheckpoint(input: {
       requirements.get(id)!,
     );
     const stepGameplay = stepRequirements.filter(
-      (
-        entry,
-      ): entry is Extract<
-        AuthoringPlan["requirements"][number],
-        { kind: "gameplay" }
-      > => entry.kind === "gameplay",
+      (entry): entry is GameplayRequirement => entry.kind === "gameplay",
     );
     if (
       stepRequirements.some(
         (entry) =>
           entry.kind === "ready-entities" &&
-          entry.targets.some(
-            (id) =>
-              !project.entities.some(
-                (entity) => entity.id === id && entity.stage === "ready",
-              ),
-          ),
+          !requirementEntitiesReady(entry.targets, project),
       ) ||
-      stepGameplay.some((entry) => !entry.playtest) ||
       (gameChanged && stepGameplay.length === 0) ||
       (stepGameplay.length > 0 && !project.game)
     )
       return undefined;
 
     const gameplayRequirements = plan.requirements.filter(
-      (
-        entry,
-      ): entry is Extract<
-        AuthoringPlan["requirements"][number],
-        { kind: "gameplay" }
-      > => entry.kind === "gameplay",
+      (entry): entry is GameplayRequirement => entry.kind === "gameplay",
     );
     const completedSet = new Set([...completed, step.id]);
     const completedStepIds = plan.steps
@@ -207,19 +230,16 @@ export function prepareAuthoringCheckpoint(input: {
     const coveredGameplay = gameplayRequirements.filter(({ id }) =>
       coveredRequirements.has(id),
     );
-    const playtest = project.game
-      ? (coveredGameplay[0]?.playtest ??
-        gameplayRequirements.find((entry) => entry.playtest)?.playtest)
+    const proofRequirement = project.game
+      ? gameplayRequirements.find(hasGameplayProof)
       : undefined;
-    // The pilot runs one bounded trace per checkpoint. Leave ambiguous
+    const playtest = proofRequirement?.playtest;
+    const verification = proofRequirement?.verification;
+    // The pilot runs one bounded proof per checkpoint. Leave ambiguous
     // milestones provisional when their gameplay requirements need more.
     if (
-      (project.game && !playtest) ||
-      coveredGameplay.some(
-        (entry) =>
-          !entry.playtest ||
-          canonicalJson(entry.playtest) !== canonicalJson(playtest),
-      )
+      (project.game && !proofRequirement) ||
+      coveredGameplay.some((entry) => entry !== proofRequirement)
     )
       return undefined;
 
@@ -227,13 +247,11 @@ export function prepareAuthoringCheckpoint(input: {
       .filter((requirement) => {
         if (requirement.kind === "visual") return true;
         if (requirement.kind === "ready-entities")
-          return !requirement.targets.every((id) =>
-            project.entities.some(
-              (entity) => entity.id === id && entity.stage === "ready",
-            ),
-          );
-        if (!requirement.playtest || !project.game) return true;
-        return !coveredRequirements.has(requirement.id);
+          return !requirementEntitiesReady(requirement.targets, project);
+        return (
+          requirement !== proofRequirement ||
+          !coveredRequirements.has(requirement.id)
+        );
       })
       .map(({ id }) => id);
 
@@ -242,6 +260,7 @@ export function prepareAuthoringCheckpoint(input: {
       completedStepIds,
       remainingRequirementIds,
       ...(playtest ? { playtest } : {}),
+      ...(verification ? { verification } : {}),
     };
   } catch {
     return undefined;

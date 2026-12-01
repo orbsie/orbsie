@@ -4,19 +4,26 @@ import { authoringPlanSchema } from "./authoring-plan";
 import type { Project } from "./protocol";
 
 const checkpointId = z.string().regex(/^[a-z][a-z0-9-]{0,39}$/);
-export const localBuildResumeSchema = z.strictObject({
-  version: z.literal(1),
-  runId: z.uuid(),
-  sequence: z.number().int().min(1).max(250),
-  prompt: z.string().min(1).max(4000),
-  selected: z
-    .string()
-    .regex(/^[\w-]{1,80}$/)
-    .optional(),
-  plan: authoringPlanSchema,
-  completedStepIds: z.array(checkpointId).min(1).max(12),
-  remainingRequirementIds: z.array(checkpointId).max(12),
-});
+export const localBuildResumeSchema = z
+  .strictObject({
+    version: z.literal(1),
+    runId: z.uuid(),
+    sequence: z.number().int().min(1).max(250),
+    prompt: z.string().min(1).max(4000),
+    selected: z
+      .string()
+      .regex(/^[\w-]{1,80}$/)
+      .optional(),
+    plan: authoringPlanSchema,
+    completedStepIds: z.array(checkpointId).max(12),
+    remainingRequirementIds: z.array(checkpointId).max(12),
+    finalPartial: z.literal(true).optional(),
+  })
+  .refine((resume) =>
+    resume.finalPartial
+      ? resume.remainingRequirementIds.length > 0
+      : resume.completedStepIds.length > 0,
+  );
 
 export type LocalBuildResume = z.infer<typeof localBuildResumeSchema>;
 export type LocalBuildDraft = {
@@ -31,16 +38,30 @@ export function localBuildContinuation(resume: LocalBuildResume) {
   const remaining = resume.plan.steps.filter(({ id }) => !done.has(id));
   const prefix =
     "Continue this partially built scene. Preserve the saved work and complete the outstanding parts of the original request.";
+  const outstanding = new Set(resume.remainingRequirementIds);
+  const targets = resume.finalPartial
+    ? [
+        ...new Set(
+          resume.plan.requirements.flatMap((entry) =>
+            entry.kind === "ready-entities" && outstanding.has(entry.id)
+              ? entry.targets
+              : [],
+          ),
+        ),
+      ]
+    : [];
   const detail = remaining.length
-    ? ` Remaining plan steps: ${remaining.map(({ summary }) => summary).join("; ")}.`
+    ? ` Remaining plan steps: ${remaining.map(({ summary }) => summary).join(" / ")}.`
+    : "";
+  const targetDetail = targets.length
+    ? ` Keep these planned entity IDs when finishing their geometry: ${targets.join(", ")}.`
     : "";
   const plain = `${prefix}\n\n${resume.prompt}`;
   const withDetails = `${prefix}${detail}\n\n${resume.prompt}`;
-  return withDetails.length <= 4000
-    ? withDetails
-    : plain.length <= 4000
-      ? plain
-      : resume.prompt;
+  const withTargets = `${prefix}${detail}${targetDetail}\n\n${resume.prompt}`;
+  return [withTargets, withDetails, plain, resume.prompt].find(
+    (option) => option.length <= 4000,
+  )!;
 }
 
 let useStore: ReturnType<typeof createStore> | undefined;
