@@ -1,5 +1,24 @@
 # Development checkpoint
 
+## Compact edits to saved model recipes
+
+Normal generation can update one to eight existing nodes in a ready
+direct browser model recipe. The command must name the saved recipe revision.
+The relay validates the entire rebuilt graph and sends a canonical geometry
+change to the editor. One accepted patch advances the recipe revision once.
+Procedural authoring sources, graph additions, and node removals use a full
+geometry change.
+
+Production serves `a5d586d` on Vercel deployment
+`dpl_3wdxqycPPrm4CaH9Vj8ziivCEdAM`. Signed-out Chromium on the public
+domain and local Chromium and WebKit verified a two-node geometry and
+material edit, rejection of a stale edit, and a real editable ZIP
+round trip with independent GLB measurements and offline keyboard play.
+That edit serialized to 249 bytes compared with 787 for the full recipe.
+The production build, 372 targeted tests, and a final 77-test shared
+protocol and relay rerun passed. Relay and browser tests used fixtures
+with zero inference calls. The public trial cap is 25.
+
 ## Ordered gameplay traversal checks
 
 One fixed-time verification case can require up to eight physical waypoints
