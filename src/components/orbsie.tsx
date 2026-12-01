@@ -86,6 +86,7 @@ import {
   type GenerationConnection,
 } from "@/lib/generation-connection";
 import { committed, projectSchema, type Project } from "@/lib/protocol";
+import { resolveEditorCatalogForProjects } from "@/lib/editor-catalog";
 import { createSceneBinding } from "@/lib/scene-binding";
 import {
   classifyOpenRouterOAuthCallback,
@@ -103,7 +104,7 @@ const OAUTH_DRAFT_KEY = "orbsie-openrouter-draft";
 const OAUTH_PENDING_KEY = "orbsie-openrouter-oauth";
 const OAUTH_STORAGE_MESSAGE =
   "OpenRouter sign-in needs browser storage. Enable site storage and try again.";
-import { exportWorld, shareWorld, decodeWorld } from "@/lib/export";
+import { exportWorld, shareWorld, decodeWorldForEditor } from "@/lib/export";
 import {
   ORB_SESSION_PARAMETER,
   projectIdForOrbSession,
@@ -767,6 +768,8 @@ export default function Orbsie() {
     if (!isCurrent()) return false;
     setCloudBaseline({ projectId: project.id, value });
     try {
+      await resolveEditorCatalogForProjects([project]);
+      if (!isCurrent()) return false;
       const acknowledgement = await createCloudSaveAcknowledgement(
         project,
         accountId,
@@ -873,6 +876,9 @@ export default function Orbsie() {
     if (!stillCurrent())
       throw Error("The account or saved scene changed during cloud recovery.");
     const remote = data?.project;
+    await resolveEditorCatalogForProjects([remote?.snapshot]);
+    if (!stillCurrent())
+      throw Error("The account or saved scene changed during cloud recovery.");
     const parsedSnapshot = projectSchema.safeParse(remote?.snapshot);
     if (
       !remote ||
@@ -1822,18 +1828,24 @@ export default function Orbsie() {
     );
     const sessionProject = projectIdForOrbSession(session);
     if (location.hash.startsWith("#orb=")) {
-      try {
-        const project = decodeWorld(location.hash.slice(5));
-        if (session && project.id !== sessionProject)
-          throw Error("The play link does not match this session.");
-        void s.load(project, true, sessionStillCurrent).then((opened) => {
+      void (async () => {
+        try {
+          const project = await decodeWorldForEditor(
+            location.hash.slice(5),
+            sessionRequest.signal,
+          );
+          if (!sessionStillCurrent()) return;
+          if (session && project.id !== sessionProject)
+            throw Error("The play link does not match this session.");
+          const opened = await s.load(project, true, sessionStillCurrent);
           if (!opened || sessionRequest.signal.aborted) return;
           s.set({ readOnly: true });
           setPublicView(true);
-        });
-      } catch {
-        s.set({ error: "This shared world could not be opened." });
-      }
+        } catch {
+          if (sessionStillCurrent())
+            s.set({ error: "This shared world could not be opened." });
+        }
+      })();
     } else if (sessionProject) {
       void (async () => {
         try {
@@ -1854,6 +1866,11 @@ export default function Orbsie() {
           );
           if (cloud.ok && sessionStillCurrent()) {
             const { project } = await cloud.json();
+            await resolveEditorCatalogForProjects(
+              [project?.snapshot],
+              sessionRequest.signal,
+            );
+            if (!sessionStillCurrent()) return;
             const saved = projectSchema.safeParse(project?.snapshot);
             if (
               saved.success &&
@@ -2828,7 +2845,7 @@ export default function Orbsie() {
         throw Error("This ZIP is too large to open as an Orb.");
       const bytes = new Uint8Array(await file.arrayBuffer());
       if (!isCurrent()) return;
-      const archive = await readOrbArchive(bytes);
+      const archive = await readOrbArchive(bytes, controller.signal);
       if (!isCurrent()) return;
       const { persistImportedOrb } = await import("@/lib/local-orb-import");
       const project = await persistImportedOrb(
@@ -3075,6 +3092,8 @@ export default function Orbsie() {
               : "Could not read the saved cloud copy. Your local draft remains on this device.",
           );
         const remote = data.project as CloudProject;
+        await resolveEditorCatalogForProjects([remote.snapshot]);
+        if (!remainsSameProject(originalProject)) return;
         const currentState = useOrb.getState();
         const historyResult = await currentState.readHistoryFor(
           committed(originalProject),
@@ -3931,7 +3950,18 @@ export default function Orbsie() {
             <button
               className="resume-pill"
               aria-label="Continue your saved world"
-              onClick={() => s.load(s.recovered!)}
+              onClick={() => {
+                const draft = s.recovered;
+                if (!draft) return;
+                void s.load(draft).catch((error: unknown) => {
+                  s.set({
+                    error:
+                      error instanceof Error
+                        ? error.message
+                        : "Could not open the saved world.",
+                  });
+                });
+              }}
             >
               <RotateCcw size={14} />
               Resume <ArrowUpRight size={14} />
@@ -4614,8 +4644,20 @@ export default function Orbsie() {
                   key={draft.id}
                   className="share-option"
                   onClick={() => {
-                    s.load(draft);
-                    setModal(null);
+                    const isCurrent = captureCloudRequest();
+                    void s
+                      .load(draft, false, isCurrent)
+                      .then((opened) => {
+                        if (opened) setModal(null);
+                      })
+                      .catch((error: unknown) => {
+                        if (isCurrent())
+                          setModalError(
+                            error instanceof Error
+                              ? error.message
+                              : "Could not open the saved world.",
+                          );
+                      });
                   }}
                 >
                   <Sun />

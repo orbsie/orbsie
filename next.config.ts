@@ -1,6 +1,13 @@
 import type { NextConfig } from "next";
 const config: NextConfig = {
   poweredByHeader: false,
+  turbopack: {
+    resolveAlias: {
+      "@/lib/bundled-playback-catalog": {
+        browser: "./src/lib/empty-playback-catalog.ts",
+      },
+    },
+  },
   serverExternalPackages: ["@vercel/sandbox"],
   outputFileTracingIncludes: {
     "/api/chatgpt/*": [

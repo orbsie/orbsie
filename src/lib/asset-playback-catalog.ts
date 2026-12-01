@@ -1,4 +1,4 @@
-import rawPlaybackCatalog from "../../assets/catalog/playback-manifest.json";
+import rawPlaybackCatalog from "@/lib/bundled-playback-catalog";
 import type { AssetId } from "./asset-catalog";
 
 declare const ORBSIE_SCOPED_PLAYBACK: boolean | undefined;
@@ -66,7 +66,8 @@ export type WorldPlaybackAssetErrorCode =
   | "asset-mismatch"
   | "duplicate-id"
   | "duplicate-path"
-  | "invalid-asset";
+  | "invalid-asset"
+  | "asset-conflict";
 
 const WORLD_PLAYBACK_ERROR_MESSAGES: Record<
   WorldPlaybackAssetErrorCode,
@@ -79,6 +80,7 @@ const WORLD_PLAYBACK_ERROR_MESSAGES: Record<
   "duplicate-id": "World asset metadata contains duplicate asset IDs.",
   "duplicate-path": "World asset metadata contains duplicate asset paths.",
   "invalid-asset": "A world asset record is invalid.",
+  "asset-conflict": "A catalog model changed while this world was open.",
 };
 
 export class WorldPlaybackAssetRegistryError extends Error {
@@ -170,11 +172,10 @@ export function parsePlaybackAsset(value: unknown): PlaybackAsset {
   });
 }
 
-/** Atomically replace the playback registry with the assets used by a world. */
-export function installWorldPlaybackAssets(
+function validatePlaybackSelection(
   manifest: unknown,
   expectedIds: readonly string[],
-): void {
+): Map<string, PlaybackAsset> {
   if (!Array.isArray(expectedIds)) registryFail("invalid-selection");
   if (expectedIds.length > MAX_WORLD_PLAYBACK_ASSETS)
     registryFail("too-many-assets");
@@ -211,7 +212,29 @@ export function installWorldPlaybackAssets(
     if (!nextAssets.has(id)) registryFail("asset-mismatch");
   }
 
-  playbackAssetsById = nextAssets;
+  return nextAssets;
+}
+
+/** Atomically replace the playback registry with the assets used by a world. */
+export function installWorldPlaybackAssets(
+  manifest: unknown,
+  expectedIds: readonly string[],
+): void {
+  playbackAssetsById = validatePlaybackSelection(manifest, expectedIds);
+}
+
+/** Keep previously accepted IDs bound to the exact descriptor in use. */
+export function addEditorPlaybackAssets(
+  manifest: unknown,
+  expectedIds: readonly string[],
+): void {
+  const nextAssets = validatePlaybackSelection(manifest, expectedIds);
+  for (const [id, candidate] of nextAssets) {
+    const existing = playbackAssetsById.get(id);
+    if (existing && JSON.stringify(existing) !== JSON.stringify(candidate))
+      registryFail("asset-conflict");
+  }
+  for (const [id, asset] of nextAssets) playbackAssetsById.set(id, asset);
 }
 
 export function isAssetId(value: unknown): value is AssetId {

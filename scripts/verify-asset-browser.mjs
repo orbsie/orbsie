@@ -39,6 +39,7 @@ try {
   const externalRequests = [];
   const generationRequests = [];
   const provenanceRequests = [];
+  const playbackRequests = [];
   await page.addInitScript(() => {
     const OriginalWorker = window.Worker;
     window.__orbWorkerStarts = [];
@@ -53,6 +54,8 @@ try {
     const path = new URL(request.url()).pathname;
     if (path === "/api/catalog/provenance")
       provenanceRequests.push(request.postDataJSON());
+    if (path === "/api/catalog/playback")
+      playbackRequests.push(request.postDataJSON());
   });
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (message) => {
@@ -83,7 +86,8 @@ try {
   });
   await page.route("**/api/**", (route) => {
     const path = new URL(route.request().url()).pathname;
-    if (path === "/api/catalog/provenance") return route.fallback();
+    if (path === "/api/catalog/provenance" || path === "/api/catalog/playback")
+      return route.fallback();
     if (path === "/api/config")
       return route.fulfill({ json: { accounts: false } });
     if (path === "/api/trial")
@@ -136,6 +140,7 @@ try {
     return route.fulfill({ json: { models: [] } });
   });
   await page.goto(base);
+  expect(playbackRequests).toEqual([]);
   const modelResponse = page.waitForResponse((r) =>
     r.url().endsWith(asset.path),
   );
@@ -151,6 +156,7 @@ try {
   await model.finished();
   expect(sha256(await model.body())).toBe(asset.sha256);
   expect(provenanceRequests).toEqual([]);
+  expect(playbackRequests).toEqual([{ assetIds: [assetId] }]);
   await page.waitForTimeout(1800); // allow decoded geometry's formation animation to settle
   await page.screenshot({ path: directory + "/mixed.png" });
   await page.getByRole("button", { name: "Share Orb", exact: true }).click();
@@ -353,6 +359,7 @@ try {
     newOnlyReuseRejected: true,
     externalRequestCount: externalRequests.length + standaloneExternal.length,
     provenanceRequests: provenanceRequests.length,
+    playbackRequests: playbackRequests.length,
     pageErrors: errors,
   };
   await writeFile(

@@ -14,6 +14,7 @@ import {
 import { readCatalogProvenance } from "./catalog-provenance-client";
 import { bundleGeneratedAssets } from "./generated-bundle";
 import { setOrbSession } from "./orb-session";
+import { resolveEditorCatalogForProjects } from "./editor-catalog";
 export function encodeWorld(project: Project) {
   if (project.entities.some((entity) => entity.geometry?.kind === "generated"))
     throw Error(
@@ -25,7 +26,7 @@ export function encodeWorld(project: Project) {
     .replaceAll("/", "_")
     .replaceAll("=", "");
 }
-export function decodeWorld(encoded: string) {
+function decodeWorldJSON(encoded: string): unknown {
   if (encoded.length > 50000) throw Error("World link is too large.");
   const bytes = Uint8Array.from(
     atob(encoded.replaceAll("-", "+").replaceAll("_", "/")),
@@ -33,7 +34,18 @@ export function decodeWorld(encoded: string) {
   );
   const result = decompressSync(bytes, { out: new Uint8Array(1000000) });
   if (result.length > 1000000) throw Error("World is too large.");
-  return projectSchema.parse(JSON.parse(strFromU8(result)));
+  return JSON.parse(strFromU8(result));
+}
+export function decodeWorld(encoded: string) {
+  return projectSchema.parse(decodeWorldJSON(encoded));
+}
+export async function decodeWorldForEditor(
+  encoded: string,
+  signal?: AbortSignal,
+) {
+  const project = decodeWorldJSON(encoded);
+  await resolveEditorCatalogForProjects([project], signal);
+  return projectSchema.parse(project);
 }
 export function shareWorld(project: Project) {
   const url = setOrbSession(new URL("/", location.origin), project.id);

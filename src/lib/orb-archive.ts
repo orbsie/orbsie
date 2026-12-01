@@ -9,6 +9,7 @@ import {
   validateGeneratedGLB,
 } from "./generated-models";
 import { projectSchema, type Project } from "./protocol";
+import { resolveEditorCatalogForProjects } from "./editor-catalog";
 
 export const MAX_ORB_ARCHIVE_BYTES = 64 * 1024 * 1024;
 
@@ -292,6 +293,7 @@ function committedImport(project: Project): Project {
 /** Read a browser-side Orbsie export without extracting or executing its runtime. */
 export async function readOrbArchive(
   bytes: Uint8Array,
+  signal?: AbortSignal,
 ): Promise<{ project: Project; models: GeneratedModel[] }> {
   if (
     !(bytes instanceof Uint8Array) ||
@@ -310,6 +312,7 @@ export async function readOrbArchive(
     "project metadata",
     MAX_PROJECT_JSON_BYTES,
   );
+  await resolveEditorCatalogForProjects([rawProject], signal);
   const project = committedImport(projectSchema.parse(rawProject));
   const references = new Map<
     string,

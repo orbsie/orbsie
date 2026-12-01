@@ -4,6 +4,7 @@ import {
   type GenerationRun,
 } from "./generation-journal";
 import type { Envelope, Project } from "./protocol";
+import { resolveEditorCatalogForProjects } from "./editor-catalog";
 
 export class GenerationJournalError extends Error {
   constructor(
@@ -13,7 +14,10 @@ export class GenerationJournalError extends Error {
     super(message);
   }
 }
-async function readResponse(response: Response): Promise<GenerationRun> {
+async function readResponse(
+  response: Response,
+  signal?: AbortSignal,
+): Promise<GenerationRun> {
   const reader = response.body?.getReader();
   if (!reader)
     throw new GenerationJournalError(
@@ -46,7 +50,12 @@ async function readResponse(response: Response): Promise<GenerationRun> {
           : "Cloud recovery is unavailable.",
         response.status,
       );
-    return generationRunSchema.parse(result.run);
+    const run = result?.run;
+    await resolveEditorCatalogForProjects(
+      [run?.checkpoint, run?.recoveryCheckpoint],
+      signal,
+    );
+    return generationRunSchema.parse(run);
   } finally {
     if (!done) await reader.cancel().catch(() => undefined);
     reader.releaseLock();
@@ -64,7 +73,7 @@ async function request(method: string, body: unknown, signal?: AbortSignal) {
       ? AbortSignal.any([signal, AbortSignal.timeout(30000)])
       : AbortSignal.timeout(30000),
   });
-  return readResponse(response);
+  return readResponse(response, signal);
 }
 export async function startCloudGenerationRun(
   input: { runId: string; project: Project; prompt: string; selected?: string },
@@ -118,7 +127,7 @@ export async function readCloudGenerationRun(
         : AbortSignal.timeout(30000),
     },
   );
-  const run = await readResponse(response);
+  const run = await readResponse(response, signal);
   if (run.id !== runId)
     throw new GenerationJournalError(
       "Cloud recovery returned a different generation run.",
@@ -149,7 +158,7 @@ export async function latestCloudGenerationRun(
         : AbortSignal.timeout(30000),
     },
   );
-  const run = await readResponse(response);
+  const run = await readResponse(response, signal);
   if (run.projectId !== projectId)
     throw new GenerationJournalError(
       "Cloud recovery returned a different world.",

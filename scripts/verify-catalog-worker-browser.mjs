@@ -104,7 +104,8 @@ try {
   });
   await page.route("**/api/**", (route) => {
     const path = new URL(route.request().url()).pathname;
-    if (path === "/api/catalog/provenance") return route.fallback();
+    if (path === "/api/catalog/provenance" || path === "/api/catalog/playback")
+      return route.fallback();
     if (path === "/api/config")
       return route.fulfill({ json: { accounts: false } });
     if (path === "/api/trial")
@@ -292,6 +293,7 @@ try {
   allCatalog.on("pageerror", (error) => errors.push(error.message));
   await allCatalog.route("**/api/**", (route) => {
     const path = new URL(route.request().url()).pathname;
+    if (path === "/api/catalog/playback") return route.fallback();
     if (path === "/api/config")
       return route.fulfill({ json: { accounts: false } });
     if (path === "/api/trial")

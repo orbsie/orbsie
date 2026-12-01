@@ -18,6 +18,11 @@ import {
 import { evaluateBrowserProceduralInWorker } from "./browser-procedural-queue";
 import type { BrowserModelRecipe } from "./browser-modeling";
 import { deriveAssetPolicy, enforceAssetPolicy } from "./asset-policy";
+import {
+  EditorCatalogLookupError,
+  resolveEditorCatalogForCommands,
+  resolveEditorCatalogForProjects,
+} from "./editor-catalog";
 import { assertAppliedAuthoringReviewBinding } from "./authoring-review-binding";
 import {
   authoringReviewRequest,
@@ -618,6 +623,22 @@ function localBuildRecovery(
 function browserModelingAvailable() {
   return typeof Worker !== "undefined" && typeof WebAssembly !== "undefined";
 }
+function boundedHistory(entries: unknown, future = false): unknown[] {
+  if (!Array.isArray(entries)) return [];
+  return future
+    ? entries.slice(0, HISTORY_LIMIT)
+    : entries.slice(-HISTORY_LIMIT);
+}
+function resolveHistoryCatalog(value: unknown, projectId: string) {
+  if (!value || typeof value !== "object") return;
+  const record = value as Partial<LocalHistory>;
+  if (record.project?.id !== projectId) return;
+  return resolveEditorCatalogForProjects([
+    record.project,
+    ...boundedHistory(record.history),
+    ...boundedHistory(record.future, true),
+  ]);
+}
 function readLocalHistory(
   value: unknown,
   project: Project,
@@ -630,12 +651,8 @@ function readLocalHistory(
     JSON.stringify(saved.data) !== JSON.stringify(projectSchema.parse(project))
   )
     return;
-  const valid = (entries: unknown, future = false) => {
-    if (!Array.isArray(entries)) return [];
-    const bounded = future
-      ? entries.slice(0, HISTORY_LIMIT)
-      : entries.slice(-HISTORY_LIMIT);
-    return bounded.flatMap((entry) => {
+  const valid = (entries: unknown, future = false) =>
+    boundedHistory(entries, future).flatMap((entry) => {
       const parsed = projectSchema.safeParse(entry);
       return parsed.success &&
         parsed.data.id === project.id &&
@@ -643,7 +660,6 @@ function readLocalHistory(
         ? [committed(parsed.data)]
         : [];
     });
-  };
   const buildResume = localBuildResumeSchema.safeParse(record.buildResume);
   return {
     project: saved.data,
@@ -1020,6 +1036,9 @@ export const useOrb = create<State>((setState, getState) => ({
     const canInstall = () =>
       isCurrent() && getState().project === startingProject;
     if (!canInstall()) return false;
+    await resolveEditorCatalogForProjects([project]);
+    if (!canInstall()) return false;
+    project = projectSchema.parse(project);
     if (!(await downloadCloudGeneratedModels(project, canInstall)))
       return false;
     if (!activateWriter(project.id))
@@ -1077,6 +1096,8 @@ export const useOrb = create<State>((setState, getState) => ({
     try {
       const draft = await get("orbsie-draft");
       if (getState().project !== currentProject) return;
+      await resolveEditorCatalogForProjects([draft?.project]);
+      if (getState().project !== currentProject) return;
       const saved = projectSchema.safeParse(draft?.project);
       const recovered = saved.success ? saved.data : undefined;
       setState({
@@ -1097,12 +1118,20 @@ export const useOrb = create<State>((setState, getState) => ({
       const draft = await get("orbsie-draft");
       const library = await get<Record<string, Project>>("orbsie-library");
       if (getState().project !== currentProject) return;
-      const libraryDrafts = Object.entries(library ?? {}).flatMap(
-        ([id, value]) => {
-          const parsed = projectSchema.safeParse(value);
-          return parsed.success && parsed.data.id === id ? [parsed.data] : [];
-        },
-      );
+      const libraryDrafts: Project[] = [];
+      for (const [id, value] of Object.entries(library ?? {})) {
+        if (value?.id !== id) continue;
+        try {
+          await resolveEditorCatalogForProjects([value]);
+        } catch {
+          continue;
+        }
+        if (getState().project !== currentProject) return;
+        const parsed = projectSchema.safeParse(value);
+        if (parsed.success) libraryDrafts.push(parsed.data);
+      }
+      await resolveEditorCatalogForProjects([draft?.project])?.catch(() => {});
+      if (getState().project !== currentProject) return;
       const saved = projectSchema.safeParse(draft?.project);
       const current = saved.success ? saved.data : undefined;
       const preferred = current
@@ -1121,19 +1150,23 @@ export const useOrb = create<State>((setState, getState) => ({
   async readHistoryFor(project: Project) {
     try {
       const records = await get<Record<string, unknown>>("orbsie-history");
-      const history = readLocalHistory(records?.[project.id], project);
+      const stored = records?.[project.id];
+      await resolveHistoryCatalog(stored, project.id);
+      const history = readLocalHistory(stored, project);
       if (history) {
         setState({
           draftHistory: { ...getState().draftHistory, [project.id]: history },
         });
         return history;
       }
-    } catch {
+    } catch (error) {
+      if (error instanceof EditorCatalogLookupError) throw error;
       return undefined;
     }
     // The older single-draft record format keeps history on the draft itself.
     try {
       const draft = await get("orbsie-draft");
+      await resolveHistoryCatalog(draft, project.id);
       const history = readLocalHistory(draft, project);
       if (history) {
         setState({
@@ -1141,7 +1174,9 @@ export const useOrb = create<State>((setState, getState) => ({
         });
         return history;
       }
-    } catch {}
+    } catch (error) {
+      if (error instanceof EditorCatalogLookupError) throw error;
+    }
     return undefined;
   },
   async openLocalOrb(projectId, isCurrent) {
@@ -1169,12 +1204,18 @@ export const useOrb = create<State>((setState, getState) => ({
       get<Record<string, unknown>>("orbsie-library"),
     ]);
     if (!canOpen()) return false;
-    const recent = projectSchema.safeParse(draft?.project);
-    const saved = projectSchema.safeParse(
+    const savedValue =
       library && Object.hasOwn(library, projectId)
         ? library[projectId]
-        : undefined,
-    );
+        : undefined;
+    const recentValue =
+      (draft?.project as Partial<Project> | undefined)?.id === projectId
+        ? draft?.project
+        : undefined;
+    await resolveEditorCatalogForProjects([recentValue, savedValue]);
+    if (!canOpen()) return false;
+    const recent = projectSchema.safeParse(recentValue);
+    const saved = projectSchema.safeParse(savedValue);
     const recentProject =
       recent.success && recent.data.id === projectId ? recent.data : undefined;
     const savedProject =
@@ -1209,6 +1250,15 @@ export const useOrb = create<State>((setState, getState) => ({
   async load(project, play = false, isCurrent = () => true) {
     const epoch = invalidatePendingLoad();
     const startingProject = getState().project;
+    const catalogLookup = resolveEditorCatalogForProjects([project]);
+    if (catalogLookup) await catalogLookup;
+    if (
+      epoch !== loadEpoch ||
+      getState().project !== startingProject ||
+      !isCurrent()
+    )
+      return false;
+    const parsedProject = projectSchema.parse(project);
     finishActiveExperience("cancelled");
     clearActiveAuthoringRun();
     active?.abort();
@@ -1224,7 +1274,6 @@ export const useOrb = create<State>((setState, getState) => ({
       !isCurrent()
     )
       return false;
-    const parsedProject = projectSchema.parse(project);
     const writer = play || activateWriter(project.id);
     const buildRecovery =
       writer && !play ? localBuildRecovery(history, parsedProject) : undefined;
@@ -1715,6 +1764,9 @@ export const useOrb = create<State>((setState, getState) => ({
               : "The scene review could not be completed.",
           );
         refreshPriorRunId = true;
+        await resolveEditorCatalogForCommands(body?.corrections, signal);
+        if (!currentAt(project.revision))
+          throw Error("The scene review is stale.");
         const parsed = parseAuthoringReviewResponse(body, {
           projectId: project.id,
           revision: project.revision,
@@ -2372,6 +2424,15 @@ export const useOrb = create<State>((setState, getState) => ({
       let s = getState();
       let modelCommand: ModelCommand;
       try {
+        const lookup = resolveEditorCatalogForCommands([input], signal);
+        if (lookup) {
+          const start = s.project;
+          await lookup;
+          if (signal.aborted || active !== controller || !writerCurrent())
+            return false;
+          s = getState();
+          if (s.project !== start) return false;
+        }
         modelCommand = enforceAssetPolicy(
           s.project,
           parseModelCommandForProcessing(
@@ -2384,7 +2445,7 @@ export const useOrb = create<State>((setState, getState) => ({
         );
         assertModelingCommand(modelCommand, false, browserModeling);
       } catch (error) {
-        applyFailure = true;
+        if (!(error instanceof EditorCatalogLookupError)) applyFailure = true;
         throw error;
       }
       let command: Command;
@@ -2889,6 +2950,9 @@ export const useOrb = create<State>((setState, getState) => ({
             ? body.error
             : "The scene review could not be completed.",
         );
+      await resolveEditorCatalogForCommands(body?.corrections, signal);
+      if (!currentAt(reviewed.revision))
+        throw Error("The scene review is stale.");
       const parsed = parseAuthoringReviewResponse(body, {
         projectId: reviewed.id,
         revision: reviewed.revision,
@@ -3499,6 +3563,7 @@ export const useOrb = create<State>((setState, getState) => ({
     } catch (error) {
       const stale =
         active !== controller || getState().project.id !== project.id;
+      const catalogMissing = error instanceof EditorCatalogLookupError;
       const failureReason: GenerationStreamFailureReason | undefined =
         signal.aborted
           ? undefined
@@ -3534,8 +3599,9 @@ export const useOrb = create<State>((setState, getState) => ({
         const reason = failureReason ?? "stream-error";
         diagnostic.terminal({
           reason,
-          failureCode:
-            applyFailure && !journalFailure
+          failureCode: catalogMissing
+            ? "host-unavailable"
+            : applyFailure && !journalFailure
               ? "invalid-input"
               : generationFailureCode(reason),
           finishReason: providerFinishReason,
@@ -3623,10 +3689,12 @@ export const useOrb = create<State>((setState, getState) => ({
             ? "Scene saved, but review could not finish. Your world is safe."
             : buildRecovery
               ? "Build paused at a checkpoint saved on this device. Continue building when you’re ready."
-              : generationFailureCopy(
-                  failureReason ?? "parser-failure",
-                  sceneFailure?.application?.reason,
-                ),
+              : catalogMissing
+                ? "A catalog model could not be loaded. Your last working scene is safe."
+                : generationFailureCopy(
+                    failureReason ?? "parser-failure",
+                    sceneFailure?.application?.reason,
+                  ),
         });
         if (reviewStarted)
           publishActivity(
