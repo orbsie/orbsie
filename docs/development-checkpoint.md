@@ -1,5 +1,28 @@
 # Development checkpoint
 
+## Replay completed Extended review passes
+
+Production serves `08b20a2` on `dpl_Hs22wEMKRnLvJX8McbS7AnDkNH7V`.
+The ledger stores validated Extended review results and their before and
+after bindings atomically with phase completion. The original run, deadline,
+and remaining calls govern recovery. A reopened editor rebuilds provisional
+geometry from the saved scene and validates each reconstructed revision.
+A completed accept or final partial verdict can be used with zero slots left.
+If the browser cannot rebuild an archived correction, the next resume can
+start from the saved scene using the remaining calls.
+
+Stored results contain validated public review responses and expire with the
+run. Each is limited to 256 KiB. Subsequent Extended admissions prune expired
+rows in batches. Runs that lack a complete archive can still rewind to the
+saved scene while their original budget permits.
+
+Chromium restored revision 6 from saved revision 3 both with seven calls left
+and with a completed verdict and zero calls left. The latter replay issued no
+new review request. Twenty-four portable PostgreSQL tests covered the ledger
+and public route, including a lost completion acknowledgement. The matched
+production migration, build, source rebuild, and smoke passed.
+The editor still schedules further passes and captures scene evidence.
+
 ## Resume closed or interrupted extended builds
 
 Production serves `89832b2` on `dpl_3KFPfNaUdeC9WLTch68EZjLbiDyj`.
