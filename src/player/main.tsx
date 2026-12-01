@@ -18,6 +18,11 @@ import { playerControlsHelp, playerSpaceControl } from "../lib/player-controls";
 import { WORLD_NAVIGATION_PLAY_MIN_DISTANCE } from "../lib/world-navigation";
 import { GraphicsGuidance } from "../components/graphics-guidance";
 import { installWorldPlaybackAssets } from "../lib/asset-playback-catalog";
+import {
+  installWorldSurfaceMaterials,
+  referencedSurfaceMaterialIds,
+  surfaceMaterialIdSchema,
+} from "../lib/surface-materials";
 
 const projectReferencesSchema = z.object({
   entities: z
@@ -26,9 +31,11 @@ const projectReferencesSchema = z.object({
         geometry: z
           .object({ kind: z.string(), assetId: z.unknown().optional() })
           .optional(),
+        surface: z.object({ id: surfaceMaterialIdSchema }).optional(),
       }),
     )
     .max(160),
+  surfaceMaterialIndex: z.unknown().optional(),
 });
 const MAX_PROJECT_BYTES = 4 * 1024 * 1024;
 const MAX_CATALOG_BYTES = 2 * 1024 * 1024;
@@ -100,8 +107,10 @@ async function loadStandaloneProject(signal: AbortSignal) {
     MAX_PROJECT_BYTES,
     "Could not open this world.",
   );
+  const { entities, surfaceMaterialIndex } =
+    projectReferencesSchema.parse(project);
   const references = new Set(
-    projectReferencesSchema.parse(project).entities.flatMap(({ geometry }) => {
+    entities.flatMap(({ geometry }) => {
       if (geometry?.kind !== "asset") return [];
       if (typeof geometry.assetId !== "string")
         throw Error("This world has an invalid catalog model reference.");
@@ -117,6 +126,10 @@ async function loadStandaloneProject(signal: AbortSignal) {
       ),
       [...references],
     );
+  installWorldSurfaceMaterials(
+    surfaceMaterialIndex,
+    referencedSurfaceMaterialIds(entities),
+  );
   return projectSchema.parse(project);
 }
 

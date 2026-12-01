@@ -16,6 +16,7 @@ import { bundleGeneratedAssets } from "./generated-bundle";
 import { setOrbSession } from "./orb-session";
 import { resolveEditorCatalogForProjects } from "./editor-catalog";
 import {
+  makeSurfaceMaterialIndex,
   referencedSurfaceMaterials,
   surfaceMaterialPath,
 } from "./surface-materials";
@@ -71,6 +72,7 @@ export async function exportWorld(project: Project) {
       "This world has an unfinished generated model. Finish modeling before exporting it.",
     );
   const snapshot = committed(project);
+  const materials = referencedSurfaceMaterials(snapshot.entities);
   const [js, css, source, worker, assetWorker, catalog] = await Promise.all([
     fetch("/player/runtime.js"),
     fetch("/player/runtime.css"),
@@ -88,7 +90,15 @@ export async function exportWorld(project: Project) {
   const files: Record<string, Uint8Array> = {
     "index.html": strToU8(playerHTML(project.title)),
     "project.json": strToU8(
-      JSON.stringify({ ...snapshot, messages: [] }, null, 2),
+      JSON.stringify(
+        {
+          ...snapshot,
+          messages: [],
+          surfaceMaterialIndex: makeSurfaceMaterialIndex(materials),
+        },
+        null,
+        2,
+      ),
     ),
     "runtime.js": new Uint8Array(await js.arrayBuffer()),
     "generated-geometry-worker.js": new Uint8Array(await worker.arrayBuffer()),
@@ -152,7 +162,7 @@ export async function exportWorld(project: Project) {
     },
   );
   Object.assign(files, catalogFiles);
-  for (const material of referencedSurfaceMaterials(snapshot.entities))
+  for (const material of materials)
     files[surfaceMaterialPath(material)] = await fetchSurfaceMaterial(material);
   const usedCatalog = catalogFiles[USED_CATALOG_PATH];
   const sourceCatalogPath = "assets/catalog/manifest.json";

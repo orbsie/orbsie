@@ -7,13 +7,13 @@ import type {
 import {
   findSurfaceMaterial,
   surfaceMaterialPath,
-  type SurfaceMaterial,
+  type SurfacePlaybackMaterial,
 } from "./surface-materials";
 
 declare const ORBSIE_STANDALONE_PLAYER: boolean | undefined;
 
 export async function fetchSurfaceMaterial(
-  material: SurfaceMaterial,
+  material: SurfacePlaybackMaterial,
   signal?: AbortSignal,
 ): Promise<Uint8Array<ArrayBuffer>> {
   const path = surfaceMaterialPath(material);
@@ -63,7 +63,7 @@ export interface LoadedSurfaceMaps {
 }
 
 function decodeMaps(
-  material: SurfaceMaterial,
+  material: SurfacePlaybackMaterial,
   bytes: Uint8Array,
 ): LoadedSurfaceMaps {
   const stride = material.size * material.size * 4;

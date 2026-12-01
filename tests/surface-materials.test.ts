@@ -14,6 +14,9 @@ import { GENERATED_SURFACE_ATTRIBUTE } from "../src/lib/generated-materials";
 import { isKnownPublicationPath } from "../src/lib/server/publication-artifact";
 import { prepareSurfaceMaterialGeometry } from "../src/lib/surface-material-uv";
 import {
+  findSurfaceMaterial,
+  makeSurfaceMaterialIndex,
+  readWorldSurfaceMaterials,
   referencedSurfaceMaterials,
   shortlistSurfaceMaterials,
   surfaceMaterialPath,
@@ -22,9 +25,9 @@ import {
 
 describe("original texture materials", () => {
   it("offers distinct content-addressed materials with three complete maps", () => {
-    expect(surfaceMaterials).toHaveLength(24);
-    expect(new Set(surfaceMaterials.map(({ id }) => id)).size).toBe(24);
-    expect(new Set(surfaceMaterials.map(({ sha256 }) => sha256)).size).toBe(24);
+    expect(surfaceMaterials).toHaveLength(48);
+    expect(new Set(surfaceMaterials.map(({ id }) => id)).size).toBe(48);
+    expect(new Set(surfaceMaterials.map(({ sha256 }) => sha256)).size).toBe(48);
     for (const material of surfaceMaterials) {
       const path = surfaceMaterialPath(material);
       const bytes = readFileSync(new URL(`../public/${path}`, import.meta.url));
@@ -43,6 +46,44 @@ describe("original texture materials", () => {
         ({ id }) => id,
       ),
     ).toContain("white-oak-grain");
+  });
+
+  it("accepts a scoped index for the exact referenced materials and retains only immutable pilot entries on legacy worlds", () => {
+    const pilot = findSurfaceMaterial("white-oak-grain")!;
+    const expanded = findSurfaceMaterial("brushed-nickel-sheet")!;
+    const index = makeSurfaceMaterialIndex([expanded, pilot])!;
+    const ids = [expanded.id, pilot.id];
+    expect([...readWorldSurfaceMaterials(index, ids).keys()]).toEqual(ids);
+    expect(
+      readWorldSurfaceMaterials(undefined, [pilot.id]).get(pilot.id),
+    ).toMatchObject({ sha256: pilot.sha256, bytes: pilot.bytes });
+    expect(() => readWorldSurfaceMaterials(undefined, [expanded.id])).toThrow(
+      "missing its surface material index",
+    );
+    expect(() => readWorldSurfaceMaterials(index, [expanded.id])).toThrow(
+      /invalid/,
+    );
+    expect(() =>
+      readWorldSurfaceMaterials(
+        { ...index, materials: [index.materials[0], index.materials[0]] },
+        ids,
+      ),
+    ).toThrow(/does not match/);
+    const altered = {
+      ...index,
+      materials: [
+        index.materials[0],
+        { ...index.materials[1], bytes: pilot.bytes + 1 },
+      ],
+    };
+    expect(() => readWorldSurfaceMaterials(altered, ids)).toThrow(
+      /does not match/,
+    );
+    const oversized = {
+      ...index,
+      materials: [index.materials[0], { ...index.materials[1], size: 1024 }],
+    };
+    expect(() => readWorldSurfaceMaterials(oversized, ids)).toThrow(/invalid/);
   });
 
   it("assigns, saves, and clears surfaces while preserving original geometry and color", () => {

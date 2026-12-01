@@ -34,6 +34,31 @@ const samples = [
   ["aged-sage-paint", "Aged Sage Paint", "paint", ["green", "paint", "chipped", "weathered"], "#716956", "#9aa98b", 0.9, 0.72, 0, "paint"],
   ["amber-scallops", "Amber Scallops", "stylized", ["scales", "scallops", "amber", "ornament"], "#925222", "#eab75d", 0.64, 0.55, 0, "scales"],
   ["pastel-terrazzo", "Pastel Terrazzo", "stylized", ["terrazzo", "chips", "pastel", "composite"], "#cab9ac", "#e6d4c4", 0.8, 0.57, 0, "terrazzo"],
+  ["kiln-fired-herringbone", "Kiln-Fired Herringbone", "masonry", ["brick", "clay", "herringbone", "courtyard", "pavers"], "#6f3829", "#c17b52", 1.45, 0.81, 0, "herringbone"],
+  ["saltwashed-coursed-brick", "Saltwashed Coursed Brick", "masonry", ["brick", "clay", "wall", "lime", "courses"], "#855d4b", "#c4957b", 1.4, 0.91, 0, "coursed"],
+  ["honed-basalt-blocks", "Honed Basalt Blocks", "masonry", ["pavers", "stone", "volcanic", "basalt", "block"], "#303638", "#696e68", 1.45, 0.63, 0, "coursed"],
+  ["burnt-clay-hexagons", "Burnt Clay Hexagons", "glaze", ["ceramic", "terracotta", "hexagon", "floor", "tile"], "#824c33", "#d69f75", 0.95, 0.79, 0, "hex"],
+  ["ivory-porcelain-hexagons", "Ivory Porcelain Hexagons", "glaze", ["ceramic", "porcelain", "hexagon", "tile", "white"], "#b3ae98", "#f0ebd7", 0.72, 0.41, 0, "hex"],
+  ["brushed-nickel-sheet", "Brushed Nickel Sheet", "metal", ["nickel", "steel", "silver", "machined", "sheet"], "#696e69", "#acb9b1", 0.58, 0.35, 1, "cross-brush"],
+  ["spun-aluminum", "Spun Aluminum", "metal", ["metal", "aluminum", "spun", "turned", "circular"], "#58666e", "#b8c5cb", 0.58, 0.41, 1, "turned"],
+  ["cast-iron-skin", "Cast Iron Skin", "metal", ["iron", "cast", "pitted", "matte", "forge"], "#252b2b", "#626a66", 0.42, 0.75, 1, "casting"],
+  ["oxidized-bronze", "Oxidized Bronze", "metal", ["bronze", "patina", "verdigris", "antique", "weathered"], "#4d392d", "#a97c51", 0.76, 0.6, 1, "patina"],
+  ["split-bamboo-reeds", "Split Bamboo Reeds", "wood", ["bamboo", "reeds", "rattan", "screen", "timber"], "#6d623a", "#d5ba79", 0.95, 0.71, 0, "reeds"],
+  ["quartersawn-ash", "Quartersawn Ash", "wood", ["ash", "timber", "straight", "furniture", "grain"], "#8a7752", "#e1cda1", 0.58, 0.58, 0, "quartersawn"],
+  ["cork-aggregate", "Cork Aggregate", "wood", ["cork", "composite", "crumb", "noticeboard", "bark"], "#624026", "#bd8f5d", 0.4, 0.87, 0, "cork"],
+  ["natural-vegetable-leather", "Natural Vegetable Leather", "leather", ["leather", "tan", "grain", "upholstery", "natural"], "#85522e", "#c48a54", 0.49, 0.61, 0, "leather"],
+  ["dark-creased-leather", "Dark Creased Leather", "leather", ["leather", "upholstery", "creasing", "dark", "creases"], "#38251f", "#75513d", 0.7, 0.49, 0, "creases"],
+  ["unbleached-burlap", "Unbleached Burlap", "textile", ["burlap", "hessian", "jute", "sack", "coarse"], "#675232", "#b29365", 0.28, 0.92, 0, "burlap"],
+  ["woven-indigo-stripes", "Woven Indigo Stripes", "textile", ["cotton", "textile", "woven", "indigo", "stripe"], "#253d63", "#7f9aaf", 0.45, 0.82, 0, "stripe"],
+  ["sea-green-glazed-fishscale", "Sea Green Glazed Fishscale", "glaze", ["ceramic", "glaze", "fishscale", "tile", "green"], "#2d655e", "#79aa8d", 0.55, 0.32, 0, "glazed-scale"],
+  ["asphalt-with-aggregate", "Asphalt With Aggregate", "aggregate", ["asphalt", "road", "tar", "pavement", "gravel"], "#292b2b", "#6f716c", 1.4, 0.99, 0, "aggregate"],
+  ["exposed-gravel-concrete", "Exposed Gravel Concrete", "aggregate", ["concrete", "aggregate", "gravel", "paver", "porous"], "#6a675d", "#b7ad91", 1.15, 0.88, 0, "aggregate"],
+  ["brushed-plaster", "Brushed Plaster", "paint", ["plaster", "trowel", "stucco", "wall", "cream"], "#8a7962", "#d8c9ae", 1.4, 0.94, 0, "plaster"],
+  ["raked-garden-gravel", "Raked Garden Gravel", "earth", ["gravel", "raked", "garden", "paths", "sand"], "#777363", "#c3bba3", 1.35, 0.96, 0, "raked"],
+  ["crusted-snow", "Crusted Snow", "earth", ["snow", "winter", "ice", "frost", "arctic"], "#9faeb7", "#f2f5f1", 1.2, 0.84, 0, "snow"],
+  ["blue-glacial-ice", "Blue Glacial Ice", "stone", ["ice", "glacial", "cracks", "frozen", "blue"], "#416b82", "#aad2d9", 1.6, 0.27, 0, "ice"],
+  ["contour-engraved-polymer", "Contour-Engraved Polymer", "stylized", ["plastic", "polymer", "contour", "sci fi", "engraved"], "#282c44", "#7a88ba", 0.85, 0.61, 0, "contour"],
+
 ];
 
 const clamp = (x) => Math.min(1, Math.max(0, x));
@@ -238,6 +263,153 @@ function surface(kind, u, v, seed) {
       const color = chip ? palette[Math.floor(cell.color * 11) % palette.length].map((value) => value + Math.round(10 * (fine - 0.5))) : undefined;
       return [0.2 + 0.57 * broad + 0.14 * fine, 0.033 * mid, 0.98, chip ? -0.2 : 0.15, color];
     }
+    case "herringbone": {
+      const x = frac(u * 3 + v * 3) * 6;
+      const y = frac(v * 3 - u * 3) * 6;
+      const bend = wrap(Math.floor(x) - Math.floor(y), 6) < 3;
+      const across = bend ? frac(x) : frac(y);
+      const along = bend ? frac(y / 3) : frac(x / 3);
+      const edge = Math.min(across, 1 - across, 3 * along, 3 * (1 - along));
+      const face = smooth(0.035, 0.095, edge);
+      const clay = n(11, 11, 25);
+      return [face * (0.38 + 0.38 * clay + 0.17 * fine), 0.35 * face + 0.06 * fine,
+        0.64 + 0.35 * face, 0.5 - face, face < 0.18 ? [127, 113, 93] : undefined];
+    }
+    case "coursed": {
+      const row = Math.floor(v * 8);
+      const x = u * 4 + (row % 2) * 0.5;
+      const dx = Math.min(frac(x), 1 - frac(x));
+      const dy = Math.min(frac(v * 8), 1 - frac(v * 8));
+      const face = smooth(0.035, 0.09, Math.min(2 * dx, dy) + 0.025 * mid);
+      const block = hash(wrap(Math.floor(x), 4), wrap(row, 8), seed + 7);
+      return [face * (0.22 + 0.42 * block + 0.25 * fine), 0.41 * face + 0.07 * mid,
+        0.6 + 0.39 * face, 0.5 - face, face < 0.19 ? [145, 139, 124] : undefined];
+    }
+    case "hex": {
+      // Point-up hexagons are the Voronoi cells of a staggered center grid.
+      const spacing = Math.sqrt(3);
+      const x = u * spacing * 6;
+      const y = v * 12;
+      const nearbyRow = Math.round(y / 1.5);
+      let best;
+      for (let row = nearbyRow - 1; row <= nearbyRow + 1; row++) {
+        const shift = wrap(row, 2) * 0.5;
+        const column = Math.round(x / spacing - shift);
+        const dx = Math.abs(x - spacing * (column + shift));
+        const dy = Math.abs(y - 1.5 * row);
+        const distance = dx ** 2 + dy ** 2;
+        if (!best || distance < best.distance)
+          best = { row, column, dx, dy, distance };
+      }
+      const border = spacing / 2 - Math.max(best.dx, 0.5 * (best.dx + spacing * best.dy));
+      const face = smooth(0.01, 0.07, border);
+      const enamel = hash(wrap(best.column, 6), wrap(best.row, 8), seed);
+      return [0.12 + face * (0.46 + 0.24 * enamel + 0.11 * mid), 0.29 * face + 0.03 * fine,
+        0.72 + 0.27 * face, 0.36 - face, face < 0.2 ? [134, 127, 113] : undefined];
+    }
+    case "cross-brush": {
+      const lay = 0.64 * n(7, 91, 10) + 0.26 * n(90, 14, 28) + 0.10 * broad;
+      return [0.23 + 0.6 * lay, 0.033 * lay, 1, lay - 0.46];
+    }
+    case "turned": {
+      const distance = Math.hypot(frac(u) - 0.5, frac(v) - 0.5);
+      const arcs = wave(distance * 33 + mid * 0.12);
+      return [0.29 + 0.28 * arcs + 0.31 * broad, 0.048 * arcs, 0.98, 0.24 - arcs];
+    }
+    case "casting": {
+      const pinholes = smooth(0.67, 0.92, n(76, 58, 9));
+      return [0.17 + 0.49 * fine + 0.22 * mid - 0.28 * pinholes,
+        0.16 * mid - 0.15 * pinholes, 0.99 - 0.28 * pinholes, pinholes - 0.4];
+    }
+    case "patina": {
+      const weathered = smooth(0.46, 0.67, 0.51 * broad + 0.31 * mid + 0.18 * fine);
+      const patina = [48 + 26 * mid, 98 + 24 * mid, 86 + 24 * fine].map(Math.round);
+      return [0.34 + 0.42 * fine, 0.07 * fine + 0.11 * weathered,
+        0.97 - 0.14 * weathered, weathered - 0.3,
+        weathered > 0.6 ? patina : undefined, 1 - smooth(0.5, 0.7, weathered)];
+    }
+    case "reeds": {
+      const x = frac(u * 13) - 0.5;
+      const body = Math.sqrt(Math.max(0, 1 - (2 * x) ** 2));
+      const joint = 1 - smooth(0.01, 0.062, Math.abs(frac(v * 3 + 0.28 * mid) - 0.5));
+      return [0.12 + 0.48 * body + 0.26 * n(66, 5, 18) - 0.18 * joint,
+        0.42 * body + 0.09 * joint, 0.65 + 0.34 * body, 0.45 - body];
+    }
+    case "quartersawn": {
+      const pores = smooth(0.63, 0.91, n(150, 13, 8));
+      const grain = wave(u * 67 + 0.8 * n(11, 3, 20) + 0.4 * n(27, 4, 3));
+      const rays = smooth(0.71, 0.85, n(23, 59, 4));
+      return [0.37 + 0.37 * grain + 0.22 * rays - 0.37 * pores,
+        0.07 * grain - 0.09 * pores, 0.99 - 0.13 * pores, pores - 0.4];
+    }
+    case "cork": {
+      const pieces = cells(u + 0.017 * mid, v, 23, seed);
+      const compressed = smooth(0.014, 0.124, pieces.edge);
+      return [0.10 + compressed * (0.21 + 0.58 * pieces.color), 0.25 * compressed + 0.09 * fine,
+        0.68 + 0.31 * compressed, 0.45 - pieces.color];
+    }
+    case "leather":
+    case "creases": {
+      const pebble = cells(u + 0.016 * mid, v + 0.011 * broad, 21, seed);
+      const cushion = smooth(0.018, 0.18, pebble.edge);
+      const wrinkle = kind === "creases" ? wave(v * 19 + 3.4 * n(4, 5, 19)) ** 12 : 0;
+      return [0.11 + 0.42 * cushion + 0.26 * broad - 0.24 * wrinkle,
+        0.29 * cushion - 0.23 * wrinkle, 0.71 + 0.28 * cushion, 0.39 - cushion + 0.4 * wrinkle];
+    }
+    case "burlap":
+    case "stripe": {
+      const x = u * 24;
+      const y = v * 32;
+      const crossing = wrap(Math.floor(x) + Math.floor(y), 2) === 0;
+      const fiber = (crossing ? Math.sin(Math.PI * frac(x)) : Math.sin(Math.PI * frac(y))) ** 0.7;
+      const stripe = kind === "stripe" ? smooth(0.71, 0.76, wave(u * 4)) : 0;
+      return [0.13 + 0.48 * fiber + 0.28 * stripe + 0.1 * fine,
+        0.28 * fiber + 0.028 * fine, 0.61 + 0.38 * fiber, fine - 0.5];
+    }
+    case "glazed-scale": {
+      const row = Math.floor(v * 8);
+      const x = frac(u * 8 + row * 0.5) - 0.5;
+      const y = frac(v * 8);
+      const flare = Math.sqrt(Math.max(0, 0.29 - x * x)) - 0.31;
+      const lip = Math.abs(y - flare);
+      const glaze = smooth(0.05, 0.14, lip);
+      return [0.16 + 0.54 * glaze + 0.20 * mid - 0.18 * y,
+        0.17 * glaze + 0.10 * y, 0.7 + 0.29 * glaze, 0.68 - glaze];
+    }
+    case "aggregate": {
+      const chip = cells(u + 0.012 * mid, v + 0.014 * broad, 24, seed);
+      const grit = smooth(0.06, 0.24, chip.edge) * (1 - smooth(0.26, 0.48, chip.radius));
+      const fractures = smooth(0.59, 0.81, fine);
+      return [0.08 + (0.25 + 0.44 * chip.color) * grit + 0.21 * fractures,
+        0.35 * grit + 0.11 * fractures, 0.72 + 0.27 * grit, 0.25 - chip.color];
+    }
+    case "plaster": {
+      const pass = wave(v * 5 + 2 * u + 1.3 * n(5, 4, 28));
+      return [0.25 + 0.48 * broad + 0.17 * pass + 0.09 * fine,
+        0.14 * pass ** 3 + 0.04 * fine, 0.91 + 0.08 * pass, mid - 0.5];
+    }
+    case "raked": {
+      const streak = wave(11 * v + 1.3 * wave(u * 2) + 0.22 * broad);
+      return [0.29 + 0.32 * streak + 0.31 * fine, 0.24 * streak + 0.18 * fine,
+        0.75 + 0.24 * streak, 0.24 - fine];
+    }
+    case "snow": {
+      const crust = smooth(0.46, 0.8, 0.5 * fine + 0.27 * mid + 0.23 * broad);
+      return [0.56 + 0.35 * broad + 0.16 * crust, 0.12 * mid + 0.14 * crust,
+        0.98 - 0.11 * crust, crust - 0.42];
+    }
+    case "ice": {
+      const network = cells(u + 0.09 * mid, v + 0.08 * broad, 7, seed);
+      const fracture = 1 - smooth(0.009, 0.07, network.edge);
+      return [0.15 + 0.39 * broad + 0.44 * fracture + 0.12 * network.color,
+        0.044 * mid - 0.12 * fracture, 0.99 - 0.18 * fracture, fracture - 0.58];
+    }
+    case "contour": {
+      const field = broad * 0.74 + mid * 0.26;
+      const lines = smooth(0.88, 0.97, wave(8 * field));
+      return [0.21 + 0.46 * lines + 0.18 * fine, 0.08 * fine - 0.19 * lines,
+        0.99 - 0.15 * lines, 0.43 - lines];
+    }
     default:
       throw new Error(`Unknown surface pattern: ${kind}`);
   }
@@ -259,11 +431,11 @@ function bake(sample, seed) {
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
       const i = y * size + x;
-      const [tone, height, ao, rough, override] = surface(kind, (x + 0.5) / size, (y + 0.5) / size, seed);
+      const [tone, height, ao, rough, override, metal = metallic] = surface(kind, (x + 0.5) / size, (y + 0.5) / size, seed);
       heights[i] = height;
       pixels.set(override ?? dark.map((channel, k) => Math.round(mix(channel, light[k], clamp(tone)))), i * 4);
       pixels[i * 4 + 3] = 255;
-      pixels.set([byte(ao), byte(roughness + 0.12 * rough), byte(metallic), 255], (area * 2 + i) * 4);
+      pixels.set([byte(ao), byte(roughness + 0.12 * rough), byte(metal), 255], (area * 2 + i) * 4);
     }
   }
 

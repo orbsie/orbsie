@@ -20,12 +20,19 @@ await mkdir(output);
 const live = process.env.ORBSIE_SURFACE_LIVE_RECORDS
   ? JSON.parse(await readFile(process.env.ORBSIE_SURFACE_LIVE_RECORDS))
   : undefined;
+const liveEdit = process.env.ORBSIE_SURFACE_LIVE_EDIT_RECORDS
+  ? JSON.parse(await readFile(process.env.ORBSIE_SURFACE_LIVE_EDIT_RECORDS))
+  : undefined;
 const id =
   live?.find((record) => record.type === "set_surface")?.id ?? "plinth";
 const initial =
   live?.find((record) => record.type === "set_surface")?.surface.id ??
   "white-oak-grain";
-const edited = "green-veined-marble";
+const legacy = process.env.ORBSIE_SURFACE_LEGACY_PLAYBACK === "1";
+const edited =
+  liveEdit?.find((record) => record.type === "set_surface")?.surface.id ??
+  (legacy ? "green-veined-marble" : "kiln-fired-herringbone");
+const finishLabel = byId(edited).label;
 const label =
   live?.find((record) => record.entity?.id === id)?.entity.label ??
   "Gallery Plinth";
@@ -73,7 +80,7 @@ const browser = await chromium.launch({
 const report = {
   origin,
   software: process.env.ORBSIE_RENDERER === "software",
-  liveReplay: Boolean(live),
+  liveReplay: Boolean(live || liveEdit),
   pageErrors: [],
   screenshots: [],
   checks: {},
@@ -118,7 +125,7 @@ try {
     const commands =
       ++requests === 1
         ? (live ?? fixture)
-        : [
+        : (liveEdit ?? [
             {
               type: "set_surface",
               id,
@@ -126,9 +133,9 @@ try {
             },
             {
               type: "commit_revision",
-              message: "The plinth is now green marble.",
+              message: `The plinth now uses ${finishLabel}.`,
             },
-          ];
+          ]);
     await route.fulfill({
       contentType: "application/x-ndjson",
       body: commands.map(JSON.stringify).join("\n") + "\n",
@@ -179,9 +186,7 @@ try {
     (response) =>
       response.url().endsWith(materialPath(edited)) && response.ok(),
   );
-  await page
-    .locator("#prompt")
-    .fill("Apply Green Veined Marble to this plinth.");
+  await page.locator("#prompt").fill(`Apply ${finishLabel} to this plinth.`);
   await page.getByRole("button", { name: "Change this", exact: true }).click();
   const after = await savedSurface(edited);
   await editResponse;
@@ -202,7 +207,7 @@ try {
     page.getByRole("button", { name: "Share Orb", exact: true }),
   ).toBeEnabled();
   await page.waitForTimeout(1300);
-  await page.screenshot({ path: `${output}/marble-reloaded.png` });
+  await page.screenshot({ path: `${output}/material-reloaded.png` });
   report.checks.reloaded = true;
   await page.getByRole("button", { name: "Share Orb", exact: true }).click();
   async function download(button, target) {
@@ -259,6 +264,28 @@ try {
       createHash("sha256").update(zip[path]).digest("hex"),
       path.slice(10, -4),
     );
+  const expectedIndex = [
+    ...new Set(
+      saved.entities.flatMap(({ surface }) => (surface ? [surface.id] : [])),
+    ),
+  ]
+    .sort()
+    .map((id) => {
+      const { sha256, bytes, size, repeatMeters } = byId(id);
+      return { id, sha256, bytes, size, repeatMeters };
+    });
+  assert.deepEqual(saved.surfaceMaterialIndex, {
+    version: 1,
+    materials: expectedIndex,
+  });
+  if (legacy) {
+    delete saved.surfaceMaterialIndex;
+    zip["project.json"] = new TextEncoder().encode(JSON.stringify(saved));
+  }
+  report.checks.scopedIndex = {
+    count: expectedIndex.length,
+    legacyFallback: legacy,
+  };
   const generatedPath = `models/generated/${before.geometry.model.sha256}.glb`;
   assert(zip[generatedPath]);
   assert.equal(
@@ -320,7 +347,7 @@ try {
   assert.deepEqual(report.pageErrors, []);
   assert.equal(requests, 2);
   report.checks.offline = true;
-  report.screenshots = ["oak.png", "marble-reloaded.png", "offline.png"];
+  report.screenshots = ["oak.png", "material-reloaded.png", "offline.png"];
   report.passed = true;
 } catch (error) {
   report.passed = false;

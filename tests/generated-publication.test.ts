@@ -19,6 +19,7 @@ import type { GeneratedModelMetadata } from "../src/lib/generated-models";
 
 import {
   findSurfaceMaterial,
+  makeSurfaceMaterialIndex,
   surfaceMaterialPath,
 } from "../src/lib/surface-materials";
 
@@ -133,13 +134,20 @@ describe("generated publication artifacts", () => {
     await expect(verify(value)).resolves.toBeUndefined();
   });
 
-  it("requires the exact material bytes referenced by a textured generated model", async () => {
+  it("requires the exact material index and bytes referenced by a textured generated model", async () => {
+    const material = findSurfaceMaterial("brushed-nickel-sheet")!;
     const project = generatedProject();
-    const material = findSurfaceMaterial("white-oak-grain")!;
     project.entities[0].surface = { id: material.id };
-    const files = generatedFiles(project);
     const file = surfaceMaterialPath(material);
     const data = readFileSync(`public/${file}`);
+    expect(() =>
+      deployment([...generatedFiles(project), { file, data }]),
+    ).toThrow(/missing its surface material index/);
+    const surfaceMaterialIndex = makeSurfaceMaterialIndex([material])!;
+    const files = generatedFiles({
+      ...project,
+      surfaceMaterialIndex,
+    } as Project);
     expect(() => deployment(files)).toThrow(
       /missing its verified surface materials/,
     );
@@ -149,6 +157,45 @@ describe("generated publication artifacts", () => {
     const value = deployment([...files, { file, data }]);
     installFetch(value.responses);
     await expect(verify(value)).resolves.toBeUndefined();
+  });
+
+  it("still verifies pilot worlds with the old embedded registry instead of a project index", async () => {
+    const material = findSurfaceMaterial("white-oak-grain")!;
+    const project = generatedProject();
+    project.entities[0].surface = { id: material.id };
+    const index = makeSurfaceMaterialIndex([material]);
+    const file = surfaceMaterialPath(material);
+    const data = readFileSync(`public/${file}`);
+    const value = deployment([
+      ...generatedFiles({ ...project, surfaceMaterialIndex: index } as Project),
+      { file, data },
+    ]);
+    // Emulate an immutable artifact made before the project carried its texture index.
+    const oldProject = JSON.stringify(project);
+    const previousManifest = {
+      ...value.artifact.manifest,
+      files: value.artifact.manifest.files.map((entry) =>
+        entry.file === "project.json"
+          ? {
+              ...entry,
+              bytes: Buffer.byteLength(oldProject),
+              sha256: sha256(oldProject),
+            }
+          : entry,
+      ),
+    };
+    const oldManifest = JSON.stringify(previousManifest);
+    value.responses.set("project.json", new Response(oldProject));
+    value.responses.set(PUBLICATION_MANIFEST_FILE, new Response(oldManifest));
+    installFetch(value.responses);
+    await expect(
+      verifyPublicationArtifacts({
+        deploymentUrl: "https://orb.vercel.app",
+        projectId: "orb",
+        revision: 2,
+        expectedDigest: sha256(oldManifest),
+      }),
+    ).resolves.toBeUndefined();
   });
 
   it("requires the geometry worker in new publication manifests", () => {

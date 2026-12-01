@@ -73,10 +73,11 @@ for (const result of [player, standaloneAssetWorker])
       [
         "assets/catalog/manifest.json",
         "assets/catalog/playback-manifest.json",
+        "src/lib/surface-material-library.json",
       ].some((path) => output.inputs[path]?.bytesInOutput)
     )
       throw new Error(
-        "Standalone playback must load the world's catalog records.",
+        "Standalone playback must carry only the world's catalog records.",
       );
 const paths = [
   "src/player/main.tsx",
@@ -146,6 +147,8 @@ for (const path of new Set([...paths, ...bundledSources])) {
     });
   } else if (path === "assets/catalog/playback-manifest.json") {
     sources[path] = JSON.stringify({ ...playbackManifest, assets: [] });
+  } else if (path === "src/lib/surface-material-library.json") {
+    sources[path] = JSON.stringify({ version: 1, materials: [] });
   } else {
     sources[path] = await readFile(path, "utf8");
   }

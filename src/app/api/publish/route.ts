@@ -15,6 +15,7 @@ import {
 } from "@/lib/server/auth";
 import { projectSchema } from "@/lib/protocol";
 import {
+  makeSurfaceMaterialIndex,
   referencedSurfaceMaterials,
   surfaceMaterialPath,
 } from "@/lib/surface-materials";
@@ -172,11 +173,16 @@ export async function POST(request: Request) {
     );
     const html =
       '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Orbsie world</title><link rel="stylesheet" href="runtime.css"></head><body><div id="root"></div><script type="module" src="runtime.js"></script></body></html>';
+    const materials = referencedSurfaceMaterials(snapshot.entities);
     const files: PublicationFile[] = [
       { file: "index.html", data: html },
       {
         file: "project.json",
-        data: JSON.stringify({ ...snapshot, messages: [] }),
+        data: JSON.stringify({
+          ...snapshot,
+          messages: [],
+          surfaceMaterialIndex: makeSurfaceMaterialIndex(materials),
+        }),
       },
       {
         file: "runtime.js",
@@ -236,7 +242,7 @@ export async function POST(request: Request) {
       ...assetFiles,
       ...Object.entries(generatedFiles).map(([file, data]) => ({ file, data })),
     ];
-    for (const material of referencedSurfaceMaterials(snapshot.entities)) {
+    for (const material of materials) {
       const file = surfaceMaterialPath(material);
       const data = await readFile(`${process.cwd()}/public/${file}`);
       if (

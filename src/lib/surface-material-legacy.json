@@ -1,0 +1,170 @@
+[
+  {
+    "id": "packed-earth",
+    "sha256": "a045c7599bcd4ba0366decc21f5be330ab24cfaa4292738afc188edffcac44bd",
+    "bytes": 222518,
+    "size": 256,
+    "repeatMeters": 1.2
+  },
+  {
+    "id": "red-sand-ripples",
+    "sha256": "a1bedae462e233e10c414d9cc4b47002d445fa559b7b56b8b8205fae39693517",
+    "bytes": 131690,
+    "size": 256,
+    "repeatMeters": 0.8
+  },
+  {
+    "id": "mossy-forest-floor",
+    "sha256": "683449db2051b6665eff32517b86189f820b99822f9085812db2eb673e87b2c4",
+    "bytes": 225430,
+    "size": 256,
+    "repeatMeters": 0.9
+  },
+  {
+    "id": "white-oak-grain",
+    "sha256": "eb744fe685a3fc7fb43759ccb43a5edbff70c5a5e0b13152f113a5f2789b702e",
+    "bytes": 193462,
+    "size": 256,
+    "repeatMeters": 0.65
+  },
+  {
+    "id": "dark-walnut-planks",
+    "sha256": "ba10b40b19b7eb19ee2f9483c56bae0f28f1eafa64804cfb3cd0bbcc3f58188d",
+    "bytes": 182823,
+    "size": 256,
+    "repeatMeters": 1.6
+  },
+  {
+    "id": "silvered-bark",
+    "sha256": "4c5fbe04da0c1986097289b0fee0e60610136ed86662a340bc09326d28e90904",
+    "bytes": 256378,
+    "size": 256,
+    "repeatMeters": 0.55
+  },
+  {
+    "id": "split-slate",
+    "sha256": "0aad6a5bebcc151b1dac2ccd0210ab380e64bdec1cfb035c53d57cde2d2ab48e",
+    "bytes": 225796,
+    "size": 256,
+    "repeatMeters": 1.25
+  },
+  {
+    "id": "cream-travertine",
+    "sha256": "0ea75af89ea2382af9fe38e65ca27ceb54c0fe662a432961f9035dde12e4c004",
+    "bytes": 118242,
+    "size": 256,
+    "repeatMeters": 0.9
+  },
+  {
+    "id": "green-veined-marble",
+    "sha256": "415b2fed09b1f20575bff2cf7abfd20e9b4cf41478ce88148ea5298790c543bb",
+    "bytes": 64917,
+    "size": 256,
+    "repeatMeters": 1.3
+  },
+  {
+    "id": "river-pebbles",
+    "sha256": "a617e429cf226e2d19714205e1d806bd208818c4ff7a48f3f590d15bd16cb3bd",
+    "bytes": 274456,
+    "size": 256,
+    "repeatMeters": 0.75
+  },
+  {
+    "id": "satin-brass",
+    "sha256": "d7498acc19be69ad6a35d8fb641bc0958332f878744f5275ed957d5d8777db55",
+    "bytes": 95488,
+    "size": 256,
+    "repeatMeters": 0.35
+  },
+  {
+    "id": "hammered-copper",
+    "sha256": "95bc6fc932de9c65f5502d92f69881d44a825d2c27944617af9dd7769342af35",
+    "bytes": 152225,
+    "size": 256,
+    "repeatMeters": 0.35
+  },
+  {
+    "id": "steel-tread-plate",
+    "sha256": "8adbd01224e1527ef7d0dbb562e2540dde81d3b6ee7faeab762d8a0425ddd80f",
+    "bytes": 94159,
+    "size": 256,
+    "repeatMeters": 0.6
+  },
+  {
+    "id": "natural-linen",
+    "sha256": "eb12d39290f20883af014cdbcc7f8cf5b614b3bf1c1261ff116f1459dd93421b",
+    "bytes": 121850,
+    "size": 256,
+    "repeatMeters": 0.28
+  },
+  {
+    "id": "indigo-denim",
+    "sha256": "eef8a1b7fd26c2aa60dfc471cc08442e607c30d50a5bf4c1d781c0ae28951775",
+    "bytes": 124024,
+    "size": 256,
+    "repeatMeters": 0.2
+  },
+  {
+    "id": "oxblood-velvet",
+    "sha256": "e92fcd0091bb85eb2a77ead9e418b11fed2ce89fff95a869a851c4493ac97769",
+    "bytes": 85148,
+    "size": 256,
+    "repeatMeters": 0.55
+  },
+  {
+    "id": "jade-crackle-glaze",
+    "sha256": "fc4506af13df121e1cdaa27530900ebbbd49f76d8ec79294417f4fb13a3c42ee",
+    "bytes": 96843,
+    "size": 256,
+    "repeatMeters": 0.38
+  },
+  {
+    "id": "cobalt-ceramic-tile",
+    "sha256": "1ac0a0b85df3072ef328c84e4ebed5e7eeddfb95ce24c1c0e71b632dee9d73e3",
+    "bytes": 16148,
+    "size": 256,
+    "repeatMeters": 0.48
+  },
+  {
+    "id": "graphite-rubber",
+    "sha256": "c54cccaa92a4c0846a8d0647a294f63d5b02ad25e5648d0339da3dadb74c73fd",
+    "bytes": 184070,
+    "size": 256,
+    "repeatMeters": 0.2
+  },
+  {
+    "id": "ribbed-rubber",
+    "sha256": "bbdfb7bc57c8143cecc8ceb6c942d4f80eab9feee1020b528738d68279427a5c",
+    "bytes": 176561,
+    "size": 256,
+    "repeatMeters": 0.4
+  },
+  {
+    "id": "warm-limewash",
+    "sha256": "05c1947345a47e9e26eb2aa48cf7a396b2c57185011a69b8feb100301ea9bcba",
+    "bytes": 89949,
+    "size": 256,
+    "repeatMeters": 1.2
+  },
+  {
+    "id": "aged-sage-paint",
+    "sha256": "6fce4abc7e13562b2c60e09e6ed6ef7073cc22e3d8707f70db754665f495fc1d",
+    "bytes": 126109,
+    "size": 256,
+    "repeatMeters": 0.9
+  },
+  {
+    "id": "amber-scallops",
+    "sha256": "b798fd61a8479ead6efdaef83dea83155883be08bbbbefd90c242cbc14ece967",
+    "bytes": 6555,
+    "size": 256,
+    "repeatMeters": 0.64
+  },
+  {
+    "id": "pastel-terrazzo",
+    "sha256": "8548d5a102688cd30da98dbfd0f17ffeec1fbec8cc40962bdcb8bfe92d14e5a0",
+    "bytes": 38504,
+    "size": 256,
+    "repeatMeters": 0.8
+  }
+]

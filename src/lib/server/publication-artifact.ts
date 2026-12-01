@@ -15,6 +15,8 @@ import {
 import { projectSchema } from "../protocol";
 import {
   findSurfaceMaterialByPath,
+  readWorldSurfaceMaterials,
+  sameSurfaceMaterial,
   referencedSurfaceMaterials,
   surfaceMaterialPath,
 } from "../surface-materials";
@@ -356,41 +358,72 @@ function containsVerificationData(file: string) {
 function verifySurfaceReferences(
   project: unknown,
   files: readonly PublicationManifest["files"][number][],
+  requireIndex = false,
 ) {
   if (!project || typeof project !== "object") return;
-  const projectEntities = (
-    project as { entities?: Array<{ surface?: unknown }> }
-  ).entities;
-  const materialFiles = files.filter(({ file }) =>
-    findSurfaceMaterialByPath(file),
+  const { entities, surfaceMaterialIndex } = project as {
+    entities?: Array<{ surface?: unknown }>;
+    surfaceMaterialIndex?: unknown;
+  };
+  const materialFiles = new Map(
+    files
+      .filter(({ file }) => findSurfaceMaterialByPath(file))
+      .map((entry) => [entry.file, entry]),
   );
   if (
-    materialFiles.length ||
-    (Array.isArray(projectEntities) &&
-      projectEntities.some((entity) => entity?.surface !== undefined))
-  ) {
-    const parsed = projectSchema.safeParse(project);
-    if (!parsed.success)
-      throw new PublicationVerificationError(
-        "The publication surface assignments are invalid.",
-      );
-    const expected = referencedSurfaceMaterials(parsed.data.entities);
-    if (
-      materialFiles.length !== expected.length ||
-      expected.some(
-        (material) =>
-          !materialFiles.some(
-            ({ file, bytes, sha256: digest }) =>
-              file === surfaceMaterialPath(material) &&
-              bytes === material.bytes &&
-              digest === material.sha256,
-          ),
-      )
+    !materialFiles.size &&
+    surfaceMaterialIndex === undefined &&
+    !(
+      Array.isArray(entities) &&
+      entities.some((entity) => entity?.surface !== undefined)
     )
-      throw new PublicationVerificationError(
-        "The publication is missing its verified surface materials.",
-      );
+  )
+    return;
+
+  const parsed = projectSchema.safeParse(project);
+  if (!parsed.success)
+    throw new PublicationVerificationError(
+      "The publication surface assignments are invalid.",
+    );
+  const expected = referencedSurfaceMaterials(parsed.data.entities);
+  if (requireIndex && expected.length && surfaceMaterialIndex === undefined)
+    throw new PublicationVerificationError(
+      "The publication is missing its surface material index.",
+    );
+  let indexed: ReturnType<typeof readWorldSurfaceMaterials>;
+  try {
+    indexed = readWorldSurfaceMaterials(
+      surfaceMaterialIndex,
+      expected.map(({ id }) => id),
+    );
+  } catch {
+    throw new PublicationVerificationError(
+      "The publication surface material index is invalid.",
+    );
   }
+  if (
+    expected.some((material) => {
+      const record = indexed.get(material.id);
+      return !record || !sameSurfaceMaterial(material, record);
+    })
+  )
+    throw new PublicationVerificationError(
+      "The publication surface material index does not match the catalog.",
+    );
+  if (
+    materialFiles.size !== expected.length ||
+    expected.some((material) => {
+      const entry = materialFiles.get(surfaceMaterialPath(material));
+      return (
+        !entry ||
+        entry.bytes !== material.bytes ||
+        entry.sha256 !== material.sha256
+      );
+    })
+  )
+    throw new PublicationVerificationError(
+      "The publication is missing its verified surface materials.",
+    );
 }
 
 export function makePublicationManifest(
@@ -461,7 +494,7 @@ export function makePublicationManifest(
       sha256: sha256(data),
     })),
   };
-  verifySurfaceReferences(project, manifest.files);
+  verifySurfaceReferences(project, manifest.files, true);
   const data = canonicalManifest(manifest);
   if (publicationByteLength(data) > MAX_MANIFEST_BYTES)
     throw new PublicationCapacityError(
