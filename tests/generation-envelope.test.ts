@@ -11,6 +11,7 @@ import {
 import { OPENROUTER_FREE_MODEL } from "../src/lib/server/free-provider-config";
 import type { GameVerificationPlan } from "../src/lib/game-verification-plan";
 import { createGenerationObservation } from "../src/lib/server/generation-observability";
+import { AUTHORING_NOTE_LIMIT } from "../src/lib/authoring-activity";
 
 it("shares repeated definitions in NDJSON instructions while retaining the full command schema", () => {
   for (const recipePatches of [false, true]) {
@@ -274,6 +275,10 @@ it.each(["ndjson", "json-object"] as const)(
       "Check the frame.",
       "Check the mount.",
       "Check the clearance.",
+      "Fit the base to keep the lantern upright.",
+      "Give the glass a translucent finish.",
+      "Set the light inside the case.",
+      "Check that the shade leaves room for the light.",
       "This update exceeds the limit.",
     ].map(progress);
     const rest = [
@@ -292,7 +297,7 @@ it.each(["ndjson", "json-object"] as const)(
     );
     upstream.enqueue(text.encode(sseEvent(undefined, "stop")));
     upstream.close();
-    for (const note of laterNotes.slice(0, 3))
+    for (const note of laterNotes.slice(0, AUTHORING_NOTE_LIMIT - 2))
       expect(await read()).toEqual(note);
     expect(await read()).toEqual(commit);
     expect((await reader.read()).done).toBe(true);

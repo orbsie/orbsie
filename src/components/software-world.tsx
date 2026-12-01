@@ -39,7 +39,9 @@ import { findSurfaceMaterial } from "@/lib/surface-materials";
 import type { LoadedSurfaceMaps } from "@/lib/surface-material-loader";
 import {
   landingOrbVisualBase,
+  ORB_PORTRAIT_FULL_SIZE,
   ORB_PORTRAIT_HALF_EXTENT,
+  ORB_PORTRAIT_PREVIEW_SIZE,
 } from "@/lib/landing-orb-visuals";
 import { createAssetDataTexture } from "@/lib/asset-texture";
 import { isAssetId } from "@/lib/asset-playback-catalog";
@@ -1356,7 +1358,7 @@ let landingPlanetTexture:
 let landingPortrait:
   | {
       id: string;
-      size: 512 | 1024;
+      size: typeof ORB_PORTRAIT_PREVIEW_SIZE | typeof ORB_PORTRAIT_FULL_SIZE;
       image: HTMLImageElement;
       previous?: HTMLImageElement;
     }
@@ -1365,7 +1367,8 @@ let landingPortrait:
 function landingOrbPortrait(themeId: string, deviceDiameter: number) {
   const base = landingOrbVisualBase(themeId);
   if (!base) return undefined;
-  const size = deviceDiameter <= 460 ? 512 : 1024;
+  const size =
+    deviceDiameter <= 920 ? ORB_PORTRAIT_PREVIEW_SIZE : ORB_PORTRAIT_FULL_SIZE;
   if (landingPortrait?.id !== themeId || landingPortrait.size < size) {
     const image = new Image();
     image.decoding = "async";
@@ -1687,44 +1690,6 @@ function drawLandingPlanet(
     );
     ctx.restore();
   }
-
-  const cloudOpacity = reducedMotion ? 0.09 : 0.13;
-  const drift = reducedMotion
-    ? 0
-    : Math.sin(time * 0.17) * planetRadius * 0.025;
-  ctx.lineCap = "round";
-  ctx.lineJoin = "round";
-  ctx.strokeStyle = `rgba(255, 250, 233, ${cloudOpacity})`;
-  ctx.lineWidth = Math.max(3, planetRadius * 0.028);
-  ctx.beginPath();
-  ctx.moveTo(
-    centerX - planetRadius * 0.78 + drift,
-    centerY - planetRadius * 0.22,
-  );
-  ctx.bezierCurveTo(
-    centerX - planetRadius * 0.42,
-    centerY - planetRadius * 0.42,
-    centerX + planetRadius * 0.1,
-    centerY - planetRadius * 0.08,
-    centerX + planetRadius * 0.76 + drift,
-    centerY - planetRadius * 0.31,
-  );
-  ctx.stroke();
-  ctx.lineWidth = Math.max(2, planetRadius * 0.017);
-  ctx.beginPath();
-  ctx.moveTo(
-    centerX - planetRadius * 0.7 - drift,
-    centerY + planetRadius * 0.25,
-  );
-  ctx.bezierCurveTo(
-    centerX - planetRadius * 0.18,
-    centerY + planetRadius * 0.04,
-    centerX + planetRadius * 0.34,
-    centerY + planetRadius * 0.48,
-    centerX + planetRadius * 0.81 - drift,
-    centerY + planetRadius * 0.17,
-  );
-  ctx.stroke();
 
   const atmosphere = ctx.createRadialGradient(
     centerX - planetRadius * 0.23,

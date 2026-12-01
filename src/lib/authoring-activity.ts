@@ -3,7 +3,7 @@ import { z } from "zod";
 export const AUTHORING_ACTIVITY_LIMIT = 18;
 export const AUTHORING_ACTIVITY_INTERVAL_MS = 2_000;
 export const AUTHORING_NOTES_HEADER = "X-Orbsie-Authoring-Notes";
-export const AUTHORING_NOTE_LIMIT = 5;
+export const AUTHORING_NOTE_LIMIT = 9;
 export const authoringNoteSchema = z.strictObject({
   type: z.literal("authoring_note"),
   version: z.literal(1),

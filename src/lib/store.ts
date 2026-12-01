@@ -677,6 +677,12 @@ async function runAuthoringReviewWorkflow(options: {
     const archived = replay?.passes[replayIndex];
     if (!archived && remainingCalls === 0) return { incomplete: true };
     const passPhase = archived?.phase ?? phase;
+    if (!archived && correctionReviews === 0)
+      options.publish(
+        "Reviewing the scene against your request…",
+        reviewed.revision,
+        true,
+      );
     const result =
       replay && archived
         ? await replay.read(archived, reviewed)

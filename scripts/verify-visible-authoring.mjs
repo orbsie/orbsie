@@ -52,6 +52,10 @@ const source = {
 let sendGeometry;
 let sendCommit;
 let sendReservation;
+let sendFirstUpdate;
+const firstUpdateGate = new Promise((resolve) => {
+  sendFirstUpdate = resolve;
+});
 const reservationGate = new Promise((resolve) => {
   sendReservation = resolve;
 });
@@ -147,6 +151,7 @@ try {
     const delays = body.project?.entities?.length
       ? commands.map(() => report.cancellationStreamDelayMs)
       : report.streamDelaysMs;
+    if (!body.project?.entities?.length) await firstUpdateGate;
     for (const [index, command] of commands.entries()) {
       if (!body.project?.entities?.length) {
         if (planPilot && command.type === "reserve_entity")
@@ -279,6 +284,16 @@ try {
   const latestText = latest.locator("p");
   await expect(latestText).toHaveText("Waiting for a response…");
   report.checks.waitingBeforeEntity = true;
+  const waitTime = latest.locator(".authoring-wait-time");
+  await expect(waitTime).toHaveText(/Waiting for the next update · [4-7]s/, {
+    timeout: 7000,
+  });
+  await expect(waitTime).toHaveText(/Waiting for the next update · (8|9|10)s/, {
+    timeout: 7000,
+  });
+  await expect(page.locator(".authoring-activity-message")).toHaveCount(1);
+  report.checks.quietStreamUpdatesWithoutExtraMessages = true;
+  sendFirstUpdate();
   if (planPilot) {
     await expect(latestText).toHaveText(
       "First on the plan: Shape the lantern case",
@@ -315,6 +330,8 @@ try {
   await expect(latestText).toHaveText(
     "Generation complete. Changes are applied.",
   );
+  await expect(page.locator(".authoring-wait-time")).toHaveCount(0);
+  report.checks.waitEndsAtCompletion = true;
   const saved = await storageSnapshot(page);
   assert.equal(saved.project.entities[0].id, "lantern");
   assert.equal(saved.project.entities[0].stage, "ready");
@@ -446,11 +463,13 @@ try {
   await page.locator("#prompt").fill("Warm the lantern");
   await page.getByRole("button", { name: "Change this", exact: true }).click();
   await expect(latestText).toHaveText("Waiting for a response…");
+  await expect(waitTime).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Stop", exact: true }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Stop", exact: true }).click();
   await expect(latestText).toHaveText("Stopped. Finished objects are safe.");
+  await expect(waitTime).toHaveCount(0);
   report.checks.cancelled = true;
   report.passed = true;
   await writeFile(`${output}/report.json`, JSON.stringify(report, null, 2));
@@ -463,6 +482,7 @@ try {
   ).catch(() => undefined);
   throw error;
 } finally {
+  sendFirstUpdate();
   sendReservation();
   sendGeometry();
   sendCommit();

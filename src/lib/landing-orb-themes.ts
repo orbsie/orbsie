@@ -1,3 +1,5 @@
+import { orbNoise } from "./landing-orb-noise";
+
 export type LandingOrbPattern =
   | "archipelago"
   | "currents"
@@ -301,14 +303,10 @@ const smoothstep = (edge0: number, edge1: number, value: number) => {
 };
 
 function baseNoise(theme: LandingOrbTheme, x: number, y: number, z: number) {
-  const phase = theme.seed * 0.017;
-  const broad =
-    Math.sin(x * 5.1 + y * 2.8 + phase) *
-      Math.cos(z * 4.4 - y * 2.1 + phase * 0.7) *
-      0.52 +
-    Math.sin(y * 8.2 + z * 3.1 - phase * 0.4) * 0.28 +
-    Math.cos(x * 10.6 - z * 7.3 + phase * 1.3) * 0.2;
-  return Math.max(-1, Math.min(1, broad));
+  return (
+    (orbNoise(x, y, z, 3.6, theme.seed) - 0.5) * 1.55 +
+    (orbNoise(x, y, z, 8.2, theme.seed + 7) - 0.5) * 0.58
+  );
 }
 
 const CRATER_SITES = Array.from({ length: 13 }, (_, index) => {
@@ -325,60 +323,31 @@ export function sampleLandingOrbSurface(
   y: number,
   z: number,
 ): LandingOrbSurfaceSample {
-  const phase = theme.seed * 0.017;
   const noise = baseNoise(theme, x, y, z);
-  const warpedX = x + Math.sin(z * 4.7 + phase) * 0.12;
-  const warpedY = y + Math.cos(x * 4.3 - phase) * 0.1;
   let elevation = noise * 0.68;
   let pattern = 0;
 
   switch (theme.pattern) {
     case "archipelago":
-      elevation = noise * 0.92 - 0.08;
+      elevation = noise * 0.92 - 0.17;
       pattern = smoothstep(0.05, 0.62, elevation);
       break;
-    case "currents": {
-      const current = Math.sin(
-        (warpedX * 0.82 + warpedY * 0.26 + Math.sin(z * 2.8 + phase) * 0.18) *
-          26 +
-          phase,
-      );
-      elevation = noise * 0.26 - 0.32 + current * 0.1;
-      pattern = 1 - smoothstep(0.02, 0.18, Math.abs(current));
+    case "currents":
+      pattern = smoothstep(-0.32, 0.53, noise);
+      elevation = noise * 0.31 - 0.32;
       break;
-    }
-    case "fractures": {
-      const crackA = Math.sin(
-        (warpedX + Math.sin(z * 2.2) * 0.08) * 31 + phase,
-      );
-      const crackB = Math.sin(
-        (warpedY + Math.cos(x * 2.7) * 0.07) * 27 - phase,
-      );
-      const crack = Math.min(Math.abs(crackA), Math.abs(crackB));
-      pattern = 1 - smoothstep(0.025, 0.16, crack);
-      elevation = noise * 0.54 + (1 - pattern) * 0.13;
+    case "fractures":
+      pattern = smoothstep(-0.39, 0.44, noise);
+      elevation = noise * 0.57 + pattern * 0.14;
       break;
-    }
-    case "canyons": {
-      const northSouth = Math.abs(
-        Math.sin((warpedX + warpedY * 0.17) * 17 + phase),
-      );
-      const eastWest = Math.abs(
-        Math.sin((warpedY - warpedX * 0.23) * 13 - phase * 0.7),
-      );
-      const canyon = Math.min(northSouth, eastWest * 0.9);
-      pattern = 1 - smoothstep(0.035, 0.21, canyon);
-      elevation = noise * 0.48 + (1 - pattern) * 0.32 - pattern * 0.13;
+    case "canyons":
+      pattern = 1 - smoothstep(-0.46, 0.07, noise);
+      elevation = noise * 0.67 - pattern * 0.17;
       break;
-    }
-    case "molten": {
-      const veinA = Math.sin((warpedX + Math.sin(z * 5) * 0.1) * 22 + phase);
-      const veinB = Math.sin((warpedY + Math.cos(x * 4) * 0.09) * 19 - phase);
-      const vein = Math.min(Math.abs(veinA), Math.abs(veinB));
-      pattern = 1 - smoothstep(0.015, 0.11, vein);
-      elevation = noise * 0.4 + (1 - pattern) * 0.14;
+    case "molten":
+      pattern = 1 - smoothstep(-0.51, -0.06, noise);
+      elevation = noise * 0.55;
       break;
-    }
     case "craters": {
       let craterDepth = 0;
       let rim = 0;
@@ -396,46 +365,22 @@ export function sampleLandingOrbSurface(
       elevation = noise * 0.42 - craterDepth * 0.39 + rim * 0.12;
       break;
     }
-    case "circuitry": {
-      const gx = Math.abs(Math.sin((warpedX + 0.15) * 18 + phase));
-      const gy = Math.abs(Math.sin((warpedY - 0.12) * 18 - phase));
-      const grid = Math.min(gx, gy);
-      const junction = gx * gy;
-      const segmentGate = Math.sin(warpedX * 7 + warpedY * 11 + phase) > -0.34;
-      pattern =
-        (1 - smoothstep(0.025, 0.11, grid)) *
-        (segmentGate || junction < 0.12 ? 1 : 0.16);
-      elevation = noise * 0.3 + pattern * 0.12 - 0.1;
+    case "circuitry":
+      pattern = smoothstep(0.02, 0.53, noise);
+      elevation = noise * 0.39 - 0.1;
       break;
-    }
-    case "strata": {
-      const bands = Math.sin(
-        (y + Math.sin(x * 3.6 + z * 2.5 + phase) * 0.06) * 37 + phase,
-      );
-      pattern = 0.5 + bands * 0.5;
-      elevation = noise * 0.28 + bands * 0.42;
+    case "strata":
+      pattern = smoothstep(-0.25, 0.46, noise);
+      elevation = noise * 0.55 + pattern * 0.08;
       break;
-    }
-    case "gas-bands": {
-      const bands = Math.sin(
-        (y + Math.sin(x * 2.9 + phase) * 0.055) * 29 + phase,
-      );
-      const greatStorm = Math.exp(
-        -((x - 0.28) ** 2 * 18 + (y + 0.12) ** 2 * 75 + (z - 0.25) ** 2 * 22),
-      );
-      pattern = 0.5 + bands * 0.5;
-      elevation = bands * 0.46 + noise * 0.12 + greatStorm * 0.25;
+    case "gas-bands":
+      pattern = smoothstep(-0.44, 0.49, noise);
+      elevation = noise * 0.22;
       break;
-    }
-    case "crystal": {
-      const facets =
-        Math.sin((x + y) * 16 + phase) *
-        Math.sin((y + z) * 17 - phase * 0.8) *
-        Math.sin((z - x) * 15 + phase * 0.5);
-      pattern = 0.5 + facets * 0.5;
-      elevation = noise * 0.55 + Math.abs(facets) * 0.22;
+    case "crystal":
+      pattern = smoothstep(-0.3, 0.42, noise);
+      elevation = noise * 0.48 + pattern * 0.13;
       break;
-    }
   }
 
   return {

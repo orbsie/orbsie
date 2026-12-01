@@ -11,10 +11,10 @@ import * as THREE from "three";
 import { LANDING_ORB_THEMES } from "./src/lib/landing-orb-themes";
 import { landingOrbArt } from "./src/lib/landing-orb-art";
 import { landingOrbGeometry, orbLandmarkGeometry, orbLandmarkMatrix } from "./src/lib/landing-orb-geometry";
-import { ORB_PORTRAIT_HALF_EXTENT, landingOrbVisualBase } from "./src/lib/landing-orb-visuals";
+import { ORB_MAP_WIDTH, ORB_MAP_HEIGHT, ORB_PORTRAIT_HALF_EXTENT, ORB_PORTRAIT_PREVIEW_SIZE, ORB_PORTRAIT_FULL_SIZE, landingOrbVisualBase } from "./src/lib/landing-orb-visuals";
 
 function maps(theme, art) {
-  const width = 1024, height = 512;
+  const width = ORB_MAP_WIDTH, height = ORB_MAP_HEIGHT;
   const surface = document.createElement("canvas");
   const normal = document.createElement("canvas");
   surface.width = normal.width = width;
@@ -41,8 +41,8 @@ function maps(theme, art) {
   ];
   for (let row = 0; row < height; row++) {
     for (let column = 0; column < width; column++) {
-      const x = (sample(row, column - 1) - sample(row, column + 1)) * 3.8;
-      const y = (sample(row + 1, column) - sample(row - 1, column)) * 3.8;
+      const x = (sample(row, column - 1) - sample(row, column + 1)) * (width / 1024 * 3.2);
+      const y = (sample(row + 1, column) - sample(row - 1, column)) * (width / 1024 * 3.2);
       const scale = 127.5 / Math.hypot(x, y, 1);
       normals.data.set([127.5 + x * scale, 127.5 + y * scale, 127.5 + scale, 255], (row * width + column) * 4);
     }
@@ -111,19 +111,19 @@ window.renderLandingOrb = (id) => {
   const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.setClearColor(0x000000, 0);
-  renderer.setSize(1024, 1024);
+  renderer.setSize(ORB_PORTRAIT_FULL_SIZE, ORB_PORTRAIT_FULL_SIZE);
   renderer.render(scene, camera);
   const portrait = renderer.domElement;
   const small = document.createElement("canvas");
-  small.width = small.height = 512;
+  small.width = small.height = ORB_PORTRAIT_PREVIEW_SIZE;
   const downsample = small.getContext("2d");
   downsample.imageSmoothingQuality = "high";
-  downsample.drawImage(portrait, 0, 0, 512, 512);
+  downsample.drawImage(portrait, 0, 0, ORB_PORTRAIT_PREVIEW_SIZE, ORB_PORTRAIT_PREVIEW_SIZE);
   const encoded = {
-    surface: surface.toDataURL("image/webp", 0.93),
-    normal: normal.toDataURL("image/webp", 0.91),
-    "portrait-512": small.toDataURL("image/webp", 0.92),
-    "portrait-1024": portrait.toDataURL("image/webp", 0.93),
+    surface: surface.toDataURL("image/webp", 0.90),
+    normal: normal.toDataURL("image/webp", 0.89),
+    ["portrait-" + ORB_PORTRAIT_PREVIEW_SIZE]: small.toDataURL("image/webp", 0.90),
+    ["portrait-" + ORB_PORTRAIT_FULL_SIZE]: portrait.toDataURL("image/webp", 0.90),
   };
   for (const mesh of scene.children) if (mesh.isMesh) {
     mesh.geometry.dispose();
@@ -163,7 +163,7 @@ const browser = await chromium.launch({
   ],
 });
 try {
-  const folder = resolve(process.argv[2] ?? "public/landing-art/v2");
+  const folder = resolve(process.argv[2] ?? "public/landing-art/v3");
   await mkdir(folder, { recursive: true });
   const page = await browser.newPage();
   await page.goto(`http://127.0.0.1:${server.address().port}`);

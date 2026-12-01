@@ -1,3 +1,4 @@
+import { orbNoise, orbSurfaceGrain } from "./landing-orb-noise";
 import { sampleLandingOrbSurface } from "./landing-orb-themes";
 import {
   mixOrbColor,
@@ -19,10 +20,6 @@ function glow(
   const dx = (x - cx) / sx;
   const dy = (y - cy) / sy;
   return Math.exp(-(dx * dx + dy * dy));
-}
-
-function line(value: number, width: number) {
-  return 1 - orbRamp(Math.abs(value), width * 0.45, width);
 }
 
 const currentLandmarks: OrbLandmark[] = [
@@ -132,55 +129,33 @@ const deepSea: OrbArt = {
   roughness: 0.58,
   surface(x, y, z, theme) {
     const sample = sampleLandingOrbSurface(theme, x, y, z);
-    const phase = theme.seed * 0.017;
-    const a = Math.sin(
-      (x * 0.84 + y * 0.43 + Math.sin(z * 2.7 + phase) * 0.13) * 24 + phase,
-    );
-    const b = Math.sin(
-      (y * 0.91 - x * 0.35 + Math.cos(z * 2.1 - phase) * 0.1) * 20 -
-        phase * 0.7,
-    );
-    const braid = Math.max(line(a, 0.58), line(b, 0.54) * 0.68);
+    const colonies = orbNoise(x, y, z, 23, theme.seed + 5);
+    const grain = orbSurfaceGrain(x, y, z, theme.seed);
     const reef = Math.max(
-      glow(x, y, 0.34, 0.44, 0.28, 0.2),
-      glow(x, y, -0.48, 0.27, 0.19, 0.13) * 0.72,
-      glow(x, y, 0.62, -0.15, 0.16, 0.15) * 0.62,
+      glow(x, y, 0.34, 0.44, 0.29, 0.23),
+      glow(x, y, -0.48, 0.27, 0.22, 0.17) * 0.76,
+      glow(x, y, 0.62, -0.15, 0.19, 0.19) * 0.68,
     );
-    const deep = mixOrbColor(
-      [5, 30, 76],
-      [9, 102, 143],
-      orbRamp(sample.elevation, -0.62, 0.08),
+    const depth = mixOrbColor(
+      [9, 32, 75],
+      [25, 132, 153],
+      orbRamp(sample.pattern + (colonies - 0.5) * 0.32, 0.12, 0.96),
     );
-    const current = mixOrbColor(deep, [56, 204, 197], braid * 0.84);
-    const reefColor = mixOrbColor(
-      [16, 113, 145],
-      [207, 214, 166],
-      orbRamp(reef + sample.elevation * 0.42, 0.13, 0.72),
+    const coral = mixOrbColor(
+      [32, 144, 145],
+      [191, 212, 163],
+      orbRamp(colonies * 0.81 + grain * 0.37, 0.29, 0.97),
     );
-    const shelfColor = mixOrbColor(
-      current,
-      reefColor,
-      orbRamp(reef, 0.12, 0.56) * 0.92,
-    );
-    const caustics =
-      line(
-        Math.sin(x * 38 + y * 27 + z * 33 + Math.sin((y - z) * 29) * 0.74),
-        0.27,
-      ) * line(Math.sin(y * 31 - x * 11 + z * 26 + phase), 0.66);
-    const grain = orbRamp(
-      Math.sin(x * 161 - z * 156) * Math.cos(y * 137 + z * 112),
-      -0.45,
-      0.85,
-    );
-    const color = mixOrbColor(
-      shelfColor,
-      [181, 250, 224],
-      caustics * 0.19 + grain * 0.035,
-    );
+    const shelf = orbRamp(reef + (colonies - 0.5) * 0.23, 0.13, 0.72);
+    const glowSpots = orbRamp(grain + colonies * 0.18, 0.76, 0.88);
     return {
-      bump: 0.18 + braid * 0.44 + caustics * 0.21 + grain * 0.13,
-      radius: 0.968 + braid * 0.018 + reef * 0.074 + sample.elevation * 0.012,
-      color,
+      radius: 0.985 + reef * 0.052 + sample.elevation * 0.031,
+      color: mixOrbColor(
+        mixOrbColor(depth, coral, shelf * 0.93),
+        [174, 245, 221],
+        glowSpots * 0.35,
+      ),
+      bump: 0.21 + grain * 0.27 + colonies * shelf * 0.22,
     };
   },
   hero: { anchor: [-0.23, 0.55, 0.803], count: 6, scale: 1.43 },
@@ -269,54 +244,28 @@ const iceFractures: OrbArt = {
   roughness: 0.36,
   surface(x, y, z, theme) {
     const sample = sampleLandingOrbSurface(theme, x, y, z);
-    const phase = theme.seed * 0.017;
-    const plate =
-      0.5 +
-      0.25 * Math.sin((x * 0.8 + y * 0.55) * 11 + phase) +
-      0.25 * Math.cos((y * 0.94 - x * 0.31 + z * 0.15) * 9 - phase * 0.8);
-    const ridge =
-      1 -
-      Math.abs(Math.sin((x + y * 0.38 + Math.sin(z * 3) * 0.04) * 17 + phase));
-    const scar = orbRamp(sample.pattern, 0.22, 0.94);
-    const ice = mixOrbColor(
-      [72, 128, 166],
-      [232, 250, 250],
-      orbRamp(plate + sample.elevation * 0.24 + ridge * 0.28, 0.05, 0.93),
+    const iceMass = orbNoise(x, y, z, 12, theme.seed + 23);
+    const snow = orbNoise(x, y, z, 31, theme.seed + 43);
+    const grain = orbSurfaceGrain(x, y, z, theme.seed);
+    const deposits = orbRamp(
+      iceMass * 0.56 + snow * 0.34 + sample.pattern * 0.3,
+      0.22,
+      0.89,
+    );
+    const glaze = mixOrbColor(
+      [68, 137, 177],
+      [177, 226, 236],
+      orbRamp(iceMass * 0.64 + sample.pattern * 0.56, 0.22, 0.94),
     );
     const frost = mixOrbColor(
-      ice,
-      [255, 255, 255],
-      ridge * 0.32 + orbRamp(sample.elevation, 0.32, 0.85) * 0.18,
+      [202, 232, 241],
+      [247, 255, 253],
+      orbRamp(grain + snow * 0.23, 0.15, 0.9),
     );
-    const crystalThreads = line(
-      Math.sin(x * 46 + y * 50 + z * 29 + Math.sin(y * 34) * 0.64),
-      0.21,
-    );
-    const frostGrain = orbRamp(
-      Math.sin(x * 154 + z * 97) * Math.cos(y * 142 - z * 123),
-      0.17,
-      0.95,
-    );
-    const crevasses = mixOrbColor(frost, [35, 85, 127], scar * 0.9);
-    const color = mixOrbColor(
-      crevasses,
-      [247, 255, 255],
-      crystalThreads * 0.19 + frostGrain * 0.11,
-    );
-    const height =
-      (plate - 0.45) * 0.055 +
-      ridge * 0.023 +
-      sample.elevation * 0.014 -
-      scar * 0.044;
     return {
-      radius: 1 + Math.max(-0.085, Math.min(0.096, height)),
-      color,
-      bump:
-        0.14 +
-        ridge * 0.27 +
-        (1 - scar) * 0.23 +
-        crystalThreads * 0.19 +
-        frostGrain * 0.14,
+      radius: 1 + (iceMass - 0.5) * 0.068 + sample.elevation * 0.045,
+      color: mixOrbColor(glaze, frost, deposits),
+      bump: 0.22 + grain * (0.13 + deposits * 0.15) + snow * deposits * 0.17,
     };
   },
   hero: { anchor: [-0.12, 0.53, 0.84], count: 10, scale: 1.3 },
@@ -389,55 +338,24 @@ const desertCanyons: OrbArt = {
   roughness: 0.87,
   surface(x, y, z, theme) {
     const sample = sampleLandingOrbSurface(theme, x, y, z);
-    const phase = theme.seed * 0.017;
-    const contour = Math.sin(
-      (sample.elevation + 0.24) * 25 + Math.sin(x * 6 + z * 3) * 0.46 + phase,
-    );
-    const terraces = 0.5 + 0.5 * Math.cos(contour * 2.7);
-    const canyon = orbRamp(sample.pattern, 0.24, 0.9);
-    const riverPath =
-      0.23 + 0.12 * Math.sin(x * 5 + 0.4) + 0.045 * Math.sin(x * 13 - z * 2);
-    const river = line(y - riverPath, 0.035) * (z > -0.15 ? 1 : 0.35);
-    const salt = line(y - riverPath - 0.055, 0.026) * (1 - river * 0.7);
-    const rock = mixOrbColor(
-      [113, 54, 49],
-      [227, 158, 94],
-      orbRamp(sample.elevation + terraces * 0.22, -0.55, 0.78),
-    );
-    const layers = mixOrbColor(rock, [255, 221, 158], terraces * 0.29);
-    const cut = mixOrbColor(layers, [119, 62, 52], canyon * 0.73);
-    const withSalt = mixOrbColor(cut, [249, 224, 177], salt * 0.7);
-    const laminations = line(
-      Math.sin(
-        sample.elevation * 47 + y * 18 + Math.sin(z * 23 + x * 18) * 0.28,
-      ),
-      0.3,
-    );
-    const sand = orbRamp(
-      Math.sin(x * 173 + y * 151) * Math.cos(z * 142 - x * 128),
-      -0.16,
-      0.92,
-    );
-    const strata = mixOrbColor(
-      withSalt,
-      [255, 218, 160],
-      laminations * 0.19 + sand * 0.078,
-    );
-    const color = mixOrbColor(strata, [79, 204, 199], river * 0.94);
-    const height =
-      sample.elevation * 0.022 +
-      terraces * 0.013 -
-      canyon * 0.03 +
-      river * 0.006;
+    const sandstone = orbNoise(x, y, z, 14, theme.seed + 22);
+    const grain = orbSurfaceGrain(x, y, z, theme.seed);
+    const scree = orbNoise(x, y, z, 34, theme.seed + 9);
+    const altitude = sample.elevation + (sandstone - 0.5) * 0.33;
+    const mesas = orbRamp(altitude, -0.29, 0.53);
+    const rock = mixOrbColor([149, 72, 54], [245, 190, 120], mesas);
+    const dust = mixOrbColor([185, 104, 65], [255, 220, 160], grain);
+    const deposits = orbRamp(scree * 0.59 + sandstone * 0.41, 0.27, 0.86);
+    const pool = z > 0 ? glow(x, y, -0.36, 0.06, 0.16, 0.12) : 0;
+    const water = orbRamp(pool + (sandstone - 0.5) * 0.16, 0.59, 0.91);
     return {
-      radius: 1 + Math.max(-0.075, Math.min(0.072, height)),
-      color,
-      bump:
-        0.14 +
-        terraces * 0.23 +
-        laminations * 0.27 +
-        sand * 0.17 +
-        (1 - canyon) * 0.12,
+      radius: 1 + altitude * 0.053 + mesas * 0.022 - water * 0.01,
+      color: mixOrbColor(
+        mixOrbColor(rock, dust, deposits * 0.63),
+        [81, 174, 160],
+        water * 0.88,
+      ),
+      bump: 0.18 + (grain * 0.29 + scree * 0.18) * (1 - water * 0.8),
     };
   },
   hero: { anchor: [0.17, 0.56, 0.81], count: 8, scale: 1.2 },
@@ -515,46 +433,25 @@ const moltenCracks: OrbArt = {
   roughness: 0.94,
   surface(x, y, z, theme) {
     const sample = sampleLandingOrbSurface(theme, x, y, z);
-    const ridge =
-      glow(x, y, 0.34, 0.45, 0.28, 0.19) * 0.56 +
-      glow(x, y, 0.02, 0.1, 0.58, 0.23) * 0.35;
-    const seam =
-      Math.pow(orbRamp(sample.pattern, 0.34, 0.99), 3.2) *
-      (0.18 + ridge * 0.82);
-    const rock = mixOrbColor(
-      [65, 29, 34],
-      [173, 75, 53],
-      orbRamp(sample.elevation + ridge * 0.55, -0.62, 0.54),
-    );
-    const terracotta = mixOrbColor(
-      rock,
-      [213, 111, 76],
-      orbRamp(ridge + sample.elevation * 0.16, 0.06, 0.62),
-    );
-    const slag =
-      0.5 +
-      0.5 *
-        Math.cos(x * 46 + y * 28 + z * 20 + Math.sin(y * 27 - z * 24) * 1.1);
-    const pits = orbRamp(
-      Math.sin(x * 147 + z * 176) * Math.cos(y * 182 - x * 122),
-      -0.18,
-      0.85,
-    );
+    const slag = orbNoise(x, y, z, 16, theme.seed + 7);
+    const grain = orbSurfaceGrain(x, y, z, theme.seed);
+    const warmth = glow(x, y, 0.2, 0.28, 0.42, 0.33);
     const crust = mixOrbColor(
-      terracotta,
-      [60, 31, 39],
-      slag * 0.18 + pits * 0.16,
+      [54, 35, 43],
+      [154, 79, 56],
+      orbRamp(slag * 0.85 + sample.elevation * 0.29 + grain * 0.27, 0.22, 0.92),
     );
-    const color = mixOrbColor(crust, [255, 186, 68], seam * 0.92);
-    const height =
-      sample.elevation * 0.02 +
-      ridge * 0.057 +
-      (1 - seam) * ridge * 0.016 -
-      seam * 0.008;
+    const ember = orbRamp(
+      grain * 0.71 + slag * 0.32 + warmth * 0.19,
+      0.72,
+      0.95,
+    );
+    const cinders = mixOrbColor(crust, [192, 90, 52], warmth * 0.36);
     return {
-      radius: 1 + Math.max(-0.065, Math.min(0.094, height)),
-      color,
-      bump: 0.13 + (1 - seam) * (slag * 0.29 + pits * 0.24 + ridge * 0.29),
+      radius:
+        1 + sample.elevation * 0.051 + (slag - 0.5) * 0.038 + warmth * 0.024,
+      color: mixOrbColor(cinders, [255, 172, 73], ember * 0.85),
+      bump: 0.15 + grain * 0.33 + slag * 0.14 - ember * 0.09,
     };
   },
   hero: { anchor: [-0.22, 0.53, 0.819], count: 9, scale: 1.31 },
@@ -653,49 +550,32 @@ const lunarImpact: OrbArt = {
   roughness: 0.82,
   surface(x, y, z, theme) {
     const sample = sampleLandingOrbSurface(theme, x, y, z);
+    const rock = orbNoise(x, y, z, 20, theme.seed + 63);
+    const grain = orbSurfaceGrain(x, y, z, theme.seed);
     let bowl = 0;
     let rim = 0;
-    for (const [cx, cy, rx, ry] of moonCraterSites) {
-      const distance = Math.hypot((x - cx) / rx, (y - cy) / ry);
-      bowl = Math.max(bowl, 1 - orbRamp(distance, 0.53, 0.98));
-      rim = Math.max(rim, 1 - orbRamp(Math.abs(distance - 1), 0.055, 0.24));
+    if (z > 0) {
+      for (const [cx, cy, rx, ry] of moonCraterSites) {
+        const distance =
+          Math.hypot((x - cx) / rx, (y - cy) / ry) + (rock - 0.5) * 0.11;
+        bowl = Math.max(bowl, 1 - orbRamp(distance, 0.43, 0.98));
+        rim = Math.max(rim, 1 - orbRamp(Math.abs(distance - 1), 0.038, 0.26));
+      }
     }
-    const dx = x - 0.34;
-    const dy = (y - 0.45) / 0.8;
-    const distance = Math.hypot(dx, dy);
-    const angle = Math.atan2(dy, dx);
-    const ejecta =
-      line(Math.sin(angle * 8 + distance * 14), 0.22) *
-      orbRamp(distance, 0.24, 0.42) *
-      (1 - orbRamp(distance, 0.67, 0.84));
-    const highlands = mixOrbColor(
-      [73, 79, 94],
-      [220, 217, 205],
-      orbRamp(sample.elevation + rim * 0.26 + ejecta * 0.16, -0.55, 0.68),
+    const dust = mixOrbColor(
+      [87, 94, 111],
+      [218, 210, 190],
+      orbRamp(sample.elevation * 0.58 + rock * 0.57 + grain * 0.4, 0.12, 0.85),
     );
-    const raisedRim = mixOrbColor(highlands, [249, 240, 218], rim * 0.48);
-    const regolith = orbRamp(
-      Math.sin(x * 157 + y * 173) * Math.cos(z * 163 - x * 128),
-      -0.3,
-      0.91,
+    const ejecta = mixOrbColor(
+      dust,
+      [223, 215, 194],
+      rim * (0.14 + rock * 0.28),
     );
-    const impactScars = orbRamp(
-      Math.cos(x * 37 + z * 35) * Math.sin(y * 31 - z * 27),
-      0.51,
-      0.98,
-    );
-    const base = mixOrbColor(
-      raisedRim,
-      [69, 76, 92],
-      bowl * 0.64 + impactScars * 0.15,
-    );
-    const color = mixOrbColor(base, [239, 229, 211], regolith * 0.13);
-    const height =
-      sample.elevation * 0.018 - bowl * 0.073 + rim * 0.042 + ejecta * 0.016;
     return {
-      radius: 1 + Math.max(-0.09, Math.min(0.087, height)),
-      color,
-      bump: 0.2 + rim * 0.31 + impactScars * 0.24 + regolith * 0.21,
+      radius: 1 + sample.elevation * 0.029 - bowl * 0.067 + rim * 0.03,
+      color: mixOrbColor(ejecta, [74, 80, 98], bowl * 0.65),
+      bump: 0.2 + rock * 0.13 + grain * 0.32 + rim * 0.07,
     };
   },
   hero: { anchor: [0.28, 0.51, 0.814], count: 7, scale: 1.3 },
@@ -768,43 +648,29 @@ const candyStrata: OrbArt = {
   roughness: 0.48,
   surface(x, y, z, theme) {
     const sample = sampleLandingOrbSurface(theme, x, y, z);
-    const phase = theme.seed * 0.017;
-    const bands = Math.sin(
-      (y + Math.sin(x * 4.8 + z * 2.2 + phase) * 0.075) * 25 + phase,
-    );
-    const fine = Math.sin(
-      (y * 1.8 + x * 0.14 + Math.sin(z * 3) * 0.025) * 49 + phase * 0.45,
-    );
-    const frosting = orbRamp(bands * 0.5 + 0.48 + fine * 0.1, 0.84, 1.02);
-    const layers =
-      0.5 + 0.5 * Math.sin((bands + sample.elevation * 0.18) * 3.4 + phase);
+    const swirls = orbNoise(x, y, z, 6.2, theme.seed + 3);
+    const frosting = orbNoise(x, y, z, 18, theme.seed + 14);
+    const grain = orbSurfaceGrain(x, y, z, theme.seed);
     const candy = mixOrbColor(
-      [205, 76, 137],
-      [255, 198, 151],
-      orbRamp(sample.elevation + layers * 0.34, -0.52, 0.79),
+      [190, 66, 131],
+      [251, 160, 157],
+      orbRamp(swirls + sample.elevation * 0.37, 0.14, 0.91),
     );
-    const frostingColor = mixOrbColor(candy, [255, 246, 218], frosting * 0.88);
-    const ribbonColor = mixOrbColor(
-      frostingColor,
-      [164, 87, 167],
-      (1 - layers) * 0.2,
-    );
-    const sugar = orbRamp(
-      Math.sin(x * 168 + z * 154) * Math.cos(y * 145 - z * 124),
-      0.17,
-      0.96,
-    );
-    const color = mixOrbColor(ribbonColor, [255, 249, 228], sugar * 0.18);
-    const radius =
-      1 +
-      bands * 0.026 +
-      fine * 0.007 +
-      sample.elevation * 0.012 +
-      frosting * 0.014;
+    const icing = mixOrbColor([238, 158, 192], [255, 233, 199], frosting);
+    const toppings = orbRamp(swirls * 0.49 + frosting * 0.51, 0.42, 0.81);
+    const sugar = orbRamp(grain, 0.59, 0.79);
     return {
-      radius: Math.max(0.94, Math.min(1.085, radius)),
-      color,
-      bump: 0.13 + frosting * 0.39 + layers * 0.21 + sugar * 0.19,
+      radius:
+        1 +
+        (swirls - 0.5) * 0.095 +
+        sample.elevation * 0.025 +
+        toppings * 0.014,
+      color: mixOrbColor(
+        mixOrbColor(candy, icing, toppings * 0.86),
+        [255, 250, 224],
+        sugar * 0.36,
+      ),
+      bump: 0.19 + grain * 0.28 + frosting * 0.13,
     };
   },
   hero: { anchor: [0.07, 0.55, 0.832], count: 6, scale: 1.42 },
@@ -868,60 +734,25 @@ const ringedGasGiant: OrbArt = {
   fill: "#d998c8",
   roughness: 0.42,
   surface(x, y, z, theme) {
-    const sample = sampleLandingOrbSurface(theme, x, y, z);
-    const phase = theme.seed * 0.017;
-    const warpedY =
-      y +
-      Math.sin(x * 3.1 + z * 2.3 + phase) * 0.075 +
-      Math.sin(x * 7.4 - z * 2) * 0.018;
-    const bands =
-      Math.sin(warpedY * 17 + phase) * 0.68 +
-      Math.sin(warpedY * 31 - phase * 0.5) * 0.22 +
-      Math.cos(warpedY * 8 + x * 1.7) * 0.1;
-    const dx = x - 0.34;
-    const dy = (y - 0.45) * 1.6;
-    const radius = Math.hypot(dx, dy);
-    const angle = Math.atan2(dy, dx);
-    const vortexSwirl =
-      0.5 +
-      0.5 * Math.sin(angle * 3.2 + radius * 76 + Math.sin(angle * 2) * 0.7);
-    const vortex = Math.exp(-(dx * dx * 37 + dy * dy * 41));
-    const storm = orbRamp(vortex, 0.12, 0.84);
-    const bandColor = mixOrbColor(
-      [105, 56, 129],
-      [244, 173, 144],
-      orbRamp(bands + sample.elevation * 0.18, -0.76, 0.82),
+    const clouds = orbNoise(x * 0.73, y * 1.19, z * 0.83, 5.1, theme.seed);
+    const cloudsFine = orbNoise(x, y, z, 20, theme.seed + 8);
+    const grain = orbSurfaceGrain(x, y, z, theme.seed);
+    const storm = z > 0 ? glow(x, y, 0.39, 0.1, 0.28, 0.19) : 0;
+    const depth = mixOrbColor(
+      [112, 74, 146],
+      [234, 149, 148],
+      orbRamp(clouds + (cloudsFine - 0.5) * 0.22, 0.21, 0.85),
     );
-    const cloudColor = mixOrbColor(
-      bandColor,
-      [255, 220, 184],
-      orbRamp(bands + vortexSwirl * 0.28, 0.1, 0.92) * storm * 0.88,
-    );
-    const eye = 1 - orbRamp(radius, 0.035, 0.09);
-    const wisps = line(
-      Math.sin(warpedY * 53 + x * 6 + Math.sin(z * 12 - x * 16) * 0.81),
-      0.29,
-    );
-    const haze =
-      0.5 + 0.5 * Math.sin(warpedY * 126 + x * 32 + Math.sin(z * 48) * 0.8);
-    const bandsWithEye = mixOrbColor(
-      cloudColor,
-      [112, 54, 116],
-      eye * storm * 0.8,
-    );
-    const color = mixOrbColor(
-      bandsWithEye,
-      [255, 211, 186],
-      wisps * 0.19 + haze * 0.068,
-    );
-    const height =
-      bands * 0.031 +
-      sample.elevation * 0.011 +
-      storm * (0.013 + vortexSwirl * 0.014);
+    const peach = mixOrbColor([189, 141, 188], [255, 227, 187], cloudsFine);
+    const vapor = orbRamp(cloudsFine * 0.66 + clouds * 0.34, 0.39, 0.91);
     return {
-      radius: 1 + Math.max(-0.065, Math.min(0.072, height)),
-      color,
-      bump: 0.17 + wisps * 0.24 + haze * 0.18 + storm * vortexSwirl * 0.26,
+      radius: 1 + (clouds - 0.5) * 0.027 + storm * 0.012,
+      color: mixOrbColor(
+        depth,
+        peach,
+        vapor * (0.46 + storm * 0.33) + grain * 0.075,
+      ),
+      bump: 0.37 + cloudsFine * 0.1 + grain * 0.095,
     };
   },
   hero: {

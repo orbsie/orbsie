@@ -650,6 +650,11 @@ p {
 .authoring-activity-message p {
   margin: 0;
 }
+.authoring-wait-time {
+  display: block;
+  margin-top: 3px;
+  font-variant-numeric: tabular-nums;
+}
 .authoring-activity-message.is-completed {
   color: #427052;
 }

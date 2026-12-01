@@ -269,6 +269,24 @@ function sameSnapshot(left: unknown, right: unknown) {
   );
 }
 
+const AUTHORING_WAIT_REFRESH_MS = 4_000;
+
+function AuthoringWaitTime({ since }: { since: number }) {
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    const update = () => setSeconds(Math.floor((Date.now() - since) / 1_000));
+    const timer = window.setInterval(update, AUTHORING_WAIT_REFRESH_MS);
+    return () => window.clearInterval(timer);
+  }, [since]);
+  if (seconds < AUTHORING_WAIT_REFRESH_MS / 1_000) return null;
+
+  return (
+    <span className="authoring-wait-time" aria-hidden="true">
+      Waiting for the next update · {seconds}s
+    </span>
+  );
+}
+
 export default function Orbsie() {
   const s = useOrb();
   const spaceControl = playerSpaceControl(s.project);
@@ -1766,6 +1784,9 @@ export default function Orbsie() {
       </span>
       <div>
         <p>{activity.message}</p>
+        {latest && s.building && !terminalActivity.includes(activity) && (
+          <AuthoringWaitTime since={activity.at} />
+        )}
       </div>
     </div>
   );

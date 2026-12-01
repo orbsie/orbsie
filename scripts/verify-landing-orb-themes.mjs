@@ -145,7 +145,7 @@ async function record(index, lane) {
     const visuals = [];
     page.on("response", (response) => {
       const { pathname } = new URL(response.url());
-      if (pathname.startsWith("/landing-art/v2/"))
+      if (pathname.startsWith("/landing-art/v3/"))
         visuals.push({ path: pathname, status: response.status() });
     });
     page.on("pageerror", (error) => {
@@ -155,7 +155,7 @@ async function record(index, lane) {
     await page.goto(url);
     const id = await visibleTheme(page, software);
     if (verifyDetails) {
-      const base = `/landing-art/v2/${id}`;
+      const base = `/landing-art/v3/${id}`;
       await expect.poll(() => visuals.length).toBe(software ? 1 : 2);
       assert(
         visuals.every(
@@ -163,7 +163,7 @@ async function record(index, lane) {
         ),
       );
       if (software)
-        assert.match(visuals[0].path, /-portrait-(512|1024)\.webp$/);
+        assert.match(visuals[0].path, /-portrait-(1024|2048)\.webp$/);
       else
         assert.deepEqual(
           visuals.map(({ path }) => path.slice(base.length)).sort(),
