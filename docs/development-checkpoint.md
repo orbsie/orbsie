@@ -1,5 +1,38 @@
 # Development checkpoint
 
+## Verification of earned collectibles and required passages
+
+Production serves `8fcd965` on Vercel deployment
+`dpl_BqB3iNYsWwaujrSDF1AN4KTAdgon`. A verification case can compare a
+pickup against a same-duration neutral replay. A required grid blocker
+can be measured from the spawn or from an authored checkpoint. The
+bounded probe searches with the obstacle present and absent. The actual
+case also has to contact the target after the blocker hides or moves.
+Grid route generation and blocker probes share scene collision geometry.
+
+On the prior live greenhouse capture, the six existing observations
+other than the first collection still passed, including the win. Adding
+the two stronger criteria exposed both an automatic pickup and a gate
+bypass. A separate enclosed corridor passed the stronger checks and
+played through the gate to a keyboard win and restart. Signed-out
+production Chrome passed both replays with zero inference calls.
+
+The original museum and later clockwork archive prompts each used one
+live Gateway Luna call, a 4,096-token cap and no retries. Both stopped at
+operation one with an invalid `build_grid_layout` tile key. The legend
+schema now accepts single printable ASCII symbols such as `=` and `*`.
+The clockwork request still failed after that change. The exact rejected
+value was not retained in either live run. Local opt-in schema capture
+now saves the offending NDJSON in a mode-0600 file. A synthetic provider
+stream confirmed that the public response retained the schema path
+without returning the raw value. The live behavior remains unresolved.
+
+The production build, 198 combined targeted tests, the capture suites,
+and an offline rebuild of 127 source files passed. The public workshop
+fixture passed WebGL keyboard, Canvas2D touch, and offline ZIP play.
+The production player bytes match the release. The free cap is 25 and
+the 665-model catalog remains active.
+
 ## Scene-derived grid game verification
 
 Production serves `2bd060d` on Vercel deployment
