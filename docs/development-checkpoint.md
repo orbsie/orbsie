@@ -1,5 +1,24 @@
 # Development checkpoint
 
+## Action-triggered game countdowns
+
+Rules can start, replace, or cancel named countdowns from existing gameplay
+events. Expiry can award points, change an object, start another phase, or
+end the round. The runtime limits programs to 16 countdown names and clears
+active timers and expiry counts on restart. The fixed-time verifier can
+measure delivered expiries in the current round and distinguish them from
+an undeclared timer.
+
+The production build serves `b073639` from Vercel deployment
+`dpl_ARdZu1UZk86ie8FLSkMrPebxoabr`. A signed-out Chromium fixture on the
+public domain opened a greenhouse valve to start a leak, cancelled it with
+a repair action, and waited for a second timer to award a four-point win.
+Letting the leak expire produced a one-point loss. Both outcomes restarted
+at zero. The fixture passed in the WebGL editor, Canvas2D editor, and the
+downloaded ZIP player without external requests in offline playback. It
+used synthetic generation and made zero inference calls. The production
+build and 397 targeted tests passed. The public trial cap is 25.
+
 ## Playable checkpoints and partial builds
 
 Connected build plans can declare a suite of gameplay checks for the
