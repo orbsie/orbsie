@@ -1,5 +1,33 @@
 # Development checkpoint
 
+## Scoped texture playback and 48 original materials
+
+Production serves `e93e767` on Vercel deployment
+`dpl_3m3Y9P5QfLD5o6JxJJyoTzQSJtCn`. The second batch brings the library
+to 48 seamless PBR textures across 12 families, including herringbone,
+coursed brick, ceramic hexagons, bamboo, leather, cast iron, snow, and ice.
+All 48 public packages matched their expected digests and immutable cache
+headers. Deterministic regeneration reproduced 7,128,715 compressed bytes.
+
+New published and exported project snapshots carry a bounded index for the
+material IDs they actually use. Their players check the exact references
+before opening the project and verify the content hash before decoding
+each package. The 2,070,127-byte standalone player and its included source
+exclude the expanding global texture catalog. The player retains the 24
+immutable pilot descriptors so an index-free pilot ZIP can still open.
+The server requires a verified index for new textured publications and
+accepts existing pilot publications.
+
+One live Gateway request used DeepSeek V4.1 Flash 1017 with a 4,096-token
+cap. It assigned Kiln-Fired Herringbone with `set_surface` and committed
+without issuing geometry commands. The production browser replay preserved
+the original mesh hash through reload, embedded all three maps in GLB, and
+loaded the one referenced package from the offline world. A forced
+Canvas2D replay also passed with an index-free pilot fixture. The production
+build, 139 targeted tests, and standalone source rebuild passed. Trial
+allowance remains 25. Cloud delivery for a much larger catalog and
+texture assignments to existing named slots within one mesh remain open.
+
 ## Original surface material pilot
 
 Production serves `574efcf` on Vercel deployment
