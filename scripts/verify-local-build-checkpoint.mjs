@@ -5,6 +5,66 @@ import { chromium, expect } from "@playwright/test";
 import { storageSnapshot } from "./lib/browser-storage-snapshot.mjs";
 
 const url = new URL(process.env.TEST_URL ?? "http://localhost:3147");
+async function interceptGeneration(context, fixture) {
+  if (url.protocol === "http:") {
+    await context.route("**/api/generate", (route) =>
+      route.continue({ url: fixture }),
+    );
+    return;
+  }
+  // Keep the production page on HTTPS and relay fixture chunks through Node.
+  // A public origin cannot fetch the loopback server directly.
+  const readers = new Map();
+  await context.route("**/api/generate", (route) => route.abort());
+  await context.exposeBinding(
+    "__orbsieFixtureChunk",
+    async (_, { id, body }) => {
+      if (typeof body === "string") {
+        const response = await fetch(fixture, { method: "POST", body });
+        readers.set(id, response.body.getReader());
+      }
+      const reader = readers.get(id);
+      if (!reader) throw Error("Missing fixture stream.");
+      const { done, value } = await reader.read();
+      if (done) readers.delete(id);
+      return done ? null : Array.from(value);
+    },
+  );
+  context.on("close", () => {
+    for (const reader of readers.values())
+      void reader.cancel().catch(() => undefined);
+    readers.clear();
+  });
+  await context.addInitScript(() => {
+    const nativeFetch = window.fetch.bind(window);
+    window.fetch = async (input, init) => {
+      const target = new URL(
+        input instanceof Request ? input.url : input,
+        location.href,
+      );
+      if (
+        target.origin !== location.origin ||
+        target.pathname !== "/api/generate"
+      )
+        return nativeFetch(input, init);
+      const id = crypto.randomUUID();
+      const request = new Request(target, init);
+      let body = await request.text();
+      const stream = new ReadableStream({
+        async pull(controller) {
+          request.signal.throwIfAborted();
+          const bytes = await window.__orbsieFixtureChunk({ id, body });
+          body = undefined;
+          if (bytes === null) controller.close();
+          else controller.enqueue(Uint8Array.from(bytes));
+        },
+      });
+      return new Response(stream, {
+        headers: { "Content-Type": "application/x-ndjson" },
+      });
+    };
+  });
+}
 const requests = [];
 const part = (id, label, x) => ({
   type: "reserve_entity",
@@ -217,9 +277,7 @@ try {
         json: { models: [{ id: "openai/gpt-6-luna", name: "Luna" }] },
       }),
     );
-    await context.route("**/api/generate", (route) =>
-      route.continue({ url: fixture }),
-    );
+    await interceptGeneration(context, fixture);
     const page = await context.newPage();
     page.setDefaultTimeout(25_000);
     await page.goto(url.href);

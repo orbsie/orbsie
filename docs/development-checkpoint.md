@@ -1,5 +1,30 @@
 # Development checkpoint
 
+## Playable checkpoints and partial builds
+
+Connected build plans can declare a suite of gameplay checks for the
+first playable core. Before saving a game checkpoint, Orbsie checks the
+suite's coverage of the current rules and runs it on the candidate revision.
+The final save reruns the planned tests on the final scene and can include
+additional checks for later mechanics. An unmet planned check or missing
+required object leaves the scene saved as a partial build.
+
+The local pilot records the outstanding requirements with the exact saved
+revision. A session URL reopens that draft with Continue building. Restarting
+play preserves this action. Continuation takes an explicit request and carries
+the prior requirements when the provider omits a new plan.
+
+Production serves `831fc20` on `dpl_83uQGye6BhHqrgLGTFjCf4NbJH5N`.
+Signed-out Chromium on the public domain passed synthetic-stream cases for
+rollback, a playable checkpoint, a partial final save, and a final commit
+whose passing suite could not override an earlier failed requirement. It
+played the reopened game to a four-point win, restarted it, and resumed
+construction without rebuilding the core. The production build, 427 targeted
+tests and seven local gameplay verification browser cases passed. The public
+trial cap is 25. The public planning and checkpoint flags remain off pending
+live connected-provider acceptance. The browser fixture enabled the flags
+in its own context and made zero inference calls.
+
 ## Object contact rules
 
 Games can watch a named pair of ready objects and run ordinary rules on
