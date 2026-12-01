@@ -1,5 +1,6 @@
 import { Matrix4 } from "three";
-import { GAME_PROGRAM_LIMITS } from "./game-program";
+import { GAME_PROGRAM_LIMITS, type GridPlayerController } from "./game-program";
+import type { GameSessionInput } from "./game-session";
 import {
   composeTransformMatrix,
   resolveSceneTransforms,
@@ -13,6 +14,18 @@ import { requireCatalogAsset } from "./asset-catalog";
 
 export type Vec3 = [number, number, number];
 
+export type GridDirection = [number, number];
+
+/** Integer board coordinates and input timing carried between grid frames. */
+export type GridPlayerState = {
+  origin: Vec3;
+  cell: [number, number];
+  cooldown: number;
+  pendingDirection?: GridDirection;
+  lastDirection?: GridDirection;
+  heldDirection?: GridDirection;
+};
+
 export type PlayerState = {
   position: Vec3;
   velocityY: number;
@@ -20,12 +33,14 @@ export type PlayerState = {
   supportPosition?: Vec3;
   supportTop?: number;
   supportMatrix?: number[];
+  grid?: GridPlayerState;
 };
 
 export type PlayerInput = {
   x: number;
   z: number;
   jump: boolean;
+  pressed?: readonly GameSessionInput[];
 };
 
 export type GameplayStep = PlayerState & {
@@ -365,15 +380,14 @@ function committedContactBounds(entity: Entity): ContactBounds | undefined {
   return bounds;
 }
 
-/** Broad-phase contact volumes follow rendered geometry, including multipart bounds. */
+/** Contacts use rendered bounds. A grid step also tests its cardinal path. */
 export function touchesEntity(
   entity: Entity,
   player: Vec3,
   time: number,
   matrix?: Matrix4,
+  gridStepOrigin?: Vec3,
 ): boolean {
-  const recipe = entity.geometry;
-  if (entity.stage !== "ready" || !recipe) return false;
   const bounds = committedContactBounds(entity);
   if (!bounds) return false;
   const worldBounds = matrix ? transformBounds(matrix, bounds) : undefined;
@@ -383,19 +397,25 @@ export function touchesEntity(
       worldBounds?.min[axis] ??
       origin[axis] +
         Math.min(
-          bounds!.min[axis] * entity.scale[axis],
-          bounds!.max[axis] * entity.scale[axis],
+          bounds.min[axis] * entity.scale[axis],
+          bounds.max[axis] * entity.scale[axis],
         );
     const high =
       worldBounds?.max[axis] ??
       origin[axis] +
         Math.max(
-          bounds!.min[axis] * entity.scale[axis],
-          bounds!.max[axis] * entity.scale[axis],
+          bounds.min[axis] * entity.scale[axis],
+          bounds.max[axis] * entity.scale[axis],
         );
     const radius =
       (axis === 1 ? PLAYER_HALF_HEIGHT : CONTACT_HORIZONTAL_TOLERANCE) + 1e-5;
-    return player[axis] + radius >= low && player[axis] - radius <= high;
+    if (!gridStepOrigin)
+      return player[axis] + radius >= low && player[axis] - radius <= high;
+    const start = gridStepOrigin[axis];
+    return (
+      Math.max(start, player[axis]) + radius >= low &&
+      Math.min(start, player[axis]) - radius <= high
+    );
   });
 }
 
@@ -521,6 +541,290 @@ function resolveSolidHorizontalMovement(
   return [x, z];
 }
 
+function gridDirectionForInput(
+  action: GameSessionInput,
+): GridDirection | undefined {
+  switch (action) {
+    case "left":
+      return [-1, 0];
+    case "right":
+      return [1, 0];
+    case "up":
+      return [0, -1];
+    case "down":
+      return [0, 1];
+    default:
+      return undefined;
+  }
+}
+
+function sameGridDirection(
+  first: GridDirection | undefined,
+  second: GridDirection | undefined,
+): boolean {
+  return Boolean(
+    first && second && first[0] === second[0] && first[1] === second[1],
+  );
+}
+
+function directionIsHeld(direction: GridDirection, x: number, z: number) {
+  return direction[0] !== 0 ? x === direction[0] : z === direction[1];
+}
+
+/** Select one cardinal held direction, using ordered edges to resolve both axes. */
+function heldGridDirection(
+  input: PlayerInput,
+  preferred?: GridDirection,
+): GridDirection | undefined {
+  const x = Number.isFinite(input.x) ? Math.sign(input.x) : 0;
+  const z = Number.isFinite(input.z) ? Math.sign(input.z) : 0;
+  if (x === 0 && z === 0) return undefined;
+  if (x !== 0 && z !== 0) {
+    if (preferred && directionIsHeld(preferred, x, z)) return [...preferred];
+    return [x, 0];
+  }
+  return x !== 0 ? [x, 0] : [0, z];
+}
+
+function blockedGridStep(
+  startX: number,
+  startZ: number,
+  targetX: number,
+  targetZ: number,
+  y: number,
+  solids: readonly SolidCollisionBounds[],
+): string[] {
+  const blocked: { id: string; distance: number }[] = [];
+  const movingX = startX !== targetX;
+  for (const solid of solids) {
+    if (
+      y + PLAYER_HALF_HEIGHT <= solid.min[1] ||
+      y - PLAYER_HALF_HEIGHT >= solid.max[1]
+    )
+      continue;
+    const minX = solid.min[0] - CONTACT_HORIZONTAL_TOLERANCE;
+    const maxX = solid.max[0] + CONTACT_HORIZONTAL_TOLERANCE;
+    const minZ = solid.min[2] - CONTACT_HORIZONTAL_TOLERANCE;
+    const maxZ = solid.max[2] + CONTACT_HORIZONTAL_TOLERANCE;
+    const startInside =
+      startX > minX && startX < maxX && startZ > minZ && startZ < maxZ;
+    const targetInside =
+      targetX > minX && targetX < maxX && targetZ > minZ && targetZ < maxZ;
+
+    // Let a player already overlapping a newly appeared wall escape. All
+    // ordinary moves still sweep the full center-to-center path.
+    if (startInside) {
+      if (targetInside) blocked.push({ id: solid.id, distance: 0 });
+      continue;
+    }
+
+    let entryDistance: number | undefined;
+    if (movingX && startZ > minZ && startZ < maxZ) {
+      const deltaX = targetX - startX;
+      const intersects =
+        deltaX > 0
+          ? targetX > minX && startX < maxX
+          : targetX < maxX && startX > minX;
+      if (intersects)
+        entryDistance = Math.abs(
+          (deltaX > 0 ? Math.max(startX, minX) : Math.min(startX, maxX)) -
+            startX,
+        );
+    } else if (!movingX && startX > minX && startX < maxX) {
+      const deltaZ = targetZ - startZ;
+      const intersects =
+        deltaZ > 0
+          ? targetZ > minZ && startZ < maxZ
+          : targetZ < maxZ && startZ > minZ;
+      if (intersects)
+        entryDistance = Math.abs(
+          (deltaZ > 0 ? Math.max(startZ, minZ) : Math.min(startZ, maxZ)) -
+            startZ,
+        );
+    }
+    if (entryDistance !== undefined)
+      blocked.push({ id: solid.id, distance: entryDistance });
+  }
+  if (blocked.length === 0) return [];
+  const nearest = Math.min(...blocked.map((entry) => entry.distance));
+  const tieTolerance = Math.max(1e-9, Math.abs(nearest) * Number.EPSILON * 4);
+  return blocked
+    .filter((entry) => Math.abs(entry.distance - nearest) <= tieTolerance)
+    .map((entry) => entry.id)
+    .sort();
+}
+
+function stepGridGameplay(
+  state: PlayerState,
+  input: PlayerInput,
+  entities: Entity[],
+  collectedBefore: readonly string[],
+  time: number,
+  delta: number,
+  collisionTargets: ReadonlySet<string> | undefined,
+  worldMatrices: ReadonlyMap<string, Matrix4> | undefined,
+  controller: GridPlayerController,
+): GameplayStep {
+  const dt = Math.min(Math.max(delta, 0), 0.04);
+  const cellSize =
+    Number.isFinite(controller.cellSize) && controller.cellSize > 0
+      ? controller.cellSize
+      : 1;
+  const stepSeconds =
+    Number.isFinite(controller.stepSeconds) && controller.stepSeconds > 0
+      ? controller.stepSeconds
+      : 0.2;
+  const oldGrid = state.grid;
+  const grid: GridPlayerState = oldGrid
+    ? {
+        origin: [...oldGrid.origin],
+        cell: [...oldGrid.cell],
+        cooldown: Math.max(0, oldGrid.cooldown),
+        ...(oldGrid.pendingDirection
+          ? { pendingDirection: [...oldGrid.pendingDirection] as GridDirection }
+          : {}),
+        ...(oldGrid.lastDirection
+          ? { lastDirection: [...oldGrid.lastDirection] as GridDirection }
+          : {}),
+        ...(oldGrid.heldDirection
+          ? { heldDirection: [...oldGrid.heldDirection] as GridDirection }
+          : {}),
+      }
+    : {
+        origin: [...state.position],
+        cell: [0, 0],
+        cooldown: 0,
+      };
+  const pressDirections = (input.pressed ?? [])
+    .map(gridDirectionForInput)
+    .filter((direction): direction is GridDirection => direction !== undefined);
+  const lastPressed = pressDirections.at(-1);
+  const heldDirection = heldGridDirection(
+    input,
+    lastPressed ?? grid.lastDirection ?? grid.heldDirection,
+  );
+
+  if (lastPressed) grid.pendingDirection = [...lastPressed];
+  else if (
+    controller.repeat === "hold" &&
+    heldDirection &&
+    !sameGridDirection(heldDirection, grid.heldDirection)
+  )
+    // Fallback edge detection keeps a new held direction responsive for
+    // callers that have not started forwarding the optional pressed list.
+    grid.pendingDirection = [...heldDirection];
+
+  grid.heldDirection = heldDirection ? [...heldDirection] : undefined;
+  const cooldownBeforeFrame = grid.cooldown;
+  const cadenceOvershoot =
+    cooldownBeforeFrame > 0 ? Math.max(0, dt - cooldownBeforeFrame) : 0;
+  if (dt > 0) grid.cooldown = Math.max(0, grid.cooldown - dt);
+
+  const position: Vec3 = [
+    grid.origin[0] + grid.cell[0] * cellSize,
+    grid.origin[1],
+    grid.origin[2] + grid.cell[1] * cellSize,
+  ];
+  let movedStart: Vec3 | undefined;
+  let blockedIds: string[] = [];
+  if (dt > 0 && grid.cooldown <= 0) {
+    const direction =
+      grid.pendingDirection ??
+      (controller.repeat === "hold" ? heldDirection : undefined);
+    if (direction) {
+      const targetCell: [number, number] = [
+        grid.cell[0] + direction[0],
+        grid.cell[1] + direction[1],
+      ];
+      const targetX = grid.origin[0] + targetCell[0] * cellSize;
+      const targetZ = grid.origin[2] + targetCell[1] * cellSize;
+      const solids = entities.flatMap((entity) => {
+        const bounds = solidCollisionBounds(
+          entity,
+          worldMatrices?.get(entity.id),
+        );
+        return bounds ? [bounds] : [];
+      });
+      blockedIds = blockedGridStep(
+        position[0],
+        position[2],
+        targetX,
+        targetZ,
+        position[1],
+        solids,
+      );
+      if (blockedIds.length === 0) {
+        movedStart = [...position];
+        grid.cell = targetCell;
+        position[0] = targetX;
+        position[2] = targetZ;
+        grid.lastDirection = [...direction];
+      }
+      grid.pendingDirection = undefined;
+      // Carry time past the cadence boundary so 30 and 60 Hz frames do not
+      // repeatedly round each hold interval up to the next frame.
+      grid.cooldown = Math.max(0, stepSeconds - cadenceOvershoot);
+    }
+  }
+
+  const touched = (entity: Entity) =>
+    touchesEntity(
+      entity,
+      position,
+      time,
+      worldMatrices?.get(entity.id),
+      movedStart,
+    );
+  const collected = [...collectedBefore];
+  for (const entity of entities)
+    if (
+      entity.behavior?.type === "collect" &&
+      touched(entity) &&
+      !collected.includes(entity.id)
+    )
+      collected.push(entity.id);
+
+  const collectibleIds = entities
+    .filter(
+      (entity) =>
+        entity.stage === "ready" && entity.behavior?.type === "collect",
+    )
+    .map((entity) => entity.id);
+  const won = entities.some(
+    (entity) =>
+      entity.stage === "ready" &&
+      entity.behavior?.type === "portal" &&
+      collectibleIds.every((id) => collected.includes(id)) &&
+      touched(entity),
+  );
+  const contactIds = new Set(
+    entities
+      .filter(
+        (entity) =>
+          (collisionTargets === undefined || collisionTargets.has(entity.id)) &&
+          !collectedBefore.includes(entity.id) &&
+          touched(entity),
+      )
+      .map((entity) => entity.id),
+  );
+  for (const id of blockedIds)
+    if (collisionTargets === undefined || collisionTargets.has(id))
+      contactIds.add(id);
+
+  return {
+    position,
+    velocityY: 0,
+    groundedOn: undefined,
+    supportPosition: undefined,
+    supportTop: undefined,
+    supportMatrix: undefined,
+    grid,
+    collected,
+    contacts: [...contactIds],
+    won,
+  };
+}
+
 export function stepGameplay(
   state: PlayerState,
   input: PlayerInput,
@@ -530,7 +834,20 @@ export function stepGameplay(
   delta: number,
   collisionTargets?: ReadonlySet<string>,
   worldMatrices?: ReadonlyMap<string, Matrix4>,
+  controller?: GridPlayerController,
 ): GameplayStep {
+  if (controller)
+    return stepGridGameplay(
+      state,
+      input,
+      entities,
+      collectedBefore,
+      time,
+      delta,
+      collisionTargets,
+      worldMatrices,
+      controller,
+    );
   const dt = Math.min(Math.max(delta, 0), 0.04);
   const position: Vec3 = [...state.position];
   const movementStartX = position[0];

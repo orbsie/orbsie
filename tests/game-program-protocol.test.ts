@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { gameProgramSchema } from "../src/lib/game-program";
+import { decodeStrictSceneCommand } from "../src/lib/server/strict-scene-schema";
 import {
   applyOperation,
   blankProject,
@@ -19,6 +20,50 @@ const game = gameProgramSchema.parse({
     },
   ],
 });
+const grid = {
+  type: "grid",
+  cellSize: 1.6,
+  stepSeconds: 0.18,
+  repeat: "press",
+} as const;
+
+it("keeps a grid controller in committed projects and bounds its settings", () => {
+  const initial = world();
+  const result = apply(initial, {
+    type: "set_game",
+    game: { ...game, controller: grid },
+  });
+  expect(projectSchema.parse(result).game?.controller).toEqual(grid);
+  expect(
+    gameProgramSchema.safeParse({ controller: { ...grid, cellSize: 0.01 } })
+      .success,
+  ).toBe(false);
+  expect(
+    gameProgramSchema.safeParse({ controller: { ...grid, stepSeconds: 0 } })
+      .success,
+  ).toBe(false);
+  expect(gameProgramSchema.parse({}).controller).toBeUndefined();
+});
+
+it("decodes grid settings and accepts older strict game commands", () => {
+  const strictGame = { spawn: { present: false }, variables: [], rules: [] };
+  expect(
+    decodeStrictSceneCommand({ type: "set_game", game: strictGame }),
+  ).toEqual({ type: "set_game", game: { variables: [], rules: [] } });
+  expect(
+    decodeStrictSceneCommand({
+      type: "set_game",
+      game: {
+        ...strictGame,
+        controller: { present: true, value: grid },
+      },
+    }),
+  ).toEqual({
+    type: "set_game",
+    game: { variables: [], rules: [], controller: grid },
+  });
+});
+
 function world(): Project {
   return projectSchema.parse({
     ...blankProject(),

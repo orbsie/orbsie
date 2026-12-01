@@ -202,7 +202,7 @@ main.touch-layout .controls button {
   -webkit-touch-callout: none;
   font-size: 20px;
 }
-main.touch-layout .controls button:last-child {
+main.touch-layout .controls button[data-player-action] {
   margin-left: auto;
 }
 main.touch-layout footer {

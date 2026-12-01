@@ -513,9 +513,8 @@ export function decodeStrictSceneCommand(
   const original = cloneSchema(
     modelCommandJSONSchemaForCapabilities(localModeling, browserModeling),
   );
-  // Keep accepting legacy strict commits while advertising the presence
-  // wrappers for the current provider contract.
-  const wire =
+  // Fill new optional wrappers for older providers' strict commands.
+  let wire =
     isRecord(input) && input.type === "commit_revision"
       ? {
           ...input,
@@ -527,6 +526,13 @@ export function decodeStrictSceneCommand(
             : {}),
         }
       : input;
+  if (
+    isRecord(wire) &&
+    wire.type === "set_game" &&
+    isRecord(wire.game) &&
+    !hasOwn(wire.game, "controller")
+  )
+    wire = { ...wire, game: { ...wire.game, controller: { present: false } } };
   const parsed = validatorForCapabilities(localModeling, browserModeling).parse(
     wire,
   );

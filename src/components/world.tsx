@@ -51,6 +51,7 @@ import { GameSession, GAME_RULES_RESTART_NOTICE } from "@/lib/game-session";
 import {
   PlayerInputTracker,
   actionForPlayerKey,
+  playerGameplayInput,
   type PlayerInputDetail,
   type PlayerInputLatencySnapshot,
 } from "@/lib/player-input";
@@ -1425,8 +1426,6 @@ function Player({
   );
   const onInputLatencyRef = useRef(onInputLatency);
   onInputLatencyRef.current = onInputLatency;
-  const direction = useMemo(() => new THREE.Vector3(), []);
-  const up = useMemo(() => new THREE.Vector3(0, 1, 0), []);
   const playing = useOrb((s) => s.playing);
   const reset = useOrb((s) => s.reset);
   const projectId = useOrb((s) => s.project.id);
@@ -1554,19 +1553,18 @@ function Player({
     }
     const dt = Math.min(delta, 0.04),
       input = inputs.current;
-    direction.set(
-      (input.isHeld("right") ? 1 : 0) - (input.isHeld("left") ? 1 : 0),
-      0,
-      (input.isHeld("down") ? 1 : 0) - (input.isHeld("up") ? 1 : 0),
-    );
     const pressed = input.consumePressed();
     if (pressed.length > 0)
       onInputLatencyRef.current?.(input.getLatencySnapshot());
     for (const action of pressed) session.queueInput(action);
     session.advance(dt);
     const didReset = resetAvatar();
-    direction.applyAxisAngle(up, 0.5);
-    if (direction.length()) direction.normalize();
+    const controller = s.project.game?.controller;
+    const moveInput = playerGameplayInput(
+      (action) => input.isHeld(action),
+      pressed,
+      controller,
+    );
     const hierarchyScene = usesSceneHierarchy(s.project)
       ? resolveRuntimeScene(s.project)
       : undefined;
@@ -1585,11 +1583,7 @@ function Player({
       : undefined;
     const result = stepGameplay(
       state.current,
-      {
-        x: direction.x,
-        z: direction.z,
-        jump: input.isHeld("jump") || pressed.includes("jump"),
-      },
+      moveInput,
       s.project.entities
         .map((entity) =>
           gameplayEntityFromDisplayedRecipe(
@@ -1605,7 +1599,14 @@ function Player({
       session.state && session.state.status !== "playing" ? 0 : dt,
       session.collisionTargets,
       worldMatrices,
+      controller,
     );
+    const facingX = controller
+      ? result.position[0] - state.current.position[0]
+      : moveInput.x;
+    const facingZ = controller
+      ? result.position[2] - state.current.position[2]
+      : moveInput.z;
     state.current = result;
     followPositionRef.current = result.position;
     const beforeContacts = session.resetGeneration;
@@ -1721,11 +1722,12 @@ function Player({
       onReady?.();
     }
     ref.current.position.set(...state.current.position);
-    if (direction.length())
-      ref.current.rotation.y = Math.atan2(direction.x, direction.z);
-    ref.current.position.y += direction.length()
-      ? Math.abs(Math.sin(clock.elapsedTime * 10)) * 0.045
-      : 0;
+    if (facingX || facingZ) {
+      ref.current.rotation.y = Math.atan2(facingX, facingZ);
+      if (!controller)
+        ref.current.position.y +=
+          Math.abs(Math.sin(clock.elapsedTime * 10)) * 0.045;
+    }
   }, -1);
   return (
     <group ref={ref}>

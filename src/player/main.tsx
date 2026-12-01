@@ -13,7 +13,7 @@ import {
   generatedModelPath,
   MAX_GENERATED_MODEL_BYTES,
 } from "../lib/generated-models";
-import { playerControlsHelp } from "../lib/player-controls";
+import { playerControlsHelp, playerSpaceControl } from "../lib/player-controls";
 import { WORLD_NAVIGATION_PLAY_MIN_DISTANCE } from "../lib/world-navigation";
 import { GraphicsGuidance } from "../components/graphics-guidance";
 configureGeneratedGeometryResolver(async (hash, signal) => {
@@ -52,6 +52,7 @@ configureGeneratedGeometryResolver(async (hash, signal) => {
 });
 function PlayerApp() {
   const s = useOrb();
+  const spaceControl = playerSpaceControl(s.project);
   const [error, setError] = useState("");
   const [graphicsError, setGraphicsError] = useState("");
   const [graphicsHelpVisible, setGraphicsHelpVisible] = useState(false);
@@ -190,18 +191,23 @@ function PlayerApp() {
       </div>
       <footer>{playerControlsHelp(s.project, touchDevice)}</footer>
       <div className="controls">
-        {["w", "a", "s", "d", " "].map((key, i) => (
-          <button
-            key={key}
-            aria-label={["Forward", "Left", "Back", "Right", "Jump"][i]}
-            onPointerDown={(e) => beginPlayerPointerInput(e, key)}
-            onPointerUp={(e) => endPlayerPointerInput(e, key)}
-            onPointerCancel={(e) => endPlayerPointerInput(e, key)}
-            onLostPointerCapture={(e) => endPlayerPointerInput(e, key)}
-          >
-            {["↑", "←", "↓", "→", "↗"][i]}
-          </button>
-        ))}
+        {["w", "a", "s", "d", " "]
+          .filter((key) => key !== " " || spaceControl)
+          .map((key, i) => (
+            <button
+              key={key}
+              aria-label={
+                key === " " ? spaceControl : ["Forward", "Left", "Back", "Right"][i]
+              }
+              data-player-action={key === " " ? "" : undefined}
+              onPointerDown={(e) => beginPlayerPointerInput(e, key)}
+              onPointerUp={(e) => endPlayerPointerInput(e, key)}
+              onPointerCancel={(e) => endPlayerPointerInput(e, key)}
+              onLostPointerCapture={(e) => endPlayerPointerInput(e, key)}
+            >
+              {["↑", "←", "↓", "→", spaceControl === "Action" ? "✦" : "↗"][i]}
+            </button>
+          ))}
       </div>
       {(s.won || s.lost) && (
         <div className="win">

@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { playerControlsHelp } from "../src/lib/player-controls";
+import {
+  playerControlsHelp,
+  playerSpaceControl,
+} from "../src/lib/player-controls";
 import type { GameProgram } from "../src/lib/game-program";
 import type { Project } from "../src/lib/protocol";
 
@@ -19,6 +22,30 @@ function game(trigger: GameProgram["rules"][number]["trigger"]): GameProgram {
 }
 
 describe("standalone player controls help", () => {
+  it("labels grid movement and reserves Space for a declared action", () => {
+    const grid = {
+      type: "grid",
+      cellSize: 1,
+      stepSeconds: 0.2,
+      repeat: "press",
+    } as const;
+    const maze = project({
+      game: { ...game({ type: "input", action: "right" }), controller: grid },
+    });
+    expect(playerSpaceControl(maze)).toBeUndefined();
+    expect(playerControlsHelp(maze)).toBe("W A S D / Arrow keys to step");
+    const puzzle = project({
+      game: {
+        ...game({ type: "input", action: "jump" }),
+        controller: { ...grid, repeat: "hold" },
+      },
+    });
+    expect(playerSpaceControl(puzzle)).toBe("Action");
+    expect(playerControlsHelp(puzzle, true)).toBe(
+      "Hold an arrow to keep moving · Tap Action",
+    );
+  });
+
   it("keeps the legacy bloom instruction when bloom behavior is enabled", () => {
     expect(
       playerControlsHelp(

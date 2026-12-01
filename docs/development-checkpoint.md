@@ -1,5 +1,27 @@
 # Development checkpoint
 
+## Grid movement for games
+
+An authored game can select cardinal grid movement with a cell size, step
+interval, and a choice of one step per press or repeat while held. Cell
+centers are anchored at the spawn, and movement stays at its height.
+Keyboard and touch events use the same camera-independent directions in
+WebGL, Canvas2D, the standalone player, and the gameplay verifier. Space
+remains available for a declared game action. Programs without a controller
+keep the continuous player physics.
+
+An obstructed step stays at its starting cell and reports the nearest
+blocked contact. Successful steps test the full path for collectibles and
+triggers. Focused tests cover thin and transformed barriers, mid-cell
+pickups, buffered turns, large positions, and repeat cadence at 30 and 60 Hz.
+
+The browser fixture uses a glass barrier between cell centers, two chips
+around a corner, a score-gated dock, and restart. It exercises live
+keyboard input in the editor, touch in Chromium's mobile Canvas2D fallback,
+and the exported ZIP in a separate offline player. The same fixture
+verifies the route at fixed time during authoring. It uses synthetic
+commands and makes zero inference calls.
+
 ## Game verification across several requirements
 
 A final generation command can supply up to four fresh-run cases. The same

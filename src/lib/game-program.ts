@@ -136,9 +136,18 @@ export const gameProgramRuleSchema = z.object({
     .default([]),
 });
 
+const gridPlayerControllerSchema = z.strictObject({
+  type: z.literal("grid"),
+  cellSize: z.number().min(0.5).max(8),
+  stepSeconds: z.number().min(0.08).max(1.5),
+  repeat: z.enum(["hold", "press"]),
+});
+export type GridPlayerController = z.infer<typeof gridPlayerControllerSchema>;
+
 export const gameProgramSchema = z
   .object({
     spawn: position.optional(),
+    controller: gridPlayerControllerSchema.optional(),
     variables: z
       .array(gameProgramVariableSchema)
       .max(GAME_PROGRAM_LIMITS.maxVariables)

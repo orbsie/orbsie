@@ -1,4 +1,43 @@
 import type { GameSessionInput } from "./game-session";
+import type { GridPlayerController } from "./game-program";
+import type { PlayerInput } from "./gameplay";
+
+const WORLD_VIEW_YAW = 0.5;
+const COS_YAW = Math.cos(WORLD_VIEW_YAW);
+const SIN_YAW = Math.sin(WORLD_VIEW_YAW);
+
+/** Resolve input the same way for live rendering and fixed-frame playtests. */
+export function playerGameplayInput(
+  isHeld: (action: GameSessionInput) => boolean,
+  pressed: readonly GameSessionInput[],
+  controller: GridPlayerController | undefined,
+): PlayerInput {
+  const right = isHeld("right");
+  const left = isHeld("left");
+  const down = isHeld("down");
+  const up = isHeld("up");
+  const x = Number(right) - Number(left);
+  const z = Number(down) - Number(up);
+  if (controller) {
+    const bothHorizontal = right && left;
+    const bothVertical = down && up;
+    const edges =
+      bothHorizontal || bothVertical
+        ? pressed.filter(
+            (action) =>
+              !(bothHorizontal && (action === "right" || action === "left")) &&
+              !(bothVertical && (action === "down" || action === "up")),
+          )
+        : pressed;
+    return { x, z, jump: false, pressed: edges };
+  }
+  const magnitude = Math.hypot(x, z) || 1;
+  return {
+    x: (x * COS_YAW + z * SIN_YAW) / magnitude,
+    z: (z * COS_YAW - x * SIN_YAW) / magnitude,
+    jump: isHeld("jump") || pressed.includes("jump"),
+  };
+}
 
 const ACTIONS_BY_KEY: Record<string, GameSessionInput> = {
   w: "up",

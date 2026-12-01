@@ -1,0 +1,354 @@
+#!/usr/bin/env node
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { createServer } from "node:http";
+import { chromium, expect } from "@playwright/test";
+import { strFromU8, unzipSync } from "fflate";
+
+const origin = new URL(process.env.TEST_URL ?? "http://localhost:3157").origin;
+const controller = {
+  type: "grid",
+  cellSize: 1.6,
+  stepSeconds: 0.18,
+  repeat: "press",
+};
+
+const piece = (id, label, position, geometry, behavior, scale = [1, 1, 1]) => [
+  {
+    type: "reserve_entity",
+    entity: { id, label, position, scale, stage: "seed", color: "#6accaf" },
+  },
+  { type: "set_geometry", id, geometry: { detail: "refined", ...geometry } },
+  { type: "set_behavior", id, behavior: { type: behavior } },
+];
+
+const game = {
+  spawn: [0, 0.42, 0],
+  controller,
+  variables: [],
+  rules: [
+    ...["jade", "amber"].map((entityId) => ({
+      id: `score-${entityId}`,
+      trigger: { type: "collect", entityId },
+      actions: [{ type: "add_score", amount: 5 }],
+    })),
+    {
+      id: "finish",
+      trigger: { type: "collision", entityId: "dock" },
+      conditions: [{ operand: { type: "score" }, comparison: "eq", value: 10 }],
+      actions: [{ type: "win" }],
+    },
+  ],
+};
+const move = (frames, ...held) => ({ frames, held });
+const commands = [
+  ...piece(
+    "thin-bar",
+    "Thin glass barrier",
+    [0.8, 0, 0],
+    {
+      kind: "custom",
+      parts: [
+        {
+          shape: "box",
+          position: [0, 0.6, 0],
+          scale: [0.06, 1.2, 0.8],
+          color: "#4479f5",
+        },
+      ],
+    },
+    "solid",
+  ),
+  ...piece(
+    "jade",
+    "Jade chip",
+    [1.6, 0.42, -1.6],
+    { kind: "crystal" },
+    "collect",
+    [0.42, 0.42, 0.42],
+  ),
+  ...piece(
+    "amber",
+    "Amber chip",
+    [3.2, 0.42, -1.6],
+    { kind: "crystal" },
+    "collect",
+    [0.42, 0.42, 0.42],
+  ),
+  ...piece(
+    "dock",
+    "Terminal dock",
+    [3.2, 0.42, 0],
+    { kind: "arch" },
+    "portal",
+    [0.55, 0.55, 0.55],
+  ),
+  { type: "set_game", game },
+  {
+    type: "commit_revision",
+    message: "The chip route is built.",
+    verification: {
+      version: 1,
+      cases: [
+        {
+          id: "route",
+          segments: [
+            move(12, "right"),
+            move(12, "up"),
+            move(15, "right"),
+            move(1),
+            move(12, "right"),
+            move(12, "down"),
+          ],
+          checks: [
+            { type: "input-response" },
+            { type: "collect", entityId: "jade" },
+            { type: "collect", entityId: "amber" },
+            { type: "score", comparison: "eq", value: 10 },
+            { type: "outcome", outcome: "won" },
+            { type: "restart" },
+          ],
+        },
+      ],
+    },
+  },
+];
+const verifiedCopy =
+  "Game saved. Verified controls, collection, score, win, and restart.";
+const browser = await chromium.launch({
+  args: [
+    "--use-gl=angle",
+    "--use-angle=swiftshader",
+    "--enable-unsafe-swiftshader",
+  ],
+});
+const errors = [];
+let server;
+
+async function observedContext(software = false) {
+  const context = await browser.newContext({
+    acceptDownloads: true,
+    reducedMotion: "reduce",
+    serviceWorkers: "block",
+    viewport: software
+      ? { width: 420, height: 844 }
+      : { width: 1280, height: 840 },
+    hasTouch: software,
+    isMobile: software,
+  });
+  await context.addInitScript((forceSoftware) => {
+    window.__ORBSIE_GAMEPLAY_READ_REQUESTED__ = true;
+    if (forceSoftware) {
+      const getContext = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (kind, ...parameters) {
+        if (["webgl", "webgl2", "experimental-webgl"].includes(kind))
+          return null;
+        return getContext.call(this, kind, ...parameters);
+      };
+    }
+  }, software);
+  return context;
+}
+
+async function playRoute(page, { editor, software = false }) {
+  const read = () => page.evaluate(() => window.__ORBSIE_GAMEPLAY_READ__?.());
+  await expect
+    .poll(async () => (await read())?.renderer)
+    .toBe(software ? "software" : "webgl");
+  const cell = async (position, expectedScore, state = "playing") => {
+    await expect
+      .poll(async () => {
+        const snapshot = await read();
+        return (
+          snapshot && {
+            position: snapshot.player.position.map((coordinate) =>
+              Number(coordinate.toFixed(7)),
+            ),
+            score: snapshot.gameScore,
+            state: snapshot.status,
+          }
+        );
+      })
+      .toEqual({ position, score: expectedScore, state });
+  };
+  const tap = async (key, letter) => {
+    if (software)
+      await page
+        .getByRole("button", { name: `Move ${letter}`, exact: true })
+        .tap();
+    else await page.keyboard.press(key, { delay: 50 });
+  };
+  await expect(
+    page.getByRole("button", { name: "Jump", exact: true }),
+  ).toHaveCount(0);
+  await cell([0, 0.42, 0], 0);
+  await tap("ArrowRight", "d");
+  // Allow the press to reach the simulation before checking the blocked move.
+  await page.waitForTimeout(240);
+  await cell([0, 0.42, 0], 0);
+  if (software) await tap("ArrowUp", "w");
+  else {
+    await page.keyboard.down("ArrowUp");
+    await cell([0, 0.42, -1.6], 0);
+    await page.waitForTimeout(420);
+    await page.keyboard.up("ArrowUp");
+  }
+  await cell([0, 0.42, -1.6], 0);
+  await tap("ArrowRight", "d");
+  await cell([1.6, 0.42, -1.6], 5);
+  await tap("ArrowRight", "d");
+  await cell([3.2, 0.42, -1.6], 10);
+  await expect(page.locator(editor ? ".game-hud strong" : ".score")).toHaveText(
+    editor ? "10" : "Score: 10",
+  );
+  await tap("ArrowDown", "s");
+  await cell([3.2, 0.42, 0], 10, "won");
+  await expect(
+    page.getByText("Final score: 10", { exact: true }),
+  ).toBeVisible();
+  await page
+    .getByRole("button", {
+      name: editor ? "One more adventure" : "Play again",
+      exact: true,
+    })
+    .click();
+  await cell([0, 0.42, 0], 0);
+}
+
+async function editAndPlay(software) {
+  const context = await observedContext(software);
+  let intercepted = 0;
+  await context.route("**/*", async (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin !== origin) return route.abort();
+    if (url.pathname === "/api/config")
+      return route.fulfill({
+        json: { accounts: false, groundedAuthoringProgress: true },
+      });
+    if (url.pathname === "/api/trial")
+      return route.fulfill({
+        json: { enabled: true, remaining: 25, limit: 25 },
+      });
+    if (url.pathname === "/api/generate") {
+      intercepted++;
+      assert.equal(route.request().postDataJSON().provider, "free");
+      return route.fulfill({
+        contentType: "application/x-ndjson",
+        body:
+          commands.map((command) => JSON.stringify(command)).join("\n") + "\n",
+      });
+    }
+    return route.continue();
+  });
+  const page = await context.newPage();
+  page.on("pageerror", (error) => {
+    // The injected WebGL failure exercises the normal Canvas2D fallback.
+    if (
+      software &&
+      error.message === "THREE.WebGLRenderer: Error creating WebGL context."
+    )
+      return;
+    errors.push(error.message);
+  });
+  await page.goto(origin);
+  await expect(page.locator("[data-renderer-availability=ready]")).toBeVisible({
+    timeout: 20_000,
+  });
+  await page
+    .locator("#prompt")
+    .fill(
+      "Build a grid puzzle where I step around a divider, collect two chips and reach a dock.",
+    );
+  await page.getByRole("button", { name: "Create", exact: true }).click();
+  await expect(page.getByText(verifiedCopy, { exact: true })).toBeVisible({
+    timeout: 25_000,
+  });
+  await page.waitForURL((url) => url.searchParams.has("session"));
+  await page.reload();
+  await expect(page.getByText(verifiedCopy, { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Play", exact: true }).click();
+  await playRoute(page, { editor: true, software });
+  assert.equal(intercepted, 1);
+  let files;
+  if (!software) {
+    await page.getByRole("button", { name: "Share Orb", exact: true }).click();
+    const pending = page.waitForEvent("download");
+    await page.getByRole("button", { name: /^Download your world/ }).click();
+    const download = await pending;
+    assert.equal(await download.failure(), null);
+    files = unzipSync(await readFile(await download.path()));
+    assert.deepEqual(
+      JSON.parse(strFromU8(files["project.json"])).game.controller,
+      controller,
+    );
+  }
+  await context.close();
+  return files;
+}
+
+try {
+  const files = await editAndPlay(false);
+  await editAndPlay(true);
+  server = createServer((request, response) => {
+    const path =
+      new URL(request.url, "http://localhost").pathname.slice(1) ||
+      "index.html";
+    const bytes = files[path];
+    if (!bytes) {
+      response.writeHead(404).end();
+      return;
+    }
+    const types = {
+      js: "text/javascript",
+      css: "text/css",
+      json: "application/json",
+      html: "text/html",
+    };
+    response.setHeader(
+      "Content-Type",
+      types[path.split(".").at(-1)] ?? "application/octet-stream",
+    );
+    response.end(bytes);
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const standalone = `http://127.0.0.1:${server.address().port}`;
+  const context = await observedContext();
+  const external = [];
+  await context.route("**/*", (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin === standalone || url.protocol === "data:")
+      return route.continue();
+    external.push(url.origin);
+    return route.abort();
+  });
+  const page = await context.newPage();
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto(standalone);
+  await expect(page.locator("main[data-ready=true]")).toBeVisible({
+    timeout: 20_000,
+  });
+  await expect(page.locator("footer")).toContainText("Arrow keys to step");
+  await playRoute(page, { editor: false });
+  assert.deepEqual(errors, []);
+  assert.deepEqual(external, []);
+  console.log(
+    JSON.stringify(
+      {
+        origin,
+        editorWebGL: "keyboard",
+        editorCanvas2D: "touch",
+        archive: "offline WebGL keyboard",
+        simulatedVerification: "passed",
+        liveProviderCalls: 0,
+      },
+      null,
+      2,
+    ),
+  );
+} finally {
+  await browser.close();
+  if (server) {
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(resolve));
+  }
+}

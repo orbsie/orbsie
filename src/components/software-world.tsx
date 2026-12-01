@@ -45,6 +45,7 @@ import {
 import {
   PlayerInputTracker,
   actionForPlayerKey,
+  playerGameplayInput,
   type PlayerInputDetail,
 } from "@/lib/player-input";
 import { GameSession, GAME_RULES_RESTART_NOTICE } from "@/lib/game-session";
@@ -2705,22 +2706,7 @@ export default function SoftwareWorld({
           // generation before physics and use the post-reset store score.
           const didAdvanceReset = resetAvatar();
           const afterAdvance = useOrb.getState();
-          const rawX =
-            (inputRef.current.isHeld("right") ? 1 : 0) -
-            (inputRef.current.isHeld("left") ? 1 : 0);
-          const rawZ =
-            (inputRef.current.isHeld("down") ? 1 : 0) -
-            (inputRef.current.isHeld("up") ? 1 : 0);
-          const directionVector = new THREE.Vector3(rawX, 0, rawZ);
-          if (directionVector.lengthSq())
-            directionVector
-              .applyAxisAngle(new THREE.Vector3(0, 1, 0), 0.5)
-              .normalize();
-          const direction = {
-            x: directionVector.x,
-            z: directionVector.z,
-            jump: inputRef.current.isHeld("jump") || pressed.includes("jump"),
-          };
+          const controller = projectNow.game?.controller;
           const matrices = usesSceneHierarchy(projectNow)
             ? new Map(
                 projectNow.entities.map((entity) => [
@@ -2739,13 +2725,18 @@ export default function SoftwareWorld({
             .filter((entity): entity is Entity => entity !== null);
           const result = stepGameplay(
             playerRef.current,
-            direction,
+            playerGameplayInput(
+              (action) => inputRef.current.isHeld(action),
+              pressed,
+              controller,
+            ),
             playable,
             didAdvanceReset ? [] : afterAdvance.score,
             now / 1000,
             session.state && session.state.status !== "playing" ? 0 : delta,
             session.collisionTargets,
             matrices,
+            controller,
           );
           playerRef.current = result;
           const beforeContacts = session.resetGeneration;

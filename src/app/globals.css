@@ -1636,7 +1636,7 @@ kbd {
     width: 44px;
     touch-action: none;
   }
-  .touch-controls button:last-child {
+  .touch-controls button[data-player-action] {
     margin-left: auto;
     background: #3a6b56;
     color: #fff;
@@ -1780,7 +1780,7 @@ kbd {
     width: 44px;
     touch-action: none;
   }
-  .touch-controls button:last-child {
+  .touch-controls button[data-player-action] {
     margin-left: auto;
     background: #3a6b56;
     color: #fff;

@@ -63,6 +63,7 @@ import {
   beginPlayerPointerInput,
   endPlayerPointerInput,
 } from "@/lib/player-input";
+import { playerSpaceControl } from "@/lib/player-controls";
 import {
   recoveredGenerationInput,
   recoveredGenerationProject,
@@ -254,6 +255,7 @@ function sameSnapshot(left: unknown, right: unknown) {
 
 export default function Orbsie() {
   const s = useOrb();
+  const spaceControl = playerSpaceControl(s.project);
   const [prompt, setPrompt] = useState("");
   const [rendererAvailability, setRendererAvailability] =
     useState<RendererAvailability>("initializing");
@@ -3749,8 +3751,14 @@ export default function Orbsie() {
                 <kbd>W</kbd>
                 <kbd>A</kbd>
                 <kbd>S</kbd>
-                <kbd>D</kbd> Move <span>·</span>
-                <kbd>space</kbd> Jump
+                <kbd>D</kbd> {s.project.game?.controller ? "Step" : "Move"}
+                {spaceControl && (
+                  <>
+                    {" "}
+                    <span>·</span>
+                    <kbd>space</kbd> {spaceControl}
+                  </>
+                )}
               </div>
               <div className="touch-controls">
                 {[
@@ -3758,19 +3766,25 @@ export default function Orbsie() {
                   { key: "a", icon: ArrowLeft },
                   { key: "s", icon: ArrowDown },
                   { key: "d", icon: ArrowRight },
-                  { key: " ", icon: ArrowUpRight },
-                ].map(({ key, icon: Icon }) => (
-                  <button
-                    key={key}
-                    aria-label={key === " " ? "Jump" : `Move ${key}`}
-                    onPointerDown={(e) => beginPlayerPointerInput(e, key)}
-                    onPointerUp={(e) => endPlayerPointerInput(e, key)}
-                    onPointerCancel={(e) => endPlayerPointerInput(e, key)}
-                    onLostPointerCapture={(e) => endPlayerPointerInput(e, key)}
-                  >
-                    <Icon size={21} />
-                  </button>
-                ))}
+                  {
+                    key: " ",
+                    icon: spaceControl === "Action" ? Sparkles : ArrowUpRight,
+                  },
+                ]
+                  .filter(({ key }) => key !== " " || spaceControl)
+                  .map(({ key, icon: Icon }) => (
+                    <button
+                      key={key}
+                      aria-label={key === " " ? spaceControl : `Move ${key}`}
+                      data-player-action={key === " " ? "" : undefined}
+                      onPointerDown={(e) => beginPlayerPointerInput(e, key)}
+                      onPointerUp={(e) => endPlayerPointerInput(e, key)}
+                      onPointerCancel={(e) => endPlayerPointerInput(e, key)}
+                      onLostPointerCapture={(e) => endPlayerPointerInput(e, key)}
+                    >
+                      <Icon size={21} />
+                    </button>
+                  ))}
               </div>
             </>
           )}

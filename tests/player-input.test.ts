@@ -2,9 +2,32 @@ import { describe, expect, it } from "vitest";
 import {
   PlayerInputTracker,
   actionForPlayerKey,
+  playerGameplayInput,
 } from "../src/lib/player-input";
 
 describe("player input lifecycle", () => {
+  it("preserves a released grid tap and cancels simultaneous opposed directions", () => {
+    const grid = {
+      type: "grid",
+      cellSize: 1,
+      stepSeconds: 0.18,
+      repeat: "press",
+    } as const;
+    expect(playerGameplayInput(() => false, ["right"], grid)).toEqual({
+      x: 0,
+      z: 0,
+      jump: false,
+      pressed: ["right"],
+    });
+    expect(
+      playerGameplayInput(
+        (action) => action === "left" || action === "right" || action === "up",
+        ["left", "right", "up"],
+        grid,
+      ),
+    ).toEqual({ x: 0, z: -1, jump: false, pressed: ["up"] });
+  });
+
   it("maps keyboard aliases and queues each held action edge once", () => {
     const input = new PlayerInputTracker();
 

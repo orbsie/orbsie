@@ -7,7 +7,8 @@ import type {
   GameVerificationPlan,
 } from "./game-verification-plan";
 import { gameVerificationPlanSchema } from "./game-verification-plan";
-import { GameSession } from "./game-session";
+import { GameSession, type GameSessionInput } from "./game-session";
+import { playerGameplayInput } from "./player-input";
 import {
   playerSpawnForProject,
   stepGameplay,
@@ -24,7 +25,6 @@ import {
 const STEP_SECONDS = 1 / 60;
 const RUNTIME_BUDGET_MS = 1500;
 const VERIFICATION_BUDGET_MS = 2500;
-const KEYBOARD_YAW = 0.5;
 
 function isReadyRenderable(entity: Entity | null): entity is Entity {
   return Boolean(
@@ -42,6 +42,7 @@ type RuntimeWorld = {
   session: GameSession;
   player: PlayerState;
   collections: string[];
+  heldInputs?: readonly GameSessionInput[];
 };
 
 function startPlayer(project: Project): PlayerState {
@@ -51,38 +52,24 @@ function startPlayer(project: Project): PlayerState {
   };
 }
 
-function playerDirection(held: readonly string[]) {
-  const rawX = Number(held.includes("right")) - Number(held.includes("left"));
-  const rawZ = Number(held.includes("down")) - Number(held.includes("up"));
-  const magnitude = Math.hypot(rawX, rawZ) || 1;
-  return {
-    x:
-      (rawX * Math.cos(KEYBOARD_YAW) + rawZ * Math.sin(KEYBOARD_YAW)) /
-      magnitude,
-    z:
-      (rawZ * Math.cos(KEYBOARD_YAW) - rawX * Math.sin(KEYBOARD_YAW)) /
-      magnitude,
-    jump: held.includes("jump"),
-  };
-}
-
 /** Advance one world through the same fixed-step rules and player physics. */
 function advanceRuntimeWorld(
   project: Project,
   scene: ReturnType<typeof resolveRuntimeScene> | undefined,
   world: RuntimeWorld,
-  held: readonly string[],
+  held: readonly GameSessionInput[],
   frame: number,
   beforePhysics?: () => boolean,
   allowQueuedClick?: (entityId: string) => boolean,
 ): boolean {
   const { session } = world;
   const generation = session.resetGeneration;
-  session.advance(
-    STEP_SECONDS,
-    held as Parameters<GameSession["advance"]>[1],
-    allowQueuedClick,
-  );
+  const controller = project.game?.controller;
+  const pressed = controller
+    ? held.filter((action) => !world.heldInputs?.includes(action))
+    : [];
+  world.heldInputs = held;
+  session.advance(STEP_SECONDS, held, allowQueuedClick);
   if (generation !== session.resetGeneration) {
     world.player = startPlayer(project);
     world.collections = [];
@@ -110,13 +97,14 @@ function advanceRuntimeWorld(
     .filter((entity): entity is Entity => entity !== null);
   const step = stepGameplay(
     world.player,
-    playerDirection(held),
+    playerGameplayInput((action) => held.includes(action), pressed, controller),
     activeEntities,
     world.collections,
     time,
     STEP_SECONDS,
     session.collisionTargets,
     matrices,
+    controller,
   );
   world.player = step;
   world.collections = step.collected;
