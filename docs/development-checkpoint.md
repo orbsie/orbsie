@@ -1,5 +1,28 @@
 # Development checkpoint
 
+## Queued authoring follow-ups
+
+The editor can queue one follow-up while a prompt builds. The current run
+must finish and save successfully before a queued request can start. The
+request uses the saved revision and the target selected when it was queued.
+The workspace keeps the user's live selection and any new composer text.
+
+Stop, failed or partial builds, a removed target, and changes to provider
+settings pause automatic dispatch. The user can edit or remove a paused
+prompt. The queue is local to the open editor and is cleared when leaving
+the world. Ordinary submission rechecks the current connection and prompt
+allowance before making the request.
+
+Production serves `7253eb0` on Vercel deployment
+`dpl_5K2hzf5VwbUbSbQB2kHy5jF64pVs`. Signed-out Chromium passed five
+desktop and mobile-emulated scenarios on the public domain. They covered
+the saved-revision handoff, preservation of the live selection and new
+composer text, pausing on stop and failure, removing a queued prompt, and
+refusing to send an edit after its target was removed. The browser fixture
+used synthetic streams and made zero inference calls. The local composer
+continuity regression, production build, and 435 targeted tests passed.
+The public trial cap is 25.
+
 ## Action-triggered game countdowns
 
 Rules can start, replace, or cancel named countdowns from existing gameplay
