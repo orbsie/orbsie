@@ -31,6 +31,7 @@ import {
   type Cursor,
 } from "../src/lib/protocol";
 import type { GameVerificationPlan } from "../src/lib/game-verification-plan";
+import { parseExtendedReviewReplay } from "../src/lib/authoring-review-response";
 import {
   createGameplayGeometryDigest,
   createSceneBinding,
@@ -616,13 +617,15 @@ it.runIf(process.env.RUN_AUTHORING_LEDGER_DATABASE_TEST === "1")(
 );
 
 it.runIf(process.env.RUN_AUTHORING_LEDGER_DATABASE_TEST === "1").each([
-  [false, false],
-  [true, false],
-  [false, true],
-  [true, true],
+  [false, false, false],
+  [true, false, false],
+  [false, true, false],
+  [true, true, false],
+  [false, false, true],
+  [false, true, true],
 ])(
-  "continues OpenRouter refinement after disconnect and replays the original checkpoint (game: %s, queue consent: %s)",
-  async (game, durable) => {
+  "continues OpenRouter refinement after disconnect (game: %s, queue consent: %s, repeats original: %s)",
+  async (game, durable, repeatsOriginal) => {
     if (!pool) throw Error("Synthetic PostgreSQL URL required");
     vi.stubEnv("ORBSIE_DURABLE_REVIEW_QUEUE", "1");
     state.send.mockClear();
@@ -727,7 +730,9 @@ it.runIf(process.env.RUN_AUTHORING_LEDGER_DATABASE_TEST === "1").each([
                   scope: "structural-only",
                   verdict: revise ? "revise" : "accept",
                   summary: revise
-                    ? "Update the garden lighting."
+                    ? repeatsOriginal && call === 0
+                      ? "Update the garden lighting.\u0000 Keep the ground."
+                      : "Update the garden lighting."
                     : "The garden lighting is ready.",
                   issues: revise
                     ? [
@@ -746,7 +751,11 @@ it.runIf(process.env.RUN_AUTHORING_LEDGER_DATABASE_TEST === "1").each([
                       : [
                           {
                             type: "set_environment",
-                            sky: call ? "#a2c7de" : "#b0c9cc",
+                            sky: call
+                              ? repeatsOriginal
+                                ? project.environment.sky
+                                : "#a2c7de"
+                              : "#b0c9cc",
                           },
                         ]
                     : [],
@@ -840,7 +849,7 @@ it.runIf(process.env.RUN_AUTHORING_LEDGER_DATABASE_TEST === "1").each([
       expect((await recovery()).status).toBe(409);
       releaseSecond.resolve();
       if (wakeup) {
-        await expect(worker).resolves.toBe("next");
+        await expect(worker).resolves.toBe(repeatsOriginal ? "done" : "next");
         expect(providerRequests).toHaveLength(2);
         await expect(processDetachedAuthoringReview(wakeup)).resolves.toBe(
           "done",
@@ -863,6 +872,32 @@ it.runIf(process.env.RUN_AUTHORING_LEDGER_DATABASE_TEST === "1").each([
       const restored = await recovery();
       expect(restored.status).toBe(200);
       const restoredBody = await restored.json();
+      const passes = parseExtendedReviewReplay(restoredBody.replay, 0);
+      expect(
+        passes.every(({ response }) => !("candidateDigests" in response)),
+      ).toBe(true);
+      if (repeatsOriginal) {
+        expect(passes).toHaveLength(2);
+        expect(passes[1].response).toMatchObject({
+          review: { reviewedRevision: 2, verdict: "revise", corrections: [] },
+          revision: 2,
+          remainingCalls: 0,
+          corrections: [],
+          stopReason: "repeated-candidate",
+        });
+        expect(await readAuthoringRun(initial.runId)).toMatchObject({
+          phase: "finalized",
+          remainingReviewSlots: 0,
+          completedRevision: 2,
+        });
+        if (durable) {
+          const restoredWithoutKey = await inspect();
+          expect(restoredWithoutKey.status).toBe(200);
+          expect(await restoredWithoutKey.json()).toEqual(restoredBody);
+        }
+        expect(providerRequests).toHaveLength(2);
+        return;
+      }
       expect(restoredBody).toMatchObject({
         runId: initial.runId,
         expiresAt: initial.extendedDeadline,

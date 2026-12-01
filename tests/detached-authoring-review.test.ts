@@ -228,6 +228,7 @@ async function reviewResult(
   return {
     project,
     corrections,
+    reviewedBinding: await createSceneBinding(original),
     binding: await createSceneBinding(project),
     provenance: new Map(),
     review: {
@@ -283,6 +284,27 @@ function setup(initial: SceneReviewExecutionResult, remainingCalls = 2) {
 }
 
 describe("continueDetachedAuthoringReview", () => {
+  it("ends the run without spending another slot when the proposed correction leaves the scene unchanged", async () => {
+    const initial = await reviewResult(savedProject());
+    const repeated = await reviewResult(initial.project);
+    const { input, admit, execute, complete } = setup(initial, 3);
+    execute.mockResolvedValueOnce(repeated);
+
+    await expect(continueDetachedAuthoringReview(input)).resolves.toEqual({
+      reason: "repeated-candidate",
+      completedPasses: 1,
+    });
+    expect(admit).toHaveBeenCalledTimes(1);
+    expect(execute).toHaveBeenCalledTimes(1);
+    expect(complete.mock.calls[0]?.[0]).toEqual(initial.binding);
+    expect(complete.mock.calls[0]?.[3]).toMatchObject({
+      stopReason: "repeated-candidate",
+      remainingCalls: 0,
+      corrections: [],
+      review: { verdict: "revise", corrections: [] },
+    });
+  });
+
   it("reviews the exact baked candidate and then the exact archived ordinary correction in the final slot", async () => {
     const initial = await reviewResult(savedProject(), changeGeometry);
     const baked = {
@@ -346,6 +368,8 @@ describe("continueDetachedAuthoringReview", () => {
         scope: "structural-only",
         remainingCalls: 1,
       },
+      undefined,
+      { before: expect.any(String), after: expect.any(String) },
     );
     expect(complete).toHaveBeenNthCalledWith(
       2,
@@ -669,6 +693,8 @@ describe("continueDetachedAuthoringReview", () => {
         remainingCalls: 1,
         corrections: revised.corrections,
       }),
+      undefined,
+      { before: expect.any(String), after: expect.any(String) },
     );
   });
 
@@ -771,7 +797,11 @@ describe("continueDetachedAuthoringReview", () => {
 
   it("preserves the completed pass count and never retries a failed final call", async () => {
     const initial = await reviewResult(savedProject());
-    const revised = await reviewResult(initial.project);
+    const revised = await reviewResult(initial.project, {
+      type: "set_material",
+      id: "subject",
+      color: "#112233",
+    });
     const { input, admit, execute, complete, fail } = setup(initial);
     const failure = Error("Private provider failure");
     execute.mockResolvedValueOnce(revised).mockRejectedValueOnce(failure);

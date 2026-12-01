@@ -35,6 +35,8 @@ export type AuthoringEffort = string;
 export type AuthoringReviewPhase = "review" | "final-review";
 export type ExtendedAuthoringReplayMode = "restore" | "restart" | "inspect";
 
+export type ReviewCandidateDigests = { before: string; after: string };
+
 type ExtendedReviewReplayEntry = {
   phase: AuthoringReviewPhase;
   response: AuthoringReviewResponse;
@@ -115,6 +117,7 @@ export type CompleteAuthoringReviewInput = AuthoringRunBinding & {
   sceneBindingDigest: string;
   accepted: boolean;
   response?: AuthoringReviewResponse;
+  candidateDigests?: ReviewCandidateDigests;
   nextDetachedReview?: { jobId: string; payload: string };
   signal?: AbortSignal;
 };
@@ -285,14 +288,19 @@ async function readExtendedReviewReplay(
         entry.before_digest !== digest
       )
         return undefined;
-      const raw = JSON.parse(entry.response) as AuthoringReviewResponse;
+      const { candidateDigests: _privateDigests, ...raw } = JSON.parse(
+        entry.response,
+      ) as AuthoringReviewResponse & {
+        candidateDigests?: ReviewCandidateDigests;
+      };
       const after = {
         revision: Number(entry.after_revision),
         digest: entry.after_digest,
       };
       terminal =
         entry.review_phase === "final-review" ||
-        raw.review.verdict === "accept";
+        raw.review.verdict === "accept" ||
+        raw.stopReason === "repeated-candidate";
       const response = validateExtendedReviewResponse(
         raw,
         entry.review_phase,
@@ -315,6 +323,29 @@ async function readExtendedReviewReplay(
   )
     return undefined;
   return replay;
+}
+
+async function readReviewCandidateDigests(client: PoolClient, runId: string) {
+  const { rows } = await client.query<{ response: string }>(
+    `SELECT response FROM orbsie_extended_review_results
+      WHERE run_id=$1 AND expires_at > clock_timestamp()`,
+    [runId],
+  );
+  const seen = new Set<string>();
+  for (const { response } of rows) {
+    let candidates: ReviewCandidateDigests | undefined;
+    try {
+      // The archive is text because provider JSON can contain escaped
+      // characters PostgreSQL cannot represent in jsonb strings.
+      candidates = JSON.parse(response)?.candidateDigests;
+    } catch {
+      continue;
+    }
+    for (const digest of [candidates?.before, candidates?.after])
+      if (typeof digest === "string" && HEX_DIGEST.test(digest))
+        seen.add(digest);
+  }
+  return [...seen];
 }
 
 function secret() {
@@ -1365,6 +1396,10 @@ export async function admitAuthoringReview(input: AdmitAuthoringReviewInput) {
             "phase-conflict",
             "This review phase has already been consumed.",
           );
+        const seenCandidateDigests =
+          row.review_profile === "extended" && input.reviewPhase === "review"
+            ? await readReviewCandidateDigests(client, input.runId)
+            : undefined;
         const nextPhase =
           input.reviewPhase === "review" ? "reviewing" : "final-review";
         if (input.signal?.aborted) throw cancellationReason(input.signal);
@@ -1402,6 +1437,7 @@ export async function admitAuthoringReview(input: AdmitAuthoringReviewInput) {
           phaseToken,
           remainingReviewSlots: expectedSlots - 1,
           expiresAt: new Date(row.expires_at),
+          seenCandidateDigests,
         };
       },
       { ...REVIEW_TRANSACTION_OPTIONS, signal: input.signal },
@@ -1463,6 +1499,10 @@ export async function completeAuthoringReview(
     );
   assertRevision(input.revision, "Review revision");
   assertDigest(input.sceneBindingDigest, "Review scene binding digest");
+  if (input.candidateDigests) {
+    assertDigest(input.candidateDigests.before, "Reviewed candidate digest");
+    assertDigest(input.candidateDigests.after, "Proposed candidate digest");
+  }
   const nextJob = input.nextDetachedReview;
   if (nextJob) {
     assertDetachedJobId(nextJob.jobId);
@@ -1519,14 +1559,47 @@ export async function completeAuthoringReview(
             "revision-mismatch",
             "An accepted review cannot mutate the reviewed scene.",
           );
+        const stopped = input.response?.stopReason === "repeated-candidate";
+        if (
+          stopped &&
+          (row.review_profile !== "extended" ||
+            input.reviewPhase !== "review" ||
+            input.accepted ||
+            !sameCompletedScene ||
+            !input.candidateDigests)
+        )
+          throw new AuthoringRunLedgerError(
+            "invalid-input",
+            "A repeated correction must keep the reviewed scene.",
+          );
+        if (
+          stopped &&
+          input.candidateDigests &&
+          input.candidateDigests.before !== input.candidateDigests.after &&
+          !(await readReviewCandidateDigests(client, input.runId)).includes(
+            input.candidateDigests.after,
+          )
+        )
+          throw new AuthoringRunLedgerError(
+            "invalid-input",
+            "The proposed scene does not repeat an archived candidate.",
+          );
         const terminal =
           input.reviewPhase === "final-review" ||
+          stopped ||
           (input.reviewPhase === "review" && input.accepted);
         const nextPhase = terminal ? "finalized" : "completed";
         const nextSlots = terminal ? 0 : row.remaining_review_slots;
         const response =
           row.review_profile === "extended" ? input.response : undefined;
-        const serialized = response && JSON.stringify(response);
+        const serialized =
+          response &&
+          JSON.stringify({
+            ...response,
+            ...(input.candidateDigests
+              ? { candidateDigests: input.candidateDigests }
+              : {}),
+          });
         const archive =
           serialized !== undefined &&
           Buffer.byteLength(serialized) <= MAX_EXTENDED_REVIEW_RESULT_BYTES;

@@ -42,8 +42,8 @@ import {
   type SceneReviewExecutionInput,
 } from "../../../../lib/server/scene-review-execution";
 import {
-  buildAuthoringReviewResponse,
   continueDetachedAuthoringReview,
+  settleAuthoringReview,
   detachedReviewFeedback,
   watchExtendedReviewLease,
 } from "../../../../lib/server/detached-authoring-review";
@@ -404,14 +404,13 @@ export async function POST(request: Request) {
           ? "model-preflight-passed"
           : "model-preflight-unavailable",
       );
-    const response = {
-      ...buildAuthoringReviewResponse(
-        result,
-        input.phase,
-        admission.remainingReviewSlots,
-      ),
-      ...(gameplayVerificationDigest ? { gameplayVerificationDigest } : {}),
-    };
+    const { binding, response, candidateDigests } = await settleAuthoringReview(
+      input.project,
+      result,
+      admission,
+    );
+    if (gameplayVerificationDigest)
+      response.gameplayVerificationDigest = gameplayVerificationDigest;
     const extendedEndsAt = admission.extendedDeadline;
     const detachedSignal = extendedExecutionDeadline;
     const eligibleDetached =
@@ -432,7 +431,7 @@ export async function POST(request: Request) {
       request.signal.aborted &&
       eligibleDetached &&
       request.headers.get(EXTENDED_DURABLE_HEADER) === "1" &&
-      Buffer.byteLength(JSON.stringify(response)) <=
+      Buffer.byteLength(JSON.stringify({ ...response, candidateDigests })) <=
         MAX_EXTENDED_REVIEW_RESULT_BYTES &&
       extendedEndsAt !== undefined
         ? await queueDetachedAuthoringReview({
@@ -453,17 +452,18 @@ export async function POST(request: Request) {
         : undefined;
     // Completion clears the lease. Stop its watcher before the fenced write.
     leaseWatch?.stop();
-    if (backgroundCheckpoint)
+    if (candidateDigests)
       await admission.complete(
-        result.binding,
+        binding,
         accepted,
         signal,
         response,
         backgroundCheckpoint,
+        candidateDigests,
       );
     else if (reviewProfile === "extended")
-      await admission.complete(result.binding, accepted, signal, response);
-    else await admission.complete(result.binding, accepted, signal);
+      await admission.complete(binding, accepted, signal, response);
+    else await admission.complete(binding, accepted, signal);
     emitAuthoringReviewDiagnostic({
       requestId,
       clientRunId: observation.clientRunId,
@@ -474,7 +474,7 @@ export async function POST(request: Request) {
       outcome:
         result.review.verdict === "accept"
           ? "accepted"
-          : input.phase === "final-review"
+          : input.phase === "final-review" || response.stopReason
             ? "partial"
             : "revised",
     });

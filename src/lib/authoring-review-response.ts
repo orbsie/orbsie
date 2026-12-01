@@ -47,6 +47,7 @@ const archivedPassSchema = z.strictObject({
       .max(EXTENDED_AUTHORING_RUN_REVIEW_SLOTS - 1),
     review: z.looseObject({ verdict: z.enum(["accept", "revise"]) }),
     corrections: z.array(z.unknown()).max(17),
+    stopReason: z.literal("repeated-candidate").optional(),
   }),
 });
 export type ArchivedAuthoringReviewPass = z.infer<typeof archivedPassSchema>;
@@ -73,7 +74,11 @@ export function parseExtendedReviewReplay(
     if (
       terminal ||
       after >= available ||
-      (phase === "final-review" || response.review.verdict === "accept") !==
+      (response.stopReason &&
+        (phase !== "review" || response.review.verdict !== "revise")) ||
+      (phase === "final-review" ||
+        response.review.verdict === "accept" ||
+        response.stopReason === "repeated-candidate") !==
         (after === 0)
     )
       throw Error("The saved review sequence is invalid.");
@@ -109,6 +114,7 @@ export function parseAuthoringReviewResponse(
       digest: bindingSchema.shape.digest,
       scope: z.enum(["visual+structural", "structural-only"]),
       gameplayVerificationDigest: bindingSchema.shape.digest.optional(),
+      stopReason: z.literal("repeated-candidate").optional(),
       remainingCalls: z
         .number()
         .int()
@@ -117,15 +123,21 @@ export function parseAuthoringReviewResponse(
     })
     .strict()
     .parse(raw);
-  const review = parseSceneReviewResult(parsed.review, expected);
+  const stopped = parsed.stopReason === "repeated-candidate";
+  const review = parseSceneReviewResult(
+    parsed.review,
+    stopped ? { ...expected, phase: "final-review" } : expected,
+  );
   if (
     parsed.revision !== parsed.binding.revision ||
     parsed.digest !== parsed.binding.digest ||
     parsed.scope !== review.scope ||
+    (stopped && (expected.phase !== "review" || review.verdict !== "revise")) ||
     (parsed.gameplayVerificationDigest && review.verdict !== "accept")
   )
     throw Error("The scene review reply is inconsistent.");
-  const revising = expected.phase === "review" && review.verdict === "revise";
+  const revising =
+    expected.phase === "review" && review.verdict === "revise" && !stopped;
   const corrections = parsed.corrections as unknown as readonly ModelCommand[];
   if (revising) {
     if (
@@ -152,6 +164,7 @@ export function parseAuthoringReviewResponse(
     binding: parsed.binding,
     scope: parsed.scope,
     remainingCalls: parsed.remainingCalls,
+    ...(parsed.stopReason ? { stopReason: parsed.stopReason } : {}),
     ...(parsed.gameplayVerificationDigest
       ? { gameplayVerificationDigest: parsed.gameplayVerificationDigest }
       : {}),

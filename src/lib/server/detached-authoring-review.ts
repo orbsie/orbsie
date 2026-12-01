@@ -2,10 +2,14 @@ import type { AuthoringReviewResponse } from "../authoring-review-response";
 import type { Project } from "../protocol";
 import {
   createGameplayGeometryDigest,
+  createRefinementCandidateDigest,
   createSceneBinding,
 } from "../scene-binding";
 import type { AuthoringReviewAdmission } from "./authoring-run-admission";
-import type { AuthoringReviewPhase } from "./authoring-run-ledger";
+import type {
+  AuthoringReviewPhase,
+  ReviewCandidateDigests,
+} from "./authoring-run-ledger";
 import {
   EXTENDED_AUTHORING_RUN_REVIEW_SLOTS,
   MAX_EXTENDED_REVIEW_RESULT_BYTES,
@@ -32,6 +36,53 @@ export function buildAuthoringReviewResponse(
       phase === "final-review" || result.review.verdict === "accept"
         ? 0
         : remainingReviewSlots,
+  };
+}
+
+export async function settleAuthoringReview(
+  project: Project,
+  result: SceneReviewExecutionResult,
+  admission: AuthoringReviewAdmission,
+): Promise<{
+  binding: SceneReviewExecutionResult["binding"];
+  response: AuthoringReviewResponse;
+  candidateDigests?: ReviewCandidateDigests;
+}> {
+  const { reviewPhase: phase, remainingReviewSlots } = admission;
+  const response = buildAuthoringReviewResponse(
+    result,
+    phase,
+    remainingReviewSlots,
+  );
+  if (
+    !admission.extendedLeaseActive ||
+    phase !== "review" ||
+    result.review.verdict !== "revise"
+  )
+    return { response, binding: result.binding };
+  const [before, after] = await Promise.all([
+    createRefinementCandidateDigest(project),
+    createRefinementCandidateDigest(result.project, result.provenance),
+  ]);
+  const candidateDigests = { before, after };
+  if (before !== after && !admission.seenCandidateDigests?.includes(after))
+    return { response, binding: result.binding, candidateDigests };
+
+  const binding = result.reviewedBinding;
+  const { revision, digest } = binding;
+  return {
+    binding,
+    candidateDigests,
+    response: {
+      ...response,
+      review: { ...response.review, corrections: [] },
+      corrections: [],
+      binding: { revision, digest },
+      revision,
+      digest,
+      remainingCalls: 0,
+      stopReason: "repeated-candidate",
+    },
   };
 }
 
@@ -93,6 +144,7 @@ type DetachedReviewOutcome = {
   reason:
     | "accepted"
     | "final-review"
+    | "repeated-candidate"
     | "no-remaining-calls"
     | "cancelled"
     | "time-budget"
@@ -241,7 +293,11 @@ export async function runDetachedReviewPass({
     const accepted = result.review.verdict === "accept";
     if (project.game && !result.project.game)
       throw Error("The detached review removed the game program.");
-    const response = buildAuthoringReviewResponse(result, phase, available - 1);
+    const {
+      binding: settledBinding,
+      response,
+      candidateDigests,
+    } = await settleAuthoringReview(project, result, admission);
     if (accepted && (project.game || result.project.game)) {
       if (
         !gameplay?.passed ||
@@ -264,28 +320,28 @@ export async function runDetachedReviewPass({
       response.gameplayVerificationDigest = gameplay.geometryDigest;
     }
     if (
-      Buffer.byteLength(JSON.stringify(response)) >
+      Buffer.byteLength(JSON.stringify({ ...response, candidateDigests })) >
       MAX_EXTENDED_REVIEW_RESULT_BYTES
     )
       throw Error("The detached review result is too large to archive.");
     const next =
-      !accepted && phase !== "final-review"
-        ? await prepareNext?.(result)
-        : undefined;
+      response.remainingCalls > 0 ? await prepareNext?.(result) : undefined;
     // The ledger clears the lease at completion and fences the write itself.
     leaseWatch.stop();
     passSignal.throwIfAborted();
-    if (next)
+    if (candidateDigests)
       await admission.complete(
-        result.binding,
+        settledBinding,
         accepted,
         passSignal,
         response,
         next,
+        candidateDigests,
       );
     else
-      await admission.complete(result.binding, accepted, passSignal, response);
+      await admission.complete(settledBinding, accepted, passSignal, response);
     if (accepted) return { reason: "accepted" };
+    if (response.stopReason) return { reason: response.stopReason };
     if (phase === "final-review") return { reason: "final-review" };
     return { reason: "revised", result, queued: Boolean(next) };
   } catch (error) {
@@ -345,7 +401,11 @@ export async function continueDetachedAuthoringReview({
       previous = outcome.result;
       continue;
     }
-    if (outcome.reason === "accepted" || outcome.reason === "final-review")
+    if (
+      outcome.reason === "accepted" ||
+      outcome.reason === "final-review" ||
+      outcome.reason === "repeated-candidate"
+    )
       completedPasses += 1;
     return finish(outcome.reason);
   }

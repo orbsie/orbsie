@@ -533,6 +533,35 @@ describe("store browser authoring review loop", () => {
     },
   );
 
+  it("finishes a repeated correction without applying it or requesting another review", async () => {
+    const phases: string[] = [];
+    const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body));
+      if (url === "/api/generate")
+        return extendedGeneration(body.project, Date.now() + 15_000);
+      phases.push(body.phase);
+      return Response.json({
+        ...(await reviewReply(body.project, "revise", "structural-only", {
+          final: true,
+        })),
+        stopReason: "repeated-candidate",
+      });
+    });
+    vi.stubGlobal("fetch", fetcher);
+    await useOrb.getState().run("Revise the atmosphere", extended);
+    expect(phases).toEqual(["review"]);
+    const state = useOrb.getState();
+    expect(state.saved).toBe(true);
+    expect(state.error).toBe("");
+    expect(state.reviewContinuation?.issue).toBe("Sky mismatch.");
+    expect(
+      state.authoringActivity.some(
+        ({ message }) =>
+          message === "Refinement revisited an earlier version and stopped.",
+      ),
+    ).toBe(true);
+  });
+
   it("stops a stalled extended review at its deadline and keeps the initial commit", async () => {
     let aborted = false;
     const fetcher = vi.fn(async (url: string, init?: RequestInit) => {

@@ -705,7 +705,7 @@ async function runAuthoringReviewWorkflow(options: {
       if (correctionReviews) await options.acceptCandidate?.(reviewed);
       return { incomplete: false };
     }
-    if (passPhase === "final-review") {
+    if (passPhase === "final-review" || result.stopReason) {
       await assertAppliedAuthoringReviewBinding(reviewed, {
         projectId: reviewed.id,
         ...result.binding,
@@ -716,6 +716,12 @@ async function runAuthoringReviewWorkflow(options: {
       );
       const keptPrevious = correctionReviews > 0 && !!options.discardCandidate;
       if (keptPrevious) reviewed = options.discardCandidate!();
+      if (result.stopReason)
+        options.publish(
+          "Refinement revisited an earlier version and stopped.",
+          reviewed.revision,
+          true,
+        );
       await options.appendFinalFinding(reviewed.revision, issue);
       return {
         incomplete: false,

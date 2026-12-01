@@ -243,6 +243,7 @@ function cloneProvenance(value: SceneProvenance): SceneProvenance {
 function canonicalEntity(
   entity: Project["entities"][number],
   provenance: SceneProvenance | undefined,
+  compareRefinement: boolean,
 ) {
   const geometry = entity.geometry;
   let canonicalGeometry: unknown = geometry;
@@ -253,7 +254,12 @@ function canonicalEntity(
       const { authoring, ...withoutAuthoring } = job;
       canonicalGeometry = {
         ...withoutCache,
-        job: withoutAuthoring,
+        job: compareRefinement
+          ? {
+              ...withoutAuthoring,
+              recipe: { ...withoutAuthoring.recipe, revision: 0 },
+            }
+          : withoutAuthoring,
         ...(authoring
           ? {
               proceduralSource: canonicalBrowserProceduralSource(
@@ -300,16 +306,20 @@ function canonicalEntity(
   };
 }
 
-function bindingProjection(project: Project, provenance: SceneProvenanceMap) {
+function bindingProjection(
+  project: Project,
+  provenance: SceneProvenanceMap,
+  compareRefinement = false,
+) {
   return {
     domainVersion: SCENE_BINDING_VERSION,
     version: project.version,
     id: project.id,
     title: project.title,
     seed: project.seed,
-    revision: project.revision,
+    revision: compareRefinement ? 0 : project.revision,
     entities: project.entities.map((entity) =>
-      canonicalEntity(entity, provenance.get(entity.id)),
+      canonicalEntity(entity, provenance.get(entity.id), compareRefinement),
     ),
     groups: (project.groups ?? []).map((group) => ({
       id: group.id,
@@ -331,6 +341,17 @@ async function digestProjection(projection: unknown) {
   );
   const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
   return [...hash].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+/** Compare validated authored content independently of cache and revision changes. */
+export function createRefinementCandidateDigest(
+  project: Project,
+  provenance = initialSceneProvenance(project),
+): Promise<string> {
+  return digestProjection({
+    domain: "orbsie-refinement-candidate-v1",
+    scene: bindingProjection(project, provenance, true),
+  });
 }
 
 /** Identify the generated bounds used by a specific gameplay simulation. */

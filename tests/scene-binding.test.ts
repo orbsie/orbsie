@@ -9,6 +9,7 @@ import {
 } from "../src/lib/protocol";
 import {
   createGameplayGeometryDigest,
+  createRefinementCandidateDigest,
   createSceneBinding,
   initialSceneProvenance,
   updateSceneProvenance,
@@ -92,6 +93,40 @@ it("binds authored geometry deterministically while omitting messages and mesh c
   expect(JSON.stringify(second.projection)).not.toContain("Transient answer");
   expect(JSON.stringify(second.projection)).not.toContain('"model"');
   expect(JSON.stringify(second.projection)).toContain("quickjs");
+});
+
+it("recognizes the same refinement candidate after a recipe is rebuilt at a new revision", async () => {
+  const project = await projectWithSource();
+  const geometry = project.entities[0].geometry;
+  if (
+    geometry?.kind !== "generated" ||
+    !("backend" in geometry.job) ||
+    geometry.job.backend !== "browser-manifold"
+  )
+    throw Error("Expected an editable recipe.");
+  geometry.job = {
+    backend: "browser-manifold",
+    recipe: structuredClone(recipe),
+  };
+
+  const rebuilt = structuredClone(project);
+  rebuilt.revision += 2;
+  rebuilt.messages = [{ role: "assistant", text: "Rebuilt." }];
+  const next = rebuilt.entities[0].geometry;
+  if (
+    next?.kind !== "generated" ||
+    !("backend" in next.job) ||
+    next.job.backend !== "browser-manifold"
+  )
+    throw Error("Expected an editable recipe.");
+  next.job.recipe.revision += 1;
+  delete next.model;
+  const fingerprint = await createRefinementCandidateDigest(project);
+  expect(await createRefinementCandidateDigest(rebuilt)).toBe(fingerprint);
+  const part = next.job.recipe.nodes[0];
+  if (part.kind !== "box") throw Error("Expected a box.");
+  part.size[0] = 2;
+  expect(await createRefinementCandidateDigest(rebuilt)).not.toBe(fingerprint);
 });
 
 it("changes binding when authored state changes and preserves source replacement/removal provenance", async () => {

@@ -125,6 +125,7 @@ export type SceneReviewExecutionResult = {
   review: SceneReviewResult;
   project: Project;
   provenance: SceneProvenanceMap;
+  reviewedBinding: SceneBinding;
   binding: SceneBinding;
   /** Validated correction commands followed by the server-owned commit. */
   corrections: readonly ModelCommand[];
@@ -877,9 +878,10 @@ export async function executeSceneReview(
     input.project,
   );
   let provenance: SceneProvenanceMap;
+  let reviewedBinding: SceneBinding;
   try {
     provenance = initialSceneProvenance(input.project);
-    await createSceneBinding(input.project, provenance);
+    reviewedBinding = await createSceneBinding(input.project, provenance);
   } catch {
     throw safeError(
       "semantic-validation",
@@ -953,6 +955,7 @@ export async function executeSceneReview(
     review,
     project: applied.project,
     provenance: applied.provenance,
+    reviewedBinding,
     binding,
     corrections: applied.corrections,
     ...(geometryCheck ? { geometryCheck } : {}),

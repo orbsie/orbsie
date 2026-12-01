@@ -22,6 +22,7 @@ import {
   type AuthoringRunBinding,
   type AuthoringReviewProfile,
   type ExtendedAuthoringReplayMode,
+  type ReviewCandidateDigests,
 } from "./authoring-run-ledger";
 import { HttpError } from "./auth";
 import {
@@ -87,6 +88,7 @@ export type AuthoringReviewAdmission = {
   runId: string;
   reviewPhase: AuthoringReviewPhase;
   remainingReviewSlots: number;
+  seenCandidateDigests?: readonly string[];
   extendedDeadline?: number;
   extendedLeaseActive?: () => Promise<boolean>;
   canContinueDetached?: (
@@ -100,6 +102,7 @@ export type AuthoringReviewAdmission = {
     signal: AbortSignal,
     response?: AuthoringReviewResponse,
     nextDetachedReview?: { jobId: string; payload: string },
+    candidateDigests?: ReviewCandidateDigests,
   ): Promise<void>;
   fail(error: unknown): Promise<void>;
 };
@@ -636,6 +639,7 @@ export async function admitBoundAuthoringReview(input: {
     signal: AbortSignal,
     response?: AuthoringReviewResponse,
     nextDetachedReview?: { jobId: string; payload: string },
+    candidateDigests?: ReviewCandidateDigests,
   ) => {
     if (terminal !== "active" || signal.aborted)
       throw cancellationError(signal);
@@ -658,6 +662,7 @@ export async function admitBoundAuthoringReview(input: {
       signal,
       ...(response ? { response } : {}),
       ...(nextDetachedReview ? { nextDetachedReview } : {}),
+      ...(candidateDigests ? { candidateDigests } : {}),
     });
     if (signal.aborted || terminal !== "active")
       throw cancellationError(signal);
@@ -690,6 +695,9 @@ export async function admitBoundAuthoringReview(input: {
       : {}),
     reviewPhase: input.reviewPhase,
     remainingReviewSlots: admitted.remainingReviewSlots,
+    ...(admitted.seenCandidateDigests
+      ? { seenCandidateDigests: admitted.seenCandidateDigests }
+      : {}),
     ...(input.trialCookie ? { trialCookie: input.trialCookie } : {}),
     complete,
     fail,
