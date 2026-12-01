@@ -10,9 +10,9 @@ export type ConnectionNotice =
 const copy = {
   "free-exhausted": {
     signedOut:
-      "You've used today's free prompts. Sign in or connect a provider to keep creating — your draft stays safe on this device.",
+      "No free prompts are available right now. Sign in or connect a provider to keep creating. Your draft is saved on this device.",
     signedIn:
-      "You've used today's free prompts. Connect a provider to keep creating.",
+      "No free prompts are available right now. Connect a provider to keep creating.",
   },
   "free-unavailable":
     "The free provider couldn't complete this request. Your prompt is back in the chat; connect a provider to continue.",

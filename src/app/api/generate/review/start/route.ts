@@ -11,8 +11,9 @@ import {
 } from "../../../../../lib/server/authoring-run-admission";
 import { requireGenerationModel } from "../../../../../lib/server/model-preflight";
 import {
-  FREE_MODEL,
-  trialEnabled,
+  requireTrialProvider,
+  trialProviderAvailable,
+  FreeProviderUnavailable,
   trialIdentity,
   type TrialIdentity,
 } from "../../../../../lib/server/trial";
@@ -42,11 +43,11 @@ const reviewStartRequestSchema = z
 
 type ReviewStartRequest = z.infer<typeof reviewStartRequestSchema>;
 
-function requestedModel(input: ReviewStartRequest) {
-  if (input.provider === "free") return FREE_MODEL;
+function reviewTarget(input: ReviewStartRequest) {
+  if (input.provider === "free") return requireTrialProvider();
   if (!input.model || !input.key || input.key.length < 10)
     throw new HttpError(400, "Check your connection and world data.");
-  return input.model;
+  return { provider: input.provider, model: input.model };
 }
 
 function routeError(error: unknown, signal: AbortSignal): HttpError {
@@ -86,26 +87,19 @@ export async function POST(request: Request) {
     if (!parsed.success)
       throw new HttpError(400, "Check your connection and world data.");
     const input = parsed.data;
-    const model = requestedModel(input);
+    const { provider, model } = reviewTarget(input);
     const free = input.provider === "free";
     if (free) {
-      if (!trialEnabled())
-        throw new HttpError(
-          503,
-          "Free prompts are temporarily unavailable. Connect your provider to continue.",
-        );
       if (JSON.stringify(input.project).length > 60_000)
         throw new HttpError(
           413,
           "Connect your provider to keep building this larger world.",
         );
+      if (!(await trialProviderAvailable()))
+        throw new FreeProviderUnavailable();
     }
 
-    const catalogModel = await requireGenerationModel(
-      input.provider === "free" ? "gateway" : input.provider,
-      model,
-      signal,
-    );
+    const catalogModel = await requireGenerationModel(provider, model, signal);
     if (free) identity = trialIdentity(request);
 
     observation.phase("admission");

@@ -1,5 +1,21 @@
 # Development checkpoint
 
+## Nov 30 sponsored generation migration
+
+Free generation and review can use OpenRouter's pinned DeepSeek V4.1 Flash
+1017 with `FREE_GENERATION_PROVIDER=openrouter` and a sensitive inference key.
+The Gateway setting remains available for rollback. The visitor allowance and
+the per-network daily allowance are 10, carrying over existing usage. The
+global inference reservation, token caps, and connected-provider routing still
+apply. See [free prompts](free-prompts.md) for operations and verification.
+
+The production build served an enabled 10-prompt allowance locally through the
+real OpenRouter key and trial database probes. The development database
+concurrency test admitted 10 of 12 requests, rejected a new visitor on the same
+network, and passed refund checks. Synthetic route tests exercise both models.
+DeepSeek inference quality remains unverified under the Luna-only live test
+rule. The deployed authoring review feature flag was off at preflight.
+
 ## Nov 13 publish-readiness execution (partial; owner gates open)
 The remaining local gates ran on the production build with SwiftShader
 (`docs/evidence/publish-gates-20261113.md`). Composer continuity passed 11/11

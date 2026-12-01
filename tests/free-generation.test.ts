@@ -38,6 +38,10 @@ vi.mock("@/lib/server/authoring-run-admission", async () => ({
 import { POST } from "../src/app/api/generate/route";
 import { GET as getTrial } from "../src/app/api/trial/route";
 import { TrialExhausted } from "../src/lib/server/trial";
+import {
+  GATEWAY_FREE_MODEL,
+  OPENROUTER_FREE_MODEL,
+} from "../src/lib/server/free-provider-config";
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
@@ -64,45 +68,63 @@ function request(extra = {}) {
     }),
   });
 }
-it("forces Gateway Luna and server credential despite client overrides, with bounded output", async () => {
-  const upstream = vi.fn(
-    async (_url: string, _options?: RequestInit) =>
-      new Response(
-        'data: {"choices":[{"delta":{"content":"{\\"type\\":\\"commit_revision\\",\\"message\\":\\"Ready\\"}\\n"}}]}\n\n',
-      ),
-  );
-  vi.stubGlobal("fetch", upstream);
-  const response = await POST(
-    request({
-      key: "attacker-key",
-      model: "expensive-other-model",
-      maxTokens: 100000,
-    }),
-  );
-  expect(response.status).toBe(200);
-  expect(quota.claim).toHaveBeenCalledOnce();
-  const [url, options] = upstream.mock.calls[0] as unknown as [
-    string,
-    RequestInit,
-  ];
-  expect(url).toBe("https://ai-gateway.vercel.sh/v1/chat/completions");
-  expect(new Headers(options.headers).get("Authorization")).toBe(
-    "Bearer private-synthetic-shared-key",
-  );
-  expect(JSON.parse(options.body as string)).toMatchObject({
-    model: "openai/gpt-6-luna",
-    max_tokens: 4096,
-  });
-  expect(
-    JSON.parse(JSON.parse(options.body as string).messages[1].content)
-      .browserModeling,
-  ).toBe(false);
-  expect(response.headers.get("X-Orbsie-Trial-Remaining")).toBe("2");
-  expect(await response.text()).not.toContain("private-synthetic");
-  expect(JSON.stringify([...response.headers])).not.toContain(
-    "private-synthetic",
-  );
-});
+it.each([
+  {
+    provider: "gateway",
+    endpoint: "https://ai-gateway.vercel.sh/v1/chat/completions",
+    model: GATEWAY_FREE_MODEL,
+    key: "private-synthetic-shared-key",
+  },
+  {
+    provider: "openrouter",
+    endpoint: "https://openrouter.ai/api/v1/chat/completions",
+    model: OPENROUTER_FREE_MODEL,
+    key: "private-synthetic-openrouter-key",
+  },
+])(
+  "forces the sponsored $provider connection despite client overrides, with bounded output",
+  async ({ provider, endpoint, model, key }) => {
+    vi.stubEnv("FREE_GENERATION_PROVIDER", provider);
+    vi.stubEnv("OPENROUTER_API_KEY_FREE", "private-synthetic-openrouter-key");
+    const upstream = vi.fn(
+      async (_url: string, _options?: RequestInit) =>
+        new Response(
+          'data: {"choices":[{"delta":{"content":"{\\"type\\":\\"commit_revision\\",\\"message\\":\\"Ready\\"}\\n"}}]}\n\n',
+        ),
+    );
+    vi.stubGlobal("fetch", upstream);
+    const response = await POST(
+      request({
+        key: "attacker-key",
+        model: "expensive-other-model",
+        maxTokens: 100000,
+      }),
+    );
+    expect(response.status).toBe(200);
+    expect(quota.claim).toHaveBeenCalledOnce();
+    const [url, options] = upstream.mock.calls[0] as unknown as [
+      string,
+      RequestInit,
+    ];
+    expect(url).toBe(endpoint);
+    expect(new Headers(options.headers).get("Authorization")).toBe(
+      `Bearer ${key}`,
+    );
+    expect(JSON.parse(options.body as string)).toMatchObject({
+      model,
+      max_tokens: 4096,
+    });
+    expect(
+      JSON.parse(JSON.parse(options.body as string).messages[1].content)
+        .browserModeling,
+    ).toBe(false);
+    expect(response.headers.get("X-Orbsie-Trial-Remaining")).toBe("2");
+    expect(await response.text()).not.toContain("private-synthetic");
+    expect(JSON.stringify([...response.headers])).not.toContain(
+      "private-synthetic",
+    );
+  },
+);
 it("forwards an explicitly advertised browser capability to the shared provider", async () => {
   const upstream = vi.fn(
     async (_url: string, _options?: RequestInit) =>
@@ -120,7 +142,7 @@ it("forwards an explicitly advertised browser capability to the shared provider"
       .browserModeling,
   ).toBe(true);
 });
-it("never forwards an exhausted fourth prompt", async () => {
+it("never forwards a prompt after quota exhaustion", async () => {
   quota.claim.mockRejectedValueOnce(new TrialExhausted());
   const upstream = vi.fn();
   vi.stubGlobal("fetch", upstream);
@@ -193,7 +215,7 @@ it("does not advertise free prompts when the shared provider has no credits", as
   expect(await response.json()).toEqual({
     enabled: false,
     remaining: 0,
-    limit: 3,
+    limit: 10,
   });
   expect(quota.providerAvailable).toHaveBeenCalledOnce();
   expect(quota.remaining).not.toHaveBeenCalled();

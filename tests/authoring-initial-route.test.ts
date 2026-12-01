@@ -3,7 +3,6 @@ const deps = vi.hoisted(() => ({
   generate: vi.fn(),
   claim: vi.fn(),
   identity: vi.fn(),
-  trialEnabled: vi.fn(() => true),
   configured: vi.fn(() => false),
   admit: vi.fn(),
 }));
@@ -19,8 +18,7 @@ vi.mock("@/lib/server/trial", async () => ({
   ...(await vi.importActual("@/lib/server/trial")),
   claimTrial: deps.claim,
   trialIdentity: deps.identity,
-  trialEnabled: deps.trialEnabled,
-  trialProviderAvailable: vi.fn(async () => deps.trialEnabled()),
+  trialProviderAvailable: vi.fn(async () => true),
 }));
 vi.mock("@/lib/server/authoring-run-admission", () => ({
   admitInitialAuthoringRun: deps.admit,
@@ -29,7 +27,7 @@ vi.mock("@/lib/server/authoring-run-admission", () => ({
 
 import { afterEach, expect, it, vi } from "vitest";
 import { blankProject } from "../src/lib/protocol";
-import { FREE_MODEL } from "../src/lib/server/trial";
+import { GATEWAY_FREE_MODEL } from "../src/lib/server/free-provider-config";
 import { POST } from "../src/app/api/generate/route";
 
 afterEach(() => {
@@ -37,7 +35,6 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.clearAllMocks();
   deps.configured.mockReturnValue(false);
-  deps.trialEnabled.mockReturnValue(true);
 });
 
 function request(
@@ -100,7 +97,7 @@ it("keeps the legacy one-call route when review admission is disabled", async ()
 it("admits an enabled free run before inference and reports reviewed image capability", async () => {
   setup();
   deps.preflight.mockResolvedValueOnce({
-    id: FREE_MODEL,
+    id: GATEWAY_FREE_MODEL,
     capabilities: {
       imageInput: { supported: true, source: "catalog" },
     },
@@ -129,7 +126,7 @@ it("admits an enabled free run before inference and reports reviewed image capab
   expect(deps.generate).toHaveBeenCalledWith(
     expect.objectContaining({
       provider: "gateway",
-      model: FREE_MODEL,
+      model: GATEWAY_FREE_MODEL,
       lifecycle: expect.any(Object),
     }),
   );

@@ -1,7 +1,7 @@
 const deps = vi.hoisted(() => ({
   preflight: vi.fn(),
   admit: vi.fn(),
-  trialEnabled: vi.fn(() => true),
+  trialAvailable: vi.fn(async () => true),
   trialIdentity: vi.fn(),
   configured: vi.fn(() => true),
 }));
@@ -15,14 +15,18 @@ vi.mock("../src/lib/server/authoring-run-admission", () => ({
 }));
 vi.mock("../src/lib/server/trial", async () => ({
   ...(await vi.importActual("../src/lib/server/trial")),
-  trialEnabled: deps.trialEnabled,
   trialIdentity: deps.trialIdentity,
+  trialProviderAvailable: deps.trialAvailable,
 }));
 
 import { afterEach, expect, it, vi } from "vitest";
 import { blankProject } from "../src/lib/protocol";
 import { HttpError } from "../src/lib/server/auth";
-import { FREE_MODEL, TrialExhausted } from "../src/lib/server/trial";
+import { TrialExhausted } from "../src/lib/server/trial";
+import {
+  GATEWAY_FREE_MODEL,
+  OPENROUTER_FREE_MODEL,
+} from "../src/lib/server/free-provider-config";
 import { POST } from "../src/app/api/generate/review/start/route";
 
 const PRIOR_RUN_ID = "11111111-1111-4111-8111-111111111111";
@@ -33,7 +37,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.clearAllMocks();
   deps.configured.mockReturnValue(true);
-  deps.trialEnabled.mockReturnValue(true);
+  deps.trialAvailable.mockResolvedValue(true);
 });
 
 function setup() {
@@ -43,7 +47,7 @@ function setup() {
   vi.stubEnv("AI_GATEWAY_API_KEY_FREE", "synthetic-free-key");
   vi.stubGlobal("fetch", vi.fn());
   deps.preflight.mockResolvedValue({
-    id: FREE_MODEL,
+    id: GATEWAY_FREE_MODEL,
     capabilities: {
       imageInput: { supported: true, source: "catalog" },
     },
@@ -89,37 +93,53 @@ function request(
   );
 }
 
-it("starts a free review from the failed run without invoking a provider", async () => {
-  setup();
-  const response = await POST(request());
+it.each([
+  ["gateway", GATEWAY_FREE_MODEL],
+  ["openrouter", OPENROUTER_FREE_MODEL],
+])(
+  "starts a free review through %s from the failed run without inference",
+  async (provider, model) => {
+    setup();
+    vi.stubEnv("FREE_GENERATION_PROVIDER", provider);
+    vi.stubEnv("OPENROUTER_API_KEY_FREE", "synthetic-free-key");
+    deps.preflight.mockResolvedValue({
+      id: model,
+      capabilities: { imageInput: { supported: true } },
+    });
+    const response = await POST(
+      request("free", { model: "client/override", key: "client-key-override" }),
+    );
 
-  expect(response.status).toBe(200);
-  expect(await response.json()).toEqual({
-    runId: NEW_RUN_ID,
-    reviewImageSupported: true,
-  });
-  expect(response.headers.get("Cache-Control")).toBe("no-store");
-  expect(response.headers.get("Set-Cookie")).toBe("orbsie_trial=synthetic");
-  expect(response.headers.get("X-Orbsie-Trial-Remaining")).toBe("2");
-  expect(response.headers.get("X-Orbsie-Request-Id")).toMatch(
-    /^[0-9a-f-]{36}$/i,
-  );
-  expect(deps.preflight).toHaveBeenCalledWith(
-    "gateway",
-    FREE_MODEL,
-    expect.any(AbortSignal),
-  );
-  expect(deps.admit).toHaveBeenCalledWith(
-    expect.objectContaining({
-      priorRunId: PRIOR_RUN_ID,
-      provider: "free",
-      model: FREE_MODEL,
-      prompt: "Make a garden",
-      trialIdentity: expect.objectContaining({ identityHash: "a".repeat(64) }),
-    }),
-  );
-  expect(globalThis.fetch).not.toHaveBeenCalled();
-});
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      runId: NEW_RUN_ID,
+      reviewImageSupported: true,
+    });
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+    expect(response.headers.get("Set-Cookie")).toBe("orbsie_trial=synthetic");
+    expect(response.headers.get("X-Orbsie-Trial-Remaining")).toBe("2");
+    expect(response.headers.get("X-Orbsie-Request-Id")).toMatch(
+      /^[0-9a-f-]{36}$/i,
+    );
+    expect(deps.preflight).toHaveBeenCalledWith(
+      provider,
+      model,
+      expect.any(AbortSignal),
+    );
+    expect(deps.admit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        priorRunId: PRIOR_RUN_ID,
+        provider: "free",
+        model,
+        prompt: "Make a garden",
+        trialIdentity: expect.objectContaining({
+          identityHash: "a".repeat(64),
+        }),
+      }),
+    );
+    expect(globalThis.fetch).not.toHaveBeenCalled();
+  },
+);
 
 it.each(["openrouter", "gateway"] as const)(
   "starts a linked %s review with the preflight model ID",
@@ -178,7 +198,7 @@ it("rejects disabled authoring review before preflight or admission", async () =
 
 it("rejects disabled free access before model preflight", async () => {
   setup();
-  deps.trialEnabled.mockReturnValue(false);
+  deps.trialAvailable.mockResolvedValue(false);
 
   const response = await POST(request());
 

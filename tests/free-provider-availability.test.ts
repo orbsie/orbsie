@@ -7,7 +7,13 @@ afterEach(() => {
 });
 
 function setKey() {
+  vi.stubEnv("FREE_GENERATION_PROVIDER", "gateway");
   vi.stubEnv("AI_GATEWAY_API_KEY_FREE", "private-synthetic-shared-key");
+}
+
+function setOpenRouterKey(key = "private-synthetic-openrouter-key") {
+  vi.stubEnv("FREE_GENERATION_PROVIDER", "openrouter");
+  vi.stubEnv("OPENROUTER_API_KEY_FREE", key);
 }
 
 it("allows a positive balance and caches concurrent and recent checks", async () => {
@@ -34,6 +40,7 @@ it("allows a positive balance and caches concurrent and recent checks", async ()
     "Bearer private-synthetic-shared-key",
   );
   expect(options.cache).toBe("no-store");
+  expect(options.redirect).toBe("error");
 
   resolveResponse(Response.json({ balance: 0.25 }));
   expect(await Promise.all([first, second])).toEqual([true, true]);
@@ -42,6 +49,131 @@ it("allows a positive balance and caches concurrent and recent checks", async ()
   expect(diagnostics).toEqual([
     { event: "free_provider_credits_probe", reason: "available" },
   ]);
+});
+
+it("allows a paid OpenRouter key with remaining limit and protects its bearer", async () => {
+  setOpenRouterKey();
+  const diagnostics: unknown[] = [];
+  const fetcher = vi.fn(async () =>
+    Response.json({
+      data: {
+        is_free_tier: false,
+        is_management_key: false,
+        limit: 5,
+        limit_remaining: 2.5,
+      },
+      private_response_value: "PRIVATE_RESPONSE_VALUE",
+    }),
+  );
+  const available = createFreeProviderAvailability({
+    fetcher,
+    logger: (event) => diagnostics.push(event),
+  });
+
+  expect(await available()).toBe(true);
+  const [url, options] = fetcher.mock.calls[0] as unknown as [
+    string,
+    RequestInit,
+  ];
+  expect(url).toBe("https://openrouter.ai/api/v1/key");
+  expect(options.method).toBe("GET");
+  expect(options.cache).toBe("no-store");
+  expect(options.redirect).toBe("error");
+  expect(new Headers(options.headers).get("Authorization")).toBe(
+    "Bearer private-synthetic-openrouter-key",
+  );
+  expect(diagnostics).toEqual([
+    { event: "free_provider_credits_probe", reason: "available" },
+  ]);
+  expect(JSON.stringify(diagnostics)).not.toContain("PRIVATE_");
+  expect(JSON.stringify(diagnostics)).not.toContain(
+    "private-synthetic-openrouter-key",
+  );
+});
+
+it("allows an uncapped OpenRouter key only when the limit is null", async () => {
+  setOpenRouterKey();
+  const fetcher = vi.fn(async () =>
+    Response.json({
+      data: {
+        is_free_tier: false,
+        is_management_key: false,
+        limit: null,
+        limit_remaining: null,
+      },
+    }),
+  );
+  const available = createFreeProviderAvailability({ fetcher });
+
+  expect(await available()).toBe(true);
+});
+
+it.each([
+  ["exhausted", { is_free_tier: false, is_management_key: false, limit: 2, limit_remaining: 0 }, "nonpositive_balance"],
+  ["unpaid", { is_free_tier: true, is_management_key: false, limit: 2, limit_remaining: 2 }, "free_tier_key"],
+  ["management", { is_free_tier: false, is_management_key: true, limit: 2, limit_remaining: 2 }, "management_key"],
+])("fails closed for an OpenRouter %s key", async (_name, data, reason) => {
+  setOpenRouterKey();
+  const diagnostics: unknown[] = [];
+  const available = createFreeProviderAvailability({
+    fetcher: vi.fn(async () => Response.json({ data })),
+    logger: (event) => diagnostics.push(event),
+  });
+
+  expect(await available()).toBe(false);
+  expect(diagnostics).toEqual([
+    { event: "free_provider_credits_probe", reason },
+  ]);
+});
+
+it.each([
+  ["missing free tier flag", { is_management_key: false, limit: 2, limit_remaining: 2 }],
+  ["invalid remaining limit", { is_free_tier: false, is_management_key: false, limit: 2, limit_remaining: "PRIVATE_LIMIT" }],
+  ["remaining without an uncapped limit", { is_free_tier: false, is_management_key: false, limit: 2, limit_remaining: null }],
+  ["missing data", undefined],
+])("fails closed for an OpenRouter key with %s", async (_name, data) => {
+  setOpenRouterKey();
+  const diagnostics: unknown[] = [];
+  const available = createFreeProviderAvailability({
+    fetcher: vi.fn(async () =>
+      Response.json(data === undefined ? { PRIVATE_VALUE: "secret" } : { data }),
+    ),
+    logger: (event) => diagnostics.push(event),
+  });
+
+  expect(await available()).toBe(false);
+  expect(diagnostics).toEqual([
+    expect.objectContaining({
+      event: "free_provider_credits_probe",
+      reason: "malformed_openrouter_body",
+    }),
+  ]);
+  expect(JSON.stringify(diagnostics)).not.toContain("PRIVATE_");
+});
+
+it("separates provider cache entries even when the inference key matches", async () => {
+  const sharedKey = "private-synthetic-shared-key";
+  setKey();
+  vi.stubEnv("AI_GATEWAY_API_KEY_FREE", sharedKey);
+  vi.stubEnv("OPENROUTER_API_KEY_FREE", sharedKey);
+  const fetcher = vi.fn(async (input: Parameters<typeof fetch>[0]) =>
+    String(input) === "https://openrouter.ai/api/v1/key"
+      ? Response.json({
+          data: {
+            is_free_tier: false,
+            is_management_key: false,
+            limit: 2,
+            limit_remaining: 1,
+          },
+        })
+      : Response.json({ balance: 1 }),
+  );
+  const available = createFreeProviderAvailability({ fetcher });
+
+  expect(await available()).toBe(true);
+  vi.stubEnv("FREE_GENERATION_PROVIDER", "openrouter");
+  expect(await available()).toBe(true);
+  expect(fetcher).toHaveBeenCalledTimes(2);
 });
 
 it.each([

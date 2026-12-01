@@ -15,7 +15,7 @@ import {
   HttpError,
 } from "@/lib/server/auth";
 import {
-  trialEnabled,
+  requireTrialProvider,
   trialProviderAvailable,
   trialIdentity,
   claimTrial,
@@ -23,7 +23,6 @@ import {
   TrialExhausted,
   FreeProviderUnavailable,
   FREE_PROVIDER_UNAVAILABLE_MESSAGE,
-  FREE_MODEL,
   type TrialIdentity,
 } from "@/lib/server/trial";
 import {
@@ -147,18 +146,14 @@ export async function POST(request: Request) {
     const formatOverrides = parseGenerationFormatOverrides();
     const free = parsed.data.provider === "free";
     const maxTokens = generationMaxTokens(free);
-    let outputFormat: GenerationOutputFormat;
-    if (
-      !free &&
-      (!parsed.data.model || !parsed.data.key || parsed.data.key.length < 10)
-    )
-      throw new HttpError(400, "Check your connection and world data.");
-    if (free) {
-      if (!trialEnabled())
-        throw new HttpError(
-          503,
-          "Free prompts are temporarily unavailable. Connect your provider to continue.",
-        );
+    const { provider, model, key } = parsed.data;
+    let connection: {
+      provider: "gateway" | "openrouter";
+      model: string;
+      key: string;
+    };
+    if (provider === "free") {
+      connection = requireTrialProvider();
       // Bound input as well as output for the public shared credential.
       if (JSON.stringify(parsed.data.project).length > 60000)
         throw new HttpError(
@@ -167,50 +162,39 @@ export async function POST(request: Request) {
         );
       if (!(await trialProviderAvailable()))
         throw new FreeProviderUnavailable();
-      const model = await requireGenerationModel(
-        "gateway",
-        FREE_MODEL,
-        request.signal,
-      );
-      admittedModelId = model.id;
-      admittedReviewImageInput =
-        model.capabilities?.imageInput?.supported === true;
-      outputFormat = resolveGenerationOutputFormat({
-        provider: "gateway",
-        model: FREE_MODEL,
-        capabilities: model.capabilities,
-        overrides: formatOverrides,
-      });
+    } else {
+      if (!model || !key || key.length < 10)
+        throw new HttpError(400, "Check your connection and world data.");
+      connection = { provider, model, key };
+    }
+    const catalogModel = await requireGenerationModel(
+      connection.provider,
+      connection.model,
+      generationSignal,
+    );
+    admittedModelId = catalogModel.id;
+    admittedReviewImageInput =
+      catalogModel.capabilities?.imageInput?.supported === true;
+    const outputFormat: GenerationOutputFormat = resolveGenerationOutputFormat({
+      provider: connection.provider,
+      model: connection.model,
+      capabilities: catalogModel.capabilities,
+      overrides: formatOverrides,
+    });
+    if (free) {
       identity = trialIdentity(request);
       if (!parsed.data.authoringReview) {
         remaining = await claimTrial(identity);
         legacyTrialClaimed = true;
       }
-    } else {
-      const model = await requireGenerationModel(
-        parsed.data.provider as "openrouter" | "gateway",
-        parsed.data.model!,
-        request.signal,
-      );
-      admittedModelId = model.id;
-      admittedReviewImageInput =
-        model.capabilities?.imageInput?.supported === true;
-      outputFormat = resolveGenerationOutputFormat({
-        provider: parsed.data.provider as "openrouter" | "gateway",
-        model: parsed.data.model!,
-        capabilities: model.capabilities,
-        overrides: formatOverrides,
-      });
     }
     if (parsed.data.authoringReview) {
       authoringAdmission = await admitInitialAuthoringRun({
         request,
         project: parsed.data.project,
         prompt: parsed.data.prompt,
-        provider: free
-          ? "free"
-          : (parsed.data.provider as "gateway" | "openrouter"),
-        model: admittedModelId!,
+        provider,
+        model: admittedModelId,
         selected: parsed.data.selected,
         localModeling: parsed.data.localModeling,
         browserModeling: parsed.data.browserModeling,
@@ -224,18 +208,12 @@ export async function POST(request: Request) {
       layer: "provider",
       requestId,
       clientRunId: routeObservation.clientRunId,
-      provider: free
-        ? "free"
-        : (parsed.data.provider as "gateway" | "openrouter"),
+      provider,
       admittedModel: admittedModelId,
     });
     const stream = await generateCommands({
       ...parsed.data,
-      provider: free
-        ? "gateway"
-        : (parsed.data.provider as "gateway" | "openrouter"),
-      model: free ? FREE_MODEL : parsed.data.model!,
-      key: free ? process.env.AI_GATEWAY_API_KEY_FREE! : parsed.data.key!,
+      ...connection,
       maxTokens,
       signal: generationSignal,
       outputFormat,

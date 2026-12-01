@@ -6,9 +6,8 @@ import {
   HttpError,
 } from "../../../../lib/server/auth";
 import {
-  trialEnabled,
+  requireTrialProvider,
   trialIdentity,
-  FREE_MODEL,
   type TrialIdentity,
 } from "../../../../lib/server/trial";
 import { requireGenerationModel } from "../../../../lib/server/model-preflight";
@@ -122,11 +121,11 @@ function publicError(error: unknown, signal: AbortSignal): HttpError {
   return new HttpError(502, "The scene review could not be completed.");
 }
 
-function requestedModel(input: ReviewRequest) {
-  if (input.provider === "free") return FREE_MODEL;
+function reviewConnection(input: ReviewRequest) {
+  if (input.provider === "free") return requireTrialProvider();
   if (!input.model || !input.key || input.key.length < 10)
     throw new HttpError(400, "Check your connection and world data.");
-  return input.model;
+  return { provider: input.provider, model: input.model, key: input.key };
 }
 
 function cookieHeaders(admission?: AuthoringReviewAdmission): HeadersInit {
@@ -175,15 +174,7 @@ export async function POST(request: Request) {
       input.feedback,
       input.structuralObservations,
     );
-    const model = requestedModel(input);
-    const provider = input.provider === "free" ? "gateway" : input.provider;
-    if (input.provider === "free" && !trialEnabled())
-      throw new HttpError(
-        503,
-        "Free prompts are temporarily unavailable. Connect your provider to continue.",
-      );
-    if (input.provider !== "free" && input.key === undefined)
-      throw new HttpError(400, "Check your connection and world data.");
+    const { provider, model, key } = reviewConnection(input);
 
     const catalogModel = await requireGenerationModel(provider, model, signal);
     const outputFormat = resolveGenerationOutputFormat({
@@ -246,10 +237,7 @@ export async function POST(request: Request) {
       model,
       ...(isRecommendedModel(model) ? { effort: "low" as const } : {}),
       outputFormat,
-      key:
-        input.provider === "free"
-          ? process.env.AI_GATEWAY_API_KEY_FREE!
-          : input.key!,
+      key,
       project: input.project,
       prompt: input.prompt,
       selected: input.selected,

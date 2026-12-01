@@ -4,16 +4,25 @@ import type { PoolClient } from "pg";
 import { database, HttpError } from "./auth";
 import { FREE_AUTHORING_GLOBAL_UNITS } from "./authoring-run-limits";
 import { freeProviderAvailable } from "./free-provider-availability";
+import { freeProviderConfig } from "./free-provider-config";
 
-export const FREE_MODEL = "openai/gpt-6-luna";
-export const TRIAL_LIMIT = 3;
+export const TRIAL_LIMIT = 10;
 const COOKIE = "orbsie_trial";
-export function trialEnabled() {
-  return !!(
-    process.env.AI_GATEWAY_API_KEY_FREE &&
+function configuredTrialProvider() {
+  const config = freeProviderConfig();
+  return config?.key &&
     process.env.DATABASE_URL &&
     process.env.BETTER_AUTH_SECRET
-  );
+    ? { ...config, key: config.key }
+    : null;
+}
+export function trialEnabled() {
+  return configuredTrialProvider() !== null;
+}
+export function requireTrialProvider() {
+  const config = configuredTrialProvider();
+  if (!config) throw new FreeProviderUnavailable();
+  return config;
 }
 export async function trialProviderAvailable() {
   return trialEnabled() && (await freeProviderAvailable());

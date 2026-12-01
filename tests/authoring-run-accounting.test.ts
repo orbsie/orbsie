@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PoolClient } from "pg";
 
 vi.mock("../src/lib/server/auth", async (importOriginal) => ({
@@ -12,10 +12,13 @@ import {
 } from "../src/lib/server/authoring-run-limits";
 import {
   claimTrialInTransaction,
+  trialIdentity,
   trialRemainingFromCounts,
   TrialExhausted,
   type TrialIdentity,
 } from "../src/lib/server/trial";
+
+afterEach(() => vi.unstubAllEnvs());
 
 function identity(): TrialIdentity {
   return {
@@ -59,6 +62,37 @@ function ledgerClient(used: Record<string, number> = {}) {
 }
 
 describe("free authoring-run accounting", () => {
+  it("preserves used prompts and admits exactly ten per visitor and network", async () => {
+    vi.stubEnv("BETTER_AUTH_SECRET", "synthetic");
+    vi.stubEnv("VERCEL", "0");
+    vi.stubEnv("FREE_PROMPTS_DAILY_LIMIT", "100");
+    const request = new Request("https://orbsie.test/api/trial");
+    const subject = trialIdentity(request);
+    const [visitor, network] = subject.buckets;
+    const { client, counts } = ledgerClient({
+      [visitor.key]: 3,
+      [network.key]: 3,
+    });
+    expect(
+      trialRemainingFromCounts(subject, counts, FREE_AUTHORING_GLOBAL_UNITS),
+    ).toBe(7);
+    for (let remaining = 6; remaining >= 0; remaining--)
+      expect(
+        await claimTrialInTransaction(
+          client,
+          subject,
+          FREE_AUTHORING_GLOBAL_UNITS,
+        ),
+      ).toBe(remaining);
+    await expect(
+      claimTrialInTransaction(client, subject),
+    ).rejects.toBeInstanceOf(TrialExhausted);
+    const otherVisitor = trialIdentity(request);
+    expect(otherVisitor.identityHash).not.toBe(subject.identityHash);
+    await expect(
+      claimTrialInTransaction(client, otherVisitor),
+    ).rejects.toBeInstanceOf(TrialExhausted);
+  });
   it("reserves one unit per possible inference call", () => {
     // initial generation + every admitted review slot
     expect(AUTHORING_RUN_REVIEW_SLOTS).toBe(3);
@@ -67,7 +101,11 @@ describe("free authoring-run accounting", () => {
 
   it("charges the full reservation to the shared daily ceiling", async () => {
     const { client, counts } = ledgerClient();
-    await claimTrialInTransaction(client, identity(), FREE_AUTHORING_GLOBAL_UNITS);
+    await claimTrialInTransaction(
+      client,
+      identity(),
+      FREE_AUTHORING_GLOBAL_UNITS,
+    );
 
     expect(counts.get("global:day")).toBe(FREE_AUTHORING_GLOBAL_UNITS);
     expect(counts.get("visitor:a")).toBe(1);
@@ -78,11 +116,7 @@ describe("free authoring-run accounting", () => {
     const start = 100 - (FREE_AUTHORING_GLOBAL_UNITS - 1);
     const { client } = ledgerClient({ "global:day": start });
     await expect(
-      claimTrialInTransaction(
-        client,
-        identity(),
-        FREE_AUTHORING_GLOBAL_UNITS,
-      ),
+      claimTrialInTransaction(client, identity(), FREE_AUTHORING_GLOBAL_UNITS),
     ).rejects.toBeInstanceOf(TrialExhausted);
   });
 
@@ -116,8 +150,8 @@ describe("free authoring-run accounting", () => {
         FREE_AUTHORING_GLOBAL_UNITS + 1,
       ),
     ).toThrow(RangeError);
-    expect(() =>
-      trialRemainingFromCounts(identity(), counts, 0),
-    ).toThrow(RangeError);
+    expect(() => trialRemainingFromCounts(identity(), counts, 0)).toThrow(
+      RangeError,
+    );
   });
 });

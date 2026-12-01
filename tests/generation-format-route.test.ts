@@ -3,7 +3,6 @@ const deps = vi.hoisted(() => ({
   generate: vi.fn(),
   claim: vi.fn(async () => 2),
   identity: vi.fn(() => ({ cookie: "synthetic-cookie", buckets: [] })),
-  trialEnabled: vi.fn(() => true),
 }));
 
 vi.mock("../src/lib/server/model-preflight", () => ({
@@ -17,13 +16,15 @@ vi.mock("@/lib/server/trial", async () => ({
   ...(await vi.importActual("@/lib/server/trial")),
   claimTrial: deps.claim,
   trialIdentity: deps.identity,
-  trialEnabled: deps.trialEnabled,
-  trialProviderAvailable: vi.fn(async () => deps.trialEnabled()),
+  trialProviderAvailable: vi.fn(async () => true),
 }));
 
 import { afterEach, expect, it, vi } from "vitest";
 import { blankProject } from "../src/lib/protocol";
-import { FREE_MODEL } from "../src/lib/server/trial";
+import {
+  GATEWAY_FREE_MODEL,
+  OPENROUTER_FREE_MODEL,
+} from "../src/lib/server/free-provider-config";
 import { HttpError } from "../src/lib/server/auth";
 import { GenerationProviderError } from "../src/lib/server/generation";
 import { POST } from "../src/app/api/generate/route";
@@ -33,7 +34,6 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.clearAllMocks();
   deps.claim.mockResolvedValue(2);
-  deps.trialEnabled.mockReturnValue(true);
 });
 
 function request(
@@ -204,27 +204,35 @@ it("keeps unsupported and unknown models on NDJSON", async () => {
   );
 });
 
-it("uses the same preflight selector for free generation before claiming a trial", async () => {
-  setup(modelWith(true, true));
-  const response = await POST(request("free"));
-  expect(response.status).toBe(200);
-  expect(deps.preflight).toHaveBeenCalledWith(
-    "gateway",
-    FREE_MODEL,
-    expect.any(AbortSignal),
-  );
-  expect(deps.claim).toHaveBeenCalledOnce();
-  expect(deps.generate).toHaveBeenCalledWith(
-    expect.objectContaining({
-      provider: "gateway",
-      model: FREE_MODEL,
-      outputFormat: "ndjson",
-    }),
-  );
-  expect(deps.preflight.mock.invocationCallOrder[0]).toBeLessThan(
-    deps.claim.mock.invocationCallOrder[0],
-  );
-});
+it.each([
+  ["gateway", GATEWAY_FREE_MODEL, "ndjson"],
+  ["openrouter", OPENROUTER_FREE_MODEL, "json-object"],
+])(
+  "uses %s preflight and format selection before claiming a trial",
+  async (provider, model, outputFormat) => {
+    setup(modelWith(true, true));
+    vi.stubEnv("FREE_GENERATION_PROVIDER", provider);
+    vi.stubEnv("OPENROUTER_API_KEY_FREE", "synthetic-openrouter-key");
+    const response = await POST(request("free"));
+    expect(response.status).toBe(200);
+    expect(deps.preflight).toHaveBeenCalledWith(
+      provider,
+      model,
+      expect.any(AbortSignal),
+    );
+    expect(deps.claim).toHaveBeenCalledOnce();
+    expect(deps.generate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        provider,
+        model,
+        outputFormat,
+      }),
+    );
+    expect(deps.preflight.mock.invocationCallOrder[0]).toBeLessThan(
+      deps.claim.mock.invocationCallOrder[0],
+    );
+  },
+);
 
 it("applies only an exact operator override", async () => {
   vi.stubEnv(
