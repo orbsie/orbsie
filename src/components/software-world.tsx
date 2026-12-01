@@ -29,9 +29,14 @@ import {
 } from "@/lib/world-lighting";
 import { useAssetGeometry } from "@/lib/use-asset-geometry";
 import { useGeneratedGeometry } from "@/lib/use-generated-geometry";
-import { useSurfaceMaterial } from "@/lib/use-surface-material";
-import { prepareSurfaceMaterialGeometry } from "@/lib/surface-material-uv";
+import { useEntitySurfaceMaterials } from "@/lib/use-surface-material";
+import {
+  prepareSurfaceMaterialGeometry,
+  prepareSurfaceMaterialSpanGeometry,
+  type SurfaceMaterialSpan,
+} from "@/lib/surface-material-uv";
 import { findSurfaceMaterial } from "@/lib/surface-materials";
+import type { LoadedSurfaceMaps } from "@/lib/surface-material-loader";
 import {
   landingOrbVisualBase,
   ORB_PORTRAIT_HALF_EXTENT,
@@ -88,6 +93,7 @@ import {
   softwareGeometryMatchesEntity,
   type SoftwareFormationCompletionRecord,
   type SoftwareProxyDrawRecord,
+  type SoftwareDisplayedGeometry,
 } from "@/lib/software-formation-residency";
 import { selectVisibleWorldEntityIds } from "@/lib/world-visibility";
 import {
@@ -120,15 +126,9 @@ import {
   type SceneReviewSourceState,
 } from "@/lib/scene-review-capture";
 
-export type SoftwareGeometryEntry = {
+export type SoftwareGeometryEntry = SoftwareDisplayedGeometry & {
   geometry: THREE.BufferGeometry;
   tint?: string;
-  ready: boolean;
-  /** The recipe/stage that produced this geometry. Keep these paired while a
-   * replacement asset is still loading so collision uses the displayed mesh. */
-  sourceRecipe: Entity["geometry"];
-  sourceStage: Entity["stage"];
-  sourceColor?: string;
 };
 
 type SoftwareWorldFixtureDiagnostics = typeof globalThis & {
@@ -288,6 +288,51 @@ export function bakeSoftwareTextureColors(
   return geometry;
 }
 
+/** Canvas2D assigns one base-map color to each projected triangle. */
+export function bakeSoftwareSurfaceSpanColors(
+  geometry: THREE.BufferGeometry,
+  spans: readonly SurfaceMaterialSpan[],
+  maps: ReadonlyMap<string, LoadedSurfaceMaps>,
+  tint?: string,
+): void {
+  prepareSurfaceMaterialSpanGeometry(
+    geometry,
+    spans.flatMap(({ start, count, surface }) =>
+      surface
+        ? [
+            {
+              start,
+              count,
+              repeatMeters:
+                surface.repeatMeters ??
+                findSurfaceMaterial(surface.id)!.repeatMeters,
+            },
+          ]
+        : [],
+    ),
+  );
+  const uv = geometry.getAttribute("uv");
+  const colors = geometry.getAttribute("color");
+  const authoredTint = tint ? new THREE.Color(tint) : undefined;
+  for (const { start, count, surface } of spans) {
+    const sample = surface && maps.get(surface.id)?.base;
+    if (!sample) {
+      if (authoredTint)
+        for (let i = start; i < start + count; i++)
+          colors.setXYZ(i, authoredTint.r, authoredTint.g, authoredTint.b);
+      continue;
+    }
+    for (let i = start; i < start + count; i += 3) {
+      const [r, g, b] = sampleTexture(sample, [
+        (uv.getX(i) + uv.getX(i + 1) + uv.getX(i + 2)) / 3,
+        (uv.getY(i) + uv.getY(i + 1) + uv.getY(i + 2)) / 3,
+      ]);
+      for (let vertex = i; vertex < i + 3; vertex++)
+        colors.setXYZ(vertex, r, g, b);
+    }
+  }
+}
+
 function makeEntityGeometry(entity: Entity): SoftwareGeometryEntry {
   const geometry = entityGeometry(
     entity.geometry?.kind === "asset" || entity.geometry?.kind === "generated"
@@ -302,6 +347,10 @@ function makeEntityGeometry(entity: Entity): SoftwareGeometryEntry {
     sourceRecipe: entity.geometry,
     sourceStage: entity.stage,
     sourceColor: entity.color,
+    sourceAppearance: {
+      surface: entity.surface,
+      surfaceSlots: entity.surfaceSlots,
+    },
   };
 }
 
@@ -333,12 +382,24 @@ function SoftwareEntity({
   );
   const loaded = recipe?.kind === "generated" ? generated : catalog;
   const loadedTexture = recipe?.kind === "asset" ? catalog?.texture : undefined;
-  const surfaceId = recipe?.kind === "asset" ? undefined : entity.surface?.id;
-  const surface = useSurfaceMaterial(surfaceId);
+  const {
+    wholeSurface,
+    spans: slotSpans,
+    maps: loadedSurfaceMaps,
+    pending: pendingSurface,
+    error: surfaceError,
+  } = useEntitySurfaceMaterials(
+    generated?.geometry,
+    recipe?.kind === "asset" ? undefined : entity.surface,
+    recipe?.kind === "generated" ? entity.surfaceSlots : undefined,
+  );
+  const wholeMaps = wholeSurface && loadedSurfaceMaps?.get(wholeSurface.id);
   const repeatMeters =
-    entity.surface?.repeatMeters ??
-    (surfaceId ? findSurfaceMaterial(surfaceId)?.repeatMeters : undefined);
-  const error = loaded?.error ?? surface?.error;
+    wholeSurface?.repeatMeters ??
+    (wholeSurface
+      ? findSurfaceMaterial(wholeSurface.id)?.repeatMeters
+      : undefined);
+  const error = loaded?.error ?? surfaceError;
   useEffect(() => {
     onAssetError(entity.id, error);
     if (error) useOrb.getState().set({ error: `${entity.label}: ${error}` });
@@ -348,7 +409,7 @@ function SoftwareEntity({
     // Clone/build only after React commits this entity. That keeps discarded
     // concurrent renders from allocating geometries that have no owner.
     const geometry = loaded?.geometry?.clone();
-    let entry = geometry
+    let entry: SoftwareGeometryEntry = geometry
       ? {
           geometry: bakeSoftwareTextureColors(geometry, loadedTexture),
           tint: recipe?.tint,
@@ -356,14 +417,20 @@ function SoftwareEntity({
           sourceRecipe: entity.geometry,
           sourceStage: entity.stage,
           sourceColor: entity.color,
+          sourceAppearance: {
+            surface: entity.surface,
+            surfaceSlots: entity.surfaceSlots,
+          },
         }
       : makeEntityGeometry(entity);
-    if (entry.ready && surface?.maps && repeatMeters) {
+    if (pendingSurface) {
+      entry = { ...entry, ready: false };
+    } else if (entry.ready && wholeMaps && repeatMeters) {
       const textured = prepareSurfaceMaterialGeometry(
         entry.geometry,
         repeatMeters,
       );
-      const sample = createAssetDataTexture(surface.maps.base);
+      const sample = createAssetDataTexture(wholeMaps.base);
       try {
         entry = {
           ...entry,
@@ -373,6 +440,14 @@ function SoftwareEntity({
       } finally {
         sample.dispose();
       }
+    } else if (entry.ready && slotSpans && loadedSurfaceMaps) {
+      bakeSoftwareSurfaceSpanColors(
+        entry.geometry,
+        slotSpans,
+        loadedSurfaceMaps,
+        entry.tint,
+      );
+      entry = { ...entry, tint: undefined };
     }
     const accepted = onChange(entity.id, entry);
     if (accepted) ownedGeometry.current = entry.geometry;
@@ -392,11 +467,16 @@ function SoftwareEntity({
     entity.geometry,
     entity.color,
     entity.stage,
+    entity.surface,
+    entity.surfaceSlots,
     loaded?.geometry,
     loadedTexture,
     onChange,
     recipe?.tint,
-    surface?.maps,
+    pendingSurface,
+    slotSpans,
+    loadedSurfaceMaps,
+    wholeMaps,
     repeatMeters,
   ]);
   useEffect(() => {

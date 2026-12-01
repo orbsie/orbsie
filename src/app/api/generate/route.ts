@@ -235,6 +235,9 @@ export async function POST(request: Request) {
       ...parsed.data,
       ...connection,
       maxTokens,
+      surfaceSlotEditing:
+        parsed.data.browserModeling &&
+        request.headers.get("X-Orbsie-Surface-Slots") === "1",
       signal: generationSignal,
       outputFormat,
       catalogTools:

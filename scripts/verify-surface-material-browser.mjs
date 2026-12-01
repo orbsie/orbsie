@@ -29,6 +29,11 @@ const initial =
   live?.find((record) => record.type === "set_surface")?.surface.id ??
   "white-oak-grain";
 const legacy = process.env.ORBSIE_SURFACE_LEGACY_PLAYBACK === "1";
+const slotted = process.env.ORBSIE_SURFACE_SLOTS === "1";
+const editSlot =
+  live?.find((record) => record.type === "set_surface")?.slot ??
+  (slotted ? "tabletop" : undefined);
+const baseFinish = "green-veined-marble";
 const edited =
   liveEdit?.find((record) => record.type === "set_surface")?.surface.id ??
   process.env.ORBSIE_TEST_SURFACE_EDIT_ID ??
@@ -38,6 +43,15 @@ const label =
   live?.find((record) => record.entity?.id === id)?.entity.label ??
   "Gallery Plinth";
 const materialPath = (id) => `materials/${byId(id).sha256}.pbr`;
+const assignment = (id) => ({
+  type: "set_surface",
+  ...(editSlot ? { slot: editSlot } : {}),
+  surface: { id, repeatMeters: 1.2 },
+});
+const selectedSurface = (entity) =>
+  editSlot
+    ? entity?.surfaceSlots?.find(({ slot }) => slot === editSlot)?.surface
+    : entity?.surface;
 const fixture = [
   {
     type: "reserve_entity",
@@ -61,13 +75,54 @@ const fixture = [
         recipe: {
           version: 1,
           revision: 0,
-          output: "plinth",
-          nodes: [{ kind: "box", id: "plinth", size: [3.1, 2, 2.3] }],
+          output: slotted ? "assembly" : "plinth",
+          nodes: slotted
+            ? [
+                { kind: "box", id: "body", size: [2.6, 1.8, 1.8] },
+                {
+                  kind: "material",
+                  id: "base",
+                  input: "body",
+                  color: "#315849",
+                },
+                { kind: "box", id: "board", size: [3.1, 0.23, 2.3] },
+                {
+                  kind: "transform",
+                  id: "raised",
+                  input: "board",
+                  position: [0, 0.99, 0],
+                  rotation: [0, 0, 0],
+                  scale: [1, 1, 1],
+                },
+                {
+                  kind: "material",
+                  id: "tabletop",
+                  input: "raised",
+                  color: "#d5ad77",
+                },
+                {
+                  kind: "boolean",
+                  id: "assembly",
+                  operation: "union",
+                  operands: ["base", "tabletop"],
+                },
+              ]
+            : [{ kind: "box", id: "plinth", size: [3.1, 2, 2.3] }],
         },
       },
     },
   },
-  { type: "set_surface", id, surface: { id: initial, repeatMeters: 1.2 } },
+  { ...assignment(initial), id },
+  ...(slotted
+    ? [
+        {
+          type: "set_surface",
+          id,
+          slot: "base",
+          surface: { id: baseFinish, repeatMeters: 0.9 },
+        },
+      ]
+    : []),
   { type: "commit_revision", message: "White oak plinth ready." },
 ];
 const browser = await chromium.launch({
@@ -87,6 +142,7 @@ const report = {
   checks: {},
 };
 let server;
+let page;
 function notePageError(error) {
   if (
     report.software &&
@@ -128,9 +184,8 @@ try {
         ? (live ?? fixture)
         : (liveEdit ?? [
             {
-              type: "set_surface",
+              ...assignment(edited),
               id,
-              surface: { id: edited, repeatMeters: 1.1 },
             },
             {
               type: "commit_revision",
@@ -142,19 +197,27 @@ try {
       body: commands.map(JSON.stringify).join("\n") + "\n",
     });
   });
-  const page = await context.newPage();
+  page = await context.newPage();
   page.setDefaultTimeout(32_000);
   page.on("pageerror", notePageError);
+  const responseForMaterial = (id) =>
+    page
+      .waitForResponse(
+        (response) =>
+          response.url().endsWith(materialPath(id)) && response.ok(),
+      )
+      .catch((error) => error);
+  async function verifyMaterialResponse(response) {
+    const result = await response;
+    if (result instanceof Error) throw result;
+  }
   const entry = new URL(origin);
   entry.hash = `builder=${encodeURIComponent(JSON.stringify({ url: "http://127.0.0.1:9999", token: "a".repeat(43) }))}`;
   await page.goto(entry.href);
   await expect(
     page.locator(report.software ? ".software-world canvas" : "canvas"),
   ).toBeVisible();
-  const initialResponse = page.waitForResponse(
-    (response) =>
-      response.url().endsWith(materialPath(initial)) && response.ok(),
-  );
+  const initialResponse = responseForMaterial(initial);
   await page
     .getByPlaceholder("What experience to build?")
     .fill("Create this plinth in white oak.");
@@ -165,8 +228,14 @@ try {
       .poll(
         async () => {
           project = (await storageSnapshot(page)).project;
+          if (
+            await page
+              .getByRole("button", { name: "Download diagnostics" })
+              .isVisible()
+          )
+            throw Error("The editor rejected a fixture command.");
           const e = project?.entities.find((entity) => entity.id === id);
-          return e?.geometry?.model?.sha256 && e.surface?.id;
+          return e?.geometry?.model?.sha256 && selectedSurface(e)?.id;
         },
         { timeout: 40_000 },
       )
@@ -174,7 +243,7 @@ try {
     return project;
   }
   const first = await savedSurface(initial);
-  await initialResponse;
+  await verifyMaterialResponse(initialResponse);
   const before = first.entities.find((e) => e.id === id);
   await expect(
     page.getByRole("button", { name: "Show objects", exact: true }),
@@ -183,27 +252,30 @@ try {
   await page.screenshot({ path: `${output}/oak.png` });
   await page.getByRole("button", { name: "Show objects", exact: true }).click();
   await page.getByRole("button", { name: label }).click();
-  const editResponse = page.waitForResponse(
-    (response) =>
-      response.url().endsWith(materialPath(edited)) && response.ok(),
-  );
+  const editResponse = responseForMaterial(edited);
   await page.locator("#prompt").fill(`Apply ${finishLabel} to this plinth.`);
   await page.getByRole("button", { name: "Change this", exact: true }).click();
   const after = await savedSurface(edited);
-  await editResponse;
+  await verifyMaterialResponse(editResponse);
   assert.deepEqual(
     after.entities.find((e) => e.id === id).geometry,
     before.geometry,
   );
   report.checks.unchangedMesh = before.geometry.model.sha256;
+  if (slotted) {
+    const otherSurfaces = (world) =>
+      world.entities
+        .find((e) => e.id === id)
+        .surfaceSlots.filter(({ slot }) => slot !== editSlot);
+    assert.deepEqual(otherSurfaces(after), otherSurfaces(first));
+    assert.equal(otherSurfaces(after)[0].surface.id, baseFinish);
+    report.checks.unchangedSlot = baseFinish;
+  }
 
-  const reloadResponse = page.waitForResponse(
-    (response) =>
-      response.url().endsWith(materialPath(edited)) && response.ok(),
-  );
+  const reloadResponse = responseForMaterial(edited);
   await page.reload();
   await savedSurface(edited);
-  await reloadResponse;
+  await verifyMaterialResponse(reloadResponse);
   await expect(
     page.getByRole("button", { name: "Share Orb", exact: true }),
   ).toBeEnabled();
@@ -234,6 +306,13 @@ try {
         m.occlusionTexture,
     );
   assert(maps.length > 0);
+  if (slotted) {
+    assert.deepEqual(maps.map(({ name }) => name).sort(), [
+      "orbsie:material:base",
+      "orbsie:material:tabletop",
+    ]);
+    assert.equal(gltf.images.length, 6);
+  }
   assert((gltf.images ?? []).length >= 3);
   assert(
     gltf.images.every(
@@ -246,14 +325,19 @@ try {
   };
   const zip = unzipSync(await download(/^Download your world/, "world.zip"));
   const saved = JSON.parse(strFromU8(zip["project.json"]));
-  assert.equal(saved.entities.find((e) => e.id === id).surface.id, edited);
-  const expectedMaterials = [
+  assert.equal(
+    selectedSurface(saved.entities.find((e) => e.id === id)).id,
+    edited,
+  );
+  const materialIds = [
     ...new Set(
-      saved.entities.flatMap(({ surface }) =>
-        surface ? [materialPath(surface.id)] : [],
-      ),
+      saved.entities.flatMap(({ surface, surfaceSlots }) => [
+        ...(surface ? [surface.id] : []),
+        ...(surfaceSlots?.map(({ surface }) => surface.id) ?? []),
+      ]),
     ),
   ].sort();
+  const expectedMaterials = materialIds.map(materialPath).sort();
   assert.deepEqual(
     Object.keys(zip)
       .filter((file) => file.startsWith("materials/"))
@@ -265,16 +349,10 @@ try {
       createHash("sha256").update(zip[path]).digest("hex"),
       path.slice(10, -4),
     );
-  const expectedIndex = [
-    ...new Set(
-      saved.entities.flatMap(({ surface }) => (surface ? [surface.id] : [])),
-    ),
-  ]
-    .sort()
-    .map((id) => {
-      const { sha256, bytes, size, repeatMeters } = byId(id);
-      return { id, sha256, bytes, size, repeatMeters };
-    });
+  const expectedIndex = materialIds.map((id) => {
+    const { sha256, bytes, size, repeatMeters } = byId(id);
+    return { id, sha256, bytes, size, repeatMeters };
+  });
   assert.deepEqual(saved.surfaceMaterialIndex, {
     version: 1,
     materials: expectedIndex,
@@ -337,7 +415,11 @@ try {
       timeout: 10_000,
     });
   await expect
-    .poll(() => served.has(materialPath(edited)) && served.has(generatedPath))
+    .poll(
+      () =>
+        expectedMaterials.every((path) => served.has(path)) &&
+        served.has(generatedPath),
+    )
     .toBe(true);
   await expect(
     player.getByText(/could not be loaded|could not open/i),
@@ -353,6 +435,37 @@ try {
 } catch (error) {
   report.passed = false;
   report.error = String(error);
+  if (page && !page.isClosed()) {
+    report.editor = await page
+      .locator("main")
+      .innerText()
+      .then((text) => text.slice(-1600))
+      .catch(() => undefined);
+    await page
+      .screenshot({ path: `${output}/failure.png` })
+      .catch(() => undefined);
+    const diagnostics = page.getByRole("button", {
+      name: "Download diagnostics",
+    });
+    if (await diagnostics.isVisible()) {
+      const download = page
+        .waitForEvent("download", { timeout: 3000 })
+        .catch(() => undefined);
+      await diagnostics.click().catch(() => undefined);
+      await (await download)?.saveAs(`${output}/failure-diagnostics.json`);
+      const retry = page
+        .waitForRequest(
+          (request) => new URL(request.url()).pathname === "/api/generate",
+          { timeout: 3000 },
+        )
+        .catch(() => undefined);
+      await page
+        .getByRole("button", { name: "Try again" })
+        .click()
+        .catch(() => undefined);
+      report.modelingFeedback = (await retry)?.postDataJSON()?.modelingFeedback;
+    }
+  }
   process.exitCode = 1;
 } finally {
   await browser.close();

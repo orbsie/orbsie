@@ -10,9 +10,16 @@ import {
   createCatalogSurface,
   type CatalogSurfaceTextures,
 } from "./asset-texture";
-import { findSurfaceMaterial } from "./surface-materials";
+import {
+  findSurfaceMaterial,
+  type SurfaceAssignment,
+} from "./surface-materials";
 import { loadSurfaceMaterial } from "./surface-material-loader";
-import { prepareSurfaceMaterialGeometry } from "./surface-material-uv";
+import {
+  prepareSurfaceMaterialGeometry,
+  prepareSurfaceMaterialSpanGeometry,
+  resolveSurfaceMaterialSpans,
+} from "./surface-material-uv";
 import { entityGeometry } from "./geometry";
 import { GeneratedGeometryLoader } from "./generated-geometry";
 import {
@@ -41,14 +48,37 @@ type OwnedAppearance = {
   readonly leasedBytes?: number;
 };
 
+type ExportSurface = { base: THREE.DataTexture; pbr: CatalogSurfaceTextures };
 type ExportLoaders = {
   readonly assets: AssetGeometryLoader;
   readonly generated: GeneratedGeometryLoader;
-  readonly surfaces: Map<
-    string,
-    { base: THREE.DataTexture; pbr: CatalogSurfaceTextures }
-  >;
+  readonly surfaces: Map<string, ExportSurface>;
 };
+
+async function loadExportSurface(
+  assignment: SurfaceAssignment,
+  loaders: ExportLoaders,
+  signal?: AbortSignal,
+) {
+  const surface = findSurfaceMaterial(assignment.id);
+  if (!surface) throw Error("A surface material is unavailable.");
+  let appearance = loaders.surfaces.get(surface.sha256);
+  let mapsBytes = 0;
+  if (!appearance) {
+    const maps = await loadSurfaceMaterial(surface.id, signal);
+    appearance = {
+      base: createAssetDataTexture(maps.base),
+      pbr: createCatalogSurface(maps.surface),
+    };
+    loaders.surfaces.set(surface.sha256, appearance);
+    mapsBytes = maps.byteLength;
+  }
+  return {
+    appearance,
+    mapsBytes,
+    repeatMeters: assignment.repeatMeters ?? surface.repeatMeters,
+  };
+}
 
 function geometryBytes(geometry: THREE.BufferGeometry): number {
   let bytes = 0;
@@ -81,6 +111,7 @@ function disposeExportMaterials(material: ExportMaterials | undefined) {
 
 function generatedExportMaterials(
   geometry: THREE.BufferGeometry,
+  textures?: ReadonlyMap<string | undefined, ExportSurface>,
 ): ExportMaterials {
   const spans = generatedMaterialSpans(geometry);
   if (!spans?.length)
@@ -93,6 +124,7 @@ function generatedExportMaterials(
   const materials: THREE.MeshStandardMaterial[] = [];
   const materialIndices = new Map<string, number>();
   for (const { start, count, name, roughness, metalness } of spans) {
+    const texture = textures?.get(name);
     const key = JSON.stringify([name, roughness, metalness]);
     let index = materialIndices.get(key);
     if (index === undefined) {
@@ -102,7 +134,9 @@ function generatedExportMaterials(
         vertexColors: true,
         roughness,
         metalness,
+        map: texture?.base ?? null,
       });
+      if (texture) applyCatalogSurface(material, texture.pbr);
       if (name) material.name = name;
       materials.push(material);
     }
@@ -187,9 +221,7 @@ async function loadAppearance(
   signal?: AbortSignal,
 ): Promise<OwnedAppearance> {
   const recipe = entity.geometry;
-  if (entity.surface && recipe?.kind !== "asset") {
-    const surface = findSurfaceMaterial(entity.surface.id);
-    if (!surface) throw Error("A surface material is unavailable.");
+  if (entity.surface && !entity.surfaceSlots && recipe?.kind !== "asset") {
     const hash =
       recipe?.kind === "generated" ? recipe.model?.sha256 : undefined;
     if (recipe?.kind === "generated" && !hash)
@@ -201,22 +233,13 @@ async function loadAppearance(
     let material: THREE.MeshStandardMaterial | undefined;
     try {
       geometry = loaded?.geometry.clone() ?? entityGeometry(entity);
-      geometry = prepareSurfaceMaterialGeometry(
-        geometry,
-        entity.surface.repeatMeters ?? surface.repeatMeters,
+      const { appearance, mapsBytes, repeatMeters } = await loadExportSurface(
+        entity.surface,
+        loaders,
+        signal,
       );
+      geometry = prepareSurfaceMaterialGeometry(geometry, repeatMeters);
       geometry.clearGroups();
-      let appearance = loaders.surfaces.get(surface.sha256);
-      let mapsBytes = 0;
-      if (!appearance) {
-        const maps = await loadSurfaceMaterial(surface.id, signal);
-        appearance = {
-          base: createAssetDataTexture(maps.base),
-          pbr: createCatalogSurface(maps.surface),
-        };
-        loaders.surfaces.set(surface.sha256, appearance);
-        mapsBytes = maps.byteLength;
-      }
       material = new THREE.MeshStandardMaterial({ map: appearance.base });
       applyCatalogSurface(material, appearance.pbr);
       return {
@@ -277,12 +300,57 @@ async function loadAppearance(
     try {
       geometry = loaded.geometry.clone();
       if (recipe.tint) overwriteVertexColor(geometry, recipe.tint);
-      material = generatedExportMaterials(geometry);
+      let mapsBytes = 0;
+      const textures = new Map<string | undefined, ExportSurface>();
+      const spans = resolveSurfaceMaterialSpans(
+        geometry,
+        entity.surfaceSlots,
+        entity.surface,
+      );
+      if (spans) {
+        const repeatByMaterial = new Map<string | undefined, number>();
+        const projections = [];
+        for (const span of spans) {
+          if (!span.surface) continue;
+          let repeatMeters = repeatByMaterial.get(span.name);
+          if (repeatMeters === undefined) {
+            const loadedSurface = await loadExportSurface(
+              span.surface,
+              loaders,
+              signal,
+            );
+            textures.set(span.name, loadedSurface.appearance);
+            repeatMeters = loadedSurface.repeatMeters;
+            repeatByMaterial.set(span.name, repeatMeters);
+            mapsBytes += loadedSurface.mapsBytes;
+          }
+          projections.push({
+            start: span.start,
+            count: span.count,
+            repeatMeters,
+          });
+        }
+        geometry = prepareSurfaceMaterialSpanGeometry(geometry, projections);
+      }
+      if (!spans && entity.surface) {
+        const {
+          appearance,
+          repeatMeters,
+          mapsBytes: loadedBytes,
+        } = await loadExportSurface(entity.surface, loaders, signal);
+        geometry = prepareSurfaceMaterialGeometry(geometry, repeatMeters);
+        geometry.clearGroups();
+        material = new THREE.MeshStandardMaterial({ map: appearance.base });
+        applyCatalogSurface(material, appearance.pbr);
+        mapsBytes += loadedBytes;
+      } else {
+        material = generatedExportMaterials(geometry, textures);
+      }
       return {
         geometry,
         material,
         release: loaded.release,
-        leasedBytes: loaded.byteLength,
+        leasedBytes: loaded.byteLength + mapsBytes,
       };
     } catch (error) {
       disposeExportMaterials(material);

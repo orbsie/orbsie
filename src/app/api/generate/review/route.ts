@@ -245,6 +245,9 @@ export async function POST(request: Request) {
       selected: input.selected,
       browserModeling: input.browserModeling,
       phase: input.phase,
+      surfaceSlotEditing:
+        input.browserModeling &&
+        request.headers.get("X-Orbsie-Surface-Slots") === "1",
       reviewImage: validatedImage,
       feedback,
       capabilities: catalogModel.capabilities,

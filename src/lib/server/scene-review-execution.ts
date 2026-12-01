@@ -38,6 +38,7 @@ import { inspectSceneAssemblies } from "../assembly-inspection";
 import { assemblyFitInstructions } from "../assembly-fit";
 import { objectReviewEvidenceInstructions } from "../object-review-evidence";
 import { modelingBuildingBlocks } from "../modeling-building-blocks";
+import { shortlistSurfaceMaterials } from "../surface-materials";
 import { openrouterProviderRouting } from "../model-modes";
 import type { ModelCapabilities } from "../model-capabilities";
 import type { createChatGPTGeneration } from "./chatgpt-generation";
@@ -89,6 +90,7 @@ export type SceneReviewExecutionInput = {
   prompt: string;
   selected?: string;
   browserModeling: boolean;
+  surfaceSlotEditing?: boolean;
   phase: SceneReviewPhase;
   reviewImage?: unknown;
   feedback?: string;
@@ -207,6 +209,9 @@ function reviewContent(
     project: { ...input.project, messages: [] },
     directGroundJumpObservation: observeDirectGroundJump(input.project),
     assemblyInspection: inspectSceneAssemblies(input.project),
+    ...(input.phase === "review"
+      ? { surfaceMaterials: shortlistSurfaceMaterials(input.prompt) }
+      : {}),
     ...(input.phase === "review" && input.browserModeling
       ? { editableModelingBlocks: modelingBuildingBlocks }
       : {}),
@@ -229,13 +234,20 @@ function reviewOutputJSONSchema(
 ) {
   if (input.phase === "final-review")
     return z.toJSONSchema(finalSceneReviewOutputSchema);
-  const schema = z.toJSONSchema(sceneReviewResultSchema(input.browserModeling));
+  const schema = z.toJSONSchema(
+    sceneReviewResultSchema(
+      input.browserModeling,
+      input.surfaceSlotEditing === true,
+    ),
+  );
   if (outputFormat === "json-schema-strict") {
     const properties = schema.properties as Record<string, unknown>;
     const corrections = properties.corrections as Record<string, unknown>;
     corrections.items = strictSceneCommandJSONSchemaForCapabilities(
       false,
       input.browserModeling,
+      false,
+      input.surfaceSlotEditing === true,
     );
   }
   return schema;
@@ -272,6 +284,7 @@ function reviewPrompt(
     "GAMEPLAY SIMULATION feedback describes fixed-time tests for this revision. If a failed check exposes a defect against the user's request, fix the responsible rule, interaction, or route while preserving verified behavior. A trace can be too short or take a wrong route, so a failure alone does not prove the objective is impossible. Do not lower the requested goal or add an automatic win to satisfy a trace.",
     "Preserve the user's intent, stable IDs, and unaffected objects.",
     "Keep the summary to one short sentence.",
+    "Check meaningful finishes against the requested materials. Use the rendered appearance when available to judge obvious stretching, excessive repetition, and loss of contrast. A missing asset or material load is an unresolved rendering issue; never report its appearance verified. The material regions give approximate local dimensions and repeat size and cannot establish how the result looks. Preserve intentional plain areas.",
     "Judge concrete shape, readability, style, support/contact, and playability defects against the request and supplied evidence.",
     "The directGroundJumpObservation in the review content is a bounded server-derived advisory for vertical clearance to the nearest supported built-in traversal platform (bounce or moving platform), using its authored base position; static ground/island platforms are excluded. It does not model horizontal motion, steering, or contact. Its signedClearance is idealApexY minus landingCenter.y: a negative value is a direct vertical shortfall, while a non-negative value only falls within the ideal vertical bound. A skipped observation is inconclusive. For a reported vertical shortfall, inspect the full scene and game program for alternate supports, intermediate platforms, bounce launches, or other reachable routes before judging whole-scene playability; do not reject a scene solely from this observation or describe it as proof that every route is impossible.",
     "The customPartContactObservation in the review content is a bounded server-derived advisory comparing the vertical bounds of the two largest supported primitive parts by scaled volume on ready root custom geometry with zero entity and part rotation. A positive gap indicates separated Y intervals; zero means only that their bounds touch or overlap and does not prove surface contact. Verify the user's intent and supplied image. If defining parts should attach, repair the measured gap before accepting; intentionally floating forms remain valid. Treat inconclusive observations as unknown and do not reject a scene solely from this advisory.",
@@ -289,6 +302,9 @@ function reviewPrompt(
           modelingGuidance,
           "Use only correction commands matching the capability command schema; never fabricate geometry, model metadata, provenance, or gameplay evidence.",
           "On set_geometry, put any assetPolicy beside type, id, and geometry. Inside geometry use only its shape fields.",
+          input.surfaceSlotEditing
+            ? "Correct material choice or scale with set_surface and a supplied surfaceMaterials id. Use slot for an observed, existing browser-manifold material region. Preserve all other slots and geometry during a texture-only correction."
+            : "Correct an object-wide material choice or scale with set_surface and a supplied surfaceMaterials id.",
         ]
       : [
           "Set corrections to []. Use the reviewed project's exact ID, revision, and evidence scope.",
@@ -647,7 +663,13 @@ function parseReviewJSON(
       corrections: root.corrections.map((command) =>
         normalizeGeneratedGeometryAssetPolicy(
           strict
-            ? decodeStrictSceneCommand(command, false, input.browserModeling)
+            ? decodeStrictSceneCommand(
+                command,
+                false,
+                input.browserModeling,
+                false,
+                input.surfaceSlotEditing === true,
+              )
             : command,
         ),
       ),
@@ -683,6 +705,13 @@ async function applyCorrections(
   try {
     for (const candidate of review.corrections) {
       ensureActive(input.signal);
+      if (
+        candidate.type === "set_surface" &&
+        "slot" in candidate &&
+        candidate.slot !== undefined &&
+        !input.surfaceSlotEditing
+      )
+        throw Error("This editor cannot apply a named material correction.");
       // parseSceneReviewResult has already validated the candidate against the
       // capability-specific command schema. Its inferred Zod union is wider
       // than the runtime ModelCommand alias because the latter includes the

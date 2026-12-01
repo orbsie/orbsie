@@ -109,6 +109,87 @@ describe("executeSceneReview", () => {
     vi.unstubAllEnvs();
   });
 
+  it("offers a requested finish and corrects only the named surface on capable editors", async () => {
+    const geometry: Entity["geometry"] = {
+      kind: "generated",
+      collision: "none",
+      detail: "refined",
+      job: {
+        backend: "browser-manifold",
+        recipe: {
+          version: 1,
+          revision: 0,
+          output: "top",
+          nodes: [
+            { id: "body", kind: "box", size: [2, 1, 1] },
+            {
+              id: "top",
+              kind: "material",
+              input: "body",
+              color: "#a78b67",
+              roughness: 0.7,
+              metalness: 0,
+            },
+          ],
+        },
+      },
+    };
+    const project = {
+      ...blankProject(),
+      entities: [
+        {
+          id: "plinth",
+          label: "Plinth",
+          stage: "ready",
+          position: [0, 0, 0],
+          scale: [1, 1, 1],
+          color: "#ffffff",
+          geometry,
+        } satisfies Entity,
+      ],
+    };
+    const surface = { id: "white-oak-grain", repeatMeters: 0.6 };
+    const correction = {
+      type: "set_surface",
+      id: "plinth",
+      slot: "top",
+      surface,
+    };
+    const reply = reviewFor(project, {
+      verdict: "revise",
+      summary: "Apply the requested oak finish.",
+      issues: [
+        {
+          summary: "The top is missing the oak finish.",
+          entityIds: ["plinth"],
+        },
+      ],
+      corrections: [correction],
+    });
+    const provider = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async () => providerResponse(reply));
+    const input = inputFor(project, {
+      prompt: "White oak grain on the plinth",
+      browserModeling: true,
+      surfaceSlotEditing: true,
+    });
+    const result = await executeSceneReview(input);
+    expect(result.corrections[0]).toEqual(correction);
+    expect(result.project.entities[0].geometry).toEqual(geometry);
+    expect(result.project.entities[0].surfaceSlots).toEqual([
+      { slot: "top", surface },
+    ]);
+    const messages = JSON.parse(
+      String(provider.mock.calls[0][1]?.body),
+    ).messages;
+    expect(messages[1].content).toContain('"id":"white-oak-grain"');
+    await expectCode(
+      executeSceneReview({ ...input, surfaceSlotEditing: false }),
+      "semantic-validation",
+    );
+  });
+
   it.each(["openrouter", "gateway"] as const)(
     "uses the exact %s selection, one call, and a bounded JSON response",
     async (provider) => {

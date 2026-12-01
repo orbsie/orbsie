@@ -127,6 +127,7 @@ export function authoringReviewRequest(
       headers: {
         "Content-Type": "application/json",
         "X-Orbsie-Client-Run-Id": validatedClientId,
+        ...(input.browserModeling ? { "X-Orbsie-Surface-Slots": "1" } : {}),
       },
       body: JSON.stringify(body),
       credentials: "same-origin",

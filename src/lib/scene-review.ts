@@ -33,11 +33,20 @@ export const finalSceneReviewOutputSchema = reviewVerdictSchema.extend({
 });
 
 /** Model output shape. A parsed result still needs scene/asset-policy validation. */
-export function sceneReviewResultSchema(browserModeling: boolean) {
+export function sceneReviewResultSchema(
+  browserModeling: boolean,
+  surfaceSlotEditing = true,
+) {
   return reviewVerdictSchema
     .extend({
       corrections: z
-        .array(modelCommandSchemaForCapabilities(false, browserModeling))
+        .array(
+          modelCommandSchemaForCapabilities(
+            false,
+            browserModeling,
+            surfaceSlotEditing,
+          ),
+        )
         .max(16),
     })
     .superRefine((result, context) => {

@@ -22,6 +22,21 @@ export const objectReviewEvidenceSchema = z
           connectedComponents: z.number().int().min(1).max(25_000),
           silhouette: z.strictObject({ front: view, right: view, top: view }),
           materialSlotIds: z.array(entityId).max(16),
+          materialRegions: z
+            .array(
+              z.strictObject({
+                slot: entityId,
+                dimensionsMeters: z.tuple([dimension, dimension, dimension]),
+                surface: z
+                  .strictObject({
+                    id: entityId,
+                    repeatMeters: z.number().finite().min(0.05).max(100),
+                  })
+                  .optional(),
+              }),
+            )
+            .max(16)
+            .optional(),
         }),
       )
       .min(1)

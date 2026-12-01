@@ -198,4 +198,105 @@ describe("original texture materials", () => {
     projected.dispose();
     box.dispose();
   });
+
+  it("edits one named slot without remeshing or replacing another slot", () => {
+    const project = projectSchema.parse({
+      ...blankProject(),
+      entities: [
+        {
+          id: "table",
+          label: "Table",
+          position: [0, 0, 0],
+          stage: "ready",
+          geometry: {
+            kind: "generated",
+            detail: "refined",
+            job: {
+              backend: "browser-manifold",
+              recipe: {
+                version: 1,
+                revision: 0,
+                output: "assembly",
+                nodes: [
+                  { id: "top", kind: "box", size: [3, 0.2, 2] },
+                  {
+                    id: "board",
+                    kind: "material",
+                    input: "top",
+                    color: "#cb9562",
+                  },
+                  { id: "stand", kind: "box", size: [1, 1, 1] },
+                  {
+                    id: "base",
+                    kind: "material",
+                    input: "stand",
+                    color: "#315849",
+                  },
+                  {
+                    id: "assembly",
+                    kind: "compose",
+                    inputs: ["base", "board"],
+                  },
+                ],
+              },
+            },
+          },
+          surfaceSlots: [
+            { slot: "base", surface: { id: "green-veined-marble" } },
+          ],
+        },
+      ],
+    });
+    const cursor: Cursor = { runId: "slot-test", sequence: 0, seen: new Set() };
+    const command = {
+      type: "set_surface",
+      id: "table",
+      slot: "board",
+      surface: { id: "white-oak-grain", repeatMeters: 0.7 },
+    } as const;
+    const envelope = {
+      version: 1,
+      projectId: project.id,
+      runId: cursor.runId,
+      operationId: "set-slot",
+      sequence: 1,
+      baseRevision: project.revision,
+      command,
+    };
+    const applied = applyOperation(project, envelope, cursor).project;
+    expect(applied.entities[0].geometry).toBe(project.entities[0].geometry);
+    expect(
+      projectSchema.parse(JSON.parse(JSON.stringify(applied))).entities[0]
+        .surfaceSlots,
+    ).toEqual([
+      project.entities[0].surfaceSlots![0],
+      { slot: "board", surface: command.surface },
+    ]);
+    expect(
+      referencedSurfaceMaterials(applied.entities).map(({ id }) => id),
+    ).toEqual(["green-veined-marble", "white-oak-grain"]);
+    expect(() =>
+      applyOperation(
+        project,
+        { ...envelope, command: { ...command, slot: "top" } },
+        cursor,
+      ),
+    ).toThrow("existing material node");
+    const replaced = applyOperation(
+      applied,
+      {
+        ...envelope,
+        operationId: "replace-shape",
+        baseRevision: applied.revision,
+        sequence: 2,
+        command: {
+          type: "set_geometry",
+          id: "table",
+          geometry: { kind: "platform", detail: "refined" },
+        },
+      },
+      { ...cursor, sequence: 1 },
+    ).project;
+    expect(replaced.entities[0].surfaceSlots).toBeUndefined();
+  });
 });

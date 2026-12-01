@@ -7,7 +7,12 @@ import {
   normalizeGridLayoutMerges,
 } from "./grid-layout";
 import { resolveGridSpawn, setGridSpawnCommandSchema } from "./grid-spawn";
-import { surfaceAssignmentSchema } from "./surface-materials";
+import {
+  surfaceAssignmentSchema,
+  surfaceSlotAssignmentSchema,
+  surfaceSlotIdSchema,
+} from "./surface-materials";
+import { MAX_BROWSER_MODEL_MATERIAL_SLOTS } from "./browser-modeling-materials";
 import {
   gameProgramSchema,
   collectGameProgramEntityIds,
@@ -205,6 +210,15 @@ export const geometrySchema = z.union([
 export type AssetGeometryRecipe = z.infer<typeof assetGeometrySchema>;
 export type ProceduralGeometryRecipe = z.infer<typeof proceduralGeometrySchema>;
 export type GeometryRecipe = z.infer<typeof geometrySchema>;
+export function geometryMaterialSlotIds(geometry: GeometryRecipe | undefined) {
+  return new Set(
+    geometry?.kind === "generated" && "backend" in geometry.job
+      ? geometry.job.recipe.nodes.flatMap((node) =>
+          node.kind === "material" ? [node.id] : [],
+        )
+      : [],
+  );
+}
 export { assetRequestPolicySchema } from "./asset-policy";
 export const entityAssetPolicy = assetRequestPolicySchema;
 export type EntityAssetPolicy = AssetRequestPolicy;
@@ -235,6 +249,11 @@ export const entitySchema = z.object({
     .optional(),
   color: color.default("#6ead60"),
   surface: surfaceAssignmentSchema.optional(),
+  surfaceSlots: z
+    .array(surfaceSlotAssignmentSchema)
+    .min(1)
+    .max(MAX_BROWSER_MODEL_MATERIAL_SLOTS)
+    .optional(),
   geometry: geometrySchema.optional(),
   behavior: behaviorSchema.optional(),
   assetPolicy: assetRequestPolicySchema.optional(),
@@ -303,6 +322,19 @@ export const projectSchema = z
           path: ["entities", index, "surface"],
           message: "Surface materials require original geometry.",
         });
+      if (entity.surfaceSlots) {
+        const slots = geometryMaterialSlotIds(entity.geometry);
+        const assigned = new Set<string>();
+        for (const [assignment, { slot }] of entity.surfaceSlots.entries()) {
+          if (!slots.has(slot) || assigned.has(slot))
+            context.addIssue({
+              code: "custom",
+              path: ["entities", index, "surfaceSlots", assignment, "slot"],
+              message: "Assign each surface to one existing material node.",
+            });
+          assigned.add(slot);
+        }
+      }
     }
     if (!project.game) return;
     try {
@@ -335,6 +367,7 @@ const setMaterialCommandSchema = z.object({
 const setSurfaceCommandSchema = z.strictObject({
   type: z.literal("set_surface"),
   id: z.string().regex(/^[\w-]{1,80}$/),
+  slot: surfaceSlotIdSchema.optional(),
   surface: surfaceAssignmentSchema.nullable(),
 });
 const setLabelCommandSchema = z
@@ -437,7 +470,7 @@ export const commandSchema = z.discriminatedUnion("type", [
 export type Command = z.infer<typeof commandSchema>;
 
 const modelEntityBaseSchema = entitySchema
-  .omit({ geometry: true, surface: true })
+  .omit({ geometry: true, surface: true, surfaceSlots: true })
   .strict();
 const modelSetTransformCommandSchema = setTransformCommandSchema.strict();
 function modelGeometrySchema(localModeling: boolean, browserModeling: boolean) {
@@ -472,6 +505,7 @@ function modelGeometrySchema(localModeling: boolean, browserModeling: boolean) {
 export function modelCommandSchemaForCapabilities(
   localModeling: boolean,
   browserModeling: boolean,
+  surfaceSlotEditing = true,
 ) {
   const geometry = modelGeometrySchema(localModeling, browserModeling);
   const reserveEntity = reserveEntityCommandSchema(modelEntityBaseSchema);
@@ -483,7 +517,9 @@ export function modelCommandSchemaForCapabilities(
     reserveEntity,
     setGeometry,
     setMaterialCommandSchema,
-    setSurfaceCommandSchema,
+    surfaceSlotEditing
+      ? setSurfaceCommandSchema
+      : setSurfaceCommandSchema.omit({ slot: true }),
     setLabelCommandSchema,
     modelSetTransformCommandSchema,
     createGroupCommandSchema,
@@ -698,13 +734,15 @@ export function modelCommandJSONSchemaForCapabilities(
   browserModeling: boolean,
   recipePatches = false,
   representation: "expanded" | "shared" = "expanded",
+  surfaceSlotEditing = false,
 ) {
-  const key = `${localModeling ? 1 : 0}:${browserModeling ? 1 : 0}:${recipePatches ? 1 : 0}:${representation}`;
+  const key = `${localModeling ? 1 : 0}:${browserModeling ? 1 : 0}:${recipePatches ? 1 : 0}:${representation}:${surfaceSlotEditing ? 1 : 0}`;
   const cached = modelCommandJSONSchemaCache.get(key);
   if (cached) return cached;
   const commandSchema = modelCommandSchemaForCapabilities(
     localModeling,
     browserModeling,
+    surfaceSlotEditing,
   );
   const advertisedSchema =
     recipePatches && browserModeling
@@ -967,10 +1005,23 @@ export function applyOperation(
     } else if (c.type === "set_surface") {
       if (c.surface && existing.geometry?.kind === "asset")
         throw Error("Apply surface materials to an original scene object.");
+      let appearance: Partial<Pick<Entity, "surface" | "surfaceSlots">>;
+      if (c.slot !== undefined) {
+        if (!geometryMaterialSlotIds(existing.geometry).has(c.slot))
+          throw Error("This surface needs an existing material node.");
+        const retained = (existing.surfaceSlots ?? []).filter(
+          ({ slot }) => slot !== c.slot,
+        );
+        if (c.surface) retained.push({ slot: c.slot, surface: c.surface });
+        retained.sort((a, b) =>
+          a.slot < b.slot ? -1 : a.slot > b.slot ? 1 : 0,
+        );
+        appearance = { surfaceSlots: retained.length ? retained : undefined };
+      } else {
+        appearance = { surface: c.surface ?? undefined };
+      }
       entities = entities.map((entity) =>
-        entity.id === c.id
-          ? { ...entity, surface: c.surface ?? undefined }
-          : entity,
+        entity.id === c.id ? { ...entity, ...appearance } : entity,
       );
     } else if (c.type === "remove_entity") {
       entities = entities.filter((e) => e.id !== c.id);
@@ -1007,6 +1058,13 @@ export function applyOperation(
         existing.assetPolicy === "new-only" || c.assetPolicy === "new-only"
           ? "new-only"
           : (c.assetPolicy ?? existing.assetPolicy);
+      let retainedSurfaceSlots: Entity["surfaceSlots"];
+      if (c.type === "set_geometry" && existing.surfaceSlots) {
+        const slots = geometryMaterialSlotIds(c.geometry);
+        retainedSurfaceSlots = existing.surfaceSlots.filter(({ slot }) =>
+          slots.has(slot),
+        );
+      }
       entities = entities.map((e) =>
         e.id !== c.id
           ? e
@@ -1014,6 +1072,11 @@ export function applyOperation(
             ? {
                 ...e,
                 geometry: c.geometry,
+                ...(existing.surfaceSlots && {
+                  surfaceSlots: retainedSurfaceSlots?.length
+                    ? retainedSurfaceSlots
+                    : undefined,
+                }),
                 ...(c.geometry.kind === "asset" && { surface: undefined }),
                 assetPolicy: nextAssetPolicy,
                 stage: c.geometry.detail === "coarse" ? "coarse" : "ready",

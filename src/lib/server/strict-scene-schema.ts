@@ -280,16 +280,23 @@ function schemaKey(
   localModeling: boolean,
   browserModeling: boolean,
   recipePatches: boolean,
+  surfaceSlotEditing: boolean,
 ): string {
-  return `${localModeling ? 1 : 0}:${browserModeling ? 1 : 0}:${recipePatches ? 1 : 0}`;
+  return `${localModeling ? 1 : 0}:${browserModeling ? 1 : 0}:${recipePatches ? 1 : 0}:${surfaceSlotEditing ? 1 : 0}`;
 }
 
 export function strictSceneCommandJSONSchemaForCapabilities(
   localModeling: boolean,
   browserModeling: boolean,
   recipePatches = false,
+  surfaceSlotEditing = false,
 ): JSONSchema {
-  const key = schemaKey(localModeling, browserModeling, recipePatches);
+  const key = schemaKey(
+    localModeling,
+    browserModeling,
+    recipePatches,
+    surfaceSlotEditing,
+  );
   const cached = schemaCache.get(key);
   if (cached) return cached;
   const projected = projectSchema(
@@ -298,6 +305,8 @@ export function strictSceneCommandJSONSchemaForCapabilities(
         localModeling,
         browserModeling,
         recipePatches,
+        "expanded",
+        surfaceSlotEditing,
       ),
     ),
   );
@@ -502,8 +511,14 @@ function validatorForCapabilities(
   localModeling: boolean,
   browserModeling: boolean,
   recipePatches: boolean,
+  surfaceSlotEditing: boolean,
 ): z.ZodType {
-  const key = schemaKey(localModeling, browserModeling, recipePatches);
+  const key = schemaKey(
+    localModeling,
+    browserModeling,
+    recipePatches,
+    surfaceSlotEditing,
+  );
   const cached = validatorCache.get(key);
   if (cached) return cached;
   const validator = z.fromJSONSchema(
@@ -511,6 +526,7 @@ function validatorForCapabilities(
       localModeling,
       browserModeling,
       recipePatches,
+      surfaceSlotEditing,
     ),
     { defaultTarget: "draft-2020-12" },
   );
@@ -524,12 +540,15 @@ export function decodeStrictSceneCommand(
   localModeling = false,
   browserModeling = false,
   recipePatches = false,
+  surfaceSlotEditing = false,
 ): unknown {
   const original = cloneSchema(
     modelCommandJSONSchemaForCapabilities(
       localModeling,
       browserModeling,
       recipePatches,
+      "expanded",
+      surfaceSlotEditing,
     ),
   );
   // Fill new optional wrappers for older providers' strict commands.
@@ -556,6 +575,7 @@ export function decodeStrictSceneCommand(
     localModeling,
     browserModeling,
     recipePatches,
+    surfaceSlotEditing,
   ).parse(wire);
   return decodeValue(
     parsed,
@@ -564,6 +584,7 @@ export function decodeStrictSceneCommand(
       localModeling,
       browserModeling,
       recipePatches,
+      surfaceSlotEditing,
     ),
     [],
   );

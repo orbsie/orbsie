@@ -13,6 +13,8 @@ import {
   type ObjectReviewEvidence,
 } from "./object-review-evidence";
 import type { Project } from "./protocol";
+import { Box3, Vector3 } from "three";
+import { findSurfaceMaterial } from "./surface-materials";
 
 const MAX_CORNERS = 75_000;
 const INSPECTION_TIMEOUT_MS = 2_500;
@@ -93,16 +95,49 @@ export async function measureObjectReviewEvidence(
             (index?.count ?? position.count) > MAX_CORNERS
           )
             return;
-          const materialSlotIds = new Set<string>();
-          for (const { name } of generatedMaterialSpans(geometry) ?? []) {
-            if (name?.startsWith(BROWSER_MATERIAL_NAME_PREFIX))
-              materialSlotIds.add(
-                name.slice(BROWSER_MATERIAL_NAME_PREFIX.length),
+          const regionBounds = new Map<string, Box3>();
+          const point = new Vector3();
+          for (const { start, count, name } of generatedMaterialSpans(
+            geometry,
+          ) ?? []) {
+            if (!name?.startsWith(BROWSER_MATERIAL_NAME_PREFIX)) continue;
+            const slot = name.slice(BROWSER_MATERIAL_NAME_PREFIX.length);
+            const bounds = regionBounds.get(slot) ?? new Box3();
+            for (let corner = start; corner < start + count; corner++)
+              bounds.expandByPoint(
+                point.fromBufferAttribute(
+                  position,
+                  index ? index.getX(corner) : corner,
+                ),
               );
+            regionBounds.set(slot, bounds);
           }
+          const entity = project.entities.find(
+            ({ id }) => id === identity.entityId,
+          );
+          const materialRegions = [...regionBounds].map(([slot, bounds]) => {
+            const assignment =
+              entity?.surfaceSlots?.find((entry) => entry.slot === slot)
+                ?.surface ?? entity?.surface;
+            const material = assignment && findSurfaceMaterial(assignment.id);
+            return {
+              slot,
+              dimensionsMeters: bounds.getSize(point).toArray(),
+              ...(assignment && material
+                ? {
+                    surface: {
+                      id: assignment.id,
+                      repeatMeters:
+                        assignment.repeatMeters ?? material.repeatMeters,
+                    },
+                  }
+                : {}),
+            };
+          });
           return {
             identity,
-            materialSlotIds: [...materialSlotIds],
+            materialSlotIds: [...regionBounds.keys()],
+            ...(materialRegions.length ? { materialRegions } : {}),
             mesh: {
               positions: new Float32Array(position.array),
               ...(index ? { indices: new Uint32Array(index.array) } : {}),
@@ -124,10 +159,14 @@ export async function measureObjectReviewEvidence(
       revision: project.revision,
       basis: "baked-model-local",
       candidateCount: candidates.length,
-      objects: available.flatMap(({ identity, materialSlotIds }, index) => {
-        const summary = summaries[index];
-        return summary ? [{ ...identity, ...summary, materialSlotIds }] : [];
-      }),
+      objects: available.flatMap(
+        ({ identity, materialSlotIds, materialRegions }, index) => {
+          const summary = summaries[index];
+          return summary
+            ? [{ ...identity, ...summary, materialSlotIds, materialRegions }]
+            : [];
+        },
+      ),
     });
     if (parsed.success) return parsed.data;
   } catch {

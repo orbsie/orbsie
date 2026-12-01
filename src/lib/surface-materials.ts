@@ -2,6 +2,7 @@ import { z } from "zod";
 import library from "./surface-material-library.json";
 import legacyMaterials from "./surface-material-legacy.json";
 import { MAX_SCENE_ENTITIES } from "./scene-transform";
+import { MAX_BROWSER_MODEL_MATERIAL_SLOTS } from "./browser-modeling-materials";
 
 declare const ORBSIE_SCOPED_PLAYBACK: boolean | undefined;
 
@@ -38,7 +39,9 @@ export type SurfacePlaybackMaterial = z.infer<typeof playbackMaterialSchema>;
 
 const surfaceMaterialIndexSchema = z.strictObject({
   version: z.literal(1),
-  materials: z.array(playbackMaterialSchema).max(MAX_SCENE_ENTITIES),
+  materials: z
+    .array(playbackMaterialSchema)
+    .max(MAX_SCENE_ENTITIES * (1 + MAX_BROWSER_MODEL_MATERIAL_SLOTS)),
 });
 export type SurfaceMaterialIndex = z.infer<typeof surfaceMaterialIndexSchema>;
 
@@ -60,7 +63,16 @@ export const surfaceAssignmentSchema = z.strictObject({
 });
 
 export type SurfaceAssignment = z.infer<typeof surfaceAssignmentSchema>;
-type SurfaceReference = { surface?: Pick<SurfaceAssignment, "id"> };
+export const surfaceSlotIdSchema = z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/);
+export const surfaceSlotAssignmentSchema = z.strictObject({
+  slot: surfaceSlotIdSchema,
+  surface: surfaceAssignmentSchema,
+});
+export type SurfaceSlotAssignment = z.infer<typeof surfaceSlotAssignmentSchema>;
+type SurfaceReference = {
+  surface?: Pick<SurfaceAssignment, "id">;
+  surfaceSlots?: readonly { surface: Pick<SurfaceAssignment, "id"> }[];
+};
 
 export function findSurfaceMaterial(
   id: string,
@@ -89,7 +101,10 @@ export function referencedSurfaceMaterialIds(
 ) {
   return [
     ...new Set(
-      entities.flatMap(({ surface }) => (surface ? [surface.id] : [])),
+      entities.flatMap(({ surface, surfaceSlots }) => [
+        ...(surface ? [surface.id] : []),
+        ...(surfaceSlots?.map(({ surface }) => surface.id) ?? []),
+      ]),
     ),
   ].sort();
 }

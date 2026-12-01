@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { z } from "zod";
+import { MAX_BROWSER_MODEL_MATERIAL_SLOTS } from "../lib/browser-modeling-materials";
 import World from "../components/world";
 import { useOrb } from "../lib/store";
 import { projectSchema } from "../lib/protocol";
@@ -32,6 +33,12 @@ const projectReferencesSchema = z.object({
           .object({ kind: z.string(), assetId: z.unknown().optional() })
           .optional(),
         surface: z.object({ id: surfaceMaterialIdSchema }).optional(),
+        surfaceSlots: z
+          .array(
+            z.object({ surface: z.object({ id: surfaceMaterialIdSchema }) }),
+          )
+          .max(MAX_BROWSER_MODEL_MATERIAL_SLOTS)
+          .optional(),
       }),
     )
     .max(160),

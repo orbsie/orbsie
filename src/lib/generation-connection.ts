@@ -101,6 +101,9 @@ export function generationRequest(
       method: "POST",
       headers: {
         "Content-Type": "application/json",
+        ...("browserModeling" in payload && payload.browserModeling === true
+          ? { "X-Orbsie-Surface-Slots": "1" }
+          : {}),
         ...(validatedClientRunId(options.clientRunId)
           ? {
               "X-Orbsie-Client-Run-Id": validatedClientRunId(

@@ -165,7 +165,9 @@ const sponsoredDeepSeekFlashBudgetInstruction =
 const modelingFeedbackInstruction =
   "If modelingFeedback is present, it is a bounded browser-side rejection report. Repair the reported entity or node in response to the current instruction, preserve stable IDs and unrelated finished geometry, and change the rejected recipe instead of repeating it.";
 const surfaceMaterialInstruction =
-  'Apply fitting surfaceMaterials to original objects with set_surface immediately after refinement. Pass surface:{id:"supplied-id"} and optional repeatMeters for tile scale. Use a separate object per distinct surface. Use surface:null to restore its original appearance.';
+  'SURFACE DESIGN: Choose a dominant finish and contrasting accent where they help readability or express the requested material. Apply suitable supplied surfaceMaterials to original geometry with set_surface after set_geometry. Pass surface:{id:"supplied-id"} and optional repeatMeters in local meters. Choose a scale that fits the part. Use surface:null to clear the finish. Preserve intentionally plain surfaces.';
+const surfaceSlotInstruction =
+  "For a browser-manifold job with distinct parts, name each targeted region with a material node before combining it. Use a boolean union for touching or overlapping solids and compose for separated solids. Use set_surface with slot equal to that material node id, or omit slot for an object-wide fallback. Untargeted slots retain their authored appearance when no fallback is set. On appearance-only edits reuse existing entity and slot ids and keep the shape.";
 
 const catalogCompositionInstruction =
   "Fit catalog models using supplied unscaled local bounds, origin, units, axis, source-to-runtime scale, and entity and parent transforms. Recompute translation when geometry or scale changes to preserve support contact. In unrotated Y-up, y = supportY - minY * scaleY (minY=-0.05 at scaleY=25 gives y=1.25 on ground). With rotation or parents, use transformed bounds and express the correction in parent-local coordinates. Preserve horizontal location, unrelated content, and intentional gaps or embedding. Material edits retain geometry and transforms. For larger replacements, compare the replacement's transformed physical dimensions with the existing object's bounds; raw scale values across different catalog assets are not comparable. If a catalog asset cannot express a requested defining feature, use custom or procedural geometry for that feature while keeping suitable catalog pieces. Visibly connect attached details and vary silhouettes to fit the request.";
@@ -201,6 +203,7 @@ export function systemPromptForCapabilities(
   browserModeling = false,
   outputFormat: GenerationOutputFormat = "ndjson",
   recipePatches = false,
+  surfaceSlotEditing = false,
 ) {
   const editableRecipeInstruction =
     recipePatches && browserModeling
@@ -211,8 +214,8 @@ export function systemPromptForCapabilities(
       ? "Each command in the commands array must match the strict wire schema supplied in response_format. Preserve every optional field with its presence wrapper and use itemN objects for heterogeneous tuples; the server restores canonical project commands before applying them."
       : outputFormat === "json-schema"
         ? "Each command in the commands array must match the command schema supplied in response_format."
-        : `Match this command schema. Resolve each $ref using the definitions in its $defs section. Emit command data only: ${JSON.stringify(modelCommandJSONSchemaForCapabilities(localModeling, browserModeling, recipePatches, "shared"))}`;
-  return `${baseSystemPrompt} ${outputFormatInstruction(outputFormat)} ${modelingFeedbackInstruction} ${catalogCompositionInstruction} ${surfaceMaterialInstruction} ${modelingInstructionsForOutputFormat(localModeling, browserModeling, outputFormat)} ${editableRecipeInstruction} ${schemaInstruction}`;
+        : `Match this command schema. Resolve each $ref using the definitions in its $defs section. Emit command data only: ${JSON.stringify(modelCommandJSONSchemaForCapabilities(localModeling, browserModeling, recipePatches, "shared", surfaceSlotEditing))}`;
+  return `${baseSystemPrompt} ${outputFormatInstruction(outputFormat)} ${modelingFeedbackInstruction} ${catalogCompositionInstruction} ${surfaceMaterialInstruction} ${surfaceSlotEditing ? surfaceSlotInstruction : ""} ${modelingInstructionsForOutputFormat(localModeling, browserModeling, outputFormat)} ${editableRecipeInstruction} ${schemaInstruction}`;
 }
 
 function responseFormatFor(
@@ -220,6 +223,7 @@ function responseFormatFor(
   localModeling: boolean,
   browserModeling: boolean,
   recipePatches: boolean,
+  surfaceSlotEditing: boolean,
 ) {
   if (outputFormat === "ndjson") return undefined;
   if (outputFormat === "json-object") return { type: "json_object" as const };
@@ -229,11 +233,14 @@ function responseFormatFor(
           localModeling,
           browserModeling,
           recipePatches,
+          surfaceSlotEditing,
         )
       : modelCommandJSONSchemaForCapabilities(
           localModeling,
           browserModeling,
           recipePatches,
+          "expanded",
+          surfaceSlotEditing,
         );
   return {
     type: "json_schema" as const,
@@ -295,6 +302,7 @@ export function buildProviderMessages({
   outputFormat,
   authoringPlan,
   authoringCheckpoints,
+  surfaceSlotEditing,
   sponsoredDeepSeekFlashOutputBudget,
   catalogTools,
   observability,
@@ -313,6 +321,7 @@ export function buildProviderMessages({
   outputFormat: GenerationOutputFormat;
   authoringPlan?: boolean;
   authoringCheckpoints?: boolean;
+  surfaceSlotEditing?: boolean;
   sponsoredDeepSeekFlashOutputBudget?: boolean;
   catalogTools?: boolean;
   assetCatalog?: readonly AssetPromptMetadata[];
@@ -350,6 +359,7 @@ export function buildProviderMessages({
           browserModeling,
           outputFormat,
           browserModeling && hasEditableModelRecipes(project),
+          surfaceSlotEditing,
         ),
         generationFeedbackInstruction(generationFeedback, {
           smallerCorePassOnLength: sponsoredDeepSeekFlashOutputBudget,
@@ -385,6 +395,7 @@ export async function generateCommands({
   outputFormat = "ndjson",
   authoringPlan = false,
   authoringCheckpoints = false,
+  surfaceSlotEditing = false,
   sponsoredDeepSeekFlashOutputBudget = false,
   catalogTools = false,
   reviewImage,
@@ -409,6 +420,7 @@ export async function generateCommands({
   outputFormat?: GenerationOutputFormat;
   authoringPlan?: boolean;
   authoringCheckpoints?: boolean;
+  surfaceSlotEditing?: boolean;
   /** Set only by the server for the sponsored pinned OpenRouter route. */
   sponsoredDeepSeekFlashOutputBudget?: boolean;
   /** Set by the connected Gateway route after checking the admitted model. */
@@ -465,6 +477,7 @@ export async function generateCommands({
     localModeling,
     browserModeling,
     recipePatches,
+    surfaceSlotEditing,
   );
   const validatedGenerationFeedback = generationFeedback
     ? generationFeedbackSchema.parse(generationFeedback)
@@ -504,6 +517,7 @@ export async function generateCommands({
     outputFormat,
     authoringPlan,
     authoringCheckpoints: authoringPlan && authoringCheckpoints,
+    surfaceSlotEditing,
     sponsoredDeepSeekFlashOutputBudget: sponsoredDeepSeekBudget,
     catalogTools: useCatalogTools,
     assetCatalog,
@@ -760,6 +774,7 @@ export async function generateCommands({
               localModeling,
               browserModeling,
               recipePatches,
+              surfaceSlotEditing,
             );
             activeCommandInput = input;
           } catch (error) {
@@ -819,6 +834,14 @@ export async function generateCommands({
             observation?.phase("model-recipe-output-recovered");
         }
         let command: ModelCommand;
+        if (
+          parsed.type === "set_surface" &&
+          parsed.slot !== undefined &&
+          !surfaceSlotEditing
+        )
+          throw new SceneProtocolError(finishReason, {
+            protocolSubreason: "unsupported-command",
+          });
         try {
           command = enforceAssetPolicy(working, parsed, assetPolicy);
         } catch (error) {

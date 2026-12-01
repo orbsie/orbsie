@@ -272,6 +272,7 @@ function canonicalEntity(
     ...(entity.parentId === undefined ? {} : { parentId: entity.parentId }),
     color: entity.color,
     ...(entity.surface ? { surface: entity.surface } : {}),
+    ...(entity.surfaceSlots ? { surfaceSlots: entity.surfaceSlots } : {}),
     ...(canonicalGeometry === undefined ? {} : { geometry: canonicalGeometry }),
     ...(entity.behavior === undefined ? {} : { behavior: entity.behavior }),
     ...(entity.assetPolicy === undefined

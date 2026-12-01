@@ -46,6 +46,7 @@ export type SoftwareDisplayedGeometry = Readonly<{
   sourceRecipe: Entity["geometry"];
   sourceStage: Entity["stage"];
   sourceColor?: string;
+  sourceAppearance?: Pick<Entity, "surface" | "surfaceSlots">;
 }>;
 
 export function softwareActiveProxyIds(
@@ -112,7 +113,10 @@ export function softwareGeometryMatchesEntity(
     entry?.ready &&
     entry.sourceRecipe === entity.geometry &&
     entry.sourceStage === entity.stage &&
-    (entry.sourceColor === undefined || entry.sourceColor === entity.color),
+    (entry.sourceColor === undefined || entry.sourceColor === entity.color) &&
+    (!entry.sourceAppearance ||
+      (entry.sourceAppearance.surface === entity.surface &&
+        entry.sourceAppearance.surfaceSlots === entity.surfaceSlots)),
   );
 }
 

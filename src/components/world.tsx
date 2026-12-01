@@ -65,9 +65,14 @@ import {
   type CatalogSurfaceTextures,
 } from "@/lib/asset-texture";
 import { useGeneratedGeometry } from "@/lib/use-generated-geometry";
-import { useSurfaceMaterial } from "@/lib/use-surface-material";
+import { useEntitySurfaceMaterials } from "@/lib/use-surface-material";
 import { findSurfaceMaterial } from "@/lib/surface-materials";
-import { prepareSurfaceMaterialGeometry } from "@/lib/surface-material-uv";
+import {
+  prepareSurfaceMaterialGeometry,
+  prepareSurfaceMaterialSpanGeometry,
+  type SurfaceMaterialSpan,
+} from "@/lib/surface-material-uv";
+import type { LoadedSurfaceMaps } from "@/lib/surface-material-loader";
 import { isAssetId } from "@/lib/asset-playback-catalog";
 import {
   maximumRenderDpr,
@@ -384,6 +389,7 @@ interface FormationAppearance {
   readonly geometry: THREE.BufferGeometry;
   readonly texture?: THREE.DataTexture;
   readonly surface?: CatalogSurfaceTextures;
+  readonly slotMaterials?: THREE.MeshStandardMaterial[];
   readonly release?: () => void;
 }
 
@@ -422,7 +428,74 @@ function disposeFormationAppearance(
   appearance.texture?.dispose();
   appearance.surface?.normal?.dispose();
   appearance.surface?.packed?.dispose();
+  for (const material of appearance.slotMaterials ?? []) {
+    material.map?.dispose();
+    material.normalMap?.dispose();
+    material.roughnessMap?.dispose(); // Shared by roughness, metalness, and occlusion.
+    material.dispose();
+  }
   appearance.release?.();
+}
+
+function formationSlotMaterials(
+  geometry: THREE.BufferGeometry,
+  spans: readonly SurfaceMaterialSpan[],
+  maps: ReadonlyMap<string, LoadedSurfaceMaps>,
+  formationMaterial: THREE.MeshStandardMaterial,
+): THREE.MeshStandardMaterial[] {
+  const materials: THREE.MeshStandardMaterial[] = [];
+  const indices = new Map<string | undefined, number>();
+  prepareSurfaceMaterialSpanGeometry(
+    geometry,
+    spans.flatMap(({ start, count, surface }) =>
+      surface
+        ? [
+            {
+              start,
+              count,
+              repeatMeters:
+                surface.repeatMeters ??
+                findSurfaceMaterial(surface.id)!.repeatMeters,
+            },
+          ]
+        : [],
+    ),
+  );
+  const side = catalogAssetMaterialSide(geometry);
+  for (const { start, count, surface } of spans) {
+    const id = surface?.id;
+    let index = indices.get(id);
+    if (index === undefined) {
+      index = materials.length;
+      indices.set(id, index);
+      const slotMaterial = new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        side,
+      });
+      const loaded = id === undefined ? undefined : maps.get(id);
+      if (loaded) slotMaterial.map = createAssetDataTexture(loaded.base);
+      applyCatalogSurface(
+        slotMaterial,
+        loaded && createCatalogSurface(loaded.surface),
+      );
+      const authored = { value: loaded ? 0 : 1 };
+      slotMaterial.onBeforeCompile = (shader, renderer) => {
+        formationMaterial.onBeforeCompile(shader, renderer);
+        shader.uniforms.uOrbsieSurfaceEnabled = authored;
+      };
+      slotMaterial.customProgramCacheKey =
+        formationMaterial.customProgramCacheKey;
+      materials.push(slotMaterial);
+    }
+    const lastGroup = geometry.groups.at(-1);
+    if (
+      lastGroup?.materialIndex === index &&
+      lastGroup.start + lastGroup.count === start
+    )
+      lastGroup.count += count;
+    else geometry.addGroup(start, count, index);
+  }
+  return materials;
 }
 
 interface FormationResource {
@@ -491,7 +564,9 @@ function Formation({
   const previous = useRef<THREE.BufferGeometry>(undefined);
   const previousParticles = useRef<THREE.BufferGeometry>(undefined);
   const previousAppearance = useRef<FormationAppearance>(undefined);
-  const displayedTexture = useRef<THREE.DataTexture | undefined>(undefined);
+  const displayedSurface = useRef<
+    THREE.DataTexture | THREE.MeshStandardMaterial[] | undefined
+  >(undefined);
   const progress = useRef({ value: 0 });
   const renderedRevision = useRef(-1);
   const reviewComplete = useRef(false);
@@ -499,6 +574,43 @@ function Formation({
   const gameTint = useMemo(() => ({ value: new THREE.Color() }), []);
   const gameTintEnabled = useRef({ value: 0 });
   const authoredSurface = useRef({ value: 0 });
+  const material = useMemo(() => {
+    const m = new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 0.76,
+      metalness: 0.02,
+    });
+    m.onBeforeCompile = (shader) => {
+      shader.uniforms.uFormation = progress.current;
+      shader.uniforms.uGameTint = gameTint;
+      shader.uniforms.uGameTintEnabled = gameTintEnabled.current;
+      shader.uniforms.uOrbsieSurfaceEnabled = authoredSurface.current;
+      shader.fragmentShader =
+        "uniform vec3 uGameTint; uniform float uGameTintEnabled; uniform float uOrbsieSurfaceEnabled; varying vec2 vOrbsieSurface;\n" +
+        shader.fragmentShader;
+      shader.fragmentShader = shader.fragmentShader.replace(
+        "#include <color_fragment>",
+        "#include <color_fragment>\nif(uGameTintEnabled > 0.5) diffuseColor.rgb = uGameTint;",
+      );
+      shader.fragmentShader = shader.fragmentShader.replace(
+        "#include <metalnessmap_fragment>",
+        "#include <metalnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, vOrbsieSurface.x, uOrbsieSurfaceEnabled);\nmetalnessFactor = mix(metalnessFactor, vOrbsieSurface.y, uOrbsieSurfaceEnabled);",
+      );
+      shader.vertexShader =
+        `attribute vec3 aFrom; attribute vec3 aFromColor; attribute vec2 ${GENERATED_SURFACE_ATTRIBUTE}; varying vec2 vOrbsieSurface; uniform float uFormation;\n` +
+        shader.vertexShader;
+      shader.vertexShader = shader.vertexShader.replace(
+        "#include <color_vertex>",
+        "#include <color_vertex>\n#if defined(USE_COLOR) || defined(USE_COLOR_ALPHA)\nvColor.rgb = mix(aFromColor, color.rgb, smoothstep(0.0,1.0,uFormation));\n#endif",
+      );
+      shader.vertexShader = shader.vertexShader.replace(
+        "#include <begin_vertex>",
+        `vOrbsieSurface = ${GENERATED_SURFACE_ATTRIBUTE};\nvec3 transformed=mix(aFrom,position,smoothstep(0.0,1.0,uFormation));`,
+      );
+    };
+    m.customProgramCacheKey = () => "orbsie-formation-v4";
+    return m;
+  }, []);
   const gameplayCulled = useRef(false);
   const target = useMemo(() => new THREE.Vector3(), []);
   const targetScale = useMemo(() => new THREE.Vector3(), []);
@@ -531,12 +643,23 @@ function Formation({
   const generated = useGeneratedGeometry(
     assetRecipe?.kind === "generated" ? assetRecipe.model?.sha256 : undefined,
   );
-  const surfaceId =
-    assetRecipe?.kind === "asset" ? undefined : entity.surface?.id;
-  const materialMaps = useSurfaceMaterial(surfaceId);
+  const {
+    wholeSurface,
+    spans: slotSpans,
+    maps: loadedSurfaceMaps,
+    pending: pendingSurface,
+    error: surfaceError,
+  } = useEntitySurfaceMaterials(
+    generated?.geometry,
+    assetRecipe?.kind === "asset" ? undefined : entity.surface,
+    assetRecipe?.kind === "generated" ? entity.surfaceSlots : undefined,
+  );
+  const wholeMaps = wholeSurface && loadedSurfaceMaps?.get(wholeSurface.id);
   const repeatMeters =
-    entity.surface?.repeatMeters ??
-    (surfaceId ? findSurfaceMaterial(surfaceId)?.repeatMeters : undefined);
+    wholeSurface?.repeatMeters ??
+    (wholeSurface
+      ? findSurfaceMaterial(wholeSurface.id)?.repeatMeters
+      : undefined);
   const asset = assetRecipe?.kind === "generated" ? generated : catalog;
   const assetTexture =
     assetRecipe?.kind === "asset" ? catalog?.texture : undefined;
@@ -545,9 +668,9 @@ function Formation({
   const retainAssetAppearance =
     assetRecipe?.kind === "asset" ? catalog?.retain : undefined;
   const pendingAsset = Boolean(
-    (assetRecipe && !asset?.geometry) || (surfaceId && !materialMaps?.maps),
+    (assetRecipe && !asset?.geometry) || pendingSurface,
   );
-  const appearanceError = asset?.error ?? materialMaps?.error;
+  const appearanceError = asset?.error ?? surfaceError;
   const failedAsset =
     typeof appearanceError === "string" && appearanceError.length > 0;
   useEffect(() => {
@@ -582,11 +705,7 @@ function Formation({
   >(new Set());
   useLayoutEffect(() => {
     if (assetRecipe && !asset?.geometry) return;
-    if (
-      surfaceId &&
-      !materialMaps?.maps &&
-      activeResource.current !== EMPTY_FORMATION_RESOURCE
-    )
+    if (pendingSurface && activeResource.current !== EMPTY_FORMATION_RESOURCE)
       return;
     for (const allocation of allocations.current) {
       if (allocation.committed) continue;
@@ -607,10 +726,10 @@ function Formation({
         ? entityGeometry({ ...entity, geometry: undefined })
         : entityGeometry(entity);
     }
-    if (materialMaps?.maps && repeatMeters) {
+    if (wholeMaps && repeatMeters) {
       source = prepareSurfaceMaterialGeometry(source, repeatMeters);
-      sourceTexture = createAssetDataTexture(materialMaps.maps.base);
-      sourceSurface = createCatalogSurface(materialMaps.maps.surface);
+      sourceTexture = createAssetDataTexture(wholeMaps.base);
+      sourceSurface = createCatalogSurface(wholeMaps.surface);
     }
     if (assetRecipe?.tint && asset?.geometry) {
       const tint = new THREE.Color(assetRecipe.tint);
@@ -644,6 +763,15 @@ function Formation({
       geometry: source,
       texture: sourceTexture,
       surface: sourceSurface,
+      slotMaterials:
+        slotSpans && loadedSurfaceMaps
+          ? formationSlotMaterials(
+              source,
+              slotSpans,
+              loadedSurfaceMaps,
+              material,
+            )
+          : undefined,
     } satisfies FormationAppearance;
     let nextParticles: THREE.BufferGeometry;
     try {
@@ -655,7 +783,7 @@ function Formation({
     const nextResource: FormationResource = {
       appearance: nextAppearance,
       particleGeometry: nextParticles,
-      recipeIdentity,
+      recipeIdentity: pendingSurface ? undefined : recipeIdentity,
       disposed: false,
     };
     const allocation = {
@@ -678,8 +806,11 @@ function Formation({
     asset?.geometry,
     assetTexture,
     assetSurface,
-    surfaceId,
-    materialMaps?.maps,
+    pendingSurface,
+    slotSpans,
+    loadedSurfaceMaps,
+    wholeMaps,
+    material,
     repeatMeters,
   ]);
   const appearance = resource.appearance;
@@ -687,6 +818,7 @@ function Formation({
   const geometry = appearance.geometry;
   const texture = appearance.texture;
   const surface = appearance.surface;
+  const slotMaterials = appearance.slotMaterials;
   const materialSide = catalogAssetMaterialSide(geometry);
   const commitsAppearance = !pendingAsset;
   const reportWorkspaceAppearance = (
@@ -869,7 +1001,7 @@ function Formation({
       ? false
       : !prior ||
         (prior.userData.particleBridge && progress.current.value < 1) ||
-        displayedTexture.current !== texture ||
+        displayedSurface.current !== (slotMaterials ?? texture) ||
         !sameIndex ||
         prior.getAttribute("position").count !==
           geometry.getAttribute("position").count;
@@ -879,12 +1011,12 @@ function Formation({
       : undefined;
     addFormationSource(geometry, visible);
     previous.current = geometry;
-    displayedTexture.current = texture;
+    displayedSurface.current = slotMaterials ?? texture;
     progress.current.value = hydrateComplete ? 1 : 0;
     if (mesh.current) mesh.current.visible = !geometry.userData.particleBridge;
     if (particles.current)
       particles.current.visible = geometry.userData.particleBridge;
-  }, [geometry, hydrateComplete, particleGeometry]);
+  }, [geometry, hydrateComplete, particleGeometry, slotMaterials, texture]);
   useEffect(() => {
     mountedResource.current = true;
     return () => {
@@ -902,47 +1034,10 @@ function Formation({
     () => () => {
       disposeFormationAppearance(previousAppearance.current);
       previousAppearance.current = undefined;
-      displayedTexture.current = undefined;
+      displayedSurface.current = undefined;
     },
     [],
   );
-  const material = useMemo(() => {
-    const m = new THREE.MeshStandardMaterial({
-      vertexColors: true,
-      roughness: 0.76,
-      metalness: 0.02,
-    });
-    m.onBeforeCompile = (shader) => {
-      shader.uniforms.uFormation = progress.current;
-      shader.uniforms.uGameTint = gameTint;
-      shader.uniforms.uGameTintEnabled = gameTintEnabled.current;
-      shader.uniforms.uOrbsieSurfaceEnabled = authoredSurface.current;
-      shader.fragmentShader =
-        "uniform vec3 uGameTint; uniform float uGameTintEnabled; uniform float uOrbsieSurfaceEnabled; varying vec2 vOrbsieSurface;\n" +
-        shader.fragmentShader;
-      shader.fragmentShader = shader.fragmentShader.replace(
-        "#include <color_fragment>",
-        "#include <color_fragment>\nif(uGameTintEnabled > 0.5) diffuseColor.rgb = uGameTint;",
-      );
-      shader.fragmentShader = shader.fragmentShader.replace(
-        "#include <metalnessmap_fragment>",
-        "#include <metalnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, vOrbsieSurface.x, uOrbsieSurfaceEnabled);\nmetalnessFactor = mix(metalnessFactor, vOrbsieSurface.y, uOrbsieSurfaceEnabled);",
-      );
-      shader.vertexShader =
-        `attribute vec3 aFrom; attribute vec3 aFromColor; attribute vec2 ${GENERATED_SURFACE_ATTRIBUTE}; varying vec2 vOrbsieSurface; uniform float uFormation;\n` +
-        shader.vertexShader;
-      shader.vertexShader = shader.vertexShader.replace(
-        "#include <color_vertex>",
-        "#include <color_vertex>\n#if defined(USE_COLOR) || defined(USE_COLOR_ALPHA)\nvColor.rgb = mix(aFromColor, color.rgb, smoothstep(0.0,1.0,uFormation));\n#endif",
-      );
-      shader.vertexShader = shader.vertexShader.replace(
-        "#include <begin_vertex>",
-        `vOrbsieSurface = ${GENERATED_SURFACE_ATTRIBUTE};\nvec3 transformed=mix(aFrom,position,smoothstep(0.0,1.0,uFormation));`,
-      );
-    };
-    m.customProgramCacheKey = () => "orbsie-formation-v4";
-    return m;
-  }, []);
   useLayoutEffect(() => {
     authoredSurface.current.value = geometry.hasAttribute(
       GENERATED_SURFACE_ATTRIBUTE,
@@ -957,7 +1052,16 @@ function Formation({
     applyCatalogSurface(material, surface);
     applyCatalogReflections(material, catalogReflectionIntensity);
     material.needsUpdate = true;
-  }, [catalogReflectionIntensity, material, materialSide, surface, texture]);
+    for (const slotMaterial of slotMaterials ?? [])
+      applyCatalogReflections(slotMaterial, catalogReflectionIntensity);
+  }, [
+    catalogReflectionIntensity,
+    material,
+    materialSide,
+    slotMaterials,
+    surface,
+    texture,
+  ]);
   const particleMaterial = useMemo(() => {
     const points = new THREE.PointsMaterial({
       vertexColors: true,
@@ -1112,6 +1216,10 @@ function Formation({
         : selected
           ? 0.18
           : 0;
+    for (const slotMaterial of slotMaterials ?? []) {
+      slotMaterial.emissive.copy(material.emissive);
+      slotMaterial.emissiveIntensity = material.emissiveIntensity;
+    }
     if (visibilityProbe)
       visibilityProbe[entity.id] =
         group.current.visible &&
@@ -1204,7 +1312,7 @@ function Formation({
             markSceneUpdateDraw(projectId, entity);
         }}
         geometry={geometry}
-        material={material}
+        material={slotMaterials ?? material}
         onClick={click}
         raycast={(raycaster, intersections) => {
           if (
