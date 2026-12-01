@@ -988,5 +988,449 @@
     "passed": true
   },
   "baselineSource": "c37af30",
-  "host": "Chromium with ANGLE Vulkan on NVIDIA Quadro RTX 8000, plus forced Canvas2D at phone viewport on the same host"
+  "host": "Chromium with ANGLE Vulkan on NVIDIA Quadro RTX 8000, plus forced Canvas2D at phone viewport on the same host",
+  "paintTimingInitial": [
+    {
+      "lane": "desktop-webgl",
+      "after": {
+        "firstPaint": 140,
+        "firstContentfulPaint": 140
+      },
+      "before": {
+        "firstPaint": 76,
+        "firstContentfulPaint": 76
+      }
+    },
+    {
+      "lane": "desktop-webgl",
+      "before": {
+        "firstPaint": 56,
+        "firstContentfulPaint": 56
+      },
+      "after": {
+        "firstPaint": 44,
+        "firstContentfulPaint": 44
+      }
+    },
+    {
+      "lane": "desktop-webgl",
+      "after": {
+        "firstPaint": 48,
+        "firstContentfulPaint": 48
+      },
+      "before": {
+        "firstPaint": 44,
+        "firstContentfulPaint": 44
+      }
+    },
+    {
+      "lane": "desktop-webgl",
+      "before": {
+        "firstPaint": 80,
+        "firstContentfulPaint": 80
+      },
+      "after": {
+        "firstPaint": 44,
+        "firstContentfulPaint": 44
+      }
+    },
+    {
+      "lane": "desktop-webgl",
+      "after": {
+        "firstPaint": 80,
+        "firstContentfulPaint": 80
+      },
+      "before": {
+        "firstPaint": 56,
+        "firstContentfulPaint": 56
+      }
+    },
+    {
+      "lane": "desktop-webgl",
+      "before": {
+        "firstPaint": 52,
+        "firstContentfulPaint": 52
+      },
+      "after": {
+        "firstPaint": 40,
+        "firstContentfulPaint": 40
+      }
+    },
+    {
+      "lane": "phone-webgl",
+      "after": {
+        "firstPaint": 44,
+        "firstContentfulPaint": 44
+      },
+      "before": {
+        "firstPaint": 52,
+        "firstContentfulPaint": 52
+      }
+    },
+    {
+      "lane": "phone-webgl",
+      "before": {
+        "firstPaint": 52,
+        "firstContentfulPaint": 52
+      },
+      "after": {
+        "firstPaint": 40,
+        "firstContentfulPaint": 40
+      }
+    },
+    {
+      "lane": "phone-webgl",
+      "after": {
+        "firstPaint": 44,
+        "firstContentfulPaint": 44
+      },
+      "before": {
+        "firstPaint": 40,
+        "firstContentfulPaint": 40
+      }
+    },
+    {
+      "lane": "phone-webgl",
+      "before": {
+        "firstPaint": 44,
+        "firstContentfulPaint": 44
+      },
+      "after": {
+        "firstPaint": 44,
+        "firstContentfulPaint": 44
+      }
+    },
+    {
+      "lane": "phone-webgl",
+      "after": {
+        "firstPaint": 84,
+        "firstContentfulPaint": 84
+      },
+      "before": {
+        "firstPaint": 36,
+        "firstContentfulPaint": 36
+      }
+    },
+    {
+      "lane": "phone-webgl",
+      "before": {
+        "firstPaint": 100,
+        "firstContentfulPaint": 100
+      },
+      "after": {
+        "firstPaint": 56,
+        "firstContentfulPaint": 56
+      }
+    },
+    {
+      "lane": "phone-canvas",
+      "after": {
+        "firstPaint": 40,
+        "firstContentfulPaint": 40
+      },
+      "before": {
+        "firstPaint": 44,
+        "firstContentfulPaint": 44
+      }
+    },
+    {
+      "lane": "phone-canvas",
+      "before": {
+        "firstPaint": 40,
+        "firstContentfulPaint": 40
+      },
+      "after": {
+        "firstPaint": 52,
+        "firstContentfulPaint": 52
+      }
+    },
+    {
+      "lane": "phone-canvas",
+      "after": {
+        "firstPaint": 52,
+        "firstContentfulPaint": 52
+      },
+      "before": {
+        "firstPaint": 44,
+        "firstContentfulPaint": 44
+      }
+    },
+    {
+      "lane": "phone-canvas",
+      "before": {
+        "firstPaint": 40,
+        "firstContentfulPaint": 40
+      },
+      "after": {
+        "firstPaint": 80,
+        "firstContentfulPaint": 80
+      }
+    },
+    {
+      "lane": "phone-canvas",
+      "after": {
+        "firstPaint": 80,
+        "firstContentfulPaint": 80
+      },
+      "before": {
+        "firstPaint": 36,
+        "firstContentfulPaint": 36
+      }
+    },
+    {
+      "lane": "phone-canvas",
+      "before": {
+        "firstPaint": 36,
+        "firstContentfulPaint": 36
+      },
+      "after": {
+        "firstPaint": 80,
+        "firstContentfulPaint": 80
+      }
+    }
+  ],
+  "paintTimingPhoneCanvasRepeat": [
+    {
+      "lane": "phone-canvas",
+      "after": {
+        "firstPaint": 128,
+        "firstContentfulPaint": 128
+      },
+      "before": {
+        "firstPaint": 44,
+        "firstContentfulPaint": 44
+      }
+    },
+    {
+      "lane": "phone-canvas",
+      "before": {
+        "firstPaint": 84,
+        "firstContentfulPaint": 84
+      },
+      "after": {
+        "firstPaint": 40,
+        "firstContentfulPaint": 40
+      }
+    },
+    {
+      "lane": "phone-canvas",
+      "after": {
+        "firstPaint": 56,
+        "firstContentfulPaint": 56
+      },
+      "before": {
+        "firstPaint": 88,
+        "firstContentfulPaint": 88
+      }
+    },
+    {
+      "lane": "phone-canvas",
+      "before": {
+        "firstPaint": 64,
+        "firstContentfulPaint": 64
+      },
+      "after": {
+        "firstPaint": 52,
+        "firstContentfulPaint": 52
+      }
+    },
+    {
+      "lane": "phone-canvas",
+      "after": {
+        "firstPaint": 40,
+        "firstContentfulPaint": 40
+      },
+      "before": {
+        "firstPaint": 68,
+        "firstContentfulPaint": 68
+      }
+    },
+    {
+      "lane": "phone-canvas",
+      "before": {
+        "firstPaint": 36,
+        "firstContentfulPaint": 36
+      },
+      "after": {
+        "firstPaint": 48,
+        "firstContentfulPaint": 48
+      }
+    },
+    {
+      "lane": "phone-canvas",
+      "after": {
+        "firstPaint": 40,
+        "firstContentfulPaint": 40
+      },
+      "before": {
+        "firstPaint": 40,
+        "firstContentfulPaint": 40
+      }
+    },
+    {
+      "lane": "phone-canvas",
+      "before": {
+        "firstPaint": 84,
+        "firstContentfulPaint": 84
+      },
+      "after": {
+        "firstPaint": 48,
+        "firstContentfulPaint": 48
+      }
+    },
+    {
+      "lane": "phone-canvas",
+      "after": {
+        "firstPaint": 40,
+        "firstContentfulPaint": 40
+      },
+      "before": {
+        "firstPaint": 40,
+        "firstContentfulPaint": 40
+      }
+    },
+    {
+      "lane": "phone-canvas",
+      "before": {
+        "firstPaint": 44,
+        "firstContentfulPaint": 44
+      },
+      "after": {
+        "firstPaint": 44,
+        "firstContentfulPaint": 44
+      }
+    },
+    {
+      "lane": "phone-canvas",
+      "after": {
+        "firstPaint": 80,
+        "firstContentfulPaint": 80
+      },
+      "before": {
+        "firstPaint": 44,
+        "firstContentfulPaint": 44
+      }
+    },
+    {
+      "lane": "phone-canvas",
+      "before": {
+        "firstPaint": 40,
+        "firstContentfulPaint": 40
+      },
+      "after": {
+        "firstPaint": 40,
+        "firstContentfulPaint": 40
+      }
+    },
+    {
+      "lane": "phone-canvas",
+      "after": {
+        "firstPaint": 44,
+        "firstContentfulPaint": 44
+      },
+      "before": {
+        "firstPaint": 48,
+        "firstContentfulPaint": 48
+      }
+    },
+    {
+      "lane": "phone-canvas",
+      "before": {
+        "firstPaint": 44,
+        "firstContentfulPaint": 44
+      },
+      "after": {
+        "firstPaint": 40,
+        "firstContentfulPaint": 40
+      }
+    },
+    {
+      "lane": "phone-canvas",
+      "after": {
+        "firstPaint": 36,
+        "firstContentfulPaint": 36
+      },
+      "before": {
+        "firstPaint": 40,
+        "firstContentfulPaint": 40
+      }
+    },
+    {
+      "lane": "phone-canvas",
+      "before": {
+        "firstPaint": 48,
+        "firstContentfulPaint": 48
+      },
+      "after": {
+        "firstPaint": 56,
+        "firstContentfulPaint": 56
+      }
+    },
+    {
+      "lane": "phone-canvas",
+      "after": {
+        "firstPaint": 72,
+        "firstContentfulPaint": 72
+      },
+      "before": {
+        "firstPaint": 52,
+        "firstContentfulPaint": 52
+      }
+    },
+    {
+      "lane": "phone-canvas",
+      "before": {
+        "firstPaint": 40,
+        "firstContentfulPaint": 40
+      },
+      "after": {
+        "firstPaint": 40,
+        "firstContentfulPaint": 40
+      }
+    },
+    {
+      "lane": "phone-canvas",
+      "after": {
+        "firstPaint": 40,
+        "firstContentfulPaint": 40
+      },
+      "before": {
+        "firstPaint": 68,
+        "firstContentfulPaint": 68
+      }
+    },
+    {
+      "lane": "phone-canvas",
+      "before": {
+        "firstPaint": 92,
+        "firstContentfulPaint": 92
+      },
+      "after": {
+        "firstPaint": 44,
+        "firstContentfulPaint": 44
+      }
+    },
+    {
+      "lane": "phone-canvas",
+      "after": {
+        "firstPaint": 96,
+        "firstContentfulPaint": 96
+      },
+      "before": {
+        "firstPaint": 40,
+        "firstContentfulPaint": 40
+      }
+    },
+    {
+      "lane": "phone-canvas",
+      "before": {
+        "firstPaint": 52,
+        "firstContentfulPaint": 52
+      },
+      "after": {
+        "firstPaint": 72,
+        "firstContentfulPaint": 72
+      }
+    }
+  ]
 }

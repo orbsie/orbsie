@@ -19,9 +19,16 @@ The same Chromium and GPU setup rendered 30 matched theme cases across
 desktop WebGL, phone-size WebGL, and phone-size forced Canvas2D. The largest
 increase in first observed orb frame was 5.6%. The largest landing frame
 p95 increase was 0.6%. All six gameplay p95 measurements stayed within 1%.
+Median browser first paint in the phone-size Canvas2D repeat was 44 ms,
+compared with 46 ms on the baseline across 22 matched navigations.
 The date-stamped evidence directory contains the screenshots and timing
 samples. Phone sizing was emulated on the desktop host. The browser tests
 used fixtures and made zero provider calls.
+
+Production serves `288f264` at `orbsie.com` on Vercel deployment
+`dpl_HthPVTeQDU3YfdcTErqq3yfbsXKh`. Signed-out browser checks passed for
+four WebGL themes, two Canvas2D themes, and the theme change on reload.
+The public trial endpoint still reports 25 prompts.
 
 The platform plan now documents the gap between a structurally valid game
 stream and playable completion, plus the proposed revision-bound geometry
