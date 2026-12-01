@@ -295,9 +295,21 @@ async function runRenderer(renderer) {
   await context.route("**/api/projects", (route) =>
     route.fulfill({ json: { projects: [] } }),
   );
-  await context.route("**/api/generate", (route) =>
-    route.continue({ url: `${streamOrigin}/api/generate` }),
-  );
+  await context.route("**/api/generate", async (route) => {
+    const target = `${streamOrigin}/api/generate`;
+    if (new URL(route.request().url()).protocol === new URL(target).protocol)
+      return route.continue({ url: target });
+    const fixture = await fetch(target, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: route.request().postData(),
+    });
+    return route.fulfill({
+      status: fixture.status,
+      contentType: "application/x-ndjson",
+      body: await fixture.text(),
+    });
+  });
   await context.route(
     "**/models/kenney/nature-kit/tree_default.glb",
     async (route) => {

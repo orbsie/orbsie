@@ -24,6 +24,11 @@ revision replacement. All five reference geometries baked in the Manifold tests.
 The focused set passed 184 tests. Live model quality and rollout of automatic
 review remain separate acceptance gates.
 
+Production serves `d3a2348` on Vercel deployment
+`dpl_xnErEb1gcgGaibUob6pcG2RGak38`. The signed-out modeling fixture passed on
+the public domain with synthetic commands and no provider calls. The free
+allowance remains 25.
+
 ## Gameplay verification in the generation stream
 
 The final scene command can propose a bounded game playtest through the same
