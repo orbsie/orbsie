@@ -1,5 +1,45 @@
 # Development checkpoint
 
+## Modular infrastructure and transport catalog
+
+Production serves `524c01b` on Vercel deployment
+`dpl_C1RtiutBWTUrSvy7XtH6hraMfZ6n`. The active catalog release
+`2026-12-01.transport-models` at
+`fbf0bc37f574257951a784bc7aa5b646403409b443623e902653e19cffe65a9c`
+has 358 supplemental approved records and search IDs. With 123
+bundled models, production has 481 distinct IDs and GLB digests.
+The preceding infrastructure snapshot is
+`6e578bba726da80ad72f575fd483b6f96164e65380f888a8a98ff89403ac5a50`.
+Both storage environments verified each model and its license
+before promotion.
+
+The new Kenney cohort contains 62 building modules, 40 conveyor
+and factory parts, 39 road vehicles and parts, and 40 watercraft
+and harbor props. The 181 GLBs total 7,809,564 bytes. The publisher
+archives contain 334 source GLBs across six packs. Four reviewed
+packs had 50 candidates held for variants, duplicate geometry,
+animation, or alpha blending. The 103 road and suburban candidates
+use an older unlit material extension and are outside the current
+admission profile.
+
+Material-independent fingerprints of transformed triangles
+found 181 distinct candidates and no duplicates among all 300
+previously approved meshes. Production Chromium rendered every
+new mesh at three angles. An arched doorway, fenced roller conveyor,
+ambulance, and rowboat each passed an editor-to-ZIP test, including
+scoped offline playback and exact model and CC0 license hashes.
+
+Before the search fix, the new detailed panels matched a fossil
+prompt through a style adjective. The index now requires a
+matching subject and retains style modifiers as ranking evidence.
+The retrieval verifier now exits with failure when a case misses.
+The live release passed all 22 modular-world cases and all 24
+interiors and kitchens cases. The production free-prompt cap is 25.
+The local warm ranking measurement used 920 queries per snapshot
+and observed a p95 of 0.082 ms at 300 models and 0.213 ms at 481.
+These are in-process measurements. The production build and
+91 focused tests passed. These checks made zero inference calls.
+
 ## Hosted browser-modeling request budget
 
 Production serves `88b921f` on Vercel deployment
