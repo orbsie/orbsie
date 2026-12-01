@@ -153,7 +153,9 @@ describe("executeSceneReview", () => {
       expect(JSON.stringify(body)).not.toContain("test-key");
       expect(body.messages[0].content).toContain("Phase: review");
       expect(body.messages[0].content).toContain("RESULT SCHEMA v1");
-      expect(body.messages[0].content).toContain("CORRECTION COMMAND SCHEMA");
+      expect(body.messages[0].content).toContain(
+        '"corrections":{"maxItems":16',
+      );
     },
   );
 
@@ -502,9 +504,7 @@ describe("executeSceneReview", () => {
     });
     const systemPrompt = body.messages[0].content as string;
     const promptSchema = JSON.parse(
-      systemPrompt.match(
-        /RESULT SCHEMA v1: (.*)\nCORRECTION COMMAND SCHEMA/,
-      )?.[1] ?? "null",
+      systemPrompt.match(/^RESULT SCHEMA v1: (.*)$/m)?.[1] ?? "null",
     );
     expect(promptSchema.properties.corrections.items).toEqual(
       body.response_format.json_schema.schema.properties.corrections.items,
@@ -788,19 +788,49 @@ describe("executeSceneReview", () => {
     expect(result.project).toEqual(project);
   });
 
-  it.each([
-    ["malformed JSON", "not-json", "provider-response"],
-    ["non-stop completion", reviewFor(blankProject()), "provider-response"],
-  ] as const)("rejects %s without retrying", async (label, content, code) => {
+  it("advertises only a read-only verdict during a structured final review", async () => {
     const project = blankProject();
     const fetchMock = vi
       .spyOn(globalThis, "fetch")
-      .mockResolvedValue(
-        label === "malformed JSON"
-          ? providerResponse("{bad-json")
-          : providerResponse({ ...content, projectId: project.id }, "length"),
-      );
-    await expectCode(executeSceneReview(inputFor(project)), code);
+      .mockResolvedValue(providerResponse(reviewFor(project)));
+    await executeSceneReview(
+      inputFor(project, {
+        browserModeling: true,
+        phase: "final-review",
+        outputFormat: "json-schema-strict",
+      }),
+    );
+    const body = JSON.parse(String(fetchMock.mock.calls[0][1]?.body));
+    const schema = body.response_format.json_schema.schema;
+    expect(schema.properties.corrections.maxItems).toBe(0);
+    expect(JSON.stringify(schema)).not.toContain("set_geometry");
+    expect(body.messages[0].content).not.toContain("CORRECTION COMMAND SCHEMA");
+    expect(body.messages[0].content).not.toContain(
+      "Browser modeling corrections available",
+    );
+    expect(body.messages[1].content).not.toContain("editableModelingBlocks");
+  });
+
+  it.each([
+    ["malformed JSON", "review-json"],
+    ["non-stop completion", "completion-limit"],
+  ] as const)("rejects %s without retrying", async (label, responseFailure) => {
+    const project = blankProject();
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      label === "malformed JSON"
+        ? new Response(
+            JSON.stringify({
+              choices: [
+                { message: { content: "{bad-json" }, finish_reason: "stop" },
+              ],
+            }),
+          )
+        : providerResponse(reviewFor(project), "length"),
+    );
+    await expect(executeSceneReview(inputFor(project))).rejects.toMatchObject({
+      code: "provider-response",
+      responseFailure,
+    });
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
@@ -809,10 +839,10 @@ describe("executeSceneReview", () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(
       providerResponse({ ...reviewFor(project), projectId: "other-world" }),
     );
-    await expectCode(
-      executeSceneReview(inputFor(project)),
-      "provider-response",
-    );
+    await expect(executeSceneReview(inputFor(project))).rejects.toMatchObject({
+      code: "provider-response",
+      responseFailure: "review-binding",
+    });
 
     const imageInput = inputFor(project, {
       reviewImage: {
@@ -843,6 +873,109 @@ describe("executeSceneReview", () => {
       "semantic-validation",
     );
     expect(project.environment.sky).toBe("#dceee9");
+  });
+
+  it("rejects a valid correction command in a final verdict", async () => {
+    const project = blankProject();
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      providerResponse(
+        reviewFor(project, {
+          verdict: "revise",
+          issues: [{ summary: "The sky is too bright.", entityIds: [] }],
+          corrections: [{ type: "set_environment", sky: "#698cc0" }],
+        }),
+      ),
+    );
+    await expect(
+      executeSceneReview(inputFor(project, { phase: "final-review" })),
+    ).rejects.toMatchObject({
+      code: "provider-response",
+      responseFailure: "phase-contract",
+    });
+    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(project.environment.sky).toBe("#dceee9");
+  });
+
+  it("repairs the nested asset policy from the captured DeepSeek trunk correction", async () => {
+    const project = blankProject();
+    project.entities = [
+      {
+        id: "trunk",
+        label: "Trunk",
+        position: [0, 0, 0],
+        scale: [1, 1, 1],
+        color: "#754525",
+        stage: "ready",
+        geometry: { kind: "platform", detail: "refined" },
+      },
+    ];
+    const command = {
+      type: "set_geometry",
+      id: "trunk",
+      geometry: {
+        kind: "generated",
+        collision: "none",
+        detail: "refined",
+        job: {
+          backend: "browser-manifold",
+          recipe: {
+            version: 1,
+            revision: 0,
+            output: "trunk",
+            nodes: [
+              {
+                id: "trunk",
+                kind: "revolve",
+                segments: 32,
+                profile: [
+                  [0, 0],
+                  [0.75, 0],
+                  [0.31, 0.8],
+                  [0.21, 2],
+                  [0.16, 3],
+                  [0, 3],
+                ],
+              },
+            ],
+          },
+        },
+        assetPolicy: "catalog-allowed",
+      },
+    };
+    const verdict = reviewFor(project, {
+      verdict: "revise",
+      issues: [{ summary: "Widen the foot.", entityIds: ["trunk"] }],
+      corrections: [command],
+    });
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(providerResponse(verdict));
+    const input = inputFor(project, {
+      browserModeling: true,
+      outputFormat: "ndjson",
+      selected: "trunk",
+    });
+    const result = await executeSceneReview(input);
+    expect(result.corrections[0]).toMatchObject({
+      assetPolicy: "catalog-allowed",
+    });
+    expect(result.corrections[0]).not.toHaveProperty("geometry.assetPolicy");
+    expect(result.corrections[0]).toHaveProperty(
+      "geometry.job",
+      command.geometry.job,
+    );
+    expect(result.project.revision).toBe(project.revision + 2);
+
+    fetchMock.mockResolvedValueOnce(
+      providerResponse({
+        ...verdict,
+        corrections: [{ ...command, assetPolicy: "new-only" }],
+      }),
+    );
+    await expect(executeSceneReview(input)).rejects.toMatchObject({
+      code: "provider-response",
+      responseFailure: "review-shape",
+    });
   });
 
   it("rejects stale evidence and out-of-scope issue IDs", async () => {

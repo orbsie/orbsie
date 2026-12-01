@@ -16,26 +16,29 @@ const issueSchema = z
   })
   .strict();
 
+const reviewVerdictSchema = z.strictObject({
+  version: z.literal(1),
+  projectId: identifier,
+  reviewedRevision: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
+  scope: z.enum(["visual+structural", "structural-only"]),
+  verdict: z.enum(["accept", "revise"]),
+  summary: z.string().trim().min(1).max(600),
+  issues: z.array(issueSchema).max(8),
+});
+
+/** Final verdicts have the same envelope, with no correction items. */
+export const finalSceneReviewOutputSchema = reviewVerdictSchema.extend({
+  corrections: z.array(z.string()).max(0),
+});
+
 /** Model output shape. A parsed result still needs scene/asset-policy validation. */
 export function sceneReviewResultSchema(browserModeling: boolean) {
-  return z
-    .object({
-      version: z.literal(1),
-      projectId: identifier,
-      reviewedRevision: z
-        .number()
-        .int()
-        .nonnegative()
-        .max(Number.MAX_SAFE_INTEGER),
-      scope: z.enum(["visual+structural", "structural-only"]),
-      verdict: z.enum(["accept", "revise"]),
-      summary: z.string().trim().min(1).max(600),
-      issues: z.array(issueSchema).max(8),
+  return reviewVerdictSchema
+    .extend({
       corrections: z
         .array(modelCommandSchemaForCapabilities(false, browserModeling))
         .max(16),
     })
-    .strict()
     .superRefine((result, context) => {
       if (
         result.verdict === "accept" &&
@@ -68,6 +71,20 @@ export type SceneReviewResult = z.infer<
   ReturnType<typeof sceneReviewResultSchema>
 >;
 
+export class SceneReviewContractError extends Error {
+  constructor(
+    public readonly reason:
+      | "review-binding"
+      | "evidence-scope"
+      | "phase-contract"
+      | "issue-reference",
+    message: string,
+  ) {
+    super(message);
+    this.name = "SceneReviewContractError";
+  }
+}
+
 /**
  * Bind the verdict to the caller's admitted phase and actual evidence scope.
  * This does not authorize a model call or apply corrections: callers must first
@@ -89,24 +106,37 @@ export function parseSceneReviewResult(
     result.projectId !== expected.projectId ||
     result.reviewedRevision !== expected.revision
   )
-    throw Error("This review belongs to another world or revision.");
+    throw new SceneReviewContractError(
+      "review-binding",
+      "This review belongs to another world or revision.",
+    );
   if (result.scope !== expected.scope)
-    throw Error("The review scope does not match the supplied evidence.");
+    throw new SceneReviewContractError(
+      "evidence-scope",
+      "The review scope does not match the supplied evidence.",
+    );
   if (expected.phase === "final-review" && result.corrections.length)
-    throw Error("The final review cannot apply more corrections.");
+    throw new SceneReviewContractError(
+      "phase-contract",
+      "The final review cannot apply more corrections.",
+    );
   if (
     expected.phase === "review" &&
     result.verdict === "revise" &&
     !result.corrections.length
   )
-    throw Error("The first review must provide a correction for its defect.");
+    throw new SceneReviewContractError(
+      "phase-contract",
+      "The first review must provide a correction for its defect.",
+    );
   const entities = new Set(expected.entityIds);
   if (
     result.issues.some((issue) =>
       issue.entityIds.some((id) => !entities.has(id)),
     )
   )
-    throw Error(
+    throw new SceneReviewContractError(
+      "issue-reference",
       "A review issue refers to an object outside the reviewed scene.",
     );
   return result;

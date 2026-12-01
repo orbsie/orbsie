@@ -54,6 +54,21 @@ export const authoringReviewDiagnosticFailureKinds = [
 export type AuthoringReviewDiagnosticFailureKind =
   (typeof authoringReviewDiagnosticFailureKinds)[number];
 
+const reviewResponseFailures = [
+  "response-envelope",
+  "response-size",
+  "completion-limit",
+  "completion-stop",
+  "review-json",
+  "review-shape",
+  "review-binding",
+  "evidence-scope",
+  "phase-contract",
+  "issue-reference",
+  "correction-wire",
+] as const;
+export type ReviewResponseFailure = (typeof reviewResponseFailures)[number];
+
 export type AuthoringReviewDiagnostic = {
   schemaVersion: typeof AUTHORING_REVIEW_DIAGNOSTIC_VERSION;
   event: "authoring-review";
@@ -65,6 +80,7 @@ export type AuthoringReviewDiagnostic = {
   scope: AuthoringReviewDiagnosticScope;
   outcome: AuthoringReviewDiagnosticOutcome;
   failureKind?: AuthoringReviewDiagnosticFailureKind;
+  responseFailure?: ReviewResponseFailure;
   timestamp: string;
 };
 
@@ -115,6 +131,7 @@ export function createAuthoringReviewDiagnostic(input: {
   state: AuthoringReviewDiagnosticState;
   outcome: AuthoringReviewDiagnosticOutcome;
   failureKind?: unknown;
+  responseFailure?: unknown;
   timestamp?: string;
 }): AuthoringReviewDiagnostic | undefined {
   const requestId = validatedGenerationRequestId(input.requestId);
@@ -126,6 +143,13 @@ export function createAuthoringReviewDiagnostic(input: {
   const failureKind =
     state === "terminal" && (outcome === "failed" || outcome === "cancelled")
       ? safeFailureKind(input.failureKind)
+      : undefined;
+  const responseFailure =
+    failureKind === "provider-response" &&
+    (reviewResponseFailures as readonly unknown[]).includes(
+      input.responseFailure,
+    )
+      ? (input.responseFailure as ReviewResponseFailure)
       : undefined;
   return {
     schemaVersion: AUTHORING_REVIEW_DIAGNOSTIC_VERSION,
@@ -140,6 +164,7 @@ export function createAuthoringReviewDiagnostic(input: {
     scope,
     outcome,
     ...(failureKind ? { failureKind } : {}),
+    ...(responseFailure ? { responseFailure } : {}),
     timestamp:
       typeof input.timestamp === "string" && input.timestamp.length <= 64
         ? input.timestamp

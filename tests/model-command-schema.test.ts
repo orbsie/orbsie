@@ -60,6 +60,26 @@ function setGeometry(geometry: unknown) {
   };
 }
 
+it("normalizes a generated model policy from the geometry to the command level", () => {
+  const nested = setGeometry({ ...browserGeometry, assetPolicy: "new-only" });
+  expect(
+    modelCommandSchemaForCapabilities(false, true).safeParse(nested).success,
+  ).toBe(false);
+  expect(parseModelCommandForProcessing(nested, false, true)).toMatchObject({
+    assetPolicy: "new-only",
+  });
+  expect(
+    parseModelCommandForProcessing(nested, false, true),
+  ).not.toHaveProperty("geometry.assetPolicy");
+  expect(() =>
+    parseModelCommandForProcessing(
+      { ...nested, assetPolicy: "catalog-allowed" },
+      false,
+      true,
+    ),
+  ).toThrow(z.ZodError);
+});
+
 const recipeWithUnusedSpikes = {
   version: 1,
   revision: 7,

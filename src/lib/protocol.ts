@@ -29,7 +29,10 @@ import {
   isAssetId,
 } from "./asset-playback-catalog";
 import type { AssetRequestPolicy } from "./asset-catalog";
-import { assetRequestPolicySchema } from "./asset-policy";
+import {
+  assetRequestPolicySchema,
+  normalizeGeneratedGeometryAssetPolicy,
+} from "./asset-policy";
 import {
   computeKeepWorldLocalTRS,
   MAX_SCENE_GROUPS,
@@ -639,6 +642,7 @@ export function parseModelCommandForProcessing(
   browserModeling: boolean,
   project?: Pick<Project, "entities">,
 ): ModelCommand {
+  input = normalizeGeneratedGeometryAssetPolicy(input);
   const schema = modelCommandSchemaForCapabilities(
     localModeling,
     browserModeling,

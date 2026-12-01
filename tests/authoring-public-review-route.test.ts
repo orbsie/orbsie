@@ -357,7 +357,11 @@ it("records the allowlisted scene review execution code without raw errors", asy
   const rawMessage =
     "OpenRouter 502 private response body synthetic-provider-key";
   deps.execute.mockRejectedValueOnce(
-    new SceneReviewExecutionError("provider-response", rawMessage),
+    new SceneReviewExecutionError(
+      "provider-response",
+      rawMessage,
+      "review-binding",
+    ),
   );
   const info = vi.spyOn(console, "info").mockImplementation(() => undefined);
   try {
@@ -390,6 +394,7 @@ it("records the allowlisted scene review execution code without raw errors", asy
     expect(terminal).toMatchObject({
       outcome: "failed",
       failureKind: "provider-response",
+      responseFailure: "review-binding",
     });
     expect(JSON.stringify(events)).not.toContain(rawMessage);
     expect(JSON.stringify(events)).not.toContain("synthetic-provider-key");

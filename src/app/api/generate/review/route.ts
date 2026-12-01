@@ -310,6 +310,10 @@ export async function POST(request: Request) {
         state: "terminal",
         outcome: signal.aborted ? "cancelled" : "failed",
         failureKind,
+        responseFailure:
+          error instanceof SceneReviewExecutionError
+            ? error.responseFailure
+            : undefined,
       });
     const safe = publicError(error, signal);
     observation.terminal({

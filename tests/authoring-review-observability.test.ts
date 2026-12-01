@@ -53,9 +53,19 @@ it("drops failure kinds outside the fixed allowlist", () => {
     ...common,
     state: "terminal",
     outcome: "failed",
-    failureKind: raw,
+    failureKind: "provider-response",
+    responseFailure: raw,
   });
 
-  expect(event).not.toHaveProperty("failureKind");
+  expect(event).not.toHaveProperty("responseFailure");
+  const invalidKind = createAuthoringReviewDiagnostic({
+    ...common,
+    state: "terminal",
+    outcome: "failed",
+    failureKind: raw,
+    responseFailure: "review-json",
+  });
+  expect(invalidKind).not.toHaveProperty("failureKind");
+  expect(invalidKind).not.toHaveProperty("responseFailure");
   expect(JSON.stringify(event)).not.toContain(raw);
 });

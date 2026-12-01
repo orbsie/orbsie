@@ -4,6 +4,35 @@ import { isAssetId } from "./asset-playback-catalog";
 import type { Entity, ModelCommand, Project } from "./protocol";
 
 export const assetRequestPolicySchema = z.enum(["catalog-allowed", "new-only"]);
+
+/** Recover the command-level policy when a provider puts it in generated geometry. */
+export function normalizeGeneratedGeometryAssetPolicy(input: unknown): unknown {
+  if (
+    !input ||
+    typeof input !== "object" ||
+    !("type" in input) ||
+    input.type !== "set_geometry" ||
+    !("geometry" in input)
+  )
+    return input;
+  const { geometry } = input;
+  if (
+    !geometry ||
+    typeof geometry !== "object" ||
+    Array.isArray(geometry) ||
+    !("kind" in geometry) ||
+    geometry.kind !== "generated" ||
+    !("assetPolicy" in geometry)
+  )
+    return input;
+  const { assetPolicy, ...shape } = geometry;
+  if (
+    !assetRequestPolicySchema.safeParse(assetPolicy).success ||
+    ("assetPolicy" in input && input.assetPolicy !== assetPolicy)
+  )
+    return input;
+  return { ...input, geometry: shape, assetPolicy };
+}
 export type AssetPolicyScope = "selected" | "project";
 
 export interface AssetPolicyContext {
