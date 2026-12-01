@@ -1,5 +1,40 @@
 # Development checkpoint
 
+## Scene-derived grid game verification
+
+Production serves `2bd060d` on Vercel deployment
+`dpl_6Fwvv46XktJL2K9jr7Kd4DDfkcWX`. Grid cases can name up to 12 ordered
+targets instead of supplying timed key segments. The verifier searches
+bounded cardinal moves using the shared collision calculation, replays
+them through the actual session, and plans the next leg after observing
+each contact. The case still checks gameplay outcomes and restart. A
+regression verifies that collecting a key can open a route, and a closed
+gate leaves the objective unverified while retaining observed checks.
+Existing manual traces and their strict wire encoding still work.
+
+Two independent live Gateway Luna prompts used one request each with a
+4,096-token cap and zero retries. The first created a 34-piece maze and
+committed with its spawn inside the perimeter wall. The exact stream now
+reports the blocking object `crystal-maze-r0-c0`. Changing only the spawn
+from `[-4.5,0.42,4.5]` to `[-3,0.42,6]` made all four route targets and
+all eight checks pass. The corrected capture also passed keyboard play
+and restart locally with no new provider calls.
+
+The second prompt built a 29-piece greenhouse in three commands. Its
+original output verified all four targets, score, win, and restart. A
+signed-out production replay used actual keyboard presses to win at
+three points and restart. The model put the first seed at spawn, and the
+visible gate could be bypassed. This run verifies its observed play
+path. Stronger checks for objective and interaction intent and live
+DeepSeek quality remain open.
+
+The public browser also saved and reopened the blocked draft with the
+starting-point diagnosis. The workshop fixture passed route verification,
+WebGL keyboard play, Canvas2D touch play, and offline ZIP playback.
+The production build, 189 focused tests, and the standalone source
+rebuild passed. Public player bytes match the release, the free cap is 25,
+and the 665-model catalog remains active.
+
 ## Compact editable grid layouts
 
 Production serves `c959773` on Vercel deployment
