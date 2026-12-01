@@ -76,6 +76,9 @@ export type InitialAuthoringAdmission = {
   complete(
     binding: AuthoritativeSceneBinding,
     signal: AbortSignal,
+    nextDetachedReview?: NonNullable<
+      Parameters<typeof completeInitialAuthoringRun>[0]["nextDetachedReview"]
+    >,
   ): Promise<void>;
   fail(error: unknown): Promise<void>;
 };
@@ -461,6 +464,9 @@ export async function admitInitialAuthoringRun(
   const complete = async (
     completedBinding: AuthoritativeSceneBinding,
     signal: AbortSignal,
+    nextDetachedReview?: Parameters<
+      typeof completeInitialAuthoringRun
+    >[0]["nextDetachedReview"],
   ) => {
     if (terminal !== "active" || signal.aborted)
       throw cancellationError(signal);
@@ -479,6 +485,7 @@ export async function admitInitialAuthoringRun(
       revision: completedBinding.revision,
       sceneBindingDigest: completedBinding.digest,
       signal,
+      ...(nextDetachedReview ? { nextDetachedReview } : {}),
     });
     if (signal.aborted || terminal !== "active")
       throw cancellationError(signal);

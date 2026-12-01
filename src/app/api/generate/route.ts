@@ -8,7 +8,14 @@ import {
   DEEPSEEK_REQUEST_DEADLINE_MS,
   deepSeekOutputLimit,
 } from "@/lib/server/deepseek-generation";
-import { EXTENDED_REPAIR_HEADER } from "@/lib/server/authoring-run-limits";
+import {
+  EXTENDED_DURABLE_HEADER,
+  EXTENDED_REPAIR_HEADER,
+} from "@/lib/server/authoring-run-limits";
+import {
+  durableAuthoringReviewConfigured,
+  queueInitialAuthoringReview,
+} from "@/lib/server/durable-authoring-review";
 import { projectSchema, entitySchema } from "@/lib/protocol";
 import { modelingFeedbackSchema } from "@/lib/modeling-feedback";
 import { assemblyFitSchema } from "@/lib/assembly-fit";
@@ -265,13 +272,62 @@ export async function POST(request: Request) {
       parsed.data.authoringPlan === true &&
       process.env.ORBSIE_AUTHORING_PLAN === "1" &&
       (outputFormat === "ndjson" || outputFormat === "json-object");
+    const admission = authoringAdmission;
+    const expiresAt = admission?.extendedDeadline;
+    const surfaceSlotEditing =
+      parsed.data.browserModeling &&
+      request.headers.get("X-Orbsie-Surface-Slots") === "1";
+    const prepareBackgroundReview =
+      provider === "openrouter" &&
+      reviewProfile === "extended" &&
+      request.headers.get(EXTENDED_DURABLE_HEADER) === "1" &&
+      durableAuthoringReviewConfigured();
+    const lifecycle =
+      admission && prepareBackgroundReview && expiresAt !== undefined
+        ? {
+            ...admission.lifecycle,
+            onComplete: async (
+              completion: Parameters<
+                NonNullable<typeof admission.lifecycle.onComplete>
+              >[0],
+            ) => {
+              const checkpoint = await queueInitialAuthoringReview({
+                runId: admission.runId,
+                completion,
+                context: {
+                  key: connection.key,
+                  prompt: parsed.data.prompt,
+                  selected: parsed.data.selected,
+                  browserModeling: parsed.data.browserModeling,
+                  surfaceSlotEditing,
+                },
+                expiresAt,
+                remainingTimeMs:
+                  (deepSeekLimit ? DEEPSEEK_REQUEST_DEADLINE_MS : 175_000) -
+                  (performance.now() - started),
+                signal: completion.signal,
+              }).catch(() => undefined);
+              await admission.complete(
+                completion.binding,
+                completion.signal,
+                checkpoint,
+              );
+              if (checkpoint)
+                console.info(
+                  JSON.stringify({
+                    event: "authoring-background-review",
+                    requestId,
+                    reason: "initial-queued",
+                  }),
+                );
+            },
+          }
+        : admission?.lifecycle;
     const stream = await generateCommands({
       ...parsed.data,
       ...connection,
       maxTokens: requestedOutputTokens,
-      surfaceSlotEditing:
-        parsed.data.browserModeling &&
-        request.headers.get("X-Orbsie-Surface-Slots") === "1",
+      surfaceSlotEditing,
       signal: generationSignal,
       outputFormat,
       catalogTools:
@@ -297,7 +353,8 @@ export async function POST(request: Request) {
             ? async () => true
             : undefined,
       observability: providerObservation,
-      lifecycle: authoringAdmission?.lifecycle,
+      lifecycle,
+      prepareBackgroundReview,
     });
     return respond(
       new Response(

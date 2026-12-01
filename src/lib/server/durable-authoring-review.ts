@@ -8,10 +8,12 @@ import {
 import { send } from "@vercel/queue";
 import { z } from "zod";
 import { needsGameplayVerification } from "../authoring-game-intent";
+import { browserProceduralSourceSchema } from "../browser-procedural";
 import { gameVerificationPlanSchema } from "../game-verification-plan";
 import { isRecommendedModel } from "../model-modes";
 import { compactSceneGeometry, entitySchema, projectSchema } from "../protocol";
-import { createSceneBinding } from "../scene-binding";
+import { createSceneBinding, type SceneCompletion } from "../scene-binding";
+import { MAX_SCENE_ENTITIES } from "../scene-transform";
 import {
   admitBoundAuthoringReview,
   extendedAuthoringConfigured,
@@ -32,6 +34,7 @@ import {
 } from "./detached-authoring-review";
 import { verifyDetachedGameplay } from "./detached-gameplay-verification";
 import { generationRequestId } from "./generation-observability";
+import { materializeInitialAuthoringGeometry } from "./initial-authoring-geometry";
 import {
   parseGenerationFormatOverrides,
   resolveGenerationOutputFormat,
@@ -49,6 +52,7 @@ const NONCE_BYTES = 12;
 const TAG_BYTES = 16;
 const HANDOFF_TIMEOUT_MS = 3500;
 const HANDOFF_TIME_RESERVE_MS = 5000;
+const FIRST_REVIEW_GRACE_SECONDS = 35;
 
 export const detachedReviewWakeupSchema = z.strictObject({
   runId: z.uuidv4(),
@@ -56,6 +60,12 @@ export const detachedReviewWakeupSchema = z.strictObject({
 });
 type Wakeup = z.infer<typeof detachedReviewWakeupSchema>;
 type Checkpoint = Wakeup & { revision: number; digest: string };
+type Handoff = {
+  runId: string;
+  remainingTimeMs: number;
+  expiresAt: number;
+  signal: AbortSignal;
+};
 
 const contextSchema = z.strictObject({
   key: z.string().min(10).max(1024),
@@ -66,8 +76,31 @@ const contextSchema = z.strictObject({
   gameplayPlans: z.array(gameVerificationPlanSchema).min(1).max(2).optional(),
 });
 export type DurableReviewContext = z.infer<typeof contextSchema>;
+const initialSchema = z.strictObject({
+  provenance: z
+    .array(
+      z.tuple([
+        entitySchema.shape.id,
+        z.strictObject({
+          source: browserProceduralSourceSchema,
+          sourceHash: z
+            .string()
+            .regex(/^[a-f0-9]{64}$/)
+            .optional(),
+          collision: z.enum(["none", "platform"]),
+          detail: z.enum(["coarse", "refined"]),
+          tint: entitySchema.shape.color.optional(),
+        }),
+      ]),
+    )
+    .max(MAX_SCENE_ENTITIES),
+  bakeColors: z
+    .array(z.tuple([entitySchema.shape.id, entitySchema.shape.color]))
+    .max(MAX_SCENE_ENTITIES),
+});
 const payloadSchema = contextSchema.extend({
   project: projectSchema,
+  initial: initialSchema.optional(),
   feedback: z
     .string()
     .min(1)
@@ -170,27 +203,77 @@ async function prepareCheckpoint(
 }
 
 /** Publish only a wakeup. The authoritative checkpoint is attached to the review transaction. */
-export async function queueDetachedAuthoringReview(input: {
-  runId: string;
-  context: DurableReviewContext;
-  result: SceneReviewExecutionResult;
-  remainingTimeMs: number;
-  expiresAt: number;
-  signal: AbortSignal;
-}) {
-  if (
-    !durableAuthoringReviewConfigured() ||
-    input.signal.aborted ||
-    input.remainingTimeMs < HANDOFF_TIME_RESERVE_MS
-  )
-    return;
+export async function queueDetachedAuthoringReview(
+  input: Handoff & {
+    context: DurableReviewContext;
+    result: SceneReviewExecutionResult;
+  },
+) {
+  if (!canHandoff(input)) return;
   const wakeup = { runId: input.runId, jobId: randomUUID() };
   const checkpoint = await prepareCheckpoint(
     wakeup,
     input.context,
     input.result,
   );
-  if (!checkpoint || input.signal.aborted) return;
+  return checkpoint && publishHandoff(input, wakeup, checkpoint.payload, 2);
+}
+
+/** Give the live editor time to inspect first. The queue can claim the same slot if the tab closes. */
+export async function queueInitialAuthoringReview(
+  input: Handoff & {
+    context: Omit<DurableReviewContext, "gameplayPlans">;
+    completion: SceneCompletion;
+  },
+) {
+  if (
+    !canHandoff(input) ||
+    input.expiresAt - Date.now() < (FIRST_REVIEW_GRACE_SECONDS + 25) * 1000
+  )
+    return;
+  const { initialReview, project, binding, provenance } = input.completion;
+  if (
+    !initialReview ||
+    (!project.game && initialReview.gameplayRequired) ||
+    (project.game && !initialReview.gameplayPlans.length)
+  )
+    return;
+  const wakeup = { runId: input.runId, jobId: randomUUID() };
+  const payload = sealDetachedReview(
+    { ...wakeup, ...binding },
+    {
+      ...input.context,
+      ...(initialReview.gameplayPlans.length
+        ? { gameplayPlans: initialReview.gameplayPlans }
+        : {}),
+      project: compactSceneGeometry(project),
+      feedback:
+        "Inspect the first committed scene against the user's request. Verify the core shape or gameplay before adding detail.",
+      initial: {
+        provenance: [...provenance],
+        bakeColors: [...initialReview.bakeColors],
+      },
+    },
+  );
+  if (payload)
+    return publishHandoff(input, wakeup, payload, FIRST_REVIEW_GRACE_SECONDS);
+}
+
+function canHandoff(input: Handoff) {
+  return (
+    durableAuthoringReviewConfigured() &&
+    !input.signal.aborted &&
+    input.remainingTimeMs >= HANDOFF_TIME_RESERVE_MS
+  );
+}
+
+async function publishHandoff(
+  input: Handoff,
+  wakeup: Wakeup,
+  payload: string,
+  delaySeconds: number,
+) {
+  if (input.signal.aborted) return;
   const timeout = AbortSignal.timeout(HANDOFF_TIMEOUT_MS);
   const wait = AbortSignal.any([timeout, input.signal]);
   const options = {
@@ -200,7 +283,7 @@ export async function queueDetachedAuthoringReview(input: {
       Math.ceil((input.expiresAt - Date.now()) / 1000),
     ),
     idempotencyKey: wakeup.jobId,
-    delaySeconds: 2,
+    delaySeconds,
   };
   // Closing the scheduling window leaves the in-invocation path available.
   // A late wakeup has no authority until the checkpoint transaction commits.
@@ -210,7 +293,10 @@ export async function queueDetachedAuthoringReview(input: {
     wait.addEventListener("abort", stopWaiting, { once: true });
     if (wait.aborted) return;
     return await Promise.race([
-      send(DURABLE_REVIEW_TOPIC, wakeup, options).then(() => checkpoint),
+      send(DURABLE_REVIEW_TOPIC, wakeup, options).then(() => ({
+        jobId: wakeup.jobId,
+        payload,
+      })),
       promise,
     ]);
   } finally {
@@ -252,6 +338,7 @@ export async function processDetachedAuthoringReview(
     return "done";
   }
   const signal = AbortSignal.timeout(deadline - Date.now());
+  await ensureCatalogRelease();
   const payload = openDetachedReview({ ...wakeup, ...job }, job.payload);
   if (
     !payload ||
@@ -261,8 +348,20 @@ export async function processDetachedAuthoringReview(
     await abandon();
     return "done";
   }
-  await ensureCatalogRelease();
-  const { project, feedback, ...context } = payload;
+  const { project: saved, feedback, initial, ...context } = payload;
+  const project = initial
+    ? await materializeInitialAuthoringGeometry(
+        saved,
+        new Map(initial.provenance),
+        job,
+        signal,
+        new Map(initial.bakeColors),
+      )
+    : saved;
+  if (!project) {
+    await abandon();
+    return "done";
+  }
   const binding = await createSceneBinding(project);
   if (binding.digest !== job.digest) {
     await abandon();

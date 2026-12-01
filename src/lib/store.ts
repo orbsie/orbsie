@@ -1,6 +1,8 @@
 "use client";
 import { ZodError } from "zod";
 import {
+  BACKGROUND_REVIEW_ACTIVE_CODE,
+  BACKGROUND_REVIEW_READY_CODE,
   EXTENDED_AUTHORING_RUN_REVIEW_SLOTS,
   isExtendedAuthoringProvider,
 } from "./server/authoring-run-limits";
@@ -28,7 +30,10 @@ import {
   resolveEditorCatalogForProjects,
 } from "./editor-catalog";
 import { assertAppliedAuthoringReviewBinding } from "./authoring-review-binding";
-import { createGameplayGeometryDigest } from "./scene-binding";
+import {
+  createGameplayGeometryDigest,
+  createSceneBinding,
+} from "./scene-binding";
 import {
   authoringReviewRequest,
   authoringReviewStartRequest,
@@ -174,6 +179,7 @@ export type InterruptedReviewContinuation = {
   reviewImageSupported: boolean;
   reviewProfile?: "extended";
   restartReview?: true;
+  backgroundConfirmation?: true;
 };
 
 type PersistedInterruptedReviewContinuation = {
@@ -211,6 +217,7 @@ function parseInterruptedReviewContinuation(
     "reviewImageSupported",
     "reviewProfile",
     "restartReview",
+    "backgroundConfirmation",
   ]);
   if (Object.keys(record).some((key) => !allowedKeys.has(key)))
     return undefined;
@@ -244,6 +251,10 @@ function parseInterruptedReviewContinuation(
         !isExtendedAuthoringProvider(provider))) ||
     (record.restartReview !== undefined &&
       (reviewProfile !== "extended" || record.restartReview !== true)) ||
+    (record.backgroundConfirmation !== undefined &&
+      (reviewProfile !== "extended" ||
+        provider !== "openrouter" ||
+        record.backgroundConfirmation !== true)) ||
     typeof model !== "string" ||
     model.length > (provider === "chatgpt-hosted" ? 256 : 150) ||
     (provider !== "free" && model.length === 0) ||
@@ -274,6 +285,9 @@ function parseInterruptedReviewContinuation(
     reviewImageSupported: record.reviewImageSupported,
     ...(reviewProfile === "extended" ? { reviewProfile } : {}),
     ...(record.restartReview === true ? { restartReview: true } : {}),
+    ...(record.backgroundConfirmation === true
+      ? { backgroundConfirmation: true }
+      : {}),
   };
 }
 
@@ -397,8 +411,34 @@ async function persistInterruptedReviewContinuation(
       projectDigest,
       continuation: { ...continuation, expiresAt },
     } satisfies PersistedInterruptedReviewContinuation);
+    return true;
   } catch {
     // Scene saving remains successful if this optional recovery record cannot be written.
+  }
+}
+
+async function confirmSavedBackgroundReview(
+  project: Project,
+  continuation: InterruptedReviewContinuation,
+) {
+  if (!continuation.backgroundConfirmation || continuation.restartReview)
+    return;
+  try {
+    const { projectId, revision, digest } = await createSceneBinding(project);
+    await fetch("/api/generate/review/confirm", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        runId: continuation.priorRunId,
+        projectId,
+        revision,
+        digest,
+      }),
+      keepalive: true,
+      signal: AbortSignal.timeout(3_000),
+    });
+  } catch {
+    // The live review remains available if the optional handoff is unreachable.
   }
 }
 
@@ -419,6 +459,7 @@ function sameInterruptedReviewContinuation(
     "reviewImageSupported",
     "reviewProfile",
     "restartReview",
+    "backgroundConfirmation",
   ] as const;
   return fields.every((field) => left[field] === right[field]);
 }
@@ -972,6 +1013,7 @@ interface State {
     journal?: GenerationJournalConnection,
   ) => Promise<void>;
   stop: (mode?: "use-version") => void;
+  stopBackgroundReview: () => Promise<void>;
   undo: () => void;
   redo: () => void;
   save: () => Promise<void>;
@@ -1129,7 +1171,9 @@ async function stopExtendedRun(runId: string) {
       signal: AbortSignal.timeout(2_000),
     }).catch(() => undefined);
   const response = await send();
-  if (!response || response.status >= 500) await send();
+  return (
+    (!response || response.status >= 500 ? await send() : response)?.ok === true
+  );
 }
 
 let baseline: Project | undefined;
@@ -1307,13 +1351,15 @@ export const useOrb = create<State>((setState, getState) => ({
         currentContinuation?.reviewProfile === "extended"
           ? currentContinuation
           : undefined;
-      await persistInterruptedReviewContinuation(
+      const savedContinuation = await persistInterruptedReviewContinuation(
         snapshot,
         continuation,
         () =>
           isCurrent() &&
           getState().interruptedReviewContinuation === currentContinuation,
       );
+      if (savedContinuation && continuation && isCurrent())
+        void confirmSavedBackgroundReview(snapshot, continuation);
     } catch {
       if (isCurrent())
         setState({
@@ -2010,6 +2056,7 @@ export const useOrb = create<State>((setState, getState) => ({
     try {
       // Gather optional evidence against the exact saved revision before admission.
       let reviewed = committed(getState().project, baseline);
+      await confirmSavedBackgroundReview(reviewed, continuation);
       const firstEvidence = await captureEvidence(reviewed);
       signal.throwIfAborted();
       if (!currentAt(reviewed.revision)) return;
@@ -2522,6 +2569,39 @@ export const useOrb = create<State>((setState, getState) => ({
       }
     }
   },
+  async stopBackgroundReview() {
+    const {
+      project,
+      interruptedReviewContinuation: continuation,
+      building,
+      readOnly,
+    } = getState();
+    if (!continuation?.backgroundConfirmation || building || readOnly) return;
+    const stopped = await stopExtendedRun(continuation.priorRunId);
+    if (
+      getState().project !== project ||
+      getState().interruptedReviewContinuation !== continuation
+    )
+      return;
+    if (!stopped) {
+      setState({
+        error: "Background refinement could not be stopped. Try again.",
+      });
+      return;
+    }
+    setState({
+      interruptedReviewContinuation: undefined,
+      notice: "Background refinement stopped. Your saved scene is available.",
+      error: "",
+    });
+    await persistInterruptedReviewContinuation(
+      project,
+      undefined,
+      () =>
+        getState().project === project &&
+        !getState().interruptedReviewContinuation,
+    );
+  },
   async run(
     prompt,
     connection = { provider: "free", model: "", key: "" },
@@ -2538,6 +2618,10 @@ export const useOrb = create<State>((setState, getState) => ({
       return;
     }
     const stateBeforeRun = getState();
+    if (stateBeforeRun.interruptedReviewContinuation?.backgroundConfirmation)
+      void stopExtendedRun(
+        stateBeforeRun.interruptedReviewContinuation.priorRunId,
+      );
     const preservedUiState = {
       phase: stateBeforeRun.phase,
       selected: stateBeforeRun.selected,
@@ -2874,6 +2958,7 @@ export const useOrb = create<State>((setState, getState) => ({
     let reviewStarted = false;
     let reviewRequestFailed = false;
     let reviewIncomplete = false;
+    let backgroundReviewStatus: "active" | "ready" | undefined;
     let reviewPartial = false;
     let reviewKeptPrevious = false;
     let reviewRemainingIssue: string | undefined;
@@ -3151,6 +3236,10 @@ export const useOrb = create<State>((setState, getState) => ({
                       effort: connection.effort,
                       reviewImageSupported,
                       reviewProfile: "extended" as const,
+                      ...(connection.durableBackgroundReview &&
+                      connection.provider === "openrouter"
+                        ? { backgroundConfirmation: true as const }
+                        : {}),
                     },
                   }
                 : {}),
@@ -3456,6 +3545,16 @@ export const useOrb = create<State>((setState, getState) => ({
       if (!currentAt(reviewed.revision))
         throw Error("The scene review is stale.");
       const body = await response.json().catch(() => ({}));
+      if (
+        response.status === 409 &&
+        extendedReviewSignal &&
+        connection.durableBackgroundReview
+      ) {
+        if (body?.code === BACKGROUND_REVIEW_ACTIVE_CODE)
+          backgroundReviewStatus = "active";
+        if (body?.code === BACKGROUND_REVIEW_READY_CODE)
+          backgroundReviewStatus = "ready";
+      }
       if (!response.ok)
         throw Error(
           typeof body?.error === "string"
@@ -3545,11 +3644,16 @@ export const useOrb = create<State>((setState, getState) => ({
       publishActivity(kind, message, getState().project.revision);
       setState({
         building: false,
-        notice: recovery
-          ? "Your draft is saved on this device."
-          : getState().ruleRestartCount !== ruleRestartsBeforeGeneration
-            ? GAME_RULES_RESTART_NOTICE
-            : "Your world is saved on this device.",
+        notice:
+          backgroundReviewStatus === "active"
+            ? "Refinement is continuing in the background."
+            : backgroundReviewStatus === "ready"
+              ? "A finished review is ready to restore."
+              : recovery
+                ? "Your draft is saved on this device."
+                : getState().ruleRestartCount !== ruleRestartsBeforeGeneration
+                  ? GAME_RULES_RESTART_NOTICE
+                  : "Your world is saved on this device.",
         generationRecovery: recovery,
         modelingFeedback: undefined,
       });
@@ -4071,7 +4175,18 @@ export const useOrb = create<State>((setState, getState) => ({
         }
       }
       if (active === controller && !signal.aborted) {
-        await runAuthoringReview();
+        try {
+          await runAuthoringReview();
+        } catch (error) {
+          if (!backgroundReviewStatus) throw error;
+          reviewIncomplete = true;
+          return await finishReviewedRun(
+            backgroundReviewStatus === "active"
+              ? "Refinement is continuing in the background."
+              : "A finished review is ready to restore.",
+            "waiting",
+          );
+        }
         if (!currentAt()) return manuallyAccepted;
         const plan = completionPlan();
         const testRequirement = plannedGameplay();

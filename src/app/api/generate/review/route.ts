@@ -50,6 +50,8 @@ import {
 import { queueDetachedAuthoringReview } from "../../../../lib/server/durable-authoring-review";
 import { verifyDetachedGameplay } from "../../../../lib/server/detached-gameplay-verification";
 import {
+  BACKGROUND_REVIEW_ACTIVE_CODE,
+  BACKGROUND_REVIEW_READY_CODE,
   EXTENDED_BACKGROUND_HEADER,
   EXTENDED_DURABLE_HEADER,
   MAX_EXTENDED_REVIEW_RESULT_BYTES,
@@ -125,6 +127,10 @@ function publicError(error: unknown, signal: AbortSignal): HttpError {
     return new HttpError(499, "The scene review was canceled.");
   if (error instanceof HttpError) return error;
   if (error instanceof AuthoringRunLedgerError) {
+    if (error.code === "review-in-progress")
+      return new HttpError(409, "Refinement is continuing in the background.");
+    if (error.code === "review-result-available")
+      return new HttpError(409, "A finished review is ready to restore.");
     return new HttpError(
       error.code === "invalid-input" ? 400 : 409,
       "The authoring review is no longer available for this scene.",
@@ -584,6 +590,14 @@ export async function POST(request: Request) {
             : undefined,
       });
     const safe = publicError(error, signal);
+    const backgroundCode =
+      !signal.aborted && error instanceof AuthoringRunLedgerError
+        ? error.code === "review-in-progress"
+          ? BACKGROUND_REVIEW_ACTIVE_CODE
+          : error.code === "review-result-available"
+            ? BACKGROUND_REVIEW_READY_CODE
+            : undefined
+        : undefined;
     observation.terminal({
       reason:
         safe.status === 499
@@ -611,7 +625,10 @@ export async function POST(request: Request) {
     });
     return respond(
       Response.json(
-        { error: safe.message },
+        {
+          error: safe.message,
+          ...(backgroundCode ? { code: backgroundCode } : {}),
+        },
         {
           status: safe.status,
           headers: {

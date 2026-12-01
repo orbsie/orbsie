@@ -6,7 +6,11 @@ const state = vi.hoisted(() => ({
   database: vi.fn(),
   after: vi.fn(),
   send: vi.fn(
-    async (_topic: string, _message: { runId: string; jobId: string }) => ({
+    async (
+      _topic: string,
+      _message: { runId: string; jobId: string },
+      _options?: { delaySeconds?: number },
+    ) => ({
       messageId: "synthetic-review-wake",
     }),
   ),
@@ -19,11 +23,19 @@ vi.mock("../src/lib/server/auth", async (original) => ({
   getAuth: vi.fn(() => null),
 }));
 
-import { blankProject, projectSchema } from "../src/lib/protocol";
+import {
+  applyModelOperation,
+  blankProject,
+  parseModelCommandForProcessing,
+  projectSchema,
+  type Cursor,
+} from "../src/lib/protocol";
 import type { GameVerificationPlan } from "../src/lib/game-verification-plan";
 import {
   createGameplayGeometryDigest,
   createSceneBinding,
+  initialSceneProvenance,
+  updateSceneProvenance,
 } from "../src/lib/scene-binding";
 import { trialIdentity, type TrialIdentity } from "../src/lib/server/trial";
 import {
@@ -31,7 +43,13 @@ import {
   admitInitialAuthoringRun,
 } from "../src/lib/server/authoring-run-admission";
 import type { AuthoringProvider } from "../src/lib/server/authoring-run-ledger";
-import { readAuthoringRun } from "../src/lib/server/authoring-run-ledger";
+import {
+  readAuthoringRun,
+  readDetachedAuthoringJob,
+} from "../src/lib/server/authoring-run-ledger";
+import { POST as initialGeneration } from "../src/app/api/generate/route";
+import { POST as confirmSavedReview } from "../src/app/api/generate/review/confirm/route";
+import { materializeInitialAuthoringGeometry } from "../src/lib/server/initial-authoring-geometry";
 import { DELETE, POST } from "../src/app/api/generate/review/route";
 import { POST as startReview } from "../src/app/api/generate/review/start/route";
 import {
@@ -132,6 +150,338 @@ afterAll(async () => {
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
 });
+
+it
+  .runIf(process.env.RUN_AUTHORING_LEDGER_DATABASE_TEST === "1")
+  .each(["detached-game", "foreground-first", "missing-save"] as const)(
+  "coordinates the initial queue checkpoint with the editor (%s)",
+  async (outcome) => {
+    if (!pool) throw Error("Synthetic PostgreSQL URL required");
+    const game = outcome === "detached-game";
+    const project = blankProject();
+    const prompt = game
+      ? "Create a game that awards four points for jumping."
+      : "Build a garden step.";
+    const model = "deepseek/deepseek-v4.1-flash-1017";
+    const cookie = trialIdentity(
+      new Request("https://orbsie.test/api/generate"),
+    ).cookie.split(";", 1)[0];
+    const providerKey = "synthetic-openrouter-durable-initial";
+    const commands = [
+      {
+        type: "reserve_entity",
+        entity: {
+          id: "step",
+          label: "Garden step",
+          position: [0, 0, 0],
+          color: "#b39c6b",
+        },
+      },
+      {
+        type: "set_geometry",
+        id: "step",
+        geometry: {
+          kind: "generated",
+          detail: "refined",
+          job: {
+            backend: "browser-procedural",
+            source: {
+              version: 1,
+              language: "quickjs",
+              seed: 0,
+              code: "({version:1,revision:0,output:'step',nodes:[{id:'step',kind:'box',size:[2,0.3,1]}]})",
+            },
+          },
+        },
+      },
+      { type: "set_material", id: "step", color: "#c89e76" },
+      ...(game
+        ? [
+            {
+              type: "set_game",
+              game: {
+                variables: [],
+                rules: [
+                  {
+                    id: "points",
+                    trigger: { type: "input", action: "jump" },
+                    conditions: [],
+                    actions: [
+                      { type: "add_score", amount: 4 },
+                      { type: "win" },
+                    ],
+                  },
+                ],
+              },
+            },
+          ]
+        : []),
+      {
+        type: "commit_revision",
+        message: "The first scene is ready.",
+        ...(game
+          ? {
+              verification: {
+                version: 1,
+                cases: [
+                  {
+                    id: "finish",
+                    segments: [{ frames: 8, held: ["jump"] }],
+                    checks: [
+                      { type: "input-response" },
+                      { type: "score", comparison: "eq", value: 4 },
+                      { type: "outcome", outcome: "won" },
+                      { type: "restart" },
+                    ],
+                  },
+                ],
+              },
+            }
+          : {}),
+      },
+    ];
+    let generationCalls = 0;
+    let reviewCalls = 0;
+    let reviewContent: string | undefined;
+    let runId: string | null = null;
+    vi.stubEnv("ORBSIE_DURABLE_REVIEW_QUEUE", "1");
+    state.send.mockClear();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (resource: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(resource);
+        if (url === "https://openrouter.ai/api/v1/models")
+          return Response.json({
+            data: [
+              {
+                id: model,
+                architecture: {
+                  input_modalities: ["text"],
+                  output_modalities: ["text"],
+                },
+                supported_parameters: ["max_tokens"],
+              },
+            ],
+          });
+        if (url !== "https://openrouter.ai/api/v1/chat/completions")
+          throw Error("Unexpected synthetic request");
+        expect(new Headers(init?.headers).get("authorization")).toBe(
+          `Bearer ${providerKey}`,
+        );
+        const body = JSON.parse(String(init?.body));
+        if (body.stream) {
+          generationCalls += 1;
+          const content =
+            commands.map((command) => JSON.stringify(command)).join("\n") +
+            "\n";
+          return new Response(
+            `data: ${JSON.stringify({ choices: [{ delta: { content }, finish_reason: "stop" }] })}\n\ndata: [DONE]\n\n`,
+          );
+        }
+        reviewCalls += 1;
+        reviewContent = body.messages.find(
+          ({ role }: { role: string }) => role === "user",
+        )?.content;
+        return Response.json({
+          choices: [
+            {
+              finish_reason: "stop",
+              message: {
+                content: JSON.stringify({
+                  version: 1,
+                  projectId: project.id,
+                  reviewedRevision: commands.length,
+                  scope: "structural-only",
+                  verdict: "accept",
+                  summary: "The first scene is ready.",
+                  issues: [],
+                  corrections: [],
+                }),
+              },
+            },
+          ],
+        });
+      }),
+    );
+    try {
+      const body = {
+        project,
+        prompt,
+        model,
+        key: providerKey,
+        provider: "openrouter",
+        browserModeling: true,
+      };
+      const response = await initialGeneration(
+        new Request("https://orbsie.test/api/generate", {
+          method: "POST",
+          headers: {
+            origin: "https://orbsie.test",
+            cookie,
+            "Content-Type": "application/json",
+            "X-Orbsie-Authoring-Profile": "extended",
+            [EXTENDED_DURABLE_HEADER]: "1",
+          },
+          body: JSON.stringify({ ...body, authoringReview: true }),
+        }),
+      );
+      runId = response.headers.get("X-Orbsie-Authoring-Run-Id");
+      expect(response.status).toBe(200);
+      expect(runId).toBeTruthy();
+      const records = (await response.text())
+        .trim()
+        .split("\n")
+        .map((line) => JSON.parse(line));
+      expect(records.at(-1)).toMatchObject({ type: "commit_revision" });
+      const [topic, wakeup, options] = state.send.mock.calls[0];
+      expect(topic).toBe(DURABLE_REVIEW_TOPIC);
+      expect(wakeup).toEqual({ runId, jobId: expect.any(String) });
+      expect(options).toMatchObject({ delaySeconds: 35 });
+      expect((await readDetachedAuthoringJob(runId!, wakeup.jobId)).kind).toBe(
+        "waiting",
+      );
+      expect(await processDetachedAuthoringReview(wakeup)).toBe("waiting");
+      expect(reviewCalls).toBe(0);
+      const provenance = initialSceneProvenance(project);
+      let shadow = project;
+      let cursor: Cursor = { runId: runId!, sequence: 0, seen: new Set() };
+      for (const record of records) {
+        const command = parseModelCommandForProcessing(
+          record,
+          false,
+          true,
+          shadow,
+        );
+        ({ project: shadow, cursor } = applyModelOperation(
+          shadow,
+          {
+            version: 1,
+            projectId: project.id,
+            runId,
+            operationId: crypto.randomUUID(),
+            sequence: cursor.sequence + 1,
+            baseRevision: shadow.revision,
+            command,
+          },
+          cursor,
+        ));
+        updateSceneProvenance(provenance, command, shadow);
+      }
+      const binding = await createSceneBinding(shadow, provenance);
+      const confirm = (owner: string, digest: string) =>
+        confirmSavedReview(
+          new Request("https://orbsie.test/api/generate/review/confirm", {
+            method: "POST",
+            headers: {
+              origin: "https://orbsie.test",
+              cookie: owner,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              runId,
+              projectId: project.id,
+              revision: shadow.revision,
+              digest,
+            }),
+          }),
+        );
+      if (outcome === "missing-save") {
+        await pool.query(
+          "UPDATE orbsie_authoring_runs SET updated_at=clock_timestamp()-interval '100 seconds' WHERE run_id=$1",
+          [runId],
+        );
+        expect(await processDetachedAuthoringReview(wakeup)).toBe("done");
+        expect((await readAuthoringRun(runId!)).remainingReviewSlots).toBe(9);
+        expect(reviewCalls).toBe(0);
+      } else if (outcome === "foreground-first") {
+        // A saved foreground editor may start review even before its save confirmation reaches the server.
+        const initial = await materializeInitialAuthoringGeometry(
+          shadow,
+          provenance,
+          binding,
+          new AbortController().signal,
+          new Map([["step", "#b39c6b"]]),
+        );
+        expect(initial).toBeDefined();
+        const live = await POST(
+          reviewRequest(
+            cookie,
+            { ...body, project: initial, runId, phase: "review" },
+            { extended: true },
+          ),
+        );
+        expect(live.status).toBe(200);
+        expect(await processDetachedAuthoringReview(wakeup)).toBe("done");
+        expect(reviewCalls).toBe(1);
+      } else {
+        const otherCookie = trialIdentity(
+          new Request("https://orbsie.test/api/generate"),
+        ).cookie.split(";", 1)[0];
+        expect((await confirm(otherCookie, binding.digest)).status).toBe(204);
+        expect((await confirm(cookie, "0".repeat(64))).status).toBe(204);
+        expect(
+          (await readDetachedAuthoringJob(runId!, wakeup.jobId)).kind,
+        ).toBe("waiting");
+        expect((await confirm(cookie, binding.digest)).status).toBe(204);
+        expect(await processDetachedAuthoringReview(wakeup)).toBe("done");
+        expect(reviewCalls).toBe(1);
+        expect(reviewContent).toContain("GAMEPLAY SIMULATION");
+        expect(
+          JSON.parse(reviewContent!.replace(/^REVIEW CONTENT JSON: /, ""))
+            .feedback,
+        ).toContain('"status":"passed"');
+        const saved = await materializeInitialAuthoringGeometry(
+          shadow,
+          provenance,
+          binding,
+          new AbortController().signal,
+          new Map([["step", "#b39c6b"]]),
+        );
+        expect(saved).toBeDefined();
+        const competing = await POST(
+          reviewRequest(
+            cookie,
+            { ...body, project: saved, runId, phase: "review" },
+            { extended: true },
+          ),
+        );
+        expect(competing.status).toBe(409);
+        expect(await competing.json()).toMatchObject({
+          code: "BACKGROUND_REVIEW_READY",
+        });
+        const restored = await startReview(
+          reviewRequest(
+            cookie,
+            { ...body, key: undefined, project: saved, priorRunId: runId },
+            { extended: true, replayMode: "inspect" },
+          ),
+        );
+        expect(restored.status).toBe(200);
+        expect(await restored.json()).toMatchObject({
+          replay: [
+            {
+              response: {
+                revision: commands.length,
+                gameplayVerificationDigest: await createGameplayGeometryDigest(
+                  saved!,
+                ),
+                review: { verdict: "accept" },
+              },
+            },
+          ],
+        });
+      }
+      expect(generationCalls).toBe(1);
+    } finally {
+      if (runId)
+        await pool.query("DELETE FROM orbsie_authoring_runs WHERE run_id=$1", [
+          runId,
+        ]);
+      vi.stubEnv("ORBSIE_DURABLE_REVIEW_QUEUE", undefined);
+    }
+  },
+  20_000,
+);
 
 it.runIf(process.env.RUN_AUTHORING_LEDGER_DATABASE_TEST === "1")(
   "finishes the admitted Extended review after disconnect and restores it without another model call",

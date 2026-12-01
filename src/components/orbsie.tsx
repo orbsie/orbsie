@@ -3671,7 +3671,9 @@ export default function Orbsie() {
                     <p className="review-continuation-cost">
                       {interruptedReviewContinuation.reviewProfile ===
                       "extended"
-                        ? "Uses the calls left in this build."
+                        ? interruptedReviewContinuation.backgroundConfirmation
+                          ? "Restore completed work or use the calls left in this build."
+                          : "Uses the calls left in this build."
                         : interruptedReviewContinuation.provider === "free"
                           ? "Uses your free allowance."
                           : `Uses up to three model calls through the original ${
@@ -3684,6 +3686,15 @@ export default function Orbsie() {
                                   : "OpenRouter"
                             } connection.`}
                     </p>
+                    {interruptedReviewContinuation.backgroundConfirmation && (
+                      <button
+                        type="button"
+                        disabled={s.building || s.readOnly}
+                        onClick={() => void s.stopBackgroundReview()}
+                      >
+                        Stop background refinement
+                      </button>
+                    )}
                     {interruptedReviewContinuation.reviewProfile !==
                       "extended" && (
                       <button

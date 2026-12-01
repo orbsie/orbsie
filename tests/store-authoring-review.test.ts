@@ -386,6 +386,87 @@ describe("store browser authoring review loop", () => {
     });
   }
 
+  it.each([
+    ["BACKGROUND_REVIEW_ACTIVE", "Refinement is continuing in the background."],
+    ["BACKGROUND_REVIEW_READY", "A finished review is ready to restore."],
+  ])(
+    "confirms the persisted initial scene and exposes queued status (%s)",
+    async (code, notice) => {
+      const origin = {
+        ...extended,
+        provider: "openrouter",
+        durableBackgroundReview: true,
+      };
+      const deadline = Date.now() + 60_000;
+      const confirmations: Array<{
+        runId: string;
+        projectId: string;
+        revision: number;
+        digest: string;
+      }> = [];
+      let stopped = false;
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async (url: string, init?: RequestInit) => {
+          const body = JSON.parse(String(init?.body));
+          if (url === "/api/generate") {
+            expect(
+              new Headers(init?.headers).get(
+                "X-Orbsie-Extended-Background-Consent",
+              ),
+            ).toBe("1");
+            return extendedGeneration(body.project, deadline);
+          }
+          if (url === "/api/generate/review/confirm") {
+            expect(init?.keepalive).toBe(true);
+            expect(
+              mocks.db.get(`orbsie-review-continuation:${body.projectId}`),
+            ).toMatchObject({
+              continuation: {
+                priorRunId: authoringRunId,
+                revision: body.revision,
+                backgroundConfirmation: true,
+              },
+            });
+            confirmations.push(body);
+            return new Response(null, { status: 204 });
+          }
+          expect(url).toBe("/api/generate/review");
+          if (init?.method === "DELETE") {
+            expect(body).toEqual({ runId: authoringRunId });
+            stopped = true;
+            return new Response(null, { status: 204 });
+          }
+          return Response.json({ code }, { status: 409 });
+        }),
+      );
+      await useOrb.getState().run("Build a garden step", origin);
+      await vi.waitFor(() => expect(confirmations.length).toBeGreaterThan(0));
+      const state = useOrb.getState();
+      expect(state).toMatchObject({
+        saved: true,
+        building: false,
+        notice,
+        error: "",
+        interruptedReviewContinuation: {
+          priorRunId: authoringRunId,
+          backgroundConfirmation: true,
+        },
+      });
+      const binding = await createSceneBinding(state.project);
+      expect(confirmations[0]).toEqual({
+        runId: authoringRunId,
+        projectId: state.project.id,
+        revision: state.project.revision,
+        digest: binding.digest,
+      });
+      await useOrb.getState().stopBackgroundReview();
+      expect(stopped).toBe(true);
+      expect(useOrb.getState().interruptedReviewContinuation).toBeUndefined();
+      expect(useOrb.getState().project).toBe(state.project);
+    },
+  );
+
   it.each([0, 1] as const)(
     "preserves ten calls with %i initial repair calls",
     async (initialRepairs) => {

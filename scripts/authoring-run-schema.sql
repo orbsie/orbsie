@@ -42,7 +42,8 @@ ALTER TABLE orbsie_authoring_runs
   ADD COLUMN IF NOT EXISTS extended_checkpoint_digest text CHECK (extended_checkpoint_digest ~ '^[0-9a-f]{64}$'),
   ADD COLUMN IF NOT EXISTS extended_review_lease_until timestamptz,
   ADD COLUMN IF NOT EXISTS detached_review_job_id uuid,
-  ADD COLUMN IF NOT EXISTS detached_review_payload text;
+  ADD COLUMN IF NOT EXISTS detached_review_payload text,
+  ADD COLUMN IF NOT EXISTS detached_review_pending_save boolean NOT NULL DEFAULT false;
 
 DO $$
 DECLARE

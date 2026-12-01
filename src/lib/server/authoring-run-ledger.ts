@@ -50,6 +50,7 @@ export class AuthoringRunLedgerError extends Error {
       | "token-mismatch"
       | "phase-conflict"
       | "review-in-progress"
+      | "review-result-available"
       | "revision-mismatch",
     message: string,
   ) {
@@ -83,6 +84,7 @@ export type CompleteInitialAuthoringRunInput = AuthoringRunBinding & {
   phaseToken: string;
   revision: number;
   sceneBindingDigest: string;
+  nextDetachedReview?: { jobId: string; payload: string };
   signal?: AbortSignal;
 };
 
@@ -168,6 +170,8 @@ type LedgerRow = {
   extended_checkpoint_digest: string | null;
   extended_review_stale: boolean;
   detached_review_job_id: string | null;
+  detached_review_pending_save: boolean;
+  detached_review_save_due: boolean;
   expires_at: Date | string;
   live: boolean;
   token_live: boolean;
@@ -210,6 +214,7 @@ const DEEPSEEK_EXTENDED_REVIEW_LEASE_SECONDS =
   Math.ceil(DEEPSEEK_REQUEST_DEADLINE_MS / 1000) + 10;
 const EXPIRED_EXTENDED_REVIEW_CLEANUP_LIMIT = 32;
 const MAX_DETACHED_REVIEW_PAYLOAD_BYTES = 768 * 1024;
+const INITIAL_REVIEW_SAVE_WINDOW_SECONDS = 90;
 
 type ExtendedReviewResultRow = {
   call_ordinal: number;
@@ -454,11 +459,13 @@ async function lockedRun(client: PoolClient, runId: string) {
       review_profile,initial_revision,initial_scene_digest,phase,remaining_review_slots,
       phase_token_hash,phase_token_expires_at,completed_revision,completed_scene_digest,
       extended_checkpoint_revision,extended_checkpoint_digest,detached_review_job_id,
+      detached_review_pending_save,
+      (updated_at+$3 * interval '1 second' <= clock_timestamp()) AS detached_review_save_due,
       expires_at,expires_at > clock_timestamp() AS live,
       (phase_token_expires_at IS NOT NULL AND phase_token_expires_at > clock_timestamp()) AS token_live,
       (COALESCE(extended_review_lease_until, updated_at+$2 * interval '1 second') <= clock_timestamp()) AS extended_review_stale
       FROM orbsie_authoring_runs WHERE run_id=$1 FOR UPDATE`,
-    [runId, EXTENDED_REVIEW_LEASE_SECONDS],
+    [runId, EXTENDED_REVIEW_LEASE_SECONDS, INITIAL_REVIEW_SAVE_WINDOW_SECONDS],
   );
   const row = result.rows[0];
   if (!row)
@@ -498,6 +505,14 @@ async function lockedRun(client: PoolClient, runId: string) {
 
 function extendedReviewInFlight(row: LedgerRow) {
   return row.phase === "reviewing" || row.phase === "final-review";
+}
+
+function atInitialReviewCheckpoint(row: LedgerRow) {
+  return (
+    row.completed_revision !== null &&
+    row.completed_revision === row.extended_checkpoint_revision &&
+    row.completed_scene_digest === row.extended_checkpoint_digest
+  );
 }
 
 function assertSameBinding(row: LedgerRow, input: AuthoringRunBinding) {
@@ -578,7 +593,7 @@ export async function issueAuthoringRun(input: IssueAuthoringRunInput) {
     if (reviewProfile === "extended") {
       await client.query(
         `UPDATE orbsie_authoring_runs AS expired
-          SET detached_review_job_id=NULL,detached_review_payload=NULL
+          SET detached_review_job_id=NULL,detached_review_payload=NULL,detached_review_pending_save=false
           FROM (SELECT run_id FROM orbsie_authoring_runs
             WHERE detached_review_job_id IS NOT NULL AND expires_at <= statement_timestamp()
             ORDER BY expires_at LIMIT $1 FOR UPDATE SKIP LOCKED) AS batch
@@ -751,6 +766,20 @@ export async function completeInitialAuthoringRun(
   assertPrivateToken(input.phaseToken);
   assertRevision(input.revision, "Completed revision");
   assertDigest(input.sceneBindingDigest, "Scene binding digest");
+  const next = input.nextDetachedReview;
+  if (next) {
+    assertDetachedJobId(next.jobId);
+    if (
+      input.reviewProfile !== "extended" ||
+      input.provider !== "openrouter" ||
+      !next.payload ||
+      Buffer.byteLength(next.payload) > MAX_DETACHED_REVIEW_PAYLOAD_BYTES
+    )
+      throw new AuthoringRunLedgerError(
+        "invalid-input",
+        "The initial detached review checkpoint is invalid.",
+      );
+  }
   return withDatabaseTransaction(
     async (client) => {
       if (input.signal?.aborted)
@@ -776,8 +805,16 @@ export async function completeInitialAuthoringRun(
         `UPDATE orbsie_authoring_runs SET phase='completed',completed_revision=$2,completed_scene_digest=$3,
           extended_checkpoint_revision=CASE WHEN review_profile='extended' THEN $2::bigint END,
           extended_checkpoint_digest=CASE WHEN review_profile='extended' THEN $3::text END,
+          detached_review_job_id=$4,detached_review_payload=$5,
+          detached_review_pending_save=($4::uuid IS NOT NULL),
           updated_at=clock_timestamp() WHERE run_id=$1 AND phase='active' AND expires_at > clock_timestamp()`,
-        [input.runId, input.revision, input.sceneBindingDigest],
+        [
+          input.runId,
+          input.revision,
+          input.sceneBindingDigest,
+          next?.jobId ?? null,
+          next?.payload ?? null,
+        ],
       );
       if (updated.rowCount !== 1)
         throw new AuthoringRunLedgerError(
@@ -797,6 +834,41 @@ export async function completeInitialAuthoringRun(
       statementTimeoutMs: 10000,
     },
   );
+}
+
+/** Release the initial queue job only when the editor has saved its recovery checkpoint. */
+export async function confirmInitialDetachedReview(input: {
+  runId: string;
+  identityHash: string;
+  projectId: string;
+  revision: number;
+  digest: string;
+  signal: AbortSignal;
+}) {
+  assertRunId(input.runId);
+  assertDigest(input.identityHash, "Authoring owner digest");
+  assertRevision(input.revision, "Saved scene revision");
+  assertDigest(input.digest, "Saved scene binding digest");
+  const result = await withDatabaseTransaction(
+    (client) =>
+      client.query(
+        `UPDATE orbsie_authoring_runs SET detached_review_pending_save=false,updated_at=clock_timestamp()
+        WHERE run_id=$1 AND identity_hash=$2 AND project_id=$3 AND completed_revision=$4
+        AND completed_scene_digest=$5 AND extended_checkpoint_revision=$4 AND extended_checkpoint_digest=$5
+        AND detached_review_pending_save AND detached_review_job_id IS NOT NULL AND phase='completed'
+        AND expires_at > clock_timestamp() AND updated_at+$6 * interval '1 second' > clock_timestamp()`,
+        [
+          input.runId,
+          input.identityHash,
+          input.projectId,
+          input.revision,
+          input.digest,
+          INITIAL_REVIEW_SAVE_WINDOW_SECONDS,
+        ],
+      ),
+    { ...REVIEW_TRANSACTION_OPTIONS, signal: input.signal },
+  );
+  return result.rowCount === 1;
 }
 
 /** Keep detached continuations reachable from the original saved checkpoint. */
@@ -926,7 +998,7 @@ export async function resumeExtendedAuthoringRun(
           completed_revision=CASE WHEN $2 THEN completed_revision ELSE extended_checkpoint_revision END,
           completed_scene_digest=CASE WHEN $2 THEN completed_scene_digest ELSE extended_checkpoint_digest END,
           phase_token_hash=NULL,phase_token_expires_at=NULL,extended_review_lease_until=NULL,
-          detached_review_job_id=NULL,detached_review_payload=NULL,
+          detached_review_job_id=NULL,detached_review_payload=NULL,detached_review_pending_save=false,
           failed_at=NULL,updated_at=clock_timestamp()
           WHERE run_id=$1 AND expires_at > clock_timestamp()`,
         [input.runId, Boolean(replay)],
@@ -966,7 +1038,7 @@ export async function failAuthoringRun(
       const updated = await client.query(
         `UPDATE orbsie_authoring_runs SET phase='failed',failed_at=clock_timestamp(),
           phase_token_hash=NULL,phase_token_expires_at=NULL,extended_review_lease_until=NULL,
-          detached_review_job_id=NULL,detached_review_payload=NULL,updated_at=clock_timestamp()
+          detached_review_job_id=NULL,detached_review_payload=NULL,detached_review_pending_save=false,updated_at=clock_timestamp()
           WHERE run_id=$1 AND phase=$2 AND expires_at > clock_timestamp()`,
         [input.runId, row.phase],
       );
@@ -1023,7 +1095,7 @@ async function stopExtendedRuns(identityHash: string, runId?: string) {
       client.query(
         `UPDATE orbsie_authoring_runs SET phase='failed',remaining_review_slots=0,
         failed_at=clock_timestamp(),phase_token_hash=NULL,phase_token_expires_at=NULL,
-        extended_review_lease_until=NULL,detached_review_job_id=NULL,detached_review_payload=NULL,
+        extended_review_lease_until=NULL,detached_review_job_id=NULL,detached_review_payload=NULL,detached_review_pending_save=false,
         updated_at=clock_timestamp()
         WHERE identity_hash=$1 AND review_profile='extended'
         AND (run_id=$2 OR ($2::uuid IS NULL AND provider='openrouter'))
@@ -1041,7 +1113,7 @@ async function clearDetachedReviewCheckpoint(
   jobId: string,
 ) {
   await client.query(
-    `UPDATE orbsie_authoring_runs SET detached_review_job_id=NULL,detached_review_payload=NULL
+    `UPDATE orbsie_authoring_runs SET detached_review_job_id=NULL,detached_review_payload=NULL,detached_review_pending_save=false
       WHERE run_id=$1 AND detached_review_job_id=$2`,
     [runId, jobId],
   );
@@ -1075,13 +1147,18 @@ export async function readDetachedAuthoringJob(
       if (row.detached_review_job_id !== jobId.toLowerCase()) {
         // The first wake can arrive before the first archive commits a job ID.
         return !row.detached_review_job_id &&
-          row.phase === "reviewing" &&
+          (row.phase === "reviewing" || row.phase === "active") &&
           row.token_live &&
           !row.extended_review_stale
           ? { kind: "waiting" }
           : { kind: "finished" };
       }
       if (reviewing && !row.extended_review_stale) return { kind: "waiting" };
+      if (row.detached_review_pending_save) {
+        if (!row.detached_review_save_due) return { kind: "waiting" };
+        await clearDetachedReviewCheckpoint(client, runId, jobId);
+        return { kind: "finished" };
+      }
 
       if (reviewing) {
         // Admission already spent the slot. Keep its input checkpoint, and
@@ -1111,15 +1188,17 @@ export async function readDetachedAuthoringJob(
       const { rows } = await client.query<{ payload: string }>(
         `SELECT run.detached_review_payload AS payload
           FROM orbsie_authoring_runs AS run
-          JOIN LATERAL (
+          LEFT JOIN LATERAL (
             SELECT after_revision,after_digest,expires_at
             FROM orbsie_extended_review_results
             WHERE run_id=run.run_id ORDER BY call_ordinal DESC LIMIT 1
-          ) AS archive ON archive.after_revision=run.completed_revision
-            AND archive.after_digest=run.completed_scene_digest
-          WHERE run.run_id=$1 AND archive.expires_at > clock_timestamp()
+          ) AS archive ON true
+          WHERE run.run_id=$1 AND (
+            (archive.after_revision=run.completed_revision AND archive.after_digest=run.completed_scene_digest
+              AND archive.expires_at > clock_timestamp())
+            OR (archive.after_revision IS NULL AND $2::boolean))
             AND run.expires_at > clock_timestamp()`,
-        [runId],
+        [runId, atInitialReviewCheckpoint(row)],
       );
       if (!rows[0]?.payload) {
         await clearDetachedReviewCheckpoint(client, runId, jobId);
@@ -1160,7 +1239,7 @@ export async function abandonDetachedAuthoringJob(
   const result = await withDatabaseTransaction(
     (client) =>
       client.query(
-        `UPDATE orbsie_authoring_runs SET detached_review_job_id=NULL,detached_review_payload=NULL,
+        `UPDATE orbsie_authoring_runs SET detached_review_job_id=NULL,detached_review_payload=NULL,detached_review_pending_save=false,
           updated_at=clock_timestamp()
           WHERE run_id=$1 AND detached_review_job_id=$2 AND phase='completed'
           AND completed_revision=$3 AND completed_scene_digest=$4
@@ -1218,7 +1297,35 @@ export async function admitAuthoringReview(input: AdmitAuthoringReviewInput) {
         const row = await lockedRun(client, input.runId);
         if (input.signal?.aborted) throw cancellationReason(input.signal);
         assertSameBinding(row, input);
-        if (row.detached_review_job_id && detachedJobId === undefined)
+        if (
+          detachedJobId === undefined &&
+          row.review_profile === "extended" &&
+          row.provider === "openrouter" &&
+          row.phase === "finalized" &&
+          row.extended_checkpoint_revision === input.expectedRevision &&
+          row.extended_checkpoint_digest === input.expectedSceneBindingDigest &&
+          (await readExtendedReviewReplay(
+            client,
+            row,
+            input.expectedRevision,
+            input.expectedSceneBindingDigest,
+          ))
+        )
+          throw new AuthoringRunLedgerError(
+            "review-result-available",
+            "A finished review is ready to restore.",
+          );
+        const foregroundClaimsInitialJob = Boolean(
+          row.detached_review_job_id &&
+          detachedJobId === undefined &&
+          row.phase === "completed" &&
+          atInitialReviewCheckpoint(row),
+        );
+        if (
+          row.detached_review_job_id &&
+          detachedJobId === undefined &&
+          !foregroundClaimsInitialJob
+        )
           throw new AuthoringRunLedgerError(
             "review-in-progress",
             "A review is still running.",
@@ -1226,6 +1333,7 @@ export async function admitAuthoringReview(input: AdmitAuthoringReviewInput) {
         if (
           detachedJobId !== undefined &&
           (row.detached_review_job_id !== detachedJobId ||
+            row.detached_review_pending_save ||
             row.remaining_review_slots !== input.expectedRemainingReviewSlots)
         )
           throw new AuthoringRunLedgerError(
@@ -1265,6 +1373,9 @@ export async function admitAuthoringReview(input: AdmitAuthoringReviewInput) {
             phase_token_hash=$3,phase_token_expires_at=LEAST(expires_at,clock_timestamp()+$5 * interval '1 minute'),
             extended_review_lease_until=CASE WHEN review_profile='extended'
               THEN clock_timestamp()+$6 * interval '1 second' END,
+            detached_review_job_id=CASE WHEN NOT $7::boolean THEN detached_review_job_id END,
+            detached_review_payload=CASE WHEN NOT $7::boolean THEN detached_review_payload END,
+            detached_review_pending_save=CASE WHEN $7::boolean THEN false ELSE detached_review_pending_save END,
             updated_at=clock_timestamp()
             WHERE run_id=$1 AND phase='completed' AND remaining_review_slots=$4 AND expires_at > clock_timestamp()`,
           [
@@ -1277,6 +1388,7 @@ export async function admitAuthoringReview(input: AdmitAuthoringReviewInput) {
             deepSeekOutputLimit(input.provider, input.model)
               ? DEEPSEEK_EXTENDED_REVIEW_LEASE_SECONDS
               : EXTENDED_REVIEW_LEASE_SECONDS,
+            foregroundClaimsInitialJob,
           ],
         );
         if (updated.rowCount !== 1)
@@ -1485,7 +1597,7 @@ export async function completeAuthoringReview(
             completed_revision=$4,completed_scene_digest=$5,extended_review_lease_until=NULL,
             phase_token_hash=CASE WHEN $7 THEN NULL ELSE phase_token_hash END,
             phase_token_expires_at=CASE WHEN $7 THEN NULL ELSE phase_token_expires_at END,
-            detached_review_job_id=$8,detached_review_payload=$9,
+            detached_review_job_id=$8,detached_review_payload=$9,detached_review_pending_save=false,
             updated_at=clock_timestamp() WHERE run_id=$1 AND phase=$6 AND expires_at > clock_timestamp()`,
           [
             input.runId,

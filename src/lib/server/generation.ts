@@ -37,6 +37,8 @@ import {
   isAuthoringPlanRecord,
   type AuthoringPlan,
 } from "../authoring-plan";
+import { needsGameplayVerification } from "../authoring-game-intent";
+import type { InitialReviewEvidence } from "../scene-binding";
 import {
   commandSchema,
   applyModelOperation,
@@ -430,6 +432,7 @@ export async function generateCommands({
   capabilities,
   observability,
   lifecycle,
+  prepareBackgroundReview = false,
   claimGenerationContinuation,
 }: {
   provider: "openrouter" | "gateway";
@@ -460,6 +463,8 @@ export async function generateCommands({
   observability?: GenerationObservation;
   /** Internal completion authority; public routes do not provide this hook. */
   lifecycle?: AuthoringLifecycleHooks;
+  /** Capture server-owned bake and gameplay evidence for a consented review. */
+  prepareBackgroundReview?: boolean;
   /** Reserve inference capacity before continuing a validated draft. */
   claimGenerationContinuation?: (
     signal: AbortSignal,
@@ -469,13 +474,17 @@ export async function generateCommands({
   const consumerAbort = new AbortController();
   const streamSignal = AbortSignal.any([signal, consumerAbort.signal]);
   let latestProject = project;
+  let initialReview: InitialReviewEvidence | undefined;
+  const bakeColors = prepareBackgroundReview
+    ? new Map<string, string>()
+    : undefined;
   const provenance: SceneProvenanceMap = lifecycle
     ? initialSceneProvenance(project)
     : new Map();
   const lifecycleController = createAuthoringLifecycle(
     lifecycle,
     streamSignal,
-    () => ({ project: latestProject, provenance }),
+    () => ({ project: latestProject, provenance, initialReview }),
   );
   const validatedReviewImage =
     reviewImage === undefined
@@ -749,6 +758,22 @@ export async function generateCommands({
             application:
               error instanceof SceneApplicationError ? error.detail : undefined,
           });
+        }
+        if (bakeColors && command.type === "set_geometry") {
+          const color =
+            command.geometry.kind === "generated"
+              ? working.entities.find(({ id }) => id === command.id)?.color
+              : undefined;
+          for (const { id, geometrySourceId } of applied.project.entities) {
+            if (id !== command.id && geometrySourceId !== command.id) continue;
+            if (color) bakeColors.set(id, color);
+            else bakeColors.delete(id);
+          }
+        } else if (bakeColors && command.type === "duplicate_entity") {
+          const color = bakeColors.get(command.sourceId);
+          if (color) bakeColors.set(command.id, color);
+        } else if (bakeColors && command.type === "remove_entity") {
+          bakeColors.delete(command.id);
         }
         working = applied.project;
         latestProject = working;
@@ -1459,6 +1484,33 @@ export async function generateCommands({
         applyAndEnqueue(commit, true);
         activeCommandInput = undefined;
         commandTypeUnderValidation = undefined;
+        if (bakeColors) {
+          const planned = acceptedPlan?.requirements.find(
+            ({ kind }) => kind === "gameplay",
+          );
+          const plannedVerification =
+            planned?.kind === "gameplay" ? planned.verification : undefined;
+          const gameplayPlans = [
+            ...(plannedVerification ? [plannedVerification] : []),
+            ...(commit.verification &&
+            JSON.stringify(commit.verification) !==
+              JSON.stringify(plannedVerification)
+              ? [commit.verification]
+              : []),
+          ];
+          initialReview = {
+            bakeColors,
+            gameplayPlans,
+            gameplayRequired: needsGameplayVerification(
+              prompt,
+              project,
+              working,
+              acceptedPlan?.intent === "game" || !!planned,
+              !!commit.playtest || gameplayPlans.length > 0,
+              working.game !== project.game,
+            ),
+          };
+        }
         await lifecycleController.complete();
         if (finishReason === "length")
           observation?.phase("commit-after-output-limit");

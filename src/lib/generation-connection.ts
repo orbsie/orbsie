@@ -3,6 +3,7 @@ import type { GenerationFeedback } from "./generation-feedback";
 import { validatedClientRunId } from "./generation-observability";
 import { AUTHORING_NOTES_HEADER } from "./authoring-activity";
 import {
+  EXTENDED_DURABLE_HEADER,
   EXTENDED_REPAIR_HEADER,
   isExtendedAuthoringProvider,
 } from "./server/authoring-run-limits";
@@ -115,6 +116,10 @@ export function generationRequest(
           ? {
               "X-Orbsie-Authoring-Profile": "extended",
               [EXTENDED_REPAIR_HEADER]: "1",
+              ...(connection.provider === "openrouter" &&
+              connection.durableBackgroundReview
+                ? { [EXTENDED_DURABLE_HEADER]: "1" }
+                : {}),
             }
           : {}),
         ...("browserModeling" in payload && payload.browserModeling === true

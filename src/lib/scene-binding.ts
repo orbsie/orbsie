@@ -5,6 +5,7 @@ import {
   type BrowserProceduralSource,
 } from "./browser-procedural";
 import { projectSchema, type ModelCommand, type Project } from "./protocol";
+import type { GameVerificationPlan } from "./game-verification-plan";
 
 export const SCENE_BINDING_VERSION = 1 as const;
 
@@ -36,8 +37,15 @@ export type SceneCompletion = {
   project: Project;
   binding: SceneBinding;
   provenance: ReadonlyMap<string, SceneProvenance>;
+  initialReview?: InitialReviewEvidence;
   /** The operation signal must be checked before any authority write. */
   signal: AbortSignal;
+};
+
+export type InitialReviewEvidence = {
+  gameplayPlans: GameVerificationPlan[];
+  gameplayRequired: boolean;
+  bakeColors: ReadonlyMap<string, string>;
 };
 
 export type SceneFailure = {
@@ -61,6 +69,7 @@ export type AuthoringLifecycleController = {
 export type AuthoringLifecycleCurrent = {
   project: Project;
   provenance: SceneProvenanceMap;
+  initialReview?: InitialReviewEvidence;
 };
 
 /**
@@ -168,6 +177,9 @@ export function createAuthoringLifecycle(
             project: snapshot.project,
             binding,
             provenance: copySceneProvenance(snapshot.provenance),
+            ...(snapshot.initialReview
+              ? { initialReview: snapshot.initialReview }
+              : {}),
             signal,
           }),
         ),
