@@ -22,6 +22,12 @@ error, reopens the saved project after reload, and finishes through a single
 explicit continuation. No inference calls were made. Leave both flags off for
 general production traffic until live provider acceptance and playtest coverage.
 
+Production serves `e3dda94` at `orbsie.com` from Vercel deployment
+`dpl_3s3MenWT5myWpprpqEgwtPEQijEp`. The staged and public endpoints reported
+the 10-prompt cap and grounded progress, with the connected pilots off.
+The full test run passed 2,046 tests. Two Blender suites could not complete
+because bubblewrap could not create an isolated namespace on this host.
+
 ## Nov 30 landing Orbs
 
 The landing canvas selects one of ten procedural themes on each fresh load.
