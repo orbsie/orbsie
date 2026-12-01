@@ -83,6 +83,13 @@ specific further refinement without repeating the original prompt.
   repeats a failed approach, observed quality stops improving, or the run
   exhausts its allowance.
 
+Extended builds compare the authored scene produced by a proposed correction
+with the current candidate and earlier archived candidates. The comparison
+ignores project and recipe revision numbers, conversation messages, and
+derived mesh caches. A repeated candidate ends the run and leaves the last
+saved scene available with the unresolved review finding. The same check
+applies in the editor and after a background handoff.
+
 ## Build and verify
 
 1. Add the object plan and part-level progress events to the existing

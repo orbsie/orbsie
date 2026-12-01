@@ -1,5 +1,24 @@
 # Development checkpoint
 
+## Stop Extended refinement when it repeats a version
+
+Production serves `300afb0` on `dpl_2bShPx6CzNyy3bju6yxMMGXiisuA`.
+Production smoke passed.
+
+The review coordinator compares proposed authored content with the reviewed
+scene and earlier candidates recorded in the run's archive. Project and
+recipe revision numbers, conversation messages, and derived mesh caches
+are excluded from the comparison. A repeat ends the run under its current
+lease, preserves the last saved scene, and leaves the unresolved finding
+available for a follow-up. It spends no further calls. The same archive
+works for the editor, an in-flight disconnect, and a new queue invocation.
+
+176 focused tests, 40 disposable PostgreSQL tests, the production build,
+and standalone source rebuild passed. Fixtures used simulated replies for
+an unchanged correction and a return to the starting scene. They verified
+terminal archive replay, background redelivery, and restoration without a
+provider key.
+
 ## Place editable parts along 3D paths
 
 Production serves `0e20212` on `dpl_79FbsbfAXQihtMFHCy2GkeT23hWr`.
