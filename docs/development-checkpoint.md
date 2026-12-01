@@ -1,5 +1,37 @@
 # Development checkpoint
 
+## Grid generation compatibility and terminal recovery
+
+Production serves `33636aa` on Vercel deployment
+`dpl_4CisTohUzPj2FceccGskuftDPCBZ`. The HTTP NDJSON relay may recover one
+missing array delimiter in the final verification command. The resulting
+command must be uniquely valid and the provider must signal a clean
+stop. A token limit, refusal, missing stop, or later scene command
+prevents the repaired commit. The recovery emits an allowlisted phase.
+
+DeepSeek-only live validation is now recorded in the development
+instructions. The first live Gateway request under that policy used
+`deepseek/deepseek-v4.1-flash-1017`. Its grid tile keys were valid. The
+rejected field was `assetPolicy: "catalog-allowed"`, which the grid
+schema had excluded. Grid commands now use the shared scene asset policy
+schema. Original-only requests still mark every emitted object new-only.
+
+A separate single-call DeepSeek run through Gateway authored a 27-piece
+mountain relay from a prescribed map in three commands. The 4,096-token
+cap held, and all four route targets and all eight checks passed,
+including a required shutter, three input-driven collections, exact
+score, win, and restart. A synthetic replay deleted the terminal cases
+bracket from that DeepSeek capture. The relay restored the exact parsed
+commands and passed the same checks without another inference call.
+The recovered DeepSeek scene passed signed-out production WebGL keyboard
+play, Canvas2D touch play, reload, and standalone ZIP keyboard play
+through a three-point win and restart.
+OpenRouter live validation and freeform map quality remain open.
+
+The build, 193 targeted tests, and the standalone source rebuild passed.
+The production trial limit remains 25, and catalog search still serves
+the 665-model release.
+
 ## Verification of earned collectibles and required passages
 
 Production serves `8fcd965` on Vercel deployment
