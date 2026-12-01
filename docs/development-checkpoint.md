@@ -1,5 +1,26 @@
 # Development checkpoint
 
+## Grid merge validation hotfix
+
+Production serves `5c35a69` on Vercel deployment
+`dpl_2wyGVqY2hCFhcjpbgPc54NLK9ZaC`. The reported merge error came from
+rejecting an entire layout when its optional merge flag was true for a
+tile that must retain a cell ID. The relay now sends `merge: false` for
+these tiles, including to older editor tabs. Only full-cell static or
+solid boxes are eligible for rectangular merging. The compiler now also
+uses the authored footprint when creating each tile's geometry.
+
+A captured DeepSeek tidal layout was replayed through the provider relay
+with four incompatible merge entries on collectible, portal, and narrow
+gate tiles. The corrected layout built 99 ready entities. All eight
+runtime verification checks passed. The local and production browsers
+then traversed the same level with WebGL keyboard and Canvas2D touch
+controls, reached the three-point win, restarted, and replayed the actual
+offline ZIP. The isolated replay made zero new inference calls. The
+production build, 131 focused tests, and standalone source rebuild passed.
+The exact affected tile in the user's request was not independently
+recovered from production logs. The free prompt limit remains 25.
+
 ## Scoped texture playback and 48 original materials
 
 Production serves `e93e767` on Vercel deployment
