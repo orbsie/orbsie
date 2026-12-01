@@ -60,6 +60,10 @@ describe("original texture materials", () => {
     expect(
       shortlistSurfaceMaterials("Weathered Ginkgo Leaf Imprint")[0]?.id,
     ).toBe("ginkgo-leaf-imprint-weathered");
+    expect(
+      shortlistSurfaceMaterials("Use ginkgo-leaf-imprint botanical relief.")[0]
+        ?.id,
+    ).toBe("ginkgo-leaf-imprint");
     const candidates = shortlistSurfaceMaterials("tile");
     const bases = candidates.map(({ id }) => {
       const material = surfaceMaterials.find((entry) => entry.id === id)!;

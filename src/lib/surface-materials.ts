@@ -182,7 +182,9 @@ export function installWorldSurfaceMaterials(
 
 export function shortlistSurfaceMaterials(prompt: string, limit = 8) {
   if (limit <= 0) return [];
-  const terms = new Set(prompt.toLowerCase().match(/[a-z0-9]+/g) ?? []);
+  const query = prompt.toLowerCase();
+  const terms = new Set(query.match(/[a-z0-9]+/g) ?? []);
+  const explicitIds = new Set(query.match(/[a-z0-9]+(?:-[a-z0-9]+)+/g) ?? []);
   const ranked = surfaceMaterials
     .map((material) => {
       const name = material.label.toLowerCase().split(/[\s-]+/);
@@ -194,7 +196,7 @@ export function shortlistSurfaceMaterials(prompt: string, limit = 8) {
       const score = [...terms].reduce(
         (total, term) =>
           total + (name.includes(term) ? 4 : tags.has(term) ? 2 : 0),
-        0,
+        explicitIds.has(material.id) ? 100 : 0,
       );
       return { material, score };
     })
