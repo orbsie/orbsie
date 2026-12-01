@@ -188,7 +188,7 @@ export async function POST(request: Request) {
     files.push({
       file: "asset-geometry-worker.js",
       data: await readFile(
-        process.cwd() + "/public/player/asset-geometry-worker.js",
+        process.cwd() + "/public/player/asset-standalone-worker.js",
         "utf8",
       ),
     });

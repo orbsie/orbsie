@@ -38,6 +38,16 @@ const assetWorker = await build({
   format: "esm",
   outfile: "public/player/asset-geometry-worker.js",
 });
+const scopedPlayback = { ORBSIE_SCOPED_PLAYBACK: "true" };
+const standaloneAssetWorker = await build({
+  entryPoints: ["src/lib/asset-geometry-worker.ts"],
+  bundle: true,
+  metafile: true,
+  minify: true,
+  format: "esm",
+  outfile: "public/player/asset-standalone-worker.js",
+  define: scopedPlayback,
+});
 const player = await build({
   entryPoints: ["src/player/main.tsx"],
   bundle: true,
@@ -47,6 +57,7 @@ const player = await build({
   format: "esm",
   outfile: "public/player/runtime.js",
   define: {
+    ...scopedPlayback,
     "process.env.NODE_ENV": '"production"',
     ORBSIE_STANDALONE_PLAYER: "true",
     ORBSIE_STANDALONE_WORKER: JSON.stringify("./generated-geometry-worker.js"),
@@ -56,10 +67,17 @@ const player = await build({
   },
   alias: { "@": "./src" },
 });
-for (const result of [player, assetWorker])
+for (const result of [player, standaloneAssetWorker])
   for (const output of Object.values(result.metafile.outputs))
-    if (output.inputs["assets/catalog/manifest.json"]?.bytesInOutput)
-      throw new Error("Playback must use the compact asset manifest.");
+    if (
+      [
+        "assets/catalog/manifest.json",
+        "assets/catalog/playback-manifest.json",
+      ].some((path) => output.inputs[path]?.bytesInOutput)
+    )
+      throw new Error(
+        "Standalone playback must load the world's catalog records.",
+      );
 const catalogLicensePaths = catalogManifest.sources.map(
   (source) => source.license.textFile,
 );
@@ -131,14 +149,29 @@ const paths = [
   "LICENSE",
 ];
 const sources = {};
-const bundledSources = [generatedWorker, assetWorker, player].flatMap(
-  (result) =>
-    Object.keys(result.metafile.inputs).filter(
-      (path) => path.startsWith("src/") || path.startsWith("assets/"),
-    ),
+const bundledSources = [
+  generatedWorker,
+  assetWorker,
+  standaloneAssetWorker,
+  player,
+].flatMap((result) =>
+  Object.keys(result.metafile.inputs).filter(
+    (path) => path.startsWith("src/") || path.startsWith("assets/"),
+  ),
 );
-for (const path of new Set([...paths, ...bundledSources]))
-  sources[path] = await readFile(path, "utf8");
+for (const path of new Set([...paths, ...bundledSources])) {
+  if (path === "assets/catalog/manifest.json") {
+    sources[path] = JSON.stringify({
+      ...catalogManifest,
+      assets: [],
+      sources: [],
+    });
+  } else if (path === "assets/catalog/playback-manifest.json") {
+    sources[path] = JSON.stringify({ ...playbackManifest, assets: [] });
+  } else {
+    sources[path] = await readFile(path, "utf8");
+  }
+}
 sources["build-source.mjs"] =
-  `import {build} from 'esbuild';await build({entryPoints:['src/lib/generated-geometry-worker.ts'],bundle:true,minify:true,format:'esm',outfile:'generated-geometry-worker.js'});await build({entryPoints:['src/lib/asset-geometry-worker.ts'],bundle:true,minify:true,format:'esm',outfile:'asset-geometry-worker.js'});await build({entryPoints:['src/player/main.tsx'],bundle:true,minify:true,jsx:'automatic',format:'esm',outfile:'runtime.js',define:{'process.env.NODE_ENV':'"production"',ORBSIE_STANDALONE_PLAYER:'true',ORBSIE_STANDALONE_WORKER:JSON.stringify('./generated-geometry-worker.js'),ORBSIE_STANDALONE_ASSET_WORKER:JSON.stringify('./asset-geometry-worker.js')},alias:{'@':'./src'}});`;
+  `import {build} from 'esbuild';await build({entryPoints:['src/lib/generated-geometry-worker.ts'],bundle:true,minify:true,format:'esm',outfile:'generated-geometry-worker.js'});await build({entryPoints:['src/lib/asset-geometry-worker.ts'],bundle:true,minify:true,format:'esm',outfile:'asset-geometry-worker.js',define:{ORBSIE_SCOPED_PLAYBACK:'true'}});await build({entryPoints:['src/player/main.tsx'],bundle:true,minify:true,jsx:'automatic',format:'esm',outfile:'runtime.js',define:{'process.env.NODE_ENV':'"production"',ORBSIE_SCOPED_PLAYBACK:'true',ORBSIE_STANDALONE_PLAYER:'true',ORBSIE_STANDALONE_WORKER:JSON.stringify('./generated-geometry-worker.js'),ORBSIE_STANDALONE_ASSET_WORKER:JSON.stringify('./asset-geometry-worker.js')},alias:{'@':'./src'}});`;
 await writeFile("public/player/source.json", JSON.stringify(sources));

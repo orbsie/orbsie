@@ -56,7 +56,7 @@ async function makeStaticFiles() {
     ],
     [
       "/asset-geometry-worker.js",
-      await readFile("public/player/asset-geometry-worker.js"),
+      await readFile("public/player/asset-standalone-worker.js"),
     ],
   ]);
   for (const [name, bytes] of Object.entries(archive))

@@ -236,6 +236,7 @@ async function main() {
     for (const file of [
       "player/generated-geometry-worker.js",
       "player/asset-geometry-worker.js",
+      "player/asset-standalone-worker.js",
       "modeling/worker.js",
       "modeling/procedural-worker.js",
       "modeling/emscripten-module.wasm",

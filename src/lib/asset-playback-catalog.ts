@@ -1,8 +1,12 @@
 import rawPlaybackCatalog from "../../assets/catalog/playback-manifest.json";
 import type { AssetId } from "./asset-catalog";
 
+declare const ORBSIE_SCOPED_PLAYBACK: boolean | undefined;
+
 export const MAX_CATALOG_ASSET_ID_LENGTH = 120;
 export const CATALOG_ASSET_ID_PATTERN = /^[a-z0-9]+(?:[.-][a-z0-9]+)+$/;
+export const MAX_WORLD_PLAYBACK_ASSETS = 160;
+export const DEFAULT_PLAYBACK_ASSET_BYTE_LIMIT = 10 * 1024 * 1024;
 
 export interface PlaybackAsset {
   readonly id: AssetId;
@@ -16,10 +20,18 @@ export interface PlaybackAsset {
   readonly tags: readonly string[];
 }
 
-export const catalogAssetByteBudget = rawPlaybackCatalog.maxAssetBytes;
-const playbackAssets = rawPlaybackCatalog.assets as readonly PlaybackAsset[];
-const playbackAssetsById = new Map(
-  playbackAssets.map((asset) => [asset.id as string, asset]),
+export const catalogAssetByteBudget =
+  typeof ORBSIE_SCOPED_PLAYBACK !== "undefined" &&
+  ORBSIE_SCOPED_PLAYBACK === true
+    ? DEFAULT_PLAYBACK_ASSET_BYTE_LIMIT
+    : rawPlaybackCatalog.maxAssetBytes;
+const bundledPlaybackAssets =
+  typeof ORBSIE_SCOPED_PLAYBACK !== "undefined" &&
+  ORBSIE_SCOPED_PLAYBACK === true
+    ? []
+    : (rawPlaybackCatalog.assets as readonly PlaybackAsset[]);
+let playbackAssetsById = new Map<string, PlaybackAsset>(
+  bundledPlaybackAssets.map((asset) => [asset.id as string, asset]),
 );
 
 function fail(message: string): never {
@@ -30,15 +42,176 @@ function fail(message: string): never {
 export function assertLocalAssetPath(
   value: string,
 ): asserts value is `/${string}` {
-  if (
-    !value.startsWith("/models/") ||
-    value.startsWith("//") ||
-    value.includes("\\") ||
-    value.includes("..") ||
-    /[?#]/.test(value) ||
-    /^[a-z][a-z\d+.-]*:/i.test(value)
-  )
+  if (!isSafePlaybackPath(value))
     fail(`unsafe asset path ${JSON.stringify(value)}`);
+}
+
+const PLAYBACK_PATH_PATTERN =
+  /^\/models\/[A-Za-z0-9_-][A-Za-z0-9._-]*(?:\/[A-Za-z0-9_-][A-Za-z0-9._-]*)*\.glb$/;
+
+function isSafePlaybackPath(value: string): boolean {
+  return (
+    value.length <= 512 &&
+    PLAYBACK_PATH_PATTERN.test(value) &&
+    !value.includes("%") &&
+    !value.includes("..") &&
+    !value.split("/").some((part) => part === "." || part === "..")
+  );
+}
+
+export type WorldPlaybackAssetErrorCode =
+  | "invalid-manifest"
+  | "invalid-selection"
+  | "too-many-assets"
+  | "asset-mismatch"
+  | "duplicate-id"
+  | "duplicate-path"
+  | "invalid-asset";
+
+const WORLD_PLAYBACK_ERROR_MESSAGES: Record<
+  WorldPlaybackAssetErrorCode,
+  string
+> = {
+  "invalid-manifest": "World asset metadata is invalid.",
+  "invalid-selection": "The selected world assets are invalid.",
+  "too-many-assets": "This world contains too many catalog assets.",
+  "asset-mismatch": "World asset metadata does not match the selected assets.",
+  "duplicate-id": "World asset metadata contains duplicate asset IDs.",
+  "duplicate-path": "World asset metadata contains duplicate asset paths.",
+  "invalid-asset": "A world asset record is invalid.",
+};
+
+export class WorldPlaybackAssetRegistryError extends Error {
+  readonly code: WorldPlaybackAssetErrorCode;
+
+  constructor(code: WorldPlaybackAssetErrorCode) {
+    super(WORLD_PLAYBACK_ERROR_MESSAGES[code]);
+    this.name = "WorldPlaybackAssetRegistryError";
+    this.code = code;
+  }
+}
+
+function registryFail(code: WorldPlaybackAssetErrorCode): never {
+  throw new WorldPlaybackAssetRegistryError(code);
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isApprovedAssetId(value: unknown): value is string {
+  return (
+    typeof value === "string" &&
+    value.length <= MAX_CATALOG_ASSET_ID_LENGTH &&
+    CATALOG_ASSET_ID_PATTERN.test(value)
+  );
+}
+
+/** Parse and retain only the playback fields needed by the player. */
+export function parsePlaybackAsset(value: unknown): PlaybackAsset {
+  if (!isRecord(value)) registryFail("invalid-asset");
+  const { id, path, sizeBytes, sha256, bounds, tags } = value;
+  if (
+    !isApprovedAssetId(id) ||
+    typeof path !== "string" ||
+    !isSafePlaybackPath(path) ||
+    !Number.isSafeInteger(sizeBytes) ||
+    (sizeBytes as number) <= 0 ||
+    (sizeBytes as number) > DEFAULT_PLAYBACK_ASSET_BYTE_LIMIT ||
+    typeof sha256 !== "string" ||
+    !/^[a-f0-9]{64}$/.test(sha256) ||
+    !isRecord(bounds) ||
+    !Array.isArray(bounds.min) ||
+    !Array.isArray(bounds.max) ||
+    bounds.min.length !== 3 ||
+    bounds.max.length !== 3 ||
+    !Array.isArray(tags) ||
+    tags.length > 64
+  )
+    registryFail("invalid-asset");
+
+  const min: number[] = [];
+  const max: number[] = [];
+  for (let axis = 0; axis < 3; axis += 1) {
+    const minValue = bounds.min[axis];
+    const maxValue = bounds.max[axis];
+    if (
+      typeof minValue !== "number" ||
+      !Number.isFinite(minValue) ||
+      Math.abs(minValue) > 1_000_000 ||
+      typeof maxValue !== "number" ||
+      !Number.isFinite(maxValue) ||
+      Math.abs(maxValue) > 1_000_000 ||
+      minValue > maxValue
+    )
+      registryFail("invalid-asset");
+    min.push(minValue);
+    max.push(maxValue);
+  }
+
+  const playbackTags: string[] = [];
+  for (const tag of tags) {
+    if (typeof tag !== "string" || tag.length > 64)
+      registryFail("invalid-asset");
+    if ((tag === "platform" || tag === "bridge") && !playbackTags.includes(tag))
+      playbackTags.push(tag);
+  }
+
+  return Object.freeze({
+    id: id as AssetId,
+    path,
+    sizeBytes: sizeBytes as number,
+    sha256,
+    bounds: Object.freeze({
+      min: Object.freeze(min),
+      max: Object.freeze(max),
+    }),
+    tags: Object.freeze(playbackTags),
+  });
+}
+
+/** Atomically replace the playback registry with the assets used by a world. */
+export function installWorldPlaybackAssets(
+  manifest: unknown,
+  expectedIds: readonly string[],
+): void {
+  if (!Array.isArray(expectedIds)) registryFail("invalid-selection");
+  if (expectedIds.length > MAX_WORLD_PLAYBACK_ASSETS)
+    registryFail("too-many-assets");
+
+  const expected = new Set<string>();
+  for (const id of expectedIds) {
+    if (!isApprovedAssetId(id)) registryFail("invalid-selection");
+    if (expected.has(id)) registryFail("duplicate-id");
+    expected.add(id);
+  }
+
+  if (
+    !isRecord(manifest) ||
+    manifest.schemaVersion !== "orbsie.asset-catalog/v1"
+  )
+    registryFail("invalid-manifest");
+  const records = manifest.assets;
+  if (!Array.isArray(records)) registryFail("invalid-manifest");
+  if (records.length > MAX_WORLD_PLAYBACK_ASSETS)
+    registryFail("too-many-assets");
+  if (records.length !== expected.size) registryFail("asset-mismatch");
+
+  const nextAssets = new Map<string, PlaybackAsset>();
+  const paths = new Set<string>();
+  for (const value of records) {
+    const asset = parsePlaybackAsset(value);
+    if (nextAssets.has(asset.id)) registryFail("duplicate-id");
+    if (paths.has(asset.path)) registryFail("duplicate-path");
+    if (!expected.has(asset.id)) registryFail("asset-mismatch");
+    nextAssets.set(asset.id, asset);
+    paths.add(asset.path);
+  }
+  for (const id of expected) {
+    if (!nextAssets.has(id)) registryFail("asset-mismatch");
+  }
+
+  playbackAssetsById = nextAssets;
 }
 
 export function isAssetId(value: unknown): value is AssetId {

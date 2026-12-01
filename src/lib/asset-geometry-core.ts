@@ -79,6 +79,8 @@ export interface DecodeAssetGeometryOptions {
   readonly maxAssetBytes?: number;
   /** Verify checked-in manifest size and SHA-256 before parsing. */
   readonly verifyManifest?: boolean;
+  /** Validated catalog entry passed into a worker with no compiled catalog. */
+  readonly asset?: PlaybackAsset;
 }
 
 function positiveBound(value: number, name: string): number {
@@ -851,7 +853,8 @@ export async function decodeAssetGeometry(
 ): Promise<AssetGeometryTransfer> {
   let asset: PlaybackAsset;
   try {
-    asset = requirePlaybackAsset(id);
+    asset = options.asset ?? requirePlaybackAsset(id);
+    if (asset.id !== id) throw unknownAsset(id);
   } catch (error) {
     throw unknownAsset(id);
   }

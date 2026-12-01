@@ -4,10 +4,16 @@ import {
   type AssetGeometryTransfer,
 } from "./asset-geometry-core";
 import { AssetGeometryError } from "./asset-geometry-error";
+import { parsePlaybackAsset } from "./asset-playback-catalog";
+
+declare const ORBSIE_SCOPED_PLAYBACK: boolean | undefined;
+const scoped =
+  typeof ORBSIE_SCOPED_PLAYBACK !== "undefined" && ORBSIE_SCOPED_PLAYBACK;
 
 export interface AssetGeometryWorkerRequest {
   readonly bytes: ArrayBuffer | Uint8Array;
   readonly id: string;
+  readonly asset?: unknown;
   readonly maxAssetBytes: number;
   readonly maxVertices: number;
   readonly maxGeometryBytes: number;
@@ -35,6 +41,7 @@ const scope = globalThis as unknown as {
 
 scope.onmessage = async ({ data }) => {
   try {
+    const asset = scoped ? parsePlaybackAsset(data.asset) : undefined;
     const decoded = await decodeAssetGeometry(
       data.bytes,
       data.id,
@@ -42,7 +49,8 @@ scope.onmessage = async ({ data }) => {
       data.maxGeometryBytes,
       {
         maxAssetBytes: data.maxAssetBytes,
-        verifyManifest: data.verifyManifest,
+        verifyManifest: scoped || data.verifyManifest,
+        asset,
       },
     );
     scope.postMessage(

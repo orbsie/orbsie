@@ -14,7 +14,7 @@ To stage another reviewed CC0 pack with glTF files, sibling BINs, and a single P
 node scripts/stage-catalog-pack.mjs assets/catalog/admissions/kaykit-space-base.json /path/to/kaykit-space-base-6dfbcac9.zip /tmp/orbsie-model-review
 ```
 
-The output contains the canonical manifest additions, GLBs, and license bytes for review. Compare staged IDs, paths, and hashes with the existing manifest before adjoining a pack. Build the player and run `verify-catalog-admission-browser.mjs` against that build to obtain contact sheets and verify that the actual browser worker decodes each staged asset. The build generates the compact playback manifest from the reviewed registry. Full source and license records remain in the catalog and travel with the referenced models in exports.
+The output contains the canonical manifest additions, GLBs, and license bytes for review. Compare staged IDs, paths, and hashes with the existing manifest before adjoining a pack. Build the player and run `verify-catalog-admission-browser.mjs` against that build to obtain contact sheets and verify that the actual browser worker decodes each staged asset. The build generates the editor's compact manifest from the reviewed registry. Standalone worlds get the relevant model records from their own `used-assets.json` file. Source and license records travel with the referenced models in exports.
 
 Catalog policy for integration:
 

@@ -3,7 +3,7 @@ import { chromium, expect } from "@playwright/test";
 import { readFile, mkdir, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { createServer } from "node:http";
-import { unzipSync, strFromU8 } from "fflate";
+import { unzipSync, strFromU8, strToU8 } from "fflate";
 const base = process.env.TEST_URL ?? "http://127.0.0.1:3017";
 const directory =
   process.env.ORBSIE_CATALOG_EVIDENCE_DIR ?? "docs/evidence/catalog-browser";
@@ -20,6 +20,8 @@ const source = manifest.sources.find(
 if (!source) throw Error(`Missing catalog source for ${assetId}`);
 const assetFile = asset.path.slice(1);
 const licenseFile = source.license.textFile;
+const catalogFile = "assets/catalog/used-assets.json";
+const scopedFixture = process.env.ORBSIE_VERIFY_SCOPED_BUNDLE === "1";
 const sha256 = (value) => createHash("sha256").update(value).digest("hex");
 await mkdir(directory, { recursive: true });
 const browser = await chromium.launch({
@@ -141,9 +143,7 @@ try {
   const files = unzipSync(await readFile(directory + "/mixed.zip"));
   expect(sha256(files[assetFile])).toBe(asset.sha256);
   expect(sha256(files[licenseFile])).toBe(source.license.textSha256);
-  const usedAssets = JSON.parse(
-    strFromU8(files["assets/catalog/used-assets.json"]),
-  );
+  const usedAssets = JSON.parse(strFromU8(files[catalogFile]));
   expect(usedAssets.assets).toHaveLength(1);
   expect(usedAssets.assets[0].id).toBe(assetId);
 
@@ -175,6 +175,7 @@ try {
   const standaloneOrigin = `http://127.0.0.1:${standaloneServer.address().port}`;
   const standalone = await browser.newPage({ reducedMotion: "reduce" });
   const standaloneExternal = [];
+  const standaloneRequests = [];
   await standalone.addInitScript(() => {
     const OriginalWorker = window.Worker;
     window.__catalogWorkerResults = [];
@@ -185,6 +186,7 @@ try {
           this.addEventListener("message", ({ data }) => {
             window.__catalogWorkerResults.push({
               error: data.error ?? null,
+              id: data.decoded?.userData?.orbsieAssetId ?? null,
               vertices:
                 (data.decoded?.attributes?.position?.array?.length ?? 0) / 3,
             });
@@ -193,6 +195,9 @@ try {
     };
   });
   standalone.on("pageerror", (error) => errors.push(error.message));
+  standalone.on("request", (request) =>
+    standaloneRequests.push(new URL(request.url()).pathname),
+  );
   await standalone.route("**/*", (route) => {
     const url = new URL(route.request().url());
     if (
@@ -218,6 +223,70 @@ try {
   expect(standaloneExternal).toEqual([]);
   await standalone.waitForTimeout(1800); // allow the standalone formation to settle
   await standalone.screenshot({ path: directory + "/standalone.png" });
+
+  if (scopedFixture) {
+    const sourceCatalog = JSON.parse(
+      strFromU8(files["assets/catalog/manifest.json"]),
+    );
+    expect(sourceCatalog.assets.map(({ id }) => id)).toEqual([assetId]);
+    expect(sourceCatalog.sources.map(({ sourceId }) => sourceId)).toEqual([
+      asset.sourceId,
+    ]);
+    expect(
+      Object.keys(files).filter((path) =>
+        path.startsWith("assets/catalog/licenses/"),
+      ),
+    ).toEqual([licenseFile]);
+    expect(strFromU8(files["runtime.js"])).not.toContain(assetId);
+    expect(strFromU8(files["asset-geometry-worker.js"])).not.toContain(assetId);
+    const newId = "fixture.future-catalog.sample";
+    const newPath = "models/fixture/future-sample.glb";
+    expect(manifest.assets.some(({ id }) => id === newId)).toBe(false);
+    const project = JSON.parse(strFromU8(files["project.json"]));
+    const subject = project.entities.find(({ id }) => id === "subject");
+    subject.geometry.assetId = newId;
+    project.entities.push({
+      ...subject,
+      id: "subject-copy",
+      position: [-2, 0, 0],
+    });
+    files["project.json"] = strToU8(JSON.stringify(project));
+    files[newPath] = files[assetFile];
+    const scopedCatalog = {
+      ...usedAssets,
+      assets: [{ ...usedAssets.assets[0], id: newId, path: "/" + newPath }],
+    };
+    files[catalogFile] = strToU8(JSON.stringify(scopedCatalog));
+    standaloneRequests.length = 0;
+    await standalone.reload();
+    await expect(standalone.locator("main[data-ready=true]")).toBeVisible();
+    await standalone.waitForFunction(
+      (id) =>
+        window.__catalogWorkerResults.some(
+          (result) => result.id === id && result.vertices > 0 && !result.error,
+        ),
+      newId,
+    );
+    expect(standaloneRequests).toContain("/" + newPath);
+    expect(standaloneRequests).not.toContain("/" + assetFile);
+
+    delete files[catalogFile];
+    standaloneRequests.length = 0;
+    await standalone.reload();
+    await expect(
+      standalone.getByText("This world is missing valid catalog data."),
+    ).toBeVisible();
+    expect(standaloneRequests).not.toContain("/" + newPath);
+
+    project.entities = project.entities.filter(
+      ({ geometry }) => geometry?.kind !== "asset",
+    );
+    files["project.json"] = strToU8(JSON.stringify(project));
+    standaloneRequests.length = 0;
+    await standalone.reload();
+    await expect(standalone.locator("main[data-ready=true]")).toBeVisible();
+    expect(standaloneRequests).not.toContain("/" + catalogFile);
+  }
 
   await page.getByRole("button", { name: "Close dialog", exact: true }).click();
   await page.getByRole("button", { name: "Show objects", exact: true }).click();
@@ -255,6 +324,7 @@ try {
     assetHTTPStatus: model.status(),
     mixedExport: true,
     standalonePlayback: true,
+    scopedFixture,
     standaloneWorkerResults,
     newOnlyReuseRejected: true,
     externalRequestCount: externalRequests.length + standaloneExternal.length,

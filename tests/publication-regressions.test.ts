@@ -238,7 +238,7 @@ function publishArtifact() {
     },
     {
       file: "asset-geometry-worker.js",
-      data: readFileSync("public/player/asset-geometry-worker.js", "utf8"),
+      data: readFileSync("public/player/asset-standalone-worker.js", "utf8"),
     },
   ];
   return makePublicationManifest("orb", 2, files);

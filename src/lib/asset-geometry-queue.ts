@@ -7,6 +7,7 @@ import type {
   AssetGeometryTransfer,
 } from "./asset-geometry-core";
 import type { AssetId } from "./asset-catalog";
+import { requirePlaybackAsset } from "./asset-playback-catalog";
 
 // Ten catalog IDs can be requested together by a cold scene. The active job
 // plus this bounded waiting room still keeps decode work finite.
@@ -337,6 +338,9 @@ function pump(): void {
       {
         bytes,
         id: job.id,
+        ...(typeof ORBSIE_STANDALONE_ASSET_WORKER !== "undefined"
+          ? { asset: requirePlaybackAsset(job.id) }
+          : {}),
         maxAssetBytes: job.maxAssetBytes,
         maxVertices: job.maxVertices,
         maxGeometryBytes: job.maxGeometryBytes,

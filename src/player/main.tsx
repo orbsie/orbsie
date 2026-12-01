@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { z } from "zod";
 import World from "../components/world";
 import { useOrb } from "../lib/store";
 import { projectSchema } from "../lib/protocol";
@@ -16,14 +17,34 @@ import {
 import { playerControlsHelp, playerSpaceControl } from "../lib/player-controls";
 import { WORLD_NAVIGATION_PLAY_MIN_DISTANCE } from "../lib/world-navigation";
 import { GraphicsGuidance } from "../components/graphics-guidance";
-configureGeneratedGeometryResolver(async (hash, signal) => {
-  const response = await fetch(`./${generatedModelPath(hash)}`, {
+import { installWorldPlaybackAssets } from "../lib/asset-playback-catalog";
+
+const projectReferencesSchema = z.object({
+  entities: z
+    .array(
+      z.object({
+        geometry: z
+          .object({ kind: z.string(), assetId: z.unknown().optional() })
+          .optional(),
+      }),
+    )
+    .max(160),
+});
+const MAX_PROJECT_BYTES = 4 * 1024 * 1024;
+const MAX_CATALOG_BYTES = 2 * 1024 * 1024;
+
+async function readWorldFile(
+  path: string,
+  maxBytes: number,
+  message: string,
+  signal: AbortSignal,
+) {
+  const response = await fetch(`./${path}`, {
     signal,
     redirect: "error",
     credentials: "omit",
   });
-  if (!response.ok || !response.body)
-    throw Error("This world's generated model is missing.");
+  if (!response.ok || !response.body) throw Error(message);
   const reader = response.body.getReader();
   const chunks: Uint8Array[] = [];
   let size = 0;
@@ -32,8 +53,8 @@ configureGeneratedGeometryResolver(async (hash, signal) => {
       const { done, value } = await reader.read();
       if (done) break;
       size += value.byteLength;
-      if (size > MAX_GENERATED_MODEL_BYTES)
-        throw Error("The generated model exceeds its size budget.");
+      if (size > maxBytes)
+        throw Error("A file in this world exceeds its size limit.");
       chunks.push(value);
     }
   } catch (error) {
@@ -49,7 +70,56 @@ configureGeneratedGeometryResolver(async (hash, signal) => {
     offset += chunk.length;
   }
   return bytes;
-});
+}
+
+configureGeneratedGeometryResolver((hash, signal) =>
+  readWorldFile(
+    generatedModelPath(hash),
+    MAX_GENERATED_MODEL_BYTES,
+    "This world's generated model is missing.",
+    signal,
+  ),
+);
+
+async function loadStandaloneProject(signal: AbortSignal) {
+  const decoder = new TextDecoder();
+  const readJson = async (
+    path: string,
+    limit: number,
+    message: string,
+  ): Promise<unknown> => {
+    const bytes = await readWorldFile(path, limit, message, signal);
+    try {
+      return JSON.parse(decoder.decode(bytes));
+    } catch {
+      throw Error(message);
+    }
+  };
+  const project = await readJson(
+    "project.json",
+    MAX_PROJECT_BYTES,
+    "Could not open this world.",
+  );
+  const references = new Set(
+    projectReferencesSchema.parse(project).entities.flatMap(({ geometry }) => {
+      if (geometry?.kind !== "asset") return [];
+      if (typeof geometry.assetId !== "string")
+        throw Error("This world has an invalid catalog model reference.");
+      return [geometry.assetId];
+    }),
+  );
+  if (references.size)
+    installWorldPlaybackAssets(
+      await readJson(
+        "assets/catalog/used-assets.json",
+        MAX_CATALOG_BYTES,
+        "This world is missing valid catalog data.",
+      ),
+      [...references],
+    );
+  return projectSchema.parse(project);
+}
+
 function PlayerApp() {
   const s = useOrb();
   const spaceControl = playerSpaceControl(s.project);
@@ -89,17 +159,23 @@ function PlayerApp() {
     (e) => e.stage === "ready" && e.behavior?.type === "collect",
   );
   useEffect(() => {
-    fetch("./project.json")
-      .then((r) => {
-        if (!r.ok) throw Error("Could not open this world.");
-        return r.json();
-      })
-      .then((p) => {
-        s.load(projectSchema.parse(p), true);
+    const controller = new AbortController();
+    loadStandaloneProject(controller.signal)
+      .then((project) => {
+        if (controller.signal.aborted) return;
+        s.load(project, true);
         s.set({ readOnly: true });
         setLoaded(true);
       })
-      .catch((e) => setError(e.message));
+      .catch((error) => {
+        if (!controller.signal.aborted)
+          setError(
+            error instanceof Error
+              ? error.message
+              : "Could not open this world.",
+          );
+      });
+    return () => controller.abort();
   }, []);
   useEffect(() => {
     const media = window.matchMedia("(any-pointer: coarse)");
@@ -197,7 +273,9 @@ function PlayerApp() {
             <button
               key={key}
               aria-label={
-                key === " " ? spaceControl : ["Forward", "Left", "Back", "Right"][i]
+                key === " "
+                  ? spaceControl
+                  : ["Forward", "Left", "Back", "Right"][i]
               }
               data-player-action={key === " " ? "" : undefined}
               onPointerDown={(e) => beginPlayerPointerInput(e, key)}

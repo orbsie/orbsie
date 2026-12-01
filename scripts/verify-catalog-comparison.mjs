@@ -97,16 +97,25 @@ const candidateManifestPlugin = candidateManifest
       name: "catalog-comparison-candidate-manifest",
       setup(build) {
         build.onResolve(
-          { filter: /assets[\\/]catalog[\\/]manifest\.json$/ },
-          () => ({
-            path: join(process.cwd(), "assets/catalog/manifest.json"),
+          { filter: /assets[\\/]catalog[\\/](?:playback-)?manifest\.json$/ },
+          ({ path }) => ({
+            path: path.endsWith("playback-manifest.json")
+              ? "playback"
+              : "catalog",
             namespace: "catalog-comparison-candidate-manifest",
           }),
         );
         build.onLoad(
           { filter: /.*/, namespace: "catalog-comparison-candidate-manifest" },
-          () => ({
-            contents: JSON.stringify(candidateManifest),
+          ({ path }) => ({
+            contents: JSON.stringify(
+              path === "playback"
+                ? {
+                    maxAssetBytes: candidateManifest.policy.maxCheckedInBytes,
+                    assets: candidateManifest.assets,
+                  }
+                : candidateManifest,
+            ),
             loader: "json",
           }),
         );
@@ -186,58 +195,29 @@ const softwareProbePlugin = {
 };
 const playerFiles = new Map();
 if (texturedAssetPath) {
-  const checkedInAssetSha256 =
-    "562d29638c902de3c7bee465d3a53bb77117efbc392ae04ed894faf6b5dc691d";
-  const replaceEmbeddedCatalogMetadata = (bytes) => {
-    const text = Buffer.from(bytes).toString("utf8");
-    const hashCount = text.split(checkedInAssetSha256).length - 1;
-    const sizeCount = text.split("sizeBytes:9428").length - 1;
-    assert.equal(hashCount, 1, "player artifact catalog hash shape changed");
-    assert.equal(sizeCount, 1, "player artifact catalog size shape changed");
-    return Buffer.from(
-      text
-        .replace(checkedInAssetSha256, candidateSubstitution.glbSha256)
-        .replace(
-          "sizeBytes:9428",
-          `sizeBytes:${candidateSubstitution.glbBytes}`,
-        ),
-    );
-  };
   const source = JSON.parse(
     (await readFile("public/player/source.json")).toString("utf8"),
   );
-  const sourceManifest = JSON.parse(source["assets/catalog/manifest.json"]);
-  const sourceAsset = sourceManifest.assets.find(
+  const sourceAsset = candidateManifest.assets.find(
     (asset) => asset.id === "kenney.nature.tree-default",
   );
-  const sourceCatalog = sourceManifest.sources.find(
+  const sourceCatalog = candidateManifest.sources.find(
     (entry) => entry.sourceId === sourceAsset.sourceId,
   );
   assert.ok(
     sourceAsset && sourceCatalog,
     "player source catalog shape changed",
   );
-  sourceAsset.sizeBytes = candidateSubstitution.glbBytes;
-  sourceAsset.sha256 = candidateSubstitution.glbSha256;
-  sourceCatalog.license.textSha256 = candidateSubstitution.licenseSha256;
-  source["assets/catalog/manifest.json"] = JSON.stringify(sourceManifest);
   source[sourceCatalog.license.textFile] =
     candidateLicenseBytes.toString("utf8");
   playerFiles.set("/player/source.json", Buffer.from(JSON.stringify(source)));
   for (const name of [
     "runtime.js",
     "runtime.css",
-    "asset-geometry-worker.js",
+    "asset-standalone-worker.js",
     "generated-geometry-worker.js",
   ])
-    playerFiles.set(
-      `/player/${name}`,
-      name === "runtime.js" || name === "asset-geometry-worker.js"
-        ? replaceEmbeddedCatalogMetadata(
-            await readFile(`public/player/${name}`),
-          )
-        : await readFile(`public/player/${name}`),
-    );
+    playerFiles.set(`/player/${name}`, await readFile(`public/player/${name}`));
 }
 let server;
 let browser;

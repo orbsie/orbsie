@@ -53,16 +53,17 @@ export async function exportWorld(project: Project) {
     fetch("/player/runtime.css"),
     fetch("/player/source.json"),
     fetch("/player/generated-geometry-worker.js"),
-    fetch("/player/asset-geometry-worker.js"),
+    fetch("/player/asset-standalone-worker.js"),
   ]);
   if (!js.ok || !css.ok || !source.ok || !worker.ok || !assetWorker.ok)
     throw Error(
       "The standalone runtime is not ready. Please try again after deployment.",
     );
+  const snapshot = committed(project);
   const files: Record<string, Uint8Array> = {
     "index.html": strToU8(playerHTML(project.title)),
     "project.json": strToU8(
-      JSON.stringify({ ...committed(project), messages: [] }, null, 2),
+      JSON.stringify({ ...snapshot, messages: [] }, null, 2),
     ),
     "runtime.js": new Uint8Array(await js.arrayBuffer()),
     "generated-geometry-worker.js": new Uint8Array(await worker.arrayBuffer()),
@@ -106,11 +107,13 @@ export async function exportWorld(project: Project) {
     "import {execFileSync} from 'node:child_process';import {copyFileSync,cpSync,existsSync} from 'node:fs';execFileSync(process.execPath,['node_modules/vite/bin/vite.js','build'],{stdio:'inherit'});copyFileSync('project.json','dist/project.json');for(const path of ['generated-geometry-worker.js','asset-geometry-worker.js','models','assets'])if(existsSync(path))cpSync(path,'dist/'+path,{recursive:true});",
   );
   const sources = (await source.json()) as Record<string, string>;
-  for (const [path, text] of Object.entries(sources))
-    files[path] = strToU8(text);
-  Object.assign(
-    files,
-    await bundleCatalogAssets(committed(project), async (path) => {
+  for (const [path, text] of Object.entries(sources)) {
+    if (!path.startsWith("assets/catalog/licenses/"))
+      files[path] = strToU8(text);
+  }
+  const catalogFiles = await bundleCatalogAssets(
+    snapshot,
+    async (path) => {
       if (
         path.startsWith("assets/catalog/licenses/") &&
         sources[path] !== undefined
@@ -123,9 +126,25 @@ export async function exportWorld(project: Project) {
       if (!response.ok)
         throw Error("A model required by this world could not be exported.");
       return new Uint8Array(await response.arrayBuffer());
-    }),
+    },
   );
-  Object.assign(files, await bundleGeneratedAssets(committed(project)));
+  Object.assign(files, catalogFiles);
+  const usedCatalog = catalogFiles["assets/catalog/used-assets.json"];
+  const sourceCatalogPath = "assets/catalog/manifest.json";
+  if (usedCatalog && sources[sourceCatalogPath]) {
+    const provenance = JSON.parse(new TextDecoder().decode(usedCatalog));
+    files[sourceCatalogPath] = strToU8(
+      JSON.stringify(
+        {
+          ...JSON.parse(sources[sourceCatalogPath]),
+          ...provenance,
+        },
+        null,
+        2,
+      ),
+    );
+  }
+  Object.assign(files, await bundleGeneratedAssets(snapshot));
   const data = zipSync(files, { level: 6 });
   const blob = new Blob([new Uint8Array(data)], { type: "application/zip" });
   const url = URL.createObjectURL(blob);
