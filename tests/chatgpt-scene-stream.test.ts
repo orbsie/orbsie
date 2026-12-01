@@ -3,6 +3,8 @@ import { blankProject, projectSchema } from "../src/lib/protocol";
 import { createChatGPTSceneStream } from "../src/lib/server/chatgpt-scene-stream";
 import { createGenerationObservation } from "../src/lib/server/generation-observability";
 import { generationFeedbackForFailure } from "../src/lib/generation-feedback";
+import { CHATGPT_GENERATION_INSTRUCTION_MAX_BYTES } from "../src/lib/server/chatgpt-generation";
+import { ChatGPTGenerationError } from "../src/lib/generation-diagnostics";
 type Input = Parameters<
   Parameters<typeof createChatGPTSceneStream>[1]["generate"]
 >[0];
@@ -133,6 +135,45 @@ describe("hosted ChatGPT scene stream", () => {
       ),
     ).toEqual([expect.objectContaining({ terminalReason: "completed" })]);
   });
+  it("reports the instruction size and preflight reason without treating a model command as involved", async () => {
+    const sink = vi.fn();
+    const observation = createGenerationObservation({
+      layer: "provider",
+      provider: "chatgpt",
+      sink,
+    });
+    const generate = vi.fn(async (_input: Input) => {
+      throw new ChatGPTGenerationError("request", "instruction-limit");
+    });
+    const result = await output(
+      createChatGPTSceneStream(request(), { generate }, undefined, {
+        observability: observation,
+      }),
+    );
+    const actual = generate.mock.calls[0][0];
+    expect(JSON.parse(result)).toMatchObject({
+      error:
+        "Orbsie’s modeling instructions were too large to start this request.",
+      diagnostic: {
+        stage: "request",
+        reason: "instruction-limit",
+        operation: 0,
+      },
+    });
+    expect(sink.mock.calls.at(-1)?.[0]).toMatchObject({
+      event: "terminal",
+      commandCount: 0,
+      providerRequestBytes: {
+        instructions: Buffer.byteLength(actual.instructions),
+        input: Buffer.byteLength(actual.input),
+      },
+      sceneFailure: {
+        stage: "request",
+        reason: "instruction-limit",
+        operation: 0,
+      },
+    });
+  });
   it("lowers a compact follow-up for a hosted ChatGPT model", async () => {
     const project = projectSchema.parse({
       ...blankProject(),
@@ -162,6 +203,9 @@ describe("hosted ChatGPT scene stream", () => {
         {
           generate: async (input) => {
             expect(input.instructions).toContain("patch_model_recipe");
+            expect(Buffer.byteLength(input.instructions)).toBeLessThan(
+              CHATGPT_GENERATION_INSTRUCTION_MAX_BYTES,
+            );
             input.onText(
               JSON.stringify({
                 type: "patch_model_recipe",

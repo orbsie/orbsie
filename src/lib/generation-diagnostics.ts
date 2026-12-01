@@ -174,6 +174,7 @@ export const generationDiagnosticIssueCodes = [
 ] as const;
 
 export const chatGPTGenerationStages = [
+  "request",
   "catalog",
   "thread-start",
   "turn-start",
@@ -191,6 +192,7 @@ export const chatGPTGenerationReasons = [
   "runtime-closed",
   "model-unavailable",
   "image-unsupported",
+  "instruction-limit",
   "invalid-input",
   "unknown",
 ] as const;
@@ -504,12 +506,14 @@ function safeSceneIssues(value: unknown): GenerationDiagnosticIssue[] {
 }
 
 export type SceneFailureDetails = {
-  code: (typeof generationDiagnosticCodes)[number];
+  code: DiagnosticCode;
   operation: number;
   issues: readonly GenerationDiagnosticIssue[];
   protocolSubreason?: SceneProtocolSubreason;
   commandType?: SceneCommandType;
   application?: SceneApplicationDetail;
+  stage?: ChatGPTGenerationStage;
+  reason?: ChatGPTGenerationReason;
 };
 
 /** Only static identifiers and bounded schema paths are eligible for telemetry. */
@@ -520,7 +524,8 @@ export function safeSceneFailureDetails(
   const source = value as Record<string, unknown>;
   const { code, operation, protocolSubreason } = source;
   if (
-    !(generationDiagnosticCodes as readonly unknown[]).includes(code) ||
+    (code !== chatGPTGenerationDiagnosticCode &&
+      !(generationDiagnosticCodes as readonly unknown[]).includes(code)) ||
     typeof operation !== "number" ||
     !Number.isInteger(operation) ||
     operation < 0 ||
@@ -529,6 +534,16 @@ export function safeSceneFailureDetails(
     return;
   const commandType = safeSceneCommandType(source.commandType);
   const application = safeSceneApplicationDetail(source.application);
+  const stage = (chatGPTGenerationStages as readonly unknown[]).includes(
+    source.stage,
+  )
+    ? (source.stage as ChatGPTGenerationStage)
+    : undefined;
+  const reason = (chatGPTGenerationReasons as readonly unknown[]).includes(
+    source.reason,
+  )
+    ? (source.reason as ChatGPTGenerationReason)
+    : undefined;
   return {
     code: code as SceneFailureDetails["code"],
     operation,
@@ -540,6 +555,8 @@ export function safeSceneFailureDetails(
         }),
     ...(commandType ? { commandType } : {}),
     ...(application ? { application } : {}),
+    ...(stage ? { stage } : {}),
+    ...(reason ? { reason } : {}),
   };
 }
 

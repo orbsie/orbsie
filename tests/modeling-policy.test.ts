@@ -77,7 +77,10 @@ describe("browser modeling policy", () => {
     expect(browserModelingInstructions).toContain("capped open tube");
     expect(browserModelingInstructions).toContain("closed loops");
     expect(browserModelingInstructions).not.toContain("lathe");
-    expect(modelingInstructions(false, true)).toBe(browserModelingInstructions);
+    const instructions = modelingInstructions(false, true);
+    expect(instructions.startsWith(browserModelingInstructions)).toBe(true);
+    expect(instructions).toContain("editableModelingBlocks");
+    expect(instructions).toContain("assemblyInspection");
   });
 
   it("documents and evaluates a boolean union for overlapping generated parts", async () => {

@@ -6,7 +6,10 @@ import {
   CHATGPT_GENERATION_CONFIG,
   CHATGPT_READ_POLICY,
 } from "../src/lib/server/chatgpt-generation-policy";
-import { createChatGPTGeneration } from "../src/lib/server/chatgpt-generation";
+import {
+  CHATGPT_GENERATION_INSTRUCTION_MAX_BYTES,
+  createChatGPTGeneration,
+} from "../src/lib/server/chatgpt-generation";
 import {
   ChatGPTRpcError,
   generationDiagnostic,
@@ -121,6 +124,25 @@ async function failureOf(promise: Promise<unknown>): Promise<unknown> {
 
 describe("ChatGPT generation lifecycle", () => {
   afterEach(() => vi.useRealTimers());
+
+  it("reports excess UTF-8 instruction bytes before contacting the runtime", async () => {
+    const f = fixture();
+    const deps = options(f);
+    const generation = createChatGPTGeneration(deps);
+    const error = await failureOf(
+      generation.generate({
+        ...input(vi.fn()),
+        instructions:
+          "é".repeat(CHATGPT_GENERATION_INSTRUCTION_MAX_BYTES / 2) + "!",
+      }),
+    );
+    expect(error).toMatchObject({
+      stage: "request",
+      reason: "instruction-limit",
+    });
+    expect(deps.models).not.toHaveBeenCalled();
+    expect(f.calls).toEqual([]);
+  });
 
   it("uses the fixed ephemeral read-only request policy and streams text", async () => {
     const f = fixture();

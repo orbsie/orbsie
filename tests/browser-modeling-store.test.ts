@@ -328,25 +328,65 @@ it("keeps the previous geometry when a browser build resolves after cancellation
 
 it("ignores a browser build that resolves after loading another project", async () => {
   let finish!: (metadata: typeof browserMetadata) => void;
-  mocks.browserBuild.mockImplementation(
-    () =>
-      new Promise((resolve) => {
-        finish = resolve;
-      }),
-  );
+  let buildSignal: AbortSignal | undefined;
+  mocks.browserBuild.mockImplementation((_recipe, options) => {
+    buildSignal = options.signal;
+    return new Promise((resolve) => {
+      finish = resolve;
+    });
+  });
   relay(browserJob);
   const running = useOrb.getState().run("Build this browser model");
   await vi.waitFor(() => expect(mocks.browserBuild).toHaveBeenCalledOnce());
+  const outgoingProject = useOrb.getState().project;
   const loaded = {
     ...blankProject(),
     id: "loaded-world",
     entities: [fixtureEntities()[1]],
   };
-  useOrb.getState().load(loaded);
-  finish(browserMetadata);
-  await running;
-  expect(useOrb.getState().project.id).toBe(loaded.id);
-  expect(useOrb.getState().project.entities).toEqual(loaded.entities);
+  const readHistoryFor = useOrb.getState().readHistoryFor;
+  let resumeHistory!: () => void;
+  let historyReadStarted!: () => void;
+  const historyRead = new Promise<void>((resolve) => {
+    historyReadStarted = resolve;
+  });
+  const waitForHistory = new Promise<void>((resolve) => {
+    resumeHistory = resolve;
+  });
+  useOrb.setState({
+    readHistoryFor: async () => {
+      historyReadStarted();
+      await waitForHistory;
+      return undefined;
+    },
+  });
+  let loading: Promise<boolean> | undefined;
+  let buildFinished = false;
+  try {
+    loading = useOrb.getState().load(loaded);
+    await historyRead;
+    expect(buildSignal?.aborted).toBe(true);
+
+    // The builder ignores cancellation. Its late result must not apply while
+    // load is still waiting for local history.
+    finish(browserMetadata);
+    buildFinished = true;
+    await running;
+    expect(useOrb.getState().project).toBe(outgoingProject);
+
+    resumeHistory();
+    await expect(loading).resolves.toBe(true);
+    expect(useOrb.getState().project.id).toBe(loaded.id);
+    expect(useOrb.getState().project.entities).toEqual(loaded.entities);
+  } finally {
+    resumeHistory();
+    if (!buildFinished) {
+      finish(browserMetadata);
+      await running;
+    }
+    if (loading) await loading;
+    useOrb.setState({ readHistoryFor });
+  }
 });
 
 it("keeps the newer run when an older browser build resolves late", async () => {

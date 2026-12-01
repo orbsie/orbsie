@@ -19,7 +19,7 @@ import {
 } from "../review-image";
 import { imageInputSupport } from "../input-modalities";
 
-const MAX_INSTRUCTIONS = 64 * 1024;
+export const CHATGPT_GENERATION_INSTRUCTION_MAX_BYTES = 64 * 1024;
 const MAX_INPUT = 256 * 1024;
 const MAX_DELTA = 64 * 1024;
 const MAX_OUTPUT = 512 * 1024;
@@ -293,7 +293,7 @@ export function createChatGPTGeneration(options: GenerationOptions) {
     let callbackFailed = false;
     let internalFailure = false;
     let turnEnded = false;
-    let stage: ChatGPTGenerationStage = "catalog";
+    let stage: ChatGPTGenerationStage = "request";
     let failureReason: ChatGPTGenerationReason | undefined;
     let failureDiagnostic: GenerationDiagnostic | undefined;
     let fatalError: unknown;
@@ -344,12 +344,16 @@ export function createChatGPTGeneration(options: GenerationOptions) {
         typeof input.onText !== "function" ||
         !id(input.model) ||
         !text(input.effort, 32) ||
-        !text(input.instructions, MAX_INSTRUCTIONS) ||
+        typeof input.instructions !== "string" ||
+        !input.instructions.length ||
         !text(input.input, MAX_INPUT) ||
-        input.instructions.length === 0 ||
-        input.input.length === 0
+        !input.input.length
       )
         throw INVALID_INPUT;
+      if (!text(input.instructions, CHATGPT_GENERATION_INSTRUCTION_MAX_BYTES)) {
+        failureReason = "instruction-limit";
+        throw INVALID_INPUT;
+      }
       if (input.signal?.aborted) {
         cancelled = true;
         throw ABORTED;

@@ -114,7 +114,22 @@ export function createChatGPTSceneStream(
       : {}),
     project: { ...input.project, messages: [] },
   });
-  if (Buffer.byteLength(modelInput) > 256 * 1024)
+  const instructions =
+    systemPromptForCapabilities(
+      false,
+      input.browserModeling,
+      "ndjson",
+      recipePatches,
+    ) +
+    (input.generationFeedback
+      ? ` ${generationFeedbackInstruction(input.generationFeedback)}`
+      : "");
+  const inputBytes = Buffer.byteLength(modelInput);
+  observation?.noteProviderRequestBytes(
+    Buffer.byteLength(instructions),
+    inputBytes,
+  );
+  if (inputBytes > 256 * 1024)
     throw Error("This world exceeds the ChatGPT request limit.");
   const local = new AbortController();
   const combined = signal
@@ -216,16 +231,7 @@ export function createChatGPTSceneStream(
           await generator.generate({
             model: input.model,
             effort: input.effort,
-            instructions:
-              systemPromptForCapabilities(
-                false,
-                input.browserModeling,
-                "ndjson",
-                recipePatches,
-              ) +
-              (input.generationFeedback
-                ? ` ${generationFeedbackInstruction(input.generationFeedback)}`
-                : ""),
+            instructions,
             input: modelInput,
             ...(reviewImage ? { reviewImage } : {}),
             signal: combined,
@@ -383,19 +389,21 @@ export function createChatGPTSceneStream(
               encoder.encode(
                 JSON.stringify({
                   error:
-                    failure === "completion-record-failure"
-                      ? "The scene completion could not be recorded."
-                      : failure === "clean-eof-without-commit"
-                        ? "Generation ended before committing this turn."
-                        : failure === "output-limit"
-                          ? "The model reached its output limit before finishing."
-                          : failure === "provider-error"
-                            ? "The provider could not complete this generation."
-                            : failure === "deadline"
-                              ? "Generation took too long to finish."
-                              : failure === "stream-error"
-                                ? "The provider response was interrupted."
-                                : "The model returned a scene change that could not be applied.",
+                    chatGPTError?.reason === "instruction-limit"
+                      ? "Orbsie’s modeling instructions were too large to start this request."
+                      : failure === "completion-record-failure"
+                        ? "The scene completion could not be recorded."
+                        : failure === "clean-eof-without-commit"
+                          ? "Generation ended before committing this turn."
+                          : failure === "output-limit"
+                            ? "The model reached its output limit before finishing."
+                            : failure === "provider-error"
+                              ? "The provider could not complete this generation."
+                              : failure === "deadline"
+                                ? "Generation took too long to finish."
+                                : failure === "stream-error"
+                                  ? "The provider response was interrupted."
+                                  : "The model returned a scene change that could not be applied.",
                   failure,
                   ...(safeDiagnostic ?? {}),
                   ...(safeDiagnostic && commandType

@@ -608,8 +608,9 @@ export function modelCommandJSONSchemaForCapabilities(
   localModeling: boolean,
   browserModeling: boolean,
   recipePatches = false,
+  representation: "expanded" | "shared" = "expanded",
 ) {
-  const key = `${localModeling ? 1 : 0}:${browserModeling ? 1 : 0}:${recipePatches ? 1 : 0}`;
+  const key = `${localModeling ? 1 : 0}:${browserModeling ? 1 : 0}:${recipePatches ? 1 : 0}:${representation}`;
   const cached = modelCommandJSONSchemaCache.get(key);
   if (cached) return cached;
   const commandSchema = modelCommandSchemaForCapabilities(
@@ -623,7 +624,9 @@ export function modelCommandJSONSchemaForCapabilities(
           modelRecipePatchCommandSchema,
         ])
       : commandSchema;
-  const schema = z.toJSONSchema(advertisedSchema);
+  const schema = z.toJSONSchema(advertisedSchema, {
+    reused: representation === "shared" ? "ref" : "inline",
+  });
   modelCommandJSONSchemaCache.set(key, schema);
   return schema;
 }

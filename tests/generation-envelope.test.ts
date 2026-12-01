@@ -12,6 +12,45 @@ import { OPENROUTER_FREE_MODEL } from "../src/lib/server/free-provider-config";
 import type { GameVerificationPlan } from "../src/lib/game-verification-plan";
 import { createGenerationObservation } from "../src/lib/server/generation-observability";
 
+it("shares repeated definitions in NDJSON instructions while retaining the full command schema", () => {
+  for (const recipePatches of [false, true]) {
+    const expanded = modelCommandJSONSchemaForCapabilities(
+      false,
+      true,
+      recipePatches,
+    );
+    const shared = modelCommandJSONSchemaForCapabilities(
+      false,
+      true,
+      recipePatches,
+      "shared",
+    );
+    const definitions = (shared as { $defs: Record<string, unknown> }).$defs;
+    expect(Object.keys(definitions)).not.toHaveLength(0);
+    function expand(value: unknown): unknown {
+      if (Array.isArray(value)) return value.map(expand);
+      if (!value || typeof value !== "object") return value;
+      const { $ref, $defs: _, ...fields } = value as Record<string, unknown>;
+      const decoded = Object.fromEntries(
+        Object.entries(fields).map(([name, nested]) => [name, expand(nested)]),
+      );
+      if (typeof $ref !== "string") return decoded;
+      expect($ref).toMatch(/^#\/\$defs\//u);
+      const definition = expand(definitions[$ref.slice("#/$defs/".length)]);
+      expect(definition).toBeTypeOf("object");
+      return { ...(definition as Record<string, unknown>), ...decoded };
+    }
+    expect(expand(shared)).toEqual(expanded);
+    const instructions = systemPromptForCapabilities(
+      false,
+      true,
+      "ndjson",
+      recipePatches,
+    );
+    expect(instructions).toContain(JSON.stringify(shared));
+  }
+});
+
 const reservation = {
   type: "reserve_entity" as const,
   entity: {

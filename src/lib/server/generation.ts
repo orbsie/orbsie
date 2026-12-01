@@ -195,7 +195,7 @@ export function systemPromptForCapabilities(
       ? "Each command in the commands array must match the strict wire schema supplied in response_format. Preserve every optional field with its presence wrapper and use itemN objects for heterogeneous tuples; the server restores canonical project commands before applying them."
       : outputFormat === "json-schema"
         ? "Each command in the commands array must match the command schema supplied in response_format."
-        : `You may only use commands matching this schema: ${JSON.stringify(modelCommandJSONSchemaForCapabilities(localModeling, browserModeling, recipePatches))}`;
+        : `Match this command schema. Resolve each $ref using the definitions in its $defs section. Emit command data only: ${JSON.stringify(modelCommandJSONSchemaForCapabilities(localModeling, browserModeling, recipePatches, "shared"))}`;
   return `${baseSystemPrompt} ${outputFormatInstruction(outputFormat)} ${modelingFeedbackInstruction} ${catalogCompositionInstruction} ${modelingInstructionsForOutputFormat(localModeling, browserModeling, outputFormat)} ${editableRecipeInstruction} ${schemaInstruction}`;
 }
 
