@@ -1,5 +1,29 @@
 # Development checkpoint
 
+## Resume closed or interrupted extended builds
+
+Production serves `89832b2` on `dpl_3KFPfNaUdeC9WLTch68EZjLbiDyj`.
+After the initial scene commits, Extended builds keep a local recovery record
+and the ledger keeps its canonical binding. Reopen the saved scene, reconnect
+the original AI Gateway model, and choose **Resume build** to continue. The
+original run ID, deadline, and remaining calls still apply. Calls already
+admitted count toward ten. The last call is verdict-only.
+
+The ledger stores only the checkpoint binding for recovery. It discards
+unaccepted corrections on reconnect, and an active review fences another
+request for up to 190 seconds. Newly admitted runs can recover after migration.
+Existing rows without a saved checkpoint binding return an unavailable
+response. Explicit Stop and Use this version remove local recovery.
+The editor must be open to capture evidence and schedule further calls.
+Durable candidate replay and execution with the editor closed remain open.
+
+The Chromium replay reloaded mid-review, exercised the original connection
+and deadline with seven calls remaining, and preserved the saved revision.
+The standard resume replay, 22 disposable PostgreSQL cases, targeted unit
+checks, production build, and standalone source rebuild passed.
+The additive migration was verified against the production database. The
+production smoke and missing-run recovery check passed.
+
 ## Sponsored DeepSeek geometry preflight
 
 Production serves `bde5255` on `dpl_7ytUQuBfgQ2L7h7414pA219xf8qX`.
