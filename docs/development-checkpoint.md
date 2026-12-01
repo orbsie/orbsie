@@ -1,5 +1,31 @@
 # Development checkpoint
 
+## Sponsored DeepSeek geometry preflight
+
+Production serves `bde5255` on `dpl_7ytUQuBfgQ2L7h7414pA219xf8qX`.
+Touching solids can satisfy the recipe schema and still fail when the
+Manifold worker tries to compose them. Sponsored DeepSeek now gets one
+budgeted repair from the validated draft when the same pinned Manifold
+evaluator rejects a recipe on the server. The retry includes the worker's
+diagnosis and preserves accepted commands. A second rejection exits
+without a commit. The relay logs preflight outcomes separately and the
+editor identifies confirmed geometry failures in its downloadable diagnostics.
+
+The worker runs with a two-second deadline and a two-thread process cap.
+Browser validation remains active when the preflight cannot run, and the
+browser still handles procedural execution, GLB export, and local storage.
+The latest user report could not be matched to an exact request ID.
+
+The 280 focused cases, production build, and standalone source rebuild
+passed. The real Node worker rejected the touching table parts and
+accepted a Boolean union with overlapping parts. In Chromium, the
+browser fallback preserved the saved scene, sent the rejection in the
+next correction request, and saved the repaired mesh.
+Production smoke passed. Live DeepSeek request
+`cf2157e8-bf3a-418b-b64b-7510dfeb6999` passed preflight and committed a
+browser-manifold model in one provider call. Its private capture retained
+all 20,972 observed bytes and the terminal stop.
+
 ## Bounded DeepSeek repair, material regions, and extended builds
 
 Production serves `eef1ee8` on `dpl_BUyk7aKdo8PkAPPVWtNRnG7UJCpj`.
