@@ -1,3 +1,4 @@
+import { modelingSceneSnapshot } from "./modeling-agent-context";
 import { z } from "zod";
 import {
   applyModelOperation,
@@ -8,6 +9,7 @@ import {
 import {
   assertModelingCommand,
   sceneAnchorInstructions,
+  sceneCopyInstructions,
 } from "../modeling-policy";
 import {
   deriveAssetPolicy,
@@ -230,7 +232,7 @@ function reviewContent(
 ) {
   return JSON.stringify({
     request: input.prompt,
-    project: { ...input.project, messages: [] },
+    project: modelingSceneSnapshot(input.project),
     directGroundJumpObservation: observeDirectGroundJump(input.project),
     assemblyInspection: inspectSceneAssemblies(input.project),
     ...(input.phase === "review"
@@ -325,6 +327,7 @@ function reviewPrompt(
           `Browser modeling corrections available: ${input.browserModeling ? "yes" : "no"}. Asset policy: ${assetPolicy.requestAssetPolicy}.`,
           modelingGuidance,
           sceneAnchorInstructions,
+          sceneCopyInstructions,
           "Use only correction commands matching the capability command schema; never fabricate geometry, model metadata, provenance, or gameplay evidence.",
           "On set_geometry, put any assetPolicy beside type, id, and geometry. Inside geometry use only its shape fields.",
           input.surfaceSlotEditing
@@ -811,7 +814,7 @@ async function applyCorrections(
       );
       project = applied.project;
       cursor = applied.cursor;
-      updateSceneProvenance(provenance, command);
+      updateSceneProvenance(provenance, command, project);
       corrections.push(command);
     }
     const commit: ModelCommand = {

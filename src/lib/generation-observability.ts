@@ -50,6 +50,7 @@ export const generationObservationPhases = [
   "model-preflight-passed",
   "model-preflight-rejected",
   "model-preflight-unavailable",
+  "automatic-surface-completion",
   "commit",
 ] as const;
 export type GenerationObservationPhase =

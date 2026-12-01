@@ -65,6 +65,7 @@ import {
   blankProject,
   commandSchema,
   committed,
+  compactSceneGeometry,
   projectSchema,
   applyOperation,
   parseModelCommandForProcessing,
@@ -3027,7 +3028,9 @@ export const useOrb = create<State>((setState, getState) => ({
           ? command.entity.id
           : command.type === "align_anchors"
             ? command.source.id
-            : command.type === "set_geometry" ||
+            : command.type === "duplicate_entity" ||
+                command.type === "make_instance_unique" ||
+                command.type === "set_geometry" ||
                 command.type === "set_label" ||
                 command.type === "set_material" ||
                 command.type === "set_surface" ||
@@ -3047,12 +3050,24 @@ export const useOrb = create<State>((setState, getState) => ({
           authoringDraws?.expect(entity, result.project.revision, "geometry");
         }
       }
+      const linkedUpdates =
+        command.type === "set_geometry" || command.type === "set_material"
+          ? result.project.entities.filter(
+              (entity) => entity.geometrySourceId === command.id,
+            )
+          : [];
+      for (const entity of linkedUpdates) {
+        noteSceneUpdate(project.id, entity, experienceToken);
+        authoringDraws?.forget(entity.id);
+        authoringDraws?.expect(entity, result.project.revision, "edit");
+      }
       if (command.type === "remove_entity") authoringDraws?.forget(command.id);
       if (updatedId && authoringDraws) {
         authoringDraws.forget(updatedId);
         if (
           updatedEntity &&
           (command.type === "reserve_entity" ||
+            command.type === "duplicate_entity" ||
             command.type === "set_geometry" ||
             command.type === "set_transform" ||
             command.type === "align_anchors" ||
@@ -3137,6 +3152,24 @@ export const useOrb = create<State>((setState, getState) => ({
         publishActivity(
           "applied",
           `Built ${authoringEntityLabel(command.label)} in the scene.`,
+          result.project.revision,
+        );
+      else if (command.type === "duplicate_entity")
+        publishActivity(
+          "applied",
+          `Added ${authoringEntityLabel(command.label)} as ${command.linked ? "a linked" : "an independent"} copy.`,
+          result.project.revision,
+        );
+      else if (command.type === "make_instance_unique")
+        publishActivity(
+          "applied",
+          `${authoringEntityLabel(updatedEntity?.label)} can now be edited on its own.`,
+          result.project.revision,
+        );
+      else if (linkedUpdates.length)
+        publishActivity(
+          "applied",
+          `Updated ${authoringEntityLabel(updatedEntity?.label)} and ${linkedUpdates.length} linked ${linkedUpdates.length === 1 ? "copy" : "copies"}.`,
           result.project.revision,
         );
       else if (command.type === "set_geometry")
@@ -3673,7 +3706,7 @@ export const useOrb = create<State>((setState, getState) => ({
           connection,
           {
             prompt,
-            project,
+            project: compactSceneGeometry(project),
             selected,
             localModeling: false,
             browserModeling,

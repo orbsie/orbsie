@@ -300,6 +300,59 @@ it.each(["ndjson", "json-object"] as const)(
   },
 );
 
+it("shows a shared source recipe once and gives DeepSeek both stable object identities", async () => {
+  const geometry = { kind: "tree", detail: "refined" };
+  const root = {
+    ...reservation.entity,
+    id: "source",
+    stage: "ready",
+    geometry,
+  };
+  const project = projectSchema.parse({
+    ...blankProject(),
+    entities: [
+      root,
+      {
+        ...root,
+        id: "linked",
+        position: [2, 0, 0],
+        geometrySourceId: "source",
+      },
+    ],
+  });
+  const commands = [
+    {
+      type: "set_geometry",
+      id: "source",
+      geometry: { kind: "arch", detail: "refined" },
+    },
+    commit,
+  ];
+  const fetcher = vi.fn(async () =>
+    responseFor(
+      commands.map((command) => JSON.stringify(command)).join("\n") + "\n",
+    ),
+  );
+  vi.stubGlobal("fetch", fetcher);
+  const stream = await generateCommands({
+    ...generationOptions("ndjson"),
+    model: OPENROUTER_FREE_MODEL,
+    project,
+    prompt: "Turn both linked objects into archways.",
+  });
+  expect(await recordsOf(stream)).toEqual(commands);
+  const { messages } = bodyOf(fetcher);
+  expect(messages[0].content).toContain("make_instance_unique");
+  const snapshot = JSON.parse(messages[1].content).project;
+  expect(snapshot.entities[0]).toMatchObject({ id: "source", geometry });
+  expect(snapshot.entities[1]).toMatchObject({
+    id: "linked",
+    geometrySourceId: "source",
+    position: [2, 0, 0],
+  });
+  expect(snapshot.entities[1]).not.toHaveProperty("geometry");
+});
+
 it("relays DeepSeek alignment of named anchors saved in an earlier prompt", async () => {
   const project = projectSchema.parse({
     ...blankProject(),

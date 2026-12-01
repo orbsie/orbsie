@@ -2,6 +2,7 @@ import {
   assertModelingCommand,
   modelingInstructions,
   sceneAnchorInstructions,
+  sceneCopyInstructions,
 } from "../modeling-policy";
 import { deriveAssetPolicy, enforceAssetPolicy } from "../asset-policy";
 import {
@@ -21,7 +22,10 @@ import {
   invalidCatalogToolTurn,
 } from "./catalog-provider-turn";
 import { authoringHistory } from "../authoring-history";
-import { modelingAgentContext } from "./modeling-agent-context";
+import {
+  modelingAgentContext,
+  modelingSceneSnapshot,
+} from "./modeling-agent-context";
 import type { AssemblyFit } from "../assembly-fit";
 import {
   authoringStepRecordSchema,
@@ -166,6 +170,7 @@ export const authoringPromptSections = {
   traversalChecks: `TRAVERSAL VERIFICATION: When a route matters, include {type:"traverse",waypoints:[{type:"land",entityId:"lift"},{type:"ride",entityId:"lift",minMeters:0.5},{type:"bounce",entityId:"spring"},{type:"touch",entityId:"exit"}]} among a case's checks. Adapt the one to eight ordered waypoints to the actual route. Each waypoint needs a physical observation on a later frame than the preceding one. Land and bounce need descending contacts with ready platforms. Ride means an uninterrupted neutral-input segment where the same support physically carries the player by at least minMeters (0.05 to 100). Give the trace enough idle frames aboard a moving platform. For a requested jump route use segments holding jump from a reachable support and include {type:"jump"}. Use landing waypoints as well when the route requires separate supports. Teleports do not count. Touch works with continuous or grid movement. Land, ride, and bounce require continuous movement. Include normal controls, applicable outcome, and restart checks too.`,
   gamePlaytest: `GAME VERIFICATION: For a game or a gameplay change, turn the user's essential mechanics into observable checks. Put verification:{version:1,cases:[{id:"finish",segments:[{frames:60,held:["right"]}],checks:[{type:"input-response"},{type:"outcome",outcome:"won"},{type:"score",comparison:"gte",value:5},{type:"restart"}]}]} on the final commit_revision, adapting this example to the real spawn, rules and requested thresholds. Each case starts fresh. Include input-response on a case where player input changes movement or the game state, restart, and a trace for each authored win or loss. Verify meaningful score changes when rules change score, plus any requested pickups ({type:"collect",entityId}) or progression ({type:"variable",name,comparison,value}). Score and variable comparisons are eq, gte or lte. For endless games check the requested scoring, collection or progression instead of adding an ending. Use up to four short cases and 1500 total frames at 60 Hz. Held controls are up, down, left, right and jump. A segment can also click one ready target ID on its first frame. Empty held waits. Describe the scene in the commit message and let Orbsie report what actually passed. For grid collection or travel games, prefer gridRoute:{targets:["pickup-id","exit-id"]} in a case instead of segments. List each distinct ready target in visit order, up to 12. Orbsie finds and replays real moves on the scene and still evaluates all checks. Use optional settleFrames for a delayed outcome. Use input segments for precise timing, jump actions, clicks or other sequences outside a grid route. For a pickup the player must earn, use {type:"collect-after-input",entityId:"key"}; leave the spawn outside its contact bounds. If a grid obstacle must block access, use {type:"grid-blocker",entityId:"gate",targetId:"objective"}. Seal alternate routes with solid geometry. Orbsie checks that the closed obstacle prevents access, removing it permits access, and the actual run reaches the target after it hides or moves. Optionally set fromId to measure from a checkpoint instead of the spawn.`,
   attachments: sceneAnchorInstructions,
+  copies: sceneCopyInstructions,
 } as const;
 
 const baseSystemPrompt = Object.values(authoringPromptSections).join("\n\n");
@@ -363,7 +368,7 @@ export function buildProviderMessages({
     ...modelingAgentContext(project, browserModeling, assemblyFit),
     selectedEntityId: selected,
     ...(modelingFeedback ? { modelingFeedback } : {}),
-    project: { ...project, messages: [] },
+    project: modelingSceneSnapshot(project),
   });
   const userContent = reviewImage
     ? [
@@ -694,6 +699,7 @@ export async function generateCommands({
       let acceptedPlan: AuthoringPlan | undefined;
       const publishedNotes = new Set<string>();
       const explicitSurfaces = new Set<string>();
+      const uniformProcedural = new Set<string>();
       const gridLayouts = new Set<string>();
       function enqueueAuthoringNote(message: string) {
         if (
@@ -747,7 +753,7 @@ export async function generateCommands({
         working = applied.project;
         latestProject = working;
         cursor = applied.cursor;
-        updateSceneProvenance(provenance, command);
+        updateSceneProvenance(provenance, command, working);
         lastCommandType = command.type;
         observation?.noteCommand();
         observation?.noteOutputBytes(
@@ -947,6 +953,7 @@ export async function generateCommands({
           commandTypeUnderValidation = undefined;
           return;
         }
+        let verifiedUniformProcedural = false;
         if (
           preflight &&
           command.type === "set_geometry" &&
@@ -983,8 +990,18 @@ export async function generateCommands({
                 ? "model-preflight-unavailable"
                 : "model-preflight-passed",
             );
+          verifiedUniformProcedural =
+            result?.status === "baked" &&
+            !result.recipe.nodes.some(({ kind }) => kind === "material");
         }
         applyAndEnqueue(command);
+        if (
+          command.type === "set_geometry" ||
+          command.type === "remove_entity"
+        ) {
+          if (verifiedUniformProcedural) uniformProcedural.add(command.id);
+          else uniformProcedural.delete(command.id);
+        }
         if (command.type === "set_surface") explicitSurfaces.add(command.id);
         if (command.type === "build_grid_layout") gridLayouts.add(command.id);
         activeCommandInput = undefined;
@@ -1295,7 +1312,7 @@ export async function generateCommands({
                   ...(failure ? { validationFailure: failure } : {}),
                   ...(modelBuildError ? { modelBuildError } : {}),
                   ...(includeRejected ? { rejectedCommand: rejected } : {}),
-                  project: { ...working, messages: [] },
+                  project: modelingSceneSnapshot(working),
                   ...(acceptedPlan ? { plan: acceptedPlan } : {}),
                 }),
               },
@@ -1412,13 +1429,18 @@ export async function generateCommands({
             protocolSubreason: "missing-commit",
           });
         pendingCommit = undefined;
-        if (deepSeekCorePass && !selected) {
+        if (deepSeekCorePass) {
           streamSignal.throwIfAborted();
           const surfaces = completeGenerationSurfaces({
             baseline: project,
             draft: working,
             prompt,
+            selected,
+            scopedToSelected:
+              assetPolicy.requestAssetPolicy === "new-only" &&
+              assetPolicy.scope === "selected",
             surfaceSlotEditing,
+            uniformProcedural,
             explicitSurfaces,
             gridLayouts,
             availableCommands: MAX_SCENE_RECORDS - count,
@@ -1429,6 +1451,8 @@ export async function generateCommands({
             activeCommandInput = command;
             applyAndEnqueue(command);
           }
+          if (surfaces.length)
+            observation?.phase("automatic-surface-completion");
         }
         commandTypeUnderValidation = commit.type;
         activeCommandInput = commit;

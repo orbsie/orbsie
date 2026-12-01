@@ -1,6 +1,10 @@
 import { ensureCatalogRelease } from "@/lib/server/catalog-release";
 import { z } from "zod";
-import { entitySchema, projectSchema } from "../../../../../lib/protocol";
+import {
+  compactSceneGeometry,
+  entitySchema,
+  projectSchema,
+} from "../../../../../lib/protocol";
 import {
   boundedJSON,
   checkOrigin,
@@ -106,7 +110,7 @@ export async function POST(request: Request) {
     const { provider, model } = reviewTarget(input);
     const free = input.provider === "free";
     if (free) {
-      if (JSON.stringify(input.project).length > 60_000)
+      if (JSON.stringify(compactSceneGeometry(input.project)).length > 60_000)
         throw new HttpError(
           413,
           "Connect your provider to keep building this larger world.",

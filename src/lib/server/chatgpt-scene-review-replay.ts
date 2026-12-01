@@ -118,7 +118,7 @@ export async function replayChatGPTSceneReview(input: {
       );
       project = applied.project;
       cursor = applied.cursor;
-      updateSceneProvenance(provenance, command);
+      updateSceneProvenance(provenance, command, project);
       corrections.push(command);
     }
     const commit: ModelCommand = {

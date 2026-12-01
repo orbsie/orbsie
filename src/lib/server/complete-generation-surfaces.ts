@@ -12,6 +12,30 @@ const plainFinish =
 const negation = /\b(?:no|not|never|without|avoid|exclude|don't|do not)\b/i;
 const marker =
   /\b(?:portal|spawn|exit|collectibles?|pick ?ups?|tokens?|coins?|gems?|crystals?|markers?|checkpoints?|hazards?|objectives?|goals?|finish line)\b/;
+const authoredEffect =
+  /\b(?:glass|transparent|translucent|glowing|emissive|neon|holograms?|wireframe)\b/;
+const finishEdit =
+  /\b(?:apply|change|coat|cover|give|make|paint|refinish|replace|resurface|set|switch|texture|use|wrap)\b/i;
+const selectedFinish =
+  /\b(?:(?:its|this (?:part|object)'s|(?:the )?selected (?:part|object)'s) (?:surface|finish|texture|material)|(?:change|coat|cover|give|make|paint|refinish|resurface|texture|wrap) (?:it|this (?:part|object)|the selected (?:part|object)))\b/i;
+const finishAction =
+  /\b(?:textures?|finishes?|materials?|coat|refinish|resurface|wrap)\b/i;
+const structuralFinishes: [RegExp, string][] = [
+  [
+    /\b(?:girders?|lattice (?:braces?|frames?|struts?)|trusses?|rivets?)\b/,
+    "cast-iron-skin",
+  ],
+  [
+    /\b(?:foundation slabs?|footings?|pavements?|retaining walls?)\b/,
+    "smooth-concrete-screed",
+  ],
+  [
+    /\b(?:bench slats?|deck boards?|floorboards?|stair treads?|fence posts?)\b/,
+    "white-oak-grain",
+  ],
+  [/\b(?:boulders?|bedrock|rock faces?|cliff faces?)\b/, "split-slate"],
+  [/\b(?:forest floor|mossy ground)\b/, "mossy-forest-floor"],
+];
 const linkingWords = new Set([
   "a",
   "an",
@@ -46,7 +70,12 @@ const linkingWords = new Set([
 ]);
 
 type SurfaceCommand = Extract<ModelCommand, { type: "set_surface" }>;
-type Candidate = { command: SurfaceCommand; priority: number; batch: string };
+type Candidate = {
+  command: SurfaceCommand;
+  priority: number;
+  batch: string;
+  repeatedGridRole?: boolean;
+};
 
 function describeFinish(text: string) {
   const words = surfaceWords(text);
@@ -88,12 +117,15 @@ function canApplyWholeSurface(entity: Entity) {
   return colors.size === 1;
 }
 
-/** Complete deliberate finishes on new geometry just before the final commit. */
+/** Complete finishes on the validated draft just before the final commit. */
 export function completeGenerationSurfaces({
   baseline,
   draft,
   prompt,
+  selected,
+  scopedToSelected,
   surfaceSlotEditing,
+  uniformProcedural,
   explicitSurfaces,
   gridLayouts,
   availableCommands,
@@ -101,13 +133,15 @@ export function completeGenerationSurfaces({
   baseline: Project;
   draft: Project;
   prompt: string;
+  selected?: string;
+  scopedToSelected: boolean;
   surfaceSlotEditing: boolean;
+  uniformProcedural: ReadonlySet<string>;
   explicitSurfaces: ReadonlySet<string>;
   gridLayouts: ReadonlySet<string>;
   availableCommands: number;
 }): SurfaceCommand[] {
-  const limit = Math.min(availableCommands, MAX_AUTOMATIC_SURFACES);
-  if (limit <= 0 || plainFinish.test(prompt)) return [];
+  if (availableCommands <= 0 || plainFinish.test(prompt)) return [];
   const clauses = prompt
     .split(/[\n,;!?]|\.(?:\s|$)|\b(?:and|but|then)\b/i)
     .flatMap((clause) => {
@@ -127,6 +161,29 @@ export function completeGenerationSurfaces({
     return [];
 
   const existing = new Set(baseline.entities.map(({ id }) => id));
+  const requestedEdits = new Map<string, Set<string>>();
+  promptFinishes.forEach(({ finishes, subjects }, index) => {
+    const clause = clauses[index];
+    if (finishes.size !== 1 || !finishEdit.test(clause)) return;
+    const named = baseline.entities.filter(({ label }) => {
+      const { subjects: name } = describeFinish(label);
+      return name.size > 0 && [...name].every((word) => subjects.has(word));
+    });
+    const target =
+      named.length === 1 &&
+      (finishAction.test(clause) ||
+        (named[0].id === selected &&
+          !/\b(?:build|create|make) (?:a|an)\b/i.test(clause)))
+        ? named[0].id
+        : !named.length && selected && selectedFinish.test(clause)
+          ? selected
+          : undefined;
+    if (target && (!scopedToSelected || target === selected)) {
+      const choices = requestedEdits.get(target) ?? new Set();
+      choices.add([...finishes][0]);
+      requestedEdits.set(target, choices);
+    }
+  });
   const protectedGameplay = new Set<string>();
   for (const { trigger, actions } of draft.game?.rules ?? []) {
     if (
@@ -141,7 +198,12 @@ export function completeGenerationSurfaces({
 
   const assess = (label: string, id?: string, defaultSurface?: string) => {
     const name = surfaceWords(label).join(" ");
-    if (plainFinish.test(name) || marker.test(name)) return undefined;
+    if (
+      plainFinish.test(name) ||
+      marker.test(name) ||
+      authoredEffect.test(name)
+    )
+      return undefined;
     const description = describeFinish(label);
     const finishes =
       description.finishes.size || !id
@@ -158,8 +220,11 @@ export function completeGenerationSurfaces({
     if (requested.size === 1) return { id: [...requested][0], priority: 3 };
     if (named && (!requested.size || requested.has(named)))
       return { id: named, priority: 2 };
-    if (defaultSurface && !finishes.size && !requested.size)
-      return { id: defaultSurface, priority: 1 };
+    if (!finishes.size && !requested.size) {
+      const role = structuralFinishes.find(([match]) => match.test(name));
+      const fallback = defaultSurface ?? role?.[1];
+      if (fallback) return { id: fallback, priority: 1 };
+    }
     return undefined;
   };
 
@@ -167,23 +232,37 @@ export function completeGenerationSurfaces({
   for (const entity of draft.entities) {
     const { id, label, geometry, behavior, parentId } = entity;
     const description = surfaceWords(`${label} ${id}`).join(" ");
+    const edit = requestedEdits.get(id);
     if (
       entity.stage !== "ready" ||
-      existing.has(id) ||
       explicitSurfaces.has(id) ||
-      entity.surface ||
-      entity.surfaceSlots?.length ||
       protectedGameplay.has(id) ||
       behavior?.type === "collect" ||
       behavior?.type === "portal" ||
       behavior?.type === "bounce" ||
       plainFinish.test(description) ||
-      marker.test(description)
+      marker.test(description) ||
+      authoredEffect.test(description)
     )
       continue;
-    const inGrid = parentId && gridLayouts.has(parentId);
-    const batch = inGrid ? `${parentId}:${label}` : id;
     const slots = geometryMaterialSlotIds(geometry);
+    const canFinishWhole =
+      canApplyWholeSurface(entity) ||
+      (!geometry && uniformProcedural.has(entity.geometrySourceId ?? id));
+    if (existing.has(id)) {
+      if (edit?.size !== 1 || slots.size || !canFinishWhole) continue;
+      const [material] = edit;
+      if (material !== entity.surface?.id)
+        candidates.push({
+          command: { type: "set_surface", id, surface: { id: material } },
+          priority: 4,
+          batch: id,
+        });
+      continue;
+    }
+    if (entity.surface || entity.surfaceSlots?.length) continue;
+    const inGrid = !!parentId && gridLayouts.has(parentId);
+    const batch = inGrid ? `${parentId}:${label}` : id;
     if (slots.size) {
       if (!surfaceSlotEditing) continue;
       for (const slot of slots) {
@@ -202,7 +281,7 @@ export function completeGenerationSurfaces({
       }
       continue;
     }
-    if (!canApplyWholeSurface(entity)) continue;
+    if (!canFinishWhole) continue;
     const surface = assess(
       label,
       inGrid ? undefined : id,
@@ -213,18 +292,26 @@ export function completeGenerationSurfaces({
         command: { type: "set_surface", id, surface: { id: surface.id } },
         priority: surface.priority,
         batch,
+        repeatedGridRole: inGrid,
       });
   }
 
   candidates.sort((a, b) => b.priority - a.priority);
-  const batches = new Map<string, SurfaceCommand[]>();
-  for (const { batch, command } of candidates) {
+  const batches = new Map<string, Candidate[]>();
+  for (const candidate of candidates) {
+    const { batch } = candidate;
     const commands = batches.get(batch);
-    if (commands) commands.push(command);
-    else batches.set(batch, [command]);
+    if (commands) commands.push(candidate);
+    else batches.set(batch, [candidate]);
   }
   const result: SurfaceCommand[] = [];
-  for (const commands of batches.values())
-    if (commands.length <= limit - result.length) result.push(...commands);
+  let surfaceSelections = 0;
+  for (const batch of batches.values()) {
+    if (batch.length > availableCommands - result.length) continue;
+    const selections = batch[0].repeatedGridRole ? 1 : batch.length;
+    if (surfaceSelections + selections > MAX_AUTOMATIC_SURFACES) continue;
+    surfaceSelections += selections;
+    result.push(...batch.map(({ command }) => command));
+  }
   return result;
 }

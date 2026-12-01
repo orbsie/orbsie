@@ -116,7 +116,8 @@ describe("strict scene wire schema", () => {
     expect(encoded).not.toContain('"default"');
     expect(encoded).not.toContain('"$schema"');
     expect(encoded).not.toContain('"allOf"');
-    expect(encoded.length).toBeLessThan(60_000);
+    // Include the two linked-scene operations in the serialized size budget.
+    expect(encoded.length).toBeLessThan(62_000);
     expect(encoded.length).toBeGreaterThan(23_992);
 
     const stats = auditSchema(schema);

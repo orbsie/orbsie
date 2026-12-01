@@ -1,4 +1,4 @@
-import type { Project } from "./protocol";
+import { compactSceneGeometry, type Project } from "./protocol";
 import type { SceneReviewImage } from "./review-image";
 import type { SceneReviewPhase } from "./scene-review";
 import type { GameVerificationPlan } from "./game-verification-plan";
@@ -56,7 +56,7 @@ export function authoringReviewStartRequest(
   const body = {
     priorRunId: input.priorRunId,
     prompt: input.prompt,
-    project: input.project,
+    project: compactSceneGeometry(input.project),
     ...(input.selected ? { selected: input.selected } : {}),
     browserModeling: input.browserModeling,
     localModeling: false,
@@ -117,7 +117,7 @@ export function authoringReviewRequest(
     runId: input.runId,
     phase: input.phase,
     prompt: input.prompt,
-    project: input.project,
+    project: compactSceneGeometry(input.project),
     ...(input.selected ? { selected: input.selected } : {}),
     browserModeling: input.browserModeling,
     localModeling: false,

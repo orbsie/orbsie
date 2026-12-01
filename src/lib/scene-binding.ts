@@ -270,11 +270,16 @@ function canonicalEntity(
     scale: entity.scale,
     ...(entity.rotation === undefined ? {} : { rotation: entity.rotation }),
     ...(entity.parentId === undefined ? {} : { parentId: entity.parentId }),
+    ...(entity.geometrySourceId === undefined
+      ? {}
+      : { geometrySourceId: entity.geometrySourceId }),
     ...(entity.anchors?.length ? { anchors: entity.anchors } : {}),
     color: entity.color,
     ...(entity.surface ? { surface: entity.surface } : {}),
     ...(entity.surfaceSlots ? { surfaceSlots: entity.surfaceSlots } : {}),
-    ...(canonicalGeometry === undefined ? {} : { geometry: canonicalGeometry }),
+    ...(canonicalGeometry === undefined || entity.geometrySourceId !== undefined
+      ? {}
+      : { geometry: canonicalGeometry }),
     ...(entity.behavior === undefined ? {} : { behavior: entity.behavior }),
     ...(entity.assetPolicy === undefined
       ? {}
@@ -377,11 +382,25 @@ export function initialSceneProvenance(project: Project): SceneProvenanceMap {
 export function updateSceneProvenance(
   provenance: SceneProvenanceMap,
   command: ModelCommand,
+  project?: Pick<Project, "entities">,
 ) {
+  if (command.type === "duplicate_entity") {
+    const source = provenance.get(command.sourceId);
+    if (source) provenance.set(command.id, cloneProvenance(source));
+    return;
+  }
   if (command.type === "remove_entity") {
     provenance.delete(command.id);
     return;
   }
+  if (command.type !== "set_geometry" && command.type !== "set_material")
+    return;
+  const affected = [
+    command.id,
+    ...(project?.entities
+      .filter((entity) => entity.geometrySourceId === command.id)
+      .map(({ id }) => id) ?? []),
+  ];
   if (command.type === "set_geometry") {
     const geometry = command.geometry;
     if (
@@ -389,19 +408,20 @@ export function updateSceneProvenance(
       "backend" in geometry.job &&
       geometry.job.backend === "browser-procedural"
     ) {
-      provenance.set(command.id, {
+      const next = {
         source: canonicalBrowserProceduralSource(geometry.job.source),
         collision: geometry.collision,
         detail: geometry.detail,
         ...(geometry.tint === undefined ? {} : { tint: geometry.tint }),
-      });
-    } else provenance.delete(command.id);
+      };
+      for (const id of affected) provenance.set(id, next);
+    } else for (const id of affected) provenance.delete(id);
     return;
   }
-  if (command.type === "set_material") {
-    const current = provenance.get(command.id);
+  for (const id of affected) {
+    const current = provenance.get(id);
     if (current)
-      provenance.set(command.id, {
+      provenance.set(id, {
         ...current,
         tint: command.color,
       });

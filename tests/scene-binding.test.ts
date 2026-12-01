@@ -3,6 +3,8 @@ import {
   applyModelOperation,
   applyOperation,
   blankProject,
+  type Command,
+  type ModelCommand,
   type Project,
 } from "../src/lib/protocol";
 import {
@@ -239,6 +241,110 @@ it("keeps ordinary browser-manifold recipes while normalizing authored jobs to s
   const binding = await createSceneBinding(ordinary);
   expect(JSON.stringify(binding.projection)).toContain('"recipe"');
   expect(JSON.stringify(binding.projection)).not.toContain('"model"');
+});
+
+it("binds linked and independent copies through an opaque source change in relay and browser", async () => {
+  let browser = await projectWithSource();
+  let relay = structuredClone(browser);
+  let cursor = {
+    runId: "linked-binding",
+    sequence: 0,
+    seen: new Set<string>(),
+  };
+  const provenance = initialSceneProvenance(relay);
+  const apply = async (
+    command: ModelCommand,
+    browserCommand = command as Command,
+  ) => {
+    const operation = {
+      version: 1,
+      projectId: relay.id,
+      runId: cursor.runId,
+      operationId: String(cursor.sequence + 1),
+      sequence: cursor.sequence + 1,
+      baseRevision: relay.revision,
+    };
+    const shadow = applyModelOperation(
+      relay,
+      { ...operation, command },
+      cursor,
+    );
+    browser = applyOperation(
+      browser,
+      { ...operation, command: browserCommand },
+      cursor,
+    ).project;
+    relay = shadow.project;
+    cursor = shadow.cursor;
+    updateSceneProvenance(provenance, command, relay);
+    expect((await createSceneBinding(relay, provenance)).digest).toBe(
+      (await createSceneBinding(browser)).digest,
+    );
+  };
+  await apply({
+    type: "duplicate_entity",
+    id: "linked",
+    sourceId: "body",
+    label: "Linked",
+    position: [3, 0, 0],
+    linked: true,
+  });
+  await apply({
+    type: "duplicate_entity",
+    id: "loose",
+    sourceId: "linked",
+    label: "Loose",
+    position: [6, 0, 0],
+    linked: false,
+  });
+  const original = browser.entities[0].geometry;
+  if (original?.kind !== "generated")
+    throw Error("The fixture needs generated geometry.");
+  const { model: _model, ...unbaked } = original;
+  const newSource = { ...source, seed: source.seed + 1 };
+  await apply(
+    {
+      type: "set_geometry",
+      id: "body",
+      geometry: {
+        ...unbaked,
+        detail: "refined",
+        job: { backend: "browser-procedural", source: newSource },
+      },
+    },
+    {
+      type: "set_geometry",
+      id: "body",
+      geometry: {
+        ...original,
+        job: {
+          backend: "browser-manifold",
+          recipe,
+          authoring: {
+            source: newSource,
+            sourceHash: await hashBrowserProceduralSource(newSource),
+          },
+        },
+      },
+    },
+  );
+  await apply({ type: "set_material", id: "body", color: "#abcdef" });
+  expect(browser.entities[1].geometry).toEqual(browser.entities[0].geometry);
+  expect(provenance.get("loose")?.source).toMatchObject({ seed: source.seed });
+  expect(provenance.get("linked")?.source).toMatchObject({
+    seed: newSource.seed,
+  });
+  const bound = await createSceneBinding(browser);
+  expect(bound.projection).toMatchObject({
+    entities: [
+      { id: "body" },
+      { id: "linked", geometrySourceId: "body" },
+      { id: "loose" },
+    ],
+  });
+  expect(
+    (bound.projection as { entities: unknown[] }).entities[1],
+  ).not.toHaveProperty("geometry");
 });
 
 it("matches the server shadow binding to the browser-normalized procedural project", async () => {

@@ -452,6 +452,42 @@ it("keeps group edits outside selected original-geometry scope", () => {
   ).toThrow();
 });
 
+it("does not allow duplicate commands to import an asset or bypass selected original edits", () => {
+  const source = { ...entity("tree"), geometry: assetGeometry };
+  const project = { ...blankProject(), entities: [source] };
+  const duplicate = {
+    type: "duplicate_entity",
+    id: "second-tree",
+    sourceId: source.id,
+    position: [2, 0, 0],
+    label: "Second tree",
+    linked: true,
+  } satisfies Command;
+  const originalOnly = deriveAssetPolicy(
+    "Build an original forest from scratch",
+    undefined,
+    project,
+  );
+  const selected = deriveAssetPolicy(
+    "Make this an original mushroom",
+    source.id,
+    project,
+  );
+  expect(() => enforceAssetPolicy(project, duplicate, originalOnly)).toThrow(
+    /catalog asset/,
+  );
+  expect(() => enforceAssetPolicy(project, duplicate, selected)).toThrow(
+    /outside the selection/,
+  );
+  expect(
+    enforceAssetPolicy(
+      project,
+      duplicate,
+      deriveAssetPolicy("Copy the tree", source.id, project),
+    ),
+  ).toEqual(duplicate);
+});
+
 it("limits anchor mutations to the selected object in original-geometry scope", () => {
   const project = {
     ...blankProject(),

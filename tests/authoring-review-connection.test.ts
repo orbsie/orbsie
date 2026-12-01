@@ -3,7 +3,7 @@ import {
   authoringReviewRequest,
   authoringReviewStartRequest,
 } from "../src/lib/authoring-review-connection";
-import { blankProject } from "../src/lib/protocol";
+import { blankProject, entitySchema, projectSchema } from "../src/lib/protocol";
 
 const runId = "11111111-1111-4111-8111-111111111111";
 const clientRunId = "22222222-2222-4222-8222-222222222222";
@@ -115,6 +115,42 @@ describe("authoring review request", () => {
       localModeling: false,
     });
     expect(body).not.toHaveProperty("effort");
+  });
+
+  it("sends linked geometry once and restores both objects during input validation", () => {
+    const source = entitySchema.parse({
+      id: "source",
+      label: "Source",
+      stage: "ready",
+      position: [0, 0, 0],
+      geometry: { kind: "tree", detail: "refined" },
+    });
+    const scene = projectSchema.parse({
+      ...project,
+      entities: [
+        source,
+        {
+          ...source,
+          id: "linked",
+          label: "Linked",
+          position: [3, 0, 0],
+          geometrySourceId: source.id,
+        },
+      ],
+    });
+    const request = authoringReviewRequest(
+      {
+        provider: "openrouter",
+        model: "deepseek/deepseek-v4.1-flash-1017",
+        key: "fixture-key",
+      },
+      { ...input, project: scene },
+      clientRunId,
+    );
+    const body = JSON.parse(String(request.init.body));
+    expect(body.project.entities[0].geometry).toEqual(source.geometry);
+    expect(body.project.entities[1]).not.toHaveProperty("geometry");
+    expect(projectSchema.parse(body.project)).toEqual(scene);
   });
 
   it("never sends a provider key or client provider override to ChatGPT", () => {

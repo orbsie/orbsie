@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { afterEach, expect, it, vi } from "vitest";
 import {
   applyOperation,
@@ -20,7 +21,7 @@ const box = {
   ],
 };
 const commit = { type: "commit_revision", message: "Ready." };
-const object = (id: string, label: string, geometry = box) => [
+const object = (id: string, label: string, geometry: object = box) => [
   { type: "reserve_entity", entity: { id, label, position: [0, 2, 0] } },
   { type: "set_geometry", id, geometry },
 ];
@@ -372,6 +373,114 @@ it("does not extend a full response or complete appearances after a failed commi
   ]);
   expect(surfaces(failed)).toEqual([]);
   expect(failed.at(-1)).toMatchObject({ failure: "parser-failure" });
+});
+
+it("finishes recognizable structural roles while preserving decorative and gameplay colors", async () => {
+  const records = await relay(
+    "Create a lattice tower above a plaza with a glowing blue marker.",
+    [
+      ...object("brace", "Lattice brace"),
+      ...object("footing", "Foundation slab"),
+      ...object("seat", "Bench slats"),
+      ...object("marker", "Glowing blue marker"),
+      ...object("form", "Accent panel"),
+      commit,
+    ],
+  );
+  expect(surfaces(records)).toEqual([
+    surface("brace", "cast-iron-skin"),
+    surface("footing", "smooth-concrete-screed"),
+    surface("seat", "white-oak-grain"),
+  ]);
+});
+
+it("applies a direct finish to the selected saved object and preserves other existing objects", async () => {
+  const project = replay(blankProject(), [
+    ...object("bracket", "Bracket"),
+    surface("bracket", "cast-iron-skin"),
+    ...object("stand", "Bronze stand"),
+    commit,
+  ] as ModelCommand[]);
+  const results = await relay(
+    "Change its finish to satin brass.",
+    [{ type: "set_material", id: "bracket", color: "#aa9250" }, commit],
+    { project, selected: "bracket" },
+  );
+  expect(surfaces(results)).toEqual([surface("bracket", "satin-brass")]);
+  expect(replay(project, results).entities[1]).toEqual(project.entities[1]);
+
+  const negative = await relay(
+    "Add a satin brass rail beside it.",
+    [...object("rail", "Rail"), commit],
+    { project, selected: "bracket" },
+  );
+  expect(surfaces(negative)).toEqual([surface("rail", "satin-brass")]);
+  expect(replay(project, negative).entities[0]).toEqual(project.entities[0]);
+
+  const incidental = await relay(
+    "Use oak to build a new stool next to it.",
+    [...object("stool", "Stool"), commit],
+    { project, selected: "bracket" },
+  );
+  expect(surfaces(incidental)).toEqual([surface("stool", "white-oak-grain")]);
+});
+
+it("keeps a coherent finish across a repeated grid role with more than twelve tiles", async () => {
+  const records = await relay("Build a route of concrete pavers.", [
+    {
+      type: "build_grid_layout",
+      id: "route",
+      label: "Route",
+      origin: [0, 0, 0],
+      cellSize: 1,
+      rows: ["PPPPPPPPPPPPPP"],
+      tiles: [
+        {
+          key: "P",
+          label: "Concrete paver",
+          color: "#999999",
+          shape: "box",
+          height: 0.25,
+          behavior: "static",
+        },
+      ],
+    },
+    commit,
+  ]);
+  expect(surfaces(records)).toEqual(
+    Array.from({ length: 14 }, (_, i) =>
+      surface(`route-r0-c${i}`, "smooth-concrete-screed"),
+    ),
+  );
+  expect(records.at(-1)).toEqual(commit);
+});
+
+it("finishes uniform procedural geometry when the existing preflight proves it has no authored slots", async () => {
+  execFileSync(process.execPath, ["scripts/build-modeling-worker.mjs"]);
+  const opaqueBox = (slotted: boolean) => ({
+    kind: "generated",
+    detail: "refined",
+    job: {
+      backend: "browser-procedural",
+      source: {
+        version: 1,
+        language: "quickjs",
+        seed: 17,
+        code: `({ version: 1, revision: 0, output: '${slotted ? "trim" : "body"}', nodes: [{ id: 'body', kind: 'box', size: [1, 1, 1] }${slotted ? ", { id: 'trim', kind: 'material', input: 'body', color: '#ff5533' }" : ""}] })`,
+      },
+    },
+  });
+  const records = await relay(
+    "Build an iron bracket and a brass ornament.",
+    [
+      ...object("bracket", "Iron bracket", opaqueBox(false)),
+      ...object("ornament", "Brass ornament", opaqueBox(true)),
+      commit,
+    ],
+    { browserModeling: true, claimGenerationContinuation: async () => true },
+  );
+  expect(surfaces(records)).toEqual([surface("bracket", "cast-iron-skin")]);
+  expect(records.at(-1)).toEqual(commit);
 });
 
 it("surfaces the validated combined draft after continuation without overriding a first-round clear", async () => {

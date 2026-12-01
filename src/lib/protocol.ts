@@ -42,6 +42,7 @@ import {
 import {
   computeAnchorAlignedLocalPosition,
   computeKeepWorldLocalTRS,
+  MAX_SCENE_ENTITIES,
   MAX_SCENE_GROUPS,
   resolveSceneTransforms,
 } from "./scene-transform";
@@ -62,7 +63,6 @@ export const vector = z.tuple([
 // by `vector`. At 1,000,000m, float32 render paths have roughly 6cm steps;
 // renderer-local origins and culling are handled separately from this schema.
 export const MAX_SCENE_POSITION = GAME_PROGRAM_LIMITS.maxNumericValue;
-const MAX_SCENE_ENTITIES = 160;
 export const scenePosition = z.tuple([
   z.number().finite().min(-MAX_SCENE_POSITION).max(MAX_SCENE_POSITION),
   z.number().finite().min(-MAX_SCENE_POSITION).max(MAX_SCENE_POSITION),
@@ -258,17 +258,15 @@ const sceneAnchorsSchema = z
       names.add(name);
     }
   });
+const sceneNodeIdSchema = z.string().regex(/^[\w-]{1,80}$/);
+const sceneParentIdSchema = sceneNodeIdSchema.nullable();
 export const entitySchema = z.object({
-  id: z.string().regex(/^[\w-]{1,80}$/),
+  id: sceneNodeIdSchema,
   label: entityLabelSchema,
   position: scenePosition,
   scale: vector.default([1, 1, 1]),
   rotation: vector.optional(),
-  parentId: z
-    .string()
-    .regex(/^[\w-]{1,80}$/)
-    .nullable()
-    .optional(),
+  parentId: sceneParentIdSchema.optional(),
   color: color.default("#6ead60"),
   surface: surfaceAssignmentSchema.optional(),
   surfaceSlots: z
@@ -277,12 +275,18 @@ export const entitySchema = z.object({
     .max(MAX_BROWSER_MODEL_MATERIAL_SLOTS)
     .optional(),
   geometry: geometrySchema.optional(),
+  geometrySourceId: sceneNodeIdSchema.optional(),
   behavior: behaviorSchema.optional(),
   assetPolicy: assetRequestPolicySchema.optional(),
   anchors: sceneAnchorsSchema.optional(),
   stage: z.enum(["seed", "coarse", "ready"]).default("seed"),
 });
 export type Entity = z.infer<typeof entitySchema>;
+
+function canDuplicateEntity(entity: Entity): boolean {
+  return entity.stage === "ready" && entity.geometry?.detail !== "coarse";
+}
+
 export const groupSchema = z.object({
   id: z.string().regex(/^[\w-]{1,80}$/),
   label: z.string().max(100),
@@ -324,6 +328,31 @@ export const projectSchema = z
       )
       .max(500),
   })
+  .overwrite((project) => {
+    if (
+      !project.entities.some(
+        (entity) =>
+          entity.geometrySourceId !== undefined && !("geometry" in entity),
+      )
+    )
+      return project;
+    const entitiesById = new Map(project.entities.map((e) => [e.id, e]));
+    return {
+      ...project,
+      entities: project.entities.map((entity) => {
+        if (entity.geometrySourceId === undefined || "geometry" in entity)
+          return entity;
+        const source = entitiesById.get(entity.geometrySourceId);
+        if (
+          source?.geometry !== undefined &&
+          source.geometrySourceId === undefined &&
+          canDuplicateEntity(source)
+        )
+          return { ...entity, geometry: source.geometry };
+        return entity;
+      }),
+    };
+  })
   .superRefine((project, context) => {
     try {
       resolveSceneTransforms({
@@ -339,7 +368,43 @@ export const projectSchema = z
       });
       return;
     }
+    const entitiesById = new Map(project.entities.map((e) => [e.id, e]));
     for (const [index, entity] of project.entities.entries()) {
+      if (entity.geometrySourceId !== undefined) {
+        const source = entitiesById.get(entity.geometrySourceId);
+        if (
+          !source ||
+          source.geometrySourceId !== undefined ||
+          !canDuplicateEntity(source) ||
+          !canDuplicateEntity(entity)
+        )
+          context.addIssue({
+            code: "custom",
+            path: ["entities", index, "geometrySourceId"],
+            message: "Linked objects require an independent, ready source.",
+          });
+        // Zod has normalized both recipes to the same field order. An opaque
+        // browser operation leaves both recipes absent in the server shadow.
+        else if (
+          entity.color !== source.color ||
+          (entity.geometry !== source.geometry &&
+            JSON.stringify(entity.geometry) !== JSON.stringify(source.geometry))
+        )
+          context.addIssue({
+            code: "custom",
+            path: ["entities", index, "geometry"],
+            message: "Linked geometry and color must match their source.",
+          });
+        if (
+          entity.assetPolicy === "new-only" &&
+          entity.geometry?.kind === "asset"
+        )
+          context.addIssue({
+            code: "custom",
+            path: ["entities", index, "geometry"],
+            message: "A new-only object cannot use a catalog asset.",
+          });
+      }
       if (entity.surface && entity.geometry?.kind === "asset")
         context.addIssue({
           code: "custom",
@@ -378,6 +443,21 @@ export const projectSchema = z
     }
   });
 export type Project = z.infer<typeof projectSchema>;
+
+/** Omit repeated geometry for transport. Project parsing restores these copies. */
+export function compactSceneGeometry(project: Project): Project {
+  if (!project.entities.some((entity) => entity.geometrySourceId !== undefined))
+    return project;
+  return {
+    ...project,
+    entities: project.entities.map((entity) => {
+      if (entity.geometrySourceId === undefined) return entity;
+      const { geometry: _geometry, ...compact } = entity;
+      return compact;
+    }),
+  };
+}
+
 const setGameCommandSchema = z.object({
   type: z.literal("set_game"),
   game: gameProgramSchema.nullable(),
@@ -409,6 +489,21 @@ const setTransformCommandSchema = z.object({
   scale: vector.optional(),
   assetPolicy: assetRequestPolicySchema.optional(),
 });
+const duplicateEntityCommandSchema = z.strictObject({
+  type: z.literal("duplicate_entity"),
+  sourceId: sceneNodeIdSchema,
+  id: sceneNodeIdSchema,
+  label: nonBlankEntityLabelSchema,
+  position: scenePosition,
+  linked: z.boolean(),
+  rotation: vector.optional(),
+  scale: vector.optional(),
+  parentId: sceneParentIdSchema.optional(),
+});
+const makeInstanceUniqueCommandSchema = z.strictObject({
+  type: z.literal("make_instance_unique"),
+  id: sceneNodeIdSchema,
+});
 const createGroupCommandSchema = z.object({
   type: z.literal("create_group"),
   group: groupSchema,
@@ -433,14 +528,13 @@ const setParentCommandSchema = z.object({
     .nullable(),
   keepWorldTransform: z.boolean(),
 });
-const sceneAnchorNodeIdSchema = z.string().regex(/^[\w-]{1,80}$/);
 const sceneAnchorReferenceSchema = z.strictObject({
-  id: sceneAnchorNodeIdSchema,
+  id: sceneNodeIdSchema,
   name: sceneAnchorNameSchema,
 });
 const setAnchorCommandSchema = z.strictObject({
   type: z.literal("set_anchor"),
-  id: sceneAnchorNodeIdSchema,
+  id: sceneNodeIdSchema,
   anchor: sceneAnchorSchema,
 });
 const removeAnchorCommandSchema = z.strictObject({
@@ -501,6 +595,8 @@ export const commandSchema = z.discriminatedUnion("type", [
   setSurfaceCommandSchema,
   setLabelCommandSchema,
   setTransformCommandSchema,
+  duplicateEntityCommandSchema,
+  makeInstanceUniqueCommandSchema,
   createGroupCommandSchema,
   removeGroupCommandSchema,
   setGroupTransformCommandSchema,
@@ -518,7 +614,13 @@ export type Command = z.infer<typeof commandSchema>;
 // Models author anchors explicitly so reservations and group creation retain
 // their existing strict wire shapes.
 const modelEntityBaseSchema = entitySchema
-  .omit({ geometry: true, surface: true, surfaceSlots: true, anchors: true })
+  .omit({
+    geometry: true,
+    geometrySourceId: true,
+    surface: true,
+    surfaceSlots: true,
+    anchors: true,
+  })
   .strict();
 const modelCreateGroupCommandSchema = createGroupCommandSchema.extend({
   group: groupSchema.omit({ anchors: true }),
@@ -573,6 +675,8 @@ export function modelCommandSchemaForCapabilities(
       : setSurfaceCommandSchema.omit({ slot: true }),
     setLabelCommandSchema,
     modelSetTransformCommandSchema,
+    duplicateEntityCommandSchema,
+    makeInstanceUniqueCommandSchema,
     modelCreateGroupCommandSchema,
     removeGroupCommandSchema,
     setGroupTransformCommandSchema,
@@ -606,6 +710,7 @@ function editableModelRecipeGeometry(
   const geometry = entity.geometry;
   if (
     entity.stage !== "ready" ||
+    entity.geometrySourceId !== undefined ||
     geometry?.kind !== "generated" ||
     geometry.detail !== "refined"
   )
@@ -895,6 +1000,102 @@ function getAnchorCommandChanges(
   return { position: nextPosition.data };
 }
 
+function duplicateEntity(
+  source: Entity,
+  command: z.infer<typeof duplicateEntityCommandSchema>,
+): Entity {
+  if (!canDuplicateEntity(source))
+    throw Error("Only ready objects can be duplicated.");
+  if (source.assetPolicy === "new-only" && source.geometry?.kind === "asset")
+    throw Error("A new-only object cannot use a catalog asset.");
+  const { geometrySourceId, ...original } = source;
+  return {
+    ...original,
+    id: command.id,
+    label: command.label,
+    position: command.position,
+    scale: command.scale ?? original.scale,
+    ...(command.rotation !== undefined && { rotation: command.rotation }),
+    ...(command.parentId !== undefined && { parentId: command.parentId }),
+    ...(command.linked && { geometrySourceId: geometrySourceId ?? source.id }),
+  };
+}
+
+function makeInstanceUnique(entities: Entity[], selected: Entity): Entity[] {
+  const promoted =
+    selected.geometrySourceId === undefined
+      ? entities.find((entity) => entity.geometrySourceId === selected.id)
+      : undefined;
+  if (selected.geometrySourceId === undefined && !promoted)
+    throw Error("That object already has independent geometry.");
+  return entities.map((entity) => {
+    if (entity === selected || entity === promoted) {
+      const { geometrySourceId: _source, ...independent } = entity;
+      return independent;
+    }
+    if (promoted && entity.geometrySourceId === selected.id)
+      return { ...entity, geometrySourceId: promoted.id };
+    return entity;
+  });
+}
+
+function nextEntityAssetPolicy(
+  entity: Entity,
+  requested: EntityAssetPolicy | undefined,
+): EntityAssetPolicy | undefined {
+  if (entity.assetPolicy === "new-only") {
+    if (requested === "catalog-allowed")
+      throw Error("An object marked new-only cannot be downgraded.");
+    return "new-only";
+  }
+  return requested ?? entity.assetPolicy;
+}
+
+function assertGeometryEditable(entity: Entity): void {
+  if (entity.geometrySourceId !== undefined)
+    throw Error(
+      "Make this linked object unique before editing its shape or color.",
+    );
+}
+
+function replaceSceneGeometry(
+  entities: Entity[],
+  source: Entity,
+  geometry: GeometryRecipe | undefined,
+  requestedPolicy: EntityAssetPolicy | undefined,
+): Entity[] {
+  assertGeometryEditable(source);
+  const assetPolicy = nextEntityAssetPolicy(source, requestedPolicy);
+  const linked = entities.filter(
+    (entity) => entity.geometrySourceId === source.id,
+  );
+  const coarse = geometry?.detail === "coarse";
+  if (coarse && linked.length)
+    throw Error("Objects with linked copies require refined geometry.");
+  if (
+    geometry?.kind === "asset" &&
+    (assetPolicy === "new-only" ||
+      linked.some((entity) => entity.assetPolicy === "new-only"))
+  )
+    throw Error("A new-only object cannot use a catalog asset.");
+  const slots = geometryMaterialSlotIds(geometry);
+  return entities.map((entity) => {
+    if (entity !== source && entity.geometrySourceId !== source.id)
+      return entity;
+    const retained = entity.surfaceSlots?.filter(({ slot }) => slots.has(slot));
+    return {
+      ...entity,
+      geometry,
+      ...(entity.surfaceSlots && {
+        surfaceSlots: retained?.length ? retained : undefined,
+      }),
+      ...(geometry?.kind === "asset" && { surface: undefined }),
+      ...(entity === source && { assetPolicy }),
+      stage: coarse ? "coarse" : "ready",
+    };
+  });
+}
+
 export function applyOperation(
   project: Project,
   input: unknown,
@@ -918,10 +1119,11 @@ export function applyOperation(
   let environment = project.environment;
   let messages = project.messages;
   let game = project.game;
-  if (c.type === "reserve_entity") {
+  if (c.type === "reserve_entity" || c.type === "duplicate_entity") {
+    const id = c.type === "reserve_entity" ? c.entity.id : c.id;
     if (
-      entities.some((e) => e.id === c.entity.id) ||
-      groups?.some((group) => group.id === c.entity.id)
+      entities.some((e) => e.id === id) ||
+      groups?.some((group) => group.id === id)
     )
       throw new SceneApplicationError("Object already exists.", {
         reason: "duplicate-scene-id",
@@ -931,12 +1133,20 @@ export function applyOperation(
         `This world reached its ${MAX_SCENE_ENTITIES}-object limit.`,
         { reason: "entity-limit" },
       );
-    if (
-      c.entity.assetPolicy === "new-only" &&
-      c.entity.geometry?.kind === "asset"
-    )
-      throw Error("A new-only object cannot use a catalog asset.");
-    entities = [...entities, { ...c.entity, stage: "seed" }];
+    if (c.type === "duplicate_entity") {
+      const source = entities.find((entity) => entity.id === c.sourceId);
+      if (!source) throw Error("The source object no longer exists.");
+      entities = [...entities, duplicateEntity(source, c)];
+    } else {
+      if (c.entity.geometrySourceId !== undefined)
+        throw Error("Create linked objects with duplicate_entity.");
+      if (
+        c.entity.assetPolicy === "new-only" &&
+        c.entity.geometry?.kind === "asset"
+      )
+        throw Error("A new-only object cannot use a catalog asset.");
+      entities = [...entities, { ...c.entity, stage: "seed" }];
+    }
   } else if (c.type === "build_grid_layout") {
     if ((groups?.length ?? 0) >= MAX_SCENE_GROUPS)
       throw new SceneApplicationError(
@@ -1157,10 +1367,13 @@ export function applyOperation(
         entity.id === c.id ? { ...entity, ...appearance } : entity,
       );
     } else if (c.type === "remove_entity") {
+      if (entities.some((entity) => entity.geometrySourceId === c.id))
+        throw Error("An object with linked copies cannot be removed.");
       entities = entities.filter((e) => e.id !== c.id);
-    } else {
+    } else if (c.type === "make_instance_unique") {
+      entities = makeInstanceUnique(entities, existing);
+    } else if (c.type === "set_geometry") {
       if (
-        c.type === "set_geometry" &&
         c.geometry.detail !== "refined" &&
         game &&
         collectGameProgramEntityIds(game).includes(c.id)
@@ -1168,73 +1381,49 @@ export function applyOperation(
         throw Error(
           "Objects used by game rules require refined geometry. Replace the rules before using coarse geometry.",
         );
-      if (
-        existing.assetPolicy === "new-only" &&
-        c.assetPolicy === "catalog-allowed"
-      )
-        throw Error("An object marked new-only cannot be downgraded.");
-      if (
-        c.type === "set_geometry" &&
-        c.geometry.kind === "asset" &&
-        (existing.assetPolicy === "new-only" || c.assetPolicy === "new-only")
-      )
-        throw Error("A new-only object cannot use a catalog asset.");
-      if (
-        c.type !== "set_geometry" &&
-        c.assetPolicy === "new-only" &&
-        existing.geometry?.kind === "asset"
-      )
+      entities = replaceSceneGeometry(
+        entities,
+        existing,
+        c.geometry,
+        c.assetPolicy,
+      );
+    } else {
+      const assetPolicy = nextEntityAssetPolicy(existing, c.assetPolicy);
+      if (c.assetPolicy === "new-only" && existing.geometry?.kind === "asset")
         throw Error(
           "A catalog object must be replaced before it is marked new-only.",
         );
-      const nextAssetPolicy =
-        existing.assetPolicy === "new-only" || c.assetPolicy === "new-only"
-          ? "new-only"
-          : (c.assetPolicy ?? existing.assetPolicy);
-      let retainedSurfaceSlots: Entity["surfaceSlots"];
-      if (c.type === "set_geometry" && existing.surfaceSlots) {
-        const slots = geometryMaterialSlotIds(c.geometry);
-        retainedSurfaceSlots = existing.surfaceSlots.filter(({ slot }) =>
-          slots.has(slot),
+      if (c.type === "set_material") {
+        assertGeometryEditable(existing);
+        const geometry = existing.geometry && {
+          ...existing.geometry,
+          tint: c.color,
+        };
+        entities = entities.map((entity) =>
+          entity === existing || entity.geometrySourceId === c.id
+            ? {
+                ...entity,
+                color: c.color,
+                geometry,
+                ...(entity === existing && { assetPolicy }),
+              }
+            : entity,
+        );
+      } else {
+        entities = entities.map((entity) =>
+          entity !== existing
+            ? entity
+            : c.type === "set_behavior"
+              ? { ...entity, behavior: c.behavior, assetPolicy }
+              : {
+                  ...entity,
+                  position: c.position ?? entity.position,
+                  ...(c.rotation !== undefined && { rotation: c.rotation }),
+                  scale: c.scale ?? entity.scale,
+                  assetPolicy,
+                },
         );
       }
-      entities = entities.map((e) =>
-        e.id !== c.id
-          ? e
-          : c.type === "set_geometry"
-            ? {
-                ...e,
-                geometry: c.geometry,
-                ...(existing.surfaceSlots && {
-                  surfaceSlots: retainedSurfaceSlots?.length
-                    ? retainedSurfaceSlots
-                    : undefined,
-                }),
-                ...(c.geometry.kind === "asset" && { surface: undefined }),
-                assetPolicy: nextAssetPolicy,
-                stage: c.geometry.detail === "coarse" ? "coarse" : "ready",
-              }
-            : c.type === "set_material"
-              ? {
-                  ...e,
-                  color: c.color,
-                  assetPolicy: nextAssetPolicy,
-                  geometry: e.geometry
-                    ? { ...e.geometry, tint: c.color }
-                    : undefined,
-                }
-              : c.type === "set_behavior"
-                ? { ...e, behavior: c.behavior, assetPolicy: nextAssetPolicy }
-                : {
-                    ...e,
-                    position: c.position ?? e.position,
-                    ...(c.rotation !== undefined
-                      ? { rotation: c.rotation }
-                      : {}),
-                    scale: c.scale ?? e.scale,
-                    assetPolicy: nextAssetPolicy,
-                  },
-      );
     }
   }
   const next: Project = {
@@ -1302,27 +1491,23 @@ export function applyModelOperation(
     );
     if (!existing) throw Error("That object no longer exists.");
     if (
-      existing.assetPolicy === "new-only" &&
-      command.assetPolicy === "catalog-allowed"
+      project.entities.some(
+        (entity) =>
+          (entity === existing || entity.geometrySourceId === command.id) &&
+          entity.surfaceSlots?.length,
+      )
     )
-      throw Error("A new-only object cannot be downgraded.");
-    const nextAssetPolicy =
-      existing.assetPolicy === "new-only" || command.assetPolicy === "new-only"
-        ? "new-only"
-        : (command.assetPolicy ?? existing.assetPolicy);
+      throw Error(
+        "Use a browser-manifold recipe or clear named surface assignments before replacing this geometry with browser-procedural source.",
+      );
     const next: Project = {
       ...project,
-      entities: project.entities.map((entity) =>
-        entity.id === command.id
-          ? {
-              ...entity,
-              // The server shadow must not retain a replaced catalog mesh or
-              // pretend that an unresolved source already produced a GLB.
-              geometry: undefined,
-              assetPolicy: nextAssetPolicy,
-              stage: "ready" as const,
-            }
-          : entity,
+      // Keep the shadow ready while the browser resolves and bakes the source.
+      entities: replaceSceneGeometry(
+        project.entities,
+        existing,
+        undefined,
+        command.assetPolicy,
       ),
       revision: project.revision + 1,
     };

@@ -279,6 +279,18 @@ export function enforceAssetPolicy(
     return command;
   }
 
+  if (command.type === "duplicate_entity") {
+    if (context.requestAssetPolicy !== "new-only") return command;
+    if (context.scope === "selected")
+      throw new AssetPolicyError(
+        "scope-violation",
+        "Original-geometry edits cannot duplicate objects outside the selection.",
+      );
+    if (targetEntity(project, command.sourceId)?.geometry?.kind === "asset")
+      rejectCatalogAsset(command.sourceId);
+    return command;
+  }
+
   if (command.type === "commit_revision") {
     requireReplacementForCommit(project, context);
     return command;
@@ -365,6 +377,19 @@ export function enforceAssetPolicy(
     targetNewOnly
   )
     rejectCatalogAsset(command.id);
+
+  if (
+    context.requestAssetPolicy === "new-only" &&
+    context.scope === "selected" &&
+    (command.type === "set_geometry" || command.type === "set_material") &&
+    project.entities.some(
+      (candidate) => candidate.geometrySourceId === command.id,
+    )
+  )
+    throw new AssetPolicyError(
+      "scope-violation",
+      "Make the selected object unique before changing its linked geometry.",
+    );
 
   // A model may mark a catalog object new-only in a transform, material or
   // behavior command sent before its replacement geometry. The protocol only

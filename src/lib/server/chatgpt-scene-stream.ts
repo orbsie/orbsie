@@ -13,7 +13,10 @@ import { SceneApplicationError } from "../scene-application-error";
 import { deriveAssetPolicy, enforceAssetPolicy } from "../asset-policy";
 import { assetCatalogForGeneration } from "./asset-generation-context";
 import { authoringHistory } from "../authoring-history";
-import { modelingAgentContext } from "./modeling-agent-context";
+import {
+  modelingAgentContext,
+  modelingSceneSnapshot,
+} from "./modeling-agent-context";
 import { assertModelingCommand } from "../modeling-policy";
 import {
   ChatGPTGenerationError,
@@ -116,7 +119,7 @@ export function createChatGPTSceneStream(
     ...(input.modelingFeedback
       ? { modelingFeedback: input.modelingFeedback }
       : {}),
-    project: { ...input.project, messages: [] },
+    project: modelingSceneSnapshot(input.project),
   });
   const instructions =
     systemPromptForCapabilities(
@@ -243,7 +246,7 @@ export function createChatGPTSceneStream(
           working = applied.project;
           latestProject = working;
           cursor = applied.cursor;
-          updateSceneProvenance(provenance, command);
+          updateSceneProvenance(provenance, command, working);
           enqueue(command);
           activeCommandInput = undefined;
           commandType = undefined;
