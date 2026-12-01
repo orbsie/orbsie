@@ -1,8 +1,32 @@
+import { z } from "zod";
+
 export const AUTHORING_ACTIVITY_LIMIT = 18;
 export const AUTHORING_ACTIVITY_INTERVAL_MS = 2_000;
+export const AUTHORING_NOTES_HEADER = "X-Orbsie-Authoring-Notes";
+export const AUTHORING_NOTE_LIMIT = 5;
+export const authoringNoteSchema = z.strictObject({
+  type: z.literal("authoring_note"),
+  version: z.literal(1),
+  message: z
+    .string()
+    .trim()
+    .min(1)
+    .max(160)
+    .regex(/^[^\p{Cc}\p{Zl}\p{Zp}\u202a-\u202e\u2066-\u2069<>]+$/u),
+});
+
+export function isAuthoringNoteRecord(value: unknown): boolean {
+  return (
+    !!value &&
+    typeof value === "object" &&
+    "type" in value &&
+    value.type === "authoring_note"
+  );
+}
 
 export type AuthoringActivityKind =
   | "waiting"
+  | "planning"
   | "constructing"
   | "preparing"
   | "review-stage"
@@ -89,6 +113,10 @@ export function createAuthoringActivityThrottle(
   return {
     publish(event: AuthoringActivityDraft, isCurrent?: () => boolean) {
       if (isCurrent && !isCurrent()) return;
+      if (event.kind === "planning") {
+        publish(event);
+        return;
+      }
       if (
         terminalActivityKinds.has(event.kind) ||
         event.kind === "review-stage"

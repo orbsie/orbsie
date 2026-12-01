@@ -184,7 +184,7 @@ async function waitForPreparation() {
 }
 
 describe("store authoring activity", () => {
-  it("bakes independent streamed parts together and applies them in order", async () => {
+  it("streams a planning update during geometry work and applies parallel parts in order", async () => {
     const first = deferred<typeof browserMetadata>();
     const second = deferred<typeof browserMetadata>();
     mocks.browserBuild
@@ -207,7 +207,7 @@ describe("store authoring activity", () => {
           ),
       ),
     );
-    const add = (command: Command) =>
+    const add = (command: unknown) =>
       stream.enqueue(new TextEncoder().encode(JSON.stringify(command) + "\n"));
     const run = useOrb
       .getState()
@@ -221,6 +221,23 @@ describe("store authoring activity", () => {
     add(geometry);
     await vi.advanceTimersByTimeAsync(0);
     expect(mocks.browserBuild).toHaveBeenCalledTimes(1);
+    const note = {
+      type: "authoring_note",
+      version: 1,
+      message: "I’ll leave a gap between the frame and shade.",
+    };
+    add(note);
+    add(note);
+    add({ ...note, message: "<invalid>" });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(
+      useOrb
+        .getState()
+        .authoringActivity.filter(({ kind }) => kind === "planning"),
+    ).toMatchObject([{ message: note.message }]);
+    expect(
+      useOrb.getState().project.messages.map(({ text }) => text),
+    ).not.toContain(note.message);
     add({ ...geometry, id: "shade" });
     add(commit);
     stream.close();

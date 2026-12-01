@@ -1,3 +1,4 @@
+import { AUTHORING_NOTES_HEADER } from "@/lib/authoring-activity";
 import { ensureCatalogRelease } from "@/lib/server/catalog-release";
 import { requireGenerationModel } from "../../../lib/server/model-preflight";
 import { z } from "zod";
@@ -280,6 +281,7 @@ export async function POST(request: Request) {
         parsed.data.authoringReview !== true &&
         catalogModel.capabilities?.tools?.supported === true,
       authoringPlan,
+      authoringNotes: request.headers.get(AUTHORING_NOTES_HEADER) === "1",
       authoringCheckpoints:
         authoringPlan &&
         parsed.data.authoringReview !== true &&

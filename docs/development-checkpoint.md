@@ -1,6 +1,29 @@
 # Development checkpoint
 
+## Editable profile lofts and live planning notes
+
+Browser modeling accepts lofts with 2–12 rotated sections and 3–24 aligned
+profile points per section. Closed meshes support concave caps, stable recipe
+edits, Boolean operations and material slots. The existing solid validator
+rejects self-intersections and enforces a bounded geometry workload.
+
+DeepSeek over OpenRouter can stream up to five short progress updates through
+the existing generation request. A planning status is grounded in a provider
+reasoning event and public notes describe the next build choice or check.
+The editor ignores malformed, duplicate and excess notes. Notes bypass mesh
+work without changing the scene, command budget or saved chat history.
+
+The browser fixture showed notes before geometry, built a curved shade, and
+updated its outlet from a second prompt while preserving the mounting bracket.
+The provider fixtures verified the progress stream while withholding private
+provider reasoning fields. The loft suite, generation and diagnostics tests,
+typecheck, production build, and standalone source rebuild passed. The tests
+used intercepted inference responses.
+
 ## Named attachment points and alignment
+
+Production serves `d12db65` on `dpl_Buoighph9zAWs1wqXPqYziYEV9Jo`. The
+production smoke checks passed.
 
 Entities and groups can store up to 16 case-sensitive named local points.
 Generation and review can define, remove, or reuse them to align one part

@@ -18,6 +18,11 @@ import {
   browserSweepMeshCounts,
   browserSweepRingCount,
 } from "./browser-sweep-validation";
+import {
+  MAX_BROWSER_LOFT_PROFILE_POINTS,
+  MAX_BROWSER_LOFT_SECTIONS,
+  browserLoftMeshCounts,
+} from "./browser-loft-validation";
 import { bevelProfileMeshCounts } from "./browser-profile-modifiers";
 import {
   browserModelMaterialNodeSchema,
@@ -217,6 +222,24 @@ const sweepNodeSchema = z
   })
   .strict();
 
+const loftNodeSchema = z.strictObject({
+  id: identifier,
+  kind: z.literal("loft"),
+  sections: z
+    .array(
+      z.strictObject({
+        position: vector3,
+        profile: z
+          .array(z.tuple([coordinate, coordinate]))
+          .min(3)
+          .max(MAX_BROWSER_LOFT_PROFILE_POINTS),
+        rotation: z.tuple([rotation, rotation, rotation]).optional(),
+      }),
+    )
+    .min(2)
+    .max(MAX_BROWSER_LOFT_SECTIONS),
+});
+
 const composeNodeSchema = z
   .object({
     id: identifier,
@@ -339,6 +362,7 @@ export const browserModelNodeSchema = z.discriminatedUnion("kind", [
   meshNodeSchema,
   tubeNodeSchema,
   sweepNodeSchema,
+  loftNodeSchema,
   composeNodeSchema,
   browserModelMaterialNodeSchema,
   mirrorNodeSchema,
@@ -459,6 +483,7 @@ function segmentsIntersect(
 function polygonProfileIssue(
   profile: PolygonProfile,
   profileName: string,
+  requireCounterclockwise = false,
 ): string | undefined {
   const epsilon = 1e-10;
   const points = profile;
@@ -511,6 +536,8 @@ function polygonProfileIssue(
         return `${profileName} edges must not intersect.`;
     }
   }
+  if (requireCounterclockwise && twiceArea < 0)
+    return `${profileName} vertices must be ordered counterclockwise.`;
   return undefined;
 }
 
@@ -624,6 +651,25 @@ export const browserModelRecipeSchema =
             ),
           );
       }
+      if (node.kind === "loft") {
+        const pointCount = node.sections[0]?.profile.length;
+        node.sections.forEach(({ profile }, sectionIndex) => {
+          const issue =
+            profile.length === pointCount
+              ? polygonProfileIssue(profile, "Loft profile", true)
+              : "Loft profiles must contain the same number of vertices.";
+          if (issue)
+            context.addIssue(
+              graphIssue(issue, [
+                "nodes",
+                index,
+                "sections",
+                sectionIndex,
+                "profile",
+              ]),
+            );
+        });
+      }
       const refs = references(node);
       const seenRefs = new Set<string>();
       const referenceField =
@@ -699,6 +745,8 @@ export const browserModelRecipeSchema =
         );
       if (node.kind === "sweep")
         return total + browserSweepMeshCounts(node.path.length, node).vertices;
+      if (node.kind === "loft")
+        return total + browserLoftMeshCounts(node.sections).vertices;
       if (node.kind === "bevel")
         return (
           total +
@@ -715,6 +763,8 @@ export const browserModelRecipeSchema =
         );
       if (node.kind === "sweep")
         return total + browserSweepMeshCounts(node.path.length, node).triangles;
+      if (node.kind === "loft")
+        return total + browserLoftMeshCounts(node.sections).triangles;
       if (node.kind === "bevel")
         return (
           total +
@@ -995,6 +1045,8 @@ export const browserModelRecipeLimits = Object.freeze({
   defaultTubeSegments: DEFAULT_BROWSER_TUBE_SEGMENTS,
   maxTubeSegments: MAX_BROWSER_TUBE_SEGMENTS,
   maxSweepPathPoints: MAX_BROWSER_SWEEP_PATH_POINTS,
+  maxLoftSections: MAX_BROWSER_LOFT_SECTIONS,
+  maxLoftProfilePoints: MAX_BROWSER_LOFT_PROFILE_POINTS,
   maxComposeInputs: MAX_COMPOSE_INPUTS,
   maxCopyCount: MAX_COPY_COUNT,
   maxExpandedLeaves: MAX_EXPANDED_LEAVES,

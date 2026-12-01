@@ -95,9 +95,12 @@ import {
 } from "./generation-feedback";
 import {
   appendAuthoringActivity,
+  AUTHORING_NOTE_LIMIT,
   authoringEntityLabel,
+  authoringNoteSchema,
   authoringReviewIssueSummary,
   createAuthoringActivityThrottle,
+  isAuthoringNoteRecord,
   type AuthoringActivity,
   type AuthoringActivityDraft,
   type AuthoringActivityKind,
@@ -3735,7 +3738,7 @@ export const useOrb = create<State>((setState, getState) => ({
             generationFeedback: retryFeedback,
             assemblyFit,
           },
-          { clientRunId: runId },
+          { clientRunId: runId, authoringNotes: true },
         );
         if (typeof request.init.body === "string")
           diagnostic.noteInputBytes(
@@ -3920,12 +3923,27 @@ export const useOrb = create<State>((setState, getState) => ({
         // Other commands and a second edit of the same object are barriers.
         // Only the original stream order can change the scene or its journal.
         let staged: { entityId: string; work: Promise<boolean> } | undefined;
+        const displayedNotes = new Set<string>();
         const flushGeometry = async () => {
           const work = staged?.work;
           staged = undefined;
           return work ? await work : currentAt();
         };
         const dispatchRecord = async (record: unknown) => {
+          if (isAuthoringNoteRecord(record)) {
+            if (!currentAt()) return false;
+            const note = authoringNoteSchema.safeParse(record);
+            if (
+              note.success &&
+              lastAppliedCommand !== "commit_revision" &&
+              displayedNotes.size < AUTHORING_NOTE_LIMIT &&
+              !displayedNotes.has(note.data.message)
+            ) {
+              displayedNotes.add(note.data.message);
+              publishActivity("planning", note.data.message);
+            }
+            return true;
+          }
           const target =
             browserModeling && currentAt()
               ? independentGeometryTarget(record, getState().project)

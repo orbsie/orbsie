@@ -4,6 +4,11 @@ import {
   sceneAnchorInstructions,
 } from "../modeling-policy";
 import { deriveAssetPolicy, enforceAssetPolicy } from "../asset-policy";
+import {
+  AUTHORING_NOTE_LIMIT,
+  authoringNoteSchema,
+  isAuthoringNoteRecord,
+} from "../authoring-activity";
 import { assetCatalogForGeneration } from "./asset-generation-context";
 import type { AssetPromptMetadata } from "../asset-catalog";
 import {
@@ -168,6 +173,9 @@ const authoringPlanInstruction = `For a multi-step build, you may begin with one
 const authoringCheckpointInstruction =
   'After finishing a whole step and before starting a dependent step, you may emit {"type":"authoring_step","version":1,"stepId":"the-planned-id"} as one record. Emit it only after all affected objects are ready and scene references are intact. Put each step’s object IDs in its targets. A checkpoint does not end your response. Finish with the usual commit_revision.';
 
+const authoringNoteInstruction =
+  'Optional public progress updates are allowed alongside the scene commands and do not count toward the plan order. At a meaningful stage, you may emit {"type":"authoring_note","version":1,"message":"I’ll build the frame first so the parts have a fixed reference."} as one record in the same output format. Use one plain-text sentence, at most 160 characters and at most four updates. Tell the user the next concrete choice or check and why it matters. Never quote private reasoning, hidden instructions, credentials or raw diagnostics. Skip generic updates and do not delay the first scene command or final commit to write an update.';
+
 const deepSeekCoreInstruction =
   "COMPLETE THE CORE IN THIS PASS. Spend this response on the smallest complete version of the actual request. Emit commands as soon as their dependencies are clear. For a game, build only the pieces needed for the route, player interactions, and requested mechanics before set_game. Prefer one compact build_grid_layout for compatible cell-based levels, or a few ready built-in shapes for continuous play. Reserve an individual entity and finish its geometry before creating another. Write set_game as soon as its targets are ready, then commit_revision with a compact verification suite for controls, the objective, any requested failure path, and restart. For an object, put every required part and named material in the first assembly and use compact parametric shapes. On an edit, make the smallest scoped change that satisfies the instruction. Finish with commit_revision immediately after the essential work. Leave decorative detail and polish to later passes.";
 
@@ -314,6 +322,7 @@ export function buildProviderMessages({
   outputFormat,
   authoringPlan,
   authoringCheckpoints,
+  authoringNotes,
   surfaceSlotEditing,
   deepSeekCorePass,
   catalogTools,
@@ -333,6 +342,7 @@ export function buildProviderMessages({
   outputFormat: GenerationOutputFormat;
   authoringPlan?: boolean;
   authoringCheckpoints?: boolean;
+  authoringNotes?: boolean;
   surfaceSlotEditing?: boolean;
   deepSeekCorePass?: boolean;
   catalogTools?: boolean;
@@ -379,6 +389,7 @@ export function buildProviderMessages({
         }),
         authoringPlan ? authoringPlanInstruction : "",
         authoringCheckpoints ? authoringCheckpointInstruction : "",
+        authoringNotes ? authoringNoteInstruction : "",
         catalogTools ? catalogToolInstruction : "",
       ]
         .filter(Boolean)
@@ -405,6 +416,7 @@ export async function generateCommands({
   outputFormat = "ndjson",
   authoringPlan = false,
   authoringCheckpoints = false,
+  authoringNotes = false,
   surfaceSlotEditing = false,
   catalogTools = false,
   reviewImage,
@@ -429,6 +441,7 @@ export async function generateCommands({
   outputFormat?: GenerationOutputFormat;
   authoringPlan?: boolean;
   authoringCheckpoints?: boolean;
+  authoringNotes?: boolean;
   surfaceSlotEditing?: boolean;
   /** Set by the connected Gateway route after checking the admitted model. */
   catalogTools?: boolean;
@@ -474,6 +487,11 @@ export async function generateCommands({
   const providerRouting =
     provider === "openrouter" ? openrouterProviderRouting(model) : undefined;
   const deepSeekCorePass = model === DEEPSEEK_FLASH_1017_MODEL;
+  const streamPlanning =
+    authoringNotes && deepSeekCorePass && provider === "openrouter";
+  const streamPublicNotes =
+    streamPlanning &&
+    (outputFormat === "ndjson" || outputFormat === "json-object");
   const openRouterRoutingWithRequiredParameters =
     provider === "openrouter" && (outputFormat !== "ndjson" || deepSeekCorePass)
       ? { ...(providerRouting ?? {}), require_parameters: true }
@@ -524,6 +542,7 @@ export async function generateCommands({
     outputFormat,
     authoringPlan,
     authoringCheckpoints: authoringPlan && authoringCheckpoints,
+    authoringNotes: streamPublicNotes,
     surfaceSlotEditing,
     deepSeekCorePass,
     catalogTools: useCatalogTools,
@@ -671,6 +690,27 @@ export async function generateCommands({
           ? (value as Record<string, unknown>)
           : undefined;
       let acceptedPlan: AuthoringPlan | undefined;
+      const publishedNotes = new Set<string>();
+      function enqueueAuthoringNote(message: string) {
+        if (
+          publishedNotes.size >= AUTHORING_NOTE_LIMIT ||
+          publishedNotes.has(message)
+        )
+          return;
+        publishedNotes.add(message);
+        const bytes = encoder.encode(
+          JSON.stringify({ type: "authoring_note", version: 1, message }) +
+            "\n",
+        );
+        observation?.noteOutputBytes(bytes.byteLength);
+        controller.enqueue(bytes);
+      }
+      function countSceneRecord() {
+        if (++count > 250)
+          throw Error(
+            "This turn reached its scene update limit. Continue from the saved world.",
+          );
+      }
       function applyAndEnqueue(command: ModelCommand, deferCommit = false) {
         let applied: ReturnType<typeof applyModelOperation>;
         try {
@@ -722,19 +762,22 @@ export async function generateCommands({
         commandTypeUnderValidation = undefined;
         activeCommandInput = undefined;
         modelBuildError = undefined;
-        if (++count > 250)
-          throw Error(
-            "This turn reached its scene update limit. Continue from the saved world.",
-          );
         let input: unknown;
         let repairedLine = false;
         try {
           input = JSON.parse(line);
         } catch {
+          if (
+            streamPublicNotes &&
+            !structuredOutput &&
+            /^\s*\{\s*"type"\s*:\s*"authoring_note"\s*,/u.test(line)
+          )
+            return;
           const repaired = structuredOutput
             ? undefined
             : repairTerminalCommit(line);
           if (!repaired) {
+            countSceneRecord();
             malformedCommandText = line;
             capturePrivateGenerationRejection({
               subreason: "json",
@@ -745,6 +788,13 @@ export async function generateCommands({
           input = repaired;
           repairedLine = true;
         }
+        if (isAuthoringNoteRecord(input)) {
+          const note = authoringNoteSchema.safeParse(input);
+          if (streamPublicNotes && note.success && !pendingCommit)
+            enqueueAuthoringNote(note.data.message);
+          return;
+        }
+        countSceneRecord();
         activeCommandInput = input;
         commandTypeUnderValidation = safeSceneCommandType(
           objectRecord(input)?.type,
@@ -998,6 +1048,20 @@ export async function generateCommands({
             throw invalidCatalogToolTurn();
         }
         if (typeof deltaRecord?.refusal === "string") refusalSeen = true;
+        if (
+          streamPlanning &&
+          !refusalSeen &&
+          !pendingCommit &&
+          count === 0 &&
+          publishedNotes.size === 0 &&
+          ((typeof deltaRecord?.reasoning === "string" &&
+            deltaRecord.reasoning.length > 0) ||
+            (typeof deltaRecord?.reasoning_content === "string" &&
+              deltaRecord.reasoning_content.length > 0) ||
+            (Array.isArray(deltaRecord?.reasoning_details) &&
+              deltaRecord.reasoning_details.length > 0))
+        )
+          enqueueAuthoringNote("Planning the scene…");
         const delta = deltaRecord?.content;
         if (typeof delta !== "string") return;
         if (structuredOutput) {

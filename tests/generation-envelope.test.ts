@@ -209,6 +209,97 @@ function generationOptions(
   } as const;
 }
 
+it.each(["ndjson", "json-object"] as const)(
+  "streams public DeepSeek progress over %s without forwarding provider reasoning",
+  async (format) => {
+    let upstream!: ReadableStreamDefaultController<Uint8Array>;
+    const fetcher = vi.fn(
+      async () =>
+        new Response(
+          new ReadableStream<Uint8Array>({
+            start(controller) {
+              upstream = controller;
+            },
+          }),
+        ),
+    );
+    vi.stubGlobal("fetch", fetcher);
+    const stream = await generateCommands({
+      ...generationOptions(format),
+      model: OPENROUTER_FREE_MODEL,
+      authoringPlan: true,
+      authoringNotes: true,
+    });
+    const text = new TextEncoder();
+    const reader = stream.getReader();
+    const read = async () =>
+      JSON.parse(new TextDecoder().decode((await reader.read()).value));
+    const rawReasoning = "This provider reasoning must never reach the editor.";
+    upstream.enqueue(
+      text.encode(
+        `data: ${JSON.stringify({ choices: [{ delta: { reasoning: rawReasoning } }] })}\n\n`,
+      ),
+    );
+    const progress = (message: string) => ({
+      type: "authoring_note",
+      version: 1,
+      message,
+    });
+    expect(await read()).toEqual(progress("Planning the scene…"));
+    const authored = progress(
+      "I’ll shape the mount first to give the frame a fixed reference.",
+    );
+    const records = [
+      authored,
+      authored,
+      progress("<invalid>"),
+      plan,
+      reservation,
+    ];
+    const stringify = (record: unknown) => JSON.stringify(record);
+    upstream.enqueue(
+      text.encode(
+        sseEvent(
+          format === "ndjson"
+            ? `${records.map(stringify).join("\n")}\n`
+            : `{"commands":[${records.map(stringify).join(",")},`,
+        ),
+      ),
+    );
+    expect(await read()).toEqual(authored);
+    expect(await read()).toMatchObject({ type: "authoring_plan" });
+    expect(await read()).toMatchObject(reservation);
+
+    const laterNotes = [
+      "Check the frame.",
+      "Check the mount.",
+      "Check the clearance.",
+      "This update exceeds the limit.",
+    ].map(progress);
+    const rest = [
+      ...laterNotes,
+      commit,
+      progress("This update follows the commit."),
+    ];
+    upstream.enqueue(
+      text.encode(
+        sseEvent(
+          format === "ndjson"
+            ? `${rest.map(stringify).join("\n")}\n`
+            : `${rest.map(stringify).join(",")}]}`,
+        ),
+      ),
+    );
+    upstream.enqueue(text.encode(sseEvent(undefined, "stop")));
+    upstream.close();
+    for (const note of laterNotes.slice(0, 3))
+      expect(await read()).toEqual(note);
+    expect(await read()).toEqual(commit);
+    expect((await reader.read()).done).toBe(true);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  },
+);
+
 it("relays DeepSeek alignment of named anchors saved in an earlier prompt", async () => {
   const project = projectSchema.parse({
     ...blankProject(),

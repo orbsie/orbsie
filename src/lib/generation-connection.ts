@@ -1,6 +1,7 @@
 import type { ModelingFeedback } from "./modeling-feedback";
 import type { GenerationFeedback } from "./generation-feedback";
 import { validatedClientRunId } from "./generation-observability";
+import { AUTHORING_NOTES_HEADER } from "./authoring-activity";
 import {
   EXTENDED_REPAIR_HEADER,
   isExtendedAuthoringProvider,
@@ -47,7 +48,7 @@ export function companionOrigin(value: string): string {
 export function generationRequest(
   connection: GenerationConnection,
   payload: object,
-  options: { clientRunId?: string } = {},
+  options: { clientRunId?: string; authoringNotes?: boolean } = {},
 ): { url: string; init: RequestInit } {
   const hosted = connection.provider === "chatgpt-hosted";
   if (
@@ -106,6 +107,7 @@ export function generationRequest(
       method: "POST",
       headers: {
         "Content-Type": "application/json",
+        ...(options.authoringNotes ? { [AUTHORING_NOTES_HEADER]: "1" } : {}),
         ...(isExtendedAuthoringProvider(connection.provider) &&
         connection.authoringReviewProfile === "extended"
           ? {

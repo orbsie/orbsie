@@ -107,6 +107,7 @@ export const generationDiagnosticPathKeys = [
   "depth",
   "axis",
   "profile",
+  "sections",
   "input",
   "position",
   "rotation",

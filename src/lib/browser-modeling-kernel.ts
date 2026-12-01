@@ -8,6 +8,7 @@ import {
   validateBrowserMesh,
 } from "./browser-mesh-validation";
 import { BrowserModelGeometryError } from "./browser-modeling-errors";
+import { validateBrowserLoft } from "./browser-loft-validation";
 import { validateBrowserTube } from "./browser-tube-validation";
 import { validateBrowserSweep } from "./browser-sweep-validation";
 import {
@@ -771,6 +772,31 @@ export function evaluateBrowserModelRecipe(
           throw new BrowserModelGeometryError(BROWSER_MESH_INVALID_ERROR, {
             cause,
           });
+        }
+        break;
+      }
+      case "loft": {
+        try {
+          const generated = validateBrowserLoft(node.sections);
+          object = own(
+            kernel.mesh(generated.vertices, generated.triangles),
+            node.id,
+          );
+        } catch (cause) {
+          if (cause instanceof BrowserMeshValidationBudgetError)
+            throw new BrowserModelGeometryError(
+              `Loft ${node.id} exhausted the mesh validation budget. Reduce the number of sections or points per profile.`,
+              { cause },
+            );
+          if (
+            cause instanceof BrowserModelGeometryError &&
+            cause.message !== BROWSER_MESH_INVALID_ERROR
+          )
+            throw cause;
+          throw new BrowserModelGeometryError(
+            `Loft ${node.id} must form one closed solid within ±${MODEL_SPACE_LIMIT} meters. Check for crossed point correspondence, overlapping sections, or collapsed faces.`,
+            { cause },
+          );
         }
         break;
       }
