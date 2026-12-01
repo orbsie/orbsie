@@ -207,10 +207,12 @@ export function reconstructAssetGeometry(
 
 declare const ORBSIE_STANDALONE_ASSET_WORKER: string | undefined;
 
-function defaultWorkerUrl(): string {
+function defaultWorkerUrl(verifyManifest: boolean): string {
   return typeof ORBSIE_STANDALONE_ASSET_WORKER !== "undefined"
     ? ORBSIE_STANDALONE_ASSET_WORKER
-    : "/player/asset-geometry-worker.js";
+    : verifyManifest
+      ? "/player/asset-standalone-worker.js"
+      : "/player/asset-geometry-worker.js";
 }
 
 function defaultWorkerFactory(url: string): AssetGeometryWorkerLike {
@@ -290,7 +292,9 @@ function pump(): void {
   stopActive = () => finish(aborted());
   try {
     const factory = job.options.workerFactory ?? defaultWorkerFactory;
-    worker = factory(job.options.workerUrl ?? defaultWorkerUrl());
+    worker = factory(
+      job.options.workerUrl ?? defaultWorkerUrl(job.verifyManifest),
+    );
     worker.onerror = () =>
       finish(
         new AssetGeometryError(
@@ -338,9 +342,7 @@ function pump(): void {
       {
         bytes,
         id: job.id,
-        ...(typeof ORBSIE_STANDALONE_ASSET_WORKER !== "undefined"
-          ? { asset: requirePlaybackAsset(job.id) }
-          : {}),
+        asset: requirePlaybackAsset(job.id),
         maxAssetBytes: job.maxAssetBytes,
         maxVertices: job.maxVertices,
         maxGeometryBytes: job.maxGeometryBytes,

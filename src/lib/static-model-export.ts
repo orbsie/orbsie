@@ -1,7 +1,8 @@
 import * as THREE from "three";
 import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
 import { AssetGeometryLoader } from "./asset-geometry";
-import { assetManifest, isAssetId, requireCatalogAsset } from "./asset-catalog";
+import { readCatalogProvenance } from "./catalog-provenance-client";
+import { referencedCatalogIds } from "./catalog-provenance";
 import { createAssetDataTexture } from "./asset-texture";
 import { entityGeometry } from "./geometry";
 import { GeneratedGeometryLoader } from "./generated-geometry";
@@ -28,7 +29,6 @@ type OwnedAppearance = {
   readonly texture?: THREE.DataTexture;
   readonly material?: ExportMaterials;
   readonly release?: () => void;
-  readonly sourceId?: string;
   readonly leasedBytes?: number;
 };
 
@@ -107,17 +107,6 @@ function overwriteVertexColor(geometry: THREE.BufferGeometry, color: string) {
   colors.needsUpdate = true;
 }
 
-function requireRedistributableSource(sourceId: string) {
-  const source = assetManifest.sources.find(
-    (item) => item.sourceId === sourceId,
-  );
-  if (!source || source.license.redistribution !== true)
-    throw new Error(
-      "This catalog asset cannot be redistributed in a static export.",
-    );
-  return source;
-}
-
 function matrixGroup(name: string, localMatrix: THREE.Matrix4): THREE.Group {
   const group = new THREE.Group();
   group.name = name;
@@ -186,10 +175,6 @@ async function loadAppearance(
 ): Promise<OwnedAppearance> {
   const recipe = entity.geometry;
   if (recipe?.kind === "asset") {
-    if (!isAssetId(recipe.assetId))
-      throw new Error("The catalog model is not recognized.");
-    const asset = requireCatalogAsset(recipe.assetId);
-    const source = requireRedistributableSource(asset.sourceId);
     const loaded = await loaders.assets.load(recipe.assetId, { signal });
     let geometry: THREE.BufferGeometry | undefined;
     let texture: THREE.DataTexture | undefined;
@@ -211,7 +196,6 @@ async function loadAppearance(
         texture,
         material,
         release: loaded.release,
-        sourceId: source.sourceId,
         leasedBytes: loaded.byteLength,
       };
     } catch (error) {
@@ -278,6 +262,10 @@ export async function withStaticModelScene<T>(
     entityId === undefined
       ? project.entities
       : project.entities.filter((entity) => entity.id === entityId);
+  const { provenance } = await readCatalogProvenance(
+    referencedCatalogIds(entities),
+    { signal },
+  );
   const resolved = resolveSceneTransforms(project);
   const loaders: ExportLoaders = {
     assets: new AssetGeometryLoader({
@@ -297,7 +285,6 @@ export async function withStaticModelScene<T>(
   scene.name = "Orbsie Scene";
   const groupNodes = new Map<string, THREE.Group>();
   const appearances: OwnedAppearance[] = [];
-  const sourceIds = new Set<string>();
   let sourceBytes = 0;
   let totalVertices = 0;
 
@@ -319,7 +306,6 @@ export async function withStaticModelScene<T>(
       const appearance = await loadAppearance(entity, loaders, signal);
       appearances.push(appearance);
       signal?.throwIfAborted();
-      if (appearance.sourceId) sourceIds.add(appearance.sourceId);
       const geometry = appearance.geometry;
       const material = appearance.material;
       if (!geometry || !material)
@@ -355,14 +341,12 @@ export async function withStaticModelScene<T>(
     if (!entities.length)
       throw new Error("There is no complete geometry to export.");
 
-    if (sourceIds.size) {
+    if (provenance.sources.length) {
       scene.userData = {
         catalogAttribution: {
-          schemaVersion: assetManifest.schemaVersion,
-          catalogVersion: assetManifest.catalogVersion,
-          sources: assetManifest.sources.filter((source) =>
-            sourceIds.has(source.sourceId),
-          ),
+          schemaVersion: provenance.schemaVersion,
+          catalogVersion: provenance.catalogVersion,
+          sources: provenance.sources,
         },
       };
     }

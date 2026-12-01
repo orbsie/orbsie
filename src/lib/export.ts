@@ -6,7 +6,12 @@ import {
   strFromU8,
 } from "fflate";
 import { committed, projectSchema, type Project } from "./protocol";
-import { bundleCatalogAssets } from "./asset-bundle";
+import {
+  packCatalogAssets,
+  referencedCatalogIds,
+  USED_CATALOG_PATH,
+} from "./catalog-provenance";
+import { readCatalogProvenance } from "./catalog-provenance-client";
 import { bundleGeneratedAssets } from "./generated-bundle";
 import { setOrbSession } from "./orb-session";
 export function encodeWorld(project: Project) {
@@ -48,18 +53,21 @@ export async function exportWorld(project: Project) {
     throw Error(
       "This world has an unfinished generated model. Finish modeling before exporting it.",
     );
-  const [js, css, source, worker, assetWorker] = await Promise.all([
+  const snapshot = committed(project);
+  const [js, css, source, worker, assetWorker, catalog] = await Promise.all([
     fetch("/player/runtime.js"),
     fetch("/player/runtime.css"),
     fetch("/player/source.json"),
     fetch("/player/generated-geometry-worker.js"),
     fetch("/player/asset-standalone-worker.js"),
+    readCatalogProvenance(referencedCatalogIds(snapshot.entities), {
+      includeLicenses: true,
+    }),
   ]);
   if (!js.ok || !css.ok || !source.ok || !worker.ok || !assetWorker.ok)
     throw Error(
       "The standalone runtime is not ready. Please try again after deployment.",
     );
-  const snapshot = committed(project);
   const files: Record<string, Uint8Array> = {
     "index.html": strToU8(playerHTML(project.title)),
     "project.json": strToU8(
@@ -111,14 +119,11 @@ export async function exportWorld(project: Project) {
     if (!path.startsWith("assets/catalog/licenses/"))
       files[path] = strToU8(text);
   }
-  const catalogFiles = await bundleCatalogAssets(
-    snapshot,
+  const catalogFiles = await packCatalogAssets(
+    catalog.provenance,
     async (path) => {
-      if (
-        path.startsWith("assets/catalog/licenses/") &&
-        sources[path] !== undefined
-      )
-        return strToU8(sources[path]);
+      const license = catalog.licenses.get(path);
+      if (license) return license;
       const response = await fetch(`/${path}`, {
         redirect: "error",
         credentials: "omit",
@@ -129,7 +134,7 @@ export async function exportWorld(project: Project) {
     },
   );
   Object.assign(files, catalogFiles);
-  const usedCatalog = catalogFiles["assets/catalog/used-assets.json"];
+  const usedCatalog = catalogFiles[USED_CATALOG_PATH];
   const sourceCatalogPath = "assets/catalog/manifest.json";
   if (usedCatalog && sources[sourceCatalogPath]) {
     const provenance = JSON.parse(new TextDecoder().decode(usedCatalog));

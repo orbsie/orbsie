@@ -101,7 +101,10 @@ try {
     platform: "browser",
     format: "esm",
     outfile: join(temporary, "asset-geometry-worker.js"),
-    define: { "process.env.NODE_ENV": '"production"' },
+    define: {
+      "process.env.NODE_ENV": '"production"',
+      ORBSIE_SCOPED_PLAYBACK: "true",
+    },
   });
   const fixture = await readFile(join(temporary, "fixture.js"));
   const assetWorker = await readFile(
@@ -113,7 +116,7 @@ try {
     if (path === "/fixture.js") {
       response.setHeader("Content-Type", "text/javascript");
       response.end(fixture);
-    } else if (path === "/player/asset-geometry-worker.js") {
+    } else if (path === "/player/asset-standalone-worker.js") {
       response.setHeader("Content-Type", "text/javascript");
       response.end(assetWorker);
     } else if (path === assetPath) {

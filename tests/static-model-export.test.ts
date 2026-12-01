@@ -1,5 +1,6 @@
 import {
   afterAll,
+  afterEach,
   beforeAll,
   beforeEach,
   describe,
@@ -22,6 +23,7 @@ import {
   canExportStaticModel,
   exportStaticModel,
 } from "../src/lib/static-model-export";
+import { catalogProvenanceForIds } from "../src/lib/server/catalog-provenance";
 
 const loaderMocks = vi.hoisted(() => ({
   asset: vi.fn(),
@@ -164,7 +166,21 @@ describe("static GLB model export", () => {
   beforeEach(() => {
     loaderMocks.asset.mockReset();
     loaderMocks.generated.mockReset();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (path: string, request: RequestInit) => {
+        expect(path).toBe("/api/catalog/provenance");
+        const { assetIds, includeLicenses } = JSON.parse(String(request.body));
+        expect(includeLicenses).toBe(false);
+        return Response.json({
+          ...catalogProvenanceForIds(assetIds),
+          licenseBytes: {},
+        });
+      }),
+    );
   });
+
+  afterEach(() => vi.unstubAllGlobals());
 
   it("exports vertex colors and exact grouped transforms without flattening shear", async () => {
     const object = entity("leaf", "Rotated Box");

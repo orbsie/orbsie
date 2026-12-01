@@ -38,6 +38,22 @@ try {
   const errors = [];
   const externalRequests = [];
   const generationRequests = [];
+  const provenanceRequests = [];
+  await page.addInitScript(() => {
+    const OriginalWorker = window.Worker;
+    window.__orbWorkerStarts = [];
+    window.Worker = class extends OriginalWorker {
+      constructor(url, options) {
+        window.__orbWorkerStarts.push(String(url));
+        super(url, options);
+      }
+    };
+  });
+  page.on("request", (request) => {
+    const path = new URL(request.url()).pathname;
+    if (path === "/api/catalog/provenance")
+      provenanceRequests.push(request.postDataJSON());
+  });
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (message) => {
     if (message.type() === "error") errors.push(message.text().slice(0, 300));
@@ -67,6 +83,7 @@ try {
   });
   await page.route("**/api/**", (route) => {
     const path = new URL(route.request().url()).pathname;
+    if (path === "/api/catalog/provenance") return route.fallback();
     if (path === "/api/config")
       return route.fulfill({ json: { accounts: false } });
     if (path === "/api/trial")
@@ -133,6 +150,7 @@ try {
   expect(model.status()).toBe(200);
   await model.finished();
   expect(sha256(await model.body())).toBe(asset.sha256);
+  expect(provenanceRequests).toEqual([]);
   await page.waitForTimeout(1800); // allow decoded geometry's formation animation to settle
   await page.screenshot({ path: directory + "/mixed.png" });
   await page.getByRole("button", { name: "Share Orb", exact: true }).click();
@@ -141,6 +159,12 @@ try {
   const download = await downloaded;
   await download.saveAs(directory + "/mixed.zip");
   const files = unzipSync(await readFile(directory + "/mixed.zip"));
+  expect(provenanceRequests).toEqual([
+    { assetIds: [assetId], includeLicenses: true },
+  ]);
+  expect(await page.evaluate(() => window.__orbWorkerStarts)).toContain(
+    "/player/asset-standalone-worker.js",
+  );
   expect(sha256(files[assetFile])).toBe(asset.sha256);
   expect(sha256(files[licenseFile])).toBe(source.license.textSha256);
   const usedAssets = JSON.parse(strFromU8(files[catalogFile]));
@@ -328,6 +352,7 @@ try {
     standaloneWorkerResults,
     newOnlyReuseRejected: true,
     externalRequestCount: externalRequests.length + standaloneExternal.length,
+    provenanceRequests: provenanceRequests.length,
     pageErrors: errors,
   };
   await writeFile(

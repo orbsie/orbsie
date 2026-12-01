@@ -194,10 +194,8 @@ const softwareProbePlugin = {
   },
 };
 const playerFiles = new Map();
+let fixtureProvenance;
 if (texturedAssetPath) {
-  const source = JSON.parse(
-    (await readFile("public/player/source.json")).toString("utf8"),
-  );
   const sourceAsset = candidateManifest.assets.find(
     (asset) => asset.id === "kenney.nature.tree-default",
   );
@@ -208,14 +206,21 @@ if (texturedAssetPath) {
     sourceAsset && sourceCatalog,
     "player source catalog shape changed",
   );
-  source[sourceCatalog.license.textFile] =
-    candidateLicenseBytes.toString("utf8");
-  playerFiles.set("/player/source.json", Buffer.from(JSON.stringify(source)));
+  fixtureProvenance = {
+    schemaVersion: candidateManifest.schemaVersion,
+    catalogVersion: candidateManifest.catalogVersion,
+    assets: [sourceAsset],
+    sources: [sourceCatalog],
+    licenseBytes: {
+      [sourceCatalog.license.textFile]:
+        candidateLicenseBytes.toString("base64"),
+    },
+  };
   for (const name of [
     "runtime.js",
     "runtime.css",
-    "asset-standalone-worker.js",
     "generated-geometry-worker.js",
+    "source.json",
   ])
     playerFiles.set(`/player/${name}`, await readFile(`public/player/${name}`));
 }
@@ -241,8 +246,10 @@ try {
     platform: "browser",
     format: "esm",
     outfile: join(temporary, "asset-geometry-worker.js"),
-    define: { "process.env.NODE_ENV": '"production"' },
-    plugins: candidateManifestPlugin ? [candidateManifestPlugin] : [],
+    define: {
+      "process.env.NODE_ENV": '"production"',
+      ORBSIE_SCOPED_PLAYBACK: "true",
+    },
   });
   const fixture = await readFile(join(temporary, "fixture.js"));
   const assetWorker = await readFile(
@@ -255,9 +262,12 @@ try {
     if (path === "/fixture.js") {
       response.setHeader("Content-Type", "text/javascript");
       response.end(fixture);
-    } else if (path === "/player/asset-geometry-worker.js") {
+    } else if (path === "/player/asset-standalone-worker.js") {
       response.setHeader("Content-Type", "text/javascript");
       response.end(assetWorker);
+    } else if (path === "/api/catalog/provenance" && fixtureProvenance) {
+      response.setHeader("Content-Type", "application/json");
+      response.end(JSON.stringify(fixtureProvenance));
     } else if (playerFiles.has(path)) {
       response.end(playerFiles.get(path));
     } else if (path === catalogPath) {
@@ -475,7 +485,7 @@ try {
       );
       assert.ok(
         workerStarts.some((url) =>
-          url.endsWith("/player/asset-geometry-worker.js"),
+          url.endsWith("/player/asset-standalone-worker.js"),
         ),
         `${mode} did not start the built catalog asset worker`,
       );
