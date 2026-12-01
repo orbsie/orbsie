@@ -40,6 +40,7 @@ import {
   normalizeGeneratedGeometryAssetPolicy,
 } from "./asset-policy";
 import {
+  computeAnchorAlignedLocalPosition,
   computeKeepWorldLocalTRS,
   MAX_SCENE_GROUPS,
   resolveSceneTransforms,
@@ -236,6 +237,27 @@ export const behaviorSchema = z.object({
   amplitude: z.number().min(0).max(8).optional(),
   axis: z.enum(["x", "y", "z"]).optional(),
 });
+export const MAX_SCENE_ANCHORS = 16;
+const sceneAnchorNameSchema = z.string().regex(/^[\w-]{1,48}$/);
+export const sceneAnchorSchema = z.strictObject({
+  name: sceneAnchorNameSchema,
+  position: vector,
+});
+const sceneAnchorsSchema = z
+  .array(sceneAnchorSchema)
+  .max(MAX_SCENE_ANCHORS)
+  .superRefine((anchors, context) => {
+    const names = new Set<string>();
+    for (const [index, { name }] of anchors.entries()) {
+      if (names.has(name))
+        context.addIssue({
+          code: "custom",
+          path: [index, "name"],
+          message: `Duplicate anchor name: ${name}.`,
+        });
+      names.add(name);
+    }
+  });
 export const entitySchema = z.object({
   id: z.string().regex(/^[\w-]{1,80}$/),
   label: entityLabelSchema,
@@ -257,6 +279,7 @@ export const entitySchema = z.object({
   geometry: geometrySchema.optional(),
   behavior: behaviorSchema.optional(),
   assetPolicy: assetRequestPolicySchema.optional(),
+  anchors: sceneAnchorsSchema.optional(),
   stage: z.enum(["seed", "coarse", "ready"]).default("seed"),
 });
 export type Entity = z.infer<typeof entitySchema>;
@@ -277,6 +300,7 @@ export const groupSchema = z.object({
     .regex(/^[\w-]{1,80}$/)
     .nullable()
     .optional(),
+  anchors: sceneAnchorsSchema.optional(),
 });
 export type Group = z.infer<typeof groupSchema>;
 export const projectSchema = z
@@ -409,6 +433,25 @@ const setParentCommandSchema = z.object({
     .nullable(),
   keepWorldTransform: z.boolean(),
 });
+const sceneAnchorNodeIdSchema = z.string().regex(/^[\w-]{1,80}$/);
+const sceneAnchorReferenceSchema = z.strictObject({
+  id: sceneAnchorNodeIdSchema,
+  name: sceneAnchorNameSchema,
+});
+const setAnchorCommandSchema = z.strictObject({
+  type: z.literal("set_anchor"),
+  id: sceneAnchorNodeIdSchema,
+  anchor: sceneAnchorSchema,
+});
+const removeAnchorCommandSchema = z.strictObject({
+  type: z.literal("remove_anchor"),
+  ...sceneAnchorReferenceSchema.shape,
+});
+const alignAnchorsCommandSchema = z.strictObject({
+  type: z.literal("align_anchors"),
+  source: sceneAnchorReferenceSchema,
+  target: sceneAnchorReferenceSchema,
+});
 const setBehaviorCommandSchema = z.object({
   type: z.literal("set_behavior"),
   id: z.string(),
@@ -462,6 +505,9 @@ export const commandSchema = z.discriminatedUnion("type", [
   removeGroupCommandSchema,
   setGroupTransformCommandSchema,
   setParentCommandSchema,
+  setAnchorCommandSchema,
+  removeAnchorCommandSchema,
+  alignAnchorsCommandSchema,
   setBehaviorCommandSchema,
   removeEntityCommandSchema,
   setEnvironmentCommandSchema,
@@ -469,9 +515,14 @@ export const commandSchema = z.discriminatedUnion("type", [
 ]);
 export type Command = z.infer<typeof commandSchema>;
 
+// Models author anchors explicitly so reservations and group creation retain
+// their existing strict wire shapes.
 const modelEntityBaseSchema = entitySchema
-  .omit({ geometry: true, surface: true, surfaceSlots: true })
+  .omit({ geometry: true, surface: true, surfaceSlots: true, anchors: true })
   .strict();
+const modelCreateGroupCommandSchema = createGroupCommandSchema.extend({
+  group: groupSchema.omit({ anchors: true }),
+});
 const modelSetTransformCommandSchema = setTransformCommandSchema.strict();
 function modelGeometrySchema(localModeling: boolean, browserModeling: boolean) {
   const generated =
@@ -522,10 +573,13 @@ export function modelCommandSchemaForCapabilities(
       : setSurfaceCommandSchema.omit({ slot: true }),
     setLabelCommandSchema,
     modelSetTransformCommandSchema,
-    createGroupCommandSchema,
+    modelCreateGroupCommandSchema,
     removeGroupCommandSchema,
     setGroupTransformCommandSchema,
     setParentCommandSchema,
+    setAnchorCommandSchema,
+    removeAnchorCommandSchema,
+    alignAnchorsCommandSchema,
     setBehaviorCommandSchema,
     removeEntityCommandSchema,
     setEnvironmentCommandSchema,
@@ -780,6 +834,67 @@ export function blankProject(): Project {
     messages: [],
   };
 }
+type AnchorCommand = Extract<
+  Command,
+  { type: "set_anchor" | "remove_anchor" | "align_anchors" }
+>;
+
+function findSceneAnchor(node: Entity | Group, name: string) {
+  const anchor = node.anchors?.find((entry) => entry.name === name);
+  if (!anchor)
+    throw Error(`Scene node ${node.id} has no anchor named ${name}.`);
+  return anchor;
+}
+
+function getAnchorCommandChanges(
+  project: Project,
+  source: Entity | Group,
+  command: AnchorCommand,
+): Partial<Pick<Entity, "anchors" | "position">> {
+  if (command.type === "set_anchor") {
+    const anchors = source.anchors ?? [];
+    if (anchors.some(({ name }) => name === command.anchor.name))
+      return {
+        anchors: anchors.map((anchor) =>
+          anchor.name === command.anchor.name ? command.anchor : anchor,
+        ),
+      };
+    if (anchors.length >= MAX_SCENE_ANCHORS)
+      throw Error(
+        `Scene node ${source.id} reached its ${MAX_SCENE_ANCHORS}-anchor limit.`,
+      );
+    return { anchors: [...anchors, command.anchor] };
+  }
+  if (command.type === "remove_anchor") {
+    findSceneAnchor(source, command.name);
+    return {
+      anchors: source.anchors!.filter(({ name }) => name !== command.name),
+    };
+  }
+
+  const target =
+    project.groups?.find(({ id }) => id === command.target.id) ??
+    project.entities.find(({ id }) => id === command.target.id);
+  if (!target)
+    throw Error(`Anchor target ${command.target.id} does not exist.`);
+  const sourceAnchor = findSceneAnchor(source, command.source.name);
+  const targetAnchor = findSceneAnchor(target, command.target.name);
+  const nextPosition = scenePosition.safeParse(
+    computeAnchorAlignedLocalPosition(
+      resolveSceneTransforms(project),
+      source.id,
+      sourceAnchor.position,
+      target.id,
+      targetAnchor.position,
+    ),
+  );
+  if (!nextPosition.success)
+    throw Error(
+      `Anchor alignment would place ${source.id} outside the ±${MAX_SCENE_POSITION} m local position range.`,
+    );
+  return { position: nextPosition.data };
+}
+
 export function applyOperation(
   project: Project,
   input: unknown,
@@ -995,6 +1110,24 @@ export function applyOperation(
     }
     groups = nextGroups;
     entities = nextEntities;
+  } else if (
+    c.type === "set_anchor" ||
+    c.type === "remove_anchor" ||
+    c.type === "align_anchors"
+  ) {
+    const id = c.type === "align_anchors" ? c.source.id : c.id;
+    const group = groups?.find((node) => node.id === id);
+    const node = group ?? entities.find((entity) => entity.id === id);
+    if (!node) throw Error(`Anchor scene node ${id} does not exist.`);
+    const changes = getAnchorCommandChanges(project, node, c);
+    if (group)
+      groups = groups!.map((candidate) =>
+        candidate.id === id ? { ...candidate, ...changes } : candidate,
+      );
+    else
+      entities = entities.map((entity) =>
+        entity.id === id ? { ...entity, ...changes } : entity,
+      );
   } else {
     const existing = entities.find((e) => e.id === c.id);
     if (!existing) throw Error("That object no longer exists.");
@@ -1233,10 +1366,14 @@ export function committed(project: Project, baseline?: Project): Project {
                 candidate.id === e.id && candidate.stage === "ready",
             );
             if (!old) return [];
-            if (!hierarchyPresent) return [old];
-            // A hierarchy checkpoint keeps the current local transform and
-            // parent relationship. Restoring a baseline entity wholesale
-            // could point at an ancestor that was removed during the run.
+            if (
+              !hierarchyPresent &&
+              e.anchors === undefined &&
+              old.anchors === undefined
+            )
+              return [old];
+            // Recover geometry while keeping the current placement and anchors.
+            // The old parent could have been removed during the run.
             const restored: Entity = {
               ...old,
               position: e.position,
@@ -1246,6 +1383,8 @@ export function committed(project: Project, baseline?: Project): Project {
             else restored.rotation = e.rotation;
             if (e.parentId === undefined) delete restored.parentId;
             else restored.parentId = e.parentId;
+            if (e.anchors === undefined) delete restored.anchors;
+            else restored.anchors = e.anchors;
             return [restored];
           })(),
     ),

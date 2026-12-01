@@ -209,6 +209,53 @@ function generationOptions(
   } as const;
 }
 
+it("relays DeepSeek alignment of named anchors saved in an earlier prompt", async () => {
+  const project = projectSchema.parse({
+    ...blankProject(),
+    revision: 4,
+    entities: [
+      {
+        ...reservation.entity,
+        stage: "ready",
+        anchors: [{ name: "mount", position: [0, 1, 0] }],
+      },
+    ],
+    groups: [
+      {
+        id: "frame",
+        label: "Frame",
+        position: [2, 0, 0],
+        anchors: [{ name: "socket", position: [0, 2, 0] }],
+      },
+    ],
+  });
+  const alignment = {
+    type: "align_anchors",
+    source: { id: reservation.entity.id, name: "mount" },
+    target: { id: "frame", name: "socket" },
+  };
+  const fetcher = vi.fn(async () =>
+    responseFor(
+      [alignment, commit].map((command) => JSON.stringify(command)).join("\n") +
+        "\n",
+    ),
+  );
+  vi.stubGlobal("fetch", fetcher);
+  const stream = await generateCommands({
+    ...generationOptions("ndjson"),
+    model: OPENROUTER_FREE_MODEL,
+    prompt: "Fit the existing part to the frame socket.",
+    project,
+  });
+  expect(await recordsOf(stream)).toEqual([alignment, commit]);
+  const { messages } = bodyOf(fetcher);
+  expect(messages[0].content).toContain("align_anchors");
+  expect(JSON.parse(messages[1].content).project).toMatchObject({
+    entities: [{ anchors: project.entities[0].anchors }],
+    groups: [{ anchors: project.groups?.[0].anchors }],
+  });
+});
+
 const strictReservation = {
   type: "reserve_entity" as const,
   entity: {

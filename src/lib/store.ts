@@ -3041,14 +3041,16 @@ export const useOrb = create<State>((setState, getState) => ({
       const updatedId =
         command.type === "reserve_entity"
           ? command.entity.id
-          : command.type === "set_geometry" ||
-              command.type === "set_label" ||
-              command.type === "set_material" ||
-              command.type === "set_surface" ||
-              command.type === "set_transform" ||
-              command.type === "set_behavior"
-            ? command.id
-            : undefined;
+          : command.type === "align_anchors"
+            ? command.source.id
+            : command.type === "set_geometry" ||
+                command.type === "set_label" ||
+                command.type === "set_material" ||
+                command.type === "set_surface" ||
+                command.type === "set_transform" ||
+                command.type === "set_behavior"
+              ? command.id
+              : undefined;
       const updatedEntity = updatedId
         ? result.project.entities.find((entity) => entity.id === updatedId)
         : undefined;
@@ -3069,6 +3071,7 @@ export const useOrb = create<State>((setState, getState) => ({
           (command.type === "reserve_entity" ||
             command.type === "set_geometry" ||
             command.type === "set_transform" ||
+            command.type === "align_anchors" ||
             command.type === "set_material" ||
             command.type === "set_surface")
         )
@@ -3084,17 +3087,20 @@ export const useOrb = create<State>((setState, getState) => ({
       }
       if (
         command.type === "set_group_transform" ||
-        command.type === "set_parent"
+        command.type === "set_parent" ||
+        (command.type === "align_anchors" && !updatedEntity)
       ) {
         // Parent edits redraw stable child entities without replacing geometry.
+        const movedId =
+          command.type === "align_anchors" ? command.source.id : command.id;
         const groups = new Map(
           (result.project.groups ?? []).map((group) => [group.id, group]),
         );
         for (const entity of result.project.entities) {
           let parentId = entity.parentId;
-          let affected = entity.id === command.id;
+          let affected = entity.id === movedId;
           for (let depth = 0; parentId && depth < 32; depth++) {
-            if (parentId === command.id) {
+            if (parentId === movedId) {
               affected = true;
               break;
             }

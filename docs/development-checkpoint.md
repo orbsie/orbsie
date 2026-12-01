@@ -1,6 +1,25 @@
 # Development checkpoint
 
+## Named attachment points and alignment
+
+Entities and groups can store up to 16 case-sensitive named local points.
+Generation and review can define, remove, or reuse them to align one part
+with another. The alignment keeps the parent, rotation, and scale, moves the
+source group with its descendants, and checks point coincidence within 1 µm
+in world space. Invalid references and precision failures leave the scene
+unchanged. Both entity and group points participate in the revision binding.
+
+A Chromium test used three intercepted generation responses to make a frame
+and bracket, fit the bracket to one socket, and fit it to another after
+reopening the saved scene. The source was under a rotated and non-uniformly
+scaled group. The 263 focused tests, production build, and typecheck passed.
+Point alignment applies one translation. Follow constraints and orientation
+alignment remain open.
+
 ## Editable Blender projects from the isolated runner
+
+Production serves `b5b971c` on `dpl_BU64YP9rtqByf9dSBaqWEoBAKGWZ` and the
+web smoke checks passed. Native export runs through the local CLI.
 
 The local `run-blender-job.mjs --blend` option writes a native project beside
 the baked GLB. It preserves independent part objects, source IDs, mesh data,
@@ -10,10 +29,10 @@ default invocation still produces the GLB and metadata only.
 
 Blender 5.0.1 reopened the fixture in the sandbox with separate 8-vertex and
 3-vertex parts, their node materials, and the original modifier settings.
-The fixture's GLB was identical with and without `--blend`. The 22 focused
-runner tests and typecheck passed. This workstation used the opt-in
-`workstation` resource profile. The editor export and portable runtime
-remain separate work.
+The fixture's GLB was identical with and without `--blend`. The 28 focused
+tests and typecheck passed, with three optional packaged-runtime tests
+skipped. This workstation used the opt-in `workstation` resource profile.
+Editor export and the portable runtime remain open.
 
 ## Continue eligible OpenRouter refinements after closing the editor
 

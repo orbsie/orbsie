@@ -290,6 +290,25 @@ export function enforceAssetPolicy(
   )
     return command;
 
+  if (
+    command.type === "set_anchor" ||
+    command.type === "remove_anchor" ||
+    command.type === "align_anchors"
+  ) {
+    const id =
+      command.type === "align_anchors" ? command.source.id : command.id;
+    if (
+      context.requestAssetPolicy === "new-only" &&
+      context.scope === "selected" &&
+      id !== context.selectedEntityId
+    )
+      throw new AssetPolicyError(
+        "scope-violation",
+        `Original-geometry edits are scoped to ${context.selectedEntityId ?? "the selected object"}.`,
+      );
+    return command;
+  }
+
   const groupOperation =
     command.type === "create_group" ||
     command.type === "remove_group" ||

@@ -376,6 +376,66 @@ export function applyRootPositionOverride(
   return next;
 }
 
+/** Translate a node in its parent space until two local points meet in world space. */
+export function computeAnchorAlignedLocalPosition(
+  scene: ResolvedScene,
+  sourceId: string,
+  sourcePosition: Vec3,
+  targetId: string,
+  targetPosition: Vec3,
+): Vec3 {
+  const source = scene.get(sourceId);
+  const target = scene.get(targetId);
+  if (!source || !target) fail("Anchor alignment needs two existing nodes.");
+  if (source === target) fail("A node cannot align an anchor to itself.");
+  for (let ancestorId = target.parentId; ancestorId !== null;) {
+    if (ancestorId === sourceId)
+      fail("A moving group cannot align an anchor to one of its descendants.");
+    ancestorId = scene.groups.get(ancestorId)!.parentId;
+  }
+
+  validateVec3(sourcePosition, "Source anchor position");
+  validateVec3(targetPosition, "Target anchor position");
+  const parentWorld =
+    source.parentId === null
+      ? new Matrix4()
+      : scene.groups.get(source.parentId)!.worldMatrix;
+  for (const matrix of [source.worldMatrix, target.worldMatrix, parentWorld]) {
+    const determinant = matrix.determinant();
+    if (!Number.isFinite(determinant) || determinant === 0)
+      fail("Anchor alignment cannot use a singular or nonfinite transform.");
+  }
+
+  const targetWorldPoint = new Vector3(...targetPosition).applyMatrix4(
+    target.worldMatrix,
+  );
+  validateVec3(vec3Tuple(targetWorldPoint), "Target world anchor");
+  const sourceLocal = source.localMatrix.clone().setPosition(0, 0, 0);
+  const sourceOffset = new Vector3(...sourcePosition).applyMatrix4(sourceLocal);
+  const position = targetWorldPoint
+    .clone()
+    .applyMatrix4(
+      invertAffineMatrix(parentWorld, "Anchor parent inverse matrix"),
+    )
+    .sub(sourceOffset);
+  const result = vec3Tuple(position);
+  validateVec3(result, "Aligned local position");
+
+  const movedWorld = parentWorld
+    .clone()
+    .multiply(sourceLocal.setPosition(position));
+  matrixElements(movedWorld, "Aligned world matrix");
+  const movedWorldPoint = new Vector3(...sourcePosition).applyMatrix4(
+    movedWorld,
+  );
+  // Use a 1 µm absolute tolerance so a far-away origin cannot mask a large gap.
+  if (!(movedWorldPoint.distanceTo(targetWorldPoint) <= 1e-6))
+    fail(
+      "Anchor alignment exceeds the numerical precision of these transforms.",
+    );
+  return result;
+}
+
 function matricesClose(a: Matrix4, b: Matrix4, tolerance: number): boolean {
   const aElements = matrixElements(a, "Matrix A");
   const bElements = matrixElements(b, "Matrix B");

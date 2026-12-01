@@ -180,6 +180,30 @@ it.each([
   expect((await createSceneBinding(changed)).digest).not.toBe(first.digest);
 });
 
+it("binds attachment points on both entities and groups", async () => {
+  const project = await projectWithSource();
+  const group = {
+    id: "frame",
+    label: "Frame",
+    position: [0, 0, 0],
+    scale: [1, 1, 1],
+  } satisfies NonNullable<Project["groups"]>[number];
+  project.groups = [group];
+  const baseline = await createSceneBinding(project);
+  project.entities[0].anchors = [{ name: "mount", position: [0, 0.5, 0] }];
+  const entityAnchor = await createSceneBinding(project);
+  expect(entityAnchor.digest).not.toBe(baseline.digest);
+  project.groups = [
+    { ...group, anchors: [{ name: "socket", position: [1, 2, 0] }] },
+  ];
+  const groupAnchor = await createSceneBinding(project);
+  expect(groupAnchor.digest).not.toBe(entityAnchor.digest);
+  expect(groupAnchor.projection).toMatchObject({
+    entities: [{ id: "body", anchors: project.entities[0].anchors }],
+    groups: [{ id: "frame", anchors: project.groups[0].anchors }],
+  });
+});
+
 it("rejects provenance that would hide an unrelated geometry replacement", async () => {
   const project = await projectWithSource();
   const provenance = initialSceneProvenance(project);

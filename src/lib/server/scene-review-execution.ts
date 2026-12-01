@@ -5,7 +5,10 @@ import {
   type ModelCommand,
   type Project,
 } from "../protocol";
-import { assertModelingCommand } from "../modeling-policy";
+import {
+  assertModelingCommand,
+  sceneAnchorInstructions,
+} from "../modeling-policy";
 import {
   deriveAssetPolicy,
   enforceAssetPolicy,
@@ -318,6 +321,7 @@ function reviewPrompt(
       ? [
           `Browser modeling corrections available: ${input.browserModeling ? "yes" : "no"}. Asset policy: ${assetPolicy.requestAssetPolicy}.`,
           modelingGuidance,
+          sceneAnchorInstructions,
           "Use only correction commands matching the capability command schema; never fabricate geometry, model metadata, provenance, or gameplay evidence.",
           "On set_geometry, put any assetPolicy beside type, id, and geometry. Inside geometry use only its shape fields.",
           input.surfaceSlotEditing

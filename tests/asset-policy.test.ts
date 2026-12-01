@@ -451,3 +451,34 @@ it("keeps group edits outside selected original-geometry scope", () => {
     ),
   ).toThrow();
 });
+
+it("limits anchor mutations to the selected object in original-geometry scope", () => {
+  const project = {
+    ...blankProject(),
+    entities: [entity("tree"), entity("bench")],
+  };
+  const context = deriveAssetPolicy(
+    "Make this an original mushroom",
+    "tree",
+    project,
+  );
+  const alignment: Command = {
+    type: "align_anchors",
+    source: { id: "tree", name: "mount" },
+    target: { id: "bench", name: "socket" },
+  };
+  expect(enforceAssetPolicy(project, alignment, context)).toEqual(alignment);
+  for (const command of [
+    { ...alignment, source: alignment.target, target: alignment.source },
+    {
+      type: "set_anchor",
+      id: "bench",
+      anchor: { name: "socket", position: [0, 0, 0] },
+    },
+    { type: "remove_anchor", id: "bench", name: "socket" },
+  ] satisfies Command[]) {
+    expect(() => enforceAssetPolicy(project, command, context)).toThrow(
+      /scoped to tree/,
+    );
+  }
+});
