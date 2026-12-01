@@ -144,6 +144,7 @@ function hasMeaningfulInputEffect(
         status: candidateState.status,
         score: candidateState.score,
         variables: candidateState.variables,
+        countdowns: candidateState.countdowns,
         entityOverrides: candidateState.entityOverrides,
         resetCount: candidateState.resetCount,
       },
@@ -151,6 +152,7 @@ function hasMeaningfulInputEffect(
         status: baselineState.status,
         score: baselineState.score,
         variables: baselineState.variables,
+        countdowns: baselineState.countdowns,
         entityOverrides: baselineState.entityOverrides,
         resetCount: baselineState.resetCount,
       },
@@ -582,6 +584,18 @@ export async function runGameVerification(
           status = objectContacts.has(`${key}:${check.phase}`) ? "passed" : "failed";
           break;
         }
+        case "countdown-expirations":
+          status =
+            !state ||
+            !project.game?.rules.some(
+              ({ trigger }) =>
+                trigger.type === "countdown" && trigger.name === check.name,
+            )
+              ? "inconclusive"
+              : (state.countdownExpirations?.[check.name] ?? 0) === check.count
+                ? "passed"
+                : "failed";
+          break;
         case "variable":
           status =
             !state ||

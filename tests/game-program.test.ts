@@ -4,6 +4,7 @@ import {
   collectGameProgramEntityIds,
   collectGameProgramVariableNames,
   createGameProgramState,
+  gameCountdownNameSchema,
   gameProgramSchema,
   stepGameProgram,
   validateGameProgramReferences,
@@ -144,6 +145,100 @@ describe("game program schema and references", () => {
     expect(next.entityOverrides["__proto__"]).toEqual({ visible: false });
     expect(next.timerElapsed.constructor).toBe(0);
   });
+
+  it("validates bounded countdown names, declarations, strict fields, and count", () => {
+    expect(gameCountdownNameSchema.parse("phase_1-ready")).toBe(
+      "phase_1-ready",
+    );
+    for (const name of [
+      "1phase",
+      "bad name",
+      "__proto__",
+      "constructor",
+      "toLocaleString",
+      "x".repeat(33),
+    ])
+      expect(gameCountdownNameSchema.safeParse(name).success).toBe(false);
+    expect(
+      gameProgramSchema.safeParse({
+        variables: [{ name: "toLocaleString", initial: 0 }],
+        rules: [],
+      }).success,
+    ).toBe(true);
+
+    expect(
+      gameProgramSchema.safeParse({
+        variables: [],
+        rules: [
+          {
+            id: "arm",
+            trigger: { type: "input", action: "right" },
+            actions: [{ type: "start_countdown", name: "missing", seconds: 1 }],
+          },
+        ],
+      }).success,
+    ).toBe(false);
+    const withCountdownAction = (seconds: number, extra = false) => ({
+      variables: [],
+      rules: [
+        {
+          id: "arm",
+          trigger: { type: "input", action: "right" },
+          actions: [
+            {
+              type: "start_countdown",
+              name: "ready",
+              seconds,
+              ...(extra ? { extra: true } : {}),
+            },
+          ],
+        },
+        {
+          id: "declared",
+          trigger: { type: "countdown", name: "ready" },
+          actions: [],
+        },
+      ],
+    });
+    expect(gameProgramSchema.safeParse(withCountdownAction(0.05)).success).toBe(
+      true,
+    );
+    expect(gameProgramSchema.safeParse(withCountdownAction(3600)).success).toBe(
+      true,
+    );
+    for (const seconds of [0.049, 3600.001])
+      expect(
+        gameProgramSchema.safeParse(withCountdownAction(seconds)).success,
+      ).toBe(false);
+    expect(
+      gameProgramSchema.safeParse(withCountdownAction(1, true)).success,
+    ).toBe(false);
+    expect(
+      gameProgramSchema.safeParse({
+        variables: [],
+        rules: [
+          {
+            id: "declared",
+            trigger: { type: "countdown", name: "ready", extra: true },
+            actions: [],
+          },
+        ],
+      }).success,
+    ).toBe(false);
+    expect(
+      gameProgramSchema.safeParse({
+        variables: [],
+        rules: Array.from(
+          { length: GAME_PROGRAM_LIMITS.maxCountdownNames + 1 },
+          (_, index) => ({
+            id: `countdown-${index}`,
+            trigger: { type: "countdown" as const, name: `countdown-${index}` },
+            actions: [],
+          }),
+        ),
+      }).success,
+    ).toBe(false);
+  });
 });
 
 describe("game program deterministic stepping", () => {
@@ -226,6 +321,282 @@ describe("game program deterministic stepping", () => {
     expect(next.score).toBe(GAME_PROGRAM_LIMITS.maxTimerCatchupPerRule);
     expect(next.elapsed).toBe(60);
     expect(next.timerElapsed.pulse).toBeCloseTo(0);
+  });
+
+  it("expires only at the boundary and replaces an armed duration on rearm", () => {
+    const program: GameProgram = {
+      variables: [],
+      rules: [
+        {
+          id: "wait-expired",
+          trigger: { type: "countdown", name: "wait" },
+          conditions: [],
+          actions: [{ type: "add_score", amount: 1 }],
+        },
+        {
+          id: "arm-wait",
+          trigger: { type: "input", action: "right" },
+          conditions: [],
+          actions: [{ type: "start_countdown", name: "wait", seconds: 0.1 }],
+        },
+        {
+          id: "rearm-wait",
+          trigger: { type: "input", action: "left" },
+          conditions: [],
+          actions: [{ type: "start_countdown", name: "wait", seconds: 0.2 }],
+        },
+      ],
+    };
+    const armed = stepGameProgram(program, createGameProgramState(program), {
+      type: "input",
+      action: "right",
+    });
+    const beforeBoundary = stepGameProgram(program, armed, {
+      type: "tick",
+      delta: 0.099,
+    });
+    expect(beforeBoundary.score).toBe(0);
+    expect(beforeBoundary.countdownExpirations).toBeUndefined();
+
+    const rearmed = stepGameProgram(program, beforeBoundary, {
+      type: "input",
+      action: "left",
+    });
+    expect(rearmed.countdowns?.wait).toBe(0.2);
+    const beforeRearmedBoundary = stepGameProgram(program, rearmed, {
+      type: "tick",
+      delta: 0.199,
+    });
+    expect(beforeRearmedBoundary.score).toBe(0);
+    const expired = stepGameProgram(program, beforeRearmedBoundary, {
+      type: "tick",
+      delta: 0.001,
+    });
+    expect(expired.score).toBe(1);
+    expect(expired.countdownExpirations?.wait).toBe(1);
+    expect(expired.countdowns).toBeUndefined();
+  });
+
+  it("cancels an active countdown, while same-tick cancellation cannot undo a due expiry", () => {
+    const program: GameProgram = {
+      variables: [],
+      rules: [
+        {
+          id: "ready",
+          trigger: { type: "countdown", name: "ready" },
+          conditions: [],
+          actions: [{ type: "add_score", amount: 1 }],
+        },
+        {
+          id: "arm",
+          trigger: { type: "input", action: "right" },
+          conditions: [],
+          actions: [{ type: "start_countdown", name: "ready", seconds: 0.5 }],
+        },
+        {
+          id: "cancel",
+          trigger: { type: "input", action: "left" },
+          conditions: [],
+          actions: [{ type: "cancel_countdown", name: "ready" }],
+        },
+        {
+          id: "cancel-on-tick",
+          trigger: { type: "timer", seconds: 0.5, repeat: false },
+          conditions: [],
+          actions: [{ type: "cancel_countdown", name: "ready" }],
+        },
+      ],
+    };
+    const initial = createGameProgramState(program);
+    const armed = stepGameProgram(program, initial, {
+      type: "input",
+      action: "right",
+    });
+    const cancelled = stepGameProgram(program, armed, {
+      type: "input",
+      action: "left",
+    });
+    expect(cancelled.countdowns).toBeUndefined();
+    expect(
+      stepGameProgram(program, cancelled, { type: "tick", delta: 1 }).score,
+    ).toBe(0);
+
+    const due = stepGameProgram(program, armed, {
+      type: "tick",
+      delta: 0.5,
+    });
+    expect(due.score).toBe(1);
+    expect(due.countdownExpirations?.ready).toBe(1);
+  });
+
+  it("dispatches simultaneous expiries by deadline then lexical name and handler order", () => {
+    const program: GameProgram = {
+      variables: [{ name: "order", initial: 0 }],
+      rules: [
+        {
+          id: "arm-all",
+          trigger: { type: "input", action: "right" },
+          conditions: [],
+          actions: [
+            { type: "start_countdown", name: "beta", seconds: 2 },
+            { type: "start_countdown", name: "zeta", seconds: 1 },
+            { type: "start_countdown", name: "alpha", seconds: 1 },
+          ],
+        },
+        {
+          id: "beta-handler",
+          trigger: { type: "countdown", name: "beta" },
+          conditions: [
+            {
+              operand: { type: "variable", name: "order" },
+              comparison: "eq",
+              value: 3,
+            },
+          ],
+          actions: [{ type: "set_variable", name: "order", value: 4 }],
+        },
+        {
+          id: "zeta-handler",
+          trigger: { type: "countdown", name: "zeta" },
+          conditions: [
+            {
+              operand: { type: "variable", name: "order" },
+              comparison: "eq",
+              value: 2,
+            },
+          ],
+          actions: [{ type: "set_variable", name: "order", value: 3 }],
+        },
+        {
+          id: "alpha-first-handler",
+          trigger: { type: "countdown", name: "alpha" },
+          conditions: [
+            {
+              operand: { type: "variable", name: "order" },
+              comparison: "eq",
+              value: 0,
+            },
+          ],
+          actions: [{ type: "set_variable", name: "order", value: 1 }],
+        },
+        {
+          id: "alpha-second-handler",
+          trigger: { type: "countdown", name: "alpha" },
+          conditions: [
+            {
+              operand: { type: "variable", name: "order" },
+              comparison: "eq",
+              value: 1,
+            },
+          ],
+          actions: [{ type: "set_variable", name: "order", value: 2 }],
+        },
+      ],
+    };
+    const armed = stepGameProgram(program, createGameProgramState(program), {
+      type: "input",
+      action: "right",
+    });
+    const expired = stepGameProgram(program, armed, {
+      type: "tick",
+      delta: 2,
+    });
+    expect(expired.variables.order).toBe(4);
+    expect(expired.countdownExpirations).toEqual({
+      alpha: 1,
+      zeta: 1,
+      beta: 1,
+    });
+  });
+
+  it("lets an expiry rearm for the next tick without same-tick recursion", () => {
+    const program: GameProgram = {
+      variables: [],
+      rules: [
+        {
+          id: "loop-expired",
+          trigger: { type: "countdown", name: "loop" },
+          conditions: [],
+          actions: [
+            { type: "add_score", amount: 1 },
+            { type: "start_countdown", name: "loop", seconds: 0.05 },
+          ],
+        },
+        {
+          id: "arm-loop",
+          trigger: { type: "input", action: "right" },
+          conditions: [],
+          actions: [{ type: "start_countdown", name: "loop", seconds: 0.05 }],
+        },
+      ],
+    };
+    const armed = stepGameProgram(program, createGameProgramState(program), {
+      type: "input",
+      action: "right",
+    });
+    const firstExpiry = stepGameProgram(program, armed, {
+      type: "tick",
+      delta: 1,
+    });
+    expect(firstExpiry.score).toBe(1);
+    expect(firstExpiry.countdowns?.loop).toBe(0.05);
+    expect(firstExpiry.countdownExpirations?.loop).toBe(1);
+    const beforeNextExpiry = stepGameProgram(program, firstExpiry, {
+      type: "tick",
+      delta: 0.049,
+    });
+    expect(beforeNextExpiry.score).toBe(1);
+    const secondExpiry = stepGameProgram(program, beforeNextExpiry, {
+      type: "tick",
+      delta: 0.001,
+    });
+    expect(secondExpiry.score).toBe(2);
+    expect(secondExpiry.countdownExpirations?.loop).toBe(2);
+  });
+
+  it("clears countdowns and observed expirations on reset", () => {
+    const program: GameProgram = {
+      variables: [],
+      rules: [
+        {
+          id: "ready",
+          trigger: { type: "countdown", name: "ready" },
+          conditions: [],
+          actions: [{ type: "add_score", amount: 1 }],
+        },
+        {
+          id: "arm",
+          trigger: { type: "input", action: "right" },
+          conditions: [],
+          actions: [{ type: "start_countdown", name: "ready", seconds: 0.05 }],
+        },
+        {
+          id: "reset",
+          trigger: { type: "input", action: "jump" },
+          conditions: [],
+          actions: [{ type: "reset" }],
+        },
+      ],
+    };
+    const armed = stepGameProgram(program, createGameProgramState(program), {
+      type: "input",
+      action: "right",
+    });
+    const expired = stepGameProgram(program, armed, {
+      type: "tick",
+      delta: 0.05,
+    });
+    expect(expired.countdownExpirations?.ready).toBe(1);
+    const rearmed = stepGameProgram(program, expired, {
+      type: "input",
+      action: "right",
+    });
+    const reset = stepGameProgram(program, rearmed, {
+      type: "input",
+      action: "jump",
+    });
+    expect(reset.countdowns).toBeUndefined();
+    expect(reset.countdownExpirations).toBeUndefined();
   });
 
   it("does not lose a decimal-boundary timer firing", () => {

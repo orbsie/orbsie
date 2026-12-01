@@ -6,6 +6,25 @@ Finish the geometry of every referenced object before installing rules. A refere
 
 The pure engine supports start, click, collision, collection, input and timer events; variable and score conditions; variable updates, scoring, outcomes, reset, color, visibility, position and movement paths. Execution has explicit numeric, rule, action and timer catch-up bounds and executes no model-supplied code. Runtime state is separate from the saved program.
 
+## Action-triggered countdowns
+
+Rules can use `start_countdown` to arm a named timer for 0.05–3,600 seconds.
+Arming the same name again replaces its remaining time. `cancel_countdown`
+cancels the active timer. A rule with a matching `countdown` trigger handles
+expiry. Each name needs at least one such rule, and a program can use up to
+16 names. Ordinary elapsed-time timer rules retain their existing behavior.
+
+Countdowns advance with gameplay and clear on restart. Named expiries run
+after ordinary elapsed-time timer rules for that tick. If several named
+deadlines fall within a tick, earlier deadlines are processed first. Equal
+deadlines are ordered by name. Handlers for the same name run in authored
+order. A countdown armed by a timer handler starts advancing on the
+following tick.
+
+The fixed-time verifier can check how many times a named countdown expired
+in the current round of the candidate revision. Include checks for the
+relevant win, loss, or state change alongside the expiry count.
+
 ## Runtime integration and evidence
 
 One scene-owned session feeds the player frame loop. It queues discrete keyboard/touch input edges and clicks so short taps survive delayed frames, and handles collision and collection events, timers, resets and program edits without storing per-frame runtime state in project data. Rendering and physics consume the same position and visibility overrides. Hidden objects are excluded from raycasting. Program score and win/loss feedback are shown in the editor and standalone player; legacy portal victory applies only without a program.

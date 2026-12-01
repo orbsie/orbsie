@@ -20,6 +20,7 @@ export const GAME_PROGRAM_LIMITS = Object.freeze({
   maxActionsPerStep: 256,
   maxTickDelta: 3600,
   maxTimerCatchupPerRule: 16,
+  maxCountdownNames: 16,
   maxNumericValue: 1_000_000,
   maxElapsed: 1_000_000_000,
   maxTimerSeconds: 3600,
@@ -57,6 +58,16 @@ const variableName = z
     message: "Reserved variable name.",
   });
 
+export const gameCountdownNameSchema = z
+  .string()
+  .regex(/^[A-Za-z][A-Za-z0-9_-]{0,31}$/)
+  .refine(
+    (name) => !dangerousVariableNames.has(name) && name !== "toLocaleString",
+    {
+      message: "Reserved countdown name.",
+    },
+  );
+
 const inputAction = z.enum(["jump", "up", "down", "left", "right"]);
 const comparison = z.enum(["eq", "ne", "lt", "lte", "gt", "gte"]);
 const objectContactFields = {
@@ -82,6 +93,10 @@ export const gameProgramTriggerSchema = z.discriminatedUnion("type", [
     type: z.literal("timer"),
     seconds: z.number().finite().gt(0).max(GAME_PROGRAM_LIMITS.maxTimerSeconds),
     repeat: z.boolean().default(false),
+  }),
+  z.strictObject({
+    type: z.literal("countdown"),
+    name: gameCountdownNameSchema,
   }),
 ]);
 
@@ -147,6 +162,19 @@ export const gameProgramActionSchema = z.discriminatedUnion("type", [
   }),
   steerEntityActionSchema,
   z.strictObject({ type: z.literal("stop_motion"), entityId }),
+  z.strictObject({
+    type: z.literal("start_countdown"),
+    name: gameCountdownNameSchema,
+    seconds: z
+      .number()
+      .finite()
+      .min(0.05)
+      .max(GAME_PROGRAM_LIMITS.maxTimerSeconds),
+  }),
+  z.strictObject({
+    type: z.literal("cancel_countdown"),
+    name: gameCountdownNameSchema,
+  }),
 ]);
 
 export const gameProgramRuleSchema = z.object({
@@ -197,6 +225,7 @@ export const gameProgramSchema = z
 
     const ruleIds = new Set<string>();
     const steeringActors = new Set<string>();
+    const countdownNames = new Set<string>();
     for (const [ruleIndex, rule] of program.rules.entries()) {
       if (ruleIds.has(rule.id))
         context.addIssue({
@@ -205,6 +234,8 @@ export const gameProgramSchema = z
           message: "Rule IDs must be unique.",
         });
       ruleIds.add(rule.id);
+      if (rule.trigger.type === "countdown")
+        countdownNames.add(rule.trigger.name);
       if (
         rule.trigger.type === "object-contact" &&
         rule.trigger.firstId === rule.trigger.secondId
@@ -252,6 +283,26 @@ export const gameProgramSchema = z
           });
       }
     }
+    // Declarations can appear after actions in authored order, so validate
+    // references in a second pass once all names are known.
+    for (const [ruleIndex, rule] of program.rules.entries())
+      for (const [actionIndex, action] of rule.actions.entries())
+        if (
+          (action.type === "start_countdown" ||
+            action.type === "cancel_countdown") &&
+          !countdownNames.has(action.name)
+        )
+          context.addIssue({
+            code: "custom",
+            path: ["rules", ruleIndex, "actions", actionIndex, "name"],
+            message: `Unknown countdown: ${action.name}`,
+          });
+    if (countdownNames.size > GAME_PROGRAM_LIMITS.maxCountdownNames)
+      context.addIssue({
+        code: "custom",
+        path: ["rules"],
+        message: "Too many countdown names.",
+      });
     if (steeringActors.size > GAME_PROGRAM_LIMITS.maxSteeringActors)
       context.addIssue({
         code: "custom",
@@ -311,6 +362,8 @@ export type GameProgramState = {
   entityOverrides: Readonly<Record<string, GameProgramEntityOverride>>;
   firedRuleIds: readonly string[];
   timerElapsed: Readonly<Record<string, number>>;
+  countdowns?: Readonly<Record<string, number>>;
+  countdownExpirations?: Readonly<Record<string, number>>;
   pathStates: Readonly<Record<string, GameProgramPathState>>;
   steering?: Readonly<Record<string, GameProgramSteering>>;
   poseEpochs?: Readonly<Record<string, number>>;
@@ -558,6 +611,8 @@ export function stepGameProgram(
   let entityOverrides: Record<string, GameProgramEntityOverride> | undefined;
   let firedRuleIds: string[] | undefined;
   let timerElapsed: Record<string, number> | undefined;
+  let countdowns: Record<string, number> | undefined;
+  let countdownExpirations: Record<string, number> | undefined;
   let pathStates: Record<string, GameProgramPathState> | undefined;
   let steering: Record<string, GameProgramSteering> | undefined;
   let poseEpochs: Record<string, number> | undefined;
@@ -569,6 +624,9 @@ export function stepGameProgram(
   const currentOverrides = () => entityOverrides ?? state.entityOverrides;
   const currentFired = () => firedRuleIds ?? state.firedRuleIds;
   const currentTimers = () => timerElapsed ?? state.timerElapsed;
+  const currentCountdowns = () => countdowns ?? state.countdowns ?? {};
+  const currentCountdownExpirations = () =>
+    countdownExpirations ?? state.countdownExpirations ?? {};
   const currentPaths = () => pathStates ?? state.pathStates;
   const currentSteering = () => steering ?? state.steering;
   const ensureVariables = () => (variables ??= copyDictionary(state.variables));
@@ -577,6 +635,10 @@ export function stepGameProgram(
   const ensureFired = () => (firedRuleIds ??= [...state.firedRuleIds]);
   const ensureTimers = () =>
     (timerElapsed ??= copyDictionary(state.timerElapsed));
+  const ensureCountdowns = () =>
+    (countdowns ??= copyDictionary(state.countdowns ?? {}));
+  const ensureCountdownExpirations = () =>
+    (countdownExpirations ??= copyDictionary(state.countdownExpirations ?? {}));
   const ensurePaths = () => (pathStates ??= copyDictionary(state.pathStates));
   const ensureSteering = () =>
     (steering ??= copyDictionary(state.steering ?? {}));
@@ -633,6 +695,8 @@ export function stepGameProgram(
     entityOverrides = createDictionary<GameProgramEntityOverride>();
     firedRuleIds = [];
     timerElapsed = initialTimerElapsed(parsed);
+    countdowns = createDictionary<number>();
+    countdownExpirations = createDictionary<number>();
     pathStates = createDictionary<GameProgramPathState>();
     steering = createDictionary<GameProgramSteering>();
     poseEpochs = createDictionary<number>();
@@ -731,6 +795,18 @@ export function stepGameProgram(
         stopPath(action.entityId);
         stopSteering(action.entityId);
         break;
+      case "start_countdown":
+        if (currentCountdowns()[action.name] !== action.seconds) {
+          ensureCountdowns()[action.name] = action.seconds;
+          changed = true;
+        }
+        break;
+      case "cancel_countdown":
+        if (Object.hasOwn(currentCountdowns(), action.name)) {
+          delete ensureCountdowns()[action.name];
+          changed = true;
+        }
+        break;
     }
   };
   const applyRule = (rule: GameProgramRule) => {
@@ -749,6 +825,7 @@ export function stepGameProgram(
 
   if (parsedEvent.type === "tick") {
     const delta = parsedEvent.delta;
+    let dueCountdowns: { name: string; remaining: number }[] | undefined;
     if (delta > 0) {
       const nextElapsed = Math.min(
         GAME_PROGRAM_LIMITS.maxElapsed,
@@ -759,6 +836,24 @@ export function stepGameProgram(
         changed = true;
       }
       if (status === "playing") {
+        // Only clocks active at tick entry advance. Any countdown armed by a
+        // timer or expiry handler below starts with its full duration next tick.
+        const activeCountdowns = state.countdowns;
+        if (activeCountdowns) {
+          const activeEntries = Object.entries(activeCountdowns);
+          if (activeEntries.length) {
+            const nextCountdowns = copyDictionary(activeCountdowns);
+            countdowns = nextCountdowns;
+            for (const [name, remaining] of activeEntries) {
+              if (remaining <= delta + 1e-9) {
+                (dueCountdowns ??= []).push({ name, remaining });
+                delete nextCountdowns[name];
+              } else nextCountdowns[name] = remaining - delta;
+            }
+            changed = true;
+          }
+        }
+
         for (const [entityId, path] of Object.entries(currentPaths())) {
           const nextElapsed = path.loop
             ? (path.elapsed + delta) % path.duration
@@ -815,6 +910,41 @@ export function stepGameProgram(
           for (let index = 0; index < firings && !halted; index += 1)
             applyRule(rule);
         }
+
+        // Legacy elapsed-timer handlers run first, preserving their authored
+        // ordering. Countdown deliveries then use their tick-entry deadlines.
+        if (dueCountdowns) {
+          dueCountdowns.sort(
+            (left, right) =>
+              left.remaining - right.remaining ||
+              (left.name < right.name ? -1 : left.name > right.name ? 1 : 0),
+          );
+          for (const due of dueCountdowns) {
+            if (halted || status !== "playing") break;
+            const expirations = currentCountdownExpirations();
+            const previous = Object.hasOwn(expirations, due.name)
+              ? expirations[due.name]
+              : 0;
+            const bounded = Math.min(
+              GAME_PROGRAM_LIMITS.maxNumericValue,
+              previous + 1,
+            );
+            if (bounded !== previous) {
+              ensureCountdownExpirations()[due.name] = bounded;
+              changed = true;
+            }
+            for (const rule of parsed.rules) {
+              if (
+                halted ||
+                status !== "playing" ||
+                rule.trigger.type !== "countdown" ||
+                rule.trigger.name !== due.name
+              )
+                continue;
+              applyRule(rule);
+            }
+          }
+        }
       }
     }
   } else {
@@ -828,6 +958,9 @@ export function stepGameProgram(
 
   if (!changed) return state;
   const activeSteering = currentSteering();
+  const activeCountdowns = countdowns ?? state.countdowns;
+  const observedCountdownExpirations =
+    countdownExpirations ?? state.countdownExpirations;
   return {
     variables: variables ?? state.variables,
     score,
@@ -837,6 +970,13 @@ export function stepGameProgram(
     entityOverrides: entityOverrides ?? state.entityOverrides,
     firedRuleIds: firedRuleIds ?? state.firedRuleIds,
     timerElapsed: timerElapsed ?? state.timerElapsed,
+    ...(activeCountdowns && Object.keys(activeCountdowns).length
+      ? { countdowns: activeCountdowns }
+      : {}),
+    ...(observedCountdownExpirations &&
+    Object.keys(observedCountdownExpirations).length
+      ? { countdownExpirations: observedCountdownExpirations }
+      : {}),
     pathStates: pathStates ?? state.pathStates,
     ...(activeSteering && Object.keys(activeSteering).length
       ? { steering: activeSteering }

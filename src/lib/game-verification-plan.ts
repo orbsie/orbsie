@@ -2,6 +2,7 @@ import { z } from "zod";
 import { authoringPlaytestSegmentsSchema } from "./authoring-playtest-input";
 import {
   GAME_PROGRAM_LIMITS,
+  gameCountdownNameSchema,
   gameProgramVariableSchema,
   type GameProgram,
 } from "./game-program";
@@ -35,6 +36,11 @@ const checkSchema = z.discriminatedUnion("type", [
     firstId: z.string().regex(/^[\w-]{1,80}$/),
     secondId: z.string().regex(/^[\w-]{1,80}$/),
     phase: z.enum(["enter", "exit"]),
+  }),
+  z.strictObject({
+    type: z.literal("countdown-expirations"),
+    name: gameCountdownNameSchema,
+    count: z.number().int().min(0).max(GAME_PROGRAM_LIMITS.maxNumericValue),
   }),
   z.strictObject({
     type: z.literal("variable"),
@@ -87,6 +93,8 @@ export function gameVerificationCheckLabel(check: GameVerificationCheck) {
       return "character movement";
     case "object-contact":
       return check.phase === "enter" ? "object contact" : "object separation";
+    case "countdown-expirations":
+      return "countdown timing";
     case "variable":
       return "game progress";
     case "restart":

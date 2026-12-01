@@ -434,6 +434,61 @@ it("accepts click-caused hiding only when delivery saw the target visible", asyn
   ).toBe(true);
 });
 
+it("observes delivered countdowns and rejects evidence for undeclared ones", async () => {
+  const project = projectSchema.parse({
+    ...blankProject(),
+    game: {
+      controller: {
+        type: "grid",
+        cellSize: 1,
+        stepSeconds: 0.2,
+        repeat: "press",
+      },
+      rules: [
+        {
+          id: "arm",
+          trigger: { type: "input", action: "jump" },
+          actions: [{ type: "start_countdown", name: "signal", seconds: 0.05 }],
+        },
+        { id: "signal", trigger: { type: "countdown", name: "signal" } },
+      ],
+    },
+  });
+  const result = await runGameVerification(
+    project,
+    {
+      version: 1,
+      cases: [
+        {
+          id: "armed",
+          segments: [{ frames: 6, held: ["jump"] }],
+          checks: [
+            { type: "input-response" },
+            { type: "countdown-expirations", name: "signal", count: 1 },
+            { type: "restart" },
+          ],
+        },
+        {
+          id: "idle",
+          segments: [{ frames: 6, held: [] }],
+          checks: [
+            { type: "countdown-expirations", name: "signal", count: 0 },
+            { type: "countdown-expirations", name: "signal", count: 1 },
+            { type: "countdown-expirations", name: "unknown", count: 0 },
+          ],
+        },
+      ],
+    },
+    new AbortController().signal,
+  );
+  expect(
+    result.cases.map(({ checks }) => checks.map(({ status }) => status)),
+  ).toEqual([
+    ["passed", "passed", "passed"],
+    ["passed", "failed", "inconclusive"],
+  ]);
+});
+
 it("honors cancellation for a verification suite", async () => {
   const controller = new AbortController();
   controller.abort();
