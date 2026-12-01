@@ -225,7 +225,170 @@ describe("browser modeling composition nodes", () => {
     expect(instances.statistics.triangles).toBe(24);
     expect(instances.bounds.min).toEqual([-0.5, -0.5, -0.5]);
     expect(instances.bounds.max).toEqual([0.5, 0.5, 2.5]);
+  });
 
+  it("places separated parts at even distances along an editable open path", async () => {
+    const wasm = await Module();
+    wasm.setup();
+    const kernel = manifoldKernel(wasm);
+    const placement = {
+      id: "placement",
+      kind: "path-array",
+      input: "part",
+      path: [
+        [0, 0, 0],
+        [2, 0, 0],
+        [2, 0, 4],
+      ],
+      count: 4,
+    };
+    const recipe = boxRecipe("placement", [
+      { id: "part", kind: "box", size: [0.5, 0.5, 0.5] },
+      placement,
+    ]);
+    const centers = (positions: Float32Array) => {
+      const result = new Set<string>();
+      for (let i = 0; i < positions.length; i += 3)
+        result.add(Array.from(positions.slice(i, i + 3), Math.round).join(","));
+      return [...result].sort();
+    };
+    const built = evaluateBrowserModelRecipe(recipe, kernel);
+    expect(centers(built.vertices)).toEqual([
+      "0,0,0",
+      "2,0,0",
+      "2,0,2",
+      "2,0,4",
+    ]);
+    expect(built.statistics.triangles).toBe(48);
+    const changed = replaceBrowserModelRecipeNode(
+      recipe,
+      "placement",
+      {
+        ...placement,
+        path: [
+          [0, 0, 0],
+          [0, 0, 6],
+        ],
+      },
+      0,
+    );
+    expect(changed.revision).toBe(1);
+    expect(changed.nodes[0]).toEqual(recipe.nodes[0]);
+    expect(
+      centers(evaluateBrowserModelRecipe(changed, kernel).vertices),
+    ).toEqual(["0,0,0", "0,0,2", "0,0,4", "0,0,6"]);
+  });
+
+  it("aligns the +Z axis along sloped spans and loops without duplicating the join", async () => {
+    const wasm = await Module();
+    wasm.setup();
+    const kernel = manifoldKernel(wasm);
+    const part = { id: "part", kind: "box", size: [0.2, 0.2, 1] };
+    const pattern = {
+      id: "route",
+      kind: "path-array",
+      input: "part",
+      count: 4,
+    };
+    const ring = evaluateBrowserModelRecipe(
+      boxRecipe("route", [
+        part,
+        {
+          ...pattern,
+          closed: true,
+          orientation: "heading",
+          path: [
+            [0, 0, 0],
+            [2, 0, 0],
+            [2, 0, 2],
+            [0, 0, 2],
+          ],
+        },
+      ]),
+      kernel,
+    );
+    expect(ring.statistics.triangles).toBe(48);
+    expect(ring.bounds.min[0]).toBeCloseTo(-0.5);
+    expect(ring.bounds.max[0]).toBeCloseTo(2.5);
+    const sloped = evaluateBrowserModelRecipe(
+      boxRecipe("route", [
+        part,
+        {
+          ...pattern,
+          count: 2,
+          orientation: "tangent",
+          path: [
+            [0, 0, 0],
+            [3, 3, 0],
+          ],
+        },
+      ]),
+      kernel,
+    );
+    expect(sloped.bounds.max[0]).toBeCloseTo(3 + 0.6 / Math.sqrt(2));
+    expect(sloped.bounds.max[1]).toBeCloseTo(3 + 0.6 / Math.sqrt(2));
+    expect(sloped.bounds.max[2]).toBeCloseTo(0.1);
+  });
+
+  it("preserves a repeated material slot and enforces array safety limits", async () => {
+    const wasm = await Module();
+    wasm.setup();
+    const kernel = manifoldKernel(wasm);
+    const input = { id: "part", kind: "box", size: [1, 1, 1] };
+    const material = {
+      id: "paint",
+      kind: "material",
+      input: "part",
+      color: "#ff3311",
+    };
+    const node = {
+      id: "route",
+      kind: "path-array",
+      input: "paint",
+      count: 3,
+      path: [
+        [0, 0, 0],
+        [6, 0, 0],
+      ],
+    };
+    const build = (changes = {}) =>
+      boxRecipe("route", [input, material, { ...node, ...changes }]);
+    const result = evaluateBrowserModelRecipe(build(), kernel);
+    expect(
+      new Set(result.materialSpans?.map((span) => span.material?.id)),
+    ).toEqual(new Set(["paint"]));
+    expect(result.statistics.triangles).toBe(36);
+
+    expect(() => build({ closed: true })).toThrow(/at least three points/);
+    expect(() =>
+      build({
+        closed: true,
+        path: [
+          [0, 0, 0],
+          [6, 0, 0],
+          [0, 0, 0],
+        ],
+      }),
+    ).toThrow(/nonzero length/);
+    expect(() =>
+      boxRecipe("outer", [
+        input,
+        material,
+        { ...node, count: 8 },
+        { ...node, id: "outer", input: "route", count: 9 },
+      ]),
+    ).toThrow(/geometry leaves/);
+    expect(() =>
+      evaluateBrowserModelRecipe(
+        build({
+          path: [
+            [0, 0, 0],
+            [1, 0, 0],
+          ],
+        }),
+        kernel,
+      ),
+    ).toThrow(/touching or overlapping/);
   });
 
   it("rejects invalid normals, offsets, scales, overlaps, and expansion leaves", () => {

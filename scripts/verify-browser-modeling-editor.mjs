@@ -17,26 +17,56 @@ const mesh = process.env.ORBSIE_MODELING_SHAPE === "mesh";
 const tube = process.env.ORBSIE_MODELING_SHAPE === "tube";
 const deformation = process.env.ORBSIE_MODELING_SHAPE === "deformation";
 const composition = process.env.ORBSIE_MODELING_SHAPE === "composition";
+const pathArray = process.env.ORBSIE_MODELING_SHAPE === "path-array";
 const variation = process.env.ORBSIE_MODELING_SHAPE === "variation";
 const procedural = process.env.ORBSIE_PROCEDURAL === "1";
 const rejectedEdit =
-  mesh || tube || composition || procedural || deformation || variation;
-const label = variation
-  ? "Browser boulder"
-  : deformation
-    ? "Browser twisted column"
-    : composition
-      ? "Browser colonnade"
-      : tube
-        ? "Browser pipe"
-        : mesh
-          ? "Browser pyramid"
-          : revolution
-            ? "Browser vase"
-            : extrusion
-              ? "Browser prism"
-              : "Browser arch";
+  mesh ||
+  tube ||
+  composition ||
+  pathArray ||
+  procedural ||
+  deformation ||
+  variation;
+const label = pathArray
+  ? "Browser route markers"
+  : variation
+    ? "Browser boulder"
+    : deformation
+      ? "Browser twisted column"
+      : composition
+        ? "Browser colonnade"
+        : tube
+          ? "Browser pipe"
+          : mesh
+            ? "Browser pyramid"
+            : revolution
+              ? "Browser vase"
+              : extrusion
+                ? "Browser prism"
+                : "Browser arch";
 const recipe = (revision, radius) => {
+  if (pathArray)
+    return {
+      version: 1,
+      revision,
+      output: "route",
+      nodes: [
+        { id: "marker", kind: "box", size: [0.5, 0.9, 0.65] },
+        {
+          id: "route",
+          kind: "path-array",
+          input: "marker",
+          count: 3,
+          path: [
+            [-2, 0, 0],
+            [0, 0, 1],
+            [radius, 0, 1],
+          ],
+          orientation: "heading",
+        },
+      ],
+    };
   if (variation)
     return {
       version: 1,
@@ -220,21 +250,23 @@ const geometry = (revision, radius) => ({
 const report = {
   mode: "fixture-provider-real-editor-worker",
   procedural,
-  shape: variation
-    ? "variation"
-    : deformation
-      ? "deformation"
-      : composition
-        ? "composition"
-        : tube
-          ? "tube"
-          : mesh
-            ? "mesh"
-            : revolution
-              ? "revolution"
-              : extrusion
-                ? "extrusion"
-                : "arch",
+  shape: pathArray
+    ? "path-array"
+    : variation
+      ? "variation"
+      : deformation
+        ? "deformation"
+        : composition
+          ? "composition"
+          : tube
+            ? "tube"
+            : mesh
+              ? "mesh"
+              : revolution
+                ? "revolution"
+                : extrusion
+                  ? "extrusion"
+                  : "arch",
   requests: 0,
   pageErrors: [],
   blocked: [],
@@ -297,6 +329,11 @@ try {
     if (invalidMeshEdit && composition)
       nextGeometry.job.recipe.nodes.find((node) => node.id === "array").offset =
         [0.1, 0, 0];
+    if (invalidMeshEdit && pathArray)
+      nextGeometry.job.recipe.nodes[1].path = [
+        [0, 0, 0],
+        [0.3, 0, 0],
+      ];
     if (invalidMeshEdit && tube) {
       nextGeometry.job.recipe.nodes[0].path = [
         [-1, 0, 0],
@@ -342,11 +379,18 @@ try {
             },
           ]
         : []),
-      {
-        type: "set_geometry",
-        id: "arch",
-        geometry: nextGeometry,
-      },
+      pathArray && !initial
+        ? {
+            type: "patch_model_recipe",
+            id: "arch",
+            expectedRevision: invalidMeshEdit ? 1 : 0,
+            replacements: [nextGeometry.job.recipe.nodes[1]],
+          }
+        : {
+            type: "set_geometry",
+            id: "arch",
+            geometry: nextGeometry,
+          },
       {
         type: "commit_revision",
         message: initial ? `${label} created.` : `${label} edited.`,
@@ -394,19 +438,21 @@ try {
   await page
     .getByPlaceholder("What experience to build?")
     .fill(
-      deformation
-        ? "Build a twisted column with a flared top"
-        : composition
-          ? "Build two rows of mirrored columns using arrays and instances"
-          : tube
-            ? "Build a bent capped pipe along a 3D path"
-            : mesh
-              ? "Build an original pyramid from a custom triangle mesh"
-              : revolution
-                ? "Build a new vase by revolving a profile"
-                : extrusion
-                  ? "Build a triangular prism from an outline"
-                  : "Build a new stone arch",
+      pathArray
+        ? "Place reusable markers along a bent route"
+        : deformation
+          ? "Build a twisted column with a flared top"
+          : composition
+            ? "Build two rows of mirrored columns using arrays and instances"
+            : tube
+              ? "Build a bent capped pipe along a 3D path"
+              : mesh
+                ? "Build an original pyramid from a custom triangle mesh"
+                : revolution
+                  ? "Build a new vase by revolving a profile"
+                  : extrusion
+                    ? "Build a triangular prism from an outline"
+                    : "Build a new stone arch",
     );
   await page.getByRole("button", { name: "Create", exact: true }).click();
   const saved = async (revision) => {
@@ -434,21 +480,23 @@ try {
   await page
     .locator("#prompt")
     .fill(
-      deformation
-        ? "Widen the top taper without changing the twist"
-        : variation
-          ? "Make the boulder more lumpy"
-          : composition
-          ? "Increase the spacing between columns"
-          : tube
-            ? "Make the pipe thicker without changing its path"
-            : mesh
-              ? "Make the pyramid taller"
-              : revolution
-                ? "Make the vase wider"
-                : extrusion
-                  ? "Make the extrusion deeper"
-                  : "Make the opening wider",
+      pathArray
+        ? "Extend the route while keeping the same markers"
+        : deformation
+          ? "Widen the top taper without changing the twist"
+          : variation
+            ? "Make the boulder more lumpy"
+            : composition
+              ? "Increase the spacing between columns"
+              : tube
+                ? "Make the pipe thicker without changing its path"
+                : mesh
+                  ? "Make the pyramid taller"
+                  : revolution
+                    ? "Make the vase wider"
+                    : extrusion
+                      ? "Make the extrusion deeper"
+                      : "Make the opening wider",
     );
   await page.getByRole("button", { name: "Change this", exact: true }).click();
   const edited = await saved(1);
@@ -551,6 +599,17 @@ try {
     );
     report.checks.compositionSpacingEdit = true;
   }
+  if (pathArray) {
+    const before = first.entities[0].geometry;
+    const after = edited.entities[0].geometry;
+    assert.deepEqual(after.job.recipe.nodes[0], before.job.recipe.nodes[0]);
+    assert.deepEqual(
+      after.job.recipe.nodes[1].path.slice(0, 2),
+      before.job.recipe.nodes[1].path.slice(0, 2),
+    );
+    assert(after.model.bounds.max[0] > before.model.bounds.max[0]);
+    report.checks.routeEditedWithoutChangingSourcePart = true;
+  }
   if (tube) {
     const a = first.entities[0].geometry,
       b = edited.entities[0].geometry;
@@ -596,17 +655,19 @@ try {
     await page
       .locator("#prompt")
       .fill(
-        deformation
-          ? "Collapse the top taper to zero"
-          : variation
-            ? "Try an invalid variation"
-            : procedural
-              ? "Try an invalid procedural recipe"
-              : composition
-                ? "Make the column copies overlap"
-                : tube
-                  ? "Try an invalid reversing tube path"
-                  : "Try an invalid inverted mesh revision",
+        pathArray
+          ? "Fit the three marker copies in thirty centimeters"
+          : deformation
+            ? "Collapse the top taper to zero"
+            : variation
+              ? "Try an invalid variation"
+              : procedural
+                ? "Try an invalid procedural recipe"
+                : composition
+                  ? "Make the column copies overlap"
+                  : tube
+                    ? "Try an invalid reversing tube path"
+                    : "Try an invalid inverted mesh revision",
       );
     await page
       .getByRole("button", { name: "Change this", exact: true })
@@ -615,17 +676,19 @@ try {
     const afterFailure = (await storageSnapshot(page)).project;
     assert.deepEqual(afterFailure.entities, edited.entities);
     report.checks[
-      deformation
-        ? "invalidTaperPreservesFinishedObject"
-        : variation
-          ? "invalidVariationPreservesFinishedObject"
-          : procedural
-            ? "invalidProceduralSourcePreservesFinishedObject"
-            : composition
-              ? "invalidCompositionPreservesFinishedObject"
-              : tube
-                ? "invalidTubePreservesFinishedObject"
-                : "invalidMeshPreservesFinishedObject"
+      pathArray
+        ? "overlappingPathCopiesPreserveFinishedObject"
+        : deformation
+          ? "invalidTaperPreservesFinishedObject"
+          : variation
+            ? "invalidVariationPreservesFinishedObject"
+            : procedural
+              ? "invalidProceduralSourcePreservesFinishedObject"
+              : composition
+                ? "invalidCompositionPreservesFinishedObject"
+                : tube
+                  ? "invalidTubePreservesFinishedObject"
+                  : "invalidMeshPreservesFinishedObject"
     ] = true;
     await page.screenshot({ path: `${output}/invalid-edit.png` });
   }
@@ -681,7 +744,7 @@ try {
     files["runtime.js"] && files["index.html"],
     "Export must include the player",
   );
-  if (composition) {
+  if (composition || pathArray) {
     const header = new DataView(
       baked.buffer,
       baked.byteOffset,
@@ -700,12 +763,13 @@ try {
     );
     assert.equal(gltf.meshes[0].primitives.length, 1);
     const primitive = gltf.meshes[0].primitives[0];
+    const copies = pathArray ? 3 : 12;
     assert.equal(
       gltf.accessors[primitive.indices].count,
-      12 * 12 * 3,
-      "All twelve disjoint boxes must survive export",
+      copies * 12 * 3,
+      "All disjoint boxes must survive export",
     );
-    report.checks.bakedCompositionCopies = 12;
+    report.checks.bakedCompositionCopies = copies;
   }
   report.checks.bakedExport = true;
   const served = new Set();

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import {
+  BROWSER_MESH_EPSILON,
   MAX_BROWSER_MESH_RECIPE_TRIANGLES,
   MAX_BROWSER_MESH_RECIPE_VERTICES,
   MAX_BROWSER_MESH_TRIANGLES,
@@ -40,6 +41,7 @@ const MAX_ROTATION_RADIANS = 100;
 const MAX_SCALE = 20;
 const MAX_COMPOSE_INPUTS = 32;
 const MAX_COPY_COUNT = 32;
+const MAX_ARRAY_PATH_POINTS = 32;
 const MAX_EXPANDED_LEAVES = 64;
 const MIN_DEFORMATION_SCALE = 0.25;
 const MAX_DEFORMATION_SCALE = 4;
@@ -273,6 +275,16 @@ const linearArrayNodeSchema = z
   })
   .strict();
 
+const pathArrayNodeSchema = z.strictObject({
+  id: identifier,
+  kind: z.literal("path-array"),
+  input: identifier,
+  path: z.array(vector3).min(2).max(MAX_ARRAY_PATH_POINTS),
+  count: z.number().int().min(2).max(MAX_COPY_COUNT),
+  closed: z.boolean().optional(),
+  orientation: z.enum(["fixed", "heading", "tangent"]).optional(),
+});
+
 const instanceTransformSchema = z
   .object({
     position: vector3,
@@ -367,6 +379,7 @@ export const browserModelNodeSchema = z.discriminatedUnion("kind", [
   browserModelMaterialNodeSchema,
   mirrorNodeSchema,
   linearArrayNodeSchema,
+  pathArrayNodeSchema,
   instancesNodeSchema,
   transformNodeSchema,
   twistNodeSchema,
@@ -392,6 +405,7 @@ function references(node: BrowserModelNode): string[] {
     node.kind === "transform" ||
     node.kind === "mirror" ||
     node.kind === "linear-array" ||
+    node.kind === "path-array" ||
     node.kind === "instances" ||
     node.kind === "twist" ||
     node.kind === "taper" ||
@@ -670,6 +684,29 @@ export const browserModelRecipeSchema =
             );
         });
       }
+      if (node.kind === "path-array") {
+        if (node.closed && node.path.length < 3)
+          context.addIssue(
+            graphIssue("A closed array path needs at least three points.", [
+              "nodes",
+              index,
+              "path",
+            ]),
+          );
+        const start = node.closed ? 0 : 1;
+        for (let point = start; point < node.path.length; point += 1) {
+          const [x, y, z] = node.path[point];
+          const [px, py, pz] =
+            node.path[(point + node.path.length - 1) % node.path.length];
+          if (Math.hypot(x - px, y - py, z - pz) <= BROWSER_MESH_EPSILON)
+            context.addIssue(
+              graphIssue(
+                "Array path spans must have nonzero length. A closed path connects to its first point automatically.",
+                ["nodes", index, "path", point],
+              ),
+            );
+        }
+      }
       const refs = references(node);
       const seenRefs = new Set<string>();
       const referenceField =
@@ -857,7 +894,7 @@ export const browserModelRecipeSchema =
             (total, reference) => total + expandedLeavesOf(reference),
             0,
           );
-        else if (node.kind === "linear-array")
+        else if (node.kind === "linear-array" || node.kind === "path-array")
           count = node.count * expandedLeavesOf(node.input);
         else if (node.kind === "instances")
           count = node.transforms.length * expandedLeavesOf(node.input);
@@ -1049,6 +1086,7 @@ export const browserModelRecipeLimits = Object.freeze({
   maxLoftProfilePoints: MAX_BROWSER_LOFT_PROFILE_POINTS,
   maxComposeInputs: MAX_COMPOSE_INPUTS,
   maxCopyCount: MAX_COPY_COUNT,
+  maxArrayPathPoints: MAX_ARRAY_PATH_POINTS,
   maxExpandedLeaves: MAX_EXPANDED_LEAVES,
   minDeformationScale: MIN_DEFORMATION_SCALE,
   maxDeformationScale: MAX_DEFORMATION_SCALE,

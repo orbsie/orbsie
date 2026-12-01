@@ -868,6 +868,60 @@ export function evaluateBrowserModelRecipe(
         object = composeSeparated(copies, kernel, node.id, pairChecks, own);
         break;
       }
+      case "path-array": {
+        const inputObject = evaluateNode(node.input);
+        assertCopyBudget(inputObject, node.count, node.id);
+        const first = node.path[0];
+        const points = node.closed ? [...node.path, first] : node.path;
+        let total = 0;
+        const spans = points.slice(1).map(([endX, endY, endZ], index) => {
+          const start = points[index];
+          const dx = endX - start[0];
+          const dy = endY - start[1];
+          const dz = endZ - start[2];
+          const length = Math.hypot(dx, dy, dz);
+          total += length;
+          return { start, dx, dy, dz, length, endDistance: total };
+        });
+        const copies: BrowserModelKernelManifold[] = [];
+        const divisions = node.closed ? node.count : node.count - 1;
+        let spanIndex = 0;
+        for (let index = 0; index < node.count; index += 1) {
+          const distance = (index / divisions) * total;
+          while (
+            spanIndex < spans.length - 1 &&
+            distance >= spans[spanIndex].endDistance
+          )
+            spanIndex += 1;
+          const { start, dx, dy, dz, length, endDistance } = spans[spanIndex];
+          const fraction = 1 - (endDistance - distance) / length;
+          let copy = inputObject;
+          const horizontal = Math.hypot(dx, dz);
+          if (node.orientation === "tangent" && dy !== 0) {
+            const pitch = (-Math.atan2(dy, horizontal) * 180) / Math.PI;
+            copy = own(copy.rotate([pitch, 0, 0]), node.id);
+          }
+          if (
+            (node.orientation === "heading" ||
+              node.orientation === "tangent") &&
+            horizontal > GEOMETRY_EPSILON
+          ) {
+            const heading = (Math.atan2(dx, dz) * 180) / Math.PI;
+            copy = own(copy.rotate([0, heading, 0]), node.id);
+          }
+          copy = own(
+            copy.translate([
+              start[0] + dx * fraction,
+              start[1] + dy * fraction,
+              start[2] + dz * fraction,
+            ]),
+            node.id,
+          );
+          copies.push(copy);
+        }
+        object = composeSeparated(copies, kernel, node.id, pairChecks, own);
+        break;
+      }
       case "instances": {
         const inputObject = evaluateNode(node.input);
         assertCopyBudget(inputObject, node.transforms.length, node.id);
