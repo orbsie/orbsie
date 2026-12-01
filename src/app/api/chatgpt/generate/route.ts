@@ -1,3 +1,4 @@
+import { ensureCatalogRelease } from "@/lib/server/catalog-release";
 import { resolve } from "node:path";
 import { z } from "zod";
 import {
@@ -72,6 +73,7 @@ export async function POST(request: Request) {
     const session = await auth.api.getSession({ headers: request.headers });
     if (!session?.user?.id || !session.session?.id)
       throw new HttpError(401, "Sign in to Orbsie first.");
+    await ensureCatalogRelease();
     const input = hostedAuthoringRequestSchema.safeParse(
       await boundedJSON(request, 512 * 1024),
     );

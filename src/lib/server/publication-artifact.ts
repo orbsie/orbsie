@@ -1,8 +1,10 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import {
-  assetManifest,
   findCatalogAsset,
+  findCatalogAssetByPath,
+  findCatalogSource,
+  findCatalogSourceByLicense,
   type CatalogAsset,
 } from "../asset-catalog";
 import { validateGeneratedGLB } from "../generated-glb";
@@ -68,13 +70,6 @@ type PublicationBytes = {
   bytes: Uint8Array;
 };
 
-const catalogAssetPaths = new Map<string, CatalogAsset>(
-  assetManifest.assets.map((asset) => [asset.path.slice(1), asset]),
-);
-const catalogLicensePaths = new Set(
-  assetManifest.sources.map((source) => source.license.textFile),
-);
-
 function isSafePublicationPath(value: string) {
   return (
     value.length > 0 &&
@@ -105,8 +100,8 @@ export function isKnownPublicationPath(value: string): boolean {
     value === PUBLICATION_USED_ASSETS_FILE ||
     value === PUBLICATION_GENERATED_MODEL_MANIFEST ||
     GENERATED_MODEL_PATH.test(value) ||
-    catalogAssetPaths.has(value) ||
-    catalogLicensePaths.has(value)
+    findCatalogAssetByPath(`/${value}`) !== undefined ||
+    findCatalogSourceByLicense(value) !== undefined
   );
 }
 
@@ -710,9 +705,7 @@ function verifyCatalogReferences(
       throw new PublicationVerificationError(
         `The public deployment catalog asset ${asset.id} failed its catalog integrity check.`,
       );
-    const source = assetManifest.sources.find(
-      (candidate) => candidate.sourceId === asset.sourceId,
-    );
+    const source = findCatalogSource(asset.sourceId);
     const licensePath = source?.license.textFile;
     if (!source || !licensePath)
       throw new PublicationVerificationError(

@@ -12,7 +12,11 @@ if (!evidence || !sourceIds.length)
   );
 const origin = new URL(process.env.TEST_URL ?? "http://localhost:3173").origin;
 const manifest = JSON.parse(
-  await readFile("assets/catalog/manifest.json", "utf8"),
+  await readFile(
+    process.env.ORBSIE_CATALOG_EVIDENCE_MANIFEST ??
+      "assets/catalog/manifest.json",
+    "utf8",
+  ),
 );
 const sources = sourceIds.map((id) => {
   const assets = manifest.assets.filter((asset) => asset.sourceId === id);
@@ -79,7 +83,7 @@ try {
     const results = await page.evaluate(
       async ({ id, assets }) => {
         const THREE = window.CatalogReview;
-        const worker = new Worker("/player/asset-geometry-worker.js", {
+        const worker = new Worker("/player/asset-standalone-worker.js", {
           type: "module",
         });
         const renderer = new THREE.WebGLRenderer({
@@ -129,6 +133,7 @@ try {
                 {
                   bytes,
                   id: asset.id,
+                  asset,
                   maxAssetBytes: 2 * 1024 * 1024,
                   maxVertices: 65_000,
                   maxGeometryBytes: 6 * 1024 * 1024,

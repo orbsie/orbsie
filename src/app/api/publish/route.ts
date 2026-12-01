@@ -1,3 +1,4 @@
+import { ensureCatalogRelease } from "@/lib/server/catalog-release";
 import { bundleGeneratedAssets } from "../../../lib/generated-bundle";
 import { requireCloudGeneratedModels } from "../../../lib/server/generated-registry";
 import { readCloudGeneratedModel } from "../../../lib/server/generated-storage";
@@ -141,6 +142,7 @@ export async function POST(request: Request) {
         429,
         "Your account has reached its published-world limit.",
       );
+    await ensureCatalogRelease();
     const snapshot = projectSchema.parse(orb.snapshot);
     const publicationMetadata = createPublicationMetadata({
       title: snapshot.title,
@@ -349,6 +351,7 @@ export async function GET(request: Request) {
             "This deployment is missing immutable integrity metadata. Publish this revision again to create a verifiable release.",
         });
       try {
+        await ensureCatalogRelease();
         await verifyPublicationArtifacts({
           deploymentUrl,
           projectId: id!,

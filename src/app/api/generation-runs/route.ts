@@ -1,3 +1,4 @@
+import { ensureCatalogRelease } from "@/lib/server/catalog-release";
 import { z } from "zod";
 import {
   apiError,
@@ -19,6 +20,7 @@ async function handle(request: Request, method: string) {
   try {
     if (method !== "GET") checkOrigin(request);
     const user = await requireUser(request);
+    await ensureCatalogRelease();
     let run;
     if (method === "GET") {
       const params = new URL(request.url).searchParams;

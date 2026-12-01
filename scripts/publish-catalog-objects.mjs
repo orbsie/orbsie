@@ -1,6 +1,7 @@
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readFile, stat } from "node:fs/promises";
+import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
 const MODEL_LIMIT = 2 * 1024 * 1024;
@@ -84,37 +85,37 @@ async function readStaged(object) {
   return bytes;
 }
 
-function gcloud(args, bytes, maxBuffer) {
+function gcloud(args, maxBuffer) {
   return new Promise((resolve, reject) => {
-    const child = execFile(
+    execFile(
       "gcloud",
       ["--quiet", "storage", ...args],
       { encoding: "buffer", maxBuffer, timeout: 45_000 },
       (error, stdout) => (error ? reject(error) : resolve(stdout)),
     );
-    if (child.stdin) {
-      child.stdin.on("error", (error) => reject(error));
-      child.stdin.end(bytes);
-    }
   });
 }
 
 // Validate the full staged cohort before issuing the first create-only request.
 for (const object of objects) await readStaged(object);
-async function publish(object) {
+async function publish(object, temporary) {
   const destination = `${bucket}/${object.key}`;
   let uploadError;
   if (!verifyOnly) {
     try {
+      const uploadPath = join(temporary, object.digest);
+      await writeFile(uploadPath, await readStaged(object), {
+        flag: "wx",
+        mode: 0o600,
+      });
       await gcloud(
         [
           "cp",
           "--if-generation-match=0",
           `--content-type=${object.contentType}`,
-          "-",
+          uploadPath,
           destination,
         ],
-        await readStaged(object),
         256 * 1024,
       );
     } catch (error) {
@@ -126,7 +127,7 @@ async function publish(object) {
   try {
     verifyBytes(
       object,
-      await gcloud(["cat", destination], undefined, object.limit + 64 * 1024),
+      await gcloud(["cat", destination], object.limit + 64 * 1024),
     );
   } catch (error) {
     throw Error(`Could not verify ${object.key} in ${bucket}.`, {
@@ -135,8 +136,22 @@ async function publish(object) {
   }
 }
 
-for (let offset = 0; offset < objects.length; offset += 4)
-  await Promise.all(objects.slice(offset, offset + 4).map(publish));
+const temporary = verifyOnly
+  ? undefined
+  : await mkdtemp(join(tmpdir(), "orbsie-catalog-upload-"));
+try {
+  for (let offset = 0; offset < objects.length; offset += 4) {
+    const results = await Promise.allSettled(
+      objects
+        .slice(offset, offset + 4)
+        .map((object) => publish(object, temporary)),
+    );
+    const failure = results.find((result) => result.status === "rejected");
+    if (failure) throw failure.reason;
+  }
+} finally {
+  if (temporary) await rm(temporary, { recursive: true });
+}
 console.log(
   `Verified ${objects.length} immutable catalog objects in ${bucket}.`,
 );

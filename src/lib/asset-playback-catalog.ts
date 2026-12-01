@@ -228,7 +228,21 @@ export function addEditorPlaybackAssets(
   manifest: unknown,
   expectedIds: readonly string[],
 ): void {
-  const nextAssets = validatePlaybackSelection(manifest, expectedIds);
+  mergePlaybackAssets(validatePlaybackSelection(manifest, expectedIds));
+}
+
+/** Called by the trusted server catalog loader after validating a release. */
+export function addReleasedPlaybackAssets(records: readonly unknown[]): void {
+  const nextAssets = new Map<string, PlaybackAsset>();
+  for (const value of records) {
+    const asset = parsePlaybackAsset(value);
+    if (nextAssets.has(asset.id)) registryFail("duplicate-id");
+    nextAssets.set(asset.id, asset);
+  }
+  mergePlaybackAssets(nextAssets);
+}
+
+function mergePlaybackAssets(nextAssets: ReadonlyMap<string, PlaybackAsset>) {
   for (const [id, candidate] of nextAssets) {
     const existing = playbackAssetsById.get(id);
     if (existing && JSON.stringify(existing) !== JSON.stringify(candidate))

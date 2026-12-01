@@ -41,6 +41,7 @@ import type {
   InitialAuthoringAdmission,
 } from "./authoring-run-admission";
 import { replayChatGPTSceneReview } from "./chatgpt-scene-review-replay";
+import { catalogScopeForHostedAuthoring } from "./asset-generation-context";
 import type { ModelCommand } from "../protocol";
 import {
   createGenerationObservation,
@@ -1069,12 +1070,14 @@ export function createChatGPTDurableService(options: {
     let source: ReadableStream<Uint8Array>;
     try {
       hostedObservation?.phase("provider-start");
+      const catalogRelease = catalogScopeForHostedAuthoring(input);
       const response = await manager.privateOperation(
         active.host,
         "generate",
         {
           ...operationIdentity(active.binding),
           input,
+          ...(catalogRelease ? { catalogRelease } : {}),
         },
         {
           signal,
@@ -1324,10 +1327,11 @@ export function createChatGPTDurableService(options: {
         ...(input && typeof input === "object" ? input : {}),
         ...operationIdentity(active.binding),
       });
+      const catalogRelease = catalogScopeForHostedAuthoring(privateInput);
       const response = await manager.privateOperation(
         active.host,
         "review",
-        privateInput,
+        { ...privateInput, ...(catalogRelease ? { catalogRelease } : {}) },
         {
           signal,
           correlation,

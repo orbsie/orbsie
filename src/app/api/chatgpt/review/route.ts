@@ -1,3 +1,4 @@
+import { ensureCatalogRelease } from "@/lib/server/catalog-release";
 import { resolve } from "node:path";
 import { z } from "zod";
 import { projectSchema, entitySchema } from "@/lib/protocol";
@@ -192,6 +193,7 @@ export async function POST(request: Request) {
         503,
         "Authoring review is temporarily unavailable. Retry shortly.",
       );
+    await ensureCatalogRelease();
     const parsed = reviewRequestSchema.safeParse(
       await boundedJSON(request, 512 * 1024),
     );

@@ -1,0 +1,73 @@
+{
+  "sourceId": "kaykit-medieval-hexagon-1-0",
+  "namespace": "kaykit.hexagon",
+  "title": "KayKit Medieval Hexagon Pack",
+  "publisher": "KayKit",
+  "authorAttribution": "Kay Lousberg (www.kaylousberg.com)",
+  "sourcePageUrl": "https://github.com/KayKit-Game-Assets/KayKit-Medieval-Hexagon-Pack-1.0/tree/84fa4e91af6a88989be7c99e0891cede11f2ca38",
+  "downloadUrl": "https://codeload.github.com/KayKit-Game-Assets/KayKit-Medieval-Hexagon-Pack-1.0/zip/84fa4e91af6a88989be7c99e0891cede11f2ca38",
+  "version": "1.0, Git commit 84fa4e91af6a88989be7c99e0891cede11f2ca38",
+  "downloadedAt": "2026-12-01",
+  "archiveSha256": "cfa7faff403c93fb90e8eeb448c78e6192782802a532bebed0bdb853b39f7028",
+  "modelRoot": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf",
+  "licenseEntry": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/LICENSE.txt",
+  "licenseSha256": "881e50d3629fba90629bedc65e9e6f47cfab3609598c296dcb7f70ea83174360",
+  "atlas": "hexagons_medieval.png",
+  "storage": "gcs",
+  "assets": [
+    {
+      "file": "building_castle_blue",
+      "directory": "buildings/blue",
+      "id": "hilltop-castle",
+      "label": "Blue-roof hilltop castle",
+      "summary": "A compact walled castle exterior with several towers for a hilltop landmark or strategy map.",
+      "tags": ["castle", "fortification", "landmark", "medieval"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "building_mine_blue",
+      "directory": "buildings/blue",
+      "id": "mine-entrance",
+      "label": "Medieval mine entrance",
+      "summary": "A stylized mining site for a mountain village, settlement economy, or adventure map.",
+      "tags": ["mine entrance", "mining", "landmark", "resource"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "building_church_blue",
+      "directory": "buildings/blue",
+      "id": "village-bell-tower",
+      "label": "Village chapel and bell tower",
+      "summary": "A landmark village chapel with a tall bell tower and blue roof.",
+      "tags": ["chapel", "bell tower", "church", "village"],
+      "collision": "box"
+    },
+    {
+      "file": "wall_straight_gate",
+      "directory": "buildings/neutral",
+      "id": "fortress-gateway",
+      "label": "Modular fortress gateway",
+      "summary": "A stone curtain wall with a gateway for a castle, fortified town, or perimeter.",
+      "tags": ["fortress gate", "castle wall", "gatehouse", "modular"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "wall_corner_A_outside",
+      "directory": "buildings/neutral",
+      "id": "fortress-corner",
+      "label": "Modular fortress outer corner",
+      "summary": "An angled stone wall segment for turning the outer edge of a castle or fortified town.",
+      "tags": ["fortress corner", "castle wall", "stone", "modular"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "tree_single_A_cut",
+      "directory": "decoration/nature",
+      "id": "cut-tree",
+      "label": "Cut conifer stump",
+      "summary": "A cut conifer prop for logging sites, overgrown clearings, or a woodland resource scene.",
+      "tags": ["stump", "logging", "conifer", "forest"],
+      "collision": "none"
+    }
+  ]
+}

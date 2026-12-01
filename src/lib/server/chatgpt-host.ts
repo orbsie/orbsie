@@ -1,5 +1,9 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import {
+  installScopedCatalogRelease,
+  MAX_SCOPED_CATALOG_BYTES,
+} from "./catalog-release";
+import {
   ChatGPTDeviceSessionError,
   type ChatGPTDeviceSession,
 } from "./chatgpt-device-session";
@@ -474,8 +478,8 @@ export function createChatGPTHostHandler({
         request,
         isPrivateGeneration || isPrivateReview
           ? isPrivateReview
-            ? PRIVATE_REVIEW_BODY_MAX_BYTES
-            : PRIVATE_GENERATION_BODY_MAX_BYTES
+            ? PRIVATE_REVIEW_BODY_MAX_BYTES + MAX_SCOPED_CATALOG_BYTES
+            : PRIVATE_GENERATION_BODY_MAX_BYTES + MAX_SCOPED_CATALOG_BYTES
           : PRIVATE_CONTROL_BODY_MAX_BYTES,
       );
       if (parsed.error) return parsed.error;
@@ -579,7 +583,10 @@ export function createChatGPTHostHandler({
         if (url.pathname === "/private/operation/generate") {
           if (
             Object.keys(value).some(
-              (key) => !["operationId", "epoch", "input"].includes(key),
+              (key) =>
+                !["operationId", "epoch", "input", "catalogRelease"].includes(
+                  key,
+                ),
             ) ||
             !Object.hasOwn(value, "input")
           )
@@ -595,6 +602,20 @@ export function createChatGPTHostHandler({
               "invalid",
               "The private scene completion version was not negotiated.",
             );
+          const { catalogRelease, ...operation } = value;
+          try {
+            if (
+              Buffer.byteLength(JSON.stringify(operation)) >
+              PRIVATE_GENERATION_BODY_MAX_BYTES
+            )
+              throw Error("The private generation request is too large.");
+            installScopedCatalogRelease(catalogRelease);
+          } catch {
+            throw new ChatGPTManagedOperationError(
+              "invalid",
+              "Invalid private generation catalog.",
+            );
+          }
           const stream = await managedOperation.generate(
             binding,
             value.input,
@@ -646,6 +667,7 @@ export function createChatGPTHostHandler({
             );
           let reviewRequest;
           try {
+            installScopedCatalogRelease(value.catalogRelease);
             reviewRequest = parsePrivateSceneReviewRequest(value);
           } catch {
             throw new ChatGPTManagedOperationError(

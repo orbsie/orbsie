@@ -1,6 +1,8 @@
 import {
   assetManifest,
+  activeCatalogRelease,
   findCatalogAsset,
+  findCatalogSource,
   isAssetId,
   type CatalogAsset,
   type CatalogSource,
@@ -54,9 +56,7 @@ export function catalogProvenanceForIds(
     assets.push(asset);
 
     if (seenSourceIds.has(asset.sourceId)) continue;
-    const source = assetManifest.sources.find(
-      (candidate) => candidate.sourceId === asset.sourceId,
-    );
+    const source = findCatalogSource(asset.sourceId);
     if (!source)
       throw new HttpError(500, "The catalog source record is unavailable.");
     if (source.license.redistribution !== true)
@@ -70,7 +70,7 @@ export function catalogProvenanceForIds(
 
   return {
     schemaVersion: assetManifest.schemaVersion,
-    catalogVersion: assetManifest.catalogVersion,
+    catalogVersion: activeCatalogRelease().version,
     assets,
     sources,
   };

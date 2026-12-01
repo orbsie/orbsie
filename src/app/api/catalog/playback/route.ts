@@ -1,3 +1,4 @@
+import { ensureCatalogRelease } from "@/lib/server/catalog-release";
 import { z } from "zod";
 import { findCatalogAsset } from "../../../../lib/asset-catalog";
 import {
@@ -33,6 +34,7 @@ export async function POST(request: Request) {
     if (!parsed.success)
       throw new HttpError(400, "The catalog playback request is invalid.");
 
+    await ensureCatalogRelease();
     const seen = new Set<string>();
     const assets = parsed.data.assetIds.map((assetId) => {
       if (seen.has(assetId))

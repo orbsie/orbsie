@@ -8,7 +8,11 @@ const base = process.env.TEST_URL ?? "http://127.0.0.1:3017";
 const directory =
   process.env.ORBSIE_CATALOG_EVIDENCE_DIR ?? "docs/evidence/catalog-browser";
 const manifest = JSON.parse(
-  await readFile("assets/catalog/manifest.json", "utf8"),
+  await readFile(
+    process.env.ORBSIE_CATALOG_EVIDENCE_MANIFEST ??
+      "assets/catalog/manifest.json",
+    "utf8",
+  ),
 );
 const assetId =
   process.env.ORBSIE_TEST_ASSET_ID ?? "kenney.nature.tree-default";

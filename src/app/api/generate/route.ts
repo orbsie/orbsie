@@ -1,3 +1,4 @@
+import { ensureCatalogRelease } from "@/lib/server/catalog-release";
 import { requireGenerationModel } from "../../../lib/server/model-preflight";
 import { z } from "zod";
 import { generationMaxTokens } from "@/lib/server/generation-limits";
@@ -118,6 +119,7 @@ export async function POST(request: Request) {
     ReturnType<typeof createGenerationObservation> | undefined;
   try {
     checkOrigin(request);
+    await ensureCatalogRelease();
     const parsed = z
       .object({
         provider: z.enum(["openrouter", "gateway", "free"]),

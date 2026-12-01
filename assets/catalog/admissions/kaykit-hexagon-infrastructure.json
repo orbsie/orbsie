@@ -1,0 +1,159 @@
+{
+  "sourceId": "kaykit-medieval-hexagon-1-0",
+  "namespace": "kaykit.hexagon",
+  "title": "KayKit Medieval Hexagon Pack",
+  "publisher": "KayKit",
+  "authorAttribution": "Kay Lousberg (www.kaylousberg.com)",
+  "sourcePageUrl": "https://github.com/KayKit-Game-Assets/KayKit-Medieval-Hexagon-Pack-1.0/tree/84fa4e91af6a88989be7c99e0891cede11f2ca38",
+  "downloadUrl": "https://codeload.github.com/KayKit-Game-Assets/KayKit-Medieval-Hexagon-Pack-1.0/zip/84fa4e91af6a88989be7c99e0891cede11f2ca38",
+  "version": "1.0, Git commit 84fa4e91af6a88989be7c99e0891cede11f2ca38",
+  "downloadedAt": "2026-12-01",
+  "archiveSha256": "cfa7faff403c93fb90e8eeb448c78e6192782802a532bebed0bdb853b39f7028",
+  "modelRoot": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf",
+  "licenseEntry": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/LICENSE.txt",
+  "licenseSha256": "881e50d3629fba90629bedc65e9e6f47cfab3609598c296dcb7f70ea83174360",
+  "atlas": "hexagons_medieval.png",
+  "storage": "gcs",
+  "assets": [
+    {
+      "file": "pallet",
+      "directory": "decoration/props",
+      "id": "supply-pallet",
+      "label": "Wooden supply pallet",
+      "summary": "A flat wooden pallet for stacking or for warehouse and dock scenes.",
+      "tags": [
+        "pallet",
+        "freight",
+        "workshop",
+        "warehouse"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "resource_stone",
+      "directory": "decoration/props",
+      "id": "stone-stockpile",
+      "label": "Quarried stone stockpile",
+      "summary": "A stack of cut stones for a quarry, town construction site, or strategy game resource.",
+      "tags": [
+        "stone stockpile",
+        "quarry",
+        "resource",
+        "construction"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "sack",
+      "directory": "decoration/props",
+      "id": "supply-sack",
+      "label": "Cloth supply sack",
+      "summary": "A cloth sack for grain, market stalls, wagons, and cargo stations.",
+      "tags": [
+        "sack",
+        "bag",
+        "supplies",
+        "market"
+      ],
+      "collision": "none"
+    },
+    {
+      "file": "tent",
+      "directory": "decoration/props",
+      "id": "market-canopy",
+      "label": "Canvas market canopy",
+      "summary": "An open canvas canopy on four wooden posts for shading a market stall or outdoor work area.",
+      "tags": [
+        "market canopy",
+        "awning",
+        "shade",
+        "stall"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "fence_wood_straight",
+      "directory": "buildings/neutral",
+      "id": "farm-fence",
+      "label": "Wooden farm fence",
+      "summary": "A modular wooden field fence for a farm, garden, path, or livestock pen.",
+      "tags": [
+        "wood fence",
+        "barrier",
+        "field enclosure",
+        "farm"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "fence_wood_straight_gate",
+      "directory": "buildings/neutral",
+      "id": "farm-gate",
+      "label": "Wooden farm gate",
+      "summary": "A fence gate segment for the entrance to a field or garden. Add separate door behavior for an interactive gate.",
+      "tags": [
+        "farm gate",
+        "wood fence",
+        "field entrance",
+        "barrier"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "building_scaffolding",
+      "directory": "buildings/neutral",
+      "id": "building-scaffold",
+      "label": "Wooden building scaffold",
+      "summary": "A scaffold frame for showing a structure under construction in a village or work yard.",
+      "tags": [
+        "scaffolding",
+        "building frame",
+        "construction",
+        "wood"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "building_grain",
+      "directory": "buildings/neutral",
+      "id": "grain-field",
+      "label": "Ripe grain field",
+      "summary": "A small golden crop field for farm maps, resource production, or village landscapes.",
+      "tags": [
+        "grain field",
+        "wheat",
+        "crops",
+        "farm"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "hex_road_A_sloped_high",
+      "directory": "tiles/roads",
+      "id": "inclined-road",
+      "label": "Inclined road hex tile",
+      "summary": "A road climbing a grass slope between different map elevations.",
+      "tags": [
+        "inclined road",
+        "hill path",
+        "hex grid",
+        "terrain"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "hex_river_crossing_A",
+      "directory": "tiles/rivers",
+      "id": "river-crossing-tile",
+      "label": "River crossing hex tile",
+      "summary": "A river tile with a land crossing for connecting routes across a blue channel.",
+      "tags": [
+        "river crossing",
+        "ford",
+        "hex tile",
+        "terrain"
+      ],
+      "collision": "visual-only"
+    }
+  ]
+}

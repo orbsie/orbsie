@@ -1,4 +1,8 @@
 import { z } from "zod";
+import {
+  MAX_SCOPED_CATALOG_BYTES,
+  validateScopedCatalogRelease,
+} from "./catalog-release";
 import { SCENE_BINDING_VERSION, type SceneBinding } from "../scene-binding";
 import {
   modelCommandSchemaForCapabilities,
@@ -57,6 +61,7 @@ const privateSceneReviewRequestSchema = z
     phase: z.enum(["review", "final-review"]),
     reviewImage: z.unknown().optional(),
     feedback: boundedText(64 * 1024).optional(),
+    catalogRelease: z.unknown().optional(),
   })
   .strict();
 
@@ -81,6 +86,7 @@ export type PrivateSceneReviewRequest = {
   phase: SceneReviewPhase;
   reviewImage?: SceneReviewImage;
   feedback?: string;
+  catalogRelease?: ReturnType<typeof validateScopedCatalogRelease>;
 };
 
 export type PrivateSceneReviewBinding = Pick<
@@ -141,12 +147,18 @@ function reviewRequestValue(value: unknown): unknown {
 export function parsePrivateSceneReviewRequest(
   value: unknown,
 ): PrivateSceneReviewRequest {
-  if (jsonBytes(value) > PRIVATE_SCENE_REVIEW_REQUEST_MAX_BYTES)
+  if (
+    jsonBytes(value) >
+    PRIVATE_SCENE_REVIEW_REQUEST_MAX_BYTES + MAX_SCOPED_CATALOG_BYTES
+  )
     throw invalidRequest();
   const parsed = privateSceneReviewRequestSchema.safeParse(
     reviewRequestValue(value),
   );
   if (!parsed.success) throw invalidRequest();
+  const { catalogRelease, ...sceneFields } = parsed.data;
+  if (jsonBytes(sceneFields) > PRIVATE_SCENE_REVIEW_REQUEST_MAX_BYTES)
+    throw invalidRequest();
   let reviewImage: SceneReviewImage | undefined;
   if (parsed.data.reviewImage !== undefined) {
     try {
@@ -178,6 +190,9 @@ export function parsePrivateSceneReviewRequest(
       : { selected: parsed.data.selected }),
     browserModeling: parsed.data.browserModeling,
     phase: parsed.data.phase,
+    ...(catalogRelease === undefined
+      ? {}
+      : { catalogRelease: validateScopedCatalogRelease(catalogRelease) }),
     ...(reviewImage ? { reviewImage } : {}),
     ...(parsed.data.feedback === undefined
       ? {}

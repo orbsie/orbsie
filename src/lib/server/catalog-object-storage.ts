@@ -216,26 +216,20 @@ async function boundedResponseBytes(
   return bytes;
 }
 
-/** Read a public catalog object from the private, content-addressed GCS bucket. */
-export async function readCatalogObject(
-  kind: "model" | "license",
-  sha256: string,
-  sizeBytes?: number,
+async function readStorageBytes(
+  object: string,
+  maxBytes: number,
 ): Promise<Uint8Array> {
-  const maxBytes = validateInput(kind, sha256, sizeBytes);
   const config = cloudConfig();
   const token = await accessToken(config.audience);
   let response: Response;
   try {
-    response = await fetch(
-      storageUrl(config.bucket, objectName(kind, sha256)),
-      {
-        headers: { Authorization: `Bearer ${token}` },
-        signal: AbortSignal.timeout(STORAGE_TIMEOUT_MS),
-        redirect: "error",
-        cache: "no-store",
-      },
-    );
+    response = await fetch(storageUrl(config.bucket, object), {
+      headers: { Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(STORAGE_TIMEOUT_MS),
+      redirect: "error",
+      cache: "no-store",
+    });
   } catch {
     throw new CatalogObjectStorageError(
       502,
@@ -258,9 +252,8 @@ export async function readCatalogObject(
       "Catalog object storage could not be read.",
     );
 
-  let bytes: Uint8Array;
   try {
-    bytes = await boundedResponseBytes(response, maxBytes);
+    return await boundedResponseBytes(response, maxBytes);
   } catch (error) {
     if (error instanceof CatalogObjectStorageError) throw error;
     throw new CatalogObjectStorageError(
@@ -268,6 +261,9 @@ export async function readCatalogObject(
       "Catalog object storage could not be read.",
     );
   }
+}
+
+function verifyBytes(bytes: Uint8Array, sha256: string, sizeBytes?: number) {
   if (sizeBytes !== undefined && bytes.byteLength !== sizeBytes)
     throw new CatalogObjectStorageError(
       502,
@@ -280,4 +276,40 @@ export async function readCatalogObject(
       "The catalog object failed integrity verification.",
     );
   return bytes;
+}
+
+/** Read a public catalog object from the private, content-addressed GCS bucket. */
+export async function readCatalogObject(
+  kind: "model" | "license",
+  sha256: string,
+  sizeBytes?: number,
+): Promise<Uint8Array> {
+  const limit = validateInput(kind, sha256, sizeBytes);
+  return verifyBytes(
+    await readStorageBytes(objectName(kind, sha256), sizeBytes ?? limit),
+    sha256,
+    sizeBytes,
+  );
+}
+
+export async function readCatalogReleasePointer(): Promise<Uint8Array | null> {
+  try {
+    return await readStorageBytes("catalog/v1/releases/current.json", 4096);
+  } catch (error) {
+    if (error instanceof CatalogObjectStorageError && error.status === 404)
+      return null;
+    throw error;
+  }
+}
+
+export async function readCatalogReleaseSnapshot(sha256: string) {
+  if (!/^[a-f0-9]{64}$/.test(sha256))
+    throw new CatalogObjectStorageError(400, "The catalog release is invalid.");
+  return verifyBytes(
+    await readStorageBytes(
+      `catalog/v1/releases/sha256/${sha256}.json`,
+      48 * 1024 * 1024,
+    ),
+    sha256,
+  );
 }

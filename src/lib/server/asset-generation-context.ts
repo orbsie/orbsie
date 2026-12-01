@@ -1,15 +1,34 @@
 import {
   assetPromptCatalog,
+  activeCatalogRelease,
+  catalogAssetIds,
+  findCatalogAsset,
+  findCatalogSource,
+  isReleasedAssetSearchable,
   promptMetadataFor,
   type AssetPromptMetadata,
 } from "../asset-catalog";
-import type { AssetPolicyContext } from "../asset-policy";
+import { deriveAssetPolicy, type AssetPolicyContext } from "../asset-policy";
 import type { Entity, Project } from "../protocol";
 import { createAssetRetrievalIndex } from "./asset-retrieval-index";
 
 const MAX_CATALOG_CANDIDATES = 12;
 const MAX_WORLD_REFERENCES = 2;
-const index = createAssetRetrievalIndex(assetPromptCatalog);
+const bundledIds = new Set<string>(catalogAssetIds);
+let indexed = assetPromptCatalog;
+let index = createAssetRetrievalIndex(indexed);
+
+export function searchCatalogAssets(
+  query: string,
+  limit = MAX_CATALOG_CANDIDATES,
+) {
+  const { search } = activeCatalogRelease();
+  if (indexed !== search) {
+    index = createAssetRetrievalIndex(search);
+    indexed = search;
+  }
+  return index.search(query, limit);
+}
 
 /** Supply relevant candidates and keep placement context for existing meshes. */
 export function assetCatalogForGeneration(
@@ -31,7 +50,7 @@ export function assetCatalogForGeneration(
     addExisting(
       project.entities.find(({ id }) => id === policy.selectedEntityId),
     );
-  for (const asset of index.search(policy.prompt, MAX_CATALOG_CANDIDATES)) {
+  for (const asset of searchCatalogAssets(policy.prompt)) {
     if (results.size >= MAX_CATALOG_CANDIDATES) break;
     results.set(asset.id, asset);
   }
@@ -45,4 +64,43 @@ export function assetCatalogForGeneration(
     if (addExisting(entity)) worldReferences++;
   }
   return [...results.values()];
+}
+
+/** Pass only the approved supplemental records a private authoring host needs. */
+export function catalogScopeForHostedAuthoring(input: unknown) {
+  if (!input || typeof input !== "object") return;
+  const { project, prompt, selected } = input as {
+    project?: Project;
+    prompt?: string;
+    selected?: string;
+  };
+  if (!Array.isArray(project?.entities) || typeof prompt !== "string") return;
+  const candidates = assetCatalogForGeneration(
+    project,
+    deriveAssetPolicy(prompt, selected, project),
+  );
+  const searchIds = candidates
+    .map(({ id }) => id)
+    .filter((id) => !bundledIds.has(id) && isReleasedAssetSearchable(id));
+  const ids = new Set<string>(searchIds);
+  for (const { geometry } of project.entities) {
+    if (geometry?.kind === "asset" && !bundledIds.has(geometry.assetId))
+      ids.add(geometry.assetId);
+  }
+  if (!ids.size) return;
+  const assets = [...ids].map((id) => {
+    const asset = findCatalogAsset(id);
+    if (!asset)
+      throw Error("A hosted scene references an unavailable catalog model.");
+    return asset;
+  });
+  const sources = [...new Set(assets.map(({ sourceId }) => sourceId))]
+    .map(findCatalogSource)
+    .filter((source) => source?.license.storage === "gcs");
+  return {
+    version: activeCatalogRelease().version,
+    assets,
+    sources,
+    searchIds,
+  };
 }

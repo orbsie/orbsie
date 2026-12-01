@@ -3,8 +3,8 @@ import {
   CATALOG_ASSET_ID_PATTERN,
   MAX_CATALOG_ASSET_ID_LENGTH,
   assertLocalAssetPath,
+  addReleasedPlaybackAssets,
   assetPathFor,
-  isAssetId,
 } from "./asset-playback-catalog";
 export {
   CATALOG_ASSET_ID_PATTERN,
@@ -178,9 +178,22 @@ export const catalogAssets: readonly CatalogAsset[] = Object.freeze(
 export const catalogAssetIds: readonly AssetId[] = Object.freeze(
   catalogAssets.map(({ id }) => id as AssetId),
 );
+const bundledIds = new Set<string>(catalogAssetIds);
 const assetsById = new Map<string, CatalogAsset>(
   catalogAssets.map((asset) => [asset.id, asset]),
 );
+const assetsByPath = new Map(catalogAssets.map((asset) => [asset.path, asset]));
+const sourcesById = new Map(
+  manifest.sources.map((source) => [source.sourceId, source]),
+);
+const sourcesByLicense = new Map(
+  manifest.sources.map((source) => [source.license.textFile, source]),
+);
+
+export const findCatalogAssetByPath = (path: string) => assetsByPath.get(path);
+export const findCatalogSource = (id: string) => sourcesById.get(id);
+export const findCatalogSourceByLicense = (path: string) =>
+  sourcesByLicense.get(path);
 
 /** Return undefined for untrusted model/provider input. */
 export function findCatalogAsset(value: unknown): CatalogAsset | undefined {
@@ -295,38 +308,123 @@ const promptUses: Readonly<Record<string, readonly string[] | undefined>> = {
   "kenney.nature.canoe": ["boat", "paddlecraft"],
 };
 
+function promptMetadata(asset: CatalogAsset): AssetPromptMetadata {
+  const id = asset.id as AssetId;
+  const summary =
+    asset.promptSummary ??
+    (promptSummaries as Readonly<Record<string, string | undefined>>)[id];
+  if (!summary?.trim()) fail(`missing prompt summary for ${id}`);
+  return Object.freeze({
+    id,
+    label: asset.label,
+    keywords: Object.freeze([...asset.tags]),
+    summary,
+    useFor: Object.freeze([
+      ...asset.tags.filter((tag) => tag !== "nature"),
+      ...(promptUses[id] ?? []),
+    ]),
+    collision: asset.collision.recommended,
+    bounds: promptBounds(asset),
+    origin: asset.bounds.origin,
+    scale: Object.freeze({
+      axis: asset.scale.axis,
+      units: asset.scale.units,
+      sourceToRuntime: asset.scale.sourceToRuntime,
+    }),
+  });
+}
 export const assetPromptCatalog: readonly AssetPromptMetadata[] = Object.freeze(
-  catalogAssets.map((asset) => {
-    const id = asset.id as AssetId;
-    const summary =
-      asset.promptSummary ??
-      (promptSummaries as Readonly<Record<string, string | undefined>>)[id];
-    if (!summary?.trim()) fail(`missing prompt summary for ${id}`);
-    return Object.freeze({
-      id,
-      label: asset.label,
-      keywords: Object.freeze([...asset.tags]),
-      summary,
-      useFor: Object.freeze([
-        ...asset.tags.filter((tag) => tag !== "nature"),
-        ...(promptUses[id] ?? []),
-      ]),
-      collision: asset.collision.recommended,
-      bounds: promptBounds(asset),
-      origin: asset.bounds.origin,
-      scale: Object.freeze({
-        axis: asset.scale.axis,
-        units: asset.scale.units,
-        sourceToRuntime: asset.scale.sourceToRuntime,
-      }),
-    });
-  }),
+  catalogAssets.map(promptMetadata),
 );
-const promptMetadataById = new Map(
+const promptMetadataById = new Map<string, AssetPromptMetadata>(
   assetPromptCatalog.map((asset) => [asset.id, asset]),
 );
 
 export function promptMetadataFor(value: unknown): AssetPromptMetadata {
-  if (isAssetId(value)) return promptMetadataById.get(value)!;
+  const match =
+    typeof value === "string" ? promptMetadataById.get(value) : undefined;
+  if (match) return match;
   fail(`unknown catalog asset ID ${JSON.stringify(value)}`);
+}
+
+let activeCatalog = {
+  version: manifest.catalogVersion,
+  search: assetPromptCatalog,
+};
+let activeReleaseIds = new Set<string>();
+
+export function activeCatalogRelease() {
+  return activeCatalog;
+}
+
+export function isReleasedAssetSearchable(id: string) {
+  return activeReleaseIds.has(id);
+}
+
+/** Register approved server records permanently while changing search selection. */
+export function installCatalogRelease(input: {
+  version: string;
+  assets: readonly CatalogAsset[];
+  sources: readonly CatalogSource[];
+  searchIds: readonly string[];
+}) {
+  const nextAssets = new Map<string, CatalogAsset>();
+  const nextPaths = new Set<string>();
+  const nextSources = new Set<string>();
+  const nextLicenses = new Set<string>();
+  for (const source of input.sources) {
+    const existing = sourcesById.get(source.sourceId);
+    const license = sourcesByLicense.get(source.license.textFile);
+    if (
+      nextSources.has(source.sourceId) ||
+      nextLicenses.has(source.license.textFile) ||
+      (existing && JSON.stringify(existing) !== JSON.stringify(source)) ||
+      (license && license.sourceId !== source.sourceId)
+    )
+      fail(`conflicting catalog source ${source.sourceId}`);
+    nextSources.add(source.sourceId);
+    nextLicenses.add(source.license.textFile);
+  }
+  const nextMetadata = new Map<string, AssetPromptMetadata>();
+  for (const asset of input.assets) {
+    const existing = assetsById.get(asset.id);
+    const occupyingPath = assetsByPath.get(asset.path);
+    if (
+      nextAssets.has(asset.id) ||
+      nextPaths.has(asset.path) ||
+      (existing && JSON.stringify(existing) !== JSON.stringify(asset)) ||
+      (occupyingPath && occupyingPath.id !== asset.id) ||
+      !(nextSources.has(asset.sourceId) || sourcesById.has(asset.sourceId))
+    )
+      fail(`conflicting catalog asset ${asset.id}`);
+    nextAssets.set(asset.id, asset);
+    nextPaths.add(asset.path);
+    nextMetadata.set(asset.id, promptMetadata(asset));
+  }
+  const seen = new Set<string>();
+  const search = [...assetPromptCatalog];
+  for (const id of input.searchIds) {
+    const candidate = nextMetadata.get(id);
+    if (!candidate || seen.has(id)) fail(`invalid catalog search ID ${id}`);
+    seen.add(id);
+    if (!bundledIds.has(candidate.id)) search.push(candidate);
+  }
+  // The playback registry also checks all conflicts before any record is added.
+  addReleasedPlaybackAssets(input.assets);
+  for (const source of input.sources) {
+    if (sourcesById.has(source.sourceId)) continue;
+    sourcesById.set(source.sourceId, source);
+    sourcesByLicense.set(source.license.textFile, source);
+  }
+  for (const asset of input.assets) {
+    if (assetsById.has(asset.id)) continue;
+    assetsById.set(asset.id, asset);
+    assetsByPath.set(asset.path, asset);
+    promptMetadataById.set(asset.id as AssetId, nextMetadata.get(asset.id)!);
+  }
+  activeCatalog = {
+    version: input.version,
+    search: seen.size ? Object.freeze(search) : assetPromptCatalog,
+  };
+  activeReleaseIds = seen;
 }

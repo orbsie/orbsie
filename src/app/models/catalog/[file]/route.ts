@@ -1,4 +1,5 @@
 import { apiError, HttpError } from "../../../../lib/server/auth";
+import { ensureCatalogRelease } from "../../../../lib/server/catalog-release";
 import {
   findCloudCatalogModel,
   readCatalogModel,
@@ -11,7 +12,14 @@ export async function GET(
   { params }: { params: Promise<{ file: string }> },
 ) {
   try {
-    const asset = findCloudCatalogModel((await params).file);
+    const { file } = await params;
+    if (!/^[a-f0-9]{64}\.glb$/.test(file))
+      throw new HttpError(404, "Catalog model was not found.");
+    let asset = findCloudCatalogModel(file);
+    if (!asset) {
+      await ensureCatalogRelease();
+      asset = findCloudCatalogModel(file);
+    }
     if (!asset) throw new HttpError(404, "Catalog model was not found.");
     const bytes = await readCatalogModel(asset);
     return new Response(new Uint8Array(bytes), {

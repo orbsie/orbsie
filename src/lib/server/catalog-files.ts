@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { readFile, realpath, stat } from "node:fs/promises";
 import { isAbsolute, join, relative, sep } from "node:path";
 import {
-  catalogAssets,
+  findCatalogAssetByPath,
   type CatalogAsset,
   type CatalogSource,
 } from "../asset-catalog";
@@ -20,15 +20,10 @@ import {
 
 const modelRoot = join(process.cwd(), "public/models");
 const licenseRoot = join(process.cwd(), "assets/catalog/licenses");
-const cloudAssetsByPath = new Map(
-  catalogAssets
-    .filter((record) => record.storage === "gcs")
-    .map((record) => [record.path, record] as const),
-);
-
 export function findCloudCatalogModel(file: string): CatalogAsset | undefined {
-  if (/^[a-f0-9]{64}\.glb$/.test(file))
-    return cloudAssetsByPath.get(`/models/catalog/${file}`);
+  if (!/^[a-f0-9]{64}\.glb$/.test(file)) return;
+  const asset = findCatalogAssetByPath(`/models/catalog/${file}`);
+  return asset?.storage === "gcs" ? asset : undefined;
 }
 
 async function readCloudFile(

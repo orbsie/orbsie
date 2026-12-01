@@ -1,3 +1,4 @@
+import { ensureCatalogRelease } from "@/lib/server/catalog-release";
 import { requireCloudGeneratedModels } from "@/lib/server/generated-registry";
 import { z } from "zod";
 import { projectSchema, committed } from "@/lib/protocol";
@@ -42,6 +43,7 @@ export async function PUT(request: Request) {
   try {
     checkOrigin(request);
     const user = await requireUser(request);
+    await ensureCatalogRelease();
     const parsed = z
       .object({
         project: projectSchema,

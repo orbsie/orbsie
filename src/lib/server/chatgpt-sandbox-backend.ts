@@ -2,6 +2,7 @@ import { APIError, Sandbox } from "@vercel/sandbox";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { MAX_SCOPED_CATALOG_BYTES } from "./catalog-release";
 import type { GenerationObservationCorrelation } from "./generation-observability";
 import {
   PRIVATE_SCENE_COMPLETION_HEADER,
@@ -140,7 +141,14 @@ export function createChatGPTSandboxBackend(options: {
         : operation === "review"
           ? PRIVATE_SCENE_REVIEW_REQUEST_MAX_BYTES
           : 128 * 1024;
-    if (Buffer.byteLength(body) > maxBytes)
+    const catalogBytes =
+      (operation === "generate" || operation === "review") &&
+      validatedInput &&
+      typeof validatedInput === "object" &&
+      "catalogRelease" in validatedInput
+        ? MAX_SCOPED_CATALOG_BYTES
+        : 0;
+    if (Buffer.byteLength(body) > maxBytes + catalogBytes)
       throw Error("Private ChatGPT operation request is too large.");
     const sandbox = await get(host.sandboxName, signal);
     if (sandbox.status !== "running")

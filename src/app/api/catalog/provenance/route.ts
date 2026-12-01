@@ -1,3 +1,4 @@
+import { ensureCatalogRelease } from "@/lib/server/catalog-release";
 import { z } from "zod";
 import {
   apiError,
@@ -33,6 +34,7 @@ export async function POST(request: Request) {
     if (!parsed.success)
       throw new HttpError(400, "The catalog provenance request is invalid.");
 
+    await ensureCatalogRelease();
     const response = await catalogProvenanceResponseForIds(
       parsed.data.assetIds,
       parsed.data.includeLicenses === true,
