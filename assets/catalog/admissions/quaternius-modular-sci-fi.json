@@ -1,0 +1,577 @@
+{
+  "sourceId": "quaternius-modular-sci-fi-megakit-standard-2024-09",
+  "namespace": "quaternius.scifi",
+  "title": "Quaternius Modular Sci-Fi MegaKit Standard",
+  "publisher": "Quaternius",
+  "authorAttribution": "Quaternius",
+  "sourcePageUrl": "https://quaternius.com/packs/modularscifimegakit.html",
+  "downloadUrl": "https://quaternius.itch.io/modular-sci-fi-megakit/purchase",
+  "version": "Standard edition, September 2024",
+  "downloadedAt": "2026-12-01",
+  "archiveSha256": "6fae60cf5189e44dff0bd91097f094a765acc6d57d64a85a0cc0dd56e03035e3",
+  "modelRoot": "Modular SciFi MegaKit[Standard]/glTF",
+  "textureRoot": "Modular SciFi MegaKit[Standard]/Textures",
+  "licenseEntry": "Modular SciFi MegaKit[Standard]/License_Standard.txt",
+  "licenseSha256": "885b700f02932c08a41163b35cc97d1abe0895a05de29d9a9062fde5132969a8",
+  "storage": "gcs",
+  "textureProfile": "compact",
+  "assets": [
+    {
+      "file": "Platform_Metal2.gltf",
+      "directory": "Platforms",
+      "id": "platform-metal-2",
+      "label": "Metal floor tile with red edge stripes",
+      "summary": "A square metallic deck tile with red guide stripes along the edges.",
+      "tags": ["red-striped metal floor", "metal deck tile", "hangar walkway"],
+      "collision": "platform"
+    },
+    {
+      "file": "Platform_Metal2_Curve.gltf",
+      "directory": "Platforms",
+      "id": "platform-metal-2-curve",
+      "label": "Curved striped metal deck tile",
+      "summary": "A curved metallic deck section for a corner in a vessel corridor.",
+      "tags": [
+        "curved metal deck tile",
+        "curved space station platform",
+        "corner walkway"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "Platform_Rails_2.gltf",
+      "directory": "Platforms",
+      "id": "platform-rails-2",
+      "label": "Short paired ramp handrails",
+      "summary": "Two parallel handrails for the sides of a short inclined deck.",
+      "tags": [
+        "short paired ramp handrails",
+        "inclined handrail set",
+        "short sci-fi ramp rail"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "Platform_Rails_4.gltf",
+      "directory": "Platforms",
+      "id": "platform-rails-4",
+      "label": "Long paired ramp handrails",
+      "summary": "Two parallel handrails for the sides of a longer inclined deck.",
+      "tags": [
+        "long paired ramp handrails",
+        "inclined handrail set",
+        "long sci-fi ramp rail"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "Platform_Rails_4Wide.gltf",
+      "directory": "Platforms",
+      "id": "platform-rails-4-wide",
+      "label": "Wide paired ramp handrails",
+      "summary": "A wide pair of side rails for an inclined spacecraft walkway.",
+      "tags": [
+        "wide ramp handrails",
+        "inclined handrail set",
+        "wide deck railing"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "Platform_Rails_4WideTall.gltf",
+      "directory": "Platforms",
+      "id": "platform-rails-4-wide-tall",
+      "label": "Tall wide ramp handrail pair",
+      "summary": "A tall and wide pair of sloped handrails for a large incline.",
+      "tags": [
+        "tall ramp handrails",
+        "wide inclined rail pair",
+        "wide deck railing"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "Platform_Simple.gltf",
+      "directory": "Platforms",
+      "id": "platform-simple",
+      "label": "Light spacecraft floor tile",
+      "summary": "A flat pale spacecraft deck tile for rooms, corridors, or raised platforms.",
+      "tags": [
+        "light spacecraft floor tile",
+        "square floor module",
+        "platform surface"
+      ],
+      "collision": "platform"
+    },
+    {
+      "file": "Platform_Simple2_Curve.gltf",
+      "directory": "Platforms",
+      "id": "platform-simple-2-curve",
+      "label": "Light curved deck tile",
+      "summary": "A pale curved deck section for turning a spacecraft corridor.",
+      "tags": [
+        "light curved deck tile",
+        "curved floor module",
+        "corner platform"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "Platform_Simple_Curve.gltf",
+      "directory": "Platforms",
+      "id": "platform-simple-curve",
+      "label": "Smooth pale corner platform",
+      "summary": "A smooth pale deck section with a rounded outer corner.",
+      "tags": [
+        "smooth corner platform",
+        "rounded deck section",
+        "light floor corner"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "Prop_Crate3.gltf",
+      "directory": "Props",
+      "id": "prop-crate-3",
+      "label": "Reinforced sci-fi cargo crate",
+      "summary": "A box-shaped cargo container with protruding corner reinforcements.",
+      "tags": [
+        "reinforced cargo crate",
+        "sci-fi storage crate",
+        "space cargo box"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "Prop_Crate4.gltf",
+      "directory": "Props",
+      "id": "prop-crate-4",
+      "label": "Flush-panel sci-fi cargo crate",
+      "summary": "A cube-shaped cargo box with mechanical panel details and a flush footprint.",
+      "tags": [
+        "flush panel cargo crate",
+        "mechanical cargo box",
+        "sci-fi storage crate"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "Prop_Rail_2.gltf",
+      "directory": "Props",
+      "id": "prop-rail-2",
+      "label": "Short straight sci-fi guardrail",
+      "summary": "A short straight safety rail for a spacecraft corridor or loading platform.",
+      "tags": [
+        "short straight guardrail",
+        "straight walkway rail",
+        "sci-fi guardrail"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "Prop_Rail_3.gltf",
+      "directory": "Props",
+      "id": "prop-rail-3",
+      "label": "Mid-Length straight sci-fi guardrail",
+      "summary": "A mid-length straight safety rail for a spacecraft corridor or loading platform.",
+      "tags": [
+        "mid-length straight guardrail",
+        "straight walkway rail",
+        "sci-fi guardrail"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "Prop_Rail_4.gltf",
+      "directory": "Props",
+      "id": "prop-rail-4",
+      "label": "Long straight sci-fi guardrail",
+      "summary": "A long straight safety rail for a spacecraft corridor or loading platform.",
+      "tags": [
+        "long straight guardrail",
+        "straight walkway rail",
+        "sci-fi guardrail"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "Prop_Rail_Incline_Long_L.gltf",
+      "directory": "Props",
+      "id": "prop-rail-incline-long-l",
+      "label": "Long left inclined guardrail",
+      "summary": "A long individual metal guardrail for the left side of an inclined platform.",
+      "tags": [
+        "long left inclined guardrail",
+        "left ramp handrail",
+        "sci-fi guardrail"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "Prop_Rail_Incline_Long_R.gltf",
+      "directory": "Props",
+      "id": "prop-rail-incline-long-r",
+      "label": "Long right inclined guardrail",
+      "summary": "A long individual metal guardrail for the right side of an inclined platform.",
+      "tags": [
+        "long right inclined guardrail",
+        "right ramp handrail",
+        "sci-fi guardrail"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "Prop_Rail_Incline_Short_L.gltf",
+      "directory": "Props",
+      "id": "prop-rail-incline-short-l",
+      "label": "Short left inclined guardrail",
+      "summary": "A short individual metal guardrail for the left side of an inclined platform.",
+      "tags": [
+        "short left inclined guardrail",
+        "left ramp handrail",
+        "sci-fi guardrail"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "Prop_Rail_Incline_Short_R.gltf",
+      "directory": "Props",
+      "id": "prop-rail-incline-short-r",
+      "label": "Short right inclined guardrail",
+      "summary": "A short individual metal guardrail for the right side of an inclined platform.",
+      "tags": [
+        "short right inclined guardrail",
+        "right ramp handrail",
+        "sci-fi guardrail"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "Prop_Rail_Round_Big.gltf",
+      "directory": "Props",
+      "id": "prop-rail-round-big",
+      "label": "Large curved sci-fi guardrail",
+      "summary": "A large curved metal rail for a rounded walkway or platform edge.",
+      "tags": [
+        "large curved guardrail",
+        "curved walkway rail",
+        "sci-fi guardrail"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "Prop_Rail_Round_Small.gltf",
+      "directory": "Props",
+      "id": "prop-rail-round-small",
+      "label": "Small curved sci-fi guardrail",
+      "summary": "A small curved metal rail for a rounded walkway or platform edge.",
+      "tags": [
+        "small curved guardrail",
+        "curved walkway rail",
+        "sci-fi guardrail"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "BottomSimple_Corner_Round_Outer.gltf",
+      "directory": "Walls",
+      "id": "bottom-simple-corner-round-outer",
+      "label": "Lower wall trim, curved outer edge",
+      "summary": "A dark lower wall and deck perimeter trim with a curved outer edge.",
+      "tags": [
+        "rounded outside floor trim",
+        "lower wall trim",
+        "sci-fi floor border"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "BottomSimple_Corner_Square_Inner.gltf",
+      "directory": "Walls",
+      "id": "bottom-simple-corner-square-inner",
+      "label": "Lower wall trim, right-angle inner edge",
+      "summary": "A dark lower wall and deck perimeter trim with a right-angle inner edge.",
+      "tags": [
+        "inside square floor trim",
+        "lower wall trim",
+        "sci-fi floor border"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "BottomSimple_Corner_Square_Outer_1.gltf",
+      "directory": "Walls",
+      "id": "bottom-simple-corner-square-outer-1",
+      "label": "Lower wall trim, rounded outer fill",
+      "summary": "A dark lower wall and deck perimeter trim with a rounded outer fill.",
+      "tags": [
+        "rounded floor border fill",
+        "lower wall trim",
+        "sci-fi floor border"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "BottomSimple_Corner_Square_Outer_2.gltf",
+      "directory": "Walls",
+      "id": "bottom-simple-corner-square-outer-2",
+      "label": "Lower wall trim, square outer fill",
+      "summary": "A dark lower wall and deck perimeter trim with a square outer fill.",
+      "tags": [
+        "square floor border fill",
+        "lower wall trim",
+        "sci-fi floor border"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "BottomSimple_Straight.gltf",
+      "directory": "Walls",
+      "id": "bottom-simple-straight",
+      "label": "Lower wall trim, straight edge",
+      "summary": "A dark lower wall and deck perimeter trim with a straight edge.",
+      "tags": [
+        "straight floor edge strip",
+        "lower wall trim",
+        "sci-fi floor border"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "ShortWall_DarkPlastic_Corner_Inner.gltf",
+      "directory": "Walls",
+      "id": "short-wall-dark-plastic-corner-inner",
+      "label": "Dark plastic short wall, inner corner",
+      "summary": "A dark plastic short wall with a inner corner profile for a modular interior.",
+      "tags": [
+        "dark plastic short wall",
+        "concave wall corner",
+        "sci-fi wall panel",
+        "dark plastic inner corner"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "ShortWall_DarkPlastic_Corner_Outer.gltf",
+      "directory": "Walls",
+      "id": "short-wall-dark-plastic-corner-outer",
+      "label": "Dark plastic short wall, outer corner",
+      "summary": "A dark plastic short wall with a outer corner profile for a modular interior.",
+      "tags": [
+        "dark plastic short wall",
+        "convex wall corner",
+        "sci-fi wall panel",
+        "dark plastic outer corner"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "ShortWall_DarkPlastic_Straight.gltf",
+      "directory": "Walls",
+      "id": "short-wall-dark-plastic-straight",
+      "label": "Dark plastic short wall, straight section",
+      "summary": "A dark plastic short wall with a straight section profile for a modular interior.",
+      "tags": [
+        "dark plastic short wall",
+        "straight wall section",
+        "sci-fi wall panel",
+        "dark plastic straight section"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "ShortWall_MetalPlates_Corner_Inner.gltf",
+      "directory": "Walls",
+      "id": "short-wall-metal-plates-corner-inner",
+      "label": "Metal-plated short wall, inner corner",
+      "summary": "A metal plate short wall with a inner corner profile for a modular interior.",
+      "tags": [
+        "metal plate short wall",
+        "concave wall corner",
+        "sci-fi wall panel",
+        "metal plate inner corner"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "ShortWall_MetalPlates_Corner_Outer.gltf",
+      "directory": "Walls",
+      "id": "short-wall-metal-plates-corner-outer",
+      "label": "Metal-plated short wall, outer corner",
+      "summary": "A metal plate short wall with a outer corner profile for a modular interior.",
+      "tags": [
+        "metal plate short wall",
+        "convex wall corner",
+        "sci-fi wall panel",
+        "metal plate outer corner"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "ShortWall_MetalPlates_Straight.gltf",
+      "directory": "Walls",
+      "id": "short-wall-metal-plates-straight",
+      "label": "Metal-plated short wall, straight section",
+      "summary": "A metal plate short wall with a straight section profile for a modular interior.",
+      "tags": [
+        "metal plate short wall",
+        "straight wall section",
+        "sci-fi wall panel",
+        "metal plate straight section"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "ShortWall_Simple1_Corner_Inner.gltf",
+      "directory": "Walls",
+      "id": "short-wall-simple-1-corner-inner",
+      "label": "Pale smooth short wall, inner corner",
+      "summary": "A pale smooth short wall with a inner corner profile for a modular interior.",
+      "tags": [
+        "pale smooth short wall",
+        "concave wall corner",
+        "sci-fi wall panel",
+        "pale smooth inner corner"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "ShortWall_Simple1_Corner_Outer.gltf",
+      "directory": "Walls",
+      "id": "short-wall-simple-1-corner-outer",
+      "label": "Pale smooth short wall, outer corner",
+      "summary": "A pale smooth short wall with a outer corner profile for a modular interior.",
+      "tags": [
+        "pale smooth short wall",
+        "convex wall corner",
+        "sci-fi wall panel",
+        "pale smooth outer corner"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "ShortWall_Simple1_Straight.gltf",
+      "directory": "Walls",
+      "id": "short-wall-simple-1-straight",
+      "label": "Pale smooth short wall, straight section",
+      "summary": "A pale smooth short wall with a straight section profile for a modular interior.",
+      "tags": [
+        "pale smooth short wall",
+        "straight wall section",
+        "sci-fi wall panel",
+        "pale smooth straight section"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "ShortWall_Simple2_Corner_Inner.gltf",
+      "directory": "Walls",
+      "id": "short-wall-simple-2-corner-inner",
+      "label": "Stacked metal short wall, inner corner",
+      "summary": "A stacked metal short wall with a inner corner profile for a modular interior.",
+      "tags": [
+        "stacked metal short wall",
+        "concave wall corner",
+        "sci-fi wall panel",
+        "stacked metal inner corner"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "ShortWall_Simple2_Corner_Outer.gltf",
+      "directory": "Walls",
+      "id": "short-wall-simple-2-corner-outer",
+      "label": "Stacked metal short wall, outer corner",
+      "summary": "A stacked metal short wall with a outer corner profile for a modular interior.",
+      "tags": [
+        "stacked metal short wall",
+        "convex wall corner",
+        "sci-fi wall panel",
+        "stacked metal outer corner"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "ShortWall_Simple2_Straight.gltf",
+      "directory": "Walls",
+      "id": "short-wall-simple-2-straight",
+      "label": "Stacked metal short wall, straight section",
+      "summary": "A stacked metal short wall with a straight section profile for a modular interior.",
+      "tags": [
+        "stacked metal short wall",
+        "straight wall section",
+        "sci-fi wall panel",
+        "stacked metal straight section"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "ShortWall_WhitePlate2_Corner_Inner.gltf",
+      "directory": "Walls",
+      "id": "short-wall-white-plate-2-corner-inner",
+      "label": "Stacked light-panel short wall, inner corner",
+      "summary": "A stacked light panel short wall with a inner corner profile for a modular interior.",
+      "tags": [
+        "stacked light panel short wall",
+        "concave wall corner",
+        "sci-fi wall panel",
+        "stacked light panel inner corner"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "ShortWall_WhitePlate2_Corner_Outer.gltf",
+      "directory": "Walls",
+      "id": "short-wall-white-plate-2-corner-outer",
+      "label": "Stacked light-panel short wall, outer corner",
+      "summary": "A stacked light panel short wall with a outer corner profile for a modular interior.",
+      "tags": [
+        "stacked light panel short wall",
+        "convex wall corner",
+        "sci-fi wall panel",
+        "stacked light panel outer corner"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "ShortWall_WhitePlate2_Straight.gltf",
+      "directory": "Walls",
+      "id": "short-wall-white-plate-2-straight",
+      "label": "Stacked light-panel short wall, straight section",
+      "summary": "A stacked light panel short wall with a straight section profile for a modular interior.",
+      "tags": [
+        "stacked light panel short wall",
+        "straight wall section",
+        "sci-fi wall panel",
+        "stacked light panel straight section"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "TopSimple_Corner_Round_Outer.gltf",
+      "directory": "Walls",
+      "id": "top-simple-corner-round-outer",
+      "label": "Top wall trim, rounded outer corner",
+      "summary": "A metal upper trim strip with a rounded outer corner profile for finishing a short wall.",
+      "tags": [
+        "rounded outer corner top wall trim",
+        "upper wall trim",
+        "sci-fi wall cap"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "TopSimple_Straight.gltf",
+      "directory": "Walls",
+      "id": "top-simple-straight",
+      "label": "Top wall trim, straight section",
+      "summary": "A metal upper trim strip with a straight section profile for finishing a short wall.",
+      "tags": [
+        "straight section top wall trim",
+        "upper wall trim",
+        "sci-fi wall cap"
+      ],
+      "collision": "visual-only"
+    }
+  ]
+}

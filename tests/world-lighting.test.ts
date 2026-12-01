@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { DataTexture, MeshStandardMaterial } from "three";
+import { applyCatalogReflections } from "../src/lib/catalog-reflections";
 import { getWorldLighting } from "../src/lib/world-lighting";
 
 describe("shared world lighting", () => {
@@ -11,6 +13,7 @@ describe("shared world lighting", () => {
     expect(lighting.keyColor).toBe("#ffe1b5");
     expect(lighting.softwareExposure).toBeLessThanOrEqual(1);
     expect(lighting.softwareExposure).toBeGreaterThan(0.9);
+    expect(lighting.catalogReflectionIntensity).toBeGreaterThan(1);
   });
 
   it("preserves intentionally dark authored skies", () => {
@@ -21,6 +24,7 @@ describe("shared world lighting", () => {
     expect(lighting.horizon).not.toBe(lighting.skyTop);
     expect(lighting.horizon).not.toBe("#dceee9");
     expect(lighting.softwareExposure).toBeLessThan(0.85);
+    expect(lighting.catalogReflectionIntensity).toBeLessThan(0.25);
   });
 
   it("keeps bright authored skies in daylight without pushing exposure above neutral", () => {
@@ -56,6 +60,7 @@ describe("shared world lighting", () => {
       "ambient",
       "hemisphereIntensity",
       "keyIntensity",
+      "catalogReflectionIntensity",
       "softwareExposure",
     ] as const) {
       const values = profiles.map((profile) => profile[key]);
@@ -68,5 +73,35 @@ describe("shared world lighting", () => {
         ),
       ).toBeLessThan(0.1);
     }
+  });
+
+  it("shares one reflection texture for mapped metal and clears it after a material change", () => {
+    const packed = new DataTexture();
+    const day = new MeshStandardMaterial({
+      metalnessMap: packed,
+      metalness: 1,
+    });
+    const night = new MeshStandardMaterial({
+      metalnessMap: packed,
+      metalness: 1,
+    });
+    applyCatalogReflections(
+      day,
+      getWorldLighting("#dceee9", "#91b977").catalogReflectionIntensity,
+    );
+    applyCatalogReflections(
+      night,
+      getWorldLighting("#111927", "#91b977").catalogReflectionIntensity,
+    );
+    expect(day.envMap).toBeInstanceOf(DataTexture);
+    expect(night.envMap).toBe(day.envMap);
+    expect(night.envMapIntensity).toBeLessThan(day.envMapIntensity);
+
+    day.metalnessMap = null;
+    applyCatalogReflections(day);
+    expect(day.envMap).toBeNull();
+    day.dispose();
+    night.dispose();
+    packed.dispose();
   });
 });

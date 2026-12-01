@@ -56,6 +56,7 @@ import {
   type PlayerInputLatencySnapshot,
 } from "@/lib/player-input";
 import { useAssetGeometry } from "@/lib/use-asset-geometry";
+import { applyCatalogReflections } from "@/lib/catalog-reflections";
 import {
   applyCatalogSurface,
   catalogAssetMaterialSide,
@@ -416,6 +417,7 @@ function Formation({
   entity,
   visible,
   gameplayVisibility,
+  catalogReflectionIntensity,
   expectedWorkspaceRenderFrame,
   completionRecords,
   recipeIdentity,
@@ -429,6 +431,7 @@ function Formation({
   entity: Entity;
   visible: boolean;
   gameplayVisibility: GameplayRenderVisibility;
+  catalogReflectionIntensity: number;
   expectedWorkspaceRenderFrame: WorkspaceRenderFrameRef;
   completionRecords: FormationCompletionRecords;
   recipeIdentity: string;
@@ -885,8 +888,9 @@ function Formation({
     material.map = nextTexture;
     material.side = materialSide;
     applyCatalogSurface(material, surface);
+    applyCatalogReflections(material, catalogReflectionIntensity);
     material.needsUpdate = true;
-  }, [material, materialSide, surface, texture]);
+  }, [catalogReflectionIntensity, material, materialSide, surface, texture]);
   const particleMaterial = useMemo(() => {
     const points = new THREE.PointsMaterial({
       vertexColors: true,
@@ -3171,6 +3175,7 @@ function Scene({
                 expectedWorkspaceRenderFrame={expectedWorkspaceRenderFrame}
                 visible={visibleEntityIds?.has(e.id) ?? true}
                 gameplayVisibility={gameplayVisibility}
+                catalogReflectionIntensity={lighting.catalogReflectionIntensity}
                 completionRecords={formationCompletionRecords.current}
                 recipeIdentity={recipeIdentity}
                 displayedGameplayRecipes={displayedGameplayRecipes}

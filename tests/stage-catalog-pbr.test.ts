@@ -4,7 +4,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import sharp from "sharp";
-import { zipSync } from "fflate";
+import { unzipSync, zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import { assetManifest, type CatalogAsset } from "../src/lib/asset-catalog";
 import { catalogJpegDimensions } from "../src/lib/catalog-jpeg.mjs";
@@ -241,6 +241,92 @@ describe("offline PBR catalog staging", () => {
         /AO must share the packed metallic-roughness texture/,
       );
       await expect(fs.stat(staged)).rejects.toThrow();
+    } finally {
+      await fs.rm(temporary, { recursive: true, force: true });
+    }
+  });
+
+  it("preserves source hashes for a shared 2K trim sheet outside model directories", async () => {
+    const temporary = await fs.mkdtemp(
+      path.join(os.tmpdir(), "orbsie-pbr-trim-"),
+    );
+    try {
+      const base = await makeInput();
+      const original = unzipSync(base.archive);
+      const textureRoot = "Pack[Standard]/maps";
+      const sharedBase = await sharp({
+        create: {
+          width: 2048,
+          height: 2048,
+          channels: 3,
+          background: "orange",
+        },
+      })
+        .png()
+        .toBuffer();
+      const license = Buffer.from(
+        "License:\r\nCC0 1.0 Universal (CC0 1.0) \r\nPublic Domain Dedication\r\nhttps://creativecommons.org/publicdomain/zero/1.0/\r\n",
+      );
+      const files = {
+        "source/model.gltf": original["source/model.gltf"],
+        "source/cross_pein_hammer.bin":
+          original["source/cross_pein_hammer.bin"],
+        "License.txt": license,
+        [`${textureRoot}/textures/base.png`]: sharedBase,
+        [`${textureRoot}/textures/normal.png`]:
+          original["source/textures/normal.png"],
+        [`${textureRoot}/textures/packed.png`]:
+          original["source/textures/packed.png"],
+      };
+      const archive = zipSync(files);
+      const { recordPath, archivePath } = await writeInput(
+        temporary,
+        {
+          archive,
+          record: {
+            ...base.record,
+            archiveSha256: hash(archive),
+            licenseSha256: hash(license),
+            licenseEntry: "License.txt",
+            ...{ textureRoot },
+          },
+        },
+        "compact",
+      );
+      const staged = path.join(temporary, "staged");
+      execFileSync(
+        process.execPath,
+        [
+          path.join(root, "scripts/stage-catalog-pbr.mjs"),
+          recordPath,
+          archivePath,
+          staged,
+        ],
+        { cwd: root, stdio: "pipe" },
+      );
+      const manifest = JSON.parse(
+        await fs.readFile(path.join(staged, "manifest-additions.json"), "utf8"),
+      );
+      const asset = manifest.assets[0];
+      expect(asset.sourceFiles).toContainEqual({
+        path: `${textureRoot}/textures/base.png`,
+        sizeBytes: sharedBase.length,
+        sha256: hash(sharedBase),
+      });
+      const bytes = await fs.readFile(
+        path.join(
+          staged,
+          "objects/catalog/v1/models/sha256",
+          `${asset.sha256}.glb`,
+        ),
+      );
+      const { json, binary } = parseCatalogGlb(bytes);
+      const view = json.bufferViews[json.images[0].bufferView];
+      expect(
+        catalogJpegDimensions(
+          binary.subarray(view.byteOffset, view.byteOffset + view.byteLength),
+        ),
+      ).toEqual([512, 512]);
     } finally {
       await fs.rm(temporary, { recursive: true, force: true });
     }

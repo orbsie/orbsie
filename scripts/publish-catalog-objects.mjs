@@ -2,7 +2,7 @@ import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 
 const MODEL_LIMIT = 2 * 1024 * 1024;
 const LICENSE_LIMIT = 256 * 1024;
@@ -11,59 +11,72 @@ const SHA256 = /^[a-f0-9]{64}$/;
 const digest = (bytes) => createHash("sha256").update(bytes).digest("hex");
 
 const [staging, bucket, ...options] = process.argv.slice(2);
+const verifyOnly = options.includes("--verify-only");
+const moreStages = options.filter((option) => option !== "--verify-only");
 if (
   !staging ||
   !STORE_BUCKET.test(bucket ?? "") ||
-  (options.length && (options.length !== 1 || options[0] !== "--verify-only"))
+  moreStages.length >= 24 ||
+  moreStages.some((option) => option.startsWith("--")) ||
+  options.length - moreStages.length > 1
 )
   throw Error(
-    "Run node scripts/publish-catalog-objects.mjs STAGED_DIRECTORY gs://orbsie-assets-dev|gs://orbsie-assets-prod [--verify-only].",
+    "Run node scripts/publish-catalog-objects.mjs STAGED_DIRECTORY gs://orbsie-assets-dev|gs://orbsie-assets-prod [--verify-only] [MORE_STAGED_DIRECTORIES...].",
   );
-const verifyOnly = options.includes("--verify-only");
-const root = resolve(staging);
-const { assets, source } = JSON.parse(
-  await readFile(join(root, "manifest-additions.json"), "utf8"),
-);
-if (
-  !Array.isArray(assets) ||
-  !assets.length ||
-  assets.length > 150 ||
-  source?.license?.storage !== "gcs" ||
-  source.license.spdx !== "CC0-1.0" ||
-  source.license.redistribution !== true ||
-  source.license.commercialUse !== true ||
-  !SHA256.test(source.license.textSha256)
-)
-  throw Error("Expected a staged, redistributable GCS catalog pack.");
+const roots = [staging, ...moreStages].map((stage) => resolve(stage));
+if (new Set(roots).size !== roots.length)
+  throw Error("Each staged catalog directory must be unique.");
 
-const objects = [
-  ...assets.map((asset) => {
-    if (
-      asset.storage !== "gcs" ||
-      !SHA256.test(asset.sha256) ||
-      asset.path !== `/models/catalog/${asset.sha256}.glb` ||
-      !Number.isSafeInteger(asset.sizeBytes) ||
-      asset.sizeBytes < 1 ||
-      asset.sizeBytes > MODEL_LIMIT
-    )
-      throw Error("A staged catalog model has invalid storage metadata.");
-    return {
-      key: `catalog/v1/models/sha256/${asset.sha256}.glb`,
-      digest: asset.sha256,
-      sizeBytes: asset.sizeBytes,
-      limit: MODEL_LIMIT,
-      contentType: "model/gltf-binary",
-    };
-  }),
-  {
-    key: `catalog/v1/licenses/sha256/${source.license.textSha256}.txt`,
-    digest: source.license.textSha256,
-    limit: LICENSE_LIMIT,
-    contentType: "text/plain; charset=utf-8",
-  },
-];
-if (new Set(objects.map(({ key }) => key)).size !== objects.length)
-  throw Error("The staged catalog pack contains duplicate objects.");
+async function objectsForStage(root) {
+  const manifest = join(root, "manifest-additions.json");
+  const file = await stat(manifest);
+  if (!file.isFile() || file.size < 1 || file.size > 4 * 1024 * 1024)
+    throw Error("Staged catalog manifest is missing or too large.");
+  const { assets, source } = JSON.parse(await readFile(manifest, "utf8"));
+  if (
+    !Array.isArray(assets) ||
+    !assets.length ||
+    assets.length > 150 ||
+    source?.license?.storage !== "gcs" ||
+    source.license.spdx !== "CC0-1.0" ||
+    source.license.redistribution !== true ||
+    source.license.commercialUse !== true ||
+    !SHA256.test(source.license.textSha256)
+  )
+    throw Error("Expected a staged, redistributable GCS catalog pack.");
+
+  const objects = [
+    ...assets.map((asset) => {
+      if (
+        asset.storage !== "gcs" ||
+        !SHA256.test(asset.sha256) ||
+        asset.path !== `/models/catalog/${asset.sha256}.glb` ||
+        !Number.isSafeInteger(asset.sizeBytes) ||
+        asset.sizeBytes < 1 ||
+        asset.sizeBytes > MODEL_LIMIT
+      )
+        throw Error("A staged catalog model has invalid storage metadata.");
+      return {
+        root,
+        key: `catalog/v1/models/sha256/${asset.sha256}.glb`,
+        digest: asset.sha256,
+        sizeBytes: asset.sizeBytes,
+        limit: MODEL_LIMIT,
+        contentType: "model/gltf-binary",
+      };
+    }),
+    {
+      root,
+      key: `catalog/v1/licenses/sha256/${source.license.textSha256}.txt`,
+      digest: source.license.textSha256,
+      limit: LICENSE_LIMIT,
+      contentType: "text/plain; charset=utf-8",
+    },
+  ];
+  if (new Set(objects.map(({ key }) => key)).size !== objects.length)
+    throw Error("The staged catalog pack contains duplicate objects.");
+  return objects;
+}
 
 function verifyBytes(object, bytes) {
   if (
@@ -76,7 +89,7 @@ function verifyBytes(object, bytes) {
 }
 
 async function readStaged(object) {
-  const path = join(root, "objects", object.key);
+  const path = join(object.root, "objects", object.key);
   const file = await stat(path);
   if (!file.isFile() || file.size < 1 || file.size > object.limit)
     throw Error(`Invalid staged object: ${object.key}`);
@@ -96,14 +109,24 @@ function gcloud(args, maxBuffer) {
   });
 }
 
-// Validate the full staged cohort before issuing the first create-only request.
-for (const object of objects) await readStaged(object);
+// Validate each staged copy before using a single remote object for matching digests.
+const uniqueObjects = new Map();
+for (const root of roots) {
+  for (const object of await objectsForStage(root)) {
+    await readStaged(object);
+    const previous = uniqueObjects.get(object.key);
+    if (previous && previous.sizeBytes !== object.sizeBytes)
+      throw Error(`Conflicting staged sizes for ${object.key}.`);
+    if (!previous) uniqueObjects.set(object.key, object);
+  }
+}
+const objects = [...uniqueObjects.values()];
 async function publish(object, temporary) {
   const destination = `${bucket}/${object.key}`;
   let uploadError;
   if (!verifyOnly) {
     try {
-      const uploadPath = join(temporary, object.digest);
+      const uploadPath = join(temporary, basename(object.key));
       await writeFile(uploadPath, await readStaged(object), {
         flag: "wx",
         mode: 0o600,

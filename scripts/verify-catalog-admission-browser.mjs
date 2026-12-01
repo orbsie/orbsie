@@ -36,6 +36,7 @@ const { outputFiles } = await build({
     contents: `
       export * from "three";
       export { applyCatalogSurface, catalogAssetMaterialSide, createAssetDataTexture, createCatalogSurface } from "./src/lib/asset-texture";
+      export { applyCatalogReflections } from "./src/lib/catalog-reflections";
       export { reconstructAssetGeometry } from "./src/lib/asset-geometry-queue";
     `,
     resolveDir: process.cwd(),
@@ -161,6 +162,7 @@ try {
               ? THREE.createCatalogSurface(surface)
               : undefined;
             THREE.applyCatalogSurface(material, maps);
+            THREE.applyCatalogReflections(material);
             const mesh = new THREE.Mesh(geometry, material);
             mesh.scale.setScalar(1 / radius);
             mesh.position.copy(center).multiplyScalar(-1 / radius);

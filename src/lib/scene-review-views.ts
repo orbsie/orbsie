@@ -3,6 +3,8 @@ import {
   Box3,
   Color,
   DirectionalLight,
+  Mesh,
+  MeshStandardMaterial,
   OrthographicCamera,
   SRGBColorSpace,
   Vector3,
@@ -11,6 +13,7 @@ import {
   type WebGLRenderer,
 } from "three";
 import type { Project } from "./protocol";
+import { applyCatalogReflections } from "./catalog-reflections";
 import { captureSceneCanvas } from "./scene-review-capture";
 import { withStaticModelScene } from "./static-model-export";
 
@@ -49,6 +52,15 @@ function renderViews(
   key.target.position.copy(center);
   key.position.copy(center).add(new Vector3(1, 2, 1.25).multiplyScalar(radius));
   scene.add(key, key.target);
+  scene.traverse((object) => {
+    if (!(object instanceof Mesh)) return;
+    for (const material of Array.isArray(object.material)
+      ? object.material
+      : [object.material]) {
+      if (material instanceof MeshStandardMaterial)
+        applyCatalogReflections(material);
+    }
+  });
 
   const camera = new OrthographicCamera(
     -radius * 1.08,

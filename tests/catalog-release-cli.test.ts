@@ -72,10 +72,13 @@ if (command === "objects" && args.shift() === "describe") {
   };
 }
 
-async function stagePack(directory: string, key: string) {
+async function stagePack(
+  directory: string,
+  key: string,
+  license = Buffer.from(`fixture CC0 ${key}`),
+) {
   const staged = join(directory, `staged-${key}`);
   const model = Buffer.from(`fixture GLB ${key}`);
-  const license = Buffer.from(`fixture CC0 ${key}`);
   const modelSha = sha(model);
   const licenseSha = sha(license);
   const sourceId = `fixture-source-${key}`;
@@ -269,7 +272,7 @@ it("verifies every staged source before promoting multiple packs as one snapshot
   temporary.push(directory);
   const mock = await setupMock(directory);
   const firstPack = await stagePack(directory, "batch-one");
-  const secondPack = await stagePack(directory, "batch-two");
+  const secondPack = await stagePack(directory, "batch-two", firstPack.license);
   await seedPack(mock.stateFile, firstPack);
   const promote = [
     "promote",
@@ -288,6 +291,7 @@ it("verifies every staged source before promoting multiple packs as one snapshot
   await seedPack(mock.stateFile, secondPack);
   const result = run(promote, mock.env);
   expect(result.status, result.stderr).toBe(0);
+  expect(result.stdout).toContain("Verified 3 immutable catalog objects");
   expect(JSON.parse(run(["status", bucket], mock.env).stdout)).toMatchObject({
     version: "2026.12.batch",
     previous: null,
@@ -295,4 +299,16 @@ it("verifies every staged source before promoting multiple packs as one snapshot
     sources: 2,
     searchIds: 2,
   });
+
+  await writeFile(
+    join(
+      secondPack.staged,
+      "objects/catalog/v1/licenses/sha256",
+      `${secondPack.licenseSha}.txt`,
+    ),
+    "invalid staged copy",
+  );
+  const corrupt = run(promote, mock.env);
+  expect(corrupt.status).not.toBe(0);
+  expect(corrupt.stderr).toContain("Catalog object failed verification");
 }, 10_000);

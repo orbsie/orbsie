@@ -20,10 +20,12 @@ import {
 
 const MAX_ARCHIVE_BYTES = 50 * 1024 * 1024;
 const MAX_RESOURCE_BYTES = 2 * 1024 * 1024;
+const MAX_SOURCE_IMAGE_BYTES = 4 * 1024 * 1024;
 const MAX_TOTAL_RESOURCE_BYTES = 100 * 1024 * 1024;
 const MAX_IMAGE_EDGE = 512;
 const COMPACT_DATA_EDGE = 256;
-const MAX_IMAGE_PIXELS = 1024 * 1024;
+const MAX_SOURCE_IMAGE_EDGE = 2048;
+const MAX_IMAGE_PIXELS = MAX_SOURCE_IMAGE_EDGE ** 2;
 const MAX_ASSETS = 150;
 const hash = (value) => createHash("sha256").update(value).digest("hex");
 const digest = z.string().regex(/^[a-f0-9]{64}$/);
@@ -34,7 +36,7 @@ const slug = z
 const entryPath = z
   .string()
   .max(512)
-  .regex(/^(?:[a-zA-Z0-9_. -]+\/)*[a-zA-Z0-9_. -]+$/)
+  .regex(/^(?:[a-zA-Z0-9_. [\]-]+\/)*[a-zA-Z0-9_. [\]-]+$/)
   .refine((value) =>
     value
       .split("/")
@@ -72,6 +74,7 @@ const recordSchema = z
     downloadedAt: z.iso.date(),
     archiveSha256: digest,
     modelRoot: entryPath,
+    textureRoot: entryPath.optional(),
     licenseEntry: entryPath,
     licenseSha256: digest,
     storage: z.literal("gcs").optional(),
@@ -105,6 +108,7 @@ const memberFor = (filename, directory) =>
   [record.modelRoot, directory, filename].filter(Boolean).join("/");
 const sourceSpecs = [];
 const wanted = new Set([record.licenseEntry]);
+const imageMembers = new Set();
 const ids = new Set();
 for (const asset of record.assets) {
   if (ids.has(asset.id)) throw Error(`Duplicate reviewed ID ${asset.id}.`);
@@ -119,7 +123,10 @@ const extractWanted = (members) => {
   return unzipSync(archive, {
     filter({ name, originalSize }) {
       if (!members.has(name)) return false;
-      if (originalSize > MAX_RESOURCE_BYTES)
+      const limit = imageMembers.has(name)
+        ? MAX_SOURCE_IMAGE_BYTES
+        : MAX_RESOURCE_BYTES;
+      if (originalSize > limit)
         throw Error(`Source member exceeds the staging limit: ${name}`);
       totalBytes += originalSize;
       if (totalBytes > MAX_TOTAL_RESOURCE_BYTES)
@@ -138,10 +145,16 @@ function sourceBytes(path) {
   return Buffer.from(bytes);
 }
 const license = sourceBytes(record.licenseEntry);
+const licenseText = license.toString("utf8");
 if (
   hash(license) !== record.licenseSha256 ||
-  !/(?:Creative Commons Zero[^\r\n]*CC0|Creative Commons Legal Code\s+CC0 1\.0 Universal)/i.test(
-    license.toString("utf8"),
+  !(
+    /(?:Creative Commons Zero[^\r\n]*CC0|Creative Commons Legal Code\s+CC0 1\.0 Universal)/i.test(
+      licenseText,
+    ) ||
+    /(?:^|\n)License:\r?\nCC0 1\.0 Universal \(CC0 1\.0\)[ \t]*\r?\nPublic Domain Dedication\r?\nhttps:\/\/creativecommons\.org\/publicdomain\/zero\/1\.0\/(?:\r?\n|$)/.test(
+      licenseText,
+    )
   )
 )
   throw Error("The exact CC0 license bytes must match the reviewed record.");
@@ -178,6 +191,9 @@ const safeImageMember = (uri, label) => {
     throw Error(`${label} must reference a PNG or JPEG member.`);
   return safeUri;
 };
+function sourceImagePath(gltfPath, uri) {
+  return posix.join(record.textureRoot ?? posix.dirname(gltfPath), uri);
+}
 
 for (const spec of sourceSpecs) {
   const gltfBytes = Buffer.from(files[spec.gltfPath] ?? []);
@@ -205,7 +221,9 @@ for (const spec of sourceSpecs) {
     );
   for (const [index, image] of document.images.entries()) {
     const uri = safeImageMember(image?.uri, `${spec.gltfPath} image ${index}`);
-    wanted.add(posix.join(posix.dirname(spec.gltfPath), uri));
+    const path = sourceImagePath(spec.gltfPath, uri);
+    imageMembers.add(path);
+    wanted.add(path);
   }
 }
 files = extractWanted(wanted);
@@ -511,6 +529,8 @@ async function encodeOpaqueTexture(bytes, role, path, compact) {
     !Number.isSafeInteger(metadata.height) ||
     metadata.width < 1 ||
     metadata.height < 1 ||
+    metadata.width > MAX_SOURCE_IMAGE_EDGE ||
+    metadata.height > MAX_SOURCE_IMAGE_EDGE ||
     metadata.width * metadata.height > MAX_IMAGE_PIXELS
   )
     throw Error(`Image ${path} must be a bounded PNG or JPEG.`);
@@ -553,6 +573,21 @@ async function encodeOpaqueTexture(bytes, role, path, compact) {
 }
 
 const align4 = (length) => Math.ceil(length / 4) * 4;
+const encodedSharedImages = new Map();
+async function encodeSourceTexture({ bytes, path }, role) {
+  const key = `${role}:${path}`;
+  const cached = encodedSharedImages.get(key);
+  if (cached) return cached;
+  const image = await encodeOpaqueTexture(
+    bytes,
+    role,
+    path,
+    record.textureProfile === "compact",
+  );
+  if (record.textureRoot && encodedSharedImages.size < 16)
+    encodedSharedImages.set(key, image);
+  return image;
+}
 async function stageModel(spec, archiveFiles) {
   const gltfBytes = Buffer.from(archiveFiles[spec.gltfPath] ?? []);
   const binary = Buffer.from(archiveFiles[spec.binPath] ?? []);
@@ -599,7 +634,7 @@ async function stageModel(spec, archiveFiles) {
       throw Error(
         `${spec.gltfPath} image ${index} MIME type does not match its URI.`,
       );
-    return posix.join(posix.dirname(spec.gltfPath), uri);
+    return sourceImagePath(spec.gltfPath, uri);
   });
   if (new Set(imagePaths).size !== 3)
     throw Error(`${spec.gltfPath} must use three distinct map image members.`);
@@ -617,19 +652,14 @@ async function stageModel(spec, archiveFiles) {
   ];
   const sourceImageBytes = imagePaths.map((path) => {
     const bytes = Buffer.from(archiveFiles[path]);
-    if (!bytes.length || bytes.length > MAX_RESOURCE_BYTES)
+    if (!bytes.length || bytes.length > MAX_SOURCE_IMAGE_BYTES)
       throw Error(`Missing or oversized source member: ${path}`);
     sourceFiles.push(sourceReport(path, bytes));
     return { path, bytes };
   });
   for (let index = 0; index < sourceImageBytes.length; index++)
     imageBytes.push(
-      await encodeOpaqueTexture(
-        sourceImageBytes[index].bytes,
-        imageRoles[index],
-        sourceImageBytes[index].path,
-        record.textureProfile === "compact",
-      ),
+      await encodeSourceTexture(sourceImageBytes[index], imageRoles[index]),
     );
 
   const geometryBytes = binary.subarray(0, sourceBuffer.byteLength);

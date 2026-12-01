@@ -1,0 +1,54 @@
+[
+  {
+    "prompt": "light spacecraft floor tile and reinforced cargo crate",
+    "want": [
+      "quaternius.scifi.platform-simple",
+      "quaternius.scifi.prop-crate-3"
+    ],
+    "limit": 8
+  },
+  {
+    "prompt": "red-striped metal floor for a hangar walkway",
+    "want": ["quaternius.scifi.platform-metal-2"],
+    "limit": 6
+  },
+  {
+    "prompt": "light curved deck tile and large curved guardrail",
+    "want": [
+      "quaternius.scifi.platform-simple-2-curve",
+      "quaternius.scifi.prop-rail-round-big"
+    ],
+    "limit": 8
+  },
+  {
+    "prompt": "wide ramp handrails",
+    "want": ["quaternius.scifi.platform-rails-4-wide"],
+    "limit": 6
+  },
+  {
+    "prompt": "long left inclined guardrail and long right inclined guardrail",
+    "want": [
+      "quaternius.scifi.prop-rail-incline-long-l",
+      "quaternius.scifi.prop-rail-incline-long-r"
+    ],
+    "limit": 8
+  },
+  {
+    "prompt": "rounded outside floor trim and straight top wall trim",
+    "want": [
+      "quaternius.scifi.bottom-simple-corner-round-outer",
+      "quaternius.scifi.top-simple-straight"
+    ],
+    "limit": 8
+  },
+  {
+    "prompt": "pale smooth short wall with a concave wall corner",
+    "want": ["quaternius.scifi.short-wall-simple-1-corner-inner"],
+    "limit": 6
+  },
+  {
+    "prompt": "stacked light panel short wall, straight section",
+    "want": ["quaternius.scifi.short-wall-white-plate-2-straight"],
+    "limit": 6
+  }
+]

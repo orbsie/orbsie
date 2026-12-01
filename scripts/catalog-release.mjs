@@ -431,12 +431,17 @@ async function compareAndSwapPointer(bucket, sha, expectedGeneration) {
     );
 }
 
-async function verifyStagedObjects(stagedDirectory, bucket) {
+async function verifyStagedObjects(stagedDirectories, bucket) {
+  const [first, ...rest] = stagedDirectories;
   await new Promise((resolvePromise, rejectPromise) => {
     execFile(
       process.execPath,
-      [PUBLISHER_PATH, stagedDirectory, bucket, "--verify-only"],
-      { encoding: "utf8", maxBuffer: 1024 * 1024, timeout: 5 * 60_000 },
+      [PUBLISHER_PATH, first, bucket, "--verify-only", ...rest],
+      {
+        encoding: "utf8",
+        maxBuffer: 1024 * 1024,
+        timeout: stagedDirectories.length * 5 * 60_000,
+      },
       (error, stdout, stderr) => {
         if (error) {
           rejectPromise(
@@ -594,7 +599,7 @@ async function runPromote(bucket, version, stagedDirectories, baseManifest) {
   const packs = await Promise.all(
     roots.map((root) => readStagedPack(root, baseManifest)),
   );
-  for (const root of roots) await verifyStagedObjects(root, bucket);
+  await verifyStagedObjects(roots, bucket);
   const current = await readCurrent(bucket, baseManifest);
   const history = packs.reduce(
     (approved, pack) => mergeApprovedHistory(approved, pack, baseManifest),

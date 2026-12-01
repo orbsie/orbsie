@@ -10,6 +10,7 @@ export type WorldLightingProfile = {
   hemisphereIntensity: number;
   keyColor: string;
   keyIntensity: number;
+  catalogReflectionIntensity: number;
   shadowRadius: number;
   softwareExposure: number;
 };
@@ -107,6 +108,7 @@ export function getWorldLighting(
     hemisphereIntensity: lerp(0.95, 1.24, daylight),
     keyColor: toHexColor(keyColor),
     keyIntensity: lerp(1.65, 2.14, daylight),
+    catalogReflectionIntensity: lerp(0.15, 1.04, daylight),
     shadowRadius: lerp(2.2, 3.4, daylight),
     softwareExposure: lerp(0.78, 0.94, daylight),
   };

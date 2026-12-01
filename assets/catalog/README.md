@@ -20,6 +20,8 @@ Four Kenney releases add 62 modular building parts, 40 conveyor and factory part
 
 The texture-free City Kit models retain the publisher’s original GLB bytes. Road tiles, barrier overlays, driveways, and open fence layouts are visual-only so an authored game can place colliders and driveable surfaces separately. The barrier overlays match specific road tiles and have no road surface of their own. [Roads](https://kenney-assets.itch.io/city-kit-roads) · [Suburban](https://kenney-assets.itch.io/city-kit-suburban)
 
+The Quaternius Modular Sci-Fi MegaKit Standard cohort includes 42 deck, rail, wall, trim, and cargo models. The original free archive uses shared 2K trim textures. The admission record pins a `textureRoot` in that archive and the stager embeds a compact three-map set in each GLB while preserving mesh data, UVs, transforms, material values, and exact source member hashes. [Publisher source and CC0 license](https://quaternius.com/packs/modularscifimegakit.html)
+
 To stage another reviewed CC0 pack, save its publisher archive locally and fill out a record. Use [`admissions/kaykit-space-base.json`](admissions/kaykit-space-base.json) for glTF files with sibling BINs and a shared PNG atlas, [`admissions/kaykit-dungeon.json`](admissions/kaykit-dungeon.json) for GLBs with one embedded atlas, or [`admissions/kenney-food.json`](admissions/kenney-food.json) for GLBs with a pinned external PNG. The last profile can remove a redundant default UV selector while preserving geometry and actual UV coordinates. Run the staging tool from the repository root with an unused output directory.
 
 Use `format: "color-glb"` for opaque, front-sided GLBs with no textures or external resources. The stager verifies them with the existing catalog inspector and copies the exact file on success. The City Kit archives list `KHR_materials_unlit` without assigning the extension to any material, so their materials render with lighting.
@@ -37,7 +39,11 @@ python3 scripts/fetch-catalog-poly-haven.py /path/to/source-cache assets/catalog
 node scripts/stage-catalog-pbr.mjs assets/catalog/admissions/poly-haven/cross-pein-hammer.json /path/to/source-cache/poly-haven-cross-pein-hammer-d9079c7c.zip /tmp/orbsie-hammer-review
 ```
 
+For acquisition, run `python3 scripts/fetch-catalog-poly-haven.py --prepare PLAN.json DIRECTORY` with a `downloadedAt` date and up to 60 candidate records. Each candidate gives `assetId`, `label`, `summary`, `tags`, and `collision`. The command emits a JSON line per candidate, writes exact source archives and staging records under the output directory, and can resume from verified pairs. Prepared candidates still need technical, visual, and duplicate review before promotion.
+
 A reviewed record with `storage: "gcs"` writes objects under `objects/catalog/v1/` in the staging directory. After visual and technical review, use the upload command to seed the existing bucket and read back every file against its checksum. The command conditions every upload on the object name being absent. It verifies existing copies on retry. Publish catalog metadata after all objects pass readback.
+
+The upload and verify commands accept up to 24 staged directories. Append additional directories after the bucket argument. Each staged copy is checked locally, and shared model and license digests are verified against storage once per batch.
 
 ```sh
 node scripts/publish-catalog-objects.mjs /tmp/orbsie-model-review gs://orbsie-assets-dev
