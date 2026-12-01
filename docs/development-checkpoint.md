@@ -1,5 +1,29 @@
 # Development checkpoint
 
+## Prompt-based catalog retrieval
+
+Generation ranks reviewed asset metadata with a reusable lexical index and
+passes at most 12 candidates to DeepSeek and ChatGPT. It prioritizes the
+selected model's measured bounds and can retain up to two other models
+from the scene. Original-geometry requests receive an empty shortlist.
+The wire schema describes the ID shape and runtime validation checks
+membership in the approved catalog. Server observations include shortlist
+count and search duration.
+
+Production serves `38abc99` on Vercel deployment
+`dpl_7aKyzChjwT577Sj92oFYtUfaKcur`. The production build and 425 targeted
+tests passed, with one optional check skipped. Public Chromium verified
+the textured catalog mushroom with procedural geometry, matching GLB and
+license hashes in the ZIP, standalone decode, original-geometry scope,
+and editable ZIP reopening with a playable scene. Provider and browser
+fixtures made zero inference calls. The public trial cap is 25.
+
+The footbridge and Fly Agaric prompt sent 1,123 bytes of catalog metadata
+instead of the previous 5,239. Local search over 10,000 synthetic metadata
+records measured 7.21 ms p95 in a 240-query sample. The production catalog
+contains 11 approved GLBs. Acquisition and end-to-end generation speed
+with a larger collection remain open.
+
 ## Compact edits to saved model recipes
 
 Normal generation can update one to eight existing nodes in a ready
