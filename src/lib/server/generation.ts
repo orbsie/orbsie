@@ -4,6 +4,16 @@ import {
 } from "../modeling-policy";
 import { deriveAssetPolicy, enforceAssetPolicy } from "../asset-policy";
 import { assetCatalogForGeneration } from "./asset-generation-context";
+import type { AssetPromptMetadata } from "../asset-catalog";
+import {
+  catalogToolDefinitions,
+  catalogToolInstruction,
+  createCatalogToolSession,
+} from "./asset-catalog-tools";
+import {
+  createCatalogProviderTurn,
+  invalidCatalogToolTurn,
+} from "./catalog-provider-turn";
 import { authoringHistory } from "../authoring-history";
 import { modelingAgentContext } from "./modeling-agent-context";
 import type { AssemblyFit } from "../assembly-fit";
@@ -253,6 +263,17 @@ type ProviderMessage = {
       )[];
 };
 
+function providerCatalogShortlist(
+  project: Project,
+  policy: ReturnType<typeof deriveAssetPolicy>,
+  observation?: GenerationObservation,
+) {
+  const started = performance.now();
+  const assets = assetCatalogForGeneration(project, policy);
+  observation?.noteCatalogShortlist(assets.length, performance.now() - started);
+  return assets;
+}
+
 /** Build the provider content while preserving the text-only wire shape. */
 export function buildProviderMessages({
   prompt,
@@ -268,8 +289,10 @@ export function buildProviderMessages({
   authoringPlan,
   authoringCheckpoints,
   sponsoredDeepSeekFlashOutputBudget,
-  reviewImage,
+  catalogTools,
   observability,
+  assetCatalog = providerCatalogShortlist(project, assetPolicy, observability),
+  reviewImage,
 }: {
   prompt: string;
   project: Project;
@@ -284,15 +307,11 @@ export function buildProviderMessages({
   authoringPlan?: boolean;
   authoringCheckpoints?: boolean;
   sponsoredDeepSeekFlashOutputBudget?: boolean;
+  catalogTools?: boolean;
+  assetCatalog?: readonly AssetPromptMetadata[];
   reviewImage?: SceneReviewImage;
   observability?: GenerationObservation;
 }): ProviderMessage[] {
-  const catalogStarted = performance.now();
-  const assetCatalog = assetCatalogForGeneration(project, assetPolicy);
-  observability?.noteCatalogShortlist(
-    assetCatalog.length,
-    performance.now() - catalogStarted,
-  );
   const userText = JSON.stringify({
     instruction: prompt,
     recentConversation: authoringHistory(project, prompt),
@@ -329,6 +348,7 @@ export function buildProviderMessages({
         }),
         authoringPlan ? authoringPlanInstruction : "",
         authoringCheckpoints ? authoringCheckpointInstruction : "",
+        catalogTools ? catalogToolInstruction : "",
         sponsoredDeepSeekFlashOutputBudget
           ? sponsoredDeepSeekFlashBudgetInstruction
           : "",
@@ -358,6 +378,7 @@ export async function generateCommands({
   authoringPlan = false,
   authoringCheckpoints = false,
   sponsoredDeepSeekFlashOutputBudget = false,
+  catalogTools = false,
   reviewImage,
   capabilities,
   observability,
@@ -381,6 +402,8 @@ export async function generateCommands({
   authoringCheckpoints?: boolean;
   /** Set only by the server for the sponsored pinned OpenRouter route. */
   sponsoredDeepSeekFlashOutputBudget?: boolean;
+  /** Set by the connected Gateway route after checking the admitted model. */
+  catalogTools?: boolean;
   /** A server-preflight capability snapshot; never supplied by the client. */
   capabilities?: ModelCapabilities;
   /** Internal trusted review capture, bound below to this project snapshot. */
@@ -435,6 +458,26 @@ export async function generateCommands({
   const validatedGenerationFeedback = generationFeedback
     ? generationFeedbackSchema.parse(generationFeedback)
     : undefined;
+  const useCatalogTools =
+    provider === "gateway" &&
+    catalogTools &&
+    outputFormat === "ndjson" &&
+    !lifecycle &&
+    !validatedReviewImage &&
+    assetPolicy.requestAssetPolicy === "catalog-allowed";
+  const assetCatalog = providerCatalogShortlist(
+    project,
+    assetPolicy,
+    observation,
+  );
+  const catalogSession = useCatalogTools
+    ? createCatalogToolSession(
+        assetCatalog,
+        project.entities.flatMap(({ geometry }) =>
+          geometry?.kind === "asset" ? [geometry.assetId] : [],
+        ),
+      )
+    : undefined;
   const messages = buildProviderMessages({
     prompt,
     project,
@@ -451,6 +494,8 @@ export async function generateCommands({
     authoringPlan,
     authoringCheckpoints: authoringPlan && authoringCheckpoints,
     sponsoredDeepSeekFlashOutputBudget: sponsoredDeepSeekBudget,
+    catalogTools: useCatalogTools,
+    assetCatalog,
     reviewImage: validatedReviewImage,
     observability: observation,
   });
@@ -467,6 +512,12 @@ export async function generateCommands({
       ? { provider: openRouterRoutingWithRequiredParameters }
       : {}),
     ...(responseFormat ? { response_format: responseFormat } : {}),
+    ...(catalogSession
+      ? {
+          tools: catalogToolDefinitions,
+          stream_options: { include_usage: true },
+        }
+      : {}),
     messages,
   };
   const serializedRequestBody = JSON.stringify(requestBody);
@@ -479,10 +530,8 @@ export async function generateCommands({
       "payload-too-large",
       "This review request exceeds the provider input limit.",
     );
-  observation?.phase("provider-start");
-  let response: Response;
-  try {
-    response = await fetch(endpoint, {
+  function fetchProvider(body: string, requestSignal: AbortSignal) {
+    return fetch(endpoint, {
       method: "POST",
       headers: {
         Authorization: `Bearer ${key}`,
@@ -491,9 +540,14 @@ export async function generateCommands({
           ? { "HTTP-Referer": "https://orbsie.com", "X-Title": "Orbsie" }
           : {}),
       },
-      body: serializedRequestBody,
-      signal,
+      body,
+      signal: requestSignal,
     });
+  }
+  observation?.phase("provider-start");
+  let response: Response;
+  try {
+    response = await fetchProvider(serializedRequestBody, streamSignal);
   } catch (error) {
     await lifecycleController.fail(error);
     const timedOut =
@@ -537,20 +591,17 @@ export async function generateCommands({
   }
   return new ReadableStream({
     async start(controller) {
-      const reader = providerBody.getReader();
-      const cancelReader = () => {
-        void reader.cancel().catch(() => {});
-      };
       if (streamSignal.aborted) {
-        await reader.cancel().catch(() => {});
+        await providerBody.cancel().catch(() => {});
         if (!consumerAbort.signal.aborted) controller.close();
         return;
       }
-      streamSignal.addEventListener("abort", cancelReader, { once: true });
-      const decoder = new TextDecoder();
       const encoder = new TextEncoder();
-      let buffer = "",
-        records = "",
+      const catalogTurn = catalogSession
+        ? createCatalogProviderTurn()
+        : undefined;
+      let continued = false;
+      let records = "",
         working = project,
         count = 0,
         lastCommandType = "";
@@ -770,6 +821,15 @@ export async function generateCommands({
         if (record.error)
           throw new ProviderStreamError(record.error, finishReason);
         const deltaRecord = objectRecord(choice?.delta);
+        if (catalogTurn) {
+          if (!continued) catalogTurn.observe(record.usage, deltaRecord);
+          else if (
+            deltaRecord?.tool_calls != null &&
+            (!Array.isArray(deltaRecord.tool_calls) ||
+              deltaRecord.tool_calls.length > 0)
+          )
+            throw invalidCatalogToolTurn();
+        }
         if (typeof deltaRecord?.refusal === "string") refusalSeen = true;
         const delta = deltaRecord?.content;
         if (typeof delta !== "string") return;
@@ -790,25 +850,91 @@ export async function generateCommands({
           for (const record of complete) emit(record);
         }
       };
-      try {
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          observation?.noteInputBytes(value.byteLength);
-          observation?.phase("first-byte");
-          buffer += decoder.decode(value, { stream: true });
+      async function readProviderRound(
+        body: ReadableStream<Uint8Array>,
+      ): Promise<GenerationFinishReason> {
+        finishReason = null;
+        const reader = body.getReader();
+        const decoder = new TextDecoder();
+        const cancelReader = () => {
+          void reader.cancel().catch(() => {});
+        };
+        streamSignal.addEventListener("abort", cancelReader, { once: true });
+        let buffer = "";
+        try {
+          streamSignal.throwIfAborted();
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            observation?.noteInputBytes(value.byteLength);
+            observation?.phase("first-byte");
+            buffer += decoder.decode(value, { stream: true });
+            if (buffer.length > 200000)
+              throw Error("Provider event exceeded the size limit.");
+            const lines = buffer.split("\n");
+            buffer = lines.pop()!;
+            for (const line of lines) processProviderLine(line);
+          }
+          streamSignal.throwIfAborted();
+          buffer += decoder.decode();
           if (buffer.length > 200000)
             throw Error("Provider event exceeded the size limit.");
-          const lines = buffer.split("\n");
-          buffer = lines.pop()!;
-          for (const line of lines) processProviderLine(line);
+          if (buffer) processProviderLine(buffer);
+          return finishReason;
+        } finally {
+          streamSignal.removeEventListener("abort", cancelReader);
+          await reader.cancel().catch(() => {});
         }
-        buffer += decoder.decode();
-        if (buffer.length > 200000)
-          throw Error("Provider event exceeded the size limit.");
-        if (buffer) {
-          processProviderLine(buffer);
-          buffer = "";
+      }
+      try {
+        finishReason = await readProviderRound(providerBody);
+        if (
+          catalogTurn &&
+          catalogSession &&
+          (finishReason === "tool_calls" || catalogTurn.hasCalls)
+        ) {
+          // Resume at a command boundary with the same cursor and working scene.
+          if (
+            finishReason !== "tool_calls" ||
+            refusalSeen ||
+            records.trim() ||
+            pendingCommit
+          )
+            throw invalidCatalogToolTurn();
+          const started = performance.now();
+          const continuation = catalogTurn.continuation(
+            maxTokens,
+            catalogSession.execute,
+          );
+          const continuationBody = JSON.stringify({
+            ...requestBody,
+            max_tokens: continuation.maxTokens,
+            tool_choice: "none",
+            messages: [...messages, ...continuation.messages],
+          });
+          if (
+            encoder.encode(continuationBody).byteLength >
+            MAX_PROVIDER_REQUEST_BYTES
+          )
+            throw invalidCatalogToolTurn();
+          observation?.noteCatalogTools(
+            continuation.callCount,
+            performance.now() - started,
+          );
+          observation?.phase("catalog-tool-continuation");
+          streamSignal.throwIfAborted();
+          const followUp = await fetchProvider(continuationBody, streamSignal);
+          if (!followUp.ok || !followUp.body) {
+            await followUp.body?.cancel();
+            throw new ProviderStreamError(
+              { code: followUp.status },
+              finishReason,
+            );
+          }
+          continued = true;
+          records = "";
+          finishReason = await readProviderRound(followUp.body);
+          if (finishReason === "tool_calls") throw invalidCatalogToolTurn();
         }
         if (structuredOutput) {
           try {
@@ -968,17 +1094,23 @@ export async function generateCommands({
                 error:
                   failure === "completion-record-failure"
                     ? "The scene completion could not be recorded."
-                    : failure === "clean-eof-without-commit"
-                      ? "Generation ended before committing this turn."
-                      : failure === "output-limit"
-                        ? "The model reached its output limit before finishing."
-                        : failure === "provider-error"
-                          ? "The provider could not complete this generation."
-                          : failure === "deadline"
-                            ? "Generation took too long to finish."
-                            : failure === "stream-error"
-                              ? "The provider response was interrupted."
-                              : "The model returned a scene change that could not be applied.",
+                    : error instanceof SceneProtocolError &&
+                        (error.protocolSubreason ===
+                          "catalog-tool-turn-invalid" ||
+                          error.protocolSubreason ===
+                            "catalog-tool-budget-unavailable")
+                      ? error.message
+                      : failure === "clean-eof-without-commit"
+                        ? "Generation ended before committing this turn."
+                        : failure === "output-limit"
+                          ? "The model reached its output limit before finishing."
+                          : failure === "provider-error"
+                            ? "The provider could not complete this generation."
+                            : failure === "deadline"
+                              ? "Generation took too long to finish."
+                              : failure === "stream-error"
+                                ? "The provider response was interrupted."
+                                : "The model returned a scene change that could not be applied.",
                 failure,
                 ...(diagnostic ?? {}),
                 ...(sceneFailure?.commandType
@@ -1002,8 +1134,6 @@ export async function generateCommands({
             reason: "completed",
             finishReason: finishReason ?? undefined,
           });
-        await reader.cancel().catch(() => {});
-        streamSignal.removeEventListener("abort", cancelReader);
         if (!consumerAbort.signal.aborted) controller.close();
       }
     },

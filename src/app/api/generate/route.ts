@@ -233,6 +233,12 @@ export async function POST(request: Request) {
       maxTokens,
       signal: generationSignal,
       outputFormat,
+      catalogTools:
+        !free &&
+        connection.provider === "gateway" &&
+        process.env.ORBSIE_GATEWAY_CATALOG_TOOLS !== "0" &&
+        parsed.data.authoringReview !== true &&
+        catalogModel.capabilities?.tools?.supported === true,
       authoringPlan,
       authoringCheckpoints:
         authoringPlan &&

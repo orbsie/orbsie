@@ -38,6 +38,7 @@ export const generationObservationPhases = [
   "provider-start",
   "first-byte",
   "first-valid-command",
+  "catalog-tool-continuation",
   "commit",
 ] as const;
 export type GenerationObservationPhase =
@@ -159,6 +160,7 @@ export type GenerationObservationEvent = {
   outputBytes: number;
   commandCount: number;
   catalogShortlist?: { count: number; durationMs: number };
+  catalogTools?: { count: number; durationMs: number };
   providerRequestBytes?: { instructions: number; input: number };
   timestamp: string;
   finishReason?:
@@ -260,6 +262,7 @@ export type GenerationObservation = {
   noteOutputBytes(bytes: number): void;
   noteCommand(): void;
   noteCatalogShortlist(count: number, durationMs: number): void;
+  noteCatalogTools(count: number, durationMs: number): void;
   noteProviderRequestBytes(instructions: number, input: number): void;
   commit(): void;
   terminal(options: {
@@ -306,6 +309,7 @@ export function createGenerationObservation(
   let outputBytes = 0;
   let commandCount = 0;
   let catalogShortlist: GenerationObservationEvent["catalogShortlist"];
+  let catalogTools: GenerationObservationEvent["catalogTools"];
   let providerRequestBytes: GenerationObservationEvent["providerRequestBytes"];
 
   const emit = (event: GenerationObservationEvent) => {
@@ -334,6 +338,7 @@ export function createGenerationObservation(
     outputBytes: boundedInteger(outputBytes),
     commandCount: boundedInteger(commandCount),
     ...(catalogShortlist ? { catalogShortlist } : {}),
+    ...(catalogTools ? { catalogTools } : {}),
     ...(providerRequestBytes ? { providerRequestBytes } : {}),
     timestamp: new Date().toISOString(),
   });
@@ -369,6 +374,12 @@ export function createGenerationObservation(
     },
     noteCatalogShortlist(count, durationMs) {
       catalogShortlist = {
+        count: boundedInteger(count),
+        durationMs: boundedDuration(durationMs),
+      };
+    },
+    noteCatalogTools(count, durationMs) {
+      catalogTools = {
         count: boundedInteger(count),
         durationMs: boundedDuration(durationMs),
       };

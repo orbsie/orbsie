@@ -1,0 +1,224 @@
+import { createHash } from "node:crypto";
+import { describe, expect, it } from "vitest";
+import {
+  assetManifest,
+  assetPromptCatalog,
+  findCatalogAsset,
+  installCatalogRelease,
+  promptMetadataFor,
+} from "../src/lib/asset-catalog";
+import { activeCatalogSearchIndex } from "../src/lib/server/asset-generation-context";
+import {
+  CATALOG_TOOL_MAX_ARGUMENT_BYTES,
+  catalogToolDefinitions,
+  catalogToolInstruction,
+  createCatalogToolSession,
+} from "../src/lib/server/asset-catalog-tools";
+
+const sourceA = assetManifest.sources[0];
+const sourceB = {
+  ...sourceA,
+  sourceId: "fixtures-second-kit",
+  license: {
+    ...sourceA.license,
+    textFile: "assets/catalog/licenses/fixture-second-kit.txt",
+    textSha256: createHash("sha256")
+      .update("fixture-second-license")
+      .digest("hex"),
+  },
+};
+const baseAsset = assetManifest.assets.find(
+  ({ storage }) => storage === "gcs",
+)!;
+
+function fixtureAsset(
+  name: string,
+  sourceId: string,
+  dimensions: readonly [number, number, number] = [0.5, 0.5, 0.5],
+) {
+  const sha256 = createHash("sha256").update(name).digest("hex");
+  return {
+    ...baseAsset,
+    id: `fixtures.catalog.${name.toLowerCase()}`,
+    path: `/models/catalog/${sha256}.glb`,
+    sha256,
+    sourceId,
+    label: `${name} Widget`,
+    tags: ["blue", "widget"],
+    promptSummary: `A ${name} blue widget fixture.`,
+    sizeBytes: 1024,
+    bounds: {
+      min: [0, 0, 0],
+      max: [...dimensions],
+      size: [...dimensions],
+      origin: "fixture origin",
+    },
+  };
+}
+
+function installFixtureRelease(
+  version: string,
+  assets: ReturnType<typeof fixtureAsset>[],
+  searchIds = assets.map(({ id }) => id),
+) {
+  const sourceIds = new Set(assets.map(({ sourceId }) => sourceId));
+  installCatalogRelease({
+    version,
+    assets,
+    sources: [sourceA, sourceB].filter(({ sourceId }) =>
+      sourceIds.has(sourceId),
+    ),
+    searchIds,
+  });
+}
+
+function execute(
+  session: ReturnType<typeof createCatalogToolSession>,
+  name: string,
+  args: unknown,
+) {
+  return JSON.parse(session.execute(name, JSON.stringify(args))) as Record<
+    string,
+    unknown
+  >;
+}
+
+describe("bounded asset catalog tools", () => {
+  it("declares strict OpenAI Chat Completions tools and compact guidance", () => {
+    expect(
+      catalogToolDefinitions.map(({ function: tool }) => tool.name),
+    ).toEqual(["search_assets", "inspect_asset"]);
+    for (const { function: tool } of catalogToolDefinitions) {
+      expect(tool.parameters).toMatchObject({
+        type: "object",
+        additionalProperties: false,
+      });
+    }
+    expect(catalogToolInstruction).toContain("no attach-point data");
+    expect(catalogToolInstruction).toContain("pinned to this run");
+    expect(catalogToolInstruction).toContain("one batch of two");
+  });
+
+  it("filters before the six-result limit and scopes inspect permission", () => {
+    const large = fixtureAsset("Large", sourceA.sourceId, [4, 4, 4]);
+    const small = fixtureAsset("Small", sourceB.sourceId, [0.5, 0.6, 0.7]);
+    const hidden = fixtureAsset("Hidden", sourceA.sourceId, [0.25, 0.25, 0.25]);
+    hidden.tags.splice(0, hidden.tags.length, "orange", "unavailable");
+    const extras = Array.from({ length: 7 }, (_, index) =>
+      fixtureAsset(`Extra${index}`, sourceA.sourceId),
+    );
+    installFixtureRelease("catalog-tools-filters", [
+      large,
+      small,
+      hidden,
+      ...extras,
+    ]);
+
+    const session = createCatalogToolSession([promptMetadataFor(small.id)]);
+    const sizeFiltered = execute(session, "search_assets", {
+      query: "blue widget",
+      limit: 1,
+      maxSizeMeters: [1, 1, 1],
+    });
+    expect(sizeFiltered.results).toMatchObject([{ id: small.id }]);
+
+    const kitFiltered = execute(session, "search_assets", {
+      query: "blue widget",
+      limit: 1,
+      sameKitAs: small.id,
+    });
+    expect(kitFiltered.results).toMatchObject([{ id: small.id }]);
+
+    const capped = execute(session, "search_assets", {
+      query: "blue widget",
+      limit: 6,
+    });
+    expect(capped.results).toHaveLength(6);
+
+    const found = execute(session, "inspect_asset", { assetId: small.id });
+    expect(found).toMatchObject({
+      id: small.id,
+      sizeMeters: [0.5, 0.6, 0.7],
+      boundsMeters: { min: [0, 0, 0], max: [0.5, 0.6, 0.7] },
+      origin: "fixture origin",
+      recommendedCollider: small.collision.recommended,
+      sizeBytes: 1024,
+      sha256: small.sha256,
+      counts: {
+        meshes: small.gltf.meshes,
+        triangles: small.gltf.triangles,
+        vertices: small.gltf.vertices,
+      },
+      materialNames: small.gltf.materials,
+    });
+    expect(found).not.toHaveProperty("sourcePageUrl");
+    expect(found).not.toHaveProperty("path");
+    expect(execute(session, "inspect_asset", { assetId: hidden.id })).toEqual({
+      error: "asset_not_available",
+    });
+  });
+
+  it("allows inspection of exact world references and rejects malformed calls", () => {
+    const existing = assetPromptCatalog[0];
+    const hidden = assetPromptCatalog[1];
+    const session = createCatalogToolSession([existing], [hidden.id]);
+
+    expect(
+      execute(session, "inspect_asset", { assetId: existing.id }),
+    ).toMatchObject({ id: existing.id, sha256: expect.any(String) });
+    expect(
+      execute(session, "inspect_asset", { assetId: hidden.id }),
+    ).toMatchObject({ id: hidden.id });
+    expect(session.execute("inspect_asset", "{broken")).toBe(
+      '{"error":"invalid_arguments"}',
+    );
+    expect(
+      execute(session, "search_assets", {
+        query: "tree",
+        unexpected: true,
+      }),
+    ).toEqual({ error: "invalid_arguments" });
+    expect(
+      execute(session, "search_assets", {
+        query: Array(10).fill("tree").join(";"),
+      }),
+    ).toEqual({ error: "invalid_arguments" });
+    expect(session.execute("unknown", "{}")).toBe('{"error":"unknown_tool"}');
+    expect(
+      session.execute(
+        "inspect_asset",
+        `${JSON.stringify({ assetId: existing.id })}${" ".repeat(CATALOG_TOOL_MAX_ARGUMENT_BYTES)}`,
+      ),
+    ).toBe('{"error":"invalid_arguments"}');
+    expect(findCatalogAsset(existing.id)).toBeDefined();
+  });
+
+  it("pins each session to its catalog selection and reuses each cached index", () => {
+    const alpha = fixtureAsset("AlphaPin", sourceA.sourceId);
+    const beta = fixtureAsset("BetaPin", sourceA.sourceId);
+    installFixtureRelease("catalog-tools-pin-alpha", [alpha]);
+    const oldIndex = activeCatalogSearchIndex();
+    const firstSession = createCatalogToolSession([]);
+    expect(activeCatalogSearchIndex()).toBe(oldIndex);
+    expect(
+      execute(firstSession, "search_assets", { query: "AlphaPin widget" })
+        .results,
+    ).toMatchObject([{ id: alpha.id }]);
+
+    installFixtureRelease("catalog-tools-pin-beta", [beta]);
+    const nextIndex = activeCatalogSearchIndex();
+    expect(nextIndex).not.toBe(oldIndex);
+    expect(activeCatalogSearchIndex()).toBe(nextIndex);
+    const nextSession = createCatalogToolSession([]);
+
+    expect(
+      execute(firstSession, "search_assets", { query: "BetaPin" }).results,
+    ).toEqual([]);
+    expect(
+      execute(nextSession, "search_assets", { query: "BetaPin" }).results,
+    ).toMatchObject([{ id: beta.id }]);
+    expect(
+      execute(firstSession, "search_assets", { query: "AlphaPin" }).results,
+    ).toMatchObject([{ id: alpha.id }]);
+  });
+});

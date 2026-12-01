@@ -90,6 +90,28 @@ function setup(model = modelWith()) {
 }
 
 it.each([
+  { provider: "gateway", advertised: true, enabled: "1", expected: true },
+  { provider: "gateway", advertised: false, enabled: "1", expected: false },
+  { provider: "gateway", advertised: true, enabled: "0", expected: false },
+  { provider: "free", advertised: true, enabled: "1", expected: false },
+  { provider: "openrouter", advertised: true, enabled: "1", expected: false },
+] as const)(
+  "gates catalog tools for $provider with $advertised and $enabled",
+  async ({ provider, advertised, enabled, expected }) => {
+    const model = modelWith();
+    model.capabilities.tools.supported = advertised;
+    setup(model);
+    vi.stubEnv("FREE_GENERATION_PROVIDER", "gateway");
+    vi.stubEnv("ORBSIE_GATEWAY_CATALOG_TOOLS", enabled);
+    const response = await POST(request(provider, { catalogTools: true }));
+    expect(response.status).toBe(200);
+    expect(deps.generate).toHaveBeenCalledWith(
+      expect.objectContaining({ catalogTools: expected }),
+    );
+  },
+);
+
+it.each([
   {
     provider: "openrouter" as const,
     enabled: "1",

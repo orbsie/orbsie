@@ -1,5 +1,4 @@
 import {
-  assetPromptCatalog,
   activeCatalogRelease,
   catalogAssetIds,
   findCatalogAsset,
@@ -15,19 +14,30 @@ import { createAssetRetrievalIndex } from "./asset-retrieval-index";
 const MAX_CATALOG_CANDIDATES = 12;
 const MAX_WORLD_REFERENCES = 2;
 const bundledIds = new Set<string>(catalogAssetIds);
-let indexed = assetPromptCatalog;
-let index = createAssetRetrievalIndex(indexed);
+type CatalogRetrievalIndex = ReturnType<
+  typeof createAssetRetrievalIndex<AssetPromptMetadata>
+>;
+const indexes = new WeakMap<
+  readonly AssetPromptMetadata[],
+  CatalogRetrievalIndex
+>();
+
+/** Capture a search index for the active immutable selection. */
+export function activeCatalogSearchIndex(): CatalogRetrievalIndex {
+  const { search } = activeCatalogRelease();
+  let index = indexes.get(search);
+  if (!index) {
+    index = createAssetRetrievalIndex(search);
+    indexes.set(search, index);
+  }
+  return index;
+}
 
 export function searchCatalogAssets(
   query: string,
   limit = MAX_CATALOG_CANDIDATES,
 ) {
-  const { search } = activeCatalogRelease();
-  if (indexed !== search) {
-    index = createAssetRetrievalIndex(search);
-    indexed = search;
-  }
-  return index.search(query, limit);
+  return activeCatalogSearchIndex().search(query, limit);
 }
 
 /** Supply relevant candidates and keep placement context for existing meshes. */

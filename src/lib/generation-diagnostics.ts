@@ -33,6 +33,8 @@ export const sceneProtocolSubreasons = [
   "modeling-policy-rejected",
   "command-apply-rejected",
   "command-after-commit",
+  "catalog-tool-turn-invalid",
+  "catalog-tool-budget-unavailable",
   "provider-incomplete",
   "no-supported-commands",
   "missing-commit",

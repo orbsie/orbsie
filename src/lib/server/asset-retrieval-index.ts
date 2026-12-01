@@ -190,7 +190,11 @@ function addPhrase(
 export function createAssetRetrievalIndex<T extends AssetSearchCandidate>(
   candidates: readonly T[],
 ): {
-  search(query: string, limit: number): readonly T[];
+  search(
+    query: string,
+    limit: number,
+    include?: (candidate: T) => boolean,
+  ): readonly T[];
 } {
   const postings = new Map<string, Map<number, Posting>>();
   const phrases = new Map<string, PhrasePosting[]>();
@@ -229,7 +233,11 @@ export function createAssetRetrievalIndex<T extends AssetSearchCandidate>(
     }
   });
 
-  function search(query: string, limit: number): readonly T[] {
+  function search(
+    query: string,
+    limit: number,
+    include?: (candidate: T) => boolean,
+  ): readonly T[] {
     if (
       typeof query !== "string" ||
       query.length === 0 ||
@@ -310,7 +318,9 @@ export function createAssetRetrievalIndex<T extends AssetSearchCandidate>(
     }
 
     const remaining = [...matches.entries()].filter(
-      ([, match]) => match.subjectTerms.size > 0 || match.exactId,
+      ([candidateIndex, match]) =>
+        (include === undefined || include(candidates[candidateIndex])) &&
+        (match.subjectTerms.size > 0 || match.exactId),
     );
     const selected: number[] = [];
     const coveredTerms = new Set<string>();
