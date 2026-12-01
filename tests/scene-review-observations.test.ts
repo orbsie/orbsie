@@ -117,6 +117,18 @@ describe("review structural observations", () => {
           ...patch,
         }),
       ).toThrow("another rendered scene revision");
+    const baked = sceneReviewStructuralObservationsSchema.parse({
+      ...identity,
+      objectInspection: observations.objectInspection,
+      objectInspectionSource: "baked-mesh",
+    });
+    expect(() =>
+      validateSceneReviewStructuralObservations(project, baked),
+    ).not.toThrow();
+    baked.objectInspection!.objects[0].sha256 = "b".repeat(64);
+    expect(() =>
+      validateSceneReviewStructuralObservations(project, baked),
+    ).toThrow("mesh identities");
     observations.objectInspection!.objects[0].sha256 = "b".repeat(64);
     expect(() =>
       validateSceneReviewStructuralObservations(project, observations),

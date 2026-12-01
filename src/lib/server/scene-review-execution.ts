@@ -68,6 +68,9 @@ import {
 const MAX_REVIEW_RESPONSE_BYTES = 512 * 1024;
 const MAX_DEEPSEEK_REVIEW_RESPONSE_BYTES = 8 * 1024 * 1024;
 const MAX_REVIEW_INPUT_BYTES = 256 * 1024;
+// The outbound body adds the wire schema, image encoding, and a JSON-escaped
+// copy of the independently bounded review input.
+const MAX_REVIEW_PROVIDER_BODY_BYTES = 768 * 1024;
 const MAX_REVIEW_TEXT_BYTES = 64 * 1024;
 const DEFAULT_REVIEW_MAX_TOKENS = 4096;
 
@@ -514,7 +517,7 @@ async function reviewFromProvider(
     ...(routing ? { provider: routing } : {}),
   };
   const serialized = JSON.stringify(body);
-  if (bytes(serialized) > MAX_REVIEW_INPUT_BYTES)
+  if (bytes(serialized) > MAX_REVIEW_PROVIDER_BODY_BYTES)
     throw safeError("invalid-input", "The scene review request is too large.");
   let response: Response;
   try {
@@ -578,7 +581,11 @@ async function reviewFromProvider(
       "response-envelope",
     );
   const finishReason = first?.finish_reason;
-  if (finishReason !== "stop")
+  const reachedOutputLimit =
+    finishReason === "length" &&
+    apiProvider === "openrouter" &&
+    !!deepSeekLimit;
+  if (finishReason !== "stop" && !reachedOutputLimit)
     throw safeError(
       "provider-response",
       "The scene review response was incomplete.",
@@ -586,6 +593,8 @@ async function reviewFromProvider(
     );
   const message = record(first?.message);
   const content = message?.content;
+  if (reachedOutputLimit && (typeof content !== "string" || message?.refusal))
+    throw incompleteReviewAtOutputLimit();
   if (typeof content !== "string")
     throw safeError(
       "provider-response",
@@ -598,7 +607,15 @@ async function reviewFromProvider(
       "The scene review response is too large.",
       "response-size",
     );
-  return content;
+  return { content, reachedOutputLimit };
+}
+
+function incompleteReviewAtOutputLimit() {
+  return safeError(
+    "provider-response",
+    "The scene review response reached its output limit.",
+    "completion-limit",
+  );
 }
 
 async function reviewFromHosted(
@@ -872,23 +889,35 @@ export async function executeSceneReview(
   const reviewData = reviewContent(input, scope);
   if (bytes(reviewData) > MAX_REVIEW_INPUT_BYTES)
     throw safeError("invalid-input", "The scene review request is too large.");
-  const raw =
+  const completion =
     input.provider === "chatgpt"
-      ? await reviewFromHosted(input, instruction, reviewData, reviewImage)
+      ? {
+          content: await reviewFromHosted(
+            input,
+            instruction,
+            reviewData,
+            reviewImage,
+          ),
+          reachedOutputLimit: false,
+        }
       : await reviewFromProvider(input, instruction, reviewData, reviewImage);
   ensureActive(input.signal);
-  const parsed = parseReviewJSON(raw, input);
   let review: SceneReviewResult;
   try {
-    review = parseSceneReviewResult(parsed, {
-      projectId: input.project.id,
-      revision: input.project.revision,
-      scope,
-      phase: input.phase,
-      browserModeling: input.browserModeling,
-      entityIds: input.project.entities.map((entity) => entity.id),
-    });
+    review = parseSceneReviewResult(
+      parseReviewJSON(completion.content, input),
+      {
+        projectId: input.project.id,
+        revision: input.project.revision,
+        scope,
+        phase: input.phase,
+        browserModeling: input.browserModeling,
+        entityIds: input.project.entities.map((entity) => entity.id),
+      },
+    );
   } catch (error) {
+    if (completion.reachedOutputLimit) throw incompleteReviewAtOutputLimit();
+    if (error instanceof SceneReviewExecutionError) throw error;
     throw safeError(
       "provider-response",
       "The scene review response was invalid.",

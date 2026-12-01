@@ -158,7 +158,7 @@ it.each(["free", "openrouter", "gateway"] as const)(
   "gates Extended recovery before preflight for %s when access is unavailable",
   async (provider) => {
     setup();
-    if (provider === "gateway") vi.stubEnv("ORBSIE_EXTENDED_AUTHORING", "0");
+    if (provider !== "free") vi.stubEnv("ORBSIE_EXTENDED_AUTHORING", "0");
     const response = await POST(request(provider, {}, { profile: "extended" }));
 
     expect(response.status).toBe(400);

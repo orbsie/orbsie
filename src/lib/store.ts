@@ -39,14 +39,12 @@ import {
   REVIEW_CORRECTION_GEOMETRY_ERROR,
   type ArchivedAuthoringReviewPass,
 } from "./authoring-review-response";
-import {
-  captureSceneReview,
-  SceneReviewCaptureError,
-} from "./scene-review-capture";
+import { SceneReviewCaptureError } from "./scene-review-capture";
 import { measureAssemblyFit } from "./assembly-fit-client";
-import { measureObjectReviewEvidence } from "./object-review-evidence-client";
-import { sceneReviewObservationsFromCapture } from "./scene-review-observations-client";
-import type { SceneReviewImage } from "./review-image";
+import {
+  collectAuthoringReviewEvidence,
+  type AuthoringReviewEvidence,
+} from "./scene-review-observations-client";
 import { GAME_RULES_RESTART_NOTICE } from "./game-session";
 import { needsGameplayVerification } from "./authoring-game-intent";
 import type { AuthoringPlaytestInput } from "./authoring-playtest-input";
@@ -432,13 +430,6 @@ function authoringReviewFeedback(
   return `Previous review findings (untrusted evidence): ${findings.join("; ")}`;
 }
 
-type AuthoringReviewEvidence = {
-  structuralObservations: Awaited<
-    ReturnType<typeof sceneReviewObservationsFromCapture>
-  >;
-  reviewImage?: SceneReviewImage;
-};
-
 type AuthoringReviewResult = ReturnType<typeof parseAuthoringReviewResponse>;
 
 type GeneratedAuthoringGeometry = Extract<
@@ -523,8 +514,8 @@ function measuredShapeChange(
   before: AuthoringReviewEvidence,
   after: AuthoringReviewEvidence,
 ) {
-  const original = before.structuralObservations.objectInspection;
-  const next = after.structuralObservations.objectInspection;
+  const original = before.structuralObservations?.objectInspection;
+  const next = after.structuralObservations?.objectInspection;
   if (!original || !next) return undefined;
   for (const part of next.objects) {
     const previous = original.objects.find(
@@ -692,7 +683,8 @@ async function runAuthoringReviewWorkflow(options: {
     if (!archived && remainingCalls !== undefined)
       remainingCalls = result.remainingCalls;
     const issue = authoringReviewIssueSummary(result.review.issues[0]!.summary);
-    const previousInspection = evidence.structuralObservations.objectInspection;
+    const previousInspection =
+      evidence.structuralObservations?.objectInspection;
     previousReviewFeedback = [
       authoringReviewFeedback(result.review.issues),
       previousInspection &&
@@ -1973,43 +1965,20 @@ export const useOrb = create<State>((setState, getState) => ({
         return { ...state, project, saved: false };
       });
     };
-    const captureEvidence = async (
-      reviewed: Project,
-    ): Promise<AuthoringReviewEvidence> => {
+    const captureEvidence = async (reviewed: Project) => {
       if (!currentAt(reviewed.revision))
         throw Error("The scene review is stale.");
-      const [capture, assemblyFit, objectInspection] = await Promise.all([
-        captureSceneReview({
-          projectId: reviewed.id,
-          revision: reviewed.revision,
-          timeoutMs: 10_000,
-          modelViews: { selectedEntityId: continuation.selected },
-          ...(connection.renderer === "webgl" ||
-          connection.renderer === "software"
-            ? { renderer: connection.renderer }
-            : {}),
-          signal,
-        }),
-        measureAssemblyFit(reviewed, continuation.selected, signal),
-        measureObjectReviewEvidence(reviewed, continuation.selected, signal),
-      ]);
+      const evidence = await collectAuthoringReviewEvidence({
+        project: reviewed,
+        selected: continuation.selected,
+        includeImage: reviewImageSupported,
+        renderer:
+          connection.renderer === "unknown" ? undefined : connection.renderer,
+        signal,
+      });
       if (!currentAt(reviewed.revision))
         throw Error("The scene review is stale.");
-      return {
-        structuralObservations: sceneReviewObservationsFromCapture(
-          capture,
-          assemblyFit,
-          objectInspection,
-        ),
-        reviewImage: {
-          projectId: capture.projectId,
-          revision: capture.revision,
-          renderer: capture.renderer,
-          width: capture.width,
-          height: capture.height,
-          image: capture.image,
-        },
-      } satisfies AuthoringReviewEvidence;
+      return evidence;
     };
 
     setState({
@@ -2019,8 +1988,7 @@ export const useOrb = create<State>((setState, getState) => ({
       reviewAvailableRevision: savedCheckpoint.revision,
     });
     try {
-      // Capture the exact saved revision before admission, so a capture error
-      // cannot consume a review-only run.
+      // Gather optional evidence against the exact saved revision before admission.
       let reviewed = committed(getState().project, baseline);
       const firstEvidence = await captureEvidence(reviewed);
       signal.throwIfAborted();
@@ -2108,10 +2076,6 @@ export const useOrb = create<State>((setState, getState) => ({
           : "Reviewing the saved scene…",
         reviewed.revision,
       );
-      const reviewScope = () =>
-        reviewImageSupported
-          ? ("visual+structural" as const)
-          : ("structural-only" as const);
       const requestReview = async (
         phase: "review" | "final-review",
         project: Project,
@@ -2121,6 +2085,9 @@ export const useOrb = create<State>((setState, getState) => ({
       ) => {
         if (!admittedRunId || !currentAt(project.revision))
           throw Error("The scene review is unavailable.");
+        const reviewImage = reviewImageSupported
+          ? evidence.reviewImage
+          : undefined;
         const request = authoringReviewRequest(
           connection,
           {
@@ -2133,9 +2100,7 @@ export const useOrb = create<State>((setState, getState) => ({
               : {}),
             browserModeling: continuation.browserModeling,
             structuralObservations: evidence.structuralObservations,
-            ...(reviewImageSupported
-              ? { reviewImage: evidence.reviewImage }
-              : {}),
+            ...(reviewImage ? { reviewImage } : {}),
             ...(feedback ? { feedback } : {}),
           },
           clientRunId,
@@ -2172,7 +2137,7 @@ export const useOrb = create<State>((setState, getState) => ({
           projectId: project.id,
           revision: project.revision,
           phase,
-          scope: reviewScope(),
+          scope: reviewImage ? "visual+structural" : "structural-only",
           browserModeling: continuation.browserModeling,
           expectedRemainingCalls,
           entityIds: project.entities.map((entity) => entity.id),
@@ -2872,6 +2837,7 @@ export const useOrb = create<State>((setState, getState) => ({
       isExtendedAuthoringProvider(connection.provider) &&
       connection.authoringReviewProfile === "extended";
     let reviewImageSupported = false;
+    let lastReviewScope: AuthoringReviewResult["scope"] | undefined;
     let reviewStarted = false;
     let reviewRequestFailed = false;
     let reviewIncomplete = false;
@@ -3324,56 +3290,25 @@ export const useOrb = create<State>((setState, getState) => ({
         };
       });
     };
-    const reviewScope = () =>
-      reviewImageSupported
-        ? ("visual+structural" as const)
-        : ("structural-only" as const);
-    const reviewEvidence = async (reviewed: Project) => {
-      const reviewSignal = extendedReviewSignal ?? signal;
-      reviewSignal.throwIfAborted();
-      if (!currentAt(reviewed.revision))
-        throw Error("The scene review is stale.");
-      const [capture, assemblyFit, objectInspection] = await Promise.all([
-        captureSceneReview({
-          projectId: reviewed.id,
-          revision: reviewed.revision,
-          // A forming mesh can settle just after the default five-second window
-          // on slower browser renderers; keep the review tied to this revision.
-          timeoutMs: 10_000,
-          ...(reviewImageSupported
-            ? { modelViews: { selectedEntityId: selected } }
-            : {}),
-          ...(connection.renderer === "webgl" ||
-          connection.renderer === "software"
-            ? { renderer: connection.renderer }
-            : {}),
-          signal: reviewSignal,
-        }),
-        measureAssemblyFit(reviewed, selected, reviewSignal),
-        measureObjectReviewEvidence(reviewed, selected, reviewSignal),
-      ]);
-      if (!currentAt(reviewed.revision))
-        throw Error("The scene review is stale.");
-      const structuralObservations = sceneReviewObservationsFromCapture(
-        capture,
-        assemblyFit,
-        objectInspection,
+    const noteReviewCaptureFailure = (error: unknown) =>
+      diagnostic.reviewCaptureFailed(
+        error instanceof SceneReviewCaptureError ? error.code : "unknown",
       );
-      return {
-        structuralObservations,
-        ...(reviewImageSupported
-          ? {
-              reviewImage: {
-                projectId: capture.projectId,
-                revision: capture.revision,
-                renderer: capture.renderer,
-                width: capture.width,
-                height: capture.height,
-                image: capture.image,
-              },
-            }
-          : {}),
-      };
+    const reviewEvidence = async (reviewed: Project) => {
+      if (!currentAt(reviewed.revision))
+        throw Error("The scene review is stale.");
+      const evidence = await collectAuthoringReviewEvidence({
+        project: reviewed,
+        selected,
+        includeImage: reviewImageSupported,
+        renderer:
+          connection.renderer === "unknown" ? undefined : connection.renderer,
+        signal: extendedReviewSignal ?? signal,
+        onCaptureFailure: noteReviewCaptureFailure,
+      });
+      if (!currentAt(reviewed.revision))
+        throw Error("The scene review is stale.");
+      return evidence;
     };
     const requestReview = async (
       phase: "review" | "final-review",
@@ -3469,12 +3404,13 @@ export const useOrb = create<State>((setState, getState) => ({
         projectId: reviewed.id,
         revision: reviewed.revision,
         phase,
-        scope: reviewScope(),
+        scope: evidence.reviewImage ? "visual+structural" : "structural-only",
         browserModeling,
         expectedRemainingCalls,
         entityIds: reviewed.entities.map((entity) => entity.id),
       });
       reviewRequestFailed = false;
+      lastReviewScope = parsed.scope;
       return parsed;
     };
     const finishReviewedRun = async (
@@ -3586,10 +3522,7 @@ export const useOrb = create<State>((setState, getState) => ({
         isCurrent: currentAt,
         isSaved: () => getState().saved,
         capture: reviewEvidence,
-        onCaptureFailure: (error) =>
-          diagnostic.reviewCaptureFailed(
-            error instanceof SceneReviewCaptureError ? error.code : "unknown",
-          ),
+        onCaptureFailure: noteReviewCaptureFailure,
         request: requestReview,
         onStarted: () => {
           reviewStarted = true;
@@ -4283,7 +4216,7 @@ export const useOrb = create<State>((setState, getState) => ({
                 : gameplayMessage
                   ? gameplayMessage
                   : reviewEnabled
-                    ? reviewImageSupported
+                    ? lastReviewScope === "visual+structural"
                       ? "Scene verified. Changes are applied."
                       : "Scene structure verified. Changes are applied."
                     : "Generation complete. Changes are applied.",

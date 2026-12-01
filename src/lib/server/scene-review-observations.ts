@@ -105,9 +105,16 @@ export const sceneReviewStructuralObservationsSchema = z
     workerErrors: z.array(workerError).max(32).optional(),
     assemblyFit: assemblyFitSchema.optional(),
     objectInspection: objectReviewEvidenceSchema.optional(),
+    objectInspectionSource: z.literal("baked-mesh").optional(),
   })
   .strict()
   .superRefine((value, context) => {
+    if (value.objectInspectionSource && !value.objectInspection)
+      context.addIssue({
+        code: "custom",
+        path: ["objectInspectionSource"],
+        message: "An inspection source requires object measurements.",
+      });
     if (
       value.renderer === undefined &&
       value.cameraView === undefined &&
@@ -159,15 +166,18 @@ export function validateSceneReviewStructuralObservations(
   const inspection = observations.objectInspection;
   if (
     inspection &&
-    (observations.renderedRevision !== project.revision ||
-      !objectReviewEvidenceMatchesProject(inspection, project) ||
-      inspection.objects.some(
-        ({ entityId }) => !observations.readyAssetIds?.includes(entityId),
-      ))
+    (!objectReviewEvidenceMatchesProject(inspection, project) ||
+      (observations.objectInspectionSource !== "baked-mesh" &&
+        (observations.renderedRevision !== project.revision ||
+          inspection.objects.some(
+            ({ entityId }) => !observations.readyAssetIds?.includes(entityId),
+          ))))
   )
     throw new HttpError(
       400,
-      "Object inspection belongs to another rendered scene revision.",
+      observations.objectInspectionSource === "baked-mesh"
+        ? "Object inspection does not match this scene revision and its mesh identities."
+        : "Object inspection belongs to another rendered scene revision.",
     );
   const assertEntity = (id: string) => {
     if (!entityIds.has(id))

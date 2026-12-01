@@ -195,10 +195,112 @@ export function installWorldSurfaceMaterials(
   if (scopedPlayback) materialsById = next;
 }
 
+// Neutral starting points for named substances that don't specify a catalog
+// design. Keep generic object names and color words out of this index.
+const generalFinishes = {
+  "white-oak-grain": ["wood", "wooden", "timber", "oak", "hardwood"],
+  "dark-walnut-planks": ["walnut"],
+  "charred-cedar-cladding": ["charred wood", "charred cedar"],
+  "silvered-bark": ["bark"],
+  "cast-iron-skin": ["iron", "cast iron", "wrought iron"],
+  "brushed-nickel-sheet": [
+    "metal",
+    "metallic",
+    "steel",
+    "stainless steel",
+    "brushed steel",
+    "nickel",
+    "brushed metal",
+  ],
+  "spun-aluminum": ["aluminum", "aluminium"],
+  "satin-brass": ["brass"],
+  "hammered-copper": ["copper", "hammered copper"],
+  "oxidized-bronze": ["bronze"],
+  "split-slate": ["stone", "slate"],
+  "honed-basalt-blocks": ["basalt"],
+  "banded-canyon-sandstone": ["sandstone"],
+  "ivory-marble-gray-veins": ["marble"],
+  "pink-granite-spall": ["granite"],
+  "saltwashed-coursed-brick": ["brick", "bricks", "brickwork"],
+  "smooth-concrete-screed": ["concrete", "cement"],
+  "asphalt-with-aggregate": ["asphalt"],
+  "unglazed-wheel-thrown-clay": [
+    "clay",
+    "unglazed clay",
+    "terracotta",
+    "terra cotta",
+  ],
+  "natural-linen": ["linen"],
+  "indigo-denim": ["denim"],
+  "unbleached-burlap": ["burlap", "hessian"],
+  "natural-vegetable-leather": ["leather"],
+  "graphite-rubber": ["rubber"],
+  "packed-earth": ["dirt", "packed dirt", "soil"],
+  "raked-shell-sand": ["sand", "sandy"],
+  "crusted-snow": ["snow", "snowy"],
+  "blue-glacial-ice": ["ice", "glacial ice"],
+} satisfies Record<string, readonly string[]>;
+
+export function surfaceWords(text: string) {
+  return (
+    text
+      .replace(/([a-z])([A-Z])/g, "$1 $2")
+      .toLowerCase()
+      .match(/[a-z0-9]+/g) ?? []
+  );
+}
+
+type SurfaceFinish = { material: SurfaceMaterial; exact: boolean };
+type SurfaceFinishMention = SurfaceFinish & { start: number; end: number };
+let finishIndex:
+  { byPhrase: Map<string, SurfaceFinish>; maxWords: number } | undefined;
+
+function indexFinishes() {
+  const byPhrase = new Map<string, SurfaceFinish>();
+  let maxWords = 0;
+  function add(name: string, material: SurfaceMaterial, exact: boolean) {
+    const words = surfaceWords(name);
+    const phrase = words.join(" ");
+    maxWords = Math.max(maxWords, words.length);
+    if (!byPhrase.has(phrase)) byPhrase.set(phrase, { material, exact });
+  }
+  for (const material of surfaceMaterials) {
+    add(material.id, material, true);
+    add(material.label, material, true);
+  }
+  for (const [id, aliases] of Object.entries(generalFinishes)) {
+    const material = byPhrase.get(surfaceWords(id).join(" "))?.material;
+    if (material) for (const alias of aliases) add(alias, material, false);
+  }
+  return { byPhrase, maxWords };
+}
+
+export function surfaceFinishMentions(
+  words: readonly string[],
+): SurfaceFinishMention[] {
+  const { byPhrase, maxWords } = (finishIndex ??= indexFinishes());
+  const matches: SurfaceFinishMention[] = [];
+  for (let start = 0; start < words.length; start++) {
+    for (
+      let end = Math.min(start + maxWords, words.length);
+      end > start;
+      end--
+    ) {
+      const finish = byPhrase.get(words.slice(start, end).join(" "));
+      if (!finish) continue;
+      matches.push({ ...finish, start, end });
+      start = end - 1;
+      break;
+    }
+  }
+  return matches;
+}
+
 export function shortlistSurfaceMaterials(prompt: string, limit = 8) {
   if (limit <= 0) return [];
   const query = prompt.toLowerCase();
-  const terms = new Set(query.match(/[a-z0-9]+/g) ?? []);
+  const words = surfaceWords(prompt);
+  const terms = new Set(words);
   const explicitIds = new Set(query.match(/[a-z0-9]+(?:-[a-z0-9]+)+/g) ?? []);
   const ranked = surfaceMaterials
     .map((material) => {
@@ -218,27 +320,29 @@ export function shortlistSurfaceMaterials(prompt: string, limit = 8) {
     .sort((a, b) => b.score - a.score);
   const matches = ranked.filter(({ score }) => score > 0);
   const matchesPrompt = matches.length > 0;
-  const top: typeof ranked = [];
+  const top: SurfaceMaterial[] = [];
   const seen = new Set<string>();
-  for (const entry of matchesPrompt ? matches : ranked) {
-    const { material } = entry;
+  function add(material: SurfaceMaterial, exact = false) {
+    if (top.length >= limit) return;
     const pattern =
       "pattern" in material && typeof material.pattern === "string"
         ? material.pattern
         : material.id;
     const key = matchesPrompt ? pattern : material.family;
-    if (seen.has(key)) continue;
+    if (top.some(({ id }) => id === material.id) || (!exact && seen.has(key)))
+      return;
     seen.add(key);
-    top.push(entry);
-    if (top.length === limit) break;
+    top.push(material);
   }
-  return top.map(
-    ({ material: { id, label, family, repeatMeters, color } }) => ({
-      id,
-      label,
-      family,
-      repeatMeters,
-      color,
-    }),
-  );
+  const mentions = surfaceFinishMentions(words);
+  for (const { material, exact } of mentions) if (exact) add(material, true);
+  for (const { material } of mentions) add(material);
+  for (const { material } of matchesPrompt ? matches : ranked) add(material);
+  return top.map(({ id, label, family, repeatMeters, color }) => ({
+    id,
+    label,
+    family,
+    repeatMeters,
+    color,
+  }));
 }

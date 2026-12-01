@@ -1,6 +1,36 @@
 # Development checkpoint
 
+## Structural review without capture and automatic surface finishes
+
+A nearby production build reached generation and had no review request in
+the available logs. Its exact user prompt was not correlated. The previous
+structural review path required a successful renderer capture even for
+text-only models. Structural review now proceeds on the saved scene and can
+include measurements tied to resolved baked mesh hashes. A vision-capable
+review can fall back if capture fails, including on resume or after a
+correction. Gameplay checks and revision binding still run against the exact
+saved candidate. The terminal message reflects the evidence actually used.
+
+DeepSeek review can use a fully validated verdict at a length cutoff.
+Incomplete, stale, and otherwise invalid verdicts still fail. Independent
+review input limits remain in place, with a larger bounded outbound allowance
+for images combined with strict correction schemas. The browser reproduced
+working structural review for a text-only model and after a forced PNG
+capture failure for a vision-capable model. The 132 focused review tests
+passed.
+
+DeepSeek generation now completes identifiable material finishes on eligible
+new original geometry before the commit. The server emits ordinary surface
+operations within the existing scene limit. Named slots preserve compound
+appearance. Explicit finishes or clears, established objects, and gameplay
+indicators keep their authored treatment. The 104 focused surface and
+generation tests exercised mixed finishes, recovery, and exact scene binding.
+Four sampled production texture files matched their catalog hashes.
+
 ## Editable profile lofts and live planning notes
+
+Released `ee47256` on `dpl_2Rg5UdcB9faAXtVPFKm1x6b9eDhE`. Production smoke
+checks passed.
 
 Browser modeling accepts lofts with 2–12 rotated sections and 3–24 aligned
 profile points per section. Closed meshes support concave caps, stable recipe

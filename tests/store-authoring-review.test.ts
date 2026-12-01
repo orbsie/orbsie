@@ -241,13 +241,12 @@ function partialReviewFetcher(
     if (url === "/api/generate")
       return streamResponse(JSON.parse(String(init?.body)).project);
     const body = JSON.parse(String(init?.body));
+    const scope = body.reviewImage ? "visual+structural" : "structural-only";
     if (body.phase === "final-review") {
-      const response = await reviewReply(
-        body.project,
-        "revise",
-        "visual+structural",
-        { final: true, issueSummary: options.issueSummaries?.[reviewCall] },
-      );
+      const response = await reviewReply(body.project, "revise", scope, {
+        final: true,
+        issueSummary: options.issueSummaries?.[reviewCall],
+      });
       return Response.json(response);
     }
     if (body.phase !== "review")
@@ -258,23 +257,18 @@ function partialReviewFetcher(
       throw Error("The review loop exceeded its admitted calls.");
     const secondPass = ordinal === 1;
     const verdict = secondPass ? (options.secondVerdict ?? "revise") : "revise";
-    const response = await reviewReply(
-      body.project,
-      verdict,
-      "visual+structural",
-      {
-        correction: secondPass
-          ? { type: "set_environment", sky: "#ccddaa" }
-          : correction,
-        issueSummary: options.issueSummaries?.[ordinal],
-        remainingCalls:
-          verdict === "accept"
-            ? 0
-            : secondPass
-              ? (options.secondRemainingCalls ?? 1)
-              : (options.firstRemainingCalls ?? 2),
-      },
-    );
+    const response = await reviewReply(body.project, verdict, scope, {
+      correction: secondPass
+        ? { type: "set_environment", sky: "#ccddaa" }
+        : correction,
+      issueSummary: options.issueSummaries?.[ordinal],
+      remainingCalls:
+        verdict === "accept"
+          ? 0
+          : secondPass
+            ? (options.secondRemainingCalls ?? 1)
+            : (options.firstRemainingCalls ?? 2),
+    });
     if (response.review.verdict === "accept") return Response.json(response);
     const corrected = applyReviewCorrections(
       body.project,
@@ -1176,11 +1170,25 @@ describe("store browser authoring review loop", () => {
     );
   });
 
-  it("does not admit when the pre-start scene capture fails", async () => {
+  it("resumes structurally when the pre-start scene capture fails", async () => {
+    let resumed = false;
     const fetcher = vi.fn<typeof fetch>(async (url, init) => {
       if (url === "/api/generate")
         return streamResponse(JSON.parse(String(init?.body)).project);
-      return Response.json({ error: "Review unavailable." }, { status: 502 });
+      if (url === "/api/generate/review/start") {
+        resumed = true;
+        return Response.json({
+          runId: "44444444-4444-4444-8444-444444444444",
+          reviewImageSupported: true,
+        });
+      }
+      if (!resumed)
+        return Response.json({ error: "Review unavailable." }, { status: 502 });
+      const body = JSON.parse(String(init?.body));
+      expect(body).not.toHaveProperty("reviewImage");
+      return Response.json(
+        await reviewReply(body.project, "accept", "structural-only"),
+      );
     });
     vi.stubGlobal("fetch", fetcher);
     await useOrb.getState().run("Recolor the tree", connection);
@@ -1190,9 +1198,10 @@ describe("store browser authoring review loop", () => {
 
     await useOrb.getState().resumeInterruptedReview(connection);
 
-    expect(fetcher).toHaveBeenCalledTimes(2);
-    expect(useOrb.getState().interruptedReviewContinuation?.priorRunId).toBe(
-      authoringRunId,
+    expect(fetcher).toHaveBeenCalledTimes(4);
+    expect(useOrb.getState().interruptedReviewContinuation).toBeUndefined();
+    expect(useOrb.getState().authoringActivity.at(-1)?.message).toBe(
+      "Scene structure verified. Changes are applied.",
     );
   });
 
@@ -1733,8 +1742,8 @@ describe("store browser authoring review loop", () => {
     );
   });
 
-  it("keeps the first correction when fresh capture for the second review fails", async () => {
-    const fetcher = partialReviewFetcher();
+  it("finishes the correction structurally when fresh capture fails", async () => {
+    const fetcher = partialReviewFetcher({ secondVerdict: "accept" });
     const durable = journal();
     mocks.capture
       .mockImplementationOnce(
@@ -1752,11 +1761,13 @@ describe("store browser authoring review loop", () => {
 
     await useOrb.getState().run("Recolor the tree", connection, durable);
 
-    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(fetcher).toHaveBeenCalledTimes(3);
+    const followup = JSON.parse(String(fetcher.mock.calls[2]![1]?.body));
+    expect(followup).not.toHaveProperty("reviewImage");
     expect(mocks.begin).toHaveBeenCalledTimes(2);
     expect(useOrb.getState().project.environment?.sky).toBe("#aabbff");
-    expect(useOrb.getState().authoringActivity.at(-1)?.message).toContain(
-      "review could not finish",
+    expect(useOrb.getState().authoringActivity.at(-1)?.message).toBe(
+      "Scene structure verified. Changes are applied.",
     );
   });
 
@@ -1810,31 +1821,35 @@ describe("store browser authoring review loop", () => {
 
     const reviewBody = JSON.parse(String(fetcher.mock.calls[1]![1]?.body));
     expect(reviewBody).not.toHaveProperty("reviewImage");
-    expect(reviewBody.structuralObservations).toMatchObject({
-      renderer: "software",
-    });
+    expect(reviewBody).not.toHaveProperty("structuralObservations");
+    expect(mocks.capture).not.toHaveBeenCalled();
     expect(useOrb.getState().authoringActivity.at(-1)?.message).toBe(
       "Scene structure verified. Changes are applied.",
     );
   });
 
-  it("keeps the committed scene playable when capture fails or the review binding is wrong", async () => {
+  it("reviews the saved scene structurally when the preview cannot be captured", async () => {
     mocks.capture.mockRejectedValue(
-      new SceneReviewCaptureError("timeout", "capture timeout"),
+      new SceneReviewCaptureError("asset-failed", "Preview asset did not load"),
     );
-    const fetcher = vi.fn<typeof fetch>(async (url, init) =>
-      url === "/api/generate"
-        ? streamResponse(JSON.parse(String(init?.body)).project)
-        : Response.json({}),
-    );
+    const fetcher = vi.fn<typeof fetch>(async (url, init) => {
+      const body = JSON.parse(String(init?.body));
+      if (url === "/api/generate") return streamResponse(body.project);
+      expect(body).not.toHaveProperty("reviewImage");
+      return Response.json(
+        await reviewReply(body.project, "accept", "structural-only"),
+      );
+    });
     vi.stubGlobal("fetch", fetcher);
     await useOrb.getState().run("Recolor the tree", connection);
-    expect(fetcher).toHaveBeenCalledOnce();
+    expect(fetcher).toHaveBeenCalledTimes(2);
     expect(useOrb.getState().project.entities[0]!.color).toBe("#ff66aa");
-    expect(useOrb.getState().authoringActivity.at(-1)?.message).toContain(
-      "review could not finish",
+    expect(useOrb.getState().authoringActivity.at(-1)?.message).toBe(
+      "Scene structure verified. Changes are applied.",
     );
+  });
 
+  it("keeps the committed scene playable when the review binding is wrong", async () => {
     mocks.capture.mockResolvedValue(capture(useOrb.getState().project));
     vi.stubGlobal(
       "fetch",

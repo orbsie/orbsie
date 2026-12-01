@@ -73,6 +73,22 @@ describe("original texture materials", () => {
     expect(new Set(bases).size).toBe(bases.length);
   });
 
+  it("prioritizes all named finishes over generic matches and keeps requested variants", () => {
+    const candidates = shortlistSurfaceMaterials(
+      "Add oak shelving, brass handles, dark walnut planks, and a band of Ginkgo Leaf Imprint beside the Weathered Ginkgo Leaf Imprint.",
+    );
+    expect(candidates.slice(0, 5).map(({ id }) => id)).toEqual([
+      "dark-walnut-planks",
+      "ginkgo-leaf-imprint",
+      "ginkgo-leaf-imprint-weathered",
+      "white-oak-grain",
+      "satin-brass",
+    ]);
+    expect(
+      new Set(shortlistSurfaceMaterials("").map(({ family }) => family)).size,
+    ).toBe(8);
+  });
+
   it("accepts a scoped index for the exact referenced materials and retains only immutable pilot entries on legacy worlds", () => {
     const pilot = findSurfaceMaterial("white-oak-grain")!;
     const expanded = findSurfaceMaterial("brushed-nickel-sheet")!;

@@ -56,6 +56,7 @@ import { repairTerminalCommit } from "./repair-terminal-commit";
 import { DEEPSEEK_FLASH_1017_MODEL } from "./free-provider-config";
 import { DEEPSEEK_MAX_REASONING_EFFORT } from "./deepseek-generation";
 import { shortlistSurfaceMaterials } from "../surface-materials";
+import { completeGenerationSurfaces } from "./complete-generation-surfaces";
 import { isRecommendedModel, openrouterProviderRouting } from "../model-modes";
 import {
   generationDiagnostic,
@@ -182,7 +183,7 @@ const deepSeekCoreInstruction =
 const modelingFeedbackInstruction =
   "If modelingFeedback is present, it is a bounded browser-side rejection report. Repair the reported entity or node in response to the current instruction, preserve stable IDs and unrelated finished geometry, and change the rejected recipe instead of repeating it.";
 const surfaceMaterialInstruction =
-  'SURFACE DESIGN: Choose a dominant finish and contrasting accent where they help readability or express the requested material. Apply suitable supplied surfaceMaterials to original geometry with set_surface after set_geometry. Pass surface:{id:"supplied-id"} and optional repeatMeters in local meters. Choose a scale that fits the part. Use surface:null to clear the finish. Preserve intentionally plain surfaces.';
+  'SURFACE DESIGN: Give requested materials and important structural surfaces a visible finish where a supplied design fits. Express wood grain, paving, or metal with set_surface after set_geometry. A set_material color alone does not apply a texture. Pass surface:{id:"supplied-id"} and optional repeatMeters in local meters. Name new objects and material slots for their actual substance and role, such as oak tabletop or iron bracket. Apply finishes before committing. Keep intentionally plain surfaces, gameplay markers, and imported appearances legible. Use surface:null to clear a finish.';
 const surfaceSlotInstruction =
   "For a browser-manifold job with distinct parts, name each targeted region with a material node before combining it. Use a boolean union for touching or overlapping solids and compose for separated solids. Use set_surface with slot equal to that material node id, or omit slot for an object-wide fallback. Untargeted slots retain their authored appearance when no fallback is set. On appearance-only edits reuse existing entity and slot ids and keep the shape.";
 
@@ -283,6 +284,7 @@ export const systemPrompt = systemPromptForCapabilities();
 
 const MAX_PROVIDER_REQUEST_BYTES = 512 * 1024;
 const MAX_REJECTED_COMMAND_CONTEXT_BYTES = 24 * 1024;
+const MAX_SCENE_RECORDS = 250;
 const MAX_SCENE_COMMAND_CHARS = 100_000;
 const MAX_PROVIDER_EVENT_CHARS = 200_000;
 const MAX_DEEPSEEK_ENVELOPE_BYTES = 2 * 1024 * 1024;
@@ -691,6 +693,8 @@ export async function generateCommands({
           : undefined;
       let acceptedPlan: AuthoringPlan | undefined;
       const publishedNotes = new Set<string>();
+      const explicitSurfaces = new Set<string>();
+      const gridLayouts = new Set<string>();
       function enqueueAuthoringNote(message: string) {
         if (
           publishedNotes.size >= AUTHORING_NOTE_LIMIT ||
@@ -706,7 +710,7 @@ export async function generateCommands({
         controller.enqueue(bytes);
       }
       function countSceneRecord() {
-        if (++count > 250)
+        if (++count > MAX_SCENE_RECORDS)
           throw Error(
             "This turn reached its scene update limit. Continue from the saved world.",
           );
@@ -981,6 +985,8 @@ export async function generateCommands({
             );
         }
         applyAndEnqueue(command);
+        if (command.type === "set_surface") explicitSurfaces.add(command.id);
+        if (command.type === "build_grid_layout") gridLayouts.add(command.id);
         activeCommandInput = undefined;
         commandTypeUnderValidation = undefined;
       }
@@ -1248,7 +1254,7 @@ export async function generateCommands({
             finishReason === "length") &&
           !refusalSeen &&
           !streamSignal.aborted &&
-          count < 250 &&
+          count < MAX_SCENE_RECORDS &&
           (!pendingCommit || (incomplete && firstRoundFailed)) &&
           continuationPhase,
         );
@@ -1406,6 +1412,24 @@ export async function generateCommands({
             protocolSubreason: "missing-commit",
           });
         pendingCommit = undefined;
+        if (deepSeekCorePass && !selected) {
+          streamSignal.throwIfAborted();
+          const surfaces = completeGenerationSurfaces({
+            baseline: project,
+            draft: working,
+            prompt,
+            surfaceSlotEditing,
+            explicitSurfaces,
+            gridLayouts,
+            availableCommands: MAX_SCENE_RECORDS - count,
+          });
+          for (const command of surfaces) {
+            countSceneRecord();
+            commandTypeUnderValidation = command.type;
+            activeCommandInput = command;
+            applyAndEnqueue(command);
+          }
+        }
         commandTypeUnderValidation = commit.type;
         activeCommandInput = commit;
         applyAndEnqueue(commit, true);

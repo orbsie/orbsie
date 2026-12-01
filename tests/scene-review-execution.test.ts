@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { crc32 } from "node:zlib";
 import { evaluateBrowserProceduralSource } from "../src/lib/browser-procedural-evaluator";
 import { hashBrowserProceduralSource } from "../src/lib/browser-procedural";
 import {
@@ -1252,6 +1253,80 @@ describe("executeSceneReview", () => {
       executeSceneReview(inputFor(project)),
       "provider-response",
     );
+  });
+
+  it("uses a complete DeepSeek verdict at a length cutoff and rejects partial or stale verdicts", async () => {
+    const project = blankProject();
+    const input = inputFor(project, {
+      model: "deepseek/deepseek-v4.1-flash-1017",
+    });
+    const fetcher = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(providerResponse(reviewFor(project), "length"))
+      .mockResolvedValueOnce(
+        Response.json({
+          choices: [
+            { message: { content: '{"verdict":' }, finish_reason: "length" },
+          ],
+        }),
+      )
+      .mockResolvedValueOnce(
+        providerResponse(reviewFor(project, { reviewedRevision: 1 }), "length"),
+      );
+    await expect(executeSceneReview(input)).resolves.toMatchObject({
+      review: { verdict: "accept" },
+    });
+    for (let attempt = 0; attempt < 2; attempt += 1)
+      await expect(executeSceneReview(input)).rejects.toMatchObject({
+        code: "provider-response",
+        responseFailure: "completion-limit",
+      });
+    expect(fetcher).toHaveBeenCalledTimes(3);
+  });
+
+  it("admits a bounded visual review with a large encoded image and strict modeling schema", async () => {
+    const project = blankProject();
+    const basePng = Buffer.from(png.split(",")[1], "base64");
+    const comment = Buffer.concat([
+      Buffer.from("Comment\0"),
+      Buffer.alloc(90 * 1024, 120),
+    ]);
+    const chunk = Buffer.alloc(comment.length + 12);
+    chunk.writeUInt32BE(comment.length);
+    chunk.write("tEXt", 4);
+    comment.copy(chunk, 8);
+    chunk.writeUInt32BE(crc32(chunk.subarray(4, -4)), chunk.length - 4);
+    const encoded = Buffer.concat([
+      basePng.subarray(0, -12),
+      chunk,
+      basePng.subarray(-12),
+    ]).toString("base64");
+    const fetcher = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        providerResponse(reviewFor(project, { scope: "visual+structural" })),
+      );
+    const result = await executeSceneReview(
+      inputFor(project, {
+        browserModeling: true,
+        outputFormat: "json-schema-strict",
+        capabilities: capabilities({
+          imageInput: { supported: true, source: "catalog" },
+        }),
+        reviewImage: {
+          projectId: project.id,
+          revision: project.revision,
+          renderer: "software",
+          width: 1,
+          height: 1,
+          image: "data:image/png;base64," + encoded,
+        },
+      }),
+    );
+    expect(result.review.scope).toBe("visual+structural");
+    expect(
+      Buffer.byteLength(String(fetcher.mock.calls[0]?.[1]?.body)),
+    ).toBeGreaterThan(256 * 1024);
   });
 
   it("rejects pre-aborted and late provider replies", async () => {
