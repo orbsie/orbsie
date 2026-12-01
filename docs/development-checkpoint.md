@@ -1,5 +1,25 @@
 # Development checkpoint
 
+## Continue eligible OpenRouter refinements after closing the editor
+
+Production serves `16aae28` on `dpl_87xXV385wBXNAuu6yKRGCMEKipPj`.
+If an Extended OpenRouter review is underway when the editor disconnects,
+the server can run later structural passes within that invocation. Each
+candidate uses the exact revision and a replayable archive. Geometry changes
+need the worker's baked result before the following pass. The original
+ten-call and fifteen-minute run limits still apply, including the last
+verdict-only call. DeepSeek's review lease accounts for its longer HTTP
+deadline. Stop fences server work before the editor aborts its fetch.
+
+The built app completed three intercepted OpenRouter passes after a real
+HTTP socket close, archived two revisions and one acceptance, and recovered
+the entire chain from the initial checkpoint. The 110 focused tests, 27
+PostgreSQL tests, build, standalone source rebuild, and production smoke
+passed. Game verification, a disconnect before review admission, and work
+that reaches the invocation deadline still rely on editor recovery. The
+provider key stays in the invocation. Cross-invocation scheduling remains
+open.
+
 ## Editable spline sweeps
 
 Production serves `f7f27d5` on `dpl_7T3PDqNAFQnn6M5m5hnt77LccBwf`.
