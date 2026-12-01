@@ -1,5 +1,31 @@
 # Development checkpoint
 
+## Per-world catalogs for standalone playback
+
+Exported and published worlds hydrate a validated asset registry from
+their existing `assets/catalog/used-assets.json` before scene parsing. A
+catalog-free scene opens without fetching that file. The standalone worker
+receives the exact asset descriptor and verifies the GLB size and SHA-256.
+The editor retains its local registry and existing worker entry point.
+ZIP source metadata and license files are scoped to the referenced models.
+
+Production serves `80e571a` on Vercel deployment
+`dpl_Eb29eeV43D8ipvsQMtKJ9NNqZB8W`. The standalone runtime is 2,033,659
+bytes and the standalone asset worker is 413,322 bytes. The build checks
+that neither includes the full catalog manifests. Public Chromium
+downloaded a mixed taxi world, verified its license and model bytes, and
+played it offline. A fixture then used the same model bytes under an ID
+absent from both binaries for two entities, refused missing metadata
+before requesting the model, and opened a procedural-only variant without
+a catalog request. The previous landing-pad ZIP and a rebuild from the new
+ZIP source both played offline.
+
+The production build and 474 targeted tests passed, with one optional
+check skipped. The public editable ZIP and independent textured playback
+fixtures passed. They made zero inference calls. The public trial cap is
+25. The editor catalog remains at 57 approved models. Large-catalog
+delivery for the editor and additional curation remain open.
+
 ## KayKit catalog admission and playback metadata
 
 The reviewed catalog contains 57 CC0 GLBs. The 46 additions come from the
