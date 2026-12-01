@@ -8,6 +8,8 @@ const url = process.env.TEST_URL ?? "http://127.0.0.1:3147";
 const origin = new URL(url).origin;
 const output = process.argv[2];
 const measure = process.env.ORBSIE_MEASURE_LANDING === "1";
+const verifyDetails = process.env.ORBSIE_LANDING_DETAIL === "1";
+const fullMatrix = measure || process.env.ORBSIE_LANDING_FULL_MATRIX === "1";
 const native = process.env.ORBSIE_LANDING_GPU === "native";
 const requestedThemes = process.env.ORBSIE_LANDING_THEMES;
 const selectedThemes = requestedThemes
@@ -38,9 +40,10 @@ const report = {
   requestedGpu: native ? "native" : "swiftshader",
 };
 const browser = await chromium.launch({
-  headless: !native,
+  headless: true,
   args: native
     ? [
+        "--use-gl=angle",
         "--use-angle=vulkan",
         "--enable-features=Vulkan",
         "--ignore-gpu-blocklist",
@@ -134,17 +137,39 @@ async function record(index, lane) {
     (index + 0.5) / 10,
     software,
     phone ? { width: 390, height: 844 } : { width: 1080, height: 760 },
-    measure && phone ? 2 : 1,
+    fullMatrix && phone ? 2 : 1,
   );
   try {
     const page = await context.newPage();
     const errors = [];
+    const visuals = [];
+    page.on("response", (response) => {
+      const { pathname } = new URL(response.url());
+      if (pathname.startsWith("/landing-art/v2/"))
+        visuals.push({ path: pathname, status: response.status() });
+    });
     page.on("pageerror", (error) => {
       if (!software || !/Error creating WebGL context/i.test(error.message))
         errors.push(error.message);
     });
     await page.goto(url);
     const id = await visibleTheme(page, software);
+    if (verifyDetails) {
+      const base = `/landing-art/v2/${id}`;
+      await expect.poll(() => visuals.length).toBe(software ? 1 : 2);
+      assert(
+        visuals.every(
+          ({ path, status }) => status === 200 && path.startsWith(base),
+        ),
+      );
+      if (software)
+        assert.match(visuals[0].path, /-portrait-(512|1024)\.webp$/);
+      else
+        assert.deepEqual(
+          visuals.map(({ path }) => path.slice(base.length)).sort(),
+          ["-normal.webp", "-surface.webp"],
+        );
+    }
     const timings = measure
       ? await page.evaluate(async () => {
           const frame = () =>
@@ -164,6 +189,9 @@ async function record(index, lane) {
           const gl = canvas.getContext("webgl2");
           const debug = gl?.getExtension("WEBGL_debug_renderer_info");
           return {
+            firstContentfulPaintMs:
+              performance.getEntriesByName("first-contentful-paint")[0]
+                ?.startTime ?? null,
             firstObservedThemeFrameMs:
               performance.getEntriesByName("orbsie-observed-theme-frame")[0]
                 ?.startTime ?? null,
@@ -187,7 +215,13 @@ async function record(index, lane) {
     });
     assert.deepEqual(errors, []);
     const sha256 = createHash("sha256").update(capture).digest("hex");
-    report[lane].push({ index, id, sha256, ...(timings ? { timings } : {}) });
+    report[lane].push({
+      index,
+      id,
+      sha256,
+      ...(verifyDetails ? { visuals } : {}),
+      ...(timings ? { timings } : {}),
+    });
   } finally {
     await context.close();
   }
@@ -203,7 +237,7 @@ try {
     new Set(report.webgl.map(({ sha256 }) => sha256)).size,
     selectedThemes.length,
   );
-  if (measure)
+  if (fullMatrix)
     for (const index of selectedThemes) {
       await record(index, "mobile");
       assert.equal(
@@ -211,7 +245,7 @@ try {
         report.webgl.find((row) => row.index === index).id,
       );
     }
-  for (const index of measure
+  for (const index of fullMatrix
     ? selectedThemes
     : selectedThemes.filter((index) => index === 0 || index === 8)) {
     await record(index, "software");

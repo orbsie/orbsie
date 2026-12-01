@@ -1,42 +1,12 @@
 import { useFrame } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
-import { sculptedOrbSurface } from "@/lib/landing-orb-art";
-import type {
-  OrbArt,
-  OrbLandmark,
-  OrbShape,
-} from "@/lib/landing-orb-art-types";
+import {
+  orbLandmarkGeometry,
+  orbLandmarkMatrix,
+} from "@/lib/landing-orb-geometry";
+import type { OrbArt, OrbLandmark } from "@/lib/landing-orb-art-types";
 import type { LandingOrbTheme } from "@/lib/landing-orb-themes";
-
-const yAxis = new THREE.Vector3(0, 1, 0);
-
-function geometryFor(shape: OrbShape): THREE.BufferGeometry {
-  switch (shape) {
-    case "mesa":
-      return new THREE.CylinderGeometry(0.84, 1, 1, 8);
-    case "cone":
-      return new THREE.ConeGeometry(1, 1, 6);
-    case "pebble":
-      return new THREE.DodecahedronGeometry(1);
-    case "tile":
-      return new THREE.BoxGeometry(2, 1, 2);
-    case "sphere":
-      return new THREE.SphereGeometry(1, 10, 6);
-    case "bar":
-      return new THREE.BoxGeometry(1, 1, 1);
-    case "crystal":
-      return new THREE.LatheGeometry(
-        [
-          new THREE.Vector2(0, -0.5),
-          new THREE.Vector2(0.78, -0.5),
-          new THREE.Vector2(1, 0.13),
-          new THREE.Vector2(0, 0.66),
-        ],
-        5,
-      );
-  }
-}
 
 function LandmarkBatch({
   landmarks,
@@ -61,30 +31,18 @@ function LandmarkBatch({
     [],
   );
   const first = landmarks[0];
-  const geometry = useMemo(() => geometryFor(first.shape), [first.shape]);
-  const transforms = useMemo(() => {
-    const normal = new THREE.Vector3();
-    const dummy = new THREE.Object3D();
-    const turn = new THREE.Quaternion();
-    return landmarks.map((landmark) => {
-      const point = landmark.direction;
-      const radius = sculptedOrbSurface(theme, art, ...point).radius;
-      normal
-        .set(...point)
-        .normalize()
-        .applyQuaternion(inverse);
-      dummy.position.copy(normal).multiplyScalar(3 * (radius + landmark.lift));
-      dummy.quaternion
-        .setFromUnitVectors(yAxis, normal)
-        .multiply(turn.setFromAxisAngle(yAxis, landmark.turn));
-      dummy.scale.set(...landmark.scale).multiplyScalar(3);
-      dummy.updateMatrix();
-      return {
-        matrix: dummy.matrix.clone(),
+  const geometry = useMemo(
+    () => orbLandmarkGeometry(first.shape),
+    [first.shape],
+  );
+  const transforms = useMemo(
+    () =>
+      landmarks.map((landmark) => ({
+        matrix: orbLandmarkMatrix(landmark, theme, art, inverse),
         color: new THREE.Color(landmark.color),
-      };
-    });
-  }, [art, inverse, landmarks, theme]);
+      })),
+    [art, inverse, landmarks, theme],
+  );
   useLayoutEffect(() => {
     const mesh = batch.current;
     if (!mesh) return;

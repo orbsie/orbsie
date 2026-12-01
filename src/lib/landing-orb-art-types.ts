@@ -2,7 +2,7 @@ import type { LandingOrbColor, LandingOrbTheme } from "./landing-orb-themes";
 
 export type OrbVector = readonly [number, number, number];
 export type OrbShape =
-  "mesa" | "cone" | "pebble" | "crystal" | "tile" | "sphere" | "bar";
+  "mesa" | "cone" | "pebble" | "crystal" | "tile" | "sphere" | "bar" | "arch";
 
 export interface OrbLandmark {
   shape: OrbShape;
@@ -11,6 +11,7 @@ export interface OrbLandmark {
   color: string;
   lift: number;
   turn: number;
+  tilt?: number;
   light?: true;
   drift?: true;
 }
@@ -28,8 +29,16 @@ export interface OrbArt {
   ): {
     radius: number;
     color: LandingOrbColor;
+    bump?: number;
   };
   landmarks: readonly OrbLandmark[];
+  hero?: {
+    anchor: OrbVector;
+    start?: number;
+    count: number;
+    scale: number;
+    lift?: number;
+  };
 }
 
 export function mixOrbColor(
@@ -57,7 +66,13 @@ export function orbLandmark(
   shape: OrbShape,
   scale: OrbVector,
   color: string,
-  options: { lift?: number; turn?: number; light?: true; drift?: true } = {},
+  options: {
+    lift?: number;
+    turn?: number;
+    tilt?: number;
+    light?: true;
+    drift?: true;
+  } = {},
 ): OrbLandmark {
   return {
     shape,
@@ -66,6 +81,7 @@ export function orbLandmark(
     color,
     lift: options.lift ?? 0,
     turn: options.turn ?? 0,
+    ...(options.tilt ? { tilt: options.tilt } : {}),
     ...(options.light ? { light: options.light } : {}),
     ...(options.drift ? { drift: options.drift } : {}),
   };

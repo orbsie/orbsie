@@ -32,6 +32,10 @@ import { useGeneratedGeometry } from "@/lib/use-generated-geometry";
 import { useSurfaceMaterial } from "@/lib/use-surface-material";
 import { prepareSurfaceMaterialGeometry } from "@/lib/surface-material-uv";
 import { findSurfaceMaterial } from "@/lib/surface-materials";
+import {
+  landingOrbVisualBase,
+  ORB_PORTRAIT_HALF_EXTENT,
+} from "@/lib/landing-orb-visuals";
 import { createAssetDataTexture } from "@/lib/asset-texture";
 import { isAssetId } from "@/lib/asset-playback-catalog";
 import {
@@ -1269,6 +1273,35 @@ type SoftwareSceneDrawResult = Readonly<{
 let landingPlanetTexture:
   { themeId: string; canvas: HTMLCanvasElement } | undefined;
 
+let landingPortrait:
+  | {
+      id: string;
+      size: 512 | 1024;
+      image: HTMLImageElement;
+      previous?: HTMLImageElement;
+    }
+  | undefined;
+
+function landingOrbPortrait(themeId: string, deviceDiameter: number) {
+  const base = landingOrbVisualBase(themeId);
+  if (!base) return undefined;
+  const size = deviceDiameter <= 460 ? 512 : 1024;
+  if (landingPortrait?.id !== themeId || landingPortrait.size < size) {
+    const image = new Image();
+    image.decoding = "async";
+    image.src = `${base}-portrait-${size}.webp`;
+    const previous =
+      landingPortrait?.id === themeId &&
+      landingPortrait.image.complete &&
+      landingPortrait.image.naturalWidth > 0
+        ? landingPortrait.image
+        : undefined;
+    landingPortrait = { id: themeId, size, image, previous };
+  }
+  const { image, previous } = landingPortrait;
+  return image.complete && image.naturalWidth > 0 ? image : previous;
+}
+
 function landingOrbRgbCss(color: LandingOrbColor, alpha = 1) {
   return `rgba(${color[0]}, ${color[1]}, ${color[2]}, ${alpha})`;
 }
@@ -1299,7 +1332,12 @@ function drawOrbLandmark(
   ctx.globalAlpha *= opacity;
   ctx.fillStyle = landmark.color;
   ctx.beginPath();
-  if (landmark.shape === "crystal" || landmark.shape === "cone") {
+  if (landmark.shape === "arch") {
+    ctx.lineWidth = Math.max(1, h * 0.25);
+    ctx.strokeStyle = landmark.color;
+    ctx.ellipse(0, h * 0.45, w, h, 0, Math.PI, Math.PI * 2);
+    ctx.stroke();
+  } else if (landmark.shape === "crystal" || landmark.shape === "cone") {
     ctx.moveTo(-w * 0.88, h * 0.32);
     ctx.lineTo(-w * 0.42, -h * 0.39);
     ctx.lineTo(w * 0.16, -h * 1.03);
@@ -1504,6 +1542,23 @@ function drawLandingPlanet(
   ctx.fill();
   ctx.shadowBlur = 0;
 
+  const portrait = landingOrbPortrait(
+    theme.id,
+    radius * 2 * Math.min(2, window.devicePixelRatio || 1),
+  );
+  if (portrait) {
+    const extent = (planetRadius * ORB_PORTRAIT_HALF_EXTENT) / 3;
+    ctx.save();
+    ctx.translate(centerX, centerY);
+    ctx.rotate(reducedMotion ? 0 : Math.sin(time * 0.12) * 0.055);
+    ctx.drawImage(portrait, -extent, -extent, extent * 2, extent * 2);
+    ctx.restore();
+    if (theme.hasRings)
+      drawLandingRings(ctx, centerX, centerY, planetRadius, true);
+    ctx.restore();
+    return;
+  }
+
   ctx.save();
   ctx.beginPath();
   ctx.arc(centerX, centerY, planetRadius, 0, Math.PI * 2);
@@ -1677,8 +1732,12 @@ function drawScene(
   const height = canvas.clientHeight || 1;
   const isPhoneSizedCanvas =
     Math.min(width, height) <= 540 && Math.max(width, height) < 1100;
+  const detailedLanding =
+    landingProgress !== undefined &&
+    landingProgress < 0.99 &&
+    Boolean(landingOrbVisualBase(landingTheme.id));
   const dpr = Math.min(
-    isPhoneSizedCanvas ? 1 : 2,
+    isPhoneSizedCanvas ? (detailedLanding ? 1.5 : 1) : 2,
     window.devicePixelRatio || 1,
   );
   if (

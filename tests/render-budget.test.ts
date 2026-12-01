@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { maximumRenderDpr, RenderBudget } from "../src/lib/render-budget";
+import {
+  maximumLandingRenderDpr,
+  maximumRenderDpr,
+  RenderBudget,
+} from "../src/lib/render-budget";
 
 function frames(budget: RenderBudget, fps: number, seconds: number) {
   const changes: number[] = [];
@@ -21,6 +25,18 @@ describe("adaptive rendering budget", () => {
       const large = maximumRenderDpr(width, height, 2);
       expect(width * height * large * large).toBeCloseTo(2_500_000);
     }
+  });
+  it("grows landing resolution from the editor cap only with measured headroom", () => {
+    const editorCap = maximumRenderDpr(390, 844, 3);
+    const landingCap = maximumLandingRenderDpr(390, 844, 3);
+    expect(landingCap).toBe(2);
+    const landing = new RenderBudget(landingCap, editorCap);
+    expect(landing.dpr).toBe(1.5);
+    expect(frames(landing, 60, 8)).toEqual([]);
+    expect(frames(landing, 60, 8)).toEqual([1.75]);
+    expect(
+      maximumLandingRenderDpr(2560, 1440, 3) ** 2 * 2560 * 1440,
+    ).toBeCloseTo(2_500_000);
   });
   it("ignores startup and isolated slow frames, then reduces sustained load", () => {
     const budget = new RenderBudget(1.5);

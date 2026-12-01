@@ -11,6 +11,18 @@ export function maximumRenderDpr(
   );
 }
 
+export function maximumLandingRenderDpr(
+  width: number,
+  height: number,
+  deviceDpr: number,
+) {
+  return Math.min(
+    deviceDpr,
+    2,
+    Math.sqrt(2_500_000 / Math.max(1, width * height)),
+  );
+}
+
 // Slow frames must persist across two windows; recovery needs six fast windows.
 // Returning only actual changes avoids React work in the frame loop.
 export class RenderBudget {
@@ -20,8 +32,11 @@ export class RenderBudget {
   private slowWindows = 0;
   private fastWindows = 0;
   private warming = true;
-  constructor(readonly maximum: number) {
-    this.dpr = maximum;
+  constructor(
+    readonly maximum: number,
+    initial = maximum,
+  ) {
+    this.dpr = Math.min(maximum, initial);
   }
   sample(delta: number, visible = true): number | undefined {
     if (!visible || !Number.isFinite(delta) || delta <= 0 || delta > 1) {

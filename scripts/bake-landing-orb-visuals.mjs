@@ -1,0 +1,190 @@
+import { build } from "esbuild";
+import { chromium } from "@playwright/test";
+import { createServer } from "node:http";
+import { mkdir, writeFile } from "node:fs/promises";
+import { resolve } from "node:path";
+
+const result = await build({
+  stdin: {
+    contents: `
+import * as THREE from "three";
+import { LANDING_ORB_THEMES } from "./src/lib/landing-orb-themes";
+import { landingOrbArt } from "./src/lib/landing-orb-art";
+import { landingOrbGeometry, orbLandmarkGeometry, orbLandmarkMatrix } from "./src/lib/landing-orb-geometry";
+import { ORB_PORTRAIT_HALF_EXTENT, landingOrbVisualBase } from "./src/lib/landing-orb-visuals";
+
+function maps(theme, art) {
+  const width = 1024, height = 512;
+  const surface = document.createElement("canvas");
+  const normal = document.createElement("canvas");
+  surface.width = normal.width = width;
+  surface.height = normal.height = height;
+  const colorContext = surface.getContext("2d");
+  const normalContext = normal.getContext("2d");
+  const colors = colorContext.createImageData(width, height);
+  const normals = normalContext.createImageData(width, height);
+  const heights = new Float32Array(width * height);
+  for (let row = 0; row < height; row++) {
+    const theta = Math.PI * (row + 0.5) / height;
+    const ring = Math.sin(theta);
+    const y = Math.cos(theta);
+    for (let column = 0; column < width; column++) {
+      const phi = 2 * Math.PI * (column + 0.5) / width;
+      const { color, bump = 0.5 } = art.surface(-Math.cos(phi) * ring, y, Math.sin(phi) * ring, theme);
+      const index = row * width + column;
+      colors.data.set([color[0], color[1], color[2], 255], index * 4);
+      heights[index] = bump;
+    }
+  }
+  const sample = (row, column) => heights[
+    Math.max(0, Math.min(height - 1, row)) * width + (column + width) % width
+  ];
+  for (let row = 0; row < height; row++) {
+    for (let column = 0; column < width; column++) {
+      const x = (sample(row, column - 1) - sample(row, column + 1)) * 3.8;
+      const y = (sample(row + 1, column) - sample(row - 1, column)) * 3.8;
+      const scale = 127.5 / Math.hypot(x, y, 1);
+      normals.data.set([127.5 + x * scale, 127.5 + y * scale, 127.5 + scale, 255], (row * width + column) * 4);
+    }
+  }
+  colorContext.putImageData(colors, 0, 0);
+  normalContext.putImageData(normals, 0, 0);
+  return { surface, normal };
+}
+
+window.landingOrbIds = LANDING_ORB_THEMES.map(({ id }) => id);
+window.renderLandingOrb = (id) => {
+  const theme = LANDING_ORB_THEMES.find((entry) => entry.id === id);
+  const art = theme && landingOrbArt(theme);
+  if (!theme || !art || !landingOrbVisualBase(id)) throw Error("Expected a detailed landing theme.");
+  const { surface, normal } = maps(theme, art);
+  const map = new THREE.CanvasTexture(surface);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = THREE.RepeatWrapping;
+  const normalMap = new THREE.CanvasTexture(normal);
+  normalMap.wrapS = THREE.RepeatWrapping;
+
+  const scene = new THREE.Scene();
+  scene.add(new THREE.AmbientLight(0xffffff, 0.64));
+  scene.add(new THREE.HemisphereLight("#fff7e5", art.fill, 1.04));
+  const key = new THREE.DirectionalLight("#fff4de", 2.65);
+  key.position.set(-8, 14, 7);
+  scene.add(key);
+  const sphere = new THREE.Mesh(
+    landingOrbGeometry(theme, art, true),
+    new THREE.MeshStandardMaterial({
+      map, normalMap, normalScale: new THREE.Vector2(0.59, 0.59),
+      roughness: art.roughness, metalness: art.metalness ?? 0.04,
+    }),
+  );
+  scene.add(sphere);
+  const primitives = new Map();
+  const materials = new Map();
+  for (const landmark of art.landmarks) {
+    let geometry = primitives.get(landmark.shape);
+    if (!geometry) {
+      geometry = orbLandmarkGeometry(landmark.shape);
+      primitives.set(landmark.shape, geometry);
+    }
+    const finish = [landmark.shape, landmark.color, Boolean(landmark.light)].join(":");
+    let material = materials.get(finish);
+    if (!material) {
+      material = landmark.light
+        ? new THREE.MeshBasicMaterial({color: landmark.color})
+        : new THREE.MeshStandardMaterial({
+            color: landmark.color,
+            roughness: landmark.shape === "crystal" ? 0.31 : 0.75,
+            flatShading: landmark.shape === "crystal" || landmark.shape === "pebble",
+          });
+      materials.set(finish, material);
+    }
+    const piece = new THREE.Mesh(geometry, material);
+    piece.matrix.copy(orbLandmarkMatrix(landmark, theme, art));
+    piece.matrixAutoUpdate = false;
+    scene.add(piece);
+  }
+
+  const extent = ORB_PORTRAIT_HALF_EXTENT;
+  const camera = new THREE.OrthographicCamera(-extent, extent, extent, -extent, 0.1, 40);
+  camera.position.set(0, 0, 14);
+  camera.lookAt(0, 0, 0);
+  const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.setClearColor(0x000000, 0);
+  renderer.setSize(1024, 1024);
+  renderer.render(scene, camera);
+  const portrait = renderer.domElement;
+  const small = document.createElement("canvas");
+  small.width = small.height = 512;
+  const downsample = small.getContext("2d");
+  downsample.imageSmoothingQuality = "high";
+  downsample.drawImage(portrait, 0, 0, 512, 512);
+  const encoded = {
+    surface: surface.toDataURL("image/webp", 0.93),
+    normal: normal.toDataURL("image/webp", 0.91),
+    "portrait-512": small.toDataURL("image/webp", 0.92),
+    "portrait-1024": portrait.toDataURL("image/webp", 0.93),
+  };
+  for (const mesh of scene.children) if (mesh.isMesh) {
+    mesh.geometry.dispose();
+    mesh.material.dispose();
+  }
+  map.dispose();
+  normalMap.dispose();
+  renderer.dispose();
+  renderer.forceContextLoss();
+  return encoded;
+};
+`,
+    resolveDir: process.cwd(),
+    loader: "js",
+  },
+  bundle: true,
+  write: false,
+  format: "iife",
+});
+
+const server = createServer((request, response) => {
+  if (request.url === "/fixture.js")
+    response
+      .writeHead(200, { "content-type": "text/javascript" })
+      .end(result.outputFiles[0].contents);
+  else
+    response
+      .writeHead(200, { "content-type": "text/html" })
+      .end('<!doctype html><script src="/fixture.js"></script>');
+});
+await new Promise((done) => server.listen(0, "127.0.0.1", done));
+const browser = await chromium.launch({
+  args: [
+    "--use-gl=angle",
+    "--use-angle=swiftshader",
+    "--enable-unsafe-swiftshader",
+  ],
+});
+try {
+  const folder = resolve(process.argv[2] ?? "public/landing-art/v2");
+  await mkdir(folder, { recursive: true });
+  const page = await browser.newPage();
+  await page.goto(`http://127.0.0.1:${server.address().port}`);
+  const requested = process.argv.slice(3);
+  const ids = await page.evaluate(() => window.landingOrbIds);
+  if (requested.some((id) => !ids.includes(id)))
+    throw Error("An unknown landing theme was selected.");
+  for (const id of requested.length ? requested : ids) {
+    const files = await page.evaluate(
+      (themeId) => window.renderLandingOrb(themeId),
+      id,
+    );
+    for (const [kind, data] of Object.entries(files)) {
+      if (!data.startsWith("data:image/webp;base64,"))
+        throw Error("WebP encoding unavailable.");
+      const bytes = Buffer.from(data.slice(data.indexOf(",") + 1), "base64");
+      await writeFile(resolve(folder, `${id}-${kind}.webp`), bytes);
+      console.log(id, kind, bytes.length);
+    }
+  }
+} finally {
+  await browser.close();
+  server.close();
+}

@@ -25,7 +25,46 @@ function line(value: number, width: number) {
   return 1 - orbRamp(Math.abs(value), width * 0.45, width);
 }
 
-const currentLandmarks: OrbLandmark[] = [];
+const currentLandmarks: OrbLandmark[] = [
+  // A pressure dome and a manta above the edge of the shelf.
+  orbLandmark(-0.23, 0.55, "mesa", [0.14, 0.044, 0.11], "#245568", {
+    lift: 0.025,
+  }),
+  orbLandmark(-0.23, 0.55, "mesa", [0.125, 0.018, 0.104], "#f3d69a", {
+    lift: 0.055,
+  }),
+  orbLandmark(-0.23, 0.55, "sphere", [0.099, 0.071, 0.081], "#5be2dc", {
+    lift: 0.061,
+  }),
+  orbLandmark(-0.23, 0.55, "arch", [0.103, 0.146, 0.12], "#f3d69a", {
+    lift: 0.055,
+    turn: 0.24,
+  }),
+  orbLandmark(-0.23, 0.55, "arch", [0.103, 0.146, 0.12], "#f3d69a", {
+    lift: 0.055,
+    turn: 1.81,
+  }),
+  orbLandmark(-0.23, 0.52, "sphere", [0.052, 0.036, 0.024], "#defff4", {
+    lift: 0.105,
+    light: true,
+  }),
+  orbLandmark(0.22, 0.61, "sphere", [0.079, 0.018, 0.039], "#3977a7", {
+    lift: 0.13,
+    turn: 0.26,
+  }),
+  orbLandmark(0.14, 0.63, "pebble", [0.092, 0.012, 0.04], "#61b4cc", {
+    lift: 0.142,
+    turn: -0.48,
+  }),
+  orbLandmark(0.3, 0.64, "pebble", [0.092, 0.012, 0.04], "#61b4cc", {
+    lift: 0.142,
+    turn: 0.48,
+  }),
+  orbLandmark(0.22, 0.67, "bar", [0.011, 0.01, 0.09], "#3977a7", {
+    lift: 0.133,
+    turn: 0.12,
+  }),
+];
 // A low limestone reef shelf anchors the face, with coral fans rising from it.
 currentLandmarks.push(
   orbLandmark(0.34, 0.45, "mesa", [0.18, 0.027, 0.13], "#81d8bd", {
@@ -118,20 +157,74 @@ const deepSea: OrbArt = {
       [207, 214, 166],
       orbRamp(reef + sample.elevation * 0.42, 0.13, 0.72),
     );
-    const color = mixOrbColor(
+    const shelfColor = mixOrbColor(
       current,
       reefColor,
       orbRamp(reef, 0.12, 0.56) * 0.92,
     );
+    const caustics =
+      line(
+        Math.sin(x * 38 + y * 27 + z * 33 + Math.sin((y - z) * 29) * 0.74),
+        0.27,
+      ) * line(Math.sin(y * 31 - x * 11 + z * 26 + phase), 0.66);
+    const grain = orbRamp(
+      Math.sin(x * 161 - z * 156) * Math.cos(y * 137 + z * 112),
+      -0.45,
+      0.85,
+    );
+    const color = mixOrbColor(
+      shelfColor,
+      [181, 250, 224],
+      caustics * 0.19 + grain * 0.035,
+    );
     return {
+      bump: 0.18 + braid * 0.44 + caustics * 0.21 + grain * 0.13,
       radius: 0.968 + braid * 0.018 + reef * 0.074 + sample.elevation * 0.012,
       color,
     };
   },
+  hero: { anchor: [-0.23, 0.55, 0.803], count: 6, scale: 1.43 },
   landmarks: currentLandmarks,
 };
 
 const iceLandmarks: OrbLandmark[] = [
+  // An orange glacier station with a blue-windowed bridge.
+  orbLandmark(-0.32, 0.51, "mesa", [0.15, 0.026, 0.085], "#649fb7", {
+    lift: 0.019,
+    turn: 0.19,
+  }),
+  orbLandmark(-0.32, 0.51, "bar", [0.19, 0.061, 0.105], "#f6a265", {
+    lift: 0.064,
+    turn: 0.19,
+  }),
+  orbLandmark(-0.32, 0.51, "bar", [0.2, 0.022, 0.115], "#f5fbff", {
+    lift: 0.106,
+    turn: 0.19,
+  }),
+  orbLandmark(-0.35, 0.473, "bar", [0.127, 0.024, 0.028], "#27617d", {
+    lift: 0.076,
+    turn: 0.19,
+  }),
+  orbLandmark(-0.32, 0.49, "bar", [0.011, 0.087, 0.011], "#db6d50", {
+    lift: 0.149,
+  }),
+  orbLandmark(-0.32, 0.49, "sphere", [0.011, 0.011, 0.011], "#fff2b2", {
+    lift: 0.197,
+    light: true,
+  }),
+  orbLandmark(-0.194, 0.535, "bar", [0.026, 0.135, 0.025], "#557f9e", {
+    lift: 0.074,
+  }),
+  orbLandmark(0.087, 0.535, "bar", [0.026, 0.135, 0.025], "#557f9e", {
+    lift: 0.074,
+  }),
+  orbLandmark(-0.05, 0.535, "bar", [0.316, 0.028, 0.053], "#e5fbff", {
+    lift: 0.119,
+  }),
+  orbLandmark(-0.05, 0.517, "bar", [0.292, 0.012, 0.017], "#48cced", {
+    lift: 0.136,
+    light: true,
+  }),
   orbLandmark(0.34, 0.45, "crystal", [0.12, 0.18, 0.11], "#e4fbff", {
     lift: 0.046,
     turn: -0.24,
@@ -195,39 +288,82 @@ const iceFractures: OrbArt = {
       [255, 255, 255],
       ridge * 0.32 + orbRamp(sample.elevation, 0.32, 0.85) * 0.18,
     );
-    const color = mixOrbColor(frost, [35, 85, 127], scar * 0.9);
+    const crystalThreads = line(
+      Math.sin(x * 46 + y * 50 + z * 29 + Math.sin(y * 34) * 0.64),
+      0.21,
+    );
+    const frostGrain = orbRamp(
+      Math.sin(x * 154 + z * 97) * Math.cos(y * 142 - z * 123),
+      0.17,
+      0.95,
+    );
+    const crevasses = mixOrbColor(frost, [35, 85, 127], scar * 0.9);
+    const color = mixOrbColor(
+      crevasses,
+      [247, 255, 255],
+      crystalThreads * 0.19 + frostGrain * 0.11,
+    );
     const height =
       (plate - 0.45) * 0.055 +
       ridge * 0.023 +
       sample.elevation * 0.014 -
       scar * 0.044;
-    return { radius: 1 + Math.max(-0.085, Math.min(0.096, height)), color };
+    return {
+      radius: 1 + Math.max(-0.085, Math.min(0.096, height)),
+      color,
+      bump:
+        0.14 +
+        ridge * 0.27 +
+        (1 - scar) * 0.23 +
+        crystalThreads * 0.19 +
+        frostGrain * 0.14,
+    };
   },
+  hero: { anchor: [-0.12, 0.53, 0.84], count: 10, scale: 1.3 },
   landmarks: iceLandmarks,
 };
 
 const desertLandmarks: OrbLandmark[] = [
-  // Three red-rock spans frame a bright opening to give the foreground mesa an arch profile.
-  orbLandmark(0.34, 0.45, "mesa", [0.16, 0.026, 0.1], "#9e563f", {
-    lift: 0.012,
-    turn: -0.12,
+  // Cut sandstone above a pale switchback at the base of the canyon.
+  orbLandmark(0.17, 0.56, "mesa", [0.22, 0.052, 0.16], "#a4524b", {
+    lift: 0.023,
+    turn: 0.61,
   }),
-  orbLandmark(0.275, 0.45, "bar", [0.021, 0.089, 0.022], "#e8ad73", {
+  orbLandmark(0.17, 0.56, "mesa", [0.195, 0.042, 0.135], "#d6855c", {
+    lift: 0.069,
+    turn: 0.61,
+  }),
+  orbLandmark(0.17, 0.56, "arch", [0.18, 0.31, 0.22], "#e5aa71", {
+    lift: 0.215,
+    turn: 0.61,
+    tilt: -0.55,
+  }),
+  orbLandmark(0.16, 0.545, "arch", [0.145, 0.255, 0.245], "#f9cf95", {
+    lift: 0.188,
+    turn: 0.61,
+    tilt: -0.55,
+  }),
+  orbLandmark(0.25, 0.57, "mesa", [0.04, 0.025, 0.039], "#9b523f", {
+    lift: 0.096,
+  }),
+  orbLandmark(0.1, 0.57, "mesa", [0.043, 0.027, 0.041], "#b2634c", {
+    lift: 0.091,
+  }),
+  orbLandmark(0.12, 0.47, "bar", [0.08, 0.008, 0.031], "#ffe1ad", {
+    lift: 0.028,
+    turn: -0.22,
+  }),
+  orbLandmark(0.09, 0.437, "bar", [0.12, 0.009, 0.023], "#f7c48a", {
+    lift: 0.019,
+    turn: 0.53,
+  }),
+  orbLandmark(-0.36, 0.49, "mesa", [0.12, 0.058, 0.089], "#c77558", {
     lift: 0.035,
-    turn: 0.12,
+    turn: 0.42,
   }),
-  orbLandmark(0.405, 0.45, "bar", [0.021, 0.086, 0.022], "#cf8156", {
-    lift: 0.035,
-    turn: -0.12,
-  }),
-  orbLandmark(0.34, 0.375, "bar", [0.08, 0.021, 0.024], "#f2c68e", {
-    lift: 0.07,
-    turn: -0.02,
-  }),
-  orbLandmark(0.34, 0.444, "bar", [0.071, 0.008, 0.013], "#f1e8cd", {
-    lift: 0.074,
-    turn: 0.02,
-    light: true,
+  orbLandmark(-0.36, 0.49, "mesa", [0.097, 0.038, 0.069], "#e7a370", {
+    lift: 0.082,
+    turn: 0.42,
   }),
 ];
 for (let n = 0; n < 25; n++) {
@@ -271,18 +407,74 @@ const desertCanyons: OrbArt = {
     const layers = mixOrbColor(rock, [255, 221, 158], terraces * 0.29);
     const cut = mixOrbColor(layers, [119, 62, 52], canyon * 0.73);
     const withSalt = mixOrbColor(cut, [249, 224, 177], salt * 0.7);
-    const color = mixOrbColor(withSalt, [79, 204, 199], river * 0.94);
+    const laminations = line(
+      Math.sin(
+        sample.elevation * 47 + y * 18 + Math.sin(z * 23 + x * 18) * 0.28,
+      ),
+      0.3,
+    );
+    const sand = orbRamp(
+      Math.sin(x * 173 + y * 151) * Math.cos(z * 142 - x * 128),
+      -0.16,
+      0.92,
+    );
+    const strata = mixOrbColor(
+      withSalt,
+      [255, 218, 160],
+      laminations * 0.19 + sand * 0.078,
+    );
+    const color = mixOrbColor(strata, [79, 204, 199], river * 0.94);
     const height =
       sample.elevation * 0.022 +
       terraces * 0.013 -
       canyon * 0.03 +
       river * 0.006;
-    return { radius: 1 + Math.max(-0.075, Math.min(0.072, height)), color };
+    return {
+      radius: 1 + Math.max(-0.075, Math.min(0.072, height)),
+      color,
+      bump:
+        0.14 +
+        terraces * 0.23 +
+        laminations * 0.27 +
+        sand * 0.17 +
+        (1 - canyon) * 0.12,
+    };
   },
+  hero: { anchor: [0.17, 0.56, 0.81], count: 8, scale: 1.2 },
   landmarks: desertLandmarks,
 };
 
 const moltenLandmarks: OrbLandmark[] = [
+  // Dark slag under a copper gantry and a white-hot crucible.
+  orbLandmark(-0.22, 0.53, "mesa", [0.22, 0.045, 0.104], "#682f36", {
+    lift: 0.025,
+  }),
+  orbLandmark(-0.38, 0.53, "bar", [0.031, 0.22, 0.046], "#b9654e", {
+    lift: 0.117,
+  }),
+  orbLandmark(-0.07, 0.53, "bar", [0.031, 0.22, 0.046], "#b9654e", {
+    lift: 0.117,
+  }),
+  orbLandmark(-0.22, 0.53, "bar", [0.37, 0.044, 0.077], "#ecad70", {
+    lift: 0.219,
+  }),
+  orbLandmark(-0.22, 0.507, "bar", [0.28, 0.012, 0.015], "#ffe0a1", {
+    lift: 0.235,
+  }),
+  orbLandmark(-0.22, 0.53, "bar", [0.023, 0.096, 0.023], "#efd7a8", {
+    lift: 0.159,
+  }),
+  orbLandmark(-0.22, 0.53, "mesa", [0.053, 0.055, 0.052], "#a8593f", {
+    lift: 0.105,
+  }),
+  orbLandmark(-0.22, 0.53, "sphere", [0.038, 0.015, 0.039], "#fff08e", {
+    lift: 0.132,
+    light: true,
+  }),
+  orbLandmark(-0.23, 0.48, "bar", [0.23, 0.014, 0.027], "#ffac5d", {
+    lift: 0.05,
+    light: true,
+  }),
   orbLandmark(0.34, 0.45, "cone", [0.15, 0.18, 0.14], "#a84c3c", {
     lift: 0.035,
     turn: -0.22,
@@ -339,14 +531,33 @@ const moltenCracks: OrbArt = {
       [213, 111, 76],
       orbRamp(ridge + sample.elevation * 0.16, 0.06, 0.62),
     );
-    const color = mixOrbColor(terracotta, [255, 171, 52], seam * 0.9);
+    const slag =
+      0.5 +
+      0.5 *
+        Math.cos(x * 46 + y * 28 + z * 20 + Math.sin(y * 27 - z * 24) * 1.1);
+    const pits = orbRamp(
+      Math.sin(x * 147 + z * 176) * Math.cos(y * 182 - x * 122),
+      -0.18,
+      0.85,
+    );
+    const crust = mixOrbColor(
+      terracotta,
+      [60, 31, 39],
+      slag * 0.18 + pits * 0.16,
+    );
+    const color = mixOrbColor(crust, [255, 186, 68], seam * 0.92);
     const height =
       sample.elevation * 0.02 +
       ridge * 0.057 +
       (1 - seam) * ridge * 0.016 -
       seam * 0.008;
-    return { radius: 1 + Math.max(-0.065, Math.min(0.094, height)), color };
+    return {
+      radius: 1 + Math.max(-0.065, Math.min(0.094, height)),
+      color,
+      bump: 0.13 + (1 - seam) * (slag * 0.29 + pits * 0.24 + ridge * 0.29),
+    };
   },
+  hero: { anchor: [-0.22, 0.53, 0.819], count: 9, scale: 1.31 },
   landmarks: moltenLandmarks,
 };
 
@@ -357,7 +568,54 @@ const moonCraterSites = [
   [-0.13, -0.59, 0.19, 0.15],
   [0.04, 0.78, 0.1, 0.09],
 ] as const;
-const lunarLandmarks: OrbLandmark[] = [];
+const lunarLandmarks: OrbLandmark[] = [
+  // A domed observatory inside the crater and a rover on the rim.
+  orbLandmark(0.28, 0.51, "mesa", [0.13, 0.045, 0.1], "#8495a8", {
+    lift: 0.031,
+  }),
+  orbLandmark(0.28, 0.51, "mesa", [0.106, 0.056, 0.085], "#fbefd9", {
+    lift: 0.078,
+  }),
+  orbLandmark(0.28, 0.51, "sphere", [0.096, 0.081, 0.08], "#cbdfed", {
+    lift: 0.106,
+  }),
+  orbLandmark(0.28, 0.51, "arch", [0.1, 0.172, 0.079], "#526775", {
+    lift: 0.106,
+    turn: 0.9,
+  }),
+  orbLandmark(0.28, 0.49, "bar", [0.041, 0.11, 0.044], "#fbefd9", {
+    lift: 0.206,
+    turn: 0.84,
+    tilt: 0.71,
+  }),
+  orbLandmark(0.3, 0.485, "sphere", [0.029, 0.023, 0.023], "#526775", {
+    lift: 0.24,
+  }),
+  orbLandmark(0.16, 0.48, "bar", [0.17, 0.025, 0.031], "#eeb878", {
+    lift: 0.073,
+    turn: 0.3,
+  }),
+  orbLandmark(-0.18, 0.49, "bar", [0.135, 0.035, 0.075], "#eab977", {
+    lift: 0.048,
+    turn: 0.16,
+  }),
+  orbLandmark(-0.18, 0.485, "bar", [0.057, 0.026, 0.056], "#ecece1", {
+    lift: 0.071,
+    turn: 0.16,
+  }),
+  orbLandmark(-0.224, 0.467, "sphere", [0.025, 0.026, 0.019], "#434958", {
+    lift: 0.033,
+  }),
+  orbLandmark(-0.224, 0.517, "sphere", [0.025, 0.026, 0.019], "#434958", {
+    lift: 0.033,
+  }),
+  orbLandmark(-0.138, 0.467, "sphere", [0.025, 0.026, 0.019], "#434958", {
+    lift: 0.033,
+  }),
+  orbLandmark(-0.138, 0.517, "sphere", [0.025, 0.026, 0.019], "#434958", {
+    lift: 0.033,
+  }),
+];
 for (let n = 0; n < 24; n++) {
   const angle = (n * Math.PI * 2) / 24;
   const wobble = 1 + 0.09 * Math.sin(angle * 5);
@@ -416,34 +674,72 @@ const lunarImpact: OrbArt = {
       orbRamp(sample.elevation + rim * 0.26 + ejecta * 0.16, -0.55, 0.68),
     );
     const raisedRim = mixOrbColor(highlands, [249, 240, 218], rim * 0.48);
-    const color = mixOrbColor(raisedRim, [69, 76, 92], bowl * 0.64);
+    const regolith = orbRamp(
+      Math.sin(x * 157 + y * 173) * Math.cos(z * 163 - x * 128),
+      -0.3,
+      0.91,
+    );
+    const impactScars = orbRamp(
+      Math.cos(x * 37 + z * 35) * Math.sin(y * 31 - z * 27),
+      0.51,
+      0.98,
+    );
+    const base = mixOrbColor(
+      raisedRim,
+      [69, 76, 92],
+      bowl * 0.64 + impactScars * 0.15,
+    );
+    const color = mixOrbColor(base, [239, 229, 211], regolith * 0.13);
     const height =
       sample.elevation * 0.018 - bowl * 0.073 + rim * 0.042 + ejecta * 0.016;
-    return { radius: 1 + Math.max(-0.09, Math.min(0.087, height)), color };
+    return {
+      radius: 1 + Math.max(-0.09, Math.min(0.087, height)),
+      color,
+      bump: 0.2 + rim * 0.31 + impactScars * 0.24 + regolith * 0.21,
+    };
   },
+  hero: { anchor: [0.28, 0.51, 0.814], count: 7, scale: 1.3 },
   landmarks: lunarLandmarks,
 };
 
 const candyLandmarks: OrbLandmark[] = [
-  orbLandmark(0.34, 0.45, "mesa", [0.15, 0.027, 0.12], "#f7c5bb", {
-    lift: 0.02,
-    turn: -0.2,
+  // A mint-green greenhouse with ivory and raspberry ribs.
+  orbLandmark(0.07, 0.55, "mesa", [0.19, 0.041, 0.15], "#f8dfaa", {
+    lift: 0.026,
   }),
-  orbLandmark(0.34, 0.45, "sphere", [0.115, 0.09, 0.105], "#ffb5ca", {
-    lift: 0.052,
+  orbLandmark(0.07, 0.55, "mesa", [0.143, 0.037, 0.108], "#c84c8d", {
+    lift: 0.06,
   }),
-  orbLandmark(0.34, 0.45, "sphere", [0.073, 0.051, 0.068], "#fff0cf", {
-    lift: 0.13,
+  orbLandmark(0.07, 0.55, "sphere", [0.139, 0.102, 0.103], "#69cbbc", {
+    lift: 0.091,
   }),
-  orbLandmark(0.34, 0.45, "sphere", [0.033, 0.024, 0.031], "#92dbc8", {
-    lift: 0.18,
-    light: true,
+  orbLandmark(0.07, 0.55, "arch", [0.149, 0.212, 0.101], "#fff1cc", {
+    lift: 0.091,
   }),
-  orbLandmark(0.34, 0.39, "bar", [0.13, 0.012, 0.026], "#fff4db", {
-    lift: 0.055,
-    turn: -0.16,
+  orbLandmark(0.07, 0.55, "arch", [0.115, 0.212, 0.101], "#f9b0d1", {
+    lift: 0.091,
+    turn: 1.57,
+  }),
+  orbLandmark(0.07, 0.461, "arch", [0.042, 0.09, 0.067], "#fff6d7", {
+    lift: 0.054,
+    turn: 0.2,
   }),
 ];
+// A peppermint spiral crowns the adjacent planter.
+for (let n = 0; n < 35; n++) {
+  const angle = n * 0.42;
+  const radius = 0.112 - n * 0.0028;
+  candyLandmarks.push(
+    orbLandmark(
+      0.39 + Math.cos(angle) * radius,
+      0.51 + Math.sin(angle) * radius * 0.76,
+      "sphere",
+      [0.023, 0.016, 0.016],
+      Math.floor(n / 3) % 2 ? "#fff0d8" : "#f38eb7",
+      { lift: 0.055 + n * 0.0036 },
+    ),
+  );
+}
 for (let cluster = 0; cluster < 5; cluster++) {
   const cx = [-0.56, 0.62, -0.24, 0.08, 0.58][cluster];
   const cy = [0.34, 0.42, -0.57, 0.75, -0.34][cluster];
@@ -488,37 +784,85 @@ const candyStrata: OrbArt = {
       orbRamp(sample.elevation + layers * 0.34, -0.52, 0.79),
     );
     const frostingColor = mixOrbColor(candy, [255, 246, 218], frosting * 0.88);
-    const color = mixOrbColor(
+    const ribbonColor = mixOrbColor(
       frostingColor,
       [164, 87, 167],
       (1 - layers) * 0.2,
     );
+    const sugar = orbRamp(
+      Math.sin(x * 168 + z * 154) * Math.cos(y * 145 - z * 124),
+      0.17,
+      0.96,
+    );
+    const color = mixOrbColor(ribbonColor, [255, 249, 228], sugar * 0.18);
     const radius =
       1 +
       bands * 0.026 +
       fine * 0.007 +
       sample.elevation * 0.012 +
       frosting * 0.014;
-    return { radius: Math.max(0.94, Math.min(1.085, radius)), color };
+    return {
+      radius: Math.max(0.94, Math.min(1.085, radius)),
+      color,
+      bump: 0.13 + frosting * 0.39 + layers * 0.21 + sugar * 0.19,
+    };
   },
+  hero: { anchor: [0.07, 0.55, 0.832], count: 6, scale: 1.42 },
   landmarks: candyLandmarks,
 };
 
 const gasLandmarks: OrbLandmark[] = [
-  orbLandmark(0.34, 0.45, "sphere", [0.102, 0.075, 0.042], "#ba5369", {
-    lift: 0.022,
+  // A gold station hub and solar wings over a storm belt, with three moons.
+  orbLandmark(-0.55, 0.43, "sphere", [0.068, 0.068, 0.068], "#e1deef", {
+    lift: 0.102,
   }),
-  orbLandmark(0.34, 0.45, "sphere", [0.065, 0.047, 0.028], "#783d70", {
-    lift: 0.043,
+  orbLandmark(0.57, 0.59, "sphere", [0.043, 0.043, 0.043], "#fcddb2", {
+    lift: 0.12,
   }),
-  orbLandmark(0.34, 0.45, "sphere", [0.025, 0.019, 0.015], "#f8c99a", {
-    lift: 0.06,
-    light: true,
+  orbLandmark(-0.49, 0.65, "sphere", [0.029, 0.029, 0.029], "#c8b5ee", {
+    lift: 0.117,
   }),
-  orbLandmark(-0.58, 0.23, "sphere", [0.063, 0.063, 0.063], "#d4d7e4", {
-    lift: 0.045,
+  orbLandmark(-0.06, 0.53, "mesa", [0.066, 0.068, 0.066], "#e8ae74", {
+    lift: 0.19,
+  }),
+  orbLandmark(-0.06, 0.53, "sphere", [0.052, 0.045, 0.05], "#fff1ca", {
+    lift: 0.239,
+  }),
+  orbLandmark(-0.06, 0.53, "bar", [0.39, 0.025, 0.027], "#efce9d", {
+    lift: 0.193,
+  }),
+  orbLandmark(-0.06, 0.53, "bar", [0.012, 0.137, 0.012], "#fae5b9", {
+    lift: 0.278,
+    tilt: 0.42,
+  }),
+  orbLandmark(-0.06, 0.504, "sphere", [0.034, 0.011, 0.028], "#fae5b9", {
+    lift: 0.316,
+    turn: 0.28,
   }),
 ];
+for (const x of [-0.27, 0.14]) {
+  gasLandmarks.push(
+    orbLandmark(x, 0.53, "tile", [0.069, 0.017, 0.078], "#e8ba95", {
+      lift: 0.193,
+      turn: 0.13,
+      tilt: 0.56,
+    }),
+    orbLandmark(x, 0.53, "tile", [0.061, 0.017, 0.069], "#535a9d", {
+      lift: 0.208,
+      turn: 0.13,
+      tilt: 0.56,
+    }),
+  );
+  for (const offset of [-0.039, 0, 0.039]) {
+    gasLandmarks.push(
+      orbLandmark(x + offset, 0.53, "bar", [0.008, 0.013, 0.135], "#c4abda", {
+        lift: 0.222,
+        turn: 0.13,
+        tilt: 0.56,
+      }),
+    );
+  }
+}
 const ringedGasGiant: OrbArt = {
   sky: ["#e4b8f4", "#f4d9ee", "#fff1d7"],
   fill: "#d998c8",
@@ -554,12 +898,38 @@ const ringedGasGiant: OrbArt = {
       orbRamp(bands + vortexSwirl * 0.28, 0.1, 0.92) * storm * 0.88,
     );
     const eye = 1 - orbRamp(radius, 0.035, 0.09);
-    const color = mixOrbColor(cloudColor, [112, 54, 116], eye * storm * 0.8);
+    const wisps = line(
+      Math.sin(warpedY * 53 + x * 6 + Math.sin(z * 12 - x * 16) * 0.81),
+      0.29,
+    );
+    const haze =
+      0.5 + 0.5 * Math.sin(warpedY * 126 + x * 32 + Math.sin(z * 48) * 0.8);
+    const bandsWithEye = mixOrbColor(
+      cloudColor,
+      [112, 54, 116],
+      eye * storm * 0.8,
+    );
+    const color = mixOrbColor(
+      bandsWithEye,
+      [255, 211, 186],
+      wisps * 0.19 + haze * 0.068,
+    );
     const height =
       bands * 0.031 +
       sample.elevation * 0.011 +
       storm * (0.013 + vortexSwirl * 0.014);
-    return { radius: 1 + Math.max(-0.065, Math.min(0.072, height)), color };
+    return {
+      radius: 1 + Math.max(-0.065, Math.min(0.072, height)),
+      color,
+      bump: 0.17 + wisps * 0.24 + haze * 0.18 + storm * vortexSwirl * 0.26,
+    };
+  },
+  hero: {
+    anchor: [-0.06, 0.53, 0.846],
+    start: 3,
+    count: 15,
+    scale: 1.32,
+    lift: 0.17,
   },
   landmarks: gasLandmarks,
 };

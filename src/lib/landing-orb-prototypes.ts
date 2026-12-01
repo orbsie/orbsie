@@ -38,26 +38,52 @@ for (let island = 0; island < fernIslands.length; island++) {
     );
   }
 }
+// A root bridge opens above the shallows, with layered wood and a pale spillway.
 fernLandmarks.push(
-  orbLandmark(0.38, 0.48, "mesa", [0.13, 0.064, 0.105], "#e1c59e", {
-    lift: 0.016,
-    turn: 0.35,
+  orbLandmark(0.29, 0.47, "arch", [0.24, 0.26, 0.24], "#53634b", {
+    lift: 0.11,
+    turn: -0.12,
+    tilt: -0.56,
   }),
-  orbLandmark(0.37, 0.49, "mesa", [0.125, 0.027, 0.1], "#82b865", {
-    lift: 0.05,
-    turn: 0.35,
+  orbLandmark(0.29, 0.49, "arch", [0.22, 0.25, 0.14], "#8e704d", {
+    lift: 0.13,
+    turn: -0.09,
+    tilt: -0.55,
   }),
-  orbLandmark(0.35, 0.43, "bar", [0.037, 0.01, 0.1], "#c2faf1", {
-    lift: 0.058,
-    turn: 0.31,
-    light: true,
+  orbLandmark(0.29, 0.52, "arch", [0.18, 0.22, 0.085], "#abc47c", {
+    lift: 0.17,
+    turn: -0.1,
+    tilt: -0.54,
   }),
-  orbLandmark(0.33, 0.37, "bar", [0.024, 0.054, 0.022], "#d4fff5", {
-    lift: 0.025,
-    turn: 0.31,
+  orbLandmark(0.32, 0.37, "arch", [0.205, 0.12, 0.09], "#be9c68", {
+    lift: 0.037,
+    turn: -0.29,
+    tilt: -0.54,
+  }),
+  orbLandmark(0.29, 0.31, "bar", [0.072, 0.035, 0.21], "#82e1dd", {
+    lift: 0.035,
+    turn: -0.35,
+  }),
+  orbLandmark(0.29, 0.27, "bar", [0.035, 0.067, 0.13], "#c5f7e8", {
+    lift: 0.034,
+    turn: -0.36,
     light: true,
   }),
 );
+for (let n = 0; n < 9; n++) {
+  const spread = 0.022 * (n - 4);
+  const height = 0.018 + orbVariation(n, 21) * 0.035;
+  fernLandmarks.push(
+    orbLandmark(
+      0.29 + spread,
+      0.61 + height * 0.4,
+      "cone",
+      [0.017, height, 0.017],
+      "#80a86d",
+      { lift: 0.1, turn: 0.24 },
+    ),
+  );
+}
 for (const [x, y] of [
   [-0.55, 0.43],
   [0.1, 0.72],
@@ -104,9 +130,21 @@ const fern: OrbArt = {
       1 +
       0.037 * orbRamp(land, -0.08, 0.14) +
       0.027 * orbRamp(land, 0.35, 0.88);
+    const grass = Math.sin(x * 79 + y * 33) * Math.sin(y * 92 + z * 23);
+    const ripple = Math.sin(y * 121 + z * 13 + Math.sin(x * 18) * 1.8);
+    const foam =
+      (1 - orbRamp(Math.abs(land + 0.07 + grass * 0.002), 0.006, 0.031)) *
+      (0.62 + ripple * 0.35);
+    const ground = mixOrbColor(coast, turf, orbRamp(land, 0.015, 0.085));
+    const textured = mixOrbColor(
+      ground,
+      land > 0.085 ? [67, 132, 88] : [115, 212, 203],
+      grass * 0.11 + 0.1,
+    );
     return {
       radius,
-      color: mixOrbColor(coast, turf, orbRamp(land, 0.015, 0.085)),
+      color: mixOrbColor(textured, [226, 247, 221], 0.74 * foam),
+      bump: 0.49 + 0.14 * (land > 0.06 ? grass : ripple) + foam * 0.13,
     };
   },
   landmarks: fernLandmarks,
@@ -163,6 +201,49 @@ for (const [x, y, size, turn] of [
     }
   }
 }
+// The main chip becomes an elevated monorail station.
+for (const [x, lift, turn] of [
+  [-0.06, 0.068, -0.38],
+  [0.2, 0.09, -0.38],
+  [0.45, 0.065, -0.38],
+]) {
+  circuits.push(
+    orbLandmark(x, 0.53, "arch", [0.12, 0.16, 0.22], "#38616b", {
+      lift,
+      turn,
+      tilt: -0.58,
+    }),
+  );
+}
+circuits.push(
+  orbLandmark(0.18, 0.58, "bar", [0.65, 0.044, 0.15], "#527a7d", {
+    lift: 0.17,
+    turn: -0.12,
+  }),
+  orbLandmark(0.18, 0.602, "bar", [0.64, 0.014, 0.035], "#92fbec", {
+    lift: 0.191,
+    turn: -0.12,
+    light: true,
+  }),
+  orbLandmark(0.18, 0.54, "bar", [0.54, 0.02, 0.028], "#ebbea3", {
+    lift: 0.186,
+    turn: -0.12,
+  }),
+  orbLandmark(0.26, 0.57, "bar", [0.29, 0.085, 0.12], "#f4e7c9", {
+    lift: 0.225,
+    turn: -0.12,
+    tilt: -0.2,
+  }),
+  orbLandmark(0.275, 0.554, "bar", [0.23, 0.029, 0.108], "#236b82", {
+    lift: 0.252,
+    turn: -0.12,
+  }),
+  orbLandmark(0.37, 0.59, "bar", [0.027, 0.038, 0.1], "#9bffeb", {
+    lift: 0.23,
+    turn: -0.12,
+    light: true,
+  }),
+);
 const circuitry: OrbArt = {
   sky: ["#9db5d5", "#d2e4ed", "#fff2d8"],
   fill: "#b5fbf8",
@@ -182,9 +263,19 @@ const circuitry: OrbArt = {
       [242, 235, 211],
       orbRamp(panel + j.elevation + 0.32, -0.62, 0.91),
     );
+    const traceBank = orbRamp(Math.sin(h * 88 + v * 12), 0.87, 0.99);
+    const rivets =
+      orbRamp(Math.sin(h * 100), 0.89, 0.99) *
+      orbRamp(Math.sin(v * 84), 0.89, 0.99);
+    const etching = mixOrbColor(
+      shell,
+      [147, 169, 157],
+      traceBank * 0.24 + rivets * 0.46,
+    );
     return {
       radius: 1 + 0.013 * orbRamp(panel, 0.1, 0.8),
-      color: mixOrbColor(shell, [75, 157, 155], trace * 0.87),
+      color: mixOrbColor(etching, [55, 143, 148], trace * 0.9),
+      bump: 0.54 + traceBank * 0.12 - trace * 0.32 + rivets * 0.14,
     };
   },
   landmarks: circuits,
@@ -229,6 +320,39 @@ for (let n = 0; n < 38; n++) {
     ),
   );
 }
+geodeLandmarks.push(
+  orbLandmark(0.24, 0.53, "arch", [0.24, 0.36, 0.24], "#785fa4", {
+    lift: 0.15,
+    turn: 0.17,
+    tilt: -0.69,
+  }),
+  orbLandmark(0.24, 0.58, "arch", [0.227, 0.33, 0.11], "#c4a8eb", {
+    lift: 0.177,
+    turn: 0.19,
+    tilt: -0.66,
+  }),
+  orbLandmark(0.05, 0.55, "crystal", [0.073, 0.33, 0.083], "#c9eef1", {
+    lift: 0.15,
+    turn: 0.33,
+    tilt: -0.35,
+  }),
+  orbLandmark(0.43, 0.52, "crystal", [0.09, 0.31, 0.088], "#9785d4", {
+    lift: 0.155,
+    turn: -0.19,
+    tilt: 0.2,
+  }),
+  orbLandmark(0.35, 0.66, "crystal", [0.064, 0.25, 0.064], "#d4cafa", {
+    lift: 0.18,
+    turn: -0.21,
+    tilt: 0.4,
+  }),
+  orbLandmark(0.24, 0.44, "crystal", [0.071, 0.11, 0.07], "#adf4de", {
+    lift: 0.068,
+    turn: 0.33,
+    tilt: -0.39,
+    light: true,
+  }),
+);
 const geode: OrbArt = {
   sky: ["#a4b0dc", "#dedff2", "#f9e9db"],
   fill: "#d8bcfa",
@@ -251,13 +375,29 @@ const geode: OrbArt = {
       [196, 149, 220],
       orbRamp(j.pattern + Math.sin(dist * 32) * 0.24, 0.1, 0.96),
     );
+    const bands = orbRamp(Math.sin(dist * 61 + j.pattern * 4), 0.14, 0.92);
+    const flecks = orbRamp(
+      Math.sin(x * 113 + z * 48) * Math.sin(y * 149 - z * 31),
+      0.69,
+      0.99,
+    );
+    const mineral = mixOrbColor(
+      crystal,
+      [198, 221, 247],
+      bands * 0.24 + flecks * 0.23,
+    );
+    const border = mixOrbColor(
+      stone,
+      [236, 206, 232],
+      rim * (0.65 + bands * 0.29),
+    );
     return {
       radius: 1 - opening * 0.103 + rim * 0.035 + j.elevation * 0.028,
-      color: mixOrbColor(
-        mixOrbColor(stone, [235, 199, 230], rim * 0.88),
-        crystal,
-        opening,
-      ),
+      color: mixOrbColor(border, mineral, opening),
+      bump:
+        0.51 +
+        flecks * 0.19 +
+        (opening * 0.65 + rim * 0.35) * (bands - 0.33) * 0.33,
     };
   },
   landmarks: geodeLandmarks,

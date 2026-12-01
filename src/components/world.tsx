@@ -69,7 +69,11 @@ import { useSurfaceMaterial } from "@/lib/use-surface-material";
 import { findSurfaceMaterial } from "@/lib/surface-materials";
 import { prepareSurfaceMaterialGeometry } from "@/lib/surface-material-uv";
 import { isAssetId } from "@/lib/asset-playback-catalog";
-import { maximumRenderDpr, RenderBudget } from "@/lib/render-budget";
+import {
+  maximumRenderDpr,
+  maximumLandingRenderDpr,
+  RenderBudget,
+} from "@/lib/render-budget";
 import {
   createWorldNavigationState,
   applyWorldNavigationCommand,
@@ -136,7 +140,7 @@ import {
   selectRandomLandingOrbTheme,
   type LandingOrbTheme,
 } from "@/lib/landing-orb-themes";
-import { landingOrbArt, sculptedOrbSurface } from "@/lib/landing-orb-art";
+import { landingOrbArt } from "@/lib/landing-orb-art";
 import { LandingOrbLandmarks } from "./landing-orb-landmarks";
 import { getWorldLighting } from "@/lib/world-lighting";
 import { GENERATED_SURFACE_ATTRIBUTE } from "@/lib/generated-materials";
@@ -169,6 +173,8 @@ import {
   parcelTransitionController,
   type ParcelFrame,
 } from "@/lib/parcel-transition";
+import { landingOrbGeometry } from "@/lib/landing-orb-geometry";
+import { landingOrbVisualBase } from "@/lib/landing-orb-visuals";
 import SoftwareWorld from "./software-world";
 let motionPreference: MediaQueryList | undefined;
 declare const ORBSIE_STANDALONE_PLAYER: boolean | undefined;
@@ -188,27 +194,81 @@ function pointerIdFromEvent(event: Event): number | undefined {
   const pointerId = (event as PointerEvent).pointerId;
   return Number.isInteger(pointerId) && pointerId >= 0 ? pointerId : undefined;
 }
-function AdaptiveResolution({ onChange }: { onChange: (dpr: number) => void }) {
+function AdaptiveResolution({
+  landing,
+  onChange,
+}: {
+  landing: boolean;
+  onChange: (dpr: number) => void;
+}) {
   const { size } = useThree();
-  const budget = useRef<RenderBudget | null>(null);
+  const budgets = useRef<
+    { world: RenderBudget; landing: RenderBudget } | undefined
+  >(undefined);
   useEffect(() => {
-    const maximum = maximumRenderDpr(
-      size.width,
-      size.height,
-      window.devicePixelRatio,
-    );
-    budget.current = new RenderBudget(maximum);
-    onChange(maximum);
-  }, [size.width, size.height, onChange]);
+    const device = window.devicePixelRatio || 1;
+    const world = maximumRenderDpr(size.width, size.height, device);
+    const detailed = maximumLandingRenderDpr(size.width, size.height, device);
+    budgets.current = {
+      world: new RenderBudget(world),
+      landing: new RenderBudget(detailed, world),
+    };
+  }, [size.width, size.height]);
+  useEffect(() => {
+    const current = landing ? budgets.current?.landing : budgets.current?.world;
+    if (current) onChange(current.dpr);
+  }, [landing, onChange, size.width, size.height]);
   useFrame((_, dt) => {
-    const next = budget.current?.sample(
-      dt,
-      document.visibilityState === "visible",
-    );
+    const current = landing ? budgets.current?.landing : budgets.current?.world;
+    const next = current?.sample(dt, document.visibilityState === "visible");
     if (next !== undefined) onChange(next);
   });
   return null;
 }
+
+function useOrbSurfaceMaps(base: string | undefined) {
+  const { gl } = useThree();
+  const [ready, setReady] = useState<{
+    base: string;
+    surface: THREE.Texture;
+    normal: THREE.Texture;
+  }>();
+  useEffect(() => {
+    if (!base) return;
+    let active = true;
+    const loader = new THREE.TextureLoader();
+    const tasks = [
+      loader.loadAsync(`${base}-surface.webp`),
+      loader.loadAsync(`${base}-normal.webp`),
+    ];
+    const loaded = Promise.allSettled(tasks);
+    void loaded.then(([surface, normal]) => {
+      if (
+        !active ||
+        surface.status !== "fulfilled" ||
+        normal.status !== "fulfilled"
+      )
+        return;
+      const anisotropy = Math.min(4, gl.capabilities.getMaxAnisotropy());
+      for (const texture of [surface.value, normal.value]) {
+        texture.wrapS = THREE.RepeatWrapping;
+        texture.anisotropy = anisotropy;
+        texture.needsUpdate = true;
+      }
+      surface.value.colorSpace = THREE.SRGBColorSpace;
+      setReady({ base, surface: surface.value, normal: normal.value });
+    });
+    return () => {
+      active = false;
+      void loaded.then((results) => {
+        for (const result of results)
+          if (result.status === "fulfilled") result.value.dispose();
+      });
+    };
+  }, [base, gl]);
+  return ready?.base === base ? ready : undefined;
+}
+
 function Planet({
   progress,
   frame,
@@ -222,6 +282,8 @@ function Planet({
 }) {
   const group = useRef<THREE.Group>(null);
   const art = landingOrbArt(theme);
+  const visualBase = landingOrbVisualBase(theme.id);
+  const maps = useOrbSurfaceMaps(visualBase);
   const alignment = useMemo(
     () =>
       new THREE.Quaternion().setFromUnitVectors(
@@ -242,37 +304,10 @@ function Planet({
   );
   const inversePortrait = useMemo(() => portrait.clone().invert(), [portrait]);
   const spinQuaternion = useMemo(() => new THREE.Quaternion(), []);
-  const geometry = useMemo(() => {
-    const g = new THREE.SphereGeometry(3, 128, 96);
-    const p = g.attributes.position;
-    const colors = new Float32Array(p.count * 3);
-    const vertexColor = new THREE.Color();
-    const view = new THREE.Vector3();
-    for (let i = 0; i < p.count; i++) {
-      view.set(p.getX(i) / 3, p.getY(i) / 3, p.getZ(i) / 3);
-      if (art) view.applyQuaternion(portrait);
-      const { radius, color } = sculptedOrbSurface(
-        theme,
-        art,
-        view.x,
-        view.y,
-        view.z,
-      );
-      vertexColor.setRGB(
-        color[0] / 255,
-        color[1] / 255,
-        color[2] / 255,
-        THREE.SRGBColorSpace,
-      );
-      colors[i * 3] = vertexColor.r;
-      colors[i * 3 + 1] = vertexColor.g;
-      colors[i * 3 + 2] = vertexColor.b;
-      p.setXYZ(i, p.getX(i) * radius, p.getY(i) * radius, p.getZ(i) * radius);
-    }
-    g.setAttribute("color", new THREE.BufferAttribute(colors, 3));
-    g.computeVertexNormals();
-    return g;
-  }, [art, portrait, theme]);
+  const geometry = useMemo(
+    () => landingOrbGeometry(theme, art, Boolean(visualBase), portrait),
+    [art, portrait, theme, visualBase],
+  );
   useEffect(() => () => geometry.dispose(), [geometry]);
   useFrame(() => {
     if (group.current) {
@@ -289,7 +324,11 @@ function Planet({
     <group ref={group}>
       <mesh geometry={geometry}>
         <meshStandardMaterial
-          vertexColors
+          key={maps?.base ?? "vertex-colors"}
+          vertexColors={!maps}
+          map={maps?.surface ?? null}
+          normalMap={maps?.normal ?? null}
+          normalScale={[0.59, 0.59]}
           roughness={art?.roughness ?? 0.78}
           metalness={art?.metalness ?? 0.04}
         />
@@ -3847,7 +3886,13 @@ export default function World({
               useOrb.getState().set({ selected: undefined });
           }}
         >
-          <AdaptiveResolution onChange={setRenderDpr} />
+          <AdaptiveResolution
+            landing={
+              phase !== "editing" &&
+              Boolean(landingOrbVisualBase(landingTheme.id))
+            }
+            onChange={setRenderDpr}
+          />
           <Scene
             navigation={navigation}
             onReady={notifySceneReady}
