@@ -313,6 +313,38 @@ describe("structured generation envelopes", () => {
     expect(records).toEqual([tolerantLayout, commit]);
   });
 
+  it("relays incompatible grid merge hints as separate tiles for existing clients", async () => {
+    const proposal = {
+      ...tolerantLayout,
+      rows: ["###", "★.★"],
+      tiles: tolerantLayout.tiles.map((tile) =>
+        tile.key === "★" ? { ...tile, merge: true, footprint: 0.4 } : tile,
+      ),
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        responseFor(
+          [proposal, commit]
+            .map((record) => JSON.stringify(record))
+            .join("\n") + "\n",
+        ),
+      ),
+    );
+    const records = await recordsOf(
+      await generateCommands(generationOptions("ndjson")),
+    );
+    expect(records).toEqual([
+      {
+        ...proposal,
+        tiles: proposal.tiles.map((tile) =>
+          tile.key === "★" ? { ...tile, merge: false } : tile,
+        ),
+      },
+      commit,
+    ]);
+  });
+
   it("logs the actual rejected row with the request ID and sends safe client diagnostics", async () => {
     const badRow = "#✶";
     const requestId = crypto.randomUUID();

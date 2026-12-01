@@ -277,7 +277,7 @@ describe("grid layout authoring", () => {
     ]);
   });
 
-  it("rejects malformed bounds, glyphs, and incompatible merges", () => {
+  it("rejects malformed bounds and glyphs", () => {
     const schema = buildGridLayoutCommandSchema();
     const valid = command(["AA"]);
 
@@ -305,18 +305,44 @@ describe("grid layout authoring", () => {
         params: { diagnosticReason: "grid-duplicate-tile" },
       }),
     );
-    expect(
-      schema.safeParse({
-        ...valid,
-        tiles: [{ ...tile, shape: "sphere" }],
-      }).error?.issues,
-    ).toContainEqual(
-      expect.objectContaining({
-        path: ["tiles", 0, "merge"],
-        params: { diagnosticReason: "grid-invalid-merge" },
-      }),
-    );
     expect(schema.safeParse({ ...valid, extra: true }).success).toBe(false);
+  });
+
+  it("keeps nonmergeable tiles independently addressable and honors their authored footprint", () => {
+    const layout = buildGridLayout({
+      ...command(["AA", "BB", "CC", "DD"]),
+      tiles: [
+        tile,
+        {
+          ...tile,
+          key: "B",
+          shape: "sphere",
+          behavior: "collect",
+          footprint: 0.35,
+        },
+        { ...tile, key: "C", shape: "box", behavior: "portal" },
+        { ...tile, key: "D", footprint: 0.6 },
+      ],
+    });
+    expect(
+      layout.entities.map(({ id, behavior, geometry }) => {
+        const part =
+          geometry?.kind === "custom" ? geometry.parts?.[0] : undefined;
+        return {
+          id,
+          behavior: behavior?.type,
+          scale: part && "scale" in part ? part.scale : undefined,
+        };
+      }),
+    ).toEqual([
+      { id: "floor-r0-c0", behavior: "solid", scale: [2, 2, 1] },
+      { id: "floor-r1-c0", behavior: "collect", scale: [0.175, 1, 0.175] },
+      { id: "floor-r1-c1", behavior: "collect", scale: [0.175, 1, 0.175] },
+      { id: "floor-r2-c0", behavior: "portal", scale: [1, 2, 1] },
+      { id: "floor-r2-c1", behavior: "portal", scale: [1, 2, 1] },
+      { id: "floor-r3-c0", behavior: "solid", scale: [0.6, 2, 0.6] },
+      { id: "floor-r3-c1", behavior: "solid", scale: [0.6, 2, 0.6] },
+    ]);
   });
 
   it("produces groups and ready entities accepted by the scene protocol", () => {

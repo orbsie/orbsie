@@ -1,7 +1,11 @@
 import { z } from "zod";
 import { authoringPlaytestInputSchema } from "./authoring-playtest-input";
 import { gameVerificationPlanSchema } from "./game-verification-plan";
-import { buildGridLayout, buildGridLayoutCommandSchema } from "./grid-layout";
+import {
+  buildGridLayout,
+  buildGridLayoutCommandSchema,
+  normalizeGridLayoutMerges,
+} from "./grid-layout";
 import { resolveGridSpawn, setGridSpawnCommandSchema } from "./grid-spawn";
 import { surfaceAssignmentSchema } from "./surface-materials";
 import {
@@ -601,7 +605,12 @@ export function parseModelCommandForProcessing(
     localModeling,
     browserModeling,
   ).safeParse(input);
-  if (advertised.success) return advertised.data as ModelCommand;
+  if (advertised.success) {
+    const command = advertised.data as ModelCommand;
+    return command.type === "build_grid_layout"
+      ? normalizeGridLayoutMerges(command)
+      : command;
+  }
   if (
     browserModeling &&
     project &&

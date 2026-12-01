@@ -71,21 +71,6 @@ const gridLayoutCommandSchema = z
       } else {
         tilesByKey.set(tile.key, tile);
       }
-
-      if (
-        tile.merge === true &&
-        ((tile.footprint ?? 1) !== 1 ||
-          tile.shape !== "box" ||
-          (tile.behavior !== "static" && tile.behavior !== "solid"))
-      ) {
-        context.addIssue({
-          code: "custom",
-          path: ["tiles", index, "merge"],
-          message:
-            "Merged tiles must use full-footprint boxes with static or solid behavior.",
-          params: { diagnosticReason: "grid-invalid-merge" },
-        });
-      }
     });
 
     if (command.rows.length > MAX_GRID_LAYOUT_CELLS_PER_AXIS) return;
@@ -190,6 +175,20 @@ function canMerge(tile: GridTile): boolean {
   );
 }
 
+/** Merge is a rendering optimization. Keep ineligible cells independent on the wire. */
+export function normalizeGridLayoutMerges(
+  command: GridLayoutCommand,
+): GridLayoutCommand {
+  if (!command.tiles.some((tile) => tile.merge === true && !canMerge(tile)))
+    return command;
+  return {
+    ...command,
+    tiles: command.tiles.map((tile) =>
+      tile.merge === true && !canMerge(tile) ? { ...tile, merge: false } : tile,
+    ),
+  };
+}
+
 export function buildGridLayout(command: GridLayoutCommand): {
   group: Group;
   entities: Entity[];
@@ -209,6 +208,7 @@ export function buildGridLayout(command: GridLayoutCommand): {
     rectangleHeight = 1,
   ) => {
     const partHeight = tile.height;
+    const footprint = tile.footprint ?? 1;
     const entity: Entity = {
       id: gridLayoutEntityId(layout.id, row, column),
       label: tile.label,
@@ -226,9 +226,9 @@ export function buildGridLayout(command: GridLayoutCommand): {
         parts: [
           primitivePart(
             tile.shape,
-            rectangleWidth,
+            rectangleWidth * footprint,
             partHeight,
-            rectangleHeight,
+            rectangleHeight * footprint,
             tile.color,
           ),
         ],
