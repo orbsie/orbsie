@@ -1,5 +1,33 @@
 # Development checkpoint
 
+## Modular dungeon catalog and acquisition plan
+
+The catalog contains 96 approved GLBs from five source records. The
+39 additions are a curated subset of KayKit Dungeon Remastered
+from the publisher's pinned archive, cached locally as
+`~/.cache/orbsie/source-archives/kaykit-dungeon-b0ca9bd9.zip`.
+The new staging mode optimizes single embedded PNGs to at most
+256×256, including images between geometry buffers. Independent
+comparison verified exact source accessors, transforms and mesh
+buffer bytes for 39 derivatives and byte-for-byte regeneration of
+the two older KayKit packs. All 96 models passed the bounds audit.
+
+Production serves `4b98aa1` on Vercel deployment
+`dpl_4DMQUXmq3aHuqqKfxM46zrCWuYJi`. Local and public Chromium
+rendered all 39 additions. The treasure chest and procedural crystal
+fixture exported a mixed world, verified its exact model and license
+hashes, and played offline without outside requests. A provider
+fixture put the doorway, stairs, and chest in the bounded shortlist
+and applied an approved ID. Production build and 488 targeted tests
+passed with one optional skip. The focused authoring and admission
+tests passed again after visual review. Fixtures made zero inference
+calls and the public free prompt cap is 25.
+
+The 10,000-model plan is in `docs/catalog-integration.md`. Remaining
+catalog work includes diversity and source inventory, scoped editor
+descriptor delivery, immutable storage with a publication resolver,
+larger licensed batches, and a controlled live speed comparison.
+
 ## On-demand editor catalog attribution
 
 The editor fetches source attribution for the distinct catalog IDs in
