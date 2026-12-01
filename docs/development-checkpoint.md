@@ -1,5 +1,24 @@
 # Development checkpoint
 
+## Continue an admitted review after closing the editor
+
+Production serves `df3400d` on `dpl_G5Q3PqmnVz494qc5tQcxRgEHdoVv`.
+An admitted Extended review continues after the editor disconnects. Its
+result and scene binding commit atomically in the existing replay ledger.
+The original 15-minute and ten-call limits apply, including the single
+verdict-only final call. Explicit Stop and Use this version revoke the run's
+remaining reviews and fence a late response. The provider request observes
+the revoked lease on its next check. Provider keys remain in the invocation.
+
+The built local app completed an intercepted DeepSeek review after an HTTP
+disconnect and recovered its verdict with one synthetic request. Disposable
+PostgreSQL tests covered a different visitor attempting Stop, an in-flight
+owner Stop, and rejection of a later review. The 110 focused unit tests,
+25 PostgreSQL tests, build, standalone source rebuild, and production smoke
+passed. The editor still prepares evidence and starts each later review.
+Continuing a sequence while closed needs bounded worker-side verification
+and durable scheduling between review calls.
+
 ## Two-finger editor camera controls
 
 Production serves `8800c81` on `dpl_2wb59m8eWxfjXaHxG8wdQF7Xavco`.
