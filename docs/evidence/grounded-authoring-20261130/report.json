@@ -1,0 +1,125 @@
+{
+  "scope": "Local production build, synthetic streams, Chromium with SwiftShader or forced Canvas2D, zero live inference. Gameplay fixture used one compatible material edit during active play.",
+  "lanes": {
+    "normal": {
+      "passed": true,
+      "grounded": true,
+      "reducedMotion": "no-preference",
+      "liveModelCalls": 0,
+      "checks": {
+        "waitingBeforeEntity": true,
+        "namedConstruction": true,
+        "geometryPreparation": true,
+        "currentShapeDrawnBeforeCommit": true,
+        "completed": true,
+        "activityHistory": [
+          "\u2727Waiting for a response\u2026",
+          "\u2727Placed a seed for Lantern in the scene.",
+          "\u2727Lantern began to glow in the preview.",
+          "\u2727Preparing Lantern geometry\u2026",
+          "\u2727Updated the shape for Lantern in the scene.",
+          "\u2727Lantern began to take shape in the preview.",
+          "\u2727The new shape for Lantern appeared in the preview.",
+          "\u2727Generation complete. Changes are applied."
+        ],
+        "flatSiblingMessages": true,
+        "singleLatestLiveAnnouncement": true,
+        "activityChronology": true,
+        "parentThreadChronology": true,
+        "workspaceTransitionSettled": true,
+        "cancelled": true
+      },
+      "pageErrors": [],
+      "consoleErrors": [],
+      "unexpectedRequests": []
+    },
+    "reduced": {
+      "passed": true,
+      "grounded": true,
+      "reducedMotion": "reduce",
+      "liveModelCalls": 0,
+      "checks": {
+        "waitingBeforeEntity": true,
+        "namedConstruction": true,
+        "geometryPreparation": true,
+        "currentShapeDrawnBeforeCommit": true,
+        "completed": true,
+        "activityHistory": [
+          "\u2727Waiting for a response\u2026",
+          "\u2727Lantern began to glow in the preview.",
+          "\u2727Preparing Lantern geometry\u2026",
+          "\u2727Updated the shape for Lantern in the scene.",
+          "\u2727The new shape for Lantern appeared in the preview.",
+          "\u2727Generation complete. Changes are applied."
+        ],
+        "flatSiblingMessages": true,
+        "singleLatestLiveAnnouncement": true,
+        "activityChronology": true,
+        "parentThreadChronology": true,
+        "workspaceTransitionSettled": true,
+        "cancelled": true
+      },
+      "pageErrors": [],
+      "consoleErrors": [],
+      "unexpectedRequests": []
+    },
+    "software": {
+      "passed": true,
+      "grounded": true,
+      "reducedMotion": "reduce",
+      "forceSoftware": true,
+      "liveModelCalls": 0,
+      "checks": {
+        "waitingBeforeEntity": true,
+        "namedConstruction": true,
+        "geometryPreparation": true,
+        "currentShapeDrawnBeforeCommit": true,
+        "completed": true,
+        "activityHistory": [
+          "\u2727Waiting for a response\u2026",
+          "\u2727Lantern began to glow in the preview.",
+          "\u2727Preparing Lantern geometry\u2026",
+          "\u2727Updated the shape for Lantern in the scene.",
+          "\u2727The new shape for Lantern appeared in the preview.",
+          "\u2727Generation complete. Changes are applied."
+        ],
+        "flatSiblingMessages": true,
+        "singleLatestLiveAnnouncement": true,
+        "activityChronology": true,
+        "parentThreadChronology": true,
+        "workspaceTransitionSettled": true,
+        "cancelled": true
+      },
+      "pageErrors": [
+        "THREE.WebGLRenderer: Error creating WebGL context."
+      ],
+      "consoleErrors": [
+        "THREE.WebGLRenderer: THREE.WebGLRenderer: Error creating WebGL context."
+      ],
+      "unexpectedRequests": []
+    },
+    "playing": {
+      "status": "passed",
+      "reducedMotion": "no-preference",
+      "checks": {
+        "oneStreamGenerationRequest": true,
+        "savedReplayCommandsApplied": true,
+        "refinedEntityReadyBeforeCommit": true,
+        "normalMotionDescentReady": true,
+        "buildingVisibleBeforePlay": true,
+        "playEnteredBeforeCommit": true,
+        "realArrowRightScoredSevenWhileBuilding": true,
+        "compatibleMaterialReachedAppBeforeEOF": true,
+        "scorePreservedAfterMaterialUpdate": true,
+        "playStayedActiveAfterMaterialUpdate": true,
+        "commitAndEOFObserved": true,
+        "scorePreservedAfterEOF": true,
+        "playStayedActiveAfterEOF": true,
+        "realArrowUpWonWithScorePreserved": true,
+        "materialBeforeCommitBeforeEOF": true
+      },
+      "pageErrors": [],
+      "consoleErrors": []
+    }
+  }
+}

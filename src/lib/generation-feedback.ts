@@ -119,6 +119,7 @@ export function generationFeedbackForFailure(
 /** Build a short, allowlisted instruction without forwarding raw diagnostics. */
 export function generationFeedbackInstruction(
   value: GenerationFeedback | undefined,
+  options: { smallerCorePassOnLength?: boolean } = {},
 ): string {
   if (!value) return "";
   const parsed = generationFeedbackSchema.safeParse(value);
@@ -133,7 +134,11 @@ export function generationFeedbackInstruction(
         )
         .join("; ")
     : "no issue details";
-  return `A previous explicit attempt for this same project failed local scene validation (${code}, finish ${finishReason ?? "unknown"}; ${issueText}). Correct the reported structure using the current project and instruction, preserve valid unrelated work, and finish with a commit_revision.`;
+  const retryInstruction =
+    options.smallerCorePassOnLength && finishReason === "length"
+      ? " For this retry, produce a smaller complete core pass: keep only essential requested objects and commands, omit optional details and decoration, preserve enough output for commit_revision, and emit the commit as soon as the core is complete."
+      : "";
+  return `A previous explicit attempt for this same project failed local scene validation (${code}, finish ${finishReason ?? "unknown"}; ${issueText}). Correct the reported structure using the current project and instruction, preserve valid unrelated work, and finish with a commit_revision.${retryInstruction}`;
 }
 
 export function generationFeedbackMatchesProject(

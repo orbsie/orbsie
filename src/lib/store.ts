@@ -83,6 +83,8 @@ import {
 import { validatedClientRunId } from "./generation-observability";
 import type { GenerationStreamFailureReason } from "./generation-observability";
 import { CHATGPT_STALE_CONNECTION_CODE } from "./chatgpt-connection-errors";
+import { beginAuthoringDraws } from "./authoring-progress";
+import { compileAuthoringPlan, isAuthoringPlanRecord } from "./authoring-plan";
 
 const generationErrorCodes = new Set([
   "FREE_LIMIT_REACHED",
@@ -2020,6 +2022,7 @@ export const useOrb = create<State>((setState, getState) => ({
       kind: AuthoringActivityKind,
       message: string,
       revision = getState().project.revision,
+      isCurrent?: () => boolean,
     ) => {
       const event: AuthoringActivityDraft = {
         runId,
@@ -2028,7 +2031,7 @@ export const useOrb = create<State>((setState, getState) => ({
         kind,
         message,
       };
-      activityThrottle.publish(event);
+      activityThrottle.publish(event, isCurrent);
     };
     activityThrottle = createAuthoringActivityThrottle((event) => {
       if (signal.aborted || active !== controller) return;
@@ -2061,6 +2064,27 @@ export const useOrb = create<State>((setState, getState) => ({
         };
       });
     });
+    const authoringDraws = connection.groundedAuthoringProgress
+      ? beginAuthoringDraws(project.id, (draw) => {
+          const isCurrent = () => {
+            const current = getState().project;
+            return (
+              current.id === project.id &&
+              current.entities.some((entity) => entity === draw.entity)
+            );
+          };
+          const label = authoringEntityLabel(draw.entity.label);
+          const message =
+            draw.change === "reservation"
+              ? `${label} began to glow in the preview.`
+              : draw.change === "edit"
+                ? `Changes to ${label} appeared in the preview.`
+                : draw.appearance === "forming"
+                  ? `${label} began to take shape in the preview.`
+                  : `The new shape for ${label} appeared in the preview.`;
+          publishActivity("applied", message, draw.revision, isCurrent);
+        })
+      : undefined;
     activeAuthoringRun = {
       controller,
       runId,
@@ -2069,7 +2093,10 @@ export const useOrb = create<State>((setState, getState) => ({
       recovery: preservedUiState,
       initialRevision: before.revision,
       publish: publishActivity,
-      clear: activityThrottle.clear,
+      clear() {
+        authoringDraws?.clear();
+        activityThrottle.clear();
+      },
     };
     void removePersistedInterruptedReviewContinuation(project.id);
     setState({
@@ -2111,6 +2138,11 @@ export const useOrb = create<State>((setState, getState) => ({
       });
     signal.addEventListener("abort", recordClientAbort, { once: true });
     let lastAppliedCommand: Command["type"] | undefined;
+    const planRequested =
+      connection.authoringPlan === true &&
+      (connection.provider === "openrouter" ||
+        connection.provider === "gateway");
+    let planReceived = false;
     let streamEnded = false;
     let streamErrorRecord = false;
     let streamFailure: GenerationStreamFailureReason | undefined;
@@ -2155,7 +2187,7 @@ export const useOrb = create<State>((setState, getState) => ({
         throw error;
       }
       let command: Command;
-      if (modelCommand.type === "reserve_entity")
+      if (modelCommand.type === "reserve_entity" && !authoringDraws)
         publishActivity(
           "constructing",
           `Building ${authoringEntityLabel(modelCommand.entity.label)}…`,
@@ -2306,6 +2338,26 @@ export const useOrb = create<State>((setState, getState) => ({
         : undefined;
       if (updatedEntity)
         noteSceneUpdate(project.id, updatedEntity, experienceToken);
+      if (command.type === "remove_entity") authoringDraws?.forget(command.id);
+      if (updatedId && authoringDraws) {
+        authoringDraws.forget(updatedId);
+        if (
+          updatedEntity &&
+          (command.type === "reserve_entity" ||
+            command.type === "set_geometry" ||
+            command.type === "set_transform" ||
+            command.type === "set_material")
+        )
+          authoringDraws.expect(
+            updatedEntity,
+            result.project.revision,
+            command.type === "reserve_entity"
+              ? "reservation"
+              : command.type === "set_geometry"
+                ? "geometry"
+                : "edit",
+          );
+      }
       if (
         command.type === "set_group_transform" ||
         command.type === "set_parent"
@@ -2340,14 +2392,18 @@ export const useOrb = create<State>((setState, getState) => ({
       });
       if (command.type === "reserve_entity")
         publishActivity(
-          "applied",
-          `${authoringEntityLabel(command.entity.label)} is taking shape in the preview.`,
+          authoringDraws ? "constructing" : "applied",
+          authoringDraws
+            ? `Placed a seed for ${authoringEntityLabel(command.entity.label)} in the scene.`
+            : `${authoringEntityLabel(command.entity.label)} is taking shape in the preview.`,
           result.project.revision,
         );
       else if (command.type === "set_geometry")
         publishActivity(
           "applied",
-          `Previewing the shape for ${authoringEntityLabel(updatedEntity?.label)}.`,
+          authoringDraws
+            ? `Updated the shape for ${authoringEntityLabel(updatedEntity?.label)} in the scene.`
+            : `Previewing the shape for ${authoringEntityLabel(updatedEntity?.label)}.`,
           result.project.revision,
         );
       else if (command.type === "commit_revision")
@@ -2359,19 +2415,25 @@ export const useOrb = create<State>((setState, getState) => ({
       else if (updatedEntity)
         publishActivity(
           "applied",
-          `Previewing changes to ${authoringEntityLabel(updatedEntity.label)}.`,
+          authoringDraws
+            ? `Updated ${authoringEntityLabel(updatedEntity.label)} in the scene.`
+            : `Previewing changes to ${authoringEntityLabel(updatedEntity.label)}.`,
           result.project.revision,
         );
       else if (command.type === "set_game")
         publishActivity(
           "applied",
-          "Previewing the world rules.",
+          authoringDraws
+            ? "Updated the world rules."
+            : "Previewing the world rules.",
           result.project.revision,
         );
       else if (command.type === "set_environment")
         publishActivity(
           "applied",
-          "Previewing the world atmosphere.",
+          authoringDraws
+            ? "Updated the world atmosphere."
+            : "Previewing the world atmosphere.",
           result.project.revision,
         );
       if (command.type === "reserve_entity")
@@ -2628,6 +2690,7 @@ export const useOrb = create<State>((setState, getState) => ({
             localModeling: false,
             browserModeling,
             authoringReview: reviewEnabled,
+            ...(planRequested ? { authoringPlan: true } : {}),
             modelingFeedback:
               getState().modelingFeedback?.projectId === project.id
                 ? getState().modelingFeedback
@@ -2710,6 +2773,21 @@ export const useOrb = create<State>((setState, getState) => ({
           else streamErrorRecord = true;
         };
         const consumeRecord = async (record: unknown) => {
+          if (isAuthoringPlanRecord(record)) {
+            if (!currentAt()) return false;
+            if (!planRequested || planReceived || lastAppliedCommand)
+              throw Error("The build plan arrived out of order.");
+            const plan = compileAuthoringPlan(
+              record,
+              project.entities.map(({ id }) => id),
+            );
+            planReceived = true;
+            publishActivity(
+              "waiting",
+              `First on the plan: ${authoringEntityLabel(plan.steps[0].summary)}`,
+            );
+            return true;
+          }
           streamFailure =
             generationStreamFailureForRecord(record) ?? streamFailure;
           const feedback = generationFeedbackForFailure(project.id, record);

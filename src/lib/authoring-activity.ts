@@ -49,7 +49,8 @@ export function createAuthoringActivityThrottle(
     scheduler.clearTimeout ??
     ((timer: ActivityTimer) => globalThis.clearTimeout(timer));
   let lastPublishedAt: number | undefined;
-  let pending: AuthoringActivityDraft | undefined;
+  let pending:
+    { event: AuthoringActivityDraft; isCurrent?: () => boolean } | undefined;
   let timer: ActivityTimer | undefined;
   let generation = 0;
 
@@ -69,9 +70,9 @@ export function createAuthoringActivityThrottle(
       timer = schedule(() => flush(expectedGeneration), remaining);
       return;
     }
-    const event = pending;
+    const { event, isCurrent } = pending;
     pending = undefined;
-    emit(event);
+    if (!isCurrent || isCurrent()) emit(event);
   };
   const schedulePending = () => {
     if (timer !== undefined) return;
@@ -85,7 +86,8 @@ export function createAuthoringActivityThrottle(
   };
 
   return {
-    publish(event: AuthoringActivityDraft) {
+    publish(event: AuthoringActivityDraft, isCurrent?: () => boolean) {
+      if (isCurrent && !isCurrent()) return;
       if (terminalActivityKinds.has(event.kind)) {
         pending = undefined;
         if (timer !== undefined) {
@@ -103,7 +105,7 @@ export function createAuthoringActivityThrottle(
         pending = undefined;
         emit(event);
       } else {
-        pending = event;
+        pending = { event, isCurrent };
         schedulePending();
       }
     },

@@ -9,6 +9,10 @@ import { storageSnapshot } from "./lib/browser-storage-snapshot.mjs";
 
 const base = process.env.TEST_URL ?? "http://localhost:3047";
 const origin = new URL(base).origin;
+const grounded = process.env.ORBSIE_VERIFY_GROUNDED_PROGRESS === "1";
+const forceSoftware = process.env.ORBSIE_VERIFY_SOFTWARE === "1";
+const reducedMotion =
+  process.env.ORBSIE_VERIFY_REDUCED_MOTION === "1" ? "reduce" : "no-preference";
 const output = process.argv[2];
 if (!output || process.argv.length !== 3)
   throw Error(
@@ -21,9 +25,12 @@ const report = {
   scope:
     "deterministic local authoring stream with real editor and geometry worker",
   liveModelCalls: 0,
+  grounded,
+  forceSoftware,
+  reducedMotion,
   streamDelaysMs: [160, 160, 160],
   cancellationStreamDelayMs: 5_000,
-  workerDelayMs: 260,
+  workerDelayMs: grounded ? 2200 : 260,
   requests: [],
   checks: {},
   pageErrors: [],
@@ -36,8 +43,18 @@ const source = {
   version: 1,
   language: "quickjs",
   seed: 73,
-  code: '({version:1,revision:0,output:"body",nodes:[{id:"body",kind:"box",size:[1.3,1,1.3]}]})',
+  code: '({version:1,revision:0,output:"case",nodes:[{id:"body",kind:"box",size:[1.3,1,1.3]},{id:"opening",kind:"box",size:[0.7,0.7,1.8]},{id:"case",kind:"boolean",operation:"subtract",operands:["body","opening"]}]})',
 };
+// Keep the response open until the browser confirms each visual stage.
+// These promises control only the synthetic transport, not renderer state.
+let sendGeometry;
+let sendCommit;
+const geometryGate = new Promise((resolve) => {
+  sendGeometry = resolve;
+});
+const commitGate = new Promise((resolve) => {
+  sendCommit = resolve;
+});
 const streamFor = (body) => {
   if (body.project?.entities?.length) {
     const id = body.project.entities[0].id;
@@ -98,6 +115,10 @@ try {
       ? commands.map(() => report.cancellationStreamDelayMs)
       : report.streamDelaysMs;
     for (const [index, command] of commands.entries()) {
+      if (grounded && commands.length === 3) {
+        if (index === 1) await geometryGate;
+        if (index === 2) await commitGate;
+      }
       await new Promise((resolve) => setTimeout(resolve, delays[index]));
       if (response.destroyed) return;
       response.write(`${JSON.stringify(command)}\n`);
@@ -118,8 +139,17 @@ try {
   });
   const context = await browser.newContext({
     viewport: { width: 1280, height: 900 },
-    reducedMotion: "no-preference",
+    reducedMotion,
   });
+  if (forceSoftware)
+    await context.addInitScript(() => {
+      const original = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (type, ...options) {
+        if (["webgl", "webgl2", "experimental-webgl"].includes(type))
+          return null;
+        return original.call(this, type, ...options);
+      };
+    });
   await context.addInitScript((delay) => {
     const NativeWorker = window.Worker;
     window.Worker = class extends NativeWorker {
@@ -149,6 +179,7 @@ try {
         google: false,
         chatgptHosted: false,
         chatgptGeneration: false,
+        groundedAuthoringProgress: grounded,
       },
     }),
   );
@@ -182,6 +213,8 @@ try {
   await expect(
     page.locator("[data-renderer-availability=ready]"),
   ).toBeVisible();
+  if (forceSoftware)
+    await expect(page.locator(".software-world canvas")).toBeVisible();
   await page
     .getByPlaceholder("What experience to build?")
     .fill("Build a lantern");
@@ -191,14 +224,28 @@ try {
   const latestText = latest.locator("p");
   await expect(latestText).toHaveText("Waiting for a response…");
   report.checks.waitingBeforeEntity = true;
+  const constructionMessage = grounded
+    ? "Lantern began to glow in the preview."
+    : "Building Lantern…";
   await expect(
     page
       .locator(".authoring-activity-message")
-      .filter({ hasText: "Building Lantern…" }),
-  ).toHaveCount(1);
+      .filter({ hasText: constructionMessage }),
+  ).toHaveCount(1, { timeout: 25000 });
   report.checks.namedConstruction = true;
-  await expect(latestText).toHaveText("Preparing Lantern geometry…");
+  if (grounded) sendGeometry();
+  await expect(latestText).toHaveText("Preparing Lantern geometry…", {
+    timeout: 15000,
+  });
   report.checks.geometryPreparation = true;
+  if (grounded) {
+    await expect(latestText).toHaveText(
+      "The new shape for Lantern appeared in the preview.",
+      { timeout: 25000 },
+    );
+    report.checks.currentShapeDrawnBeforeCommit = true;
+    sendCommit();
+  }
   await expect(latestText).toHaveText(
     "Generation complete. Changes are applied.",
   );
@@ -223,12 +270,12 @@ try {
       text.includes("Waiting for a response…"),
     ) <
       report.checks.activityHistory.findIndex((text) =>
-        text.includes("Building Lantern…"),
+        text.includes(constructionMessage),
       ),
   );
   assert(
     report.checks.activityHistory.findIndex((text) =>
-      text.includes("Building Lantern…"),
+      text.includes(constructionMessage),
     ) <
       report.checks.activityHistory.findIndex((text) =>
         text.includes("Preparing Lantern geometry…"),
@@ -350,6 +397,8 @@ try {
   ).catch(() => undefined);
   throw error;
 } finally {
+  sendGeometry();
+  sendCommit();
   await browser?.close().catch(() => undefined);
   await new Promise((resolve) =>
     fixtureServer?.close(() => resolve(undefined)),

@@ -30,6 +30,10 @@ export async function GET(request: Request) {
       process.env.BETTER_AUTH_SECRET
     ),
     isAdmin: admin,
+    ...(process.env.ORBSIE_AUTHORING_PLAN === "1" ? { authoringPlan: true } : {}),
+    ...(process.env.ORBSIE_GROUNDED_AUTHORING_PROGRESS === "1"
+      ? { groundedAuthoringProgress: true }
+      : {}),
     ...(process.env.ORBSIE_CHATGPT_HOSTED === "1" &&
     process.env.DATABASE_URL &&
     process.env.BETTER_AUTH_SECRET

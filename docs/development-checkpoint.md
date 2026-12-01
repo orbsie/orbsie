@@ -1,5 +1,37 @@
 # Development checkpoint
 
+## Nov 30 one-prompt authoring implementation
+
+`ORBSIE_GROUNDED_AUTHORING_PROGRESS=1` enables activity grounded in accepted
+scene operations, browser modeling work, and confirmed draws of the exact
+entity revision. WebGL uses the workspace camera and framebuffer, and Canvas2D
+uses actual painted faces or seed markers. Stop and replacement runs discard
+pending progress. `ORBSIE_AUTHORING_PLAN=1` pilots one validated dependency plan
+as the first record of an eligible connected provider stream. It shares the
+existing request budget and final commit protocol. A plan is advisory and
+cannot grant scene mutation or publish authority.
+
+The local production build passed the Boolean model fixture with normal and
+reduced motion and forced Canvas2D, plus 15 gameplay checks during a live
+synthetic stream while score and play stayed active. The Canvas2D lane
+intentionally forced WebGL initialization failure. See the
+[browser results](evidence/grounded-authoring-20261130/report.json). Unit and
+route fixtures cover stale draws, Stop, plan graph rejection, and early command
+delivery before EOF on one provider request. These runs made no inference
+requests. Native device performance, live complex plan quality, usable
+intermediate checkpoints, revision-bound playtests and broader modeling and
+game capabilities remain open.
+
+The sponsored DeepSeek route received an output-limit report. The matching
+production trace had emitted zero scene commands. The request allowed provider
+default reasoning within the 4,096 output-token cap; token-level usage for
+that request was not available. Sponsored initial generation now explicitly
+disables reasoning, requires parameter support, and prompts for an early
+complete core and final commit. An explicit length retry requests a smaller
+complete pass. Connected-provider policy and sponsored quotas retain their
+existing behavior. The focused integration set passed 86 tests. No live
+DeepSeek test was run under the Luna-only rule.
+
 ## Nov 30 sponsored generation migration
 
 Free generation and review can use OpenRouter's pinned DeepSeek V4.1 Flash

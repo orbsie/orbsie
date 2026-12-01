@@ -641,6 +641,8 @@ export default function Orbsie() {
     chatgptHosted: false,
     chatgptGeneration: false,
     authoringReview: false,
+    groundedAuthoringProgress: false,
+    authoringPlan: false,
   });
   const [authoringReviewOptOut, setAuthoringReviewOptOut] = useState(false);
   const [email, setEmail] = useState("");
@@ -2182,6 +2184,9 @@ export default function Orbsie() {
       selectedConnection = {
         ...selectedConnection,
         authoringReview: reviewOptIn,
+        authoringPlan: capabilities.authoringPlan === true,
+        groundedAuthoringProgress:
+          capabilities.groundedAuthoringProgress === true,
       };
       const accountVersion = accountGeneration.current;
       const originProjectId = current.project.id;

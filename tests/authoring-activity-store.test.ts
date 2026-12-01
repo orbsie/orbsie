@@ -29,6 +29,10 @@ import { blankProject, commandSchema, type Command } from "../src/lib/protocol";
 import { fixtureEntities } from "../src/lib/fixtures";
 import { useOrb } from "../src/lib/store";
 import {
+  hasPendingAuthoringDraw,
+  reportAuthoringDraw,
+} from "../src/lib/authoring-progress";
+import {
   clearGenerationDiagnostics,
   readGenerationDiagnostics,
 } from "../src/lib/generation-diagnostics-client";
@@ -180,6 +184,74 @@ async function waitForPreparation() {
 }
 
 describe("store authoring activity", () => {
+  it("announces visible formation only for the drawn entity revision and discards pending updates on Stop", async () => {
+    mocks.browserBuild.mockResolvedValue(browserMetadata);
+    let stream!: ReadableStreamDefaultController<Uint8Array>;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        async () =>
+          new Response(
+            new ReadableStream({
+              start(controller: ReadableStreamDefaultController<Uint8Array>) {
+                stream = controller;
+              },
+            }),
+          ),
+      ),
+    );
+    const append = (command: Command) =>
+      stream.enqueue(new TextEncoder().encode(`${JSON.stringify(command)}\n`));
+    const activities = () =>
+      useOrb.getState().authoringActivity.map(({ message }) => message);
+    const getLantern = () =>
+      useOrb
+        .getState()
+        .project.entities.find((entry) => entry.id === "lantern");
+    const [reserve, geometry] = commandsForLantern();
+    const run = useOrb
+      .getState()
+      .run("Build a lantern", {
+        ...connection,
+        groundedAuthoringProgress: true,
+      });
+    await vi.advanceTimersByTimeAsync(0);
+    append(reserve);
+    await vi.advanceTimersByTimeAsync(2_000);
+    const seed = getLantern()!;
+    const projectId = useOrb.getState().project.id;
+    expect(hasPendingAuthoringDraw(projectId, seed)).toBe(true);
+    expect(activities().at(-1)).toBe("Placed a seed for Lantern in the scene.");
+    reportAuthoringDraw(projectId, { ...seed }, "seed");
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(activities()).not.toContain("Lantern began to glow in the preview.");
+    reportAuthoringDraw(projectId, seed, "seed");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(activities().at(-1)).toBe("Lantern began to glow in the preview.");
+
+    append(geometry);
+    await vi.advanceTimersByTimeAsync(2_000);
+    const next = getLantern()!;
+    expect(hasPendingAuthoringDraw(projectId, seed)).toBe(false);
+    expect(hasPendingAuthoringDraw(projectId, next)).toBe(true);
+    reportAuthoringDraw(projectId, next, "forming");
+    reportAuthoringDraw(projectId, next, "forming");
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(activities().at(-1)).toBe(
+      "Lantern began to take shape in the preview.",
+    );
+
+    reportAuthoringDraw(projectId, next, "ready");
+    await vi.advanceTimersByTimeAsync(0);
+    useOrb.getState().stop();
+    stream.close();
+    await run;
+    await vi.advanceTimersByTimeAsync(4_000);
+    expect(activities().at(-1)).toBe("Stopped. Finished objects are safe.");
+    expect(activities()).not.toContain(
+      "The new shape for Lantern appeared in the preview.",
+    );
+  });
   it("correlates the generation request and clears diagnostics with local data", async () => {
     mocks.browserBuild.mockResolvedValue(browserMetadata);
     const fetcher = vi.fn<typeof fetch>(async () =>

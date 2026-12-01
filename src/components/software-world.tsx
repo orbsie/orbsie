@@ -10,6 +10,10 @@ import {
 } from "react";
 import * as THREE from "three";
 import { useOrb } from "@/lib/store";
+import {
+  hasPendingAuthoringDraw,
+  reportAuthoringDraw,
+} from "@/lib/authoring-progress";
 import { entityGeometry, terrainValue } from "@/lib/geometry";
 import { useAssetGeometry } from "@/lib/use-asset-geometry";
 import { useGeneratedGeometry } from "@/lib/use-generated-geometry";
@@ -1039,6 +1043,19 @@ function drawEntity(
     markers.push({ entity, point: center });
 }
 
+function softwareFaceHasVisibleArea(
+  points: readonly ProjectedPoint[],
+): boolean {
+  if (points.length < 3) return false;
+  let twiceArea = 0;
+  for (let index = 0; index < points.length; index++) {
+    const current = points[index];
+    const next = points[(index + 1) % points.length];
+    twiceArea += current.x * next.y - next.x * current.y;
+  }
+  return Number.isFinite(twiceArea) && Math.abs(twiceArea) > 0.5;
+}
+
 function drawPlayer(
   ctx: CanvasRenderingContext2D,
   state: PlayerState,
@@ -1623,6 +1640,8 @@ function drawScene(
   let completedFullDraw = false;
   let proxyDrawChanged = false;
   const fullReadyEntityIds = new Set<string>();
+  const pendingAuthoringEntities = new Map<string, Entity>();
+  const paintedGeometryEntityIds = new Set<string>();
   for (const entity of project.entities) {
     const visibleByBounds = softwareEntityPassesVisibility(
       entity.id,
@@ -1641,6 +1660,18 @@ function drawScene(
       ? proxyBoundsByEntity.get(entity.id)
       : undefined;
     const canDrawFull = softwareGeometryMatchesEntity(entity, entry);
+    if (
+      settledWorkspace &&
+      hasPendingAuthoringDraw(project.id, entity) &&
+      (entity.stage === "seed"
+        ? entry &&
+          entry.sourceRecipe === entity.geometry &&
+          entry.sourceStage === entity.stage &&
+          (entry.sourceColor === undefined ||
+            entry.sourceColor === entity.color)
+        : canDrawFull)
+    )
+      pendingAuthoringEntities.set(entity.id, entity);
     if (canDrawFull) fullReadyEntityIds.add(entity.id);
     const proxyOnly = proxyIds.has(entity.id) && (!entry || !canDrawFull);
     if (!entry && !bounds) continue;
@@ -1682,6 +1713,10 @@ function drawScene(
         height,
       );
       if (!projected) continue;
+      if (settledWorkspace && entity.stage === "seed") {
+        if (hasPendingAuthoringDraw(project.id, entity))
+          pendingAuthoringEntities.set(entity.id, entity);
+      }
       reviewVisibleEntityIds.add(entity.id);
       picks.push({
         id: entity.id,
@@ -1726,6 +1761,11 @@ function drawScene(
     ctx.closePath();
     ctx.fillStyle = face.color;
     ctx.fill();
+    if (
+      pendingAuthoringEntities.has(face.entityId) &&
+      softwareFaceHasVisibleArea(face.points)
+    )
+      paintedGeometryEntityIds.add(face.entityId);
     const completion = completionRecords.get(face.entityId);
     if (
       fullReadyEntityIds.has(face.entityId) &&
@@ -1753,6 +1793,9 @@ function drawScene(
           ? (marker.entity.geometry.tint ?? marker.entity.color)
           : marker.entity.color;
       ctx.fill();
+      const seedEntity = pendingAuthoringEntities.get(marker.entity.id);
+      if (seedEntity?.stage === "seed")
+        reportAuthoringDraw(project.id, seedEntity, "seed");
       visibleProxyIds.add(marker.entity.id);
       ctx.strokeStyle = "rgba(255, 255, 245, .9)";
       ctx.lineWidth = 1.5;
@@ -1803,6 +1846,17 @@ function drawScene(
         completedFullDraw = true;
       }
     }
+  }
+  for (const entityId of paintedGeometryEntityIds) {
+    const entity = pendingAuthoringEntities.get(entityId);
+    if (!entity) continue;
+    const appearance =
+      entity.stage === "seed"
+        ? "seed"
+        : entity.stage === "coarse"
+          ? "forming"
+          : "ready";
+    reportAuthoringDraw(project.id, entity, appearance);
   }
   if (playing) drawPlayer(ctx, player, camera, width, height);
   if (completedFullDraw || proxyDrawChanged) notifySceneReviewCaptureChanged();

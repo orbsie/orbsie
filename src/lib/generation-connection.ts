@@ -9,6 +9,8 @@ export type GenerationConnection = {
   effort?: string;
   quality?: "Quality" | "Balanced" | "Budget";
   renderer?: "webgl" | "software" | "unknown";
+  groundedAuthoringProgress?: boolean;
+  authoringPlan?: boolean;
 };
 
 export function isGenerationReady(connection: GenerationConnection): boolean {

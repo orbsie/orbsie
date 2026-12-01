@@ -86,6 +86,7 @@ it.each([
   async ({ provider, endpoint, model, key }) => {
     vi.stubEnv("FREE_GENERATION_PROVIDER", provider);
     vi.stubEnv("OPENROUTER_API_KEY_FREE", "private-synthetic-openrouter-key");
+    vi.stubEnv("ORBSIE_GENERATION_MAX_TOKENS", "10000");
     const upstream = vi.fn(
       async (_url: string, _options?: RequestInit) =>
         new Response(
@@ -98,10 +99,13 @@ it.each([
         key: "attacker-key",
         model: "expensive-other-model",
         maxTokens: 100000,
+        // Unknown client fields cannot enable or disable this server policy.
+        sponsoredDeepSeekFlashOutputBudget: provider === "gateway",
       }),
     );
     expect(response.status).toBe(200);
     expect(quota.claim).toHaveBeenCalledOnce();
+    expect(upstream).toHaveBeenCalledOnce();
     const [url, options] = upstream.mock.calls[0] as unknown as [
       string,
       RequestInit,
@@ -110,10 +114,24 @@ it.each([
     expect(new Headers(options.headers).get("Authorization")).toBe(
       `Bearer ${key}`,
     );
-    expect(JSON.parse(options.body as string)).toMatchObject({
+    const body = JSON.parse(options.body as string);
+    expect(body).toMatchObject({
       model,
       max_tokens: 4096,
     });
+    if (provider === "openrouter") {
+      expect(body.reasoning).toEqual({ enabled: false });
+      expect(body.provider).toEqual({ require_parameters: true });
+      expect(body.messages[0].content).toContain(
+        "Sponsored DeepSeek Flash output budget",
+      );
+    } else {
+      expect(body.reasoning).toEqual({ effort: "low" });
+      expect(body.provider?.require_parameters).toBeUndefined();
+      expect(body.messages[0].content).not.toContain(
+        "Sponsored DeepSeek Flash output budget",
+      );
+    }
     expect(
       JSON.parse(JSON.parse(options.body as string).messages[1].content)
         .browserModeling,

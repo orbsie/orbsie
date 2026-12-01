@@ -1,6 +1,7 @@
 import { requireGenerationModel } from "../../../lib/server/model-preflight";
 import { z } from "zod";
 import { generationMaxTokens } from "@/lib/server/generation-limits";
+import { OPENROUTER_FREE_MODEL } from "@/lib/server/free-provider-config";
 import { projectSchema, entitySchema } from "@/lib/protocol";
 import { modelingFeedbackSchema } from "@/lib/modeling-feedback";
 import { generationFeedbackSchema } from "@/lib/generation-feedback";
@@ -129,6 +130,7 @@ export async function POST(request: Request) {
         modelingFeedback: modelingFeedbackSchema.optional(),
         generationFeedback: generationFeedbackSchema.optional(),
         authoringReview: z.boolean().default(false),
+        authoringPlan: z.boolean().optional(),
       })
       .safeParse(await boundedJSON(request));
     if (!parsed.success)
@@ -211,12 +213,22 @@ export async function POST(request: Request) {
       provider,
       admittedModel: admittedModelId,
     });
+    const sponsoredDeepSeekFlashOutputBudget =
+      free &&
+      connection.provider === "openrouter" &&
+      connection.model === OPENROUTER_FREE_MODEL;
     const stream = await generateCommands({
       ...parsed.data,
       ...connection,
       maxTokens,
       signal: generationSignal,
       outputFormat,
+      authoringPlan:
+        !free &&
+        parsed.data.authoringPlan === true &&
+        process.env.ORBSIE_AUTHORING_PLAN === "1" &&
+        (outputFormat === "ndjson" || outputFormat === "json-object"),
+      sponsoredDeepSeekFlashOutputBudget,
       observability: providerObservation,
       lifecycle: authoringAdmission?.lifecycle,
     });

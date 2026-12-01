@@ -20,6 +20,10 @@ import {
 import * as THREE from "three";
 import { useOrb } from "@/lib/store";
 import {
+  hasPendingAuthoringDraw,
+  reportAuthoringDraw,
+} from "@/lib/authoring-progress";
+import {
   resolveRuntimeScene,
   runtimeEntityMatrix,
   usesSceneHierarchy,
@@ -152,6 +156,7 @@ const webGLGeometryBoundsCache = new WeakMap<
   THREE.BufferGeometry,
   THREE.Box3 | null
 >();
+type WorkspaceRenderFrameRef = { current: number | undefined };
 const reduced = () => {
   if (typeof window === "undefined") return false;
   motionPreference ??= window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -414,6 +419,7 @@ function Formation({
   entity,
   visible,
   gameplayVisibility,
+  expectedWorkspaceRenderFrame,
   completionRecords,
   recipeIdentity,
   displayedGameplayRecipes,
@@ -426,6 +432,7 @@ function Formation({
   entity: Entity;
   visible: boolean;
   gameplayVisibility: GameplayRenderVisibility;
+  expectedWorkspaceRenderFrame: WorkspaceRenderFrameRef;
   completionRecords: FormationCompletionRecords;
   recipeIdentity: string;
   displayedGameplayRecipes: DisplayedGameplayRecipeRegistry;
@@ -452,8 +459,18 @@ function Formation({
   const target = useMemo(() => new THREE.Vector3(), []);
   const targetScale = useMemo(() => new THREE.Vector3(), []);
   const gameplayBoundsScratch = useMemo(() => new THREE.Box3(), []);
+  const authoringVisibility = useMemo<GameplayRenderVisibility>(
+    () => ({
+      frustum: new THREE.Frustum(),
+      projectionView: new THREE.Matrix4(),
+      ready: false,
+    }),
+    [],
+  );
+  const authoringBoundsScratch = useMemo(() => new THREE.Box3(), []);
   const projectId = useOrb((s) => s.project.id);
   const mainCamera = useThree((state) => state.camera);
+  const phase = useOrb((state) => state.phase);
   const selected = useOrb((s) => s.selected === entity.id);
   const collected = useOrb((s) => s.score.includes(entity.id));
   const playing = useOrb((s) => s.playing);
@@ -601,6 +618,61 @@ function Formation({
   const geometry = appearance.geometry;
   const texture = appearance.texture;
   const commitsAppearance = !assetRecipe || !!asset?.geometry;
+  const reportWorkspaceAppearance = (
+    renderer: THREE.WebGLRenderer,
+    renderCamera: THREE.Camera,
+    drawnGeometry: THREE.BufferGeometry,
+    worldMatrix: THREE.Matrix4,
+    appearance: "seed" | "forming" | "ready",
+  ) => {
+    if (
+      !hasPendingAuthoringDraw(projectId, entity) ||
+      !isWorkspaceWebGLRender(
+        renderer,
+        renderCamera,
+        mainCamera,
+        expectedWorkspaceRenderFrame,
+      ) ||
+      phase !== "editing" ||
+      !parcelTransitionController.snapshot.settled
+    )
+      return;
+    if (appearance === "seed") {
+      if (entity.stage !== "seed") return;
+    } else {
+      if (
+        !commitsAppearance ||
+        !resourceMatchesRecipe ||
+        resource === EMPTY_FORMATION_RESOURCE ||
+        geometry === EMPTY_FORMATION_GEOMETRY ||
+        (assetRecipe && !asset?.geometry)
+      )
+        return;
+      if (
+        appearance === "forming" &&
+        (entity.stage === "seed" ||
+          (entity.stage === "ready" && progress.current.value >= 1))
+      )
+        return;
+      if (
+        appearance === "ready" &&
+        (entity.stage !== "ready" || progress.current.value < 1)
+      )
+        return;
+    }
+    if (
+      !updateGameplayRenderVisibility(authoringVisibility, mainCamera) ||
+      !webGLGeometryIntersectsFrustum(
+        drawnGeometry,
+        worldMatrix,
+        authoringVisibility.frustum,
+        authoringBoundsScratch,
+        drawnGeometry === particleGeometry ? 0.2 : 0,
+      )
+    )
+      return;
+    reportAuthoringDraw(projectId, entity, appearance);
+  };
   useLayoutEffect(() => {
     activeResource.current = resource;
     if (resource === EMPTY_FORMATION_RESOURCE) return;
@@ -989,7 +1061,15 @@ function Formation({
     >
       <points
         ref={particles}
-        onAfterRender={(_renderer, _scene, renderCamera) => {
+        onAfterRender={(renderer, _scene, renderCamera) => {
+          if (particles.current)
+            reportWorkspaceAppearance(
+              renderer,
+              renderCamera,
+              particleGeometry,
+              particles.current.matrixWorld,
+              entity.stage === "seed" ? "seed" : "forming",
+            );
           if (renderCamera === mainCamera && (!assetRecipe || asset?.geometry))
             markSceneUpdateDraw(projectId, entity);
           if (renderCamera === mainCamera && progress.current.value < 0.15)
@@ -1010,7 +1090,22 @@ function Formation({
       />
       <mesh
         ref={mesh}
-        onAfterRender={(_renderer, _scene, renderCamera) => {
+        onAfterRender={(renderer, _scene, renderCamera) => {
+          if (mesh.current) {
+            const authoringAppearance =
+              entity.stage === "seed"
+                ? "seed"
+                : entity.stage === "coarse" || progress.current.value < 1
+                  ? "forming"
+                  : "ready";
+            reportWorkspaceAppearance(
+              renderer,
+              renderCamera,
+              geometry,
+              mesh.current.matrixWorld,
+              authoringAppearance,
+            );
+          }
           if (renderCamera === mainCamera && (!assetRecipe || asset?.geometry))
             markSceneUpdateDraw(projectId, entity);
         }}
@@ -1061,6 +1156,7 @@ function Formation({
 
 function FormationProxy({
   entity,
+  expectedWorkspaceRenderFrame,
   recipeIdentity,
   visualBounds,
   resolvedScene,
@@ -1073,6 +1169,7 @@ function FormationProxy({
   consumeNavigationClick,
 }: {
   entity: Entity;
+  expectedWorkspaceRenderFrame: WorkspaceRenderFrameRef;
   recipeIdentity: string;
   visualBounds: FormationProxyVisualBounds;
   resolvedScene: ResolvedScene;
@@ -1085,9 +1182,20 @@ function FormationProxy({
   consumeNavigationClick: (pointerId?: number) => boolean;
 }) {
   const group = useRef<THREE.Group>(null);
+  const mesh = useRef<THREE.Mesh>(null);
   const material = useRef<THREE.MeshStandardMaterial>(null);
   const mainCamera = useThree((state) => state.camera);
+  const phase = useOrb((state) => state.phase);
   const playing = useOrb((state) => state.playing);
+  const authoringVisibility = useMemo<GameplayRenderVisibility>(
+    () => ({
+      frustum: new THREE.Frustum(),
+      projectionView: new THREE.Matrix4(),
+      ready: false,
+    }),
+    [],
+  );
+  const authoringBoundsScratch = useMemo(() => new THREE.Box3(), []);
   const collected = useOrb((state) => state.score.includes(entity.id));
   const [bloom, setBloom] = useState(false);
   const drawnRevision = useRef<number | undefined>(undefined);
@@ -1227,7 +1335,29 @@ function FormationProxy({
       scale={visualBounds.size}
     >
       <mesh
-        onAfterRender={(_renderer, _scene, renderCamera) => {
+        ref={mesh}
+        onAfterRender={(renderer, _scene, renderCamera) => {
+          if (
+            entity.stage === "seed" &&
+            hasPendingAuthoringDraw(projectId, entity) &&
+            phase === "editing" &&
+            parcelTransitionController.snapshot.settled &&
+            mesh.current &&
+            isWorkspaceWebGLRender(
+              renderer,
+              renderCamera,
+              mainCamera,
+              expectedWorkspaceRenderFrame,
+            ) &&
+            updateGameplayRenderVisibility(authoringVisibility, mainCamera) &&
+            webGLGeometryIntersectsFrustum(
+              mesh.current.geometry,
+              mesh.current.matrixWorld,
+              authoringVisibility.frustum,
+              authoringBoundsScratch,
+            )
+          )
+            reportAuthoringDraw(projectId, entity, "seed");
           if (renderCamera !== mainCamera || entity.stage !== "ready") return;
           const wasReady = formationProxyReviewSnapshot(
             revision,
@@ -1760,6 +1890,41 @@ function finiteBox(box: THREE.Box3): boolean {
   );
 }
 
+function webGLGeometryBounds(
+  geometry: THREE.BufferGeometry,
+): THREE.Box3 | null {
+  if (webGLGeometryBoundsCache.has(geometry))
+    return webGLGeometryBoundsCache.get(geometry) ?? null;
+  let localBounds: THREE.Box3 | null = null;
+  try {
+    geometry.computeBoundingBox();
+    if (geometry.boundingBox && finiteBox(geometry.boundingBox)) {
+      localBounds = geometry.boundingBox.clone();
+      const from = geometry.getAttribute("aFrom");
+      if (from && from.itemSize >= 3) {
+        const point = new THREE.Vector3();
+        for (let index = 0; index < from.count; index++) {
+          point.set(from.getX(index), from.getY(index), from.getZ(index));
+          if (
+            !Number.isFinite(point.x) ||
+            !Number.isFinite(point.y) ||
+            !Number.isFinite(point.z)
+          ) {
+            localBounds = null;
+            break;
+          }
+          localBounds.expandByPoint(point);
+        }
+      }
+      if (!localBounds || !finiteBox(localBounds)) localBounds = null;
+    }
+  } catch {
+    // Unclassifiable bounds are retained for gameplay but cannot prove a draw.
+  }
+  webGLGeometryBoundsCache.set(geometry, localBounds);
+  return localBounds;
+}
+
 /** Only a finite transformed geometry bound may suppress gameplay drawing. */
 export function webGLGeometryVisibleInFrustum(
   geometry: THREE.BufferGeometry,
@@ -1767,20 +1932,7 @@ export function webGLGeometryVisibleInFrustum(
   frustum: THREE.Frustum,
   transformedBounds = new THREE.Box3(),
 ): boolean {
-  let localBounds: THREE.Box3 | null | undefined;
-  if (webGLGeometryBoundsCache.has(geometry)) {
-    localBounds = webGLGeometryBoundsCache.get(geometry);
-  } else {
-    localBounds = null;
-    try {
-      geometry.computeBoundingBox();
-      if (geometry.boundingBox && finiteBox(geometry.boundingBox))
-        localBounds = geometry.boundingBox.clone();
-    } catch {
-      // Keep unclassifiable geometry visible.
-    }
-    webGLGeometryBoundsCache.set(geometry, localBounds);
-  }
+  const localBounds = webGLGeometryBounds(geometry);
   if (!localBounds || !worldMatrix.elements.every(Number.isFinite)) return true;
   try {
     transformedBounds.copy(localBounds).applyMatrix4(worldMatrix);
@@ -1789,6 +1941,42 @@ export function webGLGeometryVisibleInFrustum(
   } catch {
     return true;
   }
+}
+
+/** Require a finite real geometry bound before using a frustum as draw evidence. */
+function webGLGeometryIntersectsFrustum(
+  geometry: THREE.BufferGeometry,
+  worldMatrix: THREE.Matrix4,
+  frustum: THREE.Frustum,
+  transformedBounds = new THREE.Box3(),
+  margin = 0,
+): boolean {
+  const localBounds = webGLGeometryBounds(geometry);
+  if (!localBounds || !worldMatrix.elements.every(Number.isFinite))
+    return false;
+  try {
+    transformedBounds.copy(localBounds).applyMatrix4(worldMatrix);
+    if (!finiteBox(transformedBounds)) return false;
+    if (margin > 0) transformedBounds.expandByScalar(margin);
+    return frustum.intersectsBox(transformedBounds);
+  } catch {
+    return false;
+  }
+}
+
+function isWorkspaceWebGLRender(
+  renderer: THREE.WebGLRenderer,
+  renderCamera: THREE.Camera,
+  mainCamera: THREE.Camera,
+  expectedRenderFrame: WorkspaceRenderFrameRef,
+): boolean {
+  return (
+    renderCamera === mainCamera &&
+    expectedRenderFrame.current !== undefined &&
+    renderer.info.render.frame === expectedRenderFrame.current &&
+    renderer.getRenderTarget() === null &&
+    renderer.domElement.isConnected
+  );
 }
 
 function updateGameplayRenderVisibility(
@@ -2304,6 +2492,7 @@ function Scene({
     }),
     [],
   );
+  const expectedWorkspaceRenderFrame = useRef<number | undefined>(undefined);
   const workspaceWorldFrame = useRef<THREE.Group>(null);
   const renderOrigin = useRef<RenderOriginVec3>(ZERO_RENDER_ORIGIN);
   const transitionSurface = useRef<THREE.Group>(null);
@@ -2627,7 +2816,8 @@ function Scene({
     projectId,
     scene,
   ]);
-  useFrame((_, dt) => {
+  useFrame(({ gl }, dt) => {
+    expectedWorkspaceRenderFrame.current = gl.info.render.frame + 1;
     if (playing && phase === "editing") {
       const nextFocusCell = playbackFormationResidencyFocusCell(
         playerPositionRef.current,
@@ -2899,6 +3089,7 @@ function Scene({
                 <FormationProxy
                   key={`${projectId}/${e.id}`}
                   entity={e}
+                  expectedWorkspaceRenderFrame={expectedWorkspaceRenderFrame}
                   recipeIdentity={recipeIdentity}
                   visualBounds={visualBounds}
                   resolvedScene={resolvedScene}
@@ -2916,6 +3107,7 @@ function Scene({
               <Formation
                 key={`${projectId}/${e.id}`}
                 entity={e}
+                expectedWorkspaceRenderFrame={expectedWorkspaceRenderFrame}
                 visible={visibleEntityIds?.has(e.id) ?? true}
                 gameplayVisibility={gameplayVisibility}
                 completionRecords={formationCompletionRecords.current}

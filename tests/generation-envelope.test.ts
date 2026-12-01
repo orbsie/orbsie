@@ -7,6 +7,7 @@ import {
   modelCommandJSONSchemaForCapabilities,
   blankProject,
 } from "../src/lib/protocol";
+import { OPENROUTER_FREE_MODEL } from "../src/lib/server/free-provider-config";
 
 const reservation = {
   type: "reserve_entity" as const,
@@ -20,6 +21,28 @@ const reservation = {
   },
 };
 const commit = { type: "commit_revision" as const, message: "Ready." };
+const plan = {
+  type: "authoring_plan",
+  version: 1,
+  intent: "object",
+  requirements: [{ id: "shape", kind: "ready-entities", targets: ["tree-0"] }],
+  steps: [
+    {
+      id: "finish",
+      summary: "Refine the silhouette",
+      targets: ["tree-0"],
+      dependsOn: ["place"],
+      requirements: ["shape"],
+    },
+    {
+      id: "place",
+      summary: "Place the tree",
+      targets: ["tree-0"],
+      dependsOn: [],
+      requirements: ["shape"],
+    },
+  ],
+};
 
 function sseEvent(content?: string, finishReason?: string) {
   return `data: ${JSON.stringify({
@@ -178,6 +201,68 @@ const strictGeneratedRevolve = {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("structured generation envelopes", () => {
+  it("relays a validated plan and a complete reservation before EOF with one provider request", async () => {
+    let upstream!: ReadableStreamDefaultController<Uint8Array>;
+    const fetcher = vi.fn(
+      async () =>
+        new Response(
+          new ReadableStream<Uint8Array>({
+            start(controller) {
+              upstream = controller;
+            },
+          }),
+        ),
+    );
+    vi.stubGlobal("fetch", fetcher);
+    const stream = await generateCommands({
+      ...generationOptions("json-object"),
+      authoringPlan: true,
+    });
+    const reader = stream.getReader();
+    const encode = (data?: string, finishReason?: string) =>
+      new TextEncoder().encode(sseEvent(data, finishReason));
+    const line = async () =>
+      JSON.parse(new TextDecoder().decode((await reader.read()).value));
+    upstream.enqueue(
+      encode(
+        `{"commands":[${JSON.stringify(plan)},${JSON.stringify(reservation)},`,
+      ),
+    );
+    expect((await line()).steps.map(({ id }: { id: string }) => id)).toEqual([
+      "place",
+      "finish",
+    ]);
+    expect(await line()).toMatchObject(reservation);
+    upstream.enqueue(encode(`${JSON.stringify(commit)}]}`, "stop"));
+    upstream.close();
+    expect(await line()).toEqual(commit);
+    expect((await reader.read()).done).toBe(true);
+    expect(fetcher).toHaveBeenCalledOnce();
+    expect(bodyOf(fetcher).messages[0].content).toContain("authoring_plan");
+  });
+
+  it("rejects a cyclic proposal before allowing preview commands or a commit", async () => {
+    const cyclic = structuredClone(plan);
+    cyclic.steps[1].dependsOn = ["finish"];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        responseFor(
+          [cyclic, reservation, commit]
+            .map((entry) => JSON.stringify(entry))
+            .join("\n") + "\n",
+        ),
+      ),
+    );
+    const records = await recordsOf(
+      await generateCommands({
+        ...generationOptions("ndjson"),
+        authoringPlan: true,
+      }),
+    );
+    expect(records).toHaveLength(1);
+    expect(records[0]).toHaveProperty("error");
+  });
   it("includes custom-part contact guidance in every capability and format branch", () => {
     const formats = [
       "ndjson",
@@ -266,6 +351,39 @@ describe("structured generation envelopes", () => {
     expect(body.messages[0].content).toContain("INVALID_SCENE_UPDATE");
     expect(body.messages[0].content).toContain("unreachable_recipe_node");
     expect(body.messages[1].content).not.toContain("generationFeedback");
+  });
+
+  it("asks the sponsored route for a smaller complete core after an output-limit retry", async () => {
+    const fetcher = vi.fn(async () =>
+      responseFor(JSON.stringify({ commands: [commit] })),
+    );
+    vi.stubGlobal("fetch", fetcher);
+    const project = blankProject();
+
+    await generateCommands({
+      ...generationOptions("ndjson"),
+      model: OPENROUTER_FREE_MODEL,
+      maxTokens: 4096,
+      sponsoredDeepSeekFlashOutputBudget: true,
+      generationFeedback: {
+        version: 1,
+        projectId: project.id,
+        code: "TRUNCATED_SCENE_STREAM",
+        finishReason: "length",
+        issues: [],
+      },
+    });
+
+    const body = bodyOf(fetcher);
+    expect(body.max_tokens).toBe(4096);
+    expect(body.reasoning).toEqual({ enabled: false });
+    expect(body.provider.require_parameters).toBe(true);
+    expect(body.messages[0].content).toContain(
+      "For this retry, produce a smaller complete core pass",
+    );
+    expect(body.messages[0].content).toContain(
+      "emit the commit as soon as the core is complete",
+    );
   });
 
   it("requests the capability-specific non-strict JSON schema", async () => {

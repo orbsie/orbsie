@@ -6,6 +6,11 @@ import { deriveAssetPolicy, enforceAssetPolicy } from "../asset-policy";
 import { promptCatalogForPolicy } from "../asset-catalog";
 import { authoringHistory } from "../authoring-history";
 import {
+  authoringPlanSchema,
+  compileAuthoringPlan,
+  isAuthoringPlanRecord,
+} from "../authoring-plan";
+import {
   commandSchema,
   applyModelOperation,
   modelCommandJSONSchemaForCapabilities,
@@ -119,6 +124,11 @@ export const authoringPromptSections = {
 
 const baseSystemPrompt = Object.values(authoringPromptSections).join("\n\n");
 
+const authoringPlanInstruction = `For a multi-step build, you may begin with one authoring_plan object as the first record. Follow it with ordinary scene commands in dependency order. A plan is optional for small edits. Describe the core object, world or game with concrete editable targets, compact step summaries and observable requirements. Prioritize the first valid reservation and functional core over decorative detail. Keep each step independent where possible. Plan schema: ${JSON.stringify(z.toJSONSchema(authoringPlanSchema))}`;
+
+const sponsoredDeepSeekFlashBudgetInstruction =
+  "Sponsored DeepSeek Flash output budget: start with the smallest complete functional core and essential requested geometry. Add optional detail only while budget remains. Reserve enough output for commit_revision and emit it as soon as the core is complete.";
+
 const modelingFeedbackInstruction =
   "If modelingFeedback is present, it is a bounded browser-side rejection report. Repair the reported entity or node in response to the current instruction, preserve stable IDs and unrelated finished geometry, and change the rejected recipe instead of repeating it.";
 
@@ -224,6 +234,8 @@ export function buildProviderMessages({
   modelingFeedback,
   generationFeedback,
   outputFormat,
+  authoringPlan,
+  sponsoredDeepSeekFlashOutputBudget,
   reviewImage,
 }: {
   prompt: string;
@@ -235,6 +247,8 @@ export function buildProviderMessages({
   modelingFeedback?: ModelingFeedback;
   generationFeedback?: GenerationFeedback;
   outputFormat: GenerationOutputFormat;
+  authoringPlan?: boolean;
+  sponsoredDeepSeekFlashOutputBudget?: boolean;
   reviewImage?: SceneReviewImage;
 }): ProviderMessage[] {
   const userText = JSON.stringify({
@@ -266,7 +280,13 @@ export function buildProviderMessages({
           browserModeling,
           outputFormat,
         ),
-        generationFeedbackInstruction(generationFeedback),
+        generationFeedbackInstruction(generationFeedback, {
+          smallerCorePassOnLength: sponsoredDeepSeekFlashOutputBudget,
+        }),
+        authoringPlan ? authoringPlanInstruction : "",
+        sponsoredDeepSeekFlashOutputBudget
+          ? sponsoredDeepSeekFlashBudgetInstruction
+          : "",
       ]
         .filter(Boolean)
         .join(" "),
@@ -289,6 +309,8 @@ export async function generateCommands({
   modelingFeedback,
   generationFeedback,
   outputFormat = "ndjson",
+  authoringPlan = false,
+  sponsoredDeepSeekFlashOutputBudget = false,
   reviewImage,
   capabilities,
   observability,
@@ -307,6 +329,9 @@ export async function generateCommands({
   modelingFeedback?: ModelingFeedback;
   generationFeedback?: GenerationFeedback;
   outputFormat?: GenerationOutputFormat;
+  authoringPlan?: boolean;
+  /** Set only by the server for the sponsored pinned OpenRouter route. */
+  sponsoredDeepSeekFlashOutputBudget?: boolean;
   /** A server-preflight capability snapshot; never supplied by the client. */
   capabilities?: ModelCapabilities;
   /** Internal trusted review capture, bound below to this project snapshot. */
@@ -344,8 +369,11 @@ export async function generateCommands({
       : "https://ai-gateway.vercel.sh/v1/chat/completions";
   const providerRouting =
     provider === "openrouter" ? openrouterProviderRouting(model) : undefined;
-  const structuredOpenRouterRouting =
-    provider === "openrouter" && outputFormat !== "ndjson"
+  const sponsoredDeepSeekBudget =
+    provider === "openrouter" && sponsoredDeepSeekFlashOutputBudget;
+  const openRouterRoutingWithRequiredParameters =
+    provider === "openrouter" &&
+    (outputFormat !== "ndjson" || sponsoredDeepSeekBudget)
       ? { ...(providerRouting ?? {}), require_parameters: true }
       : providerRouting;
   const responseFormat = responseFormatFor(
@@ -368,15 +396,21 @@ export async function generateCommands({
       : undefined,
     generationFeedback: validatedGenerationFeedback,
     outputFormat,
+    authoringPlan,
+    sponsoredDeepSeekFlashOutputBudget: sponsoredDeepSeekBudget,
     reviewImage: validatedReviewImage,
   });
   const requestBody = {
     model,
     stream: true,
     max_tokens: maxTokens,
-    ...(isRecommendedModel(model) ? { reasoning: { effort: "low" } } : {}),
-    ...(structuredOpenRouterRouting
-      ? { provider: structuredOpenRouterRouting }
+    ...(sponsoredDeepSeekBudget
+      ? { reasoning: { enabled: false } }
+      : isRecommendedModel(model)
+        ? { reasoning: { effort: "low" } }
+        : {}),
+    ...(openRouterRoutingWithRequiredParameters
+      ? { provider: openRouterRoutingWithRequiredParameters }
       : {}),
     ...(responseFormat ? { response_format: responseFormat } : {}),
     messages,
@@ -537,6 +571,27 @@ export async function generateCommands({
         } catch {
           capturePrivateGenerationRejection({ subreason: "json", text: line });
           throw new SceneJSONError(finishReason);
+        }
+        if (isAuthoringPlanRecord(input)) {
+          if (!authoringPlan || count !== 1)
+            throw new SceneProtocolError(finishReason, {
+              message: "A build plan must be the first record in this run.",
+            });
+          let plan;
+          try {
+            plan = compileAuthoringPlan(
+              input,
+              project.entities.map(({ id }) => id),
+            );
+          } catch {
+            throw new SceneProtocolError(finishReason, {
+              message: "The build plan is invalid.",
+            });
+          }
+          const bytes = encoder.encode(JSON.stringify(plan) + "\n");
+          observation?.noteOutputBytes(bytes.byteLength);
+          controller.enqueue(bytes);
+          return;
         }
         if (strictStructuredOutput) {
           try {

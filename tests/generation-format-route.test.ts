@@ -89,6 +89,54 @@ function setup(model = modelWith()) {
   deps.generate.mockResolvedValue(new ReadableStream<Uint8Array>());
 }
 
+it.each([
+  {
+    provider: "openrouter" as const,
+    enabled: "1",
+    format: "json-object",
+    expected: true,
+  },
+  {
+    provider: "openrouter" as const,
+    enabled: "0",
+    format: "json-object",
+    expected: false,
+  },
+  {
+    provider: "openrouter" as const,
+    enabled: "1",
+    format: "json-schema-strict",
+    expected: false,
+  },
+  {
+    provider: "free" as const,
+    enabled: "1",
+    format: "ndjson",
+    expected: false,
+  },
+])(
+  "gates the one-stream plan for $provider with $format and flag $enabled",
+  async ({ provider, enabled, format, expected }) => {
+    setup(modelWith(true, true));
+    vi.stubEnv("FREE_GENERATION_PROVIDER", "gateway");
+    vi.stubEnv("ORBSIE_AUTHORING_PLAN", enabled);
+    if (format === "json-schema-strict")
+      vi.stubEnv(
+        "ORBSIE_GENERATION_FORMAT_OVERRIDES",
+        '{"openrouter:openai/gpt-5.6-luna":"json-schema-strict"}',
+      );
+    expect(
+      (await POST(request(provider, { authoringPlan: true }))).status,
+    ).toBe(200);
+    expect(deps.generate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        outputFormat: format,
+        authoringPlan: expected,
+      }),
+    );
+  },
+);
+
 it("selects the advertised format for anonymous OpenRouter BYOK", async () => {
   setup(modelWith(true, false));
   const response = await POST(request("openrouter"));
