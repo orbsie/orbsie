@@ -683,10 +683,12 @@ export default function Orbsie() {
     chatgptHosted: false,
     chatgptGeneration: false,
     authoringReview: false,
+    extendedAuthoring: false,
     groundedAuthoringProgress: false,
     authoringPlan: false,
     authoringCheckpoints: false,
   });
+  const [extendedAuthoring, setExtendedAuthoring] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
@@ -2408,6 +2410,12 @@ export default function Orbsie() {
       selectedConnection = {
         ...selectedConnection,
         authoringReview,
+        ...(authoringReview &&
+        capabilities.extendedAuthoring &&
+        extendedAuthoring &&
+        selectedConnection.provider === "gateway"
+          ? { authoringReviewProfile: "extended" as const }
+          : {}),
         authoringPlan: capabilities.authoringPlan === true,
         authoringCheckpoints: capabilities.authoringCheckpoints === true,
         groundedAuthoringProgress:
@@ -4180,6 +4188,25 @@ export default function Orbsie() {
                   {modalNotice}
                 </div>
               )}
+              {capabilities.extendedAuthoring &&
+                connection.provider === "gateway" &&
+                isGenerationReady(connection) && (
+                  <label className="setup-note">
+                    <input
+                      type="checkbox"
+                      checked={extendedAuthoring}
+                      onChange={(event) =>
+                        setExtendedAuthoring(event.target.checked)
+                      }
+                    />{" "}
+                    <strong>Extended builds</strong>
+                    <span className="fine-print">
+                      {" "}
+                      Run up to 10 model calls or 15 minutes through your AI
+                      Gateway connection.
+                    </span>
+                  </label>
+                )}
               {capabilities.chatgptHosted ? (
                 <ChatGPTConnection
                   signedIn={Boolean(user)}

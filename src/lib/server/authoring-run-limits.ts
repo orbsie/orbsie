@@ -5,8 +5,18 @@
  * imports the trial transaction, so the trial module may not import the ledger.
  */
 
-/** Review calls admitted per run after the initial generation call. */
+export type AuthoringReviewProfile = "standard" | "extended";
+
+/** Standard review calls admitted after the initial generation call. */
 export const AUTHORING_RUN_REVIEW_SLOTS = 3;
+
+/** Eight correction-capable reviews followed by one verdict-only review. */
+export const EXTENDED_AUTHORING_RUN_REVIEW_SLOTS = 9;
+
+export const AUTHORING_RUN_REVIEW_SLOTS_BY_PROFILE = {
+  standard: AUTHORING_RUN_REVIEW_SLOTS,
+  extended: EXTENDED_AUTHORING_RUN_REVIEW_SLOTS,
+} as const;
 
 /**
  * Inference calls one free authoring run can make: the initial generation plus

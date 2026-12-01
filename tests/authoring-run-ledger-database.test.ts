@@ -15,6 +15,7 @@ import {
   completeAuthoringReview,
   completeInitialAuthoringRun,
   failAuthoringRun,
+  FREE_AUTHORING_GLOBAL_UNITS,
   issueAuthoringRun,
   issueReviewOnlyAuthoringRun,
   readAuthoringRun,
@@ -117,10 +118,102 @@ afterAll(async () => {
 
 describe("authoring run ledger PostgreSQL contention", () => {
   run(
-    "charges one prompt while reserving three global units and admits one concurrent run at capacity three",
+    "admits one correction and one verdict when concurrent callers race for the last extended slots",
+    async () => {
+      const sceneBindingDigest = "d".repeat(64);
+      const extended = {
+        identityHash: "a".repeat(64),
+        projectId: "project-ledger-extended-test",
+        provider: "gateway",
+        model: "deepseek/model",
+        requestFingerprint: "b".repeat(64),
+        reviewProfile: "extended",
+      } as const;
+      const issued = await issueAuthoringRun({
+        ...extended,
+        initialRevision: 0,
+        initialSceneDigest: sceneBindingDigest,
+      });
+      const binding = { ...extended, runId: issued.runId };
+      const completed = { revision: 1, sceneBindingDigest };
+      const admit = (reviewPhase: "review" | "final-review") =>
+        admitAuthoringReview({
+          ...binding,
+          reviewPhase,
+          expectedRevision: completed.revision,
+          expectedSceneBindingDigest: completed.sceneBindingDigest,
+        });
+      const finish = (review: Awaited<ReturnType<typeof admit>>) =>
+        completeAuthoringReview({
+          ...binding,
+          ...completed,
+          reviewPhase: review.reviewPhase,
+          phaseToken: review.phaseToken,
+          accepted: false,
+        });
+      const race = async (reviewPhase: "review" | "final-review") => {
+        const results = await Promise.allSettled(
+          Array.from({ length: 4 }, () => admit(reviewPhase)),
+        );
+        const winners = results.filter(
+          (result) => result.status === "fulfilled",
+        );
+        expect(winners).toHaveLength(1);
+        const rejected = results.filter(
+          (result) => result.status === "rejected",
+        );
+        for (const result of rejected) {
+          expect(result.reason).toMatchObject({ code: "phase-conflict" });
+        }
+        return winners[0].value;
+      };
+      try {
+        await completeInitialAuthoringRun({
+          ...binding,
+          ...completed,
+          phaseToken: issued.phaseToken,
+        });
+        for (let correction = 0; correction < 7; correction += 1) {
+          await finish(await admit("review"));
+        }
+        const lastCorrection = await race("review");
+        expect(lastCorrection.remainingReviewSlots).toBe(1);
+        await finish(lastCorrection);
+        const verdict = await race("final-review");
+        expect(verdict.remainingReviewSlots).toBe(0);
+        expect(verdict.expiresAt).toEqual(issued.expiresAt);
+        await expect(finish(lastCorrection)).rejects.toMatchObject({
+          code: "token-mismatch",
+        });
+        await finish(verdict);
+        await expect(readAuthoringRun(issued.runId)).resolves.toMatchObject({
+          phase: "finalized",
+          remainingReviewSlots: 0,
+          reviewProfile: "extended",
+        });
+        await expect(
+          issueReviewOnlyAuthoringRun({
+            ...binding,
+            reviewProfile: "standard",
+            priorRunId: issued.runId,
+            initialRevision: completed.revision,
+            initialSceneDigest: completed.sceneBindingDigest,
+          }),
+        ).rejects.toMatchObject({ code: "binding-mismatch" });
+      } finally {
+        await pool!.query("DELETE FROM orbsie_authoring_runs WHERE run_id=$1", [
+          issued.runId,
+        ]);
+      }
+    },
+    30000,
+  );
+
+  run(
+    "charges one prompt and admits one concurrent run when only one full reservation fits",
     async () => {
       const prefix = `ledger:${Date.now()}:capacity`;
-      const trial = identity(prefix, 5);
+      const trial = identity(prefix, FREE_AUTHORING_GLOBAL_UNITS + 1);
       try {
         const results = await Promise.allSettled(
           Array.from({ length: 4 }, () => issueAuthoringRun(binding(trial))),
@@ -140,12 +233,14 @@ describe("authoring run ledger PostgreSQL contention", () => {
           [`${prefix}%`, `global:${prefix}`],
         );
         expect(buckets.rows).toEqual([
-          { bucket: `global:${prefix}`, used: 3 },
+          { bucket: `global:${prefix}`, used: FREE_AUTHORING_GLOBAL_UNITS },
           { bucket: `${prefix}:network`, used: 1 },
           { bucket: `${prefix}:visitor`, used: 1 },
         ]);
-        expect(await trialRemaining(trial, 1)).toBe(2);
-        expect(await trialRemaining(trial, 3)).toBe(0);
+        expect(await trialRemaining(trial, 1)).toBe(1);
+        expect(await trialRemaining(trial, FREE_AUTHORING_GLOBAL_UNITS)).toBe(
+          0,
+        );
       } finally {
         await pool!.query(
           "DELETE FROM orbsie_authoring_runs WHERE identity_hash=$1",
@@ -396,10 +491,10 @@ describe("authoring run ledger PostgreSQL contention", () => {
   );
 
   run(
-    "rejects a three-unit reservation when the shared daily bucket has only two units",
+    "rejects a full reservation when the shared daily bucket has insufficient units",
     async () => {
       const prefix = `ledger:${Date.now()}:small`;
-      const trial = identity(prefix, 2);
+      const trial = identity(prefix, FREE_AUTHORING_GLOBAL_UNITS - 1);
       try {
         await expect(issueAuthoringRun(binding(trial))).rejects.toBeInstanceOf(
           TrialExhausted,
@@ -1229,19 +1324,55 @@ describe("authoring run ledger PostgreSQL contention", () => {
   );
 
   run(
-    "can rerun the recovery-column schema migration",
+    "migrates a legacy slot check, preserves prior rows, and can rerun the schema",
     async () => {
       const schema = await readFile("scripts/authoring-run-schema.sql", "utf8");
-      await pool!.query(schema);
-      await pool!.query(schema);
-      const column = await pool!.query(
-        "SELECT column_name FROM information_schema.columns WHERE table_name='orbsie_authoring_runs' AND column_name='recovered_from_run_id'",
-      );
-      const index = await pool!.query(
-        "SELECT indexname FROM pg_indexes WHERE tablename='orbsie_authoring_runs' AND indexname='orbsie_authoring_runs_recovered_from_run_id_idx'",
-      );
-      expect(column.rows).toHaveLength(1);
-      expect(index.rows).toHaveLength(1);
+      const client = await pool!.connect();
+      try {
+        await client.query("BEGIN");
+        await client.query("CREATE SCHEMA orbsie_ledger_legacy_test");
+        await client.query(
+          "SET LOCAL search_path TO orbsie_ledger_legacy_test",
+        );
+        await client.query(`
+          CREATE TABLE orbsie_authoring_runs (
+            provider text NOT NULL, identity_hash text, created_at timestamptz,
+            expires_at timestamptz, remaining_review_slots smallint NOT NULL DEFAULT 2,
+            CONSTRAINT orbsie_authoring_runs_remaining_review_slots_check
+              CHECK (remaining_review_slots BETWEEN 0 AND 2)
+          );
+          INSERT INTO orbsie_authoring_runs (provider, remaining_review_slots)
+          VALUES ('gateway', 1);
+        `);
+        await client.query(schema);
+        await client.query(schema);
+        await client.query(
+          "INSERT INTO orbsie_authoring_runs (provider, review_profile, remaining_review_slots) VALUES ('gateway', 'extended', 9)",
+        );
+        const rows = await client.query(
+          "SELECT review_profile, remaining_review_slots FROM orbsie_authoring_runs ORDER BY remaining_review_slots",
+        );
+        expect(rows.rows).toEqual([
+          { review_profile: "standard", remaining_review_slots: 1 },
+          { review_profile: "extended", remaining_review_slots: 9 },
+        ]);
+        const index = await client.query(
+          "SELECT to_regclass('orbsie_authoring_runs_recovered_from_run_id_idx')::text AS name",
+        );
+        expect(index.rows[0].name).toBe(
+          "orbsie_authoring_runs_recovered_from_run_id_idx",
+        );
+        await expect(
+          client.query(
+            "INSERT INTO orbsie_authoring_runs (provider, remaining_review_slots) VALUES ('gateway', 9)",
+          ),
+        ).rejects.toMatchObject({
+          constraint: "orbsie_authoring_runs_review_profile_check",
+        });
+      } finally {
+        await client.query("ROLLBACK");
+        client.release();
+      }
     },
     30000,
   );

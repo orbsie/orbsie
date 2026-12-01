@@ -18,6 +18,8 @@ import {
 } from "../src/lib/server/authoring-run-admission";
 import {
   admitAuthoringReview,
+  AUTHORING_RUN_REVIEW_SLOTS,
+  FREE_AUTHORING_GLOBAL_UNITS,
   readAuthoringRun,
 } from "../src/lib/server/authoring-run-ledger";
 
@@ -200,7 +202,7 @@ it.runIf(process.env.RUN_AUTHORING_LEDGER_DATABASE_TEST === "1")(
       });
       expect(await readAuthoringRun(initial.runId)).toMatchObject({
         phase: "reviewing",
-        remainingReviewSlots: 1,
+        remainingReviewSlots: AUTHORING_RUN_REVIEW_SLOTS - 1,
       });
       await review.complete(
         await createSceneBinding(project),
@@ -216,7 +218,7 @@ it.runIf(process.env.RUN_AUTHORING_LEDGER_DATABASE_TEST === "1")(
         [`${prefix}%`, `global:${prefix}`],
       );
       expect(usage.rows.map((row) => Number(row.used)).sort()).toEqual([
-        1, 1, 3,
+        1, 1, FREE_AUTHORING_GLOBAL_UNITS,
       ]);
       await expect(
         admitAuthoringReviewPhase({

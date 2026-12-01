@@ -8,11 +8,14 @@ import {
 import { database } from "./auth";
 import {
   AUTHORING_RUN_REVIEW_SLOTS,
+  AUTHORING_RUN_REVIEW_SLOTS_BY_PROFILE,
   FREE_AUTHORING_GLOBAL_UNITS,
+  type AuthoringReviewProfile,
 } from "./authoring-run-limits";
 
 export const AUTHORING_RUN_TTL_MS = 15 * 60 * 1000;
 export { AUTHORING_RUN_REVIEW_SLOTS, FREE_AUTHORING_GLOBAL_UNITS };
+export type { AuthoringReviewProfile };
 
 export type AuthoringProvider = "free" | "openrouter" | "gateway" | "chatgpt";
 // Provider catalogs may add values such as xhigh, minimal, or none. Keep the
@@ -43,6 +46,7 @@ export type AuthoringRunBinding = {
   model: string;
   effort?: AuthoringEffort;
   requestFingerprint: string;
+  reviewProfile?: AuthoringReviewProfile;
 };
 
 export type IssueAuthoringRunInput = AuthoringRunBinding & {
@@ -90,6 +94,7 @@ type LedgerRow = {
   model: string;
   effort: AuthoringEffort | null;
   request_fingerprint: string;
+  review_profile: AuthoringReviewProfile;
   initial_revision: number;
   initial_scene_digest: string;
   phase:
@@ -188,6 +193,20 @@ function assertBinding(value: AuthoringRunBinding) {
       "invalid-input",
       "Reasoning effort is invalid.",
     );
+  if (
+    value.reviewProfile !== undefined &&
+    value.reviewProfile !== "standard" &&
+    value.reviewProfile !== "extended"
+  )
+    throw new AuthoringRunLedgerError(
+      "invalid-input",
+      "Review profile is invalid.",
+    );
+  if (value.reviewProfile === "extended" && value.provider !== "gateway")
+    throw new AuthoringRunLedgerError(
+      "invalid-input",
+      "Extended authoring review requires a Gateway connection.",
+    );
 }
 
 function assertRevision(value: number, label: string) {
@@ -276,7 +295,8 @@ function assertSameBinding(row: LedgerRow, input: AuthoringRunBinding) {
     row.provider !== input.provider ||
     row.model !== input.model ||
     row.effort !== (input.effort ?? null) ||
-    row.request_fingerprint !== input.requestFingerprint
+    row.request_fingerprint !== input.requestFingerprint ||
+    row.review_profile !== (input.reviewProfile ?? "standard")
   )
     throw new AuthoringRunLedgerError(
       "binding-mismatch",
@@ -339,6 +359,7 @@ function assertIssueAuthoringRunInput(input: IssueAuthoringRunInput) {
 
 export async function issueAuthoringRun(input: IssueAuthoringRunInput) {
   assertIssueAuthoringRunInput(input);
+  const reviewProfile = input.reviewProfile ?? "standard";
   const runId = randomUUID();
   const phaseToken = randomUUID();
   const result = await withDatabaseTransaction(async (client) => {
@@ -351,7 +372,7 @@ export async function issueAuthoringRun(input: IssueAuthoringRunInput) {
           )
         : null;
     const inserted = await client.query<{ expires_at: Date }>(
-      "INSERT INTO orbsie_authoring_runs (run_id,identity_hash,project_id,provider,model,effort,request_fingerprint,initial_revision,initial_scene_digest,phase,remaining_review_slots,phase_token_hash,phase_token_expires_at,expires_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'active',$10,$11,clock_timestamp()+$12 * interval '1 minute',clock_timestamp()+$12 * interval '1 minute') RETURNING expires_at",
+      "INSERT INTO orbsie_authoring_runs (run_id,identity_hash,project_id,provider,model,effort,request_fingerprint,initial_revision,initial_scene_digest,phase,remaining_review_slots,phase_token_hash,phase_token_expires_at,expires_at,review_profile) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'active',$10,$11,clock_timestamp()+$12 * interval '1 minute',clock_timestamp()+$12 * interval '1 minute',$13) RETURNING expires_at",
       [
         runId,
         input.identityHash,
@@ -362,9 +383,10 @@ export async function issueAuthoringRun(input: IssueAuthoringRunInput) {
         input.requestFingerprint,
         input.initialRevision,
         input.initialSceneDigest,
-        AUTHORING_RUN_REVIEW_SLOTS,
+        AUTHORING_RUN_REVIEW_SLOTS_BY_PROFILE[reviewProfile],
         tokenHash(phaseToken),
         AUTHORING_RUN_TTL_MS / 60_000,
+        reviewProfile,
       ],
     );
     if (inserted.rowCount !== 1)
@@ -387,11 +409,27 @@ export async function issueReviewOnlyAuthoringRun(
   input: IssueReviewOnlyAuthoringRunInput,
 ) {
   assertIssueAuthoringRunInput(input);
+  if (input.reviewProfile === "extended")
+    throw new AuthoringRunLedgerError(
+      "invalid-input",
+      "Extended authoring runs cannot be recovered.",
+    );
   assertRunId(input.priorRunId);
   const runId = randomUUID();
   let result: { trialRemaining: number | null; expiresAt: Date };
   try {
     result = await withDatabaseTransaction(async (client) => {
+      // Recovery callers validate the saved-scene binding. Fence the parent
+      // profile here as well, even when the caller requests a standard child.
+      const parent = await client.query(
+        "SELECT run_id FROM orbsie_authoring_runs WHERE run_id=$1 AND review_profile='extended' FOR UPDATE",
+        [input.priorRunId],
+      );
+      if (parent.rows.length > 0)
+        throw new AuthoringRunLedgerError(
+          "binding-mismatch",
+          "Extended authoring runs cannot be recovered.",
+        );
       const trialRemaining =
         input.provider === "free"
           ? await claimTrialInTransaction(client, input.trialIdentity!, 1)
@@ -503,28 +541,15 @@ export async function failAuthoringRun(
         !["active", "reviewing", "final-review", "finalized"].includes(
           row.phase,
         ) &&
-        !(
-          row.phase === "completed" &&
-          [
-            AUTHORING_RUN_REVIEW_SLOTS,
-            AUTHORING_RUN_REVIEW_SLOTS - 1,
-            AUTHORING_RUN_REVIEW_SLOTS - 2,
-          ].includes(row.remaining_review_slots)
-        )
+        !(row.phase === "completed" && row.remaining_review_slots > 0)
       )
         throw new AuthoringRunLedgerError(
           "phase-conflict",
           "The authoring phase cannot be failed now.",
         );
       const updated = await client.query(
-        "UPDATE orbsie_authoring_runs SET phase='failed',failed_at=clock_timestamp(),phase_token_hash=NULL,phase_token_expires_at=NULL,updated_at=clock_timestamp() WHERE run_id=$1 AND phase=$2 AND expires_at > clock_timestamp() AND (phase <> 'completed' OR remaining_review_slots IN ($3,$4,$5))",
-        [
-          input.runId,
-          row.phase,
-          AUTHORING_RUN_REVIEW_SLOTS,
-          AUTHORING_RUN_REVIEW_SLOTS - 1,
-          AUTHORING_RUN_REVIEW_SLOTS - 2,
-        ],
+        "UPDATE orbsie_authoring_runs SET phase='failed',failed_at=clock_timestamp(),phase_token_hash=NULL,phase_token_expires_at=NULL,updated_at=clock_timestamp() WHERE run_id=$1 AND phase=$2 AND expires_at > clock_timestamp()",
+        [input.runId, row.phase],
       );
       if (updated.rowCount !== 1)
         throw new AuthoringRunLedgerError(
@@ -578,19 +603,16 @@ export async function admitAuthoringReview(input: AdmitAuthoringReviewInput) {
             "binding-mismatch",
             "Review scene binding is stale.",
           );
+        const expectedSlots = row.remaining_review_slots;
         const reviewSlotsAllowed =
           input.reviewPhase === "review"
-            ? [
-                AUTHORING_RUN_REVIEW_SLOTS,
-                AUTHORING_RUN_REVIEW_SLOTS - 1,
-              ].includes(row.remaining_review_slots)
-            : row.remaining_review_slots === AUTHORING_RUN_REVIEW_SLOTS - 2;
+            ? expectedSlots > 1
+            : expectedSlots === 1;
         if (!reviewSlotsAllowed)
           throw new AuthoringRunLedgerError(
             "phase-conflict",
             "This review phase has already been consumed.",
           );
-        const expectedSlots = row.remaining_review_slots;
         const nextPhase =
           input.reviewPhase === "review" ? "reviewing" : "final-review";
         if (input.signal?.aborted) throw cancellationReason(input.signal);
@@ -614,6 +636,7 @@ export async function admitAuthoringReview(input: AdmitAuthoringReviewInput) {
           reviewPhase: input.reviewPhase,
           phaseToken,
           remainingReviewSlots: expectedSlots - 1,
+          expiresAt: new Date(row.expires_at),
         };
       },
       { ...REVIEW_TRANSACTION_OPTIONS, signal: input.signal },
@@ -786,7 +809,7 @@ export async function completeAuthoringReview(
 export async function readAuthoringRun(runId: string) {
   assertRunId(runId);
   const result = await databaseQuery<RawLedgerRow>(
-    "SELECT run_id,identity_hash,project_id,provider,model,effort,request_fingerprint,initial_revision,initial_scene_digest,phase,remaining_review_slots,completed_revision,completed_scene_digest,expires_at,expires_at > clock_timestamp() AS live FROM orbsie_authoring_runs WHERE run_id=$1",
+    "SELECT run_id,identity_hash,project_id,provider,model,effort,request_fingerprint,review_profile,initial_revision,initial_scene_digest,phase,remaining_review_slots,completed_revision,completed_scene_digest,expires_at,expires_at > clock_timestamp() AS live FROM orbsie_authoring_runs WHERE run_id=$1",
     [runId],
   );
   const row = result.rows[0];
@@ -816,6 +839,7 @@ export async function readAuthoringRun(runId: string) {
     model: row.model,
     effort: row.effort,
     requestFingerprint: row.request_fingerprint,
+    reviewProfile: row.review_profile,
     initialRevision,
     initialSceneDigest: row.initial_scene_digest,
     phase: row.phase,
@@ -830,7 +854,7 @@ export async function readAuthoringRun(runId: string) {
 export async function readReviewOnlyAuthoringRunForParent(priorRunId: string) {
   assertRunId(priorRunId);
   const result = await databaseQuery<RawLedgerRow>(
-    "SELECT run_id,identity_hash,project_id,provider,model,effort,request_fingerprint,initial_revision,initial_scene_digest,phase,remaining_review_slots,completed_revision,completed_scene_digest,expires_at,expires_at > clock_timestamp() AS live FROM orbsie_authoring_runs WHERE recovered_from_run_id=$1",
+    "SELECT run_id,identity_hash,project_id,provider,model,effort,request_fingerprint,review_profile,initial_revision,initial_scene_digest,phase,remaining_review_slots,completed_revision,completed_scene_digest,expires_at,expires_at > clock_timestamp() AS live FROM orbsie_authoring_runs WHERE recovered_from_run_id=$1",
     [priorRunId],
   );
   const row = result.rows[0];
@@ -856,6 +880,7 @@ export async function readReviewOnlyAuthoringRunForParent(priorRunId: string) {
     model: row.model,
     effort: row.effort,
     requestFingerprint: row.request_fingerprint,
+    reviewProfile: row.review_profile,
     initialRevision,
     initialSceneDigest: row.initial_scene_digest,
     phase: row.phase,

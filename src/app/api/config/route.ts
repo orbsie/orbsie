@@ -1,6 +1,9 @@
 import { generationMaxTokens } from "@/lib/server/generation-limits";
 import { getAuth, isAdminEmail } from "@/lib/server/auth";
-import { authoringReviewConfigured } from "@/lib/server/authoring-run-admission";
+import {
+  authoringReviewConfigured,
+  extendedAuthoringConfigured,
+} from "@/lib/server/authoring-run-admission";
 
 export async function GET(request: Request) {
   let admin = false;
@@ -30,6 +33,12 @@ export async function GET(request: Request) {
       process.env.BETTER_AUTH_SECRET
     ),
     isAdmin: admin,
+    ...(process.env.ORBSIE_EXTENDED_AUTHORING === "1" &&
+    extendedAuthoringConfigured() &&
+    process.env.DATABASE_URL &&
+    process.env.BETTER_AUTH_SECRET
+      ? { extendedAuthoring: true }
+      : {}),
     ...(process.env.ORBSIE_AUTHORING_PLAN === "1"
       ? { authoringPlan: true }
       : {}),

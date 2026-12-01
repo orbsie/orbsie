@@ -24,6 +24,7 @@ export type AuthoringRequestFingerprintInput = {
   selected?: string;
   localModeling: boolean;
   browserModeling: boolean;
+  reviewProfile?: "standard" | "extended";
 };
 
 function configuredSecret() {
@@ -170,7 +171,9 @@ export function authoringRequestFingerprint(
     .trim()
     .replace(/\s+/gu, " ");
   return digest(
-    "orbsie-authoring-request-v1",
+    input.reviewProfile === "extended"
+      ? "orbsie-authoring-request-extended-v1"
+      : "orbsie-authoring-request-v1",
     JSON.stringify({
       prompt: normalizedPrompt,
       projectId,

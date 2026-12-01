@@ -15,6 +15,7 @@ import {
   failAuthoringRun,
   FREE_AUTHORING_GLOBAL_UNITS,
   issueAuthoringRun,
+  issueReviewOnlyAuthoringRun,
   readAuthoringRun,
 } from "../src/lib/server/authoring-run-ledger";
 import { withDatabaseTransaction } from "../src/lib/server/trial";
@@ -27,6 +28,11 @@ const binding = {
   effort: "medium" as const,
   requestFingerprint: "b".repeat(64),
 };
+const extendedBinding = {
+  ...binding,
+  provider: "gateway",
+  reviewProfile: "extended",
+} as const;
 
 function fakeDatabase(
   options: {
@@ -95,6 +101,7 @@ function fakeDatabase(
         model: String(params[4]),
         effort: params[5] ?? null,
         request_fingerprint: String(params[6]),
+        review_profile: params[12] ?? "standard",
         initial_revision: Number(params[7]),
         initial_scene_digest: String(params[8]),
         phase: "active",
@@ -106,6 +113,14 @@ function fakeDatabase(
         expires_at: new Date(Date.now() + 900_000),
       };
       return { rowCount: 1, rows: [{ expires_at: ledger.expires_at }] };
+    }
+    if (text.startsWith("SELECT run_id FROM orbsie_authoring_runs")) {
+      return {
+        rows:
+          ledger?.run_id === params[0] && ledger?.review_profile === "extended"
+            ? [{ run_id: ledger.run_id }]
+            : [],
+      };
     }
     if (
       text.includes("FROM orbsie_authoring_runs") &&
@@ -199,6 +214,7 @@ describe("internal authoring-run ledger", () => {
     });
     expect(database.ledger?.phase_token_hash).not.toBe(issued.phaseToken);
     expect(database.ledger?.remaining_review_slots).toBe(3);
+    expect(database.ledger?.review_profile).toBe("standard");
 
     await expect(
       completeInitialAuthoringRun({
@@ -371,64 +387,185 @@ describe("internal authoring-run ledger", () => {
     ).rejects.toMatchObject({ code: "phase-conflict" });
   });
 
-  it("terminalizes an accepted first review so it cannot open a final call", async () => {
-    const database = fakeDatabase();
-    const issued = await issueAuthoringRun({
-      ...binding,
-      initialRevision: 1,
-      initialSceneDigest: "c".repeat(64),
-    });
-    await completeInitialAuthoringRun({
-      ...binding,
-      runId: issued.runId,
-      phaseToken: issued.phaseToken,
-      revision: 1,
-      sceneBindingDigest: "d".repeat(64),
-    });
-    const review = await admitAuthoringReview({
-      ...binding,
-      runId: issued.runId,
-      reviewPhase: "review",
-      expectedRevision: 1,
-      expectedSceneBindingDigest: "d".repeat(64),
-    });
-    await completeAuthoringReview({
-      ...binding,
-      runId: issued.runId,
-      phaseToken: review.phaseToken,
-      reviewPhase: "review",
-      revision: 1,
-      sceneBindingDigest: "d".repeat(64),
-      accepted: true,
-    });
-    expect(database.ledger?.phase).toBe("finalized");
-    expect(database.ledger?.remaining_review_slots).toBe(0);
-    await failAuthoringRun({
-      ...binding,
-      runId: issued.runId,
-      phaseToken: review.phaseToken,
-      revision: 1,
-      sceneBindingDigest: "d".repeat(64),
-    });
-    expect(database.ledger?.phase).toBe("failed");
-    await expect(
-      failAuthoringRun({
+  it.each([binding, extendedBinding])(
+    "terminalizes an accepted first review for $provider",
+    async (binding) => {
+      const database = fakeDatabase();
+      const issued = await issueAuthoringRun({
+        ...binding,
+        initialRevision: 1,
+        initialSceneDigest: "c".repeat(64),
+      });
+      await completeInitialAuthoringRun({
+        ...binding,
+        runId: issued.runId,
+        phaseToken: issued.phaseToken,
+        revision: 1,
+        sceneBindingDigest: "d".repeat(64),
+      });
+      const review = await admitAuthoringReview({
+        ...binding,
+        runId: issued.runId,
+        reviewPhase: "review",
+        expectedRevision: 1,
+        expectedSceneBindingDigest: "d".repeat(64),
+      });
+      await completeAuthoringReview({
+        ...binding,
+        runId: issued.runId,
+        phaseToken: review.phaseToken,
+        reviewPhase: "review",
+        revision: 1,
+        sceneBindingDigest: "d".repeat(64),
+        accepted: true,
+      });
+      expect(database.ledger?.phase).toBe("finalized");
+      expect(database.ledger?.remaining_review_slots).toBe(0);
+      await failAuthoringRun({
         ...binding,
         runId: issued.runId,
         phaseToken: review.phaseToken,
         revision: 1,
         sceneBindingDigest: "d".repeat(64),
-      }),
-    ).rejects.toMatchObject({ code: "token-mismatch" });
+      });
+      expect(database.ledger?.phase).toBe("failed");
+      await expect(
+        failAuthoringRun({
+          ...binding,
+          runId: issued.runId,
+          phaseToken: review.phaseToken,
+          revision: 1,
+          sceneBindingDigest: "d".repeat(64),
+        }),
+      ).rejects.toMatchObject({ code: "token-mismatch" });
+      await expect(
+        admitAuthoringReview({
+          ...binding,
+          runId: issued.runId,
+          reviewPhase: "final-review",
+          expectedRevision: 1,
+          expectedSceneBindingDigest: "d".repeat(64),
+        }),
+      ).rejects.toMatchObject({ code: "phase-conflict" });
+    },
+  );
+
+  it("reserves the ninth extended review for an immutable final verdict", async () => {
+    fakeDatabase();
+    let revision = 1;
+    let sceneBindingDigest = "1".repeat(64);
+    const issued = await issueAuthoringRun({
+      ...extendedBinding,
+      initialRevision: revision,
+      initialSceneDigest: sceneBindingDigest,
+    });
+    const runBinding = { ...extendedBinding, runId: issued.runId };
+    await completeInitialAuthoringRun({
+      ...runBinding,
+      phaseToken: issued.phaseToken,
+      revision,
+      sceneBindingDigest,
+    });
+    await expect(readAuthoringRun(issued.runId)).resolves.toMatchObject({
+      reviewProfile: "extended",
+      remainingReviewSlots: 9,
+    });
+    const admit = (reviewPhase: "review" | "final-review") =>
+      admitAuthoringReview({
+        ...runBinding,
+        reviewPhase,
+        expectedRevision: revision,
+        expectedSceneBindingDigest: sceneBindingDigest,
+      });
+
     await expect(
       admitAuthoringReview({
-        ...binding,
-        runId: issued.runId,
-        reviewPhase: "final-review",
-        expectedRevision: 1,
-        expectedSceneBindingDigest: "d".repeat(64),
+        ...runBinding,
+        reviewProfile: "standard",
+        reviewPhase: "review",
+        expectedRevision: revision,
+        expectedSceneBindingDigest: sceneBindingDigest,
       }),
-    ).rejects.toMatchObject({ code: "phase-conflict" });
+    ).rejects.toMatchObject({ code: "binding-mismatch" });
+    let previousToken = issued.phaseToken;
+    for (let correction = 1; correction <= 8; correction += 1) {
+      await expect(admit("final-review")).rejects.toMatchObject({
+        code: "phase-conflict",
+      });
+      const { phaseToken, remainingReviewSlots, expiresAt } =
+        await admit("review");
+      expect(remainingReviewSlots).toBe(9 - correction);
+      expect(expiresAt).toEqual(issued.expiresAt);
+      revision += 1;
+      sceneBindingDigest = revision.toString().repeat(64);
+      const completion = {
+        ...runBinding,
+        reviewPhase: "review" as const,
+        revision,
+        sceneBindingDigest,
+        accepted: false,
+      };
+      await expect(
+        completeAuthoringReview({ ...completion, phaseToken: previousToken }),
+      ).rejects.toMatchObject({ code: "token-mismatch" });
+      await completeAuthoringReview({ ...completion, phaseToken });
+      previousToken = phaseToken;
+    }
+    await expect(admit("review")).rejects.toMatchObject({
+      code: "phase-conflict",
+    });
+    const final = await admit("final-review");
+    expect(final.remainingReviewSlots).toBe(0);
+    expect(final.expiresAt).toEqual(issued.expiresAt);
+    const verdict = {
+      ...runBinding,
+      phaseToken: final.phaseToken,
+      reviewPhase: final.reviewPhase,
+      revision,
+      sceneBindingDigest,
+      accepted: false,
+    };
+    await expect(
+      completeAuthoringReview({ ...verdict, revision: revision + 1 }),
+    ).rejects.toMatchObject({ code: "revision-mismatch" });
+    await expect(completeAuthoringReview(verdict)).resolves.toMatchObject({
+      phase: "finalized",
+    });
+    await expect(admit("final-review")).rejects.toMatchObject({
+      code: "phase-conflict",
+    });
+  });
+
+  it("rejects extended review for other providers and rejects standard recovery of an extended parent", async () => {
+    const database = fakeDatabase();
+    const issue = {
+      ...extendedBinding,
+      initialRevision: 0,
+      initialSceneDigest: "c".repeat(64),
+    };
+    for (const provider of ["free", "openrouter", "chatgpt"] as const) {
+      await expect(
+        issueAuthoringRun({ ...issue, provider }),
+      ).rejects.toMatchObject({ code: "invalid-input" });
+    }
+    expect(database.query).not.toHaveBeenCalled();
+    const issued = await issueAuthoringRun(issue);
+    await failAuthoringRun({
+      ...extendedBinding,
+      runId: issued.runId,
+      phaseToken: issued.phaseToken,
+      revision: issue.initialRevision,
+      sceneBindingDigest: issue.initialSceneDigest,
+    });
+    const recovery = { ...issue, priorRunId: issued.runId };
+    await expect(issueReviewOnlyAuthoringRun(recovery)).rejects.toMatchObject({
+      code: "invalid-input",
+    });
+    await expect(
+      issueReviewOnlyAuthoringRun({ ...recovery, reviewProfile: "standard" }),
+    ).rejects.toMatchObject({ code: "binding-mismatch" });
+    expect(database.ledger?.run_id).toBe(issued.runId);
+    expect(database.trialUsage.size).toBe(0);
   });
 
   it("keeps the final review verdict-only", async () => {
@@ -729,7 +866,9 @@ describe("internal authoring-run ledger", () => {
     expect(schema).toContain(
       "checkremaining_review_slots>=0andremaining_review_slots<=2",
     );
-    expect(schema).toContain("CHECK (remaining_review_slots BETWEEN 0 AND 3)");
+    expect(schema).toContain("review_profile text NOT NULL DEFAULT 'standard'");
+    expect(schema).toContain("remaining_review_slots BETWEEN 0 AND 3");
+    expect(schema).toContain("remaining_review_slots BETWEEN 0 AND 9");
     expect(schema).toContain(
       "DROP CONSTRAINT orbsie_authoring_runs_remaining_review_slots_check",
     );

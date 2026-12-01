@@ -355,6 +355,103 @@ afterEach(() => {
 });
 
 describe("store browser authoring review loop", () => {
+  const extended = {
+    ...connection,
+    provider: "gateway" as const,
+    model: "deepseek/deepseek-v4.1-flash-1017",
+    key: "synthetic",
+    authoringReviewProfile: "extended" as const,
+  };
+
+  function extendedGeneration(
+    project: ReturnType<typeof blankProject>,
+    deadline: number,
+  ) {
+    return new Response(initialCommands(project), {
+      headers: {
+        "X-Orbsie-Authoring-Run-Id": authoringRunId,
+        "X-Orbsie-Authoring-Profile": "extended",
+        "X-Orbsie-Authoring-Deadline": String(deadline),
+      },
+    });
+  }
+
+  it("permits eight provisional corrections and reserves the tenth call for the verdict", async () => {
+    const phases: string[] = [];
+    const baseRevision = useOrb.getState().project.revision;
+    const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body));
+      expect(new Headers(init?.headers).get("X-Orbsie-Authoring-Profile")).toBe(
+        "extended",
+      );
+      if (url === "/api/generate") {
+        phases.push("generate");
+        return extendedGeneration(body.project, Date.now() + 15000);
+      }
+      const ordinal = phases.length;
+      phases.push(body.phase);
+      expect(body.project.revision).toBe(baseRevision + 2 * ordinal);
+      expect(useOrb.getState().saved).toBe(ordinal === 1);
+      if (body.phase === "final-review")
+        return Response.json(
+          await reviewReply(body.project, "accept", "structural-only"),
+        );
+      const sky = `#aabb0${ordinal}`;
+      const reply = await reviewReply(
+        body.project,
+        "revise",
+        "structural-only",
+        {
+          correction: { type: "set_environment", sky },
+          remainingCalls: 9 - ordinal,
+        },
+      );
+      const corrected = applyReviewCorrections(body.project, reply.corrections);
+      const binding = await createSceneBinding(corrected);
+      return Response.json({
+        ...reply,
+        revision: binding.revision,
+        digest: binding.digest,
+        binding: { revision: binding.revision, digest: binding.digest },
+      });
+    });
+    vi.stubGlobal("fetch", fetcher);
+    await useOrb.getState().run("Revise the atmosphere", extended);
+    expect(phases).toEqual([
+      "generate",
+      ...Array(8).fill("review"),
+      "final-review",
+    ]);
+    expect(useOrb.getState().project.environment.sky).toBe("#aabb08");
+    expect(useOrb.getState().saved).toBe(true);
+    expect(useOrb.getState().error).toBe("");
+  });
+
+  it("stops a stalled extended review at its deadline and keeps the initial commit", async () => {
+    let aborted = false;
+    const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body));
+      if (url === "/api/generate")
+        return extendedGeneration(body.project, Date.now() + 500);
+      return new Promise<Response>((_resolve, reject) => {
+        const onAbort = () => {
+          aborted = true;
+          reject(init?.signal?.reason);
+        };
+        if (init?.signal?.aborted) onAbort();
+        else init?.signal?.addEventListener("abort", onAbort, { once: true });
+      });
+    });
+    vi.stubGlobal("fetch", fetcher);
+    const startingRevision = useOrb.getState().project.revision;
+    await useOrb.getState().run("Refine this scene", extended);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(aborted).toBe(true);
+    expect(useOrb.getState().project.revision).toBe(startingRevision + 2);
+    expect(useOrb.getState().saved).toBe(true);
+    expect(useOrb.getState().interruptedReviewContinuation).toBeUndefined();
+  });
+
   it("gives review observed gameplay failures and reruns the same checks after a correction", async () => {
     function game(amount: number): Command {
       return {

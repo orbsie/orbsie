@@ -2,6 +2,10 @@ import {
   validatedClientRunId,
   validatedGenerationRequestId,
 } from "../generation-observability";
+import {
+  AUTHORING_RUN_REVIEW_SLOTS_BY_PROFILE,
+  type AuthoringReviewProfile,
+} from "./authoring-run-limits";
 
 export const AUTHORING_REVIEW_DIAGNOSTIC_VERSION = 1 as const;
 
@@ -76,7 +80,7 @@ export type AuthoringReviewDiagnostic = {
   requestId: string;
   clientRunId?: string;
   phase: AuthoringReviewDiagnosticPhase;
-  callIndex: 2 | 3 | 4;
+  callIndex: number;
   scope: AuthoringReviewDiagnosticScope;
   outcome: AuthoringReviewDiagnosticOutcome;
   failureKind?: AuthoringReviewDiagnosticFailureKind;
@@ -126,7 +130,7 @@ export function createAuthoringReviewDiagnostic(input: {
   requestId: string;
   clientRunId?: string;
   phase: AuthoringReviewDiagnosticPhase;
-  callIndex?: 2 | 3 | 4;
+  callIndex?: number;
   scope: AuthoringReviewDiagnosticScope;
   state: AuthoringReviewDiagnosticState;
   outcome: AuthoringReviewDiagnosticOutcome;
@@ -160,7 +164,14 @@ export function createAuthoringReviewDiagnostic(input: {
       ? { clientRunId: validatedClientRunId(input.clientRunId) }
       : {}),
     phase,
-    callIndex: input.callIndex ?? (phase === "review" ? 2 : 4),
+    callIndex:
+      Number.isInteger(input.callIndex) &&
+      input.callIndex! >= 2 &&
+      input.callIndex! <= 10
+        ? input.callIndex!
+        : phase === "review"
+          ? 2
+          : 4,
     scope,
     outcome,
     ...(failureKind ? { failureKind } : {}),
@@ -175,7 +186,12 @@ export function createAuthoringReviewDiagnostic(input: {
 export function authoringReviewCallIndex(
   phase: AuthoringReviewDiagnosticPhase,
   remainingReviewSlots: number,
-): 2 | 3 | 4 {
+  profile: AuthoringReviewProfile = "standard",
+): number {
+  if (profile === "extended")
+    return (
+      AUTHORING_RUN_REVIEW_SLOTS_BY_PROFILE.extended + 1 - remainingReviewSlots
+    );
   if (phase === "final-review") return 4;
   return remainingReviewSlots === 2 ? 2 : 3;
 }

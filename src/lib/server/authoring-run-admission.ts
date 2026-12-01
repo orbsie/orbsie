@@ -15,6 +15,7 @@ import {
   type AuthoringReviewPhase,
   type AuthoringProvider,
   type AuthoringRunBinding,
+  type AuthoringReviewProfile,
 } from "./authoring-run-ledger";
 import { HttpError } from "./auth";
 import {
@@ -41,6 +42,7 @@ export type InitialAuthoringAdmissionInput = {
   selected?: string;
   localModeling: boolean;
   browserModeling: boolean;
+  reviewProfile?: AuthoringReviewProfile;
   signal: AbortSignal;
   trialIdentity?: TrialIdentity;
   /** Server-derived identity for linked providers; never read from JSON. */
@@ -54,6 +56,7 @@ export type AuthoritativeSceneBinding = Pick<
 
 export type InitialAuthoringAdmission = {
   runId: string;
+  extendedDeadline?: number;
   trialRemaining: number | null;
   trialCookie?: string;
   lifecycle: AuthoringLifecycleHooks;
@@ -68,6 +71,7 @@ export type AuthoringReviewAdmission = {
   runId: string;
   reviewPhase: AuthoringReviewPhase;
   remainingReviewSlots: number;
+  extendedDeadline?: number;
   trialCookie?: string;
   complete(
     binding: AuthoritativeSceneBinding,
@@ -85,6 +89,32 @@ export type ReviewOnlyAuthoringAdmission = {
 
 export function authoringReviewConfigured() {
   return process.env.ORBSIE_AUTHORING_REVIEW === AUTHORING_REVIEW_FLAG;
+}
+
+export function extendedAuthoringConfigured() {
+  return (
+    authoringReviewConfigured() && process.env.ORBSIE_EXTENDED_AUTHORING === "1"
+  );
+}
+
+export function readAuthoringReviewProfile(
+  request: Request,
+  provider: AuthoringProvider,
+  enabled: boolean,
+) {
+  const requested = request.headers.get("X-Orbsie-Authoring-Profile");
+  if (requested === null) return undefined;
+  if (
+    requested !== "extended" ||
+    provider !== "gateway" ||
+    !enabled ||
+    !extendedAuthoringConfigured()
+  )
+    throw new HttpError(
+      400,
+      "Extended builds require a connected AI Gateway model and an available extended review.",
+    );
+  return requested;
 }
 
 function cancellationError(signal: AbortSignal) {
@@ -310,6 +340,9 @@ export async function admitInitialAuthoringRun(
     model: input.model,
     ...(input.effort === undefined ? {} : { effort: input.effort }),
     requestFingerprint: authoringRequestFingerprint(input),
+    ...(input.reviewProfile === "extended"
+      ? { reviewProfile: "extended" }
+      : {}),
   };
   let issued: Awaited<ReturnType<typeof issueAuthoringRun>>;
   try {
@@ -383,6 +416,9 @@ export async function admitInitialAuthoringRun(
   }
   return {
     runId: issued.runId,
+    ...(input.reviewProfile === "extended"
+      ? { extendedDeadline: new Date(issued.expiresAt).getTime() }
+      : {}),
     trialRemaining: issued.trialRemaining,
     ...(linked.trialCookie ? { trialCookie: linked.trialCookie } : {}),
     lifecycle,
@@ -407,6 +443,7 @@ export async function admitAuthoringReviewPhase(input: {
   browserModeling: boolean;
   runId: string;
   reviewPhase: AuthoringReviewPhase;
+  reviewProfile?: AuthoringReviewProfile;
   signal: AbortSignal;
   trialIdentity?: TrialIdentity;
   ownerSession?: AuthoringOwnerSession;
@@ -437,6 +474,9 @@ export async function admitAuthoringReviewPhase(input: {
     model: input.model,
     ...(input.effort === undefined ? {} : { effort: input.effort }),
     requestFingerprint: authoringRequestFingerprint(input),
+    ...(input.reviewProfile === "extended"
+      ? { reviewProfile: "extended" }
+      : {}),
   };
   const admitted = await admitAuthoringReview({
     ...binding,
@@ -504,6 +544,9 @@ export async function admitAuthoringReviewPhase(input: {
   }
   return {
     runId: admitted.runId,
+    ...(input.reviewProfile === "extended"
+      ? { extendedDeadline: new Date(admitted.expiresAt).getTime() }
+      : {}),
     reviewPhase: input.reviewPhase,
     remainingReviewSlots: admitted.remainingReviewSlots,
     ...(linked.trialCookie ? { trialCookie: linked.trialCookie } : {}),

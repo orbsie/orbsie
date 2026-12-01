@@ -1,5 +1,6 @@
 "use client";
 import { ZodError } from "zod";
+import { EXTENDED_AUTHORING_RUN_REVIEW_SLOTS } from "./server/authoring-run-limits";
 import {
   appendCloudGenerationOperation,
   cancelCloudGenerationRun,
@@ -538,12 +539,15 @@ async function runAuthoringReviewWorkflow(options: {
   isCurrent: (revision?: number) => boolean;
   isSaved: () => boolean;
   initialEvidence?: AuthoringReviewEvidence;
+  reviewSlots?: number;
+  deadline?: AbortSignal;
   capture: (project: Project) => Promise<AuthoringReviewEvidence>;
   request: (
     phase: "review" | "final-review",
     project: Project,
     evidence: AuthoringReviewEvidence,
     feedback?: string,
+    expectedRemainingCalls?: number,
   ) => Promise<AuthoringReviewResult>;
   onStarted: () => void;
   publish: (message: string, revision: number, milestone?: boolean) => void;
@@ -562,6 +566,7 @@ async function runAuthoringReviewWorkflow(options: {
   revision?: number;
   keptPrevious?: boolean;
 }> {
+  options.deadline?.throwIfAborted();
   let reviewed = options.project();
   if (!options.isCurrent(reviewed.revision))
     throw Error("The scene review is stale.");
@@ -576,12 +581,15 @@ async function runAuthoringReviewWorkflow(options: {
     }
   };
   let evidence = options.initialEvidence ?? (await capture(reviewed));
+  options.deadline?.throwIfAborted();
   if (!evidence) return { incomplete: true };
   options.onStarted();
   let phase: "review" | "final-review" = "review";
   let correctionReviews = 0;
+  let remainingCalls = options.reviewSlots;
   let previousReviewFeedback: string | undefined;
   while (true) {
+    options.deadline?.throwIfAborted();
     if (!options.isCurrent(reviewed.revision))
       throw Error("The scene review is stale.");
     const result = await options.request(
@@ -589,7 +597,9 @@ async function runAuthoringReviewWorkflow(options: {
       reviewed,
       evidence,
       previousReviewFeedback,
+      remainingCalls === undefined ? undefined : remainingCalls - 1,
     );
+    options.deadline?.throwIfAborted();
     if (!options.isCurrent(reviewed.revision))
       throw Error("The scene review is stale.");
     if (result.review.verdict === "accept") {
@@ -618,8 +628,13 @@ async function runAuthoringReviewWorkflow(options: {
         keptPrevious,
       };
     }
-    if (correctionReviews === 1 && result.remainingCalls !== 1)
+    if (
+      remainingCalls === undefined &&
+      correctionReviews === 1 &&
+      result.remainingCalls !== 1
+    )
       return { incomplete: true };
+    if (remainingCalls !== undefined) remainingCalls = result.remainingCalls;
     const issue = authoringReviewIssueSummary(result.review.issues[0]!.summary);
     const previousInspection = evidence.structuralObservations.objectInspection;
     previousReviewFeedback = [
@@ -635,6 +650,7 @@ async function runAuthoringReviewWorkflow(options: {
       result,
       issue,
     });
+    options.deadline?.throwIfAborted();
     if (!corrected) return { incomplete: true };
     await assertAppliedAuthoringReviewBinding(corrected, {
       projectId: corrected.id,
@@ -659,6 +675,7 @@ async function runAuthoringReviewWorkflow(options: {
       throw Error("The scene review is stale.");
     options.publish("Checking the corrected scene…", reviewed.revision, true);
     const checked = await capture(reviewed);
+    options.deadline?.throwIfAborted();
     if (!checked) {
       options.discardCandidate?.();
       return { incomplete: true };
@@ -668,7 +685,8 @@ async function runAuthoringReviewWorkflow(options: {
     evidence = checked;
     correctionReviews += 1;
     phase =
-      result.remainingCalls > 1 && correctionReviews < 2
+      result.remainingCalls > 1 &&
+      (options.reviewSlots !== undefined || correctionReviews < 2)
         ? "review"
         : "final-review";
   }
@@ -2616,6 +2634,10 @@ export const useOrb = create<State>((setState, getState) => ({
       | undefined;
     let authoringRunId: string | undefined;
     let authoringRunExpiresAt: number | undefined;
+    let extendedReviewSignal: AbortSignal | undefined;
+    const requestedExtendedReview =
+      connection.provider === "gateway" &&
+      connection.authoringReviewProfile === "extended";
     let reviewImageSupported = false;
     let reviewStarted = false;
     let reviewRequestFailed = false;
@@ -2630,16 +2652,22 @@ export const useOrb = create<State>((setState, getState) => ({
       input: ModelCommand,
       previewOnly = false,
       preparation?: PendingAuthoringGeometry,
+      operationSignal = signal,
     ) => {
+      operationSignal.throwIfAborted();
       if (signal.aborted || active !== controller || !writerCurrent())
         return false;
       let s = getState();
       let modelCommand: ModelCommand;
       try {
-        const lookup = resolveEditorCatalogForCommands([input], signal);
+        const lookup = resolveEditorCatalogForCommands(
+          [input],
+          operationSignal,
+        );
         if (lookup) {
           const start = s.project;
           await lookup;
+          operationSignal.throwIfAborted();
           if (signal.aborted || active !== controller || !writerCurrent())
             return false;
           s = getState();
@@ -2689,8 +2717,9 @@ export const useOrb = create<State>((setState, getState) => ({
             bakeAuthoringGeometry(
               modelCommand.geometry,
               entity?.color,
-              signal,
+              operationSignal,
             ));
+          operationSignal.throwIfAborted();
           command = commandSchema.parse({ ...modelCommand, geometry });
         } catch (error) {
           applyFailure = true;
@@ -3033,6 +3062,8 @@ export const useOrb = create<State>((setState, getState) => ({
         ? ("visual+structural" as const)
         : ("structural-only" as const);
     const reviewEvidence = async (reviewed: Project) => {
+      const reviewSignal = extendedReviewSignal ?? signal;
+      reviewSignal.throwIfAborted();
       if (!currentAt(reviewed.revision))
         throw Error("The scene review is stale.");
       const [capture, assemblyFit, objectInspection] = await Promise.all([
@@ -3049,10 +3080,10 @@ export const useOrb = create<State>((setState, getState) => ({
           connection.renderer === "software"
             ? { renderer: connection.renderer }
             : {}),
-          signal,
+          signal: reviewSignal,
         }),
-        measureAssemblyFit(reviewed, selected, signal),
-        measureObjectReviewEvidence(reviewed, selected, signal),
+        measureAssemblyFit(reviewed, selected, reviewSignal),
+        measureObjectReviewEvidence(reviewed, selected, reviewSignal),
       ]);
       if (!currentAt(reviewed.revision))
         throw Error("The scene review is stale.");
@@ -3082,7 +3113,10 @@ export const useOrb = create<State>((setState, getState) => ({
       reviewed: Project,
       evidence: AuthoringReviewEvidence,
       feedback?: string,
+      expectedRemainingCalls?: number,
     ) => {
+      const reviewSignal = extendedReviewSignal ?? signal;
+      reviewSignal.throwIfAborted();
       if (!authoringRunId || !currentAt(reviewed.revision))
         throw Error("The scene review is unavailable.");
       const plans = gameplayPlans();
@@ -3149,7 +3183,7 @@ export const useOrb = create<State>((setState, getState) => ({
       reviewRequestFailed = true;
       const response = await fetch(request.url, {
         ...request.init,
-        signal,
+        signal: reviewSignal,
       });
       if (!currentAt(reviewed.revision))
         throw Error("The scene review is stale.");
@@ -3160,7 +3194,8 @@ export const useOrb = create<State>((setState, getState) => ({
             ? body.error
             : "The scene review could not be completed.",
         );
-      await resolveEditorCatalogForCommands(body?.corrections, signal);
+      await resolveEditorCatalogForCommands(body?.corrections, reviewSignal);
+      reviewSignal.throwIfAborted();
       if (!currentAt(reviewed.revision))
         throw Error("The scene review is stale.");
       const parsed = parseAuthoringReviewResponse(body, {
@@ -3169,6 +3204,7 @@ export const useOrb = create<State>((setState, getState) => ({
         phase,
         scope: reviewScope(),
         browserModeling,
+        expectedRemainingCalls,
         entityIds: reviewed.entities.map((entity) => entity.id),
       });
       reviewRequestFailed = false;
@@ -3252,11 +3288,22 @@ export const useOrb = create<State>((setState, getState) => ({
         return false;
       }
       const accepted = committed(getState().project, baseline);
-      const stageCorrections = stageObjectCorrections(accepted, journal);
+      if (extendedReviewSignal && journal && !journal.promoteVerified) {
+        reviewIncomplete = true;
+        return false;
+      }
+      const stageCorrections =
+        !!extendedReviewSignal || stageObjectCorrections(accepted, journal);
       if (getState().saved)
         setState({ reviewAvailableRevision: getState().project.revision });
       const outcome = await runAuthoringReviewWorkflow({
         project: () => committed(getState().project, baseline),
+        ...(extendedReviewSignal
+          ? {
+              deadline: extendedReviewSignal,
+              reviewSlots: EXTENDED_AUTHORING_RUN_REVIEW_SLOTS,
+            }
+          : {}),
         isCurrent: currentAt,
         isSaved: () => getState().saved,
         capture: reviewEvidence,
@@ -3285,6 +3332,7 @@ export const useOrb = create<State>((setState, getState) => ({
             `The final review still found: ${issue}`,
           ),
         applyCorrections: async ({ project: reviewed, result }) => {
+          extendedReviewSignal?.throwIfAborted();
           assetPolicy = deriveAssetPolicy(prompt, selected, reviewed);
           const correctionRunId = crypto.randomUUID();
           if (!stageCorrections) {
@@ -3317,7 +3365,16 @@ export const useOrb = create<State>((setState, getState) => ({
             reviewed.revision,
           );
           for (const correction of result.corrections) {
-            if (!(await apply(correction, stageCorrections))) return undefined;
+            extendedReviewSignal?.throwIfAborted();
+            if (
+              !(await apply(
+                correction,
+                stageCorrections,
+                undefined,
+                extendedReviewSignal ?? signal,
+              ))
+            )
+              return undefined;
           }
           return committed(getState().project, baseline);
         },
@@ -3328,7 +3385,11 @@ export const useOrb = create<State>((setState, getState) => ({
                 return accepted;
               },
               acceptCandidate: async (candidate) => {
-                await journal?.promoteVerified?.(candidate, signal);
+                extendedReviewSignal?.throwIfAborted();
+                await journal?.promoteVerified?.(
+                  candidate,
+                  extendedReviewSignal ?? signal,
+                );
                 if (!currentAt(candidate.revision))
                   throw Error("The scene review is stale.");
                 await getState().save();
@@ -3410,6 +3471,25 @@ export const useOrb = create<State>((setState, getState) => ({
           if (authoringRunId)
             authoringRunExpiresAt =
               requestStartedAt + INTERRUPTED_REVIEW_LEDGER_TTL_MS;
+          if (authoringRunId && requestedExtendedReview) {
+            const remainingMs =
+              Number(response.headers.get("X-Orbsie-Authoring-Deadline")) -
+              Date.now();
+            if (
+              response.headers.get("X-Orbsie-Authoring-Profile") !==
+                "extended" ||
+              !Number.isSafeInteger(remainingMs) ||
+              remainingMs <= 0 ||
+              remainingMs > INTERRUPTED_REVIEW_LEDGER_TTL_MS + 30_000
+            ) {
+              authoringRunId = undefined;
+            } else {
+              extendedReviewSignal = AbortSignal.any([
+                signal,
+                AbortSignal.timeout(remainingMs),
+              ]);
+            }
+          }
           reviewImageSupported =
             response.headers.get(REVIEW_IMAGE_HEADER) === "1";
         }
@@ -3903,7 +3983,9 @@ export const useOrb = create<State>((setState, getState) => ({
             ? undefined
             : observationLimit
               ? "output-limit"
-              : providerTimeout
+              : providerTimeout ||
+                  (extendedReviewSignal?.aborted &&
+                    extendedReviewSignal.reason?.name === "TimeoutError")
                 ? "deadline"
                 : (streamFailure ??
                   (providerFinishReason === "length"
@@ -3949,6 +4031,7 @@ export const useOrb = create<State>((setState, getState) => ({
         const interruptedReviewContinuation =
           reviewStarted &&
           reviewRequestFailed &&
+          !requestedExtendedReview &&
           authoringRunId &&
           checkpoint.revision > before.revision &&
           getState().project.id === project.id &&

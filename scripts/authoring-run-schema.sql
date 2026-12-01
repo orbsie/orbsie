@@ -6,6 +6,7 @@ CREATE TABLE IF NOT EXISTS orbsie_authoring_runs (
   model text NOT NULL CHECK (length(model) BETWEEN 1 AND 256),
   effort text CHECK (effort IS NULL OR length(effort) BETWEEN 1 AND 32),
   request_fingerprint text NOT NULL CHECK (request_fingerprint ~ '^[0-9a-f]{64}$'),
+  review_profile text NOT NULL DEFAULT 'standard',
   initial_revision bigint NOT NULL CHECK (initial_revision >= 0),
   initial_scene_digest text NOT NULL CHECK (initial_scene_digest ~ '^[0-9a-f]{64}$'),
   phase text NOT NULL DEFAULT 'active' CHECK (phase IN ('active', 'completed', 'reviewing', 'final-review', 'finalized', 'failed')),
@@ -19,8 +20,11 @@ CREATE TABLE IF NOT EXISTS orbsie_authoring_runs (
   created_at timestamptz NOT NULL DEFAULT now(),
   expires_at timestamptz NOT NULL,
   updated_at timestamptz NOT NULL DEFAULT now(),
-  CONSTRAINT orbsie_authoring_runs_remaining_review_slots_check
-    CHECK (remaining_review_slots BETWEEN 0 AND 3),
+  CONSTRAINT orbsie_authoring_runs_review_profile_check CHECK (
+    (review_profile = 'standard' AND remaining_review_slots BETWEEN 0 AND 3)
+    OR (review_profile = 'extended' AND provider = 'gateway'
+        AND recovered_from_run_id IS NULL AND remaining_review_slots BETWEEN 0 AND 9)
+  ),
   CHECK ((phase_token_hash IS NULL) = (phase_token_expires_at IS NULL)),
   CHECK (phase NOT IN ('completed', 'reviewing', 'final-review', 'finalized') OR completed_revision IS NOT NULL),
   CHECK (phase NOT IN ('completed', 'reviewing', 'final-review', 'finalized') OR completed_scene_digest IS NOT NULL),
@@ -32,12 +36,27 @@ ALTER TABLE orbsie_authoring_runs
   ALTER COLUMN remaining_review_slots SET DEFAULT 3;
 
 ALTER TABLE orbsie_authoring_runs
-  ADD COLUMN IF NOT EXISTS recovered_from_run_id uuid;
+  ADD COLUMN IF NOT EXISTS recovered_from_run_id uuid,
+  ADD COLUMN IF NOT EXISTS review_profile text NOT NULL DEFAULT 'standard';
 
 DO $$
 DECLARE
   slot_constraint_definition text;
 BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'orbsie_authoring_runs'::regclass
+      AND conname = 'orbsie_authoring_runs_review_profile_check'
+      AND contype = 'c'
+  ) THEN
+    ALTER TABLE orbsie_authoring_runs
+      ADD CONSTRAINT orbsie_authoring_runs_review_profile_check CHECK (
+        (review_profile = 'standard' AND remaining_review_slots BETWEEN 0 AND 3)
+        OR (review_profile = 'extended' AND provider = 'gateway'
+            AND recovered_from_run_id IS NULL AND remaining_review_slots BETWEEN 0 AND 9)
+      );
+  END IF;
+
   SELECT regexp_replace(lower(pg_get_constraintdef(oid)), '[[:space:]()]', '', 'g')
     INTO slot_constraint_definition
   FROM pg_constraint
@@ -45,23 +64,15 @@ BEGIN
     AND conname = 'orbsie_authoring_runs_remaining_review_slots_check'
     AND contype = 'c';
 
-  IF slot_constraint_definition IS NULL THEN
-    ALTER TABLE orbsie_authoring_runs
-      ADD CONSTRAINT orbsie_authoring_runs_remaining_review_slots_check
-      CHECK (remaining_review_slots BETWEEN 0 AND 3);
-  ELSIF slot_constraint_definition IN (
+  IF slot_constraint_definition IN (
     'checkremaining_review_slots>=0andremaining_review_slots<=2',
-    'checkremaining_review_slotsbetween0and2'
-  ) THEN
-    ALTER TABLE orbsie_authoring_runs
-      DROP CONSTRAINT orbsie_authoring_runs_remaining_review_slots_check;
-    ALTER TABLE orbsie_authoring_runs
-      ADD CONSTRAINT orbsie_authoring_runs_remaining_review_slots_check
-      CHECK (remaining_review_slots BETWEEN 0 AND 3);
-  ELSIF slot_constraint_definition NOT IN (
+    'checkremaining_review_slotsbetween0and2',
     'checkremaining_review_slots>=0andremaining_review_slots<=3',
     'checkremaining_review_slotsbetween0and3'
   ) THEN
+    ALTER TABLE orbsie_authoring_runs
+      DROP CONSTRAINT orbsie_authoring_runs_remaining_review_slots_check;
+  ELSIF slot_constraint_definition IS NOT NULL THEN
     RAISE EXCEPTION 'Unexpected remaining_review_slots constraint definition';
   END IF;
 END;

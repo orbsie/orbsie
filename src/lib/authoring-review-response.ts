@@ -16,6 +16,7 @@ export type AuthoringReviewResponseExpectation = {
   scope: SceneReviewScope;
   browserModeling: boolean;
   entityIds: readonly string[];
+  expectedRemainingCalls?: number;
 };
 
 /** Parse a public review reply before applying any server-approved command. */
@@ -41,7 +42,11 @@ export function parseAuthoringReviewResponse(
       revision: bindingSchema.shape.revision,
       digest: bindingSchema.shape.digest,
       scope: z.enum(["visual+structural", "structural-only"]),
-      remainingCalls: z.number().int().min(0).max(2),
+      remainingCalls: z
+        .number()
+        .int()
+        .min(0)
+        .max(expected.expectedRemainingCalls ?? 2),
     })
     .strict()
     .parse(raw);
@@ -57,6 +62,8 @@ export function parseAuthoringReviewResponse(
   if (revising) {
     if (
       parsed.remainingCalls < 1 ||
+      (expected.expectedRemainingCalls !== undefined &&
+        parsed.remainingCalls !== expected.expectedRemainingCalls) ||
       corrections.length !== review.corrections.length + 1 ||
       corrections.at(-1)?.type !== "commit_revision" ||
       corrections

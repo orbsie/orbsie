@@ -38,6 +38,7 @@ import type { GenerationOutputFormat } from "@/lib/server/generation-output-form
 import {
   admitInitialAuthoringRun,
   authoringReviewConfigured,
+  readAuthoringReviewProfile,
   type InitialAuthoringAdmission,
 } from "@/lib/server/authoring-run-admission";
 import {
@@ -146,6 +147,13 @@ export async function POST(request: Request) {
         503,
         "Authoring review is temporarily unavailable. Retry shortly.",
       );
+    const reviewProfile = request.headers.has("X-Orbsie-Authoring-Profile")
+      ? readAuthoringReviewProfile(
+          request,
+          parsed.data.provider,
+          parsed.data.authoringReview,
+        )
+      : undefined;
     if (
       parsed.data.generationFeedback &&
       parsed.data.generationFeedback.projectId !== parsed.data.project.id
@@ -206,6 +214,7 @@ export async function POST(request: Request) {
         selected: parsed.data.selected,
         localModeling: parsed.data.localModeling,
         browserModeling: parsed.data.browserModeling,
+        ...(reviewProfile ? { reviewProfile } : {}),
         signal: generationSignal,
         trialIdentity: identity,
       });
@@ -234,7 +243,8 @@ export async function POST(request: Request) {
     const stream = await generateCommands({
       ...parsed.data,
       ...connection,
-      maxTokens,
+      maxTokens:
+        reviewProfile === "extended" ? Math.min(4096, maxTokens) : maxTokens,
       surfaceSlotEditing:
         parsed.data.browserModeling &&
         request.headers.get("X-Orbsie-Surface-Slots") === "1",
@@ -279,6 +289,14 @@ export async function POST(request: Request) {
             ...(authoringAdmission
               ? {
                   "X-Orbsie-Authoring-Run-Id": authoringAdmission.runId,
+                  ...(authoringAdmission.extendedDeadline !== undefined
+                    ? {
+                        "X-Orbsie-Authoring-Profile": "extended",
+                        "X-Orbsie-Authoring-Deadline": String(
+                          authoringAdmission.extendedDeadline,
+                        ),
+                      }
+                    : {}),
                   "X-Orbsie-Review-Image-Supported": admittedReviewImageInput
                     ? "1"
                     : "0",

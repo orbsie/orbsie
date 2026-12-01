@@ -12,6 +12,7 @@ export type GenerationConnection = {
   groundedAuthoringProgress?: boolean;
   authoringPlan?: boolean;
   authoringCheckpoints?: boolean;
+  authoringReviewProfile?: "extended";
 };
 
 export function isGenerationReady(connection: GenerationConnection): boolean {
@@ -101,6 +102,10 @@ export function generationRequest(
       method: "POST",
       headers: {
         "Content-Type": "application/json",
+        ...(connection.provider === "gateway" &&
+        connection.authoringReviewProfile === "extended"
+          ? { "X-Orbsie-Authoring-Profile": "extended" }
+          : {}),
         ...("browserModeling" in payload && payload.browserModeling === true
           ? { "X-Orbsie-Surface-Slots": "1" }
           : {}),

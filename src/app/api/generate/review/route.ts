@@ -20,6 +20,7 @@ import {
 import {
   admitAuthoringReviewPhase,
   authoringReviewConfigured,
+  readAuthoringReviewProfile,
   type AuthoringReviewAdmission,
 } from "../../../../lib/server/authoring-run-admission";
 import {
@@ -142,10 +143,7 @@ export async function POST(request: Request) {
   });
   const respond = (response: Response) =>
     withGenerationRequestId(response, requestId);
-  const signal = AbortSignal.any([
-    request.signal,
-    AbortSignal.timeout(175_000),
-  ]);
+  let signal = AbortSignal.any([request.signal, AbortSignal.timeout(175_000)]);
   let admission: AuthoringReviewAdmission | undefined;
   let identity: TrialIdentity | undefined;
   let reviewScope: AuthoringReviewDiagnosticScope | undefined;
@@ -168,6 +166,9 @@ export async function POST(request: Request) {
     if (!parsed.success)
       throw new HttpError(400, "Check your connection and world data.");
     const input = parsed.data;
+    const reviewProfile = request.headers.has("X-Orbsie-Authoring-Profile")
+      ? readAuthoringReviewProfile(request, input.provider, true)
+      : undefined;
     validateSceneReviewStructuralObservations(
       input.project,
       input.structuralObservations,
@@ -216,13 +217,21 @@ export async function POST(request: Request) {
       browserModeling: input.browserModeling,
       runId: input.runId,
       reviewPhase: input.phase as AuthoringReviewPhase,
+      ...(reviewProfile ? { reviewProfile } : {}),
       signal,
       ...(identity ? { trialIdentity: identity } : {}),
     });
     reviewAdmitted = true;
+    if (admission.extendedDeadline !== undefined) {
+      const remainingMs = admission.extendedDeadline - Date.now();
+      if (remainingMs <= 0)
+        throw new HttpError(408, "The extended build reached its time limit.");
+      signal = AbortSignal.any([signal, AbortSignal.timeout(remainingMs)]);
+    }
     reviewCallIndex = authoringReviewCallIndex(
       input.phase,
       admission.remainingReviewSlots,
+      reviewProfile,
     );
     emitAuthoringReviewDiagnostic({
       requestId,
