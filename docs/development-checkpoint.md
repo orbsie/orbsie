@@ -1,5 +1,27 @@
 # Development checkpoint
 
+## Game verification across several requirements
+
+A final generation command can supply up to four fresh-run cases. The same
+suite works on sponsored and connected generation. Orbsie uses the shared
+rules and player physics to observe movement or an input effect, terminal
+outcomes, score, collected objects, progress variables, and restart. For
+control checks it compares against a neutral run of the same game. An
+untested authored win, loss, or scoring path leaves the game marked
+unverified. The saved draft and older single-trace commits remain usable.
+
+When the bounded scene reviewer is enabled, it receives the checks and
+observations for the saved revision before deciding on corrections. The
+same tests run on the corrected revision. A fixture corrected an award of
+one point to the requested four and verified the new digest and score
+within the existing review call budget. Verification uses browser work
+and does not add an inference request to a normal generation.
+
+The browser fixture exercises a two-pickup maze with a gated exit, a
+collision loss, a visible score, and restart. It also covers a timed
+interaction, omitted score coverage, a game that wins before input has an
+effect, and the older single-trace and scenery-only outcomes.
+
 ## Baked assembly fit
 
 The browser measures up to six nearby pairs of ready browser-generated solids

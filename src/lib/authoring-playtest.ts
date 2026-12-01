@@ -2,6 +2,11 @@ import {
   authoringPlaytestInputSchema,
   type AuthoringPlaytestInput,
 } from "./authoring-playtest-input";
+import type {
+  GameVerificationCheck,
+  GameVerificationPlan,
+} from "./game-verification-plan";
+import { gameVerificationPlanSchema } from "./game-verification-plan";
 import { GameSession } from "./game-session";
 import {
   playerSpawnForProject,
@@ -18,6 +23,7 @@ import {
 
 const STEP_SECONDS = 1 / 60;
 const RUNTIME_BUDGET_MS = 1500;
+const VERIFICATION_BUDGET_MS = 2500;
 const KEYBOARD_YAW = 0.5;
 
 function isReadyRenderable(entity: Entity | null): entity is Entity {
@@ -32,6 +38,145 @@ function sameState(left: unknown, right: unknown): boolean {
   return JSON.stringify(left) === JSON.stringify(right);
 }
 
+type RuntimeWorld = {
+  session: GameSession;
+  player: PlayerState;
+  collections: string[];
+};
+
+function startPlayer(project: Project): PlayerState {
+  return {
+    position: playerSpawnForProject(project),
+    velocityY: 0,
+  };
+}
+
+function playerDirection(held: readonly string[]) {
+  const rawX = Number(held.includes("right")) - Number(held.includes("left"));
+  const rawZ = Number(held.includes("down")) - Number(held.includes("up"));
+  const magnitude = Math.hypot(rawX, rawZ) || 1;
+  return {
+    x:
+      (rawX * Math.cos(KEYBOARD_YAW) + rawZ * Math.sin(KEYBOARD_YAW)) /
+      magnitude,
+    z:
+      (rawZ * Math.cos(KEYBOARD_YAW) - rawX * Math.sin(KEYBOARD_YAW)) /
+      magnitude,
+    jump: held.includes("jump"),
+  };
+}
+
+/** Advance one world through the same fixed-step rules and player physics. */
+function advanceRuntimeWorld(
+  project: Project,
+  scene: ReturnType<typeof resolveRuntimeScene> | undefined,
+  world: RuntimeWorld,
+  held: readonly string[],
+  frame: number,
+  beforePhysics?: () => boolean,
+  allowQueuedClick?: (entityId: string) => boolean,
+): boolean {
+  const { session } = world;
+  const generation = session.resetGeneration;
+  session.advance(
+    STEP_SECONDS,
+    held as Parameters<GameSession["advance"]>[1],
+    allowQueuedClick,
+  );
+  if (generation !== session.resetGeneration) {
+    world.player = startPlayer(project);
+    world.collections = [];
+  }
+  if (session.error) return false;
+  if (beforePhysics && !beforePhysics()) return false;
+  if (session.state?.status !== "playing") return true;
+
+  const time = frame * STEP_SECONDS;
+  const matrices =
+    scene &&
+    new Map(
+      project.entities.map((entity) => [
+        entity.id,
+        runtimeEntityMatrix(
+          scene,
+          entity,
+          time,
+          session.state!.entityOverrides[entity.id]?.position,
+        ),
+      ]),
+    );
+  const activeEntities = project.entities
+    .map((entity) => session.effectiveEntity(entity))
+    .filter((entity): entity is Entity => entity !== null);
+  const step = stepGameplay(
+    world.player,
+    playerDirection(held),
+    activeEntities,
+    world.collections,
+    time,
+    STEP_SECONDS,
+    session.collisionTargets,
+    matrices,
+  );
+  world.player = step;
+  world.collections = step.collected;
+  const beforeContacts = session.resetGeneration;
+  session.emitContacts(step.contacts);
+  if (session.resetGeneration === beforeContacts)
+    session.emitCollections(world.collections);
+  if (session.resetGeneration !== beforeContacts) {
+    world.player = startPlayer(project);
+    world.collections = [];
+  }
+  return !session.error;
+}
+
+function hasMeaningfulInputEffect(
+  candidate: RuntimeWorld,
+  baseline: RuntimeWorld,
+) {
+  const candidateState = candidate.session.state;
+  const baselineState = baseline.session.state;
+  if (
+    candidateState &&
+    baselineState &&
+    (!sameState(
+      {
+        status: candidateState.status,
+        score: candidateState.score,
+        variables: candidateState.variables,
+        entityOverrides: candidateState.entityOverrides,
+        resetCount: candidateState.resetCount,
+      },
+      {
+        status: baselineState.status,
+        score: baselineState.score,
+        variables: baselineState.variables,
+        entityOverrides: baselineState.entityOverrides,
+        resetCount: baselineState.resetCount,
+      },
+    ) ||
+      !sameState(candidate.collections, baseline.collections))
+  )
+    return true;
+
+  const dx = candidate.player.position[0] - baseline.player.position[0];
+  const dy = candidate.player.position[1] - baseline.player.position[1];
+  const dz = candidate.player.position[2] - baseline.player.position[2];
+  // Ignore sub-centimeter physics noise; yaw is deliberately not observed.
+  return dx * dx + dy * dy + dz * dz > 0.0001;
+}
+
+function checkComparison(
+  observed: number,
+  comparison: "eq" | "gte" | "lte",
+  value: number,
+) {
+  if (comparison === "eq") return observed === value;
+  if (comparison === "gte") return observed >= value;
+  return observed <= value;
+}
+
 /** Execute a fixed-time trace through the shared game rules and player physics. */
 export async function runAuthoringPlaytest(
   project: Project,
@@ -44,12 +189,11 @@ export async function runAuthoringPlaytest(
   signal.throwIfAborted();
   const session = new GameSession();
   session.sync(project.id, project.game);
-  const start = (): PlayerState => ({
-    position: playerSpawnForProject(project),
-    velocityY: 0,
-  });
-  let player = start();
-  let collections: string[] = [];
+  const runtime: RuntimeWorld = {
+    session,
+    player: startPlayer(project),
+    collections: [],
+  };
   let witnessedOutcome: "won" | "lost" | null = null;
   let witnessedCollections: string[] | undefined;
   let restartVerified = false;
@@ -87,7 +231,7 @@ export async function runAuthoringPlaytest(
     frames,
     status,
     outcome: witnessedOutcome ?? session.state?.status ?? null,
-    collected: witnessedCollections ?? collections,
+    collected: witnessedCollections ?? runtime.collections,
     clickEvidence,
     restartVerified,
   });
@@ -130,100 +274,52 @@ export async function runAuthoringPlaytest(
       session.queueClick(click);
       pendingClick = target;
     }
-    const rawX = Number(held.includes("right")) - Number(held.includes("left"));
-    const rawZ = Number(held.includes("down")) - Number(held.includes("up"));
-    const magnitude = Math.hypot(rawX, rawZ) || 1;
-    const direction = {
-      x:
-        (rawX * Math.cos(KEYBOARD_YAW) + rawZ * Math.sin(KEYBOARD_YAW)) /
-        magnitude,
-      z:
-        (rawZ * Math.cos(KEYBOARD_YAW) - rawX * Math.sin(KEYBOARD_YAW)) /
-        magnitude,
-      jump: held.includes("jump"),
-    };
     for (let tick = 0; tick < count; tick++) {
       signal.throwIfAborted();
       if (performance.now() - begin > RUNTIME_BUDGET_MS)
         return result("inconclusive");
-      const generation = session.resetGeneration;
-      session.advance(STEP_SECONDS, held);
-      if (generation !== session.resetGeneration) {
-        player = start();
-        collections = [];
-      }
       frames++;
-      if (session.error) return result("inconclusive");
-      if (pendingClick) {
-        if (!isReadyRenderable(session.effectiveEntity(pendingClick)))
-          return result("inconclusive");
-        clickEvidence.push({
-          entityId: pendingClick.id,
-          delivery: "shared-game-session-queue",
-        });
-        pendingClick = undefined;
-      }
-      if (session.state.status === "playing") {
-        const time = frames * STEP_SECONDS;
-        const matrices =
-          scene &&
-          new Map(
-            project.entities.map((entity) => [
-              entity.id,
-              runtimeEntityMatrix(
-                scene,
-                entity,
-                time,
-                session.state!.entityOverrides[entity.id]?.position,
-              ),
-            ]),
-          );
-        const activeEntities = project.entities
-          .map((entity) => session.effectiveEntity(entity))
-          .filter((entity): entity is Entity => entity !== null);
-        const step = stepGameplay(
-          player,
-          direction,
-          activeEntities,
-          collections,
-          time,
-          STEP_SECONDS,
-          session.collisionTargets,
-          matrices,
-        );
-        player = step;
-        collections = step.collected;
-        const beforeContacts = session.resetGeneration;
-        session.emitContacts(step.contacts);
-        if (session.resetGeneration === beforeContacts)
-          session.emitCollections(collections);
-        if (session.resetGeneration !== beforeContacts) {
-          player = start();
-          collections = [];
-        }
-      }
-      if (session.error) return result("inconclusive");
+      const frameAdvanced = advanceRuntimeWorld(
+        project,
+        scene,
+        runtime,
+        held,
+        frames,
+        () => {
+          if (!pendingClick) return true;
+          if (!isReadyRenderable(session.effectiveEntity(pendingClick)))
+            return false;
+          clickEvidence.push({
+            entityId: pendingClick.id,
+            delivery: "shared-game-session-queue",
+          });
+          pendingClick = undefined;
+          return true;
+        },
+      );
+      if (session.error || !frameAdvanced) return result("inconclusive");
       if (session.state.status !== "playing") {
         witnessedOutcome = session.state.status;
-        witnessedCollections = [...collections];
+        witnessedCollections = [...runtime.collections];
         const passed =
           witnessedOutcome === trace.expected &&
-          trace.collect?.every((id) => collections.includes(id)) !== false;
+          trace.collect?.every((id) => runtime.collections.includes(id)) !==
+            false;
         if (!passed) return result("not-reached");
 
-        const terminalPlayer = player;
-        const terminalCollections = collections;
+        const terminalPlayer = runtime.player;
+        const terminalCollections = runtime.collections;
         const generation = session.resetGeneration;
         session.sync(project.id, project.game, 1);
-        player = start();
-        collections = [];
+        runtime.player = startPlayer(project);
+        runtime.collections = [];
         restartVerified =
           session.resetGeneration === generation + 1 &&
           sameState(session.state, initialGameState) &&
-          sameState(player, start()) &&
-          collections.length === 0 &&
-          terminalPlayer !== player &&
-          terminalCollections !== collections;
+          sameState(runtime.player, startPlayer(project)) &&
+          runtime.collections.length === 0 &&
+          terminalPlayer !== runtime.player &&
+          terminalCollections !== runtime.collections;
         return result(restartVerified ? "passed" : "inconclusive");
       }
       if (frames % 12 === 0)
@@ -231,4 +327,277 @@ export async function runAuthoringPlaytest(
     }
   }
   return result("not-reached");
+}
+
+/** Evaluate a bounded suite against one immutable, revision-bound project. */
+export async function runGameVerification(
+  project: Project,
+  plan: GameVerificationPlan,
+  signal: AbortSignal,
+) {
+  const begin = performance.now();
+  const parsedPlan = gameVerificationPlanSchema.parse(plan);
+  signal.throwIfAborted();
+  const binding = await createSceneBinding(project);
+  signal.throwIfAborted();
+
+  const unresolved = (
+    scenario: GameVerificationPlan["cases"][number],
+    frames = 0,
+  ) => ({
+    id: scenario.id,
+    frames,
+    checks: scenario.checks.map((check) => ({
+      type: check.type,
+      status: "inconclusive" as const,
+    })),
+  });
+  const cases: Array<{
+    id: string;
+    frames: number;
+    checks: Array<{
+      type: GameVerificationCheck["type"];
+      status: "passed" | "failed" | "inconclusive";
+    }>;
+  }> = [];
+  const projectReady = project.entities.every(
+    ({ stage, geometry }) =>
+      stage === "ready" &&
+      (geometry?.kind !== "generated" || Boolean(geometry.model)),
+  );
+  const scene = usesSceneHierarchy(project)
+    ? resolveRuntimeScene(project)
+    : undefined;
+
+  for (const scenario of parsedPlan.cases) {
+    signal.throwIfAborted();
+    if (!projectReady || performance.now() - begin > VERIFICATION_BUDGET_MS) {
+      cases.push(unresolved(scenario));
+      continue;
+    }
+
+    const candidateSession = new GameSession();
+    candidateSession.sync(project.id, project.game);
+    const needsInputResponse = scenario.checks.some(
+      (check) => check.type === "input-response",
+    );
+    const baselineSession = needsInputResponse ? new GameSession() : undefined;
+    baselineSession?.sync(project.id, project.game);
+    const candidate: RuntimeWorld = {
+      session: candidateSession,
+      player: startPlayer(project),
+      collections: [],
+    };
+    const baseline: RuntimeWorld | undefined = baselineSession
+      ? {
+          session: baselineSession,
+          player: startPlayer(project),
+          collections: [],
+        }
+      : undefined;
+    const initialState = candidateSession.state;
+    const initialPlayer = candidate.player;
+    let frames = 0;
+    let inputResponded = false;
+    let caseInconclusive = Boolean(
+      !initialState ||
+      candidateSession.error ||
+      (baselineSession && (!baselineSession.state || baselineSession.error)),
+    );
+
+    for (const { held, frames: count, click } of scenario.segments) {
+      if (caseInconclusive) break;
+      let pendingClick: Entity | undefined;
+      if (click) {
+        const target = project.entities.find((entity) => entity.id === click);
+        if (
+          !target ||
+          !isReadyRenderable(target) ||
+          !project.game?.rules.some(
+            (rule) =>
+              rule.trigger.type === "click" && rule.trigger.entityId === click,
+          ) ||
+          !isReadyRenderable(candidateSession.effectiveEntity(target))
+        ) {
+          caseInconclusive = true;
+          break;
+        }
+        // As in the legacy playtest, a click is an explicit queued GameSession
+        // edge. Delivery is gated against the effective target at the queue
+        // boundary; this does not claim a renderer hit test or raycast.
+        candidateSession.queueClick(click);
+        pendingClick = target;
+      }
+      const clickDelivery = { called: !click, delivered: !click };
+
+      for (let tick = 0; tick < count; tick++) {
+        signal.throwIfAborted();
+        if (performance.now() - begin > VERIFICATION_BUDGET_MS) {
+          caseInconclusive = true;
+          break;
+        }
+        frames++;
+        const candidateAdvanced = advanceRuntimeWorld(
+          project,
+          scene,
+          candidate,
+          held,
+          frames,
+          undefined,
+          pendingClick
+            ? (entityId) => {
+                const clickTarget = pendingClick;
+                if (!clickTarget) return false;
+                const delivered =
+                  entityId === clickTarget.id &&
+                  isReadyRenderable(
+                    candidateSession.effectiveEntity(clickTarget),
+                  );
+                clickDelivery.called = true;
+                clickDelivery.delivered = delivered;
+                return delivered;
+              }
+            : undefined,
+        );
+        const baselineAdvanced =
+          !baseline ||
+          inputResponded ||
+          advanceRuntimeWorld(project, scene, baseline, [], frames);
+        if (
+          !candidateAdvanced ||
+          candidateSession.error ||
+          (baseline && !baselineAdvanced && baseline.session.error)
+        ) {
+          caseInconclusive = true;
+          break;
+        }
+        if (pendingClick) {
+          // The callback may reject a target hidden earlier in this tick, or
+          // no callback may run if a reset cleared the queue first.
+          if (!clickDelivery.called || !clickDelivery.delivered) {
+            caseInconclusive = true;
+            break;
+          }
+          pendingClick = undefined;
+        }
+        if (baseline && !inputResponded)
+          inputResponded = hasMeaningfulInputEffect(candidate, baseline);
+        if (performance.now() - begin > VERIFICATION_BUDGET_MS) {
+          caseInconclusive = true;
+          break;
+        }
+        if (frames % 12 === 0) {
+          await new Promise<void>((resolve) => setTimeout(resolve, 0));
+          signal.throwIfAborted();
+        }
+        if (candidateSession.state?.status !== "playing") break;
+      }
+      if (caseInconclusive || candidateSession.state?.status !== "playing")
+        break;
+    }
+
+    if (caseInconclusive) {
+      cases.push(unresolved(scenario, frames));
+      continue;
+    }
+
+    let restartVerified = false;
+    const observedState = candidateSession.state;
+    const observedCollections = [...candidate.collections];
+    const checkStatuses = scenario.checks.map((check) => {
+      const state = observedState;
+      let status: "passed" | "failed" | "inconclusive";
+      switch (check.type) {
+        case "outcome":
+          status = state
+            ? state.status === check.outcome
+              ? "passed"
+              : "failed"
+            : "inconclusive";
+          break;
+        case "input-response":
+          status = inputResponded ? "passed" : "failed";
+          break;
+        case "score":
+          status = state
+            ? checkComparison(state.score, check.comparison, check.value)
+              ? "passed"
+              : "failed"
+            : "inconclusive";
+          break;
+        case "collect": {
+          const entity = project.entities.find(
+            ({ id }) => id === check.entityId,
+          );
+          status =
+            !entity || entity.behavior?.type !== "collect"
+              ? "inconclusive"
+              : observedCollections.includes(check.entityId)
+                ? "passed"
+                : "failed";
+          break;
+        }
+        case "variable":
+          status =
+            !state ||
+            !project.game?.variables.some(({ name }) => name === check.name) ||
+            !Object.prototype.hasOwnProperty.call(state.variables, check.name)
+              ? "inconclusive"
+              : checkComparison(
+                    state.variables[check.name],
+                    check.comparison,
+                    check.value,
+                  )
+                ? "passed"
+                : "failed";
+          break;
+        case "restart":
+          if (!restartVerified) {
+            if (!initialState || !state) {
+              restartVerified = false;
+            } else {
+              const generation = candidateSession.resetGeneration;
+              const previousPlayer = candidate.player;
+              candidateSession.sync(project.id, project.game, 1);
+              candidate.player = startPlayer(project);
+              candidate.collections = [];
+              restartVerified =
+                !candidateSession.error &&
+                candidateSession.resetGeneration === generation + 1 &&
+                sameState(candidateSession.state, initialState) &&
+                candidate.player !== previousPlayer &&
+                sameState(candidate.player, initialPlayer) &&
+                candidate.collections.length === 0;
+            }
+          }
+          status = !initialState
+            ? "inconclusive"
+            : restartVerified
+              ? "passed"
+              : "failed";
+          break;
+      }
+      return { type: check.type, status };
+    });
+    cases.push({ id: scenario.id, frames, checks: checkStatuses });
+  }
+
+  signal.throwIfAborted();
+  const statuses = cases.flatMap(({ checks }) =>
+    checks.map(({ status }) => status),
+  );
+  const status = statuses.includes("failed")
+    ? "failed"
+    : statuses.includes("inconclusive")
+      ? "inconclusive"
+      : "passed";
+  return {
+    version: 1 as const,
+    projectId: binding.projectId,
+    revision: binding.revision,
+    digest: binding.digest,
+    seed: project.seed,
+    status,
+    cases,
+  };
 }

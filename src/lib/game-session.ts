@@ -172,10 +172,12 @@ export class GameSession {
   /**
    * Advance one render frame. Input is treated as a held set; only newly
    * pressed actions become engine events. Clicks are flushed after the tick.
+   * Simulated targets can be checked against the world at delivery time.
    */
   advance(
     delta: number,
     actions: readonly GameSessionInput[] = [],
+    allowQueuedClick?: (entityId: string) => boolean,
   ): GameProgramState | undefined {
     if (!this.program || !this.currentState || this.stopped)
       return this.currentState;
@@ -209,6 +211,7 @@ export class GameSession {
 
     const clicks = this.queuedClicks.splice(0, MAX_QUEUED_CLICKS);
     for (const entityId of clicks) {
+      if (allowQueuedClick?.(entityId) === false) continue;
       this.applyEvent({ type: "click", entityId });
       if (this.stopped || !this.started) break;
     }

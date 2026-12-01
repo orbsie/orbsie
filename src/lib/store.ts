@@ -32,6 +32,11 @@ import { GAME_RULES_RESTART_NOTICE } from "./game-session";
 import { needsGameplayVerification } from "./authoring-game-intent";
 import type { AuthoringPlaytestInput } from "./authoring-playtest-input";
 import {
+  gameVerificationCheckLabel,
+  missingGameVerificationCoverage,
+  type GameVerificationPlan,
+} from "./game-verification-plan";
+import {
   generationRequest,
   isGenerationReady,
   type GenerationConnection,
@@ -2279,6 +2284,31 @@ export const useOrb = create<State>((setState, getState) => ({
       !reviewEnabled;
     const buildPlan: { current?: AuthoringPlan } = {};
     let committedPlaytest: AuthoringPlaytestInput | undefined;
+    let committedVerification: GameVerificationPlan | undefined;
+    type GameplayWitness = Awaited<
+      ReturnType<typeof import("./authoring-playtest").runGameVerification>
+    >;
+    let measuredGameplay:
+      | {
+          revision: number;
+          plan: GameVerificationPlan;
+          result: Promise<GameplayWitness | undefined>;
+        }
+      | undefined;
+    const verifyGameplayAt = (candidate: Project, plan: GameVerificationPlan) => {
+      if (
+        measuredGameplay?.revision === candidate.revision &&
+        measuredGameplay.plan === plan
+      )
+        return measuredGameplay.result;
+      const result = import("./authoring-playtest")
+        .then(({ runGameVerification }) =>
+          runGameVerification(candidate, plan, signal),
+        )
+        .catch(() => undefined);
+      measuredGameplay = { revision: candidate.revision, plan, result };
+      return result;
+    };
     let authoredRules = false;
     let completedStepIds: string[] = [];
     let streamEnded = false;
@@ -2458,6 +2488,7 @@ export const useOrb = create<State>((setState, getState) => ({
       if (command.type === "set_game") authoredRules = true;
       if (command.type === "commit_revision") {
         committedPlaytest = command.playtest ?? committedPlaytest;
+        committedVerification = command.verification ?? committedVerification;
         baseline = committed(result.project, baseline);
       }
       cursor = result.cursor;
@@ -2739,6 +2770,39 @@ export const useOrb = create<State>((setState, getState) => ({
     ) => {
       if (!authoringRunId || !currentAt(reviewed.revision))
         throw Error("The scene review is unavailable.");
+      const plan = committedVerification;
+      if (reviewed.game && plan) {
+        const witness = await verifyGameplayAt(reviewed, plan);
+        if (!currentAt(reviewed.revision))
+          throw Error("The scene review is stale.");
+        if (witness) {
+          const measurements = JSON.stringify({
+            revision: witness.revision,
+            digest: witness.digest,
+            status: witness.status,
+            missingCoverage: missingGameVerificationCoverage(
+              reviewed.game,
+              plan,
+              prompt,
+            ),
+            cases: plan.cases.map(({ id, segments, checks }) => {
+              const observed = witness.cases.find((result) => result.id === id);
+              return {
+                id,
+                segments,
+                frames: observed?.frames ?? 0,
+                checks: checks.map((check, index) => ({
+                  ...check,
+                  observed: observed?.checks[index]?.status ?? "inconclusive",
+                })),
+              };
+            }),
+          });
+          feedback = [feedback, `GAMEPLAY SIMULATION: ${measurements}`]
+            .filter(Boolean)
+            .join("\n");
+        }
+      }
       const request = authoringReviewRequest(
         connection,
         {
@@ -3167,7 +3231,7 @@ export const useOrb = create<State>((setState, getState) => ({
           before,
           candidate,
           buildPlan.current?.intent === "game",
-          playtest !== undefined,
+          committedVerification !== undefined || playtest !== undefined,
           authoredRules,
         );
         let gameplayMessage: string | undefined;
@@ -3176,7 +3240,41 @@ export const useOrb = create<State>((setState, getState) => ({
           gameplayMessage = candidate.game
             ? "Game scene saved. Gameplay still needs verification."
             : "Scene saved. This draft still needs gameplay rules.";
-          if (candidate.game && playtest) {
+          if (candidate.game && committedVerification) {
+            const plan = committedVerification;
+            publishActivity(
+              "waiting",
+              "Testing the game controls and objectives…",
+            );
+            const witness = await verifyGameplayAt(candidate, plan);
+            if (
+              !currentAt(candidate.revision) ||
+              getState().project !== candidate
+            )
+              return;
+            const unverified = missingGameVerificationCoverage(
+              candidate.game,
+              plan,
+              prompt,
+            );
+            const verified = [];
+            for (const test of plan.cases) {
+              const observed = witness?.cases.find(({ id }) => id === test.id);
+              for (const [index, check] of test.checks.entries()) {
+                const label = gameVerificationCheckLabel(check);
+                if (observed?.checks[index]?.status === "passed")
+                  verified.push(label);
+                else unverified.push(label);
+              }
+            }
+            const list = (items: string[]) =>
+              new Intl.ListFormat("en").format([...new Set(items)]);
+            gameplayPassed =
+              witness?.status === "passed" && !unverified.length;
+            gameplayMessage = gameplayPassed
+              ? `Game saved. Verified ${list(verified)}.`
+              : `Game scene saved. Still to verify ${list(unverified.length ? unverified : ["gameplay"])}.`;
+          } else if (candidate.game && playtest) {
             publishActivity("waiting", "Testing the game objective…");
             const witness = await import("./authoring-playtest")
               .then(({ runAuthoringPlaytest }) =>

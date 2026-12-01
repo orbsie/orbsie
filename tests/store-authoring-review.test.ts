@@ -355,6 +355,119 @@ afterEach(() => {
 });
 
 describe("store browser authoring review loop", () => {
+  it("gives review observed gameplay failures and reruns the same checks after a correction", async () => {
+    function game(amount: number): Command {
+      return {
+        type: "set_game",
+        game: {
+          variables: [],
+          rules: [
+            {
+              id: "finish",
+              trigger: { type: "input", action: "jump" },
+              conditions: [],
+              actions: [{ type: "add_score", amount }, { type: "win" }],
+            },
+          ],
+        },
+      };
+    }
+    const plan = {
+      version: 1,
+      cases: [
+        {
+          id: "finish",
+          segments: [{ frames: 8, held: ["jump"] }],
+          checks: [
+            { type: "input-response" },
+            { type: "outcome", outcome: "won" },
+            { type: "score", comparison: "eq", value: 4 },
+            { type: "restart" },
+          ],
+        },
+      ],
+    };
+    const fetcher = vi.fn<typeof fetch>(async (url, init) => {
+      if (url === "/api/generate")
+        return new Response(
+          [
+            game(1),
+            {
+              type: "commit_revision",
+              message: "Initial game.",
+              verification: plan,
+            },
+          ]
+            .map((command) => JSON.stringify(command))
+            .join("\n") + "\n",
+          {
+            headers: {
+              "Content-Type": "application/x-ndjson",
+              "X-Orbsie-Authoring-Run-Id": authoringRunId,
+              "X-Orbsie-Review-Image-Supported": "1",
+            },
+          },
+        );
+      const body = JSON.parse(String(init?.body));
+      const final = body.phase === "final-review";
+      const response = await reviewReply(
+        body.project,
+        final ? "accept" : "revise",
+        "visual+structural",
+        {
+          final,
+          correction: game(4),
+          issueSummary: "Award the requested score.",
+        },
+      );
+      if (final) return Response.json(response);
+      const fixed = applyReviewCorrections(body.project, response.corrections);
+      const binding = await createSceneBinding(fixed);
+      return Response.json({
+        ...response,
+        binding: {
+          revision: binding.revision,
+          digest: binding.digest,
+        },
+        revision: binding.revision,
+        digest: binding.digest,
+      });
+    });
+    vi.stubGlobal("fetch", fetcher);
+
+    await useOrb
+      .getState()
+      .run("Build a game where jumping wins with 4 points.", connection);
+
+    expect(fetcher.mock.calls.map(([url]) => url)).toEqual([
+      "/api/generate",
+      "/api/generate/review",
+      "/api/generate/review",
+    ]);
+    const reports = fetcher.mock.calls.slice(1).map(([, init]) => {
+      const request = JSON.parse(String(init?.body));
+      const line = String(request.feedback)
+        .split("\n")
+        .find((value) => value.startsWith("GAMEPLAY SIMULATION: "));
+      expect(line).toBeDefined();
+      const result = JSON.parse(line!.slice("GAMEPLAY SIMULATION: ".length));
+      expect(result.revision).toBe(request.project.revision);
+      expect(result.cases[0].checks[2]).toMatchObject({
+        type: "score",
+        value: 4,
+      });
+      return result;
+    });
+    expect(reports[0].cases[0].checks[2].observed).toBe("failed");
+    expect(reports[1].cases[0].checks[2].observed).toBe("passed");
+    expect(reports[1].revision).toBeGreaterThan(reports[0].revision);
+    expect(reports[1].digest).not.toBe(reports[0].digest);
+    expect(useOrb.getState().authoringActivity.at(-1)).toMatchObject({
+      kind: "completed",
+      message: "Game saved. Verified controls, win, score, and restart.",
+    });
+  });
+
   it("sanitizes and bounds review issue summaries", () => {
     const summary = authoringReviewIssueSummary(
       `  sky\n\u202e mismatch ${"x".repeat(250)}  `,

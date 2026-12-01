@@ -8,6 +8,7 @@ import {
   blankProject,
 } from "../src/lib/protocol";
 import { OPENROUTER_FREE_MODEL } from "../src/lib/server/free-provider-config";
+import type { GameVerificationPlan } from "../src/lib/game-verification-plan";
 
 const reservation = {
   type: "reserve_entity" as const,
@@ -550,6 +551,86 @@ describe("structured generation envelopes", () => {
       await generateCommands(generationOptions("json-schema-strict")),
     );
     expect(records).toEqual([{ ...commit, playtest }]);
+  });
+
+  it("carries a strict multi-case verification plan through to the browser", async () => {
+    const verification: GameVerificationPlan = {
+      version: 1,
+      cases: [
+        {
+          id: "finish",
+          segments: [{ frames: 60, held: ["right"] }],
+          checks: [
+            { type: "input-response" },
+            { type: "outcome", outcome: "won" },
+            { type: "score", comparison: "eq", value: 5 },
+            { type: "restart" },
+          ],
+        },
+        {
+          id: "mistake",
+          segments: [{ frames: 60, held: ["left"], click: "confirm" }],
+          checks: [{ type: "outcome", outcome: "lost" }],
+        },
+      ],
+    };
+    const fetcher = vi.fn(async () =>
+      responseFor(
+        JSON.stringify({
+          commands: [
+            {
+              ...commit,
+              verification: {
+                present: true,
+                value: {
+                  ...verification,
+                  cases: verification.cases.map((item) => ({
+                    ...item,
+                    segments: item.segments.map(({ click, ...segment }) => ({
+                      ...segment,
+                      click: click
+                        ? { present: true, value: click }
+                        : { present: false },
+                    })),
+                  })),
+                },
+              },
+            },
+          ],
+        }),
+      ),
+    );
+    vi.stubGlobal("fetch", fetcher);
+    const records = await recordsOf(
+      await generateCommands(generationOptions("json-schema-strict")),
+    );
+    expect(records).toEqual([{ ...commit, verification }]);
+  });
+
+  it("keeps a usable world when its verification proposal exceeds the trace budget", async () => {
+    const fetcher = vi.fn(async () =>
+      responseFor(
+        JSON.stringify({
+          ...commit,
+          verification: {
+            version: 1,
+            cases: ["first", "second"].map((id) => ({
+              id,
+              segments: Array.from({ length: 5 }, () => ({
+                frames: 180,
+                held: [],
+              })),
+              checks: [{ type: "restart" }],
+            })),
+          },
+        }) + "\n",
+      ),
+    );
+    vi.stubGlobal("fetch", fetcher);
+    const records = await recordsOf(
+      await generateCommands(generationOptions("ndjson")),
+    );
+    expect(records).toEqual([commit]);
   });
 
   it("emits a reservation before the envelope closes", async () => {
