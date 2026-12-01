@@ -2,7 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   resolveRuntimeScene,
   runtimeEntityMatrix,
+  usesRuntimeSceneMatrices,
 } from "../src/lib/scene-runtime";
+import { Vector3 } from "three";
+import { gameProgramSchema } from "../src/lib/game-program";
 import {
   carrySupportContact,
   supportSurfaceHeight,
@@ -64,12 +67,55 @@ describe("shared runtime scene poses", () => {
       scene,
       { ...entity, behavior: { type: "move" } },
       1,
-      [6, 2, 5],
+      { position: [6, 2, 5] },
     );
     expect(matrix.elements.slice(12, 15)).toEqual([6, 2, 5]);
     expect(matrix.elements.slice(0, 12)).toEqual(base.slice(0, 12));
     matrix.elements[0] = 100;
     expect(scene.entities.get("child")!.worldMatrix.elements).toEqual(base);
+  });
+  it("applies animated local axes before inheritance and replaces translation in world space", () => {
+    const scaledParent = {
+      ...snapshot,
+      groups: [{ ...snapshot.groups[0], scale: [2, 3, 4] as const }],
+    };
+    const scene = resolveRuntimeScene(scaledParent);
+    const position = [6, 2, 5] as const;
+    const pose = runtimeEntityMatrix(scene, entity, 0, {
+      position: [...position],
+      rotation: [0, Math.PI / 2, 0],
+      scale: [0.5, 2, 1],
+    });
+    const right = new Vector3(1, 0, 0).applyMatrix4(pose);
+    expect(right.x).toBeCloseTo(4);
+    expect(right.y).toBeCloseTo(2);
+    expect(right.z).toBeCloseTo(5);
+    expect(new Vector3(0, 1, 0).applyMatrix4(pose).y).toBeCloseTo(8);
+    expect(scene.entities.get("child")!.worldPosition).not.toEqual(position);
+  });
+  it("enables shared matrices for animated rotation even on an otherwise flat scene", () => {
+    const flat = { entities: [{ ...entity, parentId: null }] };
+    expect(usesRuntimeSceneMatrices(flat)).toBe(false);
+    const game = gameProgramSchema.parse({
+      rules: [
+        {
+          id: "turn",
+          trigger: { type: "start" },
+          actions: [
+            {
+              type: "animate_transform",
+              entityId: entity.id,
+              channel: "rotation",
+              keyframes: [
+                { seconds: 0, value: [0, 0, 0] },
+                { seconds: 1, value: [0, 1, 0] },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+    expect(usesRuntimeSceneMatrices({ ...flat, game })).toBe(true);
   });
   it("uses the same resolved pose for platform height and carried contacts", () => {
     const initial = {

@@ -105,12 +105,7 @@ export class GameAgentMotion {
       const override = state.entityOverrides[id];
       if (!entity || entity.stage !== "ready" || override?.visible === false)
         return undefined;
-      const { elements } = runtimeEntityMatrix(
-        scene,
-        entity,
-        time,
-        override?.position,
-      );
+      const { elements } = runtimeEntityMatrix(scene, entity, time, override);
       const position: Vec3 = [elements[12], elements[13], elements[14]];
       poses.set(id, position);
       return position;
@@ -138,9 +133,10 @@ export class GameAgentMotion {
         const override = state.entityOverrides[entity.id];
         if (entity.behavior?.type !== "solid" || override?.visible === false)
           return [];
-        const matrix = override?.position
-          ? runtimeEntityMatrix(scene, entity, time, override.position)
-          : scene.entities.get(entity.id)?.worldMatrix;
+        const matrix =
+          override?.position || override?.rotation || override?.scale
+            ? runtimeEntityMatrix(scene, entity, time, override)
+            : scene.entities.get(entity.id)?.worldMatrix;
         const bounds = solidCollisionBounds(entity, matrix);
         return bounds ? [bounds] : [];
       });

@@ -26,8 +26,12 @@ export function createGridNavigationGeometry(
     project.entities.flatMap((entity) => {
       const effective = session.effectiveEntity(entity);
       if (!effective?.geometry || effective.stage !== "ready") return [];
-      const position = session.state?.entityOverrides[entity.id]?.position;
-      const matrix = runtimeEntityMatrix(scene, entity, time, position);
+      const matrix = runtimeEntityMatrix(
+        scene,
+        entity,
+        time,
+        session.state?.entityOverrides[entity.id],
+      );
       return [[entity.id, { entity: effective, matrix }] as const];
     }),
   );

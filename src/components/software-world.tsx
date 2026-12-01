@@ -68,7 +68,7 @@ import { GameSession, GAME_RULES_RESTART_NOTICE } from "@/lib/game-session";
 import {
   resolveRuntimeScene,
   runtimeEntityMatrix,
-  usesSceneHierarchy,
+  usesRuntimeSceneMatrices,
 } from "@/lib/scene-runtime";
 import type { ResolvedScene } from "@/lib/scene-transform";
 import {
@@ -982,12 +982,12 @@ export function softwareEntityMatrix(
   const override = playing
     ? session.state?.entityOverrides[entity.id]
     : undefined;
-  if (usesSceneHierarchy(project))
+  if (usesRuntimeSceneMatrices(project))
     return runtimeEntityMatrix(
       resolveRuntimeScene(project),
       entity,
       time,
-      override?.position,
+      override,
     );
   const effective = playing
     ? (session.effectiveEntity(entity) ?? entity)
@@ -2824,7 +2824,7 @@ export default function SoftwareWorld({
           const didAdvanceReset = resetAvatar() || didResetBeforeWorld;
           const afterAdvance = useOrb.getState();
           const controller = projectNow.game?.controller;
-          const matrices = usesSceneHierarchy(projectNow)
+          const matrices = usesRuntimeSceneMatrices(projectNow)
             ? new Map(
                 projectNow.entities.map((entity) => [
                   entity.id,
@@ -2832,7 +2832,7 @@ export default function SoftwareWorld({
                     resolveRuntimeScene(projectNow),
                     entity,
                     now / 1000,
-                    session.state?.entityOverrides[entity.id]?.position,
+                    session.state?.entityOverrides[entity.id],
                   ),
                 ]),
               )

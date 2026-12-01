@@ -240,7 +240,7 @@ describe("WebGL navigation visibility adapter", () => {
       scene,
       entity,
       0,
-      session.state?.entityOverrides[entity.id]?.position,
+      session.state?.entityOverrides[entity.id],
     );
     expect(webGLGeometryVisibleInFrustum(geometry, after, frustum)).toBe(true);
     expect(project.revision).toBe(7);

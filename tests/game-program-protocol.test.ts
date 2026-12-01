@@ -64,6 +64,45 @@ it("decodes grid settings and accepts older strict game commands", () => {
   });
 });
 
+it("keeps keyframe tracks through strict provider input, commit, and reload", () => {
+  const animation = {
+    type: "animate_transform",
+    entityId: "goal",
+    channel: "scale",
+    mode: "ping-pong",
+    keyframes: [
+      { seconds: 0, value: [1, 1, 1], easing: "ease-in-out" },
+      { seconds: 1, value: [1.2, 1.2, 1.2], easing: "linear" },
+    ],
+  };
+  const animatedGame = gameProgramSchema.parse({
+    variables: [],
+    rules: [
+      {
+        id: "pulse",
+        trigger: { type: "start" },
+        conditions: [],
+        actions: [animation],
+      },
+    ],
+  });
+  const command = { type: "set_game", game: animatedGame } as const;
+  expect(
+    decodeStrictSceneCommand({
+      ...command,
+      game: {
+        ...animatedGame,
+        spawn: { present: false },
+        controller: { present: false },
+      },
+    }),
+  ).toEqual(command);
+  const saved = committed(apply(world(), command));
+  expect(projectSchema.parse(JSON.parse(JSON.stringify(saved))).game).toEqual(
+    animatedGame,
+  );
+});
+
 it("installs a resolved grid spawn without replacing rules or requiring a new save format", () => {
   const layout = apply(world(), {
     type: "build_grid_layout",

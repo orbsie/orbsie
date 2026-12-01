@@ -26,7 +26,7 @@ import {
 import {
   resolveRuntimeScene,
   runtimeEntityMatrix,
-  usesSceneHierarchy,
+  usesRuntimeSceneMatrices,
 } from "@/lib/scene-runtime";
 import type { ResolvedScene } from "@/lib/scene-transform";
 import {
@@ -1143,14 +1143,14 @@ function Formation({
     gameTintEnabled.current.value = override?.color ? 1 : 0;
     if (override?.color) gameTint.value.set(override.color);
     const snapshot = useOrb.getState().project;
-    const hierarchical = usesSceneHierarchy(snapshot);
+    const hierarchical = usesRuntimeSceneMatrices(snapshot);
     group.current.matrixAutoUpdate = !hierarchical;
     if (hierarchical) {
       const pose = runtimeEntityMatrix(
         resolveRuntimeScene(snapshot),
         entity,
         clock.elapsedTime,
-        override?.position,
+        override,
       );
       if (!playing && entity.geometry?.kind === "crystal")
         pose.elements[13] +=
@@ -1408,6 +1408,17 @@ function FormationProxy({
       ? (entity.geometry.tint ?? entity.color)
       : entity.color;
   const baseNode = resolvedScene.entities.get(entity.id);
+  const proxyPose = useMemo(
+    () => ({
+      inverseBase: baseNode?.worldMatrix.clone().invert(),
+      bounds: new THREE.Box3().setFromCenterAndSize(
+        new THREE.Vector3(...visualBounds.center),
+        new THREE.Vector3(...visualBounds.size),
+      ),
+      transformed: new THREE.Box3(),
+    }),
+    [baseNode, visualBounds],
+  );
 
   useLayoutEffect(() => {
     if (!baseNode || entity.stage !== "ready") return;
@@ -1451,19 +1462,20 @@ function FormationProxy({
       return;
     }
     group.current.visible = true;
-    group.current.scale.set(
-      visualBounds.size[0] * (bloom ? 1.35 : 1),
-      visualBounds.size[1] * (bloom ? 1.35 : 1),
-      visualBounds.size[2] * (bloom ? 1.35 : 1),
-    );
+    const sizeMultiplier = bloom ? 1.35 : 1;
+    group.current.position.set(...visualBounds.center);
+    group.current.scale
+      .set(...visualBounds.size)
+      .multiplyScalar(sizeMultiplier);
 
     const override = playing
       ? session.state?.entityOverrides[entity.id]
       : undefined;
     const positionOverride = override?.position;
+    const animatedShape = override?.rotation || override?.scale;
     const moving = entity.stage === "ready" && entity.behavior?.type === "move";
     const hoveringCrystal = !playing && entity.geometry?.kind === "crystal";
-    if (positionOverride || moving || hoveringCrystal) {
+    if (positionOverride || animatedShape || moving || hoveringCrystal) {
       let delta: WorldNavigationVec3 = [0, 0, 0];
       if (hierarchical) {
         try {
@@ -1471,9 +1483,15 @@ function FormationProxy({
             resolvedScene,
             entity,
             clock.elapsedTime,
-            positionOverride,
+            override,
           );
-          if (baseNode) {
+          if (animatedShape && proxyPose.inverseBase) {
+            const bounds = proxyPose.transformed
+              .copy(proxyPose.bounds)
+              .applyMatrix4(matrix.multiply(proxyPose.inverseBase));
+            bounds.getCenter(group.current.position);
+            bounds.getSize(group.current.scale).multiplyScalar(sizeMultiplier);
+          } else if (baseNode) {
             delta = [
               matrix.elements[12] - baseNode.worldPosition[0],
               matrix.elements[13] - baseNode.worldPosition[1],
@@ -1496,11 +1514,9 @@ function FormationProxy({
           position[2] - entity.position[2],
         ];
       }
-      group.current.position.set(
-        visualBounds.center[0] + delta[0],
-        visualBounds.center[1] + delta[1],
-        visualBounds.center[2] + delta[2],
-      );
+      group.current.position.x += delta[0];
+      group.current.position.y += delta[1];
+      group.current.position.z += delta[2];
     }
     if (material.current)
       material.current.color.set(override?.color ?? fallbackColor);
@@ -1775,7 +1791,7 @@ function Player({
       pressed,
       controller,
     );
-    const hierarchyScene = usesSceneHierarchy(s.project)
+    const hierarchyScene = usesRuntimeSceneMatrices(s.project)
       ? resolveRuntimeScene(s.project)
       : undefined;
     const worldMatrices = hierarchyScene
@@ -1786,7 +1802,7 @@ function Player({
               hierarchyScene,
               entity,
               clock.elapsedTime,
-              session.state?.entityOverrides[entity.id]?.position,
+              session.state?.entityOverrides[entity.id],
             ),
           ]),
         )
@@ -2428,7 +2444,7 @@ function Scene({
     }
   }, [project]);
   const hierarchicalScene = useMemo(
-    () => usesSceneHierarchy(project),
+    () => usesRuntimeSceneMatrices(project),
     [project],
   );
   const proxyBoundsByEntity = useMemo(() => {

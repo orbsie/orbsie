@@ -322,12 +322,7 @@ export class GameSession {
         continue;
       const override = state.entityOverrides[entity.id];
       if (override?.visible === false) continue;
-      const matrix = runtimeEntityMatrix(
-        scene,
-        entity,
-        time,
-        override?.position,
-      );
+      const matrix = runtimeEntityMatrix(scene, entity, time, override);
       const bounds = worldContactBoundsForEntity(entity, matrix);
       if (bounds)
         objects.set(entity.id, {
@@ -423,6 +418,8 @@ export class GameSession {
       position: override.position
         ? copyVec3(override.position)
         : entity.position,
+      ...(override.rotation ? { rotation: copyVec3(override.rotation) } : {}),
+      scale: override.scale ? copyVec3(override.scale) : entity.scale,
       behavior:
         hasPositionOverride && entity.behavior?.type === "move"
           ? undefined

@@ -124,4 +124,29 @@ describe("direct ground-jump playability advisory", () => {
       reason: "vertical-platform-motion",
     });
   });
+
+  it("skips a platform whose vertical clearance changes under a scale track", () => {
+    const project = structuredClone(savedRevision29);
+    project.game?.rules.push({
+      id: "shape-change",
+      trigger: { type: "start" },
+      conditions: [],
+      actions: [
+        {
+          type: "animate_transform",
+          entityId: "bounce-1",
+          channel: "scale",
+          mode: "once",
+          keyframes: [
+            { seconds: 0, value: [1, 1, 1], easing: "linear" },
+            { seconds: 1, value: [1, 2, 1], easing: "linear" },
+          ],
+        },
+      ],
+    });
+    expect(observeDirectGroundJump(project)).toMatchObject({
+      status: "skipped",
+      reason: "unsupported-platform-transform",
+    });
+  });
 });

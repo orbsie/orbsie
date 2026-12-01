@@ -16,6 +16,8 @@ export const GAME_PROGRAM_LIMITS = Object.freeze({
   maxConditionsPerRule: 8,
   maxActionsPerRule: 8,
   maxPathPoints: 16,
+  maxTransformKeyframes: 16,
+  maxAnimatedEntities: 24,
   maxSteeringActors: 8,
   maxActionsPerStep: 256,
   maxTickDelta: 3600,
@@ -129,6 +131,67 @@ const steerEntityActionSchema = z.strictObject({
 
 export type GameProgramSteering = z.infer<typeof steerEntityActionSchema>;
 
+const transformChannels = ["position", "rotation", "scale"] as const;
+const transformAnimationSchema = z.strictObject({
+  type: z.literal("animate_transform"),
+  entityId,
+  channel: z.enum(transformChannels),
+  mode: z.enum(["once", "loop", "ping-pong"]).default("once"),
+  keyframes: z
+    .array(
+      z.strictObject({
+        seconds: z
+          .number()
+          .finite()
+          .min(0)
+          .max(GAME_PROGRAM_LIMITS.maxTimerSeconds),
+        value: position,
+        easing: z.enum(["linear", "ease-in-out"]).default("linear"),
+      }),
+    )
+    .min(2)
+    .max(GAME_PROGRAM_LIMITS.maxTransformKeyframes),
+});
+
+type TransformAnimation = z.infer<typeof transformAnimationSchema>;
+type TransformChannel = TransformAnimation["channel"];
+
+function transformAnimationIssue(action: TransformAnimation) {
+  const { keyframes, channel, mode } = action;
+  if (
+    keyframes[0]?.seconds !== 0 ||
+    keyframes
+      .slice(1)
+      .some(({ seconds }, index) => seconds - keyframes[index].seconds < 1 / 60)
+  )
+    return "Transform keyframes must start at zero and be at least 1/60 second apart.";
+  if (
+    channel === "scale" &&
+    keyframes.some(({ value }) =>
+      value.some((component) => component < 0.01 || component > 64),
+    )
+  )
+    return "Animated scale components must be between 0.01 and 64.";
+  if (
+    channel === "rotation" &&
+    keyframes.some(({ value }) =>
+      value.some((component) => Math.abs(component) > 64 * Math.PI),
+    )
+  )
+    return "Animated rotation components must stay within 32 turns.";
+  if (mode === "loop") {
+    const last = keyframes.at(-1)!;
+    const seamless = keyframes[0].value.every((component, axis) => {
+      const change = last.value[axis] - component;
+      if (channel !== "rotation") return change === 0;
+      const turn = 2 * Math.PI;
+      return Math.abs(change - Math.round(change / turn) * turn) < 1e-6;
+    });
+    if (!seamless)
+      return "Looping keyframes must finish at the starting pose. Use ping-pong to reverse a track.";
+  }
+}
+
 export const gameProgramActionSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("set_variable"),
@@ -162,6 +225,7 @@ export const gameProgramActionSchema = z.discriminatedUnion("type", [
       .max(GAME_PROGRAM_LIMITS.maxTimerSeconds),
     loop: z.boolean().default(false),
   }),
+  transformAnimationSchema,
   steerEntityActionSchema,
   z.strictObject({ type: z.literal("stop_motion"), entityId }),
   z.strictObject({
@@ -227,6 +291,7 @@ export const gameProgramSchema = z
 
     const ruleIds = new Set<string>();
     const steeringActors = new Set<string>();
+    const animatedEntities = new Set<string>();
     const countdownNames = new Set<string>();
     for (const [ruleIndex, rule] of program.rules.entries()) {
       if (ruleIds.has(rule.id))
@@ -260,6 +325,16 @@ export const gameProgramSchema = z
           });
       }
       for (const [actionIndex, action] of rule.actions.entries()) {
+        if (action.type === "animate_transform") {
+          animatedEntities.add(action.entityId);
+          const issue = transformAnimationIssue(action);
+          if (issue)
+            context.addIssue({
+              code: "custom",
+              path: ["rules", ruleIndex, "actions", actionIndex, "keyframes"],
+              message: issue,
+            });
+        }
         if (action.type === "steer_entity") {
           steeringActors.add(action.entityId);
           if (
@@ -311,6 +386,12 @@ export const gameProgramSchema = z
         path: ["rules"],
         message: "Too many rule-driven characters.",
       });
+    if (animatedEntities.size > GAME_PROGRAM_LIMITS.maxAnimatedEntities)
+      context.addIssue({
+        code: "custom",
+        path: ["rules"],
+        message: "Too many entities with transform keyframes.",
+      });
   });
 
 export const gameProgramEventSchema = z.discriminatedUnion("type", [
@@ -344,10 +425,16 @@ export function gameObjectPairKey(firstId: string, secondId: string) {
 }
 export type GameProgramStatus = "playing" | "won" | "lost";
 export type GameProgramVec3 = [number, number, number];
-export type GameProgramEntityOverride = {
+export type GameProgramTransform = Partial<
+  Record<TransformChannel, GameProgramVec3>
+>;
+export type GameProgramEntityOverride = GameProgramTransform & {
   color?: string;
   visible?: boolean;
-  position?: GameProgramVec3;
+};
+type GameProgramAnimationState = {
+  action: TransformAnimation;
+  elapsed: number;
 };
 export type GameProgramPathState = {
   points: readonly GameProgramVec3[];
@@ -367,6 +454,7 @@ export type GameProgramState = {
   countdowns?: Readonly<Record<string, number>>;
   countdownExpirations?: Readonly<Record<string, number>>;
   pathStates: Readonly<Record<string, GameProgramPathState>>;
+  animations?: Readonly<Record<string, GameProgramAnimationState>>;
   steering?: Readonly<Record<string, GameProgramSteering>>;
   poseEpochs?: Readonly<Record<string, number>>;
 };
@@ -425,6 +513,7 @@ function collectReferences(program: GameProgram) {
         action.type === "set_visibility" ||
         action.type === "set_position" ||
         action.type === "move_path" ||
+        action.type === "animate_transform" ||
         action.type === "steer_entity" ||
         action.type === "stop_motion"
       )
@@ -559,11 +648,33 @@ function interpolatePath(path: GameProgramPathState): GameProgramVec3 {
     path.loop && !explicitlyClosed
       ? path.points[(segment + 1) % path.points.length]
       : path.points[segment + 1];
+  return interpolateVec3(from, to, amount);
+}
+
+function interpolateVec3(
+  from: GameProgramVec3,
+  to: GameProgramVec3,
+  amount: number,
+): GameProgramVec3 {
   return [
     from[0] + (to[0] - from[0]) * amount,
     from[1] + (to[1] - from[1]) * amount,
     from[2] + (to[2] - from[2]) * amount,
   ];
+}
+
+function sampleAnimation(
+  action: TransformAnimation,
+  seconds: number,
+): GameProgramVec3 {
+  const { keyframes } = action;
+  const next = keyframes.findIndex((frame) => frame.seconds > seconds);
+  if (next < 0) return [...keyframes.at(-1)!.value];
+  const from = keyframes[next - 1];
+  const to = keyframes[next];
+  const t = (seconds - from.seconds) / (to.seconds - from.seconds);
+  const amount = from.easing === "ease-in-out" ? t * t * (3 - 2 * t) : t;
+  return interpolateVec3(from.value, to.value, amount);
 }
 
 function triggerMatches(trigger: GameProgramTrigger, event: GameProgramEvent) {
@@ -616,6 +727,7 @@ export function stepGameProgram(
   let countdowns: Record<string, number> | undefined;
   let countdownExpirations: Record<string, number> | undefined;
   let pathStates: Record<string, GameProgramPathState> | undefined;
+  let animations: Record<string, GameProgramAnimationState> | undefined;
   let steering: Record<string, GameProgramSteering> | undefined;
   let poseEpochs: Record<string, number> | undefined;
   let changed = false;
@@ -630,6 +742,7 @@ export function stepGameProgram(
   const currentCountdownExpirations = () =>
     countdownExpirations ?? state.countdownExpirations ?? {};
   const currentPaths = () => pathStates ?? state.pathStates;
+  const currentAnimations = () => animations ?? state.animations;
   const currentSteering = () => steering ?? state.steering;
   const ensureVariables = () => (variables ??= copyDictionary(state.variables));
   const ensureOverrides = () =>
@@ -642,10 +755,20 @@ export function stepGameProgram(
   const ensureCountdownExpirations = () =>
     (countdownExpirations ??= copyDictionary(state.countdownExpirations ?? {}));
   const ensurePaths = () => (pathStates ??= copyDictionary(state.pathStates));
+  const ensureAnimations = () =>
+    (animations ??= copyDictionary(state.animations ?? {}));
   const ensureSteering = () =>
     (steering ??= copyDictionary(state.steering ?? {}));
-  const markPoseJump = (id: string, position: GameProgramVec3) => {
-    if (samePosition(currentOverrides()[id]?.position, position)) return;
+  const markPoseJump = (id: string, pose: GameProgramTransform) => {
+    const previous = currentOverrides()[id];
+    if (
+      transformChannels.every(
+        (channel) =>
+          pose[channel] === undefined ||
+          samePosition(previous?.[channel], pose[channel]),
+      )
+    )
+      return;
     poseEpochs ??= copyDictionary(state.poseEpochs ?? {});
     poseEpochs[id] = (poseEpochs[id] ?? 0) + 1;
   };
@@ -671,7 +794,9 @@ export function stepGameProgram(
     if (
       previous.color === next.color &&
       previous.visible === next.visible &&
-      samePosition(previous.position, next.position)
+      transformChannels.every((channel) =>
+        samePosition(previous[channel], next[channel]),
+      )
     )
       return;
     ensureOverrides()[entityId] = next;
@@ -692,6 +817,7 @@ export function stepGameProgram(
     countdowns = createDictionary<number>();
     countdownExpirations = createDictionary<number>();
     pathStates = createDictionary<GameProgramPathState>();
+    animations = createDictionary<GameProgramAnimationState>();
     steering = createDictionary<GameProgramSteering>();
     poseEpochs = createDictionary<number>();
     changed = true;
@@ -715,6 +841,13 @@ export function stepGameProgram(
     const active = currentSteering();
     if (!active || !Object.hasOwn(active, entityId)) return;
     delete ensureSteering()[entityId];
+    changed = true;
+  };
+  const stopAnimation = (entityId: string, channel: TransformChannel) => {
+    const active = currentAnimations();
+    const key = `${entityId}:${channel}`;
+    if (!active || !Object.hasOwn(active, key)) return;
+    delete ensureAnimations()[key];
     changed = true;
   };
 
@@ -759,13 +892,15 @@ export function stepGameProgram(
         setOverride(action.entityId, { visible: action.visible });
         break;
       case "set_position":
-        markPoseJump(action.entityId, action.position);
+        markPoseJump(action.entityId, { position: action.position });
         setOverride(action.entityId, { position: [...action.position] });
         stopPath(action.entityId);
         stopSteering(action.entityId);
+        stopAnimation(action.entityId, "position");
         break;
       case "move_path": {
         stopSteering(action.entityId);
+        stopAnimation(action.entityId, "position");
         const path: GameProgramPathState = {
           points: action.points.map((point) => [...point] as GameProgramVec3),
           duration: action.duration,
@@ -773,13 +908,27 @@ export function stepGameProgram(
           elapsed: 0,
         };
         ensurePaths()[action.entityId] = path;
-        markPoseJump(action.entityId, path.points[0]);
+        markPoseJump(action.entityId, { position: path.points[0] });
         setOverride(action.entityId, { position: [...path.points[0]] });
+        changed = true;
+        break;
+      }
+      case "animate_transform": {
+        const { entityId, channel, keyframes } = action;
+        if (channel === "position") {
+          stopPath(entityId);
+          stopSteering(entityId);
+        }
+        const pose = { [channel]: [...keyframes[0].value] };
+        markPoseJump(entityId, pose);
+        setOverride(entityId, pose);
+        ensureAnimations()[`${entityId}:${channel}`] = { action, elapsed: 0 };
         changed = true;
         break;
       }
       case "steer_entity":
         stopPath(action.entityId);
+        stopAnimation(action.entityId, "position");
         if (currentSteering()?.[action.entityId] !== action) {
           ensureSteering()[action.entityId] = action;
           changed = true;
@@ -788,6 +937,8 @@ export function stepGameProgram(
       case "stop_motion":
         stopPath(action.entityId);
         stopSteering(action.entityId);
+        for (const channel of transformChannels)
+          stopAnimation(action.entityId, channel);
         break;
       case "start_countdown":
         if (currentCountdowns()[action.name] !== action.seconds) {
@@ -860,6 +1011,32 @@ export function stepGameProgram(
           else delete ensurePaths()[entityId];
           changed = true;
         }
+
+        const activeAnimations = currentAnimations();
+        if (activeAnimations)
+          for (const [key, { action, elapsed }] of Object.entries(
+            activeAnimations,
+          )) {
+            const duration = action.keyframes.at(-1)!.seconds;
+            const total = elapsed + delta;
+            const period =
+              action.mode === "ping-pong" ? 2 * duration : duration;
+            const next =
+              action.mode === "once"
+                ? Math.min(total, duration)
+                : total % period;
+            const time = Math.min(next, period - next);
+            setOverride(action.entityId, {
+              [action.channel]: sampleAnimation(
+                action,
+                action.mode === "ping-pong" ? time : next,
+              ),
+            });
+            if (action.mode === "once" && next === duration)
+              delete ensureAnimations()[key];
+            else ensureAnimations()[key] = { action, elapsed: next };
+            changed = true;
+          }
 
         for (const rule of parsed.rules) {
           if (halted || rule.trigger.type !== "timer") continue;
@@ -952,6 +1129,7 @@ export function stepGameProgram(
 
   if (!changed) return state;
   const activeSteering = currentSteering();
+  const activeAnimations = currentAnimations();
   const activeCountdowns = countdowns ?? state.countdowns;
   const observedCountdownExpirations =
     countdownExpirations ?? state.countdownExpirations;
@@ -972,6 +1150,9 @@ export function stepGameProgram(
       ? { countdownExpirations: observedCountdownExpirations }
       : {}),
     pathStates: pathStates ?? state.pathStates,
+    ...(activeAnimations && Object.keys(activeAnimations).length
+      ? { animations: activeAnimations }
+      : {}),
     ...(activeSteering && Object.keys(activeSteering).length
       ? { steering: activeSteering }
       : {}),

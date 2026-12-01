@@ -1,6 +1,8 @@
 import { Matrix4 } from "three";
+import type { GameProgram, GameProgramTransform } from "./game-program";
 import {
   applyRootPositionOverride,
+  composeTransformMatrix,
   resolveSceneTransforms,
   type ResolvedScene,
   type SceneGraphInput,
@@ -10,17 +12,25 @@ import {
 // Project snapshots are immutable. Sharing their resolved graph avoids resolving
 // every ancestor separately for each rendered entity and each collision query.
 const resolvedSnapshots = new WeakMap<SceneGraphInput, ResolvedScene>();
-const hierarchySnapshots = new WeakMap<SceneGraphInput, boolean>();
+const matrixSnapshots = new WeakMap<SceneGraphInput, boolean>();
 /** Cache feature detection too: Formation calls this once per entity/frame. */
-export function usesSceneHierarchy(snapshot: SceneGraphInput): boolean {
-  const cached = hierarchySnapshots.get(snapshot);
+export function usesRuntimeSceneMatrices(
+  snapshot: SceneGraphInput & { game?: GameProgram },
+): boolean {
+  const cached = matrixSnapshots.get(snapshot);
   if (cached !== undefined) return cached;
   const enabled =
     !!snapshot.groups?.length ||
     snapshot.entities.some(
       (entity) => !!entity.parentId || entity.rotation !== undefined,
-    );
-  hierarchySnapshots.set(snapshot, enabled);
+    ) ||
+    snapshot.game?.rules.some((rule) =>
+      rule.actions.some(
+        (action) =>
+          action.type === "animate_transform" && action.channel !== "position",
+      ),
+    ) === true;
+  matrixSnapshots.set(snapshot, enabled);
   return enabled;
 }
 
@@ -35,6 +45,9 @@ export function resolveRuntimeScene(snapshot: SceneGraphInput): ResolvedScene {
 
 type MovingEntity = {
   id: string;
+  position: Vec3;
+  scale: Vec3;
+  rotation?: Vec3;
   stage: "seed" | "coarse" | "ready";
   behavior?: {
     type: string;
@@ -45,22 +58,33 @@ type MovingEntity = {
 };
 
 /** Legacy motion axes and game path positions are scene/root-space values.
- * Keep the exact inherited linear transform, including shear. A path override
- * suppresses legacy sinusoidal movement, matching existing GameSession rules.
+ * Local rotation and scale inherit their group transform, including shear.
+ * A position override suppresses legacy sinusoidal movement.
  * The returned matrix belongs to the caller; cached graph matrices stay intact.
  */
 export function runtimeEntityMatrix(
   scene: ResolvedScene,
   entity: MovingEntity,
   time: number,
-  positionOverride?: Vec3,
+  override?: GameProgramTransform,
 ): Matrix4 {
   const node = scene.entities.get(entity.id);
   if (!node) throw Error("The runtime object is missing from its scene.");
-  if (positionOverride)
-    return applyRootPositionOverride(node.worldMatrix, positionOverride);
+  let matrix = node.worldMatrix;
+  if (override?.rotation || override?.scale) {
+    matrix = composeTransformMatrix({
+      id: entity.id,
+      position: entity.position,
+      rotation: override.rotation ?? entity.rotation,
+      scale: override.scale ?? entity.scale,
+    });
+    if (node.parentId)
+      matrix.premultiply(scene.groups.get(node.parentId)!.worldMatrix);
+  }
+  if (override?.position)
+    return applyRootPositionOverride(matrix, override.position);
   if (entity.stage !== "ready" || entity.behavior?.type !== "move")
-    return node.worldMatrix.clone();
+    return matrix === node.worldMatrix ? matrix.clone() : matrix;
   if (!Number.isFinite(time)) throw Error("Scene time must be finite.");
   const position: [number, number, number] = [...node.worldPosition];
   const axis = entity.behavior.axis ?? "y";
@@ -68,5 +92,5 @@ export function runtimeEntityMatrix(
   position[index] +=
     Math.sin(time * (entity.behavior.speed ?? 1)) *
     (entity.behavior.amplitude ?? 0.5);
-  return applyRootPositionOverride(node.worldMatrix, position);
+  return applyRootPositionOverride(matrix, position);
 }

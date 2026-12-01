@@ -33,7 +33,7 @@ import { createSceneBinding } from "./scene-binding";
 import {
   resolveRuntimeScene,
   runtimeEntityMatrix,
-  usesSceneHierarchy,
+  usesRuntimeSceneMatrices,
 } from "./scene-runtime";
 
 const STEP_SECONDS = 1 / 60;
@@ -133,7 +133,11 @@ function advanceRuntimeWorld(
   const time = frame * STEP_SECONDS;
   const beforeWorld = session.resetGeneration;
   const continuePhysics = session.advanceWorld(
-    project, world.player.position, STEP_SECONDS, time, world.collections,
+    project,
+    world.player.position,
+    STEP_SECONDS,
+    time,
+    world.collections,
   );
   if (beforeWorld !== session.resetGeneration) {
     world.player = startPlayer(project);
@@ -150,7 +154,7 @@ function advanceRuntimeWorld(
           scene,
           entity,
           time,
-          session.state!.entityOverrides[entity.id]?.position,
+          session.state!.entityOverrides[entity.id],
         ),
       ]),
     );
@@ -264,7 +268,7 @@ export async function runAuthoringPlaytest(
     delivery: "shared-game-session-queue";
   }> = [];
   let frames = 0;
-  const scene = usesSceneHierarchy(project)
+  const scene = usesRuntimeSceneMatrices(project)
     ? resolveRuntimeScene(project)
     : undefined;
   const begin = performance.now();
@@ -433,7 +437,7 @@ export async function runGameVerification(
       stage === "ready" &&
       (geometry?.kind !== "generated" || Boolean(geometry.model)),
   );
-  const scene = usesSceneHierarchy(project)
+  const scene = usesRuntimeSceneMatrices(project)
     ? resolveRuntimeScene(project)
     : undefined;
 
@@ -798,8 +802,14 @@ export async function runGameVerification(
         }
         if (baseline && !inputResponded)
           inputResponded = hasMeaningfulInputEffect(candidate, baseline);
-        for (const { firstId, secondId, phase } of candidateSession.recentObjectContacts)
-          objectContacts.add(`${gameObjectPairKey(firstId, secondId)}:${phase}`);
+        for (const {
+          firstId,
+          secondId,
+          phase,
+        } of candidateSession.recentObjectContacts)
+          objectContacts.add(
+            `${gameObjectPairKey(firstId, secondId)}:${phase}`,
+          );
         if (motionScene)
           for (const track of motion) {
             const override =
@@ -809,7 +819,7 @@ export async function runGameVerification(
               motionScene,
               track.entity,
               frames * STEP_SECONDS,
-              override?.position,
+              override,
             );
             track.seen = true;
             track.farthest = Math.max(
@@ -994,12 +1004,16 @@ export async function runGameVerification(
           break;
         case "traverse": {
           const witness = traversalChecks[index]?.witness;
-          if (!witness) return { type: check.type, status: "inconclusive" as const };
+          if (!witness)
+            return { type: check.type, status: "inconclusive" as const };
           status = witness.passed ? "passed" : "failed";
           return {
             type: check.type,
             status,
-            traversal: { completed: witness.completed, total: check.waypoints.length },
+            traversal: {
+              completed: witness.completed,
+              total: check.waypoints.length,
+            },
           };
         }
       }

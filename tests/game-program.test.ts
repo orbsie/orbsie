@@ -9,9 +9,167 @@ import {
   stepGameProgram,
   validateGameProgramReferences,
   type GameProgram,
+  type GameProgramAction,
 } from "../src/lib/game-program";
 
 const emptyProgram: GameProgram = { variables: [], rules: [] };
+
+const turntableTrack = {
+  type: "animate_transform",
+  entityId: "turntable",
+  channel: "rotation",
+  mode: "loop",
+  keyframes: [
+    { seconds: 0, value: [0, 0, 0], easing: "linear" },
+    { seconds: 1, value: [0, 2 * Math.PI, 0], easing: "linear" },
+  ],
+} satisfies GameProgramAction;
+
+function animationProgram(actions: GameProgramAction[]): GameProgram {
+  return {
+    variables: [],
+    rules: [
+      { id: "animate", trigger: { type: "start" }, conditions: [], actions },
+    ],
+  };
+}
+
+it("bounds transform tracks and validates their target and loop endpoints", () => {
+  const program = gameProgramSchema.parse(animationProgram([turntableTrack]));
+  expect(collectGameProgramEntityIds(program)).toEqual(["turntable"]);
+  expect(() =>
+    validateGameProgramReferences(program, ["different-id"]),
+  ).toThrow(/turntable/);
+
+  const first = turntableTrack.keyframes[0];
+  const second = turntableTrack.keyframes[1];
+  const invalid = [
+    { ...turntableTrack, keyframes: [{ ...first, seconds: 0.01 }, second] },
+    { ...turntableTrack, keyframes: [first, { ...second, seconds: 0.001 }] },
+    { ...turntableTrack, keyframes: [first, { ...second, value: [0, 1, 0] }] },
+    {
+      ...turntableTrack,
+      mode: "once",
+      keyframes: [first, { ...second, value: [0, 65 * Math.PI, 0] }],
+    },
+    {
+      ...turntableTrack,
+      channel: "scale",
+      mode: "once",
+      keyframes: [
+        { ...first, value: [1, 1, 1] },
+        { ...second, value: [0, 1, 1] },
+      ],
+    },
+  ] as const;
+  for (const action of invalid) {
+    expect(
+      gameProgramSchema.safeParse({
+        rules: [
+          {
+            id: "invalid-track",
+            trigger: { type: "start" },
+            actions: [action],
+          },
+        ],
+      }).success,
+    ).toBe(false);
+  }
+
+  const tooManyActors = Array.from(
+    { length: GAME_PROGRAM_LIMITS.maxAnimatedEntities + 1 },
+    (_, index) => ({
+      id: `rule-${index}`,
+      trigger: { type: "start" },
+      actions: [{ ...turntableTrack, entityId: `actor-${index}` }],
+    }),
+  );
+  expect(gameProgramSchema.safeParse({ rules: tooManyActors }).success).toBe(
+    false,
+  );
+});
+
+it("samples independent tracks, reverses ping-pong, and stops and restarts cleanly", () => {
+  const id = turntableTrack.entityId;
+  const program = gameProgramSchema.parse({
+    rules: [
+      {
+        id: "animate",
+        trigger: { type: "start" },
+        actions: [
+          turntableTrack,
+          {
+            type: "animate_transform",
+            entityId: id,
+            channel: "position",
+            mode: "ping-pong",
+            keyframes: [
+              { seconds: 0, value: [0, 0, 0], easing: "ease-in-out" },
+              { seconds: 1, value: [4, 0, 0] },
+            ],
+          },
+          {
+            type: "animate_transform",
+            entityId: id,
+            channel: "scale",
+            keyframes: [
+              { seconds: 0, value: [1, 1, 1] },
+              { seconds: 0.5, value: [2, 1, 1] },
+            ],
+          },
+        ],
+      },
+      {
+        id: "pause",
+        trigger: { type: "input", action: "right" },
+        actions: [{ type: "stop_motion", entityId: id }],
+      },
+      {
+        id: "reset",
+        trigger: { type: "input", action: "jump" },
+        actions: [{ type: "reset" }],
+      },
+    ],
+  });
+  const initial = createGameProgramState(program);
+  const started = stepGameProgram(program, initial, { type: "start" });
+  const first = stepGameProgram(program, started, {
+    type: "tick",
+    delta: 0.25,
+  });
+  expect(first.entityOverrides[id]).toEqual({
+    position: [0.625, 0, 0],
+    rotation: [0, Math.PI / 2, 0],
+    scale: [1.5, 1, 1],
+  });
+  const returnLeg = stepGameProgram(program, first, { type: "tick", delta: 1 });
+  expect(returnLeg.entityOverrides[id]).toEqual({
+    position: [3.375, 0, 0],
+    rotation: [0, Math.PI / 2, 0],
+    scale: [2, 1, 1],
+  });
+  expect(Object.keys(returnLeg.animations!)).toEqual([
+    `${id}:rotation`,
+    `${id}:position`,
+  ]);
+  const stopped = stepGameProgram(program, returnLeg, {
+    type: "input",
+    action: "right",
+  });
+  expect(stopped.animations).toBeUndefined();
+  expect(
+    stepGameProgram(program, stopped, { type: "tick", delta: 2 })
+      .entityOverrides[id],
+  ).toEqual(returnLeg.entityOverrides[id]);
+  const reset = stepGameProgram(program, stopped, {
+    type: "input",
+    action: "jump",
+  });
+  expect(reset.entityOverrides[id]).toBeUndefined();
+  expect(
+    stepGameProgram(program, reset, { type: "start" }).entityOverrides[id],
+  ).toEqual(started.entityOverrides[id]);
+});
 
 function movementProgram(
   points: [number, number, number][],

@@ -6,6 +6,7 @@ import { chromium, expect } from "@playwright/test";
 import { strFromU8, unzipSync } from "fflate";
 
 const origin = new URL(process.env.TEST_URL ?? "http://127.0.0.1:3165").origin;
+const useKeyframes = process.argv.includes("--keyframes");
 const platform = (id, label, position, scale, color) => [
   {
     type: "reserve_entity",
@@ -89,6 +90,31 @@ const scenery = [
     },
   },
 ];
+const ferryMotion = useKeyframes
+  ? [
+      ["position", [0, 0.15, 0], [2, 0.15, 0]],
+      ["rotation", [0, 0, 0], [0, 0.28, 0]],
+      ["scale", [1.8, 0.5, 1.4], [2, 0.5, 1.4]],
+    ].map(([channel, start, finish]) => ({
+      type: "animate_transform",
+      entityId: "lift",
+      channel,
+      keyframes: [
+        { seconds: 0, value: start },
+        { seconds: 1.8, value: finish },
+      ],
+    }))
+  : [
+      {
+        type: "move_path",
+        entityId: "lift",
+        points: [
+          [0, 0.15, 0],
+          [2, 0.15, 0],
+        ],
+        duration: 1.8,
+      },
+    ];
 const game = (teleport) => ({
   spawn: [0, 1.5, 0],
   rules: [
@@ -97,17 +123,7 @@ const game = (teleport) => ({
       trigger: teleport ? { type: "timer", seconds: 0.45 } : { type: "start" },
       actions: teleport
         ? [{ type: "set_position", entityId: "lift", position: [2, 0.15, 0] }]
-        : [
-            {
-              type: "move_path",
-              entityId: "lift",
-              points: [
-                [0, 0.15, 0],
-                [2, 0.15, 0],
-              ],
-              duration: 1.8,
-            },
-          ],
+        : ferryMotion,
     },
     {
       id: "reach-beacon",
@@ -180,6 +196,8 @@ async function playRoute(page, editor, renderer) {
   const aboard = await read();
   assert(aboard.player.position[0] > 1);
   assert(aboard.platformContactCounts.lift > 0);
+  if (useKeyframes)
+    assert(aboard.entities.find(({ id }) => id === "lift").scale[0] >= 1.99);
   await page.keyboard.down("Space");
   await page.keyboard.down("ArrowRight");
   await page.waitForFunction(
@@ -275,6 +293,18 @@ async function editor(software = false, teleport = false) {
       exported.entities.map(({ id }) => id),
       ["lift", "spring", "beacon"],
     );
+    if (useKeyframes) {
+      const tracks = exported.game.rules[0].actions;
+      assert.deepEqual(
+        tracks.map(({ channel }) => channel),
+        ["position", "rotation", "scale"],
+      );
+      for (const [index, track] of tracks.entries())
+        assert.deepEqual(
+          track.keyframes[1].value,
+          ferryMotion[index].keyframes[1].value,
+        );
+    }
     return files;
   } finally {
     await context.close();
@@ -323,7 +353,18 @@ try {
   cases.push("offline ZIP player");
   assert.deepEqual(errors, []);
   assert.deepEqual(external, []);
-  console.log(JSON.stringify({ origin, cases, providerCalls: 0 }, null, 2));
+  console.log(
+    JSON.stringify(
+      {
+        origin,
+        motion: useKeyframes ? "keyframes" : "path",
+        cases,
+        providerCalls: 0,
+      },
+      null,
+      2,
+    ),
+  );
 } finally {
   await browser.close();
   if (server) {

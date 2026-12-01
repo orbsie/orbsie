@@ -55,7 +55,10 @@ function isUnrotated(entity: Entity) {
   );
 }
 
-function hasVerticalMotion(project: Project, entity: Entity) {
+function traversalMotionSkip(
+  project: Project,
+  entity: Entity,
+): "unsupported-platform-transform" | "vertical-platform-motion" | undefined {
   const behavior = entity.behavior;
   if (
     behavior?.type === "move" &&
@@ -63,20 +66,29 @@ function hasVerticalMotion(project: Project, entity: Entity) {
     (behavior.speed ?? 1) > 0 &&
     (behavior.amplitude ?? 0.5) > 0
   )
-    return true;
+    return "vertical-platform-motion";
 
   for (const rule of project.game?.rules ?? []) {
     for (const action of rule.actions) {
-      if (action.type === "set_position" && action.entityId === entity.id) {
-        if (action.position[1] !== entity.position[1]) return true;
+      if (!("entityId" in action) || action.entityId !== entity.id) continue;
+      if (action.type === "set_position") {
+        if (action.position[1] !== entity.position[1])
+          return "vertical-platform-motion";
       }
-      if (action.type === "move_path" && action.entityId === entity.id) {
+      if (action.type === "move_path") {
         if (action.points.some((point) => point[1] !== entity.position[1]))
-          return true;
+          return "vertical-platform-motion";
+      }
+      if (action.type === "animate_transform") {
+        if (action.channel !== "position")
+          return "unsupported-platform-transform";
+        if (
+          action.keyframes.some(({ value }) => value[1] !== entity.position[1])
+        )
+          return "vertical-platform-motion";
       }
     }
   }
-  return false;
 }
 
 /**
@@ -134,8 +146,8 @@ export function observeDirectGroundJump(
     )[0];
 
   if (!nearest) return skipped("no-ready-built-in-platform");
-  if (hasVerticalMotion(project, nearest.entity))
-    return skipped("vertical-platform-motion");
+  const motionSkip = traversalMotionSkip(project, nearest.entity);
+  if (motionSkip) return skipped(motionSkip);
 
   const idealApexY =
     GROUND_CENTER_Y + (JUMP_SPEED * JUMP_SPEED) / (2 * GRAVITY);
