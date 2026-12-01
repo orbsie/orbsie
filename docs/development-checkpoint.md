@@ -1,5 +1,37 @@
 # Development checkpoint
 
+## Large hosted world publications
+
+Production serves `76b1c1d` on Vercel deployment
+`dpl_oDDm3va1UceikGw31J34mhVNHS4s`. The old publisher returned
+HTTP 500 for the saved 34-model workshop exhibit and had no
+deployment record. With the new build, the exact saved revision
+submitted successfully and reached READY. Its manifest contains
+75 verified files totaling 20,380,917 bytes.
+
+[Catalog Workshop Exhibit](https://orbsie.com/o/1fc11330-6437-4f4e-aca3-9337e5e0ff85)
+opened in a signed-out Chromium session. The player decoded all
+34 model files with their normal and packed metallic-roughness
+maps, and all 34 public license paths matched the recorded SHA-256.
+There were no page errors or requests outside the Orbsie page
+and its immutable player deployment. The fixture made no model calls.
+
+Artifacts above the original 8 MiB or 64-file budget use manifest
+v5, which allows 64 MiB and 336 files. The server uploads exact
+bytes by transport digest with four concurrent requests and
+preserves every approved license path. It recovers an accepted
+deployment before uploading. It leaves the previous published
+revision live until all files in the new revision have passed
+anonymous SHA-256 verification. Smaller publications retain their
+v4 format and inline upload. The per-file limit remains 2 MiB.
+
+The production build and all 130 targeted tests passed. The full
+suite passed 2,276 tests and reproduced the same 25 failing tests,
+suite failure, and unhandled error on the parent commit across the
+isolated Blender, private authoring, browser-modeling store, and
+modeling policy suites. The production free prompt cap is 25. The
+active catalog still contains 300 approved models.
+
 ## Compact realistic models and ZIP license delivery
 
 Production serves `a6ef47c` on Vercel deployment
@@ -39,10 +71,10 @@ The production build and 560 targeted tests passed, with one
 optional skip. Browser and retrieval fixtures made zero inference
 calls. The production free-prompt cap remains 25.
 
-Hosted publications still enforce an 8 MiB aggregate artifact limit
-and a 64-file manifest limit. Future catalog gates include support for
-rigged and additional material profiles, wider category coverage,
-and a paired model-backed generation benchmark.
+At this checkpoint, hosted publications enforced an 8 MiB aggregate
+artifact limit and a 64-file manifest limit. Future catalog gates
+include support for rigged and additional material profiles, wider
+category coverage, and a paired model-backed generation benchmark.
 
 ## Realistic catalog materials
 
