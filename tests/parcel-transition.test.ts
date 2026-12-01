@@ -69,6 +69,18 @@ describe("parcel transition", () => {
     expect(state.settled).toBe(true);
   });
 
+  it("finishes the descent using elapsed time when frames are slow", () => {
+    let state = createParcelTransition();
+    for (let frame = 0; frame < 3; frame++)
+      state = stepParcelTransition(state, 1, 0.4);
+    expect(state.uiProgress).toBe(1);
+    expect(state.settled).toBe(false);
+    for (let frame = 3; frame < 10; frame++)
+      state = stepParcelTransition(state, 1, 0.4);
+    expect(state.progress).toBe(1);
+    expect(state.settled).toBe(true);
+  });
+
   it("reverses without carrying stale completion state", () => {
     let state = createParcelTransition(1);
     for (let i = 0; i < 51; i++) state = stepParcelTransition(state, 0, 1 / 60);

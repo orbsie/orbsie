@@ -2557,11 +2557,13 @@ function Scene({
     | {
         projectId: string;
         revision: number;
+        workspaceSettled: boolean;
       }
     | undefined
   >(undefined);
   const reviewFramePendingRef = useRef<
-    { projectId: string; revision: number } | undefined
+    | { projectId: string; revision: number; workspaceSettled: boolean }
+    | undefined
   >(undefined);
   const reviewMetaRef = useRef({ projectId, revision, phase });
   useLayoutEffect(() => {
@@ -2572,7 +2574,6 @@ function Scene({
   }, [boundsByEntity, entities, phase, projectId, revision]);
   const formationReviewStates = useRef(new Map<string, FormationReviewState>());
   const reviewMounted = useRef(false);
-  const reviewTransitionSettled = useRef(false);
   const setFormationReviewState = useCallback(
     (id: string, state: FormationReviewState | undefined) => {
       if (state) formationReviewStates.current.set(id, state);
@@ -2613,20 +2614,17 @@ function Scene({
             ? Math.min(...states.map((state) => state!.renderedRevision))
             : meta.revision
           : -1;
-        const renderedRevision =
-          reviewFrameRef.current?.projectId === meta.projectId &&
-          reviewFrameRef.current.revision === meta.revision
-            ? formationRevision
-            : -1;
+        const frame = reviewFrameRef.current;
+        const frameMatches =
+          frame?.projectId === meta.projectId &&
+          frame.revision === meta.revision;
         return {
           renderer: "webgl",
           projectId: meta.projectId,
           revision: meta.revision,
-          renderedRevision,
+          renderedRevision: frameMatches ? formationRevision : -1,
           transitionSettled:
-            meta.phase === "editing" &&
-            reviewTransitionSettled.current &&
-            parcelTransitionController.snapshot.settled,
+            meta.phase === "editing" && frameMatches && frame.workspaceSettled,
           mounted: reviewMounted.current,
           readyAssetIds,
           pendingAssetIds,
@@ -3071,7 +3069,6 @@ function Scene({
     const target = phase === "landing" ? 0 : 1;
     parcelTransitionController.setTarget(target);
     const snapshot = parcelTransitionController.step(dt, reduced());
-    const transitionSettled = phase === "editing" && snapshot.settled;
     const workspaceSettled =
       phase === "editing" && snapshot.settled && snapshot.progress >= 1;
     if (!workspaceSettled) {
@@ -3081,10 +3078,6 @@ function Scene({
     if (transitionSurface.current)
       transitionSurface.current.visible = !workspaceSettled;
     if (defaultGround.current) defaultGround.current.visible = workspaceSettled;
-    if (transitionSettled !== reviewTransitionSettled.current) {
-      reviewTransitionSettled.current = transitionSettled;
-      notifySceneReviewCaptureChanged();
-    }
     progress.current = snapshot.progress;
     spin.current = snapshot.spin;
     const t = progress.current;
@@ -3206,15 +3199,18 @@ function Scene({
     const paintedFrame = reviewFrameRef.current;
     if (
       (paintedFrame?.projectId !== currentProject.id ||
-        paintedFrame.revision !== currentProject.revision) &&
+        paintedFrame.revision !== currentProject.revision ||
+        paintedFrame.workspaceSettled !== workspaceSettled) &&
       !(
         reviewFramePendingRef.current?.projectId === currentProject.id &&
-        reviewFramePendingRef.current.revision === currentProject.revision
+        reviewFramePendingRef.current.revision === currentProject.revision &&
+        reviewFramePendingRef.current.workspaceSettled === workspaceSettled
       )
     ) {
       const nextFrame = {
         projectId: currentProject.id,
         revision: currentProject.revision,
+        workspaceSettled,
       };
       reviewFramePendingRef.current = nextFrame;
       // R3F runs useFrame callbacks before its renderer call. Commit this

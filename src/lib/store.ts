@@ -34,7 +34,10 @@ import {
   parseExtendedReviewReplay,
   type ArchivedAuthoringReviewPass,
 } from "./authoring-review-response";
-import { captureSceneReview } from "./scene-review-capture";
+import {
+  captureSceneReview,
+  SceneReviewCaptureError,
+} from "./scene-review-capture";
 import { measureAssemblyFit } from "./assembly-fit-client";
 import { measureObjectReviewEvidence } from "./object-review-evidence-client";
 import { sceneReviewObservationsFromCapture } from "./scene-review-observations-client";
@@ -570,6 +573,7 @@ async function runAuthoringReviewWorkflow(options: {
     validated: () => void;
   };
   capture: (project: Project) => Promise<AuthoringReviewEvidence>;
+  onCaptureFailure?: (error: unknown) => void;
   request: (
     phase: "review" | "final-review",
     project: Project,
@@ -604,7 +608,10 @@ async function runAuthoringReviewWorkflow(options: {
     try {
       return await options.capture(project);
     } catch (error) {
-      if (options.isCurrent(project.revision)) return undefined;
+      if (options.isCurrent(project.revision)) {
+        options.onCaptureFailure?.(error);
+        return undefined;
+      }
       throw error;
     }
   };
@@ -3518,6 +3525,10 @@ export const useOrb = create<State>((setState, getState) => ({
         isCurrent: currentAt,
         isSaved: () => getState().saved,
         capture: reviewEvidence,
+        onCaptureFailure: (error) =>
+          diagnostic.reviewCaptureFailed(
+            error instanceof SceneReviewCaptureError ? error.code : "unknown",
+          ),
         request: requestReview,
         onStarted: () => {
           reviewStarted = true;

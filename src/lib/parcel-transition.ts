@@ -20,6 +20,7 @@ export type ParcelTransitionState = {
 
 const TAU = Math.PI * 2;
 const MAX_PLANET_SPIN = 0.08;
+const MAX_SPIN_STEP_SECONDS = 0.1;
 export const PARCEL_TRANSITION_SECONDS = 3.8;
 export const COMPOSER_TRANSITION_SECONDS = 0.85;
 export const PARCEL_SETTLE_THRESHOLD = 0.995;
@@ -124,10 +125,9 @@ export function stepParcelTransition(
   deltaSeconds: number,
   reducedMotion = false,
 ): ParcelTransitionState {
-  const dt = Math.max(
-    0,
-    Math.min(0.1, Number.isFinite(deltaSeconds) ? deltaSeconds : 0),
-  );
+  // The camera and composer are elapsed-time animations. A slow frame must
+  // not stretch the descent or hold a saved scene out of review.
+  const dt = Number.isFinite(deltaSeconds) ? Math.max(0, deltaSeconds) : 0;
   const targetChanged = state.target !== target;
   const from = targetChanged ? state.progress : state.from;
   const elapsed = targetChanged
@@ -159,7 +159,10 @@ export function stepParcelTransition(
       : target;
   return {
     progress: clampProgress(progress),
-    spin: state.spin + dt * planetSpinRate(progress, reducedMotion),
+    spin:
+      state.spin +
+      Math.min(MAX_SPIN_STEP_SECONDS, dt) *
+        planetSpinRate(progress, reducedMotion),
     target,
     elapsed,
     uiElapsed,
@@ -235,7 +238,7 @@ export class ParcelTransitionController {
 
   step(deltaSeconds: number, reducedMotion = false) {
     const frameSeconds = Number.isFinite(deltaSeconds)
-      ? Math.min(0.1, Math.max(0, deltaSeconds))
+      ? Math.max(0, deltaSeconds)
       : 0;
     this.state = stepParcelTransition(
       this.state,

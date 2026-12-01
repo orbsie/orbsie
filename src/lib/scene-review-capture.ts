@@ -121,14 +121,17 @@ export function sceneReviewCameraViewFromMatrixWorld(
   return { position, forward };
 }
 
+export const sceneReviewCaptureErrorCodes = [
+  "aborted",
+  "timeout",
+  "unavailable",
+  "project-mismatch",
+  "superseded-revision",
+  "asset-failed",
+  "invalid-image",
+] as const;
 export type SceneReviewCaptureErrorCode =
-  | "aborted"
-  | "timeout"
-  | "unavailable"
-  | "project-mismatch"
-  | "superseded-revision"
-  | "asset-failed"
-  | "invalid-image";
+  (typeof sceneReviewCaptureErrorCodes)[number];
 
 export class SceneReviewCaptureError extends Error {
   readonly code: SceneReviewCaptureErrorCode;

@@ -2470,7 +2470,8 @@ export default function SoftwareWorld({
   const reviewPhaseRef = useRef(phase);
   const navigationReadyNotified = useRef(false);
   const drawnRevisionRef = useRef<
-    { projectId: string; revision: number } | undefined
+    | { projectId: string; revision: number; workspaceSettled: boolean }
+    | undefined
   >(undefined);
   const drawnGeometryGenerationRef = useRef(-1);
   useLayoutEffect(() => {
@@ -2573,9 +2574,10 @@ export default function SoftwareWorld({
             );
           })
           .map((entity) => entity.id);
+        const drawnFrame = drawnRevisionRef.current;
         const framePainted =
-          drawnRevisionRef.current?.projectId === currentProject.id &&
-          drawnRevisionRef.current.revision === currentRevision &&
+          drawnFrame?.projectId === currentProject.id &&
+          drawnFrame.revision === currentRevision &&
           drawnGeometryGenerationRef.current === geometryGenerationRef.current;
         return {
           renderer: "software",
@@ -2585,7 +2587,8 @@ export default function SoftwareWorld({
             framePainted && pendingAssetIds.length === 0 ? currentRevision : -1,
           transitionSettled:
             reviewPhaseRef.current === "editing" &&
-            parcelTransitionController.snapshot.settled,
+            framePainted &&
+            drawnFrame.workspaceSettled,
           mounted: reviewMounted.current && rendererReady.current,
           readyAssetIds,
           pendingAssetIds,
@@ -2816,7 +2819,8 @@ export default function SoftwareWorld({
         frameStartedAtMs = performance.now();
       }
       try {
-        const delta = Math.min(0.04, Math.max(0, (now - last) / 1000));
+        const frameDelta = Math.max(0, (now - last) / 1000);
+        const delta = Math.min(0.04, frameDelta);
         last = now;
         const current = useOrb.getState();
         const projectNow = current.project;
@@ -3008,7 +3012,10 @@ export default function SoftwareWorld({
           : savedNavigation;
         const target = currentPhase === "landing" ? 0 : 1;
         parcelTransitionController.setTarget(target);
-        const transition = parcelTransitionController.step(delta, reduced());
+        const transition = parcelTransitionController.step(
+          frameDelta,
+          reduced(),
+        );
         const progress = transition.progress;
         if (
           currentPhase === "landing" ||
@@ -3090,6 +3097,11 @@ export default function SoftwareWorld({
               : new Map(),
           displayedByEntity: geometriesRef.current,
         });
+        const workspaceSettled =
+          currentPhase === "editing" &&
+          transition.settled &&
+          transition.progress >= 1 &&
+          initializedScene.current;
         const drawResult = drawScene(
           context,
           canvas,
@@ -3111,10 +3123,7 @@ export default function SoftwareWorld({
           now / 1000,
           camera,
           picksRef.current,
-          currentPhase === "editing" &&
-            transition.settled &&
-            transition.progress >= 1 &&
-            initializedScene.current,
+          workspaceSettled,
           currentPhase === "landing" || currentPhase === "descending"
             ? progress
             : undefined,
@@ -3139,11 +3148,13 @@ export default function SoftwareWorld({
         const drawnProject = drawnRevisionRef.current;
         if (
           drawnProject?.projectId !== projectNow.id ||
-          drawnProject.revision !== projectNow.revision
+          drawnProject.revision !== projectNow.revision ||
+          drawnProject.workspaceSettled !== workspaceSettled
         ) {
           drawnRevisionRef.current = {
             projectId: projectNow.id,
             revision: projectNow.revision,
+            workspaceSettled,
           };
           notifySceneReviewCaptureChanged();
         }

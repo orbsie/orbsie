@@ -84,6 +84,8 @@ describe("browser generation diagnostics", () => {
     diagnostic.noteCommand("set_geometry");
     diagnostic.noteCommand("set_label");
     diagnostic.commit(7);
+    diagnostic.reviewCaptureFailed("timeout");
+    diagnostic.reviewCaptureFailed("private capture error");
     clock += 30;
     diagnostic.terminal({ reason: "completed" });
     diagnostic.terminal({
@@ -107,6 +109,7 @@ describe("browser generation diagnostics", () => {
       commandCounts: { set_geometry: 1, set_label: 1 },
       initialRevision: 4,
       lastCommittedRevision: 7,
+      reviewCaptureFailure: "timeout",
       terminal: { reason: "completed" },
     });
     expect(entry && "phases" in entry ? entry.phases : []).toEqual([

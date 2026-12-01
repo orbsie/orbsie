@@ -13,6 +13,10 @@ import {
   safeSceneFailureDetails,
   type SceneFailureDetails,
 } from "./generation-diagnostics";
+import {
+  sceneReviewCaptureErrorCodes,
+  type SceneReviewCaptureErrorCode,
+} from "./scene-review-capture";
 
 export const CLIENT_GENERATION_DIAGNOSTIC_VERSION = 1 as const;
 export const CLIENT_GENERATION_DIAGNOSTIC_STORAGE_KEY =
@@ -157,6 +161,7 @@ export type ClientGenerationDiagnostic = {
   commandCount: number;
   commandCounts: ClientDiagnosticCommandCounts;
   lastCommittedRevision?: number;
+  reviewCaptureFailure?: SceneReviewCaptureErrorCode | "unknown";
   inProgress?: true;
   terminal?: DiagnosticTerminal;
 };
@@ -198,12 +203,20 @@ export type ClientGenerationDiagnosticController = {
   noteOutputBytes(bytes: number): void;
   noteCommand(type?: unknown): void;
   commit(revision: number): void;
+  reviewCaptureFailed(code: unknown): void;
   terminal(options: DiagnosticTerminal): void;
 };
 
 function boundedInteger(value: number): number {
   if (!Number.isFinite(value)) return 0;
   return Math.max(0, Math.min(MAX_COUNTER, Math.floor(value)));
+}
+
+function safeReviewCaptureFailure(value: unknown) {
+  return value === "unknown" ||
+    (sceneReviewCaptureErrorCodes as readonly unknown[]).includes(value)
+    ? (value as ClientGenerationDiagnostic["reviewCaptureFailure"])
+    : undefined;
 }
 
 function boundedDuration(value: number): number {
@@ -493,6 +506,9 @@ function sanitizeEntry(value: unknown): ClientDiagnosticEntry | undefined {
   }
 
   const terminal = value.terminal;
+  const reviewCaptureFailure = safeReviewCaptureFailure(
+    value.reviewCaptureFailure,
+  );
   const sceneFailure =
     terminal?.reason === "parser-failure"
       ? safeSceneFailureDetails(terminal.sceneFailure)
@@ -534,6 +550,7 @@ function sanitizeEntry(value: unknown): ClientDiagnosticEntry | undefined {
     ...(value.lastCommittedRevision === undefined
       ? {}
       : { lastCommittedRevision: value.lastCommittedRevision }),
+    ...(reviewCaptureFailure ? { reviewCaptureFailure } : {}),
     ...(value.inProgress ? { inProgress: true as const } : {}),
     ...(terminal
       ? {
@@ -775,6 +792,7 @@ export function beginClientGenerationDiagnostic(
   const initialRevision = boundedInteger(options.initialRevision ?? 0);
   const historyGeneration = clearGeneration;
   let lastCommittedRevision: number | undefined;
+  let reviewCaptureFailure: ClientGenerationDiagnostic["reviewCaptureFailure"];
   let terminalEmitted = false;
   const phases: DiagnosticPhase[] = [];
   let saveSnapshot: () => void = () => undefined;
@@ -799,6 +817,7 @@ export function beginClientGenerationDiagnostic(
     commandCount,
     commandCounts: { ...commandCounts },
     ...(lastCommittedRevision === undefined ? {} : { lastCommittedRevision }),
+    ...(reviewCaptureFailure ? { reviewCaptureFailure } : {}),
     inProgress: true,
   });
   const emitPhase = (phase: ClientDiagnosticPhase) => {
@@ -839,6 +858,13 @@ export function beginClientGenerationDiagnostic(
         lastCommittedRevision = revision;
       emitPhase("commit");
     },
+    reviewCaptureFailed(code) {
+      const validated = safeReviewCaptureFailure(code);
+      if (!terminalEmitted && validated) {
+        reviewCaptureFailure = validated;
+        saveSnapshot();
+      }
+    },
     terminal(options) {
       if (terminalEmitted) return;
       emitPhase("finalization");
@@ -874,6 +900,7 @@ export function beginClientGenerationDiagnostic(
         ...(lastCommittedRevision === undefined
           ? {}
           : { lastCommittedRevision }),
+        ...(reviewCaptureFailure ? { reviewCaptureFailure } : {}),
         terminal: {
           reason: terminalReason,
           ...(sceneFailure ? { sceneFailure } : {}),

@@ -104,6 +104,20 @@ describe("parcel transition controller", () => {
     expect(composer.style.getPropertyValue("width")).toBe("");
   });
 
+  it("finishes the composer and descent at the same wall-clock times on a slow renderer", () => {
+    const controller = new ParcelTransitionController();
+    const composer = fakeComposer();
+    controller.attachUi(composer);
+    composer.setMode("workspace");
+    controller.setTarget(1);
+    controller.attachUi(composer);
+    for (let frame = 0; frame < 3; frame++) controller.step(0.4);
+    expect(composer.style.getPropertyValue("translate")).toBe("");
+    expect(composer.style.getPropertyValue("width")).toBe("");
+    for (let frame = 3; frame < 10; frame++) controller.step(0.4);
+    expect(controller.snapshot).toMatchObject({ progress: 1, settled: true });
+  });
+
   it("measures a clean destination and preserves the current visual box on reverse", () => {
     const controller = new ParcelTransitionController();
     const composer = fakeComposer();
@@ -166,7 +180,7 @@ describe("parcel transition controller", () => {
     expect(composer.style.getPropertyValue("translate")).toBe("");
   });
 
-  it("bounds a delayed frame instead of skipping the composer leg", () => {
+  it("reaches the final workspace on the first frame after a long stall", () => {
     const controller = new ParcelTransitionController();
     const composer = fakeComposer();
     controller.reset(0);
@@ -176,9 +190,9 @@ describe("parcel transition controller", () => {
     controller.attachUi(composer);
     controller.step(10);
     const frame = composer.getBoundingClientRect();
-    expect(frame.width).toBeGreaterThan(342);
-    expect(frame.width).toBeLessThan(500);
-    expect(composer.style.getPropertyValue("translate")).not.toBe("");
+    expect(frame.width).toBe(342);
+    expect(composer.style.getPropertyValue("translate")).toBe("");
+    expect(controller.snapshot).toMatchObject({ progress: 1, settled: true });
   });
 
   it("detaches a software fallback renderer without leaving a stale attachment", () => {
