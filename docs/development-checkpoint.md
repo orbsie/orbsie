@@ -1,5 +1,29 @@
 # Development checkpoint
 
+## Archive authoring requests and enrich the ten landing globes
+
+Production serves `0d7d406` on `dpl_AEp2oua3QLT6tsd7ii53kUMjgN7q`.
+Production smoke and byte-for-byte checks of all twenty portraits passed.
+
+The private authoring archive captures accepted scene input, provider input,
+raw output, and the delivered scene commands or validated review under one
+request ID. New records hold up to 10 MiB, five times the former cap. The
+server masks recognized credentials before storage and logs capture metadata.
+The migration preserves old records. Expired records are pruned during writes.
+The 227 focused tests passed. A disposable PostgreSQL run stored all four
+stages under one request ID and verified a truncated 10 MiB response.
+
+Thirty-five original miniature designs fill 3,290 positions across the ten
+globes, five times the previous count. The smallest props use compact meshes
+and upload after the main landmarks paint. All thirty desktop, phone-sized,
+and compatibility visual cases passed. Interleaved GPU startup samples
+showed 98 to 74 ms median first paint on desktop and 68 ms on both phone
+versions. The compact globe variant held a 16.7 ms median on the hardware GPU
+in both sampled themes. SwiftShader was slower in three of four comparisons.
+
+Transform keyframe implementation remains in the named platform-goal stash
+for focused runtime and rendering verification.
+
 ## Stop Extended refinement when it repeats a version
 
 Production serves `300afb0` on `dpl_2bShPx6CzNyy3bju6yxMMGXiisuA`.
