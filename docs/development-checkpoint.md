@@ -2,6 +2,13 @@
 
 ## Private rejected scene values
 
+Production serves `67c08ae` on Vercel deployment
+`dpl_JDj6ZaYVdVDAt1nkee9Z6LcUW97j`. Local and Vercel production builds
+passed. The public endpoint returned a request ID for an invalid test
+request, and that ID resolved to the matching Vercel route event. The
+free prompt limit remains 25. Rejected model values were verified with
+synthetic provider streams.
+
 Private Vercel logs now emit version 2 of `generation-rejected-values`.
 Look up the request ID from Download diagnostics to see up to 16 exact
 allowlisted scene values, including sampled vectors, grid rows, tile
