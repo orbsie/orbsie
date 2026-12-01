@@ -1,5 +1,34 @@
 # Development checkpoint
 
+## Compact editable grid layouts
+
+Production serves `c959773` on Vercel deployment
+`dpl_DWUP6Q6KkF3j2yFW4GMM4r5c67E1`. One `build_grid_layout` command
+creates ready scene entities from a tile legend and up to 24 rows and
+columns. Full-cell wall and floor boxes can merge into editable rectangles.
+Interactive cells keep stable IDs for rules and later edits. The command
+applies atomically within the existing scene limits and respects original
+geometry policy. The model still defines mechanics and proposes tests.
+
+Signed-out Chromium on the public domain checked the verification result,
+reopened the saved scene, used keyboard in WebGL and touch in Canvas2D,
+and exported a ZIP that passed offline keyboard play. The downloaded
+project retained the layout group, all seven children and the targeted
+exit rename. Local and Vercel builds, 192 focused tests, and the standalone
+source rebuild passed. The production player bytes matched the release,
+the 665-model catalog remained active, and the public prompt cap is 25.
+
+A separate live Gateway run using `openai/gpt-6-luna` used one request
+with a 4,096-token cap and zero retries. Three commands totaling 1,822
+bytes built a 23-piece crystal maze, attached rules, and committed. The
+actual revision passed input, all three collections, exact score and
+restart checks. Its submitted route failed the win check, so the overall
+gameplay verdict remained unverified. This run did not establish whether
+the exit was unreachable or the proposed inputs stopped short. A next
+verification step can derive a bounded route from authored targets and
+replay it against the same scene physics. DeepSeek live quality remains
+to be measured separately.
+
 ## Shared trim textures, reflections, and realistic models
 
 Production serves `b7b9414` on Vercel deployment
