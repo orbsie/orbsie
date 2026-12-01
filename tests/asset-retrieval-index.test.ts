@@ -42,6 +42,56 @@ describe("asset retrieval index", () => {
     );
   });
 
+  it("keeps a second explicit role when the first role has many strong matches", () => {
+    const candidates: Candidate[] = Array.from({ length: 24 }, (_, i) => ({
+      id: `asset.role.dragon-${i}`,
+      label: "Scarlet dragon",
+      keywords: [],
+      summary: "",
+      useFor: [],
+    }));
+    candidates.push({
+      id: "asset.role.stone-archway",
+      label: "Stone archway",
+      keywords: [],
+      summary: "",
+      useFor: [],
+    });
+
+    const topTwo = createAssetRetrievalIndex(candidates).search(
+      "scarlet dragon and stone archway",
+      2,
+    );
+    expect(topTwo.map(({ id }) => id)).toEqual([
+      "asset.role.dragon-0",
+      "asset.role.stone-archway",
+    ]);
+  });
+
+  it("keeps compound modifiers together when there is no role boundary", () => {
+    const candidates: Candidate[] = [
+      {
+        id: "asset.role.rusted-statue",
+        label: "Rusted statue",
+        keywords: [],
+        summary: "",
+        useFor: [],
+      },
+      {
+        id: "asset.role.bronze-arch",
+        label: "Bronze arch",
+        keywords: [],
+        summary: "",
+        useFor: [],
+      },
+    ];
+
+    expect(
+      createAssetRetrievalIndex(candidates).search("rusted bronze arch", 2)[0]
+        ?.id,
+    ).toBe("asset.role.bronze-arch");
+  });
+
   it("prioritizes a full usage alias over crowded partial subject matches", () => {
     const candidates: Candidate[] = Array.from({ length: 24 }, (_, i) => ({
       id: `asset.prop.wooden-item-${i}`,

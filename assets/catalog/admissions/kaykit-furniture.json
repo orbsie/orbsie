@@ -1,0 +1,347 @@
+{
+  "sourceId": "kaykit-furniture-bits-1-0",
+  "namespace": "kaykit.furniture",
+  "title": "KayKit Furniture Bits",
+  "publisher": "KayKit",
+  "authorAttribution": "Kay Lousberg (www.kaylousberg.com)",
+  "sourcePageUrl": "https://github.com/KayKit-Game-Assets/KayKit-Furniture-Bits-1.0/tree/96d5930a8dbdb363409bbc2d3341718b00e17c9c",
+  "downloadUrl": "https://codeload.github.com/KayKit-Game-Assets/KayKit-Furniture-Bits-1.0/zip/96d5930a8dbdb363409bbc2d3341718b00e17c9c",
+  "version": "1.0, Git commit 96d5930a8dbdb363409bbc2d3341718b00e17c9c",
+  "downloadedAt": "2026-12-01",
+  "archiveSha256": "84be044ad8aa6d7b2e5e6e01ce6f2cc97133c07c04f9de7d98dc2677a0234242",
+  "modelRoot": "KayKit-Furniture-Bits-1.0-96d5930a8dbdb363409bbc2d3341718b00e17c9c/addons/kaykit_furniture_bits/Assets/gltf",
+  "licenseEntry": "KayKit-Furniture-Bits-1.0-96d5930a8dbdb363409bbc2d3341718b00e17c9c/addons/kaykit_furniture_bits/Assets/LICENSE.txt",
+  "licenseSha256": "cd675f2adc31eb5fedaedc1072d8ddc27b917f523682f0561837c03dc56393cb",
+  "atlas": "furniturebits_texture.png",
+  "storage": "gcs",
+  "assets": [
+    {
+      "file": "armchair",
+      "id": "armchair",
+      "label": "Upholstered armchair",
+      "summary": "A low-poly single-seat armchair with a padded back and armrests for a lounge or reading corner.",
+      "tags": [
+        "armchair",
+        "reading chair",
+        "lounge seating",
+        "living room",
+        "furniture"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "bed_double_A",
+      "id": "double-bed",
+      "label": "Double bed",
+      "summary": "A wide made bed with a headboard and pillows for a guest room, house, or bedroom.",
+      "tags": ["double bed", "bedroom", "guest room", "bed", "furniture"],
+      "collision": "box"
+    },
+    {
+      "file": "bed_single_A",
+      "id": "single-bed",
+      "label": "Single bed",
+      "summary": "A narrow made bed with a headboard for a dormitory, children's bedroom, or guest room.",
+      "tags": ["single bed", "dormitory", "bedroom", "bed", "furniture"],
+      "collision": "box"
+    },
+    {
+      "file": "book_set",
+      "id": "book-row",
+      "label": "Row of books",
+      "summary": "A short freestanding lineup of volumes for a bookshelf, desk, library, or storefront display.",
+      "tags": [
+        "row of books",
+        "book collection",
+        "bookshelf decor",
+        "library",
+        "desk prop"
+      ],
+      "collision": "none"
+    },
+    {
+      "file": "book_single",
+      "id": "closed-book",
+      "label": "Upright closed book",
+      "summary": "A single closed volume standing upright, ready to slot into a bookshelf or shop display.",
+      "tags": [
+        "closed book",
+        "upright book",
+        "reading",
+        "library",
+        "shelf prop"
+      ],
+      "collision": "none"
+    },
+    {
+      "file": "cabinet_medium",
+      "id": "wide-dresser",
+      "label": "Wide two-drawer dresser",
+      "summary": "A wide low wooden dresser with two drawers for a bedroom, study, or entryway.",
+      "tags": [
+        "dresser",
+        "chest of drawers",
+        "wooden furniture",
+        "bedroom storage"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "cabinet_small",
+      "id": "nightstand",
+      "label": "Two-drawer nightstand",
+      "summary": "A compact wooden nightstand with two drawers for beside a bed, in a hall, or against a wall.",
+      "tags": [
+        "nightstand",
+        "bedside cabinet",
+        "small dresser",
+        "bedroom storage"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "cactus_medium_A",
+      "id": "potted-cactus",
+      "label": "Medium potted cactus",
+      "summary": "A compact cactus and plant pot for an interior corner, windowsill, garden shop, or patio.",
+      "tags": [
+        "potted cactus",
+        "houseplant",
+        "succulent",
+        "plant pot",
+        "interior decor"
+      ],
+      "collision": "none"
+    },
+    {
+      "file": "chair_A",
+      "id": "dining-chair",
+      "label": "Dining chair",
+      "summary": "A straight-backed chair for a kitchen table, restaurant, or meeting space.",
+      "tags": [
+        "dining chair",
+        "kitchen chair",
+        "restaurant seating",
+        "chair",
+        "furniture"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "chair_stool",
+      "id": "stool",
+      "label": "Square padded stool",
+      "summary": "A compact backless stool with a square padded seat for a counter or workbench.",
+      "tags": [
+        "square stool",
+        "stool",
+        "backless seating",
+        "padded stool",
+        "workshop seating"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "couch",
+      "id": "sofa",
+      "label": "Living room sofa",
+      "summary": "A multi-seat upholstered couch with a broad back and armrests for a living room, lounge, or lobby.",
+      "tags": [
+        "sofa",
+        "couch",
+        "upholstered seating",
+        "living room",
+        "lobby",
+        "furniture"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "lamp_standing",
+      "id": "floor-lamp",
+      "label": "Floor lamp",
+      "summary": "A tall freestanding lamp for a lounge, reading area, or corner. Place a separate light to illuminate the scene.",
+      "tags": [
+        "floor lamp",
+        "standing lamp",
+        "reading lamp",
+        "lighting prop",
+        "living room"
+      ],
+      "collision": "none"
+    },
+    {
+      "file": "lamp_table",
+      "id": "table-lamp",
+      "label": "Table lamp",
+      "summary": "A small lamp for a side table, desk, or nightstand. Place a separate light to illuminate the scene.",
+      "tags": [
+        "table lamp",
+        "desk lamp",
+        "bedside lamp",
+        "nightstand",
+        "lighting prop"
+      ],
+      "collision": "none"
+    },
+    {
+      "file": "pictureframe_large_A",
+      "id": "wall-picture-frame",
+      "label": "Large wall picture frame",
+      "summary": "An empty rectangular picture frame for a gallery wall, bedroom, or hallway.",
+      "tags": ["picture frame", "large frame", "wall decor", "gallery"],
+      "collision": "none"
+    },
+    {
+      "file": "pictureframe_standing_A",
+      "id": "photo-frame",
+      "label": "Standing photo frame",
+      "summary": "A small standing picture frame for a shelf, desk, or bedside surface.",
+      "tags": [
+        "photo frame",
+        "standing picture frame",
+        "desk decor",
+        "shelf decor",
+        "photo"
+      ],
+      "collision": "none"
+    },
+    {
+      "file": "pillow_A",
+      "id": "loose-cushion",
+      "label": "Loose cushion",
+      "summary": "A single soft cushion that can dress a bed, seat, bench, or window nook.",
+      "tags": [
+        "loose cushion",
+        "pillow",
+        "throw pillow",
+        "soft furnishing",
+        "bedroom decor"
+      ],
+      "collision": "none"
+    },
+    {
+      "file": "rug_oval_A",
+      "id": "oval-rug",
+      "label": "Oval area rug",
+      "summary": "A flat oval decorative rug for a living room, playroom, or reading area.",
+      "tags": [
+        "oval rug",
+        "area rug",
+        "carpet",
+        "floor covering",
+        "living room"
+      ],
+      "collision": "none"
+    },
+    {
+      "file": "rug_rectangle_stripes_A",
+      "id": "striped-rug",
+      "label": "Striped rectangular rug",
+      "summary": "A flat rectangular rug with a stripe pattern for a hall, lounge, or seating area.",
+      "tags": [
+        "striped rug",
+        "rectangle rug",
+        "area rug",
+        "carpet",
+        "floor covering"
+      ],
+      "collision": "none"
+    },
+    {
+      "file": "shelf_A_big",
+      "id": "wall-ledge",
+      "label": "Plain wall-mounted ledge",
+      "summary": "A plain wooden ledge to mount on a wall for displaying books, dishes, or small props.",
+      "tags": [
+        "wall ledge",
+        "floating shelf",
+        "display shelf",
+        "wooden shelving"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "shelf_B_large",
+      "id": "long-wall-shelf",
+      "label": "Long wall-mounted bookshelf",
+      "summary": "A long wooden wall shelf with raised ends for lining up books or small exhibit objects.",
+      "tags": [
+        "wall bookshelf",
+        "long wall shelf",
+        "library",
+        "wooden furniture"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "shelf_B_small",
+      "id": "short-wall-shelf",
+      "label": "Short wall-mounted shelf",
+      "summary": "A short wooden wall shelf with raised ends for a bedside display, living area, or shop.",
+      "tags": [
+        "short wall shelf",
+        "display shelf",
+        "interior storage",
+        "wooden furniture"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "table_low",
+      "id": "coffee-table",
+      "label": "Low coffee table",
+      "summary": "A low table for in front of a sofa or for arranging lounge furniture.",
+      "tags": [
+        "coffee table",
+        "low table",
+        "sofa table",
+        "living room",
+        "furniture"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "table_medium",
+      "id": "dining-table",
+      "label": "Dining table",
+      "summary": "A freestanding table for dining, work, or tabletop activities.",
+      "tags": [
+        "dining table",
+        "kitchen table",
+        "tabletop",
+        "work table",
+        "furniture"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "table_medium_long",
+      "id": "long-table",
+      "label": "Long rectangular table",
+      "summary": "An elongated freestanding table for a dining hall, meeting room, classroom, or shared studio.",
+      "tags": [
+        "long table",
+        "rectangular table",
+        "communal table",
+        "meeting table",
+        "furniture"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "table_small",
+      "id": "side-table",
+      "label": "Compact side table",
+      "summary": "A small freestanding table for a lamp, decorative object, or seating area.",
+      "tags": [
+        "side table",
+        "end table",
+        "accent table",
+        "tabletop",
+        "furniture"
+      ],
+      "collision": "visual-only"
+    }
+  ]
+}

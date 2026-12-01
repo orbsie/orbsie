@@ -1,0 +1,833 @@
+{
+  "sourceId": "kenney-food-kit-2-0",
+  "namespace": "kenney.food",
+  "title": "Kenney Food Kit",
+  "publisher": "Kenney",
+  "authorAttribution": "Kenney (www.kenney.nl)",
+  "sourcePageUrl": "https://kenney.nl/assets/food-kit",
+  "downloadUrl": "https://kenney-assets.itch.io/food-kit/purchase",
+  "version": "2.0",
+  "downloadedAt": "2026-12-01",
+  "archiveSha256": "cdad90853682499b94c9fda2f87678b24bfd8f3264e0ed323f6b6a27fd7c6f6f",
+  "modelRoot": "Models/GLB format",
+  "licenseEntry": "License.txt",
+  "licenseSha256": "32a081c2035dd4db47d850c83244da048165f0e53d71c076b76c1afc0590bc7f",
+  "format": "external-glb",
+  "atlas": "Textures/colormap.png",
+  "storage": "gcs",
+  "assets": [
+    {
+      "file": "apple.glb",
+      "id": "apple",
+      "label": "Apple",
+      "summary": "A whole apple for a fruit stand or orchard collectible.",
+      "tags": ["apple", "fruit", "orchard", "market produce"],
+      "collision": "none"
+    },
+    {
+      "file": "avocado.glb",
+      "id": "avocado",
+      "label": "Avocado",
+      "summary": "A whole avocado for a fresh-food display or recipe game.",
+      "tags": ["avocado", "fruit", "produce", "kitchen ingredient"],
+      "collision": "none"
+    },
+    {
+      "file": "banana.glb",
+      "id": "banana",
+      "label": "Banana",
+      "summary": "A whole curved banana for produce shelves, a lunch scene, or a collectible.",
+      "tags": ["banana", "fruit", "produce", "collectible"],
+      "collision": "none"
+    },
+    {
+      "file": "beet.glb",
+      "id": "beet",
+      "label": "Beetroot",
+      "summary": "A beet with leaves for a garden harvest or market stall.",
+      "tags": ["beetroot", "beet", "root vegetable", "produce"],
+      "collision": "none"
+    },
+    {
+      "file": "broccoli.glb",
+      "id": "broccoli",
+      "label": "Broccoli",
+      "summary": "A broccoli crown for a grocery display, recipe ingredient, or garden.",
+      "tags": ["broccoli", "green vegetables", "produce", "recipe ingredient"],
+      "collision": "none"
+    },
+    {
+      "file": "cabbage.glb",
+      "id": "cabbage",
+      "label": "Cabbage",
+      "summary": "A whole leafy cabbage for harvest, produce, or cooking scenes.",
+      "tags": ["cabbage", "leafy vegetable", "produce", "garden harvest"],
+      "collision": "none"
+    },
+    {
+      "file": "carrot.glb",
+      "id": "carrot",
+      "label": "Carrot",
+      "summary": "A carrot with greens for harvest, cooking, or a food pickup.",
+      "tags": ["carrot", "root vegetable", "produce", "garden harvest"],
+      "collision": "none"
+    },
+    {
+      "file": "cauliflower.glb",
+      "id": "cauliflower",
+      "label": "Cauliflower",
+      "summary": "A whole cauliflower for produce displays and food preparation.",
+      "tags": ["cauliflower", "vegetable", "produce", "recipe ingredient"],
+      "collision": "none"
+    },
+    {
+      "file": "cherries.glb",
+      "id": "cherries",
+      "label": "Pair of cherries",
+      "summary": "A pair of cherries on stems for a dessert, tree harvest, or collectible.",
+      "tags": ["cherries", "cherry", "fruit", "dessert topping"],
+      "collision": "none"
+    },
+    {
+      "file": "coconut.glb",
+      "id": "coconut",
+      "label": "Coconut",
+      "summary": "A whole coconut for a tropical market, beach prop, or food collectible.",
+      "tags": ["coconut", "tropical fruit", "produce", "beach prop"],
+      "collision": "none"
+    },
+    {
+      "file": "corn.glb",
+      "id": "corn",
+      "label": "Ear of corn",
+      "summary": "A yellow corn cob for a farm harvest, market, or meal ingredient.",
+      "tags": ["corn cob", "maize", "vegetable", "harvest"],
+      "collision": "none"
+    },
+    {
+      "file": "corn-dog.glb",
+      "id": "corn-dog",
+      "label": "Corn dog",
+      "summary": "A battered snack on a stick for a fairground, food cart, or concession stand.",
+      "tags": ["corn dog", "fair food", "snack", "food cart"],
+      "collision": "none"
+    },
+    {
+      "file": "eggplant.glb",
+      "id": "eggplant",
+      "label": "Eggplant",
+      "summary": "A whole eggplant for a garden, produce stand, or recipe ingredient.",
+      "tags": ["eggplant", "aubergine", "vegetable", "produce"],
+      "collision": "none"
+    },
+    {
+      "file": "grapes.glb",
+      "id": "grapes",
+      "label": "Bunch of grapes",
+      "summary": "A cluster of grapes for a grocer, fruit plate, or vineyard scene.",
+      "tags": ["bunch of grapes", "grapes", "fruit", "vineyard"],
+      "collision": "none"
+    },
+    {
+      "file": "leek.glb",
+      "id": "leek",
+      "label": "Leek",
+      "summary": "A whole long leek for a produce display or soup recipe.",
+      "tags": ["leek", "vegetable", "produce", "recipe ingredient"],
+      "collision": "none"
+    },
+    {
+      "file": "lemon.glb",
+      "id": "lemon",
+      "label": "Lemon",
+      "summary": "A whole lemon for a citrus display, drinks station, or recipe ingredient.",
+      "tags": ["lemon", "citrus", "fruit", "drink ingredient"],
+      "collision": "none"
+    },
+    {
+      "file": "onion.glb",
+      "id": "onion",
+      "label": "Onion",
+      "summary": "A whole onion for a grocery display, garden, or cooking scene.",
+      "tags": ["onion", "vegetable", "produce", "recipe ingredient"],
+      "collision": "none"
+    },
+    {
+      "file": "orange.glb",
+      "id": "orange",
+      "label": "Orange",
+      "summary": "A whole orange for a fruit bowl, orchard, or food stand.",
+      "tags": ["orange", "citrus", "fruit", "produce"],
+      "collision": "none"
+    },
+    {
+      "file": "paprika.glb",
+      "id": "paprika",
+      "label": "Bell pepper",
+      "summary": "A whole sweet pepper for a vegetable stand, prep station, or grocery shelf.",
+      "tags": [
+        "bell pepper",
+        "paprika",
+        "sweet pepper",
+        "vegetable",
+        "produce"
+      ],
+      "collision": "none"
+    },
+    {
+      "file": "pear.glb",
+      "id": "pear",
+      "label": "Pear",
+      "summary": "A whole pear for a fruit shop, picnic or recipe game.",
+      "tags": ["pear", "fruit", "produce", "garden harvest"],
+      "collision": "none"
+    },
+    {
+      "file": "pineapple.glb",
+      "id": "pineapple",
+      "label": "Pineapple",
+      "summary": "A whole crowned pineapple for a tropical market, juice bar, or collectible.",
+      "tags": ["pineapple", "tropical fruit", "fruit", "produce"],
+      "collision": "none"
+    },
+    {
+      "file": "pumpkin.glb",
+      "id": "pumpkin",
+      "label": "Pumpkin",
+      "summary": "A whole pumpkin for a harvest, vegetable garden, or autumn stall.",
+      "tags": ["pumpkin", "squash", "vegetable", "harvest"],
+      "collision": "none"
+    },
+    {
+      "file": "radish.glb",
+      "id": "radish",
+      "label": "Radish",
+      "summary": "A radish with greens for a fresh market, vegetable patch, or meal ingredient.",
+      "tags": ["radish", "root vegetable", "produce", "garden harvest"],
+      "collision": "none"
+    },
+    {
+      "file": "strawberry.glb",
+      "id": "strawberry",
+      "label": "Strawberry",
+      "summary": "A whole strawberry for a berry stand, dessert display, or collectible.",
+      "tags": ["strawberry", "berry", "fruit", "dessert topping"],
+      "collision": "none"
+    },
+    {
+      "file": "tomato.glb",
+      "id": "tomato",
+      "label": "Tomato",
+      "summary": "A whole tomato for a kitchen, garden harvest, or vegetable shelf.",
+      "tags": ["tomato", "produce", "recipe ingredient", "garden harvest"],
+      "collision": "none"
+    },
+    {
+      "file": "watermelon.glb",
+      "id": "watermelon",
+      "label": "Watermelon",
+      "summary": "A watermelon prop for a fruit stall, picnic, or food display.",
+      "tags": ["watermelon", "melon", "fruit", "produce"],
+      "collision": "none"
+    },
+    {
+      "file": "bread.glb",
+      "id": "bread",
+      "label": "Sliced bread",
+      "summary": "A bread slice for toast, sandwiches, or a bakery display.",
+      "tags": ["bread slice", "toast", "bread", "bakery ingredient"],
+      "collision": "none"
+    },
+    {
+      "file": "loaf-baguette.glb",
+      "id": "loaf-baguette",
+      "label": "Baguette",
+      "summary": "A long crusty loaf for a bakery, caf\u00e9 counter, or picnic.",
+      "tags": ["baguette", "bread loaf", "bakery", "bread"],
+      "collision": "none"
+    },
+    {
+      "file": "loaf.glb",
+      "id": "loaf",
+      "label": "Bread loaf",
+      "summary": "A loaf of bread for kitchen shelves, a bakery, or a collectible.",
+      "tags": ["bread loaf", "bread", "bakery", "kitchen ingredient"],
+      "collision": "none"
+    },
+    {
+      "file": "croissant.glb",
+      "id": "croissant",
+      "label": "Croissant",
+      "summary": "A crescent pastry for a bakery shelf, breakfast plate, or caf\u00e9 counter.",
+      "tags": ["croissant", "pastry", "bakery", "breakfast"],
+      "collision": "none"
+    },
+    {
+      "file": "cheese.glb",
+      "id": "cheese",
+      "label": "Wheel of cheese",
+      "summary": "A cheese wheel for a grocery display, pantry, or kitchen counter.",
+      "tags": ["cheese wheel", "cheese", "dairy", "market food"],
+      "collision": "none"
+    },
+    {
+      "file": "bacon.glb",
+      "id": "bacon",
+      "label": "Bacon strips",
+      "summary": "Cooked bacon for a breakfast counter, skillet scene, or recipe ingredient.",
+      "tags": ["bacon", "breakfast", "meat", "recipe ingredient"],
+      "collision": "none"
+    },
+    {
+      "file": "egg.glb",
+      "id": "egg",
+      "label": "Whole egg",
+      "summary": "A whole unbroken egg for a pantry, farm stall, or recipe ingredient.",
+      "tags": ["whole egg", "egg", "breakfast", "kitchen ingredient"],
+      "collision": "none"
+    },
+    {
+      "file": "egg-cooked.glb",
+      "id": "egg-cooked",
+      "label": "Fried egg",
+      "summary": "A fried egg for a breakfast plate, pan, or cooking minigame.",
+      "tags": ["fried egg", "egg", "breakfast", "cooked food"],
+      "collision": "none"
+    },
+    {
+      "file": "fish.glb",
+      "id": "fish",
+      "label": "Whole fish",
+      "summary": "A whole fish prop for a fishmonger, market display, kitchen, or fishing reward.",
+      "tags": ["whole fish", "fishmonger", "seafood", "fishing reward"],
+      "collision": "none"
+    },
+    {
+      "file": "meat-ribs.glb",
+      "id": "meat-ribs",
+      "label": "Rack of ribs",
+      "summary": "A rack of meat ribs for a butcher counter, barbecue, or meal assembly.",
+      "tags": ["rack of ribs", "meat", "barbecue", "butcher"],
+      "collision": "none"
+    },
+    {
+      "file": "burger.glb",
+      "id": "burger",
+      "label": "Hamburger",
+      "summary": "An assembled hamburger for a restaurant, food truck, or arcade pickup.",
+      "tags": ["hamburger", "burger", "fast food", "food truck"],
+      "collision": "none"
+    },
+    {
+      "file": "hot-dog.glb",
+      "id": "hot-dog",
+      "label": "Hot dog",
+      "summary": "A sausage sandwich for a street cart, diner, or concession stand.",
+      "tags": ["hot dog", "fast food", "food cart", "sandwich"],
+      "collision": "none"
+    },
+    {
+      "file": "fries.glb",
+      "id": "fries",
+      "label": "Carton of fries",
+      "summary": "A serving of fries in a takeaway carton for a fast-food counter or game pickup.",
+      "tags": ["fries", "french fries", "fast food", "takeaway"],
+      "collision": "none"
+    },
+    {
+      "file": "pizza.glb",
+      "id": "pizza",
+      "label": "Pizza",
+      "summary": "A pizza prop for a pizza shop, dining table, or food pickup.",
+      "tags": ["pizza", "pizzeria", "fast food", "cooked food"],
+      "collision": "none"
+    },
+    {
+      "file": "pizza-box.glb",
+      "id": "open-pizza-box",
+      "label": "Open pizza box",
+      "summary": "An open takeaway pizza carton for a restaurant counter or delivery game.",
+      "tags": ["open pizza box", "takeaway box", "delivery prop", "packaging"],
+      "collision": "none"
+    },
+    {
+      "file": "sandwich.glb",
+      "id": "sandwich",
+      "label": "Sandwich",
+      "summary": "An assembled sandwich for a lunch tray, picnic, or deli game.",
+      "tags": ["sandwich", "deli", "lunch", "prepared food"],
+      "collision": "none"
+    },
+    {
+      "file": "taco.glb",
+      "id": "taco",
+      "label": "Taco",
+      "summary": "A filled taco for a market, street-food cart, or restaurant setting.",
+      "tags": ["taco", "street food", "food truck", "prepared food"],
+      "collision": "none"
+    },
+    {
+      "file": "rice-ball.glb",
+      "id": "rice-ball",
+      "label": "Rice ball",
+      "summary": "A compact rice ball for a bento, cafeteria, or food collectible.",
+      "tags": ["rice ball", "onigiri", "bento", "prepared food"],
+      "collision": "none"
+    },
+    {
+      "file": "sushi-salmon.glb",
+      "id": "sushi-salmon",
+      "label": "Salmon nigiri",
+      "summary": "A piece of salmon nigiri for a sushi restaurant, tray, or serving game.",
+      "tags": ["salmon nigiri", "sushi", "seafood", "restaurant food"],
+      "collision": "none"
+    },
+    {
+      "file": "maki-vegetable.glb",
+      "id": "maki-vegetable",
+      "label": "Vegetable maki",
+      "summary": "A vegetable sushi roll for a sushi display, restaurant, or bento.",
+      "tags": ["vegetable maki", "maki", "sushi", "restaurant food"],
+      "collision": "none"
+    },
+    {
+      "file": "bowl-soup.glb",
+      "id": "bowl-soup",
+      "label": "Bowl of soup",
+      "summary": "A filled soup bowl for a caf\u00e9, meal service, or kitchen scene.",
+      "tags": ["bowl of soup", "soup", "meal", "bowl"],
+      "collision": "none"
+    },
+    {
+      "file": "bowl-cereal.glb",
+      "id": "bowl-cereal",
+      "label": "Cereal bowl",
+      "summary": "A bowl filled with breakfast cereal for a kitchen, cafeteria, or diner.",
+      "tags": ["cereal bowl", "cereal", "breakfast", "meal"],
+      "collision": "none"
+    },
+    {
+      "file": "salad.glb",
+      "id": "salad-bowl",
+      "label": "Bowl of salad",
+      "summary": "A serving of salad for a caf\u00e9, market, or meal-assembly game.",
+      "tags": ["salad bowl", "salad", "prepared vegetables", "meal"],
+      "collision": "none"
+    },
+    {
+      "file": "cake-birthday.glb",
+      "id": "cake-birthday",
+      "label": "Birthday cake",
+      "summary": "A decorated celebration cake for a party, bakery, or reward table.",
+      "tags": ["birthday cake", "cake", "party", "dessert"],
+      "collision": "none"
+    },
+    {
+      "file": "cupcake.glb",
+      "id": "cupcake",
+      "label": "Cupcake",
+      "summary": "A single cupcake for a cake counter, party tray, or pickup.",
+      "tags": ["cupcake", "bakery", "dessert", "sweet snack"],
+      "collision": "none"
+    },
+    {
+      "file": "cookie.glb",
+      "id": "cookie",
+      "label": "Cookie",
+      "summary": "A small biscuit for a bakery, tabletop, or dessert collectible.",
+      "tags": ["cookie", "biscuit", "bakery", "dessert"],
+      "collision": "none"
+    },
+    {
+      "file": "donut-sprinkles.glb",
+      "id": "donut-sprinkles",
+      "label": "Sprinkled doughnut",
+      "summary": "A ring doughnut with sprinkles for a bakery shelf, caf\u00e9, or collectible.",
+      "tags": ["doughnut", "donut", "sprinkles", "dessert"],
+      "collision": "none"
+    },
+    {
+      "file": "muffin.glb",
+      "id": "muffin",
+      "label": "Muffin",
+      "summary": "A muffin for a bakery counter, breakfast display, or caf\u00e9.",
+      "tags": ["muffin", "bakery", "breakfast", "pastry"],
+      "collision": "none"
+    },
+    {
+      "file": "pie.glb",
+      "id": "pie",
+      "label": "Pie",
+      "summary": "A baked pie for a kitchen table, pastry display, or caf\u00e9.",
+      "tags": ["pie", "pastry", "bakery", "dessert"],
+      "collision": "none"
+    },
+    {
+      "file": "waffle.glb",
+      "id": "waffle",
+      "label": "Waffle",
+      "summary": "A waffle for a breakfast plate, dessert stall, or caf\u00e9.",
+      "tags": ["waffle", "breakfast", "dessert", "pastry"],
+      "collision": "none"
+    },
+    {
+      "file": "popsicle.glb",
+      "id": "popsicle",
+      "label": "Ice pop",
+      "summary": "A frozen ice pop on a stick for a beach kiosk or summer food game.",
+      "tags": ["ice pop", "popsicle", "frozen dessert", "snack"],
+      "collision": "none"
+    },
+    {
+      "file": "ice-cream-cup.glb",
+      "id": "waffle-cup",
+      "label": "Empty waffle cup",
+      "summary": "An empty edible waffle cup for an ice cream counter. Add an ice cream scoop separately.",
+      "tags": [
+        "waffle cup",
+        "ice cream container",
+        "frozen dessert",
+        "waffle cone bowl"
+      ],
+      "collision": "none"
+    },
+    {
+      "file": "cup-coffee.glb",
+      "id": "coffee-cup",
+      "label": "Coffee cup",
+      "summary": "A small cup already filled with coffee for a caf\u00e9 table, bakery, or countertop.",
+      "tags": ["coffee cup", "black coffee", "cafe", "drinkware"],
+      "collision": "none"
+    },
+    {
+      "file": "cup-saucer.glb",
+      "id": "saucer",
+      "label": "Empty saucer",
+      "summary": "A small empty saucer to pair with a cup for a tea room, caf\u00e9, or place setting.",
+      "tags": ["saucer", "teacup saucer", "dish", "table setting"],
+      "collision": "none"
+    },
+    {
+      "file": "mug.glb",
+      "id": "mug",
+      "label": "Mug",
+      "summary": "A handled mug for a kitchen cupboard, desk, or drink station.",
+      "tags": ["mug", "coffee mug", "drinkware", "kitchen prop"],
+      "collision": "none"
+    },
+    {
+      "file": "glass.glb",
+      "id": "glass",
+      "label": "Drinking glass",
+      "summary": "A drinking glass for a dining table, bar, or kitchen shelf.",
+      "tags": ["drinking glass", "tumbler", "drinkware", "table setting"],
+      "collision": "none"
+    },
+    {
+      "file": "glass-wine.glb",
+      "id": "glass-wine",
+      "label": "Wine glass",
+      "summary": "A stemmed glass for a dinner table, banquet, or bar counter.",
+      "tags": ["wine glass", "stemware", "drinkware", "table setting"],
+      "collision": "none"
+    },
+    {
+      "file": "cocktail.glb",
+      "id": "cocktail",
+      "label": "Cocktail glass",
+      "summary": "A cocktail drink prop for a bar, restaurant, or party table.",
+      "tags": ["cocktail", "beverage", "drinkware", "bar prop"],
+      "collision": "none"
+    },
+    {
+      "file": "soda-can.glb",
+      "id": "soda-can",
+      "label": "Soda can",
+      "summary": "A canned drink for a vending machine, counter, or prize pickup.",
+      "tags": ["soda can", "canned drink", "vending", "beverage"],
+      "collision": "none"
+    },
+    {
+      "file": "carton.glb",
+      "id": "carton",
+      "label": "Food carton",
+      "summary": "A rectangular food or drink carton for a refrigerator, pantry, or grocery shelf.",
+      "tags": ["drink carton", "milk carton", "food package", "grocery"],
+      "collision": "none"
+    },
+    {
+      "file": "can.glb",
+      "id": "can",
+      "label": "Food tin",
+      "summary": "A metal food tin for a pantry, kitchen, or grocery shelf.",
+      "tags": ["food tin", "canned food", "grocery", "pantry"],
+      "collision": "none"
+    },
+    {
+      "file": "bottle-oil.glb",
+      "id": "bottle-oil",
+      "label": "Cooking oil bottle",
+      "summary": "A bottle of cooking oil for a pantry shelf, kitchen, or market stand.",
+      "tags": ["cooking oil", "oil bottle", "condiment", "kitchen prop"],
+      "collision": "none"
+    },
+    {
+      "file": "honey.glb",
+      "id": "honey",
+      "label": "Honey jar",
+      "summary": "A jar of honey for a grocer, breakfast table, or a kitchen shelf.",
+      "tags": ["honey jar", "honey", "preserves", "kitchen prop"],
+      "collision": "none"
+    },
+    {
+      "file": "bowl.glb",
+      "id": "bowl",
+      "label": "Serving bowl",
+      "summary": "An empty bowl for a kitchen, dining set, or tabletop scene.",
+      "tags": ["serving bowl", "bowl", "dish", "table setting"],
+      "collision": "none"
+    },
+    {
+      "file": "plate-dinner.glb",
+      "id": "plated-dinner",
+      "label": "Plated dinner",
+      "summary": "A prepared entr\u00e9e on a dinner plate for a dining table, restaurant, or serving game.",
+      "tags": [
+        "plated dinner",
+        "restaurant meal",
+        "prepared food",
+        "table setting"
+      ],
+      "collision": "none"
+    },
+    {
+      "file": "utensil-fork.glb",
+      "id": "utensil-fork",
+      "label": "Table fork",
+      "summary": "A fork for table settings, dining rooms, or kitchens.",
+      "tags": ["fork", "table fork", "cutlery", "table setting"],
+      "collision": "none"
+    },
+    {
+      "file": "utensil-spoon.glb",
+      "id": "utensil-spoon",
+      "label": "Table spoon",
+      "summary": "A spoon for table settings, caf\u00e9s, or kitchen shelves.",
+      "tags": ["spoon", "table spoon", "cutlery", "table setting"],
+      "collision": "none"
+    },
+    {
+      "file": "chopstick.glb",
+      "id": "chopstick",
+      "label": "Chopstick",
+      "summary": "A single chopstick for a place setting. Use two copies for a pair.",
+      "tags": ["chopstick", "eating utensil", "cutlery", "table setting"],
+      "collision": "none"
+    },
+    {
+      "file": "cooking-knife-chopping.glb",
+      "id": "cooking-knife-chopping",
+      "label": "Chopping knife",
+      "summary": "A kitchen prep knife for a chopping board, countertop, or cooking game prop.",
+      "tags": [
+        "chopping knife",
+        "kitchen knife",
+        "food preparation",
+        "cooking utensil"
+      ],
+      "collision": "none"
+    },
+    {
+      "file": "frying-pan.glb",
+      "id": "frying-pan",
+      "label": "Frying pan",
+      "summary": "A pan with a long handle for a stove, kitchen shelf, or cooking mechanic.",
+      "tags": ["frying pan", "skillet", "cookware", "stove prop"],
+      "collision": "none"
+    },
+    {
+      "file": "pot.glb",
+      "id": "pot",
+      "label": "Cooking pot",
+      "summary": "A cooking pot for a kitchen, stove, or pantry.",
+      "tags": ["cooking pot", "cookware", "stock pot", "stove prop"],
+      "collision": "none"
+    },
+    {
+      "file": "cutting-board.glb",
+      "id": "cutting-board",
+      "label": "Cutting board",
+      "summary": "A preparation board for a kitchen counter, recipe game, or deli.",
+      "tags": [
+        "cutting board",
+        "chopping board",
+        "food preparation",
+        "kitchen prop"
+      ],
+      "collision": "none"
+    },
+    {
+      "file": "cooking-spatula.glb",
+      "id": "cooking-spatula",
+      "label": "Cooking spatula",
+      "summary": "A spatula for a stove, kitchen counter, or cooking game prop.",
+      "tags": [
+        "cooking spatula",
+        "spatula",
+        "cooking utensil",
+        "food preparation"
+      ],
+      "collision": "none"
+    },
+    {
+      "file": "whisk.glb",
+      "id": "whisk",
+      "label": "Kitchen whisk",
+      "summary": "A whisk for a bakery, cooking station, or kitchen counter.",
+      "tags": ["whisk", "baking utensil", "food preparation", "kitchen prop"],
+      "collision": "none"
+    },
+    {
+      "file": "rollingPin.glb",
+      "id": "rolling-pin",
+      "label": "Rolling pin",
+      "summary": "A rolling pin for a bakery bench, preparation area, or recipe scene.",
+      "tags": [
+        "rolling pin",
+        "baking utensil",
+        "dough preparation",
+        "kitchen prop"
+      ],
+      "collision": "none"
+    },
+    {
+      "file": "mortar-pestle.glb",
+      "id": "pestle",
+      "label": "Pestle",
+      "summary": "A handheld pestle to pair with a separate mortar in a spice shop, kitchen, or crafting scene.",
+      "tags": ["pestle", "spice tool", "grinder", "kitchen prop"],
+      "collision": "none"
+    },
+    {
+      "file": "knife-block.glb",
+      "id": "knife-block",
+      "label": "Knife block",
+      "summary": "A kitchen knife block for a counter or prep station.",
+      "tags": [
+        "knife block",
+        "utensil storage",
+        "kitchen prop",
+        "food preparation"
+      ],
+      "collision": "none"
+    },
+    {
+      "file": "pepper-mill.glb",
+      "id": "pepper-mill",
+      "label": "Pepper mill",
+      "summary": "A pepper grinder for kitchen counters, tables, or restaurants.",
+      "tags": ["pepper mill", "pepper grinder", "condiment", "table setting"],
+      "collision": "none"
+    },
+    {
+      "file": "steamer.glb",
+      "id": "steamer",
+      "label": "Food steamer basket",
+      "summary": "A food steamer prop for a kitchen, restaurant, or market counter.",
+      "tags": ["food steamer", "steamer basket", "cookware", "kitchen prop"],
+      "collision": "none"
+    },
+    {
+      "file": "cooking-spoon.glb",
+      "id": "cooking-spoon",
+      "label": "Cooking spoon",
+      "summary": "A long spoon for stirring at a stove or preparing food at a kitchen counter.",
+      "tags": [
+        "cooking spoon",
+        "stirring spoon",
+        "cooking utensil",
+        "food preparation"
+      ],
+      "collision": "none"
+    },
+    {
+      "file": "tajine.glb",
+      "id": "tagine-base",
+      "label": "Tagine base",
+      "summary": "The shallow bottom dish of a tagine for a kitchen or market counter.",
+      "tags": [
+        "tagine base",
+        "tajine",
+        "ceramic cookware",
+        "shallow cooking dish"
+      ],
+      "collision": "none"
+    },
+    {
+      "file": "turkey.glb",
+      "id": "turkey",
+      "label": "Cooked turkey",
+      "summary": "A whole cooked turkey for a banquet table, holiday kitchen, or food hall.",
+      "tags": ["roast turkey", "turkey", "feast", "prepared food"],
+      "collision": "none"
+    },
+    {
+      "file": "shaker-salt.glb",
+      "id": "shaker-salt",
+      "label": "Salt shaker",
+      "summary": "A tabletop salt shaker for restaurants, diners, or kitchens.",
+      "tags": ["salt shaker", "salt", "condiment", "table setting"],
+      "collision": "none"
+    },
+    {
+      "file": "cutting-board-round.glb",
+      "id": "cutting-board-round",
+      "label": "Round serving board",
+      "summary": "A round cutting or serving board for a bakery, cheese display, or kitchen counter.",
+      "tags": [
+        "round serving board",
+        "round cutting board",
+        "charcuterie board",
+        "kitchen prop"
+      ],
+      "collision": "none"
+    },
+    {
+      "file": "pizza-cutter.glb",
+      "id": "pizza-cutter",
+      "label": "Pizza cutter wheel",
+      "summary": "A handheld roller cutter for pizzerias, restaurant kitchens, or food preparation.",
+      "tags": [
+        "pizza cutter",
+        "roller cutter",
+        "pizza wheel",
+        "cooking utensil"
+      ],
+      "collision": "none"
+    },
+    {
+      "file": "plate.glb",
+      "id": "dinner-plate",
+      "label": "Empty dinner plate",
+      "summary": "An empty plate for an individual place setting or food presentation.",
+      "tags": ["empty plate", "dinner plate", "dish", "table setting"],
+      "collision": "none"
+    },
+    {
+      "file": "mortar.glb",
+      "id": "mortar",
+      "label": "Spice mortar",
+      "summary": "A small grinding bowl for a kitchen or spice shop. Pair it with a separate pestle.",
+      "tags": ["mortar", "spice mortar", "grinding bowl", "kitchen prop"],
+      "collision": "none"
+    },
+    {
+      "file": "ice-cream.glb",
+      "id": "ice-cream",
+      "label": "Ice cream cone",
+      "summary": "A dessert prop for a frozen treat counter, caf\u00e9, or collectible.",
+      "tags": ["ice cream cone", "ice cream", "frozen dessert", "gelato"],
+      "collision": "none"
+    }
+  ]
+}

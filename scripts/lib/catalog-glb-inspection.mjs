@@ -251,8 +251,11 @@ function validateMaterials(json, binary, bufferViews) {
     const material = object(materials[index], `materials[${index}]`);
     if (material.alphaMode !== undefined && material.alphaMode !== "OPAQUE")
       reject("only OPAQUE alpha mode is supported.");
-    if (material.doubleSided === true)
-      reject("double-sided materials are unsupported.");
+    if (
+      material.doubleSided !== undefined &&
+      typeof material.doubleSided !== "boolean"
+    )
+      reject("material sidedness must be a boolean.");
     const pbr = object(
       material.pbrMetallicRoughness ?? {},
       `materials[${index}].pbrMetallicRoughness`,
@@ -585,6 +588,11 @@ function validateGeometry(json, accessors, textureCount) {
 
 function validateMaterialReferences(json, materials, textureCount) {
   const meshItems = array(json.meshes ?? [], "meshes");
+  const doubleSided = materials.some(
+    (material) => material.doubleSided === true,
+  );
+  if (doubleSided && !textureCount)
+    reject("double-sided assets require a base-color texture.");
   for (const mesh of meshItems) {
     for (const primitive of mesh.primitives) {
       if (
@@ -595,7 +603,12 @@ function validateMaterialReferences(json, materials, textureCount) {
       if (textureCount) {
         if (!Number.isSafeInteger(primitive.material))
           reject("textured primitives require an explicit material.");
-        const pbr = materials[primitive.material].pbrMetallicRoughness ?? {};
+        const material = materials[primitive.material];
+        if ((material.doubleSided === true) !== doubleSided)
+          reject(
+            "mixed single-sided and double-sided catalog primitives are unsupported.",
+          );
+        const pbr = material.pbrMetallicRoughness ?? {};
         if (pbr.baseColorTexture?.index !== 0)
           reject("mixed textured and untextured primitives are unsupported.");
       }

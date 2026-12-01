@@ -1,6 +1,14 @@
 import * as THREE from "three";
 import type { AssetBaseColorTextureTransfer } from "./asset-geometry-core";
 
+export function catalogAssetMaterialSide(
+  geometry: THREE.BufferGeometry,
+): THREE.Side {
+  return geometry.userData.orbsieAssetDoubleSided === true
+    ? THREE.DoubleSide
+    : THREE.FrontSide;
+}
+
 /** Create one rendering-owned texture while sharing immutable decoded pixels. */
 export function createAssetDataTexture(
   texture: AssetBaseColorTextureTransfer,

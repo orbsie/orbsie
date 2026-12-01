@@ -3,7 +3,10 @@ import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
 import { AssetGeometryLoader } from "./asset-geometry";
 import { readCatalogProvenance } from "./catalog-provenance-client";
 import { referencedCatalogIds } from "./catalog-provenance";
-import { createAssetDataTexture } from "./asset-texture";
+import {
+  catalogAssetMaterialSide,
+  createAssetDataTexture,
+} from "./asset-texture";
 import { entityGeometry } from "./geometry";
 import { GeneratedGeometryLoader } from "./generated-geometry";
 import {
@@ -189,6 +192,7 @@ async function loadAppearance(
         vertexColors: true,
         roughness: 0.76,
         metalness: 0.02,
+        side: catalogAssetMaterialSide(geometry),
         ...(recipe.tint ? {} : texture ? { map: texture } : {}),
       });
       return {

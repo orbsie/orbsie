@@ -12,8 +12,9 @@ import { unzipSync } from "fflate";
 import sharp from "sharp";
 import { z } from "zod";
 import {
+  embedCatalogExternalAtlas,
+  embedCatalogGlbAtlas,
   optimizeCatalogEmbeddedAtlas,
-  packCatalogGlb,
 } from "./lib/catalog-glb-atlas.mjs";
 import { inspectCatalogGlb } from "./lib/catalog-glb-inspection.mjs";
 
@@ -30,9 +31,11 @@ const sourceStem = z.string().regex(/^[a-zA-Z0-9_-]{1,100}$/);
 const entryPath = z
   .string()
   .max(512)
-  .regex(/^(?:[a-zA-Z0-9_.-]+\/)*[a-zA-Z0-9_.-]+$/)
+  .regex(/^(?:[a-zA-Z0-9_. -]+\/)*[a-zA-Z0-9_. -]+$/)
   .refine((value) =>
-    value.split("/").every((part) => part !== "." && part !== ".."),
+    value
+      .split("/")
+      .every((part) => part.trim() === part && part !== "." && part !== ".."),
   );
 const httpsUrl = z.url().regex(/^https:\/\//);
 const shortText = z.string().trim().min(1).max(250);
@@ -66,56 +69,24 @@ const packSchema = z
     licenseEntry: entryPath,
     licenseSha256: digest,
     storage: z.literal("gcs").optional(),
-    format: z.enum(["external-gltf", "embedded-glb"]).default("external-gltf"),
-    atlas: z
-      .string()
-      .regex(/^[a-zA-Z0-9_-]{1,100}\.png$/)
-      .optional(),
+    format: z
+      .enum(["external-gltf", "external-glb", "embedded-glb"])
+      .default("external-gltf"),
+    atlas: entryPath.refine((value) => value.endsWith(".png")).optional(),
     assets: z.array(reviewedModel).min(1).max(MAX_PACK_ASSETS),
   })
   .strict()
-  .refine(
-    ({ format, atlas, assets }) =>
-      format === "embedded-glb"
-        ? !atlas && assets.every(({ file }) => file.endsWith(".glb"))
-        : Boolean(atlas) &&
-          assets.every(({ file }) => sourceStem.safeParse(file).success),
-    "Use exact GLB filenames for embedded assets, or glTF source stems and a shared PNG atlas.",
-  );
-
-function embedExternalAtlas(document, sourceBin, atlas) {
-  if (
-    document.asset?.version !== "2.0" ||
-    document.buffers?.length !== 1 ||
-    document.buffers[0].byteLength !== sourceBin.length ||
-    document.images?.length !== 1 ||
-    document.images[0].mimeType !== "image/png" ||
-    document.images[0].bufferView !== undefined ||
-    !Array.isArray(document.bufferViews)
-  )
-    throw Error("Expected one glTF 2.0 mesh buffer and one PNG image.");
-  const imageOffset = Math.ceil(sourceBin.length / 4) * 4;
-  const binLength = Math.ceil((imageOffset + atlas.length) / 4) * 4;
-  document.buffers = [{ byteLength: binLength }];
-  const imageBufferView = document.bufferViews.length;
-  document.bufferViews.push({
-    buffer: 0,
-    byteOffset: imageOffset,
-    byteLength: atlas.length,
-  });
-  const name = document.images[0].name;
-  document.images = [
-    {
-      mimeType: "image/png",
-      bufferView: imageBufferView,
-      ...(name ? { name } : {}),
-    },
-  ];
-  const binary = Buffer.alloc(binLength);
-  sourceBin.copy(binary);
-  atlas.copy(binary, imageOffset);
-  return packCatalogGlb(document, binary);
-}
+  .refine(({ format, atlas, assets }) => {
+    if (format === "external-gltf")
+      return (
+        Boolean(atlas) &&
+        assets.every(({ file }) => sourceStem.safeParse(file).success)
+      );
+    return (
+      Boolean(atlas) === (format === "external-glb") &&
+      assets.every(({ file }) => file.endsWith(".glb"))
+    );
+  }, "Use exact GLB filenames or glTF source stems, and pin the PNG atlas when it is external.");
 
 const [recordPath, archivePath, outputPath] = process.argv.slice(2);
 if (!recordPath || !archivePath || !outputPath || process.argv.length !== 5)
@@ -143,13 +114,13 @@ const ids = new Set();
 for (const asset of pack.assets) {
   if (ids.has(asset.id)) throw Error(`Duplicate reviewed ID ${asset.id}.`);
   ids.add(asset.id);
-  if (pack.format === "embedded-glb") {
-    wanted.add(entry(asset.file, asset.directory));
-  } else {
+  if (pack.format === "external-gltf") {
     wanted.add(entry(`${asset.file}.gltf`, asset.directory));
     wanted.add(entry(`${asset.file}.bin`, asset.directory));
-    wanted.add(entry(pack.atlas, asset.directory));
+  } else {
+    wanted.add(entry(asset.file, asset.directory));
   }
+  if (pack.atlas) wanted.add(entry(pack.atlas, asset.directory));
 }
 const files = unzipSync(archive, {
   filter({ name, originalSize }) {
@@ -214,18 +185,28 @@ async function stageModel({ file, directory }) {
     atlas = await stageExternalAtlas(atlasEntry);
     atlases.set(atlasEntry, atlas);
   }
+  if (pack.format === "external-glb") {
+    const archiveEntry = entry(file, directory);
+    const original = sourceBytes(archiveEntry);
+    try {
+      return {
+        bytes: embedCatalogGlbAtlas(original, atlas.bytes, pack.atlas),
+        archiveEntry,
+        sourceFiles: [sourceReport(archiveEntry, original), atlas.report],
+      };
+    } catch (cause) {
+      throw Error(`Cannot stage ${archiveEntry}.`, { cause });
+    }
+  }
   const archiveEntry = entry(`${file}.gltf`, directory);
   const binPath = entry(`${file}.bin`, directory);
   const gltfSource = sourceBytes(archiveEntry);
   const binary = sourceBytes(binPath);
   const document = JSON.parse(gltfSource.toString("utf8"));
-  if (
-    document.buffers?.[0]?.uri !== `${file}.bin` ||
-    document.images?.[0]?.uri !== pack.atlas
-  )
+  if (document.buffers?.[0]?.uri !== `${file}.bin`)
     throw Error(`Unapproved external resource in ${archiveEntry}.`);
   return {
-    bytes: embedExternalAtlas(document, binary, atlas.bytes),
+    bytes: embedCatalogExternalAtlas(document, binary, atlas.bytes, pack.atlas),
     archiveEntry,
     sourceFiles: [
       sourceReport(archiveEntry, gltfSource),
@@ -318,7 +299,7 @@ const source = {
     entryRoot: `${pack.modelRoot}/`,
   },
   notes: pack.atlas
-    ? `Mesh buffers and transforms are unchanged. The bundled PNG atlas was downsampled to at most 256×256 with nearest-neighbor filtering (Sharp ${sharp.versions.sharp}); both resources are embedded in each GLB.`
+    ? `Mesh buffers and transforms are unchanged. The bundled PNG atlas was downsampled to at most 256×256 with nearest-neighbor filtering (Sharp ${sharp.versions.sharp}); both resources are embedded in each GLB.${pack.format === "external-glb" ? " Redundant default UV transform declarations were removed." : ""}`
     : `Source mesh data and transforms are unchanged. Each embedded PNG atlas was downsampled to at most 256×256 with nearest-neighbor filtering (Sharp ${sharp.versions.sharp}).`,
 };
 outputFiles.set(

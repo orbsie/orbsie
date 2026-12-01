@@ -68,6 +68,93 @@ export function packCatalogGlb(document, binary) {
   return output;
 }
 
+/** Replace the reviewed external image URI with the exact supplied PNG. */
+export function embedCatalogExternalAtlas(
+  document,
+  sourceBin,
+  atlas,
+  atlasUri,
+) {
+  const image = document.images?.[0];
+  if (
+    document.asset?.version !== "2.0" ||
+    document.buffers?.length !== 1 ||
+    document.buffers[0].byteLength !== sourceBin.length ||
+    document.images?.length !== 1 ||
+    image?.uri !== atlasUri ||
+    (image.mimeType !== undefined && image.mimeType !== "image/png") ||
+    image.bufferView !== undefined ||
+    !Array.isArray(document.bufferViews)
+  )
+    reject("expected one glTF 2.0 mesh buffer and the approved PNG image.");
+
+  const imageOffset = align4(sourceBin.length);
+  const binLength = align4(imageOffset + atlas.length);
+  document.buffers = [{ byteLength: binLength }];
+  const imageBufferView = document.bufferViews.length;
+  document.bufferViews.push({
+    buffer: 0,
+    byteOffset: imageOffset,
+    byteLength: atlas.length,
+  });
+  document.images = [
+    {
+      mimeType: "image/png",
+      bufferView: imageBufferView,
+      ...(image.name ? { name: image.name } : {}),
+    },
+  ];
+  const binary = Buffer.alloc(binLength);
+  sourceBin.copy(binary);
+  atlas.copy(binary, imageOffset);
+  return packCatalogGlb(document, binary);
+}
+
+/** Embed a pack's external atlas without changing its geometry or UVs. */
+export function embedCatalogGlbAtlas(bytes, atlas, atlasUri) {
+  const { json: document, binary } = parseCatalogGlb(bytes);
+  const buffer = document.buffers?.[0];
+  if (
+    buffer?.uri !== undefined ||
+    !Number.isSafeInteger(buffer?.byteLength) ||
+    buffer.byteLength < 1 ||
+    buffer.byteLength > binary.byteLength ||
+    binary.byteLength - buffer.byteLength > 3
+  )
+    reject("the source GLB must embed its mesh buffer.");
+
+  // Some exporters declare the default UV selector as a texture transform.
+  // Real transforms still fail admission because they would change the palette.
+  const extension = "KHR_texture_transform";
+  for (const material of document.materials ?? []) {
+    const texture = material.pbrMetallicRoughness?.baseColorTexture;
+    const transform = texture?.extensions?.[extension];
+    if (transform === undefined) continue;
+    if (
+      !transform ||
+      typeof transform !== "object" ||
+      Array.isArray(transform) ||
+      !Object.keys(transform).every((key) => key === "texCoord") ||
+      (transform.texCoord !== undefined &&
+        transform.texCoord !== (texture.texCoord ?? 0))
+    )
+      reject("the source atlas uses a non-default texture transform.");
+    delete texture.extensions[extension];
+    if (!Object.keys(texture.extensions).length) delete texture.extensions;
+  }
+  for (const key of ["extensionsUsed", "extensionsRequired"]) {
+    if (Array.isArray(document[key]))
+      document[key] = document[key].filter((name) => name !== extension);
+  }
+
+  return embedCatalogExternalAtlas(
+    document,
+    Buffer.from(binary.subarray(0, buffer.byteLength)),
+    atlas,
+    atlasUri,
+  );
+}
+
 /** Downsample the single embedded PNG atlas in a reviewed static GLB. */
 export async function optimizeCatalogEmbeddedAtlas(bytes) {
   const inspection = await inspectCatalogGlb(bytes);

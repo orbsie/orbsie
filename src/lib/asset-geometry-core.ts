@@ -340,6 +340,7 @@ const GLTF_WRAPPINGS = new Set([33071, 33648, 10497]);
 
 interface EmbeddedTextureInfo {
   readonly mapIndex: number;
+  readonly doubleSided: boolean;
   readonly png: Uint8Array;
   readonly width: number;
   readonly height: number;
@@ -446,6 +447,9 @@ function validateEmbeddedTexture(
   // index used by a primitive below; untextured assets retain their old loader
   // behavior, while textured primitives are validated explicitly.
   const materials = jsonArray(json.materials).map(jsonObject);
+  const doubleSided = materials.some(
+    (material) => material?.doubleSided === true,
+  );
   const mapIndices = new Set<number>();
   let hasAnyTextureMap = false;
   for (const material of materials) {
@@ -455,10 +459,13 @@ function validateEmbeddedTexture(
         "parse-failed",
         "Only OPAQUE alpha mode is supported for textured catalog assets.",
       );
-    if (material.doubleSided === true)
+    if (
+      material.doubleSided !== undefined &&
+      typeof material.doubleSided !== "boolean"
+    )
       throw new AssetGeometryError(
         "parse-failed",
-        "Double-sided textured catalog materials are unsupported.",
+        "Catalog material sidedness must be a boolean.",
       );
     const pbr = jsonObject(material.pbrMetallicRoughness);
     const baseColor = jsonObject(pbr?.baseColorTexture);
@@ -510,7 +517,14 @@ function validateEmbeddedTexture(
         "Textured material extensions are unsupported.",
       );
   }
-  if (!hasAnyTextureMap) return undefined;
+  if (!hasAnyTextureMap) {
+    if (doubleSided)
+      throw new AssetGeometryError(
+        "parse-failed",
+        "Double-sided catalog assets require a base-color texture.",
+      );
+    return undefined;
+  }
   if (mapIndices.size === 0)
     throw new AssetGeometryError(
       "parse-failed",
@@ -627,6 +641,11 @@ function validateEmbeddedTexture(
           "Textured catalog primitives require an explicit valid material index.",
         );
       const material = materials[materialIndex];
+      if ((material?.doubleSided === true) !== doubleSided)
+        throw new AssetGeometryError(
+          "parse-failed",
+          "Mixed single-sided and double-sided catalog primitives are unsupported.",
+        );
       const materialBaseColor = jsonObject(material?.pbrMetallicRoughness);
       const materialMap = jsonObject(materialBaseColor?.baseColorTexture);
       if (!attributes || !integer(attributes.TEXCOORD_0))
@@ -643,6 +662,7 @@ function validateEmbeddedTexture(
   }
   return {
     mapIndex,
+    doubleSided,
     png,
     width,
     height,
@@ -936,6 +956,8 @@ export async function decodeAssetGeometry(
         textureInfo !== undefined,
         baseColorTexture,
       );
+      if (textureInfo?.doubleSided)
+        geometry.userData.orbsieAssetDoubleSided = true;
       const box = geometry.boundingBox;
       const sphere = geometry.boundingSphere;
       if (!box || !sphere)

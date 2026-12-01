@@ -22,12 +22,14 @@ type CandidateMatch = {
   subjectTerms: Set<string>;
   exactId: boolean;
   exactSubject: number;
+  roleMask: number;
 };
 
 const MAX_RESULTS = 12;
 const MAX_QUERY_CHARACTERS = 2048;
 const MAX_QUERY_TOKENS = 32;
 const MAX_PHRASE_TOKENS = 12;
+const ROLE_COVERAGE_BONUS = 10_000;
 
 const STOP_WORDS = new Set([
   "a",
@@ -76,15 +78,59 @@ function tokenize(value: string): string[] {
     .filter((token) => token.length > 0 && !STOP_WORDS.has(token));
 }
 
-function queryTokenSegments(segments: readonly string[]): string[][] {
-  const tokenSegments = segments.map(tokenize);
-  const allTokens = tokenSegments.flat();
-  if (allTokens.length <= MAX_QUERY_TOKENS) return tokenSegments;
+function queryRoleSegments(segments: readonly string[]): {
+  id: number;
+  tokens: string[];
+}[] {
+  const roles = segments.flatMap((segment) =>
+    segment
+      .split(/[,;\n&]|\b(?:and|or|plus|alongside)\b/gi)
+      .map((part) => tokenize(part))
+      .filter((tokens) => tokens.length > 0),
+  );
+  const tokenCount = roles.reduce((count, role) => count + role.length, 0);
+  if (tokenCount <= MAX_QUERY_TOKENS) {
+    return roles.map((tokens, id) => ({ id, tokens }));
+  }
 
-  // Keep both ends of long prompts; independent segments avoid inventing a
-  // phrase across the omitted middle.
+  // Preserve the first and last tokens of long prompts without joining
+  // fragments across the omitted middle.
   const halfLimit = MAX_QUERY_TOKENS / 2;
-  return [allTokens.slice(0, halfLimit), allTokens.slice(-halfLimit)];
+  let offset = 0;
+  let nextId = 0;
+  return roles.flatMap((tokens) => {
+    const prefix = tokens.slice(0, Math.max(0, halfLimit - offset));
+    const suffix = tokens.slice(Math.max(0, tokenCount - halfLimit - offset));
+    offset += tokens.length;
+    const fragments = [prefix, suffix].filter((fragment) => fragment.length);
+    if (!fragments.length) return [];
+    const id = nextId++;
+    return fragments.map((fragment) => ({ id, tokens: fragment }));
+  });
+}
+
+function countBits(value: number): number {
+  let remaining = value >>> 0;
+  let count = 0;
+  while (remaining !== 0) {
+    remaining &= remaining - 1;
+    count += 1;
+  }
+  return count;
+}
+
+function phraseScore(phrasePosting: PhrasePosting): number {
+  return phrasePosting.kind === "label"
+    ? phrasePosting.tokenCount > 1
+      ? 120
+      : 80
+    : phrasePosting.kind === "keyword"
+      ? phrasePosting.tokenCount > 1
+        ? 80
+        : 35
+      : phrasePosting.tokenCount > 1
+        ? 60
+        : 30;
 }
 
 function addPosting(
@@ -184,9 +230,8 @@ export function createAssetRetrievalIndex<T extends AssetSearchCandidate>(
             query.slice(-MAX_QUERY_CHARACTERS / 2),
           ]
         : [query];
-    const querySegments = queryTokenSegments(textSegments);
-    const queryTokens = querySegments.flat();
-    const terms = [...new Set(queryTokens)];
+    const roleSegments = queryRoleSegments(textSegments);
+    const terms = [...new Set(roleSegments.flatMap(({ tokens }) => tokens))];
     if (terms.length === 0) return [];
 
     const matches = new Map<number, CandidateMatch>();
@@ -198,6 +243,7 @@ export function createAssetRetrievalIndex<T extends AssetSearchCandidate>(
           subjectTerms: new Set(),
           exactId: false,
           exactSubject: 0,
+          roleMask: 0,
         };
         matches.set(candidateIndex, match);
       }
@@ -223,30 +269,24 @@ export function createAssetRetrievalIndex<T extends AssetSearchCandidate>(
       }
     }
 
-    // Query phrases are bounded by the token cap and indexed phrase length.
-    for (const segment of querySegments) {
-      for (let start = 0; start < segment.length; start += 1) {
-        const endLimit = Math.min(segment.length, start + MAX_PHRASE_TOKENS);
+    // Query phrases stay within explicit roles and are bounded by the token
+    // cap and indexed phrase length.
+    for (const role of roleSegments) {
+      for (let start = 0; start < role.tokens.length; start += 1) {
+        const endLimit = Math.min(
+          role.tokens.length,
+          start + MAX_PHRASE_TOKENS,
+        );
         for (let end = start + 1; end <= endLimit; end += 1) {
           const phrasePostings = phrases.get(
-            segment.slice(start, end).join(" "),
+            role.tokens.slice(start, end).join(" "),
           );
           if (!phrasePostings) continue;
           for (const phrasePosting of phrasePostings) {
             const match = matchFor(phrasePosting.candidateIndex);
-            const phraseScore =
-              phrasePosting.kind === "label"
-                ? phrasePosting.tokenCount > 1
-                  ? 120
-                  : 80
-                : phrasePosting.kind === "keyword"
-                  ? phrasePosting.tokenCount > 1
-                    ? 80
-                    : 35
-                  : phrasePosting.tokenCount > 1
-                    ? 60
-                    : 30;
-            match.exactSubject = Math.max(match.exactSubject, phraseScore);
+            const score = phraseScore(phrasePosting);
+            match.exactSubject = Math.max(match.exactSubject, score);
+            match.roleMask |= 1 << role.id;
           }
         }
       }
@@ -257,6 +297,12 @@ export function createAssetRetrievalIndex<T extends AssetSearchCandidate>(
     );
     const selected: number[] = [];
     const coveredTerms = new Set<string>();
+    const availableRoles = remaining.reduce(
+      (mask, [, match]) => mask | match.roleMask,
+      0,
+    );
+    const coverRoles = countBits(availableRoles) > 1;
+    let coveredRoles = 0;
     const resultLimit = Math.min(MAX_RESULTS, Math.floor(limit));
 
     while (selected.length < resultLimit && remaining.length > 0) {
@@ -270,6 +316,9 @@ export function createAssetRetrievalIndex<T extends AssetSearchCandidate>(
         }
         const adjustedScore =
           (match.exactId ? 1_000_000 : 0) +
+          (coverRoles
+            ? countBits(match.roleMask & ~coveredRoles) * ROLE_COVERAGE_BONUS
+            : 0) +
           match.exactSubject +
           match.score +
           Math.min(novelty, 8) * 6;
@@ -281,6 +330,7 @@ export function createAssetRetrievalIndex<T extends AssetSearchCandidate>(
 
       const [candidateIndex, match] = remaining.splice(bestPosition, 1)[0];
       selected.push(candidateIndex);
+      coveredRoles |= match.roleMask;
       for (const term of match.subjectTerms) coveredTerms.add(term);
     }
 

@@ -4,7 +4,10 @@ import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 import { assetManifest, type CatalogAsset } from "../src/lib/asset-catalog";
 import { inspectCatalogGlb } from "../scripts/lib/catalog-glb-inspection.mjs";
-import { optimizeCatalogEmbeddedAtlas } from "../scripts/lib/catalog-glb-atlas.mjs";
+import {
+  embedCatalogGlbAtlas,
+  optimizeCatalogEmbeddedAtlas,
+} from "../scripts/lib/catalog-glb-atlas.mjs";
 
 interface GlbDocument {
   json: Record<string, any>;
@@ -104,6 +107,50 @@ function moveAtlasIntoMiddle(bytes: Uint8Array): Buffer {
 }
 
 describe("catalog embedded atlas optimization", () => {
+  it("embeds a reviewed external atlas and removes only a redundant texture transform", async () => {
+    const textured = assetManifest.assets.find(
+      (asset) => asset.gltf.textureCount === 1,
+    )!;
+    const input = splitGlb(await bytesFor(textured));
+    const imageIndex = input.json.images[0].bufferView;
+    const imageView = input.json.bufferViews.pop();
+    expect(imageIndex).toBe(input.json.bufferViews.length);
+    const imageOffset = imageView.byteOffset;
+    const atlas = input.binary.subarray(
+      imageOffset,
+      imageOffset + imageView.byteLength,
+    );
+    input.binary = input.binary.subarray(0, imageOffset);
+    input.json.buffers[0].byteLength = input.binary.length;
+    const atlasUri = "Textures/colormap.png";
+    input.json.images = [{ uri: atlasUri }];
+    const texture = input.json.materials.find(
+      ({ pbrMetallicRoughness }: Record<string, any>) =>
+        pbrMetallicRoughness?.baseColorTexture,
+    ).pbrMetallicRoughness.baseColorTexture;
+    input.json.extensionsUsed = ["KHR_texture_transform"];
+    texture.extensions = { KHR_texture_transform: { texCoord: 0 } };
+
+    const output = embedCatalogGlbAtlas(joinGlb(input), atlas, atlasUri);
+    const result = splitGlb(output);
+    expect(result.binary.subarray(0, imageOffset)).toEqual(input.binary);
+    expect(result.json.accessors).toEqual(input.json.accessors);
+    expect(result.json.nodes).toEqual(input.json.nodes);
+    expect(await inspectCatalogGlb(output)).toMatchObject({
+      gltf: textured.gltf,
+      bounds: { min: textured.bounds.min, max: textured.bounds.max },
+    });
+
+    texture.extensions.KHR_texture_transform.rotation = 1;
+    expect(() => embedCatalogGlbAtlas(joinGlb(input), atlas, atlasUri)).toThrow(
+      /non-default texture transform/,
+    );
+    delete texture.extensions.KHR_texture_transform.rotation;
+    expect(() =>
+      embedCatalogGlbAtlas(joinGlb(input), atlas, "other.png"),
+    ).toThrow(/approved PNG image/);
+  });
+
   it("resizes a mid-BIN PNG and preserves the surrounding scene and mesh data", async () => {
     const textured = assetManifest.assets.find(
       (asset) => asset.gltf.textureCount === 1,

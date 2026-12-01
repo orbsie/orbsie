@@ -236,6 +236,7 @@ describe("static GLB model export", () => {
   it("loads catalog and generated geometry, preserves catalog attribution, and strips formation-only attributes", async () => {
     const assetId = "kenney.nature.tree-default" as const;
     const assetGeometry = makeColoredBox([0, 1, 0]);
+    assetGeometry.userData.orbsieAssetDoubleSided = true;
     assetGeometry.setAttribute(
       "formationPosition",
       new THREE.Float32BufferAttribute([0, 0, 0, 1, 1, 1], 3),
@@ -298,6 +299,12 @@ describe("static GLB model export", () => {
     const catalogPrimitive = glb.json.meshes[catalogNode.mesh].primitives[0];
     const generatedPrimitive =
       glb.json.meshes[generatedNode.mesh].primitives[0];
+    expect(glb.json.materials[catalogPrimitive.material].doubleSided).toBe(
+      true,
+    );
+    expect(
+      glb.json.materials[generatedPrimitive.material].doubleSided,
+    ).not.toBe(true);
     const catalogColors = accessorFloats(
       glb,
       catalogPrimitive.attributes.COLOR_0,

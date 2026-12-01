@@ -34,7 +34,7 @@ const { outputFiles } = await build({
   stdin: {
     contents: `
       export * from "three";
-      export { createAssetDataTexture } from "./src/lib/asset-texture";
+      export { catalogAssetMaterialSide, createAssetDataTexture } from "./src/lib/asset-texture";
       export { reconstructAssetGeometry } from "./src/lib/asset-geometry-queue";
     `,
     resolveDir: process.cwd(),
@@ -154,6 +154,7 @@ try {
             const material = new THREE.MeshStandardMaterial({
               vertexColors: true,
               map,
+              side: THREE.catalogAssetMaterialSide(geometry),
             });
             const mesh = new THREE.Mesh(geometry, material);
             mesh.scale.setScalar(1 / radius);
@@ -175,6 +176,7 @@ try {
               id: asset.id,
               vertices: geometry.getAttribute("position").count,
               texture: map ? [map.image.width, map.image.height] : null,
+              doubleSided: material.side === THREE.DoubleSide,
               decodeMs: Number(decodeMs.toFixed(2)),
             });
             scene.remove(mesh);

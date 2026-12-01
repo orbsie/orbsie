@@ -56,6 +56,7 @@ import {
   type PlayerInputLatencySnapshot,
 } from "@/lib/player-input";
 import { useAssetGeometry } from "@/lib/use-asset-geometry";
+import { catalogAssetMaterialSide } from "@/lib/asset-texture";
 import { useGeneratedGeometry } from "@/lib/use-generated-geometry";
 import { isAssetId } from "@/lib/asset-playback-catalog";
 import { maximumRenderDpr, RenderBudget } from "@/lib/render-budget";
@@ -870,10 +871,12 @@ function Formation({
   }, [geometry]);
   useLayoutEffect(() => {
     const nextTexture = texture ?? null;
-    if (material.map === nextTexture) return;
+    const nextSide = catalogAssetMaterialSide(geometry);
+    if (material.map === nextTexture && material.side === nextSide) return;
     material.map = nextTexture;
+    material.side = nextSide;
     material.needsUpdate = true;
-  }, [material, texture]);
+  }, [geometry, material, texture]);
   const particleMaterial = useMemo(() => {
     const points = new THREE.PointsMaterial({
       vertexColors: true,
