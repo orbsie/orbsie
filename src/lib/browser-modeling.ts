@@ -23,6 +23,8 @@ import {
   MAX_BROWSER_MODEL_MATERIAL_SLOTS,
 } from "./browser-modeling-materials";
 
+export const BROWSER_MANIFOLD_KERNEL_VERSION = "3.3.2";
+
 const MAX_NODES = 64;
 const MAX_DEPTH = 16;
 const MAX_SEGMENTS = 64;

@@ -29,6 +29,7 @@ import {
   OPENROUTER_FREE_MODEL,
 } from "../src/lib/server/free-provider-config";
 import { SceneReviewExecutionError } from "../src/lib/server/scene-review-execution";
+import { REVIEW_CORRECTION_GEOMETRY_ERROR } from "../src/lib/authoring-review-response";
 import { POST } from "../src/app/api/generate/review/route";
 
 const png =
@@ -216,6 +217,27 @@ it("emits correlated allowlisted review admission and terminal diagnostics", asy
   } finally {
     info.mockRestore();
   }
+});
+
+it("reports an unbuildable correction before committing a review result", async () => {
+  setup();
+  deps.execute.mockRejectedValueOnce(
+    new SceneReviewExecutionError(
+      "correction-geometry",
+      REVIEW_CORRECTION_GEOMETRY_ERROR,
+    ),
+  );
+  const response = await POST(request({}));
+  const admission = await deps.admit.mock.results[0].value;
+  expect(response.status).toBe(422);
+  expect(response.headers.get("X-Orbsie-Review-Failure-Kind")).toBe(
+    "correction-geometry",
+  );
+  expect(await response.json()).toEqual({
+    error: REVIEW_CORRECTION_GEOMETRY_ERROR,
+  });
+  expect(admission.complete).not.toHaveBeenCalled();
+  expect(admission.fail).toHaveBeenCalledOnce();
 });
 
 it("labels a second correction review as the third model call", async () => {

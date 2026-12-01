@@ -32,6 +32,7 @@ import {
 import {
   parseAuthoringReviewResponse,
   parseExtendedReviewReplay,
+  REVIEW_CORRECTION_GEOMETRY_ERROR,
   type ArchivedAuthoringReviewPass,
 } from "./authoring-review-response";
 import {
@@ -2479,6 +2480,7 @@ export const useOrb = create<State>((setState, getState) => ({
                     : error instanceof Error &&
                         [
                           "The saved scene changed before review could resume. Save it again before continuing.",
+                          REVIEW_CORRECTION_GEOMETRY_ERROR,
                         ].includes(error.message)
                       ? error.message
                       : "Scene saved, but review could not finish. Your world is safe.",
@@ -4232,6 +4234,10 @@ export const useOrb = create<State>((setState, getState) => ({
     } catch (error) {
       const stale =
         active !== controller || getState().project.id !== project.id;
+      const correctionRejected =
+        reviewStarted &&
+        error instanceof Error &&
+        error.message === REVIEW_CORRECTION_GEOMETRY_ERROR;
       const catalogMissing = error instanceof EditorCatalogLookupError;
       const failureReason: GenerationStreamFailureReason | undefined =
         signal.aborted
@@ -4364,9 +4370,10 @@ export const useOrb = create<State>((setState, getState) => ({
                   ...(failureFeedback ? { feedback: failureFeedback } : {}),
                 }),
           interruptedReviewContinuation,
-          error:
-            reviewStarted ||
-            interruptedReviewContinuation?.reviewProfile === "extended"
+          error: correctionRejected
+            ? REVIEW_CORRECTION_GEOMETRY_ERROR
+            : reviewStarted ||
+                interruptedReviewContinuation?.reviewProfile === "extended"
               ? "Scene saved, but review could not finish. Your world is safe."
               : buildRecovery
                 ? "Build paused at a checkpoint saved on this device. Continue building when you’re ready."
@@ -4381,7 +4388,9 @@ export const useOrb = create<State>((setState, getState) => ({
         if (reviewStarted)
           publishActivity(
             "failed",
-            "Scene saved, but review could not finish.",
+            correctionRejected
+              ? REVIEW_CORRECTION_GEOMETRY_ERROR
+              : "Scene saved, but review could not finish.",
             checkpoint.revision,
           );
         if (

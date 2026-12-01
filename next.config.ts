@@ -1,4 +1,10 @@
 import type { NextConfig } from "next";
+
+const modelingWorkerFiles = [
+  "./.orbsie/manifold-preflight/worker.mjs",
+  "./.orbsie/manifold-preflight/emscripten-module.wasm",
+  "./public/modeling/manifold.wasm",
+];
 const config: NextConfig = {
   poweredByHeader: false,
   turbopack: {
@@ -10,14 +16,13 @@ const config: NextConfig = {
   },
   serverExternalPackages: ["@vercel/sandbox"],
   outputFileTracingIncludes: {
-    "/api/generate": [
-      "./.orbsie/manifold-preflight/worker.mjs",
-      "./public/modeling/manifold.wasm",
-    ],
+    "/api/generate": modelingWorkerFiles,
+    "/api/generate/review": modelingWorkerFiles,
     "/api/chatgpt/*": [
       "./.orbsie/chatgpt-host/server.mjs",
       "./.orbsie/chatgpt-host/package.json",
     ],
+    "/api/chatgpt/review": modelingWorkerFiles,
     "/api/publish": [
       "./public/player/runtime.js",
       "./public/player/runtime.css",

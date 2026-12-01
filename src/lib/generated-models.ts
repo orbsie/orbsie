@@ -78,26 +78,26 @@ export function mergeGeneratedModel(
   return existing;
 }
 
-export async function saveGeneratedModel(
+type GeneratedModelProvenance = { bounds: GeneratedModelMetadata["bounds"] } & (
+  | {
+      source?: "local-blender";
+      blenderVersion: string;
+      kernelVersion?: never;
+    }
+  | {
+      source: "browser-manifold";
+      kernelVersion: string;
+      blenderVersion?: never;
+    }
+);
+
+export async function describeGeneratedModel(
   glb: Uint8Array,
-  provenance: { bounds: GeneratedModelMetadata["bounds"] } & (
-    | {
-        source?: "local-blender";
-        blenderVersion: string;
-        kernelVersion?: never;
-      }
-    | {
-        source: "browser-manifold";
-        kernelVersion: string;
-        blenderVersion?: never;
-      }
-  ),
+  provenance: GeneratedModelProvenance,
 ): Promise<GeneratedModelMetadata> {
-  glb = new Uint8Array(glb);
-  provenance = structuredClone(provenance);
   validateGeneratedGLB(glb, provenance.bounds);
   const sha256 = await digest(glb);
-  const metadata = generatedModelMetadataSchema.parse({
+  return generatedModelMetadataSchema.parse({
     ...provenance,
     version: 1,
     sha256,
@@ -105,8 +105,19 @@ export async function saveGeneratedModel(
     source: provenance.source ?? "local-blender",
     createdAt: new Date().toISOString(),
   });
+}
+
+export async function saveGeneratedModel(
+  glb: Uint8Array,
+  provenance: GeneratedModelProvenance,
+): Promise<GeneratedModelMetadata> {
+  glb = new Uint8Array(glb);
+  const metadata = await describeGeneratedModel(
+    glb,
+    structuredClone(provenance),
+  );
   let saved = metadata;
-  await update<GeneratedModel>(generatedModelStorageKey(sha256), (existing) => {
+  await update<GeneratedModel>(generatedModelStorageKey(metadata.sha256), (existing) => {
     const record = mergeGeneratedModel(existing, { metadata, glb });
     saved = record.metadata;
     return record;

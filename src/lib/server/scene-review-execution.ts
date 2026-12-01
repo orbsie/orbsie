@@ -51,6 +51,8 @@ import {
   strictSceneCommandJSONSchemaForCapabilities,
 } from "./strict-scene-schema";
 import type { ReviewResponseFailure } from "./authoring-review-observability";
+import { REVIEW_CORRECTION_GEOMETRY_ERROR } from "../authoring-review-response";
+import { materializeReviewCorrectionGeometry } from "./review-correction-geometry";
 import {
   captureRejectedProviderResponse,
   createRawProviderOutput,
@@ -69,6 +71,7 @@ export class SceneReviewExecutionError extends Error {
       | "provider-rejected"
       | "provider-response"
       | "semantic-validation"
+      | "correction-geometry"
       | "aborted",
     message: string,
     public readonly responseFailure?: ReviewResponseFailure,
@@ -112,6 +115,11 @@ export type SceneReviewExecutionResult = {
   binding: SceneBinding;
   /** Validated correction commands followed by the server-owned commit. */
   corrections: readonly ModelCommand[];
+  /** Internal worker evidence. Public routes serialize only the review envelope. */
+  geometryCheck?: Exclude<
+    Awaited<ReturnType<typeof materializeReviewCorrectionGeometry>>,
+    { status: "rejected" }
+  >;
 };
 
 function safeError(
@@ -881,11 +889,21 @@ export async function executeSceneReview(
     );
   }
   ensureActive(input.signal);
+  const geometryCheck = await materializeReviewCorrectionGeometry(
+    input.project,
+    applied.corrections,
+    binding,
+    input.signal,
+  );
+  ensureActive(input.signal);
+  if (geometryCheck?.status === "rejected")
+    throw safeError("correction-geometry", REVIEW_CORRECTION_GEOMETRY_ERROR);
   return {
     review,
     project: applied.project,
     provenance: applied.provenance,
     binding,
     corrections: applied.corrections,
+    ...(geometryCheck ? { geometryCheck } : {}),
   };
 }

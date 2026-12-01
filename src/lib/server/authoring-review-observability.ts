@@ -47,6 +47,7 @@ export const authoringReviewDiagnosticFailureKinds = [
   "provider-rejected",
   "provider-response",
   "semantic-validation",
+  "correction-geometry",
   "aborted",
   "route-aborted",
   "http-error",

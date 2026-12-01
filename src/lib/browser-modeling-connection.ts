@@ -1,12 +1,11 @@
 import {
+  BROWSER_MANIFOLD_KERNEL_VERSION,
   browserModelRecipeSchema,
   type BrowserModelRecipe,
 } from "./browser-modeling";
 import { evaluateBrowserModelRecipeInWorker } from "./browser-modeling-queue";
 import { bakeBrowserModelGLB } from "./browser-modeling-glb";
 import { saveGeneratedModel } from "./generated-models";
-
-export const BROWSER_MANIFOLD_KERNEL_VERSION = "3.3.2";
 
 export interface BrowserModelBuildOptions {
   readonly color: string;

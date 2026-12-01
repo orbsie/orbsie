@@ -1,26 +1,48 @@
 import { resolve } from "node:path";
 import { Worker, type WorkerOptions } from "node:worker_threads";
 import type { BrowserModelRecipe } from "../browser-modeling";
+import type { BrowserProceduralSource } from "../browser-procedural";
+import type { GeneratedModel } from "../generated-models";
+import type { ObjectMeshSummary } from "../object-mesh-inspection";
+
+type RejectedBake = { status: "rejected"; message: string };
+const UNAVAILABLE = { status: "unavailable" } as const;
 
 export type ManifoldPreflightResult =
-  | { status: "valid" }
-  | { status: "rejected"; message: string }
-  | { status: "unavailable" };
+  { status: "valid" } | RejectedBake | typeof UNAVAILABLE;
+
+export type ManifoldBakeResult =
+  | ({
+      status: "baked";
+      recipe: BrowserModelRecipe;
+      summary?: ObjectMeshSummary;
+    } & GeneratedModel)
+  | RejectedBake
+  | typeof UNAVAILABLE;
+
+type ModeledSource =
+  | { backend: "browser-manifold"; recipe: BrowserModelRecipe }
+  | { backend: "browser-procedural"; source: BrowserProceduralSource };
+
+export type ManifoldWorkerRequest =
+  | { type: "validate"; recipe: BrowserModelRecipe }
+  | { type: "bake"; job: ModeledSource; color: string };
 
 const MAX_ACTIVE_WORKERS = 2;
 const VALIDATION_TIMEOUT_MS = 2_000;
-const UNAVAILABLE = { status: "unavailable" } as const;
+const BAKE_TIMEOUT_MS = 4_000;
 let activeWorkers = 0;
 
 /** Limit preflight to one disposable worker per recipe and two per process. */
 export function createManifoldPreflight(signal: AbortSignal) {
   let closed = false;
-  let pending: Promise<ManifoldPreflightResult> | undefined;
+  let pending: Promise<unknown> | undefined;
   let abortEvaluation: (() => void) | undefined;
 
-  function validate(
-    recipe: BrowserModelRecipe,
-  ): Promise<ManifoldPreflightResult> {
+  function evaluate<Result>(
+    request: ManifoldWorkerRequest,
+    timeoutMs: number,
+  ): Promise<Result | typeof UNAVAILABLE> {
     if (
       closed ||
       pending ||
@@ -35,7 +57,7 @@ export function createManifoldPreflight(signal: AbortSignal) {
       worker = Reflect.construct(Worker, [
         resolve(process.cwd(), ".orbsie/manifold-preflight/worker.mjs"),
         {
-          workerData: recipe,
+          workerData: request,
           env: {},
           execArgv: [],
           resourceLimits: { maxOldGenerationSizeMb: 128 },
@@ -46,37 +68,40 @@ export function createManifoldPreflight(signal: AbortSignal) {
     }
     activeWorkers++;
 
-    pending = new Promise((resolveResult) => {
-      let finished = false;
-      function finish(result: ManifoldPreflightResult) {
-        if (finished) return;
-        finished = true;
-        clearTimeout(timeout);
-        signal.removeEventListener("abort", abort);
-        // Keep the slot occupied until the worker has stopped executing WASM.
-        const complete = (outcome: ManifoldPreflightResult) => {
-          pending = undefined;
-          abortEvaluation = undefined;
-          resolveResult(outcome);
-        };
-        void worker.terminate().then(
-          () => complete(result),
-          () => complete(UNAVAILABLE),
-        );
-      }
-      const abort = () => finish(UNAVAILABLE);
-      const timeout = setTimeout(abort, VALIDATION_TIMEOUT_MS);
-      abortEvaluation = abort;
-      signal.addEventListener("abort", abort, { once: true });
-      worker.once("message", finish);
-      worker.once("error", abort);
-      worker.once("messageerror", abort);
-      worker.once("exit", () => {
-        activeWorkers--;
-        abort();
-      });
-    });
-    return pending;
+    const evaluation = new Promise<Result | typeof UNAVAILABLE>(
+      (resolveResult) => {
+        let finished = false;
+        function finish(result: Result | typeof UNAVAILABLE) {
+          if (finished) return;
+          finished = true;
+          clearTimeout(timeout);
+          signal.removeEventListener("abort", abort);
+          // Keep the slot occupied until the worker has stopped executing WASM.
+          const complete = (outcome: Result | typeof UNAVAILABLE) => {
+            pending = undefined;
+            abortEvaluation = undefined;
+            resolveResult(outcome);
+          };
+          void worker.terminate().then(
+            () => complete(result),
+            () => complete(UNAVAILABLE),
+          );
+        }
+        const abort = () => finish(UNAVAILABLE);
+        const timeout = setTimeout(abort, timeoutMs);
+        abortEvaluation = abort;
+        signal.addEventListener("abort", abort, { once: true });
+        worker.once("message", finish);
+        worker.once("error", abort);
+        worker.once("messageerror", abort);
+        worker.once("exit", () => {
+          activeWorkers--;
+          abort();
+        });
+      },
+    );
+    pending = evaluation;
+    return evaluation;
   }
 
   async function close() {
@@ -85,5 +110,17 @@ export function createManifoldPreflight(signal: AbortSignal) {
     await pending;
   }
 
-  return { validate, close };
+  return {
+    validate: (recipe: BrowserModelRecipe) =>
+      evaluate<ManifoldPreflightResult>(
+        { type: "validate", recipe },
+        VALIDATION_TIMEOUT_MS,
+      ),
+    bake: (job: ModeledSource, color: string) =>
+      evaluate<ManifoldBakeResult>(
+        { type: "bake", job, color },
+        BAKE_TIMEOUT_MS,
+      ),
+    close,
+  };
 }

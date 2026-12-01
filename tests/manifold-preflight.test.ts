@@ -2,6 +2,12 @@ import { execFileSync } from "node:child_process";
 import { Worker } from "node:worker_threads";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { parseBrowserModelRecipe } from "../src/lib/browser-modeling";
+import { evaluateBrowserProceduralSource } from "../src/lib/browser-procedural-evaluator";
+import { hashBrowserProceduralSource } from "../src/lib/browser-procedural";
+import { validateGeneratedGLB } from "../src/lib/generated-glb";
+import { blankProject } from "../src/lib/protocol";
+import { createSceneBinding } from "../src/lib/scene-binding";
+import { executeSceneReview } from "../src/lib/server/scene-review-execution";
 import { createManifoldPreflight } from "../src/lib/server/manifold-preflight";
 
 function tableRecipe(topHeight: number, join: "compose" | "union" = "compose") {
@@ -86,6 +92,151 @@ describe("Node Manifold preflight", () => {
       });
     } finally {
       await worker.close();
+    }
+  });
+
+  it("bakes the same mesh from a procedural source and its editor recipe", async () => {
+    const source = {
+      version: 1,
+      language: "quickjs",
+      seed: 13,
+      code: "({version:1, revision:0, output:'box', nodes:[{id:'box', kind:'box', size:[2,3,4]}]})",
+    } as const;
+    const worker = createManifoldPreflight(new AbortController().signal);
+    try {
+      const recipe = await evaluateBrowserProceduralSource(source);
+      const fromRecipe = await worker.bake(
+        { backend: "browser-manifold", recipe },
+        "#504030",
+      );
+      const fromSource = await worker.bake(
+        { backend: "browser-procedural", source },
+        "#504030",
+      );
+      if (fromRecipe.status !== "baked" || fromSource.status !== "baked")
+        throw Error(
+          `Expected both modeling jobs to bake, got ${fromRecipe.status} and ${fromSource.status}`,
+        );
+      expect(fromSource.recipe).toEqual(recipe);
+      expect(fromSource.metadata.sha256).toEqual(fromRecipe.metadata.sha256);
+      expect(fromSource.glb).toEqual(fromRecipe.glb);
+      expect(fromSource.summary).toMatchObject({
+        dimensionsMeters: [2, 3, 4],
+        connectedComponents: 1,
+        triangleCount: 12,
+      });
+      expect(() =>
+        validateGeneratedGLB(fromSource.glb, fromSource.metadata.bounds),
+      ).not.toThrow();
+    } finally {
+      await worker.close();
+    }
+  });
+
+  it("binds a baked correction and rejects a separate invalid solid without replacing the original", async () => {
+    const project = blankProject();
+    project.entities = [
+      {
+        id: "body",
+        label: "Body",
+        position: [0, 0, 0],
+        scale: [1, 1, 1],
+        color: "#406050",
+        stage: "ready",
+        geometry: { kind: "rock", detail: "refined" },
+      },
+    ];
+    const source = {
+      version: 1,
+      language: "quickjs",
+      seed: 17,
+      code: "({version:1,revision:0,output:'body',nodes:[{id:'body',kind:'box',size:[2,1,1]}]})",
+    } as const;
+    const reply = (job: unknown) =>
+      Response.json({
+        choices: [
+          {
+            message: {
+              content: JSON.stringify({
+                version: 1,
+                projectId: project.id,
+                reviewedRevision: project.revision,
+                scope: "structural-only",
+                verdict: "revise",
+                summary: "Widen the body.",
+                issues: [
+                  { summary: "The body is too narrow.", entityIds: ["body"] },
+                ],
+                corrections: [
+                  {
+                    type: "set_geometry",
+                    id: "body",
+                    geometry: {
+                      kind: "generated",
+                      detail: "refined",
+                      collision: "none",
+                      job,
+                    },
+                  },
+                ],
+              }),
+            },
+            finish_reason: "stop",
+          },
+        ],
+      });
+    const fetcher = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(reply({ backend: "browser-procedural", source }))
+      .mockResolvedValueOnce(
+        reply({ backend: "browser-manifold", recipe: tableRecipe(0.6) }),
+      );
+    const input = {
+      project,
+      provider: "gateway",
+      model: "deepseek/deepseek-v4.1-flash-1017",
+      key: "synthetic-review-key",
+      browserModeling: true,
+      prompt: "Make the body wider.",
+      phase: "review",
+      signal: new AbortController().signal,
+    } as const;
+    try {
+      const result = await executeSceneReview(input);
+      const verified = result.geometryCheck;
+      if (verified?.status !== "baked")
+        throw Error("Expected a baked correction bound to the review.");
+      expect((await createSceneBinding(verified.project)).digest).toBe(
+        result.binding.digest,
+      );
+      const corrected = verified.project.entities[0].geometry;
+      expect(corrected).toMatchObject({
+        kind: "generated",
+        job: {
+          authoring: { sourceHash: await hashBrowserProceduralSource(source) },
+        },
+      });
+      if (corrected?.kind !== "generated" || !corrected.model)
+        throw Error("Expected generated model metadata.");
+      expect(verified.assets.get(corrected.model.sha256)?.metadata).toEqual(
+        corrected.model,
+      );
+      expect(verified.measurements.get("body")?.dimensionsMeters).toEqual([
+        2, 1, 1,
+      ]);
+      expect(JSON.stringify(result.corrections)).not.toContain(
+        corrected.model.sha256,
+      );
+      await expect(executeSceneReview(input)).rejects.toMatchObject({
+        code: "correction-geometry",
+      });
+      expect(project.entities[0].geometry).toEqual({
+        kind: "rock",
+        detail: "refined",
+      });
+      expect(fetcher).toHaveBeenCalledTimes(2);
+    } finally {
+      fetcher.mockRestore();
     }
   });
 

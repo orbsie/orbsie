@@ -10,6 +10,9 @@ import {
 } from "./scene-review";
 import { EXTENDED_AUTHORING_RUN_REVIEW_SLOTS } from "./server/authoring-run-limits";
 
+export const REVIEW_CORRECTION_GEOMETRY_ERROR =
+  "The review proposed geometry that could not be built. Your saved scene is safe.";
+
 export type AuthoringReviewResponseExpectation = {
   projectId: string;
   revision: number;

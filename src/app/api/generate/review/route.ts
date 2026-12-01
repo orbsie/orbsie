@@ -112,6 +112,8 @@ function publicError(error: unknown, signal: AbortSignal): HttpError {
   if (error instanceof ReviewImageValidationError)
     return new HttpError(400, "The supplied review image is invalid.");
   if (error instanceof SceneReviewExecutionError) {
+    if (error.code === "correction-geometry")
+      return new HttpError(422, error.message);
     if (
       error.code === "invalid-input" ||
       error.code === "unsupported-image" ||
@@ -344,6 +346,12 @@ export async function POST(request: Request) {
     // Completion clears the lease itself. The ledger locks and verifies the
     // token at commit, so the watcher must stop before that transition.
     leaseWatch?.stop();
+    if (result.geometryCheck)
+      observation.phase(
+        result.geometryCheck.status === "baked"
+          ? "model-preflight-passed"
+          : "model-preflight-unavailable",
+      );
     const accepted = result.review.verdict === "accept";
     const response: AuthoringReviewResponse = {
       review: result.review,
@@ -390,6 +398,8 @@ export async function POST(request: Request) {
   } catch (error) {
     await admission?.fail(error);
     const failureKind = reviewFailureKind(error, signal);
+    if (failureKind === "correction-geometry")
+      observation.phase("model-preflight-rejected");
     if (reviewAdmitted && !reviewTerminalEmitted && reviewScope)
       emitAuthoringReviewDiagnostic({
         requestId,
@@ -412,7 +422,7 @@ export async function POST(request: Request) {
           ? signal.reason?.name === "TimeoutError"
             ? "deadline"
             : "client-abort"
-          : safe.status === 400
+          : safe.status === 400 || safe.status === 422
             ? "parser-failure"
             : "provider-error",
       abortSource:
@@ -426,7 +436,7 @@ export async function POST(request: Request) {
           ? signal.reason?.name === "TimeoutError"
             ? "timeout"
             : "cancelled"
-          : safe.status === 400
+          : safe.status === 400 || safe.status === 422
             ? "invalid-input"
             : "host-unavailable",
       httpStatus: safe.status,

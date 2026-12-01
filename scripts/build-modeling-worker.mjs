@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 const root = dirname(fileURLToPath(import.meta.url));
 const project = dirname(root);
 const outputDirectory = join(project, "public/modeling");
+const nodeWorkerDirectory = join(project, ".orbsie/manifold-preflight");
 
 await mkdir(outputDirectory, { recursive: true });
 await Promise.all([
@@ -25,9 +26,16 @@ await Promise.all([
     format: "esm",
     platform: "node",
     target: "node22",
-    outfile: join(project, ".orbsie/manifold-preflight/worker.mjs"),
+    outfile: join(nodeWorkerDirectory, "worker.mjs"),
   }),
 ]);
+await copyFile(
+  join(
+    project,
+    "node_modules/@jitl/quickjs-wasmfile-release-sync/dist/emscripten-module.wasm",
+  ),
+  join(nodeWorkerDirectory, "emscripten-module.wasm"),
+);
 
 // Keep the pinned runtime asset and its license beside the worker. The
 // provenance record is committed separately and remains untouched here.
