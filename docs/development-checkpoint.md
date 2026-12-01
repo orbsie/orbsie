@@ -1,5 +1,27 @@
 # Development checkpoint
 
+## On-demand editor catalog attribution
+
+The editor fetches source attribution for the distinct catalog IDs in
+the selected GLB export, review view, or world ZIP. ZIP export also
+fetches and verifies the exact license bytes. Procedural-only exports
+skip catalog lookup. Client chunks carry compact playback records, and
+the portable source packet contains zero bundled catalog licenses.
+Normal editor decoding uses the same descriptor-driven worker as
+standalone playback. Existing editor workers remain available to
+older clients.
+
+Production serves `8ff2286` on Vercel deployment
+`dpl_BjucPmfaqjsn4aFxCJErp3dWn5Mp`. Public Chromium loaded the taxi
+through the catalog-free worker, made one provenance request for the
+ZIP, verified its model and license hashes, and played it offline.
+The GLB and editable ZIP round trip and the local textured catalog
+fixture passed. The production build and 485 targeted tests passed,
+with one optional check skipped. Fixtures made zero inference calls.
+The public trial cap is 25. The editor catalog contains 57 approved
+models. Selective delivery of editor playback records and further
+asset curation remain open.
+
 ## Per-world catalogs for standalone playback
 
 Exported and published worlds hydrate a validated asset registry from
