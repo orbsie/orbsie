@@ -1,5 +1,28 @@
 # Development checkpoint
 
+## Animate entities with transform keyframes
+
+Production serves `88d3d45` on `dpl_3mWY1cneen4bKfpR1C8QrirjzRxQ`.
+Production smoke passed with matching player and verification worker bytes.
+
+Game rules can start and stop independent position, rotation, and scale
+tracks on ready entities. Each track has 2–16 keys, linear or eased segments,
+and once, loop, or ping-pong playback. Position is in world space. Rotation
+and scale apply locally before the parent transform. The exact evaluated pose
+drives the draw, platform support, solid bounds, contacts, and verification.
+Saved and exported scenes retain the tracks. Extended run limits remain ten
+model calls and fifteen minutes.
+
+168 focused tests and standalone source rebuild passed. A deterministic
+Chromium fixture verified the ferry's position, rotation, and scale tracks,
+player carrying, jump, bounce, score, win, and restart in WebGL, Canvas2D,
+and the offline ZIP player. The original path also passed. The fixture now
+declares jumping explicitly, and its teleport variation fails ride proof.
+
+The object review archive currently binds mesh and silhouette inspection to
+hashed generated assets. Built-in custom-part scenes need equivalent shape
+evidence before text-only shape refinement can compare their contours.
+
 ## Archive authoring requests and enrich the ten landing globes
 
 Production serves `0d7d406` on `dpl_AEp2oua3QLT6tsd7ii53kUMjgN7q`.
@@ -20,9 +43,6 @@ and compatibility visual cases passed. Interleaved GPU startup samples
 showed 98 to 74 ms median first paint on desktop and 68 ms on both phone
 versions. The compact globe variant held a 16.7 ms median on the hardware GPU
 in both sampled themes. SwiftShader was slower in three of four comparisons.
-
-Transform keyframe implementation remains in the named platform-goal stash
-for focused runtime and rendering verification.
 
 ## Stop Extended refinement when it repeats a version
 

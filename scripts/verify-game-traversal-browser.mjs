@@ -39,6 +39,7 @@ const plan = {
       ],
       checks: [
         { type: "input-response" },
+        { type: "jump" },
         route,
         { type: "score", comparison: "eq", value: 3 },
         { type: "outcome", outcome: "won" },
@@ -276,7 +277,7 @@ async function editor(software = false, teleport = false) {
       return;
     }
     await expect(latest).toContainText(
-      "Game saved. Verified controls, traversal, score, win, and restart.",
+      "Game saved. Verified controls, jumping, traversal, score, win, and restart.",
       { timeout: 25_000 },
     );
     await page.getByRole("button", { name: "Play", exact: true }).click();
