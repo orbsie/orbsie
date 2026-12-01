@@ -18,7 +18,11 @@ The realistic props collection includes eight Poly Haven models in the original 
 
 Four Kenney releases add 62 modular building parts, 40 conveyor and factory parts, 39 road vehicles and parts, and 40 watercraft and harbor props. The approved GLBs preserve source meshes and transforms and embed the publisher’s color atlases at up to 256 pixels per edge. Doorway frames, stairs, conveyor guides, and water race gates are visual-only candidates so their openings can stay clear when users add gameplay colliders. Vehicle motion and machinery behavior come from the authored game. [Building Kit](https://kenney-assets.itch.io/building-kit) · [Conveyor Kit](https://kenney-assets.itch.io/conveyor-kit) · [Car Kit](https://kenney-assets.itch.io/car-kit) · [Watercraft Kit](https://kenney-assets.itch.io/watercraft-kit)
 
+The texture-free City Kit models retain the publisher’s original GLB bytes. Road tiles, barrier overlays, driveways, and open fence layouts are visual-only so an authored game can place colliders and driveable surfaces separately. The barrier overlays match specific road tiles and have no road surface of their own. [Roads](https://kenney-assets.itch.io/city-kit-roads) · [Suburban](https://kenney-assets.itch.io/city-kit-suburban)
+
 To stage another reviewed CC0 pack, save its publisher archive locally and fill out a record. Use [`admissions/kaykit-space-base.json`](admissions/kaykit-space-base.json) for glTF files with sibling BINs and a shared PNG atlas, [`admissions/kaykit-dungeon.json`](admissions/kaykit-dungeon.json) for GLBs with one embedded atlas, or [`admissions/kenney-food.json`](admissions/kenney-food.json) for GLBs with a pinned external PNG. The last profile can remove a redundant default UV selector while preserving geometry and actual UV coordinates. Run the staging tool from the repository root with an unused output directory.
+
+Use `format: "color-glb"` for opaque, front-sided GLBs with no textures or external resources. The stager verifies them with the existing catalog inspector and copies the exact file on success. The City Kit archives list `KHR_materials_unlit` without assigning the extension to any material, so their materials render with lighting.
 
 ```sh
 node scripts/stage-catalog-pack.mjs assets/catalog/admissions/kaykit-space-base.json /path/to/kaykit-space-base-6dfbcac9.zip /tmp/orbsie-model-review

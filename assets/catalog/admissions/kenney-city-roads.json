@@ -1,0 +1,1031 @@
+{
+  "publisher": "Kenney",
+  "authorAttribution": "Kenney (www.kenney.nl)",
+  "downloadedAt": "2026-12-01",
+  "storage": "gcs",
+  "format": "color-glb",
+  "modelRoot": "Models/GLTF format",
+  "licenseEntry": "License.txt",
+  "sourceId": "kenney-city-kit-roads-1-1",
+  "namespace": "kenney.city-roads",
+  "title": "Kenney City Kit Roads",
+  "sourcePageUrl": "https://kenney.nl/assets/city-kit-roads",
+  "downloadUrl": "https://kenney-assets.itch.io/city-kit-roads/purchase",
+  "version": "1.1",
+  "archiveSha256": "1d9774097021b8cbc04b3f803789bd4f9bf9095a7847a7f89426345c71701008",
+  "licenseSha256": "1d70f336d7275d559741b2e013036640b701ef87f88fc29bd3b7cafa5e248f1d",
+  "assets": [
+    {
+      "file": "bridge_pillar.glb",
+      "id": "bridge-pillar",
+      "label": "Bridge pier",
+      "summary": "A bridge support pier for elevated road sections and overpasses.",
+      "tags": [
+        "bridge pier",
+        "bridge pillar",
+        "overpass support",
+        "road column",
+        "road infrastructure",
+        "city road"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "bridge_pillarWide.glb",
+      "id": "bridge-pillar-wide",
+      "label": "Wide bridge pier",
+      "summary": "A broad bridge support pier for wider elevated road sections.",
+      "tags": [
+        "wide bridge pier",
+        "wide bridge support",
+        "wide bridge pillar",
+        "overpass support",
+        "road column",
+        "road infrastructure",
+        "city road"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "construction_barrier.glb",
+      "id": "construction-barrier",
+      "label": "Roadworks barrier",
+      "summary": "A portable construction barricade for roadworks and temporary street closures.",
+      "tags": [
+        "construction barrier",
+        "roadworks barricade",
+        "traffic barricade",
+        "road closure",
+        "road infrastructure",
+        "city road"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "construction_light.glb",
+      "id": "construction-light",
+      "label": "Construction warning light",
+      "summary": "A portable warning light for a roadworks barrier or nighttime work zone.",
+      "tags": [
+        "warning light",
+        "construction beacon",
+        "roadworks light",
+        "traffic warning",
+        "road infrastructure",
+        "city road"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "construction_pylon.glb",
+      "id": "construction-pylon",
+      "label": "Traffic pylon",
+      "summary": "A traffic cone style pylon for marking a work zone or lane edge.",
+      "tags": [
+        "traffic pylon",
+        "traffic cone",
+        "roadworks marker",
+        "lane marker",
+        "road infrastructure",
+        "city road"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "light_curved.glb",
+      "id": "light-curved",
+      "label": "Curved-arm streetlight",
+      "summary": "A street lamp with a curved outreach arm for a sidewalk or street.",
+      "tags": [
+        "streetlight",
+        "street lamp",
+        "curved lamp post",
+        "road lighting",
+        "road infrastructure",
+        "city road"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "light_curvedCross.glb",
+      "id": "light-curved-cross",
+      "label": "Curved-arm crossing lights",
+      "summary": "A streetlight assembly with crossing arms for illuminating a junction.",
+      "tags": [
+        "cross streetlights",
+        "intersection lamps",
+        "curved streetlight",
+        "road lighting",
+        "road infrastructure",
+        "city road"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "light_curvedDouble.glb",
+      "id": "light-curved-double",
+      "label": "Double curved-arm streetlight",
+      "summary": "A streetlight with two curved arms for lighting both sides of a road.",
+      "tags": [
+        "double streetlight",
+        "two-arm street lamp",
+        "curved lamp post",
+        "road lighting",
+        "road infrastructure",
+        "city road"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "light_square.glb",
+      "id": "light-square",
+      "label": "Square-arm streetlight",
+      "summary": "A street lamp with a straight square-profile arm for a sidewalk or street.",
+      "tags": [
+        "streetlight",
+        "street lamp",
+        "straight lamp post",
+        "road lighting",
+        "road infrastructure",
+        "city road"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "light_squareCross.glb",
+      "id": "light-square-cross",
+      "label": "Crossing streetlights",
+      "summary": "A multi-arm square-profile streetlight assembly for a road junction.",
+      "tags": [
+        "cross streetlights",
+        "intersection lamps",
+        "square streetlight",
+        "road lighting",
+        "road infrastructure",
+        "city road"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "light_squareDouble.glb",
+      "id": "light-square-double",
+      "label": "Double square-arm streetlight",
+      "summary": "A streetlight with two straight arms for lighting both sides of a road.",
+      "tags": [
+        "double streetlight",
+        "two-arm street lamp",
+        "square lamp post",
+        "road lighting",
+        "road infrastructure",
+        "city road"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "road_bend.glb",
+      "id": "road-bend",
+      "label": "Road bend",
+      "summary": "A curved road tile for turning a street around a corner.",
+      "tags": [
+        "road bend",
+        "turning road",
+        "curved street segment",
+        "corner road",
+        "road infrastructure",
+        "city road"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "road_bendBarrier.glb",
+      "id": "road-bend-barrier",
+      "label": "Curved bend barrier overlay",
+      "summary": "A standalone curved roadside barrier overlay designed to accompany a matching bend road tile.",
+      "tags": [
+        "curved barrier",
+        "road bend barrier",
+        "guardrail",
+        "roadside safety rail",
+        "road accessory",
+        "road infrastructure",
+        "city road"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "road_bendSidewalk.glb",
+      "id": "road-bend-sidewalk",
+      "label": "Road bend with sidewalk",
+      "summary": "A curved street tile with an adjoining sidewalk edge.",
+      "tags": [
+        "road bend sidewalk",
+        "turning road",
+        "curved street with pavement",
+        "corner road",
+        "road infrastructure",
+        "city road"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "road_bendSquare.glb",
+      "id": "road-bend-square",
+      "label": "Square road bend",
+      "summary": "A compact right-angle road corner tile.",
+      "tags": [
+        "square road bend",
+        "right-angle turn",
+        "street corner",
+        "road corner",
+        "road infrastructure",
+        "city road"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "road_bendSquareBarrier.glb",
+      "id": "road-bend-square-barrier",
+      "label": "Square bend barrier overlay",
+      "summary": "A standalone right-angle roadside barrier overlay designed to accompany a matching square bend tile.",
+      "tags": [
+        "right-angle barrier",
+        "square road bend barrier",
+        "guardrail",
+        "roadside safety rail",
+        "road accessory",
+        "road infrastructure",
+        "city road"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "road_bridge.glb",
+      "id": "road-bridge",
+      "label": "Road bridge span",
+      "summary": "An elevated road span on four posts with street surface geometry below it.",
+      "tags": [
+        "road bridge",
+        "raised road bridge span",
+        "bridge deck",
+        "overpass span",
+        "elevated street",
+        "road infrastructure",
+        "city road"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "road_crossing.glb",
+      "id": "road-crossing",
+      "label": "Pedestrian crossing",
+      "summary": "A road tile with a marked pedestrian crossing.",
+      "tags": [
+        "pedestrian crossing",
+        "crosswalk",
+        "zebra crossing",
+        "street crossing",
+        "road infrastructure",
+        "city road"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "road_crossroad.glb",
+      "id": "road-crossroad",
+      "label": "Four-way road junction",
+      "summary": "A four-way crossroads tile connecting streets in each direction.",
+      "tags": [
+        "four-way intersection",
+        "crossroads",
+        "street junction",
+        "road intersection",
+        "road infrastructure",
+        "city road"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "road_crossroadBarrier.glb",
+      "id": "road-crossroad-barrier",
+      "label": "Four-way junction barrier overlay",
+      "summary": "A standalone barrier layout for the edges of a four-way crossroads tile.",
+      "tags": [
+        "crossroads barrier",
+        "four-way junction barrier",
+        "guardrail",
+        "roadside safety rail",
+        "road accessory",
+        "road infrastructure",
+        "city road"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "road_crossroadLine.glb",
+      "id": "road-crossroad-line",
+      "label": "Marked four-way junction",
+      "summary": "A four-way crossroads tile with painted lane or junction markings.",
+      "tags": [
+        "marked crossroads",
+        "four-way intersection markings",
+        "street junction",
+        "road lines",
+        "road infrastructure",
+        "city road"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "road_crossroadPath.glb",
+      "id": "road-crossroad-path",
+      "label": "Four-way junction with crosswalks",
+      "summary": "A four-way crossroads tile with striped pedestrian crossings on its approaches.",
+      "tags": [
+        "crossroads with paths",
+        "four-way junction with crosswalks",
+        "four-way intersection sidewalk",
+        "street junction",
+        "pedestrian path",
+        "road infrastructure",
+        "city road"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "road_curve.glb",
+      "id": "road-curve",
+      "label": "Curved road segment",
+      "summary": "A sweeping curved street segment for joining road sections.",
+      "tags": [
+        "curved road",
+        "road curve",
+        "bending street",
+        "curved street segment",
+        "road infrastructure",
+        "city road"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "road_curveBarrier.glb",
+      "id": "road-curve-barrier",
+      "label": "Curved road barrier overlay",
+      "summary": "A standalone curved guardrail overlay for placement beside a curved road segment.",
+      "tags": [
+        "curved road barrier",
+        "road curve guardrail",
+        "roadside safety rail",
+        "road accessory",
+        "road infrastructure",
+        "city road"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "road_curveIntersection.glb",
+      "id": "road-curve-intersection",
+      "label": "Curved road junction",
+      "summary": "A curved junction tile that joins intersecting street sections.",
+      "tags": [
+        "curved intersection",
+        "curved road junction",
+        "street junction",
+        "road curve",
+        "road infrastructure",
+        "city road"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "road_curveIntersectionBarrier.glb",
+      "id": "road-curve-intersection-barrier",
+      "label": "Curved junction barrier overlay",
+      "summary": "A standalone curved barrier layout for a curved road junction.",
+      "tags": [
+        "curved junction barrier",
+        "intersection guardrail",
+        "roadside safety rail",
+        "road accessory",
+        "road infrastructure",
+        "city road"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "road_curvePavement.glb",
+      "id": "road-curve-pavement",
+      "label": "Curved road pavement",
+      "summary": "A curved road edge section with a paved sidewalk border.",
+      "tags": [
+        "curved pavement",
+        "curved sidewalk",
+        "road edge",
+        "street curb",
+        "road infrastructure",
+        "city road"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "road_drivewayDouble.glb",
+      "id": "road-driveway-double",
+      "label": "Double driveway entrance",
+      "summary": "A two-lane driveway entrance connecting a property to the street.",
+      "tags": [
+        "double driveway",
+        "two-lane driveway",
+        "property entrance",
+        "road access",
+        "road infrastructure",
+        "city road"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "road_drivewayDoubleBarrier.glb",
+      "id": "road-driveway-double-barrier",
+      "label": "Double driveway barrier overlay",
+      "summary": "A set of standalone barrier pieces for the edges of a double driveway entrance.",
+      "tags": [
+        "double driveway barrier",
+        "driveway guardrail",
+        "roadside safety rail",
+        "road accessory",
+        "road infrastructure",
+        "city road"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "road_drivewaySingle.glb",
+      "id": "road-driveway-single",
+      "label": "Single driveway entrance",
+      "summary": "A single-lane driveway entrance connecting a property to the street.",
+      "tags": [
+        "single driveway",
+        "driveway entrance",
+        "property entrance",
+        "road access",
+        "road infrastructure",
+        "city road"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "road_drivewaySingleBarrier.glb",
+      "id": "road-driveway-single-barrier",
+      "label": "Single driveway barrier overlay",
+      "summary": "A standalone barrier piece for the edge of a single driveway entrance.",
+      "tags": [
+        "single driveway barrier",
+        "driveway guardrail",
+        "roadside safety rail",
+        "road accessory",
+        "road infrastructure",
+        "city road"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "road_end.glb",
+      "id": "road-end",
+      "label": "Road end",
+      "summary": "A straight road termination tile for closing a street segment.",
+      "tags": [
+        "road termination",
+        "dead-end street",
+        "road cap",
+        "street end",
+        "road infrastructure",
+        "city road"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "road_endBarrier.glb",
+      "id": "road-end-barrier",
+      "label": "Straight road-end barrier overlay",
+      "summary": "A standalone barrier piece for closing the outer end of a straight road tile.",
+      "tags": [
+        "road end barrier",
+        "street closure barrier",
+        "road barricade",
+        "road accessory",
+        "road infrastructure",
+        "city road"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "road_endRound.glb",
+      "id": "road-end-round",
+      "label": "Rounded road end",
+      "summary": "A rounded termination tile for ending a street in a cul-de-sac shape.",
+      "tags": [
+        "rounded road end",
+        "cul-de-sac end",
+        "road cap",
+        "street termination",
+        "road infrastructure",
+        "city road"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "road_endRoundBarrier.glb",
+      "id": "road-end-round-barrier",
+      "label": "Rounded road-end barrier overlay",
+      "summary": "A standalone curved barrier layout for the outer edge of a rounded street termination.",
+      "tags": [
+        "rounded road end barrier",
+        "cul-de-sac guardrail",
+        "road barricade",
+        "road accessory",
+        "road infrastructure",
+        "city road"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "road_intersection.glb",
+      "id": "road-intersection",
+      "label": "Three-way road junction",
+      "summary": "A three-way intersection tile for joining a side street to a through road.",
+      "tags": [
+        "three-way intersection",
+        "T-junction",
+        "street junction",
+        "road intersection",
+        "road infrastructure",
+        "city road"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "road_intersectionBarrier.glb",
+      "id": "road-intersection-barrier",
+      "label": "Three-way junction barrier overlay",
+      "summary": "A standalone barrier layout for the edges of a three-way road junction.",
+      "tags": [
+        "T-junction barrier",
+        "three-way junction guardrail",
+        "roadside safety rail",
+        "road accessory",
+        "road infrastructure",
+        "city road"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "road_intersectionLine.glb",
+      "id": "road-intersection-line",
+      "label": "Marked three-way junction",
+      "summary": "A three-way road junction with painted lane or intersection markings.",
+      "tags": [
+        "marked T-junction",
+        "three-way road markings",
+        "street junction",
+        "road lines",
+        "road infrastructure",
+        "city road"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "road_intersectionPath.glb",
+      "id": "road-intersection-path",
+      "label": "Three-way junction with paths",
+      "summary": "A three-way street junction with pedestrian path sections at the edges.",
+      "tags": [
+        "T-junction sidewalk",
+        "three-way intersection path",
+        "street junction",
+        "pedestrian path",
+        "road infrastructure",
+        "city road"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "road_roundabout.glb",
+      "id": "road-roundabout",
+      "label": "Roundabout",
+      "summary": "A circular road junction for routing traffic around a central island.",
+      "tags": [
+        "roundabout",
+        "traffic circle",
+        "circular junction",
+        "street intersection",
+        "road infrastructure",
+        "city road"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "road_roundaboutBarrier.glb",
+      "id": "road-roundabout-barrier",
+      "label": "Roundabout barrier overlay",
+      "summary": "A standalone barrier layout for the perimeter of a roundabout tile.",
+      "tags": [
+        "roundabout barrier",
+        "roundabout guardrail overlay",
+        "traffic circle guardrail",
+        "roadside safety rail",
+        "road accessory",
+        "road infrastructure",
+        "city road"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "road_side.glb",
+      "id": "road-side",
+      "label": "Road side edge",
+      "summary": "A straight road-edge tile for extending a street boundary.",
+      "tags": [
+        "road edge",
+        "street side",
+        "straight road border",
+        "road segment",
+        "road infrastructure",
+        "city road"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "road_sideBarrier.glb",
+      "id": "road-side-barrier",
+      "label": "Straight roadside barrier overlay",
+      "summary": "A standalone straight barrier piece for placement along a road edge.",
+      "tags": [
+        "roadside barrier",
+        "straight guardrail",
+        "street safety rail",
+        "road accessory",
+        "road infrastructure",
+        "city road"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "road_sideEntry.glb",
+      "id": "road-side-entry",
+      "label": "Side-street entry",
+      "summary": "A side entry tile connecting a side street into a road.",
+      "tags": [
+        "side street entry",
+        "road entry",
+        "street junction",
+        "road access",
+        "road infrastructure",
+        "city road"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "road_sideEntryBarrier.glb",
+      "id": "road-side-entry-barrier",
+      "label": "Side-entry barrier overlay",
+      "summary": "A standalone barrier layout for a side-street entry junction.",
+      "tags": [
+        "side street entry barrier",
+        "junction guardrail",
+        "roadside safety rail",
+        "road accessory",
+        "road infrastructure",
+        "city road"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "road_sideExit.glb",
+      "id": "road-side-exit",
+      "label": "Side-street exit",
+      "summary": "A side exit tile connecting a road to an outgoing side street.",
+      "tags": [
+        "side street exit",
+        "road exit",
+        "street junction",
+        "road access",
+        "road infrastructure",
+        "city road"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "road_sideExitBarrier.glb",
+      "id": "road-side-exit-barrier",
+      "label": "Side-exit barrier overlay",
+      "summary": "A standalone barrier layout for a side-street exit junction.",
+      "tags": [
+        "side street exit barrier",
+        "junction guardrail",
+        "roadside safety rail",
+        "road accessory",
+        "road infrastructure",
+        "city road"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "road_slant.glb",
+      "id": "road-slant",
+      "label": "Sloped road segment",
+      "summary": "A sloped street tile for connecting road sections at different heights.",
+      "tags": [
+        "sloped road",
+        "inclined street",
+        "road ramp",
+        "height transition",
+        "road infrastructure",
+        "city road"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "road_slantBarrier.glb",
+      "id": "road-slant-barrier",
+      "label": "Sloped road barrier overlay",
+      "summary": "A standalone barrier piece for placement along a sloped road tile.",
+      "tags": [
+        "sloped road barrier",
+        "ramp guardrail",
+        "inclined road safety rail",
+        "road accessory",
+        "road infrastructure",
+        "city road"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "road_slantCurve.glb",
+      "id": "road-slant-curve",
+      "label": "Curved sloped road",
+      "summary": "A curved sloped street tile for turning while changing elevation.",
+      "tags": [
+        "curved ramp",
+        "sloped road turn",
+        "inclined street curve",
+        "road transition",
+        "road infrastructure",
+        "city road"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "road_slantCurveBarrier.glb",
+      "id": "road-slant-curve-barrier",
+      "label": "Curved ramp barrier overlay",
+      "summary": "A standalone curved barrier piece for a sloped turning road tile.",
+      "tags": [
+        "curved ramp barrier",
+        "sloped road guardrail",
+        "inclined road safety rail",
+        "road accessory",
+        "road infrastructure",
+        "city road"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "road_slantFlat.glb",
+      "id": "road-slant-flat",
+      "label": "Flat sloped road tile",
+      "summary": "A shallow sloped street tile for a gradual height transition.",
+      "tags": [
+        "shallow road ramp",
+        "flat slope",
+        "road transition",
+        "inclined street",
+        "road infrastructure",
+        "city road"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "road_slantFlatCurve.glb",
+      "id": "road-slant-flat-curve",
+      "label": "Flat curved slope tile",
+      "summary": "A shallow curved road tile for a gradual turning height transition.",
+      "tags": [
+        "shallow curved ramp",
+        "flat slope turn",
+        "road transition",
+        "inclined street curve",
+        "road infrastructure",
+        "city road"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "road_slantFlatHigh.glb",
+      "id": "road-slant-flat-high",
+      "label": "Elevated flat slope tile",
+      "summary": "A raised shallow road slope tile for connecting to a higher road level.",
+      "tags": [
+        "raised road ramp",
+        "high flat slope",
+        "road transition",
+        "elevated street",
+        "road infrastructure",
+        "city road"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "road_slantHigh.glb",
+      "id": "road-slant-high",
+      "label": "Steep road ramp",
+      "summary": "A steeply sloped road tile for a larger height transition.",
+      "tags": [
+        "steep road ramp",
+        "high slope",
+        "elevated road",
+        "street incline",
+        "road infrastructure",
+        "city road"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "road_slantHighBarrier.glb",
+      "id": "road-slant-high-barrier",
+      "label": "Steep ramp barrier overlay",
+      "summary": "A standalone barrier piece for placement along a steep road ramp.",
+      "tags": [
+        "steep ramp barrier",
+        "high road guardrail",
+        "inclined road safety rail",
+        "road accessory",
+        "road infrastructure",
+        "city road"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "road_split.glb",
+      "id": "road-split",
+      "label": "Road split junction",
+      "summary": "A road tile that divides one street into two outgoing branches.",
+      "tags": [
+        "road split",
+        "forked road",
+        "branch junction",
+        "street divider",
+        "road infrastructure",
+        "city road"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "road_splitBarrier.glb",
+      "id": "road-split-barrier",
+      "label": "Road-split barrier overlay",
+      "summary": "A standalone barrier layout for a branching road junction.",
+      "tags": [
+        "road split barrier",
+        "fork junction guardrail",
+        "roadside safety rail",
+        "road accessory",
+        "road infrastructure",
+        "city road"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "road_square.glb",
+      "id": "road-square",
+      "label": "Square road tile",
+      "summary": "A square street tile for filling a block or joining road sections.",
+      "tags": [
+        "square road",
+        "road block",
+        "street tile",
+        "road junction",
+        "road infrastructure",
+        "city road"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "road_squareBarrier.glb",
+      "id": "road-square-barrier",
+      "label": "Square road-edge barrier overlay",
+      "summary": "A standalone barrier layout for the edges of a square road tile.",
+      "tags": [
+        "square road barrier",
+        "street tile guardrail",
+        "roadside safety rail",
+        "road accessory",
+        "road infrastructure",
+        "city road"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "road_straight.glb",
+      "id": "road-straight",
+      "label": "Straight road segment",
+      "summary": "A straight street tile for extending a road.",
+      "tags": [
+        "straight road",
+        "road segment",
+        "street tile",
+        "roadway",
+        "road infrastructure",
+        "city road"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "road_straightBarrier.glb",
+      "id": "road-straight-barrier",
+      "label": "Straight road barrier overlay",
+      "summary": "A standalone straight barrier piece for placement beside a road segment.",
+      "tags": [
+        "straight road barrier",
+        "road guardrail",
+        "roadside safety rail",
+        "road accessory",
+        "road infrastructure",
+        "city road"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "road_straightBarrierEnd.glb",
+      "id": "road-straight-barrier-end",
+      "label": "Straight barrier end piece",
+      "summary": "A standalone end piece for closing a straight roadside barrier run.",
+      "tags": [
+        "barrier end cap",
+        "straight road barrier end",
+        "guardrail end",
+        "road accessory",
+        "road infrastructure",
+        "city road"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "tile_high.glb",
+      "id": "tile-high",
+      "label": "High ground tile",
+      "summary": "A raised terrain tile for a high roadside or city block section.",
+      "tags": [
+        "high ground tile",
+        "raised terrain",
+        "elevated tile",
+        "roadside terrain",
+        "road infrastructure",
+        "city road"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "tile_low.glb",
+      "id": "tile-low",
+      "label": "Low ground tile",
+      "summary": "A low terrain tile for a lowered roadside or city block section.",
+      "tags": [
+        "low ground tile",
+        "lowered terrain",
+        "depressed tile",
+        "roadside terrain",
+        "road infrastructure",
+        "city road"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "tile_slant.glb",
+      "id": "tile-slant",
+      "label": "Sloped ground tile",
+      "summary": "A sloping terrain tile for connecting adjacent ground levels.",
+      "tags": [
+        "sloped ground",
+        "terrain ramp",
+        "incline tile",
+        "height transition",
+        "road infrastructure",
+        "city road"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "tile_slantHigh.glb",
+      "id": "tile-slant-high",
+      "label": "High sloped ground tile",
+      "summary": "A raised sloping terrain tile for a higher ground transition.",
+      "tags": [
+        "high sloped ground",
+        "raised terrain ramp",
+        "incline tile",
+        "height transition",
+        "road infrastructure",
+        "city road"
+      ],
+      "collision": "visual-only"
+    }
+  ]
+}

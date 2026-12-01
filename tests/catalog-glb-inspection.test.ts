@@ -1,5 +1,9 @@
+import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
+import { zipSync } from "fflate";
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 import { assetManifest, type CatalogAsset } from "../src/lib/asset-catalog";
@@ -7,6 +11,8 @@ import { inspectCatalogGlb } from "../scripts/lib/catalog-glb-inspection.mjs";
 
 const root = path.resolve(__dirname, "..");
 const MAX_GLB_BYTES = 2 * 1024 * 1024;
+const hash = (bytes: Uint8Array) =>
+  createHash("sha256").update(bytes).digest("hex");
 
 interface GlbDocument {
   json: Record<string, any>;
@@ -282,4 +288,108 @@ describe("offline catalog GLB inspection", () => {
       /opaque RGB pixels/,
     );
   });
+});
+
+describe("texture-free pack staging", () => {
+  it.each(["color", "textured", "unlit"])(
+    "validates %s source GLBs before copying publisher bytes",
+    async (kind) => {
+      const model = assetManifest.assets.find(
+        (asset) =>
+          !asset.storage &&
+          asset.gltf.textureCount === (kind === "textured" ? 1 : 0),
+      )!;
+      const bytes =
+        kind === "textured"
+          ? await bytesFor(model)
+          : await mutate(model, ({ json }) => {
+              json.extensionsUsed = ["KHR_materials_unlit"];
+              if (kind === "unlit")
+                json.materials[0].extensions = { KHR_materials_unlit: {} };
+            });
+      const license = Buffer.from("Creative Commons Zero (CC0)\n");
+      const modelPath = "models/color.glb";
+      const archive = zipSync({ [modelPath]: bytes, "License.txt": license });
+      const directory = await fs.mkdtemp(
+        path.join(os.tmpdir(), "orbsie-color-stage-"),
+      );
+      try {
+        const recordPath = path.join(directory, "record.json");
+        const archivePath = path.join(directory, "source.zip");
+        const staged = path.join(directory, "staged");
+        await fs.writeFile(archivePath, archive);
+        await fs.writeFile(
+          recordPath,
+          JSON.stringify({
+            sourceId: "color-test",
+            namespace: "test.color",
+            title: "Color test",
+            publisher: "Test",
+            authorAttribution: "Test",
+            sourcePageUrl: "https://example.invalid/models",
+            downloadUrl: "https://example.invalid/source.zip",
+            version: "1.0",
+            downloadedAt: "2026-12-01",
+            archiveSha256: hash(archive),
+            modelRoot: "models",
+            licenseEntry: "License.txt",
+            licenseSha256: hash(license),
+            storage: "gcs",
+            format: "color-glb",
+            assets: [
+              {
+                file: "color.glb",
+                id: "color",
+                label: "Color",
+                summary: "A test model.",
+                tags: ["test", "color"],
+                collision: "none",
+              },
+            ],
+          }),
+        );
+        const result = spawnSync(
+          process.execPath,
+          ["scripts/stage-catalog-pack.mjs", recordPath, archivePath, staged],
+          { cwd: root, encoding: "utf8" },
+        );
+        if (kind !== "color") {
+          expect(result.status).toBe(1);
+          expect(result.stderr).toContain(
+            kind === "textured"
+              ? "Texture-free GLB expected"
+              : "uses unsupported extensions",
+          );
+          await expect(fs.stat(staged)).rejects.toMatchObject({
+            code: "ENOENT",
+          });
+          return;
+        }
+        expect(result.stderr).toBe("");
+        expect(result.status).toBe(0);
+        const manifest = JSON.parse(
+          await fs.readFile(
+            path.join(staged, "manifest-additions.json"),
+            "utf8",
+          ),
+        );
+        expect(manifest.assets[0]).toMatchObject({
+          sha256: hash(bytes),
+          sourceFiles: [{ path: modelPath, sha256: hash(bytes) }],
+          gltf: { textureCount: 0 },
+        });
+        expect(
+          await fs.readFile(
+            path.join(
+              staged,
+              "objects/catalog/v1/models/sha256",
+              `${hash(bytes)}.glb`,
+            ),
+          ),
+        ).toEqual(bytes);
+      } finally {
+        await fs.rm(directory, { recursive: true, force: true });
+      }
+    },
+  );
 });

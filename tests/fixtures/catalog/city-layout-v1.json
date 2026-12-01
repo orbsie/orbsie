@@ -1,0 +1,76 @@
+[
+  {
+    "prompt": "three-way road T-junction",
+    "want": ["kenney.city-roads.road-intersection"],
+    "limit": 5
+  },
+  {
+    "prompt": "zebra crossing for pedestrians",
+    "want": ["kenney.city-roads.road-crossing"],
+    "limit": 5
+  },
+  {
+    "prompt": "right-angle street corner",
+    "want": ["kenney.city-roads.road-bend-square"],
+    "limit": 6
+  },
+  {
+    "prompt": "roundabout road tile and roundabout guardrail overlay",
+    "want": [
+      "kenney.city-roads.road-roundabout",
+      "kenney.city-roads.road-roundabout-barrier"
+    ],
+    "limit": 8
+  },
+  {
+    "prompt": "straight road segment and straight road barrier overlay",
+    "want": [
+      "kenney.city-roads.road-straight",
+      "kenney.city-roads.road-straight-barrier"
+    ],
+    "limit": 8
+  },
+  {
+    "prompt": "raised road bridge span plus wide bridge pier",
+    "want": [
+      "kenney.city-roads.road-bridge",
+      "kenney.city-roads.bridge-pillar-wide"
+    ],
+    "limit": 8
+  },
+  {
+    "prompt": "four-way junction with crosswalks and a double curved-arm streetlight",
+    "want": [
+      "kenney.city-roads.road-crossroad-path",
+      "kenney.city-roads.light-curved-double"
+    ],
+    "limit": 9
+  },
+  {
+    "prompt": "long suburban driveway and short tiled walkway",
+    "want": [
+      "kenney.suburban.driveway-long",
+      "kenney.suburban.path-tiles-short"
+    ],
+    "limit": 8
+  },
+  {
+    "prompt": "rectangular yard fence and large suburban tree",
+    "want": ["kenney.suburban.fence-rectangle", "kenney.suburban.tree-large"],
+    "limit": 9
+  },
+  {
+    "prompt": "single-story solar panel house and short driveway",
+    "want": ["kenney.suburban.house-type-01", "kenney.suburban.driveway-short"],
+    "limit": 10
+  },
+  {
+    "prompt": "modern L-shaped house with an open carport",
+    "want": ["kenney.suburban.house-type-19"],
+    "limit": 6
+  },
+  {
+    "prompt": "detailed trilobite fossil",
+    "want": []
+  }
+]

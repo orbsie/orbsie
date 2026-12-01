@@ -1,0 +1,557 @@
+{
+  "publisher": "Kenney",
+  "authorAttribution": "Kenney (www.kenney.nl)",
+  "downloadedAt": "2026-12-01",
+  "storage": "gcs",
+  "format": "color-glb",
+  "modelRoot": "Models/GLTF format",
+  "licenseEntry": "License.txt",
+  "sourceId": "kenney-city-kit-suburban-1-0",
+  "namespace": "kenney.suburban",
+  "title": "Kenney City Kit Suburban",
+  "sourcePageUrl": "https://kenney.nl/assets/city-kit-suburban",
+  "downloadUrl": "https://kenney-assets.itch.io/city-kit-suburban/purchase",
+  "version": "1.0",
+  "archiveSha256": "f19ce43dd738720ff2095e3b357fae35879a320cf0bd6b3c10c1099d5fba2cb3",
+  "licenseSha256": "067c6197c7fa876dfcbd6a603b3505ebdeb8edb4f77ca71b4c517ccf530499d9",
+  "assets": [
+    {
+      "file": "driveway_long.glb",
+      "id": "driveway-long",
+      "label": "Long driveway",
+      "summary": "A long driveway strip for a suburban home or roadside property entrance.",
+      "tags": [
+        "long driveway",
+        "suburban driveway",
+        "home entrance",
+        "paved access",
+        "suburban neighborhood",
+        "city kit"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "driveway_short.glb",
+      "id": "driveway-short",
+      "label": "Short driveway",
+      "summary": "A short driveway strip for a suburban home or roadside property entrance.",
+      "tags": [
+        "short driveway",
+        "suburban driveway",
+        "home entrance",
+        "paved access",
+        "suburban neighborhood",
+        "city kit"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "fence_large.glb",
+      "id": "fence-large",
+      "label": "Large U-shaped fence run",
+      "summary": "A large three-sided wooden fence run, open on one side, for a yard or property boundary.",
+      "tags": [
+        "large U-shaped fence",
+        "three-sided yard fence",
+        "property boundary",
+        "fence segment",
+        "suburban neighborhood",
+        "city kit"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "fence_medium.glb",
+      "id": "fence-medium",
+      "label": "Medium U-shaped fence run",
+      "summary": "A medium three-sided wooden fence run, open on one side, for a yard or property boundary.",
+      "tags": [
+        "medium U-shaped fence",
+        "three-sided yard fence",
+        "property boundary",
+        "fence segment",
+        "suburban neighborhood",
+        "city kit"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "fence_open.glb",
+      "id": "fence-open",
+      "label": "Open fence side strips",
+      "summary": "Two separated fence strips for flanking an access gap in a yard boundary.",
+      "tags": [
+        "open fence",
+        "fence side strips",
+        "yard gate opening",
+        "property boundary",
+        "suburban neighborhood",
+        "city kit"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "fence_rectangle.glb",
+      "id": "fence-rectangle",
+      "label": "Rectangular yard fence",
+      "summary": "A three-sided rectangular fence run that leaves the front edge open for a yard entrance.",
+      "tags": [
+        "rectangular yard fence",
+        "three-sided fence",
+        "open yard perimeter",
+        "suburban yard"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "fence_short.glb",
+      "id": "fence-short",
+      "label": "Short U-shaped fence run",
+      "summary": "A short three-sided wooden fence run, open on one side, for a compact yard boundary.",
+      "tags": [
+        "short U-shaped fence",
+        "three-sided yard fence",
+        "property boundary",
+        "fence segment",
+        "suburban neighborhood",
+        "city kit"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "fence_small.glb",
+      "id": "fence-small",
+      "label": "Small U-shaped fence run",
+      "summary": "A small three-sided wooden fence run, open on one side, for a compact yard boundary.",
+      "tags": [
+        "small U-shaped fence",
+        "three-sided yard fence",
+        "property boundary",
+        "fence segment",
+        "suburban neighborhood",
+        "city kit"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "fence_wide.glb",
+      "id": "fence-wide",
+      "label": "Wide U-shaped fence run",
+      "summary": "A wide three-sided wooden fence run, open on one side, for a broader yard boundary.",
+      "tags": [
+        "wide U-shaped fence",
+        "three-sided yard fence",
+        "property boundary",
+        "fence segment",
+        "suburban neighborhood",
+        "city kit"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "house_type01.glb",
+      "id": "house-type-01",
+      "label": "Single-story solar-roof house",
+      "summary": "A compact single-story house with three solar panels set along a gabled roof.",
+      "tags": [
+        "single-story home",
+        "solar panel house",
+        "gabled roof",
+        "suburban house",
+        "residential building",
+        "neighborhood"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "house_type02.glb",
+      "id": "house-type-02",
+      "label": "Two-story corner porch house",
+      "summary": "A two-story house with two small covered entries and a front dormer.",
+      "tags": [
+        "corner porch house",
+        "two-story home",
+        "front dormer",
+        "suburban house",
+        "residential building",
+        "neighborhood"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "house_type03.glb",
+      "id": "house-type-03",
+      "label": "Two-story home with low side wing",
+      "summary": "A tall gabled house connected to a single-story side wing with a roof dormer.",
+      "tags": [
+        "gabled roof",
+        "side wing",
+        "two-story home",
+        "suburban house",
+        "residential building",
+        "neighborhood"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "house_type04.glb",
+      "id": "house-type-04",
+      "label": "Single-story house with attached garage",
+      "summary": "A low home with a front dormer and a protruding single-car garage.",
+      "tags": [
+        "single-story home",
+        "attached garage",
+        "front dormer",
+        "suburban house",
+        "residential building",
+        "neighborhood"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "house_type05.glb",
+      "id": "house-type-05",
+      "label": "Cross-gable house with recessed entry",
+      "summary": "A low cross-gabled house with an inset entrance alongside its attached garage.",
+      "tags": [
+        "cross-gable roof",
+        "recessed entry",
+        "attached garage",
+        "suburban house",
+        "residential building",
+        "neighborhood"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "house_type06.glb",
+      "id": "house-type-06",
+      "label": "Two-story long-awning house",
+      "summary": "A two-story house with a broad front awning and a dormer on the main roof.",
+      "tags": [
+        "long front awning",
+        "two-story home",
+        "front dormer",
+        "suburban house",
+        "residential building",
+        "neighborhood"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "house_type07.glb",
+      "id": "house-type-07",
+      "label": "Single-story dormer cottage",
+      "summary": "A compact single-story cottage with a front-facing dormer over a rectangular footprint.",
+      "tags": [
+        "dormer cottage",
+        "single-story home",
+        "front dormer",
+        "suburban house",
+        "residential building",
+        "neighborhood"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "house_type08.glb",
+      "id": "house-type-08",
+      "label": "Chimney and garage house",
+      "summary": "A two-story house with a chimney, front dormer, and attached single-car garage.",
+      "tags": [
+        "chimney house",
+        "attached garage",
+        "two-story home",
+        "suburban house",
+        "residential building",
+        "neighborhood"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "house_type09.glb",
+      "id": "house-type-09",
+      "label": "Split-height house with layered roofs",
+      "summary": "A red-sided house with a taller central section and overlapping low gabled roofs.",
+      "tags": [
+        "layered roof",
+        "split-height house",
+        "gabled roof",
+        "suburban house",
+        "residential building",
+        "neighborhood"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "house_type10.glb",
+      "id": "house-type-10",
+      "label": "Skylight house with double garage",
+      "summary": "A two-story house with a roof skylight, side porch, and two adjacent garage doors.",
+      "tags": [
+        "double garage",
+        "roof skylight",
+        "side porch",
+        "suburban house",
+        "residential building",
+        "neighborhood"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "house_type11.glb",
+      "id": "house-type-11",
+      "label": "Solar house with stepped flat-roof wing",
+      "summary": "A two-story solar-panel house with a flat lower side roof and a covered front entry.",
+      "tags": [
+        "solar panel house",
+        "flat roof wing",
+        "covered entry",
+        "suburban house",
+        "residential building",
+        "neighborhood"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "house_type12.glb",
+      "id": "house-type-12",
+      "label": "Two-story dormer house with front porch",
+      "summary": "A rectangular two-story house with a front dormer above a full-width covered porch.",
+      "tags": [
+        "full-width porch",
+        "front dormer",
+        "two-story home",
+        "suburban house",
+        "residential building",
+        "neighborhood"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "house_type13.glb",
+      "id": "house-type-13",
+      "label": "Chimney house with solar panels",
+      "summary": "A house with a chimney and two solar panels above a low side extension.",
+      "tags": [
+        "solar panel house",
+        "chimney house",
+        "side extension",
+        "suburban house",
+        "residential building",
+        "neighborhood"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "house_type14.glb",
+      "id": "house-type-14",
+      "label": "Cross-gable two-story garage house",
+      "summary": "A two-story home with staggered gabled roofs and an attached garage.",
+      "tags": [
+        "cross-gable roof",
+        "two-story home",
+        "attached garage",
+        "suburban house",
+        "residential building",
+        "neighborhood"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "house_type15.glb",
+      "id": "house-type-15",
+      "label": "Tall narrow shed-roof townhouse",
+      "summary": "A narrow residential block with two rows of windows and a sharply angled single-slope roof.",
+      "tags": [
+        "shed roof",
+        "narrow townhouse",
+        "modern house",
+        "suburban house",
+        "residential building",
+        "neighborhood"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "house_type16.glb",
+      "id": "house-type-16",
+      "label": "Stepped house with open carport",
+      "summary": "A tall gabled house with an elevated side terrace and an open, post-supported carport below.",
+      "tags": [
+        "open carport",
+        "roof terrace",
+        "gabled roof",
+        "suburban house",
+        "residential building",
+        "neighborhood"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "house_type17.glb",
+      "id": "house-type-17",
+      "label": "Gabled house with covered front entries",
+      "summary": "A two-story gabled house with low roofs over the porch, entry, and attached garage.",
+      "tags": [
+        "covered entries",
+        "gabled roof",
+        "attached garage",
+        "suburban house",
+        "residential building",
+        "neighborhood"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "house_type18.glb",
+      "id": "house-type-18",
+      "label": "Twin-skylight house with flat garage roof",
+      "summary": "A two-story house with two roof skylights and a flat roof above its attached garage wing.",
+      "tags": [
+        "twin skylights",
+        "flat garage roof",
+        "two-story home",
+        "suburban house",
+        "residential building",
+        "neighborhood"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "house_type19.glb",
+      "id": "house-type-19",
+      "label": "L-shaped modern house with carport",
+      "summary": "A modern two-story house with a recessed upper floor, flat roofs, and an open carport with two posts.",
+      "tags": [
+        "flat roof house",
+        "L-shaped house",
+        "open carport",
+        "suburban house",
+        "residential building",
+        "neighborhood"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "house_type20.glb",
+      "id": "house-type-20",
+      "label": "Modern cantilevered house with carport",
+      "summary": "A modern flat-roof house with an upper floor projecting over an open post-supported carport.",
+      "tags": [
+        "cantilevered house",
+        "flat roof house",
+        "open carport",
+        "suburban house",
+        "residential building",
+        "neighborhood"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "house_type21.glb",
+      "id": "house-type-21",
+      "label": "Modern townhouse with terrace",
+      "summary": "A narrow house with a sloped upper roof beside a stepped flat terrace.",
+      "tags": [
+        "modern townhouse",
+        "shed roof",
+        "roof terrace",
+        "suburban house",
+        "residential building",
+        "neighborhood"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "path_long.glb",
+      "id": "path-long",
+      "label": "Long garden path",
+      "summary": "A long path strip for a suburban garden, yard, or pedestrian route.",
+      "tags": [
+        "long garden path",
+        "walkway",
+        "yard path",
+        "suburban sidewalk",
+        "suburban neighborhood",
+        "city kit"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "path_short.glb",
+      "id": "path-short",
+      "label": "Short garden path",
+      "summary": "A short path strip for a suburban garden, yard, or pedestrian route.",
+      "tags": [
+        "short garden path",
+        "walkway",
+        "yard path",
+        "suburban sidewalk",
+        "suburban neighborhood",
+        "city kit"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "path_tilesLong.glb",
+      "id": "path-tiles-long",
+      "label": "Long tiled walkway",
+      "summary": "A long tiled walkway section for a garden or suburban pedestrian route.",
+      "tags": [
+        "long tiled path",
+        "tiled walkway",
+        "garden path",
+        "suburban sidewalk",
+        "suburban neighborhood",
+        "city kit"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "path_tilesShort.glb",
+      "id": "path-tiles-short",
+      "label": "Short tiled walkway",
+      "summary": "A short tiled walkway section for a garden or suburban pedestrian route.",
+      "tags": [
+        "short tiled path",
+        "tiled walkway",
+        "garden path",
+        "suburban sidewalk",
+        "suburban neighborhood",
+        "city kit"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "tree_large.glb",
+      "id": "tree-large",
+      "label": "Large suburban tree",
+      "summary": "A large low-poly tree for a yard, roadside, or neighborhood green space.",
+      "tags": [
+        "large tree",
+        "suburban tree",
+        "yard tree",
+        "street tree",
+        "suburban neighborhood",
+        "city kit"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "tree_small.glb",
+      "id": "tree-small",
+      "label": "Small suburban tree",
+      "summary": "A small low-poly tree for a yard, roadside, or neighborhood green space.",
+      "tags": [
+        "small tree",
+        "suburban tree",
+        "yard tree",
+        "street tree",
+        "suburban neighborhood",
+        "city kit"
+      ],
+      "collision": "visual-only"
+    }
+  ]
+}

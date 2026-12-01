@@ -70,7 +70,7 @@ const packSchema = z
     licenseSha256: digest,
     storage: z.literal("gcs").optional(),
     format: z
-      .enum(["external-gltf", "external-glb", "embedded-glb"])
+      .enum(["external-gltf", "external-glb", "embedded-glb", "color-glb"])
       .default("external-gltf"),
     atlas: entryPath.refine((value) => value.endsWith(".png")).optional(),
     assets: z.array(reviewedModel).min(1).max(MAX_PACK_ASSETS),
@@ -166,11 +166,13 @@ async function stageModel({ file, directory }) {
   if (!pack.atlas) {
     const archiveEntry = entry(file, directory);
     const original = sourceBytes(archiveEntry);
-    let bytes;
-    try {
-      bytes = await optimizeCatalogEmbeddedAtlas(original);
-    } catch (cause) {
-      throw Error(`Cannot stage ${archiveEntry}.`, { cause });
+    let bytes = original;
+    if (pack.format === "embedded-glb") {
+      try {
+        bytes = await optimizeCatalogEmbeddedAtlas(original);
+      } catch (cause) {
+        throw Error(`Cannot stage ${archiveEntry}.`, { cause });
+      }
     }
     return {
       bytes,
@@ -221,6 +223,8 @@ const models = [];
 for (const asset of pack.assets) {
   const { bytes, archiveEntry, sourceFiles } = await stageModel(asset);
   const { gltf, bounds } = await inspectCatalogGlb(bytes);
+  if (pack.format === "color-glb" && gltf.textureCount !== 0)
+    throw Error(`Texture-free GLB expected in ${archiveEntry}.`);
   const sha256 = hash(bytes);
   if (assetHashes.has(sha256))
     throw Error(`Duplicate model payload ${asset.id}.`);
@@ -270,6 +274,12 @@ if (pack.storage)
     `objects/catalog/v1/licenses/sha256/${pack.licenseSha256}.txt`,
     license,
   );
+let notes =
+  "The original texture-free GLBs were verified and copied byte for byte.";
+if (pack.atlas)
+  notes = `Mesh buffers and transforms are unchanged. The bundled PNG atlas was downsampled to at most 256×256 with nearest-neighbor filtering (Sharp ${sharp.versions.sharp}); both resources are embedded in each GLB.${pack.format === "external-glb" ? " Redundant default UV transform declarations were removed." : ""}`;
+else if (pack.format === "embedded-glb")
+  notes = `Source mesh data and transforms are unchanged. Each embedded PNG atlas was downsampled to at most 256×256 with nearest-neighbor filtering (Sharp ${sharp.versions.sharp}).`;
 const source = {
   sourceId: pack.sourceId,
   title: pack.title,
@@ -298,9 +308,7 @@ const source = {
     storedInRepository: false,
     entryRoot: `${pack.modelRoot}/`,
   },
-  notes: pack.atlas
-    ? `Mesh buffers and transforms are unchanged. The bundled PNG atlas was downsampled to at most 256×256 with nearest-neighbor filtering (Sharp ${sharp.versions.sharp}); both resources are embedded in each GLB.${pack.format === "external-glb" ? " Redundant default UV transform declarations were removed." : ""}`
-    : `Source mesh data and transforms are unchanged. Each embedded PNG atlas was downsampled to at most 256×256 with nearest-neighbor filtering (Sharp ${sharp.versions.sharp}).`,
+  notes,
 };
 outputFiles.set(
   "manifest-additions.json",
