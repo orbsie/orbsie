@@ -2129,6 +2129,47 @@ kbd {
   align-items: center;
   gap: 10px;
 }
+.prompt-follow-up {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  margin-bottom: 8px;
+  padding: 4px 5px 4px 9px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--paper);
+}
+.prompt-follow-up-copy {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 1px;
+  font-size: 11px;
+}
+.prompt-follow-up-copy span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.prompt-follow-up button,
+.stop-build-button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 34px;
+  min-height: 34px;
+  padding: 0 7px;
+  border-radius: 8px;
+  background: transparent;
+  font-size: 11px;
+}
+.prompt-follow-up button:hover:not(:disabled),
+.stop-build-button:hover {
+  background: var(--border);
+}
 .dictation-button {
   width: 38px;
   height: 38px;
@@ -2162,6 +2203,14 @@ kbd {
 @media (max-width: 650px) {
   .composer-actions {
     gap: 7px;
+  }
+  .composer-bottom:has(.stop-build-button + .create-button) {
+    flex-wrap: wrap;
+  }
+  .prompt-follow-up button,
+  .stop-build-button {
+    min-width: 40px;
+    min-height: 40px;
   }
   .dictation-button {
     width: 40px;

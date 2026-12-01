@@ -5,6 +5,7 @@ import { capturePublicationThumbnail } from "@/lib/publication-thumbnail";
 import {
   useCallback,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useRef,
   useState,
@@ -224,6 +225,18 @@ type CloudProject = {
 };
 type CloudBaseline = { revision: number; snapshotToken: string };
 type AccountUser = { id: string; name: string };
+type FollowUp = {
+  projectId: string;
+  after: number;
+  text: string;
+  selected: string | null;
+  targetLabel?: string;
+  connectionVersion: number;
+  accountVersion: number;
+} & (
+  | { status: "waiting" | "paused" }
+  | { status: "ready" | "sending"; revision: number }
+);
 
 function parseAccountUser(value: unknown): AccountUser | null {
   if (!value || typeof value !== "object") return null;
@@ -257,6 +270,12 @@ export default function Orbsie() {
   const s = useOrb();
   const spaceControl = playerSpaceControl(s.project);
   const [prompt, setPrompt] = useState("");
+  const [followUp, setFollowUpState] = useState<FollowUp | null>(null);
+  const followUpRef = useRef<FollowUp | null>(null);
+  const setFollowUp = useCallback((entry: FollowUp | null) => {
+    followUpRef.current = entry;
+    setFollowUpState(entry);
+  }, []);
   const [rendererAvailability, setRendererAvailability] =
     useState<RendererAvailability>("initializing");
   const [rendererMode, setRendererMode] = useState<
@@ -2081,6 +2100,20 @@ export default function Orbsie() {
     dictation.cancel();
   }, [modal, s.phase, s.selected, s.playing, dictation.cancel]);
   const submission = useRef({ checking: false, sequence: 0 });
+  const visibleFollowUp =
+    !landing && followUp?.projectId === s.project.id ? followUp : null;
+  useEffect(
+    () =>
+      useOrb.subscribe((state) => {
+        const entry = followUpRef.current;
+        if (!entry) return;
+        if (entry.projectId !== state.project.id || state.phase === "landing")
+          setFollowUp(null);
+        else if (state.readOnly && entry.status !== "paused")
+          setFollowUp({ ...entry, status: "paused" });
+      }),
+    [setFollowUp],
+  );
   const createGenerationJournal = (
     originProjectId: string,
     accountVersion: number,
@@ -2199,15 +2232,44 @@ export default function Orbsie() {
         }
       : undefined;
   };
+  const canSendFollowUp = (entry: FollowUp) => {
+    if (entry.status !== "ready" && entry.status !== "sending") return false;
+    const current = useOrb.getState();
+    return (
+      followUpRef.current === entry &&
+      current.saved &&
+      !current.building &&
+      !current.readOnly &&
+      current.phase !== "landing" &&
+      current.project.id === entry.projectId &&
+      current.project.revision === entry.revision &&
+      connectionVersion.current === entry.connectionVersion &&
+      accountGeneration.current === entry.accountVersion &&
+      rendererAvailabilityRef.current === "ready" &&
+      (!entry.selected ||
+        current.project.entities.some(
+          (entity) => entity.id === entry.selected && entity.stage === "ready",
+        ))
+    );
+  };
   const submit = async (
-    e?: FormEvent,
     text = prompt,
     selectedOverride?: string | null,
     retrying = false,
+    queued?: FollowUp,
   ) => {
-    e?.preventDefault();
-    if (submission.current.checking) return;
-    dictation.cancel();
+    const current = useOrb.getState();
+    if (submission.current.checking || current.building || current.readOnly)
+      return;
+    if (queued && (queued.status !== "ready" || !canSendFollowUp(queued)))
+      return;
+    if (
+      !queued &&
+      followUpRef.current &&
+      followUpRef.current.status !== "paused"
+    )
+      return;
+    if (!queued) dictation.cancel();
     const instruction = text.trim();
     if (!instruction) return;
     if (
@@ -2218,9 +2280,14 @@ export default function Orbsie() {
       return;
     submission.current.checking = true;
     const sequence = ++submission.current.sequence;
-    const current = useOrb.getState();
     const originalWorld = captureCloudRequest();
     const selectedConnectionVersion = connectionVersion.current;
+    const sending =
+      queued?.status === "ready"
+        ? { ...queued, status: "sending" as const }
+        : undefined;
+    if (sending) setFollowUp(sending);
+    let saved: Awaited<ReturnType<typeof current.run>> = undefined;
     try {
       if (rendererAvailabilityRef.current !== "ready") return;
       let selectedConnection: Connection & { authoringReview?: boolean } = {
@@ -2243,12 +2310,12 @@ export default function Orbsie() {
         if (
           rendererAvailabilityRef.current !== "ready" ||
           !originalWorld() ||
-          (!retrying && textarea.current?.value !== text) ||
+          (!retrying && !sending && textarea.current?.value !== text) ||
           connectionVersion.current !== selectedConnectionVersion
         )
           return;
         if (!allowance.enabled || allowance.remaining < 1) {
-          if (!textarea.current?.value) setPrompt(instruction);
+          if (!sending && !textarea.current?.value) setPrompt(instruction);
           if (allowance.offline) {
             useOrb.getState().set({
               error: connectionNoticeCopy("offline"),
@@ -2328,7 +2395,7 @@ export default function Orbsie() {
           sequence !== submission.current.sequence ||
           connectionVersion.current !== selectedConnectionVersion ||
           rendererAvailabilityRef.current !== "ready" ||
-          (!retrying && textarea.current?.value !== text)
+          (!retrying && !sending && textarea.current?.value !== text)
         )
           return;
         setCloudBaseline(
@@ -2337,29 +2404,38 @@ export default function Orbsie() {
             : null,
         );
       }
+      if (sending && !canSendFollowUp(sending)) return;
       submittedPrompt.current = instruction;
-      setPrompt("");
+      if (sending) setFollowUp(null);
+      else setPrompt("");
       const journal = createGenerationJournal(
         originProjectId,
         accountVersion,
         baselineOverride,
       );
-      useOrb.getState().set({ selected: selectedId });
+      if (!sending) useOrb.getState().set({ selected: selectedId });
       const retryFeedback =
         retrying && current.generationRecovery?.projectId === originProjectId
           ? current.generationRecovery.feedback
           : undefined;
       const generation = useOrb
         .getState()
-        .run(instruction, selectedConnection, journal, retryFeedback);
+        .run(
+          instruction,
+          selectedConnection,
+          journal,
+          retryFeedback,
+          sending ? (selectedId ?? null) : undefined,
+        );
       const generationWorld = captureCloudRequest();
       submission.current.checking = false;
-      await generation;
+      saved = await generation;
       const failedRecovery = useOrb.getState().generationRecovery;
       if (
         failedRecovery?.projectId === originProjectId &&
         failedRecovery.projectId === useOrb.getState().project.id &&
         generationWorld() &&
+        followUpRef.current?.after !== sequence &&
         !textarea.current?.value
       )
         setPrompt(failedRecovery.prompt);
@@ -2442,7 +2518,95 @@ export default function Orbsie() {
         submission.current.checking = false;
         submittedPrompt.current = null;
       }
+      const next = followUpRef.current;
+      if (next && next === sending) setFollowUp({ ...next, status: "paused" });
+      else if (next?.status === "waiting" && next.after === sequence) {
+        const current = useOrb.getState();
+        if (
+          current.phase === "landing" ||
+          current.project.id !== next.projectId
+        )
+          setFollowUp(null);
+        else if (saved?.projectId === next.projectId)
+          setFollowUp({ ...next, status: "ready", revision: saved.revision });
+        else setFollowUp({ ...next, status: "paused" });
+      }
     }
+  };
+  const sendReadyFollowUp = useEffectEvent((entry: FollowUp) => {
+    if (followUpRef.current !== entry) return;
+    if (
+      !canSendFollowUp(entry) ||
+      submission.current.checking ||
+      (chatGPTPreferredTier &&
+        chatGPTRestoreStatus !== "idle" &&
+        connection.provider !== "chatgpt-hosted")
+    ) {
+      setFollowUp({ ...entry, status: "paused" });
+      return;
+    }
+    void submit(entry.text, entry.selected, false, entry);
+  });
+  useEffect(() => {
+    if (followUp?.status === "ready") sendReadyFollowUp(followUp);
+  }, [followUp]);
+
+  const submitComposer = (event?: FormEvent) => {
+    event?.preventDefault();
+    const current = useOrb.getState();
+    if (!current.building) {
+      void submit();
+      return;
+    }
+    const text = prompt.trim();
+    if (
+      !text ||
+      current.readOnly ||
+      !submittedPrompt.current ||
+      followUpRef.current
+    )
+      return;
+    const target = current.project.entities.find(
+      ({ id }) => id === current.selected,
+    );
+    setFollowUp({
+      status: "waiting",
+      projectId: current.project.id,
+      after: submission.current.sequence,
+      text,
+      selected: target?.id ?? null,
+      targetLabel: target?.label,
+      connectionVersion: connectionVersion.current,
+      accountVersion: accountGeneration.current,
+    });
+    dictation.cancel();
+    setPrompt("");
+  };
+  const editFollowUp = () => {
+    const entry = followUpRef.current;
+    const current = useOrb.getState();
+    if (
+      entry?.status !== "paused" ||
+      entry.projectId !== current.project.id ||
+      current.building ||
+      current.readOnly ||
+      prompt.trim()
+    )
+      return;
+    const target = current.project.entities.find(
+      ({ id, stage }) => id === entry.selected && stage === "ready",
+    );
+    current.set({
+      selected: target?.id,
+      ...(entry.selected && !target
+        ? {
+            notice: "Choose a new object or apply this follow-up to the world.",
+          }
+        : {}),
+    });
+    setPrompt(entry.text);
+    setFollowUp(null);
+    window.requestAnimationFrame(() => textarea.current?.focus());
   };
   const generationRecovery =
     s.generationRecovery?.projectId === s.project.id
@@ -2494,7 +2658,7 @@ export default function Orbsie() {
         : undefined;
     current.set({ selected: selectedId, error: "", notice: "" });
     setPrompt(recovery.prompt);
-    void submit(undefined, recovery.prompt, selectedId ?? null, true);
+    void submit(recovery.prompt, selectedId ?? null, true);
   };
   const draftReviewContinuation = () => {
     const current = useOrb.getState();
@@ -3459,7 +3623,7 @@ export default function Orbsie() {
               )}
             </>
           )}
-          <form className="prompt-form" onSubmit={submit}>
+          <form className="prompt-form" onSubmit={submitComposer}>
             {chatGPTRestoreStatus !== "idle" && (
               <div
                 className="setup-note"
@@ -3536,9 +3700,12 @@ export default function Orbsie() {
                   type="checkbox"
                   checked={authoringReviewEnabled}
                   disabled={!authoringReviewEligible}
-                  onChange={(event) =>
-                    setAuthoringReviewOptOut(!event.target.checked)
-                  }
+                  onChange={(event) => {
+                    setAuthoringReviewOptOut(!event.target.checked);
+                    const entry = followUpRef.current;
+                    if (entry && entry.status !== "paused")
+                      setFollowUp({ ...entry, status: "paused" });
+                  }}
                 />
                 <span>
                   <strong>Review the rendered scene</strong>
@@ -3549,6 +3716,49 @@ export default function Orbsie() {
                   </small>
                 </span>
               </label>
+            )}
+            {visibleFollowUp && (
+              <div className="prompt-follow-up">
+                <div className="prompt-follow-up-copy" role="status">
+                  <strong>
+                    {visibleFollowUp.status === "paused"
+                      ? "Follow-up paused"
+                      : visibleFollowUp.status === "sending"
+                        ? "Checking follow-up"
+                        : "Queued follow-up"}
+                  </strong>
+                  <span title={visibleFollowUp.text}>
+                    {visibleFollowUp.targetLabel
+                      ? `${visibleFollowUp.targetLabel} · `
+                      : ""}
+                    {visibleFollowUp.text}
+                  </span>
+                </div>
+                {visibleFollowUp.status === "paused" && (
+                  <button
+                    type="button"
+                    aria-label="Edit paused follow-up"
+                    title={
+                      prompt.trim()
+                        ? "Finish your current prompt first"
+                        : undefined
+                    }
+                    disabled={
+                      Boolean(prompt.trim()) || s.building || s.readOnly
+                    }
+                    onClick={editFollowUp}
+                  >
+                    Edit
+                  </button>
+                )}
+                <button
+                  type="button"
+                  aria-label="Remove follow-up"
+                  onClick={() => setFollowUp(null)}
+                >
+                  <X size={14} />
+                </button>
+              </div>
             )}
             <label className="sr-only" htmlFor="prompt">
               {selected ? "Change this object" : "What experience to build?"}
@@ -3571,9 +3781,13 @@ export default function Orbsie() {
               rows={landing ? 2 : 3}
               maxLength={4000}
               onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey) {
+                if (
+                  e.key === "Enter" &&
+                  !e.shiftKey &&
+                  !e.nativeEvent.isComposing
+                ) {
                   e.preventDefault();
-                  submit();
+                  submitComposer();
                 }
               }}
             />
@@ -3656,20 +3870,36 @@ export default function Orbsie() {
                   )}
                 </button>
                 {s.building ? (
-                  <button
-                    type="button"
-                    className="create-button"
-                    onClick={s.stop}
-                  >
-                    <Square size={13} />
-                    Stop
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      className="stop-build-button"
+                      onClick={s.stop}
+                    >
+                      <Square size={13} />
+                      Stop
+                    </button>
+                    {submittedPrompt.current &&
+                      !visibleFollowUp &&
+                      prompt.trim() && (
+                        <button
+                          type="submit"
+                          className="create-button"
+                          aria-label="Queue follow-up"
+                        >
+                          Queue <ArrowUp size={14} />
+                        </button>
+                      )}
+                  </>
                 ) : (
                   <button
                     className="create-button"
                     type="submit"
                     disabled={
-                      !prompt.trim() || rendererAvailability !== "ready"
+                      !prompt.trim() ||
+                      rendererAvailability !== "ready" ||
+                      (visibleFollowUp !== null &&
+                        visibleFollowUp.status !== "paused")
                     }
                   >
                     {landing ? "Create" : "Change this"}

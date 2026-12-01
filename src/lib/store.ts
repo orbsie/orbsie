@@ -685,7 +685,8 @@ interface State {
     connection?: GenerationConnection,
     journal?: GenerationJournalConnection,
     generationFeedback?: GenerationFeedback,
-  ) => Promise<void>;
+    requestSelection?: string | null,
+  ) => Promise<SavedGeneration | undefined>;
   resumeInterruptedReview: (
     connection: GenerationConnection,
     journal?: GenerationJournalConnection,
@@ -715,6 +716,7 @@ interface State {
   ) => Promise<boolean>;
   collect: (id: string) => void;
 }
+export type SavedGeneration = { projectId: string; revision: number };
 type GenerationUiCheckpoint = Pick<
   State,
   | "phase"
@@ -2022,6 +2024,7 @@ export const useOrb = create<State>((setState, getState) => ({
     connection = { provider: "free", model: "", key: "" },
     journal,
     generationFeedback,
+    requestSelection,
   ) {
     if (!activateWriter(getState().project.id)) {
       setState({
@@ -2070,7 +2073,11 @@ export const useOrb = create<State>((setState, getState) => ({
     const ruleRestartsBeforeGeneration = getState().ruleRestartCount;
     baseline = before;
     const initial = before.entities.length === 0;
-    const selected = initial ? undefined : stateBeforeRun.selected;
+    const selected = initial
+      ? undefined
+      : requestSelection === undefined
+        ? stateBeforeRun.selected
+        : (requestSelection ?? undefined);
     let assetPolicy = deriveAssetPolicy(prompt, selected, before);
     const browserModeling = browserModelingAvailable();
     const reviewEnabled =
@@ -2888,10 +2895,16 @@ export const useOrb = create<State>((setState, getState) => ({
       continuationIssue?: string,
       continuationRevision?: number,
       buildResume?: LocalBuildResume,
-    ) => {
+    ): Promise<SavedGeneration | undefined> => {
       if (!currentAt(continuationRevision)) return;
+      const finalizedProject = getState().project;
+      const finalizedRevision = finalizedProject.revision;
       await getState().save();
-      if (!currentAt(continuationRevision) || !getState().saved)
+      if (
+        !currentAt(finalizedRevision) ||
+        getState().project !== finalizedProject ||
+        !getState().saved
+      )
         throw Error("The reviewed scene could not be saved.");
       let recovery: GenerationRecovery | undefined;
       if (buildResume) {
@@ -2940,6 +2953,12 @@ export const useOrb = create<State>((setState, getState) => ({
       });
       diagnostic.terminal({ reason: "completed" });
       settleWithoutRenderer();
+      return kind === "completed" &&
+        currentAt(finalizedRevision) &&
+        getState().project === finalizedProject &&
+        getState().saved
+        ? { projectId: finalizedProject.id, revision: finalizedRevision }
+        : undefined;
     };
     const runAuthoringReview = async () => {
       if (!reviewEnabled) return true;
@@ -3423,7 +3442,7 @@ export const useOrb = create<State>((setState, getState) => ({
           });
           if (parsed.success) resume = parsed.data;
         }
-        await finishReviewedRun(
+        return await finishReviewedRun(
           reviewIncomplete
             ? "Scene saved, but review could not finish."
             : reviewPartial

@@ -304,7 +304,7 @@ describe("store authoring activity", () => {
         ),
       );
       vi.stubGlobal("fetch", fetcher);
-      await useOrb.getState().run(
+      const savedGeneration = await useOrb.getState().run(
         scenario === "static game board"
           ? "Build a game board with a crystal model"
           : "Build a crystal collecting game",
@@ -318,6 +318,11 @@ describe("store authoring activity", () => {
           : connection,
       );
       const state = useOrb.getState();
+      expect(savedGeneration).toEqual(
+        kind === "completed"
+          ? { projectId: state.project.id, revision: state.project.revision }
+          : undefined,
+      );
       expect(state.saved).toBe(true);
       expect(state.authoringActivity.at(-1)).toMatchObject({
         kind,
@@ -610,6 +615,50 @@ describe("store authoring activity", () => {
     }
   });
 
+  it("does not return a saved generation for an unfinished planned build", async () => {
+    await useOrb.getState().load(blankProject());
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>(async () =>
+        rawResponse(
+          [
+            {
+              type: "authoring_plan",
+              version: 1,
+              intent: "object",
+              requirements: [
+                { id: "shape", kind: "ready-entities", targets: ["orb"] },
+              ],
+              steps: [
+                {
+                  id: "build-orb",
+                  summary: "Build the orb",
+                  targets: ["orb"],
+                  dependsOn: [],
+                  requirements: ["shape"],
+                },
+              ],
+            },
+            { type: "commit_revision", message: "The build is underway." },
+          ]
+            .map((event) => JSON.stringify(event))
+            .join("\n") + "\n",
+        ),
+      ),
+    );
+
+    const savedGeneration = await useOrb.getState().run("Build an orb", {
+      provider: "openrouter",
+      model: "openai/gpt-6-luna",
+      key: "synthetic-fixture",
+      authoringPlan: true,
+    });
+
+    expect(savedGeneration).toBeUndefined();
+    expect(useOrb.getState().authoringActivity.at(-1)?.kind).toBe("failed");
+    expect(useOrb.getState().saved).toBe(true);
+  });
+
   it("classifies a thrown reader as transport failure without exposing detail", async () => {
     const body = new ReadableStream<Uint8Array>({
       start(controller) {
@@ -696,9 +745,10 @@ describe("store authoring activity", () => {
     await waitForPreparation();
     useOrb.getState().stop();
     build.resolve(browserMetadata);
-    await run;
+    const savedGeneration = await run;
 
     const activity = useOrb.getState().authoringActivity;
+    expect(savedGeneration).toBeUndefined();
     expect(activity.at(-1)?.kind).toBe("cancelled");
     expect(activity.some((event) => event.kind === "completed")).toBe(false);
     expect(useOrb.getState().building).toBe(false);
