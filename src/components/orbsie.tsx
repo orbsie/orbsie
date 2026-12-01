@@ -439,11 +439,15 @@ export default function Orbsie() {
   }, [modal, s.loadDrafts]);
   useEffect(() => {
     const continuation = s.interruptedReviewContinuation;
-    if (!continuation) return;
+    if (!continuation || s.building) return;
     const expire = () => {
-      const current = useOrb.getState().interruptedReviewContinuation;
-      if (current === continuation && current.expiresAt <= Date.now())
-        useOrb.getState().set({ interruptedReviewContinuation: undefined });
+      const current = useOrb.getState();
+      if (
+        !current.building &&
+        current.interruptedReviewContinuation === continuation &&
+        continuation.expiresAt <= Date.now()
+      )
+        current.set({ interruptedReviewContinuation: undefined });
     };
     const delay = continuation.expiresAt - Date.now();
     if (delay <= 0) {
@@ -452,7 +456,7 @@ export default function Orbsie() {
     }
     const timer = window.setTimeout(expire, delay);
     return () => window.clearTimeout(timer);
-  }, [s.interruptedReviewContinuation]);
+  }, [s.building, s.interruptedReviewContinuation]);
   useEffect(() => {
     let current = true;
     const effectInstance = ++oauthEffectInstance.current;
@@ -1714,6 +1718,7 @@ export default function Orbsie() {
     s.interruptedReviewContinuation.revision === s.project.revision &&
     s.interruptedReviewContinuation.expiresAt > Date.now() &&
     s.saved &&
+    !s.building &&
     interruptedReviewFailureMatches
       ? s.interruptedReviewContinuation
       : undefined;
@@ -3616,7 +3621,12 @@ export default function Orbsie() {
                   <div className="review-continuation">
                     <button
                       type="button"
-                      aria-label="Resume the saved scene review"
+                      aria-label={
+                        interruptedReviewContinuation.reviewProfile ===
+                        "extended"
+                          ? "Resume the extended build"
+                          : "Resume the saved scene review"
+                      }
                       data-testid="interrupted-review-resume"
                       disabled={
                         s.building ||
@@ -3627,28 +3637,39 @@ export default function Orbsie() {
                       }
                       onClick={() => void resumeInterruptedReview()}
                     >
-                      Resume review <ArrowUpRight size={12} />
+                      {interruptedReviewContinuation.reviewProfile ===
+                      "extended"
+                        ? "Resume build"
+                        : "Resume review"}{" "}
+                      <ArrowUpRight size={12} />
                     </button>
                     <p className="review-continuation-cost">
-                      {interruptedReviewContinuation.provider === "free"
-                        ? "Uses your free allowance."
-                        : `Uses up to three model calls through the original ${
-                            interruptedReviewContinuation.provider === "gateway"
-                              ? "AI Gateway"
-                              : interruptedReviewContinuation.provider ===
-                                  "chatgpt-hosted"
-                                ? "ChatGPT"
-                                : "OpenRouter"
-                          } connection.`}
+                      {interruptedReviewContinuation.reviewProfile ===
+                      "extended"
+                        ? "Uses the calls left in this build."
+                        : interruptedReviewContinuation.provider === "free"
+                          ? "Uses your free allowance."
+                          : `Uses up to three model calls through the original ${
+                              interruptedReviewContinuation.provider ===
+                              "gateway"
+                                ? "AI Gateway"
+                                : interruptedReviewContinuation.provider ===
+                                    "chatgpt-hosted"
+                                  ? "ChatGPT"
+                                  : "OpenRouter"
+                            } connection.`}
                     </p>
-                    <button
-                      type="button"
-                      aria-label="Draft a prompt to continue improving the saved scene"
-                      data-testid="interrupted-review-continuation"
-                      onClick={draftInterruptedReviewContinuation}
-                    >
-                      Continue improving <ArrowUpRight size={12} />
-                    </button>
+                    {interruptedReviewContinuation.reviewProfile !==
+                      "extended" && (
+                      <button
+                        type="button"
+                        aria-label="Draft a prompt to continue improving the saved scene"
+                        data-testid="interrupted-review-continuation"
+                        onClick={draftInterruptedReviewContinuation}
+                      >
+                        Continue improving <ArrowUpRight size={12} />
+                      </button>
+                    )}
                   </div>
                 )}
                 {!s.building && s.project.entities.length > 0 && (

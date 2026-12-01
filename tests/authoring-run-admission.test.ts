@@ -5,6 +5,7 @@ const deps = vi.hoisted(() => ({
   issueReviewOnly: vi.fn(),
   readRun: vi.fn(),
   readRecoveredRun: vi.fn(),
+  resumeExtended: vi.fn(),
   trialRemaining: vi.fn(),
   complete: vi.fn(),
   fail: vi.fn(),
@@ -27,6 +28,7 @@ vi.mock("../src/lib/server/authoring-run-ledger", async () => ({
   issueReviewOnlyAuthoringRun: deps.issueReviewOnly,
   readAuthoringRun: deps.readRun,
   readReviewOnlyAuthoringRunForParent: deps.readRecoveredRun,
+  resumeExtendedAuthoringRun: deps.resumeExtended,
   completeInitialAuthoringRun: deps.complete,
   failAuthoringRun: deps.fail,
   admitAuthoringReview: deps.admitReview,
@@ -43,6 +45,7 @@ import {
 import { TrialExhausted } from "../src/lib/server/trial";
 import { AuthoringRunLedgerError } from "../src/lib/server/authoring-run-ledger";
 import {
+  admitExtendedAuthoringRecovery,
   admitReviewOnlyAuthoringRun,
   admitAuthoringReviewPhase,
   admitInitialAuthoringRun,
@@ -137,6 +140,71 @@ async function matchingRecoveredRun(value: RecoveryInput) {
     live: true,
   };
 }
+
+it("uses the exact owner, Extended request fingerprint, and canonical checkpoint for recovery", async () => {
+  const recovery = {
+    ...recoveryInput(),
+    selected: "tree",
+    browserModeling: true,
+  };
+  vi.stubEnv("ORBSIE_EXTENDED_AUTHORING", "1");
+  const scene = await createSceneBinding(recovery.project);
+  const owner = await resolveAuthoringRequestIdentity(recovery);
+  const resumed = {
+    runId: recovery.priorRunId,
+    remainingCalls: 7,
+    expiresAt: 1_800_000_000_000,
+  };
+  const reviewProfile = "extended";
+  deps.resumeExtended.mockResolvedValueOnce(resumed);
+
+  await expect(admitExtendedAuthoringRecovery(recovery)).resolves.toEqual({
+    ...resumed,
+    trialRemaining: null,
+  });
+  expect(deps.resumeExtended).toHaveBeenCalledWith(
+    expect.objectContaining({
+      runId: recovery.priorRunId,
+      identityHash: owner.identityHash,
+      projectId: recovery.project.id,
+      provider: recovery.provider,
+      model: recovery.model,
+      requestFingerprint: authoringRequestFingerprint({
+        ...recovery,
+        reviewProfile,
+      }),
+      reviewProfile,
+      checkpointRevision: scene.revision,
+      checkpointDigest: scene.digest,
+      signal: recovery.signal,
+    }),
+  );
+  expect(deps.issue).not.toHaveBeenCalled();
+  expect(deps.issueReviewOnly).not.toHaveBeenCalled();
+});
+
+it.each([
+  ["review-in-progress", 409],
+  ["expired", 410],
+  ["phase-conflict", 410],
+  ["binding-mismatch", 410],
+  ["not-found", 410],
+] as const)(
+  "reports Extended recovery ledger state %s safely",
+  async (code, status) => {
+    const recovery = recoveryInput();
+    vi.stubEnv("ORBSIE_EXTENDED_AUTHORING", "1");
+    deps.resumeExtended.mockRejectedValueOnce(
+      new AuthoringRunLedgerError(code, "Private ledger detail"),
+    );
+    await expect(
+      admitExtendedAuthoringRecovery(recovery),
+    ).rejects.toMatchObject({
+      status,
+      message: expect.not.stringContaining("Private ledger detail"),
+    });
+  },
+);
 
 it("uses the signed visitor identity for anonymous linked API runs without charging free quota", async () => {
   setupIssue();

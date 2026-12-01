@@ -28,7 +28,7 @@ export type AuthoringReviewStartRequest = {
   browserModeling: boolean;
 };
 
-/** Admit a review-only run that continues an earlier authoring run. */
+/** Recover the original extended budget, or admit a standard review-only run. */
 export function authoringReviewStartRequest(
   connection: GenerationConnection,
   input: AuthoringReviewStartRequest,
@@ -70,6 +70,10 @@ export function authoringReviewStartRequest(
       headers: {
         "Content-Type": "application/json",
         "X-Orbsie-Client-Run-Id": validatedClientId,
+        ...(connection.provider === "gateway" &&
+        connection.authoringReviewProfile === "extended"
+          ? { "X-Orbsie-Authoring-Profile": "extended" }
+          : {}),
       },
       body: JSON.stringify(body),
       credentials: "same-origin",

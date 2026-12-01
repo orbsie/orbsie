@@ -99,6 +99,7 @@ describe("authoring review request", () => {
     expect(request.init.headers).toEqual({
       "Content-Type": "application/json",
       "X-Orbsie-Client-Run-Id": clientRunId,
+      "X-Orbsie-Surface-Slots": "1",
     });
     expect(request.init.credentials).toBe("same-origin");
     expect(request.init.redirect).toBe("error");

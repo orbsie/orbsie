@@ -5,12 +5,17 @@ recognizable and more precise as Orbsie works. Show the first usable form
 quickly. Keep that form available while later passes improve it, and explain
 which improvements the user can see.
 
-The production **Refine after building** option connects construction,
-inspection, and a bounded repair loop. A generated-object correction stays in
+Automatic refinement connects construction, inspection, and a bounded repair
+loop for supported connections. A generated-object correction stays in
 preview until review accepts the rendered revision. Orbsie can build two
 independent parts concurrently, reports measurements from exact baked meshes,
 and keeps stable recipe node IDs available to follow-up prompts. Vision-capable
 connections can receive four-angle review images.
+
+**Extended builds** with an AI Gateway connection allow up to ten calls in
+fifteen minutes. After reopening the saved scene and reconnecting the
+original model, **Resume build** spends only the calls left on that run.
+An unfinished preview is discarded and already admitted calls stay spent.
 
 ## One coordinator and five roles
 

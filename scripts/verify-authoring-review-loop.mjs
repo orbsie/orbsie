@@ -2105,6 +2105,223 @@ async function runSignedInJournalScenario(
   }
 }
 
+async function runExtendedReopen() {
+  const browser = await chromium.launch({
+    args: [
+      "--no-sandbox",
+      "--use-gl=angle",
+      "--use-angle=swiftshader",
+      "--enable-unsafe-swiftshader",
+    ],
+  });
+  const model = "deepseek/deepseek-v4.1-flash-1017";
+  const expiresAt = Date.now() + 120_000;
+  const requests = [];
+  const errors = [];
+  const blocked = [];
+  const replyToClosedTab = Promise.withResolvers();
+  let saved;
+  try {
+    const context = await browser.newContext({ reducedMotion: "reduce" });
+    await context.route("**/*", async (route) => {
+      const request = route.request();
+      const url = new URL(request.url());
+      if (url.protocol.startsWith("http") && url.origin !== origin) {
+        blocked.push(url.origin);
+        return route.abort();
+      }
+      switch (url.pathname) {
+        case "/api/config":
+          return route.fulfill({
+            json: { authoringReview: true, extendedAuthoring: true },
+          });
+        case "/api/trial":
+          return route.fulfill({
+            json: { enabled: true, remaining: 80, limit: 100 },
+          });
+        case "/api/auth/get-session":
+          return route.fulfill({ json: null });
+        case "/api/models":
+          return route.fulfill({
+            json: {
+              models: [
+                {
+                  id: model,
+                  name: "DeepSeek Flash",
+                  inputPrice: 0,
+                  cachedInputPrice: null,
+                  outputPrice: 0,
+                  qualityRank: 1,
+                },
+              ],
+            },
+          });
+        case "/api/generate": {
+          const input = request.postDataJSON();
+          assert.equal(input.provider, "gateway");
+          assert.equal(input.model, model);
+          assert.equal(
+            request.headers()["x-orbsie-authoring-profile"],
+            "extended",
+          );
+          requests.push("generate");
+          return route.fulfill({
+            headers: {
+              "Content-Type": "application/x-ndjson",
+              "X-Orbsie-Authoring-Run-Id": authoringRunId,
+              "X-Orbsie-Authoring-Profile": "extended",
+              "X-Orbsie-Authoring-Deadline": String(expiresAt),
+              "X-Orbsie-Review-Image-Supported": "0",
+            },
+            body: streamBody(false),
+          });
+        }
+        case "/api/generate/review/start": {
+          const input = request.postDataJSON();
+          assert.equal(input.priorRunId, authoringRunId);
+          assert.equal(input.model, model);
+          assert.equal(
+            request.headers()["x-orbsie-authoring-profile"],
+            "extended",
+          );
+          assert.deepEqual(input.project, saved);
+          requests.push("resume");
+          return route.fulfill({
+            json: {
+              runId: authoringRunId,
+              reviewImageSupported: false,
+              remainingCalls: 7,
+              expiresAt,
+            },
+          });
+        }
+        case "/api/generate/review": {
+          const input = request.postDataJSON();
+          assert.equal(input.runId, authoringRunId);
+          assert.equal(input.phase, "review");
+          requests.push("review");
+          if (requests.length === 2) {
+            saved = input.project;
+            return route.fulfill({
+              json: {
+                ...reviewReply(
+                  saved,
+                  "review",
+                  "accept",
+                  1,
+                  false,
+                  false,
+                  false,
+                  "structural-only",
+                ),
+                remainingCalls: 8,
+              },
+            });
+          }
+          if (requests.length === 3) {
+            assert(input.project.revision > saved.revision);
+            await replyToClosedTab.promise;
+            return;
+          }
+          assert.deepEqual(input.project, saved);
+          return route.fulfill({
+            json: reviewReply(
+              saved,
+              "review",
+              "accept",
+              1,
+              false,
+              true,
+              false,
+              "structural-only",
+            ),
+          });
+        }
+        default:
+          return route.fallback();
+      }
+    });
+    const page = await context.newPage();
+    page.on("pageerror", (error) => errors.push(error.message));
+    async function connect(enableExtended) {
+      await page
+        .getByRole("button", { name: "Connections", exact: true })
+        .click();
+      await page
+        .getByLabel("Provider", { exact: true })
+        .selectOption("gateway");
+      await page.locator("details.advanced-models summary").click();
+      await page
+        .locator(`.model-catalog-row[data-model-id="${model}"]`)
+        .click();
+      await page
+        .getByLabel("API key", { exact: true })
+        .fill("fixture-gateway-key");
+      if (enableExtended)
+        await page.getByRole("checkbox", { name: /Extended builds/i }).check();
+      await page
+        .getByRole("button", { name: "Continue with this connection" })
+        .click();
+    }
+    await page.goto(base);
+    await expect(
+      page.locator("[data-renderer-availability=ready]"),
+    ).toBeVisible();
+    await connect(true);
+    await page
+      .getByPlaceholder("What experience to build?")
+      .fill("Build a lantern");
+    await page.getByRole("button", { name: "Create", exact: true }).click();
+    await expect.poll(() => requests.length, { timeout: 30_000 }).toBe(3);
+    assert.deepEqual(
+      canonicalize((await storageSnapshot(page)).project),
+      canonicalize(saved),
+    );
+    await page.reload();
+    replyToClosedTab.resolve();
+    const resume = page.getByTestId("interrupted-review-resume");
+    const reopenWorld = page.getByRole("button", {
+      name: "Continue your saved world",
+    });
+    await expect(resume.or(reopenWorld)).toBeVisible();
+    if (await reopenWorld.isVisible()) await reopenWorld.click();
+    await expect(resume).toHaveText("Resume build");
+    assert.deepEqual(
+      canonicalize((await storageSnapshot(page)).project),
+      canonicalize(saved),
+    );
+    await connect(false);
+    await resume.click();
+    await expect(page.locator(".authoring-activity-latest p")).toHaveText(
+      "Scene structure verified. Changes are applied.",
+      { timeout: 30_000 },
+    );
+    await expect(resume).toHaveCount(0);
+    assert.deepEqual(requests, [
+      "generate",
+      "review",
+      "review",
+      "resume",
+      "review",
+    ]);
+    assert.deepEqual(
+      canonicalize((await storageSnapshot(page)).project),
+      canonicalize(saved),
+    );
+    assert.deepEqual(errors, []);
+    assert.deepEqual(blocked, []);
+    return {
+      requests,
+      savedRevision: saved.revision,
+      remainingCalls: 7,
+      expiresAt,
+    };
+  } finally {
+    replyToClosedTab.resolve();
+    await browser.close();
+  }
+}
+
 const report = {
   passed: false,
   scope: "deterministic browser authoring review loop with real canvas capture",
@@ -2130,7 +2347,9 @@ try {
       keepVersion: true,
     });
   }
-  if (objectInspectionOnly) {
+  if (failureOnly === "extended-reopen") {
+    report.extendedReopen = await runExtendedReopen();
+  } else if (objectInspectionOnly) {
     report.renderers.webgl = await runRenderer("webgl", {
       inspectObject: true,
     });

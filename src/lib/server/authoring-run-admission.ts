@@ -11,6 +11,7 @@ import {
   issueReviewOnlyAuthoringRun,
   readAuthoringRun,
   readReviewOnlyAuthoringRunForParent,
+  resumeExtendedAuthoringRun,
   AuthoringRunLedgerError,
   type AuthoringReviewPhase,
   type AuthoringProvider,
@@ -87,6 +88,13 @@ export type ReviewOnlyAuthoringAdmission = {
   trialCookie?: string;
 };
 
+type ReviewRecoveryInput = Omit<
+  InitialAuthoringAdmissionInput,
+  "reviewProfile"
+> & {
+  priorRunId: string;
+};
+
 export function authoringReviewConfigured() {
   return process.env.ORBSIE_AUTHORING_REVIEW === AUTHORING_REVIEW_FLAG;
 }
@@ -127,23 +135,73 @@ function invalidRecoveryError() {
   return new HttpError(409, "This failed review can no longer be recovered.");
 }
 
+async function readReviewSceneBinding(project: Project) {
+  try {
+    return await createSceneBinding(project);
+  } catch {
+    throw new HttpError(400, "The reviewed scene is invalid.");
+  }
+}
+
+export async function admitExtendedAuthoringRecovery(
+  input: ReviewRecoveryInput,
+) {
+  if (input.provider !== "gateway" || !extendedAuthoringConfigured())
+    throw new HttpError(
+      400,
+      "Extended builds require a connected AI Gateway model and an available extended review.",
+    );
+  if (input.signal.aborted) throw cancellationError(input.signal);
+
+  const checkpoint = await readReviewSceneBinding(input.project);
+  const linked = await resolveAuthoringRequestIdentity(input);
+  if (input.signal.aborted) throw cancellationError(input.signal);
+  const reviewProfile = "extended";
+  try {
+    const resumed = await resumeExtendedAuthoringRun({
+      runId: input.priorRunId,
+      identityHash: linked.identityHash,
+      projectId: input.project.id,
+      provider: input.provider,
+      model: input.model,
+      effort: input.effort,
+      requestFingerprint: authoringRequestFingerprint({
+        ...input,
+        reviewProfile,
+      }),
+      reviewProfile,
+      checkpointRevision: checkpoint.revision,
+      checkpointDigest: checkpoint.digest,
+      signal: input.signal,
+    });
+    return {
+      ...resumed,
+      trialRemaining: null,
+      ...(linked.trialCookie ? { trialCookie: linked.trialCookie } : {}),
+    };
+  } catch (error) {
+    if (error instanceof AuthoringRunLedgerError) {
+      if (error.code === "review-in-progress")
+        throw new HttpError(
+          409,
+          "A review is still running. Try resuming the extended build shortly.",
+        );
+      throw new HttpError(
+        410,
+        error.code === "expired"
+          ? "The extended build reached its time limit."
+          : "This extended build can no longer be resumed.",
+      );
+    }
+    throw error;
+  }
+}
+
 /** Admit a fresh review run only when its failed predecessor matches the
  * exact saved scene and request that the caller is trying to recover. */
-export async function admitReviewOnlyAuthoringRun(input: {
-  request: Request;
-  project: Project;
-  prompt: string;
-  provider: AuthoringProvider;
-  model: string;
-  effort?: string;
-  selected?: string;
-  localModeling: boolean;
-  browserModeling: boolean;
-  priorRunId: string;
-  signal: AbortSignal;
-  trialIdentity?: TrialIdentity;
-  ownerSession?: AuthoringOwnerSession;
-}): Promise<ReviewOnlyAuthoringAdmission> {
+export async function admitReviewOnlyAuthoringRun(
+  input: ReviewRecoveryInput,
+): Promise<ReviewOnlyAuthoringAdmission> {
   if (!authoringReviewConfigured())
     throw new HttpError(
       503,
@@ -151,12 +209,7 @@ export async function admitReviewOnlyAuthoringRun(input: {
     );
   if (input.signal.aborted) throw cancellationError(input.signal);
 
-  let expectedBinding: AuthoritativeSceneBinding;
-  try {
-    expectedBinding = await createSceneBinding(input.project);
-  } catch {
-    throw new HttpError(400, "The reviewed scene is invalid.");
-  }
+  const expectedBinding = await readReviewSceneBinding(input.project);
   if (input.signal.aborted) throw cancellationError(input.signal);
 
   const linked = await resolveAuthoringRequestIdentity({
@@ -194,6 +247,7 @@ export async function admitReviewOnlyAuthoringRun(input: {
 
   if (
     prior.phase !== "failed" ||
+    prior.reviewProfile === "extended" ||
     prior.completedRevision === null ||
     prior.completedSceneBindingDigest === null ||
     prior.identityHash !== binding.identityHash ||
@@ -455,12 +509,7 @@ export async function admitAuthoringReviewPhase(input: {
     );
   if (input.signal.aborted) throw cancellationError(input.signal);
 
-  let expectedBinding: AuthoritativeSceneBinding;
-  try {
-    expectedBinding = await createSceneBinding(input.project);
-  } catch {
-    throw new HttpError(400, "The reviewed scene is invalid.");
-  }
+  const expectedBinding = await readReviewSceneBinding(input.project);
   const linked = await resolveAuthoringRequestIdentity({
     request: input.request,
     provider: input.provider,

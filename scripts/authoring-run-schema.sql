@@ -37,7 +37,10 @@ ALTER TABLE orbsie_authoring_runs
 
 ALTER TABLE orbsie_authoring_runs
   ADD COLUMN IF NOT EXISTS recovered_from_run_id uuid,
-  ADD COLUMN IF NOT EXISTS review_profile text NOT NULL DEFAULT 'standard';
+  ADD COLUMN IF NOT EXISTS review_profile text NOT NULL DEFAULT 'standard',
+  ADD COLUMN IF NOT EXISTS extended_checkpoint_revision bigint CHECK (extended_checkpoint_revision >= 0),
+  ADD COLUMN IF NOT EXISTS extended_checkpoint_digest text CHECK (extended_checkpoint_digest ~ '^[0-9a-f]{64}$'),
+  ADD COLUMN IF NOT EXISTS extended_review_lease_until timestamptz;
 
 DO $$
 DECLARE

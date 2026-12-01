@@ -7,8 +7,10 @@ import {
   HttpError,
 } from "../../../../../lib/server/auth";
 import {
+  admitExtendedAuthoringRecovery,
   admitReviewOnlyAuthoringRun,
   authoringReviewConfigured,
+  readAuthoringReviewProfile,
 } from "../../../../../lib/server/authoring-run-admission";
 import { requireGenerationModel } from "../../../../../lib/server/model-preflight";
 import {
@@ -89,6 +91,11 @@ export async function POST(request: Request) {
     if (!parsed.success)
       throw new HttpError(400, "Check your connection and world data.");
     const input = parsed.data;
+    const reviewProfile = readAuthoringReviewProfile(
+      request,
+      input.provider,
+      true,
+    );
     const { provider, model } = reviewTarget(input);
     const free = input.provider === "free";
     if (free) {
@@ -105,7 +112,7 @@ export async function POST(request: Request) {
     if (free) identity = trialIdentity(request);
 
     observation.phase("admission");
-    const admitted = await admitReviewOnlyAuthoringRun({
+    const admissionInput = {
       request,
       project: input.project,
       prompt: input.prompt,
@@ -117,7 +124,13 @@ export async function POST(request: Request) {
       priorRunId: input.priorRunId,
       signal,
       ...(identity ? { trialIdentity: identity } : {}),
-    });
+    };
+    const extended =
+      reviewProfile === "extended"
+        ? await admitExtendedAuthoringRecovery(admissionInput)
+        : undefined;
+    const admitted =
+      extended ?? (await admitReviewOnlyAuthoringRun(admissionInput));
 
     observation.terminal({ reason: "completed" });
     const headers = new Headers({ "Cache-Control": "no-store" });
@@ -131,6 +144,12 @@ export async function POST(request: Request) {
           runId: admitted.runId,
           reviewImageSupported:
             catalogModel.capabilities?.imageInput?.supported === true,
+          ...(extended
+            ? {
+                remainingCalls: extended.remainingCalls,
+                expiresAt: extended.expiresAt,
+              }
+            : {}),
         },
         { headers },
       ),
@@ -171,7 +190,15 @@ export async function POST(request: Request) {
       if (safe.status === 429) headers.set("X-Orbsie-Trial-Remaining", "0");
     }
     return respond(
-      Response.json({ error: safe.message }, { status: safe.status, headers }),
+      Response.json(
+        {
+          error: safe.message,
+          ...(safe.status === 410
+            ? { code: "EXTENDED_REVIEW_UNAVAILABLE" }
+            : {}),
+        },
+        { status: safe.status, headers },
+      ),
     );
   }
 }

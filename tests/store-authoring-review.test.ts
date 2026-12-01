@@ -452,6 +452,147 @@ describe("store browser authoring review loop", () => {
     expect(useOrb.getState().interruptedReviewContinuation).toBeUndefined();
   });
 
+  it.each([1, 7])(
+    "reopens a saved extended checkpoint with %i calls left and ignores the lost preview",
+    async (remainingCalls) => {
+      const deadline = Date.now() + 60_000;
+      const pending = deferred<Response>();
+      const phases: string[] = [];
+      let resumed = false;
+      const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
+        const body = JSON.parse(String(init?.body));
+        expect(
+          new Headers(init?.headers).get("X-Orbsie-Authoring-Profile"),
+        ).toBe("extended");
+        if (url === "/api/generate") {
+          phases.push("generate");
+          return extendedGeneration(body.project, deadline);
+        }
+        if (url === "/api/generate/review/start") {
+          phases.push("resume");
+          expect(body.priorRunId).toBe(authoringRunId);
+          expect(body.project).toEqual(saved);
+          resumed = true;
+          return Response.json({
+            runId: authoringRunId,
+            reviewImageSupported: false,
+            remainingCalls,
+            expiresAt: deadline,
+          });
+        }
+        phases.push(body.phase);
+        expect(body.runId).toBe(authoringRunId);
+        if (resumed) {
+          expect(body.project).toEqual(saved);
+          return Response.json(
+            await reviewReply(body.project, "accept", "structural-only"),
+          );
+        }
+        if (phases.length === 3) return pending.promise;
+        const review = await reviewReply(
+          body.project,
+          "revise",
+          "structural-only",
+          { correction, remainingCalls: 8 },
+        );
+        const binding = await createSceneBinding(
+          applyReviewCorrections(body.project, review.corrections),
+        );
+        return Response.json({
+          ...review,
+          binding: { revision: binding.revision, digest: binding.digest },
+          revision: binding.revision,
+          digest: binding.digest,
+        });
+      });
+      vi.stubGlobal("fetch", fetcher);
+      const first = useOrb.getState().run("Build a clearer sky", extended);
+      await vi.waitFor(() =>
+        expect(phases).toEqual(["generate", "review", "review"]),
+      );
+      const preview = useOrb.getState().project;
+      expect(preview.environment.sky).toBe("#aabbff");
+      const saved = useOrb
+        .getState()
+        .drafts.find(({ id }) => id === preview.id)!;
+      expect(saved.revision).toBeLessThan(preview.revision);
+      const key = `orbsie-review-continuation:${saved.id}`;
+      expect(mocks.db.get(key)).toMatchObject({
+        continuation: {
+          priorRunId: authoringRunId,
+          expiresAt: deadline,
+          reviewProfile: "extended",
+          revision: saved.revision,
+        },
+      });
+      expect(JSON.stringify(mocks.db.get(key))).not.toContain(extended.key);
+
+      await useOrb.getState().load(saved);
+      pending.resolve(
+        Response.json(await reviewReply(preview, "accept", "structural-only")),
+      );
+      await first;
+      expect(useOrb.getState().project).toEqual(saved);
+      expect(useOrb.getState().authoringActivity).toEqual([]);
+      await useOrb.getState().resumeInterruptedReview({
+        ...extended,
+        authoringReviewProfile: undefined,
+      });
+      expect(phases).toEqual([
+        "generate",
+        "review",
+        "review",
+        "resume",
+        remainingCalls === 1 ? "final-review" : "review",
+      ]);
+      expect(useOrb.getState().project).toEqual(saved);
+      expect(useOrb.getState().notice).toContain("verified");
+      expect(useOrb.getState().interruptedReviewContinuation).toBeUndefined();
+      expect(mocks.db.has(key)).toBe(false);
+    },
+  );
+
+  it.each([409, 410, 200])(
+    "uses no inference when extended recovery cannot verify admission (%i)",
+    async (status) => {
+      const deadline = Date.now() + 60_000;
+      const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
+        if (url === "/api/generate")
+          return extendedGeneration(
+            JSON.parse(String(init?.body)).project,
+            deadline,
+          );
+        if (url === "/api/generate/review/start")
+          return Response.json(
+            {
+              runId: authoringRunId,
+              reviewImageSupported: false,
+              remainingCalls: 9,
+              expiresAt: deadline + 1,
+            },
+            { status },
+          );
+        return Response.json({ error: "Review interrupted." }, { status: 502 });
+      });
+      vi.stubGlobal("fetch", fetcher);
+      await useOrb.getState().run("Refine the saved scene", extended);
+      const saved = useOrb.getState().project;
+      const continuation = useOrb.getState().interruptedReviewContinuation;
+      expect(continuation?.expiresAt).toBe(deadline);
+      await useOrb.getState().resumeInterruptedReview(extended);
+      expect(fetcher.mock.calls.map(([url]) => url)).toEqual([
+        "/api/generate",
+        "/api/generate/review",
+        "/api/generate/review/start",
+      ]);
+      expect(useOrb.getState().project).toEqual(saved);
+      expect(useOrb.getState().interruptedReviewContinuation).toEqual(
+        status === 410 ? undefined : continuation,
+      );
+      expect(useOrb.getState().saved).toBe(true);
+    },
+  );
+
   it("gives review observed gameplay failures and reruns the same checks after a correction", async () => {
     function game(amount: number): Command {
       return {

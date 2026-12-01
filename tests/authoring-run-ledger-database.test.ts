@@ -20,6 +20,7 @@ import {
   issueReviewOnlyAuthoringRun,
   readAuthoringRun,
   readReviewOnlyAuthoringRunForParent,
+  resumeExtendedAuthoringRun,
 } from "../src/lib/server/authoring-run-ledger";
 import { TrialExhausted, trialRemaining } from "../src/lib/server/trial";
 
@@ -62,6 +63,56 @@ function deferred<T = void>() {
     reject = rejectPromise;
   });
   return { promise, resolve, reject };
+}
+
+async function extendedRecoveryFixture() {
+  const extended = {
+    identityHash: "a".repeat(64),
+    projectId: `extended-recovery-${randomUUID()}`,
+    provider: "gateway",
+    model: "deepseek/model",
+    requestFingerprint: "b".repeat(64),
+    reviewProfile: "extended",
+  } as const;
+  const issued = await issueAuthoringRun({
+    ...extended,
+    initialRevision: 0,
+    initialSceneDigest: "c".repeat(64),
+  });
+  const initialCheckpoint = { revision: 1, sceneBindingDigest: "d".repeat(64) };
+  const binding = { ...extended, runId: issued.runId };
+  const recovery = {
+    ...binding,
+    checkpointRevision: initialCheckpoint.revision,
+    checkpointDigest: initialCheckpoint.sceneBindingDigest,
+  };
+  const complete = () =>
+    completeInitialAuthoringRun({
+      ...binding,
+      ...initialCheckpoint,
+      phaseToken: issued.phaseToken,
+    });
+  const admit = (reviewPhase: "review" | "final-review" = "review") =>
+    admitAuthoringReview({
+      ...binding,
+      reviewPhase,
+      expectedRevision: initialCheckpoint.revision,
+      expectedSceneBindingDigest: initialCheckpoint.sceneBindingDigest,
+    });
+  const cleanup = () =>
+    pool!.query("DELETE FROM orbsie_authoring_runs WHERE project_id=$1", [
+      extended.projectId,
+    ]);
+  return {
+    extended,
+    binding,
+    issued,
+    initialCheckpoint,
+    recovery,
+    complete,
+    admit,
+    cleanup,
+  };
 }
 
 beforeAll(async () => {
@@ -117,6 +168,219 @@ afterAll(async () => {
 });
 
 describe("authoring run ledger PostgreSQL contention", () => {
+  run(
+    "rewinds completed and interrupted corrections to the same Extended checkpoint without refunding calls",
+    async () => {
+      const {
+        extended,
+        binding,
+        issued,
+        initialCheckpoint,
+        recovery,
+        complete,
+        admit,
+        cleanup,
+      } = await extendedRecoveryFixture();
+      const resumed = {
+        runId: issued.runId,
+        remainingCalls: 9,
+        expiresAt: issued.expiresAt.getTime(),
+      };
+      try {
+        await complete();
+        await expect(resumeExtendedAuthoringRun(recovery)).resolves.toEqual(
+          resumed,
+        );
+
+        const correction = await admit();
+        const candidate = { revision: 2, sceneBindingDigest: "e".repeat(64) };
+        const completion = {
+          ...binding,
+          ...candidate,
+          reviewPhase: correction.reviewPhase,
+          phaseToken: correction.phaseToken,
+          accepted: false,
+        };
+        await completeAuthoringReview(completion);
+        await expect(readAuthoringRun(issued.runId)).resolves.toMatchObject({
+          phase: "completed",
+          completedRevision: candidate.revision,
+          completedSceneBindingDigest: candidate.sceneBindingDigest,
+        });
+        await expect(
+          resumeExtendedAuthoringRun({
+            ...recovery,
+            checkpointRevision: candidate.revision,
+            checkpointDigest: candidate.sceneBindingDigest,
+          }),
+        ).rejects.toMatchObject({ code: "binding-mismatch" });
+        await expect(resumeExtendedAuthoringRun(recovery)).resolves.toEqual({
+          ...resumed,
+          remainingCalls: 8,
+        });
+        await expect(failAuthoringRun(completion)).rejects.toMatchObject({
+          code: "token-mismatch",
+        });
+
+        const interrupted = await admit();
+        await failAuthoringRun({
+          ...binding,
+          ...initialCheckpoint,
+          phaseToken: interrupted.phaseToken,
+        });
+        const retries = await Promise.all([
+          resumeExtendedAuthoringRun(recovery),
+          resumeExtendedAuthoringRun(recovery),
+        ]);
+        expect(retries).toEqual(
+          Array(2).fill({ ...resumed, remainingCalls: 7 }),
+        );
+        await expect(readAuthoringRun(issued.runId)).resolves.toMatchObject({
+          phase: "completed",
+          remainingReviewSlots: 7,
+          completedRevision: initialCheckpoint.revision,
+          completedSceneBindingDigest: initialCheckpoint.sceneBindingDigest,
+        });
+        await expect(
+          pool!.query(
+            "SELECT run_id FROM orbsie_authoring_runs WHERE project_id=$1",
+            [extended.projectId],
+          ),
+        ).resolves.toMatchObject({ rows: [{ run_id: issued.runId }] });
+      } finally {
+        await cleanup();
+      }
+    },
+  );
+
+  run(
+    "keeps a live Extended correction fenced and revokes its token only after its lease is stale",
+    async () => {
+      const {
+        binding,
+        issued,
+        initialCheckpoint,
+        recovery,
+        complete,
+        admit,
+        cleanup,
+      } = await extendedRecoveryFixture();
+      try {
+        await complete();
+        const oldReview = await admit();
+        await expect(
+          resumeExtendedAuthoringRun(recovery),
+        ).rejects.toMatchObject({ code: "review-in-progress" });
+        await expect(readAuthoringRun(issued.runId)).resolves.toMatchObject({
+          phase: "reviewing",
+          remainingReviewSlots: 8,
+        });
+        const lease = await pool!.query(
+          `SELECT EXTRACT(EPOCH FROM (extended_review_lease_until - updated_at))::float8 AS seconds
+        FROM orbsie_authoring_runs WHERE run_id=$1`,
+          [issued.runId],
+        );
+        expect(lease.rows[0].seconds).toBeGreaterThan(180);
+        await pool!.query(
+          "UPDATE orbsie_authoring_runs SET extended_review_lease_until=clock_timestamp()-interval '1 second' WHERE run_id=$1",
+          [issued.runId],
+        );
+
+        await expect(resumeExtendedAuthoringRun(recovery)).resolves.toEqual({
+          runId: issued.runId,
+          remainingCalls: 8,
+          expiresAt: issued.expiresAt.getTime(),
+        });
+        const nextReview = await admit();
+        expect(nextReview.remainingReviewSlots).toBe(7);
+        await expect(
+          completeAuthoringReview({
+            ...binding,
+            ...initialCheckpoint,
+            reviewPhase: oldReview.reviewPhase,
+            phaseToken: oldReview.phaseToken,
+            accepted: true,
+          }),
+        ).rejects.toMatchObject({ code: "token-mismatch" });
+      } finally {
+        await cleanup();
+      }
+    },
+  );
+
+  run(
+    "rejects Extended recovery with the wrong binding or a missing, finalized, spent, or expired checkpoint",
+    async () => {
+      const {
+        extended,
+        binding,
+        issued,
+        initialCheckpoint,
+        recovery,
+        complete,
+        admit,
+        cleanup,
+      } = await extendedRecoveryFixture();
+      try {
+        await expect(
+          resumeExtendedAuthoringRun(recovery),
+        ).rejects.toMatchObject({ code: "binding-mismatch" });
+        await complete();
+        const standard = await issueAuthoringRun({
+          ...extended,
+          reviewProfile: "standard",
+          initialRevision: 0,
+          initialSceneDigest: "c".repeat(64),
+        });
+        for (const mismatch of [
+          { checkpointRevision: 2 },
+          { checkpointDigest: "e".repeat(64) },
+          { identityHash: "d".repeat(64) },
+          { requestFingerprint: "a".repeat(64) },
+          { model: "different/model" },
+          { runId: standard.runId },
+        ]) {
+          await expect(
+            resumeExtendedAuthoringRun({ ...recovery, ...mismatch }),
+          ).rejects.toMatchObject({ code: "binding-mismatch" });
+        }
+
+        await pool!.query(
+          "UPDATE orbsie_authoring_runs SET remaining_review_slots=1 WHERE run_id=$1",
+          [issued.runId],
+        );
+        const final = await admit("final-review");
+        const completion = {
+          ...binding,
+          ...initialCheckpoint,
+          reviewPhase: final.reviewPhase,
+          phaseToken: final.phaseToken,
+          accepted: false,
+        };
+        await expect(
+          resumeExtendedAuthoringRun(recovery),
+        ).rejects.toMatchObject({ code: "phase-conflict" });
+        await completeAuthoringReview(completion);
+        await expect(
+          resumeExtendedAuthoringRun(recovery),
+        ).rejects.toMatchObject({ code: "phase-conflict" });
+        await failAuthoringRun(completion);
+        await expect(
+          resumeExtendedAuthoringRun(recovery),
+        ).rejects.toMatchObject({ code: "phase-conflict" });
+        await pool!.query(
+          "UPDATE orbsie_authoring_runs SET expires_at=clock_timestamp()-interval '1 second' WHERE run_id=$1",
+          [issued.runId],
+        );
+        await expect(
+          resumeExtendedAuthoringRun(recovery),
+        ).rejects.toMatchObject({ code: "expired" });
+      } finally {
+        await cleanup();
+      }
+    },
+  );
+
   run(
     "admits one correction and one verdict when concurrent callers race for the last extended slots",
     async () => {

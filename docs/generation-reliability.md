@@ -25,8 +25,10 @@ using the generation request ID and scene revision.
    provisional when they can be promoted safely after verification.
 4. Use one server-owned budget per extended AI Gateway build. Allow at most
    ten calls within fifteen minutes, including a verdict-only last slot. Stop
-   early on acceptance or a user decision to keep the saved version. Reject
-   stale revisions and new budget claims against the same extended run.
+   early on acceptance or a user decision to keep the saved version. A reopened
+   build can resume from its exact saved initial checkpoint. Keep the same run
+   ID and deadline, and leave prior calls spent. A live review holds its phase
+   until it finishes, is canceled, or its lease expires.
 
 For sponsored DeepSeek builds, the relay runs browser-manifold recipes through
 the same pinned Manifold evaluator before applying them to its draft. A geometry

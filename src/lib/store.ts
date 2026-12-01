@@ -157,6 +157,7 @@ export type InterruptedReviewContinuation = {
   model: string;
   effort?: string;
   reviewImageSupported: boolean;
+  reviewProfile?: "extended";
 };
 
 type PersistedInterruptedReviewContinuation = {
@@ -192,6 +193,7 @@ function parseInterruptedReviewContinuation(
     "model",
     "effort",
     "reviewImageSupported",
+    "reviewProfile",
   ]);
   if (Object.keys(record).some((key) => !allowedKeys.has(key)))
     return undefined;
@@ -203,6 +205,7 @@ function parseInterruptedReviewContinuation(
   const selected = record.selected;
   const prompt = record.prompt;
   const expiresAt = record.expiresAt;
+  const reviewProfile = record.reviewProfile;
   if (
     !projectId ||
     projectId !== project.id ||
@@ -210,13 +213,17 @@ function parseInterruptedReviewContinuation(
     !priorRunId ||
     !Number.isSafeInteger(expiresAt) ||
     (expiresAt as number) <= now ||
-    (expiresAt as number) - now > INTERRUPTED_REVIEW_LEDGER_TTL_MS ||
+    (expiresAt as number) - now >
+      INTERRUPTED_REVIEW_LEDGER_TTL_MS +
+        (reviewProfile === "extended" ? 30_000 : 0) ||
     typeof prompt !== "string" ||
     prompt.trim().length === 0 ||
     prompt.length > 4000 ||
     typeof record.browserModeling !== "boolean" ||
     typeof record.reviewImageSupported !== "boolean" ||
     !(continuationProviders as readonly unknown[]).includes(provider) ||
+    (reviewProfile !== undefined &&
+      (reviewProfile !== "extended" || provider !== "gateway")) ||
     typeof model !== "string" ||
     model.length > (provider === "chatgpt-hosted" ? 256 : 150) ||
     (provider !== "free" && model.length === 0) ||
@@ -245,6 +252,7 @@ function parseInterruptedReviewContinuation(
     model,
     ...(effort === undefined ? {} : { effort }),
     reviewImageSupported: record.reviewImageSupported,
+    ...(reviewProfile === "extended" ? { reviewProfile } : {}),
   };
 }
 
@@ -388,6 +396,7 @@ function sameInterruptedReviewContinuation(
     "model",
     "effort",
     "reviewImageSupported",
+    "reviewProfile",
   ] as const;
   return fields.every((field) => left[field] === right[field]);
 }
@@ -585,7 +594,8 @@ async function runAuthoringReviewWorkflow(options: {
   options.deadline?.throwIfAborted();
   if (!evidence) return { incomplete: true };
   options.onStarted();
-  let phase: "review" | "final-review" = "review";
+  let phase: "review" | "final-review" =
+    options.reviewSlots === 1 ? "final-review" : "review";
   let correctionReviews = 0;
   let remainingCalls = options.reviewSlots;
   let previousReviewFeedback: string | undefined;
@@ -1220,9 +1230,11 @@ export const useOrb = create<State>((setState, getState) => ({
         ],
       });
       const currentContinuation = getState().interruptedReviewContinuation;
-      const continuation = getState().building
-        ? undefined
-        : currentContinuation;
+      const continuation =
+        !getState().building ||
+        currentContinuation?.reviewProfile === "extended"
+          ? currentContinuation
+          : undefined;
       await persistInterruptedReviewContinuation(
         snapshot,
         continuation,
@@ -1669,6 +1681,11 @@ export const useOrb = create<State>((setState, getState) => ({
     const initialState = getState();
     const continuation = initialState.interruptedReviewContinuation;
     if (!continuation) return;
+    const extended = continuation.reviewProfile === "extended";
+    connection = {
+      ...connection,
+      authoringReviewProfile: continuation.reviewProfile,
+    };
     const initialProject = initialState.project;
     if (continuation.expiresAt <= Date.now()) {
       await removePersistedInterruptedReviewContinuation(
@@ -1691,6 +1708,7 @@ export const useOrb = create<State>((setState, getState) => ({
       initialProject.revision !== continuation.revision ||
       !connectionMatches ||
       !isGenerationReady(connection) ||
+      (extended && journal && !journal.promoteVerified) ||
       (journal && !journal.isCurrent())
     ) {
       setState({
@@ -1731,21 +1749,38 @@ export const useOrb = create<State>((setState, getState) => ({
       return;
     }
 
-    await removePersistedInterruptedReviewContinuation(initialProject.id);
+    // Keep the saved extended checkpoint available if the tab closes again.
+    if (!extended)
+      await removePersistedInterruptedReviewContinuation(initialProject.id);
+    if (
+      getState().project !== initialProject ||
+      getState().interruptedReviewContinuation !== continuation ||
+      getState().building
+    )
+      return;
     clearActiveAuthoringRun();
     active?.abort();
     const controller = new AbortController();
-    const { signal } = controller;
+    const signal = extended
+      ? AbortSignal.any([
+          controller.signal,
+          AbortSignal.timeout(Math.max(0, continuation.expiresAt - Date.now())),
+        ])
+      : controller.signal;
     active = controller;
     let expectedProject = initialProject;
     let latestSavedProject = savedCheckpoint;
-    const stageCorrections = stageObjectCorrections(savedCheckpoint, journal);
+    const stageCorrections =
+      extended || stageObjectCorrections(savedCheckpoint, journal);
     let admittedRunId: string | undefined;
     let admittedAt: number | undefined;
     let reviewAttempted = false;
     let refreshPriorRunId = false;
     let responseOutcomeUnknown: "start" | "review" | undefined;
     let reviewImageSupported = continuation.reviewImageSupported;
+    let resumeUnavailable = false;
+    let resumeBusy = false;
+    let remainingExtendedCalls: number | undefined;
     let durableRun: GenerationRun | undefined;
     let assetPolicy = deriveAssetPolicy(
       continuation.prompt,
@@ -1897,6 +1932,7 @@ export const useOrb = create<State>((setState, getState) => ({
       // cannot consume a review-only run.
       let reviewed = committed(getState().project, baseline);
       const firstEvidence = await captureEvidence(reviewed);
+      signal.throwIfAborted();
       if (!currentAt(reviewed.revision)) return;
       const startRequest = authoringReviewStartRequest(
         connection,
@@ -1920,20 +1956,36 @@ export const useOrb = create<State>((setState, getState) => ({
         responseOutcomeUnknown = "start";
         throw Error("The review start response was lost.");
       }
+      signal.throwIfAborted();
       if (!currentAt(reviewed.revision)) return;
       const startBody = await startResponse.json().catch(() => ({}));
-      if (!startResponse.ok)
+      signal.throwIfAborted();
+      if (!startResponse.ok) {
+        if (extended && startResponse.status === 410) resumeUnavailable = true;
+        if (extended && startResponse.status === 409) resumeBusy = true;
         throw Error(
           typeof startBody?.error === "string"
             ? startBody.error
             : "The saved review could not be resumed.",
         );
+      }
       admittedRunId = validatedClientRunId(startBody?.runId);
       if (
         !admittedRunId ||
         typeof startBody?.reviewImageSupported !== "boolean"
       )
         throw Error("The saved review could not be resumed.");
+      if (extended) {
+        if (
+          admittedRunId !== continuation.priorRunId ||
+          startBody.expiresAt !== continuation.expiresAt ||
+          !Number.isInteger(startBody.remainingCalls) ||
+          startBody.remainingCalls < 1 ||
+          startBody.remainingCalls > EXTENDED_AUTHORING_RUN_REVIEW_SLOTS
+        )
+          throw Error("The saved review returned a different build budget.");
+        remainingExtendedCalls = startBody.remainingCalls;
+      }
       admittedAt = startRequestedAt;
       reviewImageSupported = startBody.reviewImageSupported;
       publishRecoveryActivity(
@@ -1950,6 +2002,7 @@ export const useOrb = create<State>((setState, getState) => ({
         project: Project,
         evidence: AuthoringReviewEvidence,
         feedback?: string,
+        expectedRemainingCalls?: number,
       ) => {
         if (!admittedRunId || !currentAt(project.revision))
           throw Error("The scene review is unavailable.");
@@ -1980,6 +2033,7 @@ export const useOrb = create<State>((setState, getState) => ({
           responseOutcomeUnknown = "review";
           throw Error("The review response was lost.");
         }
+        signal.throwIfAborted();
         if (!currentAt(project.revision))
           throw Error("The scene review is stale.");
         if (
@@ -1988,6 +2042,7 @@ export const useOrb = create<State>((setState, getState) => ({
         )
           refreshPriorRunId = true;
         const body = await response.json().catch(() => ({}));
+        signal.throwIfAborted();
         if (!response.ok)
           throw Error(
             typeof body?.error === "string"
@@ -2004,6 +2059,7 @@ export const useOrb = create<State>((setState, getState) => ({
           phase,
           scope: reviewScope(),
           browserModeling: continuation.browserModeling,
+          expectedRemainingCalls,
           entityIds: project.entities.map((entity) => entity.id),
         });
         return parsed;
@@ -2016,6 +2072,9 @@ export const useOrb = create<State>((setState, getState) => ({
         isCurrent: currentAt,
         isSaved: () => getState().saved,
         initialEvidence: firstEvidence,
+        ...(extended
+          ? { deadline: signal, reviewSlots: remainingExtendedCalls }
+          : {}),
         capture: captureEvidence,
         request: requestReview,
         onStarted: () => undefined,
@@ -2161,6 +2220,7 @@ export const useOrb = create<State>((setState, getState) => ({
                 return latestSavedProject;
               },
               acceptCandidate: async (candidate) => {
+                signal.throwIfAborted();
                 await journal?.promoteVerified?.(candidate, signal);
                 if (!(await persistCurrent(candidate.revision)))
                   throw Error("The reviewed scene could not be saved.");
@@ -2182,25 +2242,22 @@ export const useOrb = create<State>((setState, getState) => ({
         if (!(await persistCurrent(getState().project.revision)))
           throw Error("The reviewed scene could not be saved.");
       }
-      publishRecoveryActivity(
-        "completed",
-        partialIssue
-          ? reviewFindingCopy(partialIssue, workflow.keptPrevious === true)
+      const message = partialIssue
+        ? reviewFindingCopy(partialIssue, workflow.keptPrevious === true)
+        : extended && getState().project.game
+          ? "Scene review finished. Gameplay still needs verification."
           : reviewImageSupported
             ? "Scene verified. Changes are applied."
-            : "Scene structure verified. Changes are applied.",
+            : "Scene structure verified. Changes are applied.";
+      publishRecoveryActivity(
+        "completed",
+        message,
         getState().project.revision,
       );
       setState({
         building: false,
         error: "",
-        notice: partialIssue
-          ? reviewFindingCopy(partialIssue, workflow.keptPrevious === true)
-          : reviewIncomplete
-            ? "Scene saved, but review could not finish."
-            : reviewImageSupported
-              ? "Scene verified. Changes are applied."
-              : "Scene structure verified. Changes are applied.",
+        notice: message,
         interruptedReviewContinuation: undefined,
         reviewContinuation:
           partialIssue === undefined
@@ -2215,13 +2272,14 @@ export const useOrb = create<State>((setState, getState) => ({
         continuation.projectId,
       );
     } catch (error) {
-      if (signal.aborted || active !== controller) return;
+      if (controller.signal.aborted || active !== controller) return;
       if (
         getState().project !== expectedProject ||
         getState().project.id !== continuation.projectId ||
         getState().interruptedReviewContinuation !== continuation
       )
         return;
+      const failedProject = expectedProject;
       baseline = latestSavedProject;
       expectedProject = latestSavedProject;
       let savedCheckpointCurrent = false;
@@ -2234,22 +2292,32 @@ export const useOrb = create<State>((setState, getState) => ({
           stored.success &&
           JSON.stringify(stored.data) === JSON.stringify(latestSavedProject);
       } catch {}
+      if (
+        active !== controller ||
+        getState().project !== failedProject ||
+        getState().interruptedReviewContinuation !== continuation
+      )
+        return;
       const refreshContinuation =
+        !extended &&
         admittedRunId &&
         reviewAttempted &&
         refreshPriorRunId &&
         savedCheckpointCurrent &&
         getState().project.id === latestSavedProject.id;
-      const refreshed = refreshContinuation
-        ? {
-            ...continuation,
-            revision: latestSavedProject.revision,
-            expiresAt:
-              (admittedAt ?? Date.now()) + INTERRUPTED_REVIEW_LEDGER_TTL_MS,
-            priorRunId: admittedRunId!,
-            reviewImageSupported,
-          }
-        : continuation;
+      const refreshed =
+        resumeUnavailable || continuation.expiresAt <= Date.now()
+          ? undefined
+          : refreshContinuation
+            ? {
+                ...continuation,
+                revision: latestSavedProject.revision,
+                expiresAt:
+                  (admittedAt ?? Date.now()) + INTERRUPTED_REVIEW_LEDGER_TTL_MS,
+                priorRunId: admittedRunId!,
+                reviewImageSupported,
+              }
+            : continuation;
       publishRecoveryActivity(
         "failed",
         "Scene saved, but review could not finish.",
@@ -2263,16 +2331,20 @@ export const useOrb = create<State>((setState, getState) => ({
           ? refreshed
           : undefined,
         error:
-          responseOutcomeUnknown === "start"
-            ? "The review start response was lost. Your scene is saved, but admission is unknown; retrying may conflict with a review already in progress."
-            : responseOutcomeUnknown === "review"
-              ? "The review response was lost. Your scene is saved, but admission is unknown; retrying may conflict with a review already in progress."
-              : error instanceof Error &&
-                  [
-                    "The saved scene changed before review could resume. Save it again before continuing.",
-                  ].includes(error.message)
-                ? error.message
-                : "Scene saved, but review could not finish. Your world is safe.",
+          resumeUnavailable || (extended && signal.aborted)
+            ? "This extended build has ended. Your saved scene is still available."
+            : resumeBusy
+              ? "The previous review is still finishing. Try resuming shortly."
+              : responseOutcomeUnknown === "start"
+                ? "The review start response was lost. Your scene is saved, but admission is unknown; retrying may conflict with a review already in progress."
+                : responseOutcomeUnknown === "review"
+                  ? "The review response was lost. Your scene is saved, but admission is unknown; retrying may conflict with a review already in progress."
+                  : error instanceof Error &&
+                      [
+                        "The saved scene changed before review could resume. Save it again before continuing.",
+                      ].includes(error.message)
+                    ? error.message
+                    : "Scene saved, but review could not finish. Your world is safe.",
         notice: "",
       });
       await persistInterruptedReviewContinuation(
@@ -2883,6 +2955,26 @@ export const useOrb = create<State>((setState, getState) => ({
                 -HISTORY_LIMIT,
               ),
               future: [],
+              ...(extendedReviewSignal &&
+              authoringRunId &&
+              authoringRunExpiresAt
+                ? {
+                    interruptedReviewContinuation: {
+                      projectId: project.id,
+                      revision: result.project.revision,
+                      expiresAt: authoringRunExpiresAt,
+                      prompt,
+                      priorRunId: authoringRunId,
+                      selected,
+                      browserModeling,
+                      provider: connection.provider,
+                      model: connection.model,
+                      effort: connection.effort,
+                      reviewImageSupported,
+                      reviewProfile: "extended" as const,
+                    },
+                  }
+                : {}),
             }
           : {}),
       });
@@ -3259,6 +3351,18 @@ export const useOrb = create<State>((setState, getState) => ({
       }
       markExperience(project.id, "generationComplete", experienceToken);
       finishRunExperience(kind === "failed" ? "error" : "success");
+      const savedReview = getState().interruptedReviewContinuation;
+      const pendingExtendedReview =
+        reviewIncomplete &&
+        savedReview?.reviewProfile === "extended" &&
+        savedReview.revision === finalizedRevision &&
+        savedReview.expiresAt > Date.now()
+          ? savedReview
+          : undefined;
+      if (savedReview && !pendingExtendedReview) {
+        await removePersistedInterruptedReviewContinuation(project.id);
+        if (!currentAt(finalizedRevision)) return;
+      }
       setState({
         reviewContinuation:
           continuationIssue !== undefined && continuationRevision !== undefined
@@ -3268,7 +3372,7 @@ export const useOrb = create<State>((setState, getState) => ({
                 issue: continuationIssue,
               }
             : undefined,
-        interruptedReviewContinuation: undefined,
+        interruptedReviewContinuation: pendingExtendedReview,
       });
       publishActivity(kind, message, getState().project.revision);
       setState({
@@ -3481,9 +3585,10 @@ export const useOrb = create<State>((setState, getState) => ({
             authoringRunExpiresAt =
               requestStartedAt + INTERRUPTED_REVIEW_LEDGER_TTL_MS;
           if (authoringRunId && requestedExtendedReview) {
-            const remainingMs =
-              Number(response.headers.get("X-Orbsie-Authoring-Deadline")) -
-              Date.now();
+            const deadline = Number(
+              response.headers.get("X-Orbsie-Authoring-Deadline"),
+            );
+            const remainingMs = deadline - Date.now();
             if (
               response.headers.get("X-Orbsie-Authoring-Profile") !==
                 "extended" ||
@@ -3493,6 +3598,7 @@ export const useOrb = create<State>((setState, getState) => ({
             ) {
               authoringRunId = undefined;
             } else {
+              authoringRunExpiresAt = deadline;
               extendedReviewSignal = AbortSignal.any([
                 signal,
                 AbortSignal.timeout(remainingMs),
@@ -4037,35 +4143,40 @@ export const useOrb = create<State>((setState, getState) => ({
         const checkpoint = baseline ?? before;
         const buildHistory = getState().draftHistory[checkpoint.id];
         const buildRecovery = localBuildRecovery(buildHistory, checkpoint);
+        const savedReview = getState().interruptedReviewContinuation;
         const interruptedReviewContinuation =
-          reviewStarted &&
-          reviewRequestFailed &&
-          !requestedExtendedReview &&
-          authoringRunId &&
-          checkpoint.revision > before.revision &&
-          getState().project.id === project.id &&
-          getState().project.revision === checkpoint.revision &&
-          getState().saved &&
-          writerCurrent() &&
-          journalCurrent()
-            ? {
-                projectId: project.id,
-                revision: checkpoint.revision,
-                expiresAt:
-                  authoringRunExpiresAt ??
-                  Date.now() + INTERRUPTED_REVIEW_LEDGER_TTL_MS,
-                prompt,
-                priorRunId: authoringRunId!,
-                ...(selected ? { selected } : {}),
-                browserModeling,
-                provider: connection.provider,
-                model: connection.model,
-                ...(connection.effort !== undefined
-                  ? { effort: connection.effort }
-                  : {}),
-                reviewImageSupported,
-              }
-            : undefined;
+          savedReview?.reviewProfile === "extended" &&
+          savedReview.revision === checkpoint.revision &&
+          savedReview.expiresAt > Date.now()
+            ? savedReview
+            : reviewStarted &&
+                reviewRequestFailed &&
+                !requestedExtendedReview &&
+                authoringRunId &&
+                checkpoint.revision > before.revision &&
+                getState().project.id === project.id &&
+                getState().project.revision === checkpoint.revision &&
+                getState().saved &&
+                writerCurrent() &&
+                journalCurrent()
+              ? {
+                  projectId: project.id,
+                  revision: checkpoint.revision,
+                  expiresAt:
+                    authoringRunExpiresAt ??
+                    Date.now() + INTERRUPTED_REVIEW_LEDGER_TTL_MS,
+                  prompt,
+                  priorRunId: authoringRunId!,
+                  ...(selected ? { selected } : {}),
+                  browserModeling,
+                  provider: connection.provider,
+                  model: connection.model,
+                  ...(connection.effort !== undefined
+                    ? { effort: connection.effort }
+                    : {}),
+                  reviewImageSupported,
+                }
+              : undefined;
         const restoreUi =
           checkpoint.revision > before.revision ? getState() : preservedUiState;
         const recoverySelected =
@@ -4099,27 +4210,31 @@ export const useOrb = create<State>((setState, getState) => ({
             buildRecovery && buildHistory
               ? buildHistory.future
               : restoreUi.future,
-          generationRecovery: reviewStarted
-            ? undefined
-            : (buildRecovery ?? {
-                projectId: project.id,
-                prompt,
-                ...(recoverySelected ? { selected: recoverySelected } : {}),
-                checkpoint,
-                ...(failureFeedback ? { feedback: failureFeedback } : {}),
-              }),
+          generationRecovery:
+            reviewStarted ||
+            interruptedReviewContinuation?.reviewProfile === "extended"
+              ? undefined
+              : (buildRecovery ?? {
+                  projectId: project.id,
+                  prompt,
+                  ...(recoverySelected ? { selected: recoverySelected } : {}),
+                  checkpoint,
+                  ...(failureFeedback ? { feedback: failureFeedback } : {}),
+                }),
           interruptedReviewContinuation,
-          error: reviewStarted
-            ? "Scene saved, but review could not finish. Your world is safe."
-            : buildRecovery
-              ? "Build paused at a checkpoint saved on this device. Continue building when you’re ready."
-              : catalogMissing
-                ? "A catalog model could not be loaded. Your last working scene is safe."
-                : generationFailureCopy(
-                    failureReason ?? "parser-failure",
-                    sceneFailure?.application?.reason,
-                    sceneFailure,
-                  ),
+          error:
+            reviewStarted ||
+            interruptedReviewContinuation?.reviewProfile === "extended"
+              ? "Scene saved, but review could not finish. Your world is safe."
+              : buildRecovery
+                ? "Build paused at a checkpoint saved on this device. Continue building when you’re ready."
+                : catalogMissing
+                  ? "A catalog model could not be loaded. Your last working scene is safe."
+                  : generationFailureCopy(
+                      failureReason ?? "parser-failure",
+                      sceneFailure?.application?.reason,
+                      sceneFailure,
+                    ),
         });
         if (reviewStarted)
           publishActivity(

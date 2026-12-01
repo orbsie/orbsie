@@ -32,6 +32,7 @@ export class AuthoringRunLedgerError extends Error {
       | "binding-mismatch"
       | "token-mismatch"
       | "phase-conflict"
+      | "review-in-progress"
       | "revision-mismatch",
     message: string,
   ) {
@@ -76,6 +77,14 @@ export type AdmitAuthoringReviewInput = AuthoringRunBinding & {
   signal?: AbortSignal;
 };
 
+export type ResumeExtendedAuthoringRunInput = AuthoringRunBinding & {
+  reviewProfile: "extended";
+  runId: string;
+  checkpointRevision: number;
+  checkpointDigest: string;
+  signal?: AbortSignal;
+};
+
 export type CompleteAuthoringReviewInput = AuthoringRunBinding & {
   runId: string;
   phaseToken: string;
@@ -109,17 +118,24 @@ type LedgerRow = {
   phase_token_expires_at: Date | string | null;
   completed_revision: number | null;
   completed_scene_digest: string | null;
+  extended_checkpoint_revision: number | null;
+  extended_checkpoint_digest: string | null;
+  extended_review_stale: boolean;
   expires_at: Date | string;
   live: boolean;
   token_live: boolean;
 };
 type RawLedgerRow = Omit<
   LedgerRow,
-  "initial_revision" | "remaining_review_slots" | "completed_revision"
+  | "initial_revision"
+  | "remaining_review_slots"
+  | "completed_revision"
+  | "extended_checkpoint_revision"
 > & {
   initial_revision: number | string;
   remaining_review_slots: number | string;
   completed_revision: number | string | null;
+  extended_checkpoint_revision: number | string | null;
 };
 
 const HEX_DIGEST = /^[0-9a-f]{64}$/;
@@ -140,6 +156,9 @@ const REVIEW_TRANSACTION_OPTIONS = {
   lockTimeoutMs: 5000,
   statementTimeoutMs: 10000,
 } as const;
+// The public review route has a 180-second runtime limit. Give it time to
+// finish and release the phase before another request can rewind the scene.
+const EXTENDED_REVIEW_LEASE_SECONDS = 190;
 
 function secret() {
   const value = process.env.BETTER_AUTH_SECRET;
@@ -256,7 +275,10 @@ function errorForExpired(
 
 async function lockedRun(client: PoolClient, runId: string) {
   const result = await client.query<RawLedgerRow>(
-    "SELECT *, expires_at > clock_timestamp() AS live, (phase_token_expires_at IS NOT NULL AND phase_token_expires_at > clock_timestamp()) AS token_live FROM orbsie_authoring_runs WHERE run_id=$1 FOR UPDATE",
+    `SELECT *, expires_at > clock_timestamp() AS live,
+      (phase_token_expires_at IS NOT NULL AND phase_token_expires_at > clock_timestamp()) AS token_live,
+      (extended_review_lease_until IS NOT NULL AND extended_review_lease_until <= clock_timestamp()) AS extended_review_stale
+      FROM orbsie_authoring_runs WHERE run_id=$1 FOR UPDATE`,
     [runId],
   );
   const row = result.rows[0];
@@ -271,10 +293,16 @@ async function lockedRun(client: PoolClient, runId: string) {
   const remainingReviewSlots = Number(row.remaining_review_slots);
   const completedRevision =
     row.completed_revision === null ? null : Number(row.completed_revision);
+  const extendedCheckpointRevision =
+    row.extended_checkpoint_revision == null
+      ? null
+      : Number(row.extended_checkpoint_revision);
   if (
     !Number.isSafeInteger(initialRevision) ||
     !Number.isSafeInteger(remainingReviewSlots) ||
-    (completedRevision !== null && !Number.isSafeInteger(completedRevision))
+    (completedRevision !== null && !Number.isSafeInteger(completedRevision)) ||
+    (extendedCheckpointRevision !== null &&
+      !Number.isSafeInteger(extendedCheckpointRevision))
   )
     throw new AuthoringRunLedgerError(
       "invalid-input",
@@ -285,6 +313,7 @@ async function lockedRun(client: PoolClient, runId: string) {
     initial_revision: initialRevision,
     remaining_review_slots: remainingReviewSlots,
     completed_revision: completedRevision,
+    extended_checkpoint_revision: extendedCheckpointRevision,
   } satisfies LedgerRow;
 }
 
@@ -412,7 +441,7 @@ export async function issueReviewOnlyAuthoringRun(
   if (input.reviewProfile === "extended")
     throw new AuthoringRunLedgerError(
       "invalid-input",
-      "Extended authoring runs cannot be recovered.",
+      "Extended authoring runs must resume in place.",
     );
   assertRunId(input.priorRunId);
   const runId = randomUUID();
@@ -428,7 +457,7 @@ export async function issueReviewOnlyAuthoringRun(
       if (parent.rows.length > 0)
         throw new AuthoringRunLedgerError(
           "binding-mismatch",
-          "Extended authoring runs cannot be recovered.",
+          "Extended authoring runs must resume in place.",
         );
       const trialRemaining =
         input.provider === "free"
@@ -503,7 +532,10 @@ export async function completeInitialAuthoringRun(
       if (input.signal?.aborted)
         throw input.signal.reason ?? Error("Generation cancelled.");
       const updated = await client.query(
-        "UPDATE orbsie_authoring_runs SET phase='completed',completed_revision=$2,completed_scene_digest=$3,updated_at=clock_timestamp() WHERE run_id=$1 AND phase='active' AND expires_at > clock_timestamp()",
+        `UPDATE orbsie_authoring_runs SET phase='completed',completed_revision=$2,completed_scene_digest=$3,
+          extended_checkpoint_revision=CASE WHEN review_profile='extended' THEN $2::bigint END,
+          extended_checkpoint_digest=CASE WHEN review_profile='extended' THEN $3::text END,
+          updated_at=clock_timestamp() WHERE run_id=$1 AND phase='active' AND expires_at > clock_timestamp()`,
         [input.runId, input.revision, input.sceneBindingDigest],
       );
       if (updated.rowCount !== 1)
@@ -523,6 +555,71 @@ export async function completeInitialAuthoringRun(
       lockTimeoutMs: 5000,
       statementTimeoutMs: 10000,
     },
+  );
+}
+
+/** Rewind an Extended run to its durable initial checkpoint without reissuing it. */
+export async function resumeExtendedAuthoringRun(
+  input: ResumeExtendedAuthoringRunInput,
+) {
+  assertBinding(input);
+  if (input.reviewProfile !== "extended")
+    throw new AuthoringRunLedgerError(
+      "invalid-input",
+      "Extended profile is required.",
+    );
+  assertRunId(input.runId);
+  assertRevision(input.checkpointRevision, "Extended checkpoint revision");
+  assertDigest(input.checkpointDigest, "Extended checkpoint digest");
+  return withDatabaseTransaction(
+    async (client) => {
+      const row = await lockedRun(client, input.runId);
+      if (input.signal?.aborted) throw cancellationReason(input.signal);
+      assertSameBinding(row, input);
+      if (
+        row.extended_checkpoint_revision !== input.checkpointRevision ||
+        row.extended_checkpoint_digest !== input.checkpointDigest
+      )
+        throw new AuthoringRunLedgerError(
+          "binding-mismatch",
+          "Extended build checkpoint does not match.",
+        );
+      if (
+        row.remaining_review_slots <= 0 ||
+        (row.phase !== "completed" &&
+          row.phase !== "failed" &&
+          row.phase !== "reviewing")
+      )
+        throw new AuthoringRunLedgerError(
+          "phase-conflict",
+          "The extended build has no recoverable review phase.",
+        );
+      if (row.phase === "reviewing" && !row.extended_review_stale)
+        throw new AuthoringRunLedgerError(
+          "review-in-progress",
+          "A review is still running.",
+        );
+
+      const updated = await client.query(
+        `UPDATE orbsie_authoring_runs SET phase='completed',
+          completed_revision=extended_checkpoint_revision,completed_scene_digest=extended_checkpoint_digest,
+          phase_token_hash=NULL,phase_token_expires_at=NULL,extended_review_lease_until=NULL,
+          failed_at=NULL,updated_at=clock_timestamp()
+          WHERE run_id=$1 AND expires_at > clock_timestamp()`,
+        [input.runId],
+      );
+      if (updated.rowCount !== 1)
+        throw new AuthoringRunLedgerError(
+          "expired",
+          "Authoring run has expired.",
+        );
+      return {
+        runId: row.run_id,
+        remainingCalls: row.remaining_review_slots,
+        expiresAt: new Date(row.expires_at).getTime(),
+      };
+    },
+    { ...REVIEW_TRANSACTION_OPTIONS, signal: input.signal },
   );
 }
 
@@ -548,7 +645,7 @@ export async function failAuthoringRun(
           "The authoring phase cannot be failed now.",
         );
       const updated = await client.query(
-        "UPDATE orbsie_authoring_runs SET phase='failed',failed_at=clock_timestamp(),phase_token_hash=NULL,phase_token_expires_at=NULL,updated_at=clock_timestamp() WHERE run_id=$1 AND phase=$2 AND expires_at > clock_timestamp()",
+        "UPDATE orbsie_authoring_runs SET phase='failed',failed_at=clock_timestamp(),phase_token_hash=NULL,phase_token_expires_at=NULL,extended_review_lease_until=NULL,updated_at=clock_timestamp() WHERE run_id=$1 AND phase=$2 AND expires_at > clock_timestamp()",
         [input.runId, row.phase],
       );
       if (updated.rowCount !== 1)
@@ -617,13 +714,19 @@ export async function admitAuthoringReview(input: AdmitAuthoringReviewInput) {
           input.reviewPhase === "review" ? "reviewing" : "final-review";
         if (input.signal?.aborted) throw cancellationReason(input.signal);
         const updated = await client.query(
-          "UPDATE orbsie_authoring_runs SET phase=$2,remaining_review_slots=remaining_review_slots-1,phase_token_hash=$3,phase_token_expires_at=LEAST(expires_at,clock_timestamp()+$5 * interval '1 minute'),updated_at=clock_timestamp() WHERE run_id=$1 AND phase='completed' AND remaining_review_slots=$4 AND expires_at > clock_timestamp()",
+          `UPDATE orbsie_authoring_runs SET phase=$2,remaining_review_slots=remaining_review_slots-1,
+            phase_token_hash=$3,phase_token_expires_at=LEAST(expires_at,clock_timestamp()+$5 * interval '1 minute'),
+            extended_review_lease_until=CASE WHEN review_profile='extended' AND $2='reviewing'
+              THEN clock_timestamp()+$6 * interval '1 second' END,
+            updated_at=clock_timestamp()
+            WHERE run_id=$1 AND phase='completed' AND remaining_review_slots=$4 AND expires_at > clock_timestamp()`,
           [
             input.runId,
             nextPhase,
             tokenHash(phaseToken),
             expectedSlots,
             AUTHORING_RUN_TTL_MS / 60_000,
+            EXTENDED_REVIEW_LEASE_SECONDS,
           ],
         );
         if (updated.rowCount !== 1)
@@ -746,7 +849,7 @@ export async function completeAuthoringReview(
         const nextSlots = terminal ? 0 : row.remaining_review_slots;
         if (input.signal?.aborted) throw cancellationReason(input.signal);
         const updated = await client.query(
-          "UPDATE orbsie_authoring_runs SET phase=$2,remaining_review_slots=$3,completed_revision=$4,completed_scene_digest=$5,updated_at=clock_timestamp() WHERE run_id=$1 AND phase=$6 AND expires_at > clock_timestamp()",
+          "UPDATE orbsie_authoring_runs SET phase=$2,remaining_review_slots=$3,completed_revision=$4,completed_scene_digest=$5,extended_review_lease_until=NULL,updated_at=clock_timestamp() WHERE run_id=$1 AND phase=$6 AND expires_at > clock_timestamp()",
           [
             input.runId,
             nextPhase,
