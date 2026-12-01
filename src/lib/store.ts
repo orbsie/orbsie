@@ -81,9 +81,11 @@ import {
   type ClientGenerationDiagnosticController,
 } from "./generation-diagnostics-client";
 import {
+  generationDiagnostic,
   sceneFailureDetailsForRecord,
   type SceneFailureDetails,
 } from "./generation-diagnostics";
+import { SceneApplicationError } from "./scene-application-error";
 import { validatedClientRunId } from "./generation-observability";
 import type { GenerationStreamFailureReason } from "./generation-observability";
 import { CHATGPT_STALE_CONNECTION_CODE } from "./chatgpt-connection-errors";
@@ -693,6 +695,10 @@ interface State {
     isCurrent?: () => boolean,
     isInstalledCurrent?: () => boolean,
   ) => Promise<boolean>;
+  openLocalOrb: (
+    projectId: string,
+    isCurrent: () => boolean,
+  ) => Promise<boolean>;
   load: (
     p: Project,
     play?: boolean,
@@ -1014,7 +1020,7 @@ export const useOrb = create<State>((setState, getState) => ({
       return false;
     if (!activateWriter(project.id))
       throw Error("This cloud world is being edited in another tab.");
-    await getState().preserveLocalCopy();
+    if (getState().phase !== "landing") await getState().preserveLocalCopy();
     if (!canInstall()) return false;
     // Explicit cloud-open replaces the local baseline only after preserving
     // both the current draft and any divergent saved branch at the target ID.
@@ -1133,6 +1139,48 @@ export const useOrb = create<State>((setState, getState) => ({
       }
     } catch {}
     return undefined;
+  },
+  async openLocalOrb(projectId, isCurrent) {
+    const before = getState().project;
+    const canOpen = () => isCurrent() && before === getState().project;
+    const openSaved = async (project: Project) => {
+      if (!(await getState().load(project, false, canOpen))) return false;
+      setState((state) =>
+        state.project.id === project.id
+          ? {
+              saved: true,
+              recovered: project,
+              drafts: [
+                project,
+                ...state.drafts.filter(({ id }) => id !== project.id),
+              ],
+            }
+          : state,
+      );
+      return true;
+    };
+    if (!canOpen()) return false;
+    const [draft, library] = await Promise.all([
+      get<{ project?: unknown }>("orbsie-draft"),
+      get<Record<string, unknown>>("orbsie-library"),
+    ]);
+    if (!canOpen()) return false;
+    const recent = projectSchema.safeParse(draft?.project);
+    const saved = projectSchema.safeParse(
+      library && Object.hasOwn(library, projectId)
+        ? library[projectId]
+        : undefined,
+    );
+    const recentProject =
+      recent.success && recent.data.id === projectId ? recent.data : undefined;
+    const savedProject =
+      saved.success && saved.data.id === projectId ? saved.data : undefined;
+    const latest =
+      savedProject &&
+      (!recentProject || savedProject.revision >= recentProject.revision)
+        ? savedProject
+        : recentProject;
+    return latest ? openSaved(latest) : false;
   },
   async resetLocalData() {
     invalidatePendingLoad();
@@ -2964,6 +3012,18 @@ export const useOrb = create<State>((setState, getState) => ({
           try {
             return await apply(record as ModelCommand);
           } catch (error) {
+            if (!journalFailure && error instanceof SceneApplicationError) {
+              const details = generationDiagnostic(error, cursor.sequence + 1);
+              sceneFailure = sceneFailureDetailsForRecord({
+                error: "Scene rejected.",
+                ...details,
+                diagnostic: {
+                  ...details?.diagnostic,
+                  commandType: (record as ModelCommand).type,
+                },
+              });
+              applyFailure = true;
+            }
             if (!journalFailure)
               applyFailure =
                 applyFailure ||
@@ -3230,7 +3290,10 @@ export const useOrb = create<State>((setState, getState) => ({
             ? "Scene saved, but review could not finish. Your world is safe."
             : buildRecovery
               ? "Build paused at a checkpoint saved on this device. Continue building when you’re ready."
-              : generationFailureCopy(failureReason ?? "parser-failure"),
+              : generationFailureCopy(
+                  failureReason ?? "parser-failure",
+                  sceneFailure?.application?.reason,
+                ),
         });
         if (reviewStarted)
           publishActivity(

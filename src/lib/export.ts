@@ -8,6 +8,7 @@ import {
 import { committed, projectSchema, type Project } from "./protocol";
 import { bundleCatalogAssets } from "./asset-bundle";
 import { bundleGeneratedAssets } from "./generated-bundle";
+import { setOrbSession } from "./orb-session";
 export function encodeWorld(project: Project) {
   if (project.entities.some((entity) => entity.geometry?.kind === "generated"))
     throw Error(
@@ -30,7 +31,9 @@ export function decodeWorld(encoded: string) {
   return projectSchema.parse(JSON.parse(strFromU8(result)));
 }
 export function shareWorld(project: Project) {
-  return `${location.origin}/#orb=${encodeWorld(project)}`;
+  const url = setOrbSession(new URL("/", location.origin), project.id);
+  url.hash = `orb=${encodeWorld(project)}`;
+  return url.href;
 }
 export function playerHTML(title: string) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>${title.replace(/[<>&"']/g, "")} — Orbsie</title><link rel="stylesheet" href="runtime.css"></head><body><div id="root"></div><script type="module" src="runtime.js"></script></body></html>`;

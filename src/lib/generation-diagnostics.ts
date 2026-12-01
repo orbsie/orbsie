@@ -1,4 +1,9 @@
 import { z } from "zod";
+import {
+  safeSceneApplicationDetail,
+  SceneApplicationError,
+  type SceneApplicationDetail,
+} from "./scene-application-error";
 
 const MAX_ISSUES = 8;
 const MAX_PATH_DEPTH = 12;
@@ -264,11 +269,13 @@ export class SceneJSONError extends SyntaxError {
 export class SceneProtocolError extends Error {
   readonly finishReason: GenerationFinishReason;
   readonly protocolSubreason: SceneProtocolSubreason;
+  readonly application?: SceneApplicationDetail;
   constructor(
     finishReason: GenerationFinishReason,
     options: {
       message?: string;
       protocolSubreason?: unknown;
+      application?: SceneApplicationDetail;
     } = {},
   ) {
     super(
@@ -280,6 +287,7 @@ export class SceneProtocolError extends Error {
     this.protocolSubreason = safeSceneProtocolSubreason(
       options.protocolSubreason,
     );
+    this.application = safeSceneApplicationDetail(options.application);
   }
 }
 
@@ -331,6 +339,7 @@ export interface GenerationDiagnostic {
     readonly providerStatus?: number | null;
     readonly finishReason?: GenerationFinishReason;
     readonly protocolSubreason?: SceneProtocolSubreason;
+    readonly application?: SceneApplicationDetail;
     readonly stage?: ChatGPTGenerationStage;
     readonly reason?: ChatGPTGenerationReason;
     readonly rpcCode?: number;
@@ -499,6 +508,7 @@ export type SceneFailureDetails = {
   issues: readonly GenerationDiagnosticIssue[];
   protocolSubreason?: SceneProtocolSubreason;
   commandType?: SceneCommandType;
+  application?: SceneApplicationDetail;
 };
 
 /** Only static identifiers and bounded schema paths are eligible for telemetry. */
@@ -517,6 +527,7 @@ export function safeSceneFailureDetails(
   )
     return;
   const commandType = safeSceneCommandType(source.commandType);
+  const application = safeSceneApplicationDetail(source.application);
   return {
     code: code as SceneFailureDetails["code"],
     operation,
@@ -527,6 +538,7 @@ export function safeSceneFailureDetails(
           protocolSubreason: safeSceneProtocolSubreason(protocolSubreason),
         }),
     ...(commandType ? { commandType } : {}),
+    ...(application ? { application } : {}),
   };
 }
 
@@ -563,6 +575,7 @@ function safeSceneDiagnostic(
     source.protocolSubreason === undefined
       ? undefined
       : safeSceneProtocolSubreason(source.protocolSubreason);
+  const application = safeSceneApplicationDetail(source.application);
   return {
     operation,
     issues: safeSceneIssues(source.issues),
@@ -571,6 +584,7 @@ function safeSceneDiagnostic(
       ? { finishReason: normalizeFinishReason(source.finishReason) }
       : {}),
     ...(protocolSubreason !== undefined ? { protocolSubreason } : {}),
+    ...(application ? { application } : {}),
   };
 }
 
@@ -640,6 +654,18 @@ export function generationDiagnostic(
         issues: [],
         protocolSubreason: safeSceneProtocolSubreason(error.protocolSubreason),
         finishReason: error.finishReason,
+        ...(error.application ? { application: error.application } : {}),
+      },
+    };
+  if (error instanceof SceneApplicationError)
+    return {
+      code: "INVALID_SCENE_PROTOCOL",
+      diagnostic: {
+        operation,
+        issues: [],
+        protocolSubreason: "command-apply-rejected",
+        finishReason: finishReason ?? null,
+        application: safeSceneApplicationDetail(error.detail),
       },
     };
   if (error instanceof SceneJSONError)

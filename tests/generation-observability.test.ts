@@ -507,6 +507,76 @@ describe("generation observability", () => {
     });
   });
 
+  it("retains safe application reasons and counts for an early game program", async () => {
+    const events: unknown[] = [];
+    const program = {
+      type: "set_game",
+      game: {
+        rules: [
+          {
+            id: "click-seed",
+            trigger: { type: "click", entityId: "not-ready" },
+            actions: [{ type: "win" }],
+          },
+          {
+            id: "click-missing",
+            trigger: { type: "click", entityId: "private-missing-id" },
+            actions: [{ type: "win" }],
+          },
+        ],
+      },
+    };
+    const preview = {
+      type: "reserve_entity",
+      entity: {
+        id: "not-ready",
+        label: "Still a seed",
+        position: [0, 0, 0],
+        stage: "seed",
+      },
+    };
+    const content = [preview, program]
+      .map((command) => JSON.stringify(command) + "\n")
+      .join("");
+    vi.stubGlobal(
+      "fetch",
+      async () =>
+        new Response(
+          `data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\ndata: [DONE]\n\n`,
+        ),
+    );
+    const observation = createGenerationObservation({
+      layer: "provider",
+      requestId,
+      provider: "free",
+      sink: (event) => events.push(event),
+    });
+    const stream = await generateCommands({
+      provider: "gateway",
+      model: "gateway/luna",
+      key: "test-key",
+      prompt: "Make a game",
+      project: blankProject(),
+      signal: new AbortController().signal,
+      observability: observation,
+    });
+    const body = await new Response(stream).text();
+    const terminal = JSON.parse(body.trim().split("\n").at(-1)!);
+    const application = {
+      reason: "missing-game-entity",
+      missingEntityRefs: 1,
+      unreadyEntityRefs: 1,
+    };
+    expect(terminal).toMatchObject({
+      failure: "parser-failure",
+      diagnostic: { operation: 2, commandType: "set_game", application },
+    });
+    expect(events.at(-1)).toMatchObject({
+      sceneFailure: { operation: 2, commandType: "set_game", application },
+    });
+    expect(body + JSON.stringify(events)).not.toContain("private-missing-id");
+  });
+
   it("classifies a bounded provider rejection without logging its body", async () => {
     const events: unknown[] = [];
     const observation = createGenerationObservation({

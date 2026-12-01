@@ -1,5 +1,40 @@
 # Development checkpoint
 
+## Nov 30 editable archives, session links, and generation diagnosis
+
+The world library imports existing Orbsie ZIP exports as new editable local
+copies. The reader opens only project data and required baked model files,
+checks recognized scene data, provenance, hashes, and bounds, and limits
+archive bytes, entry count, and actual inflated output. The project and its
+baked bytes become durable in one IndexedDB transaction. Bundled source and
+runtime files are ignored. The Chromium round trip used a real downloaded
+archive with a catalog texture, browser Boolean model, hierarchy, and an input
+rule. A separate browser profile reopened the imported session, won the game
+with Space, exported its model, and rejected a corrupt archive without
+replacing the open draft. No inference was called.
+
+The workspace URL carries a reversible `session` value with two readable
+words and the full project identity. Reload opens the latest saved local
+revision or an authorized cloud revision. A public lookup redirects only
+promoted releases to their play page. Quick play links carry the same session
+alongside the existing content fragment. Private URLs do not disclose
+conversation or unpublished scenes to other visitors.
+
+In the sampled 90-minute production log window, three generation requests
+ended in scene validation and one reached the output limit. DeepSeek's
+`set_game` was rejected at operation 2 because at least one referenced
+object was missing or unfinished. An earlier `create_group` was rejected at
+operation 3. Those logs could not distinguish an existing ID from the group
+limit. A third parser failure predates command-level tracing. Provider,
+route, and downloaded diagnostics now carry an allowlisted application
+reason and counts of missing or unfinished game references. Explicit retries
+receive the relevant ordering instruction. Sponsored generation also instructs
+DeepSeek to finish referenced objects and create parent groups first.
+
+Deployment `3358cef` raised both the visitor and per-network daily allowance
+to 25, carrying existing usage over. The separate shared inference budget
+still applies. The public quota endpoint confirmed 25 before this release.
+
 ## Nov 30 static 3D model downloads
 
 Share Orb can download the finished scene or a selected object as a standalone

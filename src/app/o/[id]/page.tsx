@@ -6,6 +6,7 @@ import {
   ORBSIE_SOCIAL_IMAGE,
 } from "../../../lib/site-metadata";
 import { readPublishedOrb } from "../../../lib/server/published-orb";
+import { setOrbSession } from "../../../lib/orb-session";
 
 export const dynamic = "force-dynamic";
 
@@ -102,7 +103,7 @@ export default async function PublishedOrb({
         </Link>
       </header>
       <iframe
-        src={orb.publicUrl}
+        src={setOrbSession(new URL(orb.publicUrl), id).href}
         title={`Play ${title}`}
         allow="fullscreen; gamepad"
         sandbox="allow-scripts allow-same-origin allow-pointer-lock"

@@ -19,6 +19,7 @@ import {
   MAX_SCENE_GROUPS,
   resolveSceneTransforms,
 } from "./scene-transform";
+import { SceneApplicationError } from "./scene-application-error";
 function mutableVector(
   value: readonly [number, number, number],
 ): [number, number, number] {
@@ -551,9 +552,14 @@ export function applyOperation(
       entities.some((e) => e.id === c.entity.id) ||
       groups?.some((group) => group.id === c.entity.id)
     )
-      throw Error("Object already exists.");
+      throw new SceneApplicationError("Object already exists.", {
+        reason: "duplicate-scene-id",
+      });
     if (entities.length >= 160)
-      throw Error("This world reached its 160-object limit.");
+      throw new SceneApplicationError(
+        "This world reached its 160-object limit.",
+        { reason: "entity-limit" },
+      );
     if (
       c.entity.assetPolicy === "new-only" &&
       c.entity.geometry?.kind === "asset"
@@ -565,9 +571,23 @@ export function applyOperation(
       entities.some((e) => e.id === c.group.id) ||
       groups?.some((group) => group.id === c.group.id)
     )
-      throw Error("Object already exists.");
+      throw new SceneApplicationError("Object already exists.", {
+        reason: "duplicate-scene-id",
+      });
     if ((groups?.length ?? 0) >= MAX_SCENE_GROUPS)
-      throw Error(`This world reached its ${MAX_SCENE_GROUPS}-group limit.`);
+      throw new SceneApplicationError(
+        `This world reached its ${MAX_SCENE_GROUPS}-group limit.`,
+        { reason: "group-limit" },
+      );
+    if (c.group.parentId === c.group.id)
+      throw new SceneApplicationError("A group cannot parent itself.", {
+        reason: "self-parent",
+      });
+    if (c.group.parentId && !groups?.some(({ id }) => id === c.group.parentId))
+      throw new SceneApplicationError(
+        "Create the parent group before adding its children.",
+        { reason: "missing-group-parent" },
+      );
     groups = [...(groups ?? []), c.group];
   } else if (c.type === "remove_group") {
     const existingGroup = groups?.find((group) => group.id === c.id);
@@ -585,13 +605,30 @@ export function applyOperation(
       water: c.water ?? environment.water,
     };
   } else if (c.type === "set_game") {
-    if (c.game)
-      validateGameProgramReferences(
-        c.game,
-        entities
-          .filter((entity) => entity.stage === "ready")
-          .map((entity) => entity.id),
-      );
+    if (c.game) {
+      const stages = new Map(entities.map(({ id, stage }) => [id, stage]));
+      let missingEntityRefs = 0;
+      let unreadyEntityRefs = 0;
+      let firstUnavailable: string | undefined;
+      for (const id of collectGameProgramEntityIds(c.game)) {
+        const stage = stages.get(id);
+        if (stage === "ready") continue;
+        firstUnavailable ??= id;
+        if (stage === undefined) missingEntityRefs++;
+        else unreadyEntityRefs++;
+      }
+      if (firstUnavailable !== undefined)
+        throw new SceneApplicationError(
+          `Unknown game-program entity: ${firstUnavailable}`,
+          {
+            reason: missingEntityRefs
+              ? "missing-game-entity"
+              : "unready-game-entity",
+            missingEntityRefs,
+            unreadyEntityRefs,
+          },
+        );
+    }
     game = c.game ?? undefined;
   } else if (c.type === "commit_revision") {
     messages = [...messages, { role: "assistant", text: c.message }];

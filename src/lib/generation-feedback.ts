@@ -12,6 +12,11 @@ import {
   validatedGenerationStreamFailure,
   type GenerationStreamFailureReason,
 } from "./generation-observability";
+import {
+  safeSceneApplicationDetail,
+  sceneApplicationReasons,
+  type SceneApplicationReason,
+} from "./scene-application-error";
 
 const finishReasons = [
   "stop",
@@ -46,6 +51,7 @@ export const generationFeedbackSchema = z
     code: z.enum(generationFeedbackCodes),
     finishReason: z.enum(finishReasons).nullable(),
     issues: z.array(generationFeedbackIssueSchema).max(8),
+    applicationReason: z.enum(sceneApplicationReasons).optional(),
     stage: z.enum(chatGPTGenerationStages).optional(),
     reason: z.enum(chatGPTGenerationReasons).optional(),
     rpcCode: z.number().int().min(-32768).max(32767).optional(),
@@ -62,11 +68,30 @@ export function generationStreamFailureForRecord(
     : undefined;
 }
 
-export function generationFailureCopy(reason: GenerationStreamFailureReason) {
+export function generationFailureCopy(
+  reason: GenerationStreamFailureReason,
+  applicationReason?: SceneApplicationReason,
+) {
   switch (reason) {
     case "clean-eof-without-commit":
       return "The model stopped before finishing this scene update. Your last working scene is safe.";
     case "parser-failure":
+      if (applicationReason === "missing-game-entity")
+        return "The model added game rules that refer to missing objects. Your last working scene is safe.";
+      if (applicationReason === "unready-game-entity")
+        return "The model added game rules before their objects were ready. Your last working scene is safe.";
+      if (applicationReason === "duplicate-scene-id")
+        return "The model tried to create an object or group that already exists. Your last working scene is safe.";
+      if (
+        applicationReason === "missing-group-parent" ||
+        applicationReason === "self-parent"
+      )
+        return "The model tried to organize objects into an invalid group. Your last working scene is safe.";
+      if (
+        applicationReason === "entity-limit" ||
+        applicationReason === "group-limit"
+      )
+        return "This world reached its scene size limit. Your last working scene is safe.";
       return "The model returned a scene change that could not be applied. Your last working scene is safe.";
     case "provider-error":
       return "Your AI provider could not complete this request. Check its connection or try again.";
@@ -96,12 +121,14 @@ export function generationFeedbackForFailure(
   const source = record(value);
   if (!source || typeof source.error !== "string") return undefined;
   const diagnostic = record(source?.diagnostic);
+  const application = safeSceneApplicationDetail(diagnostic?.application);
   const candidate = {
     version: 1 as const,
     projectId,
     code: source?.code,
     finishReason: diagnostic?.finishReason ?? null,
     issues: diagnostic?.issues,
+    ...(application ? { applicationReason: application.reason } : {}),
     ...(typeof diagnostic?.stage === "string"
       ? { stage: diagnostic.stage }
       : {}),
@@ -125,7 +152,7 @@ export function generationFeedbackInstruction(
   const parsed = generationFeedbackSchema.safeParse(value);
   if (!parsed.success) return "";
   if (parsed.data.code === chatGPTGenerationDiagnosticCode) return "";
-  const { code, finishReason, issues } = parsed.data;
+  const { code, finishReason, issues, applicationReason } = parsed.data;
   const issueText = issues.length
     ? issues
         .map(
@@ -138,7 +165,17 @@ export function generationFeedbackInstruction(
     options.smallerCorePassOnLength && finishReason === "length"
       ? " For this retry, produce a smaller complete core pass: keep only essential requested objects and commands, omit optional details and decoration, preserve enough output for commit_revision, and emit the commit as soon as the core is complete."
       : "";
-  return `A previous explicit attempt for this same project failed local scene validation (${code}, finish ${finishReason ?? "unknown"}; ${issueText}). Correct the reported structure using the current project and instruction, preserve valid unrelated work, and finish with a commit_revision.${retryInstruction}`;
+  const orderingInstruction =
+    applicationReason === "missing-game-entity" ||
+    applicationReason === "unready-game-entity"
+      ? " Apply refined geometry to every referenced object before emitting set_game. Reference only IDs of ready objects."
+      : applicationReason === "duplicate-scene-id"
+        ? " Reuse existing objects or groups via their setters. Give each new object and group a distinct ID."
+        : applicationReason === "missing-group-parent" ||
+            applicationReason === "self-parent"
+          ? " Create each parent group before its children. Never make an object its own parent."
+          : "";
+  return `A previous explicit attempt for this same project failed local scene validation (${code}, finish ${finishReason ?? "unknown"}; ${issueText}). Correct the reported structure using the current project and instruction, preserve valid unrelated work, and finish with a commit_revision.${orderingInstruction}${retryInstruction}`;
 }
 
 export function generationFeedbackMatchesProject(

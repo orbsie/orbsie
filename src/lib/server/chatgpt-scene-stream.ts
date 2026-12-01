@@ -14,6 +14,8 @@ import { assertModelingCommand } from "../modeling-policy";
 import {
   ChatGPTGenerationError,
   generationDiagnostic,
+  safeSceneCommandType,
+  safeSceneFailureDetails,
   SceneProtocolError,
 } from "../generation-diagnostics";
 import { systemPromptForCapabilities } from "./generation";
@@ -129,6 +131,7 @@ export function createChatGPTSceneStream(
         let committed = false;
         let failed = false;
         let missingCommit = false;
+        let commandType: ReturnType<typeof safeSceneCommandType>;
         let cursor: Cursor = {
           runId: crypto.randomUUID(),
           sequence: 0,
@@ -142,11 +145,14 @@ export function createChatGPTSceneStream(
         };
         const emit = (line: string) => {
           if (!line.trim()) return;
+          commandType = undefined;
           if (++count > 250) throw Error("Too many scene commands.");
+          const proposal = JSON.parse(line) as { type?: unknown } | null;
+          commandType = safeSceneCommandType(proposal?.type);
           const command = enforceAssetPolicy(
             working,
             parseModelCommandForProcessing(
-              JSON.parse(line),
+              proposal,
               false,
               input.browserModeling,
             ),
@@ -162,6 +168,7 @@ export function createChatGPTSceneStream(
           observation?.noteOutputBytes(encoder.encode(line + "\n").byteLength);
           if (command.type === "commit_revision") {
             pendingCommit = command;
+            commandType = undefined;
             return;
           }
           const applied = applyModelOperation(
@@ -182,6 +189,7 @@ export function createChatGPTSceneStream(
           cursor = applied.cursor;
           updateSceneProvenance(provenance, command);
           enqueue(command);
+          commandType = undefined;
         };
         try {
           observation?.phase("provider-start");
@@ -220,6 +228,7 @@ export function createChatGPTSceneStream(
           }
           const commit = pendingCommit;
           pendingCommit = undefined;
+          commandType = commit.type;
           const applied = applyModelOperation(
             working,
             {
@@ -237,6 +246,7 @@ export function createChatGPTSceneStream(
           latestProject = working;
           cursor = applied.cursor;
           updateSceneProvenance(provenance, commit);
+          commandType = undefined;
           await lifecycleController.complete();
           committed = true;
           observation?.commit();
@@ -258,6 +268,13 @@ export function createChatGPTSceneStream(
             chatGPTError?.reason === "terminal-failure" ||
             chatGPTError?.reason === "model-unavailable";
           const diagnostic = generationDiagnostic(error, count, null);
+          const sceneFailure =
+            diagnostic &&
+            safeSceneFailureDetails({
+              ...diagnostic.diagnostic,
+              code: diagnostic.code,
+              commandType,
+            });
           const validationFailure =
             diagnostic !== undefined &&
             !providerFailure &&
@@ -323,6 +340,7 @@ export function createChatGPTSceneStream(
                           : "parser",
             httpStatus:
               typeof providerStatus === "number" ? providerStatus : undefined,
+            ...(failure === "parser-failure" ? { sceneFailure } : {}),
           });
           let safeError = error;
           if (!(error instanceof ChatGPTGenerationError)) {
@@ -355,6 +373,14 @@ export function createChatGPTSceneStream(
                                 : "The model returned a scene change that could not be applied.",
                   failure,
                   ...(safeDiagnostic ?? {}),
+                  ...(safeDiagnostic && commandType
+                    ? {
+                        diagnostic: {
+                          ...safeDiagnostic.diagnostic,
+                          commandType,
+                        },
+                      }
+                    : {}),
                 }) + "\n",
               ),
             );

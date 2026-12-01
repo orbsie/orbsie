@@ -4,9 +4,12 @@ import { mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { chromium, expect, webkit } from "@playwright/test";
 import { Box3, Euler, Matrix4, Quaternion, Vector3 } from "three";
+import { compressSync, strFromU8, strToU8, unzipSync, zipSync } from "fflate";
+import { storageSnapshot } from "./lib/browser-storage-snapshot.mjs";
 
 const origin = new URL(process.env.TEST_URL ?? "http://localhost:3147").origin;
 const evidence = process.argv[2];
+const archiveRoundTrip = process.env.ORBSIE_VERIFY_ARCHIVE === "1";
 const engine =
   process.env.ORBSIE_EXPORT_BROWSER === "webkit" ? webkit : chromium;
 const prompt = "Compose the private model export fixture";
@@ -70,6 +73,22 @@ const commands = [
       },
     },
   }),
+  ...(archiveRoundTrip
+    ? [
+        {
+          type: "set_game",
+          game: {
+            rules: [
+              {
+                id: "jump-to-win",
+                trigger: { type: "input", action: "jump" },
+                actions: [{ type: "add_score", amount: 3 }, { type: "win" }],
+              },
+            ],
+          },
+        },
+      ]
+    : []),
   { type: "commit_revision", message: "Fixture complete." },
 ];
 
@@ -282,6 +301,154 @@ try {
   assert(selectedBounds.max.distanceTo(fullBounds.max) < 0.0001);
   if (evidence)
     await dialog.screenshot({ path: join(evidence, "mobile-share.png") });
+  if (archiveRoundTrip) {
+    const firstSession = new URL(page.url()).searchParams.get("session");
+    assert.match(firstSession, /^[a-z]+-[a-z]+-u[a-z0-9]+$/);
+    const zipEvent = page.waitForEvent("download");
+    await dialog.getByRole("button", { name: /^Download your world/ }).click();
+    const zip = await zipEvent;
+    assert.match(zip.suggestedFilename(), /\.zip$/);
+    const contents = unzipSync(await readFile(await zip.path()));
+    const original = JSON.parse(strFromU8(contents["project.json"]));
+    assert.equal(original.messages.length, 0);
+
+    const fresh = await browser.newContext({
+      acceptDownloads: true,
+      viewport: { width: 1280, height: 850 },
+    });
+    await fresh.route("**/api/config", (route) =>
+      route.fulfill({
+        json: { groundedAuthoringProgress: true },
+      }),
+    );
+    await fresh.route("**/api/trial", (route) =>
+      route.fulfill({
+        json: { enabled: true, remaining: 25, limit: 25 },
+      }),
+    );
+    await fresh.route("**/api/generate", (route) => {
+      ++generateRequests;
+      return route.abort();
+    });
+    const restored = await fresh.newPage();
+    restored.on("pageerror", (error) => pageErrors.push(error.message));
+    await restored.goto(origin);
+    await restored
+      .getByRole("button", { name: "Your worlds", exact: true })
+      .click();
+    await expect(
+      restored.getByRole("button", { name: /^Import an Orb/ }),
+    ).toBeVisible();
+    await restored
+      .locator('input[type="file"]')
+      .setInputFiles(await zip.path());
+    await expect(
+      restored.getByRole("heading", { name: original.title }),
+    ).toBeVisible({ timeout: 25000 });
+    const copiedUrl = restored.url();
+    const copiedSession = new URL(copiedUrl).searchParams.get("session");
+    assert.match(copiedSession, /^[a-z]+-[a-z]+-u[a-z0-9]+$/);
+    assert.notEqual(copiedSession, firstSession);
+    const copy = (await storageSnapshot(restored)).project;
+    assert.notEqual(original.id, copy.id);
+    assert.deepEqual(copy.entities, original.entities);
+    assert.deepEqual(copy.groups, original.groups);
+    assert.deepEqual(copy.game, original.game);
+    await restored.reload();
+    await expect(
+      restored.getByRole("heading", { name: original.title }),
+    ).toBeVisible();
+    await expect(
+      restored.locator('[data-renderer-availability="ready"]'),
+    ).toBeVisible({ timeout: 15000 });
+    assert.equal(restored.url(), copiedUrl);
+    await restored.getByRole("button", { name: "Play", exact: true }).click();
+    await expect(
+      restored.getByRole("region", { name: "Gameplay area" }),
+    ).toBeFocused();
+    await expect(
+      restored.getByRole("button", { name: "Restart game" }),
+    ).toBeVisible();
+    await restored.keyboard.down("Space");
+    await expect(
+      restored.getByRole("heading", { name: "Adventure complete" }),
+    ).toBeVisible();
+    await restored.keyboard.up("Space");
+    await expect(
+      restored.getByText("Final score: 3", { exact: true }),
+    ).toBeVisible();
+    await restored.getByRole("button", { name: "Edit", exact: true }).click();
+
+    await restored
+      .getByRole("button", { name: "Share Orb", exact: true })
+      .click();
+    const copyGlbEvent = restored.waitForEvent("download");
+    await restored.getByRole("button", { name: /^Download 3D model/ }).click();
+    const copyGlb = inspectGlb(
+      await readFile(await (await copyGlbEvent).path()),
+    );
+    assert.equal(copyGlb.document.meshes.length, 3);
+    await restored
+      .getByRole("button", { name: "Close dialog", exact: true })
+      .click();
+    const hashPath = Object.keys(contents).find((name) =>
+      /^models\/generated\/[a-f0-9]{64}\.glb$/.test(name),
+    );
+    assert(hashPath);
+    const corruptedGlb = new Uint8Array(contents[hashPath]);
+    corruptedGlb[corruptedGlb.length - 1] ^= 1;
+    const badArchive = zipSync({ ...contents, [hashPath]: corruptedGlb });
+    await restored
+      .getByRole("button", { name: "Your account and cloud worlds" })
+      .click();
+    await restored.locator('input[type="file"]').setInputFiles({
+      name: "tampered-orb.zip",
+      mimeType: "application/zip",
+      buffer: Buffer.from(badArchive),
+    });
+    await expect(restored.getByRole("dialog").getByRole("alert")).toContainText(
+      /integrity|invalid/i,
+    );
+    assert.equal(restored.url(), copiedUrl);
+    assert.equal((await storageSnapshot(restored)).project.id, copy.id);
+
+    const audience = await browser.newContext();
+    await audience.route("**/api/projects?*", (route) =>
+      route.fulfill({ status: 401 }),
+    );
+    await audience.route("**/api/orb-session?*", (route) =>
+      route.fulfill({ status: 404 }),
+    );
+    const privateAttempt = await audience.newPage();
+    await privateAttempt.goto(copiedUrl);
+    await expect(
+      privateAttempt.getByText(/This Orb is unavailable here/),
+    ).toBeVisible();
+    const publicFixture = {
+      ...original,
+      entities: original.entities.filter(
+        (entity) => entity.geometry.kind !== "generated",
+      ),
+    };
+    const quickLink = new URL(origin);
+    quickLink.searchParams.set("session", firstSession);
+    quickLink.hash =
+      "orb=" +
+      Buffer.from(
+        compressSync(strToU8(JSON.stringify(publicFixture))),
+      ).toString("base64url");
+    await privateAttempt.goto(quickLink.href);
+    await expect(
+      privateAttempt.getByRole("link", { name: "Make your own" }),
+    ).toBeVisible();
+    assert.equal(
+      new URL(privateAttempt.url()).searchParams.get("session"),
+      firstSession,
+    );
+    console.log(
+      "Imported a real Orbsie ZIP, reopened its session, won with keyboard input, and rejected a tampered archive.",
+    );
+  }
   assert.equal(generateRequests, 1);
   assert.deepEqual(external, []);
   assert.deepEqual(pageErrors, []);

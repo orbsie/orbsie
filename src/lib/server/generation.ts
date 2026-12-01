@@ -25,6 +25,7 @@ import {
   type ModelCommand,
 } from "../protocol";
 import { z } from "zod";
+import { SceneApplicationError } from "../scene-application-error";
 import { capturePrivateGenerationRejection } from "./private-generation-capture";
 import { isRecommendedModel, openrouterProviderRouting } from "../model-modes";
 import {
@@ -136,7 +137,7 @@ const authoringCheckpointInstruction =
   'After finishing a whole step and before starting a dependent step, you may emit {"type":"authoring_step","version":1,"stepId":"the-planned-id"} as one record. Emit it only after all affected objects are ready and scene references are intact. Put each step’s object IDs in its targets. A checkpoint does not end your response. Finish with the usual commit_revision.';
 
 const sponsoredDeepSeekFlashBudgetInstruction =
-  "Sponsored DeepSeek Flash output budget: start with the smallest complete functional core and essential requested geometry. Add optional detail only while budget remains. Reserve enough output for commit_revision and emit it as soon as the core is complete.";
+  "Sponsored DeepSeek Flash output budget: start with the smallest complete functional core and essential requested geometry. Create each group once with a distinct ID after its parent exists. For games, reserve each referenced object and give it refined geometry before set_game. Add optional detail only while budget remains. Reserve enough output for commit_revision and emit it as soon as the core is complete.";
 
 const modelingFeedbackInstruction =
   "If modelingFeedback is present, it is a bounded browser-side rejection report. Repair the reported entity or node in response to the current instruction, preserve stable IDs and unrelated finished geometry, and change the rejected recipe instead of repeating it.";
@@ -560,6 +561,8 @@ export async function generateCommands({
           });
           throw new SceneProtocolError(finishReason, {
             protocolSubreason: "command-apply-rejected",
+            application:
+              error instanceof SceneApplicationError ? error.detail : undefined,
           });
         }
         working = applied.project;

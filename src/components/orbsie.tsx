@@ -28,6 +28,7 @@ import {
   Sparkles,
   Square,
   Undo2,
+  Upload,
   X,
   Link2,
   MousePointer2,
@@ -101,6 +102,11 @@ const OAUTH_PENDING_KEY = "orbsie-openrouter-oauth";
 const OAUTH_STORAGE_MESSAGE =
   "OpenRouter sign-in needs browser storage. Enable site storage and try again.";
 import { exportWorld, shareWorld, decodeWorld } from "@/lib/export";
+import {
+  ORB_SESSION_PARAMETER,
+  projectIdForOrbSession,
+  setOrbSession,
+} from "@/lib/orb-session";
 import { canExportStaticModel } from "@/lib/static-model-export-eligibility";
 import {
   exportGenerationDiagnostics,
@@ -320,6 +326,8 @@ export default function Orbsie() {
   const [modal, setModal] = useState<"settings" | "share" | "account" | null>(
     null,
   );
+  const importFile = useRef<HTMLInputElement>(null);
+  const importRequest = useRef<AbortController | null>(null);
   const [connection, setConnectionState] = useState<Connection>({
     provider: "openrouter",
     model: "",
@@ -1783,16 +1791,92 @@ export default function Orbsie() {
         initialProvider === activeProvider.current,
       );
     void refreshTrial();
+    const sessionRequest = new AbortController();
+    const startProject = useOrb.getState().project;
+    const sessionStillCurrent = () =>
+      !sessionRequest.signal.aborted &&
+      useOrb.getState().project === startProject;
+    const session = new URL(location.href).searchParams.get(
+      ORB_SESSION_PARAMETER,
+    );
+    const sessionProject = projectIdForOrbSession(session);
     if (location.hash.startsWith("#orb=")) {
       try {
         const project = decodeWorld(location.hash.slice(5));
-        s.load(project, true);
-        s.set({ readOnly: true });
-        setPublicView(true);
+        if (session && project.id !== sessionProject)
+          throw Error("The play link does not match this session.");
+        void s.load(project, true, sessionStillCurrent).then((opened) => {
+          if (!opened || sessionRequest.signal.aborted) return;
+          s.set({ readOnly: true });
+          setPublicView(true);
+        });
       } catch {
         s.set({ error: "This shared world could not be opened." });
       }
-    } else void s.recover();
+    } else if (sessionProject) {
+      void (async () => {
+        try {
+          if (
+            await s
+              .openLocalOrb(sessionProject, sessionStillCurrent)
+              .catch(() => false)
+          )
+            return;
+          if (!sessionStillCurrent()) return;
+          const requestOptions = {
+            cache: "no-store",
+            signal: sessionRequest.signal,
+          } as const;
+          const cloud = await fetch(
+            `/api/projects?id=${encodeURIComponent(sessionProject)}`,
+            requestOptions,
+          );
+          if (cloud.ok && sessionStillCurrent()) {
+            const { project } = await cloud.json();
+            const saved = projectSchema.safeParse(project?.snapshot);
+            if (
+              saved.success &&
+              saved.data.id === sessionProject &&
+              (await s.loadCloud(
+                saved.data,
+                sessionStillCurrent,
+                () => !sessionRequest.signal.aborted,
+              ))
+            )
+              return;
+          }
+          if (!sessionStillCurrent()) return;
+          const query = new URLSearchParams({
+            [ORB_SESSION_PARAMETER]: session!,
+          });
+          const published = await fetch(
+            `/api/orb-session?${query}`,
+            requestOptions,
+          );
+          if (!sessionStillCurrent()) return;
+          if (published.status === 204) {
+            location.replace(
+              `/o/${encodeURIComponent(sessionProject)}?${query}`,
+            );
+            return;
+          }
+          s.set({
+            error:
+              "This Orb is unavailable here. Open it on the device where it was saved, or ask the creator for a play link.",
+          });
+        } catch {
+          if (sessionStillCurrent())
+            s.set({
+              error:
+                "This Orb could not be opened. Try again from Your worlds.",
+            });
+        }
+        if (sessionStillCurrent()) void s.recover();
+      })();
+    } else {
+      if (session) s.set({ error: "This Orb session link is invalid." });
+      void s.recover();
+    }
     const configStartedAt = performance.now();
     fetch("/api/config", { credentials: "same-origin", cache: "no-store" })
       .then(async (r) => {
@@ -1902,7 +1986,14 @@ export default function Orbsie() {
           setChatGPTRestoreStatus("transient");
         }
       });
+    return () => sessionRequest.abort();
   }, [restoreChatGPTStartupSession]);
+  useEffect(() => {
+    if (s.phase === "landing") return;
+    const url = setOrbSession(new URL(location.href), s.project.id);
+    if (url.href !== location.href)
+      history.replaceState(history.state, "", url.href);
+  }, [s.phase, s.project.id]);
   useEffect(() => {
     if (!chatFollowsLatest.current) return;
     const frame = window.requestAnimationFrame(() => {
@@ -1920,6 +2011,7 @@ export default function Orbsie() {
     return () => observer.disconnect();
   }, [landing, scrollChatToLatest]);
   useEffect(() => {
+    if (modal !== "account") importRequest.current?.abort();
     if (modal) {
       dialog.current?.showModal();
       setModalError("");
@@ -1928,6 +2020,7 @@ export default function Orbsie() {
       setModalNotice("");
     }
   }, [modal]);
+  useEffect(() => () => importRequest.current?.abort(), []);
   useEffect(() => {
     if (modal !== "settings" || connection.provider === "chatgpt-hosted")
       return;
@@ -2550,6 +2643,55 @@ export default function Orbsie() {
       setBusy(false);
     }
   };
+  const importOrb = async (file: File) => {
+    if (importRequest.current || useOrb.getState().building) return;
+    const controller = new AbortController();
+    importRequest.current = controller;
+    const startingProject = useOrb.getState().project;
+    const isCurrent = () =>
+      !controller.signal.aborted &&
+      useOrb.getState().project === startingProject &&
+      !useOrb.getState().building;
+    setBusy(true);
+    setModalError("");
+    setModalNotice("Opening Orb…");
+    try {
+      const { MAX_ORB_ARCHIVE_BYTES, readOrbArchive } =
+        await import("@/lib/orb-archive");
+      if (file.size > MAX_ORB_ARCHIVE_BYTES)
+        throw Error("This ZIP is too large to open as an Orb.");
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      if (!isCurrent()) return;
+      const archive = await readOrbArchive(bytes);
+      if (!isCurrent()) return;
+      const { persistImportedOrb } = await import("@/lib/local-orb-import");
+      const project = await persistImportedOrb(
+        archive,
+        controller.signal,
+        isCurrent,
+      );
+      if (!project || !isCurrent()) return;
+      await useOrb.getState().loadDrafts();
+      if (await useOrb.getState().load(project, false, isCurrent)) {
+        setModal(null);
+        setPublicView(false);
+        s.set({ notice: "Orb imported and saved on this device." });
+      }
+    } catch (error) {
+      if (isCurrent())
+        setModalError(
+          error instanceof Error
+            ? error.message
+            : "This ZIP could not be opened as an Orb.",
+        );
+    } finally {
+      if (importRequest.current === controller) {
+        importRequest.current = null;
+        setBusy(false);
+        setModalNotice("");
+      }
+    }
+  };
   const downloadModel = async (entityId?: string) => {
     const { project, building } = useOrb.getState();
     if (building || !canExportStaticModel(project, entityId)) return;
@@ -2611,7 +2753,17 @@ export default function Orbsie() {
     setBusy(true);
     setShareUrl("");
     try {
-      const url = shareWorld(s.project);
+      const url =
+        publication?.state === "READY" &&
+        publication.servedRevision === s.project.revision
+          ? setOrbSession(
+              new URL(
+                `/o/${encodeURIComponent(s.project.id)}`,
+                location.origin,
+              ),
+              s.project.id,
+            ).href
+          : shareWorld(s.project);
       setShareUrl(url);
       await navigator.clipboard.writeText(url);
       s.set({ notice: "Play link copied." });
@@ -2996,7 +3148,10 @@ export default function Orbsie() {
             if (s.building) s.stop();
             s.set({ phase: "landing", playing: false, readOnly: false });
             setPublicView(false);
-            history.replaceState(null, "", location.pathname);
+            const url = new URL(location.href);
+            url.searchParams.delete(ORB_SESSION_PARAMETER);
+            if (url.hash.startsWith("#orb=")) url.hash = "";
+            history.replaceState(history.state, "", url.href);
           }}
         >
           <span className="brand-orb" />
@@ -3065,6 +3220,9 @@ export default function Orbsie() {
               onClick={() => {
                 s.stop();
                 s.set({ phase: "landing", playing: false });
+                const url = new URL(location.href);
+                url.searchParams.delete(ORB_SESSION_PARAMETER);
+                history.replaceState(history.state, "", url.href);
               }}
             >
               <ChevronLeft size={14} />
@@ -4119,7 +4277,13 @@ export default function Orbsie() {
                       </div>
                     )}
                     {publication?.state === "READY" && publication.url ? (
-                      <a className="primary full" href={publication.url}>
+                      <a
+                        className="primary full"
+                        href={
+                          setOrbSession(new URL(publication.url), s.project.id)
+                            .href
+                        }
+                      >
                         Open published Orb
                       </a>
                     ) : null}
@@ -4165,6 +4329,29 @@ export default function Orbsie() {
                   {modalNotice}
                 </div>
               )}
+              <input
+                hidden
+                ref={importFile}
+                type="file"
+                accept=".zip,application/zip,application/x-zip-compressed"
+                onChange={(event) => {
+                  const file = event.currentTarget.files?.[0];
+                  event.currentTarget.value = "";
+                  if (file) void importOrb(file);
+                }}
+              />
+              <button
+                className="share-option"
+                disabled={busy || s.building}
+                onClick={() => importFile.current?.click()}
+              >
+                <Upload />
+                <div>
+                  <strong>Import an Orb</strong>
+                  <span>Open a downloaded Orbsie ZIP as an editable copy.</span>
+                </div>
+                <ArrowUpRight size={18} />
+              </button>
               {s.drafts.map((draft) => (
                 <button
                   key={draft.id}

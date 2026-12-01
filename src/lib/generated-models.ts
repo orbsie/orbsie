@@ -52,11 +52,31 @@ async function digest(bytes: Uint8Array) {
   );
   return [...hash].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
-const storageKey = (hash: string) => {
+export const generatedModelStorageKey = (hash: string) => {
   if (!/^[a-f0-9]{64}$/.test(hash))
     throw Error("Invalid generated model identity.");
   return `orbsie-model:${hash}`;
 };
+
+export function mergeGeneratedModel(
+  existing: GeneratedModel | undefined,
+  next: GeneratedModel,
+): GeneratedModel {
+  if (!existing) return next;
+  const previous = generatedModelMetadataSchema.parse(existing.metadata);
+  const { metadata, glb } = next;
+  if (
+    previous.sha256 !== metadata.sha256 ||
+    previous.bytes !== glb.byteLength ||
+    !(existing.glb instanceof Uint8Array) ||
+    existing.glb.length !== glb.length ||
+    existing.glb.some((byte, index) => byte !== glb[index])
+  )
+    throw Error("The saved generated model failed its integrity check.");
+  if (!sameGeneratedProvenance(previous, metadata))
+    throw Error("Generated model provenance conflicts with its saved record.");
+  return existing;
+}
 
 export async function saveGeneratedModel(
   glb: Uint8Array,
@@ -86,35 +106,17 @@ export async function saveGeneratedModel(
     createdAt: new Date().toISOString(),
   });
   let saved = metadata;
-  await update<GeneratedModel>(storageKey(sha256), (existing) => {
-    if (!existing) return { metadata, glb };
-    const previous = generatedModelMetadataSchema.parse(existing.metadata);
-    if (
-      previous.sha256 !== sha256 ||
-      previous.bytes !== glb.byteLength ||
-      !(existing.glb instanceof Uint8Array) ||
-      existing.glb.length !== glb.length ||
-      existing.glb.some((byte, index) => byte !== glb[index])
-    )
-      throw Error("The saved generated model failed its integrity check.");
-    if (
-      previous.source !== metadata.source ||
-      previous.kernelVersion !== metadata.kernelVersion ||
-      previous.blenderVersion !== metadata.blenderVersion ||
-      JSON.stringify(previous.bounds) !== JSON.stringify(metadata.bounds)
-    )
-      throw Error(
-        "Generated model provenance conflicts with its saved record.",
-      );
-    saved = previous;
-    return existing;
+  await update<GeneratedModel>(generatedModelStorageKey(sha256), (existing) => {
+    const record = mergeGeneratedModel(existing, { metadata, glb });
+    saved = record.metadata;
+    return record;
   });
   return saved;
 }
 export async function readGeneratedModel(
   hash: string,
 ): Promise<GeneratedModel> {
-  const record = await get<GeneratedModel>(storageKey(hash));
+  const record = await get<GeneratedModel>(generatedModelStorageKey(hash));
   if (!record)
     throw Error("This generated model is not available on this device.");
   const metadata = generatedModelMetadataSchema.parse(record.metadata);
@@ -129,7 +131,7 @@ export async function readGeneratedModel(
   return { metadata, glb };
 }
 export function generatedModelPath(hash: string) {
-  storageKey(hash);
+  generatedModelStorageKey(hash);
   return `models/generated/${hash}.glb`;
 }
 

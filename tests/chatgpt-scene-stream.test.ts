@@ -131,7 +131,13 @@ describe("hosted ChatGPT scene stream", () => {
       );
       expect(result).toContain('"error":');
       expect(result).toContain(`"code":"${code}"`);
-      expect(result).not.toContain('"commit_revision"');
+      const records = result
+        .trim()
+        .split("\n")
+        .map((line) => JSON.parse(line));
+      expect(records.some((record) => record.type === "commit_revision")).toBe(
+        false,
+      );
     },
   );
   it("forwards bounded browser modeling feedback to hosted ChatGPT", async () => {
