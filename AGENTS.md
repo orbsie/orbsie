@@ -6,7 +6,7 @@
 - Use completion notifications to drive coordination. Astra does useful independent work while the worker runs and does not spin status-only polls or automatic continuation chatter. If explicit tool waiting is necessary, use at most 60 seconds per blocking call and do not start a new turn just to recheck unchanged state.
 - Batch fixes and run targeted validation for each change. Reserve full E2E and live model calls for meaningful integration or release milestones; do not repeat green checks unless a relevant change, failure, or new risk justifies them.
 - Resume from `docs/development-checkpoint.md` and verify its source against the worktree. Update that compact checkpoint at task handoff; do not copy the conversation into it.
-- Use regular/standard processing (`service_tier = "default"`) for Astra and Luna, with Fast mode off. Live model-backed tests may call Luna only; preserve credential-specific output/spending limits. This test restriction does not limit end users' supported provider/model choices.
+- Use regular/standard processing (`service_tier = "default"`) for Astra and Luna, with Fast mode off. Use DeepSeek only for live model-backed validation. Preserve credential-specific output and spending limits. This test restriction does not limit end users' supported provider/model choices.
 - Follow the development execution and quality plan in `prompt.md`. Repository policy cannot disable host-level automatic goal continuation, change subscription accounting, or guarantee a 2x saving; those are external settings and billing behavior.
 
 ## Local Blender access

@@ -1,7 +1,9 @@
+import { z } from "zod";
 import type { AssetRequestPolicy } from "./asset-catalog";
 import { isAssetId } from "./asset-playback-catalog";
 import type { Entity, ModelCommand, Project } from "./protocol";
 
+export const assetRequestPolicySchema = z.enum(["catalog-allowed", "new-only"]);
 export type AssetPolicyScope = "selected" | "project";
 
 export interface AssetPolicyContext {

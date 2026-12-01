@@ -22,6 +22,7 @@ import {
   isAssetId,
 } from "./asset-playback-catalog";
 import type { AssetRequestPolicy } from "./asset-catalog";
+import { assetRequestPolicySchema } from "./asset-policy";
 import {
   computeKeepWorldLocalTRS,
   MAX_SCENE_GROUPS,
@@ -193,7 +194,7 @@ export const geometrySchema = z.union([
 export type AssetGeometryRecipe = z.infer<typeof assetGeometrySchema>;
 export type ProceduralGeometryRecipe = z.infer<typeof proceduralGeometrySchema>;
 export type GeometryRecipe = z.infer<typeof geometrySchema>;
-export const assetRequestPolicySchema = z.enum(["catalog-allowed", "new-only"]);
+export { assetRequestPolicySchema } from "./asset-policy";
 export const entityAssetPolicy = assetRequestPolicySchema;
 export type EntityAssetPolicy = AssetRequestPolicy;
 export const behaviorSchema = z.object({

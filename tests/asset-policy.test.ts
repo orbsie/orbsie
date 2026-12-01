@@ -41,6 +41,7 @@ describe("request-scoped asset policy", () => {
       origin: [0, 0, 0],
       cellSize: 1,
       rows: ["F"],
+      assetPolicy: "catalog-allowed",
       tiles: [
         {
           key: "F",
@@ -58,6 +59,7 @@ describe("request-scoped asset policy", () => {
       project,
     );
     const command = enforceAssetPolicy(project, grid, context);
+    expect(command).toMatchObject({ assetPolicy: "new-only" });
     const result = applyOperation(
       project,
       {

@@ -39,6 +39,7 @@ export const generationObservationPhases = [
   "first-byte",
   "first-valid-command",
   "catalog-tool-continuation",
+  "commit-delimiter-repaired",
   "commit",
 ] as const;
 export type GenerationObservationPhase =

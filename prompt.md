@@ -10,11 +10,11 @@
 - Commit and push coherent reviewed changes frequently throughout implementation.
 
 - Keep Apache 2.0.
-- Use GPT-6 Astra with low reasoning and regular/standard processing for the lead. Disable Fast mode. Explicitly delegated Luna workers use GPT-6 Luna with xhigh reasoning and regular/standard processing. Orbsie calls use standard processing; live model tests use Luna only. Speed tier is separate from reasoning effort.
+- Use GPT-6 Astra with low reasoning and regular/standard processing for the lead. Disable Fast mode. Explicitly delegated Luna workers use GPT-6 Luna with xhigh reasoning and regular/standard processing. Orbsie calls use standard processing. Use DeepSeek only for live model-backed validation. Speed tier is separate from reasoning effort.
 - Continue implementation with Astra owning planning, integration, and quality, strategically delegating bounded work to Luna xhigh under the execution plan below. Use at most one Luna worker at a time with concise task context, with frequent pushes to main. Use the owner's Google Cloud project `orbsie` for private object storage and Neon PostgreSQL for relational data.
 - Present Quality, Balanced, and Budget creation modes with provider-verified model recommendations. The chat model trigger opens these three choices directly in an anchored dropdown, without a settings dialog or confirmation. Keep connection management separate and put the full compatible model catalog under Advanced. Preserve drafts and support keyboard and mobile touch selection.
 - Center the prompt over the globe, remove Island/Garden selectors, use the exact placeholder "What experience to build?", and support microphone dictation.
-- All live model-backed tests must use Luna only. This test-only authorization does not change Astra’s development lead/reviewer role and must not restrict end users: users can select any model supported by their connected provider and the application protocol. Discover the real model ID and fail rather than falling back. Deterministic unit/browser checks do not call a model.
+- All live model-backed tests must use DeepSeek only. This test-only authorization does not change development agent roles or the models available to end users. Verify the selected model ID before the run and fail if it is unavailable. Deterministic unit and browser fixture checks make no model calls.
 - Initial delivery is approximately 30 minutes of implementation, with frequent GitHub pushes and deployment to the Orbsie Vercel app.
 - The entrance planet should occupy roughly 80% of the viewport. Use a dark, space-like background.
 - Remove approximately 80% of visible text and interface clutter. Focus on the planet and essential creation controls; omit landing branding, early-access labels, marketing headings and taglines.
@@ -28,9 +28,9 @@
 4. Use completion notifications to drive follow-up. Avoid status-only polling and automatic continuation chatter. When explicit tool waiting is necessary, wait at most 60 seconds per blocking call and do not start a new turn solely to recheck unchanged state.
 5. Astra reviews each delegated diff against the contract and surrounding code, checks failure paths and regressions, and keeps ambiguous product decisions, cross-cutting architecture, authentication/data-boundary decisions, and final visual judgment. Worker completion alone is not acceptance.
 6. Batch fixes and run targeted validation per change. Reserve full E2E and live model calls for meaningful integration or release milestones; repeat green checks only after a relevant change, failure, or new risk. Astra verifies the combined result with the checks appropriate to the change and distinguishes deterministic evidence from live-provider evidence.
-   - Owner-authorized live-test caps: up to five Gateway calls per test; routine OpenRouter runs use two calls, while the bounded authoring-review acceptance may use a third call to judge a corrected scene. Use Luna only, at most 4,096 output tokens per call, and no automatic retries. These test caps do not restrict user model choices.
+   - Owner-authorized live-test caps: up to five Gateway calls per test. Routine OpenRouter runs use two calls, and bounded authoring-review acceptance may use a third call to judge a corrected scene. Use DeepSeek only, at most 4,096 output tokens per call, and no automatic retries. Preserve narrower credential-specific limits. These caps only apply to tests.
 
-7. Keep regular/standard processing for every development agent (`service_tier = "default"`) and Fast mode off. Live model-backed tests use Luna only under the owner's current authorization, with credential-specific spending/output limits preserved. This test policy does not restrict end users' supported provider/model choices.
+7. Keep regular/standard processing for every development agent (`service_tier = "default"`) and Fast mode off. Live model-backed tests use DeepSeek and preserve credential-specific spending and output limits. User model choices follow the provider and application capabilities.
 8. Repository configuration cannot disable host-level automatic goal continuation, change subscription accounting, or guarantee 2x savings. Treat those as external settings and billing behavior; do not present them as implementation outcomes.
 
 You are the implementation agent for Orbsie. Act as a product-minded full-stack engineer and a skilled interactive 3D designer. Build the product described below, verify it in a real browser, and leave a working, reviewable implementation. Do not stop after producing another plan.
@@ -240,7 +240,7 @@ The default authoring backend is a small Orbsie SDK over the existing Three.js s
 
 The detailed implementation and acceptance plan is [browser-modeling-plan.md](docs/browser-modeling-plan.md). This revision supersedes the earlier requirement that client-side construction must go through a native Blender companion. Native packaging and companion work is archived, superseded for product delivery. Preserve its historical evidence and license obligations, and retain compatibility with already baked saved assets. It is not an outstanding product-delivery requirement.
 
-- Run rendering, feasible physics and modeling on the user's device. The selected model may remain hosted; end users retain their supported provider/model choices. Only development live-model tests are restricted to Luna by the execution policy.
+- Run rendering, feasible physics and modeling on the user's device. The selected model may remain hosted and users can choose supported models. Live model-backed validation uses DeepSeek only.
 - Persist versioned editable recipes as the authoring source of truth, with stable entity/component IDs, parameters, materials, behaviors and revisions. Meshes are derived assets. Normalize meters, Y-up, radians and centered primitives at the SDK boundary.
 - Expose primitives, paths, extrusions, surfaces of revolution, bounded custom meshes, union/subtraction/intersection, grouping, mirroring, arrays, instancing, seeded variation and supported deformation. Support materials, transforms, parenting and targeted replacement. This is a general modeling language, not a fixed object catalog.
 - Route model requests through capability discovery, early reservation, recipe application, entity patches, scene inspection and selected-view capture. Validate requests before worker execution and return compact IDs, revisions, bounds, mesh statistics and warnings instead of raw vertex dumps.
@@ -506,8 +506,8 @@ single response.
   final check journey. Cover a deliberately imperfect fixture requiring a real
   correction, no-change acceptance, cancellation, stale screenshot/revision,
   unsupported vision, provider failure and preserved gameplay. Then run bounded
-  live Luna acceptance across ChatGPT, OpenRouter and Gateway; distinguish those
-  results from fixtures. End-user model choices remain unrestricted.
+  live DeepSeek acceptance wherever the provider supports the test model.
+  Record fixture coverage and any remaining live acceptance gates separately.
 
 ## Durable ChatGPT connection — owner update 2026-09-13
 

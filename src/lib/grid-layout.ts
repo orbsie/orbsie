@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { assetRequestPolicySchema } from "./asset-policy";
 import type { Entity, Group } from "./protocol";
 
 const coordinateSchema = z.number().finite().min(-1_000_000).max(1_000_000);
@@ -53,7 +54,7 @@ const gridLayoutCommandSchema = z
       .min(1)
       .max(24),
     tiles: z.array(tileSchema).min(1).max(16),
-    assetPolicy: z.literal("new-only").optional(),
+    assetPolicy: assetRequestPolicySchema.optional(),
   })
   .strict()
   .superRefine((command, context) => {

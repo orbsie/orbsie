@@ -63,6 +63,23 @@ const reservation = {
   },
 };
 const commit = { type: "commit_revision" as const, message: "Ready." };
+const verifiedCommit = {
+  ...commit,
+  verification: {
+    version: 1,
+    cases: [
+      {
+        id: "finish",
+        gridRoute: { targets: ["exit"] },
+        checks: [{ type: "outcome", outcome: "won" }, { type: "restart" }],
+      },
+    ],
+  },
+};
+const commitMissingCasesCloser = JSON.stringify(verifiedCommit).replace(
+  /\]\}\]\}\}$/,
+  "]}}}",
+);
 const plan = {
   type: "authoring_plan",
   version: 1,
@@ -243,6 +260,78 @@ const strictGeneratedRevolve = {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("structured generation envelopes", () => {
+  it("repairs one missing verification array closer after an explicit provider stop", async () => {
+    const fetcher = vi.fn(async () =>
+      responseFor(
+        JSON.stringify(reservation) + "\n" + commitMissingCasesCloser + "\n",
+      ),
+    );
+    const sink = vi.fn();
+    vi.stubGlobal("fetch", fetcher);
+    const records = await recordsOf(
+      await generateCommands({
+        ...generationOptions("ndjson"),
+        observability: createGenerationObservation({
+          layer: "provider",
+          requestId: "scene-commit-repair",
+          provider: "gateway",
+          sink,
+        }),
+      }),
+    );
+    expect(records).toEqual([reservation, verifiedCommit]);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(sink).toHaveBeenCalledWith(
+      expect.objectContaining({
+        event: "phase",
+        phase: "commit-delimiter-repaired",
+      }),
+    );
+  });
+
+  it.each(["length", "refusal", "no-status"])(
+    "withholds a repaired commit when the provider ends with %s",
+    async (finish) => {
+      const content =
+        JSON.stringify(reservation) + "\n" + commitMissingCasesCloser + "\n";
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () =>
+          finish === "no-status"
+            ? new Response(sseEvent(content) + "data: [DONE]\n\n")
+            : responseFor(content, finish),
+        ),
+      );
+      const records = await recordsOf(
+        await generateCommands(generationOptions("ndjson")),
+      );
+      expect(records).toHaveLength(2);
+      expect(records[0]).toEqual(reservation);
+      expect(records[1]).toMatchObject({
+        failure: finish === "length" ? "output-limit" : "parser-failure",
+      });
+    },
+  );
+
+  it("rejects a repaired commit followed by another scene update", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        responseFor(
+          commitMissingCasesCloser + "\n" + JSON.stringify(reservation) + "\n",
+        ),
+      ),
+    );
+    const records = await recordsOf(
+      await generateCommands(generationOptions("ndjson")),
+    );
+    expect(records).toHaveLength(1);
+    expect(records[0]).toMatchObject({
+      failure: "parser-failure",
+      diagnostic: { protocolSubreason: "command-after-commit" },
+    });
+  });
+
   it("supplies cloud-backed catalog assets as regular approved IDs", async () => {
     const windmill = "kaykit.hexagon.windmill";
     const commands = [

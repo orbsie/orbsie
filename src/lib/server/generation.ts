@@ -40,6 +40,7 @@ import {
 import { z } from "zod";
 import { SceneApplicationError } from "../scene-application-error";
 import { capturePrivateGenerationRejection } from "./private-generation-capture";
+import { repairTerminalCommit } from "./repair-terminal-commit";
 import { isRecommendedModel, openrouterProviderRouting } from "../model-modes";
 import {
   generationDiagnostic,
@@ -613,6 +614,7 @@ export async function generateCommands({
       const strictStructuredOutput = outputFormat === "json-schema-strict";
       let pendingCommit:
         Extract<ModelCommand, { type: "commit_revision" }> | undefined;
+      let repairedPendingCommit = false;
       let refusalSeen = false;
       let finishReason: GenerationFinishReason = null;
       let cursor: Cursor = {
@@ -678,11 +680,22 @@ export async function generateCommands({
             "This turn reached its scene update limit. Continue from the saved world.",
           );
         let input: unknown;
+        let repairedLine = false;
         try {
           input = JSON.parse(line);
         } catch {
-          capturePrivateGenerationRejection({ subreason: "json", text: line });
-          throw new SceneJSONError(finishReason);
+          const repaired = structuredOutput
+            ? undefined
+            : repairTerminalCommit(line);
+          if (!repaired) {
+            capturePrivateGenerationRejection({
+              subreason: "json",
+              text: line,
+            });
+            throw new SceneJSONError(finishReason);
+          }
+          input = repaired;
+          repairedLine = true;
         }
         commandTypeUnderValidation = safeSceneCommandType(
           objectRecord(input)?.type,
@@ -792,6 +805,7 @@ export async function generateCommands({
           });
         if (command.type === "commit_revision") {
           pendingCommit = command;
+          repairedPendingCommit = repairedLine;
           commandTypeUnderValidation = undefined;
           return;
         }
@@ -1001,6 +1015,12 @@ export async function generateCommands({
             protocolSubreason: "provider-incomplete",
           });
         }
+        if (repairedPendingCommit && (finishReason !== "stop" || refusalSeen))
+          throw new SceneProtocolError(finishReason, {
+            message:
+              "The provider did not confirm the end of the repaired scene update.",
+            protocolSubreason: "provider-incomplete",
+          });
         const commit = pendingCommit;
         if (!commit)
           throw new SceneProtocolError(finishReason, {
@@ -1012,6 +1032,8 @@ export async function generateCommands({
         applyAndEnqueue(commit, true);
         commandTypeUnderValidation = undefined;
         await lifecycleController.complete();
+        if (repairedPendingCommit)
+          observation?.phase("commit-delimiter-repaired");
         observation?.commit();
         controller.enqueue(encoder.encode(JSON.stringify(commit) + "\n"));
       } catch (error) {

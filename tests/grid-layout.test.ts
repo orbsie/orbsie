@@ -170,9 +170,17 @@ describe("grid layout authoring", () => {
       { ...tile, key: "=" },
       { ...tile, key: "*" },
     ];
-    const input = { ...command(["~.=*"]), tiles: entries };
-    const ids = buildGridLayout(input).entities.map(({ id }) => id);
+    const input = {
+      ...command(["~.=*"]),
+      tiles: entries,
+      assetPolicy: "catalog-allowed" as const,
+    };
+    const { entities } = buildGridLayout(input);
+    const ids = entities.map(({ id }) => id);
     expect(ids).toEqual(["floor-r0-c0", "floor-r0-c2", "floor-r0-c3"]);
+    expect(
+      entities.every(({ assetPolicy }) => assetPolicy === "catalog-allowed"),
+    ).toBe(true);
     const schema = buildGridLayoutCommandSchema();
     for (const key of [".", " ", "\n", "AB"]) {
       const parsed = schema.safeParse({
