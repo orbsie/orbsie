@@ -1,5 +1,33 @@
 # Development checkpoint
 
+## Catalog tools during connected generation
+
+Production serves `181ded8` on Vercel deployment
+`dpl_7yFtZNrgjXkw2VLgkpUfQoArD5P7`. Eligible connected Gateway models
+can make up to two catalog tool calls in one batch during NDJSON
+generation. The relay continues from the same scene cursor with the
+remaining verified output budget. Original-only requests and the shared
+free credential follow their existing path. The production cap is 25.
+
+Search uses the release selected at the start of the run and filters
+by dimensions and source kit before ranking. Inspection returns measured
+bounds, origin, collision guidance, mesh counts, materials, and the
+model digest. Tool arguments and provider reasoning stay out of logs
+and client streams. Diagnostics distinguish malformed tool turns from
+missing or insufficient provider-reported budget.
+
+A live Vercel AI Gateway test with `openai/gpt-6-luna` searched for
+an approved bridge, placed it, and committed. Both requests returned
+200. The first had a cap of 4,096 tokens and reported 25 used, leaving
+a cap of 4,071 for the second. There were two calls and zero retries.
+The exact DeepSeek Flash 1017 request shape passed deterministic stream
+tests. The live test used Luna under the project's inference policy.
+The production build and 225 targeted tests passed with one optional
+skip. The live 584-model catalog passed all 58 retrieval cases.
+Production Chromium exported a mixed roundabout scene and played it
+offline with exact asset and license hashes. The public generation route
+returned a request ID for a rejected invalid request.
+
 ## Texture-free city layout catalog
 
 Production serves catalog release `2026-12-01.city-layout` at

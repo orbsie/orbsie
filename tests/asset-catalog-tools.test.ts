@@ -94,8 +94,8 @@ describe("bounded asset catalog tools", () => {
         additionalProperties: false,
       });
     }
-    expect(catalogToolInstruction).toContain("no attach-point data");
-    expect(catalogToolInstruction).toContain("pinned to this run");
+    expect(catalogToolInstruction).toContain("IDs returned by search_assets");
+    expect(catalogToolInstruction).toContain("between complete NDJSON lines");
     expect(catalogToolInstruction).toContain("one batch of two");
   });
 
@@ -153,6 +153,7 @@ describe("bounded asset catalog tools", () => {
     });
     expect(found).not.toHaveProperty("sourcePageUrl");
     expect(found).not.toHaveProperty("path");
+    expect(found).not.toHaveProperty("attachmentPoints");
     expect(execute(session, "inspect_asset", { assetId: hidden.id })).toEqual({
       error: "asset_not_available",
     });
