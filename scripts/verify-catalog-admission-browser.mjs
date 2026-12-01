@@ -11,6 +11,7 @@ if (!evidence || !sourceIds.length)
     "Specify a new evidence directory and one or more catalog source IDs.",
   );
 const origin = new URL(process.env.TEST_URL ?? "http://localhost:3173").origin;
+const allAngles = process.env.ORBSIE_CATALOG_REVIEW_ANGLES === "1";
 const manifest = JSON.parse(
   await readFile(
     process.env.ORBSIE_CATALOG_EVIDENCE_MANIFEST ??
@@ -34,7 +35,7 @@ const { outputFiles } = await build({
   stdin: {
     contents: `
       export * from "three";
-      export { catalogAssetMaterialSide, createAssetDataTexture } from "./src/lib/asset-texture";
+      export { applyCatalogSurface, catalogAssetMaterialSide, createAssetDataTexture, createCatalogSurface } from "./src/lib/asset-texture";
       export { reconstructAssetGeometry } from "./src/lib/asset-geometry-queue";
     `,
     resolveDir: process.cwd(),
@@ -81,7 +82,7 @@ try {
   for (const { id, assets } of sources) {
     await page.goto(`${origin}/__catalog_review`);
     const results = await page.evaluate(
-      async ({ id, assets }) => {
+      async ({ id, assets, allAngles }) => {
         const THREE = window.CatalogReview;
         const worker = new Worker("/player/asset-standalone-worker.js", {
           type: "module",
@@ -143,7 +144,7 @@ try {
               );
             });
             const decodeMs = performance.now() - start;
-            const { geometry, baseColorTexture } =
+            const { geometry, baseColorTexture, surface } =
               THREE.reconstructAssetGeometry(decoded);
             const box = geometry.boundingBox;
             const center = box.getCenter(new THREE.Vector3());
@@ -156,33 +157,56 @@ try {
               map,
               side: THREE.catalogAssetMaterialSide(geometry),
             });
+            const maps = surface
+              ? THREE.createCatalogSurface(surface)
+              : undefined;
+            THREE.applyCatalogSurface(material, maps);
             const mesh = new THREE.Mesh(geometry, material);
             mesh.scale.setScalar(1 / radius);
             mesh.position.copy(center).multiplyScalar(-1 / radius);
             scene.add(mesh);
-            camera.position.set(3, 2.5, 4);
-            camera.lookAt(0, 0, 0);
-            renderer.render(scene, camera);
             const figure = document.createElement("figure");
-            const img = document.createElement("img");
-            img.alt = asset.label;
-            img.src = renderer.domElement.toDataURL();
-            await img.decode();
+            const angles = allAngles
+              ? [
+                  [3, 2.5, 4],
+                  [0, 1.25, 4],
+                  [0, 1.25, -4],
+                ]
+              : [[3, 2.5, 4]];
+            for (const angle of angles) {
+              camera.position.set(...angle);
+              camera.lookAt(0, 0, 0);
+              renderer.render(scene, camera);
+              const img = document.createElement("img");
+              img.alt = asset.label;
+              img.src = renderer.domElement.toDataURL();
+              await img.decode();
+              figure.append(img);
+            }
             const caption = document.createElement("figcaption");
             caption.textContent = asset.label;
-            figure.append(img, caption);
+            figure.append(caption);
             document.querySelector("#sheet").append(figure);
             results.push({
               id: asset.id,
               vertices: geometry.getAttribute("position").count,
               texture: map ? [map.image.width, map.image.height] : null,
+              views: angles.length,
               doubleSided: material.side === THREE.DoubleSide,
+              normalTexture: maps?.normal
+                ? [maps.normal.image.width, maps.normal.image.height]
+                : null,
+              packedTexture: maps?.packed
+                ? [maps.packed.image.width, maps.packed.image.height]
+                : null,
               decodeMs: Number(decodeMs.toFixed(2)),
             });
             scene.remove(mesh);
             geometry.dispose();
             material.dispose();
             map?.dispose();
+            maps?.normal?.dispose();
+            maps?.packed?.dispose();
           }
           return results;
         } finally {
@@ -191,7 +215,7 @@ try {
           renderer.forceContextLoss();
         }
       },
-      { id, assets },
+      { id, assets, allAngles },
     );
     assert.equal(results.length, assets.length);
     assert(results.every(({ vertices }) => vertices > 0 && vertices <= 65_000));

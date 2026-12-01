@@ -263,3 +263,36 @@ it("rejects a new asset that reuses a checked-in catalog object path before GCS 
     {},
   );
 });
+
+it("verifies every staged source before promoting multiple packs as one snapshot", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "orbsie-release-cli-batch-"));
+  temporary.push(directory);
+  const mock = await setupMock(directory);
+  const firstPack = await stagePack(directory, "batch-one");
+  const secondPack = await stagePack(directory, "batch-two");
+  await seedPack(mock.stateFile, firstPack);
+  const promote = [
+    "promote",
+    bucket,
+    "2026.12.batch",
+    firstPack.staged,
+    secondPack.staged,
+  ];
+  const missing = run(promote, mock.env);
+  expect(missing.status).not.toBe(0);
+  expect(JSON.parse(run(["status", bucket], mock.env).stdout)).toEqual({
+    bucket,
+    current: null,
+  });
+
+  await seedPack(mock.stateFile, secondPack);
+  const result = run(promote, mock.env);
+  expect(result.status, result.stderr).toBe(0);
+  expect(JSON.parse(run(["status", bucket], mock.env).stdout)).toMatchObject({
+    version: "2026.12.batch",
+    previous: null,
+    assets: 2,
+    sources: 2,
+    searchIds: 2,
+  });
+}, 10_000);

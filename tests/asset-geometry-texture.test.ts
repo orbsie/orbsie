@@ -315,7 +315,7 @@ describe("embedded catalog texture decoder contract", () => {
     }
   });
 
-  it("counts decoded texture pixels in loader cache admission and eviction", async () => {
+  it("preserves PBR factors and counts every decoded map in the cache", async () => {
     const previousBitmap = Object.getOwnPropertyDescriptor(
       globalThis,
       "createImageBitmap",
@@ -350,7 +350,19 @@ describe("embedded catalog texture decoder contract", () => {
     });
     try {
       const texturedBytes = await malformedGlb((json) => {
-        for (const material of json.materials) material.doubleSided = true;
+        const image = json.images[0];
+        json.images.push({ ...image }, { ...image });
+        json.textures.push({ source: 1 }, { source: 2 });
+        for (const material of json.materials) {
+          material.doubleSided = true;
+          material.normalTexture = { index: 1, scale: 0.5 };
+          material.occlusionTexture = { index: 2, strength: 0.7 };
+          Object.assign(material.pbrMetallicRoughness, {
+            metallicRoughnessTexture: { index: 2 },
+            roughnessFactor: 0.8,
+            metallicFactor: 0.25,
+          });
+        }
       });
       const bridgePath = path.join(
         root,
@@ -369,11 +381,20 @@ describe("embedded catalog texture decoder contract", () => {
         0,
       );
       expect(textured.baseColorTexture?.pixels.byteLength).toBe(512 * 512 * 4);
+      expect(textured.baseColorTexture?.colorSpace).toBe("srgb");
+      expect(textured.surface).toMatchObject({
+        normalTexture: { width: 512, height: 512, colorSpace: "" },
+        packedTexture: { width: 512, height: 512, colorSpace: "" },
+        normalScale: 0.5,
+        occlusionStrength: 0.7,
+        roughness: 0.8,
+        metalness: 0.25,
+      });
       expect(catalogAssetMaterialSide(textured.geometry.clone())).toBe(
         THREE.DoubleSide,
       );
       expect(textured.geometry.userData).not.toHaveProperty("baseColorTexture");
-      expect(textured.byteLength).toBe(geometryBytes + 512 * 512 * 4);
+      expect(textured.byteLength).toBe(geometryBytes + 3 * 512 * 512 * 4);
       expect(loader.stats.bytes).toBe(textured.byteLength);
       let disposed = 0;
       textured.geometry.addEventListener("dispose", () => disposed++);
@@ -385,6 +406,7 @@ describe("embedded catalog texture decoder contract", () => {
         bytes: bridge.byteLength,
       });
       expect(bridge.baseColorTexture).toBeUndefined();
+      expect(bridge.surface).toBeUndefined();
       expect(catalogAssetMaterialSide(bridge.geometry)).toBe(THREE.FrontSide);
       bridge.release();
       loader.dispose();

@@ -4,8 +4,10 @@ import { AssetGeometryLoader } from "./asset-geometry";
 import { readCatalogProvenance } from "./catalog-provenance-client";
 import { referencedCatalogIds } from "./catalog-provenance";
 import {
+  applyCatalogSurface,
   catalogAssetMaterialSide,
   createAssetDataTexture,
+  createCatalogSurface,
 } from "./asset-texture";
 import { entityGeometry } from "./geometry";
 import { GeneratedGeometryLoader } from "./generated-geometry";
@@ -29,7 +31,7 @@ type ExportMaterials =
   THREE.MeshStandardMaterial | THREE.MeshStandardMaterial[];
 type OwnedAppearance = {
   readonly geometry?: THREE.BufferGeometry;
-  readonly texture?: THREE.DataTexture;
+  readonly textures?: readonly THREE.DataTexture[];
   readonly material?: ExportMaterials;
   readonly release?: () => void;
   readonly leasedBytes?: number;
@@ -180,31 +182,33 @@ async function loadAppearance(
   if (recipe?.kind === "asset") {
     const loaded = await loaders.assets.load(recipe.assetId, { signal });
     let geometry: THREE.BufferGeometry | undefined;
-    let texture: THREE.DataTexture | undefined;
+    const textures: THREE.DataTexture[] = [];
     let material: THREE.MeshStandardMaterial | undefined;
     try {
       geometry = loaded.geometry.clone();
       if (recipe.tint) overwriteVertexColor(geometry, recipe.tint);
       else if (loaded.baseColorTexture)
-        texture = createAssetDataTexture(loaded.baseColorTexture);
+        textures.push(createAssetDataTexture(loaded.baseColorTexture));
       material = new THREE.MeshStandardMaterial({
         color: 0xffffff,
         vertexColors: true,
-        roughness: 0.76,
-        metalness: 0.02,
         side: catalogAssetMaterialSide(geometry),
-        ...(recipe.tint ? {} : texture ? { map: texture } : {}),
+        map: textures[0] ?? null,
       });
+      const surface = loaded.surface && createCatalogSurface(loaded.surface);
+      if (surface?.normal) textures.push(surface.normal);
+      if (surface?.packed) textures.push(surface.packed);
+      applyCatalogSurface(material, surface);
       return {
         geometry,
-        texture,
+        textures,
         material,
         release: loaded.release,
         leasedBytes: loaded.byteLength,
       };
     } catch (error) {
       material?.dispose();
-      texture?.dispose();
+      for (const texture of textures) texture.dispose();
       geometry?.dispose();
       loaded.release();
       throw error;
@@ -321,8 +325,8 @@ export async function withStaticModelScene<T>(
       totalVertices += position.count;
       sourceBytes += geometryBytes(geometry);
       sourceBytes += appearance.leasedBytes ?? 0;
-      if (appearance.texture) {
-        const imageData = appearance.texture.image.data;
+      for (const texture of appearance.textures ?? []) {
+        const imageData = texture.image.data;
         if (!imageData || !ArrayBuffer.isView(imageData))
           throw new Error("The catalog texture has no bounded pixel data.");
         sourceBytes += imageData.byteLength;
@@ -361,7 +365,7 @@ export async function withStaticModelScene<T>(
     for (const appearance of appearances) {
       appearance.geometry?.dispose();
       disposeExportMaterials(appearance.material);
-      appearance.texture?.dispose();
+      for (const texture of appearance.textures ?? []) texture.dispose();
       appearance.release?.();
     }
     loaders.assets.dispose();

@@ -12,10 +12,12 @@ import {
   type AssetGeometryWorkerFactory,
 } from "./asset-geometry-queue";
 import type {
-  AssetBaseColorTextureTransfer,
+  AssetTextureTransfer,
+  AssetSurfaceTransfer,
   PreparedAssetGeometry,
 } from "./asset-geometry-core";
 import { AssetGeometryError } from "./asset-geometry-error";
+import { catalogTextureBytes } from "./asset-texture";
 
 export { AssetGeometryError } from "./asset-geometry-error";
 export type { AssetGeometryWorkerFactory } from "./asset-geometry-queue";
@@ -58,7 +60,8 @@ export interface AssetGeometryLoadOptions {
 export interface LoadedAssetGeometry {
   readonly asset: PlaybackAsset;
   readonly geometry: THREE.BufferGeometry;
-  readonly baseColorTexture?: AssetBaseColorTextureTransfer;
+  readonly baseColorTexture?: AssetTextureTransfer;
+  readonly surface?: AssetSurfaceTransfer;
   readonly byteLength: number;
   readonly release: () => void;
   readonly dispose: () => void;
@@ -75,7 +78,8 @@ interface GeometryEntry {
   readonly id: AssetId;
   readonly asset: PlaybackAsset;
   readonly geometry: THREE.BufferGeometry;
-  readonly baseColorTexture?: AssetBaseColorTextureTransfer;
+  readonly baseColorTexture?: AssetTextureTransfer;
+  readonly surface?: AssetSurfaceTransfer;
   readonly byteLength: number;
   cached: boolean;
   pendingLeaseHold: boolean;
@@ -124,13 +128,6 @@ function bytesOfGeometry(geometry: THREE.BufferGeometry): number {
     bytes += (attribute.array as ArrayBufferView).byteLength;
   if (geometry.index) bytes += geometry.index.array.byteLength;
   return bytes;
-}
-
-function bytesOfLoadedGeometry(
-  geometry: THREE.BufferGeometry,
-  baseColorTexture?: AssetBaseColorTextureTransfer,
-): number {
-  return bytesOfGeometry(geometry) + (baseColorTexture?.pixels.byteLength ?? 0);
 }
 
 async function defaultFetchBytes(
@@ -540,10 +537,10 @@ export class AssetGeometryLoader {
             asset,
             geometry: prepared.geometry,
             baseColorTexture: prepared.baseColorTexture,
-            byteLength: bytesOfLoadedGeometry(
-              prepared.geometry,
-              prepared.baseColorTexture,
-            ),
+            surface: prepared.surface,
+            byteLength:
+              bytesOfGeometry(prepared.geometry) +
+              catalogTextureBytes(prepared.baseColorTexture, prepared.surface),
             cached: false,
             pendingLeaseHold: pending.consumers > 0,
             refs: 0,
@@ -605,6 +602,7 @@ export class AssetGeometryLoader {
       ...(entry.baseColorTexture
         ? { baseColorTexture: entry.baseColorTexture }
         : {}),
+      ...(entry.surface ? { surface: entry.surface } : {}),
       byteLength: entry.byteLength,
       release,
       dispose: release,

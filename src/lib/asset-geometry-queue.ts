@@ -1,7 +1,8 @@
 import * as THREE from "three";
 import { AssetGeometryError } from "./asset-geometry-error";
 import type {
-  AssetBaseColorTextureTransfer,
+  AssetTextureTransfer,
+  AssetSurfaceTransfer,
   AssetGeometryArray,
   PreparedAssetGeometry,
   AssetGeometryTransfer,
@@ -97,16 +98,16 @@ function isTypedArray(value: unknown): value is AssetGeometryArray {
   );
 }
 
-function reconstructBaseColorTexture(
+function reconstructCatalogTexture(
   value: unknown,
-): AssetBaseColorTextureTransfer | undefined {
+): AssetTextureTransfer | undefined {
   if (value === undefined) return undefined;
   if (!value || typeof value !== "object")
     throw new AssetGeometryError(
       "parse-failed",
       "Catalog geometry worker returned an invalid base-color texture descriptor.",
     );
-  const texture = value as AssetBaseColorTextureTransfer;
+  const texture = value as AssetTextureTransfer;
   if (
     !(texture.pixels instanceof Uint8Array) ||
     !Number.isSafeInteger(texture.width) ||
@@ -147,7 +148,36 @@ function reconstructBaseColorTexture(
   return texture;
 }
 
-/** Reconstruct the only Three.js object that crosses back onto the main thread. */
+function reconstructSurface(value: unknown): AssetSurfaceTransfer | undefined {
+  if (value === undefined) return;
+  if (!value || typeof value !== "object")
+    throw new AssetGeometryError(
+      "parse-failed",
+      "Invalid catalog surface payload.",
+    );
+  const surface = value as AssetSurfaceTransfer;
+  const normalTexture = reconstructCatalogTexture(surface.normalTexture);
+  const packedTexture = reconstructCatalogTexture(surface.packedTexture);
+  const inRange = (factor: number, max = 1) =>
+    Number.isFinite(factor) && factor >= 0 && factor <= max;
+  if (
+    (!normalTexture && !packedTexture) ||
+    (normalTexture && normalTexture.colorSpace !== "") ||
+    (packedTexture && packedTexture.colorSpace !== "") ||
+    !inRange(surface.roughness) ||
+    !inRange(surface.metalness) ||
+    !inRange(surface.normalScale, 8) ||
+    (surface.occlusionStrength !== undefined &&
+      (!packedTexture || !inRange(surface.occlusionStrength)))
+  )
+    throw new AssetGeometryError(
+      "parse-failed",
+      "Invalid catalog surface maps or factors.",
+    );
+  return { ...surface, normalTexture, packedTexture };
+}
+
+/** Reconstruct the geometry on the calling thread. */
 export function reconstructAssetGeometry(
   decoded: AssetGeometryTransfer,
 ): PreparedAssetGeometry {
@@ -195,10 +225,23 @@ export function reconstructAssetGeometry(
       decoded.sphere.radius,
     );
     geometry.userData = { ...(decoded.userData ?? {}) };
-    const baseColorTexture = reconstructBaseColorTexture(
+    const baseColorTexture = reconstructCatalogTexture(
       decoded.baseColorTexture,
     );
-    return { geometry, ...(baseColorTexture ? { baseColorTexture } : {}) };
+    const surface = reconstructSurface(decoded.surface);
+    if (
+      surface &&
+      (!baseColorTexture || baseColorTexture.colorSpace !== "srgb")
+    )
+      throw new AssetGeometryError(
+        "parse-failed",
+        "Catalog surface maps require sRGB base-color pixels.",
+      );
+    return {
+      geometry,
+      ...(baseColorTexture ? { baseColorTexture } : {}),
+      ...(surface ? { surface } : {}),
+    };
   } catch (error) {
     geometry.dispose();
     throw error;

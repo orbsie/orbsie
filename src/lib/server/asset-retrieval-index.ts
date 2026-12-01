@@ -187,9 +187,12 @@ export function createAssetRetrievalIndex<T extends AssetSearchCandidate>(
     // (for example, a source or category name) are not asset subjects.
     exactIds.set(candidate.id, candidateIndex);
 
-    for (const token of tokenize(candidate.label)) {
-      addPosting(postings, token, candidateIndex, 24, true);
-    }
+    // A label suffix can describe a variant without identifying the object.
+    // Preserve its ranking weight after a subject match, such as "bush".
+    const primaryLabel = candidate.label.split(/\s+\/\s+|\s+\(/, 1)[0];
+    const subjectTerms = new Set(tokenize(primaryLabel));
+    for (const token of tokenize(candidate.label))
+      addPosting(postings, token, candidateIndex, 24, subjectTerms.has(token));
     addPhrase(phrases, candidate.label, candidateIndex, "label");
 
     for (const keyword of candidate.keywords) {

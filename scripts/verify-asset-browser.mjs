@@ -26,6 +26,7 @@ const assetFile = asset.path.slice(1);
 const licenseFile = source.license.textFile;
 const catalogFile = "assets/catalog/used-assets.json";
 const scopedFixture = process.env.ORBSIE_VERIFY_SCOPED_BUNDLE === "1";
+const verifyPbr = process.env.ORBSIE_VERIFY_CATALOG_PBR === "1";
 const sha256 = (value) => createHash("sha256").update(value).digest("hex");
 await mkdir(directory, { recursive: true });
 const browser = await chromium.launch({
@@ -181,6 +182,32 @@ try {
   expect(usedAssets.assets).toHaveLength(1);
   expect(usedAssets.assets[0].id).toBe(assetId);
 
+  if (verifyPbr) {
+    const modelDownload = page.waitForEvent("download");
+    await page.getByRole("button", { name: /^Download 3D model/ }).click();
+    const download = await modelDownload;
+    await download.saveAs(directory + "/mixed.glb");
+    const glb = await readFile(directory + "/mixed.glb");
+    expect(glb.toString("ascii", 0, 4)).toBe("glTF");
+    const manifest = JSON.parse(
+      glb.toString("utf8", 20, 20 + glb.readUInt32LE(12)),
+    );
+    const material = manifest.materials.find((entry) => entry.normalTexture);
+    const textureInfos = [
+      material?.pbrMetallicRoughness?.baseColorTexture,
+      material?.normalTexture,
+      material?.pbrMetallicRoughness?.metallicRoughnessTexture,
+    ];
+    expect(
+      textureInfos.every((entry) => Number.isSafeInteger(entry?.index)),
+    ).toBe(true);
+    for (const { index } of textureInfos) {
+      const image = manifest.images[manifest.textures[index].source];
+      expect(image.uri).toBeUndefined();
+      expect(image.bufferView).toEqual(expect.any(Number));
+    }
+  }
+
   standaloneServer = createServer((request, response) => {
     const path =
       new URL(request.url, "http://localhost").pathname.slice(1) ||
@@ -223,6 +250,8 @@ try {
               id: data.decoded?.userData?.orbsieAssetId ?? null,
               vertices:
                 (data.decoded?.attributes?.position?.array?.length ?? 0) / 3,
+              normalTexture: !!data.decoded?.surface?.normalTexture,
+              packedTexture: !!data.decoded?.surface?.packedTexture,
             });
           });
       }
@@ -254,6 +283,12 @@ try {
     () => window.__catalogWorkerResults,
   );
   expect(standaloneWorkerResults.every((result) => !result.error)).toBe(true);
+  if (verifyPbr)
+    expect(
+      standaloneWorkerResults.some(
+        (result) => result.normalTexture && result.packedTexture,
+      ),
+    ).toBe(true);
   expect(standaloneExternal).toEqual([]);
   await standalone.waitForTimeout(1800); // allow the standalone formation to settle
   await standalone.screenshot({ path: directory + "/standalone.png" });
@@ -357,6 +392,7 @@ try {
     licenseSha256: source.license.textSha256,
     assetHTTPStatus: model.status(),
     mixedExport: true,
+    verifiedPbrGlb: verifyPbr,
     standalonePlayback: true,
     scopedFixture,
     standaloneWorkerResults,

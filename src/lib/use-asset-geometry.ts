@@ -5,6 +5,7 @@ import type { BufferGeometry, DataTexture } from "three";
 import { AssetGeometryLoader } from "./asset-geometry";
 import type { AssetId } from "./asset-catalog";
 import { createAssetDataTexture } from "./asset-texture";
+import type { AssetSurfaceTransfer } from "./asset-geometry-core";
 
 // Retain a bounded shared cache across scene revisions. Each scene receives
 // its own clone before adding mutable formation attributes or material tint.
@@ -22,6 +23,7 @@ export function useAssetGeometry(assetId: AssetId | undefined) {
     id: AssetId;
     geometry?: BufferGeometry;
     texture?: DataTexture;
+    surface?: AssetSurfaceTransfer;
     /** Retain the decoded lease while Formation keeps a last-good snapshot. */
     retain?: () => ReleaseAssetAppearance;
     error?: string;
@@ -68,6 +70,7 @@ export function useAssetGeometry(assetId: AssetId | undefined) {
             id: assetId,
             geometry: owned,
             texture,
+            surface: loaded.surface,
             ...(texture ? { retain } : {}),
           });
         } catch {

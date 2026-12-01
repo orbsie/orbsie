@@ -117,6 +117,10 @@ describe("asset retrieval index", () => {
     const index = createAssetRetrievalIndex(assetPromptCatalog);
 
     expect(index.search("unrelated quantum teapot", 5)).toEqual([]);
+    expect(index.search("A detailed trilobite fossil", 5)).toEqual([]);
+    expect(index.search("detailed bush", 5)[0]?.id).toBe(
+      "kenney.nature.bush-detailed",
+    );
     expect(index.search("and the with", 5)).toEqual([]);
     expect(index.search("tree", 0)).toEqual([]);
   });

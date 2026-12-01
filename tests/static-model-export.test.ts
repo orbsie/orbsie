@@ -22,6 +22,7 @@ import { resolveSceneTransforms } from "../src/lib/scene-transform";
 import {
   canExportStaticModel,
   exportStaticModel,
+  withStaticModelScene,
 } from "../src/lib/static-model-export";
 import { catalogProvenanceForIds } from "../src/lib/server/catalog-provenance";
 
@@ -181,6 +182,55 @@ describe("static GLB model export", () => {
   });
 
   afterEach(() => vi.unstubAllGlobals());
+
+  it("passes color, normal, and shared packed data maps into a static export", async () => {
+    const geometry = makeColoredBox([1, 1, 1]);
+    const release = vi.fn();
+    const linear = {
+      pixels: new Uint8Array([128, 128, 255, 255]),
+      width: 1,
+      height: 1,
+      colorSpace: "",
+      wrapS: THREE.ClampToEdgeWrapping,
+      wrapT: THREE.ClampToEdgeWrapping,
+      magFilter: THREE.LinearFilter,
+      minFilter: THREE.LinearFilter,
+      generateMipmaps: false,
+      channel: 0,
+    };
+    loaderMocks.asset.mockResolvedValue({
+      geometry,
+      baseColorTexture: { ...linear, colorSpace: "srgb" },
+      surface: {
+        normalTexture: linear,
+        packedTexture: linear,
+        roughness: 0.8,
+        metalness: 0.25,
+        normalScale: 0.5,
+        occlusionStrength: 0.7,
+      },
+      release,
+    });
+    const item = entity("tool", "Textured tool", {
+      kind: "asset",
+      assetId: "kenney.nature.tree-default",
+      detail: "refined",
+    });
+    await withStaticModelScene(projectWith([item]), undefined, (scene) => {
+      const mesh = scene.getObjectByName(item.label) as THREE.Mesh;
+      const material = mesh.material as THREE.MeshStandardMaterial;
+      expect(material.map?.colorSpace).toBe(THREE.SRGBColorSpace);
+      expect(material.normalMap?.colorSpace).toBe(THREE.NoColorSpace);
+      expect(material.normalScale.toArray()).toEqual([0.5, 0.5]);
+      expect(material.roughnessMap?.colorSpace).toBe(THREE.NoColorSpace);
+      expect(material.roughnessMap).toBe(material.metalnessMap);
+      expect(material.aoMap).toBe(material.roughnessMap);
+      expect(material.aoMapIntensity).toBe(0.7);
+      expect(material).toMatchObject({ roughness: 0.8, metalness: 0.25 });
+    });
+    expect(release).toHaveBeenCalledOnce();
+    geometry.dispose();
+  });
 
   it("exports vertex colors and exact grouped transforms without flattening shear", async () => {
     const object = entity("leaf", "Rotated Box");

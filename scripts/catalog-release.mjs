@@ -569,9 +569,7 @@ async function runStatus(bucket, baseManifest) {
   console.log(JSON.stringify(result));
 }
 
-async function runPromote(bucket, version, stagedDirectory, baseManifest) {
-  validateWith(catalogVersionSchema, version, "Release version");
-  const root = resolve(stagedDirectory);
+async function readStagedPack(root, baseManifest) {
   const manifestPath = join(root, "manifest-additions.json");
   const info = await stat(manifestPath);
   if (!info.isFile() || info.size > 4 * 1024 * 1024)
@@ -583,10 +581,23 @@ async function runPromote(bucket, version, stagedDirectory, baseManifest) {
     fail("Staged manifest-additions.json is not valid JSON.", { cause: error });
   }
   validateStagedPack(pack, baseManifest);
-  await verifyStagedObjects(root, bucket);
+  return pack;
+}
 
+async function runPromote(bucket, version, stagedDirectories, baseManifest) {
+  validateWith(catalogVersionSchema, version, "Release version");
+  const roots = stagedDirectories.map((directory) => resolve(directory));
+  if (new Set(roots).size !== roots.length)
+    fail("A release cannot include a staged directory twice.");
+  const packs = await Promise.all(
+    roots.map((root) => readStagedPack(root, baseManifest)),
+  );
+  for (const root of roots) await verifyStagedObjects(root, bucket);
   const current = await readCurrent(bucket, baseManifest);
-  const history = mergeApprovedHistory(current.snapshot, pack, baseManifest);
+  const history = packs.reduce(
+    (approved, pack) => mergeApprovedHistory(approved, pack, baseManifest),
+    current.snapshot,
+  );
   const release = releaseSnapshot(
     {
       version,
@@ -640,12 +651,12 @@ export async function runCatalogRelease(args = process.argv.slice(2)) {
     return runStatus(bucket, baseManifest);
   }
   if (command === "promote") {
-    requireArgs(
-      rest,
-      2,
-      "node scripts/catalog-release.mjs promote BUCKET VERSION STAGED_DIRECTORY",
-    );
-    return runPromote(bucket, rest[0], rest[1], baseManifest);
+    const [version, ...stages] = rest;
+    if (stages.length < 1 || stages.length > 24)
+      fail(
+        "Usage: node scripts/catalog-release.mjs promote BUCKET VERSION STAGED_DIRECTORY [MORE_STAGED_DIRECTORIES...] (up to 24 directories)",
+      );
+    return runPromote(bucket, version, stages, baseManifest);
   }
   if (command === "rollback") {
     requireArgs(
@@ -656,7 +667,7 @@ export async function runCatalogRelease(args = process.argv.slice(2)) {
     return runRollback(bucket, rest[0], rest[1], baseManifest);
   }
   fail(
-    "Usage: node scripts/catalog-release.mjs status BUCKET | promote BUCKET VERSION STAGED_DIRECTORY | rollback BUCKET VERSION HISTORIC_SHA256",
+    "Usage: node scripts/catalog-release.mjs status BUCKET | promote BUCKET VERSION STAGED_DIRECTORY [MORE_STAGED_DIRECTORIES...] | rollback BUCKET VERSION HISTORIC_SHA256",
   );
 }
 

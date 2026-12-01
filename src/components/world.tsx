@@ -56,7 +56,12 @@ import {
   type PlayerInputLatencySnapshot,
 } from "@/lib/player-input";
 import { useAssetGeometry } from "@/lib/use-asset-geometry";
-import { catalogAssetMaterialSide } from "@/lib/asset-texture";
+import {
+  applyCatalogSurface,
+  catalogAssetMaterialSide,
+  createCatalogSurface,
+  type CatalogSurfaceTextures,
+} from "@/lib/asset-texture";
 import { useGeneratedGeometry } from "@/lib/use-generated-geometry";
 import { isAssetId } from "@/lib/asset-playback-catalog";
 import { maximumRenderDpr, RenderBudget } from "@/lib/render-budget";
@@ -334,7 +339,7 @@ function Planet({
 interface FormationAppearance {
   readonly geometry: THREE.BufferGeometry;
   readonly texture?: THREE.DataTexture;
-  readonly ownsTexture?: boolean;
+  readonly surface?: CatalogSurfaceTextures;
   readonly release?: () => void;
 }
 
@@ -371,6 +376,8 @@ function disposeFormationAppearance(
   if (!appearance) return;
   appearance.geometry.dispose();
   appearance.texture?.dispose();
+  appearance.surface?.normal?.dispose();
+  appearance.surface?.packed?.dispose();
   appearance.release?.();
 }
 
@@ -481,6 +488,7 @@ function Formation({
   const asset = assetRecipe?.kind === "generated" ? generated : catalog;
   const assetTexture =
     assetRecipe?.kind === "asset" ? catalog?.texture : undefined;
+  const assetSurface = assetRecipe?.kind === "asset" ? catalog?.surface : undefined;
   const retainAssetAppearance =
     assetRecipe?.kind === "asset" ? catalog?.retain : undefined;
   const pendingAsset = !!assetRecipe && !asset?.geometry;
@@ -526,13 +534,12 @@ function Formation({
     }
     let source: THREE.BufferGeometry;
     let sourceTexture: THREE.DataTexture | undefined;
-    let ownsTexture = false;
+    let sourceSurface: CatalogSurfaceTextures | undefined;
     if (assetRecipe && asset?.geometry) {
       source = asset.geometry.clone();
-      if (!assetRecipe.tint && assetTexture) {
+      if (!assetRecipe.tint && assetTexture)
         sourceTexture = cloneFormationTexture(assetTexture);
-        ownsTexture = true;
-      }
+      if (assetSurface) sourceSurface = createCatalogSurface(assetSurface);
     } else {
       source = assetRecipe
         ? entityGeometry({ ...entity, geometry: undefined })
@@ -569,7 +576,7 @@ function Formation({
     const nextAppearance = {
       geometry: source,
       texture: sourceTexture,
-      ownsTexture,
+      surface: sourceSurface,
     } satisfies FormationAppearance;
     let nextParticles: THREE.BufferGeometry;
     try {
@@ -603,11 +610,14 @@ function Formation({
     assetRecipe,
     asset?.geometry,
     assetTexture,
+    assetSurface,
   ]);
   const appearance = resource.appearance;
   const particleGeometry = resource.particleGeometry;
   const geometry = appearance.geometry;
   const texture = appearance.texture;
+  const surface = appearance.surface;
+  const materialSide = catalogAssetMaterialSide(geometry);
   const commitsAppearance = !assetRecipe || !!asset?.geometry;
   const reportWorkspaceAppearance = (
     renderer: THREE.WebGLRenderer,
@@ -703,7 +713,7 @@ function Formation({
     const retained: FormationAppearance = {
       geometry: geometry.clone(),
       texture: texture ? cloneFormationTexture(texture) : undefined,
-      release: texture ? retainAssetAppearance?.() : undefined,
+      release: texture || surface ? retainAssetAppearance?.() : undefined,
     };
     const prior = previousAppearance.current;
     previousAppearance.current = retained;
@@ -713,6 +723,7 @@ function Formation({
     geometry,
     resourceMatchesRecipe,
     texture,
+    surface,
     retainAssetAppearance,
   ]);
   useLayoutEffect(() => {
@@ -871,12 +882,11 @@ function Formation({
   }, [geometry]);
   useLayoutEffect(() => {
     const nextTexture = texture ?? null;
-    const nextSide = catalogAssetMaterialSide(geometry);
-    if (material.map === nextTexture && material.side === nextSide) return;
     material.map = nextTexture;
-    material.side = nextSide;
+    material.side = materialSide;
+    applyCatalogSurface(material, surface);
     material.needsUpdate = true;
-  }, [geometry, material, texture]);
+  }, [material, materialSide, surface, texture]);
   const particleMaterial = useMemo(() => {
     const points = new THREE.PointsMaterial({
       vertexColors: true,

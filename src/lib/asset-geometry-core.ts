@@ -12,7 +12,7 @@ import {
   prepareFormationParticles,
   type FormationTextureSample,
 } from "./formation-particles";
-import { createAssetDataTexture } from "./asset-texture";
+import { catalogTextureBytes, createAssetDataTexture } from "./asset-texture";
 
 /** Typed arrays are transferred to the editor thread without a JSON copy. */
 export type AssetGeometryArray =
@@ -44,8 +44,8 @@ export interface AssetGeometrySphereTransfer {
 
 export type AssetTextureColorSpace = "srgb" | "srgb-linear" | "";
 
-/** Decoded base-color pixels transferred out of the catalog worker. */
-export interface AssetBaseColorTextureTransfer {
+/** Decoded texture pixels transferred out of the catalog worker. */
+export interface AssetTextureTransfer {
   readonly pixels: Uint8Array;
   readonly width: number;
   readonly height: number;
@@ -59,19 +59,30 @@ export interface AssetBaseColorTextureTransfer {
   readonly channel: number;
 }
 
+export interface AssetSurfaceTransfer {
+  readonly normalTexture?: AssetTextureTransfer;
+  readonly packedTexture?: AssetTextureTransfer;
+  readonly roughness: number;
+  readonly metalness: number;
+  readonly normalScale: number;
+  readonly occlusionStrength?: number;
+}
+
 /** Structured clone/transfer payload emitted by the catalog worker. */
 export interface AssetGeometryTransfer {
   readonly attributes: Readonly<Record<string, AssetGeometryAttributeTransfer>>;
   readonly box: AssetGeometryBoundsTransfer;
   readonly sphere: AssetGeometrySphereTransfer;
   readonly byteLength: number;
-  readonly baseColorTexture?: AssetBaseColorTextureTransfer;
+  readonly baseColorTexture?: AssetTextureTransfer;
+  readonly surface?: AssetSurfaceTransfer;
   readonly userData: Readonly<Record<string, unknown>>;
 }
 
 export interface PreparedAssetGeometry {
   readonly geometry: THREE.BufferGeometry;
-  readonly baseColorTexture?: AssetBaseColorTextureTransfer;
+  readonly baseColorTexture?: AssetTextureTransfer;
+  readonly surface?: AssetSurfaceTransfer;
 }
 
 export interface DecodeAssetGeometryOptions {
@@ -340,7 +351,6 @@ const GLTF_WRAPPINGS = new Set([33071, 33648, 10497]);
 
 interface EmbeddedTextureInfo {
   readonly mapIndex: number;
-  readonly doubleSided: boolean;
   readonly png: Uint8Array;
   readonly width: number;
   readonly height: number;
@@ -348,8 +358,17 @@ interface EmbeddedTextureInfo {
   readonly wrapT: THREE.Wrapping;
   readonly magFilter: THREE.MagnificationTextureFilter;
   readonly minFilter: THREE.MinificationTextureFilter;
-  readonly channel: number;
 }
+
+type SurfaceFactors = Omit<
+  AssetSurfaceTransfer,
+  "normalTexture" | "packedTexture"
+>;
+type MaterialTextureSet = SurfaceFactors & {
+  baseColor: number;
+  normal?: number;
+  packed?: number;
+};
 
 function pngDimensions(png: Uint8Array): [number, number] {
   if (
@@ -438,134 +457,144 @@ function gltfMinificationFilter(
   }
 }
 
-function validateEmbeddedTexture(
-  json: JsonObject,
-  binary: Uint8Array,
-  maxAssetBytes: number,
-): EmbeddedTextureInfo | undefined {
-  // Keep material-array positions intact. A malformed entry must not shift the
-  // index used by a primitive below; untextured assets retain their old loader
-  // behavior, while textured primitives are validated explicitly.
-  const materials = jsonArray(json.materials).map(jsonObject);
-  const doubleSided = materials.some(
-    (material) => material?.doubleSided === true,
-  );
-  const mapIndices = new Set<number>();
-  let hasAnyTextureMap = false;
-  for (const material of materials) {
-    if (!material) continue;
-    if (material.alphaMode !== undefined && material.alphaMode !== "OPAQUE")
-      throw new AssetGeometryError(
-        "parse-failed",
-        "Only OPAQUE alpha mode is supported for textured catalog assets.",
-      );
-    if (
-      material.doubleSided !== undefined &&
-      typeof material.doubleSided !== "boolean"
-    )
-      throw new AssetGeometryError(
-        "parse-failed",
-        "Catalog material sidedness must be a boolean.",
-      );
-    const pbr = jsonObject(material.pbrMetallicRoughness);
-    const baseColor = jsonObject(pbr?.baseColorTexture);
-    const unsupportedMaps = [
-      material.normalTexture,
-      material.occlusionTexture,
-      material.emissiveTexture,
-      pbr?.metallicRoughnessTexture,
-    ];
-    if (unsupportedMaps.some((map) => map !== undefined))
-      throw new AssetGeometryError(
-        "parse-failed",
-        "Only base-color texture maps are supported for textured catalog assets.",
-      );
-    const pbrExtensions = jsonObject(pbr?.extensions);
-    if (pbrExtensions && Object.keys(pbrExtensions).length)
-      throw new AssetGeometryError(
-        "parse-failed",
-        "Textured material extensions are unsupported.",
-      );
-    if (baseColor) {
-      hasAnyTextureMap = true;
-      if (!integer(baseColor.index))
-        throw new AssetGeometryError(
-          "parse-failed",
-          "Base-color texture index is invalid.",
-        );
-      if (baseColor.texCoord !== undefined && baseColor.texCoord !== 0)
-        throw new AssetGeometryError(
-          "parse-failed",
-          "Only TEXCOORD_0 base-color maps are supported.",
-        );
-      if (
-        jsonObject(baseColor.extensions) &&
-        Object.keys(baseColor.extensions as JsonObject).length
-      )
-        throw new AssetGeometryError(
-          "parse-failed",
-          "Base-color texture extensions are unsupported.",
-        );
-      mapIndices.add(baseColor.index);
-    }
-    if (
-      jsonObject(material.extensions) &&
-      Object.keys(material.extensions as JsonObject).length
-    )
-      throw new AssetGeometryError(
-        "parse-failed",
-        "Textured material extensions are unsupported.",
-      );
-  }
-  if (!hasAnyTextureMap) {
-    if (doubleSided)
-      throw new AssetGeometryError(
-        "parse-failed",
-        "Double-sided catalog assets require a base-color texture.",
-      );
-    return undefined;
-  }
-  if (mapIndices.size === 0)
+function catalogTextureIndex(
+  value: unknown,
+  label: string,
+): number | undefined {
+  if (value === undefined) return;
+  const map = jsonObject(value);
+  if (!map || !integer(map.index) || map.index < 0)
     throw new AssetGeometryError(
       "parse-failed",
-      "Only base-color texture maps are supported.",
+      `${label} texture index is invalid.`,
     );
-  if (mapIndices.size !== 1)
+  if (map.texCoord !== undefined && map.texCoord !== 0)
     throw new AssetGeometryError(
       "parse-failed",
-      "Multiple distinct base-color maps are unsupported.",
+      "Catalog texture maps require TEXCOORD_0.",
     );
+  rejectTextureExtensions(map, label);
+  return map.index;
+}
+
+function rejectTextureExtensions(value: JsonObject, label: string): void {
   if (
-    jsonArray(json.extensionsUsed).length ||
-    jsonArray(json.extensionsRequired).length
+    value.extensions !== undefined &&
+    Object.keys(jsonObject(value.extensions) ?? { invalid: true }).length
   )
     throw new AssetGeometryError(
       "parse-failed",
-      "glTF extensions are unsupported for textured catalog assets.",
+      `${label} extensions are unsupported.`,
     );
-  const mapIndex = [...mapIndices][0];
-  const textures = jsonArray(json.textures);
-  const images = jsonArray(json.images);
-  if (textures.length !== 1 || images.length !== 1 || mapIndex !== 0)
+}
+
+function materialFactor(value: unknown, label: string, max = 1): number {
+  if (value === undefined) return 1;
+  if (
+    typeof value !== "number" ||
+    !Number.isFinite(value) ||
+    value < 0 ||
+    value > max
+  )
     throw new AssetGeometryError(
       "parse-failed",
-      "Textured catalog assets must contain one base-color texture and image.",
+      `${label} is outside the catalog range.`,
     );
-  const texture = jsonObject(textures[0]);
-  const image = jsonObject(images[0]);
-  if (!texture || !image || texture.source !== 0)
+  return value;
+}
+
+function materialTextureSet(
+  material: JsonObject,
+): MaterialTextureSet | undefined {
+  if (material.alphaMode !== undefined && material.alphaMode !== "OPAQUE")
+    throw new AssetGeometryError(
+      "parse-failed",
+      "Only OPAQUE alpha mode is supported for textured catalog assets.",
+    );
+  if (
+    material.doubleSided !== undefined &&
+    typeof material.doubleSided !== "boolean"
+  )
+    throw new AssetGeometryError(
+      "parse-failed",
+      "Catalog material sidedness must be a boolean.",
+    );
+  if (material.emissiveTexture !== undefined)
+    throw new AssetGeometryError(
+      "parse-failed",
+      "Emissive catalog texture maps are unsupported.",
+    );
+  const pbr = jsonObject(material.pbrMetallicRoughness) ?? {};
+  rejectTextureExtensions(material, "Catalog material");
+  rejectTextureExtensions(pbr, "Catalog metallic-roughness material");
+  const baseColor = catalogTextureIndex(pbr.baseColorTexture, "Base-color");
+  const normal = catalogTextureIndex(material.normalTexture, "Normal");
+  const packed = catalogTextureIndex(
+    pbr.metallicRoughnessTexture,
+    "Metallic-roughness",
+  );
+  const occlusion = catalogTextureIndex(material.occlusionTexture, "Occlusion");
+  if (occlusion !== undefined && occlusion !== packed)
+    throw new AssetGeometryError(
+      "parse-failed",
+      "Occlusion must share the metallic-roughness texture.",
+    );
+  const surface = normal !== undefined || packed !== undefined;
+  if (baseColor === undefined) {
+    if (surface || material.doubleSided === true)
+      throw new AssetGeometryError(
+        "parse-failed",
+        "Catalog surface materials require a base-color texture.",
+      );
+    return;
+  }
+  if (
+    (normal !== undefined && (normal === baseColor || normal === packed)) ||
+    packed === baseColor
+  )
+    throw new AssetGeometryError(
+      "parse-failed",
+      "Base-color, normal, and metallic-roughness maps must be distinct.",
+    );
+  return {
+    baseColor,
+    normal,
+    packed,
+    roughness: surface ? materialFactor(pbr.roughnessFactor, "Roughness") : 1,
+    metalness: surface ? materialFactor(pbr.metallicFactor, "Metalness") : 1,
+    normalScale: materialFactor(
+      jsonObject(material.normalTexture)?.scale,
+      "Normal scale",
+      8,
+    ),
+    occlusionStrength:
+      occlusion === undefined
+        ? undefined
+        : materialFactor(
+            jsonObject(material.occlusionTexture)?.strength,
+            "Occlusion strength",
+          ),
+  };
+}
+
+function readEmbeddedTexture(
+  json: JsonObject,
+  binary: Uint8Array,
+  maxAssetBytes: number,
+  mapIndex: number,
+): EmbeddedTextureInfo {
+  const texture = jsonObject(jsonArray(json.textures)[mapIndex]);
+  const image =
+    texture &&
+    integer(texture.source) &&
+    jsonObject(jsonArray(json.images)[texture.source]);
+  if (!texture || !image)
     throw new AssetGeometryError(
       "parse-failed",
       "Textured catalog image references are invalid.",
     );
-  if (
-    jsonObject(texture.extensions) &&
-    Object.keys(texture.extensions as JsonObject).length
-  )
-    throw new AssetGeometryError(
-      "parse-failed",
-      "Texture extensions are unsupported.",
-    );
+  rejectTextureExtensions(texture, "Catalog texture");
+  rejectTextureExtensions(image, "Catalog image");
   if (Object.hasOwn(image, "uri"))
     throw new AssetGeometryError(
       "unsafe-url",
@@ -574,10 +603,9 @@ function validateEmbeddedTexture(
   if (image.mimeType !== "image/png" || !integer(image.bufferView))
     throw new AssetGeometryError(
       "parse-failed",
-      "Only embedded PNG base-color images are supported.",
+      "Only embedded PNG catalog images are supported.",
     );
-  const view = jsonArray(json.bufferViews)[image.bufferView];
-  const imageView = jsonObject(view);
+  const imageView = jsonObject(jsonArray(json.bufferViews)[image.bufferView]);
   if (!imageView || (imageView.buffer !== undefined && imageView.buffer !== 0))
     throw new AssetGeometryError(
       "parse-failed",
@@ -608,73 +636,110 @@ function validateEmbeddedTexture(
     );
   const png = binary.subarray(byteOffset, end);
   const [width, height] = pngDimensions(png);
-  const samplers = jsonArray(json.samplers);
-  const sampler =
-    texture.sampler === undefined
-      ? undefined
-      : jsonObject(samplers[texture.sampler as number]);
+  const sampler = integer(texture.sampler)
+    ? jsonObject(jsonArray(json.samplers)[texture.sampler])
+    : undefined;
   if (texture.sampler !== undefined && !sampler)
     throw new AssetGeometryError(
       "parse-failed",
       "Embedded texture sampler index is invalid.",
     );
-  const wrapS = gltfWrapping(sampler?.wrapS, "wrapS");
-  const wrapT = gltfWrapping(sampler?.wrapT, "wrapT");
-  const magFilter = gltfMagnificationFilter(sampler?.magFilter);
-  const minFilter = gltfMinificationFilter(sampler?.minFilter);
-  const meshes = jsonArray(json.meshes)
-    .map(jsonObject)
-    .filter((mesh): mesh is JsonObject => mesh !== undefined);
-  for (const mesh of meshes) {
-    for (const primitive of jsonArray(mesh.primitives)
-      .map(jsonObject)
-      .filter((item): item is JsonObject => item !== undefined)) {
-      const attributes = jsonObject(primitive.attributes);
-      const materialIndex = primitive.material;
+  return {
+    mapIndex,
+    png,
+    width,
+    height,
+    wrapS: gltfWrapping(sampler?.wrapS, "wrapS"),
+    wrapT: gltfWrapping(sampler?.wrapT, "wrapT"),
+    magFilter: gltfMagnificationFilter(sampler?.magFilter),
+    minFilter: gltfMinificationFilter(sampler?.minFilter),
+  };
+}
+
+function validateEmbeddedTextures(
+  json: JsonObject,
+  binary: Uint8Array,
+  maxAssetBytes: number,
+) {
+  // Keep material-array positions intact for primitive references.
+  const materials = jsonArray(json.materials).map(jsonObject);
+  const textureSets = materials.map(
+    (material) => material && materialTextureSet(material),
+  );
+  const set = textureSets.find((candidate) => candidate !== undefined);
+  if (!set) return;
+  if (
+    jsonArray(json.extensionsUsed).length ||
+    jsonArray(json.extensionsRequired).length
+  )
+    throw new AssetGeometryError(
+      "parse-failed",
+      "glTF extensions are unsupported for textured catalog assets.",
+    );
+  const indices = [set.baseColor, set.normal, set.packed].filter(
+    (index) => index !== undefined,
+  );
+  const textures = jsonArray(json.textures);
+  const imageIndices = new Set(
+    textures.map((texture) => jsonObject(texture)?.source),
+  );
+  if (
+    textures.length !== indices.length ||
+    jsonArray(json.images).length !== indices.length ||
+    imageIndices.size !== indices.length
+  )
+    throw new AssetGeometryError(
+      "parse-failed",
+      "Textured catalog assets must use one PNG image per referenced map.",
+    );
+
+  const doubleSided = materials.some(
+    (material) => material?.doubleSided === true,
+  );
+  const expected = JSON.stringify(set);
+  for (const rawMesh of jsonArray(json.meshes)) {
+    for (const rawPrimitive of jsonArray(jsonObject(rawMesh)?.primitives)) {
+      const primitive = jsonObject(rawPrimitive);
+      const materialIndex = primitive?.material;
       if (
         !integer(materialIndex) ||
         materialIndex < 0 ||
-        materialIndex >= materials.length
+        !materials[materialIndex]
       )
         throw new AssetGeometryError(
           "parse-failed",
           "Textured catalog primitives require an explicit valid material index.",
         );
-      const material = materials[materialIndex];
-      if ((material?.doubleSided === true) !== doubleSided)
+      if ((materials[materialIndex]?.doubleSided === true) !== doubleSided)
         throw new AssetGeometryError(
           "parse-failed",
           "Mixed single-sided and double-sided catalog primitives are unsupported.",
         );
-      const materialBaseColor = jsonObject(material?.pbrMetallicRoughness);
-      const materialMap = jsonObject(materialBaseColor?.baseColorTexture);
-      if (!attributes || !integer(attributes.TEXCOORD_0))
+      if (!integer(jsonObject(primitive?.attributes)?.TEXCOORD_0))
         throw new AssetGeometryError(
           "parse-failed",
           "Textured catalog primitives require TEXCOORD_0.",
         );
-      if (!materialMap || materialMap.index !== mapIndex)
+      if (JSON.stringify(textureSets[materialIndex]) !== expected)
         throw new AssetGeometryError(
           "parse-failed",
-          "Mixed textured and untextured materials are unsupported.",
+          "Textured catalog primitives must use the same maps and surface factors.",
         );
     }
   }
   return {
-    mapIndex,
+    set,
     doubleSided,
-    png,
-    width,
-    height,
-    wrapS,
-    wrapT,
-    magFilter,
-    minFilter,
-    channel: 0,
+    textures: indices.map((index) =>
+      readEmbeddedTexture(json, binary, maxAssetBytes, index),
+    ),
   };
 }
 
-async function decodePngRgba(info: EmbeddedTextureInfo): Promise<Uint8Array> {
+async function decodePngRgba(
+  info: EmbeddedTextureInfo,
+  linear: boolean,
+): Promise<Uint8Array> {
   if (
     typeof createImageBitmap !== "function" ||
     typeof OffscreenCanvas === "undefined"
@@ -689,6 +754,9 @@ async function decodePngRgba(info: EmbeddedTextureInfo): Promise<Uint8Array> {
     new Uint8Array(pngBuffer).set(info.png);
     bitmap = await createImageBitmap(
       new Blob([pngBuffer], { type: "image/png" }),
+      linear
+        ? { colorSpaceConversion: "none", premultiplyAlpha: "none" }
+        : undefined,
     );
     if (bitmap.width !== info.width || bitmap.height !== info.height)
       throw new AssetGeometryError(
@@ -725,7 +793,7 @@ function mergeSourceGeometry(
   maxVertices: number,
   maxGeometryBytes: number,
   preserveUv: boolean,
-  particleTexture?: AssetBaseColorTextureTransfer,
+  particleTexture?: AssetTextureTransfer,
 ): THREE.BufferGeometry {
   gltf.scene.updateMatrixWorld(true);
   const parts: THREE.BufferGeometry[] = [];
@@ -904,43 +972,63 @@ export async function decodeAssetGeometry(
   const vertexLimit = positiveBound(maxVertices, "maxVertices");
   const geometryLimit = positiveBound(maxGeometryBytes, "maxGeometryBytes");
   const { json, binary } = parseGlb(bytes);
-  const textureInfo = validateEmbeddedTexture(json, binary, maxAssetBytes);
-  if (textureInfo && textureInfo.width * textureInfo.height * 4 > geometryLimit)
+  const textureInfo = validateEmbeddedTextures(json, binary, maxAssetBytes);
+  const decodedBytes =
+    textureInfo?.textures.reduce(
+      (bytes, image) => bytes + image.width * image.height * 4,
+      0,
+    ) ?? 0;
+  if (decodedBytes > geometryLimit)
     throw new AssetGeometryError(
       "too-large",
-      `${asset.id} decoded base-color texture exceeds the ${geometryLimit} byte limit.`,
+      `${asset.id} decoded catalog textures exceed the ${geometryLimit} byte limit.`,
     );
-  let decodedTexture: THREE.DataTexture | undefined;
-  let baseColorTexture: AssetBaseColorTextureTransfer | undefined;
+  const loaderTextures = new Map<number, THREE.DataTexture>();
+  let baseColorTexture: AssetTextureTransfer | undefined;
+  let surface: AssetSurfaceTransfer | undefined;
   let gltf: Awaited<ReturnType<GLTFLoader["parseAsync"]>> | undefined;
   try {
     const parseBuffer = new ArrayBuffer(bytes.byteLength);
     new Uint8Array(parseBuffer).set(bytes);
     const loader = new GLTFLoader(parseManager(asset.path));
     if (textureInfo) {
-      const pixels = await decodePngRgba(textureInfo);
-      const preparedTexture: AssetBaseColorTextureTransfer = {
-        pixels,
-        width: textureInfo.width,
-        height: textureInfo.height,
-        colorSpace: "srgb",
-        wrapS: textureInfo.wrapS,
-        wrapT: textureInfo.wrapT,
-        magFilter: textureInfo.magFilter,
-        minFilter: textureInfo.minFilter,
-        generateMipmaps:
-          textureInfo.minFilter !== THREE.NearestFilter &&
-          textureInfo.minFilter !== THREE.LinearFilter,
-        channel: textureInfo.channel,
-      };
-      baseColorTexture = preparedTexture;
-      decodedTexture = createAssetDataTexture(preparedTexture);
+      const { baseColor, normal, packed, ...factors } = textureInfo.set;
+      const prepared = new Map<number, AssetTextureTransfer>();
+      for (const info of textureInfo.textures) {
+        const texture: AssetTextureTransfer = {
+          pixels: await decodePngRgba(info, info.mapIndex !== baseColor),
+          width: info.width,
+          height: info.height,
+          colorSpace: info.mapIndex === baseColor ? "srgb" : "",
+          wrapS: info.wrapS,
+          wrapT: info.wrapT,
+          magFilter: info.magFilter,
+          minFilter: info.minFilter,
+          generateMipmaps:
+            info.minFilter !== THREE.NearestFilter &&
+            info.minFilter !== THREE.LinearFilter,
+          channel: 0,
+        };
+        prepared.set(info.mapIndex, texture);
+        loaderTextures.set(info.mapIndex, createAssetDataTexture(texture));
+      }
+      baseColorTexture = prepared.get(baseColor);
+      if (normal !== undefined || packed !== undefined) {
+        surface = {
+          ...factors,
+          ...(normal !== undefined
+            ? { normalTexture: prepared.get(normal) }
+            : {}),
+          ...(packed !== undefined
+            ? { packedTexture: prepared.get(packed) }
+            : {}),
+        };
+      }
       loader.register(() => ({
-        name: "orbsie-embedded-base-color",
+        name: "orbsie-embedded-catalog-textures",
         loadTexture(textureIndex) {
-          return textureIndex === textureInfo.mapIndex
-            ? Promise.resolve(decodedTexture!.clone())
-            : null;
+          const texture = loaderTextures.get(textureIndex);
+          return texture ? Promise.resolve(texture.clone()) : null;
         },
       }));
     }
@@ -976,7 +1064,8 @@ export async function decodeAssetGeometry(
         ]),
       ) as Record<string, AssetGeometryAttributeTransfer>;
       const byteLength =
-        bytesOfGeometry(geometry) + (baseColorTexture?.pixels.byteLength ?? 0);
+        bytesOfGeometry(geometry) +
+        catalogTextureBytes(baseColorTexture, surface);
       if (byteLength > geometryLimit)
         throw new AssetGeometryError(
           "too-large",
@@ -994,6 +1083,7 @@ export async function decodeAssetGeometry(
         },
         byteLength,
         ...(baseColorTexture ? { baseColorTexture } : {}),
+        ...(surface ? { surface } : {}),
         userData: { ...geometry.userData },
       };
       geometry.dispose();
@@ -1011,7 +1101,7 @@ export async function decodeAssetGeometry(
     );
   } finally {
     if (gltf) disposeObjectResources(gltf.scene);
-    decodedTexture?.dispose();
+    for (const texture of loaderTextures.values()) texture.dispose();
   }
 }
 
@@ -1024,8 +1114,12 @@ export function transferableAssetGeometryBuffers(
     const buffer = attribute.array.buffer;
     if (buffer instanceof ArrayBuffer) buffers.add(buffer);
   }
-  if (decoded.baseColorTexture) {
-    const buffer = decoded.baseColorTexture.pixels.buffer;
+  for (const texture of [
+    decoded.baseColorTexture,
+    decoded.surface?.normalTexture,
+    decoded.surface?.packedTexture,
+  ]) {
+    const buffer = texture?.pixels.buffer;
     if (buffer instanceof ArrayBuffer) buffers.add(buffer);
   }
   return [...buffers];
