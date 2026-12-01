@@ -1,5 +1,32 @@
 # Development checkpoint
 
+## KayKit catalog admission and playback metadata
+
+The reviewed catalog contains 57 CC0 GLBs. The 46 additions come from the
+publisher-pinned KayKit City Builder and Space Base packs. The staging
+command verifies exact archive and license hashes, preserves source mesh
+data and transforms, embeds the original palette resized to 256×256, and
+records hashes for each original mesh, scene, and PNG. Both admitted
+archives are cached under `~/.cache/orbsie/source-archives/`. The offline
+inspector checks static GLB compatibility, geometry limits, and transformed
+bounds before staging.
+
+Playback and the geometry worker use a compact build-generated asset
+manifest. The full provenance remains in the app and export source.
+Per-world ZIPs include the referenced models and their exact license bytes.
+The deployed standalone runtime is 2,047,042 bytes, below its existing
+2 MiB per-file publication limit. A portable rebuild played the real
+landing pad with no outside requests.
+
+Production serves `dbd20d0` on Vercel deployment
+`dpl_8xmxhyKewprr8eJrzqAy8cbux6uL`. Chromium decoded and rendered all
+46 additions on the public domain. The taxi and landing pad passed mixed
+editor and offline ZIP fixtures with matching model and license hashes.
+The production build and 456 targeted tests passed, with one optional
+check skipped. Fixture runs made zero inference calls. The public trial
+cap is 25. The 10,000-model ingestion and large-catalog delivery design
+still need implementation.
+
 ## Prompt-based catalog retrieval
 
 Generation ranks reviewed asset metadata with a reusable lexical index and
