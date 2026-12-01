@@ -1,5 +1,47 @@
 # Development checkpoint
 
+## Hosted browser-modeling request budget
+
+Production serves `88b921f` on Vercel deployment
+`dpl_2FvnA1bi94drBnjcdnhJbJQrrcbX`. Browser-modeling creation
+instructions reached 67,085 UTF-8 bytes and recipe-edit instructions
+reached 78,974 bytes. The shared 65,536-byte hosted instruction
+guard rejected both before opening a provider turn. The browser
+reported a scene-application error even though the model had never
+received the request.
+
+The NDJSON prompt uses local JSON Schema references for repeated
+definitions. Expanding them reproduces the full command schema,
+including direct model-recipe edits. The measured create and edit
+prompts now use 59,342 and 60,217 bytes. Structured-output wire
+schemas keep their existing representation. Hosted diagnostics
+report bounded instruction and input byte counts and preserve
+the fixed `request` / `instruction-limit` values for this rejection.
+
+All 23 private HTTP cases now pass, including incremental output,
+credential finalization, completion verification, and cancellation.
+The browser-modeling store test now holds history loading open
+while an aborted builder returns and checks both worlds. The
+previous test read the store before its asynchronous load finished.
+The browser modeling policy test now covers the editable block
+and inspection guidance appended by the current implementation.
+
+TypeScript, the production build, and 284 targeted tests passed.
+The broader non-Blender run passed 2,297 tests with 30 optional
+skips and a 15-second default test timeout.
+Production smoke checks verified the signed-out route's request ID,
+the exact player build, the prior 34-model public link, and the
+25-prompt trial cap. These checks made zero inference calls.
+The earlier user-reported DeepSeek failure remains uncorrelated
+to a request trace. A real provider quality comparison is pending.
+
+The local Blender suites still require working sandbox resources.
+The runner applies a per-user ceiling of 4,096 threads before
+namespace creation on a workstation with over 6,700 threads for
+that UID. Moving the cap inside the sandbox allowed bootstrap but
+Blender then raised a resource-unavailable error. The deployed release
+retains the previously reviewed sandbox settings.
+
 ## Large hosted world publications
 
 Production serves `76b1c1d` on Vercel deployment
