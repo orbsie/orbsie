@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { authoringPlaytestInputSchema } from "./authoring-playtest-input";
 import {
   gameProgramSchema,
   collectGameProgramEntityIds,
@@ -358,6 +359,9 @@ const setEnvironmentCommandSchema = z.object({
 const commitRevisionCommandSchema = z.object({
   type: z.literal("commit_revision"),
   message: z.string().max(1000),
+  // Verification proposals are advisory. Invalid evidence must not discard an
+  // otherwise valid scene. The browser tests accepted proposals after saving.
+  playtest: authoringPlaytestInputSchema.optional().catch(undefined),
 });
 function reserveEntityCommandSchema<T extends z.ZodType>(entity: T) {
   return z.object({ type: z.literal("reserve_entity"), entity });

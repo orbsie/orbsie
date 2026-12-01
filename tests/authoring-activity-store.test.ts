@@ -184,90 +184,155 @@ async function waitForPreparation() {
 }
 
 describe("store authoring activity", () => {
-  it("reports a simulated win only after the one-stream game has a committed revision", async () => {
-    vi.useRealTimers();
-    const plan = {
-      type: "authoring_plan",
-      version: 1,
-      intent: "game",
-      requirements: [
+  it.each([
+    [
+      "connected plan",
+      "completed",
+      "Game saved. The playtest reached the expected win and verified restart.",
+    ],
+    [
+      "free commit",
+      "completed",
+      "Game saved. The playtest reached the expected win and verified restart.",
+    ],
+    [
+      "unreachable objective",
+      "failed",
+      "Game scene saved. The playtest could not verify the objective and restart.",
+    ],
+    [
+      "malformed proposal",
+      "failed",
+      "Game scene saved. Gameplay still needs verification.",
+    ],
+    [
+      "missing rules",
+      "failed",
+      "Scene saved. This draft still needs gameplay rules.",
+    ],
+    [
+      "static game board",
+      "completed",
+      "Generation complete. Changes are applied.",
+    ],
+  ])(
+    "reports and saves the right completion for %s",
+    async (scenario, kind, message) => {
+      vi.useRealTimers();
+      const playtest = {
+        expected: "won",
+        collect: ["gem"],
+        segments: [{ frames: 60, held: ["right"] }],
+      };
+      const plan = {
+        type: "authoring_plan",
+        version: 1,
+        intent: "game",
+        requirements: [
+          {
+            id: "goal",
+            kind: "gameplay",
+            summary: "Collect the crystal",
+            playtest,
+          },
+        ],
+        steps: [
+          {
+            id: "objective",
+            summary: "Set up the crystal goal",
+            targets: ["gem"],
+            dependsOn: [],
+            requirements: ["goal"],
+          },
+        ],
+      };
+      const scene = [
         {
-          id: "goal",
-          kind: "gameplay",
-          summary: "Collect the crystal",
-          playtest: {
-            expected: "won",
-            collect: ["gem"],
-            segments: [{ frames: 60, held: ["right"] }],
+          type: "reserve_entity",
+          entity: {
+            id: "gem",
+            label: "Crystal",
+            position: [1.75, 0.5, -0.96],
+            behavior: { type: "collect" },
           },
         },
-      ],
-      steps: [
         {
-          id: "objective",
-          summary: "Set up the crystal goal",
-          targets: ["gem"],
-          dependsOn: [],
-          requirements: ["goal"],
-        },
-      ],
-    };
-    const scene = [
-      {
-        type: "reserve_entity",
-        entity: {
+          type: "set_geometry",
           id: "gem",
-          label: "Crystal",
-          position: [1.75, 0.5, -0.96],
-          behavior: { type: "collect" },
+          geometry: { kind: "crystal", detail: "refined" },
         },
-      },
-      {
-        type: "set_geometry",
-        id: "gem",
-        geometry: { kind: "crystal", detail: "refined" },
-      },
-      {
-        type: "set_game",
-        game: {
-          spawn: [0, 0.42, 0],
-          variables: [],
-          rules: [
-            {
-              id: "goal",
-              trigger: { type: "collect", entityId: "gem" },
-              conditions: [],
-              actions: [{ type: "win" }],
-            },
-          ],
+        {
+          type: "set_game",
+          game: {
+            spawn: [0, 0.42, 0],
+            variables: [],
+            rules: [
+              {
+                id: "goal",
+                trigger: { type: "collect", entityId: "gem" },
+                conditions: [],
+                actions: [{ type: "win" }],
+              },
+            ],
+          },
         },
-      },
-      { type: "commit_revision", message: "Ready." },
-    ];
-    await useOrb.getState().load(blankProject());
-    const fetcher = vi.fn(async () =>
-      rawResponse(
-        [plan, ...scene].map((event) => JSON.stringify(event) + "\n").join(""),
-      ),
-    );
-    vi.stubGlobal("fetch", fetcher);
-    await useOrb.getState().run("Build a crystal collecting game", {
-      provider: "openrouter",
-      model: "openai/gpt-6-luna",
-      key: "synthetic-fixture",
-      authoringPlan: true,
-    });
-    const state = useOrb.getState();
-    expect(state.saved).toBe(true);
-    expect(state.authoringActivity.at(-1)).toMatchObject({
-      kind: "completed",
-      revision: state.project.revision,
-      message:
-        "Changes are applied. The keyboard simulation reached the expected win.",
-    });
-    expect(state.won).toBe(false);
-    expect(fetcher).toHaveBeenCalledOnce();
-  });
+      ];
+      await useOrb.getState().load(blankProject());
+      const connected = scenario === "connected plan";
+      const proposal =
+        scenario === "free commit"
+          ? playtest
+          : scenario === "unreachable objective"
+            ? { ...playtest, segments: [{ frames: 60, held: ["left"] }] }
+            : scenario === "malformed proposal"
+              ? { ...playtest, segments: [{ frames: 181, held: ["right"] }] }
+              : undefined;
+      const stream = [
+        ...(connected ? [plan] : []),
+        ...(scenario === "missing rules" || scenario === "static game board"
+          ? scene.slice(0, 2)
+          : scene),
+        {
+          type: "commit_revision",
+          message: "Crystal built.",
+          playtest: proposal,
+        },
+      ];
+      const fetcher = vi.fn(async () =>
+        rawResponse(
+          stream.map((event) => JSON.stringify(event) + "\n").join(""),
+        ),
+      );
+      vi.stubGlobal("fetch", fetcher);
+      await useOrb.getState().run(
+        scenario === "static game board"
+          ? "Build a game board with a crystal model"
+          : "Build a crystal collecting game",
+        connected
+          ? {
+              provider: "openrouter",
+              model: "openai/gpt-6-luna",
+              key: "synthetic-fixture",
+              authoringPlan: true,
+            }
+          : connection,
+      );
+      const state = useOrb.getState();
+      expect(state.saved).toBe(true);
+      expect(state.authoringActivity.at(-1)).toMatchObject({
+        kind,
+        revision: state.project.revision,
+        message,
+      });
+      expect(state.project.messages.at(-1)?.text).toBe(
+        scenario === "static game board" ? "Crystal built." : message,
+      );
+      expect(state.project.entities[0]?.id).toBe("gem");
+      expect(state.error).toBe("");
+      expect(state.won).toBe(false);
+      expect(fetcher).toHaveBeenCalledOnce();
+    },
+  );
 
   it("announces visible formation only for the drawn entity revision and discards pending updates on Stop", async () => {
     mocks.browserBuild.mockResolvedValue(browserMetadata);

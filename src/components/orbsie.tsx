@@ -3344,12 +3344,21 @@ export default function Orbsie() {
                       index === nonterminalActivity.length - 1,
                   ),
                 )}
-                {messagesAfterActivity.map((message, index) =>
-                  renderProjectMessage(
+                {messagesAfterActivity.map((message, index) => {
+                  // Keep persisted verification in reopened threads and use
+                  // the live status for its announcement during this turn.
+                  if (
+                    index === messagesAfterActivity.length - 1 &&
+                    message.role === "assistant" &&
+                    message.text === latestTerminalActivity?.message &&
+                    latestTerminalActivity.revision === s.project.revision
+                  )
+                    return null;
+                  return renderProjectMessage(
                     message,
                     messagesBeforeActivity.length + index,
-                  ),
-                )}
+                  );
+                })}
                 {terminalActivity.map((activity, index) =>
                   renderAuthoringActivity(
                     activity,

@@ -20,7 +20,19 @@ const STEP_SECONDS = 1 / 60;
 const RUNTIME_BUDGET_MS = 1500;
 const KEYBOARD_YAW = 0.5;
 
-/** Execute a fixed-time keyboard trace through the same rules and physics as the player. */
+function isReadyRenderable(entity: Entity | null): entity is Entity {
+  return Boolean(
+    entity?.stage === "ready" &&
+    entity.geometry &&
+    (entity.geometry.kind !== "generated" || entity.geometry.model),
+  );
+}
+
+function sameState(left: unknown, right: unknown): boolean {
+  return JSON.stringify(left) === JSON.stringify(right);
+}
+
+/** Execute a fixed-time trace through the shared game rules and player physics. */
 export async function runAuthoringPlaytest(
   project: Project,
   input: AuthoringPlaytestInput,
@@ -38,6 +50,13 @@ export async function runAuthoringPlaytest(
   });
   let player = start();
   let collections: string[] = [];
+  let witnessedOutcome: "won" | "lost" | null = null;
+  let witnessedCollections: string[] | undefined;
+  let restartVerified = false;
+  const clickEvidence: Array<{
+    entityId: string;
+    delivery: "shared-game-session-queue";
+  }> = [];
   let frames = 0;
   const scene = usesSceneHierarchy(project)
     ? resolveRuntimeScene(project)
@@ -45,7 +64,9 @@ export async function runAuthoringPlaytest(
   const begin = performance.now();
   const result = (status: "passed" | "not-reached" | "inconclusive") => ({
     version: 1 as const,
-    scope: "fixed-60hz-keyboard-simulation" as const,
+    scope: clickEvidence.length
+      ? ("fixed-60hz-keyboard-and-targeted-game-session-input-simulation" as const)
+      : ("fixed-60hz-keyboard-simulation" as const),
     projectId: binding.projectId,
     revision: binding.revision,
     digest: binding.digest,
@@ -65,8 +86,10 @@ export async function runAuthoringPlaytest(
     trace,
     frames,
     status,
-    outcome: session.state?.status ?? null,
-    collected: collections,
+    outcome: witnessedOutcome ?? session.state?.status ?? null,
+    collected: witnessedCollections ?? collections,
+    clickEvidence,
+    restartVerified,
   });
   if (
     !session.state ||
@@ -85,7 +108,28 @@ export async function runAuthoringPlaytest(
   )
     return result("inconclusive");
 
-  for (const { held, frames: count } of trace.segments) {
+  const initialGameState = session.state;
+
+  for (const { held, frames: count, click } of trace.segments) {
+    let pendingClick: Entity | undefined;
+    if (click) {
+      const target = project.entities.find((entity) => entity.id === click);
+      if (
+        !target ||
+        !isReadyRenderable(target) ||
+        !project.game?.rules.some(
+          (rule) =>
+            rule.trigger.type === "click" && rule.trigger.entityId === click,
+        )
+      )
+        return result("inconclusive");
+      const effective = session.effectiveEntity(target);
+      if (!isReadyRenderable(effective)) return result("inconclusive");
+      // This witnesses only a targeted input queued into GameSession. It does
+      // not claim a screen-space hit test or renderer raycast.
+      session.queueClick(click);
+      pendingClick = target;
+    }
     const rawX = Number(held.includes("right")) - Number(held.includes("left"));
     const rawZ = Number(held.includes("down")) - Number(held.includes("up"));
     const magnitude = Math.hypot(rawX, rawZ) || 1;
@@ -110,6 +154,15 @@ export async function runAuthoringPlaytest(
       }
       frames++;
       if (session.error) return result("inconclusive");
+      if (pendingClick) {
+        if (!isReadyRenderable(session.effectiveEntity(pendingClick)))
+          return result("inconclusive");
+        clickEvidence.push({
+          entityId: pendingClick.id,
+          delivery: "shared-game-session-queue",
+        });
+        pendingClick = undefined;
+      }
       if (session.state.status === "playing") {
         const time = frames * STEP_SECONDS;
         const matrices =
@@ -150,13 +203,29 @@ export async function runAuthoringPlaytest(
         }
       }
       if (session.error) return result("inconclusive");
-      if (session.state.status !== "playing")
-        return result(
-          session.state.status === trace.expected &&
-            trace.collect?.every((id) => collections.includes(id)) !== false
-            ? "passed"
-            : "not-reached",
-        );
+      if (session.state.status !== "playing") {
+        witnessedOutcome = session.state.status;
+        witnessedCollections = [...collections];
+        const passed =
+          witnessedOutcome === trace.expected &&
+          trace.collect?.every((id) => collections.includes(id)) !== false;
+        if (!passed) return result("not-reached");
+
+        const terminalPlayer = player;
+        const terminalCollections = collections;
+        const generation = session.resetGeneration;
+        session.sync(project.id, project.game, 1);
+        player = start();
+        collections = [];
+        restartVerified =
+          session.resetGeneration === generation + 1 &&
+          sameState(session.state, initialGameState) &&
+          sameState(player, start()) &&
+          collections.length === 0 &&
+          terminalPlayer !== player &&
+          terminalCollections !== collections;
+        return result(restartVerified ? "passed" : "inconclusive");
+      }
       if (frames % 12 === 0)
         await new Promise<void>((resolve) => setTimeout(resolve, 0));
     }

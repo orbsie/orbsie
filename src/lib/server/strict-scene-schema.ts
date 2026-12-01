@@ -513,8 +513,16 @@ export function decodeStrictSceneCommand(
   const original = cloneSchema(
     modelCommandJSONSchemaForCapabilities(localModeling, browserModeling),
   );
+  // A legacy strict commit has no verification proposal. Keep accepting it
+  // while advertising the presence wrapper for new provider responses.
+  const wire =
+    isRecord(input) &&
+    input.type === "commit_revision" &&
+    !hasOwn(input, "playtest")
+      ? { ...input, playtest: { present: false } }
+      : input;
   const parsed = validatorForCapabilities(localModeling, browserModeling).parse(
-    input,
+    wire,
   );
   return decodeValue(
     parsed,

@@ -18,6 +18,10 @@ export const authoringPlaytestInputSchema = z
           held: z
             .array(z.enum(GAME_SESSION_INPUTS))
             .max(GAME_SESSION_INPUTS.length),
+          click: z
+            .string()
+            .regex(/^[\w-]{1,80}$/)
+            .optional(),
         }),
       )
       .min(1)

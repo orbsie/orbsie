@@ -28,6 +28,8 @@ import { captureSceneReview } from "./scene-review-capture";
 import { sceneReviewObservationsFromCapture } from "./scene-review-observations-client";
 import type { SceneReviewImage } from "./review-image";
 import { GAME_RULES_RESTART_NOTICE } from "./game-session";
+import { needsGameplayVerification } from "./authoring-game-intent";
+import type { AuthoringPlaytestInput } from "./authoring-playtest-input";
 import {
   generationRequest,
   isGenerationReady,
@@ -2268,6 +2270,8 @@ export const useOrb = create<State>((setState, getState) => ({
       !journal &&
       !reviewEnabled;
     const buildPlan: { current?: AuthoringPlan } = {};
+    let committedPlaytest: AuthoringPlaytestInput | undefined;
+    let authoredRules = false;
     let completedStepIds: string[] = [];
     let streamEnded = false;
     let streamErrorRecord = false;
@@ -2443,8 +2447,11 @@ export const useOrb = create<State>((setState, getState) => ({
           throw error;
         }
       }
-      if (command.type === "commit_revision")
+      if (command.type === "set_game") authoredRules = true;
+      if (command.type === "commit_revision") {
+        committedPlaytest = command.playtest ?? committedPlaytest;
         baseline = committed(result.project, baseline);
+      }
       cursor = result.cursor;
       lastAppliedCommand = command.type;
       if (command.type === "commit_revision")
@@ -2648,7 +2655,7 @@ export const useOrb = create<State>((setState, getState) => ({
         // A failed optional checkpoint must not interrupt generation or replace the last durable revision.
       }
     };
-    const appendReviewMessage = (revision: number, message: string) => {
+    const appendAuthoringMessage = (revision: number, message: string) => {
       setState((state) => {
         if (
           state.project.id !== project.id ||
@@ -2812,9 +2819,9 @@ export const useOrb = create<State>((setState, getState) => ({
         publish: (message, revision) =>
           publishActivity("waiting", message, revision),
         appendFinding: (revision, issue) =>
-          appendReviewMessage(revision, `The review found: ${issue}`),
+          appendAuthoringMessage(revision, `The review found: ${issue}`),
         appendFinalFinding: (revision, issue) =>
-          appendReviewMessage(
+          appendAuthoringMessage(
             revision,
             `The final review still found: ${issue}`,
           ),
@@ -3125,40 +3132,62 @@ export const useOrb = create<State>((setState, getState) => ({
           (entry) => entry.kind === "gameplay" && entry.playtest !== undefined,
         );
         const playtest =
-          testRequirement?.kind === "gameplay"
+          committedPlaytest ??
+          (testRequirement?.kind === "gameplay"
             ? testRequirement.playtest
-            : undefined;
-        let completionMessage = "Generation complete. Changes are applied.";
-        if (!reviewIncomplete && !reviewPartial && playtest) {
-          const candidate = getState().project;
-          const witness = await import("./authoring-playtest")
-            .then(({ runAuthoringPlaytest }) =>
-              runAuthoringPlaytest(candidate, playtest, signal),
+            : undefined);
+        const candidate = getState().project;
+        const gameplayRequired = needsGameplayVerification(
+          prompt,
+          before,
+          candidate,
+          buildPlan.current?.intent === "game",
+          playtest !== undefined,
+          authoredRules,
+        );
+        let gameplayMessage: string | undefined;
+        let gameplayPassed = false;
+        if (!reviewIncomplete && !reviewPartial && gameplayRequired) {
+          gameplayMessage = candidate.game
+            ? "Game scene saved. Gameplay still needs verification."
+            : "Scene saved. This draft still needs gameplay rules.";
+          if (candidate.game && playtest) {
+            publishActivity("waiting", "Testing the game objective…");
+            const witness = await import("./authoring-playtest")
+              .then(({ runAuthoringPlaytest }) =>
+                runAuthoringPlaytest(candidate, playtest, signal),
+              )
+              .catch(() => undefined);
+            if (
+              !currentAt(candidate.revision) ||
+              getState().project !== candidate
             )
-            .catch(() => undefined);
-          if (
-            !currentAt(candidate.revision) ||
-            getState().project !== candidate
-          )
-            return;
-          completionMessage =
-            witness?.status === "passed"
-              ? `Changes are applied. The keyboard simulation reached the expected ${playtest.expected === "won" ? "win" : "loss"}.`
-              : "Changes are applied. The keyboard simulation did not verify the expected outcome.";
+              return;
+            gameplayPassed =
+              witness?.status === "passed" && witness.restartVerified;
+            gameplayMessage = gameplayPassed
+              ? `Game saved. The playtest reached the expected ${playtest.expected === "won" ? "win" : "loss"} and verified restart.`
+              : "Game scene saved. The playtest could not verify the objective and restart.";
+          }
+          appendAuthoringMessage(candidate.revision, gameplayMessage);
         }
         await finishReviewedRun(
           reviewIncomplete
             ? "Scene saved, but review could not finish."
             : reviewPartial
               ? `The correction was applied; the final review still found: ${reviewRemainingIssue}`
-              : playtest
-                ? completionMessage
+              : gameplayMessage
+                ? gameplayMessage
                 : reviewEnabled
                   ? reviewImageSupported
                     ? "Scene verified. Changes are applied."
                     : "Scene structure verified. Changes are applied."
-                  : completionMessage,
-          reviewIncomplete || reviewPartial ? "failed" : "completed",
+                  : "Generation complete. Changes are applied.",
+          reviewIncomplete ||
+            reviewPartial ||
+            (gameplayRequired && !gameplayPassed)
+            ? "failed"
+            : "completed",
           reviewPartial ? reviewRemainingIssue : undefined,
           reviewPartial ? reviewContinuationRevision : undefined,
         );

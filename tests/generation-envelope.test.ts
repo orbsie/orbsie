@@ -516,6 +516,42 @@ describe("structured generation envelopes", () => {
     );
   });
 
+  it("carries a strict final gameplay proposal through to the browser", async () => {
+    const playtest = {
+      expected: "won",
+      segments: [{ frames: 60, held: ["right"] }],
+    };
+    const fetcher = vi.fn(async () =>
+      responseFor(
+        JSON.stringify({
+          commands: [
+            {
+              ...commit,
+              playtest: {
+                present: true,
+                value: {
+                  ...playtest,
+                  collect: { present: false },
+                  segments: [
+                    {
+                      ...playtest.segments[0],
+                      click: { present: false },
+                    },
+                  ],
+                },
+              },
+            },
+          ],
+        }),
+      ),
+    );
+    vi.stubGlobal("fetch", fetcher);
+    const records = await recordsOf(
+      await generateCommands(generationOptions("json-schema-strict")),
+    );
+    expect(records).toEqual([{ ...commit, playtest }]);
+  });
+
   it("emits a reservation before the envelope closes", async () => {
     let release!: () => void;
     const gate = new Promise<void>((resolve) => {

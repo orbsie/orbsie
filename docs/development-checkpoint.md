@@ -1,5 +1,20 @@
 # Development checkpoint
 
+## Gameplay verification in the generation stream
+
+The final scene command can propose a bounded game playtest through the same
+free or connected generation request. The saved candidate runs in the shared
+game session and physics, with keyboard, targeted click, timer, collectible,
+and restart evidence. The thread records whether an objective passed, remained
+unverified, or still needed rules. Explicit game prompts returning only
+scenery keep the saved draft and show the missing gameplay. A malformed
+optional proposal leaves a usable draft. Connected plan traces still work.
+
+The Chromium fixture used one synthetic free request per case. It verified
+an input-driven win and restart with the real player, an unreached objective,
+and a scenery-only result. All three results survived reopening the session.
+No provider calls ran. This check covers the submitted objective trace.
+
 ## Nov 30 richer landing worlds and daylight lighting
 
 Fern Archipelago, Neon Circuitry, and Crystal Geode were reviewed against
