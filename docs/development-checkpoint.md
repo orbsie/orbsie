@@ -22,6 +22,13 @@ and the exported ZIP in a separate offline player. The same fixture
 verifies the route at fixed time during authoring. It uses synthetic
 commands and makes zero inference calls.
 
+Production serves `c738618` on Vercel deployment
+`dpl_4kpbcFyDtjMYQv71fF6ujMeQGpDq`. Signed-out Chromium passed the editor
+WebGL keyboard, mobile-emulated Canvas2D touch, and offline ZIP stages on
+the public domain. The production build and 217 targeted tests passed.
+The continuous-game browser regression also passed locally. The public
+trial allowance is 25.
+
 ## Game verification across several requirements
 
 A final generation command can supply up to four fresh-run cases. The same
