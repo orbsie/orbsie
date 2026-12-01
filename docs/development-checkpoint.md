@@ -21,6 +21,14 @@ carriage moved, then the restored clearance. Each result used the revised
 transform and the original two mesh hashes. Synthetic commands exercised
 the public generation request path without provider calls.
 
+Production serves `8b6edb1` on Vercel deployment
+`dpl_3dyHj21AriD4HEPPNAGKWDw5nUjU`. The same signed-out Chromium fixture
+passed on the public domain. The production build and 182 focused tests
+passed. Public trial allowance is 25, and automatic review is disabled.
+Fit is measured at the recentered Float32 mesh's precision. Results near
+the 0.1 mm contact threshold can differ from ideal arithmetic by a few
+micrometers.
+
 ## Editable material slots
 
 Generated recipes can assign up to sixteen named material nodes to parts of
