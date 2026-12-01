@@ -19,6 +19,7 @@ import type {
 
 const DEFAULT_MAX_PENDING = 8;
 const DEFAULT_DEADLINE_MS = 15_000;
+const MAX_ACTIVE_WORKERS = 2;
 
 export type BrowserModelWorkerErrorCode =
   "aborted" | "queue-full" | "unavailable" | "timeout" | "worker" | "protocol";
@@ -55,6 +56,8 @@ export interface EvaluateBrowserModelOptions {
   readonly workerFactory?: BrowserModelWorkerFactory;
   readonly deadlineMs?: number;
   readonly maxPendingJobs?: number;
+  /** Independent jobs can overlap with other opted-in jobs. */
+  readonly allowParallel?: boolean;
 }
 
 interface Job {
@@ -62,21 +65,14 @@ interface Job {
   readonly recipe: BrowserModelRecipe;
   readonly signal: AbortSignal;
   readonly options: EvaluateBrowserModelOptions;
+  readonly deadlineMs: number;
   readonly resolve: (evaluation: BrowserModelEvaluation) => void;
   readonly reject: (error: unknown) => void;
   readonly cancel: () => void;
 }
 
-interface ActiveJob {
-  readonly job: Job;
-  readonly worker: BrowserModelWorkerLike;
-  timer: ReturnType<typeof setTimeout>;
-  settled: boolean;
-}
-
 const pending: Job[] = [];
-let active: ActiveJob | undefined;
-let stopActive: (() => void) | undefined;
+const active = new Map<Job, () => void>();
 let nextId = 0;
 
 function abortError(): BrowserModelWorkerError {
@@ -261,68 +257,74 @@ function validateEvaluation(data: unknown, job: Job): BrowserModelEvaluation {
 }
 
 function pump(): void {
-  if (active || pending.length === 0) return;
-  const job = pending.shift()!;
-  let worker: BrowserModelWorkerLike;
+  while (pending.length > 0 && active.size < MAX_ACTIVE_WORKERS) {
+    const job = pending[0];
+    const firstActive = active.keys().next().value;
+    // A serial job waits for earlier work and runs on its own.
+    if (
+      firstActive &&
+      (job.options.allowParallel !== true ||
+        firstActive.options.allowParallel !== true)
+    )
+      return;
+
+    pending.shift();
+    startJob(job);
+  }
+}
+
+function startJob(job: Job): void {
+  let worker: BrowserModelWorkerLike | undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let settled = false;
+  const finish = (error?: unknown, evaluation?: BrowserModelEvaluation) => {
+    if (settled) return;
+    settled = true;
+    clearTimeout(timer);
+    job.signal.removeEventListener("abort", job.cancel);
+    if (worker) {
+      worker.onmessage = null;
+      worker.onerror = null;
+      worker.onmessageerror = null;
+      worker.terminate();
+    }
+    active.delete(job);
+    if (error) job.reject(error);
+    else job.resolve(evaluation!);
+    pump();
+  };
+
+  active.set(job, () => {
+    if (worker) finish(abortError());
+  });
   try {
     worker = (job.options.workerFactory ?? defaultWorkerFactory)(
       job.options.workerUrl ?? "/modeling/worker.js",
     );
   } catch (error) {
-    job.signal.removeEventListener("abort", job.cancel);
-    job.reject(
+    const failure =
       error instanceof BrowserModelWorkerError
         ? error
         : new BrowserModelWorkerError(
             "worker",
             "Could not start the browser modeling worker.",
             { cause: error },
-          ),
-    );
-    pump();
+          );
+    finish(job.signal.aborted ? abortError() : failure);
     return;
   }
-
-  const state: ActiveJob = {
-    job,
-    worker,
-    timer: undefined as unknown as ReturnType<typeof setTimeout>,
-    settled: false,
-  };
-  active = state;
-  const finish = (error?: unknown, evaluation?: BrowserModelEvaluation) => {
-    if (active !== state || state.settled) {
-      return;
-    }
-    state.settled = true;
-    clearTimeout(state.timer);
-    state.job.signal.removeEventListener("abort", state.job.cancel);
-    worker.onmessage = null;
-    worker.onerror = null;
-    worker.onmessageerror = null;
-    worker.terminate();
-    active = undefined;
-    stopActive = undefined;
-    if (error) state.job.reject(error);
-    else state.job.resolve(evaluation!);
-    pump();
-  };
-  state.timer = setTimeout(
-    () => {
-      finish(
-        new BrowserModelWorkerError(
-          "timeout",
-          "Browser modeling worker timed out.",
-        ),
-      );
-    },
-    positiveInteger(
-      job.options.deadlineMs ?? DEFAULT_DEADLINE_MS,
-      "deadlineMs",
-    ),
-  );
-  stopActive = () => finish(abortError());
-  job.signal.addEventListener("abort", job.cancel, { once: true });
+  if (job.signal.aborted) {
+    finish(abortError());
+    return;
+  }
+  timer = setTimeout(() => {
+    finish(
+      new BrowserModelWorkerError(
+        "timeout",
+        "Browser modeling worker timed out.",
+      ),
+    );
+  }, job.deadlineMs);
   worker.onerror = () =>
     finish(
       new BrowserModelWorkerError("worker", "Browser modeling worker failed."),
@@ -409,23 +411,20 @@ export function evaluateBrowserModelRecipeInWorker(
       ),
     );
 
-  const normalizedOptions: EvaluateBrowserModelOptions = {
-    ...options,
-    maxPendingJobs: maxPending,
-    deadlineMs,
-  };
   const id = `browser-model-${++nextId}`;
   return new Promise((resolve, reject) => {
     const job = {
       id,
       recipe: validatedRecipe,
       signal,
-      options: normalizedOptions,
+      options: { ...options },
+      deadlineMs,
       resolve,
       reject,
       cancel: () => {
-        if (active?.job === job) {
-          stopActive?.();
+        const stop = active.get(job);
+        if (stop) {
+          stop();
           return;
         }
         const index = pending.indexOf(job);

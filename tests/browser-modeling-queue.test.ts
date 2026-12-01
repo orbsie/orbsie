@@ -54,16 +54,13 @@ const promises: Promise<unknown>[] = [];
 
 function start(
   overrides: Parameters<typeof evaluateBrowserModelRecipeInWorker>[2] = {},
+  input = recipe,
 ) {
   const controller = new AbortController();
-  const promise = evaluateBrowserModelRecipeInWorker(
-    recipe,
-    controller.signal,
-    {
-      workerFactory,
-      ...overrides,
-    },
-  );
+  const promise = evaluateBrowserModelRecipeInWorker(input, controller.signal, {
+    workerFactory,
+    ...overrides,
+  });
   controllers.push(controller);
   promises.push(promise);
   return { controller, promise };
@@ -159,6 +156,55 @@ describe("browser modeling worker queue", () => {
         expect(job.promise).rejects.toMatchObject({ code: "aborted" }),
       ),
     );
+  });
+
+  it("overlaps two opted-in jobs and replaces only the cancelled worker", async () => {
+    const first = start({ allowParallel: true });
+    const second = start({ allowParallel: true }, { ...recipe, revision: 4 });
+    const third = start({ allowParallel: true }, { ...recipe, revision: 5 });
+    expect(FakeWorker.instances).toHaveLength(2);
+    const [firstWorker, secondWorker] = FakeWorker.instances;
+    expect(firstWorker.request?.recipe.revision).toBe(3);
+    expect(secondWorker.request?.recipe.revision).toBe(4);
+
+    first.controller.abort();
+    await expect(first.promise).rejects.toMatchObject({ code: "aborted" });
+    expect(firstWorker.terminate).toHaveBeenCalledOnce();
+    expect(secondWorker.terminate).not.toHaveBeenCalled();
+    expect(FakeWorker.instances).toHaveLength(3);
+    const thirdWorker = FakeWorker.instances[2];
+    expect(thirdWorker.request?.recipe.revision).toBe(5);
+
+    for (const [worker, job] of [
+      [thirdWorker, third],
+      [secondWorker, second],
+    ] as const) {
+      success(worker);
+      await expect(job.promise).resolves.toMatchObject({
+        statistics: { triangles: 1 },
+      });
+      expect(worker.terminate).toHaveBeenCalledOnce();
+    }
+  });
+
+  it("keeps a default job exclusive and preserves the queue order", async () => {
+    const first = start({ allowParallel: true });
+    const second = start();
+    const third = start({ allowParallel: true });
+    expect(FakeWorker.instances).toHaveLength(1);
+
+    success(FakeWorker.instances[0]);
+    await first.promise;
+    expect(FakeWorker.instances).toHaveLength(2);
+
+    success(FakeWorker.instances[1]);
+    await second.promise;
+    expect(FakeWorker.instances).toHaveLength(3);
+
+    success(FakeWorker.instances[2]);
+    await expect(third.promise).resolves.toMatchObject({
+      statistics: { triangles: 1 },
+    });
   });
 
   it("removes only the queued cancellation and ignores stale active output", async () => {

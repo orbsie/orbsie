@@ -184,6 +184,68 @@ async function waitForPreparation() {
 }
 
 describe("store authoring activity", () => {
+  it("bakes independent streamed parts together and applies them in order", async () => {
+    const first = deferred<typeof browserMetadata>();
+    const second = deferred<typeof browserMetadata>();
+    mocks.browserBuild
+      .mockReturnValueOnce(first.promise)
+      .mockReturnValueOnce(second.promise);
+    const [reserve, geometry, commit] = commandsForLantern();
+    if (reserve.type !== "reserve_entity" || geometry.type !== "set_geometry")
+      throw Error("Invalid fixture.");
+    let stream!: ReadableStreamDefaultController<Uint8Array>;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        async () =>
+          new Response(
+            new ReadableStream<Uint8Array>({
+              start(controller) {
+                stream = controller;
+              },
+            }),
+          ),
+      ),
+    );
+    const add = (command: Command) =>
+      stream.enqueue(new TextEncoder().encode(JSON.stringify(command) + "\n"));
+    const run = useOrb
+      .getState()
+      .run("Make two separately editable models.", connection);
+    await vi.advanceTimersByTimeAsync(0);
+    add(reserve);
+    add({
+      ...reserve,
+      entity: { ...reserve.entity, id: "shade", label: "Shade" },
+    });
+    add(geometry);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(mocks.browserBuild).toHaveBeenCalledTimes(1);
+    add({ ...geometry, id: "shade" });
+    add(commit);
+    stream.close();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(mocks.browserBuild).toHaveBeenCalledTimes(2);
+    expect(
+      mocks.browserBuild.mock.calls.map((call) => call[1].allowParallel),
+    ).toEqual([true, true]);
+    second.resolve({ ...browserMetadata, sha256: "b".repeat(64) });
+    await vi.advanceTimersByTimeAsync(0);
+    const part = (id: string) =>
+      useOrb.getState().project.entities.find((entity) => entity.id === id);
+    expect(part("lantern")?.stage).toBe("seed");
+    expect(part("shade")?.stage).toBe("seed");
+    first.resolve(browserMetadata);
+    const saved = await run;
+    expect(part("lantern")?.geometry).toMatchObject({
+      model: { sha256: browserMetadata.sha256 },
+    });
+    expect(part("shade")?.geometry).toMatchObject({
+      model: { sha256: "b".repeat(64) },
+    });
+    expect(saved?.revision).toBe(useOrb.getState().project.revision);
+  });
+
   it.each([
     [
       "connected plan",

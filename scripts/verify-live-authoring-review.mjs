@@ -1884,6 +1884,7 @@ async function main() {
     const enabled = await reviewToggle
       .locator("input[type=checkbox]")
       .isEnabled();
+    if (enabled) await reviewToggle.getByRole("checkbox").check();
     const checked = await reviewToggle
       .locator("input[type=checkbox]")
       .isChecked();

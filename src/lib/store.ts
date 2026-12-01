@@ -31,6 +31,7 @@ import {
 import { parseAuthoringReviewResponse } from "./authoring-review-response";
 import { captureSceneReview } from "./scene-review-capture";
 import { measureAssemblyFit } from "./assembly-fit-client";
+import { measureObjectReviewEvidence } from "./object-review-evidence-client";
 import { sceneReviewObservationsFromCapture } from "./scene-review-observations-client";
 import type { SceneReviewImage } from "./review-image";
 import { GAME_RULES_RESTART_NOTICE } from "./game-session";
@@ -407,6 +408,130 @@ type AuthoringReviewEvidence = {
 
 type AuthoringReviewResult = ReturnType<typeof parseAuthoringReviewResponse>;
 
+type GeneratedAuthoringGeometry = Extract<
+  Extract<ModelCommand, { type: "set_geometry" }>["geometry"],
+  { kind: "generated" }
+>;
+
+async function bakeAuthoringGeometry(
+  geometry: GeneratedAuthoringGeometry,
+  color: string | undefined,
+  signal: AbortSignal,
+  allowParallel = false,
+) {
+  const { job } = geometry;
+  if (!("backend" in job))
+    throw Error(
+      "This modeling job is unsupported. Request a browser-manifold recipe instead.",
+    );
+  let recipe: BrowserModelRecipe;
+  let authoring:
+    | {
+        source: ReturnType<typeof canonicalBrowserProceduralSource>;
+        sourceHash: string;
+      }
+    | undefined;
+  if (job.backend === "browser-procedural") {
+    const source = canonicalBrowserProceduralSource(job.source);
+    const sourceHash = await hashBrowserProceduralSource(source);
+    recipe = await evaluateBrowserProceduralInWorker(source, { signal });
+    authoring = { source, sourceHash };
+  } else recipe = job.recipe;
+  signal.throwIfAborted();
+  const model = await buildBrowserModel(recipe, {
+    signal,
+    color: color ?? "#6ead60",
+    allowParallel,
+  });
+  return {
+    ...geometry,
+    job: {
+      backend: "browser-manifold" as const,
+      recipe,
+      ...(authoring ? { authoring } : {}),
+    },
+    model,
+  };
+}
+
+type PendingAuthoringGeometry = ReturnType<typeof bakeAuthoringGeometry>;
+
+function independentGeometryTarget(record: unknown, project: Project) {
+  if (
+    !record ||
+    typeof record !== "object" ||
+    !("type" in record) ||
+    record.type !== "set_geometry"
+  )
+    return;
+  try {
+    const command = parseModelCommandForProcessing(
+      record,
+      false,
+      true,
+      project,
+    );
+    if (
+      command.type !== "set_geometry" ||
+      command.geometry.kind !== "generated" ||
+      !("backend" in command.geometry.job) ||
+      command.geometry.job.backend !== "browser-manifold"
+    )
+      return;
+    const entity = project.entities.find(({ id }) => id === command.id);
+    if (entity) return { entity, geometry: command.geometry };
+  } catch {
+    // The ordered command path decides how to report a rejected update.
+  }
+}
+
+function measuredShapeChange(
+  project: Project,
+  before: AuthoringReviewEvidence,
+  after: AuthoringReviewEvidence,
+) {
+  const original = before.structuralObservations.objectInspection;
+  const next = after.structuralObservations.objectInspection;
+  if (!original || !next) return undefined;
+  for (const part of next.objects) {
+    const previous = original.objects.find(
+      ({ entityId }) => entityId === part.entityId,
+    );
+    if (!previous || previous.sha256 === part.sha256) continue;
+    for (const [index, axis] of ["width", "height", "depth"].entries()) {
+      const start = Math.round(previous.dimensionsMeters[index] * 1_000);
+      const end = Math.round(part.dimensionsMeters[index] * 1_000);
+      if (start === end) continue;
+      const name = authoringEntityLabel(
+        project.entities.find(({ id }) => id === part.entityId)?.label,
+      );
+      return `${name} ${axis} changed from ${start} to ${end} mm.`;
+    }
+  }
+  return undefined;
+}
+
+function refinementGeometryFingerprint(project: Project) {
+  return JSON.stringify({
+    environment: project.environment,
+    groups: project.groups,
+    entities: project.entities.map((entity) => {
+      const geometry = entity.geometry;
+      if (geometry?.kind !== "generated" || !geometry.model) return entity;
+      return {
+        ...entity,
+        geometry: {
+          kind: geometry.kind,
+          collision: geometry.collision,
+          detail: geometry.detail,
+          tint: geometry.tint,
+          sha256: geometry.model.sha256,
+        },
+      };
+    }),
+  });
+}
+
 /** Shared review/verdict/correction sequencing for initial and resumed runs. */
 async function runAuthoringReviewWorkflow(options: {
   project: () => Project;
@@ -421,7 +546,7 @@ async function runAuthoringReviewWorkflow(options: {
     feedback?: string,
   ) => Promise<AuthoringReviewResult>;
   onStarted: () => void;
-  publish: (message: string, revision: number) => void;
+  publish: (message: string, revision: number, milestone?: boolean) => void;
   appendFinding: (revision: number, issue: string) => void;
   appendFinalFinding: (revision: number, issue: string) => void | Promise<void>;
   applyCorrections: (input: {
@@ -429,16 +554,19 @@ async function runAuthoringReviewWorkflow(options: {
     result: AuthoringReviewResult;
     issue: string;
   }) => Promise<Project | undefined>;
+  acceptCandidate?: (project: Project) => Promise<void>;
+  discardCandidate?: () => Project;
 }): Promise<{
   incomplete: boolean;
   partialIssue?: string;
   revision?: number;
+  keptPrevious?: boolean;
 }> {
   let reviewed = options.project();
   if (!options.isCurrent(reviewed.revision))
     throw Error("The scene review is stale.");
   if (!options.isSaved()) return { incomplete: true };
-  options.publish("Reviewing the saved scene…", reviewed.revision);
+  options.publish("Inspecting the saved scene…", reviewed.revision, true);
   const capture = async (project: Project) => {
     try {
       return await options.capture(project);
@@ -469,6 +597,7 @@ async function runAuthoringReviewWorkflow(options: {
         projectId: reviewed.id,
         ...result.binding,
       });
+      if (correctionReviews) await options.acceptCandidate?.(reviewed);
       return { incomplete: false };
     }
     if (phase === "final-review") {
@@ -479,17 +608,27 @@ async function runAuthoringReviewWorkflow(options: {
       const issue = authoringReviewIssueSummary(
         result.review.issues[0]!.summary,
       );
+      const keptPrevious = correctionReviews > 0 && !!options.discardCandidate;
+      if (keptPrevious) reviewed = options.discardCandidate!();
       await options.appendFinalFinding(reviewed.revision, issue);
       return {
         incomplete: false,
         partialIssue: issue,
         revision: reviewed.revision,
+        keptPrevious,
       };
     }
     if (correctionReviews === 1 && result.remainingCalls !== 1)
       return { incomplete: true };
     const issue = authoringReviewIssueSummary(result.review.issues[0]!.summary);
-    previousReviewFeedback = authoringReviewFeedback(result.review.issues);
+    const previousInspection = evidence.structuralObservations.objectInspection;
+    previousReviewFeedback = [
+      authoringReviewFeedback(result.review.issues),
+      previousInspection &&
+        `Previous baked mesh measurements (before repair): ${JSON.stringify(previousInspection)}`,
+    ]
+      .filter(Boolean)
+      .join("\n");
     options.appendFinding(reviewed.revision, issue);
     const corrected = await options.applyCorrections({
       project: reviewed,
@@ -501,12 +640,32 @@ async function runAuthoringReviewWorkflow(options: {
       projectId: corrected.id,
       ...result.binding,
     });
+    if (
+      options.discardCandidate &&
+      refinementGeometryFingerprint(corrected) ===
+        refinementGeometryFingerprint(reviewed)
+    ) {
+      const saved = options.discardCandidate();
+      await options.appendFinalFinding(saved.revision, issue);
+      return {
+        incomplete: false,
+        keptPrevious: true,
+        partialIssue: issue,
+        revision: saved.revision,
+      };
+    }
     reviewed = corrected;
     if (!options.isCurrent(reviewed.revision))
       throw Error("The scene review is stale.");
-    options.publish("Checking the corrected scene…", reviewed.revision);
-    evidence = await capture(reviewed);
-    if (!evidence) return { incomplete: true };
+    options.publish("Checking the corrected scene…", reviewed.revision, true);
+    const checked = await capture(reviewed);
+    if (!checked) {
+      options.discardCandidate?.();
+      return { incomplete: true };
+    }
+    const change = measuredShapeChange(reviewed, evidence, checked);
+    if (change) options.publish(change, reviewed.revision, true);
+    evidence = checked;
     correctionReviews += 1;
     phase =
       result.remainingCalls > 1 && correctionReviews < 2
@@ -547,7 +706,25 @@ export type GenerationJournalConnection = {
     prompt: string,
     selected?: string,
   ) => Promise<GenerationRun>;
+  promoteVerified?: (project: Project, signal: AbortSignal) => Promise<void>;
 };
+
+function stageObjectCorrections(
+  project: Project,
+  journal?: GenerationJournalConnection,
+) {
+  return (
+    !project.game &&
+    project.entities.some(({ geometry }) => geometry?.kind === "generated") &&
+    (!journal || !!journal.promoteVerified)
+  );
+}
+
+function reviewFindingCopy(issue: string, keptPrevious: boolean) {
+  return keptPrevious
+    ? `Kept the saved version. The final review found: ${issue}`
+    : `The correction was applied; the final review still found: ${issue}`;
+}
 export type CloudJournalAcknowledgement = {
   revision: number;
   snapshotToken: string;
@@ -700,6 +877,7 @@ interface State {
   generationRecovery?: GenerationRecovery;
   modelingFeedback?: ModelingFeedback;
   authoringActivity: AuthoringActivity[];
+  reviewAvailableRevision?: number;
   reviewContinuation?: ReviewContinuation;
   interruptedReviewContinuation?: InterruptedReviewContinuation;
   saved: boolean;
@@ -720,7 +898,7 @@ interface State {
     connection: GenerationConnection,
     journal?: GenerationJournalConnection,
   ) => Promise<void>;
-  stop: () => void;
+  stop: (mode?: "use-version") => void;
   undo: () => void;
   redo: () => void;
   save: () => Promise<void>;
@@ -869,6 +1047,7 @@ let activeAuthoringRun:
         message: string,
         revision?: number,
       ) => void;
+      keepVersion: (project: Project) => void;
       clear: () => void;
     }
   | undefined;
@@ -1344,15 +1523,26 @@ export const useOrb = create<State>((setState, getState) => ({
     const s = getState();
     if (!s.score.includes(id)) setState({ score: [...s.score, id] });
   },
-  stop() {
+  stop(mode) {
     const run = activeAuthoringRun;
     const current = getState();
+    const keepVersion = mode === "use-version";
+    if (
+      keepVersion &&
+      (!current.building ||
+        current.reviewAvailableRevision !== current.project.revision ||
+        baseline?.id !== current.project.id ||
+        baseline.revision !== current.project.revision)
+    )
+      return;
+    const message = keepVersion
+      ? "Version kept. You can ask for another change."
+      : "Stopped. Finished objects are safe.";
+    const kind = keepVersion ? "completed" : "cancelled";
+    if (keepVersion && run && run.controller === active && baseline)
+      run.keepVersion(baseline);
     if (active && activeReviewActivity?.controller === active) {
-      activeReviewActivity.publish(
-        "cancelled",
-        "Stopped. Finished objects are safe.",
-        current.project.revision,
-      );
+      activeReviewActivity.publish(kind, message, current.project.revision);
       activeReviewActivity.clear();
       activeReviewActivity = undefined;
     }
@@ -1361,7 +1551,7 @@ export const useOrb = create<State>((setState, getState) => ({
       run.controller === active &&
       current.project.id === run.projectId
     )
-      run.publish("cancelled", "Stopped. Finished objects are safe.");
+      run.publish(kind, message);
     run?.diagnostic.terminal({
       reason: "client-abort",
       abortSource: "client",
@@ -1415,7 +1605,8 @@ export const useOrb = create<State>((setState, getState) => ({
           }
         : {}),
       generationRecovery: buildRecovery,
-      notice: "Stopped. Finished objects are safe.",
+      notice: message,
+      reviewAvailableRevision: undefined,
       reviewContinuation: undefined,
       interruptedReviewContinuation: undefined,
     });
@@ -1529,6 +1720,7 @@ export const useOrb = create<State>((setState, getState) => ({
     active = controller;
     let expectedProject = initialProject;
     let latestSavedProject = savedCheckpoint;
+    const stageCorrections = stageObjectCorrections(savedCheckpoint, journal);
     let admittedRunId: string | undefined;
     let admittedAt: number | undefined;
     let reviewAttempted = false;
@@ -1641,7 +1833,7 @@ export const useOrb = create<State>((setState, getState) => ({
     ): Promise<AuthoringReviewEvidence> => {
       if (!currentAt(reviewed.revision))
         throw Error("The scene review is stale.");
-      const [capture, assemblyFit] = await Promise.all([
+      const [capture, assemblyFit, objectInspection] = await Promise.all([
         captureSceneReview({
           projectId: reviewed.id,
           revision: reviewed.revision,
@@ -1654,6 +1846,7 @@ export const useOrb = create<State>((setState, getState) => ({
           signal,
         }),
         measureAssemblyFit(reviewed, continuation.selected, signal),
+        measureObjectReviewEvidence(reviewed, continuation.selected, signal),
       ]);
       if (!currentAt(reviewed.revision))
         throw Error("The scene review is stale.");
@@ -1661,6 +1854,7 @@ export const useOrb = create<State>((setState, getState) => ({
         structuralObservations: sceneReviewObservationsFromCapture(
           capture,
           assemblyFit,
+          objectInspection,
         ),
         reviewImage: {
           projectId: capture.projectId,
@@ -1673,7 +1867,12 @@ export const useOrb = create<State>((setState, getState) => ({
       } satisfies AuthoringReviewEvidence;
     };
 
-    setState({ building: true, error: "", saved: true });
+    setState({
+      building: true,
+      error: "",
+      saved: true,
+      reviewAvailableRevision: savedCheckpoint.revision,
+    });
     try {
       // Capture the exact saved revision before admission, so a capture error
       // cannot consume a review-only run.
@@ -1801,10 +2000,21 @@ export const useOrb = create<State>((setState, getState) => ({
         capture: captureEvidence,
         request: requestReview,
         onStarted: () => undefined,
-        publish: (message, revision) =>
-          publishRecoveryActivity("waiting", message, revision),
-        appendFinding: (revision, issue) =>
-          appendReviewMessage(revision, `The review found: ${issue}`),
+        publish: (message, revision, milestone) =>
+          publishRecoveryActivity(
+            milestone ? "review-stage" : "waiting",
+            message,
+            revision,
+          ),
+        appendFinding: (revision, issue) => {
+          if (stageCorrections)
+            publishRecoveryActivity(
+              "review-stage",
+              `The review found: ${issue}`,
+              revision,
+            );
+          else appendReviewMessage(revision, `The review found: ${issue}`);
+        },
         appendFinalFinding: async (revision, issue) => {
           appendReviewMessage(
             revision,
@@ -1815,8 +2025,10 @@ export const useOrb = create<State>((setState, getState) => ({
         },
         applyCorrections: async ({ project: reviewed, result }) => {
           publishRecoveryActivity(
-            "applied",
-            "Applying a targeted correction to the scene…",
+            "review-stage",
+            stageCorrections
+              ? "Refining the preview…"
+              : "Applying a targeted correction to the scene…",
             reviewed.revision,
           );
           assetPolicy = deriveAssetPolicy(
@@ -1824,11 +2036,11 @@ export const useOrb = create<State>((setState, getState) => ({
             continuation.selected,
             reviewed,
           );
-          if (!(await persistCurrent(reviewed.revision)))
+          if (!stageCorrections && !(await persistCurrent(reviewed.revision)))
             throw Error("The reviewed scene could not be saved.");
           const reviewedWithFinding = committed(getState().project, baseline);
           const correctionRunId = crypto.randomUUID();
-          if (journal) {
+          if (!stageCorrections && journal) {
             durableRun = await journal.begin(
               reviewedWithFinding,
               correctionRunId,
@@ -1851,6 +2063,7 @@ export const useOrb = create<State>((setState, getState) => ({
                 input,
                 false,
                 continuation.browserModeling,
+                working,
               ),
               assetPolicy,
             );
@@ -1864,50 +2077,14 @@ export const useOrb = create<State>((setState, getState) => ({
               modelCommand.type === "set_geometry" &&
               modelCommand.geometry.kind === "generated"
             ) {
-              const id = modelCommand.id;
-              const job = modelCommand.geometry.job;
-              if (!("backend" in job))
-                throw Error(
-                  "This modeling job is unsupported. Request a browser-manifold recipe instead.",
-                );
-              let recipe: BrowserModelRecipe;
-              let authoring:
-                | {
-                    source: ReturnType<typeof canonicalBrowserProceduralSource>;
-                    sourceHash: string;
-                  }
-                | undefined;
-              if (job.backend === "browser-procedural") {
-                const source = canonicalBrowserProceduralSource(job.source);
-                const sourceHash = await hashBrowserProceduralSource(source);
-                recipe = await evaluateBrowserProceduralInWorker(source, {
-                  signal,
-                });
-                if (!currentAt()) throw Error("The scene review is stale.");
-                authoring = { source, sourceHash };
-              } else recipe = job.recipe;
-              const model = await buildBrowserModel(recipe, {
+              const geometry = await bakeAuthoringGeometry(
+                modelCommand.geometry,
+                working.entities.find(({ id }) => id === modelCommand.id)
+                  ?.color,
                 signal,
-                color:
-                  working.entities.find((entity) => entity.id === id)?.color ??
-                  "#6ead60",
-              });
+              );
               if (!currentAt()) throw Error("The scene review is stale.");
-              command = commandSchema.parse({
-                ...modelCommand,
-                geometry: {
-                  ...modelCommand.geometry,
-                  job:
-                    authoring === undefined
-                      ? { backend: "browser-manifold", recipe }
-                      : {
-                          backend: "browser-manifold",
-                          recipe,
-                          authoring,
-                        },
-                  model,
-                },
-              });
+              command = commandSchema.parse({ ...modelCommand, geometry });
             } else command = commandSchema.parse(modelCommand);
             const envelope = {
               version: 1 as const,
@@ -1921,7 +2098,7 @@ export const useOrb = create<State>((setState, getState) => ({
             const applied = applyOperation(working, envelope, cursor);
             working = applied.project;
             cursor = applied.cursor;
-            if (journal && durableRun) {
+            if (!stageCorrections && journal && durableRun) {
               if (
                 command.type === "set_geometry" &&
                 command.geometry.kind === "generated" &&
@@ -1942,7 +2119,7 @@ export const useOrb = create<State>((setState, getState) => ({
                 );
               durableRun = acknowledged;
             }
-            if (command.type === "commit_revision")
+            if (!stageCorrections && command.type === "commit_revision")
               baseline = committed(working, baseline);
             expectedProject = working;
             setState({
@@ -1950,13 +2127,28 @@ export const useOrb = create<State>((setState, getState) => ({
               saved: false,
               ...(command.type === "commit_revision" ? { future: [] } : {}),
             });
-            if (command.type === "commit_revision") {
+            if (!stageCorrections && command.type === "commit_revision") {
               if (!(await persistCurrent(working.revision)))
                 throw Error("The reviewed scene could not be saved.");
             }
           }
           return committed(getState().project, baseline);
         },
+        ...(stageCorrections
+          ? {
+              discardCandidate: () => {
+                expectedProject = latestSavedProject;
+                setState({ project: latestSavedProject, saved: true });
+                return latestSavedProject;
+              },
+              acceptCandidate: async (candidate) => {
+                await journal?.promoteVerified?.(candidate, signal);
+                if (!(await persistCurrent(candidate.revision)))
+                  throw Error("The reviewed scene could not be saved.");
+                baseline = candidate;
+              },
+            }
+          : {}),
       });
       partialIssue = workflow.partialIssue;
       reviewIncomplete = workflow.incomplete;
@@ -1974,7 +2166,7 @@ export const useOrb = create<State>((setState, getState) => ({
       publishRecoveryActivity(
         "completed",
         partialIssue
-          ? `The correction was applied; the final review still found: ${partialIssue}`
+          ? reviewFindingCopy(partialIssue, workflow.keptPrevious === true)
           : reviewImageSupported
             ? "Scene verified. Changes are applied."
             : "Scene structure verified. Changes are applied.",
@@ -1984,7 +2176,7 @@ export const useOrb = create<State>((setState, getState) => ({
         building: false,
         error: "",
         notice: partialIssue
-          ? `The correction was applied; the final review still found: ${partialIssue}`
+          ? reviewFindingCopy(partialIssue, workflow.keptPrevious === true)
           : reviewIncomplete
             ? "Scene saved, but review could not finish."
             : reviewImageSupported
@@ -2080,7 +2272,7 @@ export const useOrb = create<State>((setState, getState) => ({
         void cancelCloudGenerationRun(durableRun.id).catch(() => undefined);
       if (active === controller) {
         active = undefined;
-        setState({ building: false });
+        setState({ building: false, reviewAvailableRevision: undefined });
       }
     }
   },
@@ -2290,6 +2482,7 @@ export const useOrb = create<State>((setState, getState) => ({
           publishActivity("applied", message, draw.revision, isCurrent);
         })
       : undefined;
+    let manuallyAccepted: SavedGeneration | undefined;
     activeAuthoringRun = {
       controller,
       runId,
@@ -2298,6 +2491,12 @@ export const useOrb = create<State>((setState, getState) => ({
       recovery: preservedUiState,
       initialRevision: before.revision,
       publish: publishActivity,
+      keepVersion(accepted) {
+        manuallyAccepted = {
+          projectId: accepted.id,
+          revision: accepted.revision,
+        };
+      },
       clear() {
         authoringDraws?.clear();
         activityThrottle.clear();
@@ -2427,11 +2626,16 @@ export const useOrb = create<State>((setState, getState) => ({
     let reviewRequestFailed = false;
     let reviewIncomplete = false;
     let reviewPartial = false;
+    let reviewKeptPrevious = false;
     let reviewRemainingIssue: string | undefined;
     let reviewContinuationRevision: number | undefined;
     const writerCurrent = () =>
       !getState().readOnly && activateWriter(project.id);
-    const apply = async (input: ModelCommand) => {
+    const apply = async (
+      input: ModelCommand,
+      previewOnly = false,
+      preparation?: PendingAuthoringGeometry,
+    ) => {
       if (signal.aborted || active !== controller || !writerCurrent())
         return false;
       let s = getState();
@@ -2473,42 +2677,26 @@ export const useOrb = create<State>((setState, getState) => ({
         modelCommand.geometry.kind === "generated"
       ) {
         const entityId = modelCommand.id;
-        publishActivity(
-          "preparing",
-          `Preparing ${authoringEntityLabel(s.project.entities.find((entity) => entity.id === entityId)?.label)} geometry…`,
-          s.project.revision,
-        );
+        const entity = s.project.entities.find(({ id }) => id === entityId);
+        if (!preparation)
+          publishActivity(
+            "preparing",
+            `Preparing ${authoringEntityLabel(entity?.label)} geometry…`,
+            s.project.revision,
+          );
         const job = modelCommand.geometry.job;
         if (!("backend" in job))
           throw Error(
             "This modeling job is unsupported. Request a browser-manifold recipe instead.",
           );
-        let recipe: BrowserModelRecipe;
-        let authoring:
-          | {
-              source: ReturnType<typeof canonicalBrowserProceduralSource>;
-              sourceHash: string;
-            }
-          | undefined;
-        let model: Awaited<ReturnType<typeof buildBrowserModel>>;
         try {
-          if (job.backend === "browser-procedural") {
-            const source = canonicalBrowserProceduralSource(job.source);
-            const sourceHash = await hashBrowserProceduralSource(source);
-            recipe = await evaluateBrowserProceduralInWorker(source, {
+          const geometry = await (preparation ??
+            bakeAuthoringGeometry(
+              modelCommand.geometry,
+              entity?.color,
               signal,
-            });
-            if (signal.aborted || active !== controller) return false;
-            authoring = { source, sourceHash };
-          } else {
-            recipe = job.recipe;
-          }
-          model = await buildBrowserModel(recipe, {
-            signal,
-            color:
-              s.project.entities.find((entity) => entity.id === entityId)
-                ?.color ?? "#6ead60",
-          });
+            ));
+          command = commandSchema.parse({ ...modelCommand, geometry });
         } catch (error) {
           applyFailure = true;
           if (!signal.aborted && active === controller)
@@ -2527,21 +2715,6 @@ export const useOrb = create<State>((setState, getState) => ({
         }
         if (signal.aborted || active !== controller || !writerCurrent())
           return false;
-        command = commandSchema.parse({
-          ...modelCommand,
-          geometry: {
-            ...modelCommand.geometry,
-            job:
-              authoring === undefined
-                ? { backend: "browser-manifold", recipe }
-                : {
-                    backend: "browser-manifold",
-                    recipe,
-                    authoring,
-                  },
-            model,
-          },
-        });
         s = getState();
       } else command = commandSchema.parse(modelCommand);
       diagnostic.noteCommand(command.type);
@@ -2564,7 +2737,7 @@ export const useOrb = create<State>((setState, getState) => ({
         applyFailure = true;
         throw error;
       }
-      if (journal && durableRun) {
+      if (!previewOnly && journal && durableRun) {
         try {
           if (!journalCurrent()) return false;
           if (
@@ -2597,7 +2770,7 @@ export const useOrb = create<State>((setState, getState) => ({
       if (command.type === "commit_revision") {
         committedPlaytest = command.playtest ?? committedPlaytest;
         committedVerification = command.verification ?? committedVerification;
-        baseline = committed(result.project, baseline);
+        if (!previewOnly) baseline = committed(result.project, baseline);
       }
       cursor = result.cursor;
       lastAppliedCommand = command.type;
@@ -2670,7 +2843,8 @@ export const useOrb = create<State>((setState, getState) => ({
       }
       setState({
         project: result.project,
-        ...(command.type === "commit_revision"
+        ...(previewOnly ? { saved: false } : {}),
+        ...(!previewOnly && command.type === "commit_revision"
           ? {
               history: [...preservedUiState.history, before].slice(
                 -HISTORY_LIMIT,
@@ -2739,7 +2913,8 @@ export const useOrb = create<State>((setState, getState) => ({
         );
       if (command.type === "reserve_entity")
         noteReservation(project.id, command.entity.id, experienceToken);
-      if (command.type === "commit_revision") await getState().save();
+      if (!previewOnly && command.type === "commit_revision")
+        await getState().save();
       return !signal.aborted && active === controller;
     };
     const currentAt = (revision?: number) =>
@@ -2865,7 +3040,7 @@ export const useOrb = create<State>((setState, getState) => ({
     const reviewEvidence = async (reviewed: Project) => {
       if (!currentAt(reviewed.revision))
         throw Error("The scene review is stale.");
-      const [capture, assemblyFit] = await Promise.all([
+      const [capture, assemblyFit, objectInspection] = await Promise.all([
         captureSceneReview({
           projectId: reviewed.id,
           revision: reviewed.revision,
@@ -2882,12 +3057,14 @@ export const useOrb = create<State>((setState, getState) => ({
           signal,
         }),
         measureAssemblyFit(reviewed, selected, signal),
+        measureObjectReviewEvidence(reviewed, selected, signal),
       ]);
       if (!currentAt(reviewed.revision))
         throw Error("The scene review is stale.");
       const structuralObservations = sceneReviewObservationsFromCapture(
         capture,
         assemblyFit,
+        objectInspection,
       );
       return {
         structuralObservations,
@@ -3079,6 +3256,10 @@ export const useOrb = create<State>((setState, getState) => ({
         reviewIncomplete = true;
         return false;
       }
+      const accepted = committed(getState().project, baseline);
+      const stageCorrections = stageObjectCorrections(accepted, journal);
+      if (getState().saved)
+        setState({ reviewAvailableRevision: getState().project.revision });
       const outcome = await runAuthoringReviewWorkflow({
         project: () => committed(getState().project, baseline),
         isCurrent: currentAt,
@@ -3088,53 +3269,85 @@ export const useOrb = create<State>((setState, getState) => ({
         onStarted: () => {
           reviewStarted = true;
         },
-        publish: (message, revision) =>
-          publishActivity("waiting", message, revision),
-        appendFinding: (revision, issue) =>
-          appendAuthoringMessage(revision, `The review found: ${issue}`),
+        publish: (message, revision, milestone) =>
+          publishActivity(
+            milestone ? "review-stage" : "waiting",
+            message,
+            revision,
+          ),
+        appendFinding: (revision, issue) => {
+          if (stageCorrections)
+            publishActivity(
+              "review-stage",
+              `The review found: ${issue}`,
+              revision,
+            );
+          else appendAuthoringMessage(revision, `The review found: ${issue}`);
+        },
         appendFinalFinding: (revision, issue) =>
           appendAuthoringMessage(
             revision,
             `The final review still found: ${issue}`,
           ),
         applyCorrections: async ({ project: reviewed, result }) => {
-          // Each correction pass gets a saved finding and its own cloud segment.
           assetPolicy = deriveAssetPolicy(prompt, selected, reviewed);
-          await getState().save();
-          if (!currentAt(reviewed.revision) || !getState().saved)
-            throw Error("The reviewed scene could not be saved.");
-          const reviewedWithFinding = committed(getState().project, baseline);
           const correctionRunId = crypto.randomUUID();
-          if (journal) {
-            try {
-              durableRun = await journal.begin(
-                reviewedWithFinding,
-                correctionRunId,
-                prompt,
-                selected,
-              );
-              if (!currentAt(reviewed.revision)) return undefined;
-            } catch (error) {
-              journalFailure = true;
-              streamFailure = "completion-record-failure";
-              throw error;
+          if (!stageCorrections) {
+            // World and game review still journal each correction segment.
+            await getState().save();
+            if (!currentAt(reviewed.revision) || !getState().saved)
+              throw Error("The reviewed scene could not be saved.");
+            if (journal) {
+              try {
+                durableRun = await journal.begin(
+                  committed(getState().project, baseline),
+                  correctionRunId,
+                  prompt,
+                  selected,
+                );
+                if (!currentAt(reviewed.revision)) return undefined;
+              } catch (error) {
+                journalFailure = true;
+                streamFailure = "completion-record-failure";
+                throw error;
+              }
             }
           }
           cursor = { runId: correctionRunId, sequence: 0, seen: new Set() };
           publishActivity(
-            "applied",
-            "Applying a targeted correction to the scene…",
+            "review-stage",
+            stageCorrections
+              ? "Refining the preview…"
+              : "Applying a targeted correction to the scene…",
             reviewed.revision,
           );
           for (const correction of result.corrections) {
-            if (!(await apply(correction))) return undefined;
+            if (!(await apply(correction, stageCorrections))) return undefined;
           }
           return committed(getState().project, baseline);
         },
+        ...(stageCorrections
+          ? {
+              discardCandidate: () => {
+                setState({ project: accepted, saved: true });
+                return accepted;
+              },
+              acceptCandidate: async (candidate) => {
+                await journal?.promoteVerified?.(candidate, signal);
+                if (!currentAt(candidate.revision))
+                  throw Error("The scene review is stale.");
+                await getState().save();
+                if (!currentAt(candidate.revision) || !getState().saved)
+                  throw Error("The reviewed scene could not be saved.");
+                baseline = candidate;
+              },
+            }
+          : {}),
       });
       reviewIncomplete = outcome.incomplete;
       reviewRemainingIssue = outcome.partialIssue;
       reviewPartial = outcome.partialIssue !== undefined;
+      reviewKeptPrevious = outcome.keptPrevious === true;
       reviewContinuationRevision = outcome.revision;
       return !reviewIncomplete && !reviewPartial;
     };
@@ -3262,7 +3475,10 @@ export const useOrb = create<State>((setState, getState) => ({
           } else if (feedback) parserFailure = true;
           else streamErrorRecord = true;
         };
-        const consumeRecord = async (record: unknown) => {
+        const consumeRecord = async (
+          record: unknown,
+          preparation?: PendingAuthoringGeometry,
+        ) => {
           if (isAuthoringStepRecord(record)) {
             await savePlannedStep(record);
             return currentAt();
@@ -3298,7 +3514,7 @@ export const useOrb = create<State>((setState, getState) => ({
             throw Error((record as Record<string, unknown>).error as string);
           diagnostic.phase("apply");
           try {
-            return await apply(record as ModelCommand);
+            return await apply(record as ModelCommand, false, preparation);
           } catch (error) {
             if (!journalFailure && error instanceof SceneApplicationError) {
               const details = generationDiagnostic(error, cursor.sequence + 1);
@@ -3320,38 +3536,104 @@ export const useOrb = create<State>((setState, getState) => ({
             throw error;
           }
         };
-        while (true) {
-          let next: ReadableStreamReadResult<Uint8Array>;
-          try {
-            next = await reader.read();
-          } catch (error) {
-            streamFailure = "transport-error";
-            throw error;
+        // At most two adjacent direct recipes can bake at the same time.
+        // Other commands and a second edit of the same object are barriers.
+        // Only the original stream order can change the scene or its journal.
+        let staged: { entityId: string; work: Promise<boolean> } | undefined;
+        const flushGeometry = async () => {
+          const work = staged?.work;
+          staged = undefined;
+          return work ? await work : currentAt();
+        };
+        const dispatchRecord = async (record: unknown) => {
+          const target =
+            browserModeling && currentAt()
+              ? independentGeometryTarget(record, getState().project)
+              : undefined;
+          if (!target || staged?.entityId === target.entity.id) {
+            if (!(await flushGeometry())) return false;
+            return consumeRecord(record);
           }
-          const { done, value } = next;
-          if (done) {
-            streamEnded = true;
-            pending += decoder.decode();
-            break;
+          const prior = staged?.work;
+          publishActivity(
+            "preparing",
+            `Preparing ${authoringEntityLabel(target.entity.label)} geometry…`,
+          );
+          const preparation = bakeAuthoringGeometry(
+            target.geometry,
+            target.entity.color,
+            signal,
+            true,
+          );
+          // A later command can fail to bake before the earlier one completes.
+          void preparation.catch(() => undefined);
+          const work = (async () => {
+            if (prior && !(await prior)) return false;
+            return consumeRecord(record, preparation);
+          })();
+          void work.catch(() => undefined);
+          staged = { entityId: target.entity.id, work };
+          return prior ? flushGeometry() : true;
+        };
+        try {
+          while (true) {
+            let next: ReadableStreamReadResult<Uint8Array>;
+            try {
+              next = await reader.read();
+            } catch (error) {
+              streamFailure = "transport-error";
+              throw error;
+            }
+            const { done, value } = next;
+            if (done) {
+              streamEnded = true;
+              pending += decoder.decode();
+              break;
+            }
+            diagnostic.noteOutputBytes(value.byteLength);
+            diagnostic.phase("first-byte");
+            pending += decoder.decode(value, { stream: true });
+            if (pending.length > 100000) {
+              observationLimit = true;
+              diagnostic.terminal({
+                reason: "output-limit",
+                failureCode: "output-limit",
+              });
+              throw Error("The provider sent an oversized scene update.");
+            }
+            const lines = pending.split("\n");
+            pending = lines.pop()!;
+            for (const line of lines) {
+              if (!line.trim()) continue;
+              let record: unknown;
+              try {
+                record = JSON.parse(line);
+              } catch (error) {
+                parserFailure = true;
+                diagnostic.terminal({
+                  reason: "parser-failure",
+                  failureCode: "parser",
+                });
+                throw error;
+              }
+              if (
+                record &&
+                typeof record === "object" &&
+                !Array.isArray(record) &&
+                typeof (record as Record<string, unknown>).error === "string"
+              ) {
+                classifyStreamError(record);
+              }
+              if (!(await dispatchRecord(record))) {
+                await reader.cancel().catch(() => undefined);
+                return;
+              }
+            }
           }
-          diagnostic.noteOutputBytes(value.byteLength);
-          diagnostic.phase("first-byte");
-          pending += decoder.decode(value, { stream: true });
-          if (pending.length > 100000) {
-            observationLimit = true;
-            diagnostic.terminal({
-              reason: "output-limit",
-              failureCode: "output-limit",
-            });
-            throw Error("The provider sent an oversized scene update.");
-          }
-          const lines = pending.split("\n");
-          pending = lines.pop()!;
-          for (const line of lines) {
-            if (!line.trim()) continue;
+          if (pending.trim()) {
             let record: unknown;
             try {
-              record = JSON.parse(line);
+              record = JSON.parse(pending);
             } catch (error) {
               parserFailure = true;
               diagnostic.terminal({
@@ -3368,33 +3650,15 @@ export const useOrb = create<State>((setState, getState) => ({
             ) {
               classifyStreamError(record);
             }
-            if (!(await consumeRecord(record))) {
-              await reader.cancel().catch(() => undefined);
-              return;
-            }
+            if (!(await dispatchRecord(record))) return;
           }
-        }
-        if (pending.trim()) {
-          let record: unknown;
-          try {
-            record = JSON.parse(pending);
-          } catch (error) {
-            parserFailure = true;
-            diagnostic.terminal({
-              reason: "parser-failure",
-              failureCode: "parser",
-            });
-            throw error;
-          }
-          if (
-            record &&
-            typeof record === "object" &&
-            !Array.isArray(record) &&
-            typeof (record as Record<string, unknown>).error === "string"
-          ) {
-            classifyStreamError(record);
-          }
-          if (!(await consumeRecord(record))) return;
+          if (!(await flushGeometry())) return;
+        } catch (error) {
+          // Settle any already-started application before the failure path
+          // restores the last saved scene.
+          await staged?.work.catch(() => undefined);
+          await reader.cancel().catch(() => undefined);
+          throw error;
         }
         if (lastAppliedCommand !== "commit_revision") {
           streamFailure = streamFailure ?? "clean-eof-without-commit";
@@ -3408,7 +3672,7 @@ export const useOrb = create<State>((setState, getState) => ({
       }
       if (active === controller && !signal.aborted) {
         await runAuthoringReview();
-        if (!currentAt()) return;
+        if (!currentAt()) return manuallyAccepted;
         const plan = completionPlan();
         const testRequirement = plannedGameplay();
         const declaredPlaytest =
@@ -3612,7 +3876,7 @@ export const useOrb = create<State>((setState, getState) => ({
           reviewIncomplete
             ? "Scene saved, but review could not finish."
             : reviewPartial
-              ? `The correction was applied; the final review still found: ${reviewRemainingIssue}`
+              ? reviewFindingCopy(reviewRemainingIssue!, reviewKeptPrevious)
               : structuralMessage
                 ? structuralMessage
                 : gameplayMessage
@@ -3782,6 +4046,7 @@ export const useOrb = create<State>((setState, getState) => ({
         )
           await getState().save();
       }
+      return manuallyAccepted;
     } finally {
       signal.removeEventListener("abort", cancelDurable);
       signal.removeEventListener("abort", recordClientAbort);
@@ -3793,10 +4058,11 @@ export const useOrb = create<State>((setState, getState) => ({
           failureCode: signal.aborted ? "cancelled" : "unknown",
         });
         finishRunExperience("cancelled");
+        controller.abort();
         active = undefined;
         if (activeAuthoringRun?.controller === controller)
           clearActiveAuthoringRun();
-        setState({ building: false });
+        setState({ building: false, reviewAvailableRevision: undefined });
       }
     }
   },

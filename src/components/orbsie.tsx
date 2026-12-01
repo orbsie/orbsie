@@ -677,7 +677,7 @@ export default function Orbsie() {
     authoringPlan: false,
     authoringCheckpoints: false,
   });
-  const [authoringReviewOptOut, setAuthoringReviewOptOut] = useState(false);
+  const [authoringReviewOptOut, setAuthoringReviewOptOut] = useState(true);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
@@ -2246,6 +2246,50 @@ export default function Orbsie() {
             lastJournalRunId = runId;
             return run;
           },
+          promoteVerified: async (
+            project: typeof s.project,
+            signal: AbortSignal,
+          ) => {
+            const expected = lastJournalAcknowledgement ?? originBaseline;
+            const current = () =>
+              !signal.aborted &&
+              accountGeneration.current === accountVersion &&
+              useOrb.getState().project.id === project.id &&
+              useOrb.getState().project.revision === project.revision;
+            if (
+              !expected ||
+              !current() ||
+              !(await uploadCloudGeneratedModels(project, current))
+            )
+              throw Error("The verified version could not be synchronized.");
+            if (!current()) throw Error("The scene review is stale.");
+            const response = await fetch("/api/projects", {
+              method: "PUT",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                project,
+                baseRevision: expected.revision,
+                baseSnapshotToken: expected.snapshotToken,
+              }),
+              signal,
+            });
+            const result = await response.json().catch(() => ({}));
+            if (current() && response.status === 409 && result.conflict)
+              setConflict(result.conflict);
+            if (
+              !response.ok ||
+              result.revision !== project.revision ||
+              !/^[a-f0-9]{64}$/.test(result.snapshotToken ?? "")
+            )
+              throw Error("The verified version could not be synchronized.");
+            await rememberCloudBaseline(
+              project,
+              user.id,
+              result.revision,
+              result.snapshotToken,
+              current,
+            );
+          },
         }
       : undefined;
   };
@@ -3727,7 +3771,7 @@ export default function Orbsie() {
                   }}
                 />
                 <span>
-                  <strong>Review the rendered scene</strong>
+                  <strong>Refine after building</strong>
                   <small>
                     {authoringReviewEligible
                       ? "Up to four model calls, including this generation."
@@ -3893,11 +3937,20 @@ export default function Orbsie() {
                     <button
                       type="button"
                       className="stop-build-button"
-                      onClick={s.stop}
+                      onClick={() => s.stop()}
                     >
                       <Square size={13} />
                       Stop
                     </button>
+                    {s.reviewAvailableRevision === s.project.revision && (
+                      <button
+                        type="button"
+                        className="stop-build-button"
+                        onClick={() => s.stop("use-version")}
+                      >
+                        Use this version
+                      </button>
+                    )}
                     {submittedPrompt.current &&
                       !visibleFollowUp &&
                       prompt.trim() && (

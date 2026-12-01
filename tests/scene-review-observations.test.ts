@@ -49,6 +49,80 @@ describe("review structural observations", () => {
     ).toThrow("too large");
   });
 
+  it("binds mesh measurements to the displayed asset and content hash", () => {
+    const sha256 = "a".repeat(64);
+    const entity = entitySchema.parse({
+      id: "enclosure",
+      label: "Enclosure",
+      position: [0, 0, 0],
+      stage: "ready",
+      geometry: {
+        kind: "generated",
+        detail: "refined",
+        collision: "none",
+        job: {
+          backend: "browser-manifold",
+          recipe: {
+            version: 1,
+            revision: 0,
+            output: "shell",
+            nodes: [{ id: "shell", kind: "box", size: [1, 1, 1] }],
+          },
+        },
+        model: {
+          version: 1,
+          source: "browser-manifold",
+          kernelVersion: "3.3.2",
+          sha256,
+          bytes: 800,
+          createdAt: "2026-12-01T00:00:00.000Z",
+          bounds: { min: [-0.5, -0.5, -0.5], max: [0.5, 0.5, 0.5] },
+        },
+      },
+    });
+    const project = { ...blankProject(), revision: 3, entities: [entity] };
+    const identity = { projectId: project.id, revision: project.revision };
+    const observations = sceneReviewStructuralObservationsSchema.parse({
+      ...identity,
+      renderedRevision: project.revision,
+      readyAssetIds: [entity.id],
+      objectInspection: {
+        ...identity,
+        candidateCount: 1,
+        basis: "baked-model-local",
+        objects: [
+          {
+            entityId: entity.id,
+            sha256,
+            dimensionsMeters: [1, 1, 1],
+            connectedComponents: 1,
+            triangleCount: 12,
+            silhouette: {
+              front: "ffffffffffffffff",
+              right: "ffffffffffffffff",
+              top: "ffffffffffffffff",
+            },
+            materialSlotIds: [],
+          },
+        ],
+      },
+    });
+    expect(() =>
+      validateSceneReviewStructuralObservations(project, observations),
+    ).not.toThrow();
+    for (const patch of [{ readyAssetIds: [] }, { renderedRevision: 2 }])
+      expect(() =>
+        validateSceneReviewStructuralObservations(project, {
+          ...observations,
+          ...patch,
+        }),
+      ).toThrow("another rendered scene revision");
+    observations.objectInspection!.objects[0].sha256 = "b".repeat(64);
+    expect(() =>
+      validateSceneReviewStructuralObservations(project, observations),
+    ).toThrow("another rendered scene revision");
+  });
+
   it("accepts finite distant world bounds without widening the evidence budget", () => {
     const entity = entitySchema.parse({
       id: "far-tree",

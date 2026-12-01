@@ -18,6 +18,10 @@ import {
   MAX_BROWSER_MODEL_WORKER_MATERIAL_SPANS_BYTES,
   MAX_BROWSER_MODEL_WORKER_REQUEST_BYTES,
 } from "./browser-modeling-materials";
+import {
+  inspectObjectMesh,
+  type ObjectMeshSummary,
+} from "./object-mesh-inspection";
 
 export interface BrowserModelWorkerRequest {
   readonly type: "evaluate";
@@ -55,6 +59,16 @@ export type BrowserAssemblyFitResponse = {
   type: "assembly-fit-result";
   index: number;
   result: AssemblySolidResult;
+};
+
+export type BrowserObjectInspectionRequest = {
+  type: "inspect-object-meshes";
+  meshes: { positions: Float32Array; indices?: Uint32Array }[];
+};
+
+export type BrowserObjectInspectionResponse = {
+  type: "object-mesh-summaries";
+  summaries: (ObjectMeshSummary | undefined)[];
 };
 
 type ManifoldModule = Awaited<ReturnType<typeof Module>>;
@@ -143,10 +157,17 @@ function failure(
 
 const scope = globalThis as unknown as {
   onmessage: (
-    event: MessageEvent<BrowserModelWorkerRequest | BrowserAssemblyFitRequest>,
+    event: MessageEvent<
+      | BrowserModelWorkerRequest
+      | BrowserAssemblyFitRequest
+      | BrowserObjectInspectionRequest
+    >,
   ) => void;
   postMessage: (
-    value: BrowserModelWorkerResponse | BrowserAssemblyFitResponse,
+    value:
+      | BrowserModelWorkerResponse
+      | BrowserAssemblyFitResponse
+      | BrowserObjectInspectionResponse,
     transfer?: Transferable[],
   ) => void;
 };
@@ -154,6 +175,17 @@ const scope = globalThis as unknown as {
 scope.onmessage = async ({ data }) => {
   let request: BrowserModelWorkerRequest | undefined;
   try {
+    if (data?.type === "inspect-object-meshes") {
+      if (!Array.isArray(data.meshes) || data.meshes.length > 4)
+        throw Error("Object inspection exceeds its mesh budget.");
+      scope.postMessage({
+        type: "object-mesh-summaries",
+        summaries: data.meshes.map(({ positions, indices }) =>
+          inspectObjectMesh(positions, indices),
+        ),
+      });
+      return;
+    }
     if (data?.type === "assembly-fit") {
       if (!Array.isArray(data.pairs) || data.pairs.length > 6)
         throw Error("Assembly measurement exceeds its pair budget.");

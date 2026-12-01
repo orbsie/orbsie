@@ -5,6 +5,7 @@ export type AuthoringActivityKind =
   | "waiting"
   | "constructing"
   | "preparing"
+  | "review-stage"
   | "applied"
   | "completed"
   | "cancelled"
@@ -88,7 +89,10 @@ export function createAuthoringActivityThrottle(
   return {
     publish(event: AuthoringActivityDraft, isCurrent?: () => boolean) {
       if (isCurrent && !isCurrent()) return;
-      if (terminalActivityKinds.has(event.kind)) {
+      if (
+        terminalActivityKinds.has(event.kind) ||
+        event.kind === "review-stage"
+      ) {
         pending = undefined;
         if (timer !== undefined) {
           cancel(timer);

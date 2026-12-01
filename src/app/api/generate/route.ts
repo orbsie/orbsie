@@ -223,7 +223,7 @@ export async function POST(request: Request) {
       connection.provider === "openrouter" &&
       connection.model === OPENROUTER_FREE_MODEL;
     const authoringPlan =
-      !free &&
+      (!free || parsed.data.authoringReview === true) &&
       parsed.data.authoringPlan === true &&
       process.env.ORBSIE_AUTHORING_PLAN === "1" &&
       (outputFormat === "ndjson" || outputFormat === "json-object");

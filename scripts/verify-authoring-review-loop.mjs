@@ -19,6 +19,22 @@ await mkdir(output, { recursive: false });
 const clientRunId = "11111111-1111-4111-8111-111111111111";
 const authoringRunId = "22222222-2222-4222-8222-222222222222";
 const resumedAuthoringRunId = "33333333-3333-4333-8333-333333333333";
+const openingEditPrompt = "Widen only the opening in the lantern body";
+const openingPatch = {
+  type: "patch_model_recipe",
+  id: "lantern",
+  expectedRevision: 1,
+  replacements: [
+    {
+      id: "hole",
+      kind: "cylinder",
+      radius: 1.45,
+      depth: 2,
+      axis: "z",
+      segments: 32,
+    },
+  ],
+};
 
 function canonicalize(value) {
   if (Array.isArray(value)) return value.map(canonicalize);
@@ -35,6 +51,11 @@ function canonicalize(value) {
 }
 
 function entityProjection(entity) {
+  let geometry = entity.geometry;
+  if (geometry?.kind === "generated") {
+    const { model: _bakedModel, ...recipeGeometry } = geometry;
+    geometry = recipeGeometry;
+  }
   return {
     id: entity.id,
     label: entity.label,
@@ -43,7 +64,7 @@ function entityProjection(entity) {
     ...(entity.rotation === undefined ? {} : { rotation: entity.rotation }),
     ...(entity.parentId === undefined ? {} : { parentId: entity.parentId }),
     color: entity.color,
-    ...(entity.geometry === undefined ? {} : { geometry: entity.geometry }),
+    ...(geometry === undefined ? {} : { geometry }),
     ...(entity.behavior === undefined ? {} : { behavior: entity.behavior }),
     ...(entity.assetPolicy === undefined
       ? {}
@@ -87,7 +108,113 @@ function imageDigest(dataUrl) {
     .digest("hex");
 }
 
-function initialStream() {
+function assertObjectInspection({ body }, expectedWidth) {
+  const { project, structuralObservations } = body;
+  const entity = project.entities.find(({ id }) => id === "lantern");
+  assert.equal(entity?.stage, "ready");
+  assert.equal(entity.geometry.kind, "generated");
+  assert.equal(entity.geometry.job.backend, "browser-manifold");
+  assert.equal(entity.geometry.model?.source, "browser-manifold");
+
+  const inspection = structuralObservations.objectInspection;
+  assert(
+    inspection,
+    `missing baked object inspection for revision ${project.revision}`,
+  );
+  assert.equal(inspection.projectId, project.id);
+  assert.equal(inspection.revision, project.revision);
+  assert.equal(inspection.revision, structuralObservations.renderedRevision);
+  assert.equal(inspection.basis, "baked-model-local");
+  assert.equal(inspection.candidateCount, 1);
+  assert.equal(inspection.objects.length, 1);
+  const [object] = inspection.objects;
+  assert.equal(object.entityId, entity.id);
+  assert.match(object.sha256, /^[a-f0-9]{64}$/);
+  assert.equal(object.sha256, entity.geometry.model.sha256);
+  assert.deepEqual(object.dimensionsMeters, [expectedWidth, 3, 1]);
+  assert(Number.isInteger(object.connectedComponents));
+  assert(object.connectedComponents >= 1);
+  assert(object.triangleCount >= object.connectedComponents);
+  assert.deepEqual(Object.keys(object.silhouette).sort(), [
+    "front",
+    "right",
+    "top",
+  ]);
+  for (const mask of Object.values(object.silhouette)) {
+    assert.match(mask, /^[a-f0-9]{16}$/);
+    assert.notEqual(mask, "0000000000000000");
+  }
+  return inspection;
+}
+
+async function assertSavedObjectVersion(page, expected) {
+  const { project } = await storageSnapshot(page);
+  assert.equal(project.id, expected.id);
+  assert.equal(project.revision, expected.revision);
+  assert.deepEqual(canonicalize(project.entities), expected.entities);
+  assert.deepEqual(project.environment, expected.environment);
+  return project;
+}
+
+async function waitForRenderedObjectVersion(page, renderer, project) {
+  await page.waitForFunction(
+    ({ renderer, projectId, revision }) => {
+      const frame = window.__orbsieSceneReviewFixture?.[renderer]?.read?.();
+      return (
+        frame?.projectId === projectId &&
+        frame.revision === revision &&
+        frame.renderedRevision === revision &&
+        frame.transitionSettled &&
+        frame.readyAssetIds.includes("lantern")
+      );
+    },
+    { renderer, projectId: project.id, revision: project.revision },
+    { timeout: 15_000 },
+  );
+}
+
+function lanternGeometry(revision, width, radius) {
+  return {
+    kind: "generated",
+    detail: "refined",
+    collision: "none",
+    job: {
+      backend: "browser-manifold",
+      recipe: {
+        version: 1,
+        revision,
+        output: "arch",
+        nodes: [
+          { id: "body", kind: "box", size: [width, 3, 1] },
+          {
+            id: "hole",
+            kind: "cylinder",
+            radius,
+            depth: 2,
+            axis: "z",
+            segments: 32,
+          },
+          {
+            id: "placed",
+            kind: "transform",
+            input: "hole",
+            position: [0, -1, 0],
+            rotation: [0, 0, 0],
+            scale: [1, 1, 1],
+          },
+          {
+            id: "arch",
+            kind: "boolean",
+            operation: "subtract",
+            operands: ["body", "placed"],
+          },
+        ],
+      },
+    },
+  };
+}
+
+function initialStream(inspectObject) {
   return [
     {
       type: "reserve_entity",
@@ -103,40 +230,119 @@ function initialStream() {
     {
       type: "set_geometry",
       id: "lantern",
-      geometry: { kind: "platform", detail: "refined", tint: "#e4c79b" },
+      geometry: inspectObject
+        ? lanternGeometry(0, 4, 0.8)
+        : { kind: "platform", detail: "refined", tint: "#e4c79b" },
     },
+    ...(inspectObject
+      ? [
+          {
+            type: "reserve_entity",
+            entity: {
+              id: "stand",
+              label: "Stand",
+              position: [3, 0, 0],
+              scale: [1, 1, 1],
+              color: "#918676",
+              stage: "seed",
+            },
+          },
+          {
+            type: "set_geometry",
+            id: "stand",
+            geometry: { kind: "platform", detail: "refined", tint: "#918676" },
+          },
+        ]
+      : []),
     { type: "commit_revision", message: "Applied." },
   ];
 }
 
-function streamBody() {
-  return `${initialStream()
+function streamBody(inspectObject) {
+  return `${initialStream(inspectObject)
     .map((command) => JSON.stringify(command))
     .join("\n")}\n`;
 }
 
-function correctionProject(project, reviewOrdinal = 1) {
-  if (reviewOrdinal === 2)
-    return {
-      ...project,
-      revision: project.revision + 2,
-      environment: { ...project.environment, sky: "#88ccff" },
-    };
-  return {
-    ...project,
-    revision: project.revision + 3,
-    entities: project.entities.map((entity) =>
-      entity.id === "lantern"
-        ? {
-            ...entity,
-            color: "#ff4b9e",
-            geometry: entity.geometry
-              ? { ...entity.geometry, tint: "#ff4b9e" }
-              : undefined,
-          }
-        : entity,
+async function editLanternOpening(
+  page,
+  before,
+  requests,
+  expectedRevision = openingPatch.expectedRevision,
+) {
+  const lantern = before.entities.find(({ id }) => id === "lantern");
+  const recipe = lantern.geometry.job.recipe;
+  const [replacement] = openingPatch.replacements;
+  assert.equal(recipe.revision, expectedRevision);
+  assert.notEqual(
+    recipe.nodes.find(({ id }) => id === replacement.id).radius,
+    replacement.radius,
+  );
+
+  await page.getByRole("button", { name: "Show objects", exact: true }).click();
+  await page
+    .locator(".object-list")
+    .getByRole("button", { name: /^Lantern\b/ })
+    .click();
+  await page
+    .getByTestId("authoring-review-toggle")
+    .getByRole("checkbox")
+    .uncheck();
+  await page.locator("#prompt").fill(openingEditPrompt);
+  await page.getByRole("button", { name: "Change this", exact: true }).click();
+
+  let after;
+  await expect
+    .poll(
+      async () => {
+        after = (await storageSnapshot(page)).project;
+        const entity = after?.entities.find(({ id }) => id === lantern.id);
+        return entity?.geometry?.job?.recipe?.revision;
+      },
+      { timeout: 15_000 },
+    )
+    .toBe(recipe.revision + 1);
+  const request = requests.at(-1);
+  assert.equal(request.kind, "follow-up");
+  const { body } = request;
+  assert.equal(body.selected, lantern.id);
+  assert.equal(body.browserModeling, true);
+  assert.equal(body.authoringReview, false);
+  assert.equal(body.project.revision, before.revision);
+  const sentLantern = body.project.entities.find(({ id }) => id === lantern.id);
+  assert.deepEqual(sentLantern.geometry.job.recipe, recipe);
+  assert.equal(
+    sentLantern.geometry.model.sha256,
+    lantern.geometry.model.sha256,
+  );
+
+  const edited = after.entities.find(({ id }) => id === lantern.id);
+  const updatedRecipe = edited.geometry.job.recipe;
+  assert.equal(updatedRecipe.output, recipe.output);
+  assert.deepEqual(
+    updatedRecipe.nodes,
+    recipe.nodes.map((node) =>
+      node.id === replacement.id ? replacement : node,
     ),
-    environment: { ...project.environment, sky: "#aabbff" },
+  );
+  const unrelated = before.entities.filter(({ id }) => id !== lantern.id);
+  assert.deepEqual(
+    unrelated.map(({ id }) => id),
+    ["stand"],
+  );
+  assert.deepEqual(
+    after.entities.filter(({ id }) => id !== lantern.id),
+    unrelated,
+  );
+  assert.notEqual(edited.geometry.model.sha256, lantern.geometry.model.sha256);
+  return {
+    entityId: lantern.id,
+    nodeId: replacement.id,
+    requestRevision: recipe.revision,
+    savedRevision: updatedRecipe.revision,
+    beforeSha256: lantern.geometry.model.sha256,
+    afterSha256: edited.geometry.model.sha256,
+    unchangedEntityIds: unrelated.map(({ id }) => id),
   };
 }
 
@@ -147,18 +353,29 @@ function reviewReply(
   reviewOrdinal = 1,
   twoCorrections = false,
   acceptReview = false,
+  inspectObject = false,
+  scope = "visual+structural",
 ) {
-  const scope = "visual+structural";
   if (phase === "review" && !acceptReview) {
-    const corrected = correctionProject(project, reviewOrdinal);
-    const digest = sceneDigest(corrected);
     const second = reviewOrdinal === 2;
     const correctionCommands = second
       ? [{ type: "set_environment", sky: "#88ccff" }]
       : [
           { type: "set_environment", sky: "#aabbff" },
-          { type: "set_material", id: "lantern", color: "#ff4b9e" },
+          inspectObject
+            ? {
+                type: "set_geometry",
+                id: "lantern",
+                geometry: lanternGeometry(1, 5, 1.05),
+              }
+            : { type: "set_material", id: "lantern", color: "#ff4b9e" },
         ];
+    const corrections = [
+      ...correctionCommands,
+      { type: "commit_revision", message: "Review correction applied." },
+    ];
+    const corrected = corrections.reduce(applyJournalCommand, project);
+    const digest = sceneDigest(corrected);
     return {
       review: {
         version: 1,
@@ -166,14 +383,20 @@ function reviewReply(
         reviewedRevision: project.revision,
         scope,
         verdict: "revise",
-        summary: "The sky needs a targeted correction.",
-        issues: [{ summary: "The sky is too pale.", entityIds: [] }],
+        summary: inspectObject
+          ? "The lantern body needs a targeted correction."
+          : "The sky needs a targeted correction.",
+        issues: inspectObject
+          ? [
+              {
+                summary: "The lantern body is too narrow.",
+                entityIds: ["lantern"],
+              },
+            ]
+          : [{ summary: "The sky is too pale.", entityIds: [] }],
         corrections: correctionCommands,
       },
-      corrections: [
-        ...correctionCommands,
-        { type: "commit_revision", message: "Review correction applied." },
-      ],
+      corrections,
       binding: { revision: corrected.revision, digest },
       revision: corrected.revision,
       digest,
@@ -332,18 +555,34 @@ function recoveryCheckpoint(project) {
 
 async function runRenderer(
   renderer,
-  finalVerdict = "accept",
-  twoCorrections = false,
-  interruptedReviewMode,
+  {
+    finalVerdict = "accept",
+    twoCorrections = false,
+    interruptedReviewMode,
+    inspectObject = false,
+    keepVersion = false,
+  } = {},
 ) {
   const reviewFailure = interruptedReviewMode !== undefined;
-  const evidenceName = twoCorrections
-    ? `${renderer}-two-corrections`
-    : reviewFailure
-      ? `${renderer}-interrupted-review-${interruptedReviewMode}`
-      : finalVerdict === "accept"
-        ? renderer
-        : `${renderer}-partial`;
+  const rejectCandidate = inspectObject && finalVerdict === "revise";
+  const gatedPhase = keepVersion
+    ? "review"
+    : rejectCandidate
+      ? "final-review"
+      : undefined;
+  const reviewReplyGate = Promise.withResolvers();
+  const scenarioName = keepVersion
+    ? `${renderer}-keep-version`
+    : twoCorrections
+      ? `${renderer}-two-corrections`
+      : reviewFailure
+        ? `${renderer}-interrupted-review-${interruptedReviewMode}`
+        : finalVerdict === "accept"
+          ? renderer
+          : `${renderer}-partial`;
+  const evidenceName = inspectObject
+    ? `${scenarioName}-object-inspection`
+    : scenarioName;
   const args =
     renderer === "software"
       ? ["--disable-gpu"]
@@ -422,19 +661,33 @@ async function runRenderer(
   );
   await context.route("**/api/generate", async (route) => {
     const body = route.request().postDataJSON();
+    if (inspectObject && body.prompt === openingEditPrompt) {
+      requests.push({ kind: "follow-up", body });
+      const commands = [
+        keepVersion ? { ...openingPatch, expectedRevision: 0 } : openingPatch,
+        { type: "commit_revision", message: "Widened the opening." },
+      ];
+      await route.fulfill({
+        status: 200,
+        contentType: "application/x-ndjson",
+        body: `${commands.map((command) => JSON.stringify(command)).join("\n")}\n`,
+      });
+      return;
+    }
     requests.push({ kind: "initial", body });
     clientCorrelation = route.request().headers()["x-orbsie-client-run-id"];
     assert.match(clientCorrelation, /^[0-9a-f-]{36}$/);
     assert.equal(body.authoringReview, true);
+    if (inspectObject) assert.equal(body.browserModeling, true);
     await route.fulfill({
       status: 200,
       headers: {
         "Content-Type": "application/x-ndjson",
         "Cache-Control": "no-store",
         "X-Orbsie-Authoring-Run-Id": authoringRunId,
-        "X-Orbsie-Review-Image-Supported": "1",
+        "X-Orbsie-Review-Image-Supported": rejectCandidate ? "0" : "1",
       },
-      body: streamBody(),
+      body: streamBody(inspectObject),
     });
   });
   await context.route("**/api/generate/review/start", async (route) => {
@@ -480,8 +733,12 @@ async function runRenderer(
       body.runId === authoringRunId ? authoringRunId : resumedAuthoringRunId,
     );
     assert.equal(body.project.id, requests[0].body.project.id);
-    assert.equal(body.reviewImage.projectId, body.project.id);
-    assert.equal(body.reviewImage.revision, body.project.revision);
+    if (rejectCandidate) {
+      assert.equal(body.reviewImage, undefined);
+    } else {
+      assert.equal(body.reviewImage.projectId, body.project.id);
+      assert.equal(body.reviewImage.revision, body.project.revision);
+    }
     assert.equal(body.structuralObservations.revision, body.project.revision);
     assert.equal(body.structuralObservations.renderer, renderer);
     const reviewOrdinal = requests.filter(
@@ -499,6 +756,7 @@ async function runRenderer(
       });
       return;
     }
+    if (phase === gatedPhase) await reviewReplyGate.promise;
     await route.fulfill({
       status: 200,
       headers: {
@@ -513,6 +771,8 @@ async function runRenderer(
           reviewOrdinal,
           twoCorrections,
           body.runId === resumedAuthoringRunId,
+          inspectObject,
+          rejectCandidate ? "structural-only" : "visual+structural",
         ),
       ),
     });
@@ -527,10 +787,85 @@ async function runRenderer(
     await page
       .getByPlaceholder("What experience to build?")
       .fill("Build a lantern");
+    await page
+      .getByTestId("authoring-review-toggle")
+      .getByRole("checkbox")
+      .check();
     await expect(page.getByTestId("authoring-review-toggle")).toContainText(
       "Up to four model calls",
     );
     await page.getByRole("button", { name: "Create", exact: true }).click();
+    if (gatedPhase) {
+      const latestActivity = page.locator(".authoring-activity-latest p");
+      await expect
+        .poll(() => requests.at(-1)?.kind, { timeout: 15_000 })
+        .toBe(gatedPhase);
+      const accepted = requests[1].body.project;
+      const firstInspection = assertObjectInspection(requests[1], 4);
+      await assertSavedObjectVersion(page, accepted);
+
+      let candidateInspection;
+      let followUpEdit;
+      if (keepVersion) {
+        const keep = page.getByRole("button", {
+          name: "Use this version",
+          exact: true,
+        });
+        await keep.click();
+        await expect(latestActivity).toHaveText(
+          "Version kept. You can ask for another change.",
+        );
+        await expect(keep).toHaveCount(0);
+        reviewReplyGate.resolve();
+        await waitForRenderedObjectVersion(page, renderer, accepted);
+        const kept = await assertSavedObjectVersion(page, accepted);
+        await page.screenshot({ path: `${output}/${evidenceName}.png` });
+        followUpEdit = await editLanternOpening(page, kept, requests, 0);
+        assert.deepEqual(
+          requests.map(({ kind }) => kind),
+          ["initial", "review", "follow-up"],
+        );
+      } else {
+        const staged = requests.at(-1);
+        candidateInspection = assertObjectInspection(staged, 5);
+        assert(candidateInspection.revision > firstInspection.revision);
+        assert.notEqual(
+          candidateInspection.objects[0].sha256,
+          firstInspection.objects[0].sha256,
+        );
+        await waitForRenderedObjectVersion(page, renderer, staged.body.project);
+        await page.screenshot({
+          path: `${output}/${evidenceName}-candidate.png`,
+        });
+        reviewReplyGate.resolve();
+        await expect(latestActivity).toHaveText(
+          "Kept the saved version. The final review found: The lantern has no visible hanging chain.",
+          { timeout: 15_000 },
+        );
+        await waitForRenderedObjectVersion(page, renderer, accepted);
+        await assertSavedObjectVersion(page, accepted);
+        await page.reload();
+        await waitForRenderedObjectVersion(page, renderer, accepted);
+        await assertSavedObjectVersion(page, accepted);
+        await page.screenshot({
+          path: `${output}/${evidenceName}-reloaded.png`,
+        });
+        assert.deepEqual(
+          requests.map(({ kind }) => kind),
+          ["initial", "review", "final-review"],
+        );
+      }
+      assert.deepEqual(unexpectedRequests, []);
+      return {
+        renderer,
+        savedRevision: accepted.revision,
+        requestKinds: requests.map(({ kind }) => kind),
+        firstInspection,
+        ...(candidateInspection
+          ? { candidateInspection, rejectedCandidateRestoredAfterReload: true }
+          : { keptVersion: true, followUpEdit }),
+      };
+    }
     if (reviewFailure) {
       await expect(page.locator(".authoring-activity-latest p")).toHaveText(
         "Scene saved, but review could not finish.",
@@ -538,6 +873,9 @@ async function runRenderer(
       );
       assert.equal(requests.length, 2);
       assert.equal(requests[1].kind, "review");
+      const firstInspection = inspectObject
+        ? assertObjectInspection(requests[1], 4)
+        : undefined;
       const saved = await storageSnapshot(page);
       assert.equal(saved.project.revision, requests[1].body.project.revision);
       assert.deepEqual(
@@ -594,9 +932,6 @@ async function runRenderer(
       if (interruptedReviewMode === "resume") {
         await page.reload();
         await expect(page.locator("canvas")).toBeVisible();
-        await page
-          .getByRole("button", { name: "Continue your saved world" })
-          .click();
         await expect(resume).toBeVisible();
         await page.setViewportSize({ width: 1280, height: 900 });
       }
@@ -680,6 +1015,13 @@ async function runRenderer(
         requests.filter((request) => request.kind === "review").length,
         2,
       );
+      const resumedReview = requests.at(-1);
+      assert.equal(resumedReview.kind, "review");
+      assert.equal(resumedReview.body.runId, resumedAuthoringRunId);
+      const resumedInspection = inspectObject
+        ? assertObjectInspection(resumedReview, 4)
+        : undefined;
+      assert.deepEqual(resumedInspection, firstInspection);
       await expect(
         page.getByRole("button", { name: "Play", exact: true }),
       ).toHaveClass(/active/);
@@ -745,6 +1087,7 @@ async function runRenderer(
           (message) => message.role === "user",
         ).length,
         playPreserved: true,
+        ...(firstInspection ? { firstInspection, resumedInspection } : {}),
       };
     }
     const terminalMessage =
@@ -757,6 +1100,7 @@ async function runRenderer(
     );
     const finalIndex = twoCorrections ? 3 : 2;
     assert.equal(requests.length, finalIndex + 1);
+    const reviewRequests = requests.slice(1);
     assert.equal(requests[1].kind, "review");
     if (twoCorrections) assert.equal(requests[2].kind, "review");
     assert.equal(requests[finalIndex].kind, "final-review");
@@ -773,6 +1117,19 @@ async function runRenderer(
       requests[finalIndex].body.project.revision,
     );
     assert.equal(requests[2].body.project.environment.sky, "#aabbff");
+    const firstInspection = inspectObject
+      ? assertObjectInspection(requests[1], 4)
+      : undefined;
+    const correctedInspection = inspectObject
+      ? assertObjectInspection(requests[finalIndex], 5)
+      : undefined;
+    if (firstInspection && correctedInspection) {
+      assert.notEqual(
+        firstInspection.objects[0].sha256,
+        correctedInspection.objects[0].sha256,
+        "the correction must inspect the newly baked model",
+      );
+    }
     const initialImageDigest = imageDigest(requests[1].body.reviewImage.image);
     const correctedImageDigest = imageDigest(
       requests[2].body.reviewImage.image,
@@ -883,6 +1240,12 @@ async function runRenderer(
       assert(buttonBox.x >= 0 && buttonBox.x + buttonBox.width <= 390);
     }
     await page.screenshot({ path: `${output}/${evidenceName}-phone.png` });
+    let followUpEdit;
+    if (inspectObject) {
+      await page.setViewportSize({ width: 1280, height: 900 });
+      followUpEdit = await editLanternOpening(page, saved.project, requests);
+      assert.equal(requests.length, finalIndex + 2);
+    }
     assert.deepEqual(unexpectedRequests, []);
     const allowedPageErrors =
       renderer === "software"
@@ -907,17 +1270,17 @@ async function runRenderer(
       requestKinds: requests.map((request) => request.kind),
       initialRevision: requests[1].body.project.revision,
       correctedRevision: requests[finalIndex].body.project.revision,
-      requestScopes: requests
-        .slice(1)
-        .map((request) =>
-          request.body.reviewImage ? "visual+structural" : "structural-only",
-        ),
-      captureBytes: requests
-        .slice(1)
-        .map((request) => request.body.reviewImage.image.length),
+      requestScopes: reviewRequests.map((request) =>
+        request.body.reviewImage ? "visual+structural" : "structural-only",
+      ),
+      captureBytes: reviewRequests.map(
+        (request) => request.body.reviewImage.image.length,
+      ),
       captureDigests: twoCorrections
         ? [initialImageDigest, correctedImageDigest, finalImageDigest]
         : [initialImageDigest, correctedImageDigest],
+      ...(firstInspection ? { firstInspection, correctedInspection } : {}),
+      ...(followUpEdit ? { followUpEdit } : {}),
       pageErrors,
       consoleErrors,
       requestFailures,
@@ -945,6 +1308,7 @@ async function runRenderer(
     });
     throw error;
   } finally {
+    reviewReplyGate.resolve();
     await browser.close();
   }
 }
@@ -1342,6 +1706,10 @@ async function runSignedInJournalScenario(
       ? page.locator("#prompt")
       : page.getByPlaceholder("What experience to build?");
     await promptBox.fill("Build a lantern");
+    await page
+      .getByTestId("authoring-review-toggle")
+      .getByRole("checkbox")
+      .check();
     await page
       .getByRole("button", {
         name: localOnlySavedDraft ? "Change this" : "Create",
@@ -1743,49 +2111,52 @@ const report = {
   partialReview: {},
   failedReview: {},
   signedInJournal: {},
+  stagedObjectReview: {},
 };
 try {
   const failureOnly = process.env.AUTHORING_REVIEW_FAILURE_ONLY;
-  if (failureOnly === "1" || failureOnly === "draft") {
-    report.failedReview.draft = await runRenderer(
-      "software",
-      "accept",
-      false,
-      "draft",
-    );
+  const objectInspectionOnly =
+    process.env.AUTHORING_REVIEW_OBJECT_INSPECTION_ONLY === "1";
+  if (objectInspectionOnly || !failureOnly) {
+    report.stagedObjectReview.rejected = await runRenderer("software", {
+      inspectObject: true,
+      finalVerdict: "revise",
+    });
+    report.stagedObjectReview.kept = await runRenderer("webgl", {
+      inspectObject: true,
+      keepVersion: true,
+    });
+  }
+  if (objectInspectionOnly) {
+    report.renderers.webgl = await runRenderer("webgl", {
+      inspectObject: true,
+    });
+    report.failedReview.resume = await runRenderer("software", {
+      interruptedReviewMode: "resume",
+      inspectObject: true,
+    });
+  } else if (failureOnly === "1" || failureOnly === "draft") {
+    report.failedReview.draft = await runRenderer("software", {
+      interruptedReviewMode: "draft",
+    });
   } else if (failureOnly === "resume") {
-    report.failedReview.resume = await runRenderer(
-      "software",
-      "accept",
-      false,
-      "resume",
-    );
+    report.failedReview.resume = await runRenderer("software", {
+      interruptedReviewMode: "resume",
+    });
   } else if (failureOnly === "resume-start-retry") {
-    report.failedReview.resumeStartRetry = await runRenderer(
-      "software",
-      "accept",
-      false,
-      "resume-start-retry",
-    );
+    report.failedReview.resumeStartRetry = await runRenderer("software", {
+      interruptedReviewMode: "resume-start-retry",
+    });
   } else if (failureOnly === "all") {
-    report.failedReview.draft = await runRenderer(
-      "software",
-      "accept",
-      false,
-      "draft",
-    );
-    report.failedReview.resume = await runRenderer(
-      "software",
-      "accept",
-      false,
-      "resume",
-    );
-    report.failedReview.resumeStartRetry = await runRenderer(
-      "software",
-      "accept",
-      false,
-      "resume-start-retry",
-    );
+    report.failedReview.draft = await runRenderer("software", {
+      interruptedReviewMode: "draft",
+    });
+    report.failedReview.resume = await runRenderer("software", {
+      interruptedReviewMode: "resume",
+    });
+    report.failedReview.resumeStartRetry = await runRenderer("software", {
+      interruptedReviewMode: "resume-start-retry",
+    });
   } else if (failureOnly === "signed-in-baseline-regressions") {
     report.signedInJournal.localOnlyDraft = await runSignedInJournalScenario(
       false,
@@ -1816,32 +2187,26 @@ try {
       true,
     );
   } else {
-    report.renderers.webgl = await runRenderer("webgl");
+    report.renderers.webgl = await runRenderer("webgl", {
+      inspectObject: true,
+    });
     report.renderers.software = await runRenderer("software");
-    report.secondCorrection.software = await runRenderer(
-      "software",
-      "accept",
-      true,
-    );
-    report.partialReview.software = await runRenderer("software", "revise");
-    report.failedReview.draft = await runRenderer(
-      "software",
-      "accept",
-      false,
-      "draft",
-    );
-    report.failedReview.resume = await runRenderer(
-      "software",
-      "accept",
-      false,
-      "resume",
-    );
-    report.failedReview.resumeStartRetry = await runRenderer(
-      "software",
-      "accept",
-      false,
-      "resume-start-retry",
-    );
+    report.secondCorrection.software = await runRenderer("software", {
+      twoCorrections: true,
+    });
+    report.partialReview.software = await runRenderer("software", {
+      finalVerdict: "revise",
+    });
+    report.failedReview.draft = await runRenderer("software", {
+      interruptedReviewMode: "draft",
+    });
+    report.failedReview.resume = await runRenderer("software", {
+      interruptedReviewMode: "resume",
+      inspectObject: true,
+    });
+    report.failedReview.resumeStartRetry = await runRenderer("software", {
+      interruptedReviewMode: "resume-start-retry",
+    });
     report.signedInJournal.success = await runSignedInJournalScenario(false);
     report.signedInJournal.conflict = await runSignedInJournalScenario(true);
     report.signedInJournal.resumedReview = await runSignedInJournalScenario(

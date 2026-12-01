@@ -74,6 +74,18 @@ describe("browser modeling connection", () => {
     });
   });
 
+  it("opts independent builds into parallel worker evaluation", async () => {
+    const controller = new AbortController();
+    await buildBrowserModel(recipe, {
+      color: "#ffffff",
+      signal: controller.signal,
+      allowParallel: true,
+    });
+    expect(mocks.evaluate).toHaveBeenCalledWith(recipe, controller.signal, {
+      allowParallel: true,
+    });
+  });
+
   it("rejects before queueing when already aborted and does not persist", async () => {
     const controller = new AbortController();
     controller.abort();
