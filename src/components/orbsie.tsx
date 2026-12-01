@@ -1706,7 +1706,8 @@ export default function Orbsie() {
       activity.kind === "failed",
   );
   const latestTerminalActivity = terminalActivity.at(-1);
-  const interruptedReviewFailureMatches =
+  const interruptedReviewCanResume =
+    s.interruptedReviewContinuation?.backgroundConfirmation === true ||
     s.authoringActivity.length === 0 ||
     (latestTerminalActivity?.kind === "failed" &&
       latestTerminalActivity.projectId === s.project.id &&
@@ -1725,7 +1726,7 @@ export default function Orbsie() {
     s.interruptedReviewContinuation.expiresAt > Date.now() &&
     s.saved &&
     !s.building &&
-    interruptedReviewFailureMatches
+    interruptedReviewCanResume
       ? s.interruptedReviewContinuation
       : undefined;
   const renderProjectMessage = (
