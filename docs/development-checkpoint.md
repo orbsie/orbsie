@@ -1,5 +1,34 @@
 # Development checkpoint
 
+## Complete missing finishes and link editable scene objects
+
+Production serves `ab4b727` on `dpl_2Y7jtp1PuzxUZ8oJDrdLXdyADEPu`. The
+production smoke checks passed.
+
+DeepSeek's automatic surface pass previously skipped selected-object turns,
+required an identifiable material on most new geometry, and dropped any
+matching grid batch larger than twelve objects. It now supports unambiguous
+finish edits to saved objects, suggests finishes for recognized structural
+roles, and finishes repeated grid roles as a batch within the scene command
+budget. It also uses existing Manifold preflight evidence to finish a uniform
+procedural mesh. Explicit assignments, deliberate effects, imports, gameplay
+cues, and compound colors without known slots keep their authored treatment.
+Saved scenes receive a finish from an applicable follow-up. The exact reported
+sessions were unavailable for correlation.
+
+Linked objects keep independent placements, identities, and surface
+assignments while sharing an editable geometry source. A source edit updates
+its linked copies. Making a copy unique allows an independent geometry edit.
+The follow-up snapshot stores one recipe per linked source. The exported
+world restores the links and includes one GLB per distinct baked mesh.
+
+The 306 focused tests, final relay retest, production build, and standalone
+rebuild passed. Chromium fetched and verified three live texture packages,
+observed their WebGL upload, changed only the selected object's finish, and
+restored the finishes on reopen. A second browser fixture reopened four
+objects, edited a detached copy independently, and exported three
+checksum-verified GLBs. Both fixtures used intercepted model replies.
+
 ## Verify gameplay during detached Extended review
 
 Production serves `82a2466` on `dpl_B2V9BFww84X1XXDcj7raULDfaBpB`. The
