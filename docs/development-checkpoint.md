@@ -18,6 +18,12 @@ errors and warnings for all four files. Both test lanes made zero inference
 calls. The live original-asset prompt and editable import round trip remain
 open for the full platform milestone.
 
+Production serves `24eeb72` at `orbsie.com` from Vercel deployment
+`dpl_2xFF4MhRJsVwAFjbZP34qLm8HyMv`. The signed-out Chromium fixture downloaded
+and inspected both models on the public deployment with zero inference calls.
+The public free-prompt cap is 10. The focused build and geometry regression
+set passed all 54 tests.
+
 ## Nov 30 scene validation and local build recovery
 
 A production sponsored DeepSeek Flash request accepted one scene command
