@@ -1,5 +1,35 @@
 # Development checkpoint
 
+## Worker verification for generated review corrections
+
+Production serves `6d949d8` on `dpl_9BtvSE3Q6y9EC96ALdZ1WEuimNqD`.
+The review worker resolves QuickJS sources, evaluates Manifold recipes,
+bakes validated GLBs, and measures dimensions, components, and silhouettes.
+It replays proposed corrections in order and checks the resulting scene
+binding. The worker returns the prepared snapshot and assets internally.
+Known invalid geometry stops the review before an invalid correction can
+be archived. Worker saturation, expiry, or batches above four geometry jobs
+leave verification to the browser. No inference calls were added.
+
+Chromium and Node produced identical mesh buffers from the same material-slot
+QuickJS source. One color channel differed at floating-point precision, so
+the complete GLBs had different hashes. Each asset uses the hash of its own
+validated bytes. Focused worker, review, and model storage tests passed, as
+did the build, standalone source rebuild, and production smoke. The next
+review still starts in the editor.
+
+## Four-prompt DeepSeek benchmark
+
+Two Sol reviewers each ran two original prompts. All four used DeepSeek
+V4.1 Flash 1017 on AI Gateway with one call and a 4,096-token cap. Rooftop
+courier and clockwork garden both reached the cap before gameplay rules or a
+commit. The desktop press reached the cap after four buildable steel parts
+and before the brass screw or walnut plate. The ceramic wave committed and
+reopened with both editable meshes. Four-view inspection showed a faceted
+curve and measurements found a 69 mm gap between the wave and its base.
+Chromium replayed all captures without new inference. Automatic repair,
+account persistence, and publication were outside this benchmark.
+
 ## Continue an admitted review after closing the editor
 
 Production serves `df3400d` on `dpl_G5Q3PqmnVz494qc5tQcxRgEHdoVv`.
