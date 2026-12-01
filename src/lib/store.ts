@@ -2609,6 +2609,7 @@ export const useOrb = create<State>((setState, getState) => ({
           : command.type === "set_geometry" ||
               command.type === "set_label" ||
               command.type === "set_material" ||
+              command.type === "set_surface" ||
               command.type === "set_transform" ||
               command.type === "set_behavior"
             ? command.id
@@ -2633,7 +2634,8 @@ export const useOrb = create<State>((setState, getState) => ({
           (command.type === "reserve_entity" ||
             command.type === "set_geometry" ||
             command.type === "set_transform" ||
-            command.type === "set_material")
+            command.type === "set_material" ||
+            command.type === "set_surface")
         )
           authoringDraws.expect(
             updatedEntity,

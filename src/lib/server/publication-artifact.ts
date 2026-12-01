@@ -13,6 +13,11 @@ import {
   type GeneratedModelMetadata,
 } from "../generated-models";
 import { projectSchema } from "../protocol";
+import {
+  findSurfaceMaterialByPath,
+  referencedSurfaceMaterials,
+  surfaceMaterialPath,
+} from "../surface-materials";
 
 export const PUBLICATION_MANIFEST_FILE = "publication-manifest.json";
 export const PUBLICATION_ARTIFACT_PATHS = [
@@ -104,6 +109,7 @@ export function isKnownPublicationPath(value: string): boolean {
     value === PUBLICATION_USED_ASSETS_FILE ||
     value === PUBLICATION_GENERATED_MODEL_MANIFEST ||
     GENERATED_MODEL_PATH.test(value) ||
+    findSurfaceMaterialByPath(value) !== undefined ||
     findCatalogAssetByPath(`/${value}`) !== undefined ||
     findCatalogSourceByLicense(value) !== undefined
   );
@@ -347,6 +353,46 @@ function containsVerificationData(file: string) {
   );
 }
 
+function verifySurfaceReferences(
+  project: unknown,
+  files: readonly PublicationManifest["files"][number][],
+) {
+  if (!project || typeof project !== "object") return;
+  const projectEntities = (
+    project as { entities?: Array<{ surface?: unknown }> }
+  ).entities;
+  const materialFiles = files.filter(({ file }) =>
+    findSurfaceMaterialByPath(file),
+  );
+  if (
+    materialFiles.length ||
+    (Array.isArray(projectEntities) &&
+      projectEntities.some((entity) => entity?.surface !== undefined))
+  ) {
+    const parsed = projectSchema.safeParse(project);
+    if (!parsed.success)
+      throw new PublicationVerificationError(
+        "The publication surface assignments are invalid.",
+      );
+    const expected = referencedSurfaceMaterials(parsed.data.entities);
+    if (
+      materialFiles.length !== expected.length ||
+      expected.some(
+        (material) =>
+          !materialFiles.some(
+            ({ file, bytes, sha256: digest }) =>
+              file === surfaceMaterialPath(material) &&
+              bytes === material.bytes &&
+              digest === material.sha256,
+          ),
+      )
+    )
+      throw new PublicationVerificationError(
+        "The publication is missing its verified surface materials.",
+      );
+  }
+}
+
 export function makePublicationManifest(
   projectId: string,
   revision: number,
@@ -393,11 +439,12 @@ export function makePublicationManifest(
   const projectFile = files.find((file) => file.file === "project.json");
   if (!projectFile)
     throw new Error("Publication files must contain project.json.");
+  const project = parsePublicationJSON(
+    publicationBytes(projectFile.data),
+    "The project snapshot",
+  );
   validateGeneratedPublication(
-    parsePublicationJSON(
-      publicationBytes(projectFile.data),
-      "The project snapshot",
-    ),
+    project,
     files
       .filter(({ file }) => containsVerificationData(file))
       .map(({ file, data }) => ({ file, bytes: publicationBytes(data) })),
@@ -414,6 +461,7 @@ export function makePublicationManifest(
       sha256: sha256(data),
     })),
   };
+  verifySurfaceReferences(project, manifest.files);
   const data = canonicalManifest(manifest);
   if (publicationByteLength(data) > MAX_MANIFEST_BYTES)
     throw new PublicationCapacityError(
@@ -885,4 +933,5 @@ export async function verifyPublicationArtifacts(options: {
     verificationData.find(({ file }) => file === PUBLICATION_USED_ASSETS_FILE)
       ?.bytes,
   );
+  verifySurfaceReferences(project, manifest.files);
 }

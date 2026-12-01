@@ -8,7 +8,11 @@ import {
   catalogAssetMaterialSide,
   createAssetDataTexture,
   createCatalogSurface,
+  type CatalogSurfaceTextures,
 } from "./asset-texture";
+import { findSurfaceMaterial } from "./surface-materials";
+import { loadSurfaceMaterial } from "./surface-material-loader";
+import { prepareSurfaceMaterialGeometry } from "./surface-material-uv";
 import { entityGeometry } from "./geometry";
 import { GeneratedGeometryLoader } from "./generated-geometry";
 import {
@@ -40,6 +44,10 @@ type OwnedAppearance = {
 type ExportLoaders = {
   readonly assets: AssetGeometryLoader;
   readonly generated: GeneratedGeometryLoader;
+  readonly surfaces: Map<
+    string,
+    { base: THREE.DataTexture; pbr: CatalogSurfaceTextures }
+  >;
 };
 
 function geometryBytes(geometry: THREE.BufferGeometry): number {
@@ -179,6 +187,51 @@ async function loadAppearance(
   signal?: AbortSignal,
 ): Promise<OwnedAppearance> {
   const recipe = entity.geometry;
+  if (entity.surface && recipe?.kind !== "asset") {
+    const surface = findSurfaceMaterial(entity.surface.id);
+    if (!surface) throw Error("A surface material is unavailable.");
+    const hash =
+      recipe?.kind === "generated" ? recipe.model?.sha256 : undefined;
+    if (recipe?.kind === "generated" && !hash)
+      throw Error("The generated model is not finished.");
+    const loaded = hash
+      ? await loaders.generated.load(hash, { signal })
+      : undefined;
+    let geometry: THREE.BufferGeometry | undefined;
+    let material: THREE.MeshStandardMaterial | undefined;
+    try {
+      geometry = loaded?.geometry.clone() ?? entityGeometry(entity);
+      geometry = prepareSurfaceMaterialGeometry(
+        geometry,
+        entity.surface.repeatMeters ?? surface.repeatMeters,
+      );
+      geometry.clearGroups();
+      let appearance = loaders.surfaces.get(surface.sha256);
+      let mapsBytes = 0;
+      if (!appearance) {
+        const maps = await loadSurfaceMaterial(surface.id, signal);
+        appearance = {
+          base: createAssetDataTexture(maps.base),
+          pbr: createCatalogSurface(maps.surface),
+        };
+        loaders.surfaces.set(surface.sha256, appearance);
+        mapsBytes = maps.byteLength;
+      }
+      material = new THREE.MeshStandardMaterial({ map: appearance.base });
+      applyCatalogSurface(material, appearance.pbr);
+      return {
+        geometry,
+        material,
+        release: loaded?.release,
+        leasedBytes: (loaded?.byteLength ?? 0) + mapsBytes,
+      };
+    } catch (error) {
+      material?.dispose();
+      geometry?.dispose();
+      loaded?.release();
+      throw error;
+    }
+  }
   if (recipe?.kind === "asset") {
     const loaded = await loaders.assets.load(recipe.assetId, { signal });
     let geometry: THREE.BufferGeometry | undefined;
@@ -276,6 +329,7 @@ export async function withStaticModelScene<T>(
   );
   const resolved = resolveSceneTransforms(project);
   const loaders: ExportLoaders = {
+    surfaces: new Map(),
     assets: new AssetGeometryLoader({
       maxCacheEntries: 2,
       maxCacheBytes: MAX_EXPORT_SOURCE_BYTES,
@@ -370,6 +424,11 @@ export async function withStaticModelScene<T>(
     }
     loaders.assets.dispose();
     loaders.generated.dispose();
+    for (const { base, pbr } of loaders.surfaces.values()) {
+      base.dispose();
+      pbr.normal?.dispose();
+      pbr.packed?.dispose();
+    }
     scene.clear();
   }
 }

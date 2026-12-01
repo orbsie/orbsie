@@ -3,6 +3,7 @@ import { authoringPlaytestInputSchema } from "./authoring-playtest-input";
 import { gameVerificationPlanSchema } from "./game-verification-plan";
 import { buildGridLayout, buildGridLayoutCommandSchema } from "./grid-layout";
 import { resolveGridSpawn, setGridSpawnCommandSchema } from "./grid-spawn";
+import { surfaceAssignmentSchema } from "./surface-materials";
 import {
   gameProgramSchema,
   collectGameProgramEntityIds,
@@ -224,6 +225,7 @@ export const entitySchema = z.object({
     .nullable()
     .optional(),
   color: color.default("#6ead60"),
+  surface: surfaceAssignmentSchema.optional(),
   geometry: geometrySchema.optional(),
   behavior: behaviorSchema.optional(),
   assetPolicy: assetRequestPolicySchema.optional(),
@@ -285,6 +287,14 @@ export const projectSchema = z
       });
       return;
     }
+    for (const [index, entity] of project.entities.entries()) {
+      if (entity.surface && entity.geometry?.kind === "asset")
+        context.addIssue({
+          code: "custom",
+          path: ["entities", index, "surface"],
+          message: "Surface materials require original geometry.",
+        });
+    }
     if (!project.game) return;
     try {
       validateGameProgramReferences(
@@ -312,6 +322,11 @@ const setMaterialCommandSchema = z.object({
   id: z.string(),
   color,
   assetPolicy: assetRequestPolicySchema.optional(),
+});
+const setSurfaceCommandSchema = z.strictObject({
+  type: z.literal("set_surface"),
+  id: z.string().regex(/^[\w-]{1,80}$/),
+  surface: surfaceAssignmentSchema.nullable(),
 });
 const setLabelCommandSchema = z
   .object({
@@ -398,6 +413,7 @@ export const commandSchema = z.discriminatedUnion("type", [
   reserveEntityCommandSchema(entitySchema),
   setGeometryCommandSchema(geometrySchema),
   setMaterialCommandSchema,
+  setSurfaceCommandSchema,
   setLabelCommandSchema,
   setTransformCommandSchema,
   createGroupCommandSchema,
@@ -411,7 +427,9 @@ export const commandSchema = z.discriminatedUnion("type", [
 ]);
 export type Command = z.infer<typeof commandSchema>;
 
-const modelEntityBaseSchema = entitySchema.omit({ geometry: true }).strict();
+const modelEntityBaseSchema = entitySchema
+  .omit({ geometry: true, surface: true })
+  .strict();
 const modelSetTransformCommandSchema = setTransformCommandSchema.strict();
 function modelGeometrySchema(localModeling: boolean, browserModeling: boolean) {
   const generated =
@@ -456,6 +474,7 @@ export function modelCommandSchemaForCapabilities(
     reserveEntity,
     setGeometry,
     setMaterialCommandSchema,
+    setSurfaceCommandSchema,
     setLabelCommandSchema,
     modelSetTransformCommandSchema,
     createGroupCommandSchema,
@@ -883,6 +902,14 @@ export function applyOperation(
       entities = entities.map((entity) =>
         entity.id === c.id ? { ...entity, label: c.label } : entity,
       );
+    } else if (c.type === "set_surface") {
+      if (c.surface && existing.geometry?.kind === "asset")
+        throw Error("Apply surface materials to an original scene object.");
+      entities = entities.map((entity) =>
+        entity.id === c.id
+          ? { ...entity, surface: c.surface ?? undefined }
+          : entity,
+      );
     } else if (c.type === "remove_entity") {
       entities = entities.filter((e) => e.id !== c.id);
     } else {
@@ -925,6 +952,7 @@ export function applyOperation(
             ? {
                 ...e,
                 geometry: c.geometry,
+                ...(c.geometry.kind === "asset" && { surface: undefined }),
                 assetPolicy: nextAssetPolicy,
                 stage: c.geometry.detail === "coarse" ? "coarse" : "ready",
               }

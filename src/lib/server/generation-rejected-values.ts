@@ -62,6 +62,7 @@ const scalarFields = new Set([
   "cellSize",
   "stepSeconds",
   "repeat",
+  "repeatMeters",
   "id",
   "entityId",
   "fromId",
@@ -104,6 +105,7 @@ const coordinateFields = new Set([
 const containerFields = new Set([
   "entity",
   "geometry",
+  "surface",
   "behavior",
   "job",
   "recipe",

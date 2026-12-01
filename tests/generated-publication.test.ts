@@ -17,6 +17,11 @@ import {
 } from "../src/lib/protocol";
 import type { GeneratedModelMetadata } from "../src/lib/generated-models";
 
+import {
+  findSurfaceMaterial,
+  surfaceMaterialPath,
+} from "../src/lib/surface-materials";
+
 const evidenceGlb = new Uint8Array(
   readFileSync("public/models/kenney/nature-kit/tree_default.glb"),
 );
@@ -124,6 +129,24 @@ afterEach(() => vi.unstubAllGlobals());
 describe("generated publication artifacts", () => {
   it("accepts a real checked-in GLB with coherent project and bundle metadata", async () => {
     const value = deployment(generatedFiles());
+    installFetch(value.responses);
+    await expect(verify(value)).resolves.toBeUndefined();
+  });
+
+  it("requires the exact material bytes referenced by a textured generated model", async () => {
+    const project = generatedProject();
+    const material = findSurfaceMaterial("white-oak-grain")!;
+    project.entities[0].surface = { id: material.id };
+    const files = generatedFiles(project);
+    const file = surfaceMaterialPath(material);
+    const data = readFileSync(`public/${file}`);
+    expect(() => deployment(files)).toThrow(
+      /missing its verified surface materials/,
+    );
+    expect(() =>
+      deployment([...files, { file, data: Uint8Array.of(1) }]),
+    ).toThrow(/missing its verified surface materials/);
+    const value = deployment([...files, { file, data }]);
     installFetch(value.responses);
     await expect(verify(value)).resolves.toBeUndefined();
   });

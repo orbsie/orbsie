@@ -20,12 +20,23 @@ const config: NextConfig = {
       "./public/player/generated-geometry-worker.js",
       "./public/player/asset-standalone-worker.js",
       "./public/models/**/*.glb",
+      "./public/materials/*.pbr",
       "./assets/catalog/licenses/**/*",
     ],
     "/api/catalog/provenance": ["./assets/catalog/licenses/**/*"],
   },
   async headers() {
     return [
+      {
+        source: "/materials/:path*",
+        headers: [
+          { key: "Content-Type", value: "application/octet-stream" },
+          {
+            key: "Cache-Control",
+            value: "public, max-age=31536000, immutable",
+          },
+        ],
+      },
       {
         source: "/(.*)",
         headers: [

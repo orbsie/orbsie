@@ -23,6 +23,7 @@ import {
 } from "../generation-diagnostics";
 import { systemPromptForCapabilities } from "./generation";
 import { generationRejectedValuesEvent } from "./generation-rejected-values";
+import { shortlistSurfaceMaterials } from "../surface-materials";
 import type { createChatGPTGeneration } from "./chatgpt-generation";
 import { modelingFeedbackSchema } from "../modeling-feedback";
 import {
@@ -108,6 +109,7 @@ export function createChatGPTSceneStream(
     browserModeling: input.browserModeling,
     assetPolicy: policy,
     assetCatalog,
+    surfaceMaterials: shortlistSurfaceMaterials(input.prompt),
     ...modelingAgentContext(input.project, input.browserModeling),
     selectedEntityId: input.selected,
     ...(input.modelingFeedback

@@ -15,6 +15,11 @@ import { readCatalogProvenance } from "./catalog-provenance-client";
 import { bundleGeneratedAssets } from "./generated-bundle";
 import { setOrbSession } from "./orb-session";
 import { resolveEditorCatalogForProjects } from "./editor-catalog";
+import {
+  referencedSurfaceMaterials,
+  surfaceMaterialPath,
+} from "./surface-materials";
+import { fetchSurfaceMaterial } from "./surface-material-loader";
 export function encodeWorld(project: Project) {
   if (project.entities.some((entity) => entity.geometry?.kind === "generated"))
     throw Error(
@@ -111,6 +116,7 @@ export async function exportWorld(project: Project) {
             "@react-three/drei": "10.7.8",
             zustand: "5.0.15",
             zod: "4.5.4",
+            fflate: "0.8.3",
             "idb-keyval": "6.3.0",
           },
           devDependencies: { vite: "8.2.2", esbuild: "0.28.2" },
@@ -124,7 +130,7 @@ export async function exportWorld(project: Project) {
     ),
   };
   files["build.mjs"] = strToU8(
-    "import {execFileSync} from 'node:child_process';import {copyFileSync,cpSync,existsSync} from 'node:fs';execFileSync(process.execPath,['node_modules/vite/bin/vite.js','build'],{stdio:'inherit'});copyFileSync('project.json','dist/project.json');for(const path of ['generated-geometry-worker.js','asset-geometry-worker.js','models','assets'])if(existsSync(path))cpSync(path,'dist/'+path,{recursive:true});",
+    "import {execFileSync} from 'node:child_process';import {copyFileSync,cpSync,existsSync} from 'node:fs';execFileSync(process.execPath,['node_modules/vite/bin/vite.js','build'],{stdio:'inherit'});copyFileSync('project.json','dist/project.json');for(const path of ['generated-geometry-worker.js','asset-geometry-worker.js','models','assets','materials'])if(existsSync(path))cpSync(path,'dist/'+path,{recursive:true});",
   );
   const sources = (await source.json()) as Record<string, string>;
   for (const [path, text] of Object.entries(sources)) {
@@ -146,6 +152,8 @@ export async function exportWorld(project: Project) {
     },
   );
   Object.assign(files, catalogFiles);
+  for (const material of referencedSurfaceMaterials(snapshot.entities))
+    files[surfaceMaterialPath(material)] = await fetchSurfaceMaterial(material);
   const usedCatalog = catalogFiles[USED_CATALOG_PATH];
   const sourceCatalogPath = "assets/catalog/manifest.json";
   if (usedCatalog && sources[sourceCatalogPath]) {

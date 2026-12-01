@@ -29,6 +29,10 @@ import {
 } from "@/lib/world-lighting";
 import { useAssetGeometry } from "@/lib/use-asset-geometry";
 import { useGeneratedGeometry } from "@/lib/use-generated-geometry";
+import { useSurfaceMaterial } from "@/lib/use-surface-material";
+import { prepareSurfaceMaterialGeometry } from "@/lib/surface-material-uv";
+import { findSurfaceMaterial } from "@/lib/surface-materials";
+import { createAssetDataTexture } from "@/lib/asset-texture";
 import { isAssetId } from "@/lib/asset-playback-catalog";
 import {
   gameplayEntityForVisualState,
@@ -325,17 +329,22 @@ function SoftwareEntity({
   );
   const loaded = recipe?.kind === "generated" ? generated : catalog;
   const loadedTexture = recipe?.kind === "asset" ? catalog?.texture : undefined;
+  const surfaceId = recipe?.kind === "asset" ? undefined : entity.surface?.id;
+  const surface = useSurfaceMaterial(surfaceId);
+  const repeatMeters =
+    entity.surface?.repeatMeters ??
+    (surfaceId ? findSurfaceMaterial(surfaceId)?.repeatMeters : undefined);
+  const error = loaded?.error ?? surface?.error;
   useEffect(() => {
-    onAssetError(entity.id, loaded?.error);
-    if (loaded?.error)
-      useOrb.getState().set({ error: `${entity.label}: ${loaded.error}` });
+    onAssetError(entity.id, error);
+    if (error) useOrb.getState().set({ error: `${entity.label}: ${error}` });
     return () => onAssetError(entity.id, undefined);
-  }, [entity.id, entity.label, loaded?.error, onAssetError]);
+  }, [entity.id, entity.label, error, onAssetError]);
   useEffect(() => {
     // Clone/build only after React commits this entity. That keeps discarded
     // concurrent renders from allocating geometries that have no owner.
     const geometry = loaded?.geometry?.clone();
-    const entry = geometry
+    let entry = geometry
       ? {
           geometry: bakeSoftwareTextureColors(geometry, loadedTexture),
           tint: recipe?.tint,
@@ -345,6 +354,22 @@ function SoftwareEntity({
           sourceColor: entity.color,
         }
       : makeEntityGeometry(entity);
+    if (entry.ready && surface?.maps && repeatMeters) {
+      const textured = prepareSurfaceMaterialGeometry(
+        entry.geometry,
+        repeatMeters,
+      );
+      const sample = createAssetDataTexture(surface.maps.base);
+      try {
+        entry = {
+          ...entry,
+          tint: undefined,
+          geometry: bakeSoftwareTextureColors(textured, sample),
+        };
+      } finally {
+        sample.dispose();
+      }
+    }
     const accepted = onChange(entity.id, entry);
     if (accepted) ownedGeometry.current = entry.geometry;
     return () => {
@@ -367,6 +392,8 @@ function SoftwareEntity({
     loadedTexture,
     onChange,
     recipe?.tint,
+    surface?.maps,
+    repeatMeters,
   ]);
   useEffect(() => {
     return () => {

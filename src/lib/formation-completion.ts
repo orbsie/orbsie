@@ -20,9 +20,13 @@ function canonicalRecipeValue(value: unknown): string {
 
 /** Stable across project revisions and object key order; covers rendered inputs. */
 export function formationRecipeIdentity(
-  entity: Pick<Entity, "geometry" | "color">,
+  entity: Pick<Entity, "geometry" | "color" | "surface">,
 ): string {
-  return canonicalRecipeValue([entity.geometry ?? null, entity.color]);
+  return canonicalRecipeValue(
+    entity.surface
+      ? [entity.geometry ?? null, entity.color, entity.surface]
+      : [entity.geometry ?? null, entity.color],
+  );
 }
 
 export function formationResourceMatchesRecipe(

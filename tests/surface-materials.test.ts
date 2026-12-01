@@ -1,0 +1,135 @@
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { unzlibSync } from "fflate";
+import { BoxGeometry } from "three";
+import { describe, expect, it } from "vitest";
+import {
+  applyOperation,
+  blankProject,
+  projectSchema,
+  type Command,
+  type Cursor,
+} from "../src/lib/protocol";
+import { GENERATED_SURFACE_ATTRIBUTE } from "../src/lib/generated-materials";
+import { isKnownPublicationPath } from "../src/lib/server/publication-artifact";
+import { prepareSurfaceMaterialGeometry } from "../src/lib/surface-material-uv";
+import {
+  referencedSurfaceMaterials,
+  shortlistSurfaceMaterials,
+  surfaceMaterialPath,
+  surfaceMaterials,
+} from "../src/lib/surface-materials";
+
+describe("original texture materials", () => {
+  it("offers distinct content-addressed materials with three complete maps", () => {
+    expect(surfaceMaterials).toHaveLength(24);
+    expect(new Set(surfaceMaterials.map(({ id }) => id)).size).toBe(24);
+    expect(new Set(surfaceMaterials.map(({ sha256 }) => sha256)).size).toBe(24);
+    for (const material of surfaceMaterials) {
+      const path = surfaceMaterialPath(material);
+      const bytes = readFileSync(new URL(`../public/${path}`, import.meta.url));
+      expect(isKnownPublicationPath(path)).toBe(true);
+      expect(bytes.length).toBe(material.bytes);
+      expect(createHash("sha256").update(bytes).digest("hex")).toBe(
+        material.sha256,
+      );
+      expect(unzlibSync(bytes).length).toBe(material.size ** 2 * 4 * 3);
+    }
+    expect(isKnownPublicationPath(`materials/${"0".repeat(64)}.pbr`)).toBe(
+      false,
+    );
+    expect(
+      shortlistSurfaceMaterials("A desk in white oak grain").map(
+        ({ id }) => id,
+      ),
+    ).toContain("white-oak-grain");
+  });
+
+  it("assigns, saves, and clears surfaces while preserving original geometry and color", () => {
+    let project = blankProject();
+    let cursor: Cursor = { runId: "texture-run", sequence: 0, seen: new Set() };
+    function apply(command: Command) {
+      const result = applyOperation(
+        project,
+        {
+          version: 1,
+          projectId: project.id,
+          runId: cursor.runId,
+          operationId: `op-${cursor.sequence + 1}`,
+          sequence: cursor.sequence + 1,
+          baseRevision: project.revision,
+          command,
+        },
+        cursor,
+      );
+      project = result.project;
+      cursor = result.cursor;
+    }
+    apply({
+      type: "reserve_entity",
+      entity: {
+        id: "table",
+        label: "Table",
+        position: [0, 0, 0],
+        scale: [1, 1, 1],
+        stage: "seed",
+        color: "#cc9922",
+      },
+    });
+    apply({
+      type: "set_geometry",
+      id: "table",
+      geometry: { kind: "platform", detail: "refined" },
+    });
+    const original = project.entities[0];
+    const surface = { id: "white-oak-grain", repeatMeters: 0.6 };
+    apply({ type: "set_surface", id: "table", surface });
+    const persisted = projectSchema.parse(JSON.parse(JSON.stringify(project)));
+    expect(persisted.entities[0]).toEqual({ ...original, surface });
+    expect(
+      referencedSurfaceMaterials(persisted.entities).map(({ id }) => id),
+    ).toEqual([surface.id]);
+    apply({ type: "set_surface", id: "table", surface: null });
+    expect(project.entities[0]).toEqual(original);
+    apply({
+      type: "set_geometry",
+      id: "table",
+      geometry: {
+        kind: "asset",
+        assetId: "kenney.nature.canoe",
+        detail: "refined",
+      },
+    });
+    expect(() => apply({ type: "set_surface", id: "table", surface })).toThrow(
+      "original",
+    );
+    expect(
+      projectSchema.safeParse({
+        ...project,
+        entities: [{ ...project.entities[0], surface }],
+      }).success,
+    ).toBe(false);
+  });
+
+  it("projects one UV per triangle vertex and retains authored bounds", () => {
+    const box = new BoxGeometry(1, 2, 3);
+    box.setAttribute(GENERATED_SURFACE_ATTRIBUTE, box.getAttribute("uv"));
+    box.computeBoundingBox();
+    const projected = prepareSurfaceMaterialGeometry(box.clone(), 0.5);
+    projected.computeBoundingBox();
+    const uv = projected.getAttribute("uv");
+    expect(projected.index).toBeNull();
+    expect(projected.boundingBox).toEqual(box.boundingBox);
+    expect(uv.count).toBe(36);
+    expect(Math.max(...uv.array)).toBe(3);
+    expect(Math.min(...uv.array)).toBe(-3);
+    expect(projected.getAttribute(GENERATED_SURFACE_ATTRIBUTE)).toBeUndefined();
+    expect(
+      Array.from(projected.getAttribute("formationColor").array).every(
+        (value) => value === 1,
+      ),
+    ).toBe(true);
+    projected.dispose();
+    box.dispose();
+  });
+});

@@ -42,6 +42,7 @@ import { SceneApplicationError } from "../scene-application-error";
 import { capturePrivateGenerationRejection } from "./private-generation-capture";
 import { generationRejectedValuesEvent } from "./generation-rejected-values";
 import { repairTerminalCommit } from "./repair-terminal-commit";
+import { shortlistSurfaceMaterials } from "../surface-materials";
 import { isRecommendedModel, openrouterProviderRouting } from "../model-modes";
 import {
   generationDiagnostic,
@@ -163,6 +164,8 @@ const sponsoredDeepSeekFlashBudgetInstruction =
 
 const modelingFeedbackInstruction =
   "If modelingFeedback is present, it is a bounded browser-side rejection report. Repair the reported entity or node in response to the current instruction, preserve stable IDs and unrelated finished geometry, and change the rejected recipe instead of repeating it.";
+const surfaceMaterialInstruction =
+  'Apply fitting surfaceMaterials to original objects with set_surface immediately after refinement. Pass surface:{id:"supplied-id"} and optional repeatMeters for tile scale. Use a separate object per distinct surface. Use surface:null to restore its original appearance.';
 
 const catalogCompositionInstruction =
   "Fit catalog models using supplied unscaled local bounds, origin, units, axis, source-to-runtime scale, and entity and parent transforms. Recompute translation when geometry or scale changes to preserve support contact. In unrotated Y-up, y = supportY - minY * scaleY (minY=-0.05 at scaleY=25 gives y=1.25 on ground). With rotation or parents, use transformed bounds and express the correction in parent-local coordinates. Preserve horizontal location, unrelated content, and intentional gaps or embedding. Material edits retain geometry and transforms. For larger replacements, compare the replacement's transformed physical dimensions with the existing object's bounds; raw scale values across different catalog assets are not comparable. If a catalog asset cannot express a requested defining feature, use custom or procedural geometry for that feature while keeping suitable catalog pieces. Visibly connect attached details and vary silhouettes to fit the request.";
@@ -209,7 +212,7 @@ export function systemPromptForCapabilities(
       : outputFormat === "json-schema"
         ? "Each command in the commands array must match the command schema supplied in response_format."
         : `Match this command schema. Resolve each $ref using the definitions in its $defs section. Emit command data only: ${JSON.stringify(modelCommandJSONSchemaForCapabilities(localModeling, browserModeling, recipePatches, "shared"))}`;
-  return `${baseSystemPrompt} ${outputFormatInstruction(outputFormat)} ${modelingFeedbackInstruction} ${catalogCompositionInstruction} ${modelingInstructionsForOutputFormat(localModeling, browserModeling, outputFormat)} ${editableRecipeInstruction} ${schemaInstruction}`;
+  return `${baseSystemPrompt} ${outputFormatInstruction(outputFormat)} ${modelingFeedbackInstruction} ${catalogCompositionInstruction} ${surfaceMaterialInstruction} ${modelingInstructionsForOutputFormat(localModeling, browserModeling, outputFormat)} ${editableRecipeInstruction} ${schemaInstruction}`;
 }
 
 function responseFormatFor(
@@ -322,6 +325,7 @@ export function buildProviderMessages({
     browserModeling,
     assetPolicy,
     assetCatalog,
+    surfaceMaterials: shortlistSurfaceMaterials(prompt),
     ...modelingAgentContext(project, browserModeling, assemblyFit),
     selectedEntityId: selected,
     ...(modelingFeedback ? { modelingFeedback } : {}),

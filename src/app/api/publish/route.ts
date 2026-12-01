@@ -14,6 +14,10 @@ import {
   HttpError,
 } from "@/lib/server/auth";
 import { projectSchema } from "@/lib/protocol";
+import {
+  referencedSurfaceMaterials,
+  surfaceMaterialPath,
+} from "@/lib/surface-materials";
 import { bundleCatalogAssets } from "../../../lib/asset-bundle";
 import {
   makePublicationManifest,
@@ -232,6 +236,19 @@ export async function POST(request: Request) {
       ...assetFiles,
       ...Object.entries(generatedFiles).map(([file, data]) => ({ file, data })),
     ];
+    for (const material of referencedSurfaceMaterials(snapshot.entities)) {
+      const file = surfaceMaterialPath(material);
+      const data = await readFile(`${process.cwd()}/public/${file}`);
+      if (
+        data.byteLength !== material.bytes ||
+        createHash("sha256").update(data).digest("hex") !== material.sha256
+      )
+        throw new HttpError(
+          503,
+          "A surface material could not be verified for publication.",
+        );
+      publicationFiles.push({ file, data });
+    }
     const artifact = makePublicationManifest(
       projectId,
       revision,

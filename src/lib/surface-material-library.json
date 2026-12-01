@@ -1,0 +1,389 @@
+{
+  "version": 1,
+  "materials": [
+    {
+      "id": "packed-earth",
+      "label": "Packed Earth",
+      "family": "earth",
+      "tags": [
+        "soil",
+        "ground",
+        "dirt",
+        "dry"
+      ],
+      "size": 256,
+      "sha256": "a045c7599bcd4ba0366decc21f5be330ab24cfaa4292738afc188edffcac44bd",
+      "bytes": 222518,
+      "repeatMeters": 1.2,
+      "color": "#745740"
+    },
+    {
+      "id": "red-sand-ripples",
+      "label": "Red Sand Ripples",
+      "family": "earth",
+      "tags": [
+        "desert",
+        "dune",
+        "sand",
+        "rust"
+      ],
+      "size": 256,
+      "sha256": "a1bedae462e233e10c414d9cc4b47002d445fa559b7b56b8b8205fae39693517",
+      "bytes": 131690,
+      "repeatMeters": 0.8,
+      "color": "#ad6844"
+    },
+    {
+      "id": "mossy-forest-floor",
+      "label": "Mossy Forest Floor",
+      "family": "earth",
+      "tags": [
+        "moss",
+        "soil",
+        "green",
+        "forest"
+      ],
+      "size": 256,
+      "sha256": "683449db2051b6665eff32517b86189f820b99822f9085812db2eb673e87b2c4",
+      "bytes": 225430,
+      "repeatMeters": 0.9,
+      "color": "#525b33"
+    },
+    {
+      "id": "white-oak-grain",
+      "label": "White Oak Grain",
+      "family": "wood",
+      "tags": [
+        "timber",
+        "grain",
+        "oak",
+        "light"
+      ],
+      "size": 256,
+      "sha256": "eb744fe685a3fc7fb43759ccb43a5edbff70c5a5e0b13152f113a5f2789b702e",
+      "bytes": 193462,
+      "repeatMeters": 0.65,
+      "color": "#b09367"
+    },
+    {
+      "id": "dark-walnut-planks",
+      "label": "Dark Walnut Planks",
+      "family": "wood",
+      "tags": [
+        "floor",
+        "timber",
+        "planks",
+        "walnut"
+      ],
+      "size": 256,
+      "sha256": "ba10b40b19b7eb19ee2f9483c56bae0f28f1eafa64804cfb3cd0bbcc3f58188d",
+      "bytes": 182823,
+      "repeatMeters": 1.6,
+      "color": "#634530"
+    },
+    {
+      "id": "silvered-bark",
+      "label": "Silvered Bark",
+      "family": "wood",
+      "tags": [
+        "tree",
+        "bark",
+        "weathered",
+        "gray"
+      ],
+      "size": 256,
+      "sha256": "4c5fbe04da0c1986097289b0fee0e60610136ed86662a340bc09326d28e90904",
+      "bytes": 256378,
+      "repeatMeters": 0.55,
+      "color": "#746c5f"
+    },
+    {
+      "id": "split-slate",
+      "label": "Split Slate",
+      "family": "stone",
+      "tags": [
+        "rock",
+        "slate",
+        "charcoal",
+        "fractured"
+      ],
+      "size": 256,
+      "sha256": "0aad6a5bebcc151b1dac2ccd0210ab380e64bdec1cfb035c53d57cde2d2ab48e",
+      "bytes": 225796,
+      "repeatMeters": 1.25,
+      "color": "#596468"
+    },
+    {
+      "id": "cream-travertine",
+      "label": "Cream Travertine",
+      "family": "stone",
+      "tags": [
+        "limestone",
+        "porous",
+        "beige",
+        "rock"
+      ],
+      "size": 256,
+      "sha256": "0ea75af89ea2382af9fe38e65ca27ceb54c0fe662a432961f9035dde12e4c004",
+      "bytes": 118242,
+      "repeatMeters": 0.9,
+      "color": "#c3aa89"
+    },
+    {
+      "id": "green-veined-marble",
+      "label": "Green Veined Marble",
+      "family": "stone",
+      "tags": [
+        "marble",
+        "veins",
+        "polished",
+        "green"
+      ],
+      "size": 256,
+      "sha256": "415b2fed09b1f20575bff2cf7abfd20e9b4cf41478ce88148ea5298790c543bb",
+      "bytes": 64917,
+      "repeatMeters": 1.3,
+      "color": "#7d8d79"
+    },
+    {
+      "id": "river-pebbles",
+      "label": "River Pebbles",
+      "family": "stone",
+      "tags": [
+        "cobble",
+        "gravel",
+        "rounded",
+        "river"
+      ],
+      "size": 256,
+      "sha256": "a617e429cf226e2d19714205e1d806bd208818c4ff7a48f3f590d15bd16cb3bd",
+      "bytes": 274456,
+      "repeatMeters": 0.75,
+      "color": "#767063"
+    },
+    {
+      "id": "satin-brass",
+      "label": "Satin Brass",
+      "family": "metal",
+      "tags": [
+        "brushed",
+        "gold",
+        "hardware",
+        "brass"
+      ],
+      "size": 256,
+      "sha256": "d7498acc19be69ad6a35d8fb641bc0958332f878744f5275ed957d5d8777db55",
+      "bytes": 95488,
+      "repeatMeters": 0.35,
+      "color": "#b98d54"
+    },
+    {
+      "id": "hammered-copper",
+      "label": "Hammered Copper",
+      "family": "metal",
+      "tags": [
+        "copper",
+        "dimpled",
+        "warm",
+        "hammered"
+      ],
+      "size": 256,
+      "sha256": "95bc6fc932de9c65f5502d92f69881d44a825d2c27944617af9dd7769342af35",
+      "bytes": 152225,
+      "repeatMeters": 0.35,
+      "color": "#aa6647"
+    },
+    {
+      "id": "steel-tread-plate",
+      "label": "Steel Tread Plate",
+      "family": "metal",
+      "tags": [
+        "steel",
+        "diamond",
+        "industrial",
+        "nonslip"
+      ],
+      "size": 256,
+      "sha256": "8adbd01224e1527ef7d0dbb562e2540dde81d3b6ee7faeab762d8a0425ddd80f",
+      "bytes": 94159,
+      "repeatMeters": 0.6,
+      "color": "#838e92"
+    },
+    {
+      "id": "natural-linen",
+      "label": "Natural Linen",
+      "family": "textile",
+      "tags": [
+        "linen",
+        "woven",
+        "fabric",
+        "beige"
+      ],
+      "size": 256,
+      "sha256": "eb12d39290f20883af014cdbcc7f8cf5b614b3bf1c1261ff116f1459dd93421b",
+      "bytes": 121850,
+      "repeatMeters": 0.28,
+      "color": "#a49683"
+    },
+    {
+      "id": "indigo-denim",
+      "label": "Indigo Denim",
+      "family": "textile",
+      "tags": [
+        "twill",
+        "denim",
+        "fabric",
+        "blue"
+      ],
+      "size": 256,
+      "sha256": "eef8a1b7fd26c2aa60dfc471cc08442e607c30d50a5bf4c1d781c0ae28951775",
+      "bytes": 124024,
+      "repeatMeters": 0.2,
+      "color": "#506d85"
+    },
+    {
+      "id": "oxblood-velvet",
+      "label": "Oxblood Velvet",
+      "family": "textile",
+      "tags": [
+        "velvet",
+        "pile",
+        "fabric",
+        "red"
+      ],
+      "size": 256,
+      "sha256": "e92fcd0091bb85eb2a77ead9e418b11fed2ce89fff95a869a851c4493ac97769",
+      "bytes": 85148,
+      "repeatMeters": 0.55,
+      "color": "#69313d"
+    },
+    {
+      "id": "jade-crackle-glaze",
+      "label": "Jade Crackle Glaze",
+      "family": "glaze",
+      "tags": [
+        "ceramic",
+        "celadon",
+        "green",
+        "crackle"
+      ],
+      "size": 256,
+      "sha256": "fc4506af13df121e1cdaa27530900ebbbd49f76d8ec79294417f4fb13a3c42ee",
+      "bytes": 96843,
+      "repeatMeters": 0.38,
+      "color": "#5d8a7a"
+    },
+    {
+      "id": "cobalt-ceramic-tile",
+      "label": "Cobalt Ceramic Tile",
+      "family": "glaze",
+      "tags": [
+        "ceramic",
+        "tile",
+        "blue",
+        "grout"
+      ],
+      "size": 256,
+      "sha256": "1ac0a0b85df3072ef328c84e4ebed5e7eeddfb95ce24c1c0e71b632dee9d73e3",
+      "bytes": 16148,
+      "repeatMeters": 0.48,
+      "color": "#315c8f"
+    },
+    {
+      "id": "graphite-rubber",
+      "label": "Graphite Rubber",
+      "family": "rubber",
+      "tags": [
+        "rubber",
+        "black",
+        "matte",
+        "pebbled"
+      ],
+      "size": 256,
+      "sha256": "c54cccaa92a4c0846a8d0647a294f63d5b02ad25e5648d0339da3dadb74c73fd",
+      "bytes": 184070,
+      "repeatMeters": 0.2,
+      "color": "#3c3f3f"
+    },
+    {
+      "id": "ribbed-rubber",
+      "label": "Ribbed Rubber",
+      "family": "rubber",
+      "tags": [
+        "rubber",
+        "ribbed",
+        "mat",
+        "nonslip"
+      ],
+      "size": 256,
+      "sha256": "bbdfb7bc57c8143cecc8ceb6c942d4f80eab9feee1020b528738d68279427a5c",
+      "bytes": 176561,
+      "repeatMeters": 0.4,
+      "color": "#3b4347"
+    },
+    {
+      "id": "warm-limewash",
+      "label": "Warm Limewash",
+      "family": "paint",
+      "tags": [
+        "plaster",
+        "wall",
+        "chalk",
+        "cream"
+      ],
+      "size": 256,
+      "sha256": "05c1947345a47e9e26eb2aa48cf7a396b2c57185011a69b8feb100301ea9bcba",
+      "bytes": 89949,
+      "repeatMeters": 1.2,
+      "color": "#ccb497"
+    },
+    {
+      "id": "aged-sage-paint",
+      "label": "Aged Sage Paint",
+      "family": "paint",
+      "tags": [
+        "green",
+        "paint",
+        "chipped",
+        "weathered"
+      ],
+      "size": 256,
+      "sha256": "6fce4abc7e13562b2c60e09e6ed6ef7073cc22e3d8707f70db754665f495fc1d",
+      "bytes": 126109,
+      "repeatMeters": 0.9,
+      "color": "#888c73"
+    },
+    {
+      "id": "amber-scallops",
+      "label": "Amber Scallops",
+      "family": "stylized",
+      "tags": [
+        "scales",
+        "scallops",
+        "amber",
+        "ornament"
+      ],
+      "size": 256,
+      "sha256": "b798fd61a8479ead6efdaef83dea83155883be08bbbbefd90c242cbc14ece967",
+      "bytes": 6555,
+      "repeatMeters": 0.64,
+      "color": "#c28a42"
+    },
+    {
+      "id": "pastel-terrazzo",
+      "label": "Pastel Terrazzo",
+      "family": "stylized",
+      "tags": [
+        "terrazzo",
+        "chips",
+        "pastel",
+        "composite"
+      ],
+      "size": 256,
+      "sha256": "8548d5a102688cd30da98dbfd0f17ffeec1fbec8cc40962bdcb8bfe92d14e5a0",
+      "bytes": 38504,
+      "repeatMeters": 0.8,
+      "color": "#d9c8b9"
+    }
+  ]
+}

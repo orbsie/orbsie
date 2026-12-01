@@ -60,10 +60,14 @@ import { applyCatalogReflections } from "@/lib/catalog-reflections";
 import {
   applyCatalogSurface,
   catalogAssetMaterialSide,
+  createAssetDataTexture,
   createCatalogSurface,
   type CatalogSurfaceTextures,
 } from "@/lib/asset-texture";
 import { useGeneratedGeometry } from "@/lib/use-generated-geometry";
+import { useSurfaceMaterial } from "@/lib/use-surface-material";
+import { findSurfaceMaterial } from "@/lib/surface-materials";
+import { prepareSurfaceMaterialGeometry } from "@/lib/surface-material-uv";
 import { isAssetId } from "@/lib/asset-playback-catalog";
 import { maximumRenderDpr, RenderBudget } from "@/lib/render-budget";
 import {
@@ -488,19 +492,29 @@ function Formation({
   const generated = useGeneratedGeometry(
     assetRecipe?.kind === "generated" ? assetRecipe.model?.sha256 : undefined,
   );
+  const surfaceId =
+    assetRecipe?.kind === "asset" ? undefined : entity.surface?.id;
+  const materialMaps = useSurfaceMaterial(surfaceId);
+  const repeatMeters =
+    entity.surface?.repeatMeters ??
+    (surfaceId ? findSurfaceMaterial(surfaceId)?.repeatMeters : undefined);
   const asset = assetRecipe?.kind === "generated" ? generated : catalog;
   const assetTexture =
     assetRecipe?.kind === "asset" ? catalog?.texture : undefined;
-  const assetSurface = assetRecipe?.kind === "asset" ? catalog?.surface : undefined;
+  const assetSurface =
+    assetRecipe?.kind === "asset" ? catalog?.surface : undefined;
   const retainAssetAppearance =
     assetRecipe?.kind === "asset" ? catalog?.retain : undefined;
-  const pendingAsset = !!assetRecipe && !asset?.geometry;
+  const pendingAsset = Boolean(
+    (assetRecipe && !asset?.geometry) || (surfaceId && !materialMaps?.maps),
+  );
+  const appearanceError = asset?.error ?? materialMaps?.error;
   const failedAsset =
-    typeof asset?.error === "string" && asset.error.length > 0;
+    typeof appearanceError === "string" && appearanceError.length > 0;
   useEffect(() => {
-    if (asset?.error)
-      useOrb.getState().set({ error: `${entity.label}: ${asset.error}` });
-  }, [asset?.error, entity.label]);
+    if (appearanceError)
+      useOrb.getState().set({ error: `${entity.label}: ${appearanceError}` });
+  }, [appearanceError, entity.label]);
   const [resource, setResource] = useState<FormationResource>(
     () => EMPTY_FORMATION_RESOURCE,
   );
@@ -529,6 +543,12 @@ function Formation({
   >(new Set());
   useLayoutEffect(() => {
     if (assetRecipe && !asset?.geometry) return;
+    if (
+      surfaceId &&
+      !materialMaps?.maps &&
+      activeResource.current !== EMPTY_FORMATION_RESOURCE
+    )
+      return;
     for (const allocation of allocations.current) {
       if (allocation.committed) continue;
       allocation.cancelled = true;
@@ -547,6 +567,11 @@ function Formation({
       source = assetRecipe
         ? entityGeometry({ ...entity, geometry: undefined })
         : entityGeometry(entity);
+    }
+    if (materialMaps?.maps && repeatMeters) {
+      source = prepareSurfaceMaterialGeometry(source, repeatMeters);
+      sourceTexture = createAssetDataTexture(materialMaps.maps.base);
+      sourceSurface = createCatalogSurface(materialMaps.maps.surface);
     }
     if (assetRecipe?.tint && asset?.geometry) {
       const tint = new THREE.Color(assetRecipe.tint);
@@ -614,6 +639,9 @@ function Formation({
     asset?.geometry,
     assetTexture,
     assetSurface,
+    surfaceId,
+    materialMaps?.maps,
+    repeatMeters,
   ]);
   const appearance = resource.appearance;
   const particleGeometry = resource.particleGeometry;
@@ -621,7 +649,7 @@ function Formation({
   const texture = appearance.texture;
   const surface = appearance.surface;
   const materialSide = catalogAssetMaterialSide(geometry);
-  const commitsAppearance = !assetRecipe || !!asset?.geometry;
+  const commitsAppearance = !pendingAsset;
   const reportWorkspaceAppearance = (
     renderer: THREE.WebGLRenderer,
     renderCamera: THREE.Camera,
@@ -741,7 +769,7 @@ function Formation({
   }, [commitsAppearance, resource, resourceMatchesRecipe, revision]);
   useLayoutEffect(() => {
     const state: FormationReviewState = () => {
-      const failed = typeof asset?.error === "string" && asset.error.length > 0;
+      const failed = Boolean(appearanceError);
       const pending =
         !failed &&
         (resource === EMPTY_FORMATION_RESOURCE ||
@@ -754,7 +782,7 @@ function Formation({
         pending,
         failed,
         renderedRevision: renderedRevision.current,
-        error: failed ? asset.error : undefined,
+        error: appearanceError,
       };
     };
     onReviewState?.(entity.id, state);
@@ -764,7 +792,7 @@ function Formation({
       notifySceneReviewCaptureChanged();
     };
   }, [
-    asset?.error,
+    appearanceError,
     commitsAppearance,
     entity.id,
     entity.geometry,
@@ -1089,7 +1117,11 @@ function Formation({
               particles.current.matrixWorld,
               entity.stage === "seed" ? "seed" : "forming",
             );
-          if (renderCamera === mainCamera && (!assetRecipe || asset?.geometry))
+          if (
+            renderCamera === mainCamera &&
+            commitsAppearance &&
+            resourceMatchesRecipe
+          )
             markSceneUpdateDraw(projectId, entity);
           if (renderCamera === mainCamera && progress.current.value < 0.15)
             markVisibleSeed(projectId, entity.id);
@@ -1125,7 +1157,11 @@ function Formation({
               authoringAppearance,
             );
           }
-          if (renderCamera === mainCamera && (!assetRecipe || asset?.geometry))
+          if (
+            renderCamera === mainCamera &&
+            commitsAppearance &&
+            resourceMatchesRecipe
+          )
             markSceneUpdateDraw(projectId, entity);
         }}
         geometry={geometry}
@@ -2461,13 +2497,22 @@ function Scene({
         });
       },
       captureModelViews:
-        typeof ORBSIE_STANDALONE_PLAYER !== "undefined" && ORBSIE_STANDALONE_PLAYER
+        typeof ORBSIE_STANDALONE_PLAYER !== "undefined" &&
+        ORBSIE_STANDALONE_PLAYER
           ? undefined
-          : async (selectedEntityId: string | undefined, signal: AbortSignal) => {
+          : async (
+              selectedEntityId: string | undefined,
+              signal: AbortSignal,
+            ) => {
               const snapshot = useOrb.getState().project;
               const { captureModelReviewViews } =
                 await import("@/lib/scene-review-views");
-              return captureModelReviewViews(gl, snapshot, selectedEntityId, signal);
+              return captureModelReviewViews(
+                gl,
+                snapshot,
+                selectedEntityId,
+                signal,
+              );
             },
       getCameraView: () =>
         sceneReviewCameraViewFromMatrixWorld(
