@@ -19,11 +19,15 @@ import {
   makePublicationManifest,
   PUBLICATION_MANIFEST_FILE,
   verifyPublicationArtifacts,
+  PublicationCapacityError,
   PublicationVerificationError,
   isPublicationDigest,
+  LARGE_MANIFEST_VERSION,
+  PUBLICATION_MAX_TOTAL_BYTES,
   toVercelDeploymentFile,
   type PublicationFile,
 } from "../../../lib/server/publication-artifact";
+import { uploadVercelPublicationFiles } from "../../../lib/server/publication-vercel-upload";
 import {
   createPublicationMetadata,
   MAX_PUBLICATION_REQUEST_BYTES,
@@ -36,7 +40,13 @@ import {
 } from "../../../lib/server/publication-recovery";
 export const maxDuration = 60;
 const PUBLICATION_RECOVERY_BUDGET_MS = 15000;
+const PUBLICATION_TRANSFER_BUDGET_MS = 30000;
 const publicPath = (id: string) => `/o/${encodeURIComponent(id)}`;
+function publicationFileBytes(file: PublicationFile) {
+  return typeof file.data === "string"
+    ? Buffer.byteLength(file.data)
+    : file.data.byteLength;
+}
 async function vercel(
   path: string,
   method = "GET",
@@ -59,7 +69,9 @@ async function vercel(
         "Content-Type": "application/json",
       },
       ...(body ? { body: JSON.stringify(body) } : {}),
-      signal: signal ?? AbortSignal.timeout(18000),
+      signal: signal
+        ? AbortSignal.any([signal, AbortSignal.timeout(18000)])
+        : AbortSignal.timeout(18000),
     },
   );
   if (!response.ok)
@@ -191,10 +203,6 @@ export async function POST(request: Request) {
         "utf8",
       ),
     });
-    const catalogFiles = await bundleCatalogAssets(snapshot);
-    const assetFiles: PublicationFile[] = Object.entries(catalogFiles)
-      .sort(([left], [right]) => left.localeCompare(right))
-      .map(([file, data]) => ({ file, data }));
     const generatedFiles = await bundleGeneratedAssets(
       snapshot,
       async (hash) => {
@@ -207,6 +215,18 @@ export async function POST(request: Request) {
         return readCloudGeneratedModel(user.id, metadata);
       },
     );
+    const runtimeAndGeneratedBytes = [
+      ...files,
+      ...Object.entries(generatedFiles).map(([file, data]) => ({ file, data })),
+    ].reduce((total, file) => total + publicationFileBytes(file), 0);
+    const catalogFiles = await bundleCatalogAssets(
+      snapshot,
+      undefined,
+      Math.max(0, PUBLICATION_MAX_TOTAL_BYTES - runtimeAndGeneratedBytes),
+    );
+    const assetFiles: PublicationFile[] = Object.entries(catalogFiles)
+      .sort(([left], [right]) => left.localeCompare(right))
+      .map(([file, data]) => ({ file, data }));
     const publicationFiles = [
       ...files,
       ...assetFiles,
@@ -235,10 +255,6 @@ export async function POST(request: Request) {
         target = created.id;
       }
     }
-    const deploymentFiles = [
-      ...publicationFiles.map(toVercelDeploymentFile),
-      { file: PUBLICATION_MANIFEST_FILE, data: artifact.data },
-    ];
     // Recover an accepted deployment after a request timeout by its immutable
     // revision metadata. An incomplete search must fail closed before POST.
     let recovered;
@@ -267,25 +283,55 @@ export async function POST(request: Request) {
         throw new HttpError(503, error.message);
       throw error;
     }
-    const deployment =
-      recovered ??
-      (await vercel("/v13/deployments", "POST", {
-        name,
-        project: target,
-        target: "production",
-        files: deploymentFiles,
-        projectSettings: {
-          framework: null,
-          buildCommand: "",
-          installCommand: "",
-          outputDirectory: null,
+    let deployment = recovered;
+    if (!deployment) {
+      let deploymentFiles;
+      let transferSignal: AbortSignal | undefined;
+      if (artifact.manifest.version === LARGE_MANIFEST_VERSION) {
+        transferSignal = AbortSignal.any([
+          request.signal,
+          AbortSignal.timeout(PUBLICATION_TRANSFER_BUDGET_MS),
+        ]);
+        const token = process.env.VERCEL_DEPLOY_TOKEN!;
+        const team = process.env.VERCEL_TEAM_ID!;
+        deploymentFiles = await uploadVercelPublicationFiles({
+          files: publicationFiles,
+          manifestData: artifact.data,
+          token,
+          teamId: team,
+          signal: transferSignal,
+        });
+      } else {
+        deploymentFiles = [
+          ...publicationFiles.map(toVercelDeploymentFile),
+          { file: PUBLICATION_MANIFEST_FILE, data: artifact.data },
+        ];
+      }
+      deployment = await vercel(
+        "/v13/deployments",
+        "POST",
+        {
+          name,
+          project: target,
+          target: "production",
+          files: deploymentFiles,
+          projectSettings: {
+            framework: null,
+            buildCommand: "",
+            installCommand: "",
+            outputDirectory: null,
+          },
+          meta: {
+            orbRevision: String(revision),
+            orbId: projectId,
+            artifactDigest: artifact.digest,
+          },
         },
-        meta: {
-          orbRevision: String(revision),
-          orbId: projectId,
-          artifactDigest: artifact.digest,
-        },
-      }));
+        transferSignal,
+      );
+    }
+    if (!deployment)
+      throw new HttpError(502, "Vercel did not return a deployment record.");
     const deploymentId =
       typeof deployment.id === "string" && deployment.id.length > 0
         ? deployment.id
@@ -314,7 +360,9 @@ export async function POST(request: Request) {
     });
   } catch (e) {
     if (client) await client.query("ROLLBACK");
-    return apiError(e);
+    return apiError(
+      e instanceof PublicationCapacityError ? new HttpError(413, e.message) : e,
+    );
   } finally {
     client?.release();
   }
@@ -357,6 +405,7 @@ export async function GET(request: Request) {
           projectId: id!,
           revision: orb.publication_revision,
           expectedDigest,
+          signal: request.signal,
         });
       } catch (error) {
         const verification =

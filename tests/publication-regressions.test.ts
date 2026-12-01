@@ -9,6 +9,7 @@ import {
   toVercelDeploymentFile,
   type PublicationFile,
 } from "../src/lib/server/publication-artifact";
+import * as publicationArtifact from "../src/lib/server/publication-artifact";
 import { assetManifest } from "../src/lib/asset-catalog";
 
 const mock = vi.hoisted(() => ({
@@ -244,6 +245,19 @@ function publishArtifact() {
   return makePublicationManifest("orb", 2, files);
 }
 
+function versionFive(artifact: ReturnType<typeof publishArtifact>) {
+  const manifest = { ...artifact.manifest, version: 5 as const };
+  const data = JSON.stringify(manifest);
+  return { manifest, data, digest: sha256(data) };
+}
+
+function forceLargePublicationManifest() {
+  const makeManifest = publicationArtifact.makePublicationManifest;
+  vi.spyOn(publicationArtifact, "makePublicationManifest").mockImplementation(
+    (...args) => versionFive(makeManifest(...args)),
+  );
+}
+
 function preparePublishRoute() {
   const client = { query: vi.fn(), release: vi.fn() };
   mock.connect.mockResolvedValue(client);
@@ -293,6 +307,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 it("returns the owned Vercel project mapping for an idempotent publication request", async () => {
@@ -702,7 +717,9 @@ it("rejects redirects from the trusted deployment host", async () => {
 });
 
 it("recovers an accepted deployment from a later Vercel page without POST", async () => {
-  const { artifact } = preparePublishRoute();
+  const { artifact: smallArtifact } = preparePublishRoute();
+  const artifact = versionFive(smallArtifact);
+  forceLargePublicationManifest();
   const calls: Array<{ url: string; init?: RequestInit }> = [];
   let deploymentPosts = 0;
   const fetchMock = vi.fn(
@@ -755,6 +772,7 @@ it("recovers an accepted deployment from a later Vercel page without POST", asyn
     vercelProjectId: "prj_test",
   });
   expect(deploymentPosts).toBe(0);
+  expect(calls.some(({ url }) => url.includes("/v2/files?"))).toBe(false);
   expect(
     calls
       .filter(({ url }) => url.includes("/v7/deployments?"))
@@ -763,6 +781,92 @@ it("recovers an accepted deployment from a later Vercel page without POST", asyn
     { projectId: "prj_test", limit: "100", teamId: "test" },
     { projectId: "prj_test", limit: "100", until: "123", teamId: "test" },
   ]);
+});
+
+it("uploads large file bytes before one reference-only deployment request", async () => {
+  preparePublishRoute();
+  forceLargePublicationManifest();
+  const calls: Array<{ url: string; init?: RequestInit }> = [];
+  const fetchMock = vi.fn(
+    async (input: URL | RequestInfo, init?: RequestInit) => {
+      const url = String(input);
+      calls.push({ url, init });
+      if (url.includes("/v7/deployments?"))
+        return Response.json({ deployments: [], pagination: { next: null } });
+      if (url.includes("/v2/files?")) return Response.json({ urls: [] });
+      if (url.includes("/v13/deployments?")) {
+        const uploads = calls.filter(({ url: uploadUrl }) =>
+          uploadUrl.includes("/v2/files?"),
+        );
+        expect(uploads.length).toBeGreaterThan(0);
+        const payload = JSON.parse(String(init?.body));
+        expect(payload.files).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({ file: PUBLICATION_MANIFEST_FILE }),
+          ]),
+        );
+        expect(
+          payload.files.every(
+            (file: Record<string, unknown>) =>
+              typeof file.file === "string" &&
+              typeof file.sha === "string" &&
+              typeof file.size === "number" &&
+              !Object.hasOwn(file, "data"),
+          ),
+        ).toBe(true);
+        return Response.json({
+          id: "uploaded-deployment",
+          state: "BUILDING",
+          url: "uploaded.vercel.app",
+        });
+      }
+      throw new Error(`Unexpected Vercel call: ${url}`);
+    },
+  );
+  vi.stubGlobal("fetch", fetchMock);
+
+  const response = await publishRequest();
+
+  expect(await response.json()).toMatchObject({
+    deploymentId: "uploaded-deployment",
+    vercelProjectId: "prj_test",
+  });
+  const lastUpload = calls
+    .map(({ url }, index) => (url.includes("/v2/files?") ? index : -1))
+    .reduce((latest, current) => Math.max(latest, current), -1);
+  const deploymentPost = calls.findIndex(
+    ({ url, init }) =>
+      url.includes("/v13/deployments?") && init?.method === "POST",
+  );
+  expect(lastUpload).toBeGreaterThanOrEqual(0);
+  expect(deploymentPost).toBeGreaterThan(lastUpload);
+});
+
+it("does not create a deployment after any Vercel file upload fails", async () => {
+  preparePublishRoute();
+  forceLargePublicationManifest();
+  const calls: string[] = [];
+  const fetchMock = vi.fn(async (input: URL | RequestInfo) => {
+    const url = String(input);
+    calls.push(url);
+    if (url.includes("/v7/deployments?"))
+      return Response.json({ deployments: [], pagination: { next: null } });
+    if (url.includes("/v2/files?"))
+      return Response.json({ error: "upload failed" }, { status: 500 });
+    if (url.includes("/v13/deployments?"))
+      return Response.json({ id: "must-not-exist", state: "BUILDING" });
+    throw new Error(`Unexpected Vercel call: ${url}`);
+  });
+  vi.stubGlobal("fetch", fetchMock);
+
+  const response = await publishRequest();
+
+  expect(response.status).toBe(502);
+  expect(await response.json()).toMatchObject({
+    error: expect.stringContaining("could not upload"),
+  });
+  expect(calls.some((url) => url.includes("/v2/files?"))).toBe(true);
+  expect(calls.some((url) => url.includes("/v13/deployments?"))).toBe(false);
 });
 
 it("fails closed on uncertain Vercel pagination without POST", async () => {

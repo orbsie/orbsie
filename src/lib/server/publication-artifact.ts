@@ -27,16 +27,19 @@ export const PUBLICATION_GENERATED_MODEL_MANIFEST =
 
 export const PUBLICATION_GEOMETRY_WORKER = "generated-geometry-worker.js";
 export const PUBLICATION_ASSET_WORKER = "asset-geometry-worker.js";
-const MANIFEST_VERSION = 4;
+export const LARGE_MANIFEST_VERSION = 5;
+const CATALOG_MANIFEST_VERSION = 4;
 const GENERATED_MANIFEST_VERSION = 3;
 const ASSET_MANIFEST_VERSION = 2;
 const LEGACY_MANIFEST_VERSION = 1;
 const MAX_MANIFEST_BYTES = 64 * 1024;
 const MAX_ARTIFACT_BYTES = 2 * 1024 * 1024;
-const MAX_TOTAL_ARTIFACT_BYTES = 8 * 1024 * 1024;
-const MAX_MANIFEST_FILES = 64;
+const LEGACY_MAX_TOTAL_BYTES = 8 * 1024 * 1024;
+const LEGACY_MAX_FILES = 64;
+export const PUBLICATION_MAX_TOTAL_BYTES = 64 * 1024 * 1024;
+const MAX_MANIFEST_FILES = 336; // 160 entities, their licenses, and runtime files.
 const FETCH_TIMEOUT_MS = 5_000;
-const MAX_PARALLEL_FETCHES = 2;
+const VERIFICATION_TIMEOUT_MS = 42_000;
 const GENERATED_MODEL_PATH = /^models\/generated\/([a-f0-9]{64})\.glb$/;
 
 type PublicationPath = string;
@@ -47,7 +50,8 @@ export type PublicationFile = {
 export type PublicationManifest = {
   version:
     | typeof GENERATED_MANIFEST_VERSION
-    | typeof MANIFEST_VERSION
+    | typeof LARGE_MANIFEST_VERSION
+    | typeof CATALOG_MANIFEST_VERSION
     | typeof ASSET_MANIFEST_VERSION
     | typeof LEGACY_MANIFEST_VERSION;
   projectId: string;
@@ -110,9 +114,7 @@ function publicationByteLength(data: string | Uint8Array) {
 }
 
 function publicationBytes(data: string | Uint8Array) {
-  return typeof data === "string"
-    ? new TextEncoder().encode(data)
-    : new Uint8Array(data);
+  return typeof data === "string" ? new TextEncoder().encode(data) : data;
 }
 
 const manifestSchema = z
@@ -121,7 +123,8 @@ const manifestSchema = z
       z.literal(LEGACY_MANIFEST_VERSION),
       z.literal(ASSET_MANIFEST_VERSION),
       z.literal(GENERATED_MANIFEST_VERSION),
-      z.literal(MANIFEST_VERSION),
+      z.literal(CATALOG_MANIFEST_VERSION),
+      z.literal(LARGE_MANIFEST_VERSION),
     ]),
     projectId: z.string().min(1).max(80),
     revision: z.number().int().min(0),
@@ -139,6 +142,8 @@ const manifestSchema = z
 
 export type PublicationVerificationFailureKind =
   "protected" | "invalid" | "unavailable";
+
+export class PublicationCapacityError extends Error {}
 
 export class PublicationVerificationError extends Error {
   constructor(
@@ -161,7 +166,7 @@ export function isPublicationDigest(value: unknown): value is string {
 const generatedManifestSchema = z
   .object({
     version: z.literal(1),
-    models: z.array(generatedModelMetadataSchema).max(MAX_MANIFEST_FILES),
+    models: z.array(generatedModelMetadataSchema).max(160),
   })
   .strict();
 
@@ -329,6 +334,19 @@ function canonicalManifest(manifest: PublicationManifest) {
   return JSON.stringify(manifest);
 }
 
+function fitsInlinePublication(fileCount: number, totalBytes: number) {
+  return fileCount <= LEGACY_MAX_FILES && totalBytes <= LEGACY_MAX_TOTAL_BYTES;
+}
+
+function containsVerificationData(file: string) {
+  return (
+    file === "project.json" ||
+    file === PUBLICATION_USED_ASSETS_FILE ||
+    file === PUBLICATION_GENERATED_MODEL_MANIFEST ||
+    GENERATED_MODEL_PATH.test(file)
+  );
+}
+
 export function makePublicationManifest(
   projectId: string,
   revision: number,
@@ -341,7 +359,6 @@ export function makePublicationManifest(
         index < PUBLICATION_ARTIFACT_PATHS.length &&
         file.file !== PUBLICATION_ARTIFACT_PATHS[index],
     ) ||
-    files.length > MAX_MANIFEST_FILES ||
     files.some((file) => !isKnownPublicationPath(file.file))
   ) {
     throw new Error(
@@ -352,19 +369,10 @@ export function makePublicationManifest(
     throw new Error("Publication is missing its generated geometry worker.");
   if (!files.some((file) => file.file === PUBLICATION_ASSET_WORKER))
     throw new Error("Publication is missing its catalog geometry worker.");
-  const projectFile = files.find((file) => file.file === "project.json");
-  if (!projectFile)
-    throw new Error("Publication files must contain project.json.");
-  validateGeneratedPublication(
-    parsePublicationJSON(
-      publicationBytes(projectFile.data),
-      "The project snapshot",
-    ),
-    files.map((file) => ({
-      file: file.file,
-      bytes: publicationBytes(file.data),
-    })),
-  );
+  if (files.length > MAX_MANIFEST_FILES)
+    throw new PublicationCapacityError(
+      "This world has too many files to publish. Remove some unique models and try again.",
+    );
   const paths = new Set<string>();
   let totalBytes = 0;
   for (const file of files) {
@@ -373,17 +381,31 @@ export function makePublicationManifest(
     paths.add(file.file);
     const bytes = publicationByteLength(file.data);
     if (bytes > MAX_ARTIFACT_BYTES)
-      throw new Error(
+      throw new PublicationCapacityError(
         `Publication asset ${file.file} is larger than the publication verification limit.`,
       );
     totalBytes += bytes;
   }
-  if (totalBytes > MAX_TOTAL_ARTIFACT_BYTES)
-    throw new Error(
-      "The publication exceeds the aggregate asset verification limit.",
+  if (totalBytes > PUBLICATION_MAX_TOTAL_BYTES)
+    throw new PublicationCapacityError(
+      "This world exceeds the 64 MiB publishing limit. Remove or simplify some models and try again.",
     );
+  const projectFile = files.find((file) => file.file === "project.json");
+  if (!projectFile)
+    throw new Error("Publication files must contain project.json.");
+  validateGeneratedPublication(
+    parsePublicationJSON(
+      publicationBytes(projectFile.data),
+      "The project snapshot",
+    ),
+    files
+      .filter(({ file }) => containsVerificationData(file))
+      .map(({ file, data }) => ({ file, bytes: publicationBytes(data) })),
+  );
   const manifest: PublicationManifest = {
-    version: MANIFEST_VERSION,
+    version: fitsInlinePublication(files.length, totalBytes)
+      ? CATALOG_MANIFEST_VERSION
+      : LARGE_MANIFEST_VERSION,
     projectId,
     revision,
     files: files.map(({ file, data }) => ({
@@ -393,6 +415,10 @@ export function makePublicationManifest(
     })),
   };
   const data = canonicalManifest(manifest);
+  if (publicationByteLength(data) > MAX_MANIFEST_BYTES)
+    throw new PublicationCapacityError(
+      "This world has too much file metadata to publish. Remove some unique models and try again.",
+    );
   return { manifest, data, digest: sha256(data) };
 }
 
@@ -449,7 +475,12 @@ async function readBounded(
   label: string,
 ): Promise<Uint8Array> {
   const contentLength = response.headers.get("content-length");
-  if (contentLength && Number(contentLength) > limit) {
+  const encoding = response.headers.get("content-encoding");
+  if (
+    (!encoding || encoding === "identity") &&
+    contentLength &&
+    Number(contentLength) > limit
+  ) {
     await cancelBody(response);
     throw new PublicationVerificationError(
       `${label} is larger than the publication verification limit.`,
@@ -503,12 +534,17 @@ async function fetchAnonymous(
   origin: URL,
   file: string,
   limit: number,
+  signal: AbortSignal,
 ): Promise<Uint8Array> {
   let response: Response;
+  const fileSignal = AbortSignal.any([
+    signal,
+    AbortSignal.timeout(FETCH_TIMEOUT_MS),
+  ]);
   try {
     response = await fetch(artifactUrl(origin, file), {
       redirect: "manual",
-      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+      signal: fileSignal,
     });
   } catch {
     throw new PublicationVerificationError(
@@ -535,7 +571,15 @@ async function fetchAnonymous(
       `The public deployment did not serve ${file} (HTTP ${response.status}).`,
     );
   }
-  return readBounded(response, limit, file);
+  try {
+    return await readBounded(response, limit, file);
+  } catch (error) {
+    if (error instanceof PublicationVerificationError) throw error;
+    throw new PublicationVerificationError(
+      `Could not read ${file} from the public deployment.`,
+      "unavailable",
+    );
+  }
 }
 
 function parseManifest(bytes: Uint8Array): PublicationManifest {
@@ -573,7 +617,7 @@ function parseManifest(bytes: Uint8Array): PublicationManifest {
       "The public deployment manifest does not describe the expected assets.",
     );
   if (
-    parsed.data.version === MANIFEST_VERSION &&
+    parsed.data.version >= CATALOG_MANIFEST_VERSION &&
     !files.some((file) => file.file === PUBLICATION_ASSET_WORKER)
   )
     throw new PublicationVerificationError(
@@ -596,12 +640,13 @@ function parseManifest(bytes: Uint8Array): PublicationManifest {
 async function mapWithConcurrency<T, R>(
   values: readonly T[],
   limit: number,
+  signal: AbortSignal,
   mapper: (value: T) => Promise<R>,
 ) {
   const results = new Array<R>(values.length);
   let next = 0;
   async function worker() {
-    while (true) {
+    while (!signal.aborted) {
       const index = next++;
       if (index >= values.length) return;
       results[index] = await mapper(values[index]);
@@ -673,20 +718,12 @@ function parseUsedAssets(bytes: Uint8Array) {
 function verifyCatalogReferences(
   project: unknown,
   manifest: PublicationManifest,
-  assets: Array<{
-    entry: PublicationManifest["files"][number];
-    bytes: Uint8Array;
-  }>,
+  provenanceBytes: Uint8Array | undefined,
 ) {
   const referenced = referencedCatalogAssets(project);
   if (!referenced.length) return;
   const entries = new Map(manifest.files.map((entry) => [entry.file, entry]));
-  const downloaded = new Map(
-    assets.map(({ entry, bytes }) => [entry.file, { entry, bytes }]),
-  );
-  const provenanceEntry = entries.get(PUBLICATION_USED_ASSETS_FILE);
-  const provenanceBytes = downloaded.get(PUBLICATION_USED_ASSETS_FILE)?.bytes;
-  if (!provenanceEntry || !provenanceBytes)
+  if (!provenanceBytes)
     throw new PublicationVerificationError(
       "The public deployment is missing catalog provenance for referenced assets.",
     );
@@ -748,16 +785,25 @@ export async function verifyPublicationArtifacts(options: {
   projectId: string;
   revision: number;
   expectedDigest: string;
+  signal?: AbortSignal;
 }) {
   const origin = deploymentOrigin(options.deploymentUrl);
   if (!isPublicationDigest(options.expectedDigest))
     throw new PublicationVerificationError(
       "The deployment is missing valid integrity metadata. Publish it again to create a verifiable release.",
     );
+  const deadline = AbortSignal.timeout(VERIFICATION_TIMEOUT_MS);
+  const cancelRemaining = new AbortController();
+  const signal = AbortSignal.any([
+    deadline,
+    cancelRemaining.signal,
+    ...(options.signal ? [options.signal] : []),
+  ]);
   const manifestBytes = await fetchAnonymous(
     origin,
     PUBLICATION_MANIFEST_FILE,
     MAX_MANIFEST_BYTES,
+    signal,
   );
   if (sha256(manifestBytes) !== options.expectedDigest)
     throw new PublicationVerificationError(
@@ -772,29 +818,48 @@ export async function verifyPublicationArtifacts(options: {
       "The public deployment contains a different world or revision.",
     );
   const totalBytes = manifest.files.reduce((sum, file) => sum + file.bytes, 0);
+  const large = manifest.version === LARGE_MANIFEST_VERSION;
   if (
-    manifest.files.length > MAX_MANIFEST_FILES ||
-    totalBytes > MAX_TOTAL_ARTIFACT_BYTES
+    totalBytes > PUBLICATION_MAX_TOTAL_BYTES ||
+    (!large && !fitsInlinePublication(manifest.files.length, totalBytes))
   )
     throw new PublicationVerificationError(
       "The public deployment exceeds the publication verification limit.",
     );
-  const assets = await mapWithConcurrency(
-    manifest.files,
-    MAX_PARALLEL_FETCHES,
-    async (entry) => ({
-      entry,
-      bytes: await fetchAnonymous(origin, entry.file, MAX_ARTIFACT_BYTES),
-    }),
-  );
-  for (const { entry, bytes } of assets) {
-    if (bytes.byteLength !== entry.bytes || sha256(bytes) !== entry.sha256)
+  let verificationData: PublicationBytes[];
+  try {
+    const retained = await mapWithConcurrency(
+      manifest.files,
+      large ? 8 : 2,
+      signal,
+      async (entry) => {
+        const bytes = await fetchAnonymous(
+          origin,
+          entry.file,
+          large ? entry.bytes : MAX_ARTIFACT_BYTES,
+          signal,
+        );
+        if (bytes.byteLength !== entry.bytes || sha256(bytes) !== entry.sha256)
+          throw new PublicationVerificationError(
+            `The public deployment asset ${entry.file} is missing or corrupt.`,
+          );
+        // Most assets are complete after their byte and hash checks.
+        return containsVerificationData(entry.file)
+          ? { file: entry.file, bytes }
+          : null;
+      },
+    );
+    if (signal.aborted)
       throw new PublicationVerificationError(
-        `The public deployment asset ${entry.file} is missing or corrupt.`,
+        "The public deployment verification timed out.",
+        "unavailable",
       );
+    verificationData = retained.filter((entry) => entry !== null);
+  } finally {
+    cancelRemaining.abort();
   }
-  const projectBytes = assets.find(
-    ({ entry }) => entry.file === "project.json",
+  const projectBytes = verificationData.find(
+    ({ file }) => file === "project.json",
   )?.bytes;
   if (!projectBytes)
     throw new PublicationVerificationError(
@@ -813,9 +878,11 @@ export async function verifyPublicationArtifacts(options: {
     throw new PublicationVerificationError(
       "The public deployment contains a different world or revision.",
     );
-  validateGeneratedPublication(
+  validateGeneratedPublication(project, verificationData);
+  verifyCatalogReferences(
     project,
-    assets.map(({ entry, bytes }) => ({ file: entry.file, bytes })),
+    manifest,
+    verificationData.find(({ file }) => file === PUBLICATION_USED_ASSETS_FILE)
+      ?.bytes,
   );
-  verifyCatalogReferences(project, manifest, assets);
 }

@@ -61,3 +61,15 @@ it("does not fetch assets for procedural-only projects", async () => {
     }),
   ).toEqual({});
 });
+
+it("rejects a catalog larger than the remaining publication budget before reading files", async () => {
+  await expect(
+    bundleCatalogAssets(
+      project(),
+      async () => {
+        throw Error("unexpected file read");
+      },
+      1,
+    ),
+  ).rejects.toThrow("exceeds the 64 MiB publishing limit");
+});

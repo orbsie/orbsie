@@ -33,6 +33,7 @@ export function referencedCatalogIds(entities: readonly Entity[]): AssetId[] {
 export async function packCatalogAssets(
   provenance: CatalogProvenance,
   read: (path: string) => Promise<Uint8Array>,
+  parallelReads = 1,
 ): Promise<Record<string, Uint8Array>> {
   const { schemaVersion, catalogVersion, assets, sources } = provenance;
   if (!assets.length) return {};
@@ -56,10 +57,34 @@ export async function packCatalogAssets(
       );
     files[path] = bytes;
   }
-  for (const asset of assets)
-    await verified(asset.path.slice(1), asset.sha256, asset.sizeBytes);
-  for (const source of sources)
-    await verified(source.license.textFile, source.license.textSha256);
+  const entries = [
+    ...assets.map((asset) => ({
+      path: asset.path.slice(1),
+      digest: asset.sha256,
+      expectedSize: asset.sizeBytes,
+    })),
+    ...sources.map(({ license }) => ({
+      path: license.textFile,
+      digest: license.textSha256,
+      expectedSize: undefined,
+    })),
+  ];
+  let next = 0;
+  let failed = false;
+  async function worker() {
+    try {
+      while (!failed && next < entries.length) {
+        const { path, digest, expectedSize } = entries[next++];
+        await verified(path, digest, expectedSize);
+      }
+    } catch (error) {
+      failed = true;
+      throw error;
+    }
+  }
+  await Promise.all(
+    Array.from({ length: Math.min(parallelReads, entries.length) }, worker),
+  );
   files[USED_CATALOG_PATH] = new TextEncoder().encode(
     JSON.stringify({ schemaVersion, catalogVersion, assets, sources }, null, 2),
   );
