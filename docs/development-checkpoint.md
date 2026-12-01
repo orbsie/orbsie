@@ -35,6 +35,15 @@ Deployment `3358cef` raised both the visitor and per-network daily allowance
 to 25, carrying existing usage over. The separate shared inference budget
 still applies. The public quota endpoint confirmed 25 before this release.
 
+Production serves `c37af30` at `orbsie.com` from Vercel deployment
+`dpl_8X7oUyxrCD8toXaM5o4EaSygeXEu`. The public trial limit is 25, and the
+session lookup returned 404 for an unpublished ID. The signed-out Chromium
+fixture on production also changed the imported copy, saved the edit under
+the same session URL, and confirmed the original kept its material.
+Chromium and WebKit round trips and 156 focused tests passed. The checks used
+controlled streams. Live DeepSeek improvement and signed-in cloud session
+reopening still need dedicated verification.
+
 ## Nov 30 static 3D model downloads
 
 Share Orb can download the finished scene or a selected object as a standalone

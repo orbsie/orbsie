@@ -328,7 +328,18 @@ try {
     );
     await fresh.route("**/api/generate", (route) => {
       ++generateRequests;
-      return route.abort();
+      const request = route.request().postDataJSON();
+      assert.notEqual(request.project.id, original.id);
+      assert.equal(request.project.revision, 0);
+      return route.fulfill({
+        contentType: "application/x-ndjson",
+        body: [
+          { type: "set_material", id: "case", color: "#2e8050" },
+          { type: "commit_revision", message: "Recolored the imported case." },
+        ]
+          .map((command) => JSON.stringify(command) + "\n")
+          .join(""),
+      });
     });
     const restored = await fresh.newPage();
     restored.on("pageerror", (error) => pageErrors.push(error.message));
@@ -411,6 +422,34 @@ try {
     );
     assert.equal(restored.url(), copiedUrl);
     assert.equal((await storageSnapshot(restored)).project.id, copy.id);
+    await restored
+      .getByRole("dialog")
+      .getByRole("button", { name: "Close dialog", exact: true })
+      .click();
+    await restored
+      .getByRole("textbox", { name: "What experience to build?" })
+      .fill("Give the imported case a green finish");
+    await restored
+      .getByRole("button", { name: "Change this", exact: true })
+      .click();
+    await expect(
+      restored.getByText("Recolored the imported case.", { exact: true }),
+    ).toBeVisible();
+    await expect
+      .poll(
+        async () =>
+          (await storageSnapshot(restored)).project?.entities.find(
+            ({ id }) => id === "case",
+          )?.color,
+      )
+      .toBe("#2e8050");
+    assert.equal(restored.url(), copiedUrl);
+    assert.equal(
+      (await storageSnapshot(page)).project.entities.find(
+        ({ id }) => id === "case",
+      ).color,
+      original.entities.find(({ id }) => id === "case").color,
+    );
 
     const audience = await browser.newContext();
     await audience.route("**/api/projects?*", (route) =>
@@ -446,10 +485,10 @@ try {
       firstSession,
     );
     console.log(
-      "Imported a real Orbsie ZIP, reopened its session, won with keyboard input, and rejected a tampered archive.",
+      "Imported and edited a real Orbsie ZIP, reopened its session, won with keyboard input, and rejected a tampered archive.",
     );
   }
-  assert.equal(generateRequests, 1);
+  assert.equal(generateRequests, archiveRoundTrip ? 2 : 1);
   assert.deepEqual(external, []);
   assert.deepEqual(pageErrors, []);
   console.log(
