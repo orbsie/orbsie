@@ -1,5 +1,49 @@
 # Development checkpoint
 
+## Compact realistic models and ZIP license delivery
+
+Production serves `a6ef47c` on Vercel deployment
+`dpl_9W14U2sTENsARvZvhkpxppQ8KKCb`. The active immutable snapshot
+`2026-12-01.compact-props-b` at
+`ec2f5f58a34df1a78c39c3eee2082537411c08fb1c3ac0251e06bfb3892cdf57`
+contains 177 supplemental records and search IDs. Combined with the
+bundled 123 records, Orbsie has 300 distinct approved asset IDs and
+content hashes. The rollout adds 34 individually credited Poly Haven
+props, totaling 16,677,564 bytes of GLB data. Both storage environments
+verified the model and license hashes before promotion.
+
+The opt-in compact profile uses a baseline JPEG base-color texture up
+to 512 pixels per edge and lossless normal and packed metallic-roughness
+PNGs up to 256 pixels per edge. On the same eight pilot models, it reduced
+GLB bytes from 12,833,400 to 4,015,688 and decoded RGBA texture bytes
+from 25,165,824 to 12,582,912. The earlier eight models retain their
+approved bytes. The cohort held 16 of 50 reviewed candidates due to
+publisher file requirements or incompatible material and mesh data.
+
+ZIP exports request one copy of each distinct verified license by
+SHA-256 and preserve the exact bytes at every original per-source
+path. The endpoint still supports requests keyed by license path.
+The 34-source production request returned all credits with one
+9,400-byte base64 license value. The same request using the original
+path-based response exceeded its 256 KiB license budget.
+Chromium rendered all 34 public models from three angles, with both
+surface maps and no page errors. The catalog search ranked the new
+planter, school desk, and tape measure first for a combined prompt.
+All 24 labeled retrieval checks passed. A mixed scene using the
+compact toolbox exported all three maps to GLB and played offline
+with both surface maps when opened from its ZIP. The public editor
+exported a 15,882,772-byte ZIP with all 34 new models and credits.
+All model and license files passed checksum verification, and the
+standalone player loaded all 34 with both maps and no external requests.
+The production build and 560 targeted tests passed, with one
+optional skip. Browser and retrieval fixtures made zero inference
+calls. The production free-prompt cap remains 25.
+
+Hosted publications still enforce an 8 MiB aggregate artifact limit
+and a 64-file manifest limit. Future catalog gates include support for
+rigged and additional material profiles, wider category coverage,
+and a paired model-backed generation benchmark.
+
 ## Realistic catalog materials
 
 Production serves `1ee4b25` on Vercel deployment
