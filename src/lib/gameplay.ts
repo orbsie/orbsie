@@ -10,7 +10,7 @@ import {
 import { carrySupportContact, supportSurfaceHeight } from "./scene-support";
 import { entityGeometry } from "./geometry";
 import type { Entity, Project } from "./protocol";
-import { requireCatalogAsset } from "./asset-catalog";
+import { requirePlaybackAsset } from "./asset-playback-catalog";
 
 export type Vec3 = [number, number, number];
 
@@ -69,7 +69,7 @@ export function settledGameplayFrame(
 function recipeHasCommittedContactBounds(recipe: Entity["geometry"]): boolean {
   if (!recipe) return false;
   if (recipe.kind === "asset")
-    return Boolean(requireCatalogAsset(recipe.assetId).bounds);
+    return Boolean(requirePlaybackAsset(recipe.assetId).bounds);
   if (recipe.kind === "generated") return Boolean(recipe.model?.bounds);
   return true;
 }
@@ -160,7 +160,7 @@ function platformTop(
   const position = positionOverride ?? movingEntityPosition(entity, time);
   const bounds =
     entity.geometry?.kind === "asset"
-      ? requireCatalogAsset(entity.geometry.assetId).bounds
+      ? requirePlaybackAsset(entity.geometry.assetId).bounds
       : entity.geometry?.kind === "generated"
         ? entity.geometry.model?.bounds
         : undefined;
@@ -292,7 +292,7 @@ export function playerSpawnForProject(
     const recipe = entity.geometry;
     let localBounds: ContactBoundsInput | undefined;
     if (recipe?.kind === "asset") {
-      localBounds = requireCatalogAsset(recipe.assetId).bounds;
+      localBounds = requirePlaybackAsset(recipe.assetId).bounds;
     } else if (recipe?.kind === "generated") {
       localBounds = recipe.model?.bounds;
     } else {
@@ -372,7 +372,7 @@ function committedContactBounds(entity: Entity): ContactBounds | undefined {
   if (bounds) return bounds;
 
   if (recipe.kind === "asset") {
-    const assetBounds = requireCatalogAsset(recipe.assetId).bounds;
+    const assetBounds = requirePlaybackAsset(recipe.assetId).bounds;
     if (assetBounds) bounds = registerContactBounds(recipe, assetBounds);
   } else if (recipe.kind === "generated") {
     if (recipe.model?.bounds)
@@ -855,7 +855,7 @@ export function isGameplayPlatform(entity: Entity) {
         entity.geometry.collision === "platform" &&
         !!entity.geometry.model) ||
       (entity.geometry?.kind === "asset" &&
-        requireCatalogAsset(entity.geometry.assetId).tags.some(
+        requirePlaybackAsset(entity.geometry.assetId).tags.some(
           (tag) => tag === "platform" || tag === "bridge",
         )))
   );

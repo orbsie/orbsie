@@ -1,4 +1,19 @@
 import rawManifest from "../../assets/catalog/manifest.json";
+import {
+  CATALOG_ASSET_ID_PATTERN,
+  MAX_CATALOG_ASSET_ID_LENGTH,
+  assertLocalAssetPath,
+  assetPathFor,
+  isAssetId,
+} from "./asset-playback-catalog";
+export {
+  CATALOG_ASSET_ID_PATTERN,
+  MAX_CATALOG_ASSET_ID_LENGTH,
+  assertLocalAssetPath,
+  assetPathFor,
+  assetUrlFor,
+  isAssetId,
+} from "./asset-playback-catalog";
 
 /**
  * The catalog is intentionally a local, checked-in manifest.  Keep this
@@ -15,7 +30,13 @@ export interface CatalogAsset {
   readonly format: "glb";
   readonly path: string;
   readonly tags: readonly string[];
+  readonly promptSummary?: string;
   readonly archiveEntry?: string;
+  readonly sourceFiles?: readonly {
+    readonly path: string;
+    readonly sizeBytes: number;
+    readonly sha256: string;
+  }[];
   readonly sizeBytes: number;
   readonly sha256: string;
   readonly gltf: {
@@ -99,28 +120,11 @@ export interface AssetCatalogManifest {
 }
 
 const manifest = rawManifest as unknown as AssetCatalogManifest;
-export const MAX_CATALOG_ASSET_ID_LENGTH = 120;
-export const CATALOG_ASSET_ID_PATTERN = /^[a-z0-9]+(?:[.-][a-z0-9]+)+$/;
 
-/**
- * The literal tuple keeps references to bundled assets type-safe. The
- * startup check keeps it in sync with the reviewed manifest.
- */
-export const catalogAssetIds = [
-  "kenney.nature.tree-default",
-  "kenney.nature.tree-pine-tall-a",
-  "kenney.nature.mushroom-red",
-  "kenney.nature.bush-detailed",
-  "kenney.nature.rock-large-a",
-  "kenney.nature.bridge-wood",
-  "kenney.nature.platform-grass",
-  "kenney.nature.fence-gate",
-  "kenney.nature.campfire-stones",
-  "kenney.nature.canoe",
-  "assetquest.mushroom.fly-agaric-basic",
-] as const;
-
-export type AssetId = (typeof catalogAssetIds)[number];
+declare const approvedAssetId: unique symbol;
+export type AssetId =
+  | keyof typeof promptSummaries
+  | (string & { readonly [approvedAssetId]: true });
 
 function fail(message: string): never {
   throw new Error(`[asset-catalog] ${message}`);
@@ -150,25 +154,6 @@ function assertManifest(): void {
     if (!Number.isSafeInteger(asset.sizeBytes) || asset.sizeBytes <= 0)
       fail(`${asset.id} has an invalid size bound`);
   }
-  if (manifest.assets.length !== catalogAssetIds.length)
-    fail("typed asset IDs do not match the catalog manifest");
-  for (const id of catalogAssetIds)
-    if (!ids.has(id)) fail(`typed asset ID ${id} is absent from the manifest`);
-}
-
-/** A manifest path is a local public path, never a caller-provided URL. */
-export function assertLocalAssetPath(
-  value: string,
-): asserts value is `/${string}` {
-  if (
-    !value.startsWith("/models/") ||
-    value.startsWith("//") ||
-    value.includes("\\") ||
-    value.includes("..") ||
-    /[?#]/.test(value) ||
-    /^[a-z][a-z\d+.-]*:/i.test(value)
-  )
-    fail(`unsafe asset path ${JSON.stringify(value)}`);
 }
 
 assertManifest();
@@ -177,13 +162,12 @@ export const assetManifest = manifest;
 export const catalogAssets: readonly CatalogAsset[] = Object.freeze(
   manifest.assets.slice(),
 );
+export const catalogAssetIds: readonly AssetId[] = Object.freeze(
+  catalogAssets.map(({ id }) => id as AssetId),
+);
 const assetsById = new Map<string, CatalogAsset>(
   catalogAssets.map((asset) => [asset.id, asset]),
 );
-
-export function isAssetId(value: unknown): value is AssetId {
-  return typeof value === "string" && assetsById.has(value);
-}
 
 /** Return undefined for untrusted model/provider input. */
 export function findCatalogAsset(value: unknown): CatalogAsset | undefined {
@@ -195,34 +179,6 @@ export function requireCatalogAsset(value: unknown): CatalogAsset {
   const asset = findCatalogAsset(value);
   if (!asset) fail(`unknown catalog asset ID ${JSON.stringify(value)}`);
   return asset;
-}
-
-/** Resolve an ID to its checked-in path; arbitrary URLs cannot enter here. */
-export function assetPathFor(value: unknown): string {
-  return requireCatalogAsset(value).path;
-}
-
-/**
- * Build a same-origin public URL for an asset.  The default relative path is
- * preferable in the browser and works for a Vercel deployment and exports.
- * A base URL is accepted only for a same-origin application origin; callers
- * cannot turn a catalog ID into an arbitrary remote URL.
- */
-export function assetUrlFor(value: unknown, baseUrl?: string | URL): string {
-  const path = assetPathFor(value);
-  if (baseUrl === undefined) return path;
-  const base = typeof baseUrl === "string" ? new URL(baseUrl) : baseUrl;
-  if (base.protocol !== "http:" && base.protocol !== "https:")
-    fail(`unsupported asset base URL protocol ${base.protocol}`);
-  const url = new URL(path, base);
-  if (
-    url.origin !== base.origin ||
-    url.pathname !== path ||
-    url.search ||
-    url.hash
-  )
-    fail(`asset URL escaped its local origin for ${path}`);
-  return url.toString();
 }
 
 /**
@@ -289,7 +245,9 @@ function promptBounds(asset: CatalogAsset): AssetPromptMetadata["bounds"] {
   });
 }
 
-const promptSummaries: Record<AssetId, string> = {
+// Legacy descriptions stay outside the original manifest so older ZIP asset
+// records retain their exact provenance.
+const promptSummaries = {
   "kenney.nature.tree-default":
     "A stylized tree with warm orange-brown bark and a bright teal leafy canopy.",
   "kenney.nature.tree-pine-tall-a":
@@ -313,7 +271,7 @@ const promptSummaries: Record<AssetId, string> = {
     "A textured Fly Agaric mushroom with a red cap, pale stem, and light spots.",
 };
 
-const promptUses: Partial<Record<AssetId, readonly string[]>> = {
+const promptUses: Readonly<Record<string, readonly string[] | undefined>> = {
   "kenney.nature.tree-default": ["forest", "woodland", "grove", "park"],
   "kenney.nature.tree-pine-tall-a": ["forest", "woodland", "conifer"],
   "kenney.nature.bush-detailed": ["shrub", "hedge", "undergrowth"],
@@ -325,13 +283,17 @@ const promptUses: Partial<Record<AssetId, readonly string[]>> = {
 };
 
 export const assetPromptCatalog: readonly AssetPromptMetadata[] = Object.freeze(
-  catalogAssetIds.map((id) => {
-    const asset = requireCatalogAsset(id);
+  catalogAssets.map((asset) => {
+    const id = asset.id as AssetId;
+    const summary =
+      asset.promptSummary ??
+      (promptSummaries as Readonly<Record<string, string | undefined>>)[id];
+    if (!summary?.trim()) fail(`missing prompt summary for ${id}`);
     return Object.freeze({
       id,
       label: asset.label,
       keywords: Object.freeze([...asset.tags]),
-      summary: promptSummaries[id],
+      summary,
       useFor: Object.freeze([
         ...asset.tags.filter((tag) => tag !== "nature"),
         ...(promptUses[id] ?? []),

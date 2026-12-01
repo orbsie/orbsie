@@ -1,12 +1,12 @@
 import * as THREE from "three";
+import type { AssetId } from "./asset-catalog";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import {
-  assetManifest,
-  requireCatalogAsset,
-  type AssetId,
-  type CatalogAsset,
-} from "./asset-catalog";
+  catalogAssetByteBudget,
+  requirePlaybackAsset,
+  type PlaybackAsset,
+} from "./asset-playback-catalog";
 import { AssetGeometryError } from "./asset-geometry-error";
 import {
   prepareFormationParticles,
@@ -699,7 +699,7 @@ async function decodePngRgba(info: EmbeddedTextureInfo): Promise<Uint8Array> {
 
 function mergeSourceGeometry(
   gltf: { scene: THREE.Group },
-  asset: CatalogAsset,
+  asset: PlaybackAsset,
   maxVertices: number,
   maxGeometryBytes: number,
   preserveUv: boolean,
@@ -849,15 +849,15 @@ export async function decodeAssetGeometry(
   maxGeometryBytes: number,
   options: DecodeAssetGeometryOptions = {},
 ): Promise<AssetGeometryTransfer> {
-  let asset: CatalogAsset;
+  let asset: PlaybackAsset;
   try {
-    asset = requireCatalogAsset(id);
+    asset = requirePlaybackAsset(id);
   } catch (error) {
     throw unknownAsset(id);
   }
   const bytes = asBytes(value);
   const maxAssetBytes = positiveBound(
-    options.maxAssetBytes ?? assetManifest.policy.maxCheckedInBytes,
+    options.maxAssetBytes ?? catalogAssetByteBudget,
     "maxAssetBytes",
   );
   if (bytes.byteLength > maxAssetBytes)

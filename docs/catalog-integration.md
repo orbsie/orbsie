@@ -1,6 +1,6 @@
 # Catalog-backed scene generation
 
-Orbsie supports `geometry: { kind: "asset", assetId, detail, tint? }` alongside procedural geometry. The model-facing schema describes the shape of an ID. Runtime validation still requires membership in the reviewed catalog. The catalog currently contains ten CC0 Kenney Nature Kit GLBs and one CC0 textured Asset Quest mushroom. Their bundled licenses and provenance are in `assets/catalog/`.
+Orbsie supports `geometry: { kind: "asset", assetId, detail, tint? }` alongside procedural geometry. The model-facing schema describes the shape of an ID. Runtime validation still requires membership in the reviewed catalog. The catalog contains 57 CC0 GLBs from Kenney, Asset Quest, and KayKit. Their bundled licenses and provenance are in `assets/catalog/`.
 
 Generation searches a reusable lexical index over the model names, tags, and use cases. Provider context includes up to 12 assets. It prioritizes the selected asset and can retain up to two other models from the scene when space remains. The metadata includes the authored palette and placement bounds. When the request or selected object requires original geometry, the shortlist is empty and the runtime independently enforces that policy. Server observations record shortlist count and lookup time without recording the query or retrieved IDs.
 

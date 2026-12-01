@@ -4,7 +4,17 @@ This catalog contains a small, reviewed set of self-contained GLB models for nat
 
 The machine-readable contract is [`manifest.json`](manifest.json). Every entry has a stable catalog ID, a local public path, source archive entry, archive hash, per-file SHA-256, structural GLB review, material/texture counts, bounds, and scale/normalization notes. The original archives (10.5 MB for Nature Kit and 54.8 MB for the mushroom kit) are deliberately not checked in: `manifest.json` records their source URLs and SHA-256 hashes. For the mushroom derivative it also records the original FBX and TGA entry hashes, so its provenance does not depend on a third-party download.
 
-The checked-in selection is intentionally small (11 GLBs, about 400 KB total). The ten Kenney models rendered successfully in a browser contact sheet at [`preview/kenney-nature-kit-contact-sheet.png`](preview/kenney-nature-kit-contact-sheet.png). The Asset Quest Fly Agaric Basic was reviewed in front and rear play-camera previews and admitted as a self-contained GLB with its source texture embedded as a 512x512 PNG. Its active transformed bounds are centered on X/Z, grounded at Y=0, and normalized to one meter high. Kenney models retain their source Y-up scene units and origins. The catalog does not embed colliders; each entry carries a reviewed runtime collider recommendation for the authoring/runtime layer.
+The catalog contains 57 GLBs, about 2.27 MB. The ten Kenney models rendered in the [Nature Kit contact sheet](preview/kenney-nature-kit-contact-sheet.png). The Asset Quest Fly Agaric Basic was reviewed in front and rear play-camera previews and admitted as a self-contained GLB with its source texture embedded as a 512×512 PNG. Its transformed bounds are centered on X/Z, grounded at Y=0, and normalized to one meter high. The manifest records each asset's source units and collider recommendation.
+
+The [KayKit Space Base Bits](https://github.com/KayKit-Game-Assets/KayKit-Space-Base-Bits-1.0) and [City Builder Bits](https://github.com/KayKit-Game-Assets/KayKit-City-Builder-Bits-1.0) additions are 23 models each. They use the exact mesh buffers and transforms from the source, with their shared color atlases resized to 256×256 and embedded for offline playback. The reviewed records in [`admissions/`](admissions/) pin the publisher revision, bundle and license hashes, and specific model filenames. The manifest preserves hashes for the original JSON, mesh buffer, and atlas per model.
+
+To stage another reviewed CC0 pack with glTF files, sibling BINs, and a single PNG atlas, save its publisher archive locally and fill out a record like [`admissions/kaykit-space-base.json`](admissions/kaykit-space-base.json). Run the staging tool from the repository root with an unused output directory.
+
+```sh
+node scripts/stage-catalog-pack.mjs assets/catalog/admissions/kaykit-space-base.json /path/to/kaykit-space-base-6dfbcac9.zip /tmp/orbsie-model-review
+```
+
+The output contains the canonical manifest additions, GLBs, and license bytes for review. Compare staged IDs, paths, and hashes with the existing manifest before adjoining a pack. Build the player and run `verify-catalog-admission-browser.mjs` against that build to obtain contact sheets and verify that the actual browser worker decodes each staged asset. The build generates the compact playback manifest from the reviewed registry. Full source and license records remain in the catalog and travel with the referenced models in exports.
 
 Catalog policy for integration:
 

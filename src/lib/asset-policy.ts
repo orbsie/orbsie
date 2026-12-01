@@ -1,4 +1,5 @@
-import { type AssetRequestPolicy, isAssetId } from "./asset-catalog";
+import type { AssetRequestPolicy } from "./asset-catalog";
+import { isAssetId } from "./asset-playback-catalog";
 import type { Entity, ModelCommand, Project } from "./protocol";
 
 export type AssetPolicyScope = "selected" | "project";

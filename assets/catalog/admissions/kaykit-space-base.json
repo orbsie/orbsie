@@ -1,0 +1,202 @@
+{
+  "sourceId": "kaykit-space-base-bits-1-0",
+  "namespace": "kaykit.space-base",
+  "title": "KayKit Space Base Bits",
+  "publisher": "KayKit",
+  "authorAttribution": "Kay Lousberg (www.kaylousberg.com)",
+  "sourcePageUrl": "https://github.com/KayKit-Game-Assets/KayKit-Space-Base-Bits-1.0/tree/6dfbcac9927d06283752c4defd4882cfe0d29666",
+  "downloadUrl": "https://codeload.github.com/KayKit-Game-Assets/KayKit-Space-Base-Bits-1.0/zip/6dfbcac9927d06283752c4defd4882cfe0d29666",
+  "version": "1.0, Git commit 6dfbcac9927d06283752c4defd4882cfe0d29666",
+  "downloadedAt": "2026-12-01",
+  "archiveSha256": "eaffd1436a85b07ef0dd95f68ff861b39f9a664d77e41ae276531dd316b3d484",
+  "modelRoot": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf",
+  "licenseEntry": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/LICENSE.txt",
+  "licenseSha256": "e1c732edc054bcc23fcee2409304f03fe0f15c9e5150bfd6a72a0f09d513e93f",
+  "atlas": "spacebits_texture.png",
+  "assets": [
+    {
+      "file": "basemodule_A",
+      "id": "habitat",
+      "label": "Modular space habitat",
+      "summary": "An enclosed, low-poly habitat module for a space station or moonbase.",
+      "tags": ["habitat", "space base", "outpost", "modular building"],
+      "collision": "box"
+    },
+    {
+      "file": "basemodule_C",
+      "id": "base-module",
+      "label": "Space base service module",
+      "summary": "A compact modular service building for connecting pieces of an off-world base.",
+      "tags": ["sci-fi", "building", "station module", "outpost"],
+      "collision": "box"
+    },
+    {
+      "file": "basemodule_garage",
+      "id": "garage",
+      "label": "Space base garage",
+      "summary": "A light-gray space base module with a wide closed roll-up door and a short dark entry ramp.",
+      "tags": ["garage", "vehicle bay", "hangar", "space base"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "cargo_A",
+      "id": "cargo-crate",
+      "label": "Space cargo crate",
+      "summary": "A single angular low-poly cargo crate for a spaceship, depot, or storage bay.",
+      "tags": ["cargo", "crate", "storage", "space base"],
+      "collision": "box"
+    },
+    {
+      "file": "cargo_A_stacked",
+      "id": "cargo-stack",
+      "label": "Stacked space cargo",
+      "summary": "A clustered stack of cargo crates for storage areas or freight loading.",
+      "tags": ["cargo stack", "crate", "freight", "warehouse"],
+      "collision": "box"
+    },
+    {
+      "file": "cargodepot_B",
+      "id": "cargo-depot",
+      "label": "Space cargo depot",
+      "summary": "An industrial storage building sized as a permanent outpost prop.",
+      "tags": ["cargo depot", "warehouse", "storage", "space base"],
+      "collision": "box"
+    },
+    {
+      "file": "containers_A",
+      "id": "containers",
+      "label": "Space storage containers",
+      "summary": "Industrial canister-style storage containers for a science-fiction outpost.",
+      "tags": ["container", "canister", "storage", "space base"],
+      "collision": "box"
+    },
+    {
+      "file": "drill_structure",
+      "id": "mining-drill",
+      "label": "Mining drill structure",
+      "summary": "A tall mechanical drill assembly for a quarry, mining game, or sci-fi base.",
+      "tags": ["drill", "mining", "quarry", "industrial"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "lander_A",
+      "id": "lander",
+      "label": "Space lander",
+      "summary": "A low-poly spacecraft with landing supports for an outpost or moon landing scene.",
+      "tags": ["lander", "rocket", "spacecraft", "landing"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "landingpad_large",
+      "id": "landing-pad",
+      "label": "Space landing pad",
+      "summary": "A broad landing pad tile with surface markings for spacecraft or a launch site.",
+      "tags": ["landing pad", "launch pad", "platform", "space base"],
+      "collision": "platform"
+    },
+    {
+      "file": "lights",
+      "id": "outpost-lights",
+      "label": "Space outpost lights",
+      "summary": "An industrial light fixture for marking roads and the perimeter of a space base.",
+      "tags": ["light", "lamp", "outpost", "waypoint"],
+      "collision": "none"
+    },
+    {
+      "file": "rocks_A",
+      "id": "rock-cluster",
+      "label": "Moon rock cluster",
+      "summary": "A group of faceted rocks that can border low-poly terrain or a moon outpost.",
+      "tags": ["rock", "moon", "asteroid", "terrain"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "roofmodule_solarpanels",
+      "id": "roof-solar",
+      "label": "Roof solar array",
+      "summary": "A low-profile solar-panel roof module for a building or space habitat.",
+      "tags": ["solar panel", "roof", "energy", "space base"],
+      "collision": "none"
+    },
+    {
+      "file": "solarpanel",
+      "id": "solar-panel",
+      "label": "Freestanding solar panel",
+      "summary": "A compact mounted solar collector for an outpost, farm, or utility scene.",
+      "tags": ["solar panel", "energy", "utility", "space base"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "spacetruck",
+      "id": "utility-truck",
+      "label": "Space utility truck",
+      "summary": "A wheeled low-poly utility truck. Its gameplay movement is authored separately.",
+      "tags": ["truck", "rover", "vehicle", "space base"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "spacetruck_large",
+      "id": "heavy-truck",
+      "label": "Heavy space truck",
+      "summary": "A heavier wheeled vehicle for hauling equipment across a science-fiction world.",
+      "tags": ["heavy truck", "hauler", "vehicle", "rover"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "spacetruck_trailer",
+      "id": "trailer",
+      "label": "Space cargo trailer",
+      "summary": "A towable trailer model for freight and utility vehicles in a space colony.",
+      "tags": ["trailer", "vehicle", "freight", "space base"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "structure_tall",
+      "id": "support-tower",
+      "label": "Industrial support tower",
+      "summary": "A tall structural tower for giving a base or industrial route a visible landmark.",
+      "tags": ["tower", "industrial", "support", "landmark"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "terrain_low_curved",
+      "id": "curved-terrain",
+      "label": "Curved moon terrain edge",
+      "summary": "A curved modular terrain piece for transitions around a moonbase or mining site.",
+      "tags": ["terrain tile", "curved", "modular", "moon"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "terrain_mining",
+      "id": "mining-terrain",
+      "label": "Mining terrain tile",
+      "summary": "A modular ground piece shaped for an excavation or resource extraction site.",
+      "tags": ["terrain tile", "mining", "excavation", "moon"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "terrain_slope",
+      "id": "terrain-slope",
+      "label": "Moon terrain slope",
+      "summary": "An angled terrain connector between flat pieces of the same modular set.",
+      "tags": ["terrain tile", "slope", "ramp", "moon"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "tunnel_straight_A",
+      "id": "tunnel",
+      "label": "Space base corridor",
+      "summary": "A straight tunnel segment for connecting rooms and outpost modules.",
+      "tags": ["tunnel", "corridor", "connector", "space base"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "windturbine_tall",
+      "id": "wind-turbine",
+      "label": "Wind turbine",
+      "summary": "A tall stylized turbine with an elevated rotor. The mesh is a static prop.",
+      "tags": ["wind turbine", "energy", "utility", "industrial"],
+      "collision": "visual-only"
+    }
+  ]
+}

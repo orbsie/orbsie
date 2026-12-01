@@ -2,8 +2,8 @@
   "$schema": "https://orbsie.com/schemas/asset-catalog-v1.json",
   "schemaVersion": "orbsie.asset-catalog/v1",
   "catalogId": "orbsie-curated-3d-assets",
-  "catalogVersion": "2026-09-24.1",
-  "generatedAt": "2026-09-24T12:55:07-07:00",
+  "catalogVersion": "2026-12-01.1",
+  "generatedAt": "2026-12-01T09:09:47.998392+00:00",
   "policy": {
     "allowCatalogAssets": true,
     "allowGeneratedAssets": true,
@@ -72,6 +72,64 @@
         "entryRoot": "archive root"
       },
       "notes": "The original archive was first inspected on 2026-09-12; its exact download time was not recorded. The reviewed GLB is an offline derivative of Meshes/Fly_Agaric_Basic.fbx (SHA-256 cbd60bfb8dcc15d856290b320c72fa6402de3f66492468ea059cbc8ec449286b) and Textures/Mushrooms_C.tga (SHA-256 b45f16a2c725d3975040a3e34174c994992d40822e4a57449c79f765ed240680). The original 4096x4096 texture was resized to an embedded 512x512 PNG; the source archive was restored to the durable local cache and its hash verified on 2026-09-13."
+    },
+    {
+      "sourceId": "kaykit-space-base-bits-1-0",
+      "title": "KayKit Space Base Bits",
+      "publisher": "KayKit",
+      "authorAttribution": "Kay Lousberg (www.kaylousberg.com)",
+      "sourcePageUrl": "https://github.com/KayKit-Game-Assets/KayKit-Space-Base-Bits-1.0/tree/6dfbcac9927d06283752c4defd4882cfe0d29666",
+      "downloadUrl": "https://codeload.github.com/KayKit-Game-Assets/KayKit-Space-Base-Bits-1.0/zip/6dfbcac9927d06283752c4defd4882cfe0d29666",
+      "license": {
+        "spdx": "CC0-1.0",
+        "name": "Creative Commons Zero 1.0 Universal",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "textFile": "assets/catalog/licenses/kaykit-space-base-bits-1-0-LICENSE.txt",
+        "textSha256": "e1c732edc054bcc23fcee2409304f03fe0f15c9e5150bfd6a72a0f09d513e93f",
+        "commercialUse": true,
+        "redistribution": true,
+        "attributionRequired": false,
+        "attributionRecommended": true
+      },
+      "version": "1.0, Git commit 6dfbcac9927d06283752c4defd4882cfe0d29666",
+      "downloadedAt": "2026-12-01",
+      "archive": {
+        "fileName": "kaykit-space-base-6dfbcac9.zip",
+        "sha256": "eaffd1436a85b07ef0dd95f68ff861b39f9a664d77e41ae276531dd316b3d484",
+        "sizeBytes": 1120643,
+        "storedInRepository": false,
+        "entryRoot": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/"
+      },
+      "notes": "Mesh buffers and transforms are unchanged. The bundled PNG atlas was downsampled to at most 256×256 with nearest-neighbor filtering (Sharp 0.35.4); both resources are embedded in each GLB."
+    },
+    {
+      "sourceId": "kaykit-city-builder-bits-1-0",
+      "title": "KayKit City Builder Bits",
+      "publisher": "KayKit",
+      "authorAttribution": "Kay Lousberg (www.kaylousberg.com)",
+      "sourcePageUrl": "https://github.com/KayKit-Game-Assets/KayKit-City-Builder-Bits-1.0/tree/63976910ca04d16f0fc531b9c614244be8128713",
+      "downloadUrl": "https://codeload.github.com/KayKit-Game-Assets/KayKit-City-Builder-Bits-1.0/zip/63976910ca04d16f0fc531b9c614244be8128713",
+      "license": {
+        "spdx": "CC0-1.0",
+        "name": "Creative Commons Zero 1.0 Universal",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "textFile": "assets/catalog/licenses/kaykit-city-builder-bits-1-0-LICENSE.txt",
+        "textSha256": "b076d86beec660e1550e00796ca24a8b70d7b2187d79954b2e29722b666dce93",
+        "commercialUse": true,
+        "redistribution": true,
+        "attributionRequired": false,
+        "attributionRecommended": true
+      },
+      "version": "1.0, Git commit 63976910ca04d16f0fc531b9c614244be8128713",
+      "downloadedAt": "2026-12-01",
+      "archive": {
+        "fileName": "kaykit-city-builder-63976910.zip",
+        "sha256": "dc101668e104968509740fcad1ed2a12f6123e1a75185f050abeef76dbefd151",
+        "sizeBytes": 974356,
+        "storedInRepository": false,
+        "entryRoot": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/"
+      },
+      "notes": "Mesh buffers and transforms are unchanged. The bundled PNG atlas was downsampled to at most 256×256 with nearest-neighbor filtering (Sharp 0.35.4); both resources are embedded in each GLB."
     }
   ],
   "assets": [
@@ -85,10 +143,35 @@
       "archiveEntry": "Models/GLTF format/tree_default.glb",
       "sizeBytes": 9428,
       "sha256": "562d29638c902de3c7bee465d3a53bb77117efbc392ae04ed894faf6b5dc691d",
-      "gltf": {"version": "2.0", "meshes": 1, "nodes": 2, "primitives": 2, "triangles": 114, "vertices": 384, "materials": ["woodBark", "leafsGreen"], "textureCount": 0, "embeddedTextures": false, "animationCount": 0},
-      "bounds": {"min": [-0.377500027, -0.05, -0.3269245], "max": [0.377500027, 1.657887411, 0.3269245], "size": [0.755000054, 1.707887411, 0.653849], "origin": "source node transform; geometry base at y=-0.05"},
-      "scale": {"axis": "Y-up", "units": "Kenney scene units", "sourceToRuntime": 1, "normalization": "identity; preserve source origin"},
-      "collision": {"recommended": "capsule", "source": "catalog review", "embedded": false}
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 2,
+        "primitives": 2,
+        "triangles": 114,
+        "vertices": 384,
+        "materials": ["woodBark", "leafsGreen"],
+        "textureCount": 0,
+        "embeddedTextures": false,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-0.377500027, -0.05, -0.3269245],
+        "max": [0.377500027, 1.657887411, 0.3269245],
+        "size": [0.755000054, 1.707887411, 0.653849],
+        "origin": "source node transform; geometry base at y=-0.05"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "Kenney scene units",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin"
+      },
+      "collision": {
+        "recommended": "capsule",
+        "source": "catalog review",
+        "embedded": false
+      }
     },
     {
       "id": "kenney.nature.tree-pine-tall-a",
@@ -100,10 +183,35 @@
       "archiveEntry": "Models/GLTF format/tree_pineTallA.glb",
       "sizeBytes": 7200,
       "sha256": "e0a56eb196d8a64ba86c7304d607136e17e6f9ad748dffcf86bd53b18b91b196",
-      "gltf": {"version": "2.0", "meshes": 1, "nodes": 2, "primitives": 2, "triangles": 78, "vertices": 272, "materials": ["woodBarkDark", "leafsDark"], "textureCount": 0, "embeddedTextures": false, "animationCount": 0},
-      "bounds": {"min": [-0.17917943, -0.05, -0.1939135], "max": [0.207093492, 1.479605985, 0.1980365], "size": [0.386272922, 1.529605985, 0.39195], "origin": "source node transform; geometry base at y=-0.05"},
-      "scale": {"axis": "Y-up", "units": "Kenney scene units", "sourceToRuntime": 1, "normalization": "identity; preserve source origin"},
-      "collision": {"recommended": "capsule", "source": "catalog review", "embedded": false}
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 2,
+        "primitives": 2,
+        "triangles": 78,
+        "vertices": 272,
+        "materials": ["woodBarkDark", "leafsDark"],
+        "textureCount": 0,
+        "embeddedTextures": false,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-0.17917943, -0.05, -0.1939135],
+        "max": [0.207093492, 1.479605985, 0.1980365],
+        "size": [0.386272922, 1.529605985, 0.39195],
+        "origin": "source node transform; geometry base at y=-0.05"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "Kenney scene units",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin"
+      },
+      "collision": {
+        "recommended": "capsule",
+        "source": "catalog review",
+        "embedded": false
+      }
     },
     {
       "id": "kenney.nature.mushroom-red",
@@ -115,10 +223,35 @@
       "archiveEntry": "Models/GLTF format/mushroom_red.glb",
       "sizeBytes": 6364,
       "sha256": "843e2de43dce78920a5675a67bac4b72f500e6220315e713fe08381642cfc571",
-      "gltf": {"version": "2.0", "meshes": 1, "nodes": 2, "primitives": 2, "triangles": 48, "vertices": 244, "materials": ["_defaultMat", "colorRed"], "textureCount": 0, "embeddedTextures": false, "animationCount": 0},
-      "bounds": {"min": [-0.08607133, -0.05, -0.09540864], "max": [0.0878958851, 0.1528, 0.105471358], "size": [0.1739672151, 0.2028, 0.200879998], "origin": "source node transform; geometry base at y=-0.05"},
-      "scale": {"axis": "Y-up", "units": "Kenney scene units", "sourceToRuntime": 1, "normalization": "identity; preserve source origin"},
-      "collision": {"recommended": "capsule", "source": "catalog review", "embedded": false}
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 2,
+        "primitives": 2,
+        "triangles": 48,
+        "vertices": 244,
+        "materials": ["_defaultMat", "colorRed"],
+        "textureCount": 0,
+        "embeddedTextures": false,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-0.08607133, -0.05, -0.09540864],
+        "max": [0.0878958851, 0.1528, 0.105471358],
+        "size": [0.1739672151, 0.2028, 0.200879998],
+        "origin": "source node transform; geometry base at y=-0.05"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "Kenney scene units",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin"
+      },
+      "collision": {
+        "recommended": "capsule",
+        "source": "catalog review",
+        "embedded": false
+      }
     },
     {
       "id": "kenney.nature.bush-detailed",
@@ -130,10 +263,35 @@
       "archiveEntry": "Models/GLTF format/plant_bushDetailed.glb",
       "sizeBytes": 10172,
       "sha256": "2e0487020d68ccf664435db9d829c78ae00e6d2785ee3ec10b9f89cc70a10406",
-      "gltf": {"version": "2.0", "meshes": 1, "nodes": 2, "primitives": 1, "triangles": 104, "vertices": 232, "materials": ["grass"], "textureCount": 0, "embeddedTextures": false, "animationCount": 0},
-      "bounds": {"min": [-0.301271856, -0.05, -0.301271856], "max": [0.301271856, 0.310410929, 0.301271856], "size": [0.602543712, 0.360410929, 0.602543712], "origin": "source node transform; geometry base at y=-0.05"},
-      "scale": {"axis": "Y-up", "units": "Kenney scene units", "sourceToRuntime": 1, "normalization": "identity; preserve source origin"},
-      "collision": {"recommended": "box", "source": "catalog review", "embedded": false}
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 2,
+        "primitives": 1,
+        "triangles": 104,
+        "vertices": 232,
+        "materials": ["grass"],
+        "textureCount": 0,
+        "embeddedTextures": false,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-0.301271856, -0.05, -0.301271856],
+        "max": [0.301271856, 0.310410929, 0.301271856],
+        "size": [0.602543712, 0.360410929, 0.602543712],
+        "origin": "source node transform; geometry base at y=-0.05"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "Kenney scene units",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin"
+      },
+      "collision": {
+        "recommended": "box",
+        "source": "catalog review",
+        "embedded": false
+      }
     },
     {
       "id": "kenney.nature.rock-large-a",
@@ -145,10 +303,35 @@
       "archiveEntry": "Models/GLTF format/rock_largeA.glb",
       "sizeBytes": 7552,
       "sha256": "6dd15390fd96501dcd1454765a17ba61dbbd8d47705dfe5149c8dd92b353ce25",
-      "gltf": {"version": "2.0", "meshes": 1, "nodes": 2, "primitives": 2, "triangles": 80, "vertices": 292, "materials": ["dirt", "grass"], "textureCount": 0, "embeddedTextures": false, "animationCount": 0},
-      "bounds": {"min": [-0.392453343, -0.05, -0.5077307], "max": [0.392453343, 0.209775966, 0.5077307], "size": [0.784906686, 0.259775966, 1.0154614], "origin": "source node transform; geometry base at y=-0.05"},
-      "scale": {"axis": "Y-up", "units": "Kenney scene units", "sourceToRuntime": 1, "normalization": "identity; preserve source origin"},
-      "collision": {"recommended": "convex-hull", "source": "catalog review", "embedded": false}
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 2,
+        "primitives": 2,
+        "triangles": 80,
+        "vertices": 292,
+        "materials": ["dirt", "grass"],
+        "textureCount": 0,
+        "embeddedTextures": false,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-0.392453343, -0.05, -0.5077307],
+        "max": [0.392453343, 0.209775966, 0.5077307],
+        "size": [0.784906686, 0.259775966, 1.0154614],
+        "origin": "source node transform; geometry base at y=-0.05"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "Kenney scene units",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin"
+      },
+      "collision": {
+        "recommended": "convex-hull",
+        "source": "catalog review",
+        "embedded": false
+      }
     },
     {
       "id": "kenney.nature.bridge-wood",
@@ -160,10 +343,35 @@
       "archiveEntry": "Models/GLTF format/bridge_wood.glb",
       "sizeBytes": 15692,
       "sha256": "3da4c208b0f72b7f2ba42db521b62ec4b0278050c75256a6982c40d21aab5701",
-      "gltf": {"version": "2.0", "meshes": 1, "nodes": 2, "primitives": 3, "triangles": 220, "vertices": 1008, "materials": ["woodBark", "wood", "stone"], "textureCount": 0, "embeddedTextures": false, "animationCount": 0},
-      "bounds": {"min": [-0.52, -0.05, -0.52], "max": [0.52, 0.35, 0.52], "size": [1.04, 0.4, 1.04], "origin": "source node transform; geometry base at y=-0.05"},
-      "scale": {"axis": "Y-up", "units": "Kenney scene units", "sourceToRuntime": 1, "normalization": "identity; preserve source origin"},
-      "collision": {"recommended": "compound-box", "source": "catalog review", "embedded": false}
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 2,
+        "primitives": 3,
+        "triangles": 220,
+        "vertices": 1008,
+        "materials": ["woodBark", "wood", "stone"],
+        "textureCount": 0,
+        "embeddedTextures": false,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-0.52, -0.05, -0.52],
+        "max": [0.52, 0.35, 0.52],
+        "size": [1.04, 0.4, 1.04],
+        "origin": "source node transform; geometry base at y=-0.05"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "Kenney scene units",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin"
+      },
+      "collision": {
+        "recommended": "compound-box",
+        "source": "catalog review",
+        "embedded": false
+      }
     },
     {
       "id": "kenney.nature.platform-grass",
@@ -175,10 +383,35 @@
       "archiveEntry": "Models/GLTF format/platform_grass.glb",
       "sizeBytes": 12568,
       "sha256": "74105fc9912c97e7809264dd69621863e0ddfd6ab92136f05918eda436ee898b",
-      "gltf": {"version": "2.0", "meshes": 1, "nodes": 2, "primitives": 2, "triangles": 186, "vertices": 526, "materials": ["dirt", "grass"], "textureCount": 0, "embeddedTextures": false, "animationCount": 0},
-      "bounds": {"min": [-0.445000023, -0.05, -0.3539196], "max": [0.4481971, 0.032499996, 0.369999975], "size": [0.893197123, 0.082499996, 0.723919575], "origin": "source node transform; geometry base at y=-0.05"},
-      "scale": {"axis": "Y-up", "units": "Kenney scene units", "sourceToRuntime": 1, "normalization": "identity; preserve source origin"},
-      "collision": {"recommended": "box", "source": "catalog review", "embedded": false}
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 2,
+        "primitives": 2,
+        "triangles": 186,
+        "vertices": 526,
+        "materials": ["dirt", "grass"],
+        "textureCount": 0,
+        "embeddedTextures": false,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-0.445000023, -0.05, -0.3539196],
+        "max": [0.4481971, 0.032499996, 0.369999975],
+        "size": [0.893197123, 0.082499996, 0.723919575],
+        "origin": "source node transform; geometry base at y=-0.05"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "Kenney scene units",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin"
+      },
+      "collision": {
+        "recommended": "box",
+        "source": "catalog review",
+        "embedded": false
+      }
     },
     {
       "id": "kenney.nature.fence-gate",
@@ -190,10 +423,35 @@
       "archiveEntry": "Models/GLTF format/fence_gate.glb",
       "sizeBytes": 27652,
       "sha256": "34d10d5620179b8a211a01eea837caa828c0782422f0b408e1a5838788888436",
-      "gltf": {"version": "2.0", "meshes": 2, "nodes": 3, "primitives": 5, "triangles": 524, "vertices": 1476, "materials": ["wood", "woodDark", "stone"], "textureCount": 0, "embeddedTextures": false, "animationCount": 0},
-      "bounds": {"min": [-0.5, -0.05, -0.5], "max": [0.5, 0.2950273, -0.43], "size": [1, 0.3450273, 0.07], "origin": "source node transform; gate child transform preserved"},
-      "scale": {"axis": "Y-up", "units": "Kenney scene units", "sourceToRuntime": 1, "normalization": "identity; preserve source pivot"},
-      "collision": {"recommended": "compound-box", "source": "catalog review", "embedded": false}
+      "gltf": {
+        "version": "2.0",
+        "meshes": 2,
+        "nodes": 3,
+        "primitives": 5,
+        "triangles": 524,
+        "vertices": 1476,
+        "materials": ["wood", "woodDark", "stone"],
+        "textureCount": 0,
+        "embeddedTextures": false,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-0.5, -0.05, -0.5],
+        "max": [0.5, 0.2950273, -0.43],
+        "size": [1, 0.3450273, 0.07],
+        "origin": "source node transform; gate child transform preserved"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "Kenney scene units",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source pivot"
+      },
+      "collision": {
+        "recommended": "compound-box",
+        "source": "catalog review",
+        "embedded": false
+      }
     },
     {
       "id": "kenney.nature.campfire-stones",
@@ -205,10 +463,35 @@
       "archiveEntry": "Models/GLTF format/campfire_stones.glb",
       "sizeBytes": 17344,
       "sha256": "54869db23243a3f4905bc00bd4cd93b1037b28556ab3ef93e7a893a093791e35",
-      "gltf": {"version": "2.0", "meshes": 1, "nodes": 2, "primitives": 1, "triangles": 264, "vertices": 396, "materials": ["stone"], "textureCount": 0, "embeddedTextures": false, "animationCount": 0},
-      "bounds": {"min": [-0.249974415, -0.05, -0.257753521], "max": [0.290863484, 0.027751003, 0.257753521], "size": [0.540837899, 0.077751003, 0.515507042], "origin": "source node transform; geometry base at y=-0.05"},
-      "scale": {"axis": "Y-up", "units": "Kenney scene units", "sourceToRuntime": 1, "normalization": "identity; preserve source origin"},
-      "collision": {"recommended": "convex-hull", "source": "catalog review", "embedded": false}
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 2,
+        "primitives": 1,
+        "triangles": 264,
+        "vertices": 396,
+        "materials": ["stone"],
+        "textureCount": 0,
+        "embeddedTextures": false,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-0.249974415, -0.05, -0.257753521],
+        "max": [0.290863484, 0.027751003, 0.257753521],
+        "size": [0.540837899, 0.077751003, 0.515507042],
+        "origin": "source node transform; geometry base at y=-0.05"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "Kenney scene units",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin"
+      },
+      "collision": {
+        "recommended": "convex-hull",
+        "source": "catalog review",
+        "embedded": false
+      }
     },
     {
       "id": "kenney.nature.canoe",
@@ -220,10 +503,35 @@
       "archiveEntry": "Models/GLTF format/canoe.glb",
       "sizeBytes": 15780,
       "sha256": "ad9c7a315f55accbce8d1ee3dc853f919f01f97ab4e3096bb235d1815aed6941",
-      "gltf": {"version": "2.0", "meshes": 1, "nodes": 2, "primitives": 2, "triangles": 200, "vertices": 720, "materials": ["leafsFall", "wood"], "textureCount": 0, "embeddedTextures": false, "animationCount": 0},
-      "bounds": {"min": [-0.15, -0.05, -0.575], "max": [0.15, 0.132500005, 0.575], "size": [0.3, 0.182500005, 1.15], "origin": "source node transform; geometry base at y=-0.05"},
-      "scale": {"axis": "Y-up", "units": "Kenney scene units", "sourceToRuntime": 1, "normalization": "identity; preserve source origin"},
-      "collision": {"recommended": "capsule", "source": "catalog review", "embedded": false}
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 2,
+        "primitives": 2,
+        "triangles": 200,
+        "vertices": 720,
+        "materials": ["leafsFall", "wood"],
+        "textureCount": 0,
+        "embeddedTextures": false,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-0.15, -0.05, -0.575],
+        "max": [0.15, 0.132500005, 0.575],
+        "size": [0.3, 0.182500005, 1.15],
+        "origin": "source node transform; geometry base at y=-0.05"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "Kenney scene units",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin"
+      },
+      "collision": {
+        "recommended": "capsule",
+        "source": "catalog review",
+        "embedded": false
+      }
     },
     {
       "id": "assetquest.mushroom.fly-agaric-basic",
@@ -231,14 +539,2750 @@
       "sourceId": "assetquest-low-poly-mushroom-kit",
       "format": "glb",
       "path": "/models/assetquest/fly_agaric_basic_textured.glb",
-      "tags": ["organic", "mushroom", "fly-agaric", "amanita-muscaria", "toadstool", "red-cap", "pale-stem", "white-spots"],
+      "tags": [
+        "organic",
+        "mushroom",
+        "fly-agaric",
+        "amanita-muscaria",
+        "toadstool",
+        "red-cap",
+        "pale-stem",
+        "white-spots"
+      ],
       "archiveEntry": "derived from Meshes/Fly_Agaric_Basic.fbx and Textures/Mushrooms_C.tga",
       "sizeBytes": 271396,
       "sha256": "3bb6e9fcabd6b4f88587305943a7f1012eb570fb47f7f6bdd66299b3ac7640f4",
-      "gltf": {"version": "2.0", "meshes": 1, "nodes": 1, "primitives": 1, "triangles": 222, "vertices": 666, "materials": ["Mushooms_MAT_embedded_512_png"], "textureCount": 1, "embeddedTextures": true, "animationCount": 0},
-      "bounds": {"min": [-0.391526460647583, 0, -0.391526460647583], "max": [0.391526460647583, 1, 0.391526460647583], "size": [0.783052921295166, 1, 0.783052921295166], "origin": "normalized source matrix; centered X/Z with mesh base at y=0"},
-      "scale": {"axis": "Y-up", "units": "meters", "sourceToRuntime": 1, "normalization": "baked source matrix, centered X/Z, grounded at y=0, normalized to 1 m high (source factor 0.05376031145395281)"},
-      "collision": {"recommended": "convex-hull", "source": "catalog review", "embedded": false}
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 222,
+        "vertices": 666,
+        "materials": ["Mushooms_MAT_embedded_512_png"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-0.391526460647583, 0, -0.391526460647583],
+        "max": [0.391526460647583, 1, 0.391526460647583],
+        "size": [0.783052921295166, 1, 0.783052921295166],
+        "origin": "normalized source matrix; centered X/Z with mesh base at y=0"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "meters",
+        "sourceToRuntime": 1,
+        "normalization": "baked source matrix, centered X/Z, grounded at y=0, normalized to 1 m high (source factor 0.05376031145395281)"
+      },
+      "collision": {
+        "recommended": "convex-hull",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.space-base.habitat",
+      "label": "Modular space habitat",
+      "sourceId": "kaykit-space-base-bits-1-0",
+      "format": "glb",
+      "path": "/models/kaykit/space-base/habitat.glb",
+      "tags": ["habitat", "space base", "outpost", "modular building"],
+      "promptSummary": "An enclosed, low-poly habitat module for a space station or moonbase.",
+      "archiveEntry": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/basemodule_A.gltf",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/basemodule_A.gltf",
+          "sizeBytes": 3064,
+          "sha256": "d35b464e862ea0cea36733b0e60b0ca645677615bd8393f598ef27fe19c3938e"
+        },
+        {
+          "path": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/basemodule_A.bin",
+          "sizeBytes": 37052,
+          "sha256": "37c8fbcabe0f1dc30b1054767798c9c7c1caefd02b44027769183ccd30b5ed3d"
+        },
+        {
+          "path": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/spacebits_texture.png",
+          "sizeBytes": 25749,
+          "sha256": "f19fe5ced42f72104a3c2e9f15d591622723695dd461a380691a8a21ebb01ae9"
+        }
+      ],
+      "sizeBytes": 48716,
+      "sha256": "a8dd55ca7c755e493bc5dde795389cde2c76652b74f7858d5b3218bb866c8acd",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 586,
+        "vertices": 1048,
+        "materials": ["spacebits_texture"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-1.1759612560272217, -1.8477439880371094e-6, -1],
+        "max": [1.0722213983535767, 0.9999999403953552, 1.1759612560272217],
+        "size": [2.2481826543807983, 1.0000017881393433, 2.1759612560272217],
+        "origin": "source scene origin; bottom Y=0"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "box",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.space-base.base-module",
+      "label": "Space base service module",
+      "sourceId": "kaykit-space-base-bits-1-0",
+      "format": "glb",
+      "path": "/models/kaykit/space-base/base-module.glb",
+      "tags": ["sci-fi", "building", "station module", "outpost"],
+      "promptSummary": "A compact modular service building for connecting pieces of an off-world base.",
+      "archiveEntry": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/basemodule_C.gltf",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/basemodule_C.gltf",
+          "sizeBytes": 3028,
+          "sha256": "72b3901e37e6ef38855c1dd6110242bd66b962e9b1640275048ec32c69ef1f70"
+        },
+        {
+          "path": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/basemodule_C.bin",
+          "sizeBytes": 41304,
+          "sha256": "188bbe7cec55a07578350512d4b10377b87ea51d9f1bd4747c0f5c32a1baf2bb"
+        },
+        {
+          "path": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/spacebits_texture.png",
+          "sizeBytes": 25749,
+          "sha256": "f19fe5ced42f72104a3c2e9f15d591622723695dd461a380691a8a21ebb01ae9"
+        }
+      ],
+      "sizeBytes": 52928,
+      "sha256": "8b3dc657e200b1947df4314a43c10e3dcd3e7ba1c18c797642f3048441df4267",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 644,
+        "vertices": 1170,
+        "materials": ["spacebits_texture"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-1, 3.725290298461914e-9, -1],
+        "max": [1, 0.9999999403953552, 1.2055556774139404],
+        "size": [2, 0.9999999366700649, 2.2055556774139404],
+        "origin": "source scene origin; bottom Y=0"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "box",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.space-base.garage",
+      "label": "Space base garage",
+      "sourceId": "kaykit-space-base-bits-1-0",
+      "format": "glb",
+      "path": "/models/kaykit/space-base/garage.glb",
+      "tags": ["garage", "vehicle bay", "hangar", "space base"],
+      "promptSummary": "A light-gray space base module with a wide closed roll-up door and a short dark entry ramp.",
+      "archiveEntry": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/basemodule_garage.gltf",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/basemodule_garage.gltf",
+          "sizeBytes": 5022,
+          "sha256": "1e0bd62b0dc863f89d56d3bba7dc9d2f9118c39a4b12e907c2e6eb95518da95f"
+        },
+        {
+          "path": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/basemodule_garage.bin",
+          "sizeBytes": 49452,
+          "sha256": "e69d529c31358bef7da10da19fe71e2c31a5c945a444d22d246e288e53794e5a"
+        },
+        {
+          "path": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/spacebits_texture.png",
+          "sizeBytes": 25749,
+          "sha256": "f19fe5ced42f72104a3c2e9f15d591622723695dd461a380691a8a21ebb01ae9"
+        }
+      ],
+      "sizeBytes": 61928,
+      "sha256": "cd33479d269aa51680cade5884e694f8ef1d966af0f248c1ff4671ac15c1713b",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 2,
+        "nodes": 2,
+        "primitives": 2,
+        "triangles": 770,
+        "vertices": 1401,
+        "materials": ["spacebits_texture"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-1, -1.8477439880371094e-6, -1.0961776971817017],
+        "max": [1, 0.9999999403953552, 1.2777777910232544],
+        "size": [2, 1.0000017881393433, 2.373955488204956],
+        "origin": "source scene origin; bottom Y=0"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "visual-only",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.space-base.cargo-crate",
+      "label": "Space cargo crate",
+      "sourceId": "kaykit-space-base-bits-1-0",
+      "format": "glb",
+      "path": "/models/kaykit/space-base/cargo-crate.glb",
+      "tags": ["cargo", "crate", "storage", "space base"],
+      "promptSummary": "A single angular low-poly cargo crate for a spaceship, depot, or storage bay.",
+      "archiveEntry": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/cargo_A.gltf",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/cargo_A.gltf",
+          "sizeBytes": 3007,
+          "sha256": "1e502a13961e9f46da9e876f21a2951c8c70d01eca4fa03b0001bb3b3322177a"
+        },
+        {
+          "path": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/cargo_A.bin",
+          "sizeBytes": 6912,
+          "sha256": "76a3a6623b639e39be8a02132ab897cf30db037dbe5d8fc07c24acad0db5a9ac"
+        },
+        {
+          "path": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/spacebits_texture.png",
+          "sizeBytes": 25749,
+          "sha256": "f19fe5ced42f72104a3c2e9f15d591622723695dd461a380691a8a21ebb01ae9"
+        }
+      ],
+      "sizeBytes": 18524,
+      "sha256": "fe3b4d17ba66ff3b0f6ddc52ea71d30b3ba6023f1b40753a56104e4f8eaa036c",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 128,
+        "vertices": 192,
+        "materials": ["spacebits_texture"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-0.25, 0, -0.2602500319480896],
+        "max": [0.25, 0.5200009346008301, 0.2602499723434448],
+        "size": [0.5, 0.5200009346008301, 0.5205000042915344],
+        "origin": "source scene origin; bottom Y=0"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "box",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.space-base.cargo-stack",
+      "label": "Stacked space cargo",
+      "sourceId": "kaykit-space-base-bits-1-0",
+      "format": "glb",
+      "path": "/models/kaykit/space-base/cargo-stack.glb",
+      "tags": ["cargo stack", "crate", "freight", "warehouse"],
+      "promptSummary": "A clustered stack of cargo crates for storage areas or freight loading.",
+      "archiveEntry": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/cargo_A_stacked.gltf",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/cargo_A_stacked.gltf",
+          "sizeBytes": 3075,
+          "sha256": "bea2bee3b1f4a9da3735ae0da6ffc1ce481468def3b8d8eb9664f5f308656e1a"
+        },
+        {
+          "path": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/cargo_A_stacked.bin",
+          "sizeBytes": 28528,
+          "sha256": "32712a2ae797c7304e1d9641e5d26c93f1405292eea00c3764de1eba5fead868"
+        },
+        {
+          "path": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/spacebits_texture.png",
+          "sizeBytes": 25749,
+          "sha256": "f19fe5ced42f72104a3c2e9f15d591622723695dd461a380691a8a21ebb01ae9"
+        }
+      ],
+      "sizeBytes": 40200,
+      "sha256": "0b35b0e75605edb366e6128e9cf11fc7d3b42bf900c3b8ac7d149d697a533bc3",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 488,
+        "vertices": 800,
+        "materials": ["spacebits_texture"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-0.5102499723434448, -0.01025011483579874, -0.5102499723434448],
+        "max": [0.5102499723434448, 1.0102499723434448, 0.5102499723434448],
+        "size": [1.0204999446868896, 1.0205000871792436, 1.0204999446868896],
+        "origin": "source scene origin; bottom Y=-0.01025"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "box",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.space-base.cargo-depot",
+      "label": "Space cargo depot",
+      "sourceId": "kaykit-space-base-bits-1-0",
+      "format": "glb",
+      "path": "/models/kaykit/space-base/cargo-depot.glb",
+      "tags": ["cargo depot", "warehouse", "storage", "space base"],
+      "promptSummary": "An industrial storage building sized as a permanent outpost prop.",
+      "archiveEntry": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/cargodepot_B.gltf",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/cargodepot_B.gltf",
+          "sizeBytes": 3076,
+          "sha256": "657ab2e1baa6e2e2c72e8bc4fe52d8388b54f7063f7538b78da4faeecfaad29d"
+        },
+        {
+          "path": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/cargodepot_B.bin",
+          "sizeBytes": 57060,
+          "sha256": "3e1c124065c8ff0bbc828346be25defa587597ad4f56c1ed15ffa82b0b5cce5f"
+        },
+        {
+          "path": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/spacebits_texture.png",
+          "sizeBytes": 25749,
+          "sha256": "f19fe5ced42f72104a3c2e9f15d591622723695dd461a380691a8a21ebb01ae9"
+        }
+      ],
+      "sizeBytes": 68732,
+      "sha256": "d2d010f5bb157db55078232401f1c0a5aa6b832bcc881ff594d2856be8e4c7a7",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 966,
+        "vertices": 1602,
+        "materials": ["spacebits_texture"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-1.072312831878662, 3.725290298461914e-9, -1.105652093887329],
+        "max": [1.0102499723434448, 1.02000093460083, 1.0722172260284424],
+        "size": [2.082562804222107, 1.0200009308755398, 2.1778693199157715],
+        "origin": "source scene origin; bottom Y=0"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "box",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.space-base.containers",
+      "label": "Space storage containers",
+      "sourceId": "kaykit-space-base-bits-1-0",
+      "format": "glb",
+      "path": "/models/kaykit/space-base/containers.glb",
+      "tags": ["container", "canister", "storage", "space base"],
+      "promptSummary": "Industrial canister-style storage containers for a science-fiction outpost.",
+      "archiveEntry": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/containers_A.gltf",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/containers_A.gltf",
+          "sizeBytes": 3031,
+          "sha256": "b6b91a095e780704904a9d4d63bd48b8983482ccdbea6d69a14c420a9d83994d"
+        },
+        {
+          "path": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/containers_A.bin",
+          "sizeBytes": 14352,
+          "sha256": "0cda4c02879269a6c0471b14b8b3aed5ea7ca9a31f218e472ecc6ef4e7ec5966"
+        },
+        {
+          "path": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/spacebits_texture.png",
+          "sizeBytes": 25749,
+          "sha256": "f19fe5ced42f72104a3c2e9f15d591622723695dd461a380691a8a21ebb01ae9"
+        }
+      ],
+      "sizeBytes": 25980,
+      "sha256": "ccfa765b1cf6283c09bd30afd729717bdb5678f39a4bec3bdbd3ce83c6a34b9a",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 280,
+        "vertices": 396,
+        "materials": ["spacebits_texture"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-0.2499999850988388, -0.0019850539974868298, -0.25],
+        "max": [0.25, 0.19801495969295502, 0.25],
+        "size": [0.4999999850988388, 0.20000001369044185, 0.5],
+        "origin": "source scene origin; bottom Y=-0.00199"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "box",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.space-base.mining-drill",
+      "label": "Mining drill structure",
+      "sourceId": "kaykit-space-base-bits-1-0",
+      "format": "glb",
+      "path": "/models/kaykit/space-base/mining-drill.glb",
+      "tags": ["drill", "mining", "quarry", "industrial"],
+      "promptSummary": "A tall mechanical drill assembly for a quarry, mining game, or sci-fi base.",
+      "archiveEntry": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/drill_structure.gltf",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/drill_structure.gltf",
+          "sizeBytes": 5127,
+          "sha256": "23ab7f68d8bf61dc5b56ab080860f9551fd40edca95442bfb9d3319d183803e6"
+        },
+        {
+          "path": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/drill_structure.bin",
+          "sizeBytes": 68212,
+          "sha256": "140dc0e66630ee54f78fd7f923054eba3393fca004abfc15b3c41d12b21946c9"
+        },
+        {
+          "path": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/spacebits_texture.png",
+          "sizeBytes": 25749,
+          "sha256": "f19fe5ced42f72104a3c2e9f15d591622723695dd461a380691a8a21ebb01ae9"
+        }
+      ],
+      "sizeBytes": 80716,
+      "sha256": "f7360e23d6e45a297a960277ba5a42b018c23d63a85af7f8a0ac883a2dbb424c",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 2,
+        "nodes": 2,
+        "primitives": 2,
+        "triangles": 1198,
+        "vertices": 1907,
+        "materials": ["spacebits_texture"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-0.8750634789466858, 0, -0.8750633597373962],
+        "max": [0.8750634789466858, 1.999995470046997, 0.8750634789466858],
+        "size": [1.7501269578933716, 1.999995470046997, 1.750126838684082],
+        "origin": "source scene origin; bottom Y=0"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "visual-only",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.space-base.lander",
+      "label": "Space lander",
+      "sourceId": "kaykit-space-base-bits-1-0",
+      "format": "glb",
+      "path": "/models/kaykit/space-base/lander.glb",
+      "tags": ["lander", "rocket", "spacecraft", "landing"],
+      "promptSummary": "A low-poly spacecraft with landing supports for an outpost or moon landing scene.",
+      "archiveEntry": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/lander_A.gltf",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/lander_A.gltf",
+          "sizeBytes": 3059,
+          "sha256": "630723b9703f9dbc74cd7d456f83b1173af08837713f6ca6d51bdf358e97a0a6"
+        },
+        {
+          "path": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/lander_A.bin",
+          "sizeBytes": 81264,
+          "sha256": "951679da262411b504f2fda981b75b34f7a69326cde0ee1f9c14212a986190bc"
+        },
+        {
+          "path": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/spacebits_texture.png",
+          "sizeBytes": 25749,
+          "sha256": "f19fe5ced42f72104a3c2e9f15d591622723695dd461a380691a8a21ebb01ae9"
+        }
+      ],
+      "sizeBytes": 92928,
+      "sha256": "d6eb886545a09705c6a8bd4c744be3b644d3fd1cc82768f841f9a2379b48ee31",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 1464,
+        "vertices": 2265,
+        "materials": ["spacebits_texture"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [
+          -0.6717513799667358, -3.039836883544922e-6, -0.6717513799667358
+        ],
+        "max": [0.7000023126602173, 1.1921340227127075, 0.75],
+        "size": [1.3717536926269531, 1.192137062549591, 1.4217513799667358],
+        "origin": "source scene origin; bottom Y=0"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "visual-only",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.space-base.landing-pad",
+      "label": "Space landing pad",
+      "sourceId": "kaykit-space-base-bits-1-0",
+      "format": "glb",
+      "path": "/models/kaykit/space-base/landing-pad.glb",
+      "tags": ["landing pad", "launch pad", "platform", "space base"],
+      "promptSummary": "A broad landing pad tile with surface markings for spacecraft or a launch site.",
+      "archiveEntry": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/landingpad_large.gltf",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/landingpad_large.gltf",
+          "sizeBytes": 3067,
+          "sha256": "bf2c624804fa462cf3cbf464f3f4f9bf0aaae2e2d66280e218802d0c683ead02"
+        },
+        {
+          "path": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/landingpad_large.bin",
+          "sizeBytes": 27476,
+          "sha256": "5f89a75d0e706d4a565c2757efd2026f40275d500302c95f0624365b7e5ca4dd"
+        },
+        {
+          "path": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/spacebits_texture.png",
+          "sizeBytes": 25749,
+          "sha256": "f19fe5ced42f72104a3c2e9f15d591622723695dd461a380691a8a21ebb01ae9"
+        }
+      ],
+      "sizeBytes": 39140,
+      "sha256": "2c6654b2d9606c0fb72f27d3457e434347526ca40277851048e9c4305c1d3321",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 478,
+        "vertices": 769,
+        "materials": ["spacebits_texture"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-1.250000238418579, -3.039836883544922e-6, -1.250000238418579],
+        "max": [1.25, 0.49999991059303284, 1.2500003576278687],
+        "size": [2.500000238418579, 0.5000029504299164, 2.5000005960464478],
+        "origin": "source scene origin; bottom Y=0"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "platform",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.space-base.outpost-lights",
+      "label": "Space outpost lights",
+      "sourceId": "kaykit-space-base-bits-1-0",
+      "format": "glb",
+      "path": "/models/kaykit/space-base/outpost-lights.glb",
+      "tags": ["light", "lamp", "outpost", "waypoint"],
+      "promptSummary": "An industrial light fixture for marking roads and the perimeter of a space base.",
+      "archiveEntry": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/lights.gltf",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/lights.gltf",
+          "sizeBytes": 3064,
+          "sha256": "029a1d553214b256a8c57e3c04f4799ed8610e37fa8645fbfc3d4ce423fed915"
+        },
+        {
+          "path": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/lights.bin",
+          "sizeBytes": 18264,
+          "sha256": "6edc13b5efa016b8020dda7bdc8f57798fd1608129b14dfeceb30f827aeb631a"
+        },
+        {
+          "path": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/spacebits_texture.png",
+          "sizeBytes": 25749,
+          "sha256": "f19fe5ced42f72104a3c2e9f15d591622723695dd461a380691a8a21ebb01ae9"
+        }
+      ],
+      "sizeBytes": 29936,
+      "sha256": "234c943a38f3fb72d8d0418e7c23fa9524fe9fe85e11d5798d8b576c74e7c36a",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 356,
+        "vertices": 504,
+        "materials": ["spacebits_texture"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [
+          -0.33999553322792053, -1.2838389693570207e-6, -0.33998996019363403
+        ],
+        "max": [0.33999547362327576, 0.9983767867088318, 0.33998996019363403],
+        "size": [0.6799910068511963, 0.9983780705478011, 0.6799799203872681],
+        "origin": "source scene origin; bottom Y=0"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "none",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.space-base.rock-cluster",
+      "label": "Moon rock cluster",
+      "sourceId": "kaykit-space-base-bits-1-0",
+      "format": "glb",
+      "path": "/models/kaykit/space-base/rock-cluster.glb",
+      "tags": ["rock", "moon", "asteroid", "terrain"],
+      "promptSummary": "A group of faceted rocks that can border low-poly terrain or a moon outpost.",
+      "archiveEntry": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/rocks_A.gltf",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/rocks_A.gltf",
+          "sizeBytes": 3038,
+          "sha256": "08ad445724788d6f746dabb663c04e58811a78882d1b2989051f194ce429d06f"
+        },
+        {
+          "path": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/rocks_A.bin",
+          "sizeBytes": 5200,
+          "sha256": "fb76b5ba35e2ee7875f47b57696d6cf52f3f6719aa7796bd8cc19f5a15ec44e7"
+        },
+        {
+          "path": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/spacebits_texture.png",
+          "sizeBytes": 25749,
+          "sha256": "f19fe5ced42f72104a3c2e9f15d591622723695dd461a380691a8a21ebb01ae9"
+        }
+      ],
+      "sizeBytes": 16840,
+      "sha256": "91e9cdca260192f738954536a853b5732dfbd2aea6af9ebf6c033654d57f136f",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 88,
+        "vertices": 146,
+        "materials": ["spacebits_texture"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-0.790186882019043, 0, -0.8217347264289856],
+        "max": [0.5239181518554688, 0.35398349165916443, 0.8210803270339966],
+        "size": [1.3141050338745117, 0.35398349165916443, 1.6428150534629822],
+        "origin": "source scene origin; bottom Y=0"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "visual-only",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.space-base.roof-solar",
+      "label": "Roof solar array",
+      "sourceId": "kaykit-space-base-bits-1-0",
+      "format": "glb",
+      "path": "/models/kaykit/space-base/roof-solar.glb",
+      "tags": ["solar panel", "roof", "energy", "space base"],
+      "promptSummary": "A low-profile solar-panel roof module for a building or space habitat.",
+      "archiveEntry": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/roofmodule_solarpanels.gltf",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/roofmodule_solarpanels.gltf",
+          "sizeBytes": 3088,
+          "sha256": "fe28dc153c7f8b402edb788ef70b3f10b0f2132e1d96720c59cde06565b2e35d"
+        },
+        {
+          "path": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/roofmodule_solarpanels.bin",
+          "sizeBytes": 16456,
+          "sha256": "e48e242860b63b02e720736a1b4c4a20898820bf1a336af3171fe9ed75952216"
+        },
+        {
+          "path": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/spacebits_texture.png",
+          "sizeBytes": 25749,
+          "sha256": "f19fe5ced42f72104a3c2e9f15d591622723695dd461a380691a8a21ebb01ae9"
+        }
+      ],
+      "sizeBytes": 28132,
+      "sha256": "35d63b96257197197bbd017723454109741060388b8a37d84c0082c1c07be86b",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 284,
+        "vertices": 461,
+        "materials": ["spacebits_texture"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-0.6976174116134644, -0.10000007599592209, -0.6976184844970703],
+        "max": [0.69761723279953, 0.4709068536758423, 0.6976184844970703],
+        "size": [1.3952346444129944, 0.5709069296717644, 1.3952369689941406],
+        "origin": "source scene origin; bottom Y=-0.1"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "none",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.space-base.solar-panel",
+      "label": "Freestanding solar panel",
+      "sourceId": "kaykit-space-base-bits-1-0",
+      "format": "glb",
+      "path": "/models/kaykit/space-base/solar-panel.glb",
+      "tags": ["solar panel", "energy", "utility", "space base"],
+      "promptSummary": "A compact mounted solar collector for an outpost, farm, or utility scene.",
+      "archiveEntry": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/solarpanel.gltf",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/solarpanel.gltf",
+          "sizeBytes": 3066,
+          "sha256": "55ff7bb1e8171b9882547bce0f29a4dd711ed3f097e33c05dab9dd3eceb36c9a"
+        },
+        {
+          "path": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/solarpanel.bin",
+          "sizeBytes": 6660,
+          "sha256": "ebdd5ece824fa0e46c331764590c51297f2799a3bf9d628214cce6930147c270"
+        },
+        {
+          "path": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/spacebits_texture.png",
+          "sizeBytes": 25749,
+          "sha256": "f19fe5ced42f72104a3c2e9f15d591622723695dd461a380691a8a21ebb01ae9"
+        }
+      ],
+      "sizeBytes": 18328,
+      "sha256": "a4ea9a06c4b7bc6c5788d3dbfe4588ebc57fe94ca1feb48c8948d4a79591f502",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 118,
+        "vertices": 186,
+        "materials": ["spacebits_texture"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [
+          -0.44999998807907104, -2.7492642402648926e-6, -0.22500136494636536
+        ],
+        "max": [0.44999998807907104, 0.3709160387516022, 0.2249986231327057],
+        "size": [0.8999999761581421, 0.37091878801584244, 0.44999998807907104],
+        "origin": "source scene origin; bottom Y=0"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "visual-only",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.space-base.utility-truck",
+      "label": "Space utility truck",
+      "sourceId": "kaykit-space-base-bits-1-0",
+      "format": "glb",
+      "path": "/models/kaykit/space-base/utility-truck.glb",
+      "tags": ["truck", "rover", "vehicle", "space base"],
+      "promptSummary": "A wheeled low-poly utility truck. Its gameplay movement is authored separately.",
+      "archiveEntry": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/spacetruck.gltf",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/spacetruck.gltf",
+          "sizeBytes": 10917,
+          "sha256": "4bf9dcd2eb32b547ece2d9323ab86eea6d7b2f44abf30dc936d613b42e2e874b"
+        },
+        {
+          "path": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/spacetruck.bin",
+          "sizeBytes": 49524,
+          "sha256": "b99230dc223a9839be665f908146687b9811249232d41c22bac0736ce7553dd5"
+        },
+        {
+          "path": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/spacebits_texture.png",
+          "sizeBytes": 25749,
+          "sha256": "f19fe5ced42f72104a3c2e9f15d591622723695dd461a380691a8a21ebb01ae9"
+        }
+      ],
+      "sizeBytes": 64560,
+      "sha256": "c6f107d2fedfb25db9ae745e6692e2cd49304234b6bff7147259e14cac9e32e9",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 5,
+        "nodes": 5,
+        "primitives": 5,
+        "triangles": 1118,
+        "vertices": 1392,
+        "materials": ["spacebits_texture"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [
+          -0.24474935233592987, -0.07789527624845505, -0.4455355405807495
+        ],
+        "max": [0.24474935233592987, 0.48830467462539673, 0.44779160618782043],
+        "size": [0.48949870467185974, 0.5661999508738518, 0.89332714676857],
+        "origin": "source scene origin; bottom Y=-0.0779"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "visual-only",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.space-base.heavy-truck",
+      "label": "Heavy space truck",
+      "sourceId": "kaykit-space-base-bits-1-0",
+      "format": "glb",
+      "path": "/models/kaykit/space-base/heavy-truck.glb",
+      "tags": ["heavy truck", "hauler", "vehicle", "rover"],
+      "promptSummary": "A heavier wheeled vehicle for hauling equipment across a science-fiction world.",
+      "archiveEntry": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/spacetruck_large.gltf",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/spacetruck_large.gltf",
+          "sizeBytes": 10963,
+          "sha256": "b7dffb0fd40d92efd2def7e6b8093a5b5331c8fea7a276f40aa0282d29729642"
+        },
+        {
+          "path": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/spacetruck_large.bin",
+          "sizeBytes": 67708,
+          "sha256": "4cacc7909e3c752a3cd9902bb86798449c36cde51ecc108bedacc8bd6887d1ed"
+        },
+        {
+          "path": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/spacebits_texture.png",
+          "sizeBytes": 25749,
+          "sha256": "f19fe5ced42f72104a3c2e9f15d591622723695dd461a380691a8a21ebb01ae9"
+        }
+      ],
+      "sizeBytes": 82784,
+      "sha256": "1c8e1423d4d4d300b822f9962280be0f75377a6d98f43bf02ec1bd4f8b66dd85",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 5,
+        "nodes": 5,
+        "primitives": 5,
+        "triangles": 1434,
+        "vertices": 1901,
+        "materials": ["spacebits_texture"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-0.2522824555635452, -0.13354897499084473, -0.5717926621437073],
+        "max": [0.2522824555635452, 0.5519228577613831, 0.45593589544296265],
+        "size": [0.5045649111270905, 0.6854718327522278, 1.02772855758667],
+        "origin": "source scene origin; bottom Y=-0.13355"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "visual-only",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.space-base.trailer",
+      "label": "Space cargo trailer",
+      "sourceId": "kaykit-space-base-bits-1-0",
+      "format": "glb",
+      "path": "/models/kaykit/space-base/trailer.glb",
+      "tags": ["trailer", "vehicle", "freight", "space base"],
+      "promptSummary": "A towable trailer model for freight and utility vehicles in a space colony.",
+      "archiveEntry": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/spacetruck_trailer.gltf",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/spacetruck_trailer.gltf",
+          "sizeBytes": 10945,
+          "sha256": "402e7f492d496162ec7e6e33c6471b6b6bdbb34f2a4a3d9865185767b66c34b1"
+        },
+        {
+          "path": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/spacetruck_trailer.bin",
+          "sizeBytes": 32656,
+          "sha256": "469ec96c4bc99d19f8baff359ceeb4da99ab2c5de9bc230ca13d4883f4119382"
+        },
+        {
+          "path": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/spacebits_texture.png",
+          "sizeBytes": 25749,
+          "sha256": "f19fe5ced42f72104a3c2e9f15d591622723695dd461a380691a8a21ebb01ae9"
+        }
+      ],
+      "sizeBytes": 47712,
+      "sha256": "7253f3a45b9bb0c51693f512deb09141b7a53eb3a1291f56f1e330c74d5320c7",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 5,
+        "nodes": 5,
+        "primitives": 5,
+        "triangles": 824,
+        "vertices": 920,
+        "materials": ["spacebits_texture"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-0.24000011384487152, -0.1431208774447441, -0.4999999403953552],
+        "max": [0.23999999463558197, 0.19507910311222076, 0.5],
+        "size": [0.4800001084804535, 0.3381999805569649, 0.9999999403953552],
+        "origin": "source scene origin; bottom Y=-0.14312"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "visual-only",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.space-base.support-tower",
+      "label": "Industrial support tower",
+      "sourceId": "kaykit-space-base-bits-1-0",
+      "format": "glb",
+      "path": "/models/kaykit/space-base/support-tower.glb",
+      "tags": ["tower", "industrial", "support", "landmark"],
+      "promptSummary": "A tall structural tower for giving a base or industrial route a visible landmark.",
+      "archiveEntry": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/structure_tall.gltf",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/structure_tall.gltf",
+          "sizeBytes": 3062,
+          "sha256": "29e92416379ef83c107d00090ff142cc5a8cddae76defce94cfb1e89bf357ac7"
+        },
+        {
+          "path": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/structure_tall.bin",
+          "sizeBytes": 41524,
+          "sha256": "1199b0f4abb9491ecadcfb4539d908a84daa4ab1f0beb5ef83ed1123e4a7defb"
+        },
+        {
+          "path": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/spacebits_texture.png",
+          "sizeBytes": 25749,
+          "sha256": "f19fe5ced42f72104a3c2e9f15d591622723695dd461a380691a8a21ebb01ae9"
+        }
+      ],
+      "sizeBytes": 53184,
+      "sha256": "a0374e0257672a99ad1a47570820b6d935d1427660d83319599842c37ba1f25c",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 670,
+        "vertices": 1172,
+        "materials": ["spacebits_texture"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-0.8750634789466858, 0, -0.8750633597373962],
+        "max": [0.8750634789466858, 1.999995470046997, 0.8750634789466858],
+        "size": [1.7501269578933716, 1.999995470046997, 1.750126838684082],
+        "origin": "source scene origin; bottom Y=0"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "visual-only",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.space-base.curved-terrain",
+      "label": "Curved moon terrain edge",
+      "sourceId": "kaykit-space-base-bits-1-0",
+      "format": "glb",
+      "path": "/models/kaykit/space-base/curved-terrain.glb",
+      "tags": ["terrain tile", "curved", "modular", "moon"],
+      "promptSummary": "A curved modular terrain piece for transitions around a moonbase or mining site.",
+      "archiveEntry": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/terrain_low_curved.gltf",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/terrain_low_curved.gltf",
+          "sizeBytes": 2966,
+          "sha256": "d41f15257ca87b87bf179f2358f87abb24de282f6ea76ae8b1783b976935c0a9"
+        },
+        {
+          "path": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/terrain_low_curved.bin",
+          "sizeBytes": 2136,
+          "sha256": "35019280cb245174e5db2761e94eb09f800c439b2f26e630597d37d0d3d30297"
+        },
+        {
+          "path": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/spacebits_texture.png",
+          "sizeBytes": 25749,
+          "sha256": "f19fe5ced42f72104a3c2e9f15d591622723695dd461a380691a8a21ebb01ae9"
+        }
+      ],
+      "sizeBytes": 13696,
+      "sha256": "ad8a02ce26de122cb22c605097d96e5ce674e7d05f6390b0a177472982fdd51a",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 36,
+        "vertices": 60,
+        "materials": ["spacebits_texture"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-1, -1, -1],
+        "max": [1, 0, 1],
+        "size": [2, 1, 2],
+        "origin": "source scene origin; bottom Y=-1"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "visual-only",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.space-base.mining-terrain",
+      "label": "Mining terrain tile",
+      "sourceId": "kaykit-space-base-bits-1-0",
+      "format": "glb",
+      "path": "/models/kaykit/space-base/mining-terrain.glb",
+      "tags": ["terrain tile", "mining", "excavation", "moon"],
+      "promptSummary": "A modular ground piece shaped for an excavation or resource extraction site.",
+      "archiveEntry": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/terrain_mining.gltf",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/terrain_mining.gltf",
+          "sizeBytes": 2979,
+          "sha256": "32a61b860fe1bb6eda5ece94a26f4f78d72b4071d335dc9e256f115b5ea669eb"
+        },
+        {
+          "path": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/terrain_mining.bin",
+          "sizeBytes": 4424,
+          "sha256": "2bcb357a01facbd009c2ca736e9f1ccb9783d2a985b80a792cb6b50c46835714"
+        },
+        {
+          "path": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/spacebits_texture.png",
+          "sizeBytes": 25749,
+          "sha256": "f19fe5ced42f72104a3c2e9f15d591622723695dd461a380691a8a21ebb01ae9"
+        }
+      ],
+      "sizeBytes": 16000,
+      "sha256": "8299d4a4bb6ce8191f2f08368b9afeb9bf8f196febf365c650248053aa4f734f",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 76,
+        "vertices": 124,
+        "materials": ["spacebits_texture"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-1, -1, -1],
+        "max": [1, 1.07252836227417, 1],
+        "size": [2, 2.07252836227417, 2],
+        "origin": "source scene origin; bottom Y=-1"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "visual-only",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.space-base.terrain-slope",
+      "label": "Moon terrain slope",
+      "sourceId": "kaykit-space-base-bits-1-0",
+      "format": "glb",
+      "path": "/models/kaykit/space-base/terrain-slope.glb",
+      "tags": ["terrain tile", "slope", "ramp", "moon"],
+      "promptSummary": "An angled terrain connector between flat pieces of the same modular set.",
+      "archiveEntry": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/terrain_slope.gltf",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/terrain_slope.gltf",
+          "sizeBytes": 2954,
+          "sha256": "216182192aaac8af1a07f3f631b043a7f518d51ec41d08cf8eb820c445622e73"
+        },
+        {
+          "path": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/terrain_slope.bin",
+          "sizeBytes": 1448,
+          "sha256": "9254e2e360b1c4a9e9a54167afc4ea32ca59653d792dcc76948de4ef36ca6e18"
+        },
+        {
+          "path": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/spacebits_texture.png",
+          "sizeBytes": 25749,
+          "sha256": "f19fe5ced42f72104a3c2e9f15d591622723695dd461a380691a8a21ebb01ae9"
+        }
+      ],
+      "sizeBytes": 13000,
+      "sha256": "288875c9953ae0674dec74fee17cb578e7c69b27aedfd983a68c06e4aeefbfef",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 28,
+        "vertices": 40,
+        "materials": ["spacebits_texture"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-1, -1, -1],
+        "max": [1, 1, 1],
+        "size": [2, 2, 2],
+        "origin": "source scene origin; bottom Y=-1"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "visual-only",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.space-base.tunnel",
+      "label": "Space base corridor",
+      "sourceId": "kaykit-space-base-bits-1-0",
+      "format": "glb",
+      "path": "/models/kaykit/space-base/tunnel.glb",
+      "tags": ["tunnel", "corridor", "connector", "space base"],
+      "promptSummary": "A straight tunnel segment for connecting rooms and outpost modules.",
+      "archiveEntry": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/tunnel_straight_A.gltf",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/tunnel_straight_A.gltf",
+          "sizeBytes": 3053,
+          "sha256": "2605eede590fca98d12679389e089bb08e8ece31338a63886387fd09729a4360"
+        },
+        {
+          "path": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/tunnel_straight_A.bin",
+          "sizeBytes": 38976,
+          "sha256": "632805e794d9f799f52df64ba38fdef32d63278fc29d2013cc9a668409ca7af4"
+        },
+        {
+          "path": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/spacebits_texture.png",
+          "sizeBytes": 25749,
+          "sha256": "f19fe5ced42f72104a3c2e9f15d591622723695dd461a380691a8a21ebb01ae9"
+        }
+      ],
+      "sizeBytes": 50624,
+      "sha256": "20437db1eeb45a8ec6b8cd074b1f5110a40a785b74f65b5ec4c16961fcdb9df1",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 608,
+        "vertices": 1104,
+        "materials": ["spacebits_texture"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-1, 0.20000000298023224, -0.4650000333786011],
+        "max": [1, 0.7999999523162842, 0.4650000333786011],
+        "size": [2, 0.5999999493360519, 0.9300000667572021],
+        "origin": "source scene origin; bottom Y=0.2"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "visual-only",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.space-base.wind-turbine",
+      "label": "Wind turbine",
+      "sourceId": "kaykit-space-base-bits-1-0",
+      "format": "glb",
+      "path": "/models/kaykit/space-base/wind-turbine.glb",
+      "tags": ["wind turbine", "energy", "utility", "industrial"],
+      "promptSummary": "A tall stylized turbine with an elevated rotor. The mesh is a static prop.",
+      "archiveEntry": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/windturbine_tall.gltf",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/windturbine_tall.gltf",
+          "sizeBytes": 5168,
+          "sha256": "5dfde3ac3bb695a4938dcdb2546f1ef6148aebb9f82700a20e2eb2d635174f7d"
+        },
+        {
+          "path": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/windturbine_tall.bin",
+          "sizeBytes": 29904,
+          "sha256": "15e0b6d7a47e6cebe5261605b1563abb29df44b9615ac0d334c71e383d8543ad"
+        },
+        {
+          "path": "KayKit-Space-Base-Bits-1.0-6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/gltf/spacebits_texture.png",
+          "sizeBytes": 25749,
+          "sha256": "f19fe5ced42f72104a3c2e9f15d591622723695dd461a380691a8a21ebb01ae9"
+        }
+      ],
+      "sizeBytes": 42448,
+      "sha256": "318c6f8b8dc794f014972666670a3862b07e312782753899c4307bc50fbb4eb2",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 2,
+        "nodes": 2,
+        "primitives": 2,
+        "triangles": 632,
+        "vertices": 816,
+        "materials": ["spacebits_texture"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [
+          -0.8326148986816406, -2.5676779387140414e-6, -0.5546435713768005
+        ],
+        "max": [0.8326230645179749, 2.9999879598617554, 0.4452035427093506],
+        "size": [1.6652379631996155, 2.999990527539694, 0.9998471140861511],
+        "origin": "source scene origin; bottom Y=0"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "visual-only",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.city-builder.city-tile",
+      "label": "City block base tile",
+      "sourceId": "kaykit-city-builder-bits-1-0",
+      "format": "glb",
+      "path": "/models/kaykit/city-builder/city-tile.glb",
+      "tags": ["city tile", "city block", "modular", "foundation", "platform"],
+      "promptSummary": "A modular foundation tile for stylized city blocks or tabletop layouts.",
+      "archiveEntry": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/base.gltf",
+      "sourceFiles": [
+        {
+          "path": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/base.gltf",
+          "sizeBytes": 2953,
+          "sha256": "ac49eb9d300587172c416f73c7fd709403dc34f432f02ab3e3c9590adc63c21c"
+        },
+        {
+          "path": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/base.bin",
+          "sizeBytes": 3432,
+          "sha256": "2b00ed6bb88a18e91fc80ec037cca4a20fba9fdeb21f8f781fc3a7f8be919f8a"
+        },
+        {
+          "path": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/citybits_texture.png",
+          "sizeBytes": 19885,
+          "sha256": "6d2d9a5a13bce32209cd8c04572ab170504d68f34b1519165c9b0c41871e235b"
+        }
+      ],
+      "sizeBytes": 14128,
+      "sha256": "9e05cbea9f5d3cc0c8dc568fbaf03192254571cc54d948b064b0cb3e291934e7",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 60,
+        "vertices": 96,
+        "materials": ["citybits_texture"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-1, 0, -1],
+        "max": [1, 0.09999998658895493, 1],
+        "size": [2, 0.09999998658895493, 2],
+        "origin": "source scene origin; bottom Y=0"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "platform",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.city-builder.park-bench",
+      "label": "Park bench",
+      "sourceId": "kaykit-city-builder-bits-1-0",
+      "format": "glb",
+      "path": "/models/kaykit/city-builder/park-bench.glb",
+      "tags": ["bench", "seat", "park", "street furniture"],
+      "promptSummary": "A low-poly outdoor bench for a park, plaza, station, or sidewalk.",
+      "archiveEntry": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/bench.gltf",
+      "sourceFiles": [
+        {
+          "path": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/bench.gltf",
+          "sizeBytes": 3024,
+          "sha256": "f3b731470c30ed21d7e03f15d28f1937b3e4881efcca57a48e4c82ae582e51e1"
+        },
+        {
+          "path": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/bench.bin",
+          "sizeBytes": 2824,
+          "sha256": "53ac9734110353b244bc409b32e1d4a41d94a86f3aa26884c40a6692dab0f81e"
+        },
+        {
+          "path": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/citybits_texture.png",
+          "sizeBytes": 19885,
+          "sha256": "6d2d9a5a13bce32209cd8c04572ab170504d68f34b1519165c9b0c41871e235b"
+        }
+      ],
+      "sizeBytes": 13588,
+      "sha256": "89a7a7d9441f2c7f60d3c192e1cfcfd7340ff242344543a6733e998837d7e03c",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 44,
+        "vertices": 80,
+        "materials": ["citybits_texture"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-0.20000001788139343, 0, -0.07500002533197403],
+        "max": [0.20000001788139343, 0.10000002384185791, 0.07500002533197403],
+        "size": [0.40000003576278687, 0.10000002384185791, 0.15000005066394806],
+        "origin": "source scene origin; bottom Y=0"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "visual-only",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.city-builder.street-box",
+      "label": "Cardboard parcel",
+      "sourceId": "kaykit-city-builder-bits-1-0",
+      "format": "glb",
+      "path": "/models/kaykit/city-builder/street-box.glb",
+      "tags": ["parcel", "cardboard box", "storage", "crate", "delivery"],
+      "promptSummary": "A tan cardboard shipping box with a strip of packing tape.",
+      "archiveEntry": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/box_A.gltf",
+      "sourceFiles": [
+        {
+          "path": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/box_A.gltf",
+          "sizeBytes": 3044,
+          "sha256": "fe1fa867aa6aa2933bbe3d232c8dcedffc68d484019f71544ce191e2c8ddc16c"
+        },
+        {
+          "path": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/box_A.bin",
+          "sizeBytes": 2240,
+          "sha256": "7d73d90c735ad860f176cc55607e20ca4939c7c9de059b7db127c980f3b5bcec"
+        },
+        {
+          "path": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/citybits_texture.png",
+          "sizeBytes": 19885,
+          "sha256": "6d2d9a5a13bce32209cd8c04572ab170504d68f34b1519165c9b0c41871e235b"
+        }
+      ],
+      "sizeBytes": 13024,
+      "sha256": "f772e0d4c52966b4a8d369eed51364c4d9aab7d68b24952336bea4667d1b1c3a",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 32,
+        "vertices": 64,
+        "materials": ["citybits_texture"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [
+          -0.10000002384185791, -2.2351741790771484e-8, -0.10000002384185791
+        ],
+        "max": [0.10000002384185791, 0.17640113830566406, 0.1030769944190979],
+        "size": [0.20000004768371582, 0.17640116065740585, 0.2030770182609558],
+        "origin": "source scene origin; bottom Y=0"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "box",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.city-builder.building-a",
+      "label": "Corner storefront",
+      "sourceId": "kaykit-city-builder-bits-1-0",
+      "format": "glb",
+      "path": "/models/kaykit/city-builder/building-a.glb",
+      "tags": ["storefront", "shop", "architecture", "city block", "urban"],
+      "promptSummary": "A muted blue two-story building with a green ground floor and striped storefront awning.",
+      "archiveEntry": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/building_A_withoutBase.gltf",
+      "sourceFiles": [
+        {
+          "path": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/building_A_withoutBase.gltf",
+          "sizeBytes": 3083,
+          "sha256": "37389d47e4ddec9175c40d41a48e2c1d16a1c44146833ec73fef2710e0b6876e"
+        },
+        {
+          "path": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/building_A_withoutBase.bin",
+          "sizeBytes": 28820,
+          "sha256": "a0446a10d14c50267c3fa6be98104e8467171b57f288448a5d740e91666d5056"
+        },
+        {
+          "path": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/citybits_texture.png",
+          "sizeBytes": 19885,
+          "sha256": "6d2d9a5a13bce32209cd8c04572ab170504d68f34b1519165c9b0c41871e235b"
+        }
+      ],
+      "sizeBytes": 39628,
+      "sha256": "e65cf4ae41fca9ea255e85bc2b8510f27b21addef43e3c3061149e172bf0d1b8",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 435,
+        "vertices": 819,
+        "materials": ["citybits_texture"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-0.6033698320388794, 0.09993039071559906, -0.6499999761581421],
+        "max": [0.6033698320388794, 1.6499998569488525, 0.8000000715255737],
+        "size": [1.2067396640777588, 1.5500694662332535, 1.4500000476837158],
+        "origin": "source scene origin; bottom Y=0.09993"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "box",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.city-builder.building-b",
+      "label": "Two-tone city building",
+      "sourceId": "kaykit-city-builder-bits-1-0",
+      "format": "glb",
+      "path": "/models/kaykit/city-builder/building-b.glb",
+      "tags": ["building", "architecture", "city block", "urban"],
+      "promptSummary": "A flat-roofed two-story block with a terracotta upper floor and slate-blue lower facade.",
+      "archiveEntry": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/building_B_withoutBase.gltf",
+      "sourceFiles": [
+        {
+          "path": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/building_B_withoutBase.gltf",
+          "sizeBytes": 3089,
+          "sha256": "69b1e3d91479c8fe3134e385fef567603cecd2423a032f2a11b9f2deb7046458"
+        },
+        {
+          "path": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/building_B_withoutBase.bin",
+          "sizeBytes": 38844,
+          "sha256": "1fca25dd4b645058d55b069bbddc41fda2eea543a762237ed054f15bccbee34a"
+        },
+        {
+          "path": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/citybits_texture.png",
+          "sizeBytes": 19885,
+          "sha256": "6d2d9a5a13bce32209cd8c04572ab170504d68f34b1519165c9b0c41871e235b"
+        }
+      ],
+      "sizeBytes": 49656,
+      "sha256": "7117cb8d00d2662b986524c6606b74ea2accd383555825c10aa9bdbe54b7a42c",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 586,
+        "vertices": 1104,
+        "materials": ["citybits_texture"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-0.8033698201179504, 0.09993039071559906, -0.6499999761581421],
+        "max": [0.8033698201179504, 1.6499998569488525, 0.6499999761581421],
+        "size": [1.6067396402359009, 1.5500694662332535, 1.2999999523162842],
+        "origin": "source scene origin; bottom Y=0.09993"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "box",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.city-builder.building-c",
+      "label": "Red apartment block",
+      "sourceId": "kaykit-city-builder-bits-1-0",
+      "format": "glb",
+      "path": "/models/kaykit/city-builder/building-c.glb",
+      "tags": ["apartment", "building", "architecture", "city block", "urban"],
+      "promptSummary": "A slim red apartment building with three stories and pale window frames.",
+      "archiveEntry": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/building_C_withoutBase.gltf",
+      "sourceFiles": [
+        {
+          "path": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/building_C_withoutBase.gltf",
+          "sizeBytes": 3089,
+          "sha256": "f059362f96617268b7eff7a1f65f853288a79e21316e5793bbc23a0a2e937671"
+        },
+        {
+          "path": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/building_C_withoutBase.bin",
+          "sizeBytes": 43548,
+          "sha256": "56ab30ffadc34b91a4ec6a8cc26bb644bb1c516b25afa8fa1eac4a3968dead2b"
+        },
+        {
+          "path": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/citybits_texture.png",
+          "sizeBytes": 19885,
+          "sha256": "6d2d9a5a13bce32209cd8c04572ab170504d68f34b1519165c9b0c41871e235b"
+        }
+      ],
+      "sizeBytes": 54360,
+      "sha256": "9417575cec2ab2432f94cedbcc03fd699611f7f57a6212107d7ea033bb913074",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 666,
+        "vertices": 1236,
+        "materials": ["citybits_texture"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-0.6033698320388794, 0.09993039071559906, -0.6499999761581421],
+        "max": [0.6033698320388794, 2.3499999046325684, 0.6499999761581421],
+        "size": [1.2067396640777588, 2.2500695139169693, 1.2999999523162842],
+        "origin": "source scene origin; bottom Y=0.09993"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "box",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.city-builder.building-e",
+      "label": "Striped awning storefront",
+      "sourceId": "kaykit-city-builder-bits-1-0",
+      "format": "glb",
+      "path": "/models/kaykit/city-builder/building-e.glb",
+      "tags": ["storefront", "shop", "architecture", "city block", "urban"],
+      "promptSummary": "A wider three-story red-brick storefront with striped awnings and a yellow ground floor.",
+      "archiveEntry": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/building_E_withoutBase.gltf",
+      "sourceFiles": [
+        {
+          "path": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/building_E_withoutBase.gltf",
+          "sizeBytes": 3090,
+          "sha256": "0b2ab5f634eaf0d45ccf5fe585b4a9269f1b8e5b9ab34a412bafca046087e609"
+        },
+        {
+          "path": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/building_E_withoutBase.bin",
+          "sizeBytes": 62084,
+          "sha256": "6403701c0185eeb53b60f76b359e99c47634c3240cd3e51f92aeeb472e7d341c"
+        },
+        {
+          "path": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/citybits_texture.png",
+          "sizeBytes": 19885,
+          "sha256": "6d2d9a5a13bce32209cd8c04572ab170504d68f34b1519165c9b0c41871e235b"
+        }
+      ],
+      "sizeBytes": 72900,
+      "sha256": "9e9e959f5fcf5d06b9f67ee429e83a881d9658216dc4e8b7ced67feaa76f44a9",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 950,
+        "vertices": 1762,
+        "materials": ["citybits_texture"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-1.0033698081970215, 0.09993039071559906, -0.6499999761581421],
+        "max": [1.0033698081970215, 2.3499999046325684, 0.8000000715255737],
+        "size": [2.006739616394043, 2.2500695139169693, 1.4500000476837158],
+        "origin": "source scene origin; bottom Y=0.09993"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "box",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.city-builder.building-h",
+      "label": "Stepped urban apartments",
+      "sourceId": "kaykit-city-builder-bits-1-0",
+      "format": "glb",
+      "path": "/models/kaykit/city-builder/building-h.glb",
+      "tags": ["apartment", "building", "architecture", "city block", "urban"],
+      "promptSummary": "Two joined blue and yellow apartment blocks of different heights for creating a staggered skyline.",
+      "archiveEntry": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/building_H_withoutBase.gltf",
+      "sourceFiles": [
+        {
+          "path": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/building_H_withoutBase.gltf",
+          "sizeBytes": 3089,
+          "sha256": "51d6e3ecb8d12703163c806193787bff9c034931733ca7cd497568c1d62f1793"
+        },
+        {
+          "path": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/building_H_withoutBase.bin",
+          "sizeBytes": 86880,
+          "sha256": "310a8c61e9d0f29a0547a57c3aa1f3890c67cab554c5bd9cd5e0768f3c8499b7"
+        },
+        {
+          "path": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/citybits_texture.png",
+          "sizeBytes": 19885,
+          "sha256": "6d2d9a5a13bce32209cd8c04572ab170504d68f34b1519165c9b0c41871e235b"
+        }
+      ],
+      "sizeBytes": 97692,
+      "sha256": "fa0c9025eb7c0f45a5edc19ce401da46d7a1b576491ca3e7547b418c42b7a4eb",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 1333,
+        "vertices": 2465,
+        "materials": ["citybits_texture"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-1.0033698081970215, 0.09993039071559906, -0.6499999761581421],
+        "max": [1.0033698081970215, 3.049999952316284, 0.6499999761581421],
+        "size": [2.006739616394043, 2.950069561600685, 1.2999999523162842],
+        "origin": "source scene origin; bottom Y=0.09993"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "box",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.city-builder.street-bush",
+      "label": "Potted city shrub",
+      "sourceId": "kaykit-city-builder-bits-1-0",
+      "format": "glb",
+      "path": "/models/kaykit/city-builder/street-bush.glb",
+      "tags": ["bush", "shrub", "planter", "landscaping", "park"],
+      "promptSummary": "A green faceted shrub in a terracotta planter for sidewalks and courtyards.",
+      "archiveEntry": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/bush.gltf",
+      "sourceFiles": [
+        {
+          "path": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/bush.gltf",
+          "sizeBytes": 3022,
+          "sha256": "b1de478b23e6bcfd08d6c070440582195839f66dfd3afc123118fb6298483183"
+        },
+        {
+          "path": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/bush.bin",
+          "sizeBytes": 3056,
+          "sha256": "6b00a80ec23cdd55dd1398d648b51f1cf7eb4263cea61d3bf1dc24cc7c171b3e"
+        },
+        {
+          "path": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/citybits_texture.png",
+          "sizeBytes": 19885,
+          "sha256": "6d2d9a5a13bce32209cd8c04572ab170504d68f34b1519165c9b0c41871e235b"
+        }
+      ],
+      "sizeBytes": 13820,
+      "sha256": "7c2da57b54e5727d6caef76bf66511f6157bb773b08f8d4dc50f127b11f540de",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 72,
+        "vertices": 82,
+        "materials": ["citybits_texture"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-0.08946483582258224, 0, -0.09955329447984695],
+        "max": [0.09989581257104874, 0.38052958250045776, 0.09954001754522324],
+        "size": [0.18936064839363098, 0.38052958250045776, 0.1990933120250702],
+        "origin": "source scene origin; bottom Y=0"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "none",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.city-builder.hatchback",
+      "label": "City hatchback",
+      "sourceId": "kaykit-city-builder-bits-1-0",
+      "format": "glb",
+      "path": "/models/kaykit/city-builder/hatchback.glb",
+      "tags": ["hatchback", "car", "vehicle", "traffic"],
+      "promptSummary": "A compact low-poly hatchback with separate wheels in the source model.",
+      "archiveEntry": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/car_hatchback.gltf",
+      "sourceFiles": [
+        {
+          "path": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/car_hatchback.gltf",
+          "sizeBytes": 10952,
+          "sha256": "e38be3dbdfbc95b0e794fc5c8164b2ff658b2dc5049b51d38179d16a9432b4f3"
+        },
+        {
+          "path": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/car_hatchback.bin",
+          "sizeBytes": 53564,
+          "sha256": "e7756d8a44553ef75091bb4baa41388bcb1a1b44388008a3e670d05cb12f4c5f"
+        },
+        {
+          "path": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/citybits_texture.png",
+          "sizeBytes": 19885,
+          "sha256": "6d2d9a5a13bce32209cd8c04572ab170504d68f34b1519165c9b0c41871e235b"
+        }
+      ],
+      "sizeBytes": 67768,
+      "sha256": "b9a642cdf56d8b19ce7fe3d93ffd7f10781753e3cd412dbd553fa30dc8843d09",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 5,
+        "nodes": 5,
+        "primitives": 5,
+        "triangles": 1194,
+        "vertices": 1504,
+        "materials": ["citybits_texture"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [
+          -0.20947551727294922, -0.0610429048538208, -0.39533495903015137
+        ],
+        "max": [0.20948536694049835, 0.3077213168144226, 0.4107379913330078],
+        "size": [0.41896088421344757, 0.3687642216682434, 0.8060729503631592],
+        "origin": "source scene origin; bottom Y=-0.06104"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "visual-only",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.city-builder.police-car",
+      "label": "Police car",
+      "sourceId": "kaykit-city-builder-bits-1-0",
+      "format": "glb",
+      "path": "/models/kaykit/city-builder/police-car.glb",
+      "tags": ["police car", "vehicle", "traffic", "emergency"],
+      "promptSummary": "A stylized police car with a roof light unit for a city scene.",
+      "archiveEntry": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/car_police.gltf",
+      "sourceFiles": [
+        {
+          "path": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/car_police.gltf",
+          "sizeBytes": 10937,
+          "sha256": "c6f1f85c2a8f56ec0abb76deac13486d42399c6d23868e5e524a090fce652d12"
+        },
+        {
+          "path": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/car_police.bin",
+          "sizeBytes": 62168,
+          "sha256": "07bf3160554753cb6365e85c1c99dd9bf9ca4e8ffabeab5f15ff03ac18640d87"
+        },
+        {
+          "path": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/citybits_texture.png",
+          "sizeBytes": 19885,
+          "sha256": "6d2d9a5a13bce32209cd8c04572ab170504d68f34b1519165c9b0c41871e235b"
+        }
+      ],
+      "sizeBytes": 76360,
+      "sha256": "d189a6459a9bd1576b8399b3da6027d9cce75ad73191f3f5c608365174727e03",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 5,
+        "nodes": 5,
+        "primitives": 5,
+        "triangles": 1316,
+        "vertices": 1750,
+        "materials": ["citybits_texture"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [
+          -0.20947551727294922, -0.0610429048538208, -0.47233495116233826
+        ],
+        "max": [0.20948536694049835, 0.35159239172935486, 0.4657380282878876],
+        "size": [0.41896088421344757, 0.41263529658317566, 0.9380729794502258],
+        "origin": "source scene origin; bottom Y=-0.06104"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "visual-only",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.city-builder.station-wagon",
+      "label": "Station wagon",
+      "sourceId": "kaykit-city-builder-bits-1-0",
+      "format": "glb",
+      "path": "/models/kaykit/city-builder/station-wagon.glb",
+      "tags": ["station wagon", "car", "vehicle", "traffic"],
+      "promptSummary": "A low-poly station wagon with an extended roof and rear cargo area.",
+      "archiveEntry": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/car_stationwagon.gltf",
+      "sourceFiles": [
+        {
+          "path": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/car_stationwagon.gltf",
+          "sizeBytes": 10970,
+          "sha256": "49f7e2bdb70183214a3e8d8576e420ebb69520b21db81dddfc6a04e1ed8994fd"
+        },
+        {
+          "path": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/car_stationwagon.bin",
+          "sizeBytes": 56172,
+          "sha256": "46d28202e738f62ba6aae5caae5d56852334ca53ac0628d88d03a5e5e3042c4b"
+        },
+        {
+          "path": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/citybits_texture.png",
+          "sizeBytes": 19885,
+          "sha256": "6d2d9a5a13bce32209cd8c04572ab170504d68f34b1519165c9b0c41871e235b"
+        }
+      ],
+      "sizeBytes": 70388,
+      "sha256": "427f43ce8a5ecd2be09e04090f09e90e76d4ba9f58d4f44d90ac5f6d83d9e9df",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 5,
+        "nodes": 5,
+        "primitives": 5,
+        "triangles": 1234,
+        "vertices": 1578,
+        "materials": ["citybits_texture"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [
+          -0.20947551727294922, -0.0610429048538208, -0.47233495116233826
+        ],
+        "max": [0.20948536694049835, 0.3077213168144226, 0.4657380282878876],
+        "size": [0.41896088421344757, 0.3687642216682434, 0.9380729794502258],
+        "origin": "source scene origin; bottom Y=-0.06104"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "visual-only",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.city-builder.taxi",
+      "label": "City taxi",
+      "sourceId": "kaykit-city-builder-bits-1-0",
+      "format": "glb",
+      "path": "/models/kaykit/city-builder/taxi.glb",
+      "tags": ["taxi", "cab", "vehicle", "traffic"],
+      "promptSummary": "A low-poly taxi with a rooftop sign for a street or transit game.",
+      "archiveEntry": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/car_taxi.gltf",
+      "sourceFiles": [
+        {
+          "path": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/car_taxi.gltf",
+          "sizeBytes": 10924,
+          "sha256": "781b3265473dab6f7e054f06c23abeba9b811516b19b61a7a88b0aa8d33e1323"
+        },
+        {
+          "path": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/car_taxi.bin",
+          "sizeBytes": 58704,
+          "sha256": "28abb85c4eb0d38be9b4b0beebe0a55038565b1f9545fea65f59cb56672c1d11"
+        },
+        {
+          "path": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/citybits_texture.png",
+          "sizeBytes": 19885,
+          "sha256": "6d2d9a5a13bce32209cd8c04572ab170504d68f34b1519165c9b0c41871e235b"
+        }
+      ],
+      "sizeBytes": 72884,
+      "sha256": "0941cb6a5b849f50c3f3375ef68af857034185f96fc5edc536577b3759b5206f",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 5,
+        "nodes": 5,
+        "primitives": 5,
+        "triangles": 1256,
+        "vertices": 1653,
+        "materials": ["citybits_texture"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [
+          -0.20947551727294922, -0.0610429048538208, -0.47233495116233826
+        ],
+        "max": [0.20948536694049835, 0.3734288811683655, 0.4657380282878876],
+        "size": [0.41896088421344757, 0.4344717860221863, 0.9380729794502258],
+        "origin": "source scene origin; bottom Y=-0.06104"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "visual-only",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.city-builder.dumpster",
+      "label": "Street dumpster",
+      "sourceId": "kaykit-city-builder-bits-1-0",
+      "format": "glb",
+      "path": "/models/kaykit/city-builder/dumpster.glb",
+      "tags": ["dumpster", "garbage", "alleys", "street furniture"],
+      "promptSummary": "An outdoor refuse dumpster for alleys, industrial yards, and service areas.",
+      "archiveEntry": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/dumpster.gltf",
+      "sourceFiles": [
+        {
+          "path": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/dumpster.gltf",
+          "sizeBytes": 3033,
+          "sha256": "56353a02aa70f61ea0f94f5806c66f489b2949b64db0611b5ccf2b500c815cb9"
+        },
+        {
+          "path": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/dumpster.bin",
+          "sizeBytes": 8180,
+          "sha256": "389a04cddf27b9514226597627fb0f217499432be1a26c6b43e6f2bfdb652fd2"
+        },
+        {
+          "path": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/citybits_texture.png",
+          "sizeBytes": 19885,
+          "sha256": "6d2d9a5a13bce32209cd8c04572ab170504d68f34b1519165c9b0c41871e235b"
+        }
+      ],
+      "sizeBytes": 18952,
+      "sha256": "1bbf80a6d774e8cf4cd51b5256a1a902e00237ba2f962868ea0a7182f908f5fc",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 126,
+        "vertices": 232,
+        "materials": ["citybits_texture"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-0.2829735279083252, 0, -0.17639896273612976],
+        "max": [0.2829735279083252, 0.317278653383255, 0.17639896273612976],
+        "size": [0.5659470558166504, 0.317278653383255, 0.3527979254722595],
+        "origin": "source scene origin; bottom Y=0"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "box",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.city-builder.fire-hydrant",
+      "label": "Fire hydrant",
+      "sourceId": "kaykit-city-builder-bits-1-0",
+      "format": "glb",
+      "path": "/models/kaykit/city-builder/fire-hydrant.glb",
+      "tags": ["hydrant", "street furniture", "sidewalk", "emergency"],
+      "promptSummary": "A small stylized hydrant for street corners and sidewalks.",
+      "archiveEntry": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/firehydrant.gltf",
+      "sourceFiles": [
+        {
+          "path": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/firehydrant.gltf",
+          "sizeBytes": 3067,
+          "sha256": "0a3f9fb95e8b4805602ad26050ee552408553682b41f3e54981a69dfa92a7f3b"
+        },
+        {
+          "path": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/firehydrant.bin",
+          "sizeBytes": 8056,
+          "sha256": "02cab93bf6af8c16da083c6ac92dcc5997bed24dabc1e746ee780e623b07b3de"
+        },
+        {
+          "path": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/citybits_texture.png",
+          "sizeBytes": 19885,
+          "sha256": "6d2d9a5a13bce32209cd8c04572ab170504d68f34b1519165c9b0c41871e235b"
+        }
+      ],
+      "sizeBytes": 18856,
+      "sha256": "7418ebb411f7139f741f0ce6d0e92d9cb71e4c9373063f40fef7e3d4823508a8",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 180,
+        "vertices": 218,
+        "materials": ["citybits_texture"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [
+          -0.06774556636810303, 6.705522537231445e-8, -0.06509828567504883
+        ],
+        "max": [0.06774961948394775, 0.22459512948989868, 0.0662224292755127],
+        "size": [0.13549518585205078, 0.2245950624346733, 0.13132071495056152],
+        "origin": "source scene origin; bottom Y=0"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "none",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.city-builder.curved-road",
+      "label": "Curved road corner",
+      "sourceId": "kaykit-city-builder-bits-1-0",
+      "format": "glb",
+      "path": "/models/kaykit/city-builder/curved-road.glb",
+      "tags": ["curved road", "corner", "street tile", "route", "platform"],
+      "promptSummary": "A curved street tile for a turn in a modular road network.",
+      "archiveEntry": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/road_corner_curved.gltf",
+      "sourceFiles": [
+        {
+          "path": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/road_corner_curved.gltf",
+          "sizeBytes": 2986,
+          "sha256": "92a3a77292b6f2cc75accd7b0340d98805377925cd0c9593661bcbf541913e88"
+        },
+        {
+          "path": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/road_corner_curved.bin",
+          "sizeBytes": 7976,
+          "sha256": "5a89cc3e2cd8728512f52b0c1d1f643b2f8a5fecaedba6390f2b4f9b9d3ac453"
+        },
+        {
+          "path": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/citybits_texture.png",
+          "sizeBytes": 19885,
+          "sha256": "6d2d9a5a13bce32209cd8c04572ab170504d68f34b1519165c9b0c41871e235b"
+        }
+      ],
+      "sizeBytes": 18692,
+      "sha256": "af1405ad859873cb1f8ad1cdce3c124ca5122e18287827b363f31a12219d080d",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 172,
+        "vertices": 217,
+        "materials": ["citybits_texture"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-1, 0, -1],
+        "max": [1, 0.09999997913837433, 1],
+        "size": [2, 0.09999997913837433, 2],
+        "origin": "source scene origin; bottom Y=0"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "platform",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.city-builder.road-junction",
+      "label": "Four-way road junction",
+      "sourceId": "kaykit-city-builder-bits-1-0",
+      "format": "glb",
+      "path": "/models/kaykit/city-builder/road-junction.glb",
+      "tags": ["intersection", "junction", "street tile", "route", "platform"],
+      "promptSummary": "A four-way street intersection tile that connects roads in four directions.",
+      "archiveEntry": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/road_junction.gltf",
+      "sourceFiles": [
+        {
+          "path": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/road_junction.gltf",
+          "sizeBytes": 2992,
+          "sha256": "28ea556cf76cf3efd38b62c3610a338bca46ff8e25c336406821c85cf58b7c6b"
+        },
+        {
+          "path": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/road_junction.bin",
+          "sizeBytes": 9724,
+          "sha256": "deb16c15a1b4fb49b48a468c93ddee8a7afc64cd0e41616fff29d9ad3d063eac"
+        },
+        {
+          "path": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/citybits_texture.png",
+          "sizeBytes": 19885,
+          "sha256": "6d2d9a5a13bce32209cd8c04572ab170504d68f34b1519165c9b0c41871e235b"
+        }
+      ],
+      "sizeBytes": 20448,
+      "sha256": "eb9de28401d7fa5d7ed915a537e7ca1b574f5d29750c73b601f0c5487b840287",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 170,
+        "vertices": 272,
+        "materials": ["citybits_texture"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-1, 0, -1.000000238418579],
+        "max": [1, 0.09999997913837433, 1],
+        "size": [2, 0.09999997913837433, 2.000000238418579],
+        "origin": "source scene origin; bottom Y=0"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "platform",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.city-builder.straight-road",
+      "label": "Straight road tile",
+      "sourceId": "kaykit-city-builder-bits-1-0",
+      "format": "glb",
+      "path": "/models/kaykit/city-builder/straight-road.glb",
+      "tags": ["straight road", "street tile", "driving", "route", "platform"],
+      "promptSummary": "A straight road tile for lining up a city route or driving course.",
+      "archiveEntry": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/road_straight.gltf",
+      "sourceFiles": [
+        {
+          "path": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/road_straight.gltf",
+          "sizeBytes": 2974,
+          "sha256": "35c74b311a04e5682dfc7fc823867aa53de1cc19b86fa801730496ee69b52e68"
+        },
+        {
+          "path": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/road_straight.bin",
+          "sizeBytes": 3676,
+          "sha256": "6509b3509565e250de74a19728b9dd1e1351d40c8a50f4d18a1c6b3edb0bd068"
+        },
+        {
+          "path": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/citybits_texture.png",
+          "sizeBytes": 19885,
+          "sha256": "6d2d9a5a13bce32209cd8c04572ab170504d68f34b1519165c9b0c41871e235b"
+        }
+      ],
+      "sizeBytes": 14384,
+      "sha256": "8ff73887a8481a9e885a657f6a2d9c1129a17ff2ffef21ae5fff9febb9ae2671",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 58,
+        "vertices": 104,
+        "materials": ["citybits_texture"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-1, 0, -1],
+        "max": [1, 0.09999999403953552, 1],
+        "size": [2, 0.09999999403953552, 2],
+        "origin": "source scene origin; bottom Y=0"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "platform",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.city-builder.crosswalk",
+      "label": "Road with pedestrian crossing",
+      "sourceId": "kaykit-city-builder-bits-1-0",
+      "format": "glb",
+      "path": "/models/kaykit/city-builder/crosswalk.glb",
+      "tags": [
+        "crosswalk",
+        "pedestrian crossing",
+        "street tile",
+        "road",
+        "platform"
+      ],
+      "promptSummary": "A straight road segment with markings for a pedestrian crossing.",
+      "archiveEntry": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/road_straight_crossing.gltf",
+      "sourceFiles": [
+        {
+          "path": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/road_straight_crossing.gltf",
+          "sizeBytes": 2992,
+          "sha256": "7df128514884a9356404fa3b42b10816a6dec8a211bc22233372cdbb7e1e71a9"
+        },
+        {
+          "path": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/road_straight_crossing.bin",
+          "sizeBytes": 4096,
+          "sha256": "2c9ffb1dcab28737a24af1b747a8fb233cb55e460724d517e2dc29cef80ca01b"
+        },
+        {
+          "path": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/citybits_texture.png",
+          "sizeBytes": 19885,
+          "sha256": "6d2d9a5a13bce32209cd8c04572ab170504d68f34b1519165c9b0c41871e235b"
+        }
+      ],
+      "sizeBytes": 14812,
+      "sha256": "847cf47a85f06314da59dc87d09799b82a58cd41dae8851ffa41c0ded2cbd22d",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 64,
+        "vertices": 116,
+        "materials": ["citybits_texture"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-1, 0, -1],
+        "max": [1, 0.09999999403953552, 1],
+        "size": [2, 0.09999999403953552, 2],
+        "origin": "source scene origin; bottom Y=0"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "platform",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.city-builder.t-junction",
+      "label": "T-junction road tile",
+      "sourceId": "kaykit-city-builder-bits-1-0",
+      "format": "glb",
+      "path": "/models/kaykit/city-builder/t-junction.glb",
+      "tags": ["T-junction", "intersection", "street tile", "road", "platform"],
+      "promptSummary": "A three-way road junction tile that supports branching street layouts.",
+      "archiveEntry": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/road_tsplit.gltf",
+      "sourceFiles": [
+        {
+          "path": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/road_tsplit.gltf",
+          "sizeBytes": 2971,
+          "sha256": "dcdf1facedbd82419b9d0533f327bcf0b66ad74ced86c63d5151244a9cec812f"
+        },
+        {
+          "path": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/road_tsplit.bin",
+          "sizeBytes": 7548,
+          "sha256": "4856ecd193740c544b8ff15bc7d0fc320a5cd83a1817eda7c69f35f75cb56f83"
+        },
+        {
+          "path": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/citybits_texture.png",
+          "sizeBytes": 19885,
+          "sha256": "6d2d9a5a13bce32209cd8c04572ab170504d68f34b1519165c9b0c41871e235b"
+        }
+      ],
+      "sizeBytes": 18256,
+      "sha256": "258b0b5ac5df9925577f08fc1bcebf0b7e900f85dbc2d9fbfb83e75b4cb6e436",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 138,
+        "vertices": 210,
+        "materials": ["citybits_texture"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-1, 0, -1],
+        "max": [1, 0.09999997913837433, 1],
+        "size": [2, 0.09999997913837433, 2],
+        "origin": "source scene origin; bottom Y=0"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "platform",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.city-builder.streetlight",
+      "label": "City streetlight",
+      "sourceId": "kaykit-city-builder-bits-1-0",
+      "format": "glb",
+      "path": "/models/kaykit/city-builder/streetlight.glb",
+      "tags": ["streetlight", "lamp", "sidewalk", "street furniture"],
+      "promptSummary": "A slender street lamp for placing beside roads, sidewalks, and plazas.",
+      "archiveEntry": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/streetlight.gltf",
+      "sourceFiles": [
+        {
+          "path": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/streetlight.gltf",
+          "sizeBytes": 3067,
+          "sha256": "4399e9023844319e0f74311779a2c0ebecacec16f5dfd8123b6141a3af903c6a"
+        },
+        {
+          "path": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/streetlight.bin",
+          "sizeBytes": 7136,
+          "sha256": "2e95833194e4cccbf00a413187cc54ede953c047f88b7cc7b1bef1a1d0aea9a1"
+        },
+        {
+          "path": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/citybits_texture.png",
+          "sizeBytes": 19885,
+          "sha256": "6d2d9a5a13bce32209cd8c04572ab170504d68f34b1519165c9b0c41871e235b"
+        }
+      ],
+      "sizeBytes": 17940,
+      "sha256": "5b89852102a5cf30f97d37ec8e78df4b86c8848ffafa1b4dfa77df0388224a86",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 176,
+        "vertices": 190,
+        "materials": ["citybits_texture"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [
+          -0.2392103672027588, 9.156763553619385e-6, -0.034511469304561615
+        ],
+        "max": [0.030096590518951416, 0.9599239826202393, 0.0345110222697258],
+        "size": [0.2693069577217102, 0.9599148258566856, 0.06902249157428741],
+        "origin": "source scene origin; bottom Y=0.00001"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "none",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.city-builder.traffic-light",
+      "label": "Traffic signal",
+      "sourceId": "kaykit-city-builder-bits-1-0",
+      "format": "glb",
+      "path": "/models/kaykit/city-builder/traffic-light.glb",
+      "tags": ["traffic light", "signal", "junction", "street furniture"],
+      "promptSummary": "A low-poly signal pole for road junctions or crossing landmarks.",
+      "archiveEntry": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/trafficlight_A.gltf",
+      "sourceFiles": [
+        {
+          "path": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/trafficlight_A.gltf",
+          "sizeBytes": 3079,
+          "sha256": "4a22f6fc11fcafd61b2272e675a20437d3c69003ae63002980a903a215941b15"
+        },
+        {
+          "path": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/trafficlight_A.bin",
+          "sizeBytes": 30664,
+          "sha256": "8d41a66bbf788f5fd78fce0841ca9741c39314e0d2ad701e5161bb09bd4e8c79"
+        },
+        {
+          "path": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/citybits_texture.png",
+          "sizeBytes": 19885,
+          "sha256": "6d2d9a5a13bce32209cd8c04572ab170504d68f34b1519165c9b0c41871e235b"
+        }
+      ],
+      "sizeBytes": 41476,
+      "sha256": "70f5e03076e91e39fe3da01618d5bccda2c722d264aae2c00618428e54dc6e57",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 508,
+        "vertices": 863,
+        "materials": ["citybits_texture"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [
+          -0.13457560539245605, 9.156763553619385e-6, -0.03985767439007759
+        ],
+        "max": [0.0398561954498291, 0.7294950485229492, 0.11071021109819412],
+        "size": [0.17443180084228516, 0.7294858917593956, 0.1505678854882717],
+        "origin": "source scene origin; bottom Y=0.00001"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "none",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.city-builder.water-tower",
+      "label": "Water tower",
+      "sourceId": "kaykit-city-builder-bits-1-0",
+      "format": "glb",
+      "path": "/models/kaykit/city-builder/water-tower.glb",
+      "tags": ["water tower", "utility", "landmark", "industrial"],
+      "promptSummary": "A squat brown water tank on legs with a dark roof.",
+      "archiveEntry": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/watertower.gltf",
+      "sourceFiles": [
+        {
+          "path": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/watertower.gltf",
+          "sizeBytes": 3065,
+          "sha256": "55ae59f2a21ad38c64312a4c00d6808dc486bf4a8e8a8c969bc9e26cdc84d8f3"
+        },
+        {
+          "path": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/watertower.bin",
+          "sizeBytes": 8268,
+          "sha256": "384bc04add6c6fb56202e16688e375e4ad22739d46f37cd427e81087ffc192f6"
+        },
+        {
+          "path": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/citybits_texture.png",
+          "sizeBytes": 19885,
+          "sha256": "6d2d9a5a13bce32209cd8c04572ab170504d68f34b1519165c9b0c41871e235b"
+        }
+      ],
+      "sizeBytes": 19068,
+      "sha256": "e5420afda5f972c85429220c9f1163981563bbbc0dae7001b3298cb7ab867dc6",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 146,
+        "vertices": 231,
+        "materials": ["citybits_texture"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [
+          -0.24944308400154114, -9.387731552124023e-7, -0.24944308400154114
+        ],
+        "max": [0.24944306910037994, 0.6700000762939453, 0.24944306910037994],
+        "size": [0.4988861531019211, 0.6700010150671005, 0.4988861531019211],
+        "origin": "source scene origin; bottom Y=0"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "visual-only",
+        "source": "catalog review",
+        "embedded": false
+      }
     }
   ]
 }

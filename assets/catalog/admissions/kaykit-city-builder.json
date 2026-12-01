@@ -1,0 +1,208 @@
+{
+  "sourceId": "kaykit-city-builder-bits-1-0",
+  "namespace": "kaykit.city-builder",
+  "title": "KayKit City Builder Bits",
+  "publisher": "KayKit",
+  "authorAttribution": "Kay Lousberg (www.kaylousberg.com)",
+  "sourcePageUrl": "https://github.com/KayKit-Game-Assets/KayKit-City-Builder-Bits-1.0/tree/63976910ca04d16f0fc531b9c614244be8128713",
+  "downloadUrl": "https://codeload.github.com/KayKit-Game-Assets/KayKit-City-Builder-Bits-1.0/zip/63976910ca04d16f0fc531b9c614244be8128713",
+  "version": "1.0, Git commit 63976910ca04d16f0fc531b9c614244be8128713",
+  "downloadedAt": "2026-12-01",
+  "archiveSha256": "dc101668e104968509740fcad1ed2a12f6123e1a75185f050abeef76dbefd151",
+  "modelRoot": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf",
+  "licenseEntry": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/LICENSE.txt",
+  "licenseSha256": "b076d86beec660e1550e00796ca24a8b70d7b2187d79954b2e29722b666dce93",
+  "atlas": "citybits_texture.png",
+  "assets": [
+    {
+      "file": "base",
+      "id": "city-tile",
+      "label": "City block base tile",
+      "summary": "A modular foundation tile for stylized city blocks or tabletop layouts.",
+      "tags": ["city tile", "city block", "modular", "foundation", "platform"],
+      "collision": "platform"
+    },
+    {
+      "file": "bench",
+      "id": "park-bench",
+      "label": "Park bench",
+      "summary": "A low-poly outdoor bench for a park, plaza, station, or sidewalk.",
+      "tags": ["bench", "seat", "park", "street furniture"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "box_A",
+      "id": "street-box",
+      "label": "Cardboard parcel",
+      "summary": "A tan cardboard shipping box with a strip of packing tape.",
+      "tags": ["parcel", "cardboard box", "storage", "crate", "delivery"],
+      "collision": "box"
+    },
+    {
+      "file": "building_A_withoutBase",
+      "id": "building-a",
+      "label": "Corner storefront",
+      "summary": "A muted blue two-story building with a green ground floor and striped storefront awning.",
+      "tags": ["storefront", "shop", "architecture", "city block", "urban"],
+      "collision": "box"
+    },
+    {
+      "file": "building_B_withoutBase",
+      "id": "building-b",
+      "label": "Two-tone city building",
+      "summary": "A flat-roofed two-story block with a terracotta upper floor and slate-blue lower facade.",
+      "tags": ["building", "architecture", "city block", "urban"],
+      "collision": "box"
+    },
+    {
+      "file": "building_C_withoutBase",
+      "id": "building-c",
+      "label": "Red apartment block",
+      "summary": "A slim red apartment building with three stories and pale window frames.",
+      "tags": ["apartment", "building", "architecture", "city block", "urban"],
+      "collision": "box"
+    },
+    {
+      "file": "building_E_withoutBase",
+      "id": "building-e",
+      "label": "Striped awning storefront",
+      "summary": "A wider three-story red-brick storefront with striped awnings and a yellow ground floor.",
+      "tags": ["storefront", "shop", "architecture", "city block", "urban"],
+      "collision": "box"
+    },
+    {
+      "file": "building_H_withoutBase",
+      "id": "building-h",
+      "label": "Stepped urban apartments",
+      "summary": "Two joined blue and yellow apartment blocks of different heights for creating a staggered skyline.",
+      "tags": ["apartment", "building", "architecture", "city block", "urban"],
+      "collision": "box"
+    },
+    {
+      "file": "bush",
+      "id": "street-bush",
+      "label": "Potted city shrub",
+      "summary": "A green faceted shrub in a terracotta planter for sidewalks and courtyards.",
+      "tags": ["bush", "shrub", "planter", "landscaping", "park"],
+      "collision": "none"
+    },
+    {
+      "file": "car_hatchback",
+      "id": "hatchback",
+      "label": "City hatchback",
+      "summary": "A compact low-poly hatchback with separate wheels in the source model.",
+      "tags": ["hatchback", "car", "vehicle", "traffic"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "car_police",
+      "id": "police-car",
+      "label": "Police car",
+      "summary": "A stylized police car with a roof light unit for a city scene.",
+      "tags": ["police car", "vehicle", "traffic", "emergency"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "car_stationwagon",
+      "id": "station-wagon",
+      "label": "Station wagon",
+      "summary": "A low-poly station wagon with an extended roof and rear cargo area.",
+      "tags": ["station wagon", "car", "vehicle", "traffic"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "car_taxi",
+      "id": "taxi",
+      "label": "City taxi",
+      "summary": "A low-poly taxi with a rooftop sign for a street or transit game.",
+      "tags": ["taxi", "cab", "vehicle", "traffic"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "dumpster",
+      "id": "dumpster",
+      "label": "Street dumpster",
+      "summary": "An outdoor refuse dumpster for alleys, industrial yards, and service areas.",
+      "tags": ["dumpster", "garbage", "alleys", "street furniture"],
+      "collision": "box"
+    },
+    {
+      "file": "firehydrant",
+      "id": "fire-hydrant",
+      "label": "Fire hydrant",
+      "summary": "A small stylized hydrant for street corners and sidewalks.",
+      "tags": ["hydrant", "street furniture", "sidewalk", "emergency"],
+      "collision": "none"
+    },
+    {
+      "file": "road_corner_curved",
+      "id": "curved-road",
+      "label": "Curved road corner",
+      "summary": "A curved street tile for a turn in a modular road network.",
+      "tags": ["curved road", "corner", "street tile", "route", "platform"],
+      "collision": "platform"
+    },
+    {
+      "file": "road_junction",
+      "id": "road-junction",
+      "label": "Four-way road junction",
+      "summary": "A four-way street intersection tile that connects roads in four directions.",
+      "tags": ["intersection", "junction", "street tile", "route", "platform"],
+      "collision": "platform"
+    },
+    {
+      "file": "road_straight",
+      "id": "straight-road",
+      "label": "Straight road tile",
+      "summary": "A straight road tile for lining up a city route or driving course.",
+      "tags": ["straight road", "street tile", "driving", "route", "platform"],
+      "collision": "platform"
+    },
+    {
+      "file": "road_straight_crossing",
+      "id": "crosswalk",
+      "label": "Road with pedestrian crossing",
+      "summary": "A straight road segment with markings for a pedestrian crossing.",
+      "tags": [
+        "crosswalk",
+        "pedestrian crossing",
+        "street tile",
+        "road",
+        "platform"
+      ],
+      "collision": "platform"
+    },
+    {
+      "file": "road_tsplit",
+      "id": "t-junction",
+      "label": "T-junction road tile",
+      "summary": "A three-way road junction tile that supports branching street layouts.",
+      "tags": ["T-junction", "intersection", "street tile", "road", "platform"],
+      "collision": "platform"
+    },
+    {
+      "file": "streetlight",
+      "id": "streetlight",
+      "label": "City streetlight",
+      "summary": "A slender street lamp for placing beside roads, sidewalks, and plazas.",
+      "tags": ["streetlight", "lamp", "sidewalk", "street furniture"],
+      "collision": "none"
+    },
+    {
+      "file": "trafficlight_A",
+      "id": "traffic-light",
+      "label": "Traffic signal",
+      "summary": "A low-poly signal pole for road junctions or crossing landmarks.",
+      "tags": ["traffic light", "signal", "junction", "street furniture"],
+      "collision": "none"
+    },
+    {
+      "file": "watertower",
+      "id": "water-tower",
+      "label": "Water tower",
+      "summary": "A squat brown water tank on legs with a dark roof.",
+      "tags": ["water tower", "utility", "landmark", "industrial"],
+      "collision": "visual-only"
+    }
+  ]
+}

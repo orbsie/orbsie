@@ -1,0 +1,676 @@
+import { transformedCatalogSourceBounds } from "./catalog-source-bounds.mjs";
+
+const MAX_GLB_BYTES = 2 * 1024 * 1024;
+const MAX_TRIANGLE_VERTICES = 65_000;
+const MAX_NODES = 2_048;
+const MAX_NODE_DEPTH = 128;
+const MAX_ABS_BOUND = 10_000;
+const PNG_SIGNATURE = [137, 80, 78, 71, 13, 10, 26, 10];
+const COMPONENT_BYTES = new Map([
+  [5120, 1],
+  [5121, 1],
+  [5122, 2],
+  [5123, 2],
+  [5125, 4],
+  [5126, 4],
+]);
+const TYPE_COMPONENTS = new Map([
+  ["SCALAR", 1],
+  ["VEC2", 2],
+  ["VEC3", 3],
+  ["VEC4", 4],
+  ["MAT2", 4],
+  ["MAT3", 9],
+  ["MAT4", 16],
+]);
+const ATTRIBUTE_NAMES = new Set([
+  "POSITION",
+  "NORMAL",
+  "TANGENT",
+  "TEXCOORD_0",
+  "TEXCOORD_1",
+  "TEXCOORD_2",
+  "COLOR_0",
+]);
+
+function reject(message) {
+  throw new Error(`Catalog GLB rejected: ${message}`);
+}
+
+function object(value, label) {
+  if (!value || typeof value !== "object" || Array.isArray(value))
+    reject(`${label} must be an object.`);
+  return value;
+}
+
+function array(value, label) {
+  if (!Array.isArray(value)) reject(`${label} must be an array.`);
+  return value;
+}
+
+function integer(value, label, minimum = 0) {
+  if (!Number.isSafeInteger(value) || value < minimum)
+    reject(`${label} must be an integer of at least ${minimum}.`);
+  return value;
+}
+
+function itemAt(items, index, label) {
+  integer(index, `${label} index`);
+  if (index >= items.length) reject(`${label} index is out of range.`);
+  return items[index];
+}
+
+function parseGlb(bytes) {
+  if (!(bytes instanceof Uint8Array))
+    reject("input must be a Uint8Array or Buffer.");
+  if (bytes.byteLength > MAX_GLB_BYTES)
+    reject(`file exceeds the ${MAX_GLB_BYTES} byte limit.`);
+  if (bytes.byteLength < 20) reject("header or JSON chunk is truncated.");
+
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (view.getUint32(0, true) !== 0x46546c67)
+    reject("header magic is invalid.");
+  if (view.getUint32(4, true) !== 2) reject("only GLB version 2 is supported.");
+  if (view.getUint32(8, true) !== bytes.byteLength)
+    reject("declared GLB length does not match the input length.");
+
+  let offset = 12;
+  let jsonChunk;
+  let binary = new Uint8Array(0);
+  let chunkIndex = 0;
+  while (offset < bytes.byteLength) {
+    if (offset + 8 > bytes.byteLength) reject("chunk header is truncated.");
+    const length = view.getUint32(offset, true);
+    const type = view.getUint32(offset + 4, true);
+    const start = offset + 8;
+    const end = start + length;
+    if (length % 4 !== 0) reject("chunk length is not four-byte aligned.");
+    if (end > bytes.byteLength)
+      reject("chunk exceeds the declared GLB length.");
+    if (chunkIndex === 0 && type !== 0x4e4f534a)
+      reject("the first chunk must be JSON.");
+    if (chunkIndex === 1 && type !== 0x004e4942)
+      reject("only one BIN chunk may follow the JSON chunk.");
+    if (chunkIndex > 1) reject("unexpected extra GLB chunk.");
+    if (type === 0x4e4f534a) jsonChunk = bytes.subarray(start, end);
+    else if (type === 0x004e4942) binary = bytes.subarray(start, end);
+    else reject("chunk type is unsupported.");
+    chunkIndex++;
+    offset = end;
+  }
+  if (offset !== bytes.byteLength || !jsonChunk)
+    reject("JSON chunk is missing or chunk lengths are inconsistent.");
+
+  let json;
+  try {
+    const text = new TextDecoder("utf-8", { fatal: true }).decode(jsonChunk);
+    json = object(JSON.parse(text.trim()), "JSON root");
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      error.message.startsWith("Catalog GLB rejected:")
+    )
+      throw error;
+    reject("JSON chunk is invalid.");
+  }
+  return { json, binary };
+}
+
+function validateNoExtensions(value, label = "document") {
+  if (Array.isArray(value)) {
+    value.forEach((entry, index) =>
+      validateNoExtensions(entry, `${label}[${index}]`),
+    );
+    return;
+  }
+  if (!value || typeof value !== "object") return;
+  if (Object.hasOwn(value, "extensions")) {
+    const extensions = object(value.extensions, `${label}.extensions`);
+    if (Object.keys(extensions).length)
+      reject(`${label} uses unsupported extensions.`);
+  }
+  for (const [key, child] of Object.entries(value))
+    if (key !== "extensions") validateNoExtensions(child, `${label}.${key}`);
+}
+
+function validateContainers(json, binary) {
+  if (json.asset?.version !== "2.0") reject("asset.version must be 2.0.");
+  if (json.asset?.minVersion && json.asset.minVersion !== "2.0")
+    reject("asset.minVersion is unsupported.");
+  const extensionsUsed = array(json.extensionsUsed ?? [], "extensionsUsed");
+  const extensionsRequired = array(
+    json.extensionsRequired ?? [],
+    "extensionsRequired",
+  );
+  if (
+    extensionsUsed.some((extension) => extension !== "KHR_materials_unlit") ||
+    extensionsRequired.some((extension) => extension !== "KHR_materials_unlit")
+  )
+    reject("document uses unsupported extensions.");
+  validateNoExtensions(json);
+
+  const buffers = array(json.buffers ?? [], "buffers");
+  if (buffers.length > 1) reject("only one GLB buffer is supported.");
+  if (buffers.length === 0) {
+    if (binary.byteLength) reject("BIN chunk has no buffer declaration.");
+  } else {
+    const buffer = object(buffers[0], "buffer");
+    if (Object.hasOwn(buffer, "uri"))
+      reject("external and data URI buffers are unsupported.");
+    const declaredLength = integer(buffer.byteLength, "buffer.byteLength", 1);
+    if (
+      declaredLength > binary.byteLength ||
+      binary.byteLength - declaredLength > 3
+    )
+      reject("buffer.byteLength does not match the GLB BIN chunk.");
+  }
+
+  const bufferViews = array(json.bufferViews ?? [], "bufferViews");
+  for (let index = 0; index < bufferViews.length; index++) {
+    const bufferView = object(bufferViews[index], `bufferViews[${index}]`);
+    if ((bufferView.buffer ?? 0) !== 0 || buffers.length !== 1)
+      reject("bufferViews must reference the self-contained GLB buffer.");
+    const byteOffset = integer(
+      bufferView.byteOffset ?? 0,
+      "bufferView.byteOffset",
+    );
+    const byteLength = integer(
+      bufferView.byteLength,
+      "bufferView.byteLength",
+      1,
+    );
+    if (byteOffset + byteLength > buffers[0].byteLength)
+      reject("bufferView exceeds the declared buffer length.");
+    if (bufferView.byteStride !== undefined) {
+      const stride = integer(bufferView.byteStride, "bufferView.byteStride", 4);
+      if (stride > 252 || stride % 4 !== 0)
+        reject("bufferView.byteStride is unsupported.");
+    }
+    if (
+      bufferView.target !== undefined &&
+      ![34962, 34963].includes(bufferView.target)
+    )
+      reject("bufferView.target is unsupported.");
+  }
+
+  const accessors = array(json.accessors ?? [], "accessors");
+  for (let index = 0; index < accessors.length; index++) {
+    const accessor = object(accessors[index], `accessors[${index}]`);
+    if (accessor.sparse !== undefined)
+      reject("sparse accessors are unsupported.");
+    const count = integer(accessor.count, `accessors[${index}].count`, 1);
+    if (count > MAX_TRIANGLE_VERTICES)
+      reject("an accessor exceeds the geometry vertex limit.");
+    const componentBytes = COMPONENT_BYTES.get(accessor.componentType);
+    const components = TYPE_COMPONENTS.get(accessor.type);
+    if (!componentBytes || !components)
+      reject(`accessors[${index}] has an unsupported component type or shape.`);
+    const bufferView = object(
+      itemAt(
+        bufferViews,
+        accessor.bufferView,
+        `accessors[${index}].bufferView`,
+      ),
+      `bufferViews[${accessor.bufferView}]`,
+    );
+    const accessorOffset = integer(
+      accessor.byteOffset ?? 0,
+      `accessors[${index}].byteOffset`,
+    );
+    const elementBytes = componentBytes * components;
+    const stride = bufferView.byteStride ?? elementBytes;
+    if (stride < elementBytes)
+      reject(`accessors[${index}] has an invalid stride.`);
+    const requiredBytes = accessorOffset + (count - 1) * stride + elementBytes;
+    if (requiredBytes > bufferView.byteLength)
+      reject(`accessors[${index}] exceeds its bufferView.`);
+    for (const rangeName of ["min", "max"]) {
+      if (accessor[rangeName] !== undefined) {
+        if (
+          !Array.isArray(accessor[rangeName]) ||
+          accessor[rangeName].length !== components ||
+          !accessor[rangeName].every(Number.isFinite)
+        )
+          reject(`accessors[${index}].${rangeName} is invalid.`);
+      }
+    }
+  }
+  return { bufferViews, accessors };
+}
+
+function validateMaterials(json, binary, bufferViews) {
+  const materials = array(json.materials ?? [], "materials");
+  const textures = array(json.textures ?? [], "textures");
+  const images = array(json.images ?? [], "images");
+  const samplers = array(json.samplers ?? [], "samplers");
+  if (textures.length > 1 || images.length > 1)
+    reject("only one embedded base-color PNG texture is supported.");
+
+  const textureIndices = new Set();
+  for (let index = 0; index < materials.length; index++) {
+    const material = object(materials[index], `materials[${index}]`);
+    if (material.alphaMode !== undefined && material.alphaMode !== "OPAQUE")
+      reject("only OPAQUE alpha mode is supported.");
+    if (material.doubleSided === true)
+      reject("double-sided materials are unsupported.");
+    const pbr = object(
+      material.pbrMetallicRoughness ?? {},
+      `materials[${index}].pbrMetallicRoughness`,
+    );
+    for (const key of ["normalTexture", "occlusionTexture", "emissiveTexture"])
+      if (material[key] !== undefined)
+        reject(`material ${key} maps are unsupported.`);
+    if (pbr.metallicRoughnessTexture !== undefined)
+      reject("metallic-roughness texture maps are unsupported.");
+    if (pbr.baseColorTexture !== undefined) {
+      const textureInfo = object(pbr.baseColorTexture, "baseColorTexture");
+      const textureIndex = integer(textureInfo.index, "baseColorTexture.index");
+      if (textureInfo.texCoord !== undefined && textureInfo.texCoord !== 0)
+        reject("only TEXCOORD_0 base-color maps are supported.");
+      textureIndices.add(textureIndex);
+    }
+    for (const [owner, factor] of [
+      [pbr, "baseColorFactor"],
+      [material, "emissiveFactor"],
+    ]) {
+      if (
+        owner[factor] !== undefined &&
+        (!Array.isArray(owner[factor]) || !owner[factor].every(Number.isFinite))
+      )
+        reject(`material ${factor} must contain finite numbers.`);
+    }
+    for (const factor of ["metallicFactor", "roughnessFactor"]) {
+      if (pbr[factor] !== undefined && !Number.isFinite(pbr[factor]))
+        reject(`material ${factor} must be finite.`);
+    }
+  }
+
+  if (!textures.length && (images.length || textureIndices.size))
+    reject("image and material texture references must be complete.");
+  if (!textures.length)
+    return { materials, textureCount: 0, embeddedTextures: false };
+  if (
+    (json.extensionsUsed ?? []).length ||
+    (json.extensionsRequired ?? []).length
+  )
+    reject("extensions are unsupported for textured catalog assets.");
+  if (
+    textures.length !== 1 ||
+    images.length !== 1 ||
+    textureIndices.size !== 1 ||
+    !textureIndices.has(0)
+  )
+    reject(
+      "textured assets require one referenced base-color texture and image.",
+    );
+
+  const texture = object(textures[0], "texture");
+  if (texture.source !== 0) reject("texture must use the embedded image.");
+  if (texture.sampler !== undefined) {
+    const sampler = object(
+      itemAt(samplers, texture.sampler, "texture.sampler"),
+      "sampler",
+    );
+    const wrapping = new Set([33071, 33648, 10497]);
+    const minification = new Set([9728, 9729, 9984, 9985, 9986, 9987]);
+    if (sampler.wrapS !== undefined && !wrapping.has(sampler.wrapS))
+      reject("sampler.wrapS is unsupported.");
+    if (sampler.wrapT !== undefined && !wrapping.has(sampler.wrapT))
+      reject("sampler.wrapT is unsupported.");
+    if (
+      sampler.magFilter !== undefined &&
+      ![9728, 9729].includes(sampler.magFilter)
+    )
+      reject("sampler.magFilter is unsupported.");
+    if (sampler.minFilter !== undefined && !minification.has(sampler.minFilter))
+      reject("sampler.minFilter is unsupported.");
+  }
+  const image = object(images[0], "image");
+  if (Object.hasOwn(image, "uri"))
+    reject("external and data URI images are unsupported.");
+  if (image.mimeType !== "image/png")
+    reject("only embedded PNG images are supported.");
+  const imageView = object(
+    itemAt(bufferViews, image.bufferView, "image.bufferView"),
+    "image bufferView",
+  );
+  const imageOffset = imageView.byteOffset ?? 0;
+  const imageBytes = binary.subarray(
+    imageOffset,
+    imageOffset + imageView.byteLength,
+  );
+  if (
+    imageBytes.byteLength < 33 ||
+    PNG_SIGNATURE.some((byte, index) => imageBytes[index] !== byte)
+  )
+    reject("embedded image is not a PNG.");
+  const pngView = new DataView(
+    imageBytes.buffer,
+    imageBytes.byteOffset,
+    imageBytes.byteLength,
+  );
+  const width = pngView.getUint32(16, false);
+  const height = pngView.getUint32(20, false);
+  if (
+    pngView.getUint32(8, false) !== 13 ||
+    pngView.getUint32(12, false) !== 0x49484452 ||
+    width < 1 ||
+    height < 1 ||
+    width > 1024 ||
+    height > 1024 ||
+    width * height > 1024 * 1024
+  )
+    reject("embedded PNG dimensions are invalid or exceed the 1024px limit.");
+  if (imageView.byteLength > MAX_GLB_BYTES)
+    reject("embedded PNG exceeds the compressed image limit.");
+  return { materials, textureCount: 1, embeddedTextures: true };
+}
+
+function validateSceneGraph(json, primitiveTriangleVertices) {
+  const meshes = array(json.meshes ?? [], "meshes");
+  const nodes = array(json.nodes ?? [], "nodes");
+  const scenes = array(json.scenes ?? [], "scenes");
+  if (nodes.length > MAX_NODES) reject(`node count exceeds ${MAX_NODES}.`);
+  if (!scenes.length) reject("at least one scene is required.");
+  if (json.scene !== undefined && integer(json.scene, "scene") >= scenes.length)
+    reject("default scene index is out of range.");
+
+  const parents = new Array(nodes.length).fill(0);
+  const children = nodes.map((nodeValue, index) => {
+    const node = object(nodeValue, `nodes[${index}]`);
+    if (node.skin !== undefined) reject("skinned nodes are unsupported.");
+    if (node.weights !== undefined)
+      reject("morph target weights are unsupported.");
+    if (node.mesh !== undefined)
+      itemAt(meshes, node.mesh, `nodes[${index}].mesh`);
+    const transformKeys = ["matrix", "translation", "rotation", "scale"];
+    if (
+      node.matrix !== undefined &&
+      transformKeys.slice(1).some((key) => node[key] !== undefined)
+    )
+      reject(`nodes[${index}] combines matrix and TRS transforms.`);
+    const transformLengths = {
+      matrix: 16,
+      translation: 3,
+      rotation: 4,
+      scale: 3,
+    };
+    for (const [key, length] of Object.entries(transformLengths)) {
+      if (node[key] === undefined) continue;
+      if (
+        !Array.isArray(node[key]) ||
+        node[key].length !== length ||
+        !node[key].every(
+          (number) =>
+            Number.isFinite(number) && Math.abs(number) <= MAX_ABS_BOUND,
+        )
+      )
+        reject(`nodes[${index}].${key} is invalid or unbounded.`);
+      if (key === "rotation" && node[key].every((number) => number === 0))
+        reject(`nodes[${index}].rotation cannot be a zero quaternion.`);
+    }
+    const childNodes = array(node.children ?? [], `nodes[${index}].children`);
+    const seen = new Set();
+    for (const child of childNodes) {
+      itemAt(nodes, child, `nodes[${index}].children`);
+      if (seen.has(child)) reject("node repeats a child reference.");
+      seen.add(child);
+      if (++parents[child] > 1) reject("node has multiple parents.");
+    }
+    return childNodes;
+  });
+  for (let index = 0; index < scenes.length; index++) {
+    const scene = object(scenes[index], `scenes[${index}]`);
+    const roots = array(scene.nodes ?? [], `scenes[${index}].nodes`);
+    const seen = new Set();
+    for (const root of roots) {
+      itemAt(nodes, root, `scenes[${index}].nodes`);
+      if (seen.has(root)) reject("scene root is duplicated.");
+      seen.add(root);
+    }
+  }
+
+  const visitState = new Uint8Array(nodes.length);
+  const visit = (index, depth) => {
+    if (depth > MAX_NODE_DEPTH) reject(`node depth exceeds ${MAX_NODE_DEPTH}.`);
+    if (visitState[index] === 1) reject("node graph contains a cycle.");
+    if (visitState[index] === 2) return;
+    visitState[index] = 1;
+    for (const child of children[index]) visit(child, depth + 1);
+    visitState[index] = 2;
+  };
+  for (let index = 0; index < nodes.length; index++) visit(index, 0);
+
+  const activeSceneIndex = json.scene ?? 0;
+  const activeScene = object(scenes[activeSceneIndex], "active scene");
+  let activeTriangleVertices = 0;
+  const countActive = (index) => {
+    const node = nodes[index];
+    if (node.mesh !== undefined) {
+      const mesh = meshes[node.mesh];
+      for (const primitive of mesh.primitives)
+        activeTriangleVertices += primitiveTriangleVertices.get(primitive);
+    }
+    for (const child of children[index]) countActive(child);
+  };
+  for (const root of activeScene.nodes ?? []) countActive(root);
+  if (activeTriangleVertices > MAX_TRIANGLE_VERTICES)
+    reject(
+      `active scene exceeds ${MAX_TRIANGLE_VERTICES.toLocaleString()} triangle vertices.`,
+    );
+}
+
+function validateGeometry(json, accessors, textureCount) {
+  const meshes = array(json.meshes ?? [], "meshes");
+  let primitiveCount = 0;
+  let triangles = 0;
+  let vertices = 0;
+  let triangleVertices = 0;
+  const primitiveTriangleVertices = new WeakMap();
+  for (let meshIndex = 0; meshIndex < meshes.length; meshIndex++) {
+    const mesh = object(meshes[meshIndex], `meshes[${meshIndex}]`);
+    if (mesh.weights !== undefined)
+      reject("morph target weights are unsupported.");
+    const primitives = array(
+      mesh.primitives,
+      `meshes[${meshIndex}].primitives`,
+    );
+    for (
+      let primitiveIndex = 0;
+      primitiveIndex < primitives.length;
+      primitiveIndex++
+    ) {
+      const primitive = object(
+        primitives[primitiveIndex],
+        `mesh primitive ${meshIndex}:${primitiveIndex}`,
+      );
+      if (primitive.mode !== undefined && primitive.mode !== 4)
+        reject("only triangle-list primitives are supported.");
+      if (
+        primitive.targets !== undefined &&
+        array(primitive.targets, "primitive.targets").length
+      )
+        reject("morph targets are unsupported.");
+      const attributes = object(primitive.attributes, "primitive.attributes");
+      for (const name of Object.keys(attributes)) {
+        if (!ATTRIBUTE_NAMES.has(name))
+          reject(`primitive attribute ${name} is unsupported.`);
+      }
+      const positionIndex = integer(attributes.POSITION, "POSITION accessor");
+      const position = object(
+        itemAt(accessors, positionIndex, "POSITION accessor"),
+        "POSITION accessor",
+      );
+      if (position.type !== "VEC3" || position.componentType !== 5126)
+        reject("POSITION accessor must contain float VEC3 values.");
+      const positionCount = position.count;
+      for (const [name, accessorValue] of Object.entries(attributes)) {
+        const attributeIndex = integer(accessorValue, `${name} accessor`);
+        const attribute = object(
+          itemAt(accessors, attributeIndex, `${name} accessor`),
+          `${name} accessor`,
+        );
+        if (attribute.count !== positionCount)
+          reject(`${name} accessor count does not match POSITION.`);
+        const expectedComponents =
+          name === "TEXCOORD_0" ||
+          name === "TEXCOORD_1" ||
+          name === "TEXCOORD_2"
+            ? ["VEC2"]
+            : name === "NORMAL"
+              ? ["VEC3"]
+              : name === "TANGENT"
+                ? ["VEC4"]
+                : name === "COLOR_0"
+                  ? ["VEC3", "VEC4"]
+                  : ["VEC3"];
+        if (!expectedComponents.includes(attribute.type))
+          reject(`${name} accessor has an unsupported shape.`);
+      }
+      const indexAccessor =
+        primitive.indices === undefined
+          ? undefined
+          : object(
+              itemAt(
+                accessors,
+                integer(primitive.indices, "indices accessor"),
+                "indices accessor",
+              ),
+              "indices accessor",
+            );
+      if (
+        indexAccessor &&
+        (indexAccessor.type !== "SCALAR" ||
+          ![5121, 5123, 5125].includes(indexAccessor.componentType))
+      )
+        reject("indices must use an unsigned scalar accessor.");
+      const elementCount = indexAccessor?.count ?? positionCount;
+      if (elementCount < 3 || elementCount % 3 !== 0)
+        reject("triangle primitive has an empty or incomplete triangle list.");
+      const count = elementCount / 3;
+      primitiveCount++;
+      triangles += count;
+      vertices += positionCount;
+      triangleVertices += elementCount;
+      primitiveTriangleVertices.set(primitive, elementCount);
+      if (
+        vertices > MAX_TRIANGLE_VERTICES ||
+        triangleVertices > MAX_TRIANGLE_VERTICES
+      )
+        reject(
+          `geometry exceeds ${MAX_TRIANGLE_VERTICES.toLocaleString()} triangle vertices.`,
+        );
+      if (textureCount && !Number.isSafeInteger(attributes.TEXCOORD_0))
+        reject("textured primitives require TEXCOORD_0.");
+      if (primitive.material !== undefined)
+        integer(primitive.material, "primitive.material");
+    }
+  }
+  if (!primitiveCount) reject("asset contains no mesh primitives.");
+  if (
+    json.animations !== undefined &&
+    array(json.animations, "animations").length
+  )
+    reject("animations are unsupported.");
+  if (json.skins !== undefined && array(json.skins, "skins").length)
+    reject("skins are unsupported.");
+  return {
+    meshes,
+    primitiveCount,
+    triangles,
+    vertices,
+    primitiveTriangleVertices,
+  };
+}
+
+function validateMaterialReferences(json, materials, textureCount) {
+  const meshItems = array(json.meshes ?? [], "meshes");
+  for (const mesh of meshItems) {
+    for (const primitive of mesh.primitives) {
+      if (
+        primitive.material !== undefined &&
+        primitive.material >= materials.length
+      )
+        reject("primitive material index is out of range.");
+      if (textureCount) {
+        if (!Number.isSafeInteger(primitive.material))
+          reject("textured primitives require an explicit material.");
+        const pbr = materials[primitive.material].pbrMetallicRoughness ?? {};
+        if (pbr.baseColorTexture?.index !== 0)
+          reject("mixed textured and untextured primitives are unsupported.");
+      }
+    }
+  }
+}
+
+function validateBounds(bounds) {
+  const min = bounds?.min;
+  const max = bounds?.max;
+  if (
+    !Array.isArray(min) ||
+    !Array.isArray(max) ||
+    min.length !== 3 ||
+    max.length !== 3
+  )
+    reject("transformed bounds are missing.");
+  if (
+    ![...min, ...max].every(
+      (value) => Number.isFinite(value) && Math.abs(value) <= MAX_ABS_BOUND,
+    )
+  )
+    reject(`transformed bounds must remain within ±${MAX_ABS_BOUND}.`);
+  for (let axis = 0; axis < 3; axis++)
+    if (min[axis] > max[axis]) reject("transformed bounds are inverted.");
+  const size = max.map((value, axis) => value - min[axis]);
+  if (
+    !size.some((value) => value > 0) ||
+    size.some((value) => !Number.isFinite(value) || value > MAX_ABS_BOUND)
+  )
+    reject("transformed bounds are empty or exceed the extent limit.");
+  return { min: [...min], max: [...max], size };
+}
+
+/** Inspect a small, self-contained GLB for offline catalog admission. */
+export async function inspectCatalogGlb(bytes) {
+  const { json, binary } = parseGlb(bytes);
+  const { bufferViews, accessors } = validateContainers(json, binary);
+  const materialData = validateMaterials(json, binary, bufferViews);
+  const geometry = validateGeometry(json, accessors, materialData.textureCount);
+  validateMaterialReferences(
+    json,
+    materialData.materials,
+    materialData.textureCount,
+  );
+  validateSceneGraph(json, geometry.primitiveTriangleVertices);
+
+  let source;
+  try {
+    source = await transformedCatalogSourceBounds(
+      bytes,
+      "/models/catalog-inspection.glb",
+    );
+  } catch (error) {
+    reject(
+      `transformed scene geometry could not be inspected (${error.message}).`,
+    );
+  }
+  const bounds = validateBounds(source.bounds);
+  const materials = materialData.materials.map((material, index) =>
+    typeof material.name === "string" ? material.name : `material-${index}`,
+  );
+  return {
+    gltf: {
+      version: "2.0",
+      meshes: geometry.meshes.length,
+      nodes: array(json.nodes ?? [], "nodes").length,
+      primitives: geometry.primitiveCount,
+      triangles: geometry.triangles,
+      vertices: geometry.vertices,
+      materials,
+      textureCount: materialData.textureCount,
+      embeddedTextures: materialData.embeddedTextures,
+      animationCount: 0,
+    },
+    bounds,
+  };
+}

@@ -204,6 +204,32 @@ const strictGeneratedRevolve = {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("structured generation envelopes", () => {
+  it("finds a landing pad and rover from the admitted space kit", async () => {
+    const fetcher = vi.fn(async () =>
+      responseFor(JSON.stringify(commit) + "\n"),
+    );
+    vi.stubGlobal("fetch", fetcher);
+    const records = await recordsOf(
+      await generateCommands({
+        ...generationOptions("ndjson"),
+        model: OPENROUTER_FREE_MODEL,
+        prompt: "Build a moonbase with a landing pad and a rover.",
+      }),
+    );
+    expect(records).toEqual([commit]);
+    const { assetCatalog } = JSON.parse(bodyOf(fetcher).messages[1].content);
+    expect(assetCatalog.length).toBeLessThanOrEqual(12);
+    expect(assetCatalog).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: "kaykit.space-base.landing-pad",
+          bounds: expect.any(Object),
+        }),
+        expect.objectContaining({ id: "kaykit.space-base.utility-truck" }),
+      ]),
+    );
+  });
+
   it.each(["ndjson", "json-schema-strict"] as const)(
     "sends a prompt-specific asset shortlist and accepts matching geometry over %s",
     async (format) => {

@@ -1,5 +1,5 @@
 import type { Entity, Project } from "./protocol";
-import { requireCatalogAsset } from "./asset-catalog";
+import { requirePlaybackAsset } from "./asset-playback-catalog";
 import { entityGeometry } from "./geometry";
 import { resolveRuntimeScene } from "./scene-runtime";
 import { transformBounds, type LocalBounds } from "./scene-transform";
@@ -30,7 +30,7 @@ function normalizedBounds(
 
 function localEntityBounds(entity: Entity): LocalBounds | undefined {
   if (entity.geometry?.kind === "asset") {
-    const asset = requireCatalogAsset(entity.geometry.assetId);
+    const asset = requirePlaybackAsset(entity.geometry.assetId);
     return normalizedBounds(asset.bounds.min, asset.bounds.max);
   }
   if (entity.geometry?.kind === "generated" && entity.geometry.model) {

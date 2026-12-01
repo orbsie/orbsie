@@ -12,6 +12,10 @@ import {
   requireCatalogAsset,
 } from "../src/lib/asset-catalog";
 import { assetGeometrySchema } from "../src/lib/protocol";
+import {
+  catalogAssetByteBudget,
+  requirePlaybackAsset,
+} from "../src/lib/asset-playback-catalog";
 
 describe("local 3D asset catalog", () => {
   it("keeps the typed IDs in lockstep with the checked-in manifest", () => {
@@ -21,6 +25,22 @@ describe("local 3D asset catalog", () => {
     expect(
       catalogAssets.every((asset) => asset.path.startsWith("/models/")),
     ).toBe(true);
+  });
+
+  it("keeps only approved playback data in the player projection", () => {
+    expect(catalogAssetByteBudget).toBe(assetManifest.policy.maxCheckedInBytes);
+    for (const asset of catalogAssets) {
+      expect(requirePlaybackAsset(asset.id)).toEqual({
+        id: asset.id,
+        path: asset.path,
+        sizeBytes: asset.sizeBytes,
+        sha256: asset.sha256,
+        bounds: { min: asset.bounds.min, max: asset.bounds.max },
+        tags: asset.tags.filter(
+          (tag) => tag === "platform" || tag === "bridge",
+        ),
+      });
+    }
   });
 
   it("keeps runtime membership validation when the wire format only describes ID shape", () => {

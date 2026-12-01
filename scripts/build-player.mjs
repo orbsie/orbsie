@@ -1,7 +1,27 @@
 import { build } from "esbuild";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-await import("./build-modeling-worker.mjs");
 await mkdir("public/player", { recursive: true });
+const catalogManifest = JSON.parse(
+  await readFile("assets/catalog/manifest.json", "utf8"),
+);
+const playbackManifest = {
+  maxAssetBytes: catalogManifest.policy.maxCheckedInBytes,
+  assets: catalogManifest.assets.map(
+    ({ id, path, sizeBytes, sha256, bounds, tags }) => ({
+      id,
+      path,
+      sizeBytes,
+      sha256,
+      bounds: { min: bounds.min, max: bounds.max },
+      tags: tags.filter((tag) => tag === "platform" || tag === "bridge"),
+    }),
+  ),
+};
+await writeFile(
+  "assets/catalog/playback-manifest.json",
+  JSON.stringify(playbackManifest, null, 2) + "\n",
+);
+await import("./build-modeling-worker.mjs");
 const generatedWorker = await build({
   entryPoints: ["src/lib/generated-geometry-worker.ts"],
   bundle: true,
@@ -28,6 +48,7 @@ const player = await build({
   outfile: "public/player/runtime.js",
   define: {
     "process.env.NODE_ENV": '"production"',
+    ORBSIE_STANDALONE_PLAYER: "true",
     ORBSIE_STANDALONE_WORKER: JSON.stringify("./generated-geometry-worker.js"),
     ORBSIE_STANDALONE_ASSET_WORKER: JSON.stringify(
       "./asset-geometry-worker.js",
@@ -35,9 +56,10 @@ const player = await build({
   },
   alias: { "@": "./src" },
 });
-const catalogManifest = JSON.parse(
-  await readFile("assets/catalog/manifest.json", "utf8"),
-);
+for (const result of [player, assetWorker])
+  for (const output of Object.values(result.metafile.outputs))
+    if (output.inputs["assets/catalog/manifest.json"]?.bytesInOutput)
+      throw new Error("Playback must use the compact asset manifest.");
 const catalogLicensePaths = catalogManifest.sources.map(
   (source) => source.license.textFile,
 );
@@ -51,7 +73,9 @@ for (const textFile of catalogLicensePaths) {
     !suffix ||
     textFile.includes("\\") ||
     textFile.startsWith("/") ||
-    suffix.split("/").some((segment) => !segment || segment === "." || segment === "..")
+    suffix
+      .split("/")
+      .some((segment) => !segment || segment === "." || segment === "..")
   )
     throw new Error(
       `Catalog license textFile must be a relative POSIX path under ${relativePath}: ${String(textFile)}`,
@@ -116,5 +140,5 @@ const bundledSources = [generatedWorker, assetWorker, player].flatMap(
 for (const path of new Set([...paths, ...bundledSources]))
   sources[path] = await readFile(path, "utf8");
 sources["build-source.mjs"] =
-  `import {build} from 'esbuild';await build({entryPoints:['src/lib/generated-geometry-worker.ts'],bundle:true,minify:true,format:'esm',outfile:'generated-geometry-worker.js'});await build({entryPoints:['src/lib/asset-geometry-worker.ts'],bundle:true,minify:true,format:'esm',outfile:'asset-geometry-worker.js'});await build({entryPoints:['src/player/main.tsx'],bundle:true,minify:true,jsx:'automatic',format:'esm',outfile:'runtime.js',define:{'process.env.NODE_ENV':'"production"',ORBSIE_STANDALONE_WORKER:JSON.stringify('./generated-geometry-worker.js'),ORBSIE_STANDALONE_ASSET_WORKER:JSON.stringify('./asset-geometry-worker.js')},alias:{'@':'./src'}});`;
+  `import {build} from 'esbuild';await build({entryPoints:['src/lib/generated-geometry-worker.ts'],bundle:true,minify:true,format:'esm',outfile:'generated-geometry-worker.js'});await build({entryPoints:['src/lib/asset-geometry-worker.ts'],bundle:true,minify:true,format:'esm',outfile:'asset-geometry-worker.js'});await build({entryPoints:['src/player/main.tsx'],bundle:true,minify:true,jsx:'automatic',format:'esm',outfile:'runtime.js',define:{'process.env.NODE_ENV':'"production"',ORBSIE_STANDALONE_PLAYER:'true',ORBSIE_STANDALONE_WORKER:JSON.stringify('./generated-geometry-worker.js'),ORBSIE_STANDALONE_ASSET_WORKER:JSON.stringify('./asset-geometry-worker.js')},alias:{'@':'./src'}});`;
 await writeFile("public/player/source.json", JSON.stringify(sources));

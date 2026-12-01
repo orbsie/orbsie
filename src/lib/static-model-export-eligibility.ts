@@ -1,4 +1,4 @@
-import { isAssetId } from "./asset-catalog";
+import { isAssetId } from "./asset-playback-catalog";
 import type { Entity, Project } from "./protocol";
 
 const MAX_GENERATED_MODEL_BYTES = 2 * 1024 * 1024;

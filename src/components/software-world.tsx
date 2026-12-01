@@ -29,7 +29,7 @@ import {
 } from "@/lib/world-lighting";
 import { useAssetGeometry } from "@/lib/use-asset-geometry";
 import { useGeneratedGeometry } from "@/lib/use-generated-geometry";
-import { isAssetId } from "@/lib/asset-catalog";
+import { isAssetId } from "@/lib/asset-playback-catalog";
 import {
   gameplayEntityForVisualState,
   isTextEntryTarget,

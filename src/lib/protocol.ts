@@ -19,8 +19,8 @@ import {
   CATALOG_ASSET_ID_PATTERN,
   MAX_CATALOG_ASSET_ID_LENGTH,
   isAssetId,
-  type AssetRequestPolicy,
-} from "./asset-catalog";
+} from "./asset-playback-catalog";
+import type { AssetRequestPolicy } from "./asset-catalog";
 import {
   computeKeepWorldLocalTRS,
   MAX_SCENE_GROUPS,

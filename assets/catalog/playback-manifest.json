@@ -1,0 +1,1107 @@
+{
+  "maxAssetBytes": 10485760,
+  "assets": [
+    {
+      "id": "kenney.nature.tree-default",
+      "path": "/models/kenney/nature-kit/tree_default.glb",
+      "sizeBytes": 9428,
+      "sha256": "562d29638c902de3c7bee465d3a53bb77117efbc392ae04ed894faf6b5dc691d",
+      "bounds": {
+        "min": [
+          -0.377500027,
+          -0.05,
+          -0.3269245
+        ],
+        "max": [
+          0.377500027,
+          1.657887411,
+          0.3269245
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kenney.nature.tree-pine-tall-a",
+      "path": "/models/kenney/nature-kit/tree_pineTallA.glb",
+      "sizeBytes": 7200,
+      "sha256": "e0a56eb196d8a64ba86c7304d607136e17e6f9ad748dffcf86bd53b18b91b196",
+      "bounds": {
+        "min": [
+          -0.17917943,
+          -0.05,
+          -0.1939135
+        ],
+        "max": [
+          0.207093492,
+          1.479605985,
+          0.1980365
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kenney.nature.mushroom-red",
+      "path": "/models/kenney/nature-kit/mushroom_red.glb",
+      "sizeBytes": 6364,
+      "sha256": "843e2de43dce78920a5675a67bac4b72f500e6220315e713fe08381642cfc571",
+      "bounds": {
+        "min": [
+          -0.08607133,
+          -0.05,
+          -0.09540864
+        ],
+        "max": [
+          0.0878958851,
+          0.1528,
+          0.105471358
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kenney.nature.bush-detailed",
+      "path": "/models/kenney/nature-kit/plant_bushDetailed.glb",
+      "sizeBytes": 10172,
+      "sha256": "2e0487020d68ccf664435db9d829c78ae00e6d2785ee3ec10b9f89cc70a10406",
+      "bounds": {
+        "min": [
+          -0.301271856,
+          -0.05,
+          -0.301271856
+        ],
+        "max": [
+          0.301271856,
+          0.310410929,
+          0.301271856
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kenney.nature.rock-large-a",
+      "path": "/models/kenney/nature-kit/rock_largeA.glb",
+      "sizeBytes": 7552,
+      "sha256": "6dd15390fd96501dcd1454765a17ba61dbbd8d47705dfe5149c8dd92b353ce25",
+      "bounds": {
+        "min": [
+          -0.392453343,
+          -0.05,
+          -0.5077307
+        ],
+        "max": [
+          0.392453343,
+          0.209775966,
+          0.5077307
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kenney.nature.bridge-wood",
+      "path": "/models/kenney/nature-kit/bridge_wood.glb",
+      "sizeBytes": 15692,
+      "sha256": "3da4c208b0f72b7f2ba42db521b62ec4b0278050c75256a6982c40d21aab5701",
+      "bounds": {
+        "min": [
+          -0.52,
+          -0.05,
+          -0.52
+        ],
+        "max": [
+          0.52,
+          0.35,
+          0.52
+        ]
+      },
+      "tags": [
+        "bridge",
+        "platform"
+      ]
+    },
+    {
+      "id": "kenney.nature.platform-grass",
+      "path": "/models/kenney/nature-kit/platform_grass.glb",
+      "sizeBytes": 12568,
+      "sha256": "74105fc9912c97e7809264dd69621863e0ddfd6ab92136f05918eda436ee898b",
+      "bounds": {
+        "min": [
+          -0.445000023,
+          -0.05,
+          -0.3539196
+        ],
+        "max": [
+          0.4481971,
+          0.032499996,
+          0.369999975
+        ]
+      },
+      "tags": [
+        "platform"
+      ]
+    },
+    {
+      "id": "kenney.nature.fence-gate",
+      "path": "/models/kenney/nature-kit/fence_gate.glb",
+      "sizeBytes": 27652,
+      "sha256": "34d10d5620179b8a211a01eea837caa828c0782422f0b408e1a5838788888436",
+      "bounds": {
+        "min": [
+          -0.5,
+          -0.05,
+          -0.5
+        ],
+        "max": [
+          0.5,
+          0.2950273,
+          -0.43
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kenney.nature.campfire-stones",
+      "path": "/models/kenney/nature-kit/campfire_stones.glb",
+      "sizeBytes": 17344,
+      "sha256": "54869db23243a3f4905bc00bd4cd93b1037b28556ab3ef93e7a893a093791e35",
+      "bounds": {
+        "min": [
+          -0.249974415,
+          -0.05,
+          -0.257753521
+        ],
+        "max": [
+          0.290863484,
+          0.027751003,
+          0.257753521
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kenney.nature.canoe",
+      "path": "/models/kenney/nature-kit/canoe.glb",
+      "sizeBytes": 15780,
+      "sha256": "ad9c7a315f55accbce8d1ee3dc853f919f01f97ab4e3096bb235d1815aed6941",
+      "bounds": {
+        "min": [
+          -0.15,
+          -0.05,
+          -0.575
+        ],
+        "max": [
+          0.15,
+          0.132500005,
+          0.575
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "assetquest.mushroom.fly-agaric-basic",
+      "path": "/models/assetquest/fly_agaric_basic_textured.glb",
+      "sizeBytes": 271396,
+      "sha256": "3bb6e9fcabd6b4f88587305943a7f1012eb570fb47f7f6bdd66299b3ac7640f4",
+      "bounds": {
+        "min": [
+          -0.391526460647583,
+          0,
+          -0.391526460647583
+        ],
+        "max": [
+          0.391526460647583,
+          1,
+          0.391526460647583
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.space-base.habitat",
+      "path": "/models/kaykit/space-base/habitat.glb",
+      "sizeBytes": 48716,
+      "sha256": "a8dd55ca7c755e493bc5dde795389cde2c76652b74f7858d5b3218bb866c8acd",
+      "bounds": {
+        "min": [
+          -1.1759612560272217,
+          -0.0000018477439880371094,
+          -1
+        ],
+        "max": [
+          1.0722213983535767,
+          0.9999999403953552,
+          1.1759612560272217
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.space-base.base-module",
+      "path": "/models/kaykit/space-base/base-module.glb",
+      "sizeBytes": 52928,
+      "sha256": "8b3dc657e200b1947df4314a43c10e3dcd3e7ba1c18c797642f3048441df4267",
+      "bounds": {
+        "min": [
+          -1,
+          3.725290298461914e-9,
+          -1
+        ],
+        "max": [
+          1,
+          0.9999999403953552,
+          1.2055556774139404
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.space-base.garage",
+      "path": "/models/kaykit/space-base/garage.glb",
+      "sizeBytes": 61928,
+      "sha256": "cd33479d269aa51680cade5884e694f8ef1d966af0f248c1ff4671ac15c1713b",
+      "bounds": {
+        "min": [
+          -1,
+          -0.0000018477439880371094,
+          -1.0961776971817017
+        ],
+        "max": [
+          1,
+          0.9999999403953552,
+          1.2777777910232544
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.space-base.cargo-crate",
+      "path": "/models/kaykit/space-base/cargo-crate.glb",
+      "sizeBytes": 18524,
+      "sha256": "fe3b4d17ba66ff3b0f6ddc52ea71d30b3ba6023f1b40753a56104e4f8eaa036c",
+      "bounds": {
+        "min": [
+          -0.25,
+          0,
+          -0.2602500319480896
+        ],
+        "max": [
+          0.25,
+          0.5200009346008301,
+          0.2602499723434448
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.space-base.cargo-stack",
+      "path": "/models/kaykit/space-base/cargo-stack.glb",
+      "sizeBytes": 40200,
+      "sha256": "0b35b0e75605edb366e6128e9cf11fc7d3b42bf900c3b8ac7d149d697a533bc3",
+      "bounds": {
+        "min": [
+          -0.5102499723434448,
+          -0.01025011483579874,
+          -0.5102499723434448
+        ],
+        "max": [
+          0.5102499723434448,
+          1.0102499723434448,
+          0.5102499723434448
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.space-base.cargo-depot",
+      "path": "/models/kaykit/space-base/cargo-depot.glb",
+      "sizeBytes": 68732,
+      "sha256": "d2d010f5bb157db55078232401f1c0a5aa6b832bcc881ff594d2856be8e4c7a7",
+      "bounds": {
+        "min": [
+          -1.072312831878662,
+          3.725290298461914e-9,
+          -1.105652093887329
+        ],
+        "max": [
+          1.0102499723434448,
+          1.02000093460083,
+          1.0722172260284424
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.space-base.containers",
+      "path": "/models/kaykit/space-base/containers.glb",
+      "sizeBytes": 25980,
+      "sha256": "ccfa765b1cf6283c09bd30afd729717bdb5678f39a4bec3bdbd3ce83c6a34b9a",
+      "bounds": {
+        "min": [
+          -0.2499999850988388,
+          -0.0019850539974868298,
+          -0.25
+        ],
+        "max": [
+          0.25,
+          0.19801495969295502,
+          0.25
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.space-base.mining-drill",
+      "path": "/models/kaykit/space-base/mining-drill.glb",
+      "sizeBytes": 80716,
+      "sha256": "f7360e23d6e45a297a960277ba5a42b018c23d63a85af7f8a0ac883a2dbb424c",
+      "bounds": {
+        "min": [
+          -0.8750634789466858,
+          0,
+          -0.8750633597373962
+        ],
+        "max": [
+          0.8750634789466858,
+          1.999995470046997,
+          0.8750634789466858
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.space-base.lander",
+      "path": "/models/kaykit/space-base/lander.glb",
+      "sizeBytes": 92928,
+      "sha256": "d6eb886545a09705c6a8bd4c744be3b644d3fd1cc82768f841f9a2379b48ee31",
+      "bounds": {
+        "min": [
+          -0.6717513799667358,
+          -0.000003039836883544922,
+          -0.6717513799667358
+        ],
+        "max": [
+          0.7000023126602173,
+          1.1921340227127075,
+          0.75
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.space-base.landing-pad",
+      "path": "/models/kaykit/space-base/landing-pad.glb",
+      "sizeBytes": 39140,
+      "sha256": "2c6654b2d9606c0fb72f27d3457e434347526ca40277851048e9c4305c1d3321",
+      "bounds": {
+        "min": [
+          -1.250000238418579,
+          -0.000003039836883544922,
+          -1.250000238418579
+        ],
+        "max": [
+          1.25,
+          0.49999991059303284,
+          1.2500003576278687
+        ]
+      },
+      "tags": [
+        "platform"
+      ]
+    },
+    {
+      "id": "kaykit.space-base.outpost-lights",
+      "path": "/models/kaykit/space-base/outpost-lights.glb",
+      "sizeBytes": 29936,
+      "sha256": "234c943a38f3fb72d8d0418e7c23fa9524fe9fe85e11d5798d8b576c74e7c36a",
+      "bounds": {
+        "min": [
+          -0.33999553322792053,
+          -0.0000012838389693570207,
+          -0.33998996019363403
+        ],
+        "max": [
+          0.33999547362327576,
+          0.9983767867088318,
+          0.33998996019363403
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.space-base.rock-cluster",
+      "path": "/models/kaykit/space-base/rock-cluster.glb",
+      "sizeBytes": 16840,
+      "sha256": "91e9cdca260192f738954536a853b5732dfbd2aea6af9ebf6c033654d57f136f",
+      "bounds": {
+        "min": [
+          -0.790186882019043,
+          0,
+          -0.8217347264289856
+        ],
+        "max": [
+          0.5239181518554688,
+          0.35398349165916443,
+          0.8210803270339966
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.space-base.roof-solar",
+      "path": "/models/kaykit/space-base/roof-solar.glb",
+      "sizeBytes": 28132,
+      "sha256": "35d63b96257197197bbd017723454109741060388b8a37d84c0082c1c07be86b",
+      "bounds": {
+        "min": [
+          -0.6976174116134644,
+          -0.10000007599592209,
+          -0.6976184844970703
+        ],
+        "max": [
+          0.69761723279953,
+          0.4709068536758423,
+          0.6976184844970703
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.space-base.solar-panel",
+      "path": "/models/kaykit/space-base/solar-panel.glb",
+      "sizeBytes": 18328,
+      "sha256": "a4ea9a06c4b7bc6c5788d3dbfe4588ebc57fe94ca1feb48c8948d4a79591f502",
+      "bounds": {
+        "min": [
+          -0.44999998807907104,
+          -0.0000027492642402648926,
+          -0.22500136494636536
+        ],
+        "max": [
+          0.44999998807907104,
+          0.3709160387516022,
+          0.2249986231327057
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.space-base.utility-truck",
+      "path": "/models/kaykit/space-base/utility-truck.glb",
+      "sizeBytes": 64560,
+      "sha256": "c6f107d2fedfb25db9ae745e6692e2cd49304234b6bff7147259e14cac9e32e9",
+      "bounds": {
+        "min": [
+          -0.24474935233592987,
+          -0.07789527624845505,
+          -0.4455355405807495
+        ],
+        "max": [
+          0.24474935233592987,
+          0.48830467462539673,
+          0.44779160618782043
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.space-base.heavy-truck",
+      "path": "/models/kaykit/space-base/heavy-truck.glb",
+      "sizeBytes": 82784,
+      "sha256": "1c8e1423d4d4d300b822f9962280be0f75377a6d98f43bf02ec1bd4f8b66dd85",
+      "bounds": {
+        "min": [
+          -0.2522824555635452,
+          -0.13354897499084473,
+          -0.5717926621437073
+        ],
+        "max": [
+          0.2522824555635452,
+          0.5519228577613831,
+          0.45593589544296265
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.space-base.trailer",
+      "path": "/models/kaykit/space-base/trailer.glb",
+      "sizeBytes": 47712,
+      "sha256": "7253f3a45b9bb0c51693f512deb09141b7a53eb3a1291f56f1e330c74d5320c7",
+      "bounds": {
+        "min": [
+          -0.24000011384487152,
+          -0.1431208774447441,
+          -0.4999999403953552
+        ],
+        "max": [
+          0.23999999463558197,
+          0.19507910311222076,
+          0.5
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.space-base.support-tower",
+      "path": "/models/kaykit/space-base/support-tower.glb",
+      "sizeBytes": 53184,
+      "sha256": "a0374e0257672a99ad1a47570820b6d935d1427660d83319599842c37ba1f25c",
+      "bounds": {
+        "min": [
+          -0.8750634789466858,
+          0,
+          -0.8750633597373962
+        ],
+        "max": [
+          0.8750634789466858,
+          1.999995470046997,
+          0.8750634789466858
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.space-base.curved-terrain",
+      "path": "/models/kaykit/space-base/curved-terrain.glb",
+      "sizeBytes": 13696,
+      "sha256": "ad8a02ce26de122cb22c605097d96e5ce674e7d05f6390b0a177472982fdd51a",
+      "bounds": {
+        "min": [
+          -1,
+          -1,
+          -1
+        ],
+        "max": [
+          1,
+          0,
+          1
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.space-base.mining-terrain",
+      "path": "/models/kaykit/space-base/mining-terrain.glb",
+      "sizeBytes": 16000,
+      "sha256": "8299d4a4bb6ce8191f2f08368b9afeb9bf8f196febf365c650248053aa4f734f",
+      "bounds": {
+        "min": [
+          -1,
+          -1,
+          -1
+        ],
+        "max": [
+          1,
+          1.07252836227417,
+          1
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.space-base.terrain-slope",
+      "path": "/models/kaykit/space-base/terrain-slope.glb",
+      "sizeBytes": 13000,
+      "sha256": "288875c9953ae0674dec74fee17cb578e7c69b27aedfd983a68c06e4aeefbfef",
+      "bounds": {
+        "min": [
+          -1,
+          -1,
+          -1
+        ],
+        "max": [
+          1,
+          1,
+          1
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.space-base.tunnel",
+      "path": "/models/kaykit/space-base/tunnel.glb",
+      "sizeBytes": 50624,
+      "sha256": "20437db1eeb45a8ec6b8cd074b1f5110a40a785b74f65b5ec4c16961fcdb9df1",
+      "bounds": {
+        "min": [
+          -1,
+          0.20000000298023224,
+          -0.4650000333786011
+        ],
+        "max": [
+          1,
+          0.7999999523162842,
+          0.4650000333786011
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.space-base.wind-turbine",
+      "path": "/models/kaykit/space-base/wind-turbine.glb",
+      "sizeBytes": 42448,
+      "sha256": "318c6f8b8dc794f014972666670a3862b07e312782753899c4307bc50fbb4eb2",
+      "bounds": {
+        "min": [
+          -0.8326148986816406,
+          -0.0000025676779387140414,
+          -0.5546435713768005
+        ],
+        "max": [
+          0.8326230645179749,
+          2.9999879598617554,
+          0.4452035427093506
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.city-builder.city-tile",
+      "path": "/models/kaykit/city-builder/city-tile.glb",
+      "sizeBytes": 14128,
+      "sha256": "9e05cbea9f5d3cc0c8dc568fbaf03192254571cc54d948b064b0cb3e291934e7",
+      "bounds": {
+        "min": [
+          -1,
+          0,
+          -1
+        ],
+        "max": [
+          1,
+          0.09999998658895493,
+          1
+        ]
+      },
+      "tags": [
+        "platform"
+      ]
+    },
+    {
+      "id": "kaykit.city-builder.park-bench",
+      "path": "/models/kaykit/city-builder/park-bench.glb",
+      "sizeBytes": 13588,
+      "sha256": "89a7a7d9441f2c7f60d3c192e1cfcfd7340ff242344543a6733e998837d7e03c",
+      "bounds": {
+        "min": [
+          -0.20000001788139343,
+          0,
+          -0.07500002533197403
+        ],
+        "max": [
+          0.20000001788139343,
+          0.10000002384185791,
+          0.07500002533197403
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.city-builder.street-box",
+      "path": "/models/kaykit/city-builder/street-box.glb",
+      "sizeBytes": 13024,
+      "sha256": "f772e0d4c52966b4a8d369eed51364c4d9aab7d68b24952336bea4667d1b1c3a",
+      "bounds": {
+        "min": [
+          -0.10000002384185791,
+          -2.2351741790771484e-8,
+          -0.10000002384185791
+        ],
+        "max": [
+          0.10000002384185791,
+          0.17640113830566406,
+          0.1030769944190979
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.city-builder.building-a",
+      "path": "/models/kaykit/city-builder/building-a.glb",
+      "sizeBytes": 39628,
+      "sha256": "e65cf4ae41fca9ea255e85bc2b8510f27b21addef43e3c3061149e172bf0d1b8",
+      "bounds": {
+        "min": [
+          -0.6033698320388794,
+          0.09993039071559906,
+          -0.6499999761581421
+        ],
+        "max": [
+          0.6033698320388794,
+          1.6499998569488525,
+          0.8000000715255737
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.city-builder.building-b",
+      "path": "/models/kaykit/city-builder/building-b.glb",
+      "sizeBytes": 49656,
+      "sha256": "7117cb8d00d2662b986524c6606b74ea2accd383555825c10aa9bdbe54b7a42c",
+      "bounds": {
+        "min": [
+          -0.8033698201179504,
+          0.09993039071559906,
+          -0.6499999761581421
+        ],
+        "max": [
+          0.8033698201179504,
+          1.6499998569488525,
+          0.6499999761581421
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.city-builder.building-c",
+      "path": "/models/kaykit/city-builder/building-c.glb",
+      "sizeBytes": 54360,
+      "sha256": "9417575cec2ab2432f94cedbcc03fd699611f7f57a6212107d7ea033bb913074",
+      "bounds": {
+        "min": [
+          -0.6033698320388794,
+          0.09993039071559906,
+          -0.6499999761581421
+        ],
+        "max": [
+          0.6033698320388794,
+          2.3499999046325684,
+          0.6499999761581421
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.city-builder.building-e",
+      "path": "/models/kaykit/city-builder/building-e.glb",
+      "sizeBytes": 72900,
+      "sha256": "9e9e959f5fcf5d06b9f67ee429e83a881d9658216dc4e8b7ced67feaa76f44a9",
+      "bounds": {
+        "min": [
+          -1.0033698081970215,
+          0.09993039071559906,
+          -0.6499999761581421
+        ],
+        "max": [
+          1.0033698081970215,
+          2.3499999046325684,
+          0.8000000715255737
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.city-builder.building-h",
+      "path": "/models/kaykit/city-builder/building-h.glb",
+      "sizeBytes": 97692,
+      "sha256": "fa0c9025eb7c0f45a5edc19ce401da46d7a1b576491ca3e7547b418c42b7a4eb",
+      "bounds": {
+        "min": [
+          -1.0033698081970215,
+          0.09993039071559906,
+          -0.6499999761581421
+        ],
+        "max": [
+          1.0033698081970215,
+          3.049999952316284,
+          0.6499999761581421
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.city-builder.street-bush",
+      "path": "/models/kaykit/city-builder/street-bush.glb",
+      "sizeBytes": 13820,
+      "sha256": "7c2da57b54e5727d6caef76bf66511f6157bb773b08f8d4dc50f127b11f540de",
+      "bounds": {
+        "min": [
+          -0.08946483582258224,
+          0,
+          -0.09955329447984695
+        ],
+        "max": [
+          0.09989581257104874,
+          0.38052958250045776,
+          0.09954001754522324
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.city-builder.hatchback",
+      "path": "/models/kaykit/city-builder/hatchback.glb",
+      "sizeBytes": 67768,
+      "sha256": "b9a642cdf56d8b19ce7fe3d93ffd7f10781753e3cd412dbd553fa30dc8843d09",
+      "bounds": {
+        "min": [
+          -0.20947551727294922,
+          -0.0610429048538208,
+          -0.39533495903015137
+        ],
+        "max": [
+          0.20948536694049835,
+          0.3077213168144226,
+          0.4107379913330078
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.city-builder.police-car",
+      "path": "/models/kaykit/city-builder/police-car.glb",
+      "sizeBytes": 76360,
+      "sha256": "d189a6459a9bd1576b8399b3da6027d9cce75ad73191f3f5c608365174727e03",
+      "bounds": {
+        "min": [
+          -0.20947551727294922,
+          -0.0610429048538208,
+          -0.47233495116233826
+        ],
+        "max": [
+          0.20948536694049835,
+          0.35159239172935486,
+          0.4657380282878876
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.city-builder.station-wagon",
+      "path": "/models/kaykit/city-builder/station-wagon.glb",
+      "sizeBytes": 70388,
+      "sha256": "427f43ce8a5ecd2be09e04090f09e90e76d4ba9f58d4f44d90ac5f6d83d9e9df",
+      "bounds": {
+        "min": [
+          -0.20947551727294922,
+          -0.0610429048538208,
+          -0.47233495116233826
+        ],
+        "max": [
+          0.20948536694049835,
+          0.3077213168144226,
+          0.4657380282878876
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.city-builder.taxi",
+      "path": "/models/kaykit/city-builder/taxi.glb",
+      "sizeBytes": 72884,
+      "sha256": "0941cb6a5b849f50c3f3375ef68af857034185f96fc5edc536577b3759b5206f",
+      "bounds": {
+        "min": [
+          -0.20947551727294922,
+          -0.0610429048538208,
+          -0.47233495116233826
+        ],
+        "max": [
+          0.20948536694049835,
+          0.3734288811683655,
+          0.4657380282878876
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.city-builder.dumpster",
+      "path": "/models/kaykit/city-builder/dumpster.glb",
+      "sizeBytes": 18952,
+      "sha256": "1bbf80a6d774e8cf4cd51b5256a1a902e00237ba2f962868ea0a7182f908f5fc",
+      "bounds": {
+        "min": [
+          -0.2829735279083252,
+          0,
+          -0.17639896273612976
+        ],
+        "max": [
+          0.2829735279083252,
+          0.317278653383255,
+          0.17639896273612976
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.city-builder.fire-hydrant",
+      "path": "/models/kaykit/city-builder/fire-hydrant.glb",
+      "sizeBytes": 18856,
+      "sha256": "7418ebb411f7139f741f0ce6d0e92d9cb71e4c9373063f40fef7e3d4823508a8",
+      "bounds": {
+        "min": [
+          -0.06774556636810303,
+          6.705522537231445e-8,
+          -0.06509828567504883
+        ],
+        "max": [
+          0.06774961948394775,
+          0.22459512948989868,
+          0.0662224292755127
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.city-builder.curved-road",
+      "path": "/models/kaykit/city-builder/curved-road.glb",
+      "sizeBytes": 18692,
+      "sha256": "af1405ad859873cb1f8ad1cdce3c124ca5122e18287827b363f31a12219d080d",
+      "bounds": {
+        "min": [
+          -1,
+          0,
+          -1
+        ],
+        "max": [
+          1,
+          0.09999997913837433,
+          1
+        ]
+      },
+      "tags": [
+        "platform"
+      ]
+    },
+    {
+      "id": "kaykit.city-builder.road-junction",
+      "path": "/models/kaykit/city-builder/road-junction.glb",
+      "sizeBytes": 20448,
+      "sha256": "eb9de28401d7fa5d7ed915a537e7ca1b574f5d29750c73b601f0c5487b840287",
+      "bounds": {
+        "min": [
+          -1,
+          0,
+          -1.000000238418579
+        ],
+        "max": [
+          1,
+          0.09999997913837433,
+          1
+        ]
+      },
+      "tags": [
+        "platform"
+      ]
+    },
+    {
+      "id": "kaykit.city-builder.straight-road",
+      "path": "/models/kaykit/city-builder/straight-road.glb",
+      "sizeBytes": 14384,
+      "sha256": "8ff73887a8481a9e885a657f6a2d9c1129a17ff2ffef21ae5fff9febb9ae2671",
+      "bounds": {
+        "min": [
+          -1,
+          0,
+          -1
+        ],
+        "max": [
+          1,
+          0.09999999403953552,
+          1
+        ]
+      },
+      "tags": [
+        "platform"
+      ]
+    },
+    {
+      "id": "kaykit.city-builder.crosswalk",
+      "path": "/models/kaykit/city-builder/crosswalk.glb",
+      "sizeBytes": 14812,
+      "sha256": "847cf47a85f06314da59dc87d09799b82a58cd41dae8851ffa41c0ded2cbd22d",
+      "bounds": {
+        "min": [
+          -1,
+          0,
+          -1
+        ],
+        "max": [
+          1,
+          0.09999999403953552,
+          1
+        ]
+      },
+      "tags": [
+        "platform"
+      ]
+    },
+    {
+      "id": "kaykit.city-builder.t-junction",
+      "path": "/models/kaykit/city-builder/t-junction.glb",
+      "sizeBytes": 18256,
+      "sha256": "258b0b5ac5df9925577f08fc1bcebf0b7e900f85dbc2d9fbfb83e75b4cb6e436",
+      "bounds": {
+        "min": [
+          -1,
+          0,
+          -1
+        ],
+        "max": [
+          1,
+          0.09999997913837433,
+          1
+        ]
+      },
+      "tags": [
+        "platform"
+      ]
+    },
+    {
+      "id": "kaykit.city-builder.streetlight",
+      "path": "/models/kaykit/city-builder/streetlight.glb",
+      "sizeBytes": 17940,
+      "sha256": "5b89852102a5cf30f97d37ec8e78df4b86c8848ffafa1b4dfa77df0388224a86",
+      "bounds": {
+        "min": [
+          -0.2392103672027588,
+          0.000009156763553619385,
+          -0.034511469304561615
+        ],
+        "max": [
+          0.030096590518951416,
+          0.9599239826202393,
+          0.0345110222697258
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.city-builder.traffic-light",
+      "path": "/models/kaykit/city-builder/traffic-light.glb",
+      "sizeBytes": 41476,
+      "sha256": "70f5e03076e91e39fe3da01618d5bccda2c722d264aae2c00618428e54dc6e57",
+      "bounds": {
+        "min": [
+          -0.13457560539245605,
+          0.000009156763553619385,
+          -0.03985767439007759
+        ],
+        "max": [
+          0.0398561954498291,
+          0.7294950485229492,
+          0.11071021109819412
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.city-builder.water-tower",
+      "path": "/models/kaykit/city-builder/water-tower.glb",
+      "sizeBytes": 19068,
+      "sha256": "e5420afda5f972c85429220c9f1163981563bbbc0dae7001b3298cb7ab867dc6",
+      "bounds": {
+        "min": [
+          -0.24944308400154114,
+          -9.387731552124023e-7,
+          -0.24944308400154114
+        ],
+        "max": [
+          0.24944306910037994,
+          0.6700000762939453,
+          0.24944306910037994
+        ]
+      },
+      "tags": []
+    }
+  ]
+}

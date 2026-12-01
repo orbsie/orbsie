@@ -57,7 +57,7 @@ import {
 } from "@/lib/player-input";
 import { useAssetGeometry } from "@/lib/use-asset-geometry";
 import { useGeneratedGeometry } from "@/lib/use-generated-geometry";
-import { isAssetId } from "@/lib/asset-catalog";
+import { isAssetId } from "@/lib/asset-playback-catalog";
 import { maximumRenderDpr, RenderBudget } from "@/lib/render-budget";
 import {
   createWorldNavigationState,
@@ -160,6 +160,7 @@ import {
 } from "@/lib/parcel-transition";
 import SoftwareWorld from "./software-world";
 let motionPreference: MediaQueryList | undefined;
+declare const ORBSIE_STANDALONE_PLAYER: boolean | undefined;
 const ZERO_RENDER_ORIGIN: RenderOriginVec3 = [0, 0, 0];
 export const WEBGL_LOCAL_KEY_LIGHT_POSITION = [-8, 14, 7] as const;
 const webGLGeometryBoundsCache = new WeakMap<
@@ -2442,15 +2443,15 @@ function Scene({
           renderOrigin: renderOrigin.current,
         });
       },
-      captureModelViews: async (
-        selectedEntityId: string | undefined,
-        signal: AbortSignal,
-      ) => {
-        const snapshot = useOrb.getState().project;
-        const { captureModelReviewViews } =
-          await import("@/lib/scene-review-views");
-        return captureModelReviewViews(gl, snapshot, selectedEntityId, signal);
-      },
+      captureModelViews:
+        typeof ORBSIE_STANDALONE_PLAYER !== "undefined" && ORBSIE_STANDALONE_PLAYER
+          ? undefined
+          : async (selectedEntityId: string | undefined, signal: AbortSignal) => {
+              const snapshot = useOrb.getState().project;
+              const { captureModelReviewViews } =
+                await import("@/lib/scene-review-views");
+              return captureModelReviewViews(gl, snapshot, selectedEntityId, signal);
+            },
       getCameraView: () =>
         sceneReviewCameraViewFromMatrixWorld(
           camera.matrixWorld.elements,

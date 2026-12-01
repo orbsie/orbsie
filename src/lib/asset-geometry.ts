@@ -1,12 +1,12 @@
 import * as THREE from "three";
+import type { AssetId } from "./asset-catalog";
 import {
-  assetManifest,
+  catalogAssetByteBudget,
   assetPathFor,
   assetUrlFor,
-  requireCatalogAsset,
-  type AssetId,
-  type CatalogAsset,
-} from "./asset-catalog";
+  requirePlaybackAsset,
+  type PlaybackAsset,
+} from "./asset-playback-catalog";
 import {
   prepareAssetGeometry,
   type AssetGeometryWorkerFactory,
@@ -20,7 +20,7 @@ import { AssetGeometryError } from "./asset-geometry-error";
 export { AssetGeometryError } from "./asset-geometry-error";
 export type { AssetGeometryWorkerFactory } from "./asset-geometry-queue";
 
-const DEFAULT_MAX_ASSET_BYTES = assetManifest.policy.maxCheckedInBytes;
+const DEFAULT_MAX_ASSET_BYTES = catalogAssetByteBudget;
 const DEFAULT_MAX_CACHE_ENTRIES = 12;
 const DEFAULT_MAX_CACHE_BYTES = 12 * 1024 * 1024;
 const DEFAULT_MAX_GEOMETRY_BYTES = 24 * 1024 * 1024;
@@ -55,7 +55,7 @@ export interface AssetGeometryLoadOptions {
 }
 
 export interface LoadedAssetGeometry {
-  readonly asset: CatalogAsset;
+  readonly asset: PlaybackAsset;
   readonly geometry: THREE.BufferGeometry;
   readonly baseColorTexture?: AssetBaseColorTextureTransfer;
   readonly byteLength: number;
@@ -72,7 +72,7 @@ export interface AssetGeometryCacheStats {
 
 interface GeometryEntry {
   readonly id: AssetId;
-  readonly asset: CatalogAsset;
+  readonly asset: PlaybackAsset;
   readonly geometry: THREE.BufferGeometry;
   readonly baseColorTexture?: AssetBaseColorTextureTransfer;
   readonly byteLength: number;
@@ -320,9 +320,9 @@ export class AssetGeometryLoader {
         "disposed",
         "This asset loader has been disposed.",
       );
-    let asset: CatalogAsset;
+    let asset: PlaybackAsset;
     try {
-      asset = requireCatalogAsset(value);
+      asset = requirePlaybackAsset(value);
     } catch (error) {
       throw new AssetGeometryError(
         "unknown-id",
@@ -385,7 +385,7 @@ export class AssetGeometryLoader {
       return;
     }
     this.#pending
-      .get(requireCatalogAsset(value).id as AssetId)
+      .get(requirePlaybackAsset(value).id as AssetId)
       ?.controller.abort();
   }
 
@@ -408,7 +408,7 @@ export class AssetGeometryLoader {
     this.#activeLeases = 0;
   }
 
-  #start(asset: CatalogAsset, pending: PendingEntry): Promise<GeometryEntry> {
+  #start(asset: PlaybackAsset, pending: PendingEntry): Promise<GeometryEntry> {
     const promise = (async () => {
       try {
         const url =
