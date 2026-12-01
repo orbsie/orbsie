@@ -19,6 +19,12 @@ following a beacon, and a player action that changes the sentinel to
 retreat and stops the scout after restart. It exercised both editor
 renderers and the offline archive using synthetic generation.
 
+Production serves `761100c` on Vercel deployment
+`dpl_36qVgCbgvXvmL9S57iRxsbgxoBEJ`. The signed-out character fixture
+passed all three surfaces on the public domain without provider calls.
+The production build and 223 targeted tests passed. The public trial
+allowance is 25.
+
 ## Grid movement for games
 
 An authored game can select cardinal grid movement with a cell size, step
