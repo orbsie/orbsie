@@ -65,3 +65,4 @@ await writeFile(reportPath, JSON.stringify(report, null, 2) + "\n", {
 console.log(
   `Passed ${report.passed}/${report.total} labeled retrieval checks. Report ${reportPath}`,
 );
+if (report.passed !== report.total) process.exitCode = 1;

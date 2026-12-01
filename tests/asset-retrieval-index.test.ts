@@ -140,6 +140,35 @@ describe("asset retrieval index", () => {
     expect(index.search("kenney", 5)).toEqual([]);
   });
 
+  it("uses style modifiers to rank a matched subject without admitting unrelated objects", () => {
+    const index = createAssetRetrievalIndex([
+      {
+        id: "fixture.trim.plain",
+        label: "Ribbed facade panel",
+        keywords: ["cladding"],
+        summary: "",
+        useFor: [],
+      },
+      {
+        id: "fixture.trim.detailed",
+        label: "Detailed ribbed facade panel",
+        keywords: ["detailed", "facade cladding"],
+        summary: "",
+        useFor: ["stylized"],
+      },
+    ]);
+
+    expect(index.search("a detailed trilobite fossil", 12)).toEqual([]);
+    expect(index.search("stylized trilobite fossil", 12)).toEqual([]);
+    expect(index.search("detailed", 12)).toEqual([]);
+    expect(index.search("detailed ribbed facade panel", 12)[0]?.id).toBe(
+      "fixture.trim.detailed",
+    );
+    expect(index.search("fixture.trim.detailed", 12)[0]?.id).toBe(
+      "fixture.trim.detailed",
+    );
+  });
+
   it("ranks exact IDs and subject tags above incidental summary mentions", () => {
     const candidates: Candidate[] = [
       {

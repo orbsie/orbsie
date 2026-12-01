@@ -31,6 +31,14 @@ const MAX_QUERY_TOKENS = 32;
 const MAX_PHRASE_TOKENS = 12;
 const ROLE_COVERAGE_BONUS = 10_000;
 
+// These qualities distinguish matching variants but cannot identify an object.
+const STYLE_MODIFIERS = new Set([
+  "detailed",
+  "realistic",
+  "photorealistic",
+  "stylized",
+]);
+
 const STOP_WORDS = new Set([
   "a",
   "an",
@@ -140,6 +148,7 @@ function addPosting(
   score: number,
   subject: boolean,
 ) {
+  const subjectMatch = subject && !STYLE_MODIFIERS.has(token);
   let tokenPostings = postings.get(token);
   if (!tokenPostings) {
     tokenPostings = new Map();
@@ -149,9 +158,9 @@ function addPosting(
   const existing = tokenPostings.get(candidateIndex);
   if (existing) {
     existing.score = Math.max(existing.score, score);
-    existing.subject ||= subject;
+    existing.subject ||= subjectMatch;
   } else {
-    tokenPostings.set(candidateIndex, { score, subject });
+    tokenPostings.set(candidateIndex, { score, subject: subjectMatch });
   }
 }
 
@@ -162,7 +171,12 @@ function addPhrase(
   kind: PhrasePosting["kind"],
 ) {
   const tokens = tokenize(value);
-  if (tokens.length === 0 || tokens.length > MAX_PHRASE_TOKENS) return;
+  if (
+    tokens.length === 0 ||
+    tokens.length > MAX_PHRASE_TOKENS ||
+    tokens.every((token) => STYLE_MODIFIERS.has(token))
+  )
+    return;
   const key = tokens.join(" ");
   const entries = phrases.get(key) ?? [];
   entries.push({ candidateIndex, kind, tokenCount: tokens.length });
