@@ -1,5 +1,22 @@
 # Development checkpoint
 
+## Two-finger editor camera controls
+
+Production serves `8800c81` on `dpl_2wb59m8eWxfjXaHxG8wdQF7Xavco`.
+Both editor renderers use the shared touch controller for pinch, twist, and
+midpoint motion. The camera preserves the point on the target-height plane
+beneath the touch midpoint within navigation limits. A touch pair can start
+over scene objects, suppresses selection after gesture recognition, and
+rebases when fingers are lifted or drawn very close together. The gestures
+are available in the editor view.
+
+Production Chromium at 390 × 844 verified a 30° twist, pinch zoom, and a
+combined reverse twist and zoom in WebGL and forced Canvas2D. The marked
+entity stayed selected and saved placement was retained. Touch was injected
+through Chromium, and the scene came from an intercepted fixture without a
+model call. The 63 focused tests, production smoke, and standalone source
+rebuild passed.
+
 ## Review capture on slow devices
 
 Production serves `ceb8cc8` on `dpl_9xYrJpd4YQEHYugFGQaqXpTPrcAb`.
