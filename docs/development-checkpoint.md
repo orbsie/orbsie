@@ -1,5 +1,24 @@
 # Development checkpoint
 
+## Scoped editor catalog playback
+
+The editor starts with an empty catalog registry and requests approved
+descriptors for the exact IDs referenced by a saved project, imported
+ZIP, shared link, generation command, or review correction. Its schema
+still requires approved IDs. Descriptors are installed atomically and
+kept for the session. Catalog failures leave the last working scene
+available and have their own user-facing error message.
+
+Production build `5050b19` ran on deployment
+`dpl_3kK5AZjmromqE4Uqh2g1byGp4EsW`. Local build and 436 targeted tests
+passed with one optional skip. The 26 local browser chunks and 14 public
+startup scripts contained none of the 96 catalog digests. Public
+Chromium verified a zero-lookup landing, one playback lookup for a mixed
+world, a checksum-verified offline export, and a fresh editable ZIP
+import and session reopen with keyboard play. A malformed lookup in a
+fixture preserved the prior crystal and issued no model GLB fetch.
+The free prompt limit is 25. Fixtures made zero inference calls.
+
 ## Modular dungeon catalog and acquisition plan
 
 The catalog contains 96 approved GLBs from five source records. The

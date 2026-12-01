@@ -273,6 +273,41 @@ describe("asynchronous catalog geometry loading", () => {
     pendingLoader.dispose();
   });
 
+  it("limits browser fetches before decode and skips cancelled queued loads", async () => {
+    vi.stubGlobal("window", {});
+    const calls: string[] = [];
+    const loader = new AssetGeometryLoader({
+      verifyManifest: false,
+      fetchBytes: (url, signal) => {
+        calls.push(url);
+        return new Promise<ArrayBuffer>((_resolve, reject) => {
+          signal.addEventListener("abort", () => reject(new Error("aborted")), {
+            once: true,
+          });
+        });
+      },
+    });
+    const queuedController = new AbortController();
+    const ids = catalogAssetIds.slice(0, 12);
+    const loads = ids.map((id, index) =>
+      loader.load(id, index === 11 ? { signal: queuedController.signal } : {}),
+    );
+    const settled = Promise.allSettled(loads);
+
+    try {
+      for (let index = 0; index < 5; index += 1) await Promise.resolve();
+      expect(calls).toHaveLength(3);
+
+      queuedController.abort();
+      await expect(loads[11]).rejects.toMatchObject({ code: "aborted" });
+      expect(calls).toHaveLength(3);
+    } finally {
+      loader.dispose();
+      await settled;
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("verifies the checked-in manifest size and SHA-256 before parsing", async () => {
     const id = "kenney.nature.tree-default" as const;
     const bytes = new Uint8Array(await checkedInBytes(id));

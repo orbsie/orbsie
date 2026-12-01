@@ -629,14 +629,27 @@ function boundedHistory(entries: unknown, future = false): unknown[] {
     ? entries.slice(0, HISTORY_LIMIT)
     : entries.slice(-HISTORY_LIMIT);
 }
-function resolveHistoryCatalog(value: unknown, projectId: string) {
+function resolveHistoryCatalog(value: unknown, project: Project) {
   if (!value || typeof value !== "object") return;
   const record = value as Partial<LocalHistory>;
-  if (record.project?.id !== projectId) return;
+  if (
+    record.project?.id !== project.id ||
+    record.project.revision !== project.revision
+  )
+    return;
   return resolveEditorCatalogForProjects([
     record.project,
-    ...boundedHistory(record.history),
-    ...boundedHistory(record.future, true),
+    ...[
+      ...boundedHistory(record.history),
+      ...boundedHistory(record.future, true),
+    ].filter((entry) => {
+      const snapshot = entry as Partial<Project> | null | undefined;
+      return (
+        snapshot?.id === project.id &&
+        typeof snapshot.revision === "number" &&
+        snapshot.revision <= project.revision
+      );
+    }),
   ]);
 }
 function readLocalHistory(
@@ -1151,7 +1164,7 @@ export const useOrb = create<State>((setState, getState) => ({
     try {
       const records = await get<Record<string, unknown>>("orbsie-history");
       const stored = records?.[project.id];
-      await resolveHistoryCatalog(stored, project.id);
+      await resolveHistoryCatalog(stored, project);
       const history = readLocalHistory(stored, project);
       if (history) {
         setState({
@@ -1166,7 +1179,7 @@ export const useOrb = create<State>((setState, getState) => ({
     // The older single-draft record format keeps history on the draft itself.
     try {
       const draft = await get("orbsie-draft");
-      await resolveHistoryCatalog(draft, project.id);
+      await resolveHistoryCatalog(draft, project);
       const history = readLocalHistory(draft, project);
       if (history) {
         setState({

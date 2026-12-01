@@ -38,7 +38,7 @@ async function observeWorker(page) {
     window.Worker = class extends Original {
       constructor(...args) {
         super(...args);
-        if (String(args[0]).includes("asset-geometry-worker")) {
+        if (/asset-(?:geometry|standalone)-worker/.test(String(args[0]))) {
           this.addEventListener("message", ({ data }) => {
             window.__catalogResults.push({
               error: data.error ?? null,
@@ -90,6 +90,8 @@ try {
   await observeWorker(page);
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
+  // Intercept same-origin worker traffic as well as requests from the page.
+  await page.route("**/*", (route) => route.continue());
   let generations = 0;
   const reserve = (id, label, position) => ({
     type: "reserve_entity",
@@ -291,6 +293,16 @@ try {
   const allCatalog = await browser.newPage({ reducedMotion: "reduce" });
   await observeWorker(allCatalog);
   allCatalog.on("pageerror", (error) => errors.push(error.message));
+  const inFlightModels = new Set();
+  let peakModelFetches = 0;
+  await allCatalog.route("**/*", (route) => route.continue());
+  allCatalog.on("request", (request) => {
+    if (!new URL(request.url()).pathname.startsWith("/models/")) return;
+    inFlightModels.add(request);
+    peakModelFetches = Math.max(peakModelFetches, inFlightModels.size);
+  });
+  allCatalog.on("requestfinished", (request) => inFlightModels.delete(request));
+  allCatalog.on("requestfailed", (request) => inFlightModels.delete(request));
   await allCatalog.route("**/api/**", (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path === "/api/catalog/playback") return route.fallback();
@@ -330,10 +342,11 @@ try {
   await allCatalog.getByRole("button", { name: "Create", exact: true }).click();
   await expect(
     allCatalog.getByText("Full catalog ready.", { exact: true }),
-  ).toBeVisible();
+  ).toBeVisible({ timeout: 60_000 });
   await allCatalog.waitForFunction(
     (count) => window.__catalogResults.length === count,
     catalog.assets.length,
+    { timeout: 60_000 },
   );
   const fullCatalogResults = await allCatalog.evaluate(
     () => window.__catalogResults,
@@ -341,6 +354,8 @@ try {
   const modelLoadErrors = await allCatalog
     .getByText(/This model could not be loaded/)
     .allTextContents();
+  expect(peakModelFetches).toBeGreaterThan(0);
+  expect(peakModelFetches).toBeLessThanOrEqual(3);
   await allCatalog.screenshot({
     path: directory + "/full-catalog-diagnostic.png",
   });
@@ -351,6 +366,7 @@ try {
         assetIds: catalog.assets.map((asset) => asset.id),
         results: fullCatalogResults,
         modelLoadErrors,
+        peakModelFetches,
       },
       null,
       2,
@@ -372,6 +388,7 @@ try {
     realModelCalls: 0,
     fullCatalogResults,
     fullCatalogFixtureGenerations: 1,
+    peakModelFetches,
     editorWorker,
     editorTreePixels,
     directAndBuiltTreePixelsVerified: true,

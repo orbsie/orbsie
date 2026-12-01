@@ -25,6 +25,7 @@ const DEFAULT_MAX_CACHE_ENTRIES = 12;
 const DEFAULT_MAX_CACHE_BYTES = 12 * 1024 * 1024;
 const DEFAULT_MAX_GEOMETRY_BYTES = 24 * 1024 * 1024;
 const DEFAULT_MAX_VERTICES = 250_000;
+const MAX_BROWSER_ASSET_LOADS = 3;
 
 // The standalone player is served from an exported directory. Keep catalog
 // fetches relative there; the editor remains rooted at the app origin.
@@ -90,6 +91,16 @@ interface PendingEntry {
   entry?: GeometryEntry;
   promise: Promise<GeometryEntry>;
 }
+
+interface BrowserAssetLoadWaiter {
+  readonly signal: AbortSignal;
+  readonly resolve: (release: () => void) => void;
+  readonly reject: (error: unknown) => void;
+  readonly abort: () => void;
+}
+
+let activeBrowserAssetLoads = 0;
+const waitingBrowserAssetLoads: BrowserAssetLoadWaiter[] = [];
 
 function abortError(
   message = "Asset geometry loading was cancelled.",
@@ -247,6 +258,55 @@ function raceAbort<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
         reject(error);
       },
     );
+  });
+}
+
+function releaseBrowserAssetLoadSlot(): () => void {
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    activeBrowserAssetLoads -= 1;
+    pumpBrowserAssetLoads();
+  };
+}
+
+function pumpBrowserAssetLoads(): void {
+  while (
+    activeBrowserAssetLoads < MAX_BROWSER_ASSET_LOADS &&
+    waitingBrowserAssetLoads.length > 0
+  ) {
+    const waiter = waitingBrowserAssetLoads.shift()!;
+    waiter.signal.removeEventListener("abort", waiter.abort);
+    if (waiter.signal.aborted) {
+      waiter.reject(abortError());
+      continue;
+    }
+    activeBrowserAssetLoads += 1;
+    waiter.resolve(releaseBrowserAssetLoadSlot());
+  }
+}
+
+/** Reserve capacity before fetching so queued browser loads retain no GLB bytes. */
+function acquireBrowserAssetLoadSlot(signal: AbortSignal): Promise<() => void> {
+  if (signal.aborted) return Promise.reject(abortError());
+  if (activeBrowserAssetLoads < MAX_BROWSER_ASSET_LOADS) {
+    activeBrowserAssetLoads += 1;
+    return Promise.resolve(releaseBrowserAssetLoadSlot());
+  }
+  return new Promise((resolve, reject) => {
+    let waiter: BrowserAssetLoadWaiter;
+    const abort = () => {
+      const index = waitingBrowserAssetLoads.indexOf(waiter);
+      if (index < 0) return;
+      waitingBrowserAssetLoads.splice(index, 1);
+      signal.removeEventListener("abort", abort);
+      reject(abortError());
+    };
+    waiter = { signal, resolve, reject, abort };
+    waitingBrowserAssetLoads.push(waiter);
+    signal.addEventListener("abort", abort, { once: true });
+    if (signal.aborted) abort();
   });
 }
 
@@ -410,7 +470,14 @@ export class AssetGeometryLoader {
 
   #start(asset: PlaybackAsset, pending: PendingEntry): Promise<GeometryEntry> {
     const promise = (async () => {
+      let releaseLoadSlot: () => void = () => undefined;
       try {
+        if (typeof window !== "undefined") {
+          releaseLoadSlot = await acquireBrowserAssetLoadSlot(
+            pending.controller.signal,
+          );
+          throwIfAborted(pending.controller.signal);
+        }
         const url =
           this.#baseUrl !== undefined
             ? assetUrlFor(asset.id, this.#baseUrl)
@@ -499,6 +566,7 @@ export class AssetGeometryLoader {
         if (pending.controller.signal.aborted) throw abortError();
         throw error;
       } finally {
+        releaseLoadSlot();
         pending.done = true;
         if (pending.consumers <= 0) this.#settleUnclaimedEntry(pending);
         if (this.#pending.get(pending.id) === pending)
