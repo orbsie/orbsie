@@ -22,6 +22,7 @@ import {
   trialProviderAvailable,
   trialIdentity,
   claimTrial,
+  claimTrialContinuation,
   refundTrial,
   TrialExhausted,
   FreeProviderUnavailable,
@@ -222,6 +223,9 @@ export async function POST(request: Request) {
       free &&
       connection.provider === "openrouter" &&
       connection.model === OPENROUTER_FREE_MODEL;
+    const continuationIdentity = sponsoredDeepSeekFlashOutputBudget
+      ? identity
+      : undefined;
     const authoringPlan =
       (!free || parsed.data.authoringReview === true) &&
       parsed.data.authoringPlan === true &&
@@ -246,6 +250,9 @@ export async function POST(request: Request) {
         parsed.data.authoringCheckpoints === true &&
         process.env.ORBSIE_AUTHORING_CHECKPOINTS === "1",
       sponsoredDeepSeekFlashOutputBudget,
+      claimCommitContinuation: continuationIdentity
+        ? (signal) => claimTrialContinuation(continuationIdentity, signal)
+        : undefined,
       observability: providerObservation,
       lifecycle: authoringAdmission?.lifecycle,
     });

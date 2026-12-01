@@ -39,6 +39,8 @@ export const generationObservationPhases = [
   "first-byte",
   "first-valid-command",
   "catalog-tool-continuation",
+  "commit-continuation",
+  "commit-continuation-budget-unavailable",
   "commit-delimiter-repaired",
   "unused-model-nodes-pruned",
   "commit",

@@ -6,7 +6,7 @@ import { FREE_AUTHORING_GLOBAL_UNITS } from "./authoring-run-limits";
 import { freeProviderAvailable } from "./free-provider-availability";
 import { freeProviderConfig } from "./free-provider-config";
 
-export const TRIAL_LIMIT = 25;
+export const TRIAL_LIMIT = 100;
 const COOKIE = "orbsie_trial";
 function configuredTrialProvider() {
   const config = freeProviderConfig();
@@ -309,6 +309,29 @@ function boundedTimeout(value: number) {
 export async function claimTrial(identity: TrialIdentity) {
   return withDatabaseTransaction((client) =>
     claimTrialInTransaction(client, identity, 1),
+  );
+}
+/** An extra inference within a claimed prompt uses shared capacity only. */
+export async function claimTrialContinuation(
+  identity: TrialIdentity,
+  signal: AbortSignal,
+) {
+  const global = identity.buckets.find(({ key }) => key.startsWith("global:"));
+  if (!global) return false;
+  return withDatabaseTransaction(
+    async (client) => {
+      const result = await client.query(
+        "UPDATE orbsie_trial_usage SET used=used+1, updated_at=now() WHERE bucket=$1 AND used<$2",
+        [global.key, global.limit],
+      );
+      return result.rowCount === 1;
+    },
+    {
+      signal,
+      lockTimeoutMs: 2000,
+      statementTimeoutMs: 4000,
+      acquireTimeoutMs: 4000,
+    },
   );
 }
 /** Refund exactly one claimed legacy prompt across its visitor, network, and daily buckets. */

@@ -625,7 +625,15 @@ export default function Orbsie() {
       s.set({ selected: draft.selectedId });
     oauthDraft.current = null;
   }, [s.project.id]);
-  const [trial, setTrial] = useState({ enabled: false, remaining: 0 });
+  const [trial, setTrial] = useState({
+    enabled: false,
+    remaining: 0,
+    limit: 0,
+  });
+  const freeAllowancePercent =
+    trial.limit > 0
+      ? Math.min(100, Math.round((trial.remaining / trial.limit) * 100))
+      : 0;
   const refreshTrial = async () => {
     try {
       const response = await fetch("/api/trial", { cache: "no-store" });
@@ -636,15 +644,17 @@ export default function Orbsie() {
         remaining: Number.isInteger(data.remaining)
           ? Math.max(0, data.remaining)
           : 0,
+        limit: Number.isInteger(data.limit) && data.limit > 0 ? data.limit : 0,
         offline: false,
       };
-      setTrial({ enabled: next.enabled, remaining: next.remaining });
+      setTrial(next);
       return next;
     } catch {
       const offline =
         typeof navigator !== "undefined" && navigator.onLine === false;
-      setTrial({ enabled: false, remaining: 0 });
-      return { enabled: false, remaining: 0, offline };
+      const unavailable = { enabled: false, remaining: 0, limit: 0, offline };
+      setTrial(unavailable);
+      return unavailable;
     }
   };
   const [sheet, setSheet] = useState(true);
@@ -677,7 +687,6 @@ export default function Orbsie() {
     authoringPlan: false,
     authoringCheckpoints: false,
   });
-  const [authoringReviewOptOut, setAuthoringReviewOptOut] = useState(true);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
@@ -1637,13 +1646,6 @@ export default function Orbsie() {
         ? "OpenRouter"
         : "AI Gateway";
   const reviewAllowanceAvailable = trial.enabled && trial.remaining > 0;
-  const authoringReviewEligible = authoringReviewEligibleForConnection(
-    capabilities.authoringReview,
-    connection,
-    reviewAllowanceAvailable,
-  );
-  const authoringReviewEnabled =
-    authoringReviewEligible && !authoringReviewOptOut;
   const selectQuality = (
     option: ReturnType<typeof modelQualityOptions>[number],
   ) => {
@@ -2355,13 +2357,11 @@ export default function Orbsie() {
         ...connection,
         renderer: rendererMode,
       };
-      let reviewOptIn =
-        !authoringReviewOptOut &&
-        authoringReviewEligibleForConnection(
-          capabilities.authoringReview,
-          connection,
-          reviewAllowanceAvailable,
-        );
+      let authoringReview = authoringReviewEligibleForConnection(
+        capabilities.authoringReview,
+        connection,
+        reviewAllowanceAvailable,
+      );
       if (!isGenerationReady(connection)) {
         if (connection.provider === "chatgpt-hosted") {
           setModal("settings");
@@ -2398,18 +2398,16 @@ export default function Orbsie() {
           key: "",
           renderer: rendererMode,
         };
-        reviewOptIn =
-          !authoringReviewOptOut &&
-          authoringReviewEligibleForConnection(
-            capabilities.authoringReview,
-            selectedConnection,
-            allowance.enabled && allowance.remaining > 0,
-          );
+        authoringReview = authoringReviewEligibleForConnection(
+          capabilities.authoringReview,
+          selectedConnection,
+          allowance.enabled && allowance.remaining > 0,
+        );
       }
       if (rendererAvailabilityRef.current !== "ready") return;
       selectedConnection = {
         ...selectedConnection,
-        authoringReview: reviewOptIn,
+        authoringReview,
         authoringPlan: capabilities.authoringPlan === true,
         authoringCheckpoints: capabilities.authoringCheckpoints === true,
         groundedAuthoringProgress:
@@ -3625,7 +3623,7 @@ export default function Orbsie() {
                     </button>
                     <p className="review-continuation-cost">
                       {interruptedReviewContinuation.provider === "free"
-                        ? "Uses one free prompt."
+                        ? "Uses your free allowance."
                         : `Uses up to three model calls through the original ${
                             interruptedReviewContinuation.provider === "gateway"
                               ? "AI Gateway"
@@ -3754,32 +3752,6 @@ export default function Orbsie() {
                 </button>
               </div>
             )}
-            {capabilities.authoringReview && (
-              <label
-                className="setup-note authoring-review-choice"
-                data-testid="authoring-review-toggle"
-              >
-                <input
-                  type="checkbox"
-                  checked={authoringReviewEnabled}
-                  disabled={!authoringReviewEligible}
-                  onChange={(event) => {
-                    setAuthoringReviewOptOut(!event.target.checked);
-                    const entry = followUpRef.current;
-                    if (entry && entry.status !== "paused")
-                      setFollowUp({ ...entry, status: "paused" });
-                  }}
-                />
-                <span>
-                  <strong>Refine after building</strong>
-                  <small>
-                    {authoringReviewEligible
-                      ? "Up to four model calls, including this generation."
-                      : "Connect a provider or restore your free allowance to enable review."}
-                  </small>
-                </span>
-              </label>
-            )}
             {visibleFollowUp && (
               <div className="prompt-follow-up">
                 <div className="prompt-follow-up-copy" role="status">
@@ -3898,8 +3870,8 @@ export default function Orbsie() {
                   )}
                   {connection.provider === "chatgpt-hosted"
                     ? "Choose ChatGPT model"
-                    : trial.enabled && trial.remaining > 0
-                      ? `${trial.remaining} free prompt${trial.remaining === 1 ? "" : "s"}`
+                    : trial.enabled
+                      ? `Free · ${freeAllowancePercent}% left`
                       : "Connect provider"}
                   <ChevronDown size={12} />
                 </button>
@@ -3990,8 +3962,8 @@ export default function Orbsie() {
                   : "AI key added"
                 : connection.provider === "chatgpt-hosted"
                   ? "Choose ChatGPT model"
-                  : trial.enabled && trial.remaining > 0
-                    ? `${trial.remaining} free prompt${trial.remaining === 1 ? "" : "s"} left`
+                  : trial.enabled
+                    ? `Free · ${freeAllowancePercent}% left`
                     : "Connect to keep creating"}
             </div>
           )}
@@ -4239,8 +4211,7 @@ export default function Orbsie() {
                       setModal(null);
                     }}
                   >
-                    Use {trial.remaining} free prompt
-                    {trial.remaining === 1 ? "" : "s"}
+                    Use free access · {freeAllowancePercent}% left
                   </button>
                 )}
               {capabilities.isAdmin && (

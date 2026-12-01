@@ -811,6 +811,30 @@ describe("executeSceneReview", () => {
     expect(body.messages[1].content).not.toContain("editableModelingBlocks");
   });
 
+  it("preserves a valid hard-surface verdict when the provider's explanation exceeds the display limit", async () => {
+    const project = { ...blankProject(), revision: 7 };
+    const summary =
+      "Body recipe node size X is now 5, and baked model-local bounds are 5 × 3 × 1 m, matching the requested target dimensions. The subtraction cylinder (radius 0.8, depth 2, axis z) is still positioned at [0,-1,0], so the through opening's diameter and placement are preserved, as are the remaining nodes, the output, and the recipe/entity IDs. Overall height (3) and depth (1) are unchanged, the enclosure entity transform and stage are intact, and the stand is unmodified. Front silhouette shows the arch opening retained at the bottom center, and the model bakes as a single connected solid with the leg widths remaining substantial at the wider span.";
+    expect(summary.length).toBe(649);
+    const verdict = reviewFor(project, { summary });
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(providerResponse(verdict));
+    const input = inputFor(project, { phase: "final-review" });
+    const result = await executeSceneReview(input);
+    expect(result.review.verdict).toBe("accept");
+    expect(result.review.summary.length).toBeLessThanOrEqual(600);
+    expect(result.review.summary).toMatch(/^Body recipe.*…$/);
+    expect(result.project).toEqual(project);
+    expect(result.corrections).toEqual([]);
+    fetchMock.mockResolvedValueOnce(
+      providerResponse({ ...verdict, reviewedRevision: 6 }),
+    );
+    await expect(executeSceneReview(input)).rejects.toMatchObject({
+      responseFailure: "review-binding",
+    });
+  });
+
   it.each([
     ["malformed JSON", "review-json"],
     ["non-stop completion", "completion-limit"],

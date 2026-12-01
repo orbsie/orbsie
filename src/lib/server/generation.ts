@@ -258,6 +258,7 @@ function responseFormatFor(
 export const systemPrompt = systemPromptForCapabilities();
 
 const MAX_PROVIDER_REQUEST_BYTES = 512 * 1024;
+const COMMIT_CONTINUATION_MAX_TOKENS = 1024;
 
 type ProviderMessage = {
   role: "system" | "user";
@@ -390,6 +391,7 @@ export async function generateCommands({
   capabilities,
   observability,
   lifecycle,
+  claimCommitContinuation,
 }: {
   provider: "openrouter" | "gateway";
   model: string;
@@ -419,6 +421,8 @@ export async function generateCommands({
   observability?: GenerationObservation;
   /** Internal completion authority; public routes do not provide this hook. */
   lifecycle?: AuthoringLifecycleHooks;
+  /** Reserve shared inference capacity before continuing a valid draft. */
+  claimCommitContinuation?: (signal: AbortSignal) => Promise<boolean>;
 }) {
   const observation = observability;
   const consumerAbort = new AbortController();
@@ -842,7 +846,7 @@ export async function generateCommands({
         activeCommandInput = undefined;
         commandTypeUnderValidation = undefined;
       }
-      const envelopeDecoder = structuredOutput
+      let envelopeDecoder = structuredOutput
         ? new SceneCommandEnvelopeDecoder({ onCommand: emit })
         : undefined;
       const processProviderLine = (line: string) => {
@@ -939,6 +943,32 @@ export async function generateCommands({
           await reader.cancel().catch(() => {});
         }
       }
+      function finishProviderRound(requireStop: boolean) {
+        if (structuredOutput) {
+          try {
+            envelopeDecoder!.finish();
+          } catch (error) {
+            if (
+              error instanceof SceneCommandEnvelopeError &&
+              finishReason === "length"
+            )
+              throw new TruncatedSceneStreamError(finishReason);
+            if (error instanceof SceneCommandEnvelopeError)
+              throw new SceneJSONError(finishReason);
+            throw error;
+          }
+        } else if (records.trim()) {
+          emit(records);
+        }
+        if (!requireStop) return;
+        if (finishReason === "length")
+          throw new TruncatedSceneStreamError(finishReason);
+        if (refusalSeen || finishReason !== "stop")
+          throw new SceneProtocolError(finishReason, {
+            message: "The model did not complete this scene update.",
+            protocolSubreason: "provider-incomplete",
+          });
+      }
       try {
         finishReason = await readProviderRound(providerBody);
         if (
@@ -989,30 +1019,67 @@ export async function generateCommands({
           finishReason = await readProviderRound(followUp.body);
           if (finishReason === "tool_calls") throw invalidCatalogToolTurn();
         }
-        if (structuredOutput) {
-          try {
-            envelopeDecoder!.finish();
-          } catch (error) {
-            if (
-              error instanceof SceneCommandEnvelopeError &&
-              finishReason === "length"
-            )
-              throw new TruncatedSceneStreamError(finishReason);
-            if (error instanceof SceneCommandEnvelopeError)
-              throw new SceneJSONError(finishReason);
-            throw error;
-          }
-          if (finishReason === "length")
-            throw new TruncatedSceneStreamError(
-              finishReason,
-              "The model response ended before the scene was complete. Finished objects are preserved; retry to continue.",
+        finishProviderRound(structuredOutput);
+        if (
+          claimCommitContinuation &&
+          sponsoredDeepSeekBudget &&
+          !catalogTurn &&
+          !validatedReviewImage &&
+          finishReason === "stop" &&
+          !refusalSeen &&
+          cursor.sequence > 0 &&
+          count < 250 &&
+          !pendingCommit
+        ) {
+          const continuationBody = JSON.stringify({
+            ...requestBody,
+            max_tokens: Math.min(maxTokens, COMMIT_CONTINUATION_MAX_TOKENS),
+            messages: [
+              ...messages,
+              {
+                role: "user",
+                content: JSON.stringify({
+                  continuation:
+                    "The previous response ended without commit_revision. The draft below already contains every accepted command and supersedes the starting project. Continue the original request from this draft. Do not repeat any prior command or plan. Add only essential missing geometry or gameplay, and end with one commit_revision. For games, include verification for the actual mechanics.",
+                  project: { ...working, messages: [] },
+                  ...(acceptedPlan ? { plan: acceptedPlan } : {}),
+                }),
+              },
+            ],
+          });
+          if (
+            encoder.encode(continuationBody).byteLength <=
+            MAX_PROVIDER_REQUEST_BYTES
+          ) {
+            const admitted = await claimCommitContinuation(streamSignal).catch(
+              () => false,
             );
-          if (refusalSeen || finishReason !== "stop")
-            throw new SceneProtocolError(finishReason, {
-              message: "The model did not complete this scene update.",
-              protocolSubreason: "provider-incomplete",
-            });
-        } else if (records.trim()) emit(records);
+            streamSignal.throwIfAborted();
+            if (admitted) {
+              observation?.phase("commit-continuation");
+              const followUp = await fetchProvider(
+                continuationBody,
+                streamSignal,
+              );
+              if (!followUp.ok || !followUp.body) {
+                await followUp.body?.cancel();
+                throw new ProviderStreamError(
+                  { code: followUp.status },
+                  finishReason,
+                );
+              }
+              records = "";
+              if (structuredOutput)
+                envelopeDecoder = new SceneCommandEnvelopeDecoder({
+                  onCommand: emit,
+                });
+              finishReason = await readProviderRound(followUp.body);
+              finishProviderRound(true);
+            } else {
+              observation?.phase("commit-continuation-budget-unavailable");
+            }
+          }
+        }
         if (!count) {
           if (finishReason === "length")
             throw new TruncatedSceneStreamError(finishReason);
@@ -1161,7 +1228,10 @@ export async function generateCommands({
               ? error.providerStatus
               : undefined,
           finishReason: finishReason ?? undefined,
-          ...(failure === "parser-failure" ? { sceneFailure } : {}),
+          ...(failure === "parser-failure" ||
+          failure === "clean-eof-without-commit"
+            ? { sceneFailure }
+            : {}),
         });
         if (!consumerAbort.signal.aborted)
           controller.enqueue(

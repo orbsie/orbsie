@@ -62,10 +62,10 @@ function ledgerClient(used: Record<string, number> = {}) {
 }
 
 describe("free authoring-run accounting", () => {
-  it("preserves used prompts and admits exactly 25 per visitor and network", async () => {
+  it("preserves used prompts and admits exactly 100 per visitor and network", async () => {
     vi.stubEnv("BETTER_AUTH_SECRET", "synthetic");
     vi.stubEnv("VERCEL", "0");
-    vi.stubEnv("FREE_PROMPTS_DAILY_LIMIT", "100");
+    vi.stubEnv("FREE_PROMPTS_DAILY_LIMIT", "1000");
     const request = new Request("https://orbsie.test/api/trial");
     const subject = trialIdentity(request);
     const [visitor, network] = subject.buckets;
@@ -75,8 +75,8 @@ describe("free authoring-run accounting", () => {
     });
     expect(
       trialRemainingFromCounts(subject, counts, FREE_AUTHORING_GLOBAL_UNITS),
-    ).toBe(22);
-    for (let remaining = 21; remaining >= 0; remaining--)
+    ).toBe(97);
+    for (let remaining = 96; remaining >= 0; remaining--)
       expect(
         await claimTrialInTransaction(
           client,

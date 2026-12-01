@@ -1879,20 +1879,7 @@ async function main() {
     );
     const promptInput = page.getByPlaceholder("What experience to build?");
     await expect(promptInput).toBeVisible({ timeout: 30000 });
-    const reviewToggle = page.getByTestId("authoring-review-toggle");
-    await expect(reviewToggle).toBeVisible();
-    const enabled = await reviewToggle
-      .locator("input[type=checkbox]")
-      .isEnabled();
-    if (enabled) await reviewToggle.getByRole("checkbox").check();
-    const checked = await reviewToggle
-      .locator("input[type=checkbox]")
-      .isChecked();
-    if (!enabled || !checked)
-      throw new AcceptanceError(
-        stage,
-        "authoring-review-toggle-not-enabled-and-checked",
-      );
+    await expect(page.getByTestId("authoring-review-toggle")).toHaveCount(0);
     const before = await readProjectSummary(page);
     report.storage.before = before
       ? {

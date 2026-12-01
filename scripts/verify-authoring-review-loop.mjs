@@ -19,6 +19,7 @@ await mkdir(output, { recursive: false });
 const clientRunId = "11111111-1111-4111-8111-111111111111";
 const authoringRunId = "22222222-2222-4222-8222-222222222222";
 const resumedAuthoringRunId = "33333333-3333-4333-8333-333333333333";
+const followUpRunId = "44444444-4444-4444-8444-444444444444";
 const openingEditPrompt = "Widen only the opening in the lantern body";
 const openingPatch = {
   type: "patch_model_recipe",
@@ -284,10 +285,6 @@ async function editLanternOpening(
     .locator(".object-list")
     .getByRole("button", { name: /^Lantern\b/ })
     .click();
-  await page
-    .getByTestId("authoring-review-toggle")
-    .getByRole("checkbox")
-    .uncheck();
   await page.locator("#prompt").fill(openingEditPrompt);
   await page.getByRole("button", { name: "Change this", exact: true }).click();
 
@@ -302,12 +299,17 @@ async function editLanternOpening(
       { timeout: 15_000 },
     )
     .toBe(recipe.revision + 1);
-  const request = requests.at(-1);
+  await expect(page.locator(".authoring-activity-latest p")).toHaveText(
+    "Scene verified. Changes are applied.",
+    { timeout: 15_000 },
+  );
+  assert.equal(requests.at(-1).kind, "follow-up-review");
+  const request = requests.at(-2);
   assert.equal(request.kind, "follow-up");
   const { body } = request;
   assert.equal(body.selected, lantern.id);
   assert.equal(body.browserModeling, true);
-  assert.equal(body.authoringReview, false);
+  assert.equal(body.authoringReview, true);
   assert.equal(body.project.revision, before.revision);
   const sentLantern = body.project.entities.find(({ id }) => id === lantern.id);
   assert.deepEqual(sentLantern.geometry.job.recipe, recipe);
@@ -651,7 +653,7 @@ async function runRenderer(
     }),
   );
   await context.route("**/api/trial", (route) =>
-    route.fulfill({ json: { enabled: true, remaining: 3, limit: 3 } }),
+    route.fulfill({ json: { enabled: true, remaining: 67, limit: 100 } }),
   );
   await context.route("**/api/models", (route) =>
     route.fulfill({ json: { models: [] } }),
@@ -669,7 +671,11 @@ async function runRenderer(
       ];
       await route.fulfill({
         status: 200,
-        contentType: "application/x-ndjson",
+        headers: {
+          "Content-Type": "application/x-ndjson",
+          "X-Orbsie-Authoring-Run-Id": followUpRunId,
+          "X-Orbsie-Review-Image-Supported": "0",
+        },
         body: `${commands.map((command) => JSON.stringify(command)).join("\n")}\n`,
       });
       return;
@@ -721,6 +727,24 @@ async function runRenderer(
   await context.route("**/api/generate/review", async (route) => {
     const body = route.request().postDataJSON();
     const phase = body.phase;
+    if (body.runId === followUpRunId) {
+      assert.equal(phase, "review");
+      assert.equal(body.prompt, openingEditPrompt);
+      requests.push({ kind: "follow-up-review", body });
+      await route.fulfill({
+        json: reviewReply(
+          body.project,
+          "final-review",
+          "accept",
+          0,
+          false,
+          false,
+          true,
+          "structural-only",
+        ),
+      });
+      return;
+    }
     requests.push({ kind: phase, body });
     assert.equal(
       route.request().headers()["x-orbsie-client-run-id"],
@@ -787,13 +811,10 @@ async function runRenderer(
     await page
       .getByPlaceholder("What experience to build?")
       .fill("Build a lantern");
-    await page
-      .getByTestId("authoring-review-toggle")
-      .getByRole("checkbox")
-      .check();
-    await expect(page.getByTestId("authoring-review-toggle")).toContainText(
-      "Up to four model calls",
-    );
+    await expect(page.getByTestId("authoring-review-toggle")).toHaveCount(0);
+    await expect(
+      page.getByRole("button", { name: "Free · 67% left" }),
+    ).toBeVisible();
     await page.getByRole("button", { name: "Create", exact: true }).click();
     if (gatedPhase) {
       const latestActivity = page.locator(".authoring-activity-latest p");
@@ -1209,22 +1230,7 @@ async function runRenderer(
     await page.screenshot({ path: `${output}/${evidenceName}-desktop.png` });
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(page.locator(".chat-panel")).toBeVisible();
-    const reviewChoiceLayout = await page
-      .getByTestId("authoring-review-toggle")
-      .evaluate((element) => {
-        const strong = element.querySelector("strong");
-        const small = element.querySelector("small");
-        if (!strong || !small) throw Error("review choice copy is incomplete");
-        return {
-          strongDisplay: getComputedStyle(strong).display,
-          smallDisplay: getComputedStyle(small).display,
-          strongBottom: strong.getBoundingClientRect().bottom,
-          smallTop: small.getBoundingClientRect().top,
-        };
-      });
-    assert.equal(reviewChoiceLayout.strongDisplay, "block");
-    assert.equal(reviewChoiceLayout.smallDisplay, "block");
-    assert(reviewChoiceLayout.smallTop >= reviewChoiceLayout.strongBottom);
+    await expect(page.getByTestId("authoring-review-toggle")).toHaveCount(0);
     const bounds = await page
       .locator(".authoring-activity-message")
       .evaluateAll((elements) =>
@@ -1244,7 +1250,7 @@ async function runRenderer(
     if (inspectObject) {
       await page.setViewportSize({ width: 1280, height: 900 });
       followUpEdit = await editLanternOpening(page, saved.project, requests);
-      assert.equal(requests.length, finalIndex + 2);
+      assert.equal(requests.length, finalIndex + 3);
     }
     assert.deepEqual(unexpectedRequests, []);
     const allowedPageErrors =
@@ -1706,10 +1712,7 @@ async function runSignedInJournalScenario(
       ? page.locator("#prompt")
       : page.getByPlaceholder("What experience to build?");
     await promptBox.fill("Build a lantern");
-    await page
-      .getByTestId("authoring-review-toggle")
-      .getByRole("checkbox")
-      .check();
+    await expect(page.getByTestId("authoring-review-toggle")).toHaveCount(0);
     await page
       .getByRole("button", {
         name: localOnlySavedDraft ? "Change this" : "Create",

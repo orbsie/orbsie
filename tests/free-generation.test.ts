@@ -9,6 +9,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { blankProject } from "../src/lib/protocol";
 const quota = vi.hoisted(() => ({
   claim: vi.fn(async () => 2),
+  claimContinuation: vi.fn(async () => true),
   refund: vi.fn(async () => 3),
   identity: vi.fn(() => ({ cookie: "synthetic-cookie", buckets: [] })),
   providerAvailable: vi.fn(async () => true),
@@ -28,6 +29,7 @@ vi.mock("@/lib/server/trial", async () => ({
   trialProviderAvailable: quota.providerAvailable,
   trialRemaining: quota.remaining,
   claimTrial: quota.claim,
+  claimTrialContinuation: quota.claimContinuation,
   refundTrial: quota.refund,
 }));
 vi.mock("@/lib/server/authoring-run-admission", async () => ({
@@ -47,6 +49,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.clearAllMocks();
   quota.claim.mockResolvedValue(2);
+  quota.claimContinuation.mockResolvedValue(true);
   quota.refund.mockResolvedValue(3);
   quota.providerAvailable.mockResolvedValue(true);
   quota.remaining.mockResolvedValue(2);
@@ -160,6 +163,93 @@ it("forwards an explicitly advertised browser capability to the shared provider"
       .browserModeling,
   ).toBe(true);
 });
+
+it.each([
+  { format: "ndjson", budget: true, finishes: true },
+  { format: "json-object", budget: true, finishes: true },
+  { format: "ndjson", budget: false, finishes: false },
+  { format: "ndjson", budget: true, finishes: false },
+])(
+  "continues a valid DeepSeek $format draft once (budget=$budget, finishes=$finishes)",
+  async ({ format, budget, finishes }) => {
+    vi.stubEnv("FREE_GENERATION_PROVIDER", "openrouter");
+    vi.stubEnv("OPENROUTER_API_KEY_FREE", "private-synthetic-openrouter-key");
+    vi.stubEnv(
+      "ORBSIE_GENERATION_FORMAT_OVERRIDES",
+      JSON.stringify({
+        [`openrouter:${OPENROUTER_FREE_MODEL}`]: format,
+      }),
+    );
+    quota.claimContinuation.mockResolvedValueOnce(budget);
+    const seed = {
+      type: "reserve_entity",
+      entity: {
+        id: "rocket",
+        label: "Landing Rocket",
+        position: [0, 0, 0],
+        scale: [1, 1, 1],
+        color: "#4488ff",
+        stage: "seed",
+      },
+    };
+    const geometry = {
+      type: "set_geometry",
+      id: "rocket",
+      geometry: { kind: "rock", detail: "refined" },
+    };
+    const commit = {
+      type: "commit_revision",
+      message: "Your rocket is ready.",
+    };
+    const answer = (commands: unknown[]) => {
+      const content =
+        format === "ndjson"
+          ? commands.map((command) => JSON.stringify(command)).join("\n")
+          : JSON.stringify({ commands });
+      return new Response(
+        `data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\ndata: {"choices":[{"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n`,
+      );
+    };
+    const upstream = vi
+      .fn(async (_url: string, _options?: RequestInit) => answer([]))
+      .mockResolvedValueOnce(answer([seed]))
+      .mockResolvedValueOnce(
+        answer(finishes ? [geometry, commit] : [geometry]),
+      );
+    vi.stubGlobal("fetch", upstream);
+
+    const response = await POST(request({ prompt: "Build a landing rocket" }));
+    const records = (await response.text())
+      .trim()
+      .split("\n")
+      .map((line) => JSON.parse(line));
+
+    expect(quota.claim).toHaveBeenCalledOnce();
+    expect(quota.claimContinuation).toHaveBeenCalledOnce();
+    expect(upstream).toHaveBeenCalledTimes(budget ? 2 : 1);
+    expect(records[0]).toEqual(seed);
+    if (budget) {
+      expect(records[1]).toMatchObject(geometry);
+      const continuation = JSON.parse(String(upstream.mock.calls[1][1]?.body));
+      expect(continuation).toMatchObject({
+        model: OPENROUTER_FREE_MODEL,
+        max_tokens: 1024,
+      });
+      expect(continuation.messages.at(-1).content).toContain('"id":"rocket"');
+    }
+    expect(records.at(-1)).toMatchObject(
+      finishes
+        ? commit
+        : {
+            failure: "clean-eof-without-commit",
+            diagnostic: {
+              finishReason: "stop",
+              protocolSubreason: "missing-commit",
+            },
+          },
+    );
+  },
+);
 it("never forwards a prompt after quota exhaustion", async () => {
   quota.claim.mockRejectedValueOnce(new TrialExhausted());
   const upstream = vi.fn();
@@ -233,7 +323,7 @@ it("does not advertise free prompts when the shared provider has no credits", as
   expect(await response.json()).toEqual({
     enabled: false,
     remaining: 0,
-    limit: 25,
+    limit: 100,
   });
   expect(quota.providerAvailable).toHaveBeenCalledOnce();
   expect(quota.remaining).not.toHaveBeenCalled();

@@ -20,6 +20,7 @@ import {
 } from "../scene-binding";
 import {
   finalSceneReviewOutputSchema,
+  MAX_SCENE_REVIEW_SUMMARY_LENGTH,
   parseSceneReviewResult,
   SceneReviewContractError,
   sceneReviewResultSchema,
@@ -270,6 +271,7 @@ function reviewPrompt(
       : "No previous review findings are supplied; judge the current scene snapshot independently.",
     "GAMEPLAY SIMULATION feedback describes fixed-time tests for this revision. If a failed check exposes a defect against the user's request, fix the responsible rule, interaction, or route while preserving verified behavior. A trace can be too short or take a wrong route, so a failure alone does not prove the objective is impossible. Do not lower the requested goal or add an automatic win to satisfy a trace.",
     "Preserve the user's intent, stable IDs, and unaffected objects.",
+    "Keep the summary to one short sentence.",
     "Judge concrete shape, readability, style, support/contact, and playability defects against the request and supplied evidence.",
     "The directGroundJumpObservation in the review content is a bounded server-derived advisory for vertical clearance to the nearest supported built-in traversal platform (bounce or moving platform), using its authored base position; static ground/island platforms are excluded. It does not model horizontal motion, steering, or contact. Its signedClearance is idealApexY minus landingCenter.y: a negative value is a direct vertical shortfall, while a non-negative value only falls within the ideal vertical bound. A skipped observation is inconclusive. For a reported vertical shortfall, inspect the full scene and game program for alternate supports, intermediate platforms, bounce launches, or other reachable routes before judging whole-scene playability; do not reject a scene solely from this observation or describe it as proof that every route is impossible.",
     "The customPartContactObservation in the review content is a bounded server-derived advisory comparing the vertical bounds of the two largest supported primitive parts by scaled volume on ready root custom geometry with zero entity and part rotation. A positive gap indicates separated Y intervals; zero means only that their bounds touch or overlap and does not prove surface contact. Verify the user's intent and supplied image. If defining parts should attach, repair the measured gap before accepting; intentionally floating forms remain valid. Treat inconclusive observations as unknown and do not reject a scene solely from this advisory.",
@@ -613,11 +615,26 @@ function parseReviewJSON(
   input: SceneReviewExecutionInput,
 ): unknown {
   const parsed = parseProviderJSON(raw);
-  if (input.phase === "final-review") return parsed;
+  const original = record(parsed);
+  const summary =
+    typeof original?.summary === "string" ? original.summary.trim() : undefined;
+  // Normalize display prose only. Verdict, binding, scope and actions still
+  // pass the same strict validation.
+  const root =
+    summary && summary.length > MAX_SCENE_REVIEW_SUMMARY_LENGTH
+      ? {
+          ...original,
+          summary:
+            summary
+              .slice(0, MAX_SCENE_REVIEW_SUMMARY_LENGTH - 1)
+              .replace(/[\uD800-\uDBFF]$/, "")
+              .trimEnd() + "…",
+        }
+      : original;
+  if (input.phase === "final-review") return root ?? parsed;
   const strict = outputFormatFor(input) === "json-schema-strict";
-  const root = record(parsed);
   if (!root || !Array.isArray(root.corrections)) {
-    if (!strict) return parsed;
+    if (!strict) return root ?? parsed;
     throw safeError(
       "provider-response",
       "The scene review response was invalid.",

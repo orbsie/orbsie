@@ -3,6 +3,7 @@ import { modelCommandSchemaForCapabilities } from "./protocol";
 
 export type SceneReviewPhase = "review" | "final-review";
 export type SceneReviewScope = "visual+structural" | "structural-only";
+export const MAX_SCENE_REVIEW_SUMMARY_LENGTH = 600;
 
 const identifier = z
   .string()
@@ -22,7 +23,7 @@ const reviewVerdictSchema = z.strictObject({
   reviewedRevision: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
   scope: z.enum(["visual+structural", "structural-only"]),
   verdict: z.enum(["accept", "revise"]),
-  summary: z.string().trim().min(1).max(600),
+  summary: z.string().trim().min(1).max(MAX_SCENE_REVIEW_SUMMARY_LENGTH),
   issues: z.array(issueSchema).max(8),
 });
 
