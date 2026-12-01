@@ -1,0 +1,118 @@
+[
+  {
+    "prompt": "Place an upholstered reading chair beside the window",
+    "want": ["kaykit.furniture.armchair"]
+  },
+  {
+    "prompt": "A two drawer bedside cabinet",
+    "want": ["kaykit.furniture.nightstand"]
+  },
+  {
+    "prompt": "A long wall shelf above the display",
+    "want": ["kaykit.furniture.long-wall-shelf"]
+  },
+  {
+    "prompt": "Put a striped rectangular rug in the lobby",
+    "want": ["kaykit.furniture.striped-rug"]
+  },
+  {
+    "prompt": "An aubergine for the crop stand",
+    "want": ["kenney.food.eggplant"]
+  },
+  {
+    "prompt": "Add a jar of honey to the pantry",
+    "want": ["kenney.food.honey"]
+  },
+  {
+    "prompt": "Place an empty dinner plate on the counter",
+    "want": ["kenney.food.dinner-plate"]
+  },
+  {
+    "prompt": "A skillet with a long handle",
+    "want": ["kenney.food.frying-pan"]
+  },
+  {
+    "prompt": "The lidless ceramic base for a tajine",
+    "want": ["kenney.food.tagine-base"]
+  },
+  {
+    "prompt": "Put an onigiri in a lunch tray",
+    "want": ["kenney.food.rice-ball"]
+  },
+  {
+    "prompt": "A blue-roof hilltop castle to mark a fortress",
+    "want": ["kaykit.hexagon.hilltop-castle"]
+  },
+  {
+    "prompt": "Put a single square padded stool at the workbench",
+    "want": ["kaykit.furniture.stool"]
+  },
+  {
+    "prompt": "A sofa, floor lamp, and oval area rug for a cozy lounge",
+    "want": [
+      "kaykit.furniture.sofa",
+      "kaykit.furniture.floor-lamp",
+      "kaykit.furniture.oval-rug"
+    ],
+    "limit": 5
+  },
+  {
+    "prompt": "A frying pan, a cutting board, and a salt shaker",
+    "want": [
+      "kenney.food.frying-pan",
+      "kenney.food.cutting-board",
+      "kenney.food.shaker-salt"
+    ],
+    "limit": 5
+  },
+  {
+    "prompt": "A birthday cake, coffee cup, and ice cream cone",
+    "want": [
+      "kenney.food.cake-birthday",
+      "kenney.food.coffee-cup",
+      "kenney.food.ice-cream"
+    ],
+    "limit": 5
+  },
+  {
+    "prompt": "Put a mortar, pestle and pepper mill on the bench",
+    "want": [
+      "kenney.food.mortar",
+      "kenney.food.pestle",
+      "kenney.food.pepper-mill"
+    ],
+    "limit": 5
+  },
+  {
+    "prompt": "Add a dining table and table lamp",
+    "want": ["kaykit.furniture.dining-table", "kaykit.furniture.table-lamp"],
+    "limit": 3
+  },
+  {
+    "prompt": "A potted cactus and a nightstand and an upright closed book",
+    "want": [
+      "kaykit.furniture.potted-cactus",
+      "kaykit.furniture.nightstand",
+      "kaykit.furniture.closed-book"
+    ],
+    "limit": 5
+  },
+  {
+    "prompt": "A hilltop castle and a dining chair and a fruit bunch of grapes",
+    "want": [
+      "kaykit.hexagon.hilltop-castle",
+      "kaykit.furniture.dining-chair",
+      "kenney.food.grapes"
+    ],
+    "limit": 5
+  },
+  {
+    "prompt": "Fruit produce breakfast bakery recipe kitchen ingredients and a blue upholstered armchair and a floor lamp",
+    "want": ["kaykit.furniture.armchair", "kaykit.furniture.floor-lamp"],
+    "limit": 5
+  },
+  { "prompt": "Gyroscope gimbal gyrostabilizer", "want": [], "limit": 12 },
+  { "prompt": "A radiotelescope interferometer", "want": [], "limit": 12 },
+  { "prompt": "A saxophone and a harmonica", "want": [], "limit": 12 },
+  { "prompt": "A detailed trilobite fossil", "want": [], "limit": 12 }
+]

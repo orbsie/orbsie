@@ -1,5 +1,44 @@
 # Development checkpoint
 
+## Furniture and kitchen catalog expansion
+
+Production serves `16042bd` on Vercel deployment
+`dpl_ELRE5fy8y96Wfj2oKrU37U77Q88X`. The app bundles 123 records and
+reads 135 additional records from the active catalog release, for 258
+distinct approved models. The two new releases add 25 KayKit furniture
+models and 94 Kenney food, cookware, and tableware models. Their 119
+GLBs total 2,763,340 bytes. Both GCS buckets passed model and license
+readback and serve snapshot `2026-12-01.kitchens` at
+`d38dc82d760e8ac2e833525908cc52c10f0ef89a31cf4a37a1df25423851bd7b`.
+The preceding furniture snapshot is `ac9a3bbf3340`.
+
+Kenney's GLBs include an external palette and declare double-sided
+materials. Staging embeds the pinned palette and removes the redundant
+default UV declaration. Independent checks matched source mesh bytes,
+UV accessors, scene transforms, and license digests for all 119 models.
+The renderer carries uniform double-sided material settings through the
+decoder, editor, standalone player, and GLB export. The initial CLI
+deploy included development tests whose imported scripts were excluded.
+An archive of the committed production source built and deployed cleanly.
+
+Retrieval gives explicit object phrases coverage within the existing
+12-record limit. Production passed all 20 positive cases and three of
+four empty-result cases against the exact active snapshot. The word
+“detailed” still returned a bush for an unavailable trilobite fossil.
+The local 10,000-record synthetic benchmark measured 3.02 ms p95 over
+240 warm queries. It measured index CPU and excluded network and
+generation time. The build and 544 targeted tests passed with one
+optional skip. The public free prompt cap is 25.
+
+Public Chromium rendered all 119 additions and confirmed double-sided
+materials on all 94 Kenney models. A separate production editor fixture
+rendered an open pizza box alongside procedural geometry and exported a
+ZIP with its exact model and license. The ZIP opened offline with no
+external requests, including a descriptor test with an asset ID absent
+from the player binary. Fixtures made zero inference calls. More
+rendering profiles, publisher coverage, and a paired live generation
+comparison remain open in the 10,000-model plan.
+
 ## Independent catalog releases
 
 Production serves `0211d21` on Vercel deployment
