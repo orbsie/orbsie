@@ -1,5 +1,27 @@
 # Development checkpoint
 
+## Bounded catalog downloads for large scenes
+
+Production serves `1c4404a` on Vercel deployment
+`dpl_HHRitRY11ssutFPMffDLhLJmdBmz`. A browser stress fixture
+previously overran the geometry queue. A shared gate now admits three
+loads from before fetch through verified decode. Waiting jobs hold no
+GLB bytes, cancelled jobs leave the waiting list, and the decoder still
+processes one asset at a time.
+
+Chromium decoded all 96 catalog models in one authored fixture both
+locally and on the public domain. Peak observed GLB downloads was two
+in each run, with zero model load errors. The direct ZIP and its source
+rebuild both played offline. The 14 public startup scripts and HTML
+contained none of the 96 catalog digests. The production runtime file
+matches the local build at 2,035,863 bytes. The production build and
+453 targeted tests passed, with one optional skip. Fixtures made zero
+inference calls. The public free prompt cap is 25.
+
+The catalog remains at 96 approved models. The 10,000-model inventory,
+immutable storage and publication resolver, supported model profiles,
+and controlled live comparison still require implementation or evidence.
+
 ## Scoped editor catalog playback
 
 The editor starts with an empty catalog registry and requests approved
