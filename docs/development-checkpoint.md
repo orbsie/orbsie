@@ -2,6 +2,9 @@
 
 ## Verify gameplay during detached Extended review
 
+Production serves `82a2466` on `dpl_B2V9BFww84X1XXDcj7raULDfaBpB`. The
+production smoke checks passed.
+
 An admitted Extended OpenRouter review can continue after the editor closes
 when the build supplied playable game checks. The server runs those checks
 on each archived candidate before admitting another review. A failed check
@@ -19,7 +22,10 @@ The 47 focused simulation and detached-review tests, 135 integration tests,
 28 disposable PostgreSQL tests, production build, and standalone source
 rebuild passed. The PostgreSQL fixture verified a failed score check, a
 corrected rule, and terminal acceptance from the exact original checkpoint.
-The tests used intercepted inference.
+The built app repeated this sequence after a real HTTP socket disconnect.
+It archived two corrections and a verified acceptance, then restored them
+from the original checkpoint without a fourth provider call. The tests
+used intercepted DeepSeek replies.
 
 ## Structural review without capture and automatic surface finishes
 
