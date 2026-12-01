@@ -43,6 +43,7 @@ export const generationObservationPhases = [
   "commit-continuation-budget-unavailable",
   "commit-delimiter-repaired",
   "unused-model-nodes-pruned",
+  "model-recipe-output-recovered",
   "commit",
 ] as const;
 export type GenerationObservationPhase =

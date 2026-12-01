@@ -90,7 +90,12 @@ it("relays DeepSeek’s declared shape and commit when one update contains unuse
       count: 3,
       offset: [0.6, 0, 0],
     },
-    { id: "body", kind: "boolean", operation: "union", operands: ["base", "cap"] },
+    {
+      id: "body",
+      kind: "boolean",
+      operation: "union",
+      operands: ["base", "cap"],
+    },
     {
       id: "crown-spikes",
       kind: "transform",
@@ -550,3 +555,106 @@ it("reports normal provider EOF without a commit and withholds any success marke
     clientRunId: "22222222-2222-4222-8222-222222222222",
   });
 });
+
+it.each([
+  { output: "shape", conflictingRoot: false, recovers: true },
+  { output: "shape", conflictingRoot: true, recovers: false },
+  { output: "disc", conflictingRoot: false, recovers: true },
+])(
+  "only recovers a broken model output when the terminal node is unique ($output, $conflictingRoot)",
+  async ({ output, conflictingRoot, recovers }) => {
+    const nodes = [
+      {
+        id: "disc",
+        kind: "cylinder",
+        radius: 1,
+        depth: 0.06,
+        axis: "y",
+        segments: 48,
+      },
+      {
+        id: "flat",
+        kind: "transform",
+        input: "disc",
+        position: [0, 0, 0],
+        rotation: [0, 0, 0],
+        scale: [1, 1, 1],
+      },
+      ...(conflictingRoot
+        ? [{ id: "other", kind: "box", size: [1, 1, 1] }]
+        : []),
+    ];
+    const commands = [
+      {
+        type: "reserve_entity",
+        entity: {
+          id: "plate",
+          label: "Plate",
+          position: [0, 0, 0],
+          stage: "seed",
+        },
+      },
+      {
+        type: "set_geometry",
+        id: "plate",
+        geometry: {
+          kind: "generated",
+          detail: "refined",
+          job: {
+            backend: "browser-manifold",
+            recipe: { version: 1, revision: 0, output, nodes },
+          },
+        },
+      },
+      { type: "commit_revision", message: "Plate ready." },
+    ];
+    const content = commands
+      .map((command) => JSON.stringify(command))
+      .join("\n");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        async () =>
+          new Response(
+            `data: ${JSON.stringify({ choices: [{ delta: { content }, finish_reason: "stop" }] })}\n\ndata: [DONE]\n\n`,
+          ),
+      ),
+    );
+    const stream = await generateCommands({
+      provider: "gateway",
+      model: "deepseek/deepseek-v4.1-flash-1017",
+      key: "synthetic",
+      prompt: "Create a slim round plate",
+      project: blankProject(),
+      browserModeling: true,
+      signal: new AbortController().signal,
+    });
+    const records = (await new Response(stream).text())
+      .trim()
+      .split("\n")
+      .map((line) => JSON.parse(line));
+    if (!recovers) {
+      expect(records.at(-1)).toMatchObject({
+        code: "INVALID_SCENE_UPDATE",
+        failure: "parser-failure",
+      });
+      expect(records.some(({ type }) => type === "commit_revision")).toBe(
+        false,
+      );
+      return;
+    }
+    const unchangedOutput = output === "disc";
+    expect(records[1]).toMatchObject({
+      type: "set_geometry",
+      geometry: {
+        job: {
+          recipe: {
+            output: unchangedOutput ? "disc" : "flat",
+            nodes: unchangedOutput ? [nodes[0]] : nodes,
+          },
+        },
+      },
+    });
+    expect(records.at(-1)).toEqual(commands[2]);
+  },
+);

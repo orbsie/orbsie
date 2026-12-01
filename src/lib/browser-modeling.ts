@@ -333,6 +333,23 @@ const browserModelRecipeBaseSchema = z
   .strict();
 
 export type BrowserModelNode = z.infer<typeof browserModelNodeSchema>;
+
+function references(node: BrowserModelNode): string[] {
+  if (
+    node.kind === "material" ||
+    node.kind === "transform" ||
+    node.kind === "mirror" ||
+    node.kind === "linear-array" ||
+    node.kind === "instances" ||
+    node.kind === "twist" ||
+    node.kind === "taper" ||
+    node.kind === "vary"
+  )
+    return [node.input];
+  if (node.kind === "boolean") return node.operands;
+  if (node.kind === "compose") return node.inputs;
+  return [];
+}
 export type BrowserModelRecipe = z.infer<typeof browserModelRecipeBaseSchema>;
 
 function graphIssue(
@@ -506,23 +523,6 @@ export const browserModelRecipeSchema =
           ["nodes"],
         ),
       );
-
-    const references = (node: BrowserModelNode): string[] => {
-      if (
-        node.kind === "material" ||
-        node.kind === "transform" ||
-        node.kind === "mirror" ||
-        node.kind === "linear-array" ||
-        node.kind === "instances" ||
-        node.kind === "twist" ||
-        node.kind === "taper" ||
-        node.kind === "vary"
-      )
-        return [node.input];
-      if (node.kind === "boolean") return node.operands;
-      if (node.kind === "compose") return node.inputs;
-      return [];
-    };
 
     recipe.nodes.forEach((node, index) => {
       if (node.kind === "mesh") {
@@ -812,6 +812,21 @@ export const browserModelRecipeSchema =
 
 export function parseBrowserModelRecipe(input: unknown): BrowserModelRecipe {
   return browserModelRecipeSchema.parse(input);
+}
+
+/** Resolve a dangling provider output only if the graph has one valid root. */
+export function recoverBrowserModelRecipeOutput(
+  input: unknown,
+): BrowserModelRecipe | undefined {
+  const parsed = browserModelRecipeBaseSchema.safeParse(input);
+  if (!parsed.success) return;
+  const recipe = parsed.data;
+  if (recipe.nodes.some(({ id }) => id === recipe.output)) return;
+  const inputs = new Set(recipe.nodes.flatMap(references));
+  const roots = recipe.nodes.filter(({ id }) => !inputs.has(id));
+  if (roots.length !== 1) return;
+  return browserModelRecipeSchema.safeParse({ ...recipe, output: roots[0].id })
+    .data;
 }
 
 /** Remove unused nodes from a provider recipe that has no other errors. */

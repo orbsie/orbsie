@@ -805,12 +805,18 @@ export async function generateCommands({
         ) {
           const rawGeometry = objectRecord(objectRecord(input)?.geometry);
           const rawJob = objectRecord(rawGeometry?.job);
-          const rawNodes = objectRecord(rawJob?.recipe)?.nodes;
+          const rawRecipe = objectRecord(rawJob?.recipe);
+          const rawNodes = rawRecipe?.nodes;
           if (
             Array.isArray(rawNodes) &&
             rawNodes.length > parsed.geometry.job.recipe.nodes.length
           )
             observation?.phase("unused-model-nodes-pruned");
+          if (
+            rawRecipe?.output !== undefined &&
+            rawRecipe.output !== parsed.geometry.job.recipe.output
+          )
+            observation?.phase("model-recipe-output-recovered");
         }
         let command: ModelCommand;
         try {

@@ -20,6 +20,7 @@ import {
   browserModelNodeSchema,
   browserModelRecipeSchema,
   pruneUnusedModelRecipeNodes,
+  recoverBrowserModelRecipeOutput,
   replaceBrowserModelRecipeNodes,
 } from "./browser-modeling";
 import { browserProceduralSourceSchema } from "./browser-procedural";
@@ -630,7 +631,9 @@ function normalizeDirectModelRecipeCommand(input: unknown) {
   )
     return;
 
-  const recipe = pruneUnusedModelRecipeNodes(job.recipe);
+  const recipe =
+    pruneUnusedModelRecipeNodes(job.recipe) ??
+    recoverBrowserModelRecipeOutput(job.recipe);
   if (recipe)
     return { ...input, geometry: { ...geometry, job: { ...job, recipe } } };
 }

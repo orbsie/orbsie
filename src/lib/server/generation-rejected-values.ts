@@ -181,6 +181,14 @@ function capturePath(path: Path, grid: boolean): Path | undefined {
   }
   const last = path.at(-1);
   if (
+    path[0] === "geometry" &&
+    path[1] === "job" &&
+    path[2] === "recipe" &&
+    ((path.length === 4 && last === "output") ||
+      (path.length === 6 && path[3] === "nodes" && last === "input"))
+  )
+    return path;
+  if (
     typeof last === "string" &&
     (scalarFields.has(last) ||
       coordinateFields.has(last) ||
