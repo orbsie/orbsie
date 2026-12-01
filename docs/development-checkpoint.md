@@ -1,5 +1,20 @@
 # Development checkpoint
 
+## Editable Blender projects from the isolated runner
+
+The local `run-blender-job.mjs --blend` option writes a native project beside
+the baked GLB. It preserves independent part objects, source IDs, mesh data,
+node materials, and live bevel and subdivision modifiers. The runner checks
+the native header and end block and records the file size and SHA-256. The
+default invocation still produces the GLB and metadata only.
+
+Blender 5.0.1 reopened the fixture in the sandbox with separate 8-vertex and
+3-vertex parts, their node materials, and the original modifier settings.
+The fixture's GLB was identical with and without `--blend`. The 22 focused
+runner tests and typecheck passed. This workstation used the opt-in
+`workstation` resource profile. The editor export and portable runtime
+remain separate work.
+
 ## Continue eligible OpenRouter refinements after closing the editor
 
 Production serves `16aae28` on `dpl_87xXV385wBXNAuu6yKRGCMEKipPj`.

@@ -9,6 +9,7 @@ import bpy
 import json
 import math
 import os
+import sys
 from mathutils import Euler, Matrix, Vector
 
 
@@ -175,7 +176,7 @@ def mesh_object(part):
     return bpy.context.object
 
 
-def apply_modifiers(obj, part):
+def configure_modifiers(obj, part, *, bake):
     bpy.context.view_layer.objects.active = obj
     obj.select_set(True)
     if part["bevel"] > 0:
@@ -183,13 +184,15 @@ def apply_modifiers(obj, part):
         modifier.width = part["bevel"]
         modifier.segments = 2
         modifier.limit_method = "ANGLE"
-        bpy.ops.object.modifier_apply(modifier=modifier.name)
+        if bake:
+            bpy.ops.object.modifier_apply(modifier=modifier.name)
     if part["subdivision"] > 0:
         modifier = obj.modifiers.new("orbsie_subdivision", "SUBSURF")
         modifier.subdivision_type = "CATMULL_CLARK"
         modifier.levels = part["subdivision"]
         modifier.render_levels = part["subdivision"]
-        bpy.ops.object.modifier_apply(modifier=modifier.name)
+        if bake:
+            bpy.ops.object.modifier_apply(modifier=modifier.name)
 
 
 def bounds_for(objects):
@@ -205,35 +208,43 @@ def bounds_for(objects):
     }
 
 
-def main():
-    with open("/work/job.json", "r", encoding="utf-8") as handle:
-        job = json.load(handle)
-    if job.get("version") != 1 or not job.get("parts"):
-        raise ValueError("Invalid modeling job")
-
+def build_scene(parts, *, bake):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     materials = {}
     objects = []
-    progress("modeling", 0.05, "Starting procedural modeling")
-    for index, part in enumerate(job["parts"]):
+    if bake:
+        progress("modeling", 0.05, "Starting procedural modeling")
+    for index, part in enumerate(parts):
         obj = mesh_object(part)
-        apply_modifiers(obj, part)
+        configure_modifiers(obj, part, bake=bake)
         obj.name = part["id"]
         obj.data.materials.append(material_for(part["color"], materials))
         obj["orbsie_part_id"] = part["id"]
         obj["orbsie_shape"] = part["shape"]
         obj.matrix_world = source_matrix(part)
         objects.append(obj)
-        progress(
-            "modeling",
-            0.1 + 0.75 * (index + 1) / len(job["parts"]),
-            "Built " + part["id"],
-        )
+        if bake:
+            progress(
+                "modeling",
+                0.1 + 0.75 * (index + 1) / len(parts),
+                "Built " + part["id"],
+            )
 
     bpy.ops.object.select_all(action="DESELECT")
     for obj in objects:
         obj.select_set(True)
     bpy.context.view_layer.objects.active = objects[0]
+    return objects, materials
+
+
+def main(include_blend):
+    with open("/work/job.json", "r", encoding="utf-8") as handle:
+        job = json.load(handle)
+    if job.get("version") != 1 or not job.get("parts"):
+        raise ValueError("Invalid modeling job")
+
+    parts = job["parts"]
+    objects, materials = build_scene(parts, bake=True)
     progress("exporting", 0.9, "Exporting validated GLB")
     output_path = os.path.abspath("/work/model.glb")
     bpy.ops.export_scene.gltf(
@@ -262,12 +273,25 @@ def main():
         }
         for obj in objects
     ]
+    bounds = bounds_for(objects)
+    if include_blend:
+        progress("exporting", 0.95, "Saving editable Blender project")
+        # Start a fresh scene from the same inputs and keep the modifier stacks live.
+        build_scene(parts, bake=False)
+        saved = bpy.ops.wm.save_as_mainfile(
+            filepath="/work/model.blend",
+            check_existing=False,
+            copy=True,
+            compress=False,
+        )
+        if "FINISHED" not in saved:
+            raise RuntimeError("Could not save the editable Blender project")
     with open("/work/result.json", "w", encoding="utf-8") as handle:
         json.dump(
             {
                 "version": 1,
                 "blenderVersion": bpy.app.version_string,
-                "bounds": bounds_for(objects),
+                "bounds": bounds,
                 "materials": material_stats,
                 "objects": object_stats,
                 "output": output_path,
@@ -276,7 +300,11 @@ def main():
             indent=2,
             sort_keys=True,
         )
-    progress("exporting", 1.0, "GLB export complete")
+    progress(
+        "exporting",
+        1.0,
+        "Blender exports complete" if include_blend else "GLB export complete",
+    )
 
 
-main()
+main(sys.argv[-2:] == ["--", "--blend"])

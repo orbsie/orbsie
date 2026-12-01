@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { spawn } from "node:child_process";
 import {
   existsSync,
+  lstatSync,
   mkdtempSync,
   readFileSync,
   rmSync,
@@ -21,15 +22,14 @@ import {
 
 const TIMEOUT_SECONDS = 30;
 const CPU_SECONDS = 20;
-const MEMORY_BYTES = 2 * 1024 * 1024 * 1024;
 // Keep the process limit aligned with generated-model persistence and the
 // shared pre-loader validator.
 const OUTPUT_BYTES = 2 * 1024 * 1024;
+const BLEND_OUTPUT_BYTES = 16 * 1024 * 1024;
 // Blender itself may write bounded startup/configuration files while the
-// generated artifact remains capped by OUTPUT_BYTES and validateGeneratedGLB.
+// exported artifacts have lower limits checked before reading.
 const PROCESS_FILE_BYTES = 64 * 1024 * 1024;
 const INPUT_BYTES = 512 * 1024;
-const PROCESS_LIMIT = 4096;
 const DIAGNOSTIC_BYTES = 128 * 1024;
 const PROGRESS_PREFIX = "ORBSIE_PROGRESS ";
 
@@ -64,6 +64,7 @@ export type ModelingObjectStat = {
 export type BlenderModelingResult = {
   glb: Uint8Array;
   sha256: string;
+  blend?: { bytes: Uint8Array; sha256: string };
   bounds: ModelingBounds;
   materialStats: ModelingMaterialStat[];
   objects: ModelingObjectStat[];
@@ -71,6 +72,7 @@ export type BlenderModelingResult = {
 };
 
 export type BlenderModelingOptions = {
+  includeBlend?: boolean;
   signal?: AbortSignal;
   onProgress?: (progress: ModelingProgress) => void;
 };
@@ -104,7 +106,11 @@ function assertFiniteVector(
     throw new Error(`Blender returned invalid ${label} bounds.`);
 }
 
-function buildBubblewrapArgs(workdir: string, runtime: BlenderRuntime) {
+function buildBubblewrapArgs(
+  workdir: string,
+  runtime: BlenderRuntime,
+  includeBlend: boolean,
+) {
   const numpyPath = runtime.numpyPath;
   const numpySite = runtime.numpySite;
   const numpyLibs = join(numpySite, "numpy.libs");
@@ -264,6 +270,7 @@ function buildBubblewrapArgs(workdir: string, runtime: BlenderRuntime) {
     "--disable-autoexec",
     "--python",
     "/work/blender-modeling.py",
+    ...(includeBlend ? ["--", "--blend"] : []),
   ];
   return args;
 }
@@ -281,12 +288,29 @@ function killProcessGroup(pid: number | undefined, signal: NodeJS.Signals) {
   }
 }
 
+function resourceLimits() {
+  // Select a bounded profile from the trusted launcher environment.
+  switch (process.env.ORBSIE_BLENDER_RESOURCE_PROFILE) {
+    case undefined:
+    case "":
+    case "default":
+    case "standard":
+      return { memoryBytes: 2 * 1024 * 1024 * 1024, processLimit: 4096 };
+    case "workstation":
+      return { memoryBytes: 4 * 1024 * 1024 * 1024, processLimit: 8192 };
+    default:
+      throw new Error(
+        "Set ORBSIE_BLENDER_RESOURCE_PROFILE to standard or workstation.",
+      );
+  }
+}
+
 function runIsolated(
   workdir: string,
-  onProgress: BlenderModelingOptions["onProgress"],
-  signal?: AbortSignal,
-  runtime: BlenderRuntime = resolveBlenderRuntime(),
+  { includeBlend = false, onProgress, signal }: BlenderModelingOptions,
+  runtime: BlenderRuntime,
 ) {
+  const limits = resourceLimits();
   return new Promise<{
     code: number | null;
     output: string;
@@ -306,12 +330,12 @@ function runIsolated(
         `${TIMEOUT_SECONDS}s`,
         "/usr/bin/prlimit",
         `--cpu=${CPU_SECONDS}`,
-        `--as=${MEMORY_BYTES}`,
+        `--as=${limits.memoryBytes}`,
         `--fsize=${PROCESS_FILE_BYTES}`,
-        `--nproc=${PROCESS_LIMIT}`,
+        `--nproc=${limits.processLimit}`,
         "--",
         bwrap,
-        ...buildBubblewrapArgs(workdir, runtime),
+        ...buildBubblewrapArgs(workdir, runtime, includeBlend),
       ],
       { cwd: workdir, detached: true, stdio: ["ignore", "pipe", "pipe"] },
     );
@@ -411,7 +435,7 @@ function validatedBounds(value: unknown): ModelingBounds {
 function validatedResult(
   value: unknown,
   job: ModelingJob,
-): Omit<BlenderModelingResult, "glb" | "sha256"> {
+): Omit<BlenderModelingResult, "glb" | "sha256" | "blend"> {
   if (!value || typeof value !== "object")
     throw new Error("Blender returned no modeling metadata.");
   const result = value as {
@@ -486,6 +510,31 @@ function validatedResult(
   };
 }
 
+function readBlendArtifact(workdir: string) {
+  const path = join(workdir, "model.blend");
+  const stat = lstatSync(path, { throwIfNoEntry: false });
+  if (!stat?.isFile())
+    throw new Error(
+      "The isolated Blender job produced no regular .blend file.",
+    );
+  if (stat.size > BLEND_OUTPUT_BYTES)
+    throw new Error("The Blender project exceeds the 16 MiB output size limit.");
+  const bytes = readFileSync(path);
+  // Blender 5 introduced new file and block headers.
+  // The trusted exporter writes uncompressed files.
+  const header = bytes.toString("latin1", 0, 17);
+  const legacyHeader = /^BLENDER[-_]v\d{3}/.test(header);
+  const currentHeader = /^BLENDER17-01v\d{4}/.test(header);
+  const endBlockBytes = legacyHeader ? (header[7] === "-" ? 24 : 20) : 32;
+  if (
+    (!legacyHeader && !currentHeader) ||
+    bytes.length <= 17 + endBlockBytes ||
+    bytes.lastIndexOf("ENDB") !== bytes.length - endBlockBytes
+  )
+    throw new Error("Blender returned an invalid .blend file.");
+  return { bytes, sha256: createHash("sha256").update(bytes).digest("hex") };
+}
+
 export async function runBlenderModelingJob(
   input: unknown,
   options: BlenderModelingOptions = {},
@@ -520,12 +569,7 @@ export async function runBlenderModelingJob(
       progress: 0,
       message: "Starting isolated Blender job",
     });
-    const processResult = await runIsolated(
-      workdir,
-      options.onProgress,
-      options.signal,
-      runtime,
-    );
+    const processResult = await runIsolated(workdir, options, runtime);
     if (processResult.cancelled || options.signal?.aborted)
       throw new BlenderModelingAbortError();
     if (processResult.code !== 0) {
@@ -546,7 +590,9 @@ export async function runBlenderModelingJob(
     emit(options.onProgress, {
       stage: "validation",
       progress: 0.5,
-      message: "Validating exported GLB",
+      message: options.includeBlend
+        ? "Validating exported GLB and Blender project"
+        : "Validating exported GLB",
     });
     const canonicalBounds = generatedGLBBounds(glb);
     const metadata = validatedResult(
@@ -555,12 +601,16 @@ export async function runBlenderModelingJob(
     );
     metadata.bounds = validatedBounds(canonicalBounds);
     const digest = createHash("sha256").update(glb).digest("hex");
+    const blend = options.includeBlend ? readBlendArtifact(workdir) : undefined;
+    if (options.signal?.aborted) throw new BlenderModelingAbortError();
     emit(options.onProgress, {
       stage: "complete",
       progress: 1,
-      message: "Validated GLB ready",
+      message: blend
+        ? "Validated GLB and Blender project ready"
+        : "Validated GLB ready",
     });
-    return { ...metadata, glb, sha256: digest };
+    return { ...metadata, glb, sha256: digest, ...(blend ? { blend } : {}) };
   } finally {
     rmSync(workdir, { recursive: true, force: true });
   }

@@ -22,15 +22,17 @@ import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const INPUT_BYTES = 512 * 1024;
+const BLEND_FILENAME = "model.blend";
 const TRUSTED_PYTHON = fileURLToPath(
   new URL("./blender-modeling.py", import.meta.url),
 );
 
 function usage() {
-  return `Usage: node scripts/run-blender-job.mjs JOB.json NEW_OUTPUT_DIRECTORY
+  return `Usage: node scripts/run-blender-job.mjs [--blend] JOB.json NEW_OUTPUT_DIRECTORY
 
 Runs one bounded typed modeling job through the existing isolated Blender
 executor and writes model.glb plus metadata.json into a new directory.
+Use --blend to also save the editable Blender project as model.blend.
 
 The input is limited to 512 KiB. The output directory must not exist.
 No network, inference, Python input, or repository checkout is used by the
@@ -49,12 +51,16 @@ function parseArguments(argv) {
       fail("--help cannot be combined with job arguments.");
     return { help: true };
   }
-  if (argv.length !== 2)
+  const paths = argv.filter((arg) => arg !== "--blend");
+  const blendFlagCount = argv.length - paths.length;
+  if (blendFlagCount > 1) fail("--blend can only be supplied once.");
+  if (paths.length !== 2)
     fail("Provide exactly an input JSON file and a new output directory.");
   return {
     help: false,
-    inputPath: resolve(argv[0]),
-    outputPath: resolve(argv[1]),
+    includeBlend: blendFlagCount === 1,
+    inputPath: resolve(paths[0]),
+    outputPath: resolve(paths[1]),
   };
 }
 
@@ -126,6 +132,13 @@ function metadataFor(result) {
     materials: result.materialStats,
     objects: result.objects,
     blenderVersion: result.blenderVersion,
+    ...(result.blend && {
+      blend: {
+        file: BLEND_FILENAME,
+        sha256: result.blend.sha256,
+        bytes: result.blend.bytes.byteLength,
+      },
+    }),
   };
 }
 
@@ -162,6 +175,7 @@ export async function runCli(argv = process.argv.slice(2)) {
     bundleDirectory = await mkdtemp(join(tmpdir(), "orbsie-agent-blender-"));
     const { runBlenderModelingJob } = await bundleExecutor(bundleDirectory);
     const result = await runBlenderModelingJob(value, {
+      includeBlend: args.includeBlend,
       signal: controller.signal,
       onProgress: printProgress,
     });
@@ -169,9 +183,18 @@ export async function runCli(argv = process.argv.slice(2)) {
     await writeFile(join(args.outputPath, "model.glb"), result.glb, {
       mode: 0o644,
     });
+    if (result.blend)
+      await writeFile(
+        join(args.outputPath, BLEND_FILENAME),
+        result.blend.bytes,
+        {
+          mode: 0o644,
+        },
+      );
+    const metadata = metadataFor(result);
     await writeFile(
       join(args.outputPath, "metadata.json"),
-      `${JSON.stringify(metadataFor(result), null, 2)}\n`,
+      `${JSON.stringify(metadata, null, 2)}\n`,
       { mode: 0o644 },
     );
     controller.signal.throwIfAborted();
@@ -184,6 +207,7 @@ export async function runCli(argv = process.argv.slice(2)) {
         sha256: result.sha256,
         bytes: result.glb.byteLength,
         blenderVersion: result.blenderVersion,
+        ...(metadata.blend && { blend: metadata.blend }),
       })}\n`,
     );
   } finally {

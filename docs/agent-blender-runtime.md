@@ -12,6 +12,12 @@ not already exist:
 node scripts/run-blender-job.mjs /tmp/crystal-job.json /tmp/orbsie-model-output
 ```
 
+To also save an editable Blender project, use a new output directory.
+
+```sh
+node scripts/run-blender-job.mjs --blend /tmp/crystal-job.json /tmp/orbsie-editable-output
+```
+
 Example `/tmp/crystal-job.json`:
 
 ```json
@@ -36,15 +42,22 @@ input file is limited to 512 KiB. The existing executor performs schema
 validation, resource isolation, runtime resolution, GLB validation, and
 cancellation; this CLI does not duplicate that sandbox.
 
-On success the new directory contains exactly:
+The standard output contains two files.
 
 ```text
 model.glb
 metadata.json
 ```
 
+With `--blend`, the directory also contains `model.blend`. It preserves each
+part as a distinct object, its mesh and material, and modifiers such as bevel
+and subdivision. Objects carry the original ID in `orbsie_part_id`. The
+runner validates the native artifact and caps it at 16 MiB. The GLB still
+carries the baked result.
+
 `metadata.json` records the result schema/version, GLB SHA-256, canonical
-bounds, materials, object statistics, and Blender version. It contains no
+bounds, materials, object statistics, and Blender version. When present, the
+`blend` record carries the native file's name, size, and SHA-256. It contains no
 temporary work paths, input paths, secrets, or executable Python. A failed or
 cancelled run removes only the output directory created by that invocation.
 
@@ -53,6 +66,12 @@ The executor resolves Blender using the existing `ORBSIE_BLENDER_RUNTIME_DIR`,
 installed and configured on the host. The disposable bundle contains the
 trusted repository Python program and bundled TypeScript executor only; it does
 not contain Blender, Node, a repository checkout, or a network client.
+
+The default `standard` profile allows 2 GiB of address space and 4,096
+processes and threads per user. A local operator can set
+`ORBSIE_BLENDER_RESOURCE_PROFILE=workstation` for 4 GiB and 8,192 processes
+and threads. Both profiles apply the runner's CPU, wall time, file, mount,
+and network limits. The profile is configured in the runner's environment.
 
 `--help` is available without a Blender runtime:
 

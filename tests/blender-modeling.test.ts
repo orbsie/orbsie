@@ -297,7 +297,7 @@ describe("local Blender modeling runner", () => {
     ).rejects.toBeInstanceOf(BlenderModelingAbortError);
   });
 
-  it("builds every supported shape in an isolated Blender job", async () => {
+  it("builds every supported shape and preserves the baked GLB when saving a project", async () => {
     const progress: ModelingProgress[] = [];
     const result = await runBlenderModelingJob(allShapes, {
       onProgress: (event) => progress.push(event),
@@ -318,6 +318,20 @@ describe("local Blender modeling runner", () => {
     expect(result.bounds.size.every((value) => value > 0)).toBe(true);
     expect(stages).toEqual(
       new Set(["validation", "modeling", "exporting", "complete"]),
+    );
+    expect(result.blend).toBeUndefined();
+
+    const editable = await runBlenderModelingJob(allShapes, {
+      includeBlend: true,
+    });
+    expect(editable.bounds).toEqual(result.bounds);
+    expect(editable.objects).toEqual(result.objects);
+    expect(editable.materialStats).toEqual(result.materialStats);
+    expect(editable.blend).toBeDefined();
+    const blend = editable.blend!;
+    expect(Buffer.from(blend.bytes.subarray(0, 7)).toString()).toBe("BLENDER");
+    expect(blend.sha256).toBe(
+      createHash("sha256").update(blend.bytes).digest("hex"),
     );
   }, 30_000);
 
