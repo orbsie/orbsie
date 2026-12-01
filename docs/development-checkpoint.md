@@ -22,6 +22,14 @@ collision loss, a visible score, and restart. It also covers a timed
 interaction, omitted score coverage, a game that wins before input has an
 effect, and the older single-trace and scenery-only outcomes.
 
+Production serves `59004ca` on Vercel deployment
+`dpl_CVd6RD672QWUdvCrL98P7Az2z2wA`. All seven signed-out Chromium cases
+passed on the public domain without provider calls. The maze was also
+played via actual keyboard input through collection, a visible HUD score,
+win, loss, and both restarts. The timed interaction used a targeted
+GameSession click. The production build and 247 targeted tests passed.
+The public trial limit is 25, and automatic review is disabled.
+
 ## Baked assembly fit
 
 The browser measures up to six nearby pairs of ready browser-generated solids
