@@ -1,5 +1,32 @@
 # Development checkpoint
 
+## Nov 30 richer landing worlds and daylight lighting
+
+Fern Archipelago, Neon Circuitry, and Crystal Geode were reviewed against
+`c37af30` at desktop and phone sizes before the treatment was extended to
+all ten themes. The ten have their own silhouettes, surface relief, landmarks,
+and palettes. WebGL uses instanced landmark meshes. Canvas2D draws simpler
+landmarks from the same art data. Random choice varies across reloads, and the
+selected Orb stays in place through descent.
+
+The editor and standalone player derive fill, shadows, and backdrop from the
+authored sky and ground. The island and workshop use warm daylight. The
+midnight fixture keeps the dark palette, with enough fill to read the barrier
+and beacon. Both renderers passed keyboard scoring on all three fixtures.
+The browser also completed the authoring transition with reduced motion.
+
+The same Chromium and GPU setup rendered 30 matched theme cases across
+desktop WebGL, phone-size WebGL, and phone-size forced Canvas2D. The largest
+increase in first observed orb frame was 5.6%. The largest landing frame
+p95 increase was 0.6%. All six gameplay p95 measurements stayed within 1%.
+The date-stamped evidence directory contains the screenshots and timing
+samples. Phone sizing was emulated on the desktop host. The browser tests
+used fixtures and made zero provider calls.
+
+The platform plan now documents the gap between a structurally valid game
+stream and playable completion, plus the proposed revision-bound geometry
+inspection and repair loop.
+
 ## Nov 30 editable archives, session links, and generation diagnosis
 
 The world library imports existing Orbsie ZIP exports as new editable local

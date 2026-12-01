@@ -1951,9 +1951,26 @@ kbd {
   opacity: 0;
   transition: opacity 4s ease;
   background:
-    radial-gradient(ellipse at 32% 18%, #26304280, transparent 50%),
-    radial-gradient(ellipse at 80% 75%, #182b3650, transparent 45%),
-    radial-gradient(ellipse at 50% 45%, #111e2b, #070b15 80%);
+    radial-gradient(ellipse at 32% 18%, #fffdf2b3, transparent 58%),
+    linear-gradient(152deg, #a3c5d3, #cde4e2 52%, #f5e8cf);
+}
+.orb-workspace-sky,
+.orb-daybreak {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.orb-daybreak {
+  opacity: 0;
+  transition: opacity 3.3s ease;
+}
+.is-landing .orb-daybreak {
+  opacity: 1;
+  transition-duration: 0.65s;
+}
+.is-workspace:has([data-world-lighting="night"]) .workspace-heading h2,
+.is-workspace:has([data-world-lighting="night"]) .back-button {
+  color: #f2f5ed;
 }
 .is-landing .cosmic-backdrop {
   opacity: 1;
@@ -1976,59 +1993,61 @@ kbd {
 .is-landing .header-actions {
   gap: 15px;
   pointer-events: auto;
-  color: #d2e3e3a8;
+  color: #315d5a;
 }
 .is-landing .icon-button:hover {
-  background: #ffffff0d;
-  color: #fff;
+  background: #fffaf1ad;
+  color: #254f46;
 }
 .is-landing .orbital-lines i {
   width: 1100px;
   height: 330px;
-  border-color: #829fa61a;
+  border-color: #6b9d9638;
   top: 50%;
 }
 .is-landing .orbital-lines i + i {
   display: none;
 }
 .is-landing .landing-composer {
-  top: 50%;
+  top: 68%;
   bottom: auto;
   transform: translate(-50%, -50%);
   width: 500px;
-  background: #10252ddd;
-  border: 1px solid #d4e6e526;
-  box-shadow: 0 12px 65px #0005;
+  background: #fffaf1f4;
+  border: 1px solid #ffffffed;
+  box-shadow:
+    0 18px 46px #244c4d27,
+    0 2px 8px #244c4d12;
   border-radius: 20px;
-  color: #e5eee6;
+  color: #254f46;
   padding: 5px;
 }
 .is-landing .prompt-form {
   padding: 16px 17px 11px;
 }
 .is-landing .prompt-form textarea {
-  color: #f4faed;
+  color: #254f46;
   font-size: 15px;
   min-height: 40px;
   height: 44px;
 }
 .is-landing .prompt-form textarea::placeholder {
-  color: #c8d9d7b0;
+  color: #53726d;
 }
 .is-landing .create-button {
-  background: #dbedb7;
-  color: #244c3e;
+  background: #285d4d;
+  color: #fffdf3;
   padding: 10px 17px;
 }
 .is-landing .create-button:disabled {
   opacity: 0.55;
 }
 .is-landing .mode-button {
-  color: #afc5bd;
+  color: #486e65;
   font-size: 10px;
 }
 .is-landing .example-prompts {
-  border-color: #fff1;
+  border-color: #315d5a1a;
   justify-content: center;
   padding: 8px 8px 6px;
   gap: 8px;
@@ -2037,16 +2056,16 @@ kbd {
   flex: none;
   background: transparent;
   border: 0;
-  color: #aec4bd;
+  color: #486e65;
   font-size: 10px;
   padding: 3px 10px;
 }
 .is-landing .example-prompts button:hover {
-  color: #efffe1;
+  color: #20443b;
 }
 .is-landing .example-prompts button > span {
   font-size: 12px;
-  color: #a6c992;
+  color: #5b8666;
 }
 .is-landing .example-prompts svg {
   display: none;
@@ -2055,14 +2074,14 @@ kbd {
   bottom: auto;
   top: 25px;
   left: 30px;
-  color: #c5d5cc;
-  background: #ffffff06;
-  border-color: #ffffff15;
+  color: #315d5a;
+  background: #fffaf18c;
+  border-color: #fffaed;
   padding: 9px 12px;
   font-size: 10px;
 }
 .is-landing .world-loading {
-  color: #a8c2bc;
+  color: #486e65;
 }
 .is-workspace .scene-caption {
   display: none;
@@ -2086,6 +2105,7 @@ kbd {
   }
   .is-landing .landing-composer {
     width: calc(100% - 32px);
+    top: 80%;
     bottom: auto;
   }
   .is-landing .topbar {

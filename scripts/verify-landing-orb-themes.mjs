@@ -7,6 +7,20 @@ import { chromium, expect } from "@playwright/test";
 const url = process.env.TEST_URL ?? "http://127.0.0.1:3147";
 const origin = new URL(url).origin;
 const output = process.argv[2];
+const measure = process.env.ORBSIE_MEASURE_LANDING === "1";
+const native = process.env.ORBSIE_LANDING_GPU === "native";
+const requestedThemes = process.env.ORBSIE_LANDING_THEMES;
+const selectedThemes = requestedThemes
+  ? requestedThemes.split(",").map(Number)
+  : Array.from({ length: 10 }, (_, index) => index);
+assert(
+  selectedThemes.length > 0 &&
+    new Set(selectedThemes).size === selectedThemes.length &&
+    selectedThemes.every(
+      (index) => Number.isInteger(index) && index >= 0 && index < 10,
+    ),
+  "ORBSIE_LANDING_THEMES must be distinct indices from 0 through 9",
+);
 if (!output || process.argv.length !== 3)
   throw Error(
     "Usage: node scripts/verify-landing-orb-themes.mjs NEW_EVIDENCE_DIRECTORY",
@@ -16,25 +30,36 @@ await mkdir(output);
 const report = {
   scope: "Fresh Chromium documents with deterministic test randomness",
   webgl: [],
+  mobile: [],
   software: [],
   reload: null,
   modelRequests: 0,
+  source: url,
+  requestedGpu: native ? "native" : "swiftshader",
 };
 const browser = await chromium.launch({
-  args: [
-    "--use-gl=angle",
-    "--use-angle=swiftshader",
-    "--enable-unsafe-swiftshader",
-  ],
+  headless: !native,
+  args: native
+    ? [
+        "--use-angle=vulkan",
+        "--enable-features=Vulkan",
+        "--ignore-gpu-blocklist",
+      ]
+    : [
+        "--use-gl=angle",
+        "--use-angle=swiftshader",
+        "--enable-unsafe-swiftshader",
+      ],
 });
 
-async function setupRenders(random, software, viewport) {
+async function setupRenders(random, software, viewport, deviceScaleFactor = 1) {
   const context = await browser.newContext({
     viewport,
-    reducedMotion: "reduce",
+    deviceScaleFactor,
+    reducedMotion: measure ? "no-preference" : "reduce",
   });
   await context.addInitScript(
-    ({ random, software }) => {
+    ({ random, software, measure }) => {
       Math.random = () => random;
       if (software) {
         const original = HTMLCanvasElement.prototype.getContext;
@@ -44,8 +69,28 @@ async function setupRenders(random, software, viewport) {
           return original.call(this, type, ...options);
         };
       }
+      if (measure) {
+        const watcher = new MutationObserver(() => {
+          if (
+            !document.querySelector("[data-renderer-availability=ready]") ||
+            !document.querySelector(
+              "canvas[data-landing-orb-theme], .software-world canvas",
+            )
+          )
+            return;
+          watcher.disconnect();
+          requestAnimationFrame(() =>
+            performance.mark("orbsie-observed-theme-frame"),
+          );
+        });
+        watcher.observe(document, {
+          attributes: true,
+          childList: true,
+          subtree: true,
+        });
+      }
     },
-    { random, software },
+    { random, software, measure },
   );
   await context.route("**/*", (route) => {
     const request = new URL(route.request().url());
@@ -54,7 +99,7 @@ async function setupRenders(random, software, viewport) {
       return route.fulfill({ json: { accounts: false } });
     if (request.pathname === "/api/trial")
       return route.fulfill({
-        json: { enabled: true, remaining: 10, limit: 10 },
+        json: { enabled: true, remaining: 25, limit: 25 },
       });
     if (request.pathname.startsWith("/api/generate")) {
       report.modelRequests++;
@@ -82,11 +127,14 @@ async function visibleTheme(page, software) {
   return marker.getAttribute("data-landing-orb-theme");
 }
 
-async function record(index, software) {
+async function record(index, lane) {
+  const software = lane === "software";
+  const phone = lane !== "webgl";
   const context = await setupRenders(
     (index + 0.5) / 10,
     software,
-    software ? { width: 390, height: 844 } : { width: 1080, height: 760 },
+    phone ? { width: 390, height: 844 } : { width: 1080, height: 760 },
+    measure && phone ? 2 : 1,
   );
   try {
     const page = await context.newPage();
@@ -97,28 +145,80 @@ async function record(index, software) {
     });
     await page.goto(url);
     const id = await visibleTheme(page, software);
+    const timings = measure
+      ? await page.evaluate(async () => {
+          const frame = () =>
+            new Promise((resolve) => requestAnimationFrame(resolve));
+          for (let n = 0; n < 40; n++) await frame();
+          const values = [];
+          let prev = await frame();
+          for (let n = 0; n < 90; n++) {
+            const current = await frame();
+            values.push(current - prev);
+            prev = current;
+          }
+          const sorted = values.toSorted((a, b) => a - b);
+          const canvas = document.querySelector(
+            "canvas[data-landing-orb-theme], .software-world canvas",
+          );
+          const gl = canvas.getContext("webgl2");
+          const debug = gl?.getExtension("WEBGL_debug_renderer_info");
+          return {
+            firstObservedThemeFrameMs:
+              performance.getEntriesByName("orbsie-observed-theme-frame")[0]
+                ?.startTime ?? null,
+            medianMs: sorted[44],
+            p95Ms: sorted[Math.ceil(sorted.length * 0.95) - 1],
+            samples: values.length,
+            backingWidth: canvas.width,
+            backingHeight: canvas.height,
+            dpr: devicePixelRatio,
+            renderer: gl
+              ? debug
+                ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL)
+                : gl.getParameter(gl.RENDERER)
+              : "Canvas2D",
+          };
+        })
+      : undefined;
     const capture = await page.screenshot({
-      path: `${output}/${software ? "software" : "webgl"}-${id}.png`,
+      path: `${output}/${lane}-${id}.png`,
       timeout: 25000,
     });
     assert.deepEqual(errors, []);
     const sha256 = createHash("sha256").update(capture).digest("hex");
-    (software ? report.software : report.webgl).push({ index, id, sha256 });
+    report[lane].push({ index, id, sha256, ...(timings ? { timings } : {}) });
   } finally {
     await context.close();
   }
 }
 
 try {
-  for (let index = 0; index < 10; index++) await record(index, false);
-  assert.equal(new Set(report.webgl.map(({ id }) => id)).size, 10);
-  assert.equal(new Set(report.webgl.map(({ sha256 }) => sha256)).size, 10);
-  for (const index of [
-    0,
-    report.webgl.find(({ id }) => id.includes("gas"))?.index ?? 8,
-  ]) {
-    await record(index, true);
-    assert.equal(report.software.at(-1).id, report.webgl[index].id);
+  for (const index of selectedThemes) await record(index, "webgl");
+  assert.equal(
+    new Set(report.webgl.map(({ id }) => id)).size,
+    selectedThemes.length,
+  );
+  assert.equal(
+    new Set(report.webgl.map(({ sha256 }) => sha256)).size,
+    selectedThemes.length,
+  );
+  if (measure)
+    for (const index of selectedThemes) {
+      await record(index, "mobile");
+      assert.equal(
+        report.mobile.at(-1).id,
+        report.webgl.find((row) => row.index === index).id,
+      );
+    }
+  for (const index of measure
+    ? selectedThemes
+    : selectedThemes.filter((index) => index === 0 || index === 8)) {
+    await record(index, "software");
+    assert.equal(
+      report.software.at(-1).id,
+      report.webgl.find((row) => row.index === index).id,
+    );
   }
   const context = await setupRenders(0, false, { width: 1000, height: 720 });
   try {

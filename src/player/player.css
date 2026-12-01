@@ -20,6 +20,15 @@ main {
   position: absolute;
   inset: 0;
 }
+.orb-workspace-sky {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+main:has([data-world-lighting="night"]) header,
+main:has([data-world-lighting="night"]) footer {
+  color: #f1f5ed;
+}
 .gameplay-region:focus-visible {
   outline: 3px solid #a184cc;
   outline-offset: -3px;

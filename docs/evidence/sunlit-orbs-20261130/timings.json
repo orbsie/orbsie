@@ -1,0 +1,992 @@
+{
+  "before-local": {
+    "scope": "Fresh Chromium documents with deterministic test randomness",
+    "webgl": [
+      {
+        "index": 0,
+        "id": "fern-archipelago",
+        "timings": {
+          "firstObservedThemeFrameMs": 860.3999999910593,
+          "medianMs": 16.699999999999818,
+          "p95Ms": 16.700000000000273,
+          "samples": 90,
+          "backingWidth": 1080,
+          "backingHeight": 760,
+          "dpr": 1,
+          "renderer": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA Quadro RTX 8000 (0x00001E30)), NVIDIA)"
+        }
+      },
+      {
+        "index": 1,
+        "id": "deep-sea-currents",
+        "timings": {
+          "firstObservedThemeFrameMs": 454.30000001192093,
+          "medianMs": 16.699999999999818,
+          "p95Ms": 16.700000000000273,
+          "samples": 90,
+          "backingWidth": 1080,
+          "backingHeight": 760,
+          "dpr": 1,
+          "renderer": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA Quadro RTX 8000 (0x00001E30)), NVIDIA)"
+        }
+      },
+      {
+        "index": 2,
+        "id": "ice-fractures",
+        "timings": {
+          "firstObservedThemeFrameMs": 447.09999999403954,
+          "medianMs": 16.699999999999818,
+          "p95Ms": 16.700000000000273,
+          "samples": 90,
+          "backingWidth": 1080,
+          "backingHeight": 760,
+          "dpr": 1,
+          "renderer": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA Quadro RTX 8000 (0x00001E30)), NVIDIA)"
+        }
+      },
+      {
+        "index": 3,
+        "id": "desert-canyons",
+        "timings": {
+          "firstObservedThemeFrameMs": 466.69999998807907,
+          "medianMs": 16.699999999999818,
+          "p95Ms": 16.700000000000273,
+          "samples": 90,
+          "backingWidth": 1080,
+          "backingHeight": 760,
+          "dpr": 1,
+          "renderer": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA Quadro RTX 8000 (0x00001E30)), NVIDIA)"
+        }
+      },
+      {
+        "index": 4,
+        "id": "molten-cracks",
+        "timings": {
+          "firstObservedThemeFrameMs": 449.40000000596046,
+          "medianMs": 16.699999999999818,
+          "p95Ms": 16.800000000000182,
+          "samples": 90,
+          "backingWidth": 1080,
+          "backingHeight": 760,
+          "dpr": 1,
+          "renderer": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA Quadro RTX 8000 (0x00001E30)), NVIDIA)"
+        }
+      },
+      {
+        "index": 5,
+        "id": "lunar-impact",
+        "timings": {
+          "firstObservedThemeFrameMs": 454.5,
+          "medianMs": 16.699999999999818,
+          "p95Ms": 16.799999999999955,
+          "samples": 90,
+          "backingWidth": 1080,
+          "backingHeight": 760,
+          "dpr": 1,
+          "renderer": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA Quadro RTX 8000 (0x00001E30)), NVIDIA)"
+        }
+      },
+      {
+        "index": 6,
+        "id": "neon-circuitry",
+        "timings": {
+          "firstObservedThemeFrameMs": 455.59999999403954,
+          "medianMs": 16.699999999999818,
+          "p95Ms": 16.700000000000273,
+          "samples": 90,
+          "backingWidth": 1080,
+          "backingHeight": 760,
+          "dpr": 1,
+          "renderer": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA Quadro RTX 8000 (0x00001E30)), NVIDIA)"
+        }
+      },
+      {
+        "index": 7,
+        "id": "candy-strata",
+        "timings": {
+          "firstObservedThemeFrameMs": 464.80000001192093,
+          "medianMs": 16.699999999999818,
+          "p95Ms": 16.800000000000182,
+          "samples": 90,
+          "backingWidth": 1080,
+          "backingHeight": 760,
+          "dpr": 1,
+          "renderer": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA Quadro RTX 8000 (0x00001E30)), NVIDIA)"
+        }
+      },
+      {
+        "index": 8,
+        "id": "ringed-gas-giant",
+        "timings": {
+          "firstObservedThemeFrameMs": 475.59999999403954,
+          "medianMs": 16.699999999999818,
+          "p95Ms": 16.700000000000273,
+          "samples": 90,
+          "backingWidth": 1080,
+          "backingHeight": 760,
+          "dpr": 1,
+          "renderer": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA Quadro RTX 8000 (0x00001E30)), NVIDIA)"
+        }
+      },
+      {
+        "index": 9,
+        "id": "crystal-geode",
+        "timings": {
+          "firstObservedThemeFrameMs": 460.20000000298023,
+          "medianMs": 16.699999999999818,
+          "p95Ms": 16.700000000000273,
+          "samples": 90,
+          "backingWidth": 1080,
+          "backingHeight": 760,
+          "dpr": 1,
+          "renderer": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA Quadro RTX 8000 (0x00001E30)), NVIDIA)"
+        }
+      }
+    ],
+    "mobile": [
+      {
+        "index": 0,
+        "id": "fern-archipelago",
+        "timings": {
+          "firstObservedThemeFrameMs": 462,
+          "medianMs": 16.699999999999818,
+          "p95Ms": 16.799999999999727,
+          "samples": 90,
+          "backingWidth": 585,
+          "backingHeight": 1266,
+          "dpr": 2,
+          "renderer": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA Quadro RTX 8000 (0x00001E30)), NVIDIA)"
+        }
+      },
+      {
+        "index": 1,
+        "id": "deep-sea-currents",
+        "timings": {
+          "firstObservedThemeFrameMs": 445.29999999701977,
+          "medianMs": 16.699999999999818,
+          "p95Ms": 16.799999999999727,
+          "samples": 90,
+          "backingWidth": 585,
+          "backingHeight": 1266,
+          "dpr": 2,
+          "renderer": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA Quadro RTX 8000 (0x00001E30)), NVIDIA)"
+        }
+      },
+      {
+        "index": 2,
+        "id": "ice-fractures",
+        "timings": {
+          "firstObservedThemeFrameMs": 451.29999999701977,
+          "medianMs": 16.699999999999818,
+          "p95Ms": 16.799999999999955,
+          "samples": 90,
+          "backingWidth": 585,
+          "backingHeight": 1266,
+          "dpr": 2,
+          "renderer": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA Quadro RTX 8000 (0x00001E30)), NVIDIA)"
+        }
+      },
+      {
+        "index": 3,
+        "id": "desert-canyons",
+        "timings": {
+          "firstObservedThemeFrameMs": 446,
+          "medianMs": 16.699999999999818,
+          "p95Ms": 16.700000000000273,
+          "samples": 90,
+          "backingWidth": 585,
+          "backingHeight": 1266,
+          "dpr": 2,
+          "renderer": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA Quadro RTX 8000 (0x00001E30)), NVIDIA)"
+        }
+      },
+      {
+        "index": 4,
+        "id": "molten-cracks",
+        "timings": {
+          "firstObservedThemeFrameMs": 450.90000000596046,
+          "medianMs": 16.699999999999818,
+          "p95Ms": 16.700000000000273,
+          "samples": 90,
+          "backingWidth": 585,
+          "backingHeight": 1266,
+          "dpr": 2,
+          "renderer": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA Quadro RTX 8000 (0x00001E30)), NVIDIA)"
+        }
+      },
+      {
+        "index": 5,
+        "id": "lunar-impact",
+        "timings": {
+          "firstObservedThemeFrameMs": 482.20000000298023,
+          "medianMs": 16.699999999999818,
+          "p95Ms": 16.799999999999955,
+          "samples": 90,
+          "backingWidth": 585,
+          "backingHeight": 1266,
+          "dpr": 2,
+          "renderer": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA Quadro RTX 8000 (0x00001E30)), NVIDIA)"
+        }
+      },
+      {
+        "index": 6,
+        "id": "neon-circuitry",
+        "timings": {
+          "firstObservedThemeFrameMs": 473.1000000089407,
+          "medianMs": 16.699999999999818,
+          "p95Ms": 16.700000000000273,
+          "samples": 90,
+          "backingWidth": 585,
+          "backingHeight": 1266,
+          "dpr": 2,
+          "renderer": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA Quadro RTX 8000 (0x00001E30)), NVIDIA)"
+        }
+      },
+      {
+        "index": 7,
+        "id": "candy-strata",
+        "timings": {
+          "firstObservedThemeFrameMs": 467.79999999701977,
+          "medianMs": 16.699999999999818,
+          "p95Ms": 16.700000000000273,
+          "samples": 90,
+          "backingWidth": 585,
+          "backingHeight": 1266,
+          "dpr": 2,
+          "renderer": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA Quadro RTX 8000 (0x00001E30)), NVIDIA)"
+        }
+      },
+      {
+        "index": 8,
+        "id": "ringed-gas-giant",
+        "timings": {
+          "firstObservedThemeFrameMs": 466.09999999403954,
+          "medianMs": 16.699999999999818,
+          "p95Ms": 16.700000000000273,
+          "samples": 90,
+          "backingWidth": 585,
+          "backingHeight": 1266,
+          "dpr": 2,
+          "renderer": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA Quadro RTX 8000 (0x00001E30)), NVIDIA)"
+        }
+      },
+      {
+        "index": 9,
+        "id": "crystal-geode",
+        "timings": {
+          "firstObservedThemeFrameMs": 455.8999999910593,
+          "medianMs": 16.699999999999818,
+          "p95Ms": 16.799999999999955,
+          "samples": 90,
+          "backingWidth": 585,
+          "backingHeight": 1266,
+          "dpr": 2,
+          "renderer": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA Quadro RTX 8000 (0x00001E30)), NVIDIA)"
+        }
+      }
+    ],
+    "software": [
+      {
+        "index": 0,
+        "id": "fern-archipelago",
+        "timings": {
+          "firstObservedThemeFrameMs": 392.79999999701977,
+          "medianMs": 16.699999999999818,
+          "p95Ms": 16.799999999999955,
+          "samples": 90,
+          "backingWidth": 390,
+          "backingHeight": 844,
+          "dpr": 2,
+          "renderer": "Canvas2D"
+        }
+      },
+      {
+        "index": 1,
+        "id": "deep-sea-currents",
+        "timings": {
+          "firstObservedThemeFrameMs": 409.79999999701977,
+          "medianMs": 16.699999999999818,
+          "p95Ms": 16.700000000000273,
+          "samples": 90,
+          "backingWidth": 390,
+          "backingHeight": 844,
+          "dpr": 2,
+          "renderer": "Canvas2D"
+        }
+      },
+      {
+        "index": 2,
+        "id": "ice-fractures",
+        "timings": {
+          "firstObservedThemeFrameMs": 393.69999998807907,
+          "medianMs": 16.699999999999818,
+          "p95Ms": 16.700000000000273,
+          "samples": 90,
+          "backingWidth": 390,
+          "backingHeight": 844,
+          "dpr": 2,
+          "renderer": "Canvas2D"
+        }
+      },
+      {
+        "index": 3,
+        "id": "desert-canyons",
+        "timings": {
+          "firstObservedThemeFrameMs": 388.79999999701977,
+          "medianMs": 16.699999999999818,
+          "p95Ms": 16.700000000000273,
+          "samples": 90,
+          "backingWidth": 390,
+          "backingHeight": 844,
+          "dpr": 2,
+          "renderer": "Canvas2D"
+        }
+      },
+      {
+        "index": 4,
+        "id": "molten-cracks",
+        "timings": {
+          "firstObservedThemeFrameMs": 393.09999999403954,
+          "medianMs": 16.699999999999818,
+          "p95Ms": 16.700000000000273,
+          "samples": 90,
+          "backingWidth": 390,
+          "backingHeight": 844,
+          "dpr": 2,
+          "renderer": "Canvas2D"
+        }
+      },
+      {
+        "index": 5,
+        "id": "lunar-impact",
+        "timings": {
+          "firstObservedThemeFrameMs": 415.70000000298023,
+          "medianMs": 16.699999999999818,
+          "p95Ms": 16.799999999999727,
+          "samples": 90,
+          "backingWidth": 390,
+          "backingHeight": 844,
+          "dpr": 2,
+          "renderer": "Canvas2D"
+        }
+      },
+      {
+        "index": 6,
+        "id": "neon-circuitry",
+        "timings": {
+          "firstObservedThemeFrameMs": 391.40000000596046,
+          "medianMs": 16.699999999999818,
+          "p95Ms": 16.700000000000273,
+          "samples": 90,
+          "backingWidth": 390,
+          "backingHeight": 844,
+          "dpr": 2,
+          "renderer": "Canvas2D"
+        }
+      },
+      {
+        "index": 7,
+        "id": "candy-strata",
+        "timings": {
+          "firstObservedThemeFrameMs": 387.6000000089407,
+          "medianMs": 16.699999999999818,
+          "p95Ms": 16.799999999999955,
+          "samples": 90,
+          "backingWidth": 390,
+          "backingHeight": 844,
+          "dpr": 2,
+          "renderer": "Canvas2D"
+        }
+      },
+      {
+        "index": 8,
+        "id": "ringed-gas-giant",
+        "timings": {
+          "firstObservedThemeFrameMs": 399.40000000596046,
+          "medianMs": 16.699999999999818,
+          "p95Ms": 16.700000000000273,
+          "samples": 90,
+          "backingWidth": 390,
+          "backingHeight": 844,
+          "dpr": 2,
+          "renderer": "Canvas2D"
+        }
+      },
+      {
+        "index": 9,
+        "id": "crystal-geode",
+        "timings": {
+          "firstObservedThemeFrameMs": 391.79999999701977,
+          "medianMs": 16.699999999999818,
+          "p95Ms": 16.799999999999955,
+          "samples": 90,
+          "backingWidth": 390,
+          "backingHeight": 844,
+          "dpr": 2,
+          "renderer": "Canvas2D"
+        }
+      }
+    ],
+    "reload": {
+      "first": "fern-archipelago",
+      "second": "deep-sea-currents"
+    },
+    "modelRequests": 0,
+    "source": "http://127.0.0.1:3148",
+    "requestedGpu": "native",
+    "passed": true
+  },
+  "after-local": {
+    "scope": "Fresh Chromium documents with deterministic test randomness",
+    "webgl": [
+      {
+        "index": 0,
+        "id": "fern-archipelago",
+        "timings": {
+          "firstObservedThemeFrameMs": 819.2999999970198,
+          "medianMs": 16.699999999999818,
+          "p95Ms": 16.799999999999727,
+          "samples": 90,
+          "backingWidth": 1080,
+          "backingHeight": 760,
+          "dpr": 1,
+          "renderer": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA Quadro RTX 8000 (0x00001E30)), NVIDIA)"
+        }
+      },
+      {
+        "index": 1,
+        "id": "deep-sea-currents",
+        "timings": {
+          "firstObservedThemeFrameMs": 456.90000000596046,
+          "medianMs": 16.699999999999818,
+          "p95Ms": 16.799999999999727,
+          "samples": 90,
+          "backingWidth": 1080,
+          "backingHeight": 760,
+          "dpr": 1,
+          "renderer": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA Quadro RTX 8000 (0x00001E30)), NVIDIA)"
+        }
+      },
+      {
+        "index": 2,
+        "id": "ice-fractures",
+        "timings": {
+          "firstObservedThemeFrameMs": 472.29999999701977,
+          "medianMs": 16.699999999999818,
+          "p95Ms": 16.800000000000182,
+          "samples": 90,
+          "backingWidth": 1080,
+          "backingHeight": 760,
+          "dpr": 1,
+          "renderer": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA Quadro RTX 8000 (0x00001E30)), NVIDIA)"
+        }
+      },
+      {
+        "index": 3,
+        "id": "desert-canyons",
+        "timings": {
+          "firstObservedThemeFrameMs": 463.80000001192093,
+          "medianMs": 16.699999999999818,
+          "p95Ms": 16.700000000000273,
+          "samples": 90,
+          "backingWidth": 1080,
+          "backingHeight": 760,
+          "dpr": 1,
+          "renderer": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA Quadro RTX 8000 (0x00001E30)), NVIDIA)"
+        }
+      },
+      {
+        "index": 4,
+        "id": "molten-cracks",
+        "timings": {
+          "firstObservedThemeFrameMs": 470.70000000298023,
+          "medianMs": 16.699999999999818,
+          "p95Ms": 16.799999999999955,
+          "samples": 90,
+          "backingWidth": 1080,
+          "backingHeight": 760,
+          "dpr": 1,
+          "renderer": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA Quadro RTX 8000 (0x00001E30)), NVIDIA)"
+        }
+      },
+      {
+        "index": 5,
+        "id": "lunar-impact",
+        "timings": {
+          "firstObservedThemeFrameMs": 459.5,
+          "medianMs": 16.699999999999818,
+          "p95Ms": 16.700000000000273,
+          "samples": 90,
+          "backingWidth": 1080,
+          "backingHeight": 760,
+          "dpr": 1,
+          "renderer": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA Quadro RTX 8000 (0x00001E30)), NVIDIA)"
+        }
+      },
+      {
+        "index": 6,
+        "id": "neon-circuitry",
+        "timings": {
+          "firstObservedThemeFrameMs": 466.20000000298023,
+          "medianMs": 16.699999999999818,
+          "p95Ms": 16.700000000000273,
+          "samples": 90,
+          "backingWidth": 1080,
+          "backingHeight": 760,
+          "dpr": 1,
+          "renderer": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA Quadro RTX 8000 (0x00001E30)), NVIDIA)"
+        }
+      },
+      {
+        "index": 7,
+        "id": "candy-strata",
+        "timings": {
+          "firstObservedThemeFrameMs": 451.09999999403954,
+          "medianMs": 16.699999999999818,
+          "p95Ms": 16.799999999999727,
+          "samples": 90,
+          "backingWidth": 1080,
+          "backingHeight": 760,
+          "dpr": 1,
+          "renderer": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA Quadro RTX 8000 (0x00001E30)), NVIDIA)"
+        }
+      },
+      {
+        "index": 8,
+        "id": "ringed-gas-giant",
+        "timings": {
+          "firstObservedThemeFrameMs": 457.29999999701977,
+          "medianMs": 16.699999999999818,
+          "p95Ms": 16.799999999999727,
+          "samples": 90,
+          "backingWidth": 1080,
+          "backingHeight": 760,
+          "dpr": 1,
+          "renderer": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA Quadro RTX 8000 (0x00001E30)), NVIDIA)"
+        }
+      },
+      {
+        "index": 9,
+        "id": "crystal-geode",
+        "timings": {
+          "firstObservedThemeFrameMs": 473.6000000089407,
+          "medianMs": 16.699999999999818,
+          "p95Ms": 16.700000000000273,
+          "samples": 90,
+          "backingWidth": 1080,
+          "backingHeight": 760,
+          "dpr": 1,
+          "renderer": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA Quadro RTX 8000 (0x00001E30)), NVIDIA)"
+        }
+      }
+    ],
+    "mobile": [
+      {
+        "index": 0,
+        "id": "fern-archipelago",
+        "timings": {
+          "firstObservedThemeFrameMs": 460.8999999910593,
+          "medianMs": 16.699999999999818,
+          "p95Ms": 16.700000000000273,
+          "samples": 90,
+          "backingWidth": 585,
+          "backingHeight": 1266,
+          "dpr": 2,
+          "renderer": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA Quadro RTX 8000 (0x00001E30)), NVIDIA)"
+        }
+      },
+      {
+        "index": 1,
+        "id": "deep-sea-currents",
+        "timings": {
+          "firstObservedThemeFrameMs": 462.40000000596046,
+          "medianMs": 16.699999999999818,
+          "p95Ms": 16.799999999999727,
+          "samples": 90,
+          "backingWidth": 585,
+          "backingHeight": 1266,
+          "dpr": 2,
+          "renderer": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA Quadro RTX 8000 (0x00001E30)), NVIDIA)"
+        }
+      },
+      {
+        "index": 2,
+        "id": "ice-fractures",
+        "timings": {
+          "firstObservedThemeFrameMs": 453.5,
+          "medianMs": 16.699999999999818,
+          "p95Ms": 16.700000000000273,
+          "samples": 90,
+          "backingWidth": 585,
+          "backingHeight": 1266,
+          "dpr": 2,
+          "renderer": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA Quadro RTX 8000 (0x00001E30)), NVIDIA)"
+        }
+      },
+      {
+        "index": 3,
+        "id": "desert-canyons",
+        "timings": {
+          "firstObservedThemeFrameMs": 457,
+          "medianMs": 16.699999999999818,
+          "p95Ms": 16.799999999999955,
+          "samples": 90,
+          "backingWidth": 585,
+          "backingHeight": 1266,
+          "dpr": 2,
+          "renderer": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA Quadro RTX 8000 (0x00001E30)), NVIDIA)"
+        }
+      },
+      {
+        "index": 4,
+        "id": "molten-cracks",
+        "timings": {
+          "firstObservedThemeFrameMs": 463.79999999701977,
+          "medianMs": 16.699999999999818,
+          "p95Ms": 16.799999999999955,
+          "samples": 90,
+          "backingWidth": 585,
+          "backingHeight": 1266,
+          "dpr": 2,
+          "renderer": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA Quadro RTX 8000 (0x00001E30)), NVIDIA)"
+        }
+      },
+      {
+        "index": 5,
+        "id": "lunar-impact",
+        "timings": {
+          "firstObservedThemeFrameMs": 469.3999999910593,
+          "medianMs": 16.699999999999818,
+          "p95Ms": 16.700000000000273,
+          "samples": 90,
+          "backingWidth": 585,
+          "backingHeight": 1266,
+          "dpr": 2,
+          "renderer": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA Quadro RTX 8000 (0x00001E30)), NVIDIA)"
+        }
+      },
+      {
+        "index": 6,
+        "id": "neon-circuitry",
+        "timings": {
+          "firstObservedThemeFrameMs": 460.29999999701977,
+          "medianMs": 16.699999999999818,
+          "p95Ms": 16.700000000000273,
+          "samples": 90,
+          "backingWidth": 585,
+          "backingHeight": 1266,
+          "dpr": 2,
+          "renderer": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA Quadro RTX 8000 (0x00001E30)), NVIDIA)"
+        }
+      },
+      {
+        "index": 7,
+        "id": "candy-strata",
+        "timings": {
+          "firstObservedThemeFrameMs": 440.70000000298023,
+          "medianMs": 16.699999999999818,
+          "p95Ms": 16.700000000000273,
+          "samples": 90,
+          "backingWidth": 585,
+          "backingHeight": 1266,
+          "dpr": 2,
+          "renderer": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA Quadro RTX 8000 (0x00001E30)), NVIDIA)"
+        }
+      },
+      {
+        "index": 8,
+        "id": "ringed-gas-giant",
+        "timings": {
+          "firstObservedThemeFrameMs": 464.3999999910593,
+          "medianMs": 16.699999999999818,
+          "p95Ms": 16.700000000000273,
+          "samples": 90,
+          "backingWidth": 585,
+          "backingHeight": 1266,
+          "dpr": 2,
+          "renderer": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA Quadro RTX 8000 (0x00001E30)), NVIDIA)"
+        }
+      },
+      {
+        "index": 9,
+        "id": "crystal-geode",
+        "timings": {
+          "firstObservedThemeFrameMs": 443.90000000596046,
+          "medianMs": 16.699999999999818,
+          "p95Ms": 16.700000000000273,
+          "samples": 90,
+          "backingWidth": 585,
+          "backingHeight": 1266,
+          "dpr": 2,
+          "renderer": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA Quadro RTX 8000 (0x00001E30)), NVIDIA)"
+        }
+      }
+    ],
+    "software": [
+      {
+        "index": 0,
+        "id": "fern-archipelago",
+        "timings": {
+          "firstObservedThemeFrameMs": 396,
+          "medianMs": 16.699999999999818,
+          "p95Ms": 16.700000000000273,
+          "samples": 90,
+          "backingWidth": 390,
+          "backingHeight": 844,
+          "dpr": 2,
+          "renderer": "Canvas2D"
+        }
+      },
+      {
+        "index": 1,
+        "id": "deep-sea-currents",
+        "timings": {
+          "firstObservedThemeFrameMs": 397.79999999701977,
+          "medianMs": 16.699999999999818,
+          "p95Ms": 16.700000000000273,
+          "samples": 90,
+          "backingWidth": 390,
+          "backingHeight": 844,
+          "dpr": 2,
+          "renderer": "Canvas2D"
+        }
+      },
+      {
+        "index": 2,
+        "id": "ice-fractures",
+        "timings": {
+          "firstObservedThemeFrameMs": 394.40000000596046,
+          "medianMs": 16.699999999999818,
+          "p95Ms": 16.799999999999955,
+          "samples": 90,
+          "backingWidth": 390,
+          "backingHeight": 844,
+          "dpr": 2,
+          "renderer": "Canvas2D"
+        }
+      },
+      {
+        "index": 3,
+        "id": "desert-canyons",
+        "timings": {
+          "firstObservedThemeFrameMs": 394.20000000298023,
+          "medianMs": 16.699999999999818,
+          "p95Ms": 16.799999999999955,
+          "samples": 90,
+          "backingWidth": 390,
+          "backingHeight": 844,
+          "dpr": 2,
+          "renderer": "Canvas2D"
+        }
+      },
+      {
+        "index": 4,
+        "id": "molten-cracks",
+        "timings": {
+          "firstObservedThemeFrameMs": 404.5,
+          "medianMs": 16.699999999999818,
+          "p95Ms": 16.799999999999727,
+          "samples": 90,
+          "backingWidth": 390,
+          "backingHeight": 844,
+          "dpr": 2,
+          "renderer": "Canvas2D"
+        }
+      },
+      {
+        "index": 5,
+        "id": "lunar-impact",
+        "timings": {
+          "firstObservedThemeFrameMs": 417.80000001192093,
+          "medianMs": 16.699999999999818,
+          "p95Ms": 16.700000000000273,
+          "samples": 90,
+          "backingWidth": 390,
+          "backingHeight": 844,
+          "dpr": 2,
+          "renderer": "Canvas2D"
+        }
+      },
+      {
+        "index": 6,
+        "id": "neon-circuitry",
+        "timings": {
+          "firstObservedThemeFrameMs": 391.70000000298023,
+          "medianMs": 16.699999999999818,
+          "p95Ms": 16.799999999999955,
+          "samples": 90,
+          "backingWidth": 390,
+          "backingHeight": 844,
+          "dpr": 2,
+          "renderer": "Canvas2D"
+        }
+      },
+      {
+        "index": 7,
+        "id": "candy-strata",
+        "timings": {
+          "firstObservedThemeFrameMs": 406.1000000089407,
+          "medianMs": 16.699999999999818,
+          "p95Ms": 16.799999999999727,
+          "samples": 90,
+          "backingWidth": 390,
+          "backingHeight": 844,
+          "dpr": 2,
+          "renderer": "Canvas2D"
+        }
+      },
+      {
+        "index": 8,
+        "id": "ringed-gas-giant",
+        "timings": {
+          "firstObservedThemeFrameMs": 398.29999999701977,
+          "medianMs": 16.699999999999818,
+          "p95Ms": 16.799999999999955,
+          "samples": 90,
+          "backingWidth": 390,
+          "backingHeight": 844,
+          "dpr": 2,
+          "renderer": "Canvas2D"
+        }
+      },
+      {
+        "index": 9,
+        "id": "crystal-geode",
+        "timings": {
+          "firstObservedThemeFrameMs": 395.09999999403954,
+          "medianMs": 16.699999999999818,
+          "p95Ms": 16.700000000000273,
+          "samples": 90,
+          "backingWidth": 390,
+          "backingHeight": 844,
+          "dpr": 2,
+          "renderer": "Canvas2D"
+        }
+      }
+    ],
+    "reload": {
+      "first": "fern-archipelago",
+      "second": "deep-sea-currents"
+    },
+    "modelRequests": 0,
+    "source": "http://127.0.0.1:3149",
+    "requestedGpu": "native",
+    "passed": true
+  },
+  "worlds-before": {
+    "origin": "http://127.0.0.1:3148",
+    "baseline": true,
+    "checkedAt": "2026-12-01T05:38:20.198Z",
+    "games": [
+      {
+        "id": "island",
+        "renderer": "webgl",
+        "repeats": 90,
+        "medianMs": 16.699999999999818,
+        "p95Ms": 16.799999999999727,
+        "scoreReachedWithKeyboard": 7
+      },
+      {
+        "id": "interior",
+        "renderer": "webgl",
+        "repeats": 90,
+        "medianMs": 16.699999999999818,
+        "p95Ms": 16.799999999999727,
+        "scoreReachedWithKeyboard": 7
+      },
+      {
+        "id": "night",
+        "renderer": "webgl",
+        "repeats": 90,
+        "medianMs": 16.699999999999818,
+        "p95Ms": 16.700000000000273,
+        "scoreReachedWithKeyboard": 7
+      },
+      {
+        "id": "island",
+        "renderer": "software",
+        "repeats": 90,
+        "medianMs": 16.699999999999818,
+        "p95Ms": 16.799999999999955,
+        "scoreReachedWithKeyboard": 7
+      },
+      {
+        "id": "interior",
+        "renderer": "software",
+        "repeats": 90,
+        "medianMs": 16.699999999999818,
+        "p95Ms": 16.700000000000273,
+        "scoreReachedWithKeyboard": 7
+      },
+      {
+        "id": "night",
+        "renderer": "software",
+        "repeats": 90,
+        "medianMs": 16.699999999999818,
+        "p95Ms": 16.799999999999955,
+        "scoreReachedWithKeyboard": 7
+      }
+    ],
+    "inferenceRequests": 0,
+    "passed": true
+  },
+  "worlds-final": {
+    "origin": "http://127.0.0.1:3150",
+    "baseline": false,
+    "checkedAt": "2026-12-01T05:43:20.083Z",
+    "games": [
+      {
+        "id": "island",
+        "renderer": "webgl",
+        "repeats": 90,
+        "medianMs": 16.699999999999818,
+        "p95Ms": 16.700000000000273,
+        "scoreReachedWithKeyboard": 7
+      },
+      {
+        "id": "interior",
+        "renderer": "webgl",
+        "repeats": 90,
+        "medianMs": 16.699999999999818,
+        "p95Ms": 16.700000000000273,
+        "scoreReachedWithKeyboard": 7
+      },
+      {
+        "id": "night",
+        "renderer": "webgl",
+        "repeats": 90,
+        "medianMs": 16.699999999999818,
+        "p95Ms": 16.700000000000273,
+        "scoreReachedWithKeyboard": 7
+      },
+      {
+        "id": "island",
+        "renderer": "software",
+        "repeats": 90,
+        "medianMs": 16.699999999999818,
+        "p95Ms": 16.700000000000273,
+        "scoreReachedWithKeyboard": 7
+      },
+      {
+        "id": "interior",
+        "renderer": "software",
+        "repeats": 90,
+        "medianMs": 16.699999999999818,
+        "p95Ms": 16.799999999999955,
+        "scoreReachedWithKeyboard": 7
+      },
+      {
+        "id": "night",
+        "renderer": "software",
+        "repeats": 90,
+        "medianMs": 16.699999999999818,
+        "p95Ms": 16.700000000000273,
+        "scoreReachedWithKeyboard": 7
+      }
+    ],
+    "inferenceRequests": 0,
+    "passed": true
+  },
+  "baselineSource": "c37af30",
+  "host": "Chromium with ANGLE Vulkan on NVIDIA Quadro RTX 8000, plus forced Canvas2D at phone viewport on the same host"
+}

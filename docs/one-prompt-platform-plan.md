@@ -115,6 +115,33 @@ Pilot target gates should be measured and versioned before broad rollout. The fo
 - **Quality and gameplay.** Pre-register core prompt requirements across ≥12 prompts with compound assets, platforming, timed/click games, changes and constraints. Report binary product success and all attempts per provider, prompt class and evidence lane. For each advertised provider/profile, target ≥90% completing all core requirements in a bounded authorized pilot when sample size allows, with actual browser game input in each successful game case and ≥80% satisfying a separate blinded prompt-fidelity/readability rubric. Report smaller Luna-only samples as observations with exact denominators. Fixture evidence, real inference, signed-out deployment, physical controls and human visual inspection are separate recorded lanes. Never use fixture-only or software-rendered results to close external evidence gates.
 - **Export, isolation and budget.** Verify tampered/missing assets, nonfinite inputs, over-limit recipes/rules, cross-project operations, stale saves, duplicate admissions, late worker callbacks and cancel races. Require no credential/private prompt content in project downloads and no external requests in ZIP playback. Test failing a deployment/promotion against a known good public revision. Review free-tier accounting against the actual production schema before advanced sponsored admission.
 
+## Gameplay verification and geometry inspection
+
+A report of a static scene from a game prompt exposed a gap in the completion
+contract. A structurally valid stream can commit without creating a playable
+loop. Sponsored generation uses the command stream without the connected
+authoring-plan pilot, and the connected pilot can declare a gameplay requirement
+without an exact input witness. The reported request was not correlated to a
+specific trace.
+
+Infer testable requirements for movement or input, a reachable objective, HUD
+feedback, and restart from each game request. Compose those requirements from a
+versioned vocabulary of rules, layouts, and controller capabilities. Extend the
+same vocabulary for grid and continuous control, NPC movement, and collision
+scoring. Use the shared runtime to exercise the candidate revision through those
+requirements. Save a usable candidate and surface any failed requirement. Base
+completion on passing witnesses. Scope each authorized repair to an observed
+failure, rerun the affected checks, and cap repair time and inference. Prove the
+generic flow on original maze, platform, timing, and physics challenges.
+
+Extend model feedback with a revision-bound inspection report. Reuse trusted
+mesh validation, scene bounds, and the existing rendered capture for measured
+size, expected contact and clearance, disconnected assemblies, and silhouette
+checks. Supply orthographic views to compatible vision models and structured
+measurements to text models. Add typed variable-profile sweeps, shell and bevel
+operations, and material slots once the inspection reports establish which
+shapes benefit. Execute those operations in the existing browser workers.
+
 ## First implementation contract
 
 Start with a feature-flagged progress slice. Have `src/lib/store.ts` project accepted reservations, worker lifecycle and renderer-confirmed draws to the current activity component through a thin run reducer in `src/lib`. Extend the existing draw-hook pattern to associate a render acknowledgment with an entity revision and distinguish an off-camera object from missing geometry. Keep the current wire schema, providers, billing, final commit and snapshot formats in this PR. Use an original Boolean/multipart asset and the playable island in `scripts/verify-visible-authoring.mjs` and `scripts/verify-play-during-stream.mjs` or shared fixtures. Check real drawing, current play state, chat cadence, cancellation and reduced motion on normal and interrupted runs. This can ship independently of production review and sponsored model quality.

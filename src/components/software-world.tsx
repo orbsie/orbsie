@@ -18,10 +18,15 @@ import { entityGeometry } from "@/lib/geometry";
 import {
   DEFAULT_LANDING_ORB_THEME,
   landingOrbSurfaceColor,
-  sampleLandingOrbSurface,
   type LandingOrbColor,
   type LandingOrbTheme,
 } from "@/lib/landing-orb-themes";
+import { landingOrbArt, sculptedOrbSurface } from "@/lib/landing-orb-art";
+import type { OrbLandmark } from "@/lib/landing-orb-art-types";
+import {
+  getWorldLighting,
+  type WorldLightingProfile,
+} from "@/lib/world-lighting";
 import { useAssetGeometry } from "@/lib/use-asset-geometry";
 import { useGeneratedGeometry } from "@/lib/use-generated-geometry";
 import { isAssetId } from "@/lib/asset-catalog";
@@ -985,6 +990,7 @@ function drawEntity(
   pick: PickedEntity[],
   faces: SoftwareFace[],
   markers: SoftwareMarker[],
+  exposure: number,
   colorOverride?: string,
 ) {
   if (collected && entity.behavior?.type === "collect") return;
@@ -997,6 +1003,8 @@ function drawEntity(
   const a = new THREE.Vector3();
   const b = new THREE.Vector3();
   const c = new THREE.Vector3();
+  const tint = colorOverride ?? entry.tint;
+  const override = tint === undefined ? undefined : new THREE.Color(tint);
   for (let triangle = 0; triangle < triangles; triangle++) {
     const ia = index?.getX(triangle * 3) ?? triangle * 3;
     const ib = index?.getX(triangle * 3 + 1) ?? triangle * 3 + 1;
@@ -1012,13 +1020,7 @@ function drawEntity(
       (ca[1] + cb[1] + cc[1]) / 3,
       (ca[2] + cb[2] + cc[2]) / 3,
     ];
-    if (colorOverride) {
-      const color = new THREE.Color(colorOverride);
-      rgb = [color.r, color.g, color.b];
-    } else if (entry.tint) {
-      const tint = new THREE.Color(entry.tint);
-      rgb = [tint.r, tint.g, tint.b];
-    }
+    if (override) rgb = [override.r, override.g, override.b];
     const clipped = projectSoftwareTriangle(
       [
         a.clone().applyMatrix4(matrix),
@@ -1033,7 +1035,11 @@ function drawEntity(
       faces.push({
         entityId: entity.id,
         points: clipped.points,
-        color: cssColor(rgb),
+        color: cssColor([
+          rgb[0] * exposure,
+          rgb[1] * exposure,
+          rgb[2] * exposure,
+        ]),
         depth: clipped.depth,
       });
   }
@@ -1238,6 +1244,66 @@ function landingOrbRgbCss(color: LandingOrbColor, alpha = 1) {
   return `rgba(${color[0]}, ${color[1]}, ${color[2]}, ${alpha})`;
 }
 
+function drawOrbLandmark(
+  ctx: CanvasRenderingContext2D,
+  landmark: OrbLandmark,
+  centerX: number,
+  centerY: number,
+  radius: number,
+  opacity = 1,
+) {
+  const [x, y, z] = landmark.direction;
+  const [scaleX, scaleY, scaleZ] = landmark.scale;
+  const w = Math.max(0.8, radius * scaleX);
+  const h = Math.max(0.8, radius * (scaleY * 0.68 + scaleZ * 0.38));
+  ctx.save();
+  ctx.translate(
+    centerX + x * radius,
+    centerY - y * radius - landmark.lift * radius * 0.68,
+  );
+  ctx.rotate(
+    landmark.shape === "bar" || landmark.shape === "tile"
+      ? landmark.turn
+      : -x * 0.5,
+  );
+  ctx.scale(0.6 + Math.max(0, z) * 0.4, 1);
+  ctx.globalAlpha *= opacity;
+  ctx.fillStyle = landmark.color;
+  ctx.beginPath();
+  if (landmark.shape === "crystal" || landmark.shape === "cone") {
+    ctx.moveTo(-w * 0.88, h * 0.32);
+    ctx.lineTo(-w * 0.42, -h * 0.39);
+    ctx.lineTo(w * 0.16, -h * 1.03);
+    ctx.lineTo(w * 0.67, -h * 0.35);
+    ctx.lineTo(w * 0.8, h * 0.42);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "rgba(255, 253, 245, .35)";
+    ctx.beginPath();
+    ctx.moveTo(-w * 0.32, h * 0.42);
+    ctx.lineTo(w * 0.16, -h * 1.03);
+    ctx.lineTo(w * 0.4, h * 0.4);
+    ctx.fill();
+  } else if (landmark.shape === "tile" || landmark.shape === "bar") {
+    if (typeof ctx.roundRect === "function") {
+      ctx.roundRect(-w, -h, 2 * w, 2 * h, Math.min(w, h) * 0.21);
+    } else {
+      ctx.rect(-w, -h, 2 * w, 2 * h);
+    }
+    ctx.fill();
+  } else {
+    ctx.ellipse(0, 0, w, h, 0, 0, Math.PI * 2);
+    ctx.fill();
+    if (landmark.shape !== "sphere") {
+      ctx.fillStyle = "rgba(255, 254, 236, .28)";
+      ctx.beginPath();
+      ctx.ellipse(-w * 0.13, -h * 0.24, w * 0.75, h * 0.4, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
 function landingPlanetSurface(theme: LandingOrbTheme) {
   if (landingPlanetTexture?.themeId === theme.id)
     return landingPlanetTexture.canvas;
@@ -1251,26 +1317,22 @@ function landingPlanetSurface(theme: LandingOrbTheme) {
 
   const image = surface.createImageData(size, size);
   const light = [-0.44, 0.48, 0.76] as const;
+  const art = landingOrbArt(theme);
 
   for (let py = 0; py < size; py++) {
-    const y = ((py + 0.5) / size) * 2 - 1;
+    const y = 1 - ((py + 0.5) / size) * 2;
     for (let px = 0; px < size; px++) {
       const x = ((px + 0.5) / size) * 2 - 1;
       const radiusSquared = x * x + y * y;
       if (radiusSquared > 1) continue;
 
       const z = Math.sqrt(1 - radiusSquared);
-      const sample = sampleLandingOrbSurface(theme, x, y, z);
-      const color = landingOrbSurfaceColor(
-        theme,
-        sample.elevation,
-        sample.pattern,
-      );
+      const { color } = sculptedOrbSurface(theme, art, x, y, z);
       const illumination = Math.max(
-        0.36,
+        0.57,
         Math.min(
-          1.15,
-          0.55 + (x * light[0] + y * light[1] + z * light[2]) * 0.68,
+          1.1,
+          0.73 + (x * light[0] + y * light[1] + z * light[2]) * 0.4,
         ),
       );
       const offset = (py * size + px) * 4;
@@ -1283,6 +1345,8 @@ function landingPlanetSurface(theme: LandingOrbTheme) {
   }
 
   surface.putImageData(image, 0, 0);
+  for (const landmark of art?.landmarks ?? [])
+    drawOrbLandmark(surface, landmark, size / 2, size / 2, size / 2);
   landingPlanetTexture = { themeId: theme.id, canvas: texture };
   return texture;
 }
@@ -1298,9 +1362,10 @@ function drawLandingSpace(
 ) {
   const groundBlend = smoothTransition(progress, 0.73, 0.99);
   const sky = ctx.createLinearGradient(0, 0, 0, height);
-  sky.addColorStop(0, theme.skyTop);
-  sky.addColorStop(0.52, theme.skyMiddle);
-  sky.addColorStop(1, theme.skyBottom);
+  const colors = landingOrbArt(theme)?.sky ?? ["#a3c5d3", "#cde4e2", "#f5e8cf"];
+  sky.addColorStop(0, colors[0]);
+  sky.addColorStop(0.52, colors[1]);
+  sky.addColorStop(1, colors[2]);
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, width, height);
 
@@ -1319,7 +1384,7 @@ function drawLandingSpace(
     height * 0.31,
     Math.max(width, height) * 0.62,
   );
-  nebula.addColorStop(0, theme.nebula);
+  nebula.addColorStop(0, "rgba(255, 252, 233, .44)");
   nebula.addColorStop(0.52, landingOrbRgbCss(theme.atmosphereRgb, 0.06));
   nebula.addColorStop(1, "rgba(14, 32, 58, 0)");
   ctx.fillStyle = nebula;
@@ -1334,7 +1399,7 @@ function drawLandingSpace(
     const radius = index % 9 === 0 ? 1.45 : index % 3 === 0 ? 0.95 : 0.6;
     ctx.beginPath();
     ctx.arc(x, y, radius, 0, Math.PI * 2);
-    ctx.globalAlpha = twinkle;
+    ctx.globalAlpha = twinkle * (1 - groundBlend) * 0.74;
     ctx.fillStyle = theme.star;
     ctx.fill();
     ctx.globalAlpha = 1;
@@ -1352,6 +1417,35 @@ function drawLandingSpace(
   ctx.restore();
 }
 
+function drawLandingRings(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  radius: number,
+  front: boolean,
+) {
+  for (const [scale, width, color] of [
+    [1.18, 0.035, "#e4bbc5b5"],
+    [1.29, 0.094, "#dfc4c9bc"],
+    [1.43, 0.043, "#f7e0b8c7"],
+    [1.52, 0.044, "#b8a4d595"],
+  ] as const) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = radius * width;
+    ctx.beginPath();
+    ctx.ellipse(
+      x,
+      y,
+      radius * scale,
+      radius * scale * 0.34,
+      -0.36,
+      front ? 0 : Math.PI,
+      front ? Math.PI : Math.PI * 2,
+    );
+    ctx.stroke();
+  }
+}
+
 function drawLandingPlanet(
   ctx: CanvasRenderingContext2D,
   width: number,
@@ -1361,7 +1455,7 @@ function drawLandingPlanet(
   reducedMotion: boolean,
   theme: LandingOrbTheme,
 ) {
-  const radius = Math.min(width * 0.59, height * 0.43);
+  const radius = Math.min(width * (theme.hasRings ? 0.37 : 0.5), height * 0.41);
   const zoom = globeScale(progress);
   const centerX = width * 0.5;
   const centerY = height * 0.51 - height * 0.3 * progress;
@@ -1371,6 +1465,8 @@ function drawLandingPlanet(
 
   ctx.save();
   ctx.globalAlpha = opacity;
+  if (theme.hasRings)
+    drawLandingRings(ctx, centerX, centerY, planetRadius, false);
   ctx.shadowColor = landingOrbRgbCss(theme.atmosphereRgb, 0.62);
   ctx.shadowBlur = Math.max(18, radius * 0.14);
   ctx.beginPath();
@@ -1418,7 +1514,6 @@ function drawLandingPlanet(
     ctx.save();
     ctx.translate(centerX, centerY);
     ctx.rotate(reducedMotion ? -0.035 : Math.sin(time * 0.12) * 0.055);
-    ctx.filter = "blur(0.75px)";
     ctx.drawImage(
       texture,
       -planetRadius,
@@ -1426,17 +1521,16 @@ function drawLandingPlanet(
       planetRadius * 2,
       planetRadius * 2,
     );
-    ctx.filter = "none";
     ctx.restore();
   }
 
-  const cloudOpacity = reducedMotion ? 0.14 : 0.18;
+  const cloudOpacity = reducedMotion ? 0.09 : 0.13;
   const drift = reducedMotion
     ? 0
     : Math.sin(time * 0.17) * planetRadius * 0.025;
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
-  ctx.strokeStyle = landingOrbRgbCss(theme.accent, cloudOpacity);
+  ctx.strokeStyle = `rgba(255, 250, 233, ${cloudOpacity})`;
   ctx.lineWidth = Math.max(3, planetRadius * 0.028);
   ctx.beginPath();
   ctx.moveTo(
@@ -1477,8 +1571,8 @@ function drawLandingPlanet(
     planetRadius * 1.06,
   );
   atmosphere.addColorStop(0, "rgba(4, 27, 47, 0)");
-  atmosphere.addColorStop(0.77, "rgba(5, 37, 57, .08)");
-  atmosphere.addColorStop(1, landingOrbRgbCss(theme.atmosphereRgb, 0.42));
+  atmosphere.addColorStop(0.77, "rgba(124, 172, 175, .045)");
+  atmosphere.addColorStop(1, landingOrbRgbCss(theme.atmosphereRgb, 0.28));
   ctx.fillStyle = atmosphere;
   ctx.fillRect(
     centerX - planetRadius,
@@ -1506,6 +1600,8 @@ function drawLandingPlanet(
     planetRadius * 2,
   );
   ctx.restore();
+  if (theme.hasRings)
+    drawLandingRings(ctx, centerX, centerY, planetRadius, true);
 
   ctx.beginPath();
   ctx.arc(centerX, centerY, planetRadius * 1.002, 0, Math.PI * 2);
@@ -1514,6 +1610,11 @@ function drawLandingPlanet(
   ctx.stroke();
   ctx.restore();
 }
+
+const lightingCache = new WeakMap<
+  Project["environment"],
+  WorldLightingProfile
+>();
 
 function drawScene(
   ctx: CanvasRenderingContext2D,
@@ -1561,12 +1662,20 @@ function drawScene(
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, width, height);
   const groundVisible = settledWorkspace && camera.position.y > 0;
+  let lighting = lightingCache.get(project.environment);
+  if (!lighting) {
+    lighting = getWorldLighting(
+      project.environment.sky,
+      project.environment.ground,
+    );
+    lightingCache.set(project.environment, lighting);
+  }
   if (landingProgress !== undefined) {
     drawLandingSpace(
       ctx,
       width,
       height,
-      time,
+      reducedMotion ? 0 : time,
       landingProgress,
       project.environment.ground,
       landingTheme,
@@ -1591,9 +1700,8 @@ function drawScene(
         height * 0.5,
         Math.max(width, height),
       );
-      gradient.addColorStop(0, "#faf8e8");
-      gradient.addColorStop(0.55, "#e7efe3");
-      gradient.addColorStop(1, "#d8eae6");
+      gradient.addColorStop(0, lighting.skyTop);
+      gradient.addColorStop(1, lighting.horizon);
       ctx.fillStyle = gradient;
     }
     ctx.fillRect(0, 0, width, height);
@@ -1763,6 +1871,10 @@ function drawScene(
         picks,
         faces,
         markers,
+        entity.behavior?.type === "collect" ||
+          entity.behavior?.type === "portal"
+          ? 1
+          : lighting.softwareExposure,
         collectColor,
       );
     }

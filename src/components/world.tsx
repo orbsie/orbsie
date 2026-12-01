@@ -121,11 +121,12 @@ import {
 } from "@/lib/geometry";
 import {
   DEFAULT_LANDING_ORB_THEME,
-  landingOrbSurfaceColor,
-  sampleLandingOrbSurface,
   selectRandomLandingOrbTheme,
   type LandingOrbTheme,
 } from "@/lib/landing-orb-themes";
+import { landingOrbArt, sculptedOrbSurface } from "@/lib/landing-orb-art";
+import { LandingOrbLandmarks } from "./landing-orb-landmarks";
+import { getWorldLighting } from "@/lib/world-lighting";
 import {
   isTextEntryTarget,
   movingEntityPosition,
@@ -205,7 +206,7 @@ function Planet({
   theme: LandingOrbTheme;
 }) {
   const group = useRef<THREE.Group>(null);
-  const cloud = useRef<THREE.Group>(null);
+  const art = landingOrbArt(theme);
   const alignment = useMemo(
     () =>
       new THREE.Quaternion().setFromUnitVectors(
@@ -215,21 +216,32 @@ function Planet({
     [frame],
   );
   const spinAxis = useMemo(() => new THREE.Vector3(...frame.normal), [frame]);
+  const portrait = useMemo(
+    () =>
+      alignment
+        .clone()
+        .multiply(
+          new THREE.Quaternion().setFromAxisAngle(spinAxis, frame.spinPhase),
+        ),
+    [alignment, frame.spinPhase, spinAxis],
+  );
+  const inversePortrait = useMemo(() => portrait.clone().invert(), [portrait]);
   const spinQuaternion = useMemo(() => new THREE.Quaternion(), []);
   const geometry = useMemo(() => {
     const g = new THREE.SphereGeometry(3, 128, 96);
     const p = g.attributes.position;
     const colors = new Float32Array(p.count * 3);
     const vertexColor = new THREE.Color();
+    const view = new THREE.Vector3();
     for (let i = 0; i < p.count; i++) {
-      const x = p.getX(i) / 3,
-        y = p.getY(i) / 3,
-        z = p.getZ(i) / 3;
-      const sample = sampleLandingOrbSurface(theme, x, y, z);
-      const color = landingOrbSurfaceColor(
+      view.set(p.getX(i) / 3, p.getY(i) / 3, p.getZ(i) / 3);
+      if (art) view.applyQuaternion(portrait);
+      const { radius, color } = sculptedOrbSurface(
         theme,
-        sample.elevation,
-        sample.pattern,
+        art,
+        view.x,
+        view.y,
+        view.z,
       );
       vertexColor.setRGB(
         color[0] / 255,
@@ -240,60 +252,14 @@ function Planet({
       colors[i * 3] = vertexColor.r;
       colors[i * 3 + 1] = vertexColor.g;
       colors[i * 3 + 2] = vertexColor.b;
-      const radius =
-        1 +
-        sample.elevation * 0.035 +
-        sample.pattern * theme.patternStrength * 0.007;
       p.setXYZ(i, p.getX(i) * radius, p.getY(i) * radius, p.getZ(i) * radius);
     }
     g.setAttribute("color", new THREE.BufferAttribute(colors, 3));
     g.computeVertexNormals();
     return g;
-  }, [theme]);
+  }, [art, portrait, theme]);
   useEffect(() => () => geometry.dispose(), [geometry]);
-  const trees = useMemo(
-    () =>
-      Array.from({ length: 180 }, (_, i) => {
-        const y = 1 - (2 * (i + 0.5)) / 180,
-          a = i * 2.39996 + theme.seed * 0.001;
-        const v = new THREE.Vector3(
-          Math.cos(a) * Math.sqrt(1 - y * y),
-          y,
-          Math.sin(a) * Math.sqrt(1 - y * y),
-        );
-        return {
-          v,
-          q: new THREE.Quaternion().setFromUnitVectors(
-            new THREE.Vector3(0, 1, 0),
-            v,
-          ),
-          n: sampleLandingOrbSurface(theme, v.x, v.y, v.z).elevation,
-        };
-      }).filter((p) => p.n > 0.18),
-    [theme],
-  );
-  const crystals = useMemo(
-    () =>
-      Array.from({ length: 150 }, (_, i) => {
-        const y = 1 - (2 * (i + 0.5)) / 150;
-        const a = i * 2.39996 + theme.seed * 0.001;
-        const v = new THREE.Vector3(
-          Math.cos(a) * Math.sqrt(1 - y * y),
-          y,
-          Math.sin(a) * Math.sqrt(1 - y * y),
-        );
-        const sample = sampleLandingOrbSurface(theme, v.x, v.y, v.z);
-        return { v, sample };
-      }).filter(
-        ({ sample }, index) =>
-          theme.id === "crystal-geode" &&
-          sample.elevation > 0.12 &&
-          sample.pattern > 0.63 &&
-          index % 2 === 0,
-      ),
-    [theme],
-  );
-  useFrame((_, dt) => {
+  useFrame(() => {
     if (group.current) {
       const p = progress.current;
       spinQuaternion.setFromAxisAngle(spinAxis, frame.spinPhase + spin.current);
@@ -303,17 +269,14 @@ function Planet({
       group.current.scale.setScalar(s);
       group.current.position.y = globeOffsetY(p);
     }
-    if (cloud.current && !reduced()) cloud.current.rotation.y += dt * 0.012;
   });
   return (
     <group ref={group}>
       <mesh geometry={geometry}>
         <meshStandardMaterial
           vertexColors
-          roughness={theme.id === "neon-circuitry" ? 0.48 : 0.78}
-          metalness={theme.id === "neon-circuitry" ? 0.28 : 0.04}
-          emissive={theme.id === "molten-cracks" ? "#501509" : "#000000"}
-          emissiveIntensity={theme.id === "molten-cracks" ? 0.38 : 0}
+          roughness={art?.roughness ?? 0.78}
+          metalness={art?.metalness ?? 0.04}
         />
       </mesh>
       <mesh scale={1.035}>
@@ -327,99 +290,38 @@ function Planet({
           fragmentShader={`uniform vec3 glowColor;varying vec3 vN;varying vec3 vV;void main(){float rim=pow(1.-abs(dot(vN,vV)),3.);gl_FragColor=vec4(glowColor,rim*.52);}`}
         />
       </mesh>
-      {theme.id === "fern-archipelago" &&
-        trees.map(({ v, q }, i) => (
-          <group
-            key={i}
-            position={v.clone().multiplyScalar(3.02)}
-            quaternion={q}
-          >
-            <mesh position={[0, 0.07, 0]}>
-              <cylinderGeometry args={[0.022, 0.035, 0.14, 5]} />
-              <meshStandardMaterial color="#927c59" />
-            </mesh>
-            <mesh position={[0, 0.19, 0]}>
-              <coneGeometry args={[0.11, 0.28, 6]} />
-              <meshStandardMaterial color={i % 2 ? "#397b55" : "#a7ca65"} />
-            </mesh>
-          </group>
-        ))}
-      {crystals.map(({ v }, i) => (
-        <mesh
-          key={`crystal-${i}`}
-          position={v.clone().multiplyScalar(3.04)}
-          quaternion={new THREE.Quaternion().setFromUnitVectors(
-            new THREE.Vector3(0, 1, 0),
-            v,
-          )}
-        >
-          <octahedronGeometry args={[0.105 + (i % 4) * 0.025, 0]} />
-          <meshStandardMaterial
-            color={i % 2 ? "#bafaff" : "#a99aff"}
-            emissive={i % 2 ? "#287da3" : "#443074"}
-            emissiveIntensity={0.65}
-            metalness={0.3}
-            roughness={0.2}
-          />
-        </mesh>
-      ))}
+      {art && (
+        <LandingOrbLandmarks
+          art={art}
+          theme={theme}
+          inverse={inversePortrait}
+        />
+      )}
       {theme.hasRings && (
-        <group rotation={[1.18, 0, -0.24]}>
-          <mesh>
-            <ringGeometry args={[3.48, 4.78, 128]} />
-            <meshStandardMaterial
-              color="#e3a4ce"
-              side={THREE.DoubleSide}
-              transparent
-              opacity={0.56}
-              roughness={0.72}
-              metalness={0.12}
-              depthWrite={false}
-            />
-          </mesh>
-          <mesh>
-            <torusGeometry args={[4.06, 0.045, 8, 128]} />
-            <meshStandardMaterial color="#ffd9a1" roughness={0.6} />
-          </mesh>
+        <group quaternion={inversePortrait}>
+          <group rotation={[1.16, -0.08, -0.3]}>
+            {(
+              [
+                [3.4, 3.53, "#ebcacc", 0.73],
+                [3.68, 4.03, "#bfadcf", 0.61],
+                [4.13, 4.32, "#ffe5ae", 0.81],
+                [4.43, 4.63, "#c7badb", 0.58],
+              ] as const
+            ).map(([inner, outer, color, opacity]) => (
+              <mesh key={inner}>
+                <ringGeometry args={[inner, outer, 100]} />
+                <meshBasicMaterial
+                  color={color}
+                  side={THREE.DoubleSide}
+                  transparent
+                  opacity={opacity}
+                  depthWrite={false}
+                />
+              </mesh>
+            ))}
+          </group>
         </group>
       )}
-      <group ref={cloud}>
-        {Array.from({ length: 9 }, (_, i) => {
-          const a = i * 2.4,
-            y = Math.sin(i * 1.8) * 0.75,
-            v = new THREE.Vector3(
-              Math.cos(a) * Math.sqrt(1 - y * y),
-              y,
-              Math.sin(a) * Math.sqrt(1 - y * y),
-            );
-          return (
-            <group
-              key={i}
-              position={v.clone().multiplyScalar(3.13)}
-              quaternion={new THREE.Quaternion().setFromUnitVectors(
-                new THREE.Vector3(0, 1, 0),
-                v,
-              )}
-            >
-              {[-1, 0, 1].map((n) => (
-                <mesh
-                  key={n}
-                  position={[n * 0.16, 0.04, 0]}
-                  scale={[0.25, 0.055, 0.15]}
-                >
-                  <sphereGeometry args={[1, 12, 8]} />
-                  <meshStandardMaterial
-                    color={`#${theme.accent.map((channel) => Math.round(channel).toString(16).padStart(2, "0")).join("")}`}
-                    transparent
-                    opacity={0.8}
-                    roughness={1}
-                  />
-                </mesh>
-              ))}
-            </group>
-          );
-        })}
-      </group>
     </group>
   );
 }
@@ -2173,6 +2075,10 @@ function Scene({
     environment = project.environment,
     playing = useOrb((s) => s.playing),
     selectedId = useOrb((s) => s.selected);
+  const lighting = useMemo(
+    () => getWorldLighting(environment.sky, environment.ground),
+    [environment.sky, environment.ground],
+  );
   const { camera, size, gl, scene } = useThree();
   const [initialPlayerPosition] = useState(() =>
     playerSpawnForProject(project),
@@ -3107,20 +3013,29 @@ function Scene({
         <Stars
           radius={80}
           depth={50}
-          count={1600}
-          factor={2.5}
+          count={360}
+          factor={1.6}
           saturation={0.2}
           fade
-          speed={0.2}
+          speed={reduced() ? 0 : 0.16}
         />
       )}
-      <ambientLight intensity={phase === "landing" ? 0.45 : 1.6} />
+      <ambientLight intensity={phase === "landing" ? 0.64 : lighting.ambient} />
       <hemisphereLight
-        args={["#daeaff", "#142a38", phase === "landing" ? 0.7 : 1.5]}
+        args={
+          phase === "landing"
+            ? ["#fff7e5", landingOrbArt(landingTheme)?.fill ?? "#c9e8e1", 1.04]
+            : [
+                lighting.hemisphereSky,
+                lighting.hemisphereGround,
+                lighting.hemisphereIntensity,
+              ]
+        }
       />
       <directionalLight
         position={WEBGL_LOCAL_KEY_LIGHT_POSITION}
-        intensity={phase === "landing" ? 3.5 : 2.5}
+        color={phase === "landing" ? "#fff4de" : lighting.keyColor}
+        intensity={phase === "landing" ? 2.65 : lighting.keyIntensity}
         castShadow
         shadow-mapSize={[1024, 1024]}
         shadow-camera-left={-12}
@@ -3128,13 +3043,16 @@ function Scene({
         shadow-camera-top={12}
         shadow-camera-bottom={-12}
         shadow-normalBias={0.05}
+        shadow-radius={lighting.shadowRadius}
       />
-      <Planet
-        progress={progress}
-        frame={frame}
-        spin={spin}
-        theme={landingTheme}
-      />
+      {phase !== "editing" && (
+        <Planet
+          progress={progress}
+          frame={frame}
+          spin={spin}
+          theme={landingTheme}
+        />
+      )}
       {/* One parent translation offsets world-space entities and terrain exactly once. */}
       <group ref={workspaceWorldFrame}>
         <group ref={island} visible={false}>
@@ -3445,6 +3363,10 @@ export default function World({
   initialNavigationDistance?: number;
 } = {}) {
   const project = useOrb((state) => state.project);
+  const lighting = useMemo(
+    () => getWorldLighting(project.environment.sky, project.environment.ground),
+    [project.environment.sky, project.environment.ground],
+  );
   // Both the editor canvas and standalone player mount on the client. Resolve
   // the theme before the first draw so the globe never flashes a default skin.
   const [landingTheme] = useState<LandingOrbTheme>(() => {
@@ -3844,6 +3766,23 @@ export default function World({
   }
   return (
     <>
+      {phase !== "landing" && (
+        <div
+          className="orb-workspace-sky"
+          aria-hidden="true"
+          data-world-lighting={lighting.night ? "night" : "daylight"}
+          style={{
+            backgroundImage: `linear-gradient(155deg, ${lighting.skyTop}, ${lighting.horizon})`,
+          }}
+        />
+      )}
+      <div
+        className="orb-daybreak"
+        aria-hidden="true"
+        style={{
+          backgroundImage: `radial-gradient(ellipse at 36% 23%, #fffdf3a8, transparent 49%), linear-gradient(152deg, ${(landingOrbArt(landingTheme)?.sky ?? ["#a3c5d3", "#cde4e2", "#f5e8cf"]).join(", ")})`,
+        }}
+      />
       {phase === "editing" && !playing && softwareFailedAttempt !== attempt && (
         <WorldNavigationControls
           state={navigation}
