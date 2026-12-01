@@ -15,11 +15,7 @@ export {
   isAssetId,
 } from "./asset-playback-catalog";
 
-/**
- * The catalog is intentionally a local, checked-in manifest.  Keep this
- * module free of filesystem and network APIs so it can be used by both the
- * editor and a standalone player.
- */
+/** Catalog metadata is independent of the storage used to deliver its bytes. */
 export type AssetSelectionMode = "catalog" | "generated" | "mixed";
 export type AssetRequestPolicy = "catalog-allowed" | "new-only";
 
@@ -29,6 +25,7 @@ export interface CatalogAsset {
   readonly sourceId: string;
   readonly format: "glb";
   readonly path: string;
+  readonly storage?: "gcs";
   readonly tags: readonly string[];
   readonly promptSummary?: string;
   readonly archiveEntry?: string;
@@ -83,6 +80,7 @@ export interface CatalogSource {
     readonly url: string;
     readonly textFile: string;
     readonly textSha256: string;
+    readonly storage?: "gcs";
     readonly commercialUse: boolean;
     readonly redistribution: boolean;
     readonly attributionRequired: boolean;
@@ -141,6 +139,7 @@ function assertManifest(): void {
     fail("remote asset URLs must be rejected");
 
   const ids = new Set<string>();
+  const paths = new Set<string>();
   for (const asset of manifest.assets) {
     if (
       asset.id.length > MAX_CATALOG_ASSET_ID_LENGTH ||
@@ -150,8 +149,22 @@ function assertManifest(): void {
     if (ids.has(asset.id)) fail(`duplicate asset ID ${asset.id}`);
     ids.add(asset.id);
     assertLocalAssetPath(asset.path);
+    if (paths.has(asset.path)) fail(`duplicate catalog path ${asset.path}`);
+    paths.add(asset.path);
+    if (
+      !/^[a-f0-9]{64}$/.test(asset.sha256) ||
+      (asset.storage === "gcs"
+        ? asset.path !== `/models/catalog/${asset.sha256}.glb`
+        : asset.storage !== undefined ||
+          asset.path.startsWith("/models/catalog/"))
+    )
+      fail(`invalid storage record for ${asset.id}`);
     if (asset.format !== "glb") fail(`${asset.id} is not a GLB asset`);
-    if (!Number.isSafeInteger(asset.sizeBytes) || asset.sizeBytes <= 0)
+    if (
+      !Number.isSafeInteger(asset.sizeBytes) ||
+      asset.sizeBytes <= 0 ||
+      (asset.storage === "gcs" && asset.sizeBytes > 2 * 1024 * 1024)
+    )
       fail(`${asset.id} has an invalid size bound`);
   }
 }

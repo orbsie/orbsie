@@ -1,6 +1,3 @@
-import { createHash } from "node:crypto";
-import { readFile, realpath, stat } from "node:fs/promises";
-import { basename, isAbsolute, join, relative, sep } from "node:path";
 import {
   assetManifest,
   findCatalogAsset,
@@ -9,11 +6,11 @@ import {
   type CatalogSource,
 } from "../asset-catalog";
 import {
-  isCatalogLicensePath,
   MAX_CATALOG_LICENSE_TRANSPORT_BYTES,
   type CatalogProvenance,
 } from "../catalog-provenance";
 import { HttpError } from "./auth";
+import { readCatalogLicense } from "./catalog-files";
 
 export const MAX_CATALOG_PROVENANCE_ASSETS = 160;
 export const MAX_CATALOG_PROVENANCE_REQUEST_BYTES = 32 * 1024;
@@ -79,42 +76,6 @@ export function catalogProvenanceForIds(
   };
 }
 
-async function readVerifiedLicense(source: CatalogSource): Promise<Uint8Array> {
-  const { textFile, textSha256 } = source.license;
-  if (!isCatalogLicensePath(textFile))
-    throw new HttpError(500, "A catalog license path is invalid.");
-  const [licenseRoot, resolvedPath] = await Promise.all([
-    realpath(join(process.cwd(), "assets/catalog/licenses")),
-    realpath(
-      join(process.cwd(), "assets/catalog/licenses", basename(textFile)),
-    ),
-  ]);
-  const fromRoot = relative(licenseRoot, resolvedPath);
-  if (
-    !fromRoot ||
-    fromRoot === ".." ||
-    fromRoot.startsWith(`..${sep}`) ||
-    isAbsolute(fromRoot)
-  )
-    throw new HttpError(
-      500,
-      "A catalog license path is outside the license directory.",
-    );
-
-  const metadata = await stat(resolvedPath);
-  if (
-    !metadata.isFile() ||
-    metadata.size < 1 ||
-    metadata.size > MAX_CATALOG_LICENSE_TRANSPORT_BYTES
-  )
-    throw new HttpError(500, "A catalog license file has an invalid size.");
-  const bytes = await readFile(resolvedPath);
-  const digest = createHash("sha256").update(bytes).digest("hex");
-  if (digest !== textSha256)
-    throw new HttpError(500, "A catalog license failed its integrity check.");
-  return bytes;
-}
-
 /** Attach the original, hash-verified license texts required by this selection. */
 export async function catalogProvenanceResponseForIds(
   assetIds: readonly string[],
@@ -125,7 +86,7 @@ export async function catalogProvenanceResponseForIds(
   if (includeLicenses) {
     let transportedBytes = 0;
     for (const source of provenance.sources) {
-      const bytes = await readVerifiedLicense(source);
+      const bytes = await readCatalogLicense(source);
       const base64 = Buffer.from(bytes).toString("base64");
       const existing = licenseBytes[source.license.textFile];
       if (existing !== undefined) {

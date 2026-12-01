@@ -13,7 +13,7 @@ type Posting = {
 
 type PhrasePosting = {
   candidateIndex: number;
-  kind: "label" | "keyword";
+  kind: "label" | "keyword" | "usage";
   tokenCount: number;
 };
 
@@ -154,9 +154,11 @@ export function createAssetRetrievalIndex<T extends AssetSearchCandidate>(
     }
 
     for (const value of candidate.useFor) {
+      if (candidate.keywords.includes(value)) continue;
       for (const token of tokenize(value)) {
         addPosting(postings, token, candidateIndex, 8, true);
       }
+      addPhrase(phrases, value, candidateIndex, "usage");
     }
 
     for (const token of tokenize(candidate.summary)) {
@@ -237,9 +239,13 @@ export function createAssetRetrievalIndex<T extends AssetSearchCandidate>(
                 ? phrasePosting.tokenCount > 1
                   ? 120
                   : 80
-                : phrasePosting.tokenCount > 1
-                  ? 80
-                  : 35;
+                : phrasePosting.kind === "keyword"
+                  ? phrasePosting.tokenCount > 1
+                    ? 80
+                    : 35
+                  : phrasePosting.tokenCount > 1
+                    ? 60
+                    : 30;
             match.exactSubject = Math.max(match.exactSubject, phraseScore);
           }
         }

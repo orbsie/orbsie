@@ -1851,6 +1851,521 @@
         ]
       },
       "tags": []
+    },
+    {
+      "id": "kaykit.hexagon.grass-tile",
+      "path": "/models/catalog/5b90c0f991c05aa1b1a8cf9e0d65a09b35623c51236152074687de492cb10072.glb",
+      "sizeBytes": 11756,
+      "sha256": "5b90c0f991c05aa1b1a8cf9e0d65a09b35623c51236152074687de492cb10072",
+      "bounds": {
+        "min": [
+          -1,
+          -1,
+          -1.1547000408172607
+        ],
+        "max": [
+          1,
+          0,
+          1.1547000408172607
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.hexagon.water-tile",
+      "path": "/models/catalog/104149f5cfab768469fd07ad5405dfe0955bd6832c5ee33fb83ff557983d1a55.glb",
+      "sizeBytes": 10804,
+      "sha256": "104149f5cfab768469fd07ad5405dfe0955bd6832c5ee33fb83ff557983d1a55",
+      "bounds": {
+        "min": [
+          -1,
+          -1,
+          -1.1547000408172607
+        ],
+        "max": [
+          1,
+          -0.19999998807907104,
+          1.1547000408172607
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.hexagon.high-grass-slope",
+      "path": "/models/catalog/d0526689785c5c263dcfa378acce9e244130297f3b2436aa8c3d9a08730bf258.glb",
+      "sizeBytes": 11416,
+      "sha256": "d0526689785c5c263dcfa378acce9e244130297f3b2436aa8c3d9a08730bf258",
+      "bounds": {
+        "min": [
+          -1,
+          -1,
+          -1.1547000408172607
+        ],
+        "max": [
+          1,
+          1,
+          1.1547000408172607
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.hexagon.coast-tile",
+      "path": "/models/catalog/4fa2679ddde96073c4a141b7ee174b55a086c22cee232f62c3ea695ca86bdb62.glb",
+      "sizeBytes": 15064,
+      "sha256": "4fa2679ddde96073c4a141b7ee174b55a086c22cee232f62c3ea695ca86bdb62",
+      "bounds": {
+        "min": [
+          -0.9999997615814209,
+          -1,
+          -1.1547003984451294
+        ],
+        "max": [
+          0.9999997019767761,
+          0,
+          1.154700517654419
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.hexagon.river-tile",
+      "path": "/models/catalog/e30391162e7c3be8ff6236b32f1684a1f9d474f64e2bb8d4de702a3add124783.glb",
+      "sizeBytes": 14076,
+      "sha256": "e30391162e7c3be8ff6236b32f1684a1f9d474f64e2bb8d4de702a3add124783",
+      "bounds": {
+        "min": [
+          -1,
+          -1,
+          -1.1547000408172607
+        ],
+        "max": [
+          1,
+          7.450580596923828e-9,
+          1.1547000408172607
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.hexagon.curving-river-tile",
+      "path": "/models/catalog/a0d36f564757a8e55d2508bea0b39f1c4bd1fceaefd0febbff8d2b433a072054.glb",
+      "sizeBytes": 18444,
+      "sha256": "a0d36f564757a8e55d2508bea0b39f1c4bd1fceaefd0febbff8d2b433a072054",
+      "bounds": {
+        "min": [
+          -1,
+          -1,
+          -1.1547000408172607
+        ],
+        "max": [
+          1,
+          1.4901161193847656e-8,
+          1.1547000408172607
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.hexagon.road-tile",
+      "path": "/models/catalog/ae5e902996ac52fb29bbeab8bdbad0b2d11ed8f7fc95d5fbd8d8978fbca47e31.glb",
+      "sizeBytes": 13032,
+      "sha256": "ae5e902996ac52fb29bbeab8bdbad0b2d11ed8f7fc95d5fbd8d8978fbca47e31",
+      "bounds": {
+        "min": [
+          -1,
+          -1,
+          -1.1547000408172607
+        ],
+        "max": [
+          1,
+          7.450580596923828e-9,
+          1.1547000408172607
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.hexagon.branching-road",
+      "path": "/models/catalog/d4eed4052a160775b55c22ca4dffb67a37825cef5b53a8179258e84a27c397a8.glb",
+      "sizeBytes": 16640,
+      "sha256": "d4eed4052a160775b55c22ca4dffb67a37825cef5b53a8179258e84a27c397a8",
+      "bounds": {
+        "min": [
+          -1,
+          -1,
+          -1.1547000408172607
+        ],
+        "max": [
+          1,
+          9.089717423194088e-9,
+          1.1547000408172607
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.hexagon.blue-roof-cottage",
+      "path": "/models/catalog/8a9f8338a2185c05f2c07440ad0e2f01b6ff8c95cb0675927e300407d113a936.glb",
+      "sizeBytes": 64760,
+      "sha256": "8a9f8338a2185c05f2c07440ad0e2f01b6ff8c95cb0675927e300407d113a936",
+      "bounds": {
+        "min": [
+          -0.39597994089126587,
+          -2.086162709247219e-8,
+          -0.46865156292915344
+        ],
+        "max": [
+          0.3959798812866211,
+          0.9300001263618469,
+          0.385000079870224
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.hexagon.village-smithy",
+      "path": "/models/catalog/5e3bb77e2c4ce80d8c9fbf1ad993d6c9c51c1d50dde0c5750bbfb02aee03d9a6.glb",
+      "sizeBytes": 132456,
+      "sha256": "5e3bb77e2c4ce80d8c9fbf1ad993d6c9c51c1d50dde0c5750bbfb02aee03d9a6",
+      "bounds": {
+        "min": [
+          -0.6300048232078552,
+          -0.005102336406707764,
+          -0.5599995255470276
+        ],
+        "max": [
+          0.6575961709022522,
+          0.9800021648406982,
+          0.6851505041122437
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.hexagon.lumber-mill",
+      "path": "/models/catalog/1f5433cb6e99c6b55c2f2bb2ef79b2b6d11c884c6026f887d4c34e15adcf15a5.glb",
+      "sizeBytes": 177548,
+      "sha256": "1f5433cb6e99c6b55c2f2bb2ef79b2b6d11c884c6026f887d4c34e15adcf15a5",
+      "bounds": {
+        "min": [
+          -0.6861284375190735,
+          -0.0035033971071243286,
+          -0.4592732787132263
+        ],
+        "max": [
+          0.6808386445045471,
+          1.704322099685669,
+          0.7299598306417465
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.hexagon.outdoor-market",
+      "path": "/models/catalog/d5ff966efb5e1b2367824f70905b7355405b6981c2671dcb99d177ff30812edb.glb",
+      "sizeBytes": 161572,
+      "sha256": "d5ff966efb5e1b2367824f70905b7355405b6981c2671dcb99d177ff30812edb",
+      "bounds": {
+        "min": [
+          -0.9013807773590088,
+          -0.005638472735881805,
+          -0.7149999737739563
+        ],
+        "max": [
+          0.8980000615119934,
+          0.9760011434555054,
+          0.6006025075912476
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.hexagon.tavern",
+      "path": "/models/catalog/72743965794d1638f582753fb0dba4b77713b7d0e2d880699b96774172c2f924.glb",
+      "sizeBytes": 180264,
+      "sha256": "72743965794d1638f582753fb0dba4b77713b7d0e2d880699b96774172c2f924",
+      "bounds": {
+        "min": [
+          -0.5949788689613342,
+          -0.0000030875205538904993,
+          -0.7023168802261353
+        ],
+        "max": [
+          0.5767492055892944,
+          1.3966469764709473,
+          0.6300007104873657
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.hexagon.windmill",
+      "path": "/models/catalog/4b7e7a7dc096ae4c5f7cc51914f62b0f292812c5e7aa967aa535cfef4f9c4bda.glb",
+      "sizeBytes": 152892,
+      "sha256": "4b7e7a7dc096ae4c5f7cc51914f62b0f292812c5e7aa967aa535cfef4f9c4bda",
+      "bounds": {
+        "min": [
+          -0.5578987002372742,
+          -0.000014480118807114195,
+          -0.37893959879875183
+        ],
+        "max": [
+          0.5678712129592896,
+          1.4578647315502167,
+          0.43758144974708557
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.hexagon.watermill",
+      "path": "/models/catalog/6bda349767a32cdf5e474e534627f2d794be854e794e0d8d5237a36e7308f3f4.glb",
+      "sizeBytes": 121672,
+      "sha256": "6bda349767a32cdf5e474e534627f2d794be854e794e0d8d5237a36e7308f3f4",
+      "bounds": {
+        "min": [
+          -0.5249811410903931,
+          -0.35000041127204895,
+          -0.3699711859226227
+        ],
+        "max": [
+          0.5250188708305359,
+          1.2180038690567017,
+          0.8659927845001221
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.hexagon.village-well",
+      "path": "/models/catalog/48d3b2ce6faaeff61c3e3324c66090fa4738023d268814735871ab917afa438b.glb",
+      "sizeBytes": 51748,
+      "sha256": "48d3b2ce6faaeff61c3e3324c66090fa4738023d268814735871ab917afa438b",
+      "bounds": {
+        "min": [
+          -0.31495729088783264,
+          -0.000001611560833225667,
+          -0.3753618001937866
+        ],
+        "max": [
+          0.3368363678455353,
+          0.8260108828544617,
+          0.3753618001937866
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.hexagon.river-bridge",
+      "path": "/models/catalog/a37acf619ba116a7de801379a381622ed69fc66beb266d1af57333633f6cc542.glb",
+      "sizeBytes": 34940,
+      "sha256": "a37acf619ba116a7de801379a381622ed69fc66beb266d1af57333633f6cc542",
+      "bounds": {
+        "min": [
+          -0.6666644811630249,
+          -1,
+          -0.9622503519058228
+        ],
+        "max": [
+          0.6666667461395264,
+          0.25,
+          0.9622492790222168
+        ]
+      },
+      "tags": [
+        "bridge"
+      ]
+    },
+    {
+      "id": "kaykit.hexagon.stone-fence",
+      "path": "/models/catalog/5ec9f2ef6891fe356267067b7d459a22534e242dce3c58c2b7f3c6c6fa74869c.glb",
+      "sizeBytes": 23200,
+      "sha256": "5ec9f2ef6891fe356267067b7d459a22534e242dce3c58c2b7f3c6c6fa74869c",
+      "bounds": {
+        "min": [
+          -1.1000001430511475,
+          -0.04999999329447746,
+          -0.577350378036499
+        ],
+        "max": [
+          -0.8999997973442078,
+          0.21899424493312836,
+          0.5773496031761169
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.hexagon.wooded-hills",
+      "path": "/models/catalog/ea4709bf1b9a0c1b6fffc1c270d74491f22a22bc478c6b7e815494d1dd5202e1.glb",
+      "sizeBytes": 40416,
+      "sha256": "ea4709bf1b9a0c1b6fffc1c270d74491f22a22bc478c6b7e815494d1dd5202e1",
+      "bounds": {
+        "min": [
+          -0.8212661743164062,
+          0,
+          -0.8334367275238037
+        ],
+        "max": [
+          0.9340779185295105,
+          1.3321304321289062,
+          0.9037846326828003
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.hexagon.wooded-mountain",
+      "path": "/models/catalog/886bb748d027843fd72e014ff627f9e1789ae7f83c4fce169c360d4bc0dd9a48.glb",
+      "sizeBytes": 36724,
+      "sha256": "886bb748d027843fd72e014ff627f9e1789ae7f83c4fce169c360d4bc0dd9a48",
+      "bounds": {
+        "min": [
+          -0.893681526184082,
+          1.043081283569336e-7,
+          -0.9370760917663574
+        ],
+        "max": [
+          0.9616944789886475,
+          2.176356315612793,
+          0.9390947818756104
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.hexagon.tree-cluster",
+      "path": "/models/catalog/fffb4bfad05b9ff6575011b21ab2451c1dbd355b64b1d88b60532acf94dfed28.glb",
+      "sizeBytes": 41072,
+      "sha256": "fffb4bfad05b9ff6575011b21ab2451c1dbd355b64b1d88b60532acf94dfed28",
+      "bounds": {
+        "min": [
+          -0.8614574074745178,
+          -0.020493030548095703,
+          -0.8731716275215149
+        ],
+        "max": [
+          0.8899663090705872,
+          1.2748571634292603,
+          0.9411073923110962
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.hexagon.faceted-boulder",
+      "path": "/models/catalog/e8350c6a902aa157e715d3ec8d2d8bca16b2f3d7637380dce83b29ee9ec53ffd.glb",
+      "sizeBytes": 11572,
+      "sha256": "e8350c6a902aa157e715d3ec8d2d8bca16b2f3d7637380dce83b29ee9ec53ffd",
+      "bounds": {
+        "min": [
+          -0.18526723980903625,
+          -0.0000938796074478887,
+          -0.18201489746570587
+        ],
+        "max": [
+          0.1586364507675171,
+          0.19468727707862854,
+          0.16218942403793335
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.hexagon.cloud",
+      "path": "/models/catalog/81d2a0b42ad171caa439ebb9ea4a22c1cbdac353689dcdb1b2c8237f71b4b123.glb",
+      "sizeBytes": 24224,
+      "sha256": "81d2a0b42ad171caa439ebb9ea4a22c1cbdac353689dcdb1b2c8237f71b4b123",
+      "bounds": {
+        "min": [
+          -1.7974315881729126,
+          -0.883822500705719,
+          -1.0937875509262085
+        ],
+        "max": [
+          1.8097615242004395,
+          1.0619432926177979,
+          1.148368000984192
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.hexagon.water-bucket",
+      "path": "/models/catalog/1993fed9ccc6f45047b257f56512a100feefd503f28bda5a2ac58faaac9872ee.glb",
+      "sizeBytes": 16364,
+      "sha256": "1993fed9ccc6f45047b257f56512a100feefd503f28bda5a2ac58faaac9872ee",
+      "bounds": {
+        "min": [
+          -0.06999999284744263,
+          0.0000021357088826334802,
+          -0.07000000029802322
+        ],
+        "max": [
+          0.07000000029802322,
+          0.10500233620405197,
+          0.07000000029802322
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.hexagon.ladder",
+      "path": "/models/catalog/fb4fed8f1ae7d8fcb9b6719c07ee32e9530c944d095b5eea963dacbb828cdf24.glb",
+      "sizeBytes": 15256,
+      "sha256": "fb4fed8f1ae7d8fcb9b6719c07ee32e9530c944d095b5eea963dacbb828cdf24",
+      "bounds": {
+        "min": [
+          -0.12661021947860718,
+          -2.2737367544323206e-13,
+          -0.01749947853386402
+        ],
+        "max": [
+          0.12660959362983704,
+          0.7699999213218689,
+          0.03324774280190468
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.hexagon.lumber-stack",
+      "path": "/models/catalog/be3a5f93622e88fcccf584796f1c8ca2092c925f86aaf1b5a5dfdbf6bf6c5cfe.glb",
+      "sizeBytes": 21268,
+      "sha256": "be3a5f93622e88fcccf584796f1c8ca2092c925f86aaf1b5a5dfdbf6bf6c5cfe",
+      "bounds": {
+        "min": [
+          -0.3445308208465576,
+          -0.0000014901161193847656,
+          -0.1636335700750351
+        ],
+        "max": [
+          0.3414117693901062,
+          0.20999956130981445,
+          0.1668621450662613
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.hexagon.wheelbarrow",
+      "path": "/models/catalog/8344f0187d0fc546beac5afa4423b5ca89172223b7319463d8b35982b4070d0f.glb",
+      "sizeBytes": 28404,
+      "sha256": "8344f0187d0fc546beac5afa4423b5ca89172223b7319463d8b35982b4070d0f",
+      "bounds": {
+        "min": [
+          -0.11899968236684799,
+          -2.9802322387695312e-8,
+          -0.2128005474805832
+        ],
+        "max": [
+          0.11900032311677933,
+          0.18841521441936493,
+          0.2928791046142578
+        ]
+      },
+      "tags": []
     }
   ]
 }

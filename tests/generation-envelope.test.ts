@@ -204,6 +204,45 @@ const strictGeneratedRevolve = {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("structured generation envelopes", () => {
+  it("supplies cloud-backed catalog assets as regular approved IDs", async () => {
+    const windmill = "kaykit.hexagon.windmill";
+    const commands = [
+      reservation,
+      {
+        type: "set_geometry",
+        id: reservation.entity.id,
+        geometry: { kind: "asset", assetId: windmill, detail: "refined" },
+      },
+      commit,
+    ];
+    const fetcher = vi.fn(async () =>
+      responseFor(
+        commands.map((command) => JSON.stringify(command)).join("\n") + "\n",
+      ),
+    );
+    vi.stubGlobal("fetch", fetcher);
+
+    const records = await recordsOf(
+      await generateCommands({
+        ...generationOptions("ndjson"),
+        model: OPENROUTER_FREE_MODEL,
+        prompt:
+          "Build a hexagonal countryside with a village windmill and a winding river tile.",
+      }),
+    );
+
+    expect(records).toEqual(commands);
+    const { assetCatalog } = JSON.parse(bodyOf(fetcher).messages[1].content);
+    expect(assetCatalog.length).toBeLessThanOrEqual(12);
+    expect(assetCatalog).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: windmill }),
+        expect.objectContaining({ id: "kaykit.hexagon.curving-river-tile" }),
+      ]),
+    );
+    expect(JSON.stringify(assetCatalog)).not.toContain("/models/catalog/");
+  });
+
   it("finds modular dungeon assets and applies an approved doorway by ID", async () => {
     const doorway = "kaykit.dungeon.stone-doorway";
     const geometry = {

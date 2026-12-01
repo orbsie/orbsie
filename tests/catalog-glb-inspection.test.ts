@@ -71,8 +71,8 @@ function closeVector(actual: readonly number[], expected: readonly number[]) {
 }
 
 describe("offline catalog GLB inspection", () => {
-  it("matches checked-in metrics and transformed bounds for each catalog GLB", async () => {
-    for (const asset of assetManifest.assets) {
+  it("matches recorded metrics and transformed bounds for each checked-in GLB", async () => {
+    for (const asset of assetManifest.assets.filter((item) => !item.storage)) {
       const result = await inspectCatalogGlb(await bytesFor(asset));
       expect(result.gltf).toEqual(asset.gltf);
       closeVector(result.bounds.min, asset.bounds.min);

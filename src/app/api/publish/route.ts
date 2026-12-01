@@ -3,7 +3,6 @@ import { requireCloudGeneratedModels } from "../../../lib/server/generated-regis
 import { readCloudGeneratedModel } from "../../../lib/server/generated-storage";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import { join } from "node:path";
 import { z } from "zod";
 import {
   requireUser,
@@ -37,8 +36,6 @@ import {
 export const maxDuration = 60;
 const PUBLICATION_RECOVERY_BUDGET_MS = 15000;
 const publicPath = (id: string) => `/o/${encodeURIComponent(id)}`;
-const publicationModelsRoot = join(process.cwd(), "public/models");
-const publicationLicenseRoot = join(process.cwd(), "assets/catalog/licenses");
 async function vercel(
   path: string,
   method = "GET",
@@ -192,24 +189,7 @@ export async function POST(request: Request) {
         "utf8",
       ),
     });
-    const catalogFiles = await bundleCatalogAssets(snapshot, async (path) => {
-      if (path.startsWith("models/"))
-        return new Uint8Array(
-          await readFile(
-            join(publicationModelsRoot, path.slice("models/".length)),
-          ),
-        );
-      if (path.startsWith("assets/catalog/licenses/"))
-        return new Uint8Array(
-          await readFile(
-            join(
-              publicationLicenseRoot,
-              path.slice("assets/catalog/licenses/".length),
-            ),
-          ),
-        );
-      throw new Error("The publication requested an unknown local asset path.");
-    });
+    const catalogFiles = await bundleCatalogAssets(snapshot);
     const assetFiles: PublicationFile[] = Object.entries(catalogFiles)
       .sort(([left], [right]) => left.localeCompare(right))
       .map(([file, data]) => ({ file, data }));

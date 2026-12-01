@@ -2,8 +2,8 @@
   "$schema": "https://orbsie.com/schemas/asset-catalog-v1.json",
   "schemaVersion": "orbsie.asset-catalog/v1",
   "catalogId": "orbsie-curated-3d-assets",
-  "catalogVersion": "2026-12-01.2",
-  "generatedAt": "2026-12-01T09:56:17.804Z",
+  "catalogVersion": "2026-12-01.3",
+  "generatedAt": "2026-12-01T10:25:45.370Z",
   "policy": {
     "allowCatalogAssets": true,
     "allowGeneratedAssets": true,
@@ -159,6 +159,36 @@
         "entryRoot": "KayKit-Dungeon-Remastered-1.0-b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/"
       },
       "notes": "Source mesh data and transforms are unchanged. Each embedded PNG atlas was downsampled to at most 256×256 with nearest-neighbor filtering (Sharp 0.35.4)."
+    },
+    {
+      "sourceId": "kaykit-medieval-hexagon-1-0",
+      "title": "KayKit Medieval Hexagon Pack",
+      "publisher": "KayKit",
+      "authorAttribution": "Kay Lousberg (www.kaylousberg.com)",
+      "sourcePageUrl": "https://github.com/KayKit-Game-Assets/KayKit-Medieval-Hexagon-Pack-1.0/tree/84fa4e91af6a88989be7c99e0891cede11f2ca38",
+      "downloadUrl": "https://codeload.github.com/KayKit-Game-Assets/KayKit-Medieval-Hexagon-Pack-1.0/zip/84fa4e91af6a88989be7c99e0891cede11f2ca38",
+      "license": {
+        "spdx": "CC0-1.0",
+        "name": "Creative Commons Zero 1.0 Universal",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "textFile": "assets/catalog/licenses/kaykit-medieval-hexagon-1-0-LICENSE.txt",
+        "textSha256": "881e50d3629fba90629bedc65e9e6f47cfab3609598c296dcb7f70ea83174360",
+        "storage": "gcs",
+        "commercialUse": true,
+        "redistribution": true,
+        "attributionRequired": false,
+        "attributionRecommended": true
+      },
+      "version": "1.0, Git commit 84fa4e91af6a88989be7c99e0891cede11f2ca38",
+      "downloadedAt": "2026-12-01",
+      "archive": {
+        "fileName": "kaykit-medieval-hexagon-84fa4e91.zip",
+        "sha256": "cfa7faff403c93fb90e8eeb448c78e6192782802a532bebed0bdb853b39f7028",
+        "sizeBytes": 8428823,
+        "storedInRepository": false,
+        "entryRoot": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/"
+      },
+      "notes": "Mesh buffers and transforms are unchanged. The bundled PNG atlas was downsampled to at most 256×256 with nearest-neighbor filtering (Sharp 0.35.4); both resources are embedded in each GLB."
     }
   ],
   "assets": [
@@ -5205,6 +5235,1625 @@
       },
       "collision": {
         "recommended": "none",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.hexagon.grass-tile",
+      "label": "Hexagonal grass tile",
+      "sourceId": "kaykit-medieval-hexagon-1-0",
+      "format": "glb",
+      "path": "/models/catalog/5b90c0f991c05aa1b1a8cf9e0d65a09b35623c51236152074687de492cb10072.glb",
+      "storage": "gcs",
+      "tags": ["hex tile", "grass", "modular terrain", "tactics map"],
+      "promptSummary": "A flat green hex tile for laying out an overworld map, village, or tabletop board.",
+      "archiveEntry": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/tiles/base/hex_grass.gltf",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/tiles/base/hex_grass.gltf",
+          "sizeBytes": 2966,
+          "sha256": "9197814431b5becf69b22bb7a20e340d63155c4aeddfb3a678c3f041ca585e41"
+        },
+        {
+          "path": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/tiles/base/hex_grass.bin",
+          "sizeBytes": 2456,
+          "sha256": "a0a3b96bc755cb0a7b0520e7e5fbc94a4e26663d818450d6c4328d86d386745e"
+        },
+        {
+          "path": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/tiles/base/hexagons_medieval.png",
+          "sizeBytes": 15783,
+          "sha256": "5301a06866ba3be68dcc14cc429bd6d0f69004b72884283715d7e233f2e9782e"
+        }
+      ],
+      "sizeBytes": 11756,
+      "sha256": "5b90c0f991c05aa1b1a8cf9e0d65a09b35623c51236152074687de492cb10072",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 36,
+        "vertices": 70,
+        "materials": ["hexagons_medieval"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-1, -1, -1.1547000408172607],
+        "max": [1, 0, 1.1547000408172607],
+        "size": [2, 1, 2.3094000816345215],
+        "origin": "source scene origin; bottom Y=-1"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "visual-only",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.hexagon.water-tile",
+      "label": "Hexagonal water tile",
+      "sourceId": "kaykit-medieval-hexagon-1-0",
+      "format": "glb",
+      "path": "/models/catalog/104149f5cfab768469fd07ad5405dfe0955bd6832c5ee33fb83ff557983d1a55.glb",
+      "storage": "gcs",
+      "tags": ["hex tile", "water", "lake", "overworld"],
+      "promptSummary": "A blue hex tile for oceans, lakes, and lowland water on a stylized map.",
+      "archiveEntry": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/tiles/base/hex_water.gltf",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/tiles/base/hex_water.gltf",
+          "sizeBytes": 2983,
+          "sha256": "ccc5b423abcd43dfb562ef0fda1f518e24e0696364d6beb2f2da704da9d2acfa"
+        },
+        {
+          "path": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/tiles/base/hex_water.bin",
+          "sizeBytes": 1488,
+          "sha256": "b2e057649547635579037a3fc4a8a5791579e879dec98099ec38e4ac121801d0"
+        },
+        {
+          "path": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/tiles/base/hexagons_medieval.png",
+          "sizeBytes": 15783,
+          "sha256": "5301a06866ba3be68dcc14cc429bd6d0f69004b72884283715d7e233f2e9782e"
+        }
+      ],
+      "sizeBytes": 10804,
+      "sha256": "104149f5cfab768469fd07ad5405dfe0955bd6832c5ee33fb83ff557983d1a55",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 24,
+        "vertices": 42,
+        "materials": ["hexagons_medieval"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-1, -1, -1.1547000408172607],
+        "max": [1, -0.19999998807907104, 1.1547000408172607],
+        "size": [2, 0.800000011920929, 2.3094000816345215],
+        "origin": "source scene origin; bottom Y=-1"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "visual-only",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.hexagon.high-grass-slope",
+      "label": "Raised hexagonal grass slope",
+      "sourceId": "kaykit-medieval-hexagon-1-0",
+      "format": "glb",
+      "path": "/models/catalog/d0526689785c5c263dcfa378acce9e244130297f3b2436aa8c3d9a08730bf258.glb",
+      "storage": "gcs",
+      "tags": ["hex tile", "grass", "ramp", "elevation"],
+      "promptSummary": "A rising terrain tile for stepping between different hex map elevations.",
+      "archiveEntry": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/tiles/base/hex_grass_sloped_high.gltf",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/tiles/base/hex_grass_sloped_high.gltf",
+          "sizeBytes": 3002,
+          "sha256": "2e8922a0c81e6d037a75a0f977a3d63e30b5829fbc43655ee7dfcf6bd3183c8a"
+        },
+        {
+          "path": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/tiles/base/hex_grass_sloped_high.bin",
+          "sizeBytes": 2092,
+          "sha256": "0d9695799137edb2ca130af1c8cc258b09997bfb4b72d2dacbfd90dc304cccb1"
+        },
+        {
+          "path": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/tiles/base/hexagons_medieval.png",
+          "sizeBytes": 15783,
+          "sha256": "5301a06866ba3be68dcc14cc429bd6d0f69004b72884283715d7e233f2e9782e"
+        }
+      ],
+      "sizeBytes": 11416,
+      "sha256": "d0526689785c5c263dcfa378acce9e244130297f3b2436aa8c3d9a08730bf258",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 34,
+        "vertices": 59,
+        "materials": ["hexagons_medieval"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-1, -1, -1.1547000408172607],
+        "max": [1, 1, 1.1547000408172607],
+        "size": [2, 2, 2.3094000816345215],
+        "origin": "source scene origin; bottom Y=-1"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "visual-only",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.hexagon.coast-tile",
+      "label": "Hexagonal coast tile",
+      "sourceId": "kaykit-medieval-hexagon-1-0",
+      "format": "glb",
+      "path": "/models/catalog/4fa2679ddde96073c4a141b7ee174b55a086c22cee232f62c3ea695ca86bdb62.glb",
+      "storage": "gcs",
+      "tags": ["coast", "shoreline", "hex tile", "terrain"],
+      "promptSummary": "A shoreline tile where grass, sand, and water meet in a modular overworld.",
+      "archiveEntry": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/tiles/coast/hex_coast_A.gltf",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/tiles/coast/hex_coast_A.gltf",
+          "sizeBytes": 3012,
+          "sha256": "72904d1f7340f92cacdb7441d02e9d5e20a70f61d22e00711fd9421ac810a193"
+        },
+        {
+          "path": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/tiles/coast/hex_coast_A.bin",
+          "sizeBytes": 5720,
+          "sha256": "1b51e398a006bb54dbd2b8927f324987637f7425a37b942bf465afbc25f49e1c"
+        },
+        {
+          "path": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/tiles/coast/hexagons_medieval.png",
+          "sizeBytes": 15783,
+          "sha256": "5301a06866ba3be68dcc14cc429bd6d0f69004b72884283715d7e233f2e9782e"
+        }
+      ],
+      "sizeBytes": 15064,
+      "sha256": "4fa2679ddde96073c4a141b7ee174b55a086c22cee232f62c3ea695ca86bdb62",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 100,
+        "vertices": 160,
+        "materials": ["hexagons_medieval"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-0.9999997615814209, -1, -1.1547003984451294],
+        "max": [0.9999997019767761, 0, 1.154700517654419],
+        "size": [1.999999463558197, 1, 2.3094009160995483],
+        "origin": "source scene origin; bottom Y=-1"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "visual-only",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.hexagon.river-tile",
+      "label": "Hexagonal river tile",
+      "sourceId": "kaykit-medieval-hexagon-1-0",
+      "format": "glb",
+      "path": "/models/catalog/e30391162e7c3be8ff6236b32f1684a1f9d474f64e2bb8d4de702a3add124783.glb",
+      "storage": "gcs",
+      "tags": ["river", "terrain", "hex tile", "water"],
+      "promptSummary": "A tile with a river channel across green terrain for a river network or tactical map.",
+      "archiveEntry": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/tiles/rivers/hex_river_A.gltf",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/tiles/rivers/hex_river_A.gltf",
+          "sizeBytes": 2999,
+          "sha256": "808085cfa3ddf9e8e3b33468f556119f7c1786045033917a3cf1a8cdec18572d"
+        },
+        {
+          "path": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/tiles/rivers/hex_river_A.bin",
+          "sizeBytes": 4748,
+          "sha256": "83fad2188b4eb379155fc694a9260c929ab13047aa4c36d61c17e82c5e28bd3b"
+        },
+        {
+          "path": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/tiles/rivers/hexagons_medieval.png",
+          "sizeBytes": 15783,
+          "sha256": "5301a06866ba3be68dcc14cc429bd6d0f69004b72884283715d7e233f2e9782e"
+        }
+      ],
+      "sizeBytes": 14076,
+      "sha256": "e30391162e7c3be8ff6236b32f1684a1f9d474f64e2bb8d4de702a3add124783",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 82,
+        "vertices": 133,
+        "materials": ["hexagons_medieval"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-1, -1, -1.1547000408172607],
+        "max": [1, 7.450580596923828e-9, 1.1547000408172607],
+        "size": [2, 1.0000000074505806, 2.3094000816345215],
+        "origin": "source scene origin; bottom Y=-1"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "visual-only",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.hexagon.curving-river-tile",
+      "label": "Hexagonal winding river tile",
+      "sourceId": "kaykit-medieval-hexagon-1-0",
+      "format": "glb",
+      "path": "/models/catalog/a0d36f564757a8e55d2508bea0b39f1c4bd1fceaefd0febbff8d2b433a072054.glb",
+      "storage": "gcs",
+      "tags": ["winding river", "terrain", "hex tile", "water"],
+      "promptSummary": "A river segment with a winding channel for assembling a less uniform waterway.",
+      "archiveEntry": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/tiles/rivers/hex_river_A_curvy.gltf",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/tiles/rivers/hex_river_A_curvy.gltf",
+          "sizeBytes": 3019,
+          "sha256": "f7071d41607c7cd10ef9720e2094552558d0a8d9470844731f461d40008576ba"
+        },
+        {
+          "path": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/tiles/rivers/hex_river_A_curvy.bin",
+          "sizeBytes": 9100,
+          "sha256": "baf361af0ca8d15884555ec6f92c38b04bb05d03f57f81ceb49a96d2648714dd"
+        },
+        {
+          "path": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/tiles/rivers/hexagons_medieval.png",
+          "sizeBytes": 15783,
+          "sha256": "5301a06866ba3be68dcc14cc429bd6d0f69004b72884283715d7e233f2e9782e"
+        }
+      ],
+      "sizeBytes": 18444,
+      "sha256": "a0d36f564757a8e55d2508bea0b39f1c4bd1fceaefd0febbff8d2b433a072054",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 210,
+        "vertices": 245,
+        "materials": ["hexagons_medieval"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-1, -1, -1.1547000408172607],
+        "max": [1, 1.4901161193847656e-8, 1.1547000408172607],
+        "size": [2, 1.0000000149011612, 2.3094000816345215],
+        "origin": "source scene origin; bottom Y=-1"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "visual-only",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.hexagon.road-tile",
+      "label": "Hexagonal road tile",
+      "sourceId": "kaykit-medieval-hexagon-1-0",
+      "format": "glb",
+      "path": "/models/catalog/ae5e902996ac52fb29bbeab8bdbad0b2d11ed8f7fc95d5fbd8d8978fbca47e31.glb",
+      "storage": "gcs",
+      "tags": ["road", "dirt path", "hex tile", "infrastructure"],
+      "promptSummary": "A modular grass tile with a road for connecting settlements on a hex grid.",
+      "archiveEntry": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/tiles/roads/hex_road_A.gltf",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/tiles/roads/hex_road_A.gltf",
+          "sizeBytes": 2995,
+          "sha256": "ea21573bb6dee5bf3b23c3205738bce9601a91079b48be594501d2f9ed07d296"
+        },
+        {
+          "path": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/tiles/roads/hex_road_A.bin",
+          "sizeBytes": 3708,
+          "sha256": "c99db8877fbbbd27673d5e43923ac551f1ebd119c8a503ac2c86e1edfe5d82ee"
+        },
+        {
+          "path": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/tiles/roads/hexagons_medieval.png",
+          "sizeBytes": 15783,
+          "sha256": "5301a06866ba3be68dcc14cc429bd6d0f69004b72884283715d7e233f2e9782e"
+        }
+      ],
+      "sizeBytes": 13032,
+      "sha256": "ae5e902996ac52fb29bbeab8bdbad0b2d11ed8f7fc95d5fbd8d8978fbca47e31",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 58,
+        "vertices": 105,
+        "materials": ["hexagons_medieval"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-1, -1, -1.1547000408172607],
+        "max": [1, 7.450580596923828e-9, 1.1547000408172607],
+        "size": [2, 1.0000000074505806, 2.3094000816345215],
+        "origin": "source scene origin; bottom Y=-1"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "visual-only",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.hexagon.branching-road",
+      "label": "Hexagonal branching road tile",
+      "sourceId": "kaykit-medieval-hexagon-1-0",
+      "format": "glb",
+      "path": "/models/catalog/d4eed4052a160775b55c22ca4dffb67a37825cef5b53a8179258e84a27c397a8.glb",
+      "storage": "gcs",
+      "tags": ["road junction", "dirt road", "hex tile", "infrastructure"],
+      "promptSummary": "A dirt road tile with a junction for village paths and map routes.",
+      "archiveEntry": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/tiles/roads/hex_road_E.gltf",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/tiles/roads/hex_road_E.gltf",
+          "sizeBytes": 2996,
+          "sha256": "e270e93d584310d7cebde39efc5e8e5fdcc26043e03a2a1bf7e2f81d13cf8f76"
+        },
+        {
+          "path": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/tiles/roads/hex_road_E.bin",
+          "sizeBytes": 7312,
+          "sha256": "d4d83ac8033c96c17041782db88475725ce104769817b8219a16ec05cd720915"
+        },
+        {
+          "path": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/tiles/roads/hexagons_medieval.png",
+          "sizeBytes": 15783,
+          "sha256": "5301a06866ba3be68dcc14cc429bd6d0f69004b72884283715d7e233f2e9782e"
+        }
+      ],
+      "sizeBytes": 16640,
+      "sha256": "d4eed4052a160775b55c22ca4dffb67a37825cef5b53a8179258e84a27c397a8",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 136,
+        "vertices": 203,
+        "materials": ["hexagons_medieval"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-1, -1, -1.1547000408172607],
+        "max": [1, 9.089717423194088e-9, 1.1547000408172607],
+        "size": [2, 1.0000000090897174, 2.3094000816345215],
+        "origin": "source scene origin; bottom Y=-1"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "visual-only",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.hexagon.blue-roof-cottage",
+      "label": "Blue-roof medieval cottage",
+      "sourceId": "kaykit-medieval-hexagon-1-0",
+      "format": "glb",
+      "path": "/models/catalog/8a9f8338a2185c05f2c07440ad0e2f01b6ff8c95cb0675927e300407d113a936.glb",
+      "storage": "gcs",
+      "tags": ["cottage", "house", "village", "blue roof"],
+      "promptSummary": "A colorful low-poly house for a village, settlement, or farmstead.",
+      "archiveEntry": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/buildings/blue/building_home_A_blue.gltf",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/buildings/blue/building_home_A_blue.gltf",
+          "sizeBytes": 3090,
+          "sha256": "60b3568e086d586b491eed8168c46acb61bb9670fb2c296faa64929b18dfcbea"
+        },
+        {
+          "path": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/buildings/blue/building_home_A_blue.bin",
+          "sizeBytes": 55348,
+          "sha256": "31c30bc9d4fb9ac6182e20331f2501ec153131ca01a57d8412a6b8e6219c23fd"
+        },
+        {
+          "path": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/buildings/blue/hexagons_medieval.png",
+          "sizeBytes": 15783,
+          "sha256": "5301a06866ba3be68dcc14cc429bd6d0f69004b72884283715d7e233f2e9782e"
+        }
+      ],
+      "sizeBytes": 64760,
+      "sha256": "8a9f8338a2185c05f2c07440ad0e2f01b6ff8c95cb0675927e300407d113a936",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 1011,
+        "vertices": 1540,
+        "materials": ["hexagons_medieval"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [
+          -0.39597994089126587, -2.086162709247219e-8, -0.46865156292915344
+        ],
+        "max": [0.3959798812866211, 0.9300001263618469, 0.385000079870224],
+        "size": [0.791959822177887, 0.930000147223474, 0.8536516427993774],
+        "origin": "source scene origin; bottom Y=0"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "box",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.hexagon.village-smithy",
+      "label": "Village smithy",
+      "sourceId": "kaykit-medieval-hexagon-1-0",
+      "format": "glb",
+      "path": "/models/catalog/5e3bb77e2c4ce80d8c9fbf1ad993d6c9c51c1d50dde0c5750bbfb02aee03d9a6.glb",
+      "storage": "gcs",
+      "tags": ["blacksmith", "forge", "workshop", "village"],
+      "promptSummary": "A stylized blacksmith building for a crafting area, market town, or settlement.",
+      "archiveEntry": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/buildings/blue/building_blacksmith_blue.gltf",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/buildings/blue/building_blacksmith_blue.gltf",
+          "sizeBytes": 3103,
+          "sha256": "b9b76474cde5a379334b31cf8ef108c26e8051b6f7560402cd7c2a100fb4bf54"
+        },
+        {
+          "path": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/buildings/blue/building_blacksmith_blue.bin",
+          "sizeBytes": 123036,
+          "sha256": "2b5f91972249f3b4acee5d293b0291769213f3bd6272bd3fdacbd2b113b82853"
+        },
+        {
+          "path": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/buildings/blue/hexagons_medieval.png",
+          "sizeBytes": 15783,
+          "sha256": "5301a06866ba3be68dcc14cc429bd6d0f69004b72884283715d7e233f2e9782e"
+        }
+      ],
+      "sizeBytes": 132456,
+      "sha256": "5e3bb77e2c4ce80d8c9fbf1ad993d6c9c51c1d50dde0c5750bbfb02aee03d9a6",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 2410,
+        "vertices": 3393,
+        "materials": ["hexagons_medieval"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [
+          -0.6300048232078552, -0.005102336406707764, -0.5599995255470276
+        ],
+        "max": [0.6575961709022522, 0.9800021648406982, 0.6851505041122437],
+        "size": [1.2876009941101074, 0.985104501247406, 1.2451500296592712],
+        "origin": "source scene origin; bottom Y=-0.0051"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "box",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.hexagon.lumber-mill",
+      "label": "Village lumber mill",
+      "sourceId": "kaykit-medieval-hexagon-1-0",
+      "format": "glb",
+      "path": "/models/catalog/1f5433cb6e99c6b55c2f2bb2ef79b2b6d11c884c6026f887d4c34e15adcf15a5.glb",
+      "storage": "gcs",
+      "tags": ["lumber mill", "woodworking", "sawmill", "village"],
+      "promptSummary": "A timber-processing building for a wooded settlement or resource district.",
+      "archiveEntry": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/buildings/blue/building_lumbermill_blue.gltf",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/buildings/blue/building_lumbermill_blue.gltf",
+          "sizeBytes": 7358,
+          "sha256": "bf6ff5811c7e4aac10dbd32d0cb26b2dda6e31b894726bf9d567371a0fb1f1b4"
+        },
+        {
+          "path": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/buildings/blue/building_lumbermill_blue.bin",
+          "sizeBytes": 166284,
+          "sha256": "48833c0baee78d6f896fbeda6210492b303101dd5aea686b529614ebb9888247"
+        },
+        {
+          "path": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/buildings/blue/hexagons_medieval.png",
+          "sizeBytes": 15783,
+          "sha256": "5301a06866ba3be68dcc14cc429bd6d0f69004b72884283715d7e233f2e9782e"
+        }
+      ],
+      "sizeBytes": 177548,
+      "sha256": "1f5433cb6e99c6b55c2f2bb2ef79b2b6d11c884c6026f887d4c34e15adcf15a5",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 3,
+        "nodes": 3,
+        "primitives": 3,
+        "triangles": 3170,
+        "vertices": 4602,
+        "materials": ["hexagons_medieval"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [
+          -0.6861284375190735, -0.0035033971071243286, -0.4592732787132263
+        ],
+        "max": [0.6808386445045471, 1.704322099685669, 0.7299598306417465],
+        "size": [1.3669670820236206, 1.7078254967927933, 1.1892331093549728],
+        "origin": "source scene origin; bottom Y=-0.0035"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "visual-only",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.hexagon.outdoor-market",
+      "label": "Village market stalls",
+      "sourceId": "kaykit-medieval-hexagon-1-0",
+      "format": "glb",
+      "path": "/models/catalog/d5ff966efb5e1b2367824f70905b7355405b6981c2671dcb99d177ff30812edb.glb",
+      "storage": "gcs",
+      "tags": ["market stalls", "trade", "shop", "village"],
+      "promptSummary": "A grouped market model for trading districts, fairgrounds, and busy village squares.",
+      "archiveEntry": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/buildings/blue/building_market_blue.gltf",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/buildings/blue/building_market_blue.gltf",
+          "sizeBytes": 3091,
+          "sha256": "24874a4651dfff0d1aea31e15a32b9c35122958764c6f968ca55f286285ffbe9"
+        },
+        {
+          "path": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/buildings/blue/building_market_blue.bin",
+          "sizeBytes": 152160,
+          "sha256": "35713e17b24a26274ba38def66f17fe838987e4e8f803cf680140b3754676442"
+        },
+        {
+          "path": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/buildings/blue/hexagons_medieval.png",
+          "sizeBytes": 15783,
+          "sha256": "5301a06866ba3be68dcc14cc429bd6d0f69004b72884283715d7e233f2e9782e"
+        }
+      ],
+      "sizeBytes": 161572,
+      "sha256": "d5ff966efb5e1b2367824f70905b7355405b6981c2671dcb99d177ff30812edb",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 3125,
+        "vertices": 4169,
+        "materials": ["hexagons_medieval"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [
+          -0.9013807773590088, -0.005638472735881805, -0.7149999737739563
+        ],
+        "max": [0.8980000615119934, 0.9760011434555054, 0.6006025075912476],
+        "size": [1.7993808388710022, 0.9816396161913872, 1.3156024813652039],
+        "origin": "source scene origin; bottom Y=-0.00564"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "visual-only",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.hexagon.tavern",
+      "label": "Blue-roof village tavern",
+      "sourceId": "kaykit-medieval-hexagon-1-0",
+      "format": "glb",
+      "path": "/models/catalog/72743965794d1638f582753fb0dba4b77713b7d0e2d880699b96774172c2f924.glb",
+      "storage": "gcs",
+      "tags": ["tavern", "inn", "village", "landmark"],
+      "promptSummary": "A stylized tavern exterior for a town square, inn, or miniature adventure map.",
+      "archiveEntry": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/buildings/blue/building_tavern_blue.gltf",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/buildings/blue/building_tavern_blue.gltf",
+          "sizeBytes": 3093,
+          "sha256": "58a3573cf468f9c5f1d03a6da74fbc884f5f662ccddbfef2a10860abfe50109b"
+        },
+        {
+          "path": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/buildings/blue/building_tavern_blue.bin",
+          "sizeBytes": 170848,
+          "sha256": "00a4f91c275d168a4fcaea5f35cd4839047b498232f5f807d29ec17aa9490fe9"
+        },
+        {
+          "path": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/buildings/blue/hexagons_medieval.png",
+          "sizeBytes": 15783,
+          "sha256": "5301a06866ba3be68dcc14cc429bd6d0f69004b72884283715d7e233f2e9782e"
+        }
+      ],
+      "sizeBytes": 180264,
+      "sha256": "72743965794d1638f582753fb0dba4b77713b7d0e2d880699b96774172c2f924",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 2992,
+        "vertices": 4778,
+        "materials": ["hexagons_medieval"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [
+          -0.5949788689613342, -0.0000030875205538904993, -0.7023168802261353
+        ],
+        "max": [0.5767492055892944, 1.3966469764709473, 0.6300007104873657],
+        "size": [1.1717280745506287, 1.3966500639915012, 1.332317590713501],
+        "origin": "source scene origin; bottom Y=0"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "box",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.hexagon.windmill",
+      "label": "Village windmill",
+      "sourceId": "kaykit-medieval-hexagon-1-0",
+      "format": "glb",
+      "path": "/models/catalog/4b7e7a7dc096ae4c5f7cc51914f62b0f292812c5e7aa967aa535cfef4f9c4bda.glb",
+      "storage": "gcs",
+      "tags": ["windmill", "mill", "farm", "landmark"],
+      "promptSummary": "A mill tower with fixed blades for a farm or hillside landmark.",
+      "archiveEntry": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/buildings/blue/building_windmill_blue.gltf",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/buildings/blue/building_windmill_blue.gltf",
+          "sizeBytes": 7328,
+          "sha256": "a98412d4bcd016ce63f66b5d7193adf664867c3649829707b04586fb73e31f38"
+        },
+        {
+          "path": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/buildings/blue/building_windmill_blue.bin",
+          "sizeBytes": 141680,
+          "sha256": "ced3ff9447703352a7d57e2beb5b5e6f0c661c4d6c623a5d4efc22740103f467"
+        },
+        {
+          "path": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/buildings/blue/hexagons_medieval.png",
+          "sizeBytes": 15783,
+          "sha256": "5301a06866ba3be68dcc14cc429bd6d0f69004b72884283715d7e233f2e9782e"
+        }
+      ],
+      "sizeBytes": 152892,
+      "sha256": "4b7e7a7dc096ae4c5f7cc51914f62b0f292812c5e7aa967aa535cfef4f9c4bda",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 3,
+        "nodes": 3,
+        "primitives": 3,
+        "triangles": 2653,
+        "vertices": 3930,
+        "materials": ["hexagons_medieval"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [
+          -0.5578987002372742, -0.000014480118807114195, -0.37893959879875183
+        ],
+        "max": [0.5678712129592896, 1.4578647315502167, 0.43758144974708557],
+        "size": [1.1257699131965637, 1.4578792116690238, 0.8165210485458374],
+        "origin": "source scene origin; bottom Y=-0.00001"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "visual-only",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.hexagon.watermill",
+      "label": "Village watermill",
+      "sourceId": "kaykit-medieval-hexagon-1-0",
+      "format": "glb",
+      "path": "/models/catalog/6bda349767a32cdf5e474e534627f2d794be854e794e0d8d5237a36e7308f3f4.glb",
+      "storage": "gcs",
+      "tags": ["watermill", "wheel", "river", "workshop"],
+      "promptSummary": "A mill building with a fixed water wheel for a riverside village or farm.",
+      "archiveEntry": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/buildings/blue/building_watermill_blue.gltf",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/buildings/blue/building_watermill_blue.gltf",
+          "sizeBytes": 5235,
+          "sha256": "281a21d9965f3c09126482412a52442b8c008a26a148ee51a73d6dd090bc3d78"
+        },
+        {
+          "path": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/buildings/blue/building_watermill_blue.bin",
+          "sizeBytes": 111336,
+          "sha256": "043cdc74fab6d256ddac1eeb512c99d03f1cefd6ef90b7b2ac8d572effdae003"
+        },
+        {
+          "path": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/buildings/blue/hexagons_medieval.png",
+          "sizeBytes": 15783,
+          "sha256": "5301a06866ba3be68dcc14cc429bd6d0f69004b72884283715d7e233f2e9782e"
+        }
+      ],
+      "sizeBytes": 121672,
+      "sha256": "6bda349767a32cdf5e474e534627f2d794be854e794e0d8d5237a36e7308f3f4",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 2,
+        "nodes": 2,
+        "primitives": 2,
+        "triangles": 1921,
+        "vertices": 3119,
+        "materials": ["hexagons_medieval"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-0.5249811410903931, -0.35000041127204895, -0.3699711859226227],
+        "max": [0.5250188708305359, 1.2180038690567017, 0.8659927845001221],
+        "size": [1.050000011920929, 1.5680042803287506, 1.2359639704227448],
+        "origin": "source scene origin; bottom Y=-0.35"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "visual-only",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.hexagon.village-well",
+      "label": "Village well",
+      "sourceId": "kaykit-medieval-hexagon-1-0",
+      "format": "glb",
+      "path": "/models/catalog/48d3b2ce6faaeff61c3e3324c66090fa4738023d268814735871ab917afa438b.glb",
+      "storage": "gcs",
+      "tags": ["well", "courtyard", "village", "prop"],
+      "promptSummary": "A small stylized well for a courtyard, farmstead, or medieval town square.",
+      "archiveEntry": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/buildings/blue/building_well_blue.gltf",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/buildings/blue/building_well_blue.gltf",
+          "sizeBytes": 3083,
+          "sha256": "66305823322b2e6a7f1cb8d8bf0d91ed9b94b8d96f61d0f7af77bd0d09f6463e"
+        },
+        {
+          "path": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/buildings/blue/building_well_blue.bin",
+          "sizeBytes": 42340,
+          "sha256": "5c50811c6666df2a9b43afc1a83ccccf19678c0f8e40c3ca0bf341722dc5133f"
+        },
+        {
+          "path": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/buildings/blue/hexagons_medieval.png",
+          "sizeBytes": 15783,
+          "sha256": "5301a06866ba3be68dcc14cc429bd6d0f69004b72884283715d7e233f2e9782e"
+        }
+      ],
+      "sizeBytes": 51748,
+      "sha256": "48d3b2ce6faaeff61c3e3324c66090fa4738023d268814735871ab917afa438b",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 726,
+        "vertices": 1187,
+        "materials": ["hexagons_medieval"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [
+          -0.31495729088783264, -0.000001611560833225667, -0.3753618001937866
+        ],
+        "max": [0.3368363678455353, 0.8260108828544617, 0.3753618001937866],
+        "size": [0.6517936587333679, 0.8260124944152949, 0.7507236003875732],
+        "origin": "source scene origin; bottom Y=0"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "box",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.hexagon.river-bridge",
+      "label": "Medieval river bridge",
+      "sourceId": "kaykit-medieval-hexagon-1-0",
+      "format": "glb",
+      "path": "/models/catalog/a37acf619ba116a7de801379a381622ed69fc66beb266d1af57333633f6cc542.glb",
+      "storage": "gcs",
+      "tags": ["bridge", "river crossing", "village", "structure"],
+      "promptSummary": "A small bridge mesh for a river crossing in a village or miniature map.",
+      "archiveEntry": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/buildings/neutral/building_bridge_A.gltf",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/buildings/neutral/building_bridge_A.gltf",
+          "sizeBytes": 3039,
+          "sha256": "7f3a7e8b3e72a66dec70d6a00eb87e62d3ca5c6892b9b965c675cb9d193e4d29"
+        },
+        {
+          "path": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/buildings/neutral/building_bridge_A.bin",
+          "sizeBytes": 25576,
+          "sha256": "dc78350862e173e7d948dab4dbb3e32234f3ab2302a149da8d0c0da9380040d5"
+        },
+        {
+          "path": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/buildings/neutral/hexagons_medieval.png",
+          "sizeBytes": 15783,
+          "sha256": "5301a06866ba3be68dcc14cc429bd6d0f69004b72884283715d7e233f2e9782e"
+        }
+      ],
+      "sizeBytes": 34940,
+      "sha256": "a37acf619ba116a7de801379a381622ed69fc66beb266d1af57333633f6cc542",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 604,
+        "vertices": 686,
+        "materials": ["hexagons_medieval"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-0.6666644811630249, -1, -0.9622503519058228],
+        "max": [0.6666667461395264, 0.25, 0.9622492790222168],
+        "size": [1.3333312273025513, 1.25, 1.9244996309280396],
+        "origin": "source scene origin; bottom Y=-1"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "visual-only",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.hexagon.stone-fence",
+      "label": "Short modular stone fence",
+      "sourceId": "kaykit-medieval-hexagon-1-0",
+      "format": "glb",
+      "path": "/models/catalog/5ec9f2ef6891fe356267067b7d459a22534e242dce3c58c2b7f3c6c6fa74869c.glb",
+      "storage": "gcs",
+      "tags": ["stone fence", "wall", "barrier", "modular"],
+      "promptSummary": "A straight low stone boundary section for farms, lanes, or settlement edges.",
+      "archiveEntry": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/buildings/neutral/fence_stone_straight.gltf",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/buildings/neutral/fence_stone_straight.gltf",
+          "sizeBytes": 3079,
+          "sha256": "9738b7f152b3e4d9912cbad772435d9bd8247982be81e713b9b3ddc7579d1439"
+        },
+        {
+          "path": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/buildings/neutral/fence_stone_straight.bin",
+          "sizeBytes": 13800,
+          "sha256": "a8b6f2cd8f0f67996b1e6fb4675a707d1cc43b5d5c743ac6af7c0aec695e3aa9"
+        },
+        {
+          "path": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/buildings/neutral/hexagons_medieval.png",
+          "sizeBytes": 15783,
+          "sha256": "5301a06866ba3be68dcc14cc429bd6d0f69004b72884283715d7e233f2e9782e"
+        }
+      ],
+      "sizeBytes": 23200,
+      "sha256": "5ec9f2ef6891fe356267067b7d459a22534e242dce3c58c2b7f3c6c6fa74869c",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 284,
+        "vertices": 378,
+        "materials": ["hexagons_medieval"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-1.1000001430511475, -0.04999999329447746, -0.577350378036499],
+        "max": [-0.8999997973442078, 0.21899424493312836, 0.5773496031761169],
+        "size": [0.2000003457069397, 0.2689942382276058, 1.154699981212616],
+        "origin": "source scene origin; bottom Y=-0.05"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "box",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.hexagon.wooded-hills",
+      "label": "Wooded low-poly hills",
+      "sourceId": "kaykit-medieval-hexagon-1-0",
+      "format": "glb",
+      "path": "/models/catalog/ea4709bf1b9a0c1b6fffc1c270d74491f22a22bc478c6b7e815494d1dd5202e1.glb",
+      "storage": "gcs",
+      "tags": ["hills", "foliage", "terrain", "nature"],
+      "promptSummary": "A grassy mound cluster with foliage for landscapes, game maps, or terrain edges.",
+      "archiveEntry": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/decoration/nature/hills_A_trees.gltf",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/decoration/nature/hills_A_trees.gltf",
+          "sizeBytes": 3043,
+          "sha256": "6e7e71bd37856c442dc7cf562a1cc1e9eb172050dc002d2d65c3fb5b90ae1d28"
+        },
+        {
+          "path": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/decoration/nature/hills_A_trees.bin",
+          "sizeBytes": 31044,
+          "sha256": "8554d4e0c5e9d049cfc82602bac8db69e3050b7eb6a020039dc7fe6d84ddd272"
+        },
+        {
+          "path": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/decoration/nature/hexagons_medieval.png",
+          "sizeBytes": 15783,
+          "sha256": "5301a06866ba3be68dcc14cc429bd6d0f69004b72884283715d7e233f2e9782e"
+        }
+      ],
+      "sizeBytes": 40416,
+      "sha256": "ea4709bf1b9a0c1b6fffc1c270d74491f22a22bc478c6b7e815494d1dd5202e1",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 518,
+        "vertices": 873,
+        "materials": ["hexagons_medieval"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-0.8212661743164062, 0, -0.8334367275238037],
+        "max": [0.9340779185295105, 1.3321304321289062, 0.9037846326828003],
+        "size": [1.7553440928459167, 1.3321304321289062, 1.737221360206604],
+        "origin": "source scene origin; bottom Y=0"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "visual-only",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.hexagon.wooded-mountain",
+      "label": "Wooded low-poly mountain",
+      "sourceId": "kaykit-medieval-hexagon-1-0",
+      "format": "glb",
+      "path": "/models/catalog/886bb748d027843fd72e014ff627f9e1789ae7f83c4fce169c360d4bc0dd9a48.glb",
+      "storage": "gcs",
+      "tags": ["mountain", "landmark", "trees", "terrain"],
+      "promptSummary": "A faceted mountain with green terrain and trees at its base for map landmarks.",
+      "archiveEntry": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/decoration/nature/mountain_A_grass_trees.gltf",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/decoration/nature/mountain_A_grass_trees.gltf",
+          "sizeBytes": 3085,
+          "sha256": "defb29e0132afd4ec5cb33281efb890c9ed9603b5181471b31ff4f21d71c143a"
+        },
+        {
+          "path": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/decoration/nature/mountain_A_grass_trees.bin",
+          "sizeBytes": 27320,
+          "sha256": "fb278182f717586e4d44a5dcc08b1cfbf4ba42ce25cc6b18c53c3af6e6cc44b1"
+        },
+        {
+          "path": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/decoration/nature/hexagons_medieval.png",
+          "sizeBytes": 15783,
+          "sha256": "5301a06866ba3be68dcc14cc429bd6d0f69004b72884283715d7e233f2e9782e"
+        }
+      ],
+      "sizeBytes": 36724,
+      "sha256": "886bb748d027843fd72e014ff627f9e1789ae7f83c4fce169c360d4bc0dd9a48",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 468,
+        "vertices": 766,
+        "materials": ["hexagons_medieval"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-0.893681526184082, 1.043081283569336e-7, -0.9370760917663574],
+        "max": [0.9616944789886475, 2.176356315612793, 0.9390947818756104],
+        "size": [1.8553760051727295, 2.1763562113046646, 1.8761708736419678],
+        "origin": "source scene origin; bottom Y=0"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "visual-only",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.hexagon.tree-cluster",
+      "label": "Cluster of stylized trees",
+      "sourceId": "kaykit-medieval-hexagon-1-0",
+      "format": "glb",
+      "path": "/models/catalog/fffb4bfad05b9ff6575011b21ab2451c1dbd355b64b1d88b60532acf94dfed28.glb",
+      "storage": "gcs",
+      "tags": ["tree cluster", "forest", "nature", "landscape"],
+      "promptSummary": "A small group of trees for woodland edges, an orchard, or a hex map forest.",
+      "archiveEntry": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/decoration/nature/trees_A_medium.gltf",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/decoration/nature/trees_A_medium.gltf",
+          "sizeBytes": 3066,
+          "sha256": "c330d7c775c50b7ccbc6ce7799e699fbdbbeb14a390315e85419dc0dfe5178a6"
+        },
+        {
+          "path": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/decoration/nature/trees_A_medium.bin",
+          "sizeBytes": 31680,
+          "sha256": "3cc6f0f007aa2dc0042583741f35d9b0b8e65496e7289b9e312626c3936ff8b2"
+        },
+        {
+          "path": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/decoration/nature/hexagons_medieval.png",
+          "sizeBytes": 15783,
+          "sha256": "5301a06866ba3be68dcc14cc429bd6d0f69004b72884283715d7e233f2e9782e"
+        }
+      ],
+      "sizeBytes": 41072,
+      "sha256": "fffb4bfad05b9ff6575011b21ab2451c1dbd355b64b1d88b60532acf94dfed28",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 480,
+        "vertices": 900,
+        "materials": ["hexagons_medieval"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [
+          -0.8614574074745178, -0.020493030548095703, -0.8731716275215149
+        ],
+        "max": [0.8899663090705872, 1.2748571634292603, 0.9411073923110962],
+        "size": [1.751423716545105, 1.295350193977356, 1.814279019832611],
+        "origin": "source scene origin; bottom Y=-0.02049"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "visual-only",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.hexagon.faceted-boulder",
+      "label": "Faceted landscape boulder",
+      "sourceId": "kaykit-medieval-hexagon-1-0",
+      "format": "glb",
+      "path": "/models/catalog/e8350c6a902aa157e715d3ec8d2d8bca16b2f3d7637380dce83b29ee9ec53ffd.glb",
+      "storage": "gcs",
+      "tags": ["rock", "boulder", "terrain", "nature"],
+      "promptSummary": "A single stone prop for terrain dressing, caves, or landscaped edges.",
+      "archiveEntry": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/decoration/nature/rock_single_C.gltf",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/decoration/nature/rock_single_C.gltf",
+          "sizeBytes": 3052,
+          "sha256": "4cbf4a67fa176d2374b4863348fddf7879b892e612dd455ad14173f17172d45b"
+        },
+        {
+          "path": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/decoration/nature/rock_single_C.bin",
+          "sizeBytes": 2192,
+          "sha256": "7d63c76a9f576bda17a63c77d8f7c9f617e11ed57e3459d9c8d5da7ebdf0b8f1"
+        },
+        {
+          "path": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/decoration/nature/hexagons_medieval.png",
+          "sizeBytes": 15783,
+          "sha256": "5301a06866ba3be68dcc14cc429bd6d0f69004b72884283715d7e233f2e9782e"
+        }
+      ],
+      "sizeBytes": 11572,
+      "sha256": "e8350c6a902aa157e715d3ec8d2d8bca16b2f3d7637380dce83b29ee9ec53ffd",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 40,
+        "vertices": 61,
+        "materials": ["hexagons_medieval"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [
+          -0.18526723980903625, -0.0000938796074478887, -0.18201489746570587
+        ],
+        "max": [0.1586364507675171, 0.19468727707862854, 0.16218942403793335],
+        "size": [0.34390369057655334, 0.19478115668607643, 0.3442043215036392],
+        "origin": "source scene origin; bottom Y=-0.00009"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "box",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.hexagon.cloud",
+      "label": "Low-poly cloud",
+      "sourceId": "kaykit-medieval-hexagon-1-0",
+      "format": "glb",
+      "path": "/models/catalog/81d2a0b42ad171caa439ebb9ea4a22c1cbdac353689dcdb1b2c8237f71b4b123.glb",
+      "storage": "gcs",
+      "tags": ["cloud", "sky", "weather", "decoration"],
+      "promptSummary": "A stylized cloud silhouette for sky decoration above a landscape.",
+      "archiveEntry": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/decoration/nature/cloud_big.gltf",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/decoration/nature/cloud_big.gltf",
+          "sizeBytes": 3043,
+          "sha256": "de414aab3585db0e5728c43c074941c875cb4b89e13d59992208fa2bcc777fb6"
+        },
+        {
+          "path": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/decoration/nature/cloud_big.bin",
+          "sizeBytes": 14848,
+          "sha256": "5868ebf6be7315cb9221c929c202e7177d44cbe97852e71ae957c86bba22bd57"
+        },
+        {
+          "path": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/decoration/nature/hexagons_medieval.png",
+          "sizeBytes": 15783,
+          "sha256": "5301a06866ba3be68dcc14cc429bd6d0f69004b72884283715d7e233f2e9782e"
+        }
+      ],
+      "sizeBytes": 24224,
+      "sha256": "81d2a0b42ad171caa439ebb9ea4a22c1cbdac353689dcdb1b2c8237f71b4b123",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 672,
+        "vertices": 338,
+        "materials": ["hexagons_medieval"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-1.7974315881729126, -0.883822500705719, -1.0937875509262085],
+        "max": [1.8097615242004395, 1.0619432926177979, 1.148368000984192],
+        "size": [3.607193112373352, 1.9457657933235168, 2.2421555519104004],
+        "origin": "source scene origin; bottom Y=-0.88382"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "none",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.hexagon.water-bucket",
+      "label": "Wood bucket with water",
+      "sourceId": "kaykit-medieval-hexagon-1-0",
+      "format": "glb",
+      "path": "/models/catalog/1993fed9ccc6f45047b257f56512a100feefd503f28bda5a2ac58faaac9872ee.glb",
+      "storage": "gcs",
+      "tags": ["bucket", "water", "farm", "container"],
+      "promptSummary": "A wooden bucket filled with water for farms, workshops, and village props.",
+      "archiveEntry": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/decoration/props/bucket_water.gltf",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/decoration/props/bucket_water.gltf",
+          "sizeBytes": 3058,
+          "sha256": "5e7ba97fe666f4a05d1933ea6d2d8555f5846ca4fc0f19e673e922d8441c8c4b"
+        },
+        {
+          "path": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/decoration/props/bucket_water.bin",
+          "sizeBytes": 6976,
+          "sha256": "715a23aa28232449c1b99d62a5f9d432f080dda0e766cbe09ef2fee38b4be958"
+        },
+        {
+          "path": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/decoration/props/hexagons_medieval.png",
+          "sizeBytes": 15783,
+          "sha256": "5301a06866ba3be68dcc14cc429bd6d0f69004b72884283715d7e233f2e9782e"
+        }
+      ],
+      "sizeBytes": 16364,
+      "sha256": "1993fed9ccc6f45047b257f56512a100feefd503f28bda5a2ac58faaac9872ee",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 128,
+        "vertices": 194,
+        "materials": ["hexagons_medieval"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [
+          -0.06999999284744263, 0.0000021357088826334802, -0.07000000029802322
+        ],
+        "max": [0.07000000029802322, 0.10500233620405197, 0.07000000029802322],
+        "size": [0.13999999314546585, 0.10500020049516934, 0.14000000059604645],
+        "origin": "source scene origin; bottom Y=0"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "none",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.hexagon.ladder",
+      "label": "Wooden ladder",
+      "sourceId": "kaykit-medieval-hexagon-1-0",
+      "format": "glb",
+      "path": "/models/catalog/fb4fed8f1ae7d8fcb9b6719c07ee32e9530c944d095b5eea963dacbb828cdf24.glb",
+      "storage": "gcs",
+      "tags": ["ladder", "wood", "tool", "vertical prop"],
+      "promptSummary": "A ladder mesh for buildings, barns, and small structures. Add climbing behavior separately.",
+      "archiveEntry": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/decoration/props/ladder.gltf",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/decoration/props/ladder.gltf",
+          "sizeBytes": 3040,
+          "sha256": "de1f471e8c11615388a9caad79aef97414903390ff54924b33bff2547bc19e72"
+        },
+        {
+          "path": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/decoration/props/ladder.bin",
+          "sizeBytes": 5880,
+          "sha256": "07d5f9271a58ae9cc93f3b3877103a6c037b727077b44a5d7a6dc1ae90c2b173"
+        },
+        {
+          "path": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/decoration/props/hexagons_medieval.png",
+          "sizeBytes": 15783,
+          "sha256": "5301a06866ba3be68dcc14cc429bd6d0f69004b72884283715d7e233f2e9782e"
+        }
+      ],
+      "sizeBytes": 15256,
+      "sha256": "fb4fed8f1ae7d8fcb9b6719c07ee32e9530c944d095b5eea963dacbb828cdf24",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 84,
+        "vertices": 168,
+        "materials": ["hexagons_medieval"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [
+          -0.12661021947860718, -2.2737367544323206e-13, -0.01749947853386402
+        ],
+        "max": [0.12660959362983704, 0.7699999213218689, 0.03324774280190468],
+        "size": [0.2532198131084442, 0.7699999213220963, 0.0507472213357687],
+        "origin": "source scene origin; bottom Y=0"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "visual-only",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.hexagon.lumber-stack",
+      "label": "Stacked lumber",
+      "sourceId": "kaykit-medieval-hexagon-1-0",
+      "format": "glb",
+      "path": "/models/catalog/be3a5f93622e88fcccf584796f1c8ca2092c925f86aaf1b5a5dfdbf6bf6c5cfe.glb",
+      "storage": "gcs",
+      "tags": ["lumber", "woodpile", "resource", "construction"],
+      "promptSummary": "A pile of wood supplies for a sawmill, workshop, store, or camp.",
+      "archiveEntry": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/decoration/props/resource_lumber.gltf",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/decoration/props/resource_lumber.gltf",
+          "sizeBytes": 3060,
+          "sha256": "601a69f44f0c4a9b5070a80bd4a20887960e01f1523a6125c1edc8ba19168f1f"
+        },
+        {
+          "path": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/decoration/props/resource_lumber.bin",
+          "sizeBytes": 11880,
+          "sha256": "90bb1e1f23dbc3de372059b45ae289ec414b1fb50b49852ce0a3b30dc370db8b"
+        },
+        {
+          "path": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/decoration/props/hexagons_medieval.png",
+          "sizeBytes": 15783,
+          "sha256": "5301a06866ba3be68dcc14cc429bd6d0f69004b72884283715d7e233f2e9782e"
+        }
+      ],
+      "sizeBytes": 21268,
+      "sha256": "be3a5f93622e88fcccf584796f1c8ca2092c925f86aaf1b5a5dfdbf6bf6c5cfe",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 220,
+        "vertices": 330,
+        "materials": ["hexagons_medieval"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [
+          -0.3445308208465576, -0.0000014901161193847656, -0.1636335700750351
+        ],
+        "max": [0.3414117693901062, 0.20999956130981445, 0.1668621450662613],
+        "size": [0.6859425902366638, 0.21000105142593384, 0.3304957151412964],
+        "origin": "source scene origin; bottom Y=0"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "box",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.hexagon.wheelbarrow",
+      "label": "Wooden wheelbarrow",
+      "sourceId": "kaykit-medieval-hexagon-1-0",
+      "format": "glb",
+      "path": "/models/catalog/8344f0187d0fc546beac5afa4423b5ca89172223b7319463d8b35982b4070d0f.glb",
+      "storage": "gcs",
+      "tags": ["wheelbarrow", "cart", "farm", "tool"],
+      "promptSummary": "A handcart with a single wheel for a construction yard, farm, or garden.",
+      "archiveEntry": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/decoration/props/wheelbarrow.gltf",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/decoration/props/wheelbarrow.gltf",
+          "sizeBytes": 3059,
+          "sha256": "bb037662a3e5be1f4fe597ffc4927d2a6ad88d307da10388cfb178ca5fdae63d"
+        },
+        {
+          "path": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/decoration/props/wheelbarrow.bin",
+          "sizeBytes": 19016,
+          "sha256": "72ca612b0dc940c856ed5abbbb9df9562c09bff52cfb2258375b16cbaad29e12"
+        },
+        {
+          "path": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf/decoration/props/hexagons_medieval.png",
+          "sizeBytes": 15783,
+          "sha256": "5301a06866ba3be68dcc14cc429bd6d0f69004b72884283715d7e233f2e9782e"
+        }
+      ],
+      "sizeBytes": 28404,
+      "sha256": "8344f0187d0fc546beac5afa4423b5ca89172223b7319463d8b35982b4070d0f",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 396,
+        "vertices": 520,
+        "materials": ["hexagons_medieval"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [
+          -0.11899968236684799, -2.9802322387695312e-8, -0.2128005474805832
+        ],
+        "max": [0.11900032311677933, 0.18841521441936493, 0.2928791046142578],
+        "size": [0.23800000548362732, 0.18841524422168732, 0.505679652094841],
+        "origin": "source scene origin; bottom Y=0"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "visual-only",
         "source": "catalog review",
         "embedded": false
       }

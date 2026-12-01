@@ -1,6 +1,6 @@
 # Catalog-backed scene generation
 
-Orbsie supports `geometry: { kind: "asset", assetId, detail, tint? }` alongside procedural geometry. The model-facing schema describes the shape of an ID. Runtime validation still requires membership in the reviewed catalog. The catalog contains 96 CC0 GLBs from Kenney, Asset Quest, and KayKit. Their bundled licenses and provenance are in `assets/catalog/`.
+Orbsie supports `geometry: { kind: "asset", assetId, detail, tint? }` alongside procedural geometry. The model-facing schema describes the shape of an ID. Runtime validation still requires membership in the reviewed catalog. The catalog contains 123 CC0 GLBs from Kenney, Asset Quest, and KayKit. Their bundled licenses and provenance are in `assets/catalog/`.
 
 Generation searches a reusable lexical index over the model names, tags, and use cases. Provider context includes up to 12 assets. It prioritizes the selected asset and can retain up to two other models from the scene when space remains. The metadata includes the authored palette and placement bounds. When the request or selected object requires original geometry, the shortlist is empty and the runtime independently enforces that policy. Server observations record shortlist count and lookup time without recording the query or retrieved IDs.
 
@@ -13,6 +13,8 @@ ZIP exports and published worlds include referenced GLBs, exact license bytes, a
 The standalone player and its asset worker build without the editor's catalog. A ZIP includes only the source metadata and license files for the models it references. Rebuilding the ZIP source uses the same per-world records. Publication manifest v4 verifies the model bytes, licenses, and provenance together with both geometry workers. Historical v1–v3 publications remain supported.
 
 The editor starts with an empty playback registry. It requests exact approved descriptors from `/api/catalog/playback` before validating a saved world, shared link, imported ZIP, or new catalog geometry command. It reuses descriptors for the current browser session and supplies them to the catalog-free geometry worker. A fresh procedural-only world needs no playback request. Export provenance is available from `/api/catalog/provenance`. Static GLB exports and offscreen model views request attribution metadata. ZIP exports also request the original license bytes and verify their hashes before including them. The complete source registry is available to server-side retrieval and publication.
+
+The existing private Google Cloud Storage buckets hold the new hexagon pack. A registered cloud model uses `/models/catalog/<SHA-256>.glb` in the editor and offline artifacts. The server looks up approved paths, reads the matching content-addressed object through read-only workload identity, and verifies its size and digest before caching a successful response. Publication and the provenance endpoint use the same server file resolver for cloud and checked-in files.
 
 `node scripts/verify-asset-browser.mjs` uses deterministic model commands and real asset fetch/decode/render/export. It checks mixed content, preserved export records and rejection of forbidden catalog reuse. Its report explicitly records zero model calls. Live provider evidence is separate under `docs/evidence/provider-e2e/`; procedural-only provider results do not prove mixed catalog generation.
 

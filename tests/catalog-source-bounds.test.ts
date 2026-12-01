@@ -19,7 +19,7 @@ async function sourceBoundsFor(id: string) {
 describe("catalog source bounds", () => {
   it("matches every manifest bound to active transformed GLB geometry", async () => {
     const audits = [];
-    for (const asset of assetManifest.assets) {
+    for (const asset of assetManifest.assets.filter((item) => !item.storage)) {
       const source = await sourceBoundsFor(asset.id);
       audits.push({
         id: asset.id,

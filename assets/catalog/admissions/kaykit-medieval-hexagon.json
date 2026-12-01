@@ -1,0 +1,262 @@
+{
+  "sourceId": "kaykit-medieval-hexagon-1-0",
+  "namespace": "kaykit.hexagon",
+  "title": "KayKit Medieval Hexagon Pack",
+  "publisher": "KayKit",
+  "authorAttribution": "Kay Lousberg (www.kaylousberg.com)",
+  "sourcePageUrl": "https://github.com/KayKit-Game-Assets/KayKit-Medieval-Hexagon-Pack-1.0/tree/84fa4e91af6a88989be7c99e0891cede11f2ca38",
+  "downloadUrl": "https://codeload.github.com/KayKit-Game-Assets/KayKit-Medieval-Hexagon-Pack-1.0/zip/84fa4e91af6a88989be7c99e0891cede11f2ca38",
+  "version": "1.0, Git commit 84fa4e91af6a88989be7c99e0891cede11f2ca38",
+  "downloadedAt": "2026-12-01",
+  "archiveSha256": "cfa7faff403c93fb90e8eeb448c78e6192782802a532bebed0bdb853b39f7028",
+  "modelRoot": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/Assets/gltf",
+  "licenseEntry": "KayKit-Medieval-Hexagon-Pack-1.0-84fa4e91af6a88989be7c99e0891cede11f2ca38/addons/kaykit_medieval_hexagon_pack/LICENSE.txt",
+  "licenseSha256": "881e50d3629fba90629bedc65e9e6f47cfab3609598c296dcb7f70ea83174360",
+  "atlas": "hexagons_medieval.png",
+  "storage": "gcs",
+  "assets": [
+    {
+      "file": "hex_grass",
+      "directory": "tiles/base",
+      "id": "grass-tile",
+      "label": "Hexagonal grass tile",
+      "summary": "A flat green hex tile for laying out an overworld map, village, or tabletop board.",
+      "tags": ["hex tile", "grass", "modular terrain", "tactics map"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "hex_water",
+      "directory": "tiles/base",
+      "id": "water-tile",
+      "label": "Hexagonal water tile",
+      "summary": "A blue hex tile for oceans, lakes, and lowland water on a stylized map.",
+      "tags": ["hex tile", "water", "lake", "overworld"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "hex_grass_sloped_high",
+      "directory": "tiles/base",
+      "id": "high-grass-slope",
+      "label": "Raised hexagonal grass slope",
+      "summary": "A rising terrain tile for stepping between different hex map elevations.",
+      "tags": ["hex tile", "grass", "ramp", "elevation"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "hex_coast_A",
+      "directory": "tiles/coast",
+      "id": "coast-tile",
+      "label": "Hexagonal coast tile",
+      "summary": "A shoreline tile where grass, sand, and water meet in a modular overworld.",
+      "tags": ["coast", "shoreline", "hex tile", "terrain"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "hex_river_A",
+      "directory": "tiles/rivers",
+      "id": "river-tile",
+      "label": "Hexagonal river tile",
+      "summary": "A tile with a river channel across green terrain for a river network or tactical map.",
+      "tags": ["river", "terrain", "hex tile", "water"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "hex_river_A_curvy",
+      "directory": "tiles/rivers",
+      "id": "curving-river-tile",
+      "label": "Hexagonal winding river tile",
+      "summary": "A river segment with a winding channel for assembling a less uniform waterway.",
+      "tags": ["winding river", "terrain", "hex tile", "water"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "hex_road_A",
+      "directory": "tiles/roads",
+      "id": "road-tile",
+      "label": "Hexagonal road tile",
+      "summary": "A modular grass tile with a road for connecting settlements on a hex grid.",
+      "tags": ["road", "dirt path", "hex tile", "infrastructure"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "hex_road_E",
+      "directory": "tiles/roads",
+      "id": "branching-road",
+      "label": "Hexagonal branching road tile",
+      "summary": "A dirt road tile with a junction for village paths and map routes.",
+      "tags": ["road junction", "dirt road", "hex tile", "infrastructure"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "building_home_A_blue",
+      "directory": "buildings/blue",
+      "id": "blue-roof-cottage",
+      "label": "Blue-roof medieval cottage",
+      "summary": "A colorful low-poly house for a village, settlement, or farmstead.",
+      "tags": ["cottage", "house", "village", "blue roof"],
+      "collision": "box"
+    },
+    {
+      "file": "building_blacksmith_blue",
+      "directory": "buildings/blue",
+      "id": "village-smithy",
+      "label": "Village smithy",
+      "summary": "A stylized blacksmith building for a crafting area, market town, or settlement.",
+      "tags": ["blacksmith", "forge", "workshop", "village"],
+      "collision": "box"
+    },
+    {
+      "file": "building_lumbermill_blue",
+      "directory": "buildings/blue",
+      "id": "lumber-mill",
+      "label": "Village lumber mill",
+      "summary": "A timber-processing building for a wooded settlement or resource district.",
+      "tags": ["lumber mill", "woodworking", "sawmill", "village"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "building_market_blue",
+      "directory": "buildings/blue",
+      "id": "outdoor-market",
+      "label": "Village market stalls",
+      "summary": "A grouped market model for trading districts, fairgrounds, and busy village squares.",
+      "tags": ["market stalls", "trade", "shop", "village"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "building_tavern_blue",
+      "directory": "buildings/blue",
+      "id": "tavern",
+      "label": "Blue-roof village tavern",
+      "summary": "A stylized tavern exterior for a town square, inn, or miniature adventure map.",
+      "tags": ["tavern", "inn", "village", "landmark"],
+      "collision": "box"
+    },
+    {
+      "file": "building_windmill_blue",
+      "directory": "buildings/blue",
+      "id": "windmill",
+      "label": "Village windmill",
+      "summary": "A mill tower with fixed blades for a farm or hillside landmark.",
+      "tags": ["windmill", "mill", "farm", "landmark"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "building_watermill_blue",
+      "directory": "buildings/blue",
+      "id": "watermill",
+      "label": "Village watermill",
+      "summary": "A mill building with a fixed water wheel for a riverside village or farm.",
+      "tags": ["watermill", "wheel", "river", "workshop"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "building_well_blue",
+      "directory": "buildings/blue",
+      "id": "village-well",
+      "label": "Village well",
+      "summary": "A small stylized well for a courtyard, farmstead, or medieval town square.",
+      "tags": ["well", "courtyard", "village", "prop"],
+      "collision": "box"
+    },
+    {
+      "file": "building_bridge_A",
+      "directory": "buildings/neutral",
+      "id": "river-bridge",
+      "label": "Medieval river bridge",
+      "summary": "A small bridge mesh for a river crossing in a village or miniature map.",
+      "tags": ["bridge", "river crossing", "village", "structure"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "fence_stone_straight",
+      "directory": "buildings/neutral",
+      "id": "stone-fence",
+      "label": "Short modular stone fence",
+      "summary": "A straight low stone boundary section for farms, lanes, or settlement edges.",
+      "tags": ["stone fence", "wall", "barrier", "modular"],
+      "collision": "box"
+    },
+    {
+      "file": "hills_A_trees",
+      "directory": "decoration/nature",
+      "id": "wooded-hills",
+      "label": "Wooded low-poly hills",
+      "summary": "A grassy mound cluster with foliage for landscapes, game maps, or terrain edges.",
+      "tags": ["hills", "foliage", "terrain", "nature"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "mountain_A_grass_trees",
+      "directory": "decoration/nature",
+      "id": "wooded-mountain",
+      "label": "Wooded low-poly mountain",
+      "summary": "A faceted mountain with green terrain and trees at its base for map landmarks.",
+      "tags": ["mountain", "landmark", "trees", "terrain"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "trees_A_medium",
+      "directory": "decoration/nature",
+      "id": "tree-cluster",
+      "label": "Cluster of stylized trees",
+      "summary": "A small group of trees for woodland edges, an orchard, or a hex map forest.",
+      "tags": ["tree cluster", "forest", "nature", "landscape"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "rock_single_C",
+      "directory": "decoration/nature",
+      "id": "faceted-boulder",
+      "label": "Faceted landscape boulder",
+      "summary": "A single stone prop for terrain dressing, caves, or landscaped edges.",
+      "tags": ["rock", "boulder", "terrain", "nature"],
+      "collision": "box"
+    },
+    {
+      "file": "cloud_big",
+      "directory": "decoration/nature",
+      "id": "cloud",
+      "label": "Low-poly cloud",
+      "summary": "A stylized cloud silhouette for sky decoration above a landscape.",
+      "tags": ["cloud", "sky", "weather", "decoration"],
+      "collision": "none"
+    },
+    {
+      "file": "bucket_water",
+      "directory": "decoration/props",
+      "id": "water-bucket",
+      "label": "Wood bucket with water",
+      "summary": "A wooden bucket filled with water for farms, workshops, and village props.",
+      "tags": ["bucket", "water", "farm", "container"],
+      "collision": "none"
+    },
+    {
+      "file": "ladder",
+      "directory": "decoration/props",
+      "id": "ladder",
+      "label": "Wooden ladder",
+      "summary": "A ladder mesh for buildings, barns, and small structures. Add climbing behavior separately.",
+      "tags": ["ladder", "wood", "tool", "vertical prop"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "resource_lumber",
+      "directory": "decoration/props",
+      "id": "lumber-stack",
+      "label": "Stacked lumber",
+      "summary": "A pile of wood supplies for a sawmill, workshop, store, or camp.",
+      "tags": ["lumber", "woodpile", "resource", "construction"],
+      "collision": "box"
+    },
+    {
+      "file": "wheelbarrow",
+      "directory": "decoration/props",
+      "id": "wheelbarrow",
+      "label": "Wooden wheelbarrow",
+      "summary": "A handcart with a single wheel for a construction yard, farm, or garden.",
+      "tags": ["wheelbarrow", "cart", "farm", "tool"],
+      "collision": "visual-only"
+    }
+  ]
+}

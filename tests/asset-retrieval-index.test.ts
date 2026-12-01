@@ -42,6 +42,27 @@ describe("asset retrieval index", () => {
     );
   });
 
+  it("prioritizes a full usage alias over crowded partial subject matches", () => {
+    const candidates: Candidate[] = Array.from({ length: 24 }, (_, i) => ({
+      id: `asset.prop.wooden-item-${i}`,
+      label: `Wooden item ${i}`,
+      keywords: [],
+      summary: "",
+      useFor: [],
+    }));
+    candidates.push({
+      id: "asset.prop.crossing",
+      label: "Arched crossing",
+      keywords: [],
+      summary: "",
+      useFor: ["footbridge"],
+    });
+    expect(
+      createAssetRetrievalIndex(candidates).search("wooden footbridges", 1)[0]
+        ?.id,
+    ).toBe("asset.prop.crossing");
+  });
+
   it("returns no results for irrelevant or non-useful queries", () => {
     const index = createAssetRetrievalIndex(assetPromptCatalog);
 

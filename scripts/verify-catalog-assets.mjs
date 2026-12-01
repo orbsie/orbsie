@@ -6,6 +6,9 @@ import { transformedCatalogSourceBounds } from "./lib/catalog-source-bounds.mjs"
 const root = resolve(new URL("..", import.meta.url).pathname);
 const manifestPath = resolve(root, "assets/catalog/manifest.json");
 const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
+const objectRoot = process.env.ORBSIE_CATALOG_OBJECTS_DIR
+  ? resolve(process.env.ORBSIE_CATALOG_OBJECTS_DIR)
+  : undefined;
 
 const fail = (message) => {
   throw new Error(`[catalog] ${message}`);
@@ -24,6 +27,7 @@ if (!Array.isArray(manifest.assets) || manifest.assets.length === 0)
 const ids = new Set();
 let totalBytes = 0;
 let boundsAudited = 0;
+let externalCount = 0;
 const boundsTolerance = 1e-5;
 for (const asset of manifest.assets) {
   if (ids.has(asset.id)) fail(`duplicate asset id ${asset.id}`);
@@ -31,9 +35,34 @@ for (const asset of manifest.assets) {
   if (!asset.path?.startsWith("/models/"))
     fail(`unsafe public path ${asset.path}`);
   if (/^https?:/i.test(asset.path)) fail(`remote asset path ${asset.path}`);
-  const path = resolve(root, "public", `.${asset.path}`);
-  if (!within(path, resolve(root, "public")))
-    fail(`path escapes public: ${asset.path}`);
+  const cloud = asset.storage === "gcs";
+  let path;
+  if (cloud) {
+    if (
+      !/^[a-f0-9]{64}$/.test(asset.sha256) ||
+      asset.path !== `/models/catalog/${asset.sha256}.glb` ||
+      !Number.isSafeInteger(asset.sizeBytes) ||
+      asset.sizeBytes < 1 ||
+      asset.sizeBytes > 2 * 1024 * 1024
+    )
+      fail(`${asset.id} has an invalid cloud storage record`);
+    externalCount += 1;
+    if (!objectRoot) continue;
+    path = resolve(
+      objectRoot,
+      "catalog/v1/models/sha256",
+      `${asset.sha256}.glb`,
+    );
+  } else {
+    if (
+      asset.storage !== undefined ||
+      asset.path.startsWith("/models/catalog/")
+    )
+      fail(`${asset.id} has an invalid storage record`);
+    path = resolve(root, "public", `.${asset.path}`);
+    if (!within(path, resolve(root, "public")))
+      fail(`path escapes public: ${asset.path}`);
+  }
   const bytes = await readFile(path);
   const metadata = await stat(path);
   if (metadata.size !== asset.sizeBytes)
@@ -78,7 +107,7 @@ for (const asset of manifest.assets) {
   if (typeof asset.bounds.origin !== "string" || !asset.bounds.origin.trim())
     fail(`${asset.id} bounds origin note is missing`);
   boundsAudited += 1;
-  totalBytes += metadata.size;
+  if (!cloud) totalBytes += metadata.size;
 }
 
 for (const source of manifest.sources) {
@@ -93,6 +122,17 @@ for (const source of manifest.sources) {
   const license = await readFile(licensePath);
   if (sha256(license) !== source.license.textSha256)
     fail(`${source.sourceId} license SHA-256 mismatch`);
+  if (source.license.storage === "gcs" && objectRoot) {
+    const storedLicense = await readFile(
+      resolve(
+        objectRoot,
+        "catalog/v1/licenses/sha256",
+        `${source.license.textSha256}.txt`,
+      ),
+    );
+    if (!license.equals(storedLicense))
+      fail(`${source.sourceId} staged license bytes mismatch`);
+  }
   if (
     source.license.commercialUse !== true ||
     source.license.redistribution !== true
@@ -105,5 +145,9 @@ if (Number.isFinite(budget) && totalBytes > budget)
   fail(`model bytes ${totalBytes} exceed budget ${budget}`);
 
 console.log(
-  `Catalog OK: ${manifest.assets.length} GLBs, ${totalBytes} model bytes, ${manifest.sources.length} verified source(s), ${boundsAudited} transformed bounds audited.`,
+  `Catalog OK: ${manifest.assets.length} GLBs (${externalCount} stored in GCS), ${totalBytes} checked-in bytes, ${manifest.sources.length} verified source(s), ${boundsAudited} transformed bounds audited.`,
 );
+if (externalCount && !objectRoot)
+  console.log(
+    "Set ORBSIE_CATALOG_OBJECTS_DIR to audit staged GCS model bytes.",
+  );

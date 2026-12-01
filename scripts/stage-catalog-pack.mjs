@@ -39,6 +39,7 @@ const shortText = z.string().trim().min(1).max(250);
 const reviewedModel = z
   .object({
     file: z.string().regex(/^[a-zA-Z0-9_-]{1,100}(?:\.(?:gltf\.)?glb)?$/),
+    directory: entryPath.optional(),
     id: slug,
     label: shortText,
     summary: shortText,
@@ -64,6 +65,7 @@ const packSchema = z
     modelRoot: entryPath,
     licenseEntry: entryPath,
     licenseSha256: digest,
+    storage: z.literal("gcs").optional(),
     format: z.enum(["external-gltf", "embedded-glb"]).default("external-gltf"),
     atlas: z
       .string()
@@ -134,19 +136,19 @@ const archive = await readFile(archivePath);
 if (hash(archive) !== pack.archiveSha256)
   throw Error("Source archive hash does not match the reviewed record.");
 
-const entry = (filename) => `${pack.modelRoot}/${filename}`;
-const atlasEntry = pack.atlas ? entry(pack.atlas) : null;
+const entry = (filename, directory) =>
+  [pack.modelRoot, directory, filename].filter(Boolean).join("/");
 const wanted = new Set([pack.licenseEntry]);
-if (atlasEntry) wanted.add(atlasEntry);
 const ids = new Set();
 for (const asset of pack.assets) {
   if (ids.has(asset.id)) throw Error(`Duplicate reviewed ID ${asset.id}.`);
   ids.add(asset.id);
   if (pack.format === "embedded-glb") {
-    wanted.add(entry(asset.file));
+    wanted.add(entry(asset.file, asset.directory));
   } else {
-    wanted.add(entry(`${asset.file}.gltf`));
-    wanted.add(entry(`${asset.file}.bin`));
+    wanted.add(entry(`${asset.file}.gltf`, asset.directory));
+    wanted.add(entry(`${asset.file}.bin`, asset.directory));
+    wanted.add(entry(pack.atlas, asset.directory));
   }
 }
 const files = unzipSync(archive, {
@@ -187,11 +189,11 @@ async function stageExternalAtlas(path) {
     .toBuffer();
   return { bytes, report: sourceReport(path, original) };
 }
-const atlas = atlasEntry ? await stageExternalAtlas(atlasEntry) : null;
+const atlases = new Map();
 
-async function stageModel(file) {
-  if (!atlas) {
-    const archiveEntry = entry(file);
+async function stageModel({ file, directory }) {
+  if (!pack.atlas) {
+    const archiveEntry = entry(file, directory);
     const original = sourceBytes(archiveEntry);
     let bytes;
     try {
@@ -206,8 +208,14 @@ async function stageModel(file) {
     };
   }
 
-  const archiveEntry = entry(`${file}.gltf`);
-  const binPath = entry(`${file}.bin`);
+  const atlasEntry = entry(pack.atlas, directory);
+  let atlas = atlases.get(atlasEntry);
+  if (!atlas) {
+    atlas = await stageExternalAtlas(atlasEntry);
+    atlases.set(atlasEntry, atlas);
+  }
+  const archiveEntry = entry(`${file}.gltf`, directory);
+  const binPath = entry(`${file}.bin`, directory);
   const gltfSource = sourceBytes(archiveEntry);
   const binary = sourceBytes(binPath);
   const document = JSON.parse(gltfSource.toString("utf8"));
@@ -230,21 +238,29 @@ const outputFiles = new Map();
 const assetHashes = new Set();
 const models = [];
 for (const asset of pack.assets) {
-  const { bytes, archiveEntry, sourceFiles } = await stageModel(asset.file);
+  const { bytes, archiveEntry, sourceFiles } = await stageModel(asset);
   const { gltf, bounds } = await inspectCatalogGlb(bytes);
   const sha256 = hash(bytes);
   if (assetHashes.has(sha256))
     throw Error(`Duplicate model payload ${asset.id}.`);
   assetHashes.add(sha256);
-  const path = `/models/${pack.namespace.replace(".", "/")}/${asset.id}.glb`;
+  const path = pack.storage
+    ? `/models/catalog/${sha256}.glb`
+    : `/models/${pack.namespace.replace(".", "/")}/${asset.id}.glb`;
   const minY = Math.round(bounds.min[1] * 1e5) / 1e5;
-  outputFiles.set(`public${path}`, bytes);
+  outputFiles.set(
+    pack.storage
+      ? `objects/catalog/v1/models/sha256/${sha256}.glb`
+      : `public${path}`,
+    bytes,
+  );
   models.push({
     id: `${pack.namespace}.${asset.id}`,
     label: asset.label,
     sourceId: pack.sourceId,
     format: "glb",
     path,
+    ...(pack.storage ? { storage: pack.storage } : {}),
     tags: asset.tags,
     promptSummary: asset.summary,
     archiveEntry,
@@ -268,6 +284,11 @@ for (const asset of pack.assets) {
 }
 const licenseFile = `assets/catalog/licenses/${pack.sourceId}-LICENSE.txt`;
 outputFiles.set(licenseFile, license);
+if (pack.storage)
+  outputFiles.set(
+    `objects/catalog/v1/licenses/sha256/${pack.licenseSha256}.txt`,
+    license,
+  );
 const source = {
   sourceId: pack.sourceId,
   title: pack.title,
@@ -281,6 +302,7 @@ const source = {
     url: "https://creativecommons.org/publicdomain/zero/1.0/",
     textFile: licenseFile,
     textSha256: pack.licenseSha256,
+    ...(pack.storage ? { storage: pack.storage } : {}),
     commercialUse: true,
     redistribution: true,
     attributionRequired: false,
@@ -295,7 +317,7 @@ const source = {
     storedInRepository: false,
     entryRoot: `${pack.modelRoot}/`,
   },
-  notes: atlas
+  notes: pack.atlas
     ? `Mesh buffers and transforms are unchanged. The bundled PNG atlas was downsampled to at most 256×256 with nearest-neighbor filtering (Sharp ${sharp.versions.sharp}); both resources are embedded in each GLB.`
     : `Source mesh data and transforms are unchanged. Each embedded PNG atlas was downsampled to at most 256×256 with nearest-neighbor filtering (Sharp ${sharp.versions.sharp}).`,
 };
