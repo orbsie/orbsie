@@ -37,7 +37,16 @@ import { resolveAuthoringRequestIdentity } from "../../../../lib/server/authorin
 import {
   executeSceneReview,
   SceneReviewExecutionError,
+  type SceneReviewExecutionInput,
+  type SceneReviewExecutionResult,
 } from "../../../../lib/server/scene-review-execution";
+import {
+  buildAuthoringReviewResponse,
+  continueDetachedAuthoringReview,
+  watchExtendedReviewLease,
+} from "../../../../lib/server/detached-authoring-review";
+import { EXTENDED_BACKGROUND_HEADER } from "../../../../lib/server/authoring-run-limits";
+import { needsGameplayVerification } from "../../../../lib/authoring-game-intent";
 import {
   ReviewImageValidationError,
   validateSceneReviewImage,
@@ -60,7 +69,6 @@ import {
   type AuthoringReviewDiagnosticScope,
 } from "../../../../lib/server/authoring-review-observability";
 import { isRecommendedModel } from "../../../../lib/model-modes";
-import type { AuthoringReviewResponse } from "../../../../lib/authoring-review-response";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -144,32 +152,24 @@ function cookieHeaders(admission?: AuthoringReviewAdmission): HeadersInit {
   return admission?.trialCookie ? { "Set-Cookie": admission.trialCookie } : {};
 }
 
-function watchExtendedLease(
-  leaseActive: () => Promise<boolean>,
-  signal: AbortSignal,
-) {
-  const cancellation = new AbortController();
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  let watching = true;
-  const schedule = () => {
-    if (!watching || signal.aborted || cancellation.signal.aborted) return;
-    timer = setTimeout(async () => {
-      try {
-        if (!(await leaseActive()) && watching) cancellation.abort();
-      } catch {
-        // Transient read failures leave the provider deadline and commit fence in force.
-      }
-      schedule();
-    }, 3000);
-  };
-  schedule();
-  return {
-    signal: AbortSignal.any([signal, cancellation.signal]),
-    stop() {
-      watching = false;
-      clearTimeout(timer);
-    },
-  };
+function detachedReviewFeedback(previous: SceneReviewExecutionResult) {
+  const geometry = previous.geometryCheck;
+  const meshes =
+    geometry?.status === "baked"
+      ? [...geometry.measurements].map(([entityId, measurement]) => ({
+          entityId,
+          ...measurement,
+        }))
+      : [];
+  return [
+    "Continue reviewing the user's request against this exact saved candidate. Prior findings are context for structural verification.",
+    `PRIOR FINDINGS: ${JSON.stringify(previous.review.issues)}`,
+    ...(meshes.length
+      ? [
+          `BAKED MESH MEASUREMENTS (model-local meters, revision ${previous.binding.revision}): ${JSON.stringify(meshes)}`,
+        ]
+      : []),
+  ].join("\n");
 }
 
 const stopRequestSchema = z.object({ runId: z.uuidv4() }).strict();
@@ -213,14 +213,16 @@ export async function POST(request: Request) {
   const respond = (response: Response) =>
     withGenerationRequestId(response, requestId);
   let invocationDeadline = AbortSignal.timeout(175_000);
+  let invocationEndsAt = started + 175_000;
   let signal = AbortSignal.any([request.signal, invocationDeadline]);
+  let extendedExecutionDeadline: AbortSignal | undefined;
   let admission: AuthoringReviewAdmission | undefined;
   let identity: TrialIdentity | undefined;
   let reviewScope: AuthoringReviewDiagnosticScope | undefined;
   let reviewCallIndex: ReturnType<typeof authoringReviewCallIndex> | undefined;
   let reviewAdmitted = false;
   let reviewTerminalEmitted = false;
-  let leaseWatch: ReturnType<typeof watchExtendedLease> | undefined;
+  let leaseWatch: ReturnType<typeof watchExtendedReviewLease> | undefined;
   let finishDetachedReview: (() => void) | undefined;
   try {
     checkOrigin(request);
@@ -251,13 +253,9 @@ export async function POST(request: Request) {
     );
     const { provider, model, key } = reviewConnection(input);
     if (deepSeekOutputLimit(provider, model)) {
+      invocationEndsAt = started + DEEPSEEK_REQUEST_DEADLINE_MS;
       invocationDeadline = AbortSignal.timeout(
-        Math.max(
-          0,
-          Math.floor(
-            DEEPSEEK_REQUEST_DEADLINE_MS - (performance.now() - started),
-          ),
-        ),
+        Math.max(0, Math.floor(invocationEndsAt - performance.now())),
       );
       signal = AbortSignal.any([request.signal, invocationDeadline]);
     }
@@ -289,9 +287,8 @@ export async function POST(request: Request) {
 
     if (input.provider === "free") identity = trialIdentity(request);
     observation.phase("admission");
-    admission = await admitAuthoringReviewPhase({
+    const sharedAdmission = {
       request,
-      project: input.project,
       prompt: input.prompt,
       provider: input.provider,
       model,
@@ -299,10 +296,17 @@ export async function POST(request: Request) {
       localModeling: input.localModeling,
       browserModeling: input.browserModeling,
       runId: input.runId,
-      reviewPhase: input.phase as AuthoringReviewPhase,
       ...(reviewProfile ? { reviewProfile } : {}),
-      signal,
       ...(identity ? { trialIdentity: identity } : {}),
+    } satisfies Omit<
+      Parameters<typeof admitAuthoringReviewPhase>[0],
+      "project" | "reviewPhase" | "signal"
+    >;
+    admission = await admitAuthoringReviewPhase({
+      ...sharedAdmission,
+      project: input.project,
+      reviewPhase: input.phase as AuthoringReviewPhase,
+      signal,
     });
     reviewAdmitted = true;
     if (admission.extendedDeadline !== undefined) {
@@ -312,16 +316,19 @@ export async function POST(request: Request) {
       const finished = Promise.withResolvers<void>();
       after(() => finished.promise);
       finishDetachedReview = finished.resolve;
-      const executionDeadline = AbortSignal.any([
+      extendedExecutionDeadline = AbortSignal.any([
         invocationDeadline,
         AbortSignal.timeout(remainingMs),
       ]);
-      signal = executionDeadline;
+      signal = extendedExecutionDeadline;
       const leaseActive = admission.extendedLeaseActive;
       if (!leaseActive || !(await leaseActive()))
         throw new HttpError(409, "This extended build is no longer running.");
       signal.throwIfAborted();
-      leaseWatch = watchExtendedLease(leaseActive, executionDeadline);
+      leaseWatch = watchExtendedReviewLease(
+        leaseActive,
+        extendedExecutionDeadline,
+      );
       signal = leaseWatch.signal;
     }
     reviewCallIndex = authoringReviewCallIndex(
@@ -339,24 +346,27 @@ export async function POST(request: Request) {
       outcome: "admitted",
     });
     observation.phase("provider-start");
-    const result = await executeSceneReview({
-      requestId,
+    const sharedExecution = {
       provider,
       model,
       ...(isRecommendedModel(model) ? { effort: "low" as const } : {}),
       outputFormat,
       key,
-      project: input.project,
       prompt: input.prompt,
       selected: input.selected,
       browserModeling: input.browserModeling,
-      phase: input.phase,
       surfaceSlotEditing:
         input.browserModeling &&
         request.headers.get("X-Orbsie-Surface-Slots") === "1",
+      capabilities: catalogModel.capabilities,
+    } satisfies Omit<SceneReviewExecutionInput, "project" | "phase" | "signal">;
+    const result = await executeSceneReview({
+      ...sharedExecution,
+      requestId,
+      project: input.project,
+      phase: input.phase,
       reviewImage: validatedImage,
       feedback,
-      capabilities: catalogModel.capabilities,
       signal,
     });
     // Completion clears the lease itself. The ledger locks and verifies the
@@ -369,21 +379,11 @@ export async function POST(request: Request) {
           : "model-preflight-unavailable",
       );
     const accepted = result.review.verdict === "accept";
-    const response: AuthoringReviewResponse = {
-      review: result.review,
-      corrections: result.corrections,
-      binding: {
-        revision: result.binding.revision,
-        digest: result.binding.digest,
-      },
-      revision: result.binding.revision,
-      digest: result.binding.digest,
-      scope: result.review.scope,
-      remainingCalls:
-        accepted || input.phase === "final-review"
-          ? 0
-          : admission.remainingReviewSlots,
-    };
+    const response = buildAuthoringReviewResponse(
+      result,
+      input.phase,
+      admission.remainingReviewSlots,
+    );
     if (reviewProfile === "extended")
       await admission.complete(result.binding, accepted, signal, response);
     else await admission.complete(result.binding, accepted, signal);
@@ -403,6 +403,76 @@ export async function POST(request: Request) {
     });
     reviewTerminalEmitted = true;
     observation.terminal({ reason: "completed" });
+    const extendedEndsAt = admission.extendedDeadline;
+    const detachedSignal = extendedExecutionDeadline;
+    if (
+      request.signal.aborted &&
+      request.headers.get(EXTENDED_BACKGROUND_HEADER) === "1" &&
+      input.provider === "openrouter" &&
+      result.review.verdict === "revise" &&
+      !input.project.game &&
+      !needsGameplayVerification(
+        input.prompt,
+        input.project,
+        result.project,
+        false,
+        false,
+        false,
+      ) &&
+      response.remainingCalls > 0 &&
+      extendedEndsAt !== undefined &&
+      detachedSignal &&
+      !detachedSignal.aborted
+    ) {
+      try {
+        if (
+          await admission.canContinueDetached?.(result.binding, detachedSignal)
+        ) {
+          const outcome = await continueDetachedAuthoringReview({
+            initial: result,
+            remainingCalls: response.remainingCalls,
+            signal: detachedSignal,
+            remainingTimeMs: () =>
+              Math.min(
+                invocationEndsAt - performance.now(),
+                extendedEndsAt - Date.now(),
+              ),
+            admit: (project, reviewPhase, signal) =>
+              admitAuthoringReviewPhase({
+                ...sharedAdmission,
+                project,
+                reviewPhase,
+                signal,
+              }),
+            execute: (project, phase, signal, previous) =>
+              executeSceneReview({
+                ...sharedExecution,
+                requestId: generationRequestId(),
+                project,
+                phase,
+                signal,
+                feedback: detachedReviewFeedback(previous),
+              }),
+          });
+          console.info(
+            JSON.stringify({
+              event: "authoring-background-review",
+              requestId,
+              ...outcome,
+            }),
+          );
+        }
+      } catch {
+        // The first response was already archived. Recovery can replay it.
+        console.info(
+          JSON.stringify({
+            event: "authoring-background-review",
+            requestId,
+            reason: "handoff-failed",
+          }),
+        );
+      }
+    }
     return respond(
       Response.json(response, {
         headers: {

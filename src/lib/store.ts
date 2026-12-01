@@ -1122,17 +1122,16 @@ function registerExtendedRun(controller: AbortController, runId: string) {
 }
 
 async function stopExtendedRun(runId: string) {
-  const request: RequestInit = {
-    method: "DELETE",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ runId }),
-    keepalive: true,
-  };
-  const response = await fetch("/api/generate/review", request).catch(
-    () => undefined,
-  );
-  if (!response || response.status >= 500)
-    await fetch("/api/generate/review", request).catch(() => undefined);
+  const send = () =>
+    fetch("/api/generate/review", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ runId }),
+      keepalive: true,
+      signal: AbortSignal.timeout(2_000),
+    }).catch(() => undefined);
+  const response = await send();
+  if (!response || response.status >= 500) await send();
 }
 
 let baseline: Project | undefined;
@@ -1665,10 +1664,17 @@ export const useOrb = create<State>((setState, getState) => ({
     });
     finishActiveExperience("cancelled");
     clearActiveAuthoringRun();
-    if (cancellableExtendedRun && cancellableExtendedRun.controller === active)
-      void stopExtendedRun(cancellableExtendedRun.runId);
-    active?.abort();
+    const stopped = active;
     active = undefined;
+    if (
+      cancellableExtendedRun &&
+      cancellableExtendedRun.controller === stopped
+    ) {
+      // Fence the server before closing the request that can hand off review.
+      void stopExtendedRun(cancellableExtendedRun.runId).finally(() =>
+        stopped?.abort(),
+      );
+    } else stopped?.abort();
     const s = getState();
     const committedWorld = baseline ?? committed(s.project);
     const buildHistory = s.draftHistory[committedWorld.id];
@@ -1857,6 +1863,7 @@ export const useOrb = create<State>((setState, getState) => ({
     let refreshPriorRunId = false;
     let responseOutcomeUnknown: "start" | "review" | undefined;
     let reviewImageSupported = continuation.reviewImageSupported;
+    let lastReviewScope: "visual+structural" | "structural-only" | undefined;
     let resumeUnavailable = false;
     let resumeBusy = false;
     let remainingExtendedCalls: number | undefined;
@@ -2167,6 +2174,7 @@ export const useOrb = create<State>((setState, getState) => ({
           expectedRemainingCalls,
           entityIds: project.entities.map((entity) => entity.id),
         });
+        lastReviewScope = parsed.scope;
         return parsed;
       };
 
@@ -2193,7 +2201,7 @@ export const useOrb = create<State>((setState, getState) => ({
                   if (!currentAt(project.revision))
                     throw Error("The scene review is stale.");
                   applyingArchivedPass = true;
-                  return parseAuthoringReviewResponse(pass.response, {
+                  const parsed = parseAuthoringReviewResponse(pass.response, {
                     projectId: project.id,
                     revision: project.revision,
                     phase: pass.phase,
@@ -2202,6 +2210,8 @@ export const useOrb = create<State>((setState, getState) => ({
                     expectedRemainingCalls: pass.response.remainingCalls,
                     entityIds: project.entities.map(({ id }) => id),
                   });
+                  lastReviewScope = parsed.scope;
+                  return parsed;
                 },
                 validated: () => {
                   applyingArchivedPass = false;
@@ -2380,7 +2390,7 @@ export const useOrb = create<State>((setState, getState) => ({
         ? reviewFindingCopy(partialIssue, workflow.keptPrevious === true)
         : extended && getState().project.game
           ? "Scene review finished. Gameplay still needs verification."
-          : reviewImageSupported
+          : lastReviewScope === "visual+structural"
             ? "Scene verified. Changes are applied."
             : "Scene structure verified. Changes are applied.";
       publishRecoveryActivity(

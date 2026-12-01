@@ -21,6 +21,7 @@ import type { AuthoringProvider } from "../src/lib/server/authoring-run-ledger";
 import { readAuthoringRun } from "../src/lib/server/authoring-run-ledger";
 import { DELETE, POST } from "../src/app/api/generate/review/route";
 import { POST as startReview } from "../src/app/api/generate/review/start/route";
+import { EXTENDED_BACKGROUND_HEADER } from "../src/lib/server/authoring-run-limits";
 
 const databaseUrl = process.env.ORBSIE_LEDGER_TEST_DATABASE_URL;
 const pool = databaseUrl
@@ -65,6 +66,7 @@ function reviewRequest(
   options: {
     extended?: boolean;
     replayMode?: "restore" | "restart";
+    background?: boolean;
     signal?: AbortSignal;
   } = {},
 ) {
@@ -76,6 +78,7 @@ function reviewRequest(
       cookie,
       "Content-Type": "application/json",
       ...(options.extended ? { "X-Orbsie-Authoring-Profile": "extended" } : {}),
+      ...(options.background ? { [EXTENDED_BACKGROUND_HEADER]: "1" } : {}),
       ...(options.replayMode
         ? { "X-Orbsie-Authoring-Replay": options.replayMode }
         : {}),
@@ -237,6 +240,182 @@ it.runIf(process.env.RUN_AUTHORING_LEDGER_DATABASE_TEST === "1")(
     }
   },
   15000,
+);
+
+it.runIf(process.env.RUN_AUTHORING_LEDGER_DATABASE_TEST === "1")(
+  "continues an OpenRouter refinement after disconnect and replays all passes against the original checkpoint",
+  async () => {
+    if (!pool) throw Error("Synthetic PostgreSQL URL required");
+    const project = blankProject();
+    const openRouterModel = "deepseek/deepseek-v4.1-flash-1017";
+    const cookie = trialIdentity(
+      new Request("https://orbsie.test/api/generate"),
+    ).cookie.split(";", 1)[0];
+    const initial = await seedCompletedRun(
+      project,
+      cookie,
+      openRouterModel,
+      "openrouter",
+      undefined,
+      "extended",
+    );
+    const controller = new AbortController();
+    const firstStarted = Promise.withResolvers<void>();
+    const releaseFirst = Promise.withResolvers<void>();
+    const secondStarted = Promise.withResolvers<void>();
+    const releaseSecond = Promise.withResolvers<void>();
+    const providerRequests: unknown[] = [];
+    const upstream = vi.fn(
+      async (resource: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(resource);
+        if (url === "https://openrouter.ai/api/v1/models")
+          return Response.json({
+            data: [
+              {
+                id: openRouterModel,
+                architecture: {
+                  input_modalities: ["text"],
+                  output_modalities: ["text"],
+                },
+                supported_parameters: ["max_tokens"],
+              },
+            ],
+          });
+        if (url !== "https://openrouter.ai/api/v1/chat/completions")
+          throw Error("Unexpected synthetic fetch");
+        const call = providerRequests.length;
+        providerRequests.push(JSON.parse(String(init?.body)));
+        if (call === 0) {
+          firstStarted.resolve();
+          await releaseFirst.promise;
+        } else if (call === 1) {
+          secondStarted.resolve();
+          await releaseSecond.promise;
+        }
+        init?.signal?.throwIfAborted();
+        if (call > 2) throw Error("Unexpected additional review");
+        const revise = call < 2;
+        return Response.json({
+          choices: [
+            {
+              finish_reason: "stop",
+              message: {
+                content: JSON.stringify({
+                  version: 1,
+                  projectId: project.id,
+                  reviewedRevision: project.revision + call * 2,
+                  scope: "structural-only",
+                  verdict: revise ? "revise" : "accept",
+                  summary: revise
+                    ? "Update the garden lighting."
+                    : "The garden lighting is ready.",
+                  issues: revise
+                    ? [
+                        {
+                          summary: "The garden needs a different sky.",
+                          entityIds: [],
+                        },
+                      ]
+                    : [],
+                  corrections: revise
+                    ? [
+                        {
+                          type: "set_environment",
+                          sky: call ? "#a2c7de" : "#b0c9cc",
+                        },
+                      ]
+                    : [],
+                }),
+              },
+            },
+          ],
+        });
+      },
+    );
+    vi.stubGlobal("fetch", upstream);
+    const input = {
+      provider: "openrouter",
+      model: openRouterModel,
+      key: "synthetic-openrouter-key",
+      prompt: "Make a garden",
+      project,
+    };
+    const recovery = () =>
+      startReview(
+        reviewRequest(
+          cookie,
+          { ...input, priorRunId: initial.runId },
+          { extended: true, replayMode: "restore" },
+        ),
+      );
+    let pending: Promise<Response> | undefined;
+    try {
+      pending = POST(
+        reviewRequest(
+          cookie,
+          { ...input, runId: initial.runId, phase: "review" },
+          { extended: true, background: true, signal: controller.signal },
+        ),
+      );
+      await firstStarted.promise;
+      controller.abort();
+      const retained: Promise<void> = state.after.mock.calls.at(-1)?.[0]();
+      releaseFirst.resolve();
+      await secondStarted.promise;
+      const lease = await pool.query<{ seconds: number }>(
+        `SELECT EXTRACT(EPOCH FROM (extended_review_lease_until - updated_at))::float AS seconds
+         FROM orbsie_authoring_runs WHERE run_id=$1`,
+        [initial.runId],
+      );
+      expect(lease.rows[0].seconds).toBeGreaterThan(295);
+      expect((await recovery()).status).toBe(409);
+      releaseSecond.resolve();
+      expect((await pending).status).toBe(200);
+      await retained;
+      const restored = await recovery();
+      expect(restored.status).toBe(200);
+      expect(await restored.json()).toMatchObject({
+        runId: initial.runId,
+        expiresAt: initial.extendedDeadline,
+        remainingCalls: 0,
+        replay: [
+          {
+            phase: "review",
+            response: {
+              review: { reviewedRevision: 0, verdict: "revise" },
+              revision: 2,
+              remainingCalls: 8,
+            },
+          },
+          {
+            phase: "review",
+            response: {
+              review: { reviewedRevision: 2, verdict: "revise" },
+              revision: 4,
+              remainingCalls: 7,
+            },
+          },
+          {
+            phase: "review",
+            response: {
+              review: { reviewedRevision: 4, verdict: "accept" },
+              revision: 4,
+              remainingCalls: 0,
+            },
+          },
+        ],
+      });
+      expect(providerRequests).toHaveLength(3);
+    } finally {
+      releaseFirst.resolve();
+      releaseSecond.resolve();
+      await pending?.catch(() => undefined);
+      await pool.query("DELETE FROM orbsie_authoring_runs WHERE run_id=$1", [
+        initial.runId,
+      ]);
+    }
+  },
+  15_000,
 );
 
 it.runIf(process.env.RUN_AUTHORING_LEDGER_DATABASE_TEST === "1")(

@@ -7,6 +7,10 @@ import {
   isGenerationReady,
   type GenerationConnection,
 } from "./generation-connection";
+import {
+  EXTENDED_BACKGROUND_HEADER,
+  isExtendedAuthoringProvider,
+} from "./server/authoring-run-limits";
 
 export type AuthoringReviewRequest = {
   runId: string;
@@ -140,7 +144,12 @@ export function authoringReviewRequest(
         ...(input.browserModeling ? { "X-Orbsie-Surface-Slots": "1" } : {}),
         ...(isExtendedAuthoringProvider(connection.provider) &&
         connection.authoringReviewProfile === "extended"
-          ? { "X-Orbsie-Authoring-Profile": "extended" }
+          ? {
+              "X-Orbsie-Authoring-Profile": "extended",
+              ...(connection.provider === "openrouter"
+                ? { [EXTENDED_BACKGROUND_HEADER]: "1" }
+                : {}),
+            }
           : {}),
       },
       body: JSON.stringify(body),
@@ -150,4 +159,3 @@ export function authoringReviewRequest(
     },
   };
 }
-import { isExtendedAuthoringProvider } from "./server/authoring-run-limits";

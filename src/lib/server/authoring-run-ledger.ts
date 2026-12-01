@@ -11,10 +11,15 @@ import {
 } from "./trial";
 import { database } from "./auth";
 import {
+  DEEPSEEK_REQUEST_DEADLINE_MS,
+  deepSeekOutputLimit,
+} from "./deepseek-generation";
+import {
   AUTHORING_RUN_REVIEW_SLOTS,
   AUTHORING_RUN_REVIEW_SLOTS_BY_PROFILE,
   EXTENDED_AUTHORING_RUN_REVIEW_SLOTS,
   FREE_AUTHORING_GLOBAL_UNITS,
+  MAX_EXTENDED_REVIEW_RESULT_BYTES,
   type AuthoringReviewProfile,
   isExtendedAuthoringProvider,
 } from "./authoring-run-limits";
@@ -170,10 +175,11 @@ const REVIEW_TRANSACTION_OPTIONS = {
   lockTimeoutMs: 5000,
   statementTimeoutMs: 10000,
 } as const;
-// The public review route has a 180-second runtime limit. Give it time to
-// finish and release the phase before another request can rewind the scene.
+// Regular reviews have 175 seconds of execution time. Leave room for the
+// instance to release its phase before a reconnect rewinds the scene.
 const EXTENDED_REVIEW_LEASE_SECONDS = 190;
-const MAX_EXTENDED_REVIEW_RESULT_BYTES = 256 * 1024;
+const DEEPSEEK_EXTENDED_REVIEW_LEASE_SECONDS =
+  Math.ceil(DEEPSEEK_REQUEST_DEADLINE_MS / 1000) + 10;
 const EXPIRED_EXTENDED_REVIEW_CLEANUP_LIMIT = 32;
 
 type ExtendedReviewResultRow = {
@@ -726,6 +732,50 @@ export async function completeInitialAuthoringRun(
   );
 }
 
+/** Keep detached continuations reachable from the original saved checkpoint. */
+export async function hasReplayableExtendedReview(
+  input: AuthoringRunBinding & {
+    runId: string;
+    revision: number;
+    sceneBindingDigest: string;
+    signal: AbortSignal;
+  },
+) {
+  assertBinding(input);
+  assertRunId(input.runId);
+  assertRevision(input.revision, "Completed review revision");
+  assertDigest(
+    input.sceneBindingDigest,
+    "Completed review scene binding digest",
+  );
+  if (input.reviewProfile !== "extended") return false;
+  return withDatabaseTransaction(
+    async (client) => {
+      input.signal.throwIfAborted();
+      const row = await lockedRun(client, input.runId);
+      input.signal.throwIfAborted();
+      assertSameBinding(row, input);
+      if (
+        row.phase !== "completed" ||
+        row.remaining_review_slots < 1 ||
+        row.completed_revision !== input.revision ||
+        row.completed_scene_digest !== input.sceneBindingDigest ||
+        row.extended_checkpoint_revision === null ||
+        row.extended_checkpoint_digest === null
+      )
+        return false;
+      const replay = await readExtendedReviewReplay(
+        client,
+        row,
+        row.extended_checkpoint_revision,
+        row.extended_checkpoint_digest,
+      );
+      return Boolean(replay?.length);
+    },
+    { ...REVIEW_TRANSACTION_OPTIONS, signal: input.signal },
+  );
+}
+
 /** Recover an Extended review without reissuing the run or its spent calls. */
 export async function resumeExtendedAuthoringRun(
   input: ResumeExtendedAuthoringRunInput,
@@ -952,7 +1002,10 @@ export async function admitAuthoringReview(input: AdmitAuthoringReviewInput) {
             tokenHash(phaseToken),
             expectedSlots,
             AUTHORING_RUN_TTL_MS / 60_000,
-            EXTENDED_REVIEW_LEASE_SECONDS,
+            input.provider === "openrouter" &&
+            deepSeekOutputLimit(input.provider, input.model)
+              ? DEEPSEEK_EXTENDED_REVIEW_LEASE_SECONDS
+              : EXTENDED_REVIEW_LEASE_SECONDS,
           ],
         );
         if (updated.rowCount !== 1)

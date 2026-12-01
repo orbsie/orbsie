@@ -481,13 +481,14 @@ describe("store browser authoring review loop", () => {
   });
 
   it("sends a separate stop request when the user keeps the current extended build version", async () => {
-    const reviewStarted = Promise.withResolvers<void>();
+    const reviewStarted = Promise.withResolvers<AbortSignal>();
+    const stopAcknowledged = Promise.withResolvers<Response>();
     const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
       const body = JSON.parse(String(init?.body));
       if (url === "/api/generate")
         return extendedGeneration(body.project, Date.now() + 15000);
-      if (init?.method === "DELETE") return new Response(null, { status: 204 });
-      reviewStarted.resolve();
+      if (init?.method === "DELETE") return stopAcknowledged.promise;
+      reviewStarted.resolve(init?.signal as AbortSignal);
       return new Promise<Response>((_resolve, reject) => {
         const signal = init?.signal;
         signal?.addEventListener("abort", () => reject(signal.reason), {
@@ -498,15 +499,21 @@ describe("store browser authoring review loop", () => {
     vi.stubGlobal("fetch", fetcher);
     const start = useOrb.getState().project.revision;
     const pending = useOrb.getState().run("Refine this scene", extended);
-    await reviewStarted.promise;
+    const reviewSignal = await reviewStarted.promise;
     useOrb.getState().stop("use-version");
+    expect(reviewSignal.aborted).toBe(false);
+    stopAcknowledged.resolve(new Response(null, { status: 204 }));
     await pending;
-    expect(fetcher).toHaveBeenCalledWith("/api/generate/review", {
-      method: "DELETE",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ runId: authoringRunId }),
-      keepalive: true,
-    });
+    expect(reviewSignal.aborted).toBe(true);
+    expect(fetcher).toHaveBeenCalledWith(
+      "/api/generate/review",
+      expect.objectContaining({
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ runId: authoringRunId }),
+        keepalive: true,
+      }),
+    );
     expect(useOrb.getState().project.revision).toBe(start + 2);
     expect(useOrb.getState().interruptedReviewContinuation).toBeUndefined();
   });

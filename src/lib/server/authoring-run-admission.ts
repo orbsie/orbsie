@@ -10,6 +10,7 @@ import {
   completeAuthoringReview,
   extendedReviewLeaseActive,
   failAuthoringRun,
+  hasReplayableExtendedReview,
   issueAuthoringRun,
   issueReviewOnlyAuthoringRun,
   readAuthoringRun,
@@ -85,6 +86,10 @@ export type AuthoringReviewAdmission = {
   remainingReviewSlots: number;
   extendedDeadline?: number;
   extendedLeaseActive?: () => Promise<boolean>;
+  canContinueDetached?: (
+    binding: AuthoritativeSceneBinding,
+    signal: AbortSignal,
+  ) => Promise<boolean>;
   trialCookie?: string;
   complete(
     binding: AuthoritativeSceneBinding,
@@ -630,6 +635,17 @@ export async function admitAuthoringReviewPhase(input: {
           extendedDeadline: new Date(admitted.expiresAt).getTime(),
           extendedLeaseActive: () =>
             extendedReviewLeaseActive(admitted.runId, admitted.phaseToken),
+          canContinueDetached: (
+            completedBinding: AuthoritativeSceneBinding,
+            signal: AbortSignal,
+          ) =>
+            hasReplayableExtendedReview({
+              ...binding,
+              runId: admitted.runId,
+              revision: completedBinding.revision,
+              sceneBindingDigest: completedBinding.digest,
+              signal,
+            }),
         }
       : {}),
     reviewPhase: input.reviewPhase,
