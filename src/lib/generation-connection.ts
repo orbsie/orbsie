@@ -18,6 +18,8 @@ export type GenerationConnection = {
   authoringPlan?: boolean;
   authoringCheckpoints?: boolean;
   authoringReviewProfile?: "extended";
+  durableBackgroundReview?: boolean;
+  restoreFinishedReviewOnly?: boolean;
 };
 
 export function isGenerationReady(connection: GenerationConnection): boolean {

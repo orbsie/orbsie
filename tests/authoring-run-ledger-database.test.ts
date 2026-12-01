@@ -11,18 +11,23 @@ vi.mock("../src/lib/server/auth", async (importOriginal) => ({
 }));
 
 import {
+  abandonDetachedAuthoringJob,
   admitAuthoringReview,
   AuthoringRunLedgerError,
   completeAuthoringReview,
   completeInitialAuthoringRun,
   claimExtendedInitialRepair,
+  extendedReviewLeaseActive,
   failAuthoringRun,
   FREE_AUTHORING_GLOBAL_UNITS,
   issueAuthoringRun,
   issueReviewOnlyAuthoringRun,
   readAuthoringRun,
+  readDetachedAuthoringJob,
   readReviewOnlyAuthoringRunForParent,
   resumeExtendedAuthoringRun,
+  stopExtendedAuthoringRun,
+  stopExtendedOpenRouterRuns,
 } from "../src/lib/server/authoring-run-ledger";
 import { TrialExhausted, trialRemaining } from "../src/lib/server/trial";
 
@@ -69,9 +74,10 @@ function deferred<T = void>() {
 
 async function extendedRecoveryFixture(
   provider: "gateway" | "openrouter" = "gateway",
+  identityHash = "a".repeat(64),
 ) {
   const extended = {
-    identityHash: "a".repeat(64),
+    identityHash,
     projectId: `extended-recovery-${randomUUID()}`,
     provider,
     model: "deepseek/model",
@@ -166,6 +172,7 @@ async function completeArchivedReview(
   admission: Awaited<ReturnType<typeof admitAuthoringReview>>,
   response: AuthoringReviewResponse,
   signal?: AbortSignal,
+  nextDetachedReview?: { jobId: string; payload: string },
 ) {
   return completeAuthoringReview({
     ...binding,
@@ -176,6 +183,7 @@ async function completeArchivedReview(
     accepted: response.review.verdict === "accept",
     response,
     signal,
+    nextDetachedReview,
   });
 }
 
@@ -232,6 +240,536 @@ afterAll(async () => {
 });
 
 describe("authoring run ledger PostgreSQL contention", () => {
+  run(
+    "publishes a detached checkpoint with its archived response at commit",
+    async () => {
+      const {
+        binding,
+        issued,
+        initialCheckpoint,
+        recovery,
+        complete,
+        admit,
+        cleanup,
+      } = await extendedRecoveryFixture("openrouter");
+      const nextJob = { jobId: randomUUID(), payload: "sealed checkpoint" };
+      try {
+        await complete();
+        const first = await admit();
+        const response = archivedResponse(
+          binding.projectId,
+          initialCheckpoint,
+          "correction",
+          first.remainingReviewSlots,
+          "e".repeat(64),
+        );
+        await expect(
+          readDetachedAuthoringJob(issued.runId, nextJob.jobId),
+        ).resolves.toEqual({
+          kind: "waiting",
+        });
+        await expect(
+          completeArchivedReview(binding, first, response, undefined, {
+            ...nextJob,
+            payload: "😀".repeat(196_609),
+          }),
+        ).rejects.toMatchObject({ code: "invalid-input" });
+
+        const lag = await holdNextCommitAcknowledgement();
+        try {
+          const finishing = completeArchivedReview(
+            binding,
+            first,
+            response,
+            undefined,
+            nextJob,
+          );
+          await Promise.race([lag.committed, finishing]);
+          await expect(
+            readDetachedAuthoringJob(issued.runId, nextJob.jobId),
+          ).resolves.toEqual({
+            kind: "ready",
+            payload: nextJob.payload,
+            binding: {
+              identityHash: binding.identityHash,
+              projectId: binding.projectId,
+              provider: binding.provider,
+              model: binding.model,
+              requestFingerprint: binding.requestFingerprint,
+              reviewProfile: binding.reviewProfile,
+            },
+            remainingReviewSlots: first.remainingReviewSlots,
+            revision: response.revision,
+            digest: response.digest,
+            expiresAt: issued.expiresAt.getTime(),
+          });
+          await expect(
+            pool!.query(
+              "SELECT call_ordinal FROM orbsie_extended_review_results WHERE run_id=$1",
+              [issued.runId],
+            ),
+          ).resolves.toMatchObject({ rows: [{ call_ordinal: 1 }] });
+          lag.release();
+          await finishing;
+        } finally {
+          lag.release();
+          lag.restore();
+        }
+        await expect(
+          readDetachedAuthoringJob(issued.runId, randomUUID()),
+        ).resolves.toEqual({ kind: "finished" });
+        await expect(
+          admit("review", {
+            revision: response.revision,
+            sceneBindingDigest: response.digest,
+          }),
+        ).rejects.toMatchObject({ code: "review-in-progress" });
+        await expect(
+          resumeExtendedAuthoringRun({ ...recovery, replayMode: "restore" }),
+        ).rejects.toMatchObject({ code: "review-in-progress" });
+
+        const head = {
+          runId: issued.runId,
+          jobId: nextJob.jobId,
+          revision: response.revision,
+          digest: response.digest,
+          remainingReviewSlots: first.remainingReviewSlots,
+        };
+        await expect(
+          abandonDetachedAuthoringJob({ ...head, revision: head.revision + 1 }),
+        ).resolves.toBe(false);
+        await expect(abandonDetachedAuthoringJob(head)).resolves.toBe(true);
+        await expect(
+          readDetachedAuthoringJob(issued.runId, nextJob.jobId),
+        ).resolves.toEqual({
+          kind: "finished",
+        });
+        await expect(
+          resumeExtendedAuthoringRun({ ...recovery, replayMode: "restore" }),
+        ).resolves.toMatchObject({
+          remainingCalls: first.remainingReviewSlots,
+          replay: [{ phase: "review", response }],
+        });
+      } finally {
+        await cleanup();
+      }
+    },
+  );
+
+  run(
+    "claims a matching detached checkpoint once and fences a stale spent review",
+    async () => {
+      const {
+        binding,
+        issued,
+        initialCheckpoint,
+        recovery,
+        complete,
+        admit,
+        cleanup,
+      } = await extendedRecoveryFixture("openrouter");
+      const jobId = randomUUID();
+      try {
+        await complete();
+        const first = await admit();
+        const correction = archivedResponse(
+          binding.projectId,
+          initialCheckpoint,
+          "correction",
+          first.remainingReviewSlots,
+          "e".repeat(64),
+        );
+        await completeArchivedReview(binding, first, correction, undefined, {
+          jobId,
+          payload: "sealed correction",
+        });
+        const claim = {
+          ...binding,
+          reviewPhase: "review",
+          expectedRevision: correction.revision,
+          expectedSceneBindingDigest: correction.digest,
+          detachedJobId: jobId,
+          expectedRemainingReviewSlots: first.remainingReviewSlots,
+        } as const;
+        await expect(
+          admitAuthoringReview({
+            ...claim,
+            expectedRemainingReviewSlots:
+              claim.expectedRemainingReviewSlots - 1,
+          }),
+        ).rejects.toMatchObject({ code: "phase-conflict" });
+
+        const attempts = await Promise.allSettled([
+          admitAuthoringReview(claim),
+          admitAuthoringReview(claim),
+        ]);
+        expect(attempts.map(({ status }) => status).sort()).toEqual([
+          "fulfilled",
+          "rejected",
+        ]);
+        const admitted = attempts.find(
+          (attempt) => attempt.status === "fulfilled",
+        )!.value;
+        await expect(
+          readDetachedAuthoringJob(issued.runId, jobId),
+        ).resolves.toEqual({
+          kind: "waiting",
+        });
+        await expect(
+          resumeExtendedAuthoringRun({ ...recovery, replayMode: "restart" }),
+        ).rejects.toMatchObject({
+          code: "review-in-progress",
+        });
+        await expect(
+          abandonDetachedAuthoringJob({
+            runId: issued.runId,
+            jobId,
+            revision: correction.revision,
+            digest: correction.digest,
+            remainingReviewSlots: admitted.remainingReviewSlots,
+          }),
+        ).resolves.toBe(false);
+
+        await pool!.query(
+          "UPDATE orbsie_authoring_runs SET extended_review_lease_until=clock_timestamp()-interval '1 second' WHERE run_id=$1",
+          [issued.runId],
+        );
+        await expect(
+          readDetachedAuthoringJob(issued.runId, jobId),
+        ).resolves.toMatchObject({
+          kind: "ready",
+          payload: "sealed correction",
+          revision: correction.revision,
+          digest: correction.digest,
+          remainingReviewSlots: admitted.remainingReviewSlots,
+        });
+        await expect(
+          extendedReviewLeaseActive(issued.runId, admitted.phaseToken),
+        ).resolves.toBe(false);
+        const before = {
+          revision: correction.revision,
+          sceneBindingDigest: correction.digest,
+        };
+        const accepted = archivedResponse(
+          binding.projectId,
+          before,
+          "accepted",
+          0,
+        );
+        await expect(
+          completeArchivedReview(binding, admitted, accepted),
+        ).rejects.toMatchObject({ code: "token-mismatch" });
+        const next = await admitAuthoringReview({
+          ...claim,
+          expectedRemainingReviewSlots: admitted.remainingReviewSlots,
+        });
+        expect(next.remainingReviewSlots).toBe(first.remainingReviewSlots - 2);
+        const nextCorrection = archivedResponse(
+          binding.projectId,
+          before,
+          "correction",
+          next.remainingReviewSlots,
+          "f".repeat(64),
+        );
+        await expect(
+          completeArchivedReview(binding, next, nextCorrection, undefined, {
+            jobId: randomUUID(),
+            payload: "replacement job",
+          }),
+        ).rejects.toMatchObject({ code: "phase-conflict" });
+        await completeArchivedReview(binding, next, nextCorrection, undefined, {
+          jobId,
+          payload: "sealed next correction",
+        });
+        await expect(
+          readDetachedAuthoringJob(issued.runId, jobId),
+        ).resolves.toMatchObject({
+          kind: "ready",
+          payload: "sealed next correction",
+          revision: nextCorrection.revision,
+          digest: nextCorrection.digest,
+        });
+        const last = await admitAuthoringReview({
+          ...claim,
+          expectedRevision: nextCorrection.revision,
+          expectedSceneBindingDigest: nextCorrection.digest,
+          expectedRemainingReviewSlots: next.remainingReviewSlots,
+        });
+        const terminal = archivedResponse(
+          binding.projectId,
+          {
+            revision: nextCorrection.revision,
+            sceneBindingDigest: nextCorrection.digest,
+          },
+          "accepted",
+          0,
+        );
+        await completeArchivedReview(binding, last, terminal);
+        await expect(
+          readDetachedAuthoringJob(issued.runId, jobId),
+        ).resolves.toEqual({
+          kind: "finished",
+        });
+        await expect(
+          resumeExtendedAuthoringRun({ ...recovery, replayMode: "restore" }),
+        ).resolves.toMatchObject({
+          remainingCalls: 0,
+          replay: [
+            { phase: "review", response: correction },
+            { phase: "review", response: nextCorrection },
+            { phase: "review", response: terminal },
+          ],
+        });
+      } finally {
+        await cleanup();
+      }
+    },
+  );
+
+  run(
+    "clears an exhausted stale detached job and retains its last review archive",
+    async () => {
+      const {
+        binding,
+        issued,
+        initialCheckpoint,
+        recovery,
+        complete,
+        admit,
+        cleanup,
+      } = await extendedRecoveryFixture("openrouter");
+      const jobId = randomUUID();
+      try {
+        await complete();
+        await pool!.query(
+          "UPDATE orbsie_authoring_runs SET remaining_review_slots=2 WHERE run_id=$1",
+          [issued.runId],
+        );
+        const first = await admit();
+        const correction = archivedResponse(
+          binding.projectId,
+          initialCheckpoint,
+          "correction",
+          1,
+          "e".repeat(64),
+        );
+        await completeArchivedReview(binding, first, correction, undefined, {
+          jobId,
+          payload: "sealed final input",
+        });
+        const final = await admitAuthoringReview({
+          ...binding,
+          reviewPhase: "final-review",
+          expectedRevision: correction.revision,
+          expectedSceneBindingDigest: correction.digest,
+          detachedJobId: jobId,
+          expectedRemainingReviewSlots: 1,
+        });
+        expect(final.remainingReviewSlots).toBe(0);
+        await pool!.query(
+          "UPDATE orbsie_authoring_runs SET extended_review_lease_until=clock_timestamp()-interval '1 second' WHERE run_id=$1",
+          [issued.runId],
+        );
+        await expect(
+          readDetachedAuthoringJob(issued.runId, jobId),
+        ).resolves.toEqual({
+          kind: "finished",
+        });
+        await expect(
+          extendedReviewLeaseActive(issued.runId, final.phaseToken),
+        ).resolves.toBe(false);
+        await expect(
+          resumeExtendedAuthoringRun({ ...recovery, replayMode: "restore" }),
+        ).resolves.toMatchObject({
+          remainingCalls: 0,
+          replay: [{ phase: "review", response: correction }],
+        });
+      } finally {
+        await cleanup();
+      }
+    },
+  );
+
+  run(
+    "clears detached jobs on restart, on Stop and on expiry cleanup",
+    async () => {
+      for (const action of ["restart", "stop", "expire"] as const) {
+        const {
+          binding,
+          issued,
+          initialCheckpoint,
+          recovery,
+          complete,
+          admit,
+          cleanup,
+        } = await extendedRecoveryFixture("openrouter");
+        const jobId = randomUUID();
+        try {
+          await complete();
+          const first = await admit();
+          const correction = archivedResponse(
+            binding.projectId,
+            initialCheckpoint,
+            "correction",
+            first.remainingReviewSlots,
+            "e".repeat(64),
+          );
+          await completeArchivedReview(binding, first, correction, undefined, {
+            jobId,
+            payload: "sealed checkpoint",
+          });
+          const claim = {
+            ...binding,
+            reviewPhase: "review",
+            expectedRevision: correction.revision,
+            expectedSceneBindingDigest: correction.digest,
+            detachedJobId: jobId,
+            expectedRemainingReviewSlots: first.remainingReviewSlots,
+          } as const;
+          if (action === "restart") {
+            await expect(
+              resumeExtendedAuthoringRun({
+                ...recovery,
+                replayMode: "restart",
+              }),
+            ).resolves.toMatchObject({
+              remainingCalls: first.remainingReviewSlots,
+            });
+            await expect(admitAuthoringReview(claim)).rejects.toMatchObject({
+              code: "phase-conflict",
+            });
+            await expect(readAuthoringRun(issued.runId)).resolves.toMatchObject(
+              {
+                completedRevision: initialCheckpoint.revision,
+              },
+            );
+          } else if (action === "stop") {
+            const running = await admitAuthoringReview(claim);
+            await stopExtendedAuthoringRun(issued.runId, binding.identityHash);
+            await expect(
+              extendedReviewLeaseActive(issued.runId, running.phaseToken),
+            ).resolves.toBe(false);
+            await expect(
+              completeArchivedReview(binding, running, correction),
+            ).rejects.toMatchObject({
+              code: "token-mismatch",
+            });
+            await expect(readAuthoringRun(issued.runId)).resolves.toMatchObject(
+              {
+                phase: "failed",
+                remainingReviewSlots: 0,
+              },
+            );
+          } else {
+            await pool!.query(
+              "UPDATE orbsie_authoring_runs SET expires_at=clock_timestamp()-interval '1 second' WHERE run_id=$1",
+              [issued.runId],
+            );
+            const later = await extendedRecoveryFixture("openrouter");
+            await later.cleanup();
+          }
+          await expect(
+            readDetachedAuthoringJob(issued.runId, jobId),
+          ).resolves.toEqual({
+            kind: "finished",
+          });
+          await expect(
+            pool!.query(
+              "SELECT detached_review_job_id,detached_review_payload FROM orbsie_authoring_runs WHERE run_id=$1",
+              [issued.runId],
+            ),
+          ).resolves.toMatchObject({
+            rows: [
+              { detached_review_job_id: null, detached_review_payload: null },
+            ],
+          });
+        } finally {
+          await cleanup();
+        }
+      }
+    },
+  );
+
+  run(
+    "disconnect fences the owner's OpenRouter runs before and after a job is parked",
+    async () => {
+      const owner = "3".repeat(64);
+      const [active, reviewing, parked, gateway, otherOwner] =
+        await Promise.all([
+          extendedRecoveryFixture("openrouter", owner),
+          extendedRecoveryFixture("openrouter", owner),
+          extendedRecoveryFixture("openrouter", owner),
+          extendedRecoveryFixture("gateway", owner),
+          extendedRecoveryFixture("openrouter", "4".repeat(64)),
+        ]);
+      const jobId = randomUUID();
+      try {
+        await reviewing.complete();
+        const liveReview = await reviewing.admit();
+        await parked.complete();
+        const first = await parked.admit();
+        const response = archivedResponse(
+          parked.binding.projectId,
+          parked.initialCheckpoint,
+          "correction",
+          first.remainingReviewSlots,
+          "e".repeat(64),
+        );
+        await completeArchivedReview(
+          parked.binding,
+          first,
+          response,
+          undefined,
+          {
+            jobId,
+            payload: "sealed checkpoint",
+          },
+        );
+
+        await stopExtendedOpenRouterRuns(owner);
+        await expect(active.complete()).rejects.toMatchObject({
+          code: "token-mismatch",
+        });
+        await expect(
+          extendedReviewLeaseActive(
+            reviewing.issued.runId,
+            liveReview.phaseToken,
+          ),
+        ).resolves.toBe(false);
+        await expect(
+          readDetachedAuthoringJob(parked.issued.runId, jobId),
+        ).resolves.toEqual({
+          kind: "finished",
+        });
+        const stopped = await pool!.query(
+          `SELECT phase,remaining_review_slots,phase_token_hash,detached_review_payload
+           FROM orbsie_authoring_runs WHERE run_id=ANY($1::uuid[])`,
+          [[active.issued.runId, reviewing.issued.runId, parked.issued.runId]],
+        );
+        expect(stopped.rows).toHaveLength(3);
+        for (const row of stopped.rows)
+          expect(row).toEqual({
+            phase: "failed",
+            remaining_review_slots: 0,
+            phase_token_hash: null,
+            detached_review_payload: null,
+          });
+        await expect(gateway.complete()).resolves.toMatchObject({
+          phase: "completed",
+        });
+        await expect(otherOwner.complete()).resolves.toMatchObject({
+          phase: "completed",
+        });
+      } finally {
+        await Promise.all(
+          [active, reviewing, parked, gateway, otherOwner].map((run) =>
+            run.cleanup(),
+          ),
+        );
+      }
+    },
+  );
+
   run(
     "charges an OpenRouter Extended repair once and keeps the same budget during replay",
     async () => {

@@ -520,6 +520,7 @@ describe("store browser authoring review loop", () => {
     { mode: "correction", remainingCalls: 7 },
     { mode: "acceptance", remainingCalls: 0 },
     { mode: "game-acceptance", remainingCalls: 0 },
+    { mode: "game-keyless-acceptance", remainingCalls: 0 },
     { mode: "game-needs-verification", remainingCalls: 0 },
     { mode: "game-stale-proof", remainingCalls: 0 },
     { mode: "partial", remainingCalls: 0 },
@@ -532,7 +533,12 @@ describe("store browser authoring review loop", () => {
       const phases: string[] = [];
       let archived: Awaited<ReturnType<typeof reviewReply>>;
       let resumed = false;
+      const keyless = mode === "game-keyless-acceptance";
+      const origin = keyless
+        ? { ...extended, provider: "openrouter" }
+        : extended;
       const game =
+        keyless ||
         mode === "game-acceptance" ||
         mode === "game-needs-verification" ||
         mode === "game-stale-proof";
@@ -556,7 +562,10 @@ describe("store browser authoring review loop", () => {
           const replayMode = new Headers(init?.headers).get(
             "X-Orbsie-Authoring-Replay",
           );
-          expect(replayMode).toBe(resumed ? "restart" : "restore");
+          expect(replayMode).toBe(
+            keyless ? "inspect" : resumed ? "restart" : "restore",
+          );
+          if (keyless) expect(body).not.toHaveProperty("key");
           phases.push(resumed ? "restart" : "resume");
           expect(body.priorRunId).toBe(authoringRunId);
           expect(body.project).toEqual(saved);
@@ -582,7 +591,7 @@ describe("store browser authoring review loop", () => {
                   "structural-only",
                   { final: true },
                 )),
-                ...(mode === "game-acceptance"
+                ...(mode === "game-acceptance" || keyless
                   ? {
                       gameplayVerificationDigest:
                         await createGameplayGeometryDigest(preview),
@@ -618,7 +627,25 @@ describe("store browser authoring review loop", () => {
           body.project,
           "revise",
           "structural-only",
-          { correction, remainingCalls: 8 },
+          {
+            correction: keyless
+              ? {
+                  type: "set_game",
+                  game: {
+                    variables: [],
+                    rules: [
+                      {
+                        id: "score",
+                        trigger: { type: "start" },
+                        conditions: [],
+                        actions: [{ type: "add_score", amount: 4 }],
+                      },
+                    ],
+                  },
+                }
+              : correction,
+            remainingCalls: 8,
+          },
         );
         const binding = await createSceneBinding(
           applyReviewCorrections(body.project, review.corrections),
@@ -632,12 +659,14 @@ describe("store browser authoring review loop", () => {
         return Response.json(archived);
       });
       vi.stubGlobal("fetch", fetcher);
-      const first = useOrb.getState().run("Build a clearer sky", extended);
+      const first = useOrb.getState().run("Build a clearer sky", origin);
       await vi.waitFor(() =>
         expect(phases).toEqual(["generate", "review", "review"]),
       );
       const preview = useOrb.getState().project;
-      expect(preview.environment.sky).toBe("#aabbff");
+      if (keyless)
+        expect(preview.game?.rules[0]?.actions[0]).toMatchObject({ amount: 4 });
+      else expect(preview.environment.sky).toBe("#aabbff");
       const saved = useOrb
         .getState()
         .drafts.find(({ id }) => id === preview.id)!;
@@ -661,7 +690,8 @@ describe("store browser authoring review loop", () => {
       expect(useOrb.getState().project).toEqual(saved);
       expect(useOrb.getState().authoringActivity).toEqual([]);
       await useOrb.getState().resumeInterruptedReview({
-        ...extended,
+        ...origin,
+        ...(keyless ? { key: "", restoreFinishedReviewOnly: true } : {}),
         authoringReviewProfile: undefined,
       });
       if (mode === "broken-replay") {
@@ -701,7 +731,7 @@ describe("store browser authoring review loop", () => {
           expect(useOrb.getState().notice).toBe(
             "Scene review finished. Gameplay still needs verification.",
           );
-        else if (mode === "game-acceptance")
+        else if (mode === "game-acceptance" || keyless)
           expect(useOrb.getState().notice).toBe(
             "Game verified. Changes are applied.",
           );

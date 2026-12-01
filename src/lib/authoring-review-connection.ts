@@ -10,6 +10,7 @@ import {
 } from "./generation-connection";
 import {
   EXTENDED_BACKGROUND_HEADER,
+  EXTENDED_DURABLE_HEADER,
   isExtendedAuthoringProvider,
 } from "./server/authoring-run-limits";
 
@@ -41,11 +42,17 @@ export function authoringReviewStartRequest(
   input: AuthoringReviewStartRequest,
   clientRunId: string,
 ): { url: string; init: RequestInit } {
+  const inspect =
+    connection.restoreFinishedReviewOnly === true &&
+    connection.provider === "openrouter" &&
+    connection.authoringReviewProfile === "extended" &&
+    !!connection.model &&
+    !input.restartReview;
   if (
     !["free", "openrouter", "gateway", "chatgpt-hosted"].includes(
       connection.provider,
     ) ||
-    !isGenerationReady(connection)
+    (!inspect && !isGenerationReady(connection))
   )
     throw Error("Choose a complete AI connection.");
   if (!validatedClientRunId(input.priorRunId))
@@ -64,11 +71,13 @@ export function authoringReviewStartRequest(
       ? { model: connection.model, effort: connection.effort }
       : connection.provider === "free"
         ? { provider: "free" }
-        : {
-            provider: connection.provider,
-            model: connection.model,
-            key: connection.key,
-          }),
+        : inspect
+          ? { provider: connection.provider, model: connection.model }
+          : {
+              provider: connection.provider,
+              model: connection.model,
+              key: connection.key,
+            }),
   };
   return {
     url: hosted ? "/api/chatgpt/review/start" : "/api/generate/review/start",
@@ -81,9 +90,11 @@ export function authoringReviewStartRequest(
         connection.authoringReviewProfile === "extended"
           ? {
               "X-Orbsie-Authoring-Profile": "extended",
-              "X-Orbsie-Authoring-Replay": input.restartReview
-                ? "restart"
-                : "restore",
+              "X-Orbsie-Authoring-Replay": inspect
+                ? "inspect"
+                : input.restartReview
+                  ? "restart"
+                  : "restore",
             }
           : {}),
       },
@@ -154,7 +165,12 @@ export function authoringReviewRequest(
           ? {
               "X-Orbsie-Authoring-Profile": "extended",
               ...(connection.provider === "openrouter"
-                ? { [EXTENDED_BACKGROUND_HEADER]: "1" }
+                ? {
+                    [EXTENDED_BACKGROUND_HEADER]: "1",
+                    ...(connection.durableBackgroundReview
+                      ? { [EXTENDED_DURABLE_HEADER]: "1" }
+                      : {}),
+                  }
                 : {}),
             }
           : {}),

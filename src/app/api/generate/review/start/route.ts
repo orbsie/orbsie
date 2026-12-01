@@ -101,13 +101,17 @@ export async function POST(request: Request) {
       true,
     );
     const replayMode = request.headers.get("X-Orbsie-Authoring-Replay");
+    const inspect = replayMode === "inspect";
     if (
       replayMode !== null &&
       (reviewProfile !== "extended" ||
-        (replayMode !== "restore" && replayMode !== "restart"))
+        (replayMode !== "restore" && replayMode !== "restart" && !inspect) ||
+        (inspect && (input.provider !== "openrouter" || !input.model)))
     )
       throw new HttpError(400, "Invalid Extended review recovery mode.");
-    const { provider, model } = reviewTarget(input);
+    const { provider, model } = inspect
+      ? { provider: "openrouter" as const, model: input.model! }
+      : reviewTarget(input);
     const free = input.provider === "free";
     if (free) {
       if (JSON.stringify(compactSceneGeometry(input.project)).length > 60_000)
@@ -119,7 +123,9 @@ export async function POST(request: Request) {
         throw new FreeProviderUnavailable();
     }
 
-    const catalogModel = await requireGenerationModel(provider, model, signal);
+    const catalogModel = inspect
+      ? undefined
+      : await requireGenerationModel(provider, model, signal);
     if (free) identity = trialIdentity(request);
 
     observation.phase("admission");
@@ -128,7 +134,7 @@ export async function POST(request: Request) {
       project: input.project,
       prompt: input.prompt,
       provider: input.provider,
-      model: catalogModel.id,
+      model: catalogModel?.id ?? model,
       selected: input.selected,
       localModeling: input.localModeling,
       browserModeling: input.browserModeling,
@@ -157,7 +163,7 @@ export async function POST(request: Request) {
         {
           runId: admitted.runId,
           reviewImageSupported:
-            catalogModel.capabilities?.imageInput?.supported === true,
+            catalogModel?.capabilities?.imageInput?.supported === true,
           ...(extended
             ? {
                 remainingCalls: extended.remainingCalls,

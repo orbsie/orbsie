@@ -547,7 +547,7 @@ describe("internal authoring-run ledger", () => {
       initialRevision: 0,
       initialSceneDigest: "c".repeat(64),
     };
-    for (const provider of ["free", "openrouter", "chatgpt"] as const) {
+    for (const provider of ["free", "chatgpt"] as const) {
       await expect(
         issueAuthoringRun({ ...issue, provider }),
       ).rejects.toMatchObject({ code: "invalid-input" });

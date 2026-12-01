@@ -96,6 +96,7 @@ export type AuthoringReviewAdmission = {
     accepted: boolean,
     signal: AbortSignal,
     response?: AuthoringReviewResponse,
+    nextDetachedReview?: { jobId: string; payload: string },
   ): Promise<void>;
   fail(error: unknown): Promise<void>;
 };
@@ -210,9 +211,11 @@ export async function admitExtendedAuthoringRecovery(
         );
       throw new HttpError(
         410,
-        error.code === "expired"
-          ? "The extended build reached its time limit."
-          : "This extended build can no longer be resumed.",
+        input.replayMode === "inspect" && error.code === "phase-conflict"
+          ? "This build has no finished review to restore. Reconnect OpenRouter to resume it."
+          : error.code === "expired"
+            ? "The extended build reached its time limit."
+            : "This extended build can no longer be resumed.",
       );
     }
     throw error;
@@ -562,6 +565,28 @@ export async function admitAuthoringReviewPhase(input: {
       ? { reviewProfile: "extended" }
       : {}),
   };
+  return admitBoundAuthoringReview({
+    binding,
+    expectedBinding,
+    runId: input.runId,
+    reviewPhase: input.reviewPhase,
+    signal: input.signal,
+    trialCookie: linked.trialCookie,
+  });
+}
+
+/** Admit a pass with authority read from the locked server-side run ledger. */
+export async function admitBoundAuthoringReview(input: {
+  binding: AuthoringRunBinding;
+  expectedBinding: AuthoritativeSceneBinding;
+  runId: string;
+  reviewPhase: AuthoringReviewPhase;
+  signal: AbortSignal;
+  trialCookie?: string;
+  detachedJobId?: string;
+  expectedRemainingReviewSlots?: number;
+}): Promise<AuthoringReviewAdmission> {
+  const { binding, expectedBinding } = input;
   const admitted = await admitAuthoringReview({
     ...binding,
     runId: input.runId,
@@ -569,6 +594,12 @@ export async function admitAuthoringReviewPhase(input: {
     expectedRevision: expectedBinding.revision,
     expectedSceneBindingDigest: expectedBinding.digest,
     signal: input.signal,
+    ...(input.detachedJobId
+      ? {
+          detachedJobId: input.detachedJobId,
+          expectedRemainingReviewSlots: input.expectedRemainingReviewSlots,
+        }
+      : {}),
   });
 
   let terminal: "active" | "completed" | "failed" = "active";
@@ -597,12 +628,13 @@ export async function admitAuthoringReviewPhase(input: {
     accepted: boolean,
     signal: AbortSignal,
     response?: AuthoringReviewResponse,
+    nextDetachedReview?: { jobId: string; payload: string },
   ) => {
     if (terminal !== "active" || signal.aborted)
       throw cancellationError(signal);
     if (
       completedBinding.version !== expectedBinding.version ||
-      completedBinding.projectId !== input.project.id ||
+      completedBinding.projectId !== binding.projectId ||
       !Number.isSafeInteger(completedBinding.revision) ||
       completedBinding.revision < expectedBinding.revision ||
       !/^[a-f0-9]{64}$/.test(completedBinding.digest)
@@ -618,6 +650,7 @@ export async function admitAuthoringReviewPhase(input: {
       accepted,
       signal,
       ...(response ? { response } : {}),
+      ...(nextDetachedReview ? { nextDetachedReview } : {}),
     });
     if (signal.aborted || terminal !== "active")
       throw cancellationError(signal);
@@ -630,7 +663,7 @@ export async function admitAuthoringReviewPhase(input: {
   }
   return {
     runId: admitted.runId,
-    ...(input.reviewProfile === "extended"
+    ...(binding.reviewProfile === "extended"
       ? {
           extendedDeadline: new Date(admitted.expiresAt).getTime(),
           extendedLeaseActive: () =>
@@ -650,7 +683,7 @@ export async function admitAuthoringReviewPhase(input: {
       : {}),
     reviewPhase: input.reviewPhase,
     remainingReviewSlots: admitted.remainingReviewSlots,
-    ...(linked.trialCookie ? { trialCookie: linked.trialCookie } : {}),
+    ...(input.trialCookie ? { trialCookie: input.trialCookie } : {}),
     complete,
     fail,
   };

@@ -359,6 +359,8 @@ export default function Orbsie() {
   });
   const activeProvider = useRef(connection.provider);
   const connectionVersion = useRef(0);
+  const [backgroundReview, setBackgroundReview] = useState(false);
+  const [disconnectingProvider, setDisconnectingProvider] = useState(false);
   const setConnection = useCallback((next: Connection, restoring = false) => {
     connectionVersion.current++;
     if (!restoring) {
@@ -373,6 +375,7 @@ export default function Orbsie() {
       setChatGPTRestoreStatus("idle");
     }
     setConnectionState(next);
+    if (next.provider !== "openrouter" || !next.key) setBackgroundReview(false);
     if (next.provider !== "chatgpt-hosted") clearChatGPTStartupPreference();
   }, []);
   const [oauthBusy, setOAuthBusy] = useState(false);
@@ -690,6 +693,7 @@ export default function Orbsie() {
     chatgptGeneration: false,
     authoringReview: false,
     extendedAuthoring: false,
+    durableBackgroundReview: false,
     groundedAuthoringProgress: false,
     authoringPlan: false,
     authoringCheckpoints: false,
@@ -2421,7 +2425,13 @@ export default function Orbsie() {
         capabilities.extendedAuthoring &&
         extendedAuthoring &&
         isExtendedAuthoringProvider(selectedConnection.provider)
-          ? { authoringReviewProfile: "extended" as const }
+          ? {
+              authoringReviewProfile: "extended" as const,
+              durableBackgroundReview:
+                selectedConnection.provider === "openrouter" &&
+                capabilities.durableBackgroundReview === true &&
+                backgroundReview,
+            }
           : {}),
         authoringPlan: capabilities.authoringPlan === true,
         authoringCheckpoints: capabilities.authoringCheckpoints === true,
@@ -2804,7 +2814,21 @@ export default function Orbsie() {
           isGenerationReady(connection) &&
           (continuation.provider !== "chatgpt-hosted" ||
             chatGPTRestoreStatus === "idle");
-        if (!originalConnectionReady) {
+        if (originalConnectionReady) {
+          resumeConnection = { ...connection, renderer: rendererMode };
+        } else if (
+          continuation.provider === "openrouter" &&
+          continuation.reviewProfile === "extended" &&
+          !continuation.restartReview
+        ) {
+          resumeConnection = {
+            provider: continuation.provider,
+            model: continuation.model,
+            key: "",
+            renderer: rendererMode,
+            restoreFinishedReviewOnly: true,
+          };
+        } else {
           const providerName =
             continuation.provider === "gateway"
               ? "AI Gateway"
@@ -2817,7 +2841,6 @@ export default function Orbsie() {
           setModal("settings");
           return;
         }
-        resumeConnection = { ...connection, renderer: rendererMode };
       }
       current.set({ error: "", notice: "" });
       accountVersion = accountGeneration.current;
@@ -4230,6 +4253,27 @@ export default function Orbsie() {
                     </span>
                   </label>
                 )}
+              {capabilities.durableBackgroundReview &&
+                extendedAuthoring &&
+                connection.provider === "openrouter" &&
+                isGenerationReady(connection) && (
+                  <label className="setup-note">
+                    <input
+                      type="checkbox"
+                      checked={backgroundReview}
+                      onChange={(event) =>
+                        setBackgroundReview(event.target.checked)
+                      }
+                    />{" "}
+                    <strong>Continue refining after I close this tab</strong>
+                    <span className="fine-print">
+                      {" "}
+                      Orbsie encrypts your OpenRouter key for each background
+                      build. Access ends when the build finishes, you
+                      disconnect, or 15 minutes pass.
+                    </span>
+                  </label>
+                )}
               {capabilities.chatgptHosted ? (
                 <ChatGPTConnection
                   signedIn={Boolean(user)}
@@ -4467,8 +4511,10 @@ export default function Orbsie() {
                     />
                   </label>
                   <p className="fine-print">
-                    Your key stays in this tab only and is sent through Orbsie
-                    to your provider.
+                    {capabilities.durableBackgroundReview &&
+                    connection.provider === "openrouter"
+                      ? "Your key stays in this tab unless you enable background refinement. Orbsie sends it to OpenRouter for model calls."
+                      : "Your key stays in this tab and is sent through Orbsie to your provider."}
                   </p>
                 </>
               )}
@@ -4485,14 +4531,37 @@ export default function Orbsie() {
               {connection.key && connection.provider !== "chatgpt-hosted" && (
                 <button
                   className="text-button"
-                  disabled={oauthBusy}
-                  onClick={() => {
-                    s.stop();
-                    setConnection({
-                      provider: "openrouter",
-                      model: "",
-                      key: "",
-                    });
+                  disabled={oauthBusy || disconnectingProvider}
+                  onClick={async () => {
+                    setDisconnectingProvider(true);
+                    setModalNotice("");
+                    try {
+                      if (
+                        connection.provider === "openrouter" &&
+                        capabilities.durableBackgroundReview
+                      ) {
+                        const response = await fetch("/api/generate/review", {
+                          method: "DELETE",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({ disconnectOpenRouter: true }),
+                          keepalive: true,
+                          signal: AbortSignal.timeout(5_000),
+                        });
+                        if (!response.ok) throw Error();
+                      }
+                      s.stop();
+                      setConnection({
+                        provider: "openrouter",
+                        model: "",
+                        key: "",
+                      });
+                    } catch {
+                      setModalNotice(
+                        "Background builds could not be stopped. Try disconnecting again.",
+                      );
+                    } finally {
+                      setDisconnectingProvider(false);
+                    }
                   }}
                 >
                   Disconnect and clear key

@@ -39,6 +39,12 @@ export async function GET(request: Request) {
     process.env.BETTER_AUTH_SECRET
       ? { extendedAuthoring: true }
       : {}),
+    ...(process.env.ORBSIE_DURABLE_REVIEW_QUEUE === "1" &&
+    extendedAuthoringConfigured() &&
+    process.env.DATABASE_URL &&
+    process.env.BETTER_AUTH_SECRET
+      ? { durableBackgroundReview: true }
+      : {}),
     ...(process.env.ORBSIE_AUTHORING_PLAN === "1"
       ? { authoringPlan: true }
       : {}),

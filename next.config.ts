@@ -18,6 +18,7 @@ const config: NextConfig = {
   outputFileTracingIncludes: {
     "/api/generate": modelingWorkerFiles,
     "/api/generate/review": modelingWorkerFiles,
+    "/api/generate/review/queue": modelingWorkerFiles,
     "/api/chatgpt/*": [
       "./.orbsie/chatgpt-host/server.mjs",
       "./.orbsie/chatgpt-host/package.json",

@@ -40,7 +40,9 @@ ALTER TABLE orbsie_authoring_runs
   ADD COLUMN IF NOT EXISTS review_profile text NOT NULL DEFAULT 'standard',
   ADD COLUMN IF NOT EXISTS extended_checkpoint_revision bigint CHECK (extended_checkpoint_revision >= 0),
   ADD COLUMN IF NOT EXISTS extended_checkpoint_digest text CHECK (extended_checkpoint_digest ~ '^[0-9a-f]{64}$'),
-  ADD COLUMN IF NOT EXISTS extended_review_lease_until timestamptz;
+  ADD COLUMN IF NOT EXISTS extended_review_lease_until timestamptz,
+  ADD COLUMN IF NOT EXISTS detached_review_job_id uuid,
+  ADD COLUMN IF NOT EXISTS detached_review_payload text;
 
 DO $$
 DECLARE
@@ -87,6 +89,20 @@ BEGIN
   ELSIF slot_constraint_definition IS NOT NULL THEN
     RAISE EXCEPTION 'Unexpected remaining_review_slots constraint definition';
   END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'orbsie_authoring_runs'::regclass
+      AND conname = 'orbsie_authoring_runs_detached_review_check'
+  ) THEN
+    ALTER TABLE orbsie_authoring_runs
+      ADD CONSTRAINT orbsie_authoring_runs_detached_review_check CHECK (
+        (detached_review_job_id IS NULL AND detached_review_payload IS NULL)
+        OR (detached_review_job_id IS NOT NULL AND detached_review_payload IS NOT NULL
+            AND octet_length(detached_review_payload) BETWEEN 1 AND 786432
+            AND review_profile = 'extended' AND provider = 'openrouter')
+      );
+  END IF;
 END;
 $$;
 
@@ -96,6 +112,8 @@ CREATE INDEX IF NOT EXISTS orbsie_authoring_runs_expiry_idx
   ON orbsie_authoring_runs(expires_at);
 CREATE UNIQUE INDEX IF NOT EXISTS orbsie_authoring_runs_recovered_from_run_id_idx
   ON orbsie_authoring_runs(recovered_from_run_id);
+CREATE INDEX IF NOT EXISTS orbsie_authoring_runs_detached_review_expiry_idx
+  ON orbsie_authoring_runs(expires_at) WHERE detached_review_job_id IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS orbsie_extended_review_results (
   run_id uuid NOT NULL REFERENCES orbsie_authoring_runs(run_id) ON DELETE CASCADE,

@@ -537,9 +537,10 @@ function measuredShapeChange(
   return undefined;
 }
 
-function refinementGeometryFingerprint(project: Project) {
+function refinementCandidateFingerprint(project: Project) {
   return JSON.stringify({
     environment: project.environment,
+    game: project.game,
     groups: project.groups,
     entities: project.entities.map((entity) => {
       const geometry = entity.geometry;
@@ -712,8 +713,8 @@ async function runAuthoringReviewWorkflow(options: {
     }
     if (
       options.discardCandidate &&
-      refinementGeometryFingerprint(corrected) ===
-        refinementGeometryFingerprint(reviewed)
+      refinementCandidateFingerprint(corrected) ===
+        refinementCandidateFingerprint(reviewed)
     ) {
       const saved = options.discardCandidate();
       await options.appendFinalFinding(saved.revision, issue);
@@ -1762,6 +1763,11 @@ export const useOrb = create<State>((setState, getState) => ({
     const continuation = initialState.interruptedReviewContinuation;
     if (!continuation) return;
     const extended = continuation.reviewProfile === "extended";
+    const inspect =
+      extended &&
+      continuation.provider === "openrouter" &&
+      !continuation.restartReview &&
+      connection.restoreFinishedReviewOnly === true;
     connection = {
       ...connection,
       authoringReviewProfile: continuation.reviewProfile,
@@ -1787,7 +1793,7 @@ export const useOrb = create<State>((setState, getState) => ({
       initialProject.id !== continuation.projectId ||
       initialProject.revision !== continuation.revision ||
       !connectionMatches ||
-      !isGenerationReady(connection) ||
+      (!inspect && !isGenerationReady(connection)) ||
       (extended && journal && !journal.promoteVerified) ||
       (journal && !journal.isCurrent())
     ) {
@@ -2035,7 +2041,8 @@ export const useOrb = create<State>((setState, getState) => ({
       const startBody = await startResponse.json().catch(() => ({}));
       signal.throwIfAborted();
       if (!startResponse.ok) {
-        if (extended && startResponse.status === 410) resumeUnavailable = true;
+        if (extended && !inspect && startResponse.status === 410)
+          resumeUnavailable = true;
         if (extended && startResponse.status === 409) resumeBusy = true;
         throw Error(
           typeof startBody?.error === "string"
@@ -2065,6 +2072,10 @@ export const useOrb = create<State>((setState, getState) => ({
           startBody.replay,
           startBody.remainingCalls,
         );
+        if (inspect && (!archivedPasses.length || remainingExtendedCalls !== 0))
+          throw Error(
+            "This build has no finished review to restore. Reconnect OpenRouter to resume it.",
+          );
         if (continuation.restartReview && archivedPasses.length)
           throw Error("The saved preview was supposed to be discarded.");
         applyingArchivedPass = false;
@@ -2097,7 +2108,7 @@ export const useOrb = create<State>((setState, getState) => ({
         feedback?: string,
         expectedRemainingCalls?: number,
       ) => {
-        if (!admittedRunId || !currentAt(project.revision))
+        if (inspect || !admittedRunId || !currentAt(project.revision))
           throw Error("The scene review is unavailable.");
         const reviewImage = reviewImageSupported
           ? evidence.reviewImage
@@ -2468,21 +2479,27 @@ export const useOrb = create<State>((setState, getState) => ({
             ? "This extended build has ended. Your saved scene is still available."
             : resumeBusy
               ? "The previous review is still finishing. Try resuming shortly."
-              : applyingArchivedPass
-                ? refreshed
-                  ? "The preview could not be restored. Resume from the saved scene to use the remaining calls."
-                  : "The preview could not be restored. Your saved scene is still available."
-                : responseOutcomeUnknown === "start"
-                  ? "The review start response was lost. Your scene is saved, but admission is unknown; retrying may conflict with a review already in progress."
-                  : responseOutcomeUnknown === "review"
-                    ? "The review response was lost. Your scene is saved, but admission is unknown; retrying may conflict with a review already in progress."
-                    : error instanceof Error &&
-                        [
-                          "The saved scene changed before review could resume. Save it again before continuing.",
-                          REVIEW_CORRECTION_GEOMETRY_ERROR,
-                        ].includes(error.message)
-                      ? error.message
-                      : "Scene saved, but review could not finish. Your world is safe.",
+              : inspect &&
+                  error instanceof Error &&
+                  error.message.startsWith(
+                    "This build has no finished review to restore.",
+                  )
+                ? error.message
+                : applyingArchivedPass
+                  ? refreshed
+                    ? "The preview could not be restored. Resume from the saved scene to use the remaining calls."
+                    : "The preview could not be restored. Your saved scene is still available."
+                  : responseOutcomeUnknown === "start"
+                    ? "The review start response was lost. Your scene is saved, but admission is unknown; retrying may conflict with a review already in progress."
+                    : responseOutcomeUnknown === "review"
+                      ? "The review response was lost. Your scene is saved, but admission is unknown; retrying may conflict with a review already in progress."
+                      : error instanceof Error &&
+                          [
+                            "The saved scene changed before review could resume. Save it again before continuing.",
+                            REVIEW_CORRECTION_GEOMETRY_ERROR,
+                          ].includes(error.message)
+                        ? error.message
+                        : "Scene saved, but review could not finish. Your world is safe.",
         notice: "",
       });
       await persistInterruptedReviewContinuation(

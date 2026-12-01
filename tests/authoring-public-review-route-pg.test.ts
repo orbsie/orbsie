@@ -2,8 +2,17 @@ import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { Pool } from "pg";
 import { readFile } from "node:fs/promises";
 
-const state = vi.hoisted(() => ({ database: vi.fn(), after: vi.fn() }));
+const state = vi.hoisted(() => ({
+  database: vi.fn(),
+  after: vi.fn(),
+  send: vi.fn(
+    async (_topic: string, _message: { runId: string; jobId: string }) => ({
+      messageId: "synthetic-review-wake",
+    }),
+  ),
+}));
 vi.mock("next/server", () => ({ after: state.after }));
+vi.mock("@vercel/queue", () => ({ send: state.send }));
 vi.mock("../src/lib/server/auth", async (original) => ({
   ...(await original<typeof import("../src/lib/server/auth")>()),
   database: state.database,
@@ -25,7 +34,14 @@ import type { AuthoringProvider } from "../src/lib/server/authoring-run-ledger";
 import { readAuthoringRun } from "../src/lib/server/authoring-run-ledger";
 import { DELETE, POST } from "../src/app/api/generate/review/route";
 import { POST as startReview } from "../src/app/api/generate/review/start/route";
-import { EXTENDED_BACKGROUND_HEADER } from "../src/lib/server/authoring-run-limits";
+import {
+  EXTENDED_BACKGROUND_HEADER,
+  EXTENDED_DURABLE_HEADER,
+} from "../src/lib/server/authoring-run-limits";
+import {
+  DURABLE_REVIEW_TOPIC,
+  processDetachedAuthoringReview,
+} from "../src/lib/server/durable-authoring-review";
 
 const databaseUrl = process.env.ORBSIE_LEDGER_TEST_DATABASE_URL;
 const pool = databaseUrl
@@ -70,8 +86,9 @@ function reviewRequest(
   body: Record<string, unknown>,
   options: {
     extended?: boolean;
-    replayMode?: "restore" | "restart";
+    replayMode?: "restore" | "restart" | "inspect";
     background?: boolean;
+    durable?: boolean;
     signal?: AbortSignal;
   } = {},
 ) {
@@ -84,6 +101,7 @@ function reviewRequest(
       "Content-Type": "application/json",
       ...(options.extended ? { "X-Orbsie-Authoring-Profile": "extended" } : {}),
       ...(options.background ? { [EXTENDED_BACKGROUND_HEADER]: "1" } : {}),
+      ...(options.durable ? { [EXTENDED_DURABLE_HEADER]: "1" } : {}),
       ...(options.replayMode
         ? { "X-Orbsie-Authoring-Replay": options.replayMode }
         : {}),
@@ -247,12 +265,17 @@ it.runIf(process.env.RUN_AUTHORING_LEDGER_DATABASE_TEST === "1")(
   15000,
 );
 
-it
-  .runIf(process.env.RUN_AUTHORING_LEDGER_DATABASE_TEST === "1")
-  .each([false, true])(
-  "continues an OpenRouter refinement after disconnect and replays all passes from the original checkpoint (game: %s)",
-  async (game) => {
+it.runIf(process.env.RUN_AUTHORING_LEDGER_DATABASE_TEST === "1").each([
+  [false, false],
+  [true, false],
+  [false, true],
+  [true, true],
+])(
+  "continues OpenRouter refinement after disconnect and replays the original checkpoint (game: %s, queue consent: %s)",
+  async (game, durable) => {
     if (!pool) throw Error("Synthetic PostgreSQL URL required");
+    vi.stubEnv("ORBSIE_DURABLE_REVIEW_QUEUE", "1");
+    state.send.mockClear();
     const program = (amount: number) => ({
       variables: [],
       rules: [
@@ -328,6 +351,9 @@ it
         if (url !== "https://openrouter.ai/api/v1/chat/completions")
           throw Error("Unexpected synthetic fetch");
         const call = providerRequests.length;
+        expect(new Headers(init?.headers).get("authorization")).toBe(
+          "Bearer synthetic-openrouter-key",
+        );
         providerRequests.push(JSON.parse(String(init?.body)));
         if (call === 0) {
           firstStarted.resolve();
@@ -397,7 +423,16 @@ it
           { extended: true, replayMode: "restore" },
         ),
       );
+    const inspect = (ownerCookie = cookie) =>
+      startReview(
+        reviewRequest(
+          ownerCookie,
+          { ...input, key: undefined, priorRunId: initial.runId },
+          { extended: true, replayMode: "inspect" },
+        ),
+      );
     let pending: Promise<Response> | undefined;
+    let worker: Promise<"next" | "waiting" | "done"> | undefined;
     try {
       pending = POST(
         reviewRequest(
@@ -408,13 +443,43 @@ it
             phase: "review",
             ...(game ? { gameplayPlans: plans } : {}),
           },
-          { extended: true, background: true, signal: controller.signal },
+          {
+            extended: true,
+            background: true,
+            durable,
+            signal: controller.signal,
+          },
         ),
       );
       await firstStarted.promise;
       controller.abort();
       const retained: Promise<void> = state.after.mock.calls.at(-1)?.[0]();
       releaseFirst.resolve();
+      let wakeup: { runId: string; jobId: string } | undefined;
+      if (durable) {
+        expect((await pending).status).toBe(200);
+        await retained;
+        expect(providerRequests).toHaveLength(1);
+        expect(state.send).toHaveBeenCalledTimes(1);
+        const [topic, message] = state.send.mock.calls[0];
+        expect(topic).toBe(DURABLE_REVIEW_TOPIC);
+        expect(message).toEqual({
+          runId: initial.runId,
+          jobId: expect.any(String),
+        });
+        wakeup = message;
+        const stored = await pool.query<{
+          detached_review_payload: string | null;
+        }>(
+          "SELECT detached_review_payload FROM orbsie_authoring_runs WHERE run_id=$1",
+          [initial.runId],
+        );
+        expect(stored.rows[0].detached_review_payload).toMatch(/^[\w-]+$/);
+        expect(stored.rows[0].detached_review_payload).not.toContain(input.key);
+        expect((await recovery()).status).toBe(409);
+        expect((await inspect()).status).toBe(409);
+        worker = processDetachedAuthoringReview(wakeup);
+      }
       await secondStarted.promise;
       const lease = await pool.query<{ seconds: number }>(
         `SELECT EXTRACT(EPOCH FROM (extended_review_lease_until - updated_at))::float AS seconds
@@ -424,11 +489,31 @@ it
       expect(lease.rows[0].seconds).toBeGreaterThan(295);
       expect((await recovery()).status).toBe(409);
       releaseSecond.resolve();
-      expect((await pending).status).toBe(200);
-      await retained;
+      if (wakeup) {
+        await expect(worker).resolves.toBe("next");
+        expect(providerRequests).toHaveLength(2);
+        await expect(processDetachedAuthoringReview(wakeup)).resolves.toBe(
+          "done",
+        );
+        await expect(processDetachedAuthoringReview(wakeup)).resolves.toBe(
+          "done",
+        );
+        const stored = await pool.query<{
+          detached_review_payload: string | null;
+        }>(
+          "SELECT detached_review_payload FROM orbsie_authoring_runs WHERE run_id=$1",
+          [initial.runId],
+        );
+        expect(stored.rows[0].detached_review_payload).toBeNull();
+      } else {
+        expect((await pending).status).toBe(200);
+        await retained;
+        expect(state.send).not.toHaveBeenCalled();
+      }
       const restored = await recovery();
       expect(restored.status).toBe(200);
-      expect(await restored.json()).toMatchObject({
+      const restoredBody = await restored.json();
+      expect(restoredBody).toMatchObject({
         runId: initial.runId,
         expiresAt: initial.extendedDeadline,
         remainingCalls: 0,
@@ -468,6 +553,15 @@ it
           },
         ],
       });
+      if (durable) {
+        const keyless = await inspect();
+        expect(keyless.status).toBe(200);
+        expect(await keyless.json()).toEqual(restoredBody);
+        const otherCookie = trialIdentity(
+          new Request("https://orbsie.test/api/generate"),
+        ).cookie.split(";", 1)[0];
+        expect((await inspect(otherCookie)).status).toBe(410);
+      }
       expect(providerRequests).toHaveLength(3);
       if (game) {
         for (const [call, status] of [
@@ -498,6 +592,8 @@ it
       releaseFirst.resolve();
       releaseSecond.resolve();
       await pending?.catch(() => undefined);
+      await worker?.catch(() => undefined);
+      vi.stubEnv("ORBSIE_DURABLE_REVIEW_QUEUE", undefined);
       await pool.query("DELETE FROM orbsie_authoring_runs WHERE run_id=$1", [
         initial.runId,
       ]);

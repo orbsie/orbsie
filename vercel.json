@@ -2,6 +2,11 @@
   "functions": {
     "src/app/api/generate/review/route.ts": {
       "supportsCancellation": true
+    },
+    "src/app/api/generate/review/queue/route.ts": {
+      "experimentalTriggers": [
+        { "type": "queue/v2beta", "topic": "orbsie-extended-review-v1" }
+      ]
     }
   }
 }

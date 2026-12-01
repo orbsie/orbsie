@@ -102,7 +102,9 @@ type DetachedReviewOutcome = {
   completedPasses: number;
 };
 
-async function preparedCandidate(result: SceneReviewExecutionResult) {
+export async function prepareDetachedReviewCandidate(
+  result: SceneReviewExecutionResult,
+) {
   const { binding, corrections, geometryCheck, review } = result;
   if (geometryCheck?.status === "unavailable") return;
   if (
@@ -145,6 +147,156 @@ async function preparedCandidate(result: SceneReviewExecutionResult) {
   }
 }
 
+export function detachedReviewFeedback(previous: SceneReviewExecutionResult) {
+  const geometry = previous.geometryCheck;
+  const meshes =
+    geometry?.status === "baked"
+      ? [...geometry.measurements].map(([entityId, measurement]) => ({
+          entityId,
+          ...measurement,
+        }))
+      : [];
+  return [
+    "Continue reviewing the user's request against this exact saved candidate. Prior findings are context for structural verification.",
+    `PRIOR FINDINGS: ${JSON.stringify(previous.review.issues)}`,
+    ...(meshes.length
+      ? [
+          `BAKED MESH MEASUREMENTS (model-local meters, revision ${previous.binding.revision}): ${JSON.stringify(meshes)}`,
+        ]
+      : []),
+  ].join("\n");
+}
+
+type PassInput = Pick<
+  DetachedReviewInput,
+  "signal" | "remainingTimeMs" | "verifyGameplay" | "admit"
+> & {
+  project: Project;
+  binding: SceneReviewExecutionResult["binding"];
+  available: number;
+  execute: (
+    project: Project,
+    phase: AuthoringReviewPhase,
+    signal: AbortSignal,
+    gameplay?: DetachedGameplayEvidence,
+  ) => Promise<SceneReviewExecutionResult>;
+  prepareNext?: (
+    result: SceneReviewExecutionResult,
+  ) => Promise<{ jobId: string; payload: string } | undefined>;
+};
+
+type PassOutcome =
+  | { reason: "revised"; result: SceneReviewExecutionResult; queued: boolean }
+  | { reason: Exclude<DetachedReviewOutcome["reason"], "no-remaining-calls"> };
+
+export async function runDetachedReviewPass({
+  project,
+  binding,
+  available,
+  signal,
+  remainingTimeMs,
+  verifyGameplay,
+  admit,
+  execute,
+  prepareNext,
+}: PassInput): Promise<PassOutcome> {
+  if (signal.aborted) return { reason: "cancelled" };
+  if (remainingTimeMs() < MIN_REVIEW_TIME_MS) return { reason: "time-budget" };
+  let gameplay: DetachedGameplayEvidence | undefined;
+  if (project.game) {
+    try {
+      gameplay = await verifyGameplay?.(project, signal);
+    } catch {
+      // An unavailable simulation leaves this candidate for the editor.
+    }
+    if (signal.aborted) return { reason: "cancelled" };
+    if (remainingTimeMs() < MIN_REVIEW_TIME_MS)
+      return { reason: "time-budget" };
+    if (!gameplay) return { reason: "unverified-candidate" };
+  }
+
+  const phase = available === 1 ? "final-review" : "review";
+  let admission: AuthoringReviewAdmission | undefined;
+  let leaseWatch: ReturnType<typeof watchExtendedReviewLease> | undefined;
+  let leaseRevoked = false;
+  try {
+    admission = await admit(project, phase, signal);
+    signal.throwIfAborted();
+    const leaseActive = admission.extendedLeaseActive;
+    if (
+      admission.reviewPhase !== phase ||
+      admission.remainingReviewSlots !== available - 1 ||
+      !leaseActive
+    )
+      throw Error("The detached review admission is inconsistent.");
+    if (!(await leaseActive())) {
+      leaseRevoked = true;
+      throw Error("The detached review lease is no longer active.");
+    }
+    signal.throwIfAborted();
+    leaseWatch = watchExtendedReviewLease(leaseActive, signal);
+    const passSignal = leaseWatch.signal;
+    const result = await execute(project, phase, passSignal, gameplay);
+    passSignal.throwIfAborted();
+    const accepted = result.review.verdict === "accept";
+    if (project.game && !result.project.game)
+      throw Error("The detached review removed the game program.");
+    const response = buildAuthoringReviewResponse(result, phase, available - 1);
+    if (accepted && (project.game || result.project.game)) {
+      if (
+        !gameplay?.passed ||
+        result.review.projectId !== project.id ||
+        result.review.reviewedRevision !== project.revision ||
+        result.project.id !== project.id ||
+        result.project.revision !== project.revision ||
+        result.project.seed !== project.seed ||
+        result.binding.version !== binding.version ||
+        result.binding.projectId !== project.id ||
+        result.binding.revision !== project.revision ||
+        result.binding.digest !== binding.digest ||
+        result.corrections.length !== 0 ||
+        (await createGameplayGeometryDigest(result.project)) !==
+          gameplay.geometryDigest
+      )
+        throw Error(
+          "The accepted candidate did not pass gameplay verification.",
+        );
+      response.gameplayVerificationDigest = gameplay.geometryDigest;
+    }
+    if (
+      Buffer.byteLength(JSON.stringify(response)) >
+      MAX_EXTENDED_REVIEW_RESULT_BYTES
+    )
+      throw Error("The detached review result is too large to archive.");
+    const next =
+      !accepted && phase !== "final-review"
+        ? await prepareNext?.(result)
+        : undefined;
+    // The ledger clears the lease at completion and fences the write itself.
+    leaseWatch.stop();
+    passSignal.throwIfAborted();
+    if (next)
+      await admission.complete(
+        result.binding,
+        accepted,
+        passSignal,
+        response,
+        next,
+      );
+    else
+      await admission.complete(result.binding, accepted, passSignal, response);
+    if (accepted) return { reason: "accepted" };
+    if (phase === "final-review") return { reason: "final-review" };
+    return { reason: "revised", result, queued: Boolean(next) };
+  } catch (error) {
+    leaseWatch?.stop();
+    await admission?.fail(error).catch(() => undefined);
+    if (leaseRevoked || signal.aborted || leaseWatch?.signal.aborted)
+      return { reason: "cancelled" };
+    return { reason: admission ? "failed" : "admission-rejected" };
+  }
+}
+
 /** Review only the exact prepared snapshot of the most recent archived pass. */
 export async function continueDetachedAuthoringReview({
   initial,
@@ -172,97 +324,30 @@ export async function continueDetachedAuthoringReview({
   for (let available = remainingCalls; available > 0; available -= 1) {
     if (signal.aborted) return finish("cancelled");
     if (remainingTimeMs() < MIN_REVIEW_TIME_MS) return finish("time-budget");
-    const project = await preparedCandidate(previous);
+    const project = await prepareDetachedReviewCandidate(previous);
     if (signal.aborted) return finish("cancelled");
     if (!project) return finish("unverified-candidate");
-    if (remainingTimeMs() < MIN_REVIEW_TIME_MS) return finish("time-budget");
-
-    let gameplay: DetachedGameplayEvidence | undefined;
-    if (project.game) {
-      try {
-        gameplay = await verifyGameplay?.(project, signal);
-      } catch {
-        // An unavailable simulation leaves this candidate for the editor.
-      }
-      if (signal.aborted) return finish("cancelled");
-      if (remainingTimeMs() < MIN_REVIEW_TIME_MS) return finish("time-budget");
-      if (!gameplay) return finish("unverified-candidate");
-    }
-
-    const phase = available === 1 ? "final-review" : "review";
-    let admission: AuthoringReviewAdmission | undefined;
-    let leaseWatch: ReturnType<typeof watchExtendedReviewLease> | undefined;
-    let leaseRevoked = false;
-    try {
-      admission = await admit(project, phase, signal);
-      signal.throwIfAborted();
-      const leaseActive = admission.extendedLeaseActive;
-      if (
-        admission.reviewPhase !== phase ||
-        admission.remainingReviewSlots !== available - 1 ||
-        !leaseActive
-      )
-        throw Error("The detached review admission is inconsistent.");
-      if (!(await leaseActive())) {
-        leaseRevoked = true;
-        throw Error("The detached review lease is no longer active.");
-      }
-      signal.throwIfAborted();
-      leaseWatch = watchExtendedReviewLease(leaseActive, signal);
-      const passSignal = leaseWatch.signal;
-      const result = gameplay
-        ? await execute(project, phase, passSignal, previous, gameplay)
-        : await execute(project, phase, passSignal, previous);
-      passSignal.throwIfAborted();
-      const accepted = result.review.verdict === "accept";
-      if (project.game && !result.project.game)
-        throw Error("The detached review removed the game program.");
-      const response = buildAuthoringReviewResponse(
-        result,
-        phase,
-        available - 1,
-      );
-      if (accepted && (project.game || result.project.game)) {
-        if (
-          !gameplay?.passed ||
-          result.review.projectId !== project.id ||
-          result.review.reviewedRevision !== project.revision ||
-          result.project.id !== project.id ||
-          result.project.revision !== project.revision ||
-          result.project.seed !== project.seed ||
-          result.binding.version !== previous.binding.version ||
-          result.binding.projectId !== project.id ||
-          result.binding.revision !== project.revision ||
-          result.binding.digest !== previous.binding.digest ||
-          result.corrections.length !== 0 ||
-          (await createGameplayGeometryDigest(result.project)) !==
-            gameplay.geometryDigest
-        )
-          throw Error(
-            "The accepted candidate did not pass gameplay verification.",
-          );
-        response.gameplayVerificationDigest = gameplay.geometryDigest;
-      }
-      if (
-        Buffer.byteLength(JSON.stringify(response)) >
-        MAX_EXTENDED_REVIEW_RESULT_BYTES
-      )
-        throw Error("The detached review result is too large to archive.");
-      // The ledger clears the lease at completion and fences the write itself.
-      leaseWatch.stop();
-      passSignal.throwIfAborted();
-      await admission.complete(result.binding, accepted, passSignal, response);
+    const outcome = await runDetachedReviewPass({
+      project,
+      binding: previous.binding,
+      available,
+      signal,
+      remainingTimeMs,
+      verifyGameplay,
+      admit,
+      execute: (project, phase, signal, gameplay) =>
+        gameplay
+          ? execute(project, phase, signal, previous, gameplay)
+          : execute(project, phase, signal, previous),
+    });
+    if (outcome.reason === "revised") {
       completedPasses += 1;
-      if (accepted) return finish("accepted");
-      if (phase === "final-review") return finish("final-review");
-      previous = result;
-    } catch (error) {
-      leaseWatch?.stop();
-      await admission?.fail(error).catch(() => undefined);
-      if (leaseRevoked || signal.aborted || leaseWatch?.signal.aborted)
-        return finish("cancelled");
-      return finish(admission ? "failed" : "admission-rejected");
+      previous = outcome.result;
+      continue;
     }
+    if (outcome.reason === "accepted" || outcome.reason === "final-review")
+      completedPasses += 1;
+    return finish(outcome.reason);
   }
   return finish("no-remaining-calls");
 }

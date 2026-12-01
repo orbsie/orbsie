@@ -32,6 +32,7 @@ import {
 import {
   AuthoringRunLedgerError,
   stopExtendedAuthoringRun,
+  stopExtendedOpenRouterRuns,
   type AuthoringReviewPhase,
 } from "../../../../lib/server/authoring-run-ledger";
 import { resolveAuthoringRequestIdentity } from "../../../../lib/server/authoring-run-identity";
@@ -39,15 +40,20 @@ import {
   executeSceneReview,
   SceneReviewExecutionError,
   type SceneReviewExecutionInput,
-  type SceneReviewExecutionResult,
 } from "../../../../lib/server/scene-review-execution";
 import {
   buildAuthoringReviewResponse,
   continueDetachedAuthoringReview,
+  detachedReviewFeedback,
   watchExtendedReviewLease,
 } from "../../../../lib/server/detached-authoring-review";
+import { queueDetachedAuthoringReview } from "../../../../lib/server/durable-authoring-review";
 import { verifyDetachedGameplay } from "../../../../lib/server/detached-gameplay-verification";
-import { EXTENDED_BACKGROUND_HEADER } from "../../../../lib/server/authoring-run-limits";
+import {
+  EXTENDED_BACKGROUND_HEADER,
+  EXTENDED_DURABLE_HEADER,
+  MAX_EXTENDED_REVIEW_RESULT_BYTES,
+} from "../../../../lib/server/authoring-run-limits";
 import { needsGameplayVerification } from "../../../../lib/authoring-game-intent";
 import {
   ReviewImageValidationError,
@@ -155,31 +161,10 @@ function cookieHeaders(admission?: AuthoringReviewAdmission): HeadersInit {
   return admission?.trialCookie ? { "Set-Cookie": admission.trialCookie } : {};
 }
 
-function detachedReviewFeedback(
-  previous: SceneReviewExecutionResult,
-  gameplayFeedback?: string,
-) {
-  const geometry = previous.geometryCheck;
-  const meshes =
-    geometry?.status === "baked"
-      ? [...geometry.measurements].map(([entityId, measurement]) => ({
-          entityId,
-          ...measurement,
-        }))
-      : [];
-  return [
-    "Continue reviewing the user's request against this exact saved candidate. Prior findings are context for structural verification.",
-    `PRIOR FINDINGS: ${JSON.stringify(previous.review.issues)}`,
-    ...(meshes.length
-      ? [
-          `BAKED MESH MEASUREMENTS (model-local meters, revision ${previous.binding.revision}): ${JSON.stringify(meshes)}`,
-        ]
-      : []),
-    ...(gameplayFeedback ? [gameplayFeedback] : []),
-  ].join("\n");
-}
-
-const stopRequestSchema = z.object({ runId: z.uuidv4() }).strict();
+const stopRequestSchema = z.union([
+  z.strictObject({ runId: z.uuidv4() }),
+  z.strictObject({ disconnectOpenRouter: z.literal(true) }),
+]);
 
 export async function DELETE(request: Request) {
   const headers = { "Cache-Control": "no-store" };
@@ -195,7 +180,9 @@ export async function DELETE(request: Request) {
       request,
       provider: "gateway",
     });
-    await stopExtendedAuthoringRun(parsed.data.runId, owner.identityHash);
+    if ("runId" in parsed.data)
+      await stopExtendedAuthoringRun(parsed.data.runId, owner.identityHash);
+    else await stopExtendedOpenRouterRuns(owner.identityHash);
     return new Response(null, { status: 204, headers });
   } catch (error) {
     const safe =
@@ -405,9 +392,6 @@ export async function POST(request: Request) {
         gameplayVerificationDigest = evidence.geometryDigest;
       }
     }
-    // Completion clears the lease itself. The ledger locks and verifies the
-    // token at commit, so the watcher must stop before that transition.
-    leaseWatch?.stop();
     if (result.geometryCheck)
       observation.phase(
         result.geometryCheck.status === "baked"
@@ -422,7 +406,56 @@ export async function POST(request: Request) {
       ),
       ...(gameplayVerificationDigest ? { gameplayVerificationDigest } : {}),
     };
-    if (reviewProfile === "extended")
+    const extendedEndsAt = admission.extendedDeadline;
+    const detachedSignal = extendedExecutionDeadline;
+    const eligibleDetached =
+      detachedRequested &&
+      result.review.verdict === "revise" &&
+      (input.project.game || result.project.game
+        ? !!gameplayPlans && !!result.project.game
+        : !needsGameplayVerification(
+            input.prompt,
+            input.project,
+            result.project,
+            false,
+            !!gameplayPlans,
+            false,
+          )) &&
+      response.remainingCalls > 0;
+    const backgroundCheckpoint =
+      request.signal.aborted &&
+      eligibleDetached &&
+      request.headers.get(EXTENDED_DURABLE_HEADER) === "1" &&
+      Buffer.byteLength(JSON.stringify(response)) <=
+        MAX_EXTENDED_REVIEW_RESULT_BYTES &&
+      extendedEndsAt !== undefined
+        ? await queueDetachedAuthoringReview({
+            runId: input.runId,
+            context: {
+              key,
+              prompt: input.prompt,
+              selected: input.selected,
+              browserModeling: input.browserModeling,
+              surfaceSlotEditing: sharedExecution.surfaceSlotEditing,
+              gameplayPlans,
+            },
+            result,
+            remainingTimeMs: invocationEndsAt - performance.now(),
+            expiresAt: extendedEndsAt,
+            signal,
+          }).catch(() => undefined)
+        : undefined;
+    // Completion clears the lease. Stop its watcher before the fenced write.
+    leaseWatch?.stop();
+    if (backgroundCheckpoint)
+      await admission.complete(
+        result.binding,
+        accepted,
+        signal,
+        response,
+        backgroundCheckpoint,
+      );
+    else if (reviewProfile === "extended")
       await admission.complete(result.binding, accepted, signal, response);
     else await admission.complete(result.binding, accepted, signal);
     emitAuthoringReviewDiagnostic({
@@ -441,23 +474,18 @@ export async function POST(request: Request) {
     });
     reviewTerminalEmitted = true;
     observation.terminal({ reason: "completed" });
-    const extendedEndsAt = admission.extendedDeadline;
-    const detachedSignal = extendedExecutionDeadline;
+    if (backgroundCheckpoint)
+      console.info(
+        JSON.stringify({
+          event: "authoring-background-review",
+          requestId,
+          reason: "queued",
+        }),
+      );
     if (
       request.signal.aborted &&
-      detachedRequested &&
-      result.review.verdict === "revise" &&
-      (input.project.game || result.project.game
-        ? !!gameplayPlans && !!result.project.game
-        : !needsGameplayVerification(
-            input.prompt,
-            input.project,
-            result.project,
-            false,
-            !!gameplayPlans,
-            false,
-          )) &&
-      response.remainingCalls > 0 &&
+      eligibleDetached &&
+      !backgroundCheckpoint &&
       extendedEndsAt !== undefined &&
       detachedSignal &&
       !detachedSignal.aborted
@@ -503,7 +531,9 @@ export async function POST(request: Request) {
                 project,
                 phase,
                 signal,
-                feedback: detachedReviewFeedback(previous, gameplay?.feedback),
+                feedback: [detachedReviewFeedback(previous), gameplay?.feedback]
+                  .filter(Boolean)
+                  .join("\n"),
               }),
           });
           console.info(

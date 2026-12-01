@@ -33,7 +33,7 @@ export type AuthoringProvider = "free" | "openrouter" | "gateway" | "chatgpt";
 // ledger bounded and catalog-admitted without narrowing that provider-owned set.
 export type AuthoringEffort = string;
 export type AuthoringReviewPhase = "review" | "final-review";
-export type ExtendedAuthoringReplayMode = "restore" | "restart";
+export type ExtendedAuthoringReplayMode = "restore" | "restart" | "inspect";
 
 type ExtendedReviewReplayEntry = {
   phase: AuthoringReviewPhase;
@@ -91,6 +91,8 @@ export type AdmitAuthoringReviewInput = AuthoringRunBinding & {
   reviewPhase: AuthoringReviewPhase;
   expectedRevision: number;
   expectedSceneBindingDigest: string;
+  detachedJobId?: string;
+  expectedRemainingReviewSlots?: number;
   signal?: AbortSignal;
 };
 
@@ -111,8 +113,33 @@ export type CompleteAuthoringReviewInput = AuthoringRunBinding & {
   sceneBindingDigest: string;
   accepted: boolean;
   response?: AuthoringReviewResponse;
+  nextDetachedReview?: { jobId: string; payload: string };
   signal?: AbortSignal;
 };
+
+type DetachedAuthoringJobHead = {
+  runId: string;
+  jobId: string;
+  revision: number;
+  digest: string;
+  remainingReviewSlots: number;
+};
+
+export type DetachedAuthoringJob =
+  | {
+      kind: "ready";
+      payload: string;
+      binding: AuthoringRunBinding & {
+        reviewProfile: "extended";
+        provider: "openrouter";
+      };
+      remainingReviewSlots: number;
+      revision: number;
+      digest: string;
+      expiresAt: number;
+    }
+  | { kind: "waiting" }
+  | { kind: "finished" };
 
 type LedgerRow = {
   run_id: string;
@@ -140,6 +167,7 @@ type LedgerRow = {
   extended_checkpoint_revision: number | null;
   extended_checkpoint_digest: string | null;
   extended_review_stale: boolean;
+  detached_review_job_id: string | null;
   expires_at: Date | string;
   live: boolean;
   token_live: boolean;
@@ -181,6 +209,7 @@ const EXTENDED_REVIEW_LEASE_SECONDS = 190;
 const DEEPSEEK_EXTENDED_REVIEW_LEASE_SECONDS =
   Math.ceil(DEEPSEEK_REQUEST_DEADLINE_MS / 1000) + 10;
 const EXPIRED_EXTENDED_REVIEW_CLEANUP_LIMIT = 32;
+const MAX_DETACHED_REVIEW_PAYLOAD_BYTES = 768 * 1024;
 
 type ExtendedReviewResultRow = {
   call_ordinal: number;
@@ -367,6 +396,26 @@ function assertRunId(value: string) {
     );
 }
 
+function assertDetachedJobId(value: string) {
+  if (typeof value !== "string" || !UUID.test(value))
+    throw new AuthoringRunLedgerError(
+      "invalid-input",
+      "Detached review job identifier is invalid.",
+    );
+}
+
+function assertDetachedReviewSlots(value: number) {
+  if (
+    !Number.isInteger(value) ||
+    value < 1 ||
+    value > EXTENDED_AUTHORING_RUN_REVIEW_SLOTS
+  )
+    throw new AuthoringRunLedgerError(
+      "invalid-input",
+      "Detached review budget is invalid.",
+    );
+}
+
 function isRecoveredRunConflict(error: unknown) {
   if (!error || typeof error !== "object") return false;
   const databaseError = error as { code?: unknown; constraint?: unknown };
@@ -401,7 +450,11 @@ function errorForExpired(
 
 async function lockedRun(client: PoolClient, runId: string) {
   const result = await client.query<RawLedgerRow>(
-    `SELECT *, expires_at > clock_timestamp() AS live,
+    `SELECT run_id,identity_hash,project_id,provider,model,effort,request_fingerprint,
+      review_profile,initial_revision,initial_scene_digest,phase,remaining_review_slots,
+      phase_token_hash,phase_token_expires_at,completed_revision,completed_scene_digest,
+      extended_checkpoint_revision,extended_checkpoint_digest,detached_review_job_id,
+      expires_at,expires_at > clock_timestamp() AS live,
       (phase_token_expires_at IS NOT NULL AND phase_token_expires_at > clock_timestamp()) AS token_live,
       (COALESCE(extended_review_lease_until, updated_at+$2 * interval '1 second') <= clock_timestamp()) AS extended_review_stale
       FROM orbsie_authoring_runs WHERE run_id=$1 FOR UPDATE`,
@@ -441,6 +494,10 @@ async function lockedRun(client: PoolClient, runId: string) {
     completed_revision: completedRevision,
     extended_checkpoint_revision: extendedCheckpointRevision,
   } satisfies LedgerRow;
+}
+
+function extendedReviewInFlight(row: LedgerRow) {
+  return row.phase === "reviewing" || row.phase === "final-review";
 }
 
 function assertSameBinding(row: LedgerRow, input: AuthoringRunBinding) {
@@ -518,7 +575,16 @@ export async function issueAuthoringRun(input: IssueAuthoringRunInput) {
   const runId = randomUUID();
   const phaseToken = randomUUID();
   const result = await withDatabaseTransaction(async (client) => {
-    if (reviewProfile === "extended")
+    if (reviewProfile === "extended") {
+      await client.query(
+        `UPDATE orbsie_authoring_runs AS expired
+          SET detached_review_job_id=NULL,detached_review_payload=NULL
+          FROM (SELECT run_id FROM orbsie_authoring_runs
+            WHERE detached_review_job_id IS NOT NULL AND expires_at <= statement_timestamp()
+            ORDER BY expires_at LIMIT $1 FOR UPDATE SKIP LOCKED) AS batch
+          WHERE expired.run_id=batch.run_id`,
+        [EXPIRED_EXTENDED_REVIEW_CLEANUP_LIMIT],
+      );
       await client.query(
         `DELETE FROM orbsie_extended_review_results AS expired
           USING (SELECT run_id,call_ordinal FROM orbsie_extended_review_results
@@ -527,6 +593,7 @@ export async function issueAuthoringRun(input: IssueAuthoringRunInput) {
           WHERE expired.run_id=batch.run_id AND expired.call_ordinal=batch.call_ordinal`,
         [EXPIRED_EXTENDED_REVIEW_CLEANUP_LIMIT],
       );
+    }
     const trialRemaining =
       input.provider === "free"
         ? await claimTrialInTransaction(
@@ -802,16 +869,18 @@ export async function resumeExtendedAuthoringRun(
           "binding-mismatch",
           "Extended build checkpoint does not match.",
         );
-      const reviewing =
-        row.phase === "reviewing" || row.phase === "final-review";
-      if (reviewing && !row.extended_review_stale)
+      const reviewing = extendedReviewInFlight(row);
+      if (
+        (reviewing && !row.extended_review_stale) ||
+        (row.detached_review_job_id && input.replayMode !== "restart")
+      )
         throw new AuthoringRunLedgerError(
           "review-in-progress",
           "A review is still running.",
         );
 
       const replay =
-        input.replayMode === "restore"
+        input.replayMode === "restore" || input.replayMode === "inspect"
           ? await readExtendedReviewReplay(
               client,
               row,
@@ -825,7 +894,19 @@ export async function resumeExtendedAuthoringRun(
         expiresAt: new Date(row.expires_at).getTime(),
         ...(replay ? { replay } : {}),
       };
-      if (row.phase === "finalized" && replay) return recovered;
+      if (input.replayMode === "inspect") {
+        if (row.phase === "finalized" && replay) return recovered;
+        throw new AuthoringRunLedgerError(
+          "phase-conflict",
+          "A finished extended review is unavailable.",
+        );
+      }
+      if (
+        replay &&
+        (row.phase === "finalized" ||
+          (row.phase === "completed" && row.remaining_review_slots === 0))
+      )
+        return recovered;
       if (
         row.remaining_review_slots <= 0 ||
         (row.phase !== "completed" && row.phase !== "failed" && !reviewing)
@@ -845,6 +926,7 @@ export async function resumeExtendedAuthoringRun(
           completed_revision=CASE WHEN $2 THEN completed_revision ELSE extended_checkpoint_revision END,
           completed_scene_digest=CASE WHEN $2 THEN completed_scene_digest ELSE extended_checkpoint_digest END,
           phase_token_hash=NULL,phase_token_expires_at=NULL,extended_review_lease_until=NULL,
+          detached_review_job_id=NULL,detached_review_payload=NULL,
           failed_at=NULL,updated_at=clock_timestamp()
           WHERE run_id=$1 AND expires_at > clock_timestamp()`,
         [input.runId, Boolean(replay)],
@@ -882,7 +964,10 @@ export async function failAuthoringRun(
           "The authoring phase cannot be failed now.",
         );
       const updated = await client.query(
-        "UPDATE orbsie_authoring_runs SET phase='failed',failed_at=clock_timestamp(),phase_token_hash=NULL,phase_token_expires_at=NULL,extended_review_lease_until=NULL,updated_at=clock_timestamp() WHERE run_id=$1 AND phase=$2 AND expires_at > clock_timestamp()",
+        `UPDATE orbsie_authoring_runs SET phase='failed',failed_at=clock_timestamp(),
+          phase_token_hash=NULL,phase_token_expires_at=NULL,extended_review_lease_until=NULL,
+          detached_review_job_id=NULL,detached_review_payload=NULL,updated_at=clock_timestamp()
+          WHERE run_id=$1 AND phase=$2 AND expires_at > clock_timestamp()`,
         [input.runId, row.phase],
       );
       if (updated.rowCount !== 1)
@@ -923,20 +1008,174 @@ export async function stopExtendedAuthoringRun(
   identityHash: string,
 ) {
   assertRunId(runId);
+  await stopExtendedRuns(identityHash, runId);
+}
+
+/** Disconnect fences every live Extended OpenRouter run for this owner. */
+export async function stopExtendedOpenRouterRuns(identityHash: string) {
+  await stopExtendedRuns(identityHash);
+}
+
+async function stopExtendedRuns(identityHash: string, runId?: string) {
   assertDigest(identityHash, "Authoring owner digest");
   await withDatabaseTransaction(
     (client) =>
       client.query(
         `UPDATE orbsie_authoring_runs SET phase='failed',remaining_review_slots=0,
         failed_at=clock_timestamp(),phase_token_hash=NULL,phase_token_expires_at=NULL,
-        extended_review_lease_until=NULL,updated_at=clock_timestamp()
-        WHERE run_id=$1 AND identity_hash=$2 AND review_profile='extended'
-        AND (phase <> 'failed' OR remaining_review_slots > 0)
+        extended_review_lease_until=NULL,detached_review_job_id=NULL,detached_review_payload=NULL,
+        updated_at=clock_timestamp()
+        WHERE identity_hash=$1 AND review_profile='extended'
+        AND (run_id=$2 OR ($2::uuid IS NULL AND provider='openrouter'))
+        AND (phase <> 'failed' OR remaining_review_slots > 0 OR detached_review_job_id IS NOT NULL)
         AND phase <> 'finalized' AND expires_at > clock_timestamp()`,
-        [runId, identityHash],
+        [identityHash, runId ?? null],
       ),
     REVIEW_TRANSACTION_OPTIONS,
   );
+}
+
+async function clearDetachedReviewCheckpoint(
+  client: PoolClient,
+  runId: string,
+  jobId: string,
+) {
+  await client.query(
+    `UPDATE orbsie_authoring_runs SET detached_review_job_id=NULL,detached_review_payload=NULL
+      WHERE run_id=$1 AND detached_review_job_id=$2`,
+    [runId, jobId],
+  );
+}
+
+/** Resolve a queue wake against the ledger before spending another review slot. */
+export async function readDetachedAuthoringJob(
+  runId: string,
+  jobId: string,
+  signal?: AbortSignal,
+): Promise<DetachedAuthoringJob> {
+  if (!UUID.test(runId) || !UUID.test(jobId)) return { kind: "finished" };
+  return withDatabaseTransaction(
+    async (client) => {
+      let row: LedgerRow;
+      try {
+        row = await lockedRun(client, runId);
+      } catch (error) {
+        if (!(error instanceof AuthoringRunLedgerError)) throw error;
+        if (error.code === "not-found") return { kind: "finished" };
+        if (error.code !== "expired" && error.code !== "invalid-input")
+          throw error;
+        await clearDetachedReviewCheckpoint(client, runId, jobId);
+        return { kind: "finished" };
+      }
+      signal?.throwIfAborted();
+      if (row.provider !== "openrouter" || row.review_profile !== "extended")
+        return { kind: "finished" };
+
+      const reviewing = extendedReviewInFlight(row);
+      if (row.detached_review_job_id !== jobId.toLowerCase()) {
+        // The first wake can arrive before the first archive commits a job ID.
+        return !row.detached_review_job_id &&
+          row.phase === "reviewing" &&
+          row.token_live &&
+          !row.extended_review_stale
+          ? { kind: "waiting" }
+          : { kind: "finished" };
+      }
+      if (reviewing && !row.extended_review_stale) return { kind: "waiting" };
+
+      if (reviewing) {
+        // Admission already spent the slot. Keep its input checkpoint, and
+        // revoke the old token before another wake can claim the next slot.
+        const reclaimed = await client.query(
+          `UPDATE orbsie_authoring_runs SET phase='completed',
+            phase_token_hash=NULL,phase_token_expires_at=NULL,extended_review_lease_until=NULL,
+            detached_review_job_id=CASE WHEN remaining_review_slots > 0 THEN detached_review_job_id END,
+            detached_review_payload=CASE WHEN remaining_review_slots > 0 THEN detached_review_payload END,
+            updated_at=clock_timestamp()
+            WHERE run_id=$1 AND expires_at > clock_timestamp()`,
+          [runId],
+        );
+        if (reclaimed.rowCount !== 1 || row.remaining_review_slots === 0)
+          return { kind: "finished" };
+      }
+      if (
+        row.remaining_review_slots < 1 ||
+        row.completed_revision === null ||
+        !row.completed_scene_digest ||
+        (!reviewing && row.phase !== "completed")
+      ) {
+        await clearDetachedReviewCheckpoint(client, runId, jobId);
+        return { kind: "finished" };
+      }
+
+      const { rows } = await client.query<{ payload: string }>(
+        `SELECT run.detached_review_payload AS payload
+          FROM orbsie_authoring_runs AS run
+          JOIN LATERAL (
+            SELECT after_revision,after_digest,expires_at
+            FROM orbsie_extended_review_results
+            WHERE run_id=run.run_id ORDER BY call_ordinal DESC LIMIT 1
+          ) AS archive ON archive.after_revision=run.completed_revision
+            AND archive.after_digest=run.completed_scene_digest
+          WHERE run.run_id=$1 AND archive.expires_at > clock_timestamp()
+            AND run.expires_at > clock_timestamp()`,
+        [runId],
+      );
+      if (!rows[0]?.payload) {
+        await clearDetachedReviewCheckpoint(client, runId, jobId);
+        return { kind: "finished" };
+      }
+      return {
+        kind: "ready",
+        payload: rows[0].payload,
+        binding: {
+          identityHash: row.identity_hash,
+          projectId: row.project_id,
+          provider: "openrouter",
+          model: row.model,
+          ...(row.effort === null ? {} : { effort: row.effort }),
+          requestFingerprint: row.request_fingerprint,
+          reviewProfile: "extended",
+        },
+        remainingReviewSlots: row.remaining_review_slots,
+        revision: row.completed_revision,
+        digest: row.completed_scene_digest,
+        expiresAt: new Date(row.expires_at).getTime(),
+      };
+    },
+    { ...REVIEW_TRANSACTION_OPTIONS, signal },
+  );
+}
+
+/** Drop an unusable ready job while keeping its archived result for recovery. */
+export async function abandonDetachedAuthoringJob(
+  head: DetachedAuthoringJobHead,
+  signal?: AbortSignal,
+) {
+  assertRunId(head.runId);
+  assertDetachedJobId(head.jobId);
+  assertRevision(head.revision, "Detached review revision");
+  assertDigest(head.digest, "Detached review digest");
+  assertDetachedReviewSlots(head.remainingReviewSlots);
+  const result = await withDatabaseTransaction(
+    (client) =>
+      client.query(
+        `UPDATE orbsie_authoring_runs SET detached_review_job_id=NULL,detached_review_payload=NULL,
+          updated_at=clock_timestamp()
+          WHERE run_id=$1 AND detached_review_job_id=$2 AND phase='completed'
+          AND completed_revision=$3 AND completed_scene_digest=$4
+          AND remaining_review_slots=$5 AND expires_at > clock_timestamp()`,
+        [
+          head.runId,
+          head.jobId,
+          head.revision,
+          head.digest,
+          head.remainingReviewSlots,
+        ],
+      ),
+    { ...REVIEW_TRANSACTION_OPTIONS, signal },
+  );
+  return result.rowCount === 1;
 }
 
 export async function admitAuthoringReview(input: AdmitAuthoringReviewInput) {
@@ -952,6 +1191,24 @@ export async function admitAuthoringReview(input: AdmitAuthoringReviewInput) {
     input.expectedSceneBindingDigest,
     "Expected scene binding digest",
   );
+  if (
+    input.detachedJobId !== undefined ||
+    input.expectedRemainingReviewSlots !== undefined
+  ) {
+    if (
+      input.detachedJobId === undefined ||
+      input.expectedRemainingReviewSlots === undefined ||
+      input.reviewProfile !== "extended" ||
+      input.provider !== "openrouter"
+    )
+      throw new AuthoringRunLedgerError(
+        "invalid-input",
+        "Detached review admission requires its OpenRouter Extended job and budget.",
+      );
+    assertDetachedJobId(input.detachedJobId);
+    assertDetachedReviewSlots(input.expectedRemainingReviewSlots);
+  }
+  const detachedJobId = input.detachedJobId?.toLowerCase();
   const phaseToken = randomUUID();
   let cancellationCleanupAttempted = false;
   try {
@@ -961,6 +1218,20 @@ export async function admitAuthoringReview(input: AdmitAuthoringReviewInput) {
         const row = await lockedRun(client, input.runId);
         if (input.signal?.aborted) throw cancellationReason(input.signal);
         assertSameBinding(row, input);
+        if (row.detached_review_job_id && detachedJobId === undefined)
+          throw new AuthoringRunLedgerError(
+            "review-in-progress",
+            "A review is still running.",
+          );
+        if (
+          detachedJobId !== undefined &&
+          (row.detached_review_job_id !== detachedJobId ||
+            row.remaining_review_slots !== input.expectedRemainingReviewSlots)
+        )
+          throw new AuthoringRunLedgerError(
+            "phase-conflict",
+            "The detached review checkpoint changed before admission.",
+          );
         if (row.phase !== "completed")
           throw new AuthoringRunLedgerError(
             "phase-conflict",
@@ -1080,6 +1351,21 @@ export async function completeAuthoringReview(
     );
   assertRevision(input.revision, "Review revision");
   assertDigest(input.sceneBindingDigest, "Review scene binding digest");
+  const nextJob = input.nextDetachedReview;
+  if (nextJob) {
+    assertDetachedJobId(nextJob.jobId);
+    if (
+      typeof nextJob.payload !== "string" ||
+      !nextJob.payload.length ||
+      Buffer.byteLength(nextJob.payload) > MAX_DETACHED_REVIEW_PAYLOAD_BYTES ||
+      nextJob.payload.includes("\0")
+    )
+      throw new AuthoringRunLedgerError(
+        "invalid-input",
+        "Detached review checkpoint is invalid.",
+      );
+  }
+  const nextJobId = nextJob?.jobId.toLowerCase();
   let cancellationCleanupAttempted = false;
   try {
     const result = await withDatabaseTransaction(
@@ -1132,6 +1418,26 @@ export async function completeAuthoringReview(
         const archive =
           serialized !== undefined &&
           Buffer.byteLength(serialized) <= MAX_EXTENDED_REVIEW_RESULT_BYTES;
+        if (nextJobId !== undefined) {
+          if (
+            !archive ||
+            terminal ||
+            nextSlots < 1 ||
+            row.provider !== "openrouter"
+          )
+            throw new AuthoringRunLedgerError(
+              "invalid-input",
+              "A detached review requires a nonterminal OpenRouter Extended archive.",
+            );
+          if (
+            row.detached_review_job_id !== null &&
+            row.detached_review_job_id !== nextJobId
+          )
+            throw new AuthoringRunLedgerError(
+              "phase-conflict",
+              "The detached review job cannot be replaced.",
+            );
+        }
         if (response && archive) {
           if (
             (response.review.verdict === "accept") !== input.accepted ||
@@ -1179,6 +1485,7 @@ export async function completeAuthoringReview(
             completed_revision=$4,completed_scene_digest=$5,extended_review_lease_until=NULL,
             phase_token_hash=CASE WHEN $7 THEN NULL ELSE phase_token_hash END,
             phase_token_expires_at=CASE WHEN $7 THEN NULL ELSE phase_token_expires_at END,
+            detached_review_job_id=$8,detached_review_payload=$9,
             updated_at=clock_timestamp() WHERE run_id=$1 AND phase=$6 AND expires_at > clock_timestamp()`,
           [
             input.runId,
@@ -1188,6 +1495,8 @@ export async function completeAuthoringReview(
             input.sceneBindingDigest,
             expectedPhase,
             archive,
+            nextJobId ?? null,
+            nextJob?.payload ?? null,
           ],
         );
         if (updated.rowCount !== 1)
