@@ -3,7 +3,7 @@ import {
   modelingInstructions,
 } from "../modeling-policy";
 import { deriveAssetPolicy, enforceAssetPolicy } from "../asset-policy";
-import { promptCatalogForPolicy } from "../asset-catalog";
+import { assetCatalogForGeneration } from "./asset-generation-context";
 import { authoringHistory } from "../authoring-history";
 import { modelingAgentContext } from "./modeling-agent-context";
 import type { AssemblyFit } from "../assembly-fit";
@@ -269,6 +269,7 @@ export function buildProviderMessages({
   authoringCheckpoints,
   sponsoredDeepSeekFlashOutputBudget,
   reviewImage,
+  observability,
 }: {
   prompt: string;
   project: Project;
@@ -284,14 +285,21 @@ export function buildProviderMessages({
   authoringCheckpoints?: boolean;
   sponsoredDeepSeekFlashOutputBudget?: boolean;
   reviewImage?: SceneReviewImage;
+  observability?: GenerationObservation;
 }): ProviderMessage[] {
+  const catalogStarted = performance.now();
+  const assetCatalog = assetCatalogForGeneration(project, assetPolicy);
+  observability?.noteCatalogShortlist(
+    assetCatalog.length,
+    performance.now() - catalogStarted,
+  );
   const userText = JSON.stringify({
     instruction: prompt,
     recentConversation: authoringHistory(project, prompt),
     localModeling,
     browserModeling,
     assetPolicy,
-    assetCatalog: promptCatalogForPolicy(assetPolicy.requestAssetPolicy),
+    assetCatalog,
     ...modelingAgentContext(project, browserModeling, assemblyFit),
     selectedEntityId: selected,
     ...(modelingFeedback ? { modelingFeedback } : {}),
@@ -444,6 +452,7 @@ export async function generateCommands({
     authoringCheckpoints: authoringPlan && authoringCheckpoints,
     sponsoredDeepSeekFlashOutputBudget: sponsoredDeepSeekBudget,
     reviewImage: validatedReviewImage,
+    observability: observation,
   });
   const requestBody = {
     model,

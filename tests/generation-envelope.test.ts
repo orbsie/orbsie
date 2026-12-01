@@ -10,6 +10,7 @@ import {
 } from "../src/lib/protocol";
 import { OPENROUTER_FREE_MODEL } from "../src/lib/server/free-provider-config";
 import type { GameVerificationPlan } from "../src/lib/game-verification-plan";
+import { createGenerationObservation } from "../src/lib/server/generation-observability";
 
 const reservation = {
   type: "reserve_entity" as const,
@@ -203,6 +204,79 @@ const strictGeneratedRevolve = {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("structured generation envelopes", () => {
+  it.each(["ndjson", "json-schema-strict"] as const)(
+    "sends a prompt-specific asset shortlist and accepts matching geometry over %s",
+    async (format) => {
+      const bridge = "kenney.nature.bridge-wood";
+      const mushroom = "assetquest.mushroom.fly-agaric-basic";
+      const update = {
+        type: "set_geometry",
+        id: reservation.entity.id,
+        geometry: { kind: "asset", assetId: bridge, detail: "refined" },
+      };
+      const strict = format === "json-schema-strict";
+      const commands = strict
+        ? [
+            strictReservation,
+            {
+              ...update,
+              geometry: { ...update.geometry, tint: { present: false } },
+              assetPolicy: { present: false },
+            },
+            commit,
+          ]
+        : [reservation, update, commit];
+      const fetcher = vi.fn(async () =>
+        responseFor(
+          strict
+            ? JSON.stringify({ commands })
+            : commands.map((record) => JSON.stringify(record)).join("\n") +
+                "\n",
+        ),
+      );
+      vi.stubGlobal("fetch", fetcher);
+      const events: unknown[] = [];
+      const observation = createGenerationObservation({
+        layer: "provider",
+        requestId: "11111111-1111-4111-8111-111111111111",
+        provider: "openrouter",
+        admittedModel: OPENROUTER_FREE_MODEL,
+        sink: (event) => events.push(event),
+      });
+      const rows = await recordsOf(
+        await generateCommands({
+          ...generationOptions(format),
+          model: OPENROUTER_FREE_MODEL,
+          prompt: "Place wooden footbridges and a fly agaric.",
+          observability: observation,
+        }),
+      );
+      expect(rows).toEqual([reservation, update, commit]);
+      const { messages, response_format: responseFormat } = bodyOf(fetcher);
+      const { assetCatalog } = JSON.parse(messages[1].content);
+      expect(assetCatalog.map(({ id }: { id: string }) => id)).toEqual(
+        expect.arrayContaining([bridge, mushroom]),
+      );
+      expect(assetCatalog.map(({ id }: { id: string }) => id)).not.toContain(
+        "kenney.nature.tree-default",
+      );
+      const schema = strict
+        ? JSON.stringify(responseFormat)
+        : messages[0].content;
+      expect(schema).toContain('"assetId"');
+      expect(schema).not.toContain(bridge);
+      expect(events).toContainEqual(
+        expect.objectContaining({
+          phase: "provider-start",
+          catalogShortlist: {
+            count: assetCatalog.length,
+            durationMs: expect.any(Number),
+          },
+        }),
+      );
+    },
+  );
+
   const editableProject = projectSchema.parse({
     ...blankProject(),
     entities: [

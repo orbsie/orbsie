@@ -1,0 +1,287 @@
+type AssetSearchCandidate = {
+  readonly id: string;
+  readonly label: string;
+  readonly keywords: readonly string[];
+  readonly summary: string;
+  readonly useFor: readonly string[];
+};
+
+type Posting = {
+  score: number;
+  subject: boolean;
+};
+
+type PhrasePosting = {
+  candidateIndex: number;
+  kind: "label" | "keyword";
+  tokenCount: number;
+};
+
+type CandidateMatch = {
+  score: number;
+  subjectTerms: Set<string>;
+  exactId: boolean;
+  exactSubject: number;
+};
+
+const MAX_RESULTS = 12;
+const MAX_QUERY_CHARACTERS = 2048;
+const MAX_QUERY_TOKENS = 32;
+const MAX_PHRASE_TOKENS = 12;
+
+const STOP_WORDS = new Set([
+  "a",
+  "an",
+  "and",
+  "as",
+  "by",
+  "for",
+  "from",
+  "in",
+  "into",
+  "of",
+  "on",
+  "or",
+  "the",
+  "to",
+  "with",
+]);
+
+function singularize(token: string): string {
+  if (token.length > 4 && token.endsWith("ies")) {
+    return `${token.slice(0, -3)}y`;
+  }
+  if (token.length > 4 && /(?:ches|shes|xes|zes|sses)$/.test(token)) {
+    return token.slice(0, -2);
+  }
+  if (
+    token.length > 3 &&
+    token.endsWith("s") &&
+    !token.endsWith("ss") &&
+    !token.endsWith("us") &&
+    !token.endsWith("is")
+  ) {
+    return token.slice(0, -1);
+  }
+  return token;
+}
+
+function tokenize(value: string): string[] {
+  const plain = value
+    .normalize("NFKD")
+    .replace(/\p{M}+/gu, "")
+    .toLowerCase();
+  return (plain.match(/[\p{L}\p{N}]+/gu) ?? [])
+    .map(singularize)
+    .filter((token) => token.length > 0 && !STOP_WORDS.has(token));
+}
+
+function queryTokenSegments(segments: readonly string[]): string[][] {
+  const tokenSegments = segments.map(tokenize);
+  const allTokens = tokenSegments.flat();
+  if (allTokens.length <= MAX_QUERY_TOKENS) return tokenSegments;
+
+  // Keep both ends of long prompts; independent segments avoid inventing a
+  // phrase across the omitted middle.
+  const halfLimit = MAX_QUERY_TOKENS / 2;
+  return [allTokens.slice(0, halfLimit), allTokens.slice(-halfLimit)];
+}
+
+function addPosting(
+  postings: Map<string, Map<number, Posting>>,
+  token: string,
+  candidateIndex: number,
+  score: number,
+  subject: boolean,
+) {
+  let tokenPostings = postings.get(token);
+  if (!tokenPostings) {
+    tokenPostings = new Map();
+    postings.set(token, tokenPostings);
+  }
+
+  const existing = tokenPostings.get(candidateIndex);
+  if (existing) {
+    existing.score = Math.max(existing.score, score);
+    existing.subject ||= subject;
+  } else {
+    tokenPostings.set(candidateIndex, { score, subject });
+  }
+}
+
+function addPhrase(
+  phrases: Map<string, PhrasePosting[]>,
+  value: string,
+  candidateIndex: number,
+  kind: PhrasePosting["kind"],
+) {
+  const tokens = tokenize(value);
+  if (tokens.length === 0 || tokens.length > MAX_PHRASE_TOKENS) return;
+  const key = tokens.join(" ");
+  const entries = phrases.get(key) ?? [];
+  entries.push({ candidateIndex, kind, tokenCount: tokens.length });
+  phrases.set(key, entries);
+}
+
+/**
+ * Build a reusable lexical index for asset prompt metadata. Searches read only
+ * postings for their query terms, and return a stable, bounded shortlist.
+ */
+export function createAssetRetrievalIndex<T extends AssetSearchCandidate>(
+  candidates: readonly T[],
+): {
+  search(query: string, limit: number): readonly T[];
+} {
+  const postings = new Map<string, Map<number, Posting>>();
+  const phrases = new Map<string, PhrasePosting[]>();
+  const exactIds = new Map<string, number>();
+
+  candidates.forEach((candidate, candidateIndex) => {
+    // Namespaced IDs are useful only as complete identifiers. Their fragments
+    // (for example, a source or category name) are not asset subjects.
+    exactIds.set(candidate.id, candidateIndex);
+
+    for (const token of tokenize(candidate.label)) {
+      addPosting(postings, token, candidateIndex, 24, true);
+    }
+    addPhrase(phrases, candidate.label, candidateIndex, "label");
+
+    for (const keyword of candidate.keywords) {
+      for (const token of tokenize(keyword)) {
+        addPosting(postings, token, candidateIndex, 20, true);
+      }
+      addPhrase(phrases, keyword, candidateIndex, "keyword");
+    }
+
+    for (const value of candidate.useFor) {
+      for (const token of tokenize(value)) {
+        addPosting(postings, token, candidateIndex, 8, true);
+      }
+    }
+
+    for (const token of tokenize(candidate.summary)) {
+      addPosting(postings, token, candidateIndex, 3, false);
+    }
+  });
+
+  function search(query: string, limit: number): readonly T[] {
+    if (
+      typeof query !== "string" ||
+      query.length === 0 ||
+      typeof limit !== "number" ||
+      !Number.isFinite(limit) ||
+      limit <= 0
+    ) {
+      return [];
+    }
+
+    const textSegments =
+      query.length > MAX_QUERY_CHARACTERS
+        ? [
+            query.slice(0, MAX_QUERY_CHARACTERS / 2),
+            query.slice(-MAX_QUERY_CHARACTERS / 2),
+          ]
+        : [query];
+    const querySegments = queryTokenSegments(textSegments);
+    const queryTokens = querySegments.flat();
+    const terms = [...new Set(queryTokens)];
+    if (terms.length === 0) return [];
+
+    const matches = new Map<number, CandidateMatch>();
+    function matchFor(candidateIndex: number): CandidateMatch {
+      let match = matches.get(candidateIndex);
+      if (!match) {
+        match = {
+          score: 0,
+          subjectTerms: new Set(),
+          exactId: false,
+          exactSubject: 0,
+        };
+        matches.set(candidateIndex, match);
+      }
+      return match;
+    }
+
+    for (const text of textSegments) {
+      const ids = text.toLowerCase().match(/[a-z0-9]+(?:[.-][a-z0-9]+)+/g);
+      for (const id of ids ?? []) {
+        const candidateIndex = exactIds.get(id);
+        if (candidateIndex !== undefined)
+          matchFor(candidateIndex).exactId = true;
+      }
+    }
+
+    for (const term of terms) {
+      const tokenPostings = postings.get(term);
+      if (!tokenPostings) continue;
+      for (const [candidateIndex, posting] of tokenPostings) {
+        const match = matchFor(candidateIndex);
+        match.score += posting.score;
+        if (posting.subject) match.subjectTerms.add(term);
+      }
+    }
+
+    // Query phrases are bounded by the token cap and indexed phrase length.
+    for (const segment of querySegments) {
+      for (let start = 0; start < segment.length; start += 1) {
+        const endLimit = Math.min(segment.length, start + MAX_PHRASE_TOKENS);
+        for (let end = start + 1; end <= endLimit; end += 1) {
+          const phrasePostings = phrases.get(
+            segment.slice(start, end).join(" "),
+          );
+          if (!phrasePostings) continue;
+          for (const phrasePosting of phrasePostings) {
+            const match = matchFor(phrasePosting.candidateIndex);
+            const phraseScore =
+              phrasePosting.kind === "label"
+                ? phrasePosting.tokenCount > 1
+                  ? 120
+                  : 80
+                : phrasePosting.tokenCount > 1
+                  ? 80
+                  : 35;
+            match.exactSubject = Math.max(match.exactSubject, phraseScore);
+          }
+        }
+      }
+    }
+
+    const remaining = [...matches.entries()].filter(
+      ([, match]) => match.subjectTerms.size > 0 || match.exactId,
+    );
+    const selected: number[] = [];
+    const coveredTerms = new Set<string>();
+    const resultLimit = Math.min(MAX_RESULTS, Math.floor(limit));
+
+    while (selected.length < resultLimit && remaining.length > 0) {
+      let bestPosition = 0;
+      let bestAdjustedScore = Number.NEGATIVE_INFINITY;
+      for (let position = 0; position < remaining.length; position += 1) {
+        const [candidateIndex, match] = remaining[position];
+        let novelty = 0;
+        for (const term of match.subjectTerms) {
+          if (!coveredTerms.has(term)) novelty += 1;
+        }
+        const adjustedScore =
+          (match.exactId ? 1_000_000 : 0) +
+          match.exactSubject +
+          match.score +
+          Math.min(novelty, 8) * 6;
+        if (adjustedScore > bestAdjustedScore) {
+          bestAdjustedScore = adjustedScore;
+          bestPosition = position;
+        }
+      }
+
+      const [candidateIndex, match] = remaining.splice(bestPosition, 1)[0];
+      selected.push(candidateIndex);
+      for (const term of match.subjectTerms) coveredTerms.add(term);
+    }
+
+    return Object.freeze(
+      selected.map((candidateIndex) => candidates[candidateIndex]),
+    );
+  }
+
+  return Object.freeze({ search });
+}

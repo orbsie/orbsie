@@ -9,9 +9,9 @@ import {
   catalogAssetIds,
   catalogAssets,
   findCatalogAsset,
-  promptCatalogForPolicy,
   requireCatalogAsset,
 } from "../src/lib/asset-catalog";
+import { assetGeometrySchema } from "../src/lib/protocol";
 
 describe("local 3D asset catalog", () => {
   it("keeps the typed IDs in lockstep with the checked-in manifest", () => {
@@ -21,6 +21,20 @@ describe("local 3D asset catalog", () => {
     expect(
       catalogAssets.every((asset) => asset.path.startsWith("/models/")),
     ).toBe(true);
+  });
+
+  it("keeps runtime membership validation when the wire format only describes ID shape", () => {
+    for (const assetId of catalogAssetIds)
+      expect(
+        assetGeometrySchema.parse({ kind: "asset", assetId }).assetId,
+      ).toBe(assetId);
+    for (const assetId of [
+      "future.valid-looking.model",
+      "https://evil.example/x.glb",
+    ])
+      expect(
+        assetGeometrySchema.safeParse({ kind: "asset", assetId }).success,
+      ).toBe(false);
   });
 
   it("resolves only known local paths and exposes compact prompt metadata", () => {
@@ -54,7 +68,6 @@ describe("local 3D asset catalog", () => {
         sourceToRuntime: asset.scale.sourceToRuntime,
       });
     }
-    expect(promptCatalogForPolicy("new-only")).toEqual([]);
     expect(findCatalogAsset("not-in-the-catalog")).toBeUndefined();
   });
 
@@ -79,7 +92,6 @@ describe("local 3D asset catalog", () => {
       },
     });
     expect(assetManifest.policy.explicitNewOverridesCatalog).toBe(true);
-    expect(promptCatalogForPolicy("new-only")).toEqual([]);
     expect(assetManifest.sources).toEqual(
       expect.arrayContaining([
         expect.objectContaining({

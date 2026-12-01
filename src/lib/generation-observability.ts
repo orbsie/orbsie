@@ -158,6 +158,7 @@ export type GenerationObservationEvent = {
   inputBytes: number;
   outputBytes: number;
   commandCount: number;
+  catalogShortlist?: { count: number; durationMs: number };
   timestamp: string;
   finishReason?:
     | "stop"
@@ -257,6 +258,7 @@ export type GenerationObservation = {
   noteInputBytes(bytes: number): void;
   noteOutputBytes(bytes: number): void;
   noteCommand(): void;
+  noteCatalogShortlist(count: number, durationMs: number): void;
   commit(): void;
   terminal(options: {
     reason: GenerationObservationTerminalReason;
@@ -301,6 +303,7 @@ export function createGenerationObservation(
   let inputBytes = 0;
   let outputBytes = 0;
   let commandCount = 0;
+  let catalogShortlist: GenerationObservationEvent["catalogShortlist"];
 
   const emit = (event: GenerationObservationEvent) => {
     try {
@@ -327,6 +330,7 @@ export function createGenerationObservation(
     inputBytes: boundedInteger(inputBytes),
     outputBytes: boundedInteger(outputBytes),
     commandCount: boundedInteger(commandCount),
+    ...(catalogShortlist ? { catalogShortlist } : {}),
     timestamp: new Date().toISOString(),
   });
   const makeChild = (
@@ -358,6 +362,12 @@ export function createGenerationObservation(
     noteCommand() {
       commandCount = boundedInteger(commandCount + 1);
       if (commandCount === 1) observation.phase("first-valid-command");
+    },
+    noteCatalogShortlist(count, durationMs) {
+      catalogShortlist = {
+        count: boundedInteger(count),
+        durationMs: boundedDuration(durationMs),
+      };
     },
     commit() {
       observation.phase("commit");

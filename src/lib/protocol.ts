@@ -16,7 +16,8 @@ import {
 } from "./browser-modeling";
 import { browserProceduralSourceSchema } from "./browser-procedural";
 import {
-  catalogAssetIds,
+  CATALOG_ASSET_ID_PATTERN,
+  MAX_CATALOG_ASSET_ID_LENGTH,
   isAssetId,
   type AssetRequestPolicy,
 } from "./asset-catalog";
@@ -122,7 +123,9 @@ export const proceduralGeometrySchema = z.object({
 export const assetGeometrySchema = z.object({
   kind: z.literal("asset"),
   assetId: z
-    .enum(catalogAssetIds)
+    .string()
+    .max(MAX_CATALOG_ASSET_ID_LENGTH)
+    .regex(CATALOG_ASSET_ID_PATTERN)
     .refine(isAssetId, "Unknown catalog asset ID."),
   detail: geometryDetail,
   tint: color.optional(),

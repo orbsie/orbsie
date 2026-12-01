@@ -32,6 +32,51 @@ const reserveSecond = {
 const output = (stream: ReadableStream<Uint8Array>) =>
   new Response(stream).text();
 describe("hosted ChatGPT scene stream", () => {
+  it("preserves the selected catalog model context and withholds it for original geometry", async () => {
+    const assetId = "kenney.nature.canoe";
+    const bridge = "kenney.nature.bridge-wood";
+    const project = projectSchema.parse({
+      ...blankProject(),
+      entities: [
+        {
+          ...reserve.entity,
+          stage: "ready",
+          label: "Canoe",
+          geometry: { kind: "asset", assetId, detail: "refined" },
+        },
+      ],
+    });
+    const generate = vi.fn(async (input: Input) => input.onText(`${commit}\n`));
+    await output(
+      createChatGPTSceneStream(
+        {
+          ...request(),
+          project,
+          prompt: "Replace the selected object with a footbridge.",
+          selected: reserve.entity.id,
+        },
+        { generate },
+      ),
+    );
+    const { assetCatalog } = JSON.parse(generate.mock.calls[0][0].input);
+    expect(assetCatalog[0]).toMatchObject({
+      id: assetId,
+      bounds: expect.anything(),
+    });
+    expect(assetCatalog).toContainEqual(
+      expect.objectContaining({ id: bridge }),
+    );
+    await output(
+      createChatGPTSceneStream(
+        { ...request(), project, prompt: "Build a footbridge from scratch." },
+        { generate },
+      ),
+    );
+    expect(JSON.parse(generate.mock.calls[1][0].input).assetCatalog).toEqual(
+      [],
+    );
+  });
+
   it("streams validated reservations early and withholds final commit until generation succeeds", async () => {
     let finish!: () => void;
     const gate = new Promise<void>((r) => (finish = r));

@@ -99,11 +99,12 @@ export interface AssetCatalogManifest {
 }
 
 const manifest = rawManifest as unknown as AssetCatalogManifest;
+export const MAX_CATALOG_ASSET_ID_LENGTH = 120;
+export const CATALOG_ASSET_ID_PATTERN = /^[a-z0-9]+(?:[.-][a-z0-9]+)+$/;
 
 /**
- * The literal tuple keeps model/tool payloads type-safe.  The runtime check
- * below makes this list fail closed if the manifest changes without updating
- * the generated API contract.
+ * The literal tuple keeps references to bundled assets type-safe. The
+ * startup check keeps it in sync with the reviewed manifest.
  */
 export const catalogAssetIds = [
   "kenney.nature.tree-default",
@@ -137,6 +138,11 @@ function assertManifest(): void {
 
   const ids = new Set<string>();
   for (const asset of manifest.assets) {
+    if (
+      asset.id.length > MAX_CATALOG_ASSET_ID_LENGTH ||
+      !CATALOG_ASSET_ID_PATTERN.test(asset.id)
+    )
+      fail(`invalid catalog asset ID ${JSON.stringify(asset.id)}`);
     if (ids.has(asset.id)) fail(`duplicate asset ID ${asset.id}`);
     ids.add(asset.id);
     assertLocalAssetPath(asset.path);
@@ -307,6 +313,17 @@ const promptSummaries: Record<AssetId, string> = {
     "A textured Fly Agaric mushroom with a red cap, pale stem, and light spots.",
 };
 
+const promptUses: Partial<Record<AssetId, readonly string[]>> = {
+  "kenney.nature.tree-default": ["forest", "woodland", "grove", "park"],
+  "kenney.nature.tree-pine-tall-a": ["forest", "woodland", "conifer"],
+  "kenney.nature.bush-detailed": ["shrub", "hedge", "undergrowth"],
+  "kenney.nature.rock-large-a": ["boulder", "outcrop"],
+  "kenney.nature.bridge-wood": ["crossing", "footbridge"],
+  "kenney.nature.fence-gate": ["boundary", "enclosure"],
+  "kenney.nature.campfire-stones": ["campsite", "campground", "firepit"],
+  "kenney.nature.canoe": ["boat", "paddlecraft"],
+};
+
 export const assetPromptCatalog: readonly AssetPromptMetadata[] = Object.freeze(
   catalogAssetIds.map((id) => {
     const asset = requireCatalogAsset(id);
@@ -315,7 +332,10 @@ export const assetPromptCatalog: readonly AssetPromptMetadata[] = Object.freeze(
       label: asset.label,
       keywords: Object.freeze([...asset.tags]),
       summary: promptSummaries[id],
-      useFor: Object.freeze(asset.tags.filter((tag) => tag !== "nature")),
+      useFor: Object.freeze([
+        ...asset.tags.filter((tag) => tag !== "nature"),
+        ...(promptUses[id] ?? []),
+      ]),
       collision: asset.collision.recommended,
       bounds: promptBounds(asset),
       origin: asset.bounds.origin,
@@ -327,14 +347,11 @@ export const assetPromptCatalog: readonly AssetPromptMetadata[] = Object.freeze(
     });
   }),
 );
+const promptMetadataById = new Map(
+  assetPromptCatalog.map((asset) => [asset.id, asset]),
+);
 
 export function promptMetadataFor(value: unknown): AssetPromptMetadata {
-  const asset = requireCatalogAsset(value);
-  return assetPromptCatalog.find((entry) => entry.id === asset.id)!;
-}
-
-export function promptCatalogForPolicy(
-  policy: AssetRequestPolicy = "catalog-allowed",
-): readonly AssetPromptMetadata[] {
-  return policy === "new-only" ? [] : assetPromptCatalog;
+  if (isAssetId(value)) return promptMetadataById.get(value)!;
+  fail(`unknown catalog asset ID ${JSON.stringify(value)}`);
 }

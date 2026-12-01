@@ -1,6 +1,6 @@
 import { assertModelingCommand } from "../src/lib/modeling-policy";
 import { deriveAssetPolicy, enforceAssetPolicy } from "../src/lib/asset-policy";
-import { promptCatalogForPolicy } from "../src/lib/asset-catalog";
+import { assetCatalogForGeneration } from "../src/lib/server/asset-generation-context";
 import { authoringHistory } from "../src/lib/authoring-history";
 /** Trusted loopback boundary; never import into a hosted route or browser bundle. */
 import {
@@ -244,7 +244,7 @@ export async function startChatGPTCompanion({
           localModeling,
           browserModeling,
           assetPolicy,
-          assetCatalog: promptCatalogForPolicy(assetPolicy.requestAssetPolicy),
+          assetCatalog: assetCatalogForGeneration(project, assetPolicy),
           selectedEntityId: selected,
           project: { ...project, messages: [] },
         },

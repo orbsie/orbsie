@@ -10,7 +10,7 @@ import {
 } from "../protocol";
 import { SceneApplicationError } from "../scene-application-error";
 import { deriveAssetPolicy, enforceAssetPolicy } from "../asset-policy";
-import { promptCatalogForPolicy } from "../asset-catalog";
+import { assetCatalogForGeneration } from "./asset-generation-context";
 import { authoringHistory } from "../authoring-history";
 import { modelingAgentContext } from "./modeling-agent-context";
 import { assertModelingCommand } from "../modeling-policy";
@@ -93,13 +93,20 @@ export function createChatGPTSceneStream(
   const policy = deriveAssetPolicy(input.prompt, input.selected, input.project);
   const recipePatches =
     input.browserModeling && hasEditableModelRecipes(input.project);
+  const observation = options?.observability;
+  const catalogStarted = performance.now();
+  const assetCatalog = assetCatalogForGeneration(input.project, policy);
+  observation?.noteCatalogShortlist(
+    assetCatalog.length,
+    performance.now() - catalogStarted,
+  );
   const modelInput = JSON.stringify({
     instruction: input.prompt,
     recentConversation: authoringHistory(input.project, input.prompt),
     localModeling: false,
     browserModeling: input.browserModeling,
     assetPolicy: policy,
-    assetCatalog: promptCatalogForPolicy(policy.requestAssetPolicy),
+    assetCatalog,
     ...modelingAgentContext(input.project, input.browserModeling),
     selectedEntityId: input.selected,
     ...(input.modelingFeedback
@@ -114,7 +121,6 @@ export function createChatGPTSceneStream(
     ? AbortSignal.any([signal, local.signal])
     : local.signal;
   const encoder = new TextEncoder();
-  const observation = options?.observability;
   const lifecycle = options?.lifecycle;
   let latestProject = input.project;
   const provenance: SceneProvenanceMap = lifecycle

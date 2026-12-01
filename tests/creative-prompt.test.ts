@@ -43,6 +43,12 @@ describe("creative and playable authoring prompt", () => {
       "stagedAuthoring",
       "supportedCapabilitiesAndOutput",
       "completionBudget",
+      "gridController",
+      "characterMotion",
+      "objectContacts",
+      "countdowns",
+      "traversalChecks",
+      "gamePlaytest",
     ]);
 
     const prompt = systemPromptForCapabilities();

@@ -1,0 +1,197 @@
+import { describe, expect, it } from "vitest";
+import { assetPromptCatalog } from "../src/lib/asset-catalog";
+import { createAssetRetrievalIndex } from "../src/lib/server/asset-retrieval-index";
+
+type Candidate = {
+  readonly id: string;
+  readonly label: string;
+  readonly keywords: readonly string[];
+  readonly summary: string;
+  readonly useFor: readonly string[];
+};
+
+describe("asset retrieval index", () => {
+  it("finds the textured Fly Agaric through hyphen and plural normalization", () => {
+    const index = createAssetRetrievalIndex(assetPromptCatalog);
+
+    expect(index.search("textured fly agarics", 3)[0]?.id).toBe(
+      "assetquest.mushroom.fly-agaric-basic",
+    );
+  });
+
+  it("finds a wood bridge by its subject tags", () => {
+    const index = createAssetRetrievalIndex(assetPromptCatalog);
+
+    expect(index.search("wood bridges", 3)[0]?.id).toBe(
+      "kenney.nature.bridge-wood",
+    );
+  });
+
+  it("covers multiple requested asset roles in mixed prompts", () => {
+    const index = createAssetRetrievalIndex(assetPromptCatalog);
+
+    const topTwo = index.search(
+      "textured Fly Agaric mushroom and a wood bridge",
+      2,
+    );
+    expect(topTwo.map(({ id }) => id)).toEqual(
+      expect.arrayContaining([
+        "assetquest.mushroom.fly-agaric-basic",
+        "kenney.nature.bridge-wood",
+      ]),
+    );
+  });
+
+  it("returns no results for irrelevant or non-useful queries", () => {
+    const index = createAssetRetrievalIndex(assetPromptCatalog);
+
+    expect(index.search("unrelated quantum teapot", 5)).toEqual([]);
+    expect(index.search("and the with", 5)).toEqual([]);
+    expect(index.search("tree", 0)).toEqual([]);
+  });
+
+  it("does not return prose-only or partial ID matches", () => {
+    const index = createAssetRetrievalIndex([
+      {
+        id: "kenney.nature.special-object",
+        label: "Plain item",
+        keywords: ["prop"],
+        summary: "A distant arch appears in the painted background.",
+        useFor: [],
+      },
+    ]);
+
+    expect(index.search("arch", 5)).toEqual([]);
+    expect(index.search("kenney", 5)).toEqual([]);
+  });
+
+  it("ranks exact IDs and subject tags above incidental summary mentions", () => {
+    const candidates: Candidate[] = [
+      {
+        id: "asset.misc.decorative",
+        label: "Decorative prop",
+        keywords: ["prop"],
+        summary: "A crimson vessel is painted on the wall behind it.",
+        useFor: [],
+      },
+      {
+        id: "asset.special.crimson-vessel",
+        label: "Vessel / Crimson",
+        keywords: ["crimson vessel"],
+        summary: "A small red container.",
+        useFor: [],
+      },
+      {
+        id: "asset.id.exact-match",
+        label: "Unrelated object",
+        keywords: [],
+        summary: "",
+        useFor: [],
+      },
+    ];
+    const index = createAssetRetrievalIndex(candidates);
+
+    expect(index.search("crimson vessel", 3)[0]?.id).toBe(
+      "asset.special.crimson-vessel",
+    );
+    expect(index.search("asset.id.exact-match", 3)[0]?.id).toBe(
+      "asset.id.exact-match",
+    );
+  });
+
+  it("ranks a strong match in a large synthetic corpus", () => {
+    const candidates: Candidate[] = Array.from({ length: 2500 }, (_, i) => ({
+      id: `asset.synthetic.${i}`,
+      label: `Utility / object ${i}`,
+      keywords: ["utility", "object"],
+      summary: "A useful object for general decoration.",
+      useFor: ["decoration"],
+    }));
+    candidates.push({
+      id: "asset.synthetic.astral-compass",
+      label: "Compass / Astral",
+      keywords: ["astral", "compass"],
+      summary: "A navigational instrument.",
+      useFor: ["navigation"],
+    });
+    candidates.unshift({
+      id: "asset.synthetic.wall-art",
+      label: "Wall art",
+      keywords: ["decoration"],
+      summary: "A painting of an astral compass.",
+      useFor: [],
+    });
+    const index = createAssetRetrievalIndex(candidates);
+
+    expect(index.search("astral compass", 5)[0]?.id).toBe(
+      "asset.synthetic.astral-compass",
+    );
+  });
+
+  it("keeps exact catalog IDs distinct from inflected text matches", () => {
+    const candidates = ["bush", "bushes"].map((label) => ({
+      id: `asset.prop.${label}`,
+      label,
+      keywords: [],
+      summary: "",
+      useFor: [],
+    }));
+    expect(
+      createAssetRetrievalIndex(candidates).search(
+        "Place asset.prop.bushes.",
+        1,
+      ),
+    ).toEqual([candidates[1]]);
+  });
+
+  it("keeps bounded context from the end of long prompts and normalizes sibilant plurals", () => {
+    const index = createAssetRetrievalIndex([
+      {
+        id: "asset.geometry.arch",
+        label: "Arch",
+        keywords: ["arch"],
+        summary: "A curved structure.",
+        useFor: [],
+      },
+      {
+        id: "asset.geometry.box",
+        label: "Box",
+        keywords: ["box"],
+        summary: "A simple container.",
+        useFor: [],
+      },
+    ]);
+
+    expect(index.search("arches", 2)[0]?.id).toBe("asset.geometry.arch");
+    expect(
+      index.search(`${"ordinary words ".repeat(300)}arches`, 2)[0]?.id,
+    ).toBe("asset.geometry.arch");
+    expect(index.search("boxes", 2)[0]?.id).toBe("asset.geometry.box");
+  });
+
+  it("keeps ties in input order and caps results at twelve", () => {
+    const tied: Candidate[] = ["first", "second"].map((name) => ({
+      id: `asset.tie.${name}`,
+      label: "Lantern",
+      keywords: ["lantern"],
+      summary: "A small light.",
+      useFor: [],
+    }));
+    const many = Array.from({ length: 20 }, (_, i) => ({
+      id: `asset.lantern.${i}`,
+      label: `Lantern ${i}`,
+      keywords: ["lantern"],
+      summary: "A small light.",
+      useFor: [],
+    }));
+
+    expect(
+      createAssetRetrievalIndex(tied)
+        .search("lantern", 2)
+        .map(({ id }) => id),
+    ).toEqual(["asset.tie.first", "asset.tie.second"]);
+    expect(createAssetRetrievalIndex(many).search("lantern", 100)).toHaveLength(
+      12,
+    );
+  });
+});
