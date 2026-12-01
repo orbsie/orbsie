@@ -1,5 +1,23 @@
 # Development checkpoint
 
+## Place editable parts along 3D paths
+
+Production serves `0e20212` on `dpl_79FbsbfAXQihtMFHCy2GkeT23hWr`.
+Production smoke passed and both geometry workers match the released bytes.
+
+The browser recipe's `path-array` node spaces copies of an arbitrary input
+by distance along an open or closed polyline. Copies can keep their
+orientation, stay upright and turn to follow the route, or follow the full
+3D tangent. The node preserves the source part and its material assignments.
+Follow-up edits can update just the route against the saved recipe revision.
+The existing geometry budgets and separation checks apply to all copies.
+
+Focused recipe, transport schema, and generation tests passed. The Chromium
+fixture used simulated replies to build and extend a route, reject overlapping
+copies, undo and redo the edit, and reopen the same session. The downloaded
+world preserved the editable recipe and rendered all copies from its baked
+GLB. The production build and standalone source rebuild also passed.
+
 ## Show build progress during quiet streams and sharpen landing globes
 
 Production serves `dc7929f` on `dpl_36UPDvtgLG5ReQwKPAfu6MzYD7CH`.

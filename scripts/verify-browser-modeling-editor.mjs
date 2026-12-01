@@ -692,17 +692,15 @@ try {
     ] = true;
     await page.screenshot({ path: `${output}/invalid-edit.png` });
   }
+  const session = new URL(page.url()).searchParams.get("session");
+  assert(session, "The saved world must have a session URL");
   await page.reload();
-  const resume = page.getByRole("button", {
-    name: "Continue your saved world",
-  });
-  await expect(resume).toBeVisible();
-  await resume.click();
   await expect(
     page.getByRole("button", { name: "Show objects", exact: true }),
   ).toBeVisible();
   await expect(page.locator("canvas")).toBeVisible();
   const reopened = await saved(1);
+  assert.equal(new URL(page.url()).searchParams.get("session"), session);
   assert.deepEqual(reopened.entities, edited.entities);
   await page.waitForTimeout(1500); // Allow the bounded formation transition to settle for visual inspection.
   await page.screenshot({ path: `${output}/reloaded.png` });
