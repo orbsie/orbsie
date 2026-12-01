@@ -1,5 +1,34 @@
 # Development checkpoint
 
+## Texture-free city layout catalog
+
+Production serves catalog release `2026-12-01.city-layout` at
+`c6b9529d3219c8e988c132c8a52b32039878f0f5f963f3b8b44906dd7218fd72`.
+It has 461 supplemental searchable IDs and 51 sources. With the 123
+bundled models, production has 584 distinct IDs and GLB digests. The
+preceding transport snapshot is `fbf0bc37f574257951a784bc7aa5b646403409b443623e902653e19cffe65a9c`.
+The development snapshot is `4457f57b12a3e92923863f9c7a0848624f6cd6f342b4113af21db5f49ebbf66d`.
+Both buckets verified all 103 GLBs and both exact CC0 licenses before
+promotion. The release uses the existing browser decoder on Vercel
+deployment `dpl_C1RtiutBWTUrSvy7XtH6hraMfZ6n`. The free cap remains 25.
+
+Source `06ee5f4` admits 67 road and 36 suburban models, totaling
+1,590,972 bytes. The stager verifies and preserves the original
+texture-free GLB bytes and still rejects active unlit material extensions.
+Geometry fingerprints found all 103 assets distinct from each other
+and from the full 481-model baseline. Visual review identified 21
+standalone barrier overlays. Search metadata distinguishes them from
+road surfaces and describes house features such as carports and roofs.
+
+Production Chromium rendered all 103 models from three angles with
+zero page errors and external requests. The roundabout and L-shaped
+carport house passed editor-to-ZIP export and scoped offline playback
+with exact model and license hashes. The production search passed the
+12 city, 22 modular-world, and 24 kitchen retrieval cases against the
+release checksum. The build and 45 targeted tests passed. These checks
+made zero inference calls. Rigged and additional material profiles,
+broader sourcing, and paired real-provider performance remain open.
+
 ## Modular infrastructure and transport catalog
 
 Production serves `524c01b` on Vercel deployment
@@ -19,8 +48,8 @@ and harbor props. The 181 GLBs total 7,809,564 bytes. The publisher
 archives contain 334 source GLBs across six packs. Four reviewed
 packs had 50 candidates held for variants, duplicate geometry,
 animation, or alpha blending. The 103 road and suburban candidates
-use an older unlit material extension and are outside the current
-admission profile.
+were held because the pack stager required a texture atlas. Their
+GLBs list an unused unlit extension.
 
 Material-independent fingerprints of transformed triangles
 found 181 distinct candidates and no duplicates among all 300

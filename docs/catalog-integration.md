@@ -85,3 +85,5 @@ Set initial targets of at least 90% of labeled object queries finding an accepta
 Run the 24 labeled interiors and kitchens cases against a promoted snapshot with `node scripts/verify-catalog-retrieval.mjs tests/fixtures/catalog/kitchens-v1.json https://orbsie.com /tmp/catalog-retrieval.json "$release_sha256"`. The report requires the requested snapshot on every response and records missing candidates and false matches on empty-result cases. Its timings are HTTP round trips. Search CPU and time to a usable generated scene require separate measurements.
 
 The 22 cases in [`modular-worlds-v1.json`](../tests/fixtures/catalog/modular-worlds-v1.json) exercise building assemblies, machinery, vehicles, and harbor props. Several prompts require two compatible pieces in a single shortlist. Run them with the same verifier and the new release checksum.
+
+The 12 cases in [`city-layout-v1.json`](../tests/fixtures/catalog/city-layout-v1.json) cover road pieces, matching barrier overlays, driveways, and house features. Two cases require both the road surface and its distinct matching overlay in the shortlist.
