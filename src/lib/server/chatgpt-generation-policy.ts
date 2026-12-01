@@ -1,6 +1,8 @@
 import { isDeepStrictEqual } from "node:util";
 import { validateReviewImageDataUrl } from "../review-image";
 
+export const CHATGPT_GENERATION_INSTRUCTION_MAX_BYTES = 96 * 1024;
+
 export const CHATGPT_GENERATION_CONFIG = Object.freeze({
   web_search: "disabled",
   "features.shell_tool": false,
@@ -80,7 +82,7 @@ export function validChatGPTGenerationRequest(
       params.ephemeral === true &&
       params.approvalPolicy === "never" &&
       params.sandbox === "read-only" &&
-      text(params.baseInstructions, 64 * 1024) &&
+      text(params.baseInstructions, CHATGPT_GENERATION_INSTRUCTION_MAX_BYTES) &&
       isDeepStrictEqual(params.config, CHATGPT_GENERATION_CONFIG)
     );
   if (!id(params.threadId) || !threads.has(params.threadId)) return false;

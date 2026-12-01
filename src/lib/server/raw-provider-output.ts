@@ -2,7 +2,7 @@ import { Buffer } from "node:buffer";
 import { randomUUID } from "node:crypto";
 import { validatedGenerationRequestId } from "../generation-observability";
 
-const MAX_CAPTURE_BYTES = 2 * 1024 * 1024;
+const MAX_CAPTURE_BYTES = 10 * 1024 * 1024;
 const REJECTED_RESPONSE_READ_TIMEOUT_MS = 750;
 const sources = [
   "generation",
@@ -11,9 +11,24 @@ const sources = [
   "hosted-review",
 ] as const;
 const formats = ["sse", "json", "text", "ndjson", "other"] as const;
+const stages = [
+  "scene-input",
+  "provider-input",
+  "provider-output",
+  "scene-output",
+] as const;
 
 type Source = (typeof sources)[number];
 type Format = (typeof formats)[number];
+type Stage = (typeof stages)[number];
+type CaptureOptions = {
+  requestId?: string;
+  source: Source;
+  round: number;
+  format: Format;
+  stage?: Stage;
+  secrets?: readonly string[];
+};
 type RawProviderOutput = {
   append(chunk: Uint8Array): void;
   finish(complete: boolean): Promise<void>;
@@ -24,17 +39,24 @@ type CaptureMetadata = {
   source: Source;
   round: number;
   format: Format;
+  stage: Stage;
   observedBytes: number;
   capturedBytes: number;
   complete: boolean;
   truncated: boolean;
 };
 
+let transactionModule: Promise<typeof import("./trial")> | undefined;
+
 async function storeCapture(metadata: CaptureMetadata, body: Buffer) {
   let stored = false;
   try {
     // Isolated providers can load the reader without initializing PostgreSQL.
-    const { withDatabaseTransaction } = await import("./trial");
+    transactionModule ??= import("./trial").catch((error: unknown) => {
+      transactionModule = undefined;
+      throw error;
+    });
+    const { withDatabaseTransaction } = await transactionModule;
     await withDatabaseTransaction(
       async (client) => {
         await client.query(
@@ -47,8 +69,8 @@ async function storeCapture(metadata: CaptureMetadata, body: Buffer) {
              USING expired WHERE orbsie_raw_provider_outputs.id=expired.id
            )
            INSERT INTO public.orbsie_raw_provider_outputs
-             (id,request_id,source,round,format,observed_bytes,captured_bytes,complete,truncated,body)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+             (id,request_id,source,round,format,observed_bytes,captured_bytes,complete,truncated,body,stage,capture_limit)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
           [
             metadata.captureId,
             metadata.requestId,
@@ -60,10 +82,16 @@ async function storeCapture(metadata: CaptureMetadata, body: Buffer) {
             metadata.complete,
             metadata.truncated,
             body,
+            metadata.stage,
+            MAX_CAPTURE_BYTES,
           ],
         );
       },
-      { acquireTimeoutMs: 500, lockTimeoutMs: 100, statementTimeoutMs: 500 },
+      {
+        acquireTimeoutMs: 500,
+        lockTimeoutMs: 100,
+        statementTimeoutMs: body.length > 2 * 1024 * 1024 ? 2_000 : 500,
+      },
     );
     stored = true;
   } catch {
@@ -72,8 +100,11 @@ async function storeCapture(metadata: CaptureMetadata, body: Buffer) {
   try {
     console.info(
       JSON.stringify({
-        schemaVersion: 1,
-        event: "raw-provider-output",
+        schemaVersion: 2,
+        event:
+          metadata.stage === "provider-output"
+            ? "raw-provider-output"
+            : "authoring-trace",
         ...metadata,
         stored,
         ...(stored ? {} : { failure: "storage-unavailable" }),
@@ -90,12 +121,9 @@ export function createRawProviderOutput({
   source,
   round,
   format,
-}: {
-  requestId?: string;
-  source: Source;
-  round: number;
-  format: Format;
-}): RawProviderOutput | undefined {
+  stage = "provider-output",
+  secrets = [],
+}: CaptureOptions): RawProviderOutput | undefined {
   if (process.env.ORBSIE_RAW_PROVIDER_LOGS !== "1") return;
   const id = validatedGenerationRequestId(requestId);
   if (
@@ -104,7 +132,8 @@ export function createRawProviderOutput({
     !Number.isInteger(round) ||
     round < 1 ||
     round > 3 ||
-    !formats.includes(format)
+    !formats.includes(format) ||
+    !stages.includes(stage)
   )
     return;
 
@@ -123,7 +152,17 @@ export function createRawProviderOutput({
         chunk.byteLength,
       );
       if (copyBytes === 0) return;
-      buffer ??= Buffer.allocUnsafe(MAX_CAPTURE_BYTES);
+      const end = capturedBytes + copyBytes;
+      if (!buffer || buffer.length < end) {
+        const grown = Buffer.allocUnsafe(
+          Math.min(
+            MAX_CAPTURE_BYTES,
+            Math.max(16 * 1024, end, (buffer?.length ?? 0) * 2),
+          ),
+        );
+        buffer?.copy(grown, 0, 0, capturedBytes);
+        buffer = grown;
+      }
       buffer.set(chunk.subarray(0, copyBytes), capturedBytes);
       capturedBytes += copyBytes;
     },
@@ -137,17 +176,65 @@ export function createRawProviderOutput({
         source,
         round,
         format,
+        stage,
         observedBytes,
         capturedBytes,
         complete: complete === true,
         truncated: observedBytes > capturedBytes,
       };
-      finishPromise = Promise.resolve().then(() =>
-        storeCapture(metadata, body),
-      );
+      finishPromise = Promise.resolve()
+        .then(() => {
+          redactTraceCredentials(body, secrets);
+          return storeCapture(metadata, body);
+        })
+        .catch(() => undefined);
       return finishPromise;
     },
   };
+}
+
+// Scan Latin-1 so match offsets are byte offsets. Mask in place to preserve
+// stream framing and the original byte counts, including incomplete records.
+function redactTraceCredentials(body: Buffer, secrets: readonly string[]) {
+  const text = body.toString("latin1");
+  for (const secret of secrets) {
+    if (secret.length < 8) continue;
+    for (const value of [secret, JSON.stringify(secret).slice(1, -1)]) {
+      const bytes = Buffer.from(value).toString("latin1");
+      let offset = text.indexOf(bytes);
+      while (offset >= 0) {
+        body.fill(42, offset, offset + bytes.length);
+        offset = text.indexOf(bytes, offset + bytes.length);
+      }
+    }
+  }
+  const sensitiveField =
+    /"(?:api[-_]?key|provider[-_]?key|authorization|cookie|set-cookie|access[-_]?token|refresh[-_]?token|client[-_]?secret|password|session[-_]?token)"\s*:\s*"((?:\\.|[^"\\])*)"/dgi;
+  for (const match of text.matchAll(sensitiveField)) {
+    const [start, end] = match.indices![1]!;
+    body.fill(42, start, end);
+  }
+  const credential =
+    /\b(?:sk-(?:or-v1-|proj-|svcacct-)[A-Za-z0-9_-]{12,}|gh[pousr]_[A-Za-z0-9_]{12,}|ya29\.[A-Za-z0-9_-]{12,}|(?:Bearer|Basic)\s+[A-Za-z0-9+/_=.~-]{12,})/dgi;
+  for (const match of text.matchAll(credential)) {
+    const [start, end] = match.indices![0]!;
+    body.fill(42, start, end);
+  }
+}
+
+export function recordAuthoringTrace(
+  options: CaptureOptions,
+  body: string | object,
+) {
+  const capture = createRawProviderOutput(options);
+  if (!capture) return;
+  try {
+    const text = typeof body === "string" ? body : JSON.stringify(body);
+    capture.append(Buffer.from(text, "utf8"));
+    return capture.finish(true);
+  } catch {
+    // A diagnostic write must never change an authoring result.
+  }
 }
 
 /** Drain a bounded prefix of a rejected HTTP response before discarding it. */

@@ -56,8 +56,39 @@ to an older executor. Omitted build identity means unknown.
 Ordinary logs exclude prompts, model output, scene data, credentials, account
 identifiers and arbitrary error messages. These logs locate failures but cannot
 reconstruct a private scene. Use synthetic fixtures for deterministic reproduction.
-Any optional raw provider capture belongs outside the repository with explicit
-content boundaries and restricted permissions; it is not an ordinary log export.
+
+## Private authoring archive
+
+When `ORBSIE_RAW_PROVIDER_LOGS=1`, the server stores accepted authoring data in
+the restricted `public.orbsie_raw_provider_outputs` table. It captures four stages
+for generation and review.
+
+- `scene-input` stores the prompt, scene revision, selection, and available
+  authoring context and review image.
+- `provider-input` stores the serialized model request for each call. Hosted
+  connections store the model inputs and instructions passed to the runner.
+- `provider-output` stores the received response bytes or hosted text deltas.
+- `scene-output` stores the commands emitted to the editor or the validated
+  review and corrections.
+
+Use the request ID from diagnostics to find the records using an authorized
+database connection.
+
+```sql
+SELECT id, source, round, stage, format, created_at,
+       observed_bytes, captured_bytes, complete, truncated
+FROM public.orbsie_raw_provider_outputs
+WHERE request_id = $1::uuid
+ORDER BY created_at, id;
+```
+
+The `body` column contains the private bytes. Fetch it by capture ID and handle
+it as binary data because an interrupted or capped response can end mid-character.
+The cap is 10 MiB per new record. `complete` indicates whether the capture reached
+the end of its source and `truncated` indicates whether the size cap was reached.
+Writes prune records older than seven days. Request headers are excluded and
+credentials are masked. Application logs report capture IDs and storage status.
+Browser diagnostics do not include archived bodies.
 
 Production visibility was verified for both routes on deployment `dba95bc` using
 rejected requests without model calls. Vercel CLI 59.11.7 historical logs project

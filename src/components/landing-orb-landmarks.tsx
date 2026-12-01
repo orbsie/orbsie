@@ -2,6 +2,7 @@ import { useFrame } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import {
+  compactOrbLandmark,
   orbLandmarkGeometry,
   orbLandmarkMatrix,
   orbLandmarkRoughness,
@@ -32,9 +33,10 @@ function LandmarkBatch({
     [],
   );
   const first = landmarks[0];
+  const compact = compactOrbLandmark(first);
   const geometry = useMemo(
-    () => orbLandmarkGeometry(first.shape),
-    [first.shape],
+    () => orbLandmarkGeometry(first.shape, compact),
+    [first.shape, compact],
   );
   const transforms = useMemo(
     () =>
@@ -96,7 +98,7 @@ export function LandingOrbLandmarks({
   const batches = useMemo(() => {
     const result = new Map<string, OrbLandmark[]>();
     for (const landmark of art.landmarks) {
-      const key = `${landmark.shape}-${Boolean(landmark.light)}-${Boolean(landmark.drift)}`;
+      const key = `${landmark.shape}-${compactOrbLandmark(landmark)}-${Boolean(landmark.light)}-${Boolean(landmark.drift)}`;
       const group = result.get(key);
       if (group) group.push(landmark);
       else result.set(key, [landmark]);

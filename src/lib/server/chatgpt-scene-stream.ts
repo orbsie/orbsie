@@ -1,5 +1,8 @@
 import { z } from "zod";
-import { createRawProviderOutput } from "./raw-provider-output";
+import {
+  createRawProviderOutput,
+  recordAuthoringTrace,
+} from "./raw-provider-output";
 import {
   projectSchema,
   entitySchema,
@@ -162,10 +165,39 @@ export function createChatGPTSceneStream(
           count = 0,
           pendingCommit: ModelCommand | undefined;
         let providerReturned = false;
-        const capture = createRawProviderOutput({
+        const trace = {
           requestId: observation?.requestId,
           source: "hosted-generation",
           round: 1,
+        } as const;
+        const providerInput = {
+          model: input.model,
+          effort: input.effort,
+          instructions,
+          input: modelInput,
+          ...(reviewImage ? { reviewImage } : {}),
+        };
+        const inputCaptures = [
+          recordAuthoringTrace(
+            { ...trace, stage: "scene-input", format: "json" },
+            { ...input, reviewImage },
+          ),
+          recordAuthoringTrace(
+            { ...trace, stage: "provider-input", format: "json" },
+            providerInput,
+          ),
+        ];
+        const editorCapture = createRawProviderOutput({
+          ...trace,
+          stage: "scene-output",
+          format: "ndjson",
+        });
+        const emitToEditor = (bytes: Uint8Array) => {
+          controller.enqueue(bytes);
+          editorCapture?.append(bytes);
+        };
+        const capture = createRawProviderOutput({
+          ...trace,
           format: "ndjson",
         });
         let committed = false;
@@ -183,7 +215,7 @@ export function createChatGPTSceneStream(
           combined.throwIfAborted();
           if ((controller.desiredSize ?? 0) < -512 * 1024)
             throw Error("Client is too slow.");
-          controller.enqueue(encoder.encode(JSON.stringify(value) + "\n"));
+          emitToEditor(encoder.encode(JSON.stringify(value) + "\n"));
         };
         const emit = (line: string) => {
           if (!line.trim()) return;
@@ -254,11 +286,7 @@ export function createChatGPTSceneStream(
         try {
           observation?.phase("provider-start");
           await generator.generate({
-            model: input.model,
-            effort: input.effort,
-            instructions,
-            input: modelInput,
-            ...(reviewImage ? { reviewImage } : {}),
+            ...providerInput,
             signal: combined,
             onText(delta) {
               combined.throwIfAborted();
@@ -430,7 +458,7 @@ export function createChatGPTSceneStream(
           }
           const safeDiagnostic = generationDiagnostic(safeError, count, null);
           if (!cancelled)
-            controller.enqueue(
+            emitToEditor(
               encoder.encode(
                 JSON.stringify({
                   error:
@@ -464,7 +492,11 @@ export function createChatGPTSceneStream(
             );
         } finally {
           const finishedAborted = combined.aborted;
-          await capture?.finish(providerReturned && !finishedAborted);
+          await Promise.all([
+            ...inputCaptures,
+            capture?.finish(providerReturned && !finishedAborted),
+            editorCapture?.finish(!finishedAborted),
+          ]);
           const finishedFailed = failed;
           const finishedCommitted = committed;
           local.abort();

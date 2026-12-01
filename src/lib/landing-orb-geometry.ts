@@ -60,6 +60,10 @@ export function landingOrbGeometry(
 
 export { orbMiniatureGeometry as orbLandmarkGeometry };
 
+export function compactOrbLandmark(landmark: OrbLandmark) {
+  return Math.max(...landmark.scale) < 0.095;
+}
+
 export function orbLandmarkRoughness(shape: OrbMiniatureShape) {
   return shape.startsWith("crystal") || shape === "frost-spires" ? 0.37 : 0.67;
 }

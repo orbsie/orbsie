@@ -747,7 +747,7 @@ const models = {
   ],
   bonbon: (): Piece[] => [
     oval([0, 0.19, 0], [0.31, 0.24, 0.29], "#f0a1bb", 8),
-    oval([0, 0.34, 0.04], [0.22, 0.10, 0.23], "#fae6c9", 8),
+    oval([0, 0.34, 0.04], [0.22, 0.1, 0.23], "#fae6c9", 8),
     facet([0.09, 0.42, 0.08], [0.064, 0.062, 0.054], "#70c4c6"),
   ],
   peppermint: (): Piece[] => [
@@ -802,6 +802,48 @@ const models = {
   ],
 } satisfies Record<OrbMiniatureShape, () => Piece[]>;
 
-export function orbMiniatureGeometry(shape: OrbMiniatureShape): Geometry {
-  return miniature(models[shape]());
+export function orbMiniatureGeometry(
+  shape: OrbMiniatureShape,
+  compact = false,
+): Geometry {
+  const pieces = models[shape]();
+  if (!compact) return miniature(pieces);
+
+  // The smallest surface props occupy only a few screen pixels. Keep their
+  // main volumes and contrasting colors with fewer triangles in live WebGL.
+  const ranked = pieces
+    .map((piece) => {
+      const { geometry, position, scale, rotation } = piece;
+      geometry.computeBoundingBox();
+      const transform = new THREE.Matrix4().compose(
+        point(position ?? [0, 0, 0]),
+        new THREE.Quaternion().setFromEuler(
+          new THREE.Euler(...(rotation ?? [0, 0, 0])),
+        ),
+        point(scale ?? [1, 1, 1]),
+      );
+      const bounds = geometry.boundingBox!.applyMatrix4(transform);
+      const size = bounds.getSize(new THREE.Vector3());
+      return {
+        bounds,
+        size,
+        color: piece.color,
+        volume: size.x * size.y * size.z,
+      };
+    })
+    .sort((a, b) => b.volume - a.volume);
+  for (const { geometry } of pieces) geometry.dispose();
+  const first = ranked[0];
+  const accent = ranked.find((piece) => piece.color !== first.color)!;
+  return miniature(
+    [first, accent].map(({ bounds, size, color }, index) => ({
+      geometry:
+        index === 0
+          ? new THREE.OctahedronGeometry(1)
+          : new THREE.TetrahedronGeometry(1),
+      position: bounds.getCenter(new THREE.Vector3()).toArray(),
+      scale: size.multiplyScalar(0.58).toArray(),
+      color,
+    })),
+  );
 }

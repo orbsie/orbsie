@@ -2,6 +2,7 @@ import type { ChatGPTDeviceRpc } from "./chatgpt-device-session";
 import type { ChatGPTModel } from "./chatgpt-models";
 import {
   CHATGPT_GENERATION_CONFIG,
+  CHATGPT_GENERATION_INSTRUCTION_MAX_BYTES,
   CHATGPT_READ_POLICY,
 } from "./chatgpt-generation-policy";
 import {
@@ -19,7 +20,7 @@ import {
 } from "../review-image";
 import { imageInputSupport } from "../input-modalities";
 
-export const CHATGPT_GENERATION_INSTRUCTION_MAX_BYTES = 64 * 1024;
+export { CHATGPT_GENERATION_INSTRUCTION_MAX_BYTES };
 const MAX_INPUT = 256 * 1024;
 const MAX_DELTA = 64 * 1024;
 const MAX_OUTPUT = 512 * 1024;

@@ -55,6 +55,7 @@ import { capturePrivateGenerationRejection } from "./private-generation-capture"
 import {
   captureRejectedProviderResponse,
   createRawProviderOutput,
+  recordAuthoringTrace,
 } from "./raw-provider-output";
 import { generationRejectedValuesEvent } from "./generation-rejected-values";
 import { createManifoldPreflight } from "./manifold-preflight";
@@ -594,7 +595,46 @@ export async function generateCommands({
       "payload-too-large",
       "This review request exceeds the provider input limit.",
     );
+  let providerRound = 0;
+  const inputCaptures: Promise<void>[] = [];
+  function captureInput(
+    stage: "scene-input" | "provider-input",
+    round: number,
+    body: string | object,
+  ) {
+    const capture = recordAuthoringTrace(
+      {
+        requestId: observation?.requestId,
+        source: "generation",
+        stage,
+        round,
+        format: "json",
+        secrets: [key],
+      },
+      body,
+    );
+    if (capture) inputCaptures.push(capture);
+  }
+  captureInput("scene-input", 1, {
+    provider,
+    model,
+    prompt,
+    project,
+    selected,
+    localModeling,
+    browserModeling,
+    authoringPlan,
+    authoringCheckpoints,
+    authoringNotes,
+    surfaceSlotEditing,
+    modelingFeedback,
+    generationFeedback: validatedGenerationFeedback,
+    assemblyFit,
+    reviewImage: validatedReviewImage,
+    outputFormat,
+  });
   function fetchProvider(body: string, requestSignal: AbortSignal) {
+    captureInput("provider-input", ++providerRound, body);
     return fetch(endpoint, {
       method: "POST",
       headers: {
@@ -609,18 +649,19 @@ export async function generateCommands({
     });
   }
   observation?.phase("provider-start");
-  let providerRound = 0;
   const captureResponse = (format: "sse" | "json") =>
     createRawProviderOutput({
       requestId: observation?.requestId,
       source: "generation",
-      round: ++providerRound,
+      round: providerRound,
       format,
+      secrets: [key],
     });
   let response: Response;
   try {
     response = await fetchProvider(serializedRequestBody, streamSignal);
   } catch (error) {
+    await Promise.all(inputCaptures);
     await lifecycleController.fail(error);
     const timedOut =
       streamSignal.aborted && streamSignal.reason?.name === "TimeoutError";
@@ -641,7 +682,10 @@ export async function generateCommands({
     throw error;
   }
   if (!response.ok) {
-    await captureRejectedProviderResponse(response, captureResponse("json"));
+    await Promise.all([
+      captureRejectedProviderResponse(response, captureResponse("json")),
+      ...inputCaptures,
+    ]);
     const error = providerFailure(response.status);
     await lifecycleController.fail(error);
     observation?.terminal({
@@ -653,6 +697,7 @@ export async function generateCommands({
   }
   const providerBody = response.body;
   if (!providerBody) {
+    await Promise.all(inputCaptures);
     const error = Error("Provider response body is missing.");
     await lifecycleController.fail(error);
     observation?.terminal({
@@ -664,11 +709,24 @@ export async function generateCommands({
   return new ReadableStream({
     async start(controller) {
       if (streamSignal.aborted) {
+        await Promise.all(inputCaptures);
         await providerBody.cancel().catch(() => {});
         if (!consumerAbort.signal.aborted) controller.close();
         return;
       }
       const encoder = new TextEncoder();
+      const editorCapture = createRawProviderOutput({
+        requestId: observation?.requestId,
+        source: "generation",
+        stage: "scene-output",
+        round: 1,
+        format: "ndjson",
+        secrets: [key],
+      });
+      const emitToEditor = (bytes: Uint8Array) => {
+        controller.enqueue(bytes);
+        editorCapture?.append(bytes);
+      };
       const catalogTurn = catalogSession
         ? createCatalogProviderTurn()
         : undefined;
@@ -721,7 +779,7 @@ export async function generateCommands({
             "\n",
         );
         observation?.noteOutputBytes(bytes.byteLength);
-        controller.enqueue(bytes);
+        emitToEditor(bytes);
       }
       function countSceneRecord() {
         if (++count > MAX_SCENE_RECORDS)
@@ -785,7 +843,7 @@ export async function generateCommands({
         );
         if (!deferCommit) {
           if (command.type === "commit_revision") observation?.commit();
-          controller.enqueue(encoder.encode(JSON.stringify(command) + "\n"));
+          emitToEditor(encoder.encode(JSON.stringify(command) + "\n"));
         }
       }
       async function emit(line: string) {
@@ -850,7 +908,7 @@ export async function generateCommands({
           }
           const bytes = encoder.encode(JSON.stringify(acceptedPlan) + "\n");
           observation?.noteOutputBytes(bytes.byteLength);
-          controller.enqueue(bytes);
+          emitToEditor(bytes);
           activeCommandInput = undefined;
           return;
         }
@@ -868,7 +926,7 @@ export async function generateCommands({
           ) {
             const bytes = encoder.encode(JSON.stringify(step.data) + "\n");
             observation?.noteOutputBytes(bytes.byteLength);
-            controller.enqueue(bytes);
+            emitToEditor(bytes);
           }
           activeCommandInput = undefined;
           return;
@@ -1370,7 +1428,7 @@ export async function generateCommands({
                   }) + "\n",
                 );
                 observation?.noteOutputBytes(message.byteLength);
-                controller.enqueue(message);
+                emitToEditor(message);
               }
               const followUp = await fetchProvider(
                 continuationBody,
@@ -1516,7 +1574,7 @@ export async function generateCommands({
         if (repairedPendingCommit)
           observation?.phase("commit-delimiter-repaired");
         observation?.commit();
-        controller.enqueue(encoder.encode(JSON.stringify(commit) + "\n"));
+        emitToEditor(encoder.encode(JSON.stringify(commit) + "\n"));
       } catch (error) {
         await lifecycleController.fail(error);
         const aborted = streamSignal.aborted;
@@ -1616,7 +1674,7 @@ export async function generateCommands({
             : {}),
         });
         if (!consumerAbort.signal.aborted)
-          controller.enqueue(
+          emitToEditor(
             encoder.encode(
               JSON.stringify({
                 error:
@@ -1654,6 +1712,10 @@ export async function generateCommands({
           );
       } finally {
         await preflight?.close();
+        await Promise.all([
+          ...inputCaptures,
+          editorCapture?.finish(!streamSignal.aborted),
+        ]);
         if (
           !streamSignal.aborted &&
           lastCommandType === "commit_revision" &&

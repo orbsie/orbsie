@@ -61,6 +61,7 @@ import { materializeReviewCorrectionGeometry } from "./review-correction-geometr
 import {
   captureRejectedProviderResponse,
   createRawProviderOutput,
+  recordAuthoringTrace,
 } from "./raw-provider-output";
 import {
   DEEPSEEK_MAX_REASONING_EFFORT,
@@ -135,6 +136,15 @@ export type SceneReviewExecutionResult = {
     { status: "rejected" }
   >;
 };
+
+function reviewTrace(input: SceneReviewExecutionInput) {
+  return {
+    requestId: input.requestId,
+    source: input.provider === "chatgpt" ? "hosted-review" : "review",
+    round: 1,
+    secrets: input.key ? [input.key] : [],
+  } as const;
+}
 
 function safeError(
   code: SceneReviewExecutionError["code"],
@@ -523,6 +533,11 @@ async function reviewFromProvider(
   const serialized = JSON.stringify(body);
   if (bytes(serialized) > MAX_REVIEW_PROVIDER_BODY_BYTES)
     throw safeError("invalid-input", "The scene review request is too large.");
+  const trace = reviewTrace(input);
+  const requestCapture = recordAuthoringTrace(
+    { ...trace, stage: "provider-input", format: "json" },
+    serialized,
+  );
   let response: Response;
   try {
     response = await fetch(endpoint, {
@@ -538,6 +553,7 @@ async function reviewFromProvider(
       signal: input.signal,
     });
   } catch {
+    await requestCapture;
     if (input.signal.aborted)
       throw safeError("aborted", "The scene review was canceled.");
     throw safeError(
@@ -547,29 +563,34 @@ async function reviewFromProvider(
   }
   if (input.signal.aborted) {
     cancelResponseBody(response);
+    await requestCapture;
     ensureActive(input.signal);
   }
   const capture = createRawProviderOutput({
-    requestId: input.requestId,
-    source: "review",
-    round: 1,
+    ...trace,
     format: "json",
   });
   if (!response.ok) {
-    await captureRejectedProviderResponse(response, capture);
+    await Promise.all([
+      captureRejectedProviderResponse(response, capture),
+      requestCapture,
+    ]);
     throw safeError(
       "provider-rejected",
       "The scene review provider rejected the request.",
     );
   }
-  const payload = await readBoundedBody(
-    response,
-    input.signal,
-    capture,
-    deepSeekLimit
-      ? MAX_DEEPSEEK_REVIEW_RESPONSE_BYTES
-      : MAX_REVIEW_RESPONSE_BYTES,
-  );
+  const [payload] = await Promise.all([
+    readBoundedBody(
+      response,
+      input.signal,
+      capture,
+      deepSeekLimit
+        ? MAX_DEEPSEEK_REVIEW_RESPONSE_BYTES
+        : MAX_REVIEW_RESPONSE_BYTES,
+    ),
+    requestCapture,
+  ]);
   const payloadRecord = record(payload);
   if (payloadRecord?.error)
     throw safeError(
@@ -630,20 +651,26 @@ async function reviewFromHosted(
 ) {
   let output = "";
   let outputBytes = 0;
+  const trace = reviewTrace(input);
+  const providerInput = {
+    model: input.model,
+    effort: input.effort!,
+    instructions: instruction,
+    input: reviewData,
+    ...(image ? { reviewImage: image } : {}),
+  };
+  const requestCapture = recordAuthoringTrace(
+    { ...trace, stage: "provider-input", format: "json" },
+    providerInput,
+  );
   const capture = createRawProviderOutput({
-    requestId: input.requestId,
-    source: "hosted-review",
-    round: 1,
+    ...trace,
     format: "ndjson",
   });
   let providerComplete = false;
   try {
     await input.hostedGenerator!.generate({
-      model: input.model,
-      effort: input.effort!,
-      instructions: instruction,
-      input: reviewData,
-      ...(image ? { reviewImage: image } : {}),
+      ...providerInput,
       signal: input.signal,
       onText(delta) {
         if (typeof delta !== "string")
@@ -668,7 +695,7 @@ async function reviewFromHosted(
       throw safeError("aborted", "The scene review was canceled.");
     throw safeError("provider-response", "The hosted scene review failed.");
   } finally {
-    await capture?.finish(providerComplete);
+    await Promise.all([requestCapture, capture?.finish(providerComplete)]);
   }
   ensureActive(input.signal);
   if (!output.trim())
@@ -894,18 +921,35 @@ export async function executeSceneReview(
   const reviewData = reviewContent(input, scope);
   if (bytes(reviewData) > MAX_REVIEW_INPUT_BYTES)
     throw safeError("invalid-input", "The scene review request is too large.");
-  const completion =
+  const trace = reviewTrace(input);
+  const inputCapture = recordAuthoringTrace(
+    { ...trace, stage: "scene-input", format: "json" },
+    {
+      provider: input.provider,
+      model: input.model,
+      effort: input.effort,
+      prompt: input.prompt,
+      selected: input.selected,
+      project: input.project,
+      phase: input.phase,
+      browserModeling: input.browserModeling,
+      surfaceSlotEditing: input.surfaceSlotEditing,
+      feedback: input.feedback,
+      reviewImage,
+      outputFormat,
+    },
+  );
+  const [completion] = await Promise.all([
     input.provider === "chatgpt"
-      ? {
-          content: await reviewFromHosted(
-            input,
-            instruction,
-            reviewData,
-            reviewImage,
-          ),
-          reachedOutputLimit: false,
-        }
-      : await reviewFromProvider(input, instruction, reviewData, reviewImage);
+      ? reviewFromHosted(input, instruction, reviewData, reviewImage).then(
+          (content) => ({
+            content,
+            reachedOutputLimit: false,
+          }),
+        )
+      : reviewFromProvider(input, instruction, reviewData, reviewImage),
+    inputCapture,
+  ]);
   ensureActive(input.signal);
   let review: SceneReviewResult;
   try {
@@ -951,6 +995,19 @@ export async function executeSceneReview(
   ensureActive(input.signal);
   if (geometryCheck?.status === "rejected")
     throw safeError("correction-geometry", REVIEW_CORRECTION_GEOMETRY_ERROR);
+  await recordAuthoringTrace(
+    { ...trace, stage: "scene-output", format: "json" },
+    {
+      review,
+      corrections: applied.corrections,
+      binding: {
+        projectId: binding.projectId,
+        revision: binding.revision,
+        digest: binding.digest,
+      },
+      geometryStatus: geometryCheck?.status,
+    },
+  );
   return {
     review,
     project: applied.project,

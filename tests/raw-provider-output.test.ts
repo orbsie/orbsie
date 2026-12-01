@@ -3,14 +3,20 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   captureRejectedProviderResponse,
   createRawProviderOutput,
+  recordAuthoringTrace,
 } from "../src/lib/server/raw-provider-output";
 import { withDatabaseTransaction } from "../src/lib/server/trial";
+import { blankProject } from "../src/lib/protocol";
+import { generateCommands } from "../src/lib/server/generation";
+import { executeSceneReview } from "../src/lib/server/scene-review-execution";
+import { createChatGPTSceneStream } from "../src/lib/server/chatgpt-scene-stream";
+import { createGenerationObservation } from "../src/lib/server/generation-observability";
 
 vi.mock("../src/lib/server/trial", () => ({
   withDatabaseTransaction: vi.fn(),
 }));
 
-const MAX_BYTES = 2 * 1024 * 1024;
+const MAX_BYTES = 10 * 1024 * 1024;
 const requestId = "6f1819a9-468f-4bf7-bdb9-2de27854e771";
 const options = {
   requestId,
@@ -34,6 +40,144 @@ afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+});
+
+it("correlates exact API generation and review boundaries under one request ID each", async () => {
+  const project = blankProject();
+  const prompt = "Build a moonlit lantern";
+  const key = "a-private-test-credential";
+  const signal = new AbortController().signal;
+  const commit =
+    JSON.stringify({ type: "commit_revision", message: "Saved." }) + "\n";
+  const deltas = `data: ${JSON.stringify({ choices: [{ delta: { content: commit }, finish_reason: "stop" }] })}\n\ndata: [DONE]\n\n`;
+  const provider = vi.fn(
+    async (_url: string, _init: RequestInit) => new Response(deltas),
+  );
+  vi.stubGlobal("fetch", provider);
+  const body = await new Response(
+    await generateCommands({
+      provider: "openrouter",
+      model: "provider/test",
+      key,
+      prompt,
+      project,
+      signal,
+      outputFormat: "ndjson",
+      observability: createGenerationObservation({
+        layer: "route",
+        requestId,
+        sink() {},
+      }),
+    }),
+  ).text();
+  expect(body).toBe(commit);
+
+  const stored = () =>
+    Object.fromEntries(
+      query.mock.calls.map(([, params]) => {
+        expect(params[1]).toBe(requestId);
+        const output = (params[9] as Buffer).toString();
+        expect(output).not.toContain(key);
+        return [params[10], output];
+      }),
+    );
+  const generation = stored();
+  expect(Object.keys(generation).sort()).toEqual(
+    ["scene-input", "provider-input", "provider-output", "scene-output"].sort(),
+  );
+  expect(JSON.parse(generation["scene-input"])).toMatchObject({
+    prompt,
+    project,
+  });
+  expect(generation["provider-input"]).toBe(provider.mock.calls[0][1].body);
+  expect(generation["provider-output"]).toBe(deltas);
+  expect(generation["scene-output"]).toBe(body);
+
+  query.mockClear();
+  const review = {
+    version: 1,
+    projectId: project.id,
+    reviewedRevision: project.revision,
+    scope: "structural-only",
+    verdict: "accept",
+    summary: "Ready.",
+    issues: [],
+    corrections: [],
+  };
+  const reply = JSON.stringify({
+    choices: [
+      { message: { content: JSON.stringify(review) }, finish_reason: "stop" },
+    ],
+  });
+  provider.mockResolvedValueOnce(new Response(reply));
+  const reviewed = await executeSceneReview({
+    requestId,
+    provider: "openrouter",
+    model: "provider/test",
+    key,
+    prompt,
+    project,
+    signal,
+    browserModeling: true,
+    phase: "review",
+    outputFormat: "ndjson",
+  });
+  const reviewedStages = stored();
+  expect(JSON.parse(reviewedStages["scene-input"])).toMatchObject({
+    prompt,
+    project,
+  });
+  expect(reviewedStages["provider-input"]).toBe(provider.mock.calls[1][1].body);
+  expect(reviewedStages["provider-output"]).toBe(reply);
+  expect(JSON.parse(reviewedStages["scene-output"])).toMatchObject({
+    review,
+    binding: { digest: reviewed.binding.digest },
+  });
+});
+
+it("captures hosted inputs and deltas before translating them to editor commands", async () => {
+  const request = {
+    model: "gpt-5.6-luna",
+    effort: "low",
+    prompt: "Add an enamel pin",
+    project: blankProject(),
+  };
+  const reply = '{"type":"commit_revision","message":"Saved."}\n';
+  type Generator = Parameters<typeof createChatGPTSceneStream>[1];
+  const generate = vi.fn<Generator["generate"]>(async (input) => {
+    input.onText(reply.slice(0, 18));
+    input.onText(reply.slice(18));
+  });
+  const stream = createChatGPTSceneStream(request, { generate }, undefined, {
+    observability: createGenerationObservation({
+      layer: "provider",
+      requestId,
+      sink() {},
+    }),
+  });
+  const delivered = await new Response(stream).text();
+  expect(delivered).toBe(reply);
+
+  const stages = Object.fromEntries(
+    query.mock.calls.map(([, params]) => {
+      expect(params.slice(1, 4)).toEqual([requestId, "hosted-generation", 1]);
+      return [params[10], (params[9] as Buffer).toString()];
+    }),
+  );
+  expect(JSON.parse(stages["scene-input"])).toMatchObject(request);
+  const { model, effort, instructions, input } = generate.mock.calls[0][0];
+  expect(JSON.parse(stages["provider-input"])).toEqual({
+    model,
+    effort,
+    instructions,
+    input,
+  });
+  expect(stages["provider-output"]).toContain(
+    JSON.stringify(reply.slice(0, 18)),
+  );
+  expect(stages["provider-output"]).toContain(JSON.stringify(reply.slice(18)));
+  expect(stages["scene-output"]).toBe(delivered);
 });
 
 describe("raw provider output", () => {
@@ -65,10 +209,13 @@ describe("raw provider output", () => {
       true,
       false,
       Buffer.from([0, 0xfe, 0xf0, 0x9f, 0x92, 0xa9]),
+      "provider-output",
+      MAX_BYTES,
     ]);
     expect(JSON.parse(vi.mocked(console.info).mock.calls[0][0])).toEqual({
-      schemaVersion: 1,
+      schemaVersion: 2,
       event: "raw-provider-output",
+      stage: "provider-output",
       captureId,
       requestId,
       source: "review",
@@ -123,8 +270,9 @@ describe("raw provider output", () => {
     await expect(capture.finish(false)).resolves.toBeUndefined();
 
     expect(JSON.parse(vi.mocked(console.info).mock.calls[0][0])).toEqual({
-      schemaVersion: 1,
+      schemaVersion: 2,
       event: "raw-provider-output",
+      stage: "provider-output",
       captureId: query.mock.calls[0][1][0],
       requestId,
       source: "review",
@@ -138,6 +286,52 @@ describe("raw provider output", () => {
       failure: "storage-unavailable",
     });
   });
+
+  it("stores accepted scene content by stage and masks credentials at byte offsets", async () => {
+    const providerKey = "synthetic-connection-key";
+    const body = {
+      prompt: `Crée une lune près de ${providerKey}`,
+      authorization: "hidden-header-value",
+      geometry: { vertex: [1.2, 3, 19.3], label: "北" },
+    };
+    await recordAuthoringTrace(
+      {
+        ...options,
+        stage: "scene-input",
+        secrets: [providerKey],
+      },
+      body,
+    );
+    const params = query.mock.calls[0][1];
+    expect(params[10]).toBe("scene-input");
+    expect(params[5]).toBe(Buffer.byteLength(JSON.stringify(body)));
+    const stored = JSON.parse((params[9] as Buffer).toString());
+    expect(stored.geometry).toEqual(body.geometry);
+    expect(stored.prompt).toBe(
+      `Crée une lune près de ${"*".repeat(providerKey.length)}`,
+    );
+    expect(stored.authorization).toBe("*".repeat(body.authorization.length));
+    const log = JSON.parse(vi.mocked(console.info).mock.calls[0][0]);
+    expect(log).toMatchObject({
+      stage: "scene-input",
+      event: "authoring-trace",
+      stored: true,
+    });
+    expect(JSON.stringify(log)).not.toContain("Crée");
+  });
+
+  it("masks echoed secrets across upstream chunks while retaining the rest verbatim", async () => {
+    const capture = createRawProviderOutput({
+      ...options,
+      secrets: ["one-private-secret"],
+    })!;
+    capture.append(Buffer.from("data: [one-private-"));
+    capture.append(Buffer.from("secret] 🌙\n\n"));
+    await capture.finish(true);
+    expect((query.mock.calls[0][1][9] as Buffer).toString()).toBe(
+      "data: [******************] 🌙\n\n",
+    );
+  });
 });
 
 describe("rejected provider responses", () => {
@@ -149,7 +343,7 @@ describe("rejected provider responses", () => {
       response,
       createRawProviderOutput(options),
     );
-    expect(query.mock.calls[0][1].slice(5)).toEqual([
+    expect(query.mock.calls[0][1].slice(5, 10)).toEqual([
       3,
       3,
       true,
@@ -198,7 +392,7 @@ describe("rejected provider responses", () => {
     await done;
 
     expect(cancel).toHaveBeenCalledOnce();
-    expect(query.mock.calls[0][1].slice(5)).toEqual([
+    expect(query.mock.calls[0][1].slice(5, 10)).toEqual([
       1,
       1,
       false,
