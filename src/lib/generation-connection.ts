@@ -1,6 +1,7 @@
 import type { ModelingFeedback } from "./modeling-feedback";
 import type { GenerationFeedback } from "./generation-feedback";
 import { validatedClientRunId } from "./generation-observability";
+import { EXTENDED_REPAIR_HEADER } from "./server/authoring-run-limits";
 
 export type GenerationConnection = {
   provider: string;
@@ -104,7 +105,10 @@ export function generationRequest(
         "Content-Type": "application/json",
         ...(connection.provider === "gateway" &&
         connection.authoringReviewProfile === "extended"
-          ? { "X-Orbsie-Authoring-Profile": "extended" }
+          ? {
+              "X-Orbsie-Authoring-Profile": "extended",
+              [EXTENDED_REPAIR_HEADER]: "1",
+            }
           : {}),
         ...("browserModeling" in payload && payload.browserModeling === true
           ? { "X-Orbsie-Surface-Slots": "1" }

@@ -1044,6 +1044,80 @@ describe("structured generation envelopes", () => {
     );
   });
 
+  it("requests a compact one-call core and usage for bounded Gateway DeepSeek builds", async () => {
+    const events: unknown[] = [];
+    const reported = {
+      prompt_tokens: 900,
+      completion_tokens: 500,
+      completion_tokens_details: { reasoning_tokens: 0 },
+    };
+    const fetcher = vi.fn(
+      async () =>
+        new Response(
+          sseEvent(JSON.stringify(commit) + "\n") +
+            sseEvent(undefined, "stop") +
+            `data: ${JSON.stringify({ choices: [], usage: reported })}\n\n` +
+            "data: [DONE]\n\n",
+        ),
+    );
+    vi.stubGlobal("fetch", fetcher);
+    const stream = await generateCommands({
+      ...generationOptions("ndjson"),
+      provider: "gateway",
+      model: OPENROUTER_FREE_MODEL,
+      maxTokens: 4096,
+      prompt:
+        "Make a tile garden game with two seeds and a reachable greenhouse.",
+      observability: createGenerationObservation({
+        layer: "provider",
+        requestId: crypto.randomUUID(),
+        sink: (event) => events.push(event),
+      }),
+    });
+    await expect(new Response(stream).text()).resolves.toContain(
+      "commit_revision",
+    );
+    expect(fetcher).toHaveBeenCalledOnce();
+    expect(bodyOf(fetcher)).toMatchObject({
+      max_tokens: 4096,
+      reasoning: { effort: "none" },
+      stream_options: { include_usage: true },
+    });
+    expect(bodyOf(fetcher).messages[0].content).toMatch(
+      /^COMPLETE THE CORE IN THIS PASS/,
+    );
+    expect(events.at(-1)).toMatchObject({
+      terminalReason: "completed",
+      providerTokenUsage: [
+        {
+          round: 1,
+          promptTokens: 900,
+          completionTokens: 500,
+          reasoningTokens: 0,
+        },
+      ],
+    });
+  });
+
+  it("preserves the provider default for full-budget Gateway DeepSeek calls", async () => {
+    const fetcher = vi.fn(async () =>
+      responseFor(JSON.stringify(commit) + "\n"),
+    );
+    vi.stubGlobal("fetch", fetcher);
+    const stream = await generateCommands({
+      ...generationOptions("ndjson"),
+      provider: "gateway",
+      model: OPENROUTER_FREE_MODEL,
+      maxTokens: 10_000,
+    });
+    await new Response(stream).text();
+    expect(bodyOf(fetcher)).not.toHaveProperty("reasoning");
+    expect(bodyOf(fetcher)).not.toHaveProperty("stream_options");
+    expect(bodyOf(fetcher).messages[0].content).not.toContain(
+      "COMPLETE THE CORE IN THIS PASS",
+    );
+  });
+
   it("requests the capability-specific non-strict JSON schema", async () => {
     const fetcher = vi.fn(async () =>
       responseFor(JSON.stringify({ commands: [commit] })),

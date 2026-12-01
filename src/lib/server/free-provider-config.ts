@@ -1,4 +1,5 @@
-export const OPENROUTER_FREE_MODEL = "deepseek/deepseek-v4.1-flash-1017";
+export const DEEPSEEK_FLASH_1017_MODEL = "deepseek/deepseek-v4.1-flash-1017";
+export const OPENROUTER_FREE_MODEL = DEEPSEEK_FLASH_1017_MODEL;
 export const GATEWAY_FREE_MODEL = "openai/gpt-6-luna";
 
 export function freeProviderConfig(): {

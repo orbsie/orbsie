@@ -30,6 +30,7 @@ const traversalWaypointSchema = z.discriminatedUnion("type", [
 ]);
 const checkSchema = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("input-response") }),
+  z.strictObject({ type: z.literal("jump") }),
   z.strictObject({
     type: z.literal("outcome"),
     outcome: z.enum(["won", "lost"]),
@@ -133,6 +134,8 @@ export function gameVerificationCheckLabel(check: GameVerificationCheck) {
   switch (check.type) {
     case "input-response":
       return "controls";
+    case "jump":
+      return "jumping";
     case "outcome":
       return check.outcome === "won" ? "win" : "loss";
     case "score":
@@ -169,6 +172,9 @@ function differsFromInitial(
 
 const openEnded =
   /\b(?:sandbox|free[ -]roam|open[ -]ended|no (?:win condition|objectives?))\b/i;
+const jumpingTraversal =
+  /\b(?:jump|hop|leap)(?:s|ing|ed|ped|ping)?\s+(?:up|over|onto|across|between)\b/i;
+const noJumping = /\b(?:no|without|never)\s+(?:player\s+)?(?:jump|hop|leap)/i;
 
 /** Check scope against the authored program as well as the proposed traces. */
 export function missingGameVerificationCoverage(
@@ -182,6 +188,17 @@ export function missingGameVerificationCoverage(
   if (!checks.some(({ type }) => type === "input-response"))
     missing.push("controls");
   if (!checks.some(({ type }) => type === "restart")) missing.push("restart");
+  if (
+    jumpingTraversal.test(prompt) &&
+    !noJumping.test(prompt) &&
+    !plan.cases.some(
+      (scenario) =>
+        "segments" in scenario &&
+        scenario.segments.some(({ held }) => held.includes("jump")) &&
+        scenario.checks.some(({ type }) => type === "jump"),
+    )
+  )
+    missing.push("jumping");
   for (const [action, outcome, label] of [
     ["win", "won", "win"],
     ["lose", "lost", "loss"],

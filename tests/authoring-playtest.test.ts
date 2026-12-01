@@ -3,10 +3,69 @@ import {
   runAuthoringPlaytest,
   runGameVerification,
 } from "../src/lib/authoring-playtest";
-import type { GameVerificationPlan } from "../src/lib/game-verification-plan";
+import {
+  missingGameVerificationCoverage,
+  type GameVerificationPlan,
+} from "../src/lib/game-verification-plan";
 import { buildGridLayout } from "../src/lib/grid-layout";
 import { blankProject, projectSchema } from "../src/lib/protocol";
 import { createSceneBinding } from "../src/lib/scene-binding";
+
+it("requires a jump-route proof to exercise jumping and observes a launch only from a support", async () => {
+  const game = { variables: [], rules: [] };
+  const route: GameVerificationPlan = {
+    version: 1,
+    cases: [
+      {
+        id: "takeoff",
+        segments: [{ frames: 6, held: ["jump"] }],
+        checks: [{ type: "jump" }],
+      },
+    ],
+  };
+  const walk: GameVerificationPlan = {
+    version: 1,
+    cases: [
+      {
+        id: "walk",
+        segments: [{ frames: 6, held: ["up"] }],
+        checks: [{ type: "input-response" }, { type: "restart" }],
+      },
+    ],
+  };
+  const prompt = "Create a courier game where I jump up three rooftops.";
+  expect(missingGameVerificationCoverage(game, walk, prompt)).toContain(
+    "jumping",
+  );
+  expect(missingGameVerificationCoverage(game, route, prompt)).not.toContain(
+    "jumping",
+  );
+  expect(
+    missingGameVerificationCoverage(
+      game,
+      walk,
+      "Create a walking game without jumping over roofs.",
+    ),
+  ).not.toContain("jumping");
+
+  const project = projectSchema.parse({ ...blankProject(), game });
+  const ground = await runGameVerification(
+    project,
+    route,
+    AbortSignal.timeout(3000),
+  );
+  expect(ground.cases[0]?.checks).toEqual([{ type: "jump", status: "passed" }]);
+  const airborne = projectSchema.parse({
+    ...project,
+    game: { ...game, spawn: [0, 8, 0] },
+  });
+  const air = await runGameVerification(
+    airborne,
+    route,
+    AbortSignal.timeout(3000),
+  );
+  expect(air.cases[0]?.checks).toEqual([{ type: "jump", status: "failed" }]);
+});
 
 function gatedGridGame(openGate: boolean) {
   const { group, entities } = buildGridLayout({

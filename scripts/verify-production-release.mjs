@@ -238,6 +238,7 @@ async function main() {
       "player/asset-geometry-worker.js",
       "player/asset-standalone-worker.js",
       "modeling/worker.js",
+      "modeling/game-verification-worker.js",
       "modeling/procedural-worker.js",
       "modeling/emscripten-module.wasm",
     ]) {

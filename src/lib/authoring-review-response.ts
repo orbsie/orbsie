@@ -13,6 +13,12 @@ import { EXTENDED_AUTHORING_RUN_REVIEW_SLOTS } from "./server/authoring-run-limi
 export const REVIEW_CORRECTION_GEOMETRY_ERROR =
   "The review proposed geometry that could not be built. Your saved scene is safe.";
 
+export const authoringRepairNoticeSchema = z.strictObject({
+  type: z.literal("authoring_repair"),
+  version: z.literal(1),
+  remainingReviewCalls: z.literal(EXTENDED_AUTHORING_RUN_REVIEW_SLOTS - 1),
+});
+
 export type AuthoringReviewResponseExpectation = {
   projectId: string;
   revision: number;

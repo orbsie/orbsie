@@ -8,6 +8,7 @@ import { validateGeneratedGLB } from "../src/lib/generated-glb";
 import { blankProject } from "../src/lib/protocol";
 import { createSceneBinding } from "../src/lib/scene-binding";
 import { executeSceneReview } from "../src/lib/server/scene-review-execution";
+import { generateCommands } from "../src/lib/server/generation";
 import { createManifoldPreflight } from "../src/lib/server/manifold-preflight";
 
 function tableRecipe(topHeight: number, join: "compose" | "union" = "compose") {
@@ -92,6 +93,77 @@ describe("Node Manifold preflight", () => {
       });
     } finally {
       await worker.close();
+    }
+  });
+
+  it("repairs rejected initial geometry from the accepted draft using one allotted Extended call", async () => {
+    const entity = {
+      id: "fixture",
+      label: "Fixture",
+      stage: "seed",
+      color: "#557755",
+      position: [0, 0, 0],
+      scale: [1, 1, 1],
+    };
+    const setGeometry = (recipe: ReturnType<typeof tableRecipe>) => ({
+      type: "set_geometry",
+      id: entity.id,
+      geometry: {
+        kind: "generated",
+        detail: "refined",
+        collision: "none",
+        job: { backend: "browser-manifold", recipe },
+      },
+    });
+    const broken = setGeometry(tableRecipe(0.6));
+    const fixed = setGeometry(tableRecipe(0.58, "union"));
+    const commit = { type: "commit_revision", message: "Built the fixture." };
+    const reply = (commands: unknown[]) =>
+      new Response(
+        `data: ${JSON.stringify({ choices: [{ delta: { content: commands.map((command) => JSON.stringify(command)).join("\n") + "\n" }, finish_reason: "stop" }] })}\n\ndata: [DONE]\n\n`,
+      );
+    const upstream = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        reply([{ type: "reserve_entity", entity }, broken, commit]),
+      )
+      .mockResolvedValueOnce(reply([fixed, commit]));
+    const claim = vi.fn(async () => ({ remainingReviewCalls: 8 }));
+    try {
+      const stream = await generateCommands({
+        provider: "gateway",
+        model: "deepseek/deepseek-v4.1-flash-1017",
+        key: "synthetic-gateway-key",
+        prompt: "Build a connected display stand.",
+        project: blankProject(),
+        browserModeling: true,
+        maxTokens: 4096,
+        signal: new AbortController().signal,
+        claimGenerationContinuation: claim,
+      });
+      const commands = (await new Response(stream).text())
+        .trim()
+        .split("\n")
+        .map((line) => JSON.parse(line));
+      expect(commands).toMatchObject([
+        { type: "reserve_entity" },
+        { type: "authoring_repair", version: 1, remainingReviewCalls: 8 },
+        fixed,
+        commit,
+      ]);
+      expect(claim).toHaveBeenCalledOnce();
+      expect(upstream).toHaveBeenCalledTimes(2);
+      const body = JSON.parse(String(upstream.mock.calls[1][1]?.body));
+      expect(body.max_tokens).toBe(2048);
+      expect(JSON.parse(body.messages.at(-1).content)).toMatchObject({
+        modelBuildError: expect.stringContaining("touching or overlapping"),
+        rejectedCommand: broken,
+        project: {
+          entities: [expect.objectContaining({ id: entity.id, stage: "seed" })],
+        },
+      });
+    } finally {
+      upstream.mockRestore();
     }
   });
 

@@ -38,6 +38,11 @@ vi.mock("idb-keyval", () => ({
   },
 }));
 
+import { runGameVerification } from "../src/lib/authoring-playtest";
+import type {
+  GameVerificationWorkerRequest,
+  GameVerificationWorkerResponse,
+} from "../src/lib/game-verification-worker";
 import { createSceneBinding } from "../src/lib/scene-binding";
 import {
   applyOperation,
@@ -366,8 +371,16 @@ describe("store browser authoring review loop", () => {
   function extendedGeneration(
     project: ReturnType<typeof blankProject>,
     deadline: number,
+    withRepair = false,
   ) {
-    return new Response(initialCommands(project), {
+    const notice = withRepair
+      ? JSON.stringify({
+          type: "authoring_repair",
+          version: 1,
+          remainingReviewCalls: 8,
+        }) + "\n"
+      : "";
+    return new Response(notice + initialCommands(project), {
       headers: {
         "X-Orbsie-Authoring-Run-Id": authoringRunId,
         "X-Orbsie-Authoring-Profile": "extended",
@@ -376,56 +389,71 @@ describe("store browser authoring review loop", () => {
     });
   }
 
-  it("permits eight provisional corrections and reserves the tenth call for the verdict", async () => {
-    const phases: string[] = [];
-    const baseRevision = useOrb.getState().project.revision;
-    const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
-      const body = JSON.parse(String(init?.body));
-      expect(new Headers(init?.headers).get("X-Orbsie-Authoring-Profile")).toBe(
-        "extended",
-      );
-      if (url === "/api/generate") {
-        phases.push("generate");
-        return extendedGeneration(body.project, Date.now() + 15000);
-      }
-      const ordinal = phases.length;
-      phases.push(body.phase);
-      expect(body.project.revision).toBe(baseRevision + 2 * ordinal);
-      expect(useOrb.getState().saved).toBe(ordinal === 1);
-      if (body.phase === "final-review")
-        return Response.json(
-          await reviewReply(body.project, "accept", "structural-only"),
+  it.each([0, 1] as const)(
+    "preserves ten calls with %i initial repair calls",
+    async (initialRepairs) => {
+      const phases: string[] = [];
+      const baseRevision = useOrb.getState().project.revision;
+      const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
+        const body = JSON.parse(String(init?.body));
+        expect(
+          new Headers(init?.headers).get("X-Orbsie-Authoring-Profile"),
+        ).toBe("extended");
+        if (url === "/api/generate") {
+          phases.push("generate");
+          expect(
+            new Headers(init?.headers).get("X-Orbsie-Extended-Repair"),
+          ).toBe("1");
+          return extendedGeneration(
+            body.project,
+            Date.now() + 15000,
+            initialRepairs === 1,
+          );
+        }
+        const ordinal = phases.length;
+        phases.push(body.phase);
+        expect(body.project.revision).toBe(baseRevision + 2 * ordinal);
+        expect(useOrb.getState().saved).toBe(ordinal === 1);
+        if (body.phase === "final-review")
+          return Response.json(
+            await reviewReply(body.project, "accept", "structural-only"),
+          );
+        const sky = `#aabb0${ordinal}`;
+        const reply = await reviewReply(
+          body.project,
+          "revise",
+          "structural-only",
+          {
+            correction: { type: "set_environment", sky },
+            remainingCalls: 9 - initialRepairs - ordinal,
+          },
         );
-      const sky = `#aabb0${ordinal}`;
-      const reply = await reviewReply(
-        body.project,
-        "revise",
-        "structural-only",
-        {
-          correction: { type: "set_environment", sky },
-          remainingCalls: 9 - ordinal,
-        },
-      );
-      const corrected = applyReviewCorrections(body.project, reply.corrections);
-      const binding = await createSceneBinding(corrected);
-      return Response.json({
-        ...reply,
-        revision: binding.revision,
-        digest: binding.digest,
-        binding: { revision: binding.revision, digest: binding.digest },
+        const corrected = applyReviewCorrections(
+          body.project,
+          reply.corrections,
+        );
+        const binding = await createSceneBinding(corrected);
+        return Response.json({
+          ...reply,
+          revision: binding.revision,
+          digest: binding.digest,
+          binding: { revision: binding.revision, digest: binding.digest },
+        });
       });
-    });
-    vi.stubGlobal("fetch", fetcher);
-    await useOrb.getState().run("Revise the atmosphere", extended);
-    expect(phases).toEqual([
-      "generate",
-      ...Array(8).fill("review"),
-      "final-review",
-    ]);
-    expect(useOrb.getState().project.environment.sky).toBe("#aabb08");
-    expect(useOrb.getState().saved).toBe(true);
-    expect(useOrb.getState().error).toBe("");
-  });
+      vi.stubGlobal("fetch", fetcher);
+      await useOrb.getState().run("Revise the atmosphere", extended);
+      expect(phases).toEqual([
+        "generate",
+        ...Array(8 - initialRepairs).fill("review"),
+        "final-review",
+      ]);
+      expect(useOrb.getState().project.environment.sky).toBe(
+        `#aabb0${8 - initialRepairs}`,
+      );
+      expect(useOrb.getState().saved).toBe(true);
+      expect(useOrb.getState().error).toBe("");
+    },
+  );
 
   it("stops a stalled extended review at its deadline and keeps the initial commit", async () => {
     let aborted = false;
@@ -690,6 +718,25 @@ describe("store browser authoring review loop", () => {
   );
 
   it("gives review observed gameplay failures and reruns the same checks after a correction", async () => {
+    const terminate = vi.fn();
+    vi.stubGlobal(
+      "Worker",
+      class {
+        onmessage?: (event: { data: GameVerificationWorkerResponse }) => void;
+        terminate = terminate;
+        constructor(url: string) {
+          expect(url).toBe("/modeling/game-verification-worker.js");
+        }
+        async postMessage({ project, plan }: GameVerificationWorkerRequest) {
+          const result = await runGameVerification(
+            structuredClone(project),
+            plan,
+            new AbortController().signal,
+          );
+          this.onmessage?.({ data: { result } });
+        }
+      },
+    );
     function game(amount: number): Command {
       return {
         type: "set_game",
@@ -796,6 +843,7 @@ describe("store browser authoring review loop", () => {
     expect(reports[1].cases[0].checks[2].observed).toBe("passed");
     expect(reports[1].revision).toBeGreaterThan(reports[0].revision);
     expect(reports[1].digest).not.toBe(reports[0].digest);
+    expect(terminate.mock.calls.length).toBeGreaterThanOrEqual(2);
     expect(useOrb.getState().authoringActivity.at(-1)).toMatchObject({
       kind: "completed",
       message: "Game saved. Verified controls, win, score, and restart.",

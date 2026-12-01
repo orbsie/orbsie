@@ -143,6 +143,43 @@ describe("generation observability", () => {
     info.mockRestore();
   });
 
+  it("records bounded usage per provider round without accepting raw fields", () => {
+    const events: unknown[] = [];
+    const observation = createGenerationObservation({
+      layer: "provider",
+      requestId,
+      sink: (event) => events.push(event),
+    });
+    observation.noteProviderUsage(1, {
+      prompt_tokens: 2500,
+      completion_tokens: 4096,
+      completion_tokens_details: {
+        reasoning_tokens: 600,
+        raw: "do not record",
+      },
+    });
+    observation.noteProviderUsage(2, {
+      completion_tokens: 80,
+      completion_tokens_details: { reasoning_tokens: 10_000 },
+    });
+    observation.noteProviderUsage(3, {
+      prompt_tokens: -1,
+      completion_tokens: Infinity,
+    });
+    observation.noteProviderUsage(4, { completion_tokens: 2 });
+    observation.terminal({ reason: "completed" });
+    expect(events.at(-1)).toHaveProperty("providerTokenUsage", [
+      {
+        round: 1,
+        promptTokens: 2500,
+        completionTokens: 4096,
+        reasoningTokens: 600,
+      },
+      { round: 2, completionTokens: 80 },
+    ]);
+    expect(JSON.stringify(events)).not.toContain("do not record");
+  });
+
   it("classifies route EOF without a commit while preserving bytes", async () => {
     const events: unknown[] = [];
     const observation = createGenerationObservation({

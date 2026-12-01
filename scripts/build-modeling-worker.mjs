@@ -28,6 +28,27 @@ await Promise.all([
     target: "node22",
     outfile: join(nodeWorkerDirectory, "worker.mjs"),
   }),
+  build({
+    entryPoints: [join(project, "src/lib/game-verification-worker.ts")],
+    bundle: true,
+    minify: true,
+    format: "esm",
+    platform: "browser",
+    define: { ORBSIE_SCOPED_PLAYBACK: "true" },
+    supported: { "template-literal": false },
+    plugins: [
+      {
+        name: "simulation-three-core",
+        setup(builder) {
+          // Simulation uses geometry and transforms without loading a renderer.
+          builder.onResolve({ filter: /^three$/ }, () => ({
+            path: fileURLToPath(import.meta.resolve("three/src/Three.Core.js")),
+          }));
+        },
+      },
+    ],
+    outfile: join(outputDirectory, "game-verification-worker.js"),
+  }),
 ]);
 await copyFile(
   join(

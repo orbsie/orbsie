@@ -12,6 +12,7 @@ export const AUTHORING_RUN_REVIEW_SLOTS = 3;
 
 /** Eight correction-capable reviews followed by one verdict-only review. */
 export const EXTENDED_AUTHORING_RUN_REVIEW_SLOTS = 9;
+export const EXTENDED_REPAIR_HEADER = "X-Orbsie-Extended-Repair";
 
 export const AUTHORING_RUN_REVIEW_SLOTS_BY_PROFILE = {
   standard: AUTHORING_RUN_REVIEW_SLOTS,

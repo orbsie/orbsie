@@ -50,6 +50,8 @@ export type PlayerInput = {
 export type GameplayStep = PlayerState & {
   collected: string[];
   contacts: string[];
+  /** A jump was launched from player input and a valid support this frame. */
+  jumped?: true;
   /** Events from the selected descending top-surface platform contact. */
   platformContactId?: string;
   bounceContactId?: string;
@@ -64,6 +66,7 @@ export function settledGameplayFrame(
     ...state,
     collected: [...collected],
     contacts: [],
+    jumped: undefined,
     platformContactId: undefined,
     bounceContactId: undefined,
     won: false,
@@ -986,7 +989,8 @@ export function stepGameplay(
   const wasSupported =
     supportedAfterDisplacement ||
     position[1] <= GROUND_CENTER_Y + GROUND_SUPPORT_TOLERANCE;
-  if (input.jump && wasSupported) {
+  const jumped = input.jump && wasSupported;
+  if (jumped) {
     velocityY = JUMP_SPEED;
     groundedOn = undefined;
     supportPosition = undefined;
@@ -1090,6 +1094,7 @@ export function stepGameplay(
       .map((entity) => entity.id),
     ...(floorId ? { platformContactId: floorId } : {}),
     ...(floorId && bounce ? { bounceContactId: floorId } : {}),
+    ...(jumped ? { jumped: true as const } : {}),
     won,
   };
 }

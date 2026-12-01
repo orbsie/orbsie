@@ -6,6 +6,7 @@ import {
   admitAuthoringReview,
   AUTHORING_RUN_REVIEW_SLOTS,
   completeInitialAuthoringRun,
+  claimExtendedInitialRepair,
   completeAuthoringReview,
   extendedReviewLeaseActive,
   failAuthoringRun,
@@ -33,6 +34,7 @@ import {
   type TrialIdentity,
 } from "./trial";
 import type { AuthoringLifecycleHooks } from "../scene-binding";
+import { EXTENDED_AUTHORING_RUN_REVIEW_SLOTS } from "./authoring-run-limits";
 
 const AUTHORING_REVIEW_FLAG = "1";
 
@@ -61,6 +63,9 @@ export type AuthoritativeSceneBinding = Pick<
 export type InitialAuthoringAdmission = {
   runId: string;
   extendedDeadline?: number;
+  claimInitialRepair?: (
+    signal: AbortSignal,
+  ) => Promise<false | { remainingReviewCalls: number }>;
   trialRemaining: number | null;
   trialCookie?: string;
   lifecycle: AuthoringLifecycleHooks;
@@ -477,7 +482,20 @@ export async function admitInitialAuthoringRun(
   return {
     runId: issued.runId,
     ...(input.reviewProfile === "extended"
-      ? { extendedDeadline: new Date(issued.expiresAt).getTime() }
+      ? {
+          extendedDeadline: new Date(issued.expiresAt).getTime(),
+          claimInitialRepair: async (signal: AbortSignal) =>
+            (await claimExtendedInitialRepair({
+              ...binding,
+              runId: issued.runId,
+              phaseToken: issued.phaseToken,
+              signal,
+            }))
+              ? {
+                  remainingReviewCalls: EXTENDED_AUTHORING_RUN_REVIEW_SLOTS - 1,
+                }
+              : (false as const),
+        }
       : {}),
     trialRemaining: issued.trialRemaining,
     ...(linked.trialCookie ? { trialCookie: linked.trialCookie } : {}),

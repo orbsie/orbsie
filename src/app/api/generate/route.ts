@@ -2,6 +2,7 @@ import { ensureCatalogRelease } from "@/lib/server/catalog-release";
 import { requireGenerationModel } from "../../../lib/server/model-preflight";
 import { z } from "zod";
 import { generationMaxTokens } from "@/lib/server/generation-limits";
+import { EXTENDED_REPAIR_HEADER } from "@/lib/server/authoring-run-limits";
 import { OPENROUTER_FREE_MODEL } from "@/lib/server/free-provider-config";
 import { projectSchema, entitySchema } from "@/lib/protocol";
 import { modelingFeedbackSchema } from "@/lib/modeling-feedback";
@@ -265,7 +266,9 @@ export async function POST(request: Request) {
       sponsoredDeepSeekFlashOutputBudget,
       claimGenerationContinuation: continuationIdentity
         ? (signal) => claimTrialContinuation(continuationIdentity, signal)
-        : undefined,
+        : request.headers.get(EXTENDED_REPAIR_HEADER) === "1"
+          ? authoringAdmission?.claimInitialRepair
+          : undefined,
       observability: providerObservation,
       lifecycle: authoringAdmission?.lifecycle,
     });

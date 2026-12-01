@@ -627,6 +627,45 @@ export async function issueReviewOnlyAuthoringRun(
   };
 }
 
+/** An Extended run may spend one of its remaining calls repairing its initial draft. */
+export async function claimExtendedInitialRepair(
+  input: AuthoringRunBinding & {
+    runId: string;
+    phaseToken: string;
+    signal?: AbortSignal;
+  },
+) {
+  assertBinding(input);
+  assertRunId(input.runId);
+  assertPrivateToken(input.phaseToken);
+  if (input.reviewProfile !== "extended")
+    throw new AuthoringRunLedgerError(
+      "invalid-input",
+      "Extended profile is required.",
+    );
+  return withDatabaseTransaction(
+    async (client) => {
+      input.signal?.throwIfAborted();
+      const row = await lockedRun(client, input.runId);
+      assertSameBinding(row, input);
+      assertPhaseToken(row, input.phaseToken);
+      if (
+        row.phase !== "active" ||
+        row.remaining_review_slots !== EXTENDED_AUTHORING_RUN_REVIEW_SLOTS
+      )
+        return false;
+      const result = await client.query(
+        `UPDATE orbsie_authoring_runs SET remaining_review_slots=remaining_review_slots-1,
+        updated_at=clock_timestamp()
+        WHERE run_id=$1 AND phase='active' AND expires_at > clock_timestamp()`,
+        [input.runId],
+      );
+      return result.rowCount === 1;
+    },
+    { ...REVIEW_TRANSACTION_OPTIONS, signal: input.signal },
+  );
+}
+
 export async function completeInitialAuthoringRun(
   input: CompleteInitialAuthoringRunInput,
 ) {

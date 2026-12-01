@@ -147,6 +147,13 @@ export type GenerationObservationCorrelation = {
   clientRunId?: string;
 };
 
+type ProviderTokenUsage = {
+  round: number;
+  promptTokens?: number;
+  completionTokens?: number;
+  reasoningTokens?: number;
+};
+
 export type GenerationObservationEvent = {
   schemaVersion: typeof GENERATION_OBSERVABILITY_VERSION;
   event: "phase" | "terminal";
@@ -172,6 +179,7 @@ export type GenerationObservationEvent = {
   catalogShortlist?: { count: number; durationMs: number };
   catalogTools?: { count: number; durationMs: number };
   providerRequestBytes?: { instructions: number; input: number };
+  providerTokenUsage?: ProviderTokenUsage[];
   timestamp: string;
   finishReason?:
     | "stop"
@@ -274,6 +282,7 @@ export type GenerationObservation = {
   noteCatalogShortlist(count: number, durationMs: number): void;
   noteCatalogTools(count: number, durationMs: number): void;
   noteProviderRequestBytes(instructions: number, input: number): void;
+  noteProviderUsage(round: number, usage: unknown): void;
   commit(): void;
   terminal(options: {
     reason: GenerationObservationTerminalReason;
@@ -321,6 +330,7 @@ export function createGenerationObservation(
   let catalogShortlist: GenerationObservationEvent["catalogShortlist"];
   let catalogTools: GenerationObservationEvent["catalogTools"];
   let providerRequestBytes: GenerationObservationEvent["providerRequestBytes"];
+  const providerTokenUsage = new Map<number, ProviderTokenUsage>();
 
   const emit = (event: GenerationObservationEvent) => {
     try {
@@ -350,6 +360,9 @@ export function createGenerationObservation(
     ...(catalogShortlist ? { catalogShortlist } : {}),
     ...(catalogTools ? { catalogTools } : {}),
     ...(providerRequestBytes ? { providerRequestBytes } : {}),
+    ...(providerTokenUsage.size
+      ? { providerTokenUsage: [...providerTokenUsage.values()] }
+      : {}),
     timestamp: new Date().toISOString(),
   });
   const makeChild = (
@@ -399,6 +412,48 @@ export function createGenerationObservation(
         instructions: boundedInteger(instructions),
         input: boundedInteger(input),
       };
+    },
+    noteProviderUsage(round, usage) {
+      if (
+        !Number.isInteger(round) ||
+        round < 1 ||
+        round > 3 ||
+        !usage ||
+        typeof usage !== "object"
+      )
+        return;
+      const raw = usage as {
+        prompt_tokens?: unknown;
+        completion_tokens?: unknown;
+        completion_tokens_details?: { reasoning_tokens?: unknown };
+      };
+      const validCount = (count: unknown) =>
+        typeof count === "number" &&
+        Number.isSafeInteger(count) &&
+        count >= 0 &&
+        count <= MAX_COUNTER
+          ? count
+          : undefined;
+      const promptTokens = validCount(raw.prompt_tokens);
+      const completionTokens = validCount(raw.completion_tokens);
+      const reasoningTokens = validCount(
+        raw.completion_tokens_details?.reasoning_tokens,
+      );
+      if (
+        promptTokens === undefined &&
+        completionTokens === undefined &&
+        reasoningTokens === undefined
+      )
+        return;
+      providerTokenUsage.set(round, {
+        round,
+        ...(promptTokens !== undefined ? { promptTokens } : {}),
+        ...(completionTokens !== undefined ? { completionTokens } : {}),
+        ...(reasoningTokens !== undefined &&
+        (completionTokens === undefined || reasoningTokens <= completionTokens)
+          ? { reasoningTokens }
+          : {}),
+      });
     },
     commit() {
       observation.phase("commit");

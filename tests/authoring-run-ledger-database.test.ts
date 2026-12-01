@@ -15,6 +15,7 @@ import {
   AuthoringRunLedgerError,
   completeAuthoringReview,
   completeInitialAuthoringRun,
+  claimExtendedInitialRepair,
   failAuthoringRun,
   FREE_AUTHORING_GLOBAL_UNITS,
   issueAuthoringRun,
@@ -229,6 +230,56 @@ afterAll(async () => {
 });
 
 describe("authoring run ledger PostgreSQL contention", () => {
+  run(
+    "charges an Extended initial repair once and keeps the same budget during replay",
+    async () => {
+      const {
+        binding,
+        issued,
+        initialCheckpoint,
+        recovery,
+        complete,
+        admit,
+        cleanup,
+      } = await extendedRecoveryFixture();
+      const claim = { ...binding, phaseToken: issued.phaseToken };
+      try {
+        await expect(
+          claimExtendedInitialRepair({ ...claim, phaseToken: randomUUID() }),
+        ).rejects.toMatchObject({ code: "token-mismatch" });
+        const admitted = await Promise.all([
+          claimExtendedInitialRepair(claim),
+          claimExtendedInitialRepair(claim),
+        ]);
+        expect(admitted.filter(Boolean)).toHaveLength(1);
+        await complete();
+        expect(await readAuthoringRun(issued.runId)).toMatchObject({
+          phase: "completed",
+          remainingReviewSlots: 8,
+        });
+        const first = await admit();
+        expect(first.remainingReviewSlots).toBe(7);
+        const corrected = archivedResponse(
+          binding.projectId,
+          initialCheckpoint,
+          "correction",
+          7,
+          "e".repeat(64),
+        );
+        await completeArchivedReview(binding, first, corrected);
+        await expect(
+          resumeExtendedAuthoringRun({ ...recovery, replayMode: "restore" }),
+        ).resolves.toMatchObject({
+          remainingCalls: 7,
+          replay: [{ phase: "review", response: corrected }],
+          expiresAt: new Date(issued.expiresAt).getTime(),
+        });
+      } finally {
+        await cleanup();
+      }
+    },
+  );
+
   run(
     "restores archived Extended corrections across spent gaps and retains an accepted verdict after a lost response",
     async () => {

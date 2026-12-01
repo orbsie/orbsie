@@ -30,6 +30,7 @@ import {
   authoringReviewStartRequest,
 } from "./authoring-review-connection";
 import {
+  authoringRepairNoticeSchema,
   parseAuthoringReviewResponse,
   parseExtendedReviewReplay,
   REVIEW_CORRECTION_GEOMETRY_ERROR,
@@ -2799,10 +2800,8 @@ export const useOrb = create<State>((setState, getState) => ({
           : []),
       ];
     };
-    type GameplayWitness = Awaited<
-      ReturnType<typeof import("./authoring-playtest").runGameVerification>
-    >;
-    let measuredRevision: number | undefined;
+    type GameplayWitness = import("./game-verification-worker").GameplayWitness;
+    let measuredProject: Project | undefined;
     const measuredGameplay = new Map<
       string,
       Promise<GameplayWitness | undefined>
@@ -2811,16 +2810,16 @@ export const useOrb = create<State>((setState, getState) => ({
       candidate: Project,
       plan: GameVerificationPlan,
     ) => {
-      if (measuredRevision !== candidate.revision) {
-        measuredRevision = candidate.revision;
+      if (measuredProject !== candidate) {
+        measuredProject = candidate;
         measuredGameplay.clear();
       }
       const key = JSON.stringify(plan);
       const previous = measuredGameplay.get(key);
       if (previous) return previous;
-      const result = import("./authoring-playtest")
-        .then(({ runGameVerification }) =>
-          runGameVerification(candidate, plan, signal),
+      const result = import("./game-verification-browser")
+        .then(({ verifyGameInBackground }) =>
+          verifyGameInBackground(candidate, plan, extendedReviewSignal ?? signal),
         )
         .catch(() => undefined);
       measuredGameplay.set(key, result);
@@ -2845,6 +2844,7 @@ export const useOrb = create<State>((setState, getState) => ({
       | "other"
       | undefined;
     let authoringRunId: string | undefined;
+    let extendedReviewCalls = EXTENDED_AUTHORING_RUN_REVIEW_SLOTS;
     let authoringRunExpiresAt: number | undefined;
     let extendedReviewSignal: AbortSignal | undefined;
     const requestedExtendedReview =
@@ -3553,7 +3553,7 @@ export const useOrb = create<State>((setState, getState) => ({
         ...(extendedReviewSignal
           ? {
               deadline: extendedReviewSignal,
-              reviewSlots: EXTENDED_AUTHORING_RUN_REVIEW_SLOTS,
+              reviewSlots: extendedReviewCalls,
             }
           : {}),
         isCurrent: currentAt,
@@ -3813,6 +3813,28 @@ export const useOrb = create<State>((setState, getState) => ({
           record: unknown,
           preparation?: PendingAuthoringGeometry,
         ) => {
+          if (
+            record &&
+            typeof record === "object" &&
+            "type" in record &&
+            record.type === "authoring_repair"
+          ) {
+            if (!currentAt()) return false;
+            const repaired = authoringRepairNoticeSchema.safeParse(record);
+            if (
+              !extendedReviewSignal ||
+              !repaired.success ||
+              lastAppliedCommand === "commit_revision" ||
+              extendedReviewCalls !== EXTENDED_AUTHORING_RUN_REVIEW_SLOTS
+            )
+              throw Error("The build returned an invalid repair budget.");
+            extendedReviewCalls = repaired.data.remainingReviewCalls;
+            publishActivity(
+              "waiting",
+              "Fixing a build issue and keeping finished objects…",
+            );
+            return true;
+          }
           if (isAuthoringStepRecord(record)) {
             await savePlannedStep(record);
             return currentAt();

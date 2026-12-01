@@ -567,10 +567,15 @@ export async function runGameVerification(
         if (track.check.fromId) track.measurement = undefined;
       }
     };
+    const needsJumpWitness = scenario.checks.some(
+      ({ type }) => type === "jump",
+    );
+    let jumpWitnessed = false;
     const shouldObserveTraversal =
       traversals.length > 0 ||
       routeWitness !== undefined ||
-      blockers.length > 0;
+      blockers.length > 0 ||
+      needsJumpWitness;
     const traversal: TraversalObserver | undefined = shouldObserveTraversal
       ? {
           ...(touchTargets.length
@@ -583,6 +588,7 @@ export async function runGameVerification(
             : {}),
           observe(previous, step, input) {
             resetTraversalIfNeeded();
+            jumpWitnessed ||= step.jumped === true;
             const { groundedOn, platformContactId, bounceContactId } = step;
             const touches = touchTargets.length
               ? new Set(step.contacts)
@@ -982,6 +988,9 @@ export async function runGameVerification(
             : restartVerified
               ? "passed"
               : "failed";
+          break;
+        case "jump":
+          status = jumpWitnessed ? "passed" : "failed";
           break;
         case "traverse": {
           const witness = traversalChecks[index]?.witness;

@@ -47,6 +47,7 @@ import {
 import { generationRejectedValuesEvent } from "./generation-rejected-values";
 import { createManifoldPreflight } from "./manifold-preflight";
 import { repairTerminalCommit } from "./repair-terminal-commit";
+import { DEEPSEEK_FLASH_1017_MODEL } from "./free-provider-config";
 import { shortlistSurfaceMaterials } from "../surface-materials";
 import { isRecommendedModel, openrouterProviderRouting } from "../model-modes";
 import {
@@ -154,7 +155,7 @@ export const authoringPromptSections = {
   characterMotion: `CHARACTER MOVEMENT: Use ready entities and ordinary rules for characters. Use move_path for patrols. A start, input, click, timer, or contact rule can switch to {type:"steer_entity",entityId:"guide",target:{type:"player"},mode:"follow",speed:2,radius:0.25,range:12,stopDistance:0.7}. A target can also be {type:"entity",entityId:"beacon"}. mode:"flee" moves away until outside range. Steering uses horizontal motion at the actor's current height and navigates around ready solid bounds. Radius supplies wall clearance and vertical overlap, so size it for the actor. Leave passages wider than its diameter. Speed is 0.1–8 m/s, radius 0.05–3 m, range 0.5–120 m, stopDistance 0–16 m for follow and no greater than range. Use up to eight steering characters. Use {type:"stop_motion",entityId} to stop a path or steering action at its current position. Use ordinary collision rules for score, loss or other reactions on contact. For verification include {type:"entity-moved",entityId:"guide",minMeters:1} and any requested outcomes. Give a route enough frames to travel around its obstacles.`,
   objectContacts: `OBJECT CONTACTS: To trigger game rules when two authored objects meet or separate, use {type:"object-contact",firstId:"cart",secondId:"sensor",phase:"enter"} or phase:"exit". Both IDs must be distinct ready entities with geometry. The pair is unordered. Use a ready visual sensor at the right height and size for the moving actor. These events follow world-space bounds and sweep between continuous movement samples, so a thin sensor can detect a fast cart. Teleports from set_position only observe endpoints. An overlap enters once and can exit once when the objects physically separate. Hiding an object disarms its sensors. Existing collision triggers remain for contacts with the player. Use the same object-contact record as a verification check to witness either phase in the game trace.`,
   countdowns: `COUNTDOWNS: For time limits or effects that begin on a player action, use {type:"start_countdown",name:"repair",seconds:3} in that rule. Use a rule with trigger {type:"countdown",name:"repair"} for expiry. {type:"cancel_countdown",name:"repair"} cancels it if still running. Starting the same name again gives it a fresh duration. Seconds range from 0.05 to 3600. Use up to 16 distinct names, each with an expiry rule. Ordinary timer triggers still measure time since round start. Give players visible feedback when a countdown is armed, cancelled, or expires. In a verification case, {type:"countdown-expirations",name:"repair",count:1} counts delivered expirations in the current round, and count:0 can check the cancellation path. Verify the relevant objective or loss, as well as the timer event.`,
-  traversalChecks: `TRAVERSAL VERIFICATION: When a route matters, include {type:"traverse",waypoints:[{type:"land",entityId:"lift"},{type:"ride",entityId:"lift",minMeters:0.5},{type:"bounce",entityId:"spring"},{type:"touch",entityId:"exit"}]} among a case's checks. Adapt the one to eight ordered waypoints to the actual route. Each waypoint needs a physical observation on a later frame than the preceding one. Land and bounce need descending contacts with ready platforms. Ride means an uninterrupted neutral-input segment where the same support physically carries the player by at least minMeters (0.05 to 100). Give the trace enough idle frames aboard a moving platform. Teleports do not count. Touch works with continuous or grid movement. Land, ride, and bounce require continuous movement. Include normal controls, applicable outcome, and restart checks too.`,
+  traversalChecks: `TRAVERSAL VERIFICATION: When a route matters, include {type:"traverse",waypoints:[{type:"land",entityId:"lift"},{type:"ride",entityId:"lift",minMeters:0.5},{type:"bounce",entityId:"spring"},{type:"touch",entityId:"exit"}]} among a case's checks. Adapt the one to eight ordered waypoints to the actual route. Each waypoint needs a physical observation on a later frame than the preceding one. Land and bounce need descending contacts with ready platforms. Ride means an uninterrupted neutral-input segment where the same support physically carries the player by at least minMeters (0.05 to 100). Give the trace enough idle frames aboard a moving platform. For a requested jump route use segments holding jump from a reachable support and include {type:"jump"}. Use landing waypoints as well when the route requires separate supports. Teleports do not count. Touch works with continuous or grid movement. Land, ride, and bounce require continuous movement. Include normal controls, applicable outcome, and restart checks too.`,
   gamePlaytest: `GAME VERIFICATION: For a game or a gameplay change, turn the user's essential mechanics into observable checks. Put verification:{version:1,cases:[{id:"finish",segments:[{frames:60,held:["right"]}],checks:[{type:"input-response"},{type:"outcome",outcome:"won"},{type:"score",comparison:"gte",value:5},{type:"restart"}]}]} on the final commit_revision, adapting this example to the real spawn, rules and requested thresholds. Each case starts fresh. Include input-response on a case where player input changes movement or the game state, restart, and a trace for each authored win or loss. Verify meaningful score changes when rules change score, plus any requested pickups ({type:"collect",entityId}) or progression ({type:"variable",name,comparison,value}). Score and variable comparisons are eq, gte or lte. For endless games check the requested scoring, collection or progression instead of adding an ending. Use up to four short cases and 1500 total frames at 60 Hz. Held controls are up, down, left, right and jump. A segment can also click one ready target ID on its first frame. Empty held waits. Describe the scene in the commit message and let Orbsie report what actually passed. For grid collection or travel games, prefer gridRoute:{targets:["pickup-id","exit-id"]} in a case instead of segments. List each distinct ready target in visit order, up to 12. Orbsie finds and replays real moves on the scene and still evaluates all checks. Use optional settleFrames for a delayed outcome. Use input segments for precise timing, jump actions, clicks or other sequences outside a grid route. For a pickup the player must earn, use {type:"collect-after-input",entityId:"key"}; leave the spawn outside its contact bounds. If a grid obstacle must block access, use {type:"grid-blocker",entityId:"gate",targetId:"objective"}. Seal alternate routes with solid geometry. Orbsie checks that the closed obstacle prevents access, removing it permits access, and the actual run reaches the target after it hides or moves. Optionally set fromId to measure from a checkpoint instead of the spawn.`,
 } as const;
 
@@ -165,7 +166,10 @@ const authoringCheckpointInstruction =
   'After finishing a whole step and before starting a dependent step, you may emit {"type":"authoring_step","version":1,"stepId":"the-planned-id"} as one record. Emit it only after all affected objects are ready and scene references are intact. Put each step’s object IDs in its targets. A checkpoint does not end your response. Finish with the usual commit_revision.';
 
 const sponsoredDeepSeekFlashBudgetInstruction =
-  "Sponsored DeepSeek Flash output budget: start with the smallest complete functional core and essential requested geometry. Create each group once with a distinct ID after its parent exists. For games, finish every referenced object before set_game, using a ready grid tile or an individual reservation with refined geometry. Combine related verification checks in one short case and use another case when the paths differ. Add optional detail only while budget remains. Reserve enough output for commit_revision and emit it as soon as the core is complete.";
+  "Sponsored DeepSeek Flash output budget applies to this pass.";
+
+const deepSeekCoreInstruction =
+  "COMPLETE THE CORE IN THIS PASS. Spend this response on the smallest complete version of the actual request. Emit commands as soon as their dependencies are clear. For a game, build only the pieces needed for the route, player interactions, and requested mechanics before set_game. Prefer one compact build_grid_layout for compatible cell-based levels, or a few ready built-in shapes for continuous play. Reserve an individual entity and finish its geometry before creating another. Write set_game as soon as its targets are ready, then commit_revision with a compact verification suite for controls, the objective, any requested failure path, and restart. For an object, put every required part and named material in the first assembly and use compact parametric shapes. On an edit, make the smallest scoped change that satisfies the instruction. Finish with commit_revision immediately after the essential work. Leave decorative detail and polish to later passes.";
 
 const modelingFeedbackInstruction =
   "If modelingFeedback is present, it is a bounded browser-side rejection report. Repair the reported entity or node in response to the current instruction, preserve stable IDs and unrelated finished geometry, and change the rejected recipe instead of repeating it.";
@@ -311,6 +315,7 @@ export function buildProviderMessages({
   authoringCheckpoints,
   surfaceSlotEditing,
   sponsoredDeepSeekFlashOutputBudget,
+  deepSeekCorePass,
   catalogTools,
   observability,
   assetCatalog = providerCatalogShortlist(project, assetPolicy, observability),
@@ -330,6 +335,7 @@ export function buildProviderMessages({
   authoringCheckpoints?: boolean;
   surfaceSlotEditing?: boolean;
   sponsoredDeepSeekFlashOutputBudget?: boolean;
+  deepSeekCorePass?: boolean;
   catalogTools?: boolean;
   assetCatalog?: readonly AssetPromptMetadata[];
   reviewImage?: SceneReviewImage;
@@ -361,6 +367,7 @@ export function buildProviderMessages({
     {
       role: "system",
       content: [
+        deepSeekCorePass ? deepSeekCoreInstruction : "",
         systemPromptForCapabilities(
           localModeling,
           browserModeling,
@@ -369,7 +376,7 @@ export function buildProviderMessages({
           surfaceSlotEditing,
         ),
         generationFeedbackInstruction(generationFeedback, {
-          smallerCorePassOnLength: sponsoredDeepSeekFlashOutputBudget,
+          smallerCorePassOnLength: deepSeekCorePass,
         }),
         authoringPlan ? authoringPlanInstruction : "",
         authoringCheckpoints ? authoringCheckpointInstruction : "",
@@ -440,8 +447,10 @@ export async function generateCommands({
   observability?: GenerationObservation;
   /** Internal completion authority; public routes do not provide this hook. */
   lifecycle?: AuthoringLifecycleHooks;
-  /** Reserve shared inference capacity before continuing a valid draft. */
-  claimGenerationContinuation?: (signal: AbortSignal) => Promise<boolean>;
+  /** Reserve inference capacity before continuing a validated draft. */
+  claimGenerationContinuation?: (
+    signal: AbortSignal,
+  ) => Promise<boolean | { remainingReviewCalls: number }>;
 }) {
   const observation = observability;
   const consumerAbort = new AbortController();
@@ -473,6 +482,11 @@ export async function generateCommands({
     provider === "openrouter" ? openrouterProviderRouting(model) : undefined;
   const sponsoredDeepSeekBudget =
     provider === "openrouter" && sponsoredDeepSeekFlashOutputBudget;
+  const gatewayDeepSeekCorePass =
+    provider === "gateway" &&
+    model === DEEPSEEK_FLASH_1017_MODEL &&
+    maxTokens <= 4096;
+  const deepSeekCorePass = sponsoredDeepSeekBudget || gatewayDeepSeekCorePass;
   const openRouterRoutingWithRequiredParameters =
     provider === "openrouter" &&
     (outputFormat !== "ndjson" || sponsoredDeepSeekBudget)
@@ -526,6 +540,7 @@ export async function generateCommands({
     authoringCheckpoints: authoringPlan && authoringCheckpoints,
     surfaceSlotEditing,
     sponsoredDeepSeekFlashOutputBudget: sponsoredDeepSeekBudget,
+    deepSeekCorePass,
     catalogTools: useCatalogTools,
     assetCatalog,
     reviewImage: validatedReviewImage,
@@ -537,18 +552,18 @@ export async function generateCommands({
     max_tokens: maxTokens,
     ...(sponsoredDeepSeekBudget
       ? { reasoning: { enabled: false } }
-      : isRecommendedModel(model)
-        ? { reasoning: { effort: "low" } }
-        : {}),
+      : gatewayDeepSeekCorePass
+        ? { reasoning: { effort: "none" } }
+        : isRecommendedModel(model)
+          ? { reasoning: { effort: "low" } }
+          : {}),
     ...(openRouterRoutingWithRequiredParameters
       ? { provider: openRouterRoutingWithRequiredParameters }
       : {}),
     ...(responseFormat ? { response_format: responseFormat } : {}),
-    ...(catalogSession
-      ? {
-          tools: catalogToolDefinitions,
-          stream_options: { include_usage: true },
-        }
+    ...(catalogSession ? { tools: catalogToolDefinitions } : {}),
+    ...(catalogSession || gatewayDeepSeekCorePass
+      ? { stream_options: { include_usage: true } }
       : {}),
     messages,
   };
@@ -651,9 +666,7 @@ export async function generateCommands({
       let malformedCommandText: string | undefined;
       let modelBuildError: string | undefined;
       const preflight =
-        sponsoredDeepSeekBudget &&
-        browserModeling &&
-        claimGenerationContinuation
+        deepSeekCorePass && browserModeling && claimGenerationContinuation
           ? createManifoldPreflight(streamSignal)
           : undefined;
       const structuredOutput = outputFormat !== "ndjson";
@@ -899,12 +912,21 @@ export async function generateCommands({
           preflight &&
           command.type === "set_geometry" &&
           command.geometry.kind === "generated" &&
-          "backend" in command.geometry.job &&
-          command.geometry.job.backend === "browser-manifold"
+          "backend" in command.geometry.job
         ) {
-          const result = await preflight.validate(command.geometry.job.recipe);
+          const job = command.geometry.job;
+          const result =
+            job.backend === "browser-manifold"
+              ? await preflight.validate(job.recipe)
+              : gatewayDeepSeekCorePass
+                ? await preflight.bake(
+                    job,
+                    working.entities.find(({ id }) => id === command.id)
+                      ?.color ?? "#6ead60",
+                  )
+                : undefined;
           streamSignal.throwIfAborted();
-          if (result.status === "rejected") {
+          if (result?.status === "rejected") {
             modelBuildError = result.message;
             observation?.phase("model-preflight-rejected");
             capturePrivateGenerationRejection({
@@ -916,11 +938,12 @@ export async function generateCommands({
               protocolSubreason: "model-geometry-rejected",
             });
           }
-          observation?.phase(
-            result.status === "valid"
-              ? "model-preflight-passed"
-              : "model-preflight-unavailable",
-          );
+          if (result)
+            observation?.phase(
+              result.status === "unavailable"
+                ? "model-preflight-unavailable"
+                : "model-preflight-passed",
+            );
         }
         applyAndEnqueue(command);
         activeCommandInput = undefined;
@@ -962,6 +985,7 @@ export async function generateCommands({
           throw new SceneProtocolError(finishReason, {
             protocolSubreason: "malformed-provider-event",
           });
+        observation?.noteProviderUsage(providerRound, record.usage);
         const choice = Array.isArray(record.choices)
           ? objectRecord(record.choices[0])
           : undefined;
@@ -1155,7 +1179,7 @@ export async function generateCommands({
                 : undefined;
         const canContinue = Boolean(
           claimGenerationContinuation &&
-          sponsoredDeepSeekBudget &&
+          deepSeekCorePass &&
           !catalogTurn &&
           !validatedReviewImage &&
           (finishReason === null ||
@@ -1231,6 +1255,17 @@ export async function generateCommands({
                 if (values) console.warn(JSON.stringify(values));
               }
               observation?.phase(continuationPhase);
+              if (typeof admitted === "object") {
+                const message = encoder.encode(
+                  JSON.stringify({
+                    type: "authoring_repair",
+                    version: 1,
+                    remainingReviewCalls: admitted.remainingReviewCalls,
+                  }) + "\n",
+                );
+                observation?.noteOutputBytes(message.byteLength);
+                controller.enqueue(message);
+              }
               const followUp = await fetchProvider(
                 continuationBody,
                 streamSignal,
