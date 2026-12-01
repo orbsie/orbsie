@@ -233,7 +233,7 @@ it("does not advertise free prompts when the shared provider has no credits", as
   expect(await response.json()).toEqual({
     enabled: false,
     remaining: 0,
-    limit: 10,
+    limit: 25,
   });
   expect(quota.providerAvailable).toHaveBeenCalledOnce();
   expect(quota.remaining).not.toHaveBeenCalled();

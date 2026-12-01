@@ -6,7 +6,7 @@ import { FREE_AUTHORING_GLOBAL_UNITS } from "./authoring-run-limits";
 import { freeProviderAvailable } from "./free-provider-availability";
 import { freeProviderConfig } from "./free-provider-config";
 
-export const TRIAL_LIMIT = 10;
+export const TRIAL_LIMIT = 25;
 const COOKIE = "orbsie_trial";
 function configuredTrialProvider() {
   const config = freeProviderConfig();

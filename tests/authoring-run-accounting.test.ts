@@ -62,7 +62,7 @@ function ledgerClient(used: Record<string, number> = {}) {
 }
 
 describe("free authoring-run accounting", () => {
-  it("preserves used prompts and admits exactly ten per visitor and network", async () => {
+  it("preserves used prompts and admits exactly 25 per visitor and network", async () => {
     vi.stubEnv("BETTER_AUTH_SECRET", "synthetic");
     vi.stubEnv("VERCEL", "0");
     vi.stubEnv("FREE_PROMPTS_DAILY_LIMIT", "100");
@@ -75,8 +75,8 @@ describe("free authoring-run accounting", () => {
     });
     expect(
       trialRemainingFromCounts(subject, counts, FREE_AUTHORING_GLOBAL_UNITS),
-    ).toBe(7);
-    for (let remaining = 6; remaining >= 0; remaining--)
+    ).toBe(22);
+    for (let remaining = 21; remaining >= 0; remaining--)
       expect(
         await claimTrialInTransaction(
           client,
