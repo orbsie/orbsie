@@ -153,6 +153,47 @@ describe("authoring review request", () => {
     expect(body).not.toHaveProperty("key");
   });
 
+  it("sends declared game checks only on the linked OpenRouter Extended route", () => {
+    const gameplayPlans = [
+      {
+        version: 1 as const,
+        cases: [
+          {
+            id: "walk",
+            segments: [{ frames: 8, held: ["up" as const] }],
+            checks: [{ type: "input-response" as const }],
+          },
+        ],
+      },
+    ];
+    const game = { ...project, game: { variables: [], rules: [] } };
+    const extended = {
+      provider: "openrouter",
+      model: "deepseek/deepseek-v4.1-flash-1017",
+      key: "fixture-key",
+      authoringReviewProfile: "extended" as const,
+    };
+    const payload = { ...input, project: game, gameplayPlans };
+    expect(
+      JSON.parse(
+        String(
+          authoringReviewRequest(extended, payload, clientRunId).init.body,
+        ),
+      ).gameplayPlans,
+    ).toEqual(gameplayPlans);
+    for (const connection of [
+      { ...extended, provider: "gateway" },
+      { ...extended, authoringReviewProfile: undefined },
+    ])
+      expect(
+        JSON.parse(
+          String(
+            authoringReviewRequest(connection, payload, clientRunId).init.body,
+          ),
+        ),
+      ).not.toHaveProperty("gameplayPlans");
+  });
+
   it("rejects missing connection and invalid run IDs before making a request", () => {
     expect(() =>
       authoringReviewRequest(

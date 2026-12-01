@@ -316,6 +316,28 @@ async function digestProjection(projection: unknown) {
   return [...hash].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
+/** Identify the generated bounds used by a specific gameplay simulation. */
+export function createGameplayGeometryDigest(
+  project: Pick<Project, "id" | "revision" | "entities">,
+): Promise<string> {
+  return digestProjection({
+    domain: "orbsie-gameplay-geometry-v1",
+    projectId: project.id,
+    revision: project.revision,
+    meshes: project.entities.flatMap(({ id, geometry }) =>
+      geometry?.kind === "generated"
+        ? [
+            {
+              id,
+              sha256: geometry.model?.sha256,
+              bounds: geometry.model?.bounds,
+            },
+          ]
+        : [],
+    ),
+  });
+}
+
 function assertSourceHash(source: BrowserProceduralSource, expected?: string) {
   if (expected !== undefined && !/^[a-f0-9]{64}$/.test(expected))
     throw Error("Scene binding contains an invalid procedural source hash.");

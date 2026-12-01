@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import type { GameVerificationPlan } from "../src/lib/game-verification-plan";
 import {
   applyOperation,
   blankProject,
@@ -8,13 +9,17 @@ import {
   type ModelCommand,
   type Project,
 } from "../src/lib/protocol";
-import { createSceneBinding } from "../src/lib/scene-binding";
+import {
+  createGameplayGeometryDigest,
+  createSceneBinding,
+} from "../src/lib/scene-binding";
 import type { AuthoringReviewAdmission } from "../src/lib/server/authoring-run-admission";
 import { MAX_EXTENDED_REVIEW_RESULT_BYTES } from "../src/lib/server/authoring-run-limits";
 import {
   buildAuthoringReviewResponse,
   continueDetachedAuthoringReview,
 } from "../src/lib/server/detached-authoring-review";
+import { verifyDetachedGameplay } from "../src/lib/server/detached-gameplay-verification";
 import type { SceneReviewExecutionResult } from "../src/lib/server/scene-review-execution";
 
 type DetachedReviewInput = Parameters<
@@ -75,6 +80,121 @@ function savedProject(): Project {
     ],
   };
 }
+
+const gameplayPrompt = "Win a point and finish by moving right.";
+const gameplayPlan: GameVerificationPlan = {
+  version: 1,
+  cases: [
+    {
+      id: "play-and-restart",
+      segments: [{ frames: 18, held: ["right"] }],
+      checks: [
+        { type: "input-response" },
+        { type: "score", comparison: "eq", value: 1 },
+        { type: "outcome", outcome: "won" },
+        { type: "restart" },
+      ],
+    },
+  ],
+};
+
+function playableProject(correctInput = true): Project {
+  return {
+    ...savedProject(),
+    game: {
+      variables: [],
+      rules: [
+        {
+          id: "finish",
+          trigger: { type: "input", action: correctInput ? "right" : "left" },
+          conditions: [],
+          actions: [{ type: "add_score", amount: 1 }, { type: "win" }],
+        },
+      ],
+    },
+  };
+}
+
+const testGameplay = (project: Project, signal: AbortSignal) =>
+  verifyDetachedGameplay(project, [gameplayPlan], gameplayPrompt, signal);
+
+function simulationData(feedback: string) {
+  expect(feedback).toMatch(/^GAMEPLAY SIMULATION: /);
+  return JSON.parse(feedback.slice("GAMEPLAY SIMULATION: ".length));
+}
+
+it("combines coverage from two passing suites and rejects surplus suites", async () => {
+  const project = playableProject();
+  const signal = new AbortController().signal;
+  const scenario = gameplayPlan.cases[0];
+  const controls: GameVerificationPlan = {
+    version: 1,
+    cases: [
+      { ...scenario, id: "controls", checks: scenario.checks.slice(0, 2) },
+    ],
+  };
+  const objective: GameVerificationPlan = {
+    version: 1,
+    cases: [{ ...scenario, id: "objective", checks: scenario.checks.slice(2) }],
+  };
+
+  const evidence = await verifyDetachedGameplay(
+    project,
+    [controls, objective],
+    gameplayPrompt,
+    signal,
+  );
+  expect(evidence?.passed).toBe(true);
+  expect(simulationData(evidence!.feedback)).toMatchObject({
+    status: "passed",
+    missingCoverage: [],
+    suites: [
+      { status: "passed", cases: [{ id: "controls" }] },
+      { status: "passed", cases: [{ id: "objective" }] },
+    ],
+  });
+  await expect(
+    verifyDetachedGameplay(
+      project,
+      [controls, objective, gameplayPlan],
+      gameplayPrompt,
+      signal,
+    ),
+  ).resolves.toBeUndefined();
+});
+
+it("keeps large gameplay evidence within the feedback limit", async () => {
+  const suite: GameVerificationPlan = {
+    version: 1,
+    cases: Array.from({ length: 4 }, (_, index) => ({
+      id: `long-trace-${index}`,
+      segments: Array.from({ length: 36 }, () => ({
+        frames: 1,
+        held: [],
+        click: "a".repeat(80),
+      })),
+      checks: [{ type: "restart" }],
+    })),
+  };
+  const evidence = await verifyDetachedGameplay(
+    playableProject(),
+    [suite, suite],
+    gameplayPrompt,
+    new AbortController().signal,
+  );
+  expect(evidence?.passed).toBe(false);
+  expect(Buffer.byteLength(evidence!.feedback)).toBeLessThanOrEqual(24 * 1024);
+  const data = simulationData(evidence!.feedback);
+  expect(data.suites).toHaveLength(2);
+  for (const suite of data.suites) {
+    expect(suite.cases).toHaveLength(4);
+    expect(suite.cases[0]).not.toHaveProperty("segments");
+    expect(suite.cases[0]).toMatchObject({
+      id: "long-trace-0",
+      checks: [{ type: "restart", observed: "inconclusive" }],
+    });
+  }
+});
 
 async function reviewResult(
   original: Project,
@@ -261,6 +381,211 @@ describe("continueDetachedAuthoringReview", () => {
       expect.any(AbortSignal),
       response,
     );
+  });
+
+  it("uses failed gameplay evidence for correction and tests the next revision before acceptance", async () => {
+    const initial = await reviewResult(playableProject(false));
+    const revised = await reviewResult(initial.project, {
+      type: "set_game",
+      game: playableProject().game!,
+    });
+    const accepted = await reviewResult(revised.project, null, "accept");
+    const geometryDigest = await createGameplayGeometryDigest(revised.project);
+    const { input, admit, execute, complete, fail } = setup(initial);
+    input.verifyGameplay = vi.fn<
+      NonNullable<DetachedReviewInput["verifyGameplay"]>
+    >(async (project, signal) => {
+      expect(admit).toHaveBeenCalledTimes(project === initial.project ? 0 : 1);
+      return testGameplay(project, signal);
+    });
+    execute
+      .mockImplementationOnce(
+        async (_project, _phase, _signal, _prior, evidence) => {
+          expect(evidence?.passed).toBe(false);
+          expect(simulationData(evidence!.feedback)).toMatchObject({
+            projectId: initial.project.id,
+            revision: initial.binding.revision,
+            digest: initial.binding.digest,
+            seed: initial.project.seed,
+            status: "failed",
+            missingCoverage: [],
+            suites: [
+              {
+                cases: [
+                  {
+                    id: "play-and-restart",
+                    checks: [
+                      { type: "input-response", observed: "passed" },
+                      { type: "score", observed: "failed" },
+                      { type: "outcome", observed: "failed" },
+                      { type: "restart", observed: "passed" },
+                    ],
+                  },
+                ],
+              },
+            ],
+          });
+          return revised;
+        },
+      )
+      .mockImplementationOnce(
+        async (_project, _phase, _signal, _prior, evidence) => {
+          expect(evidence?.passed).toBe(true);
+          expect(simulationData(evidence!.feedback)).toMatchObject({
+            projectId: revised.project.id,
+            revision: revised.binding.revision,
+            digest: revised.binding.digest,
+            geometryDigest,
+            seed: revised.project.seed,
+            status: "passed",
+            missingCoverage: [],
+          });
+          return accepted;
+        },
+      );
+
+    await expect(continueDetachedAuthoringReview(input)).resolves.toEqual({
+      reason: "accepted",
+      completedPasses: 2,
+    });
+    expect(input.verifyGameplay).toHaveBeenNthCalledWith(
+      1,
+      initial.project,
+      input.signal,
+    );
+    expect(input.verifyGameplay).toHaveBeenNthCalledWith(
+      2,
+      revised.project,
+      input.signal,
+    );
+    expect(complete.mock.calls[0][3]).not.toHaveProperty(
+      "gameplayVerificationDigest",
+    );
+    expect(complete.mock.calls[1][3]).toHaveProperty(
+      "gameplayVerificationDigest",
+      geometryDigest,
+    );
+    expect(fail).not.toHaveBeenCalled();
+  });
+
+  it.each(["failed", "inconclusive", "stale", "different generated bounds"])(
+    "fails acceptance with %s gameplay evidence before archival",
+    async (testCase) => {
+      const project = playableProject(testCase !== "failed");
+      if (testCase === "different generated bounds")
+        project.entities[0].geometry = bakedGeometry;
+      const initial = await reviewResult(project);
+      const accepted = await reviewResult(initial.project, null, "accept");
+      if (testCase === "stale") accepted.binding.digest = "0".repeat(64);
+      if (testCase === "different generated bounds") {
+        accepted.project = structuredClone(accepted.project);
+        const geometry = accepted.project.entities[0].geometry;
+        if (geometry?.kind !== "generated" || !geometry.model)
+          throw Error("Expected baked geometry.");
+        geometry.model.bounds.max[0] += 1;
+        expect((await createSceneBinding(accepted.project)).digest).toBe(
+          initial.binding.digest,
+        );
+      }
+      const { input, execute, complete, fail } = setup(initial);
+      input.verifyGameplay = async (project, signal) => {
+        const plan =
+          testCase === "inconclusive"
+            ? {
+                ...gameplayPlan,
+                cases: gameplayPlan.cases.map((scenario) => ({
+                  ...scenario,
+                  checks: scenario.checks.filter(
+                    ({ type }) => type !== "score",
+                  ),
+                })),
+              }
+            : gameplayPlan;
+        const evidence = await verifyDetachedGameplay(
+          project,
+          [plan],
+          gameplayPrompt,
+          signal,
+        );
+        if (testCase === "inconclusive") {
+          expect(evidence?.passed).toBe(false);
+          expect(simulationData(evidence!.feedback)).toMatchObject({
+            status: "inconclusive",
+            missingCoverage: ["score"],
+            suites: [{ status: "passed" }],
+          });
+        }
+        return evidence;
+      };
+      execute.mockResolvedValue(accepted);
+
+      await expect(continueDetachedAuthoringReview(input)).resolves.toEqual({
+        reason: "failed",
+        completedPasses: 0,
+      });
+      expect(execute).toHaveBeenCalledTimes(1);
+      expect(complete).not.toHaveBeenCalled();
+      expect(fail).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it.each(["missing", "aborted", "expired"])(
+    "keeps the review slot unspent when gameplay verification is %s",
+    async (testCase) => {
+      const { input, controller, admit, execute } = setup(
+        await reviewResult(playableProject()),
+      );
+      let remainingTime = 60_000;
+      input.remainingTimeMs = () => remainingTime;
+      const verifyGameplay = vi.fn<
+        NonNullable<DetachedReviewInput["verifyGameplay"]>
+      >(async (project, signal) => {
+        const pending = verifyDetachedGameplay(
+          project,
+          testCase === "missing" ? [] : [gameplayPlan],
+          gameplayPrompt,
+          signal,
+        );
+        if (testCase === "aborted") controller.abort();
+        const evidence = await pending;
+        if (testCase === "expired") remainingTime = 19_999;
+        return evidence;
+      });
+      input.verifyGameplay = verifyGameplay;
+
+      await expect(continueDetachedAuthoringReview(input)).resolves.toEqual({
+        reason: {
+          missing: "unverified-candidate",
+          aborted: "cancelled",
+          expired: "time-budget",
+        }[testCase],
+        completedPasses: 0,
+      });
+      expect(verifyGameplay).toHaveBeenCalledOnce();
+      const evidence = await verifyGameplay.mock.results[0].value;
+      expect(evidence?.passed).toBe(testCase === "expired" ? true : undefined);
+      expect(admit).not.toHaveBeenCalled();
+      expect(execute).not.toHaveBeenCalled();
+    },
+  );
+
+  it("preserves the last candidate if a correction removes the game program", async () => {
+    const initial = await reviewResult(playableProject());
+    const revised = await reviewResult(initial.project, {
+      type: "set_game",
+      game: null,
+    });
+    const { input, admit, execute, complete, fail } = setup(initial);
+    input.verifyGameplay = testGameplay;
+    execute.mockResolvedValue(revised);
+
+    await expect(continueDetachedAuthoringReview(input)).resolves.toEqual({
+      reason: "failed",
+      completedPasses: 0,
+    });
+    expect(admit).toHaveBeenCalledTimes(1);
+    expect(complete).not.toHaveBeenCalled();
+    expect(fail).toHaveBeenCalledTimes(1);
   });
 
   it("does not claim a slot after an accepted pass or with no slots left", async () => {

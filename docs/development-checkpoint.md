@@ -1,5 +1,26 @@
 # Development checkpoint
 
+## Verify gameplay during detached Extended review
+
+An admitted Extended OpenRouter review can continue after the editor closes
+when the build supplied playable game checks. The server runs those checks
+on each archived candidate before admitting another review. A failed check
+can guide a repair, and acceptance requires passing coverage on the exact
+candidate. The archive binds acceptance to the authored scene and to the
+baked mesh hashes and bounds used by the simulation. Reopening the saved
+checkpoint restores matching proof without spending another call.
+
+An object-only review keeps its existing behavior. Games without an eligible
+suite, a tab closed before review admission, and work beyond the invocation
+deadline still use editor recovery. The five-minute invocation limit and
+the Extended run's fifteen-minute and ten-call limits still apply.
+
+The 47 focused simulation and detached-review tests, 135 integration tests,
+28 disposable PostgreSQL tests, production build, and standalone source
+rebuild passed. The PostgreSQL fixture verified a failed score check, a
+corrected rule, and terminal acceptance from the exact original checkpoint.
+The tests used intercepted inference.
+
 ## Structural review without capture and automatic surface finishes
 
 Production serves `ebe1fb9` on `dpl_EmyLSFnGBfWar8EgmAGJPEhYPzVZ`.

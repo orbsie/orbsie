@@ -2,6 +2,7 @@ import { ensureCatalogRelease } from "@/lib/server/catalog-release";
 import { after } from "next/server";
 import { z } from "zod";
 import { projectSchema, entitySchema } from "../../../../lib/protocol";
+import { gameVerificationPlanSchema } from "../../../../lib/game-verification-plan";
 import {
   checkOrigin,
   boundedJSON,
@@ -45,6 +46,7 @@ import {
   continueDetachedAuthoringReview,
   watchExtendedReviewLease,
 } from "../../../../lib/server/detached-authoring-review";
+import { verifyDetachedGameplay } from "../../../../lib/server/detached-gameplay-verification";
 import { EXTENDED_BACKGROUND_HEADER } from "../../../../lib/server/authoring-run-limits";
 import { needsGameplayVerification } from "../../../../lib/authoring-game-intent";
 import {
@@ -91,6 +93,7 @@ const reviewRequestSchema = z
       .max(64 * 1024)
       .optional(),
     structuralObservations: sceneReviewStructuralObservationsSchema.optional(),
+    gameplayPlans: z.array(gameVerificationPlanSchema).min(1).max(2).optional(),
   })
   .strict();
 
@@ -152,7 +155,10 @@ function cookieHeaders(admission?: AuthoringReviewAdmission): HeadersInit {
   return admission?.trialCookie ? { "Set-Cookie": admission.trialCookie } : {};
 }
 
-function detachedReviewFeedback(previous: SceneReviewExecutionResult) {
+function detachedReviewFeedback(
+  previous: SceneReviewExecutionResult,
+  gameplayFeedback?: string,
+) {
   const geometry = previous.geometryCheck;
   const meshes =
     geometry?.status === "baked"
@@ -169,6 +175,7 @@ function detachedReviewFeedback(previous: SceneReviewExecutionResult) {
           `BAKED MESH MEASUREMENTS (model-local meters, revision ${previous.binding.revision}): ${JSON.stringify(meshes)}`,
         ]
       : []),
+    ...(gameplayFeedback ? [gameplayFeedback] : []),
   ].join("\n");
 }
 
@@ -243,6 +250,11 @@ export async function POST(request: Request) {
     const reviewProfile = request.headers.has("X-Orbsie-Authoring-Profile")
       ? readAuthoringReviewProfile(request, input.provider, true)
       : undefined;
+    const detachedRequested =
+      reviewProfile === "extended" &&
+      input.provider === "openrouter" &&
+      request.headers.get(EXTENDED_BACKGROUND_HEADER) === "1";
+    const gameplayPlans = detachedRequested ? input.gameplayPlans : undefined;
     validateSceneReviewStructuralObservations(
       input.project,
       input.structuralObservations,
@@ -369,6 +381,30 @@ export async function POST(request: Request) {
       feedback,
       signal,
     });
+    const accepted = result.review.verdict === "accept";
+    let gameplayVerificationDigest: string | undefined;
+    if (request.signal.aborted && gameplayPlans) {
+      if (input.project.game && !result.project.game)
+        throw new SceneReviewExecutionError(
+          "semantic-validation",
+          "The correction removed the game program.",
+        );
+      if (accepted) {
+        const evidence = await verifyDetachedGameplay(
+          input.project,
+          gameplayPlans,
+          input.prompt,
+          signal,
+        );
+        signal.throwIfAborted();
+        if (!evidence?.passed)
+          throw new SceneReviewExecutionError(
+            "semantic-validation",
+            "The saved game still needs gameplay verification.",
+          );
+        gameplayVerificationDigest = evidence.geometryDigest;
+      }
+    }
     // Completion clears the lease itself. The ledger locks and verifies the
     // token at commit, so the watcher must stop before that transition.
     leaseWatch?.stop();
@@ -378,12 +414,14 @@ export async function POST(request: Request) {
           ? "model-preflight-passed"
           : "model-preflight-unavailable",
       );
-    const accepted = result.review.verdict === "accept";
-    const response = buildAuthoringReviewResponse(
-      result,
-      input.phase,
-      admission.remainingReviewSlots,
-    );
+    const response = {
+      ...buildAuthoringReviewResponse(
+        result,
+        input.phase,
+        admission.remainingReviewSlots,
+      ),
+      ...(gameplayVerificationDigest ? { gameplayVerificationDigest } : {}),
+    };
     if (reviewProfile === "extended")
       await admission.complete(result.binding, accepted, signal, response);
     else await admission.complete(result.binding, accepted, signal);
@@ -407,18 +445,18 @@ export async function POST(request: Request) {
     const detachedSignal = extendedExecutionDeadline;
     if (
       request.signal.aborted &&
-      request.headers.get(EXTENDED_BACKGROUND_HEADER) === "1" &&
-      input.provider === "openrouter" &&
+      detachedRequested &&
       result.review.verdict === "revise" &&
-      !input.project.game &&
-      !needsGameplayVerification(
-        input.prompt,
-        input.project,
-        result.project,
-        false,
-        false,
-        false,
-      ) &&
+      (input.project.game || result.project.game
+        ? !!gameplayPlans && !!result.project.game
+        : !needsGameplayVerification(
+            input.prompt,
+            input.project,
+            result.project,
+            false,
+            !!gameplayPlans,
+            false,
+          )) &&
       response.remainingCalls > 0 &&
       extendedEndsAt !== undefined &&
       detachedSignal &&
@@ -432,6 +470,20 @@ export async function POST(request: Request) {
             initial: result,
             remainingCalls: response.remainingCalls,
             signal: detachedSignal,
+            ...(gameplayPlans
+              ? {
+                  verifyGameplay: (
+                    project: typeof input.project,
+                    signal: AbortSignal,
+                  ) =>
+                    verifyDetachedGameplay(
+                      project,
+                      gameplayPlans,
+                      input.prompt,
+                      signal,
+                    ),
+                }
+              : {}),
             remainingTimeMs: () =>
               Math.min(
                 invocationEndsAt - performance.now(),
@@ -444,14 +496,14 @@ export async function POST(request: Request) {
                 reviewPhase,
                 signal,
               }),
-            execute: (project, phase, signal, previous) =>
+            execute: (project, phase, signal, previous, gameplay) =>
               executeSceneReview({
                 ...sharedExecution,
                 requestId: generationRequestId(),
                 project,
                 phase,
                 signal,
-                feedback: detachedReviewFeedback(previous),
+                feedback: detachedReviewFeedback(previous, gameplay?.feedback),
               }),
           });
           console.info(

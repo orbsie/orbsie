@@ -6,6 +6,7 @@ import {
   type Project,
 } from "../src/lib/protocol";
 import {
+  createGameplayGeometryDigest,
   createSceneBinding,
   initialSceneProvenance,
   updateSceneProvenance,
@@ -81,6 +82,9 @@ it("binds authored geometry deterministically while omitting messages and mesh c
   };
   const second = await createSceneBinding(changed);
   expect(second.digest).toBe(first.digest);
+  expect(await createGameplayGeometryDigest(changed)).not.toBe(
+    await createGameplayGeometryDigest(project),
+  );
   expect(second.projectId).toBe(project.id);
   expect(second.revision).toBe(project.revision);
   expect(JSON.stringify(second.projection)).not.toContain("Transient answer");

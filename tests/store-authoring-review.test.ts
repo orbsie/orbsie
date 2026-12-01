@@ -43,7 +43,10 @@ import type {
   GameVerificationWorkerRequest,
   GameVerificationWorkerResponse,
 } from "../src/lib/game-verification-worker";
-import { createSceneBinding } from "../src/lib/scene-binding";
+import {
+  createGameplayGeometryDigest,
+  createSceneBinding,
+} from "../src/lib/scene-binding";
 import {
   applyOperation,
   blankProject,
@@ -516,6 +519,9 @@ describe("store browser authoring review loop", () => {
     { mode: "rewind", remainingCalls: 1 },
     { mode: "correction", remainingCalls: 7 },
     { mode: "acceptance", remainingCalls: 0 },
+    { mode: "game-acceptance", remainingCalls: 0 },
+    { mode: "game-needs-verification", remainingCalls: 0 },
+    { mode: "game-stale-proof", remainingCalls: 0 },
     { mode: "partial", remainingCalls: 0 },
     { mode: "broken-replay", remainingCalls: 7 },
   ] as const)(
@@ -526,7 +532,17 @@ describe("store browser authoring review loop", () => {
       const phases: string[] = [];
       let archived: Awaited<ReturnType<typeof reviewReply>>;
       let resumed = false;
-      const keepsPreview = mode === "correction" || mode === "acceptance";
+      const game =
+        mode === "game-acceptance" ||
+        mode === "game-needs-verification" ||
+        mode === "game-stale-proof";
+      if (game)
+        await useOrb.getState().load({
+          ...useOrb.getState().project,
+          game: { variables: [], rules: [] },
+        });
+      const keepsPreview =
+        mode === "correction" || mode === "acceptance" || game;
       const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
         const body = JSON.parse(String(init?.body));
         expect(
@@ -559,12 +575,23 @@ describe("store browser authoring review loop", () => {
           if (replay && remainingCalls === 0)
             replay.push({
               phase: "final-review",
-              response: await reviewReply(
-                preview,
-                mode === "partial" ? "revise" : "accept",
-                "structural-only",
-                { final: true },
-              ),
+              response: {
+                ...(await reviewReply(
+                  preview,
+                  mode === "partial" ? "revise" : "accept",
+                  "structural-only",
+                  { final: true },
+                )),
+                ...(mode === "game-acceptance"
+                  ? {
+                      gameplayVerificationDigest:
+                        await createGameplayGeometryDigest(preview),
+                    }
+                  : {}),
+                ...(mode === "game-stale-proof"
+                  ? { gameplayVerificationDigest: "a".repeat(64) }
+                  : {}),
+              },
             });
           resumed = true;
           return Response.json({
@@ -670,7 +697,15 @@ describe("store browser authoring review loop", () => {
         expect(useOrb.getState().project).toEqual(
           keepsPreview ? preview : saved,
         );
-        expect(useOrb.getState().notice).toContain("verified");
+        if (mode === "game-needs-verification" || mode === "game-stale-proof")
+          expect(useOrb.getState().notice).toBe(
+            "Scene review finished. Gameplay still needs verification.",
+          );
+        else if (mode === "game-acceptance")
+          expect(useOrb.getState().notice).toBe(
+            "Game verified. Changes are applied.",
+          );
+        else expect(useOrb.getState().notice).toContain("verified");
       }
       expect(useOrb.getState().interruptedReviewContinuation).toBeUndefined();
       expect(mocks.db.has(key)).toBe(false);

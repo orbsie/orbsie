@@ -10,8 +10,12 @@ vi.mock("../src/lib/server/auth", async (original) => ({
   getAuth: vi.fn(() => null),
 }));
 
-import { blankProject } from "../src/lib/protocol";
-import { createSceneBinding } from "../src/lib/scene-binding";
+import { blankProject, projectSchema } from "../src/lib/protocol";
+import type { GameVerificationPlan } from "../src/lib/game-verification-plan";
+import {
+  createGameplayGeometryDigest,
+  createSceneBinding,
+} from "../src/lib/scene-binding";
 import { trialIdentity, type TrialIdentity } from "../src/lib/server/trial";
 import {
   admitAuthoringReviewPhase,
@@ -37,6 +41,7 @@ async function seedCompletedRun(
   provider: AuthoringProvider = "gateway",
   seedTrialIdentity?: TrialIdentity,
   reviewProfile?: "extended",
+  prompt = "  Make   a garden ",
 ) {
   const initialRequest = new Request("https://orbsie.test/api/generate", {
     headers: { cookie },
@@ -44,7 +49,7 @@ async function seedCompletedRun(
   const initial = await admitInitialAuthoringRun({
     request: initialRequest,
     project,
-    prompt: "  Make   a garden ",
+    prompt,
     provider,
     model: seedModel,
     localModeling: false,
@@ -242,11 +247,47 @@ it.runIf(process.env.RUN_AUTHORING_LEDGER_DATABASE_TEST === "1")(
   15000,
 );
 
-it.runIf(process.env.RUN_AUTHORING_LEDGER_DATABASE_TEST === "1")(
-  "continues an OpenRouter refinement after disconnect and replays all passes against the original checkpoint",
-  async () => {
+it
+  .runIf(process.env.RUN_AUTHORING_LEDGER_DATABASE_TEST === "1")
+  .each([false, true])(
+  "continues an OpenRouter refinement after disconnect and replays all passes from the original checkpoint (game: %s)",
+  async (game) => {
     if (!pool) throw Error("Synthetic PostgreSQL URL required");
-    const project = blankProject();
+    const program = (amount: number) => ({
+      variables: [],
+      rules: [
+        {
+          id: "finish",
+          trigger: { type: "input", action: "jump" },
+          conditions: [],
+          actions: [{ type: "add_score", amount }, { type: "win" }],
+        },
+      ],
+    });
+    const plans: GameVerificationPlan[] = [
+      {
+        version: 1,
+        cases: [
+          {
+            id: "finish",
+            segments: [{ frames: 8, held: ["jump"] }],
+            checks: [
+              { type: "input-response" },
+              { type: "outcome", outcome: "won" },
+              { type: "score", comparison: "eq", value: 4 },
+              { type: "restart" },
+            ],
+          },
+        ],
+      },
+    ];
+    const project = projectSchema.parse({
+      ...blankProject(),
+      ...(game ? { game: program(1) } : {}),
+    });
+    const prompt = game
+      ? "Create a garden game that awards four points for a jump."
+      : "Make a garden";
     const openRouterModel = "deepseek/deepseek-v4.1-flash-1017";
     const cookie = trialIdentity(
       new Request("https://orbsie.test/api/generate"),
@@ -258,13 +299,16 @@ it.runIf(process.env.RUN_AUTHORING_LEDGER_DATABASE_TEST === "1")(
       "openrouter",
       undefined,
       "extended",
+      prompt,
     );
     const controller = new AbortController();
     const firstStarted = Promise.withResolvers<void>();
     const releaseFirst = Promise.withResolvers<void>();
     const secondStarted = Promise.withResolvers<void>();
     const releaseSecond = Promise.withResolvers<void>();
-    const providerRequests: unknown[] = [];
+    const providerRequests: {
+      messages: { role: string; content: string }[];
+    }[] = [];
     const upstream = vi.fn(
       async (resource: RequestInfo | URL, init?: RequestInit) => {
         const url = String(resource);
@@ -312,18 +356,23 @@ it.runIf(process.env.RUN_AUTHORING_LEDGER_DATABASE_TEST === "1")(
                   issues: revise
                     ? [
                         {
-                          summary: "The garden needs a different sky.",
+                          summary:
+                            game && call === 1
+                              ? "The jump awards one point."
+                              : "The garden needs a different sky.",
                           entityIds: [],
                         },
                       ]
                     : [],
                   corrections: revise
-                    ? [
-                        {
-                          type: "set_environment",
-                          sky: call ? "#a2c7de" : "#b0c9cc",
-                        },
-                      ]
+                    ? game && call === 1
+                      ? [{ type: "set_game", game: program(4) }]
+                      : [
+                          {
+                            type: "set_environment",
+                            sky: call ? "#a2c7de" : "#b0c9cc",
+                          },
+                        ]
                     : [],
                 }),
               },
@@ -337,7 +386,7 @@ it.runIf(process.env.RUN_AUTHORING_LEDGER_DATABASE_TEST === "1")(
       provider: "openrouter",
       model: openRouterModel,
       key: "synthetic-openrouter-key",
-      prompt: "Make a garden",
+      prompt,
       project,
     };
     const recovery = () =>
@@ -353,7 +402,12 @@ it.runIf(process.env.RUN_AUTHORING_LEDGER_DATABASE_TEST === "1")(
       pending = POST(
         reviewRequest(
           cookie,
-          { ...input, runId: initial.runId, phase: "review" },
+          {
+            ...input,
+            runId: initial.runId,
+            phase: "review",
+            ...(game ? { gameplayPlans: plans } : {}),
+          },
           { extended: true, background: true, signal: controller.signal },
         ),
       );
@@ -401,11 +455,45 @@ it.runIf(process.env.RUN_AUTHORING_LEDGER_DATABASE_TEST === "1")(
               review: { reviewedRevision: 4, verdict: "accept" },
               revision: 4,
               remainingCalls: 0,
+              ...(game
+                ? {
+                    gameplayVerificationDigest:
+                      await createGameplayGeometryDigest({
+                        ...project,
+                        revision: 4,
+                      }),
+                  }
+                : {}),
             },
           },
         ],
       });
       expect(providerRequests).toHaveLength(3);
+      if (game) {
+        for (const [call, status] of [
+          [1, "failed"],
+          [2, "passed"],
+        ] as const) {
+          const request = providerRequests[call].messages.find(
+            ({ role }) => role === "user",
+          );
+          expect(request).toBeDefined();
+          const feedback = JSON.parse(
+            request!.content.replace(/^REVIEW CONTENT JSON: /, ""),
+          ).feedback as string;
+          const line = feedback
+            .split("\n")
+            .find((entry) => entry.startsWith("GAMEPLAY SIMULATION: "));
+          expect(line).toBeDefined();
+          expect(
+            JSON.parse(line!.slice("GAMEPLAY SIMULATION: ".length)),
+          ).toMatchObject({
+            projectId: project.id,
+            revision: call * 2,
+            status,
+          });
+        }
+      }
     } finally {
       releaseFirst.resolve();
       releaseSecond.resolve();

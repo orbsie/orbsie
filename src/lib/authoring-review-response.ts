@@ -108,6 +108,7 @@ export function parseAuthoringReviewResponse(
       revision: bindingSchema.shape.revision,
       digest: bindingSchema.shape.digest,
       scope: z.enum(["visual+structural", "structural-only"]),
+      gameplayVerificationDigest: bindingSchema.shape.digest.optional(),
       remainingCalls: z
         .number()
         .int()
@@ -120,7 +121,8 @@ export function parseAuthoringReviewResponse(
   if (
     parsed.revision !== parsed.binding.revision ||
     parsed.digest !== parsed.binding.digest ||
-    parsed.scope !== review.scope
+    parsed.scope !== review.scope ||
+    (parsed.gameplayVerificationDigest && review.verdict !== "accept")
   )
     throw Error("The scene review reply is inconsistent.");
   const revising = expected.phase === "review" && review.verdict === "revise";
@@ -150,5 +152,8 @@ export function parseAuthoringReviewResponse(
     binding: parsed.binding,
     scope: parsed.scope,
     remainingCalls: parsed.remainingCalls,
+    ...(parsed.gameplayVerificationDigest
+      ? { gameplayVerificationDigest: parsed.gameplayVerificationDigest }
+      : {}),
   };
 }

@@ -1,12 +1,16 @@
 import type { AuthoringReviewResponse } from "../authoring-review-response";
 import type { Project } from "../protocol";
-import { createSceneBinding } from "../scene-binding";
+import {
+  createGameplayGeometryDigest,
+  createSceneBinding,
+} from "../scene-binding";
 import type { AuthoringReviewAdmission } from "./authoring-run-admission";
 import type { AuthoringReviewPhase } from "./authoring-run-ledger";
 import {
   EXTENDED_AUTHORING_RUN_REVIEW_SLOTS,
   MAX_EXTENDED_REVIEW_RESULT_BYTES,
 } from "./authoring-run-limits";
+import type { DetachedGameplayEvidence } from "./detached-gameplay-verification";
 import type { SceneReviewExecutionResult } from "./scene-review-execution";
 
 const MIN_REVIEW_TIME_MS = 20_000;
@@ -67,6 +71,10 @@ type DetachedReviewInput = {
   remainingCalls: number;
   signal: AbortSignal;
   remainingTimeMs: () => number;
+  verifyGameplay?: (
+    project: Project,
+    signal: AbortSignal,
+  ) => Promise<DetachedGameplayEvidence | undefined>;
   admit: (
     project: Project,
     phase: AuthoringReviewPhase,
@@ -77,6 +85,7 @@ type DetachedReviewInput = {
     phase: AuthoringReviewPhase,
     signal: AbortSignal,
     previous: SceneReviewExecutionResult,
+    gameplay?: DetachedGameplayEvidence,
   ) => Promise<SceneReviewExecutionResult>;
 };
 
@@ -107,7 +116,6 @@ async function preparedCandidate(result: SceneReviewExecutionResult) {
     return;
   const project = geometryCheck?.project ?? result.project;
   if (
-    project.game ||
     project.entities.some(
       ({ stage, geometry }) =>
         stage !== "ready" ||
@@ -143,6 +151,7 @@ export async function continueDetachedAuthoringReview({
   remainingCalls,
   signal,
   remainingTimeMs,
+  verifyGameplay,
   admit,
   execute,
 }: DetachedReviewInput): Promise<DetachedReviewOutcome> {
@@ -168,6 +177,18 @@ export async function continueDetachedAuthoringReview({
     if (!project) return finish("unverified-candidate");
     if (remainingTimeMs() < MIN_REVIEW_TIME_MS) return finish("time-budget");
 
+    let gameplay: DetachedGameplayEvidence | undefined;
+    if (project.game) {
+      try {
+        gameplay = await verifyGameplay?.(project, signal);
+      } catch {
+        // An unavailable simulation leaves this candidate for the editor.
+      }
+      if (signal.aborted) return finish("cancelled");
+      if (remainingTimeMs() < MIN_REVIEW_TIME_MS) return finish("time-budget");
+      if (!gameplay) return finish("unverified-candidate");
+    }
+
     const phase = available === 1 ? "final-review" : "review";
     let admission: AuthoringReviewAdmission | undefined;
     let leaseWatch: ReturnType<typeof watchExtendedReviewLease> | undefined;
@@ -189,21 +210,47 @@ export async function continueDetachedAuthoringReview({
       signal.throwIfAborted();
       leaseWatch = watchExtendedReviewLease(leaseActive, signal);
       const passSignal = leaseWatch.signal;
-      const result = await execute(project, phase, passSignal, previous);
-      // The ledger clears the lease at completion and fences the write itself.
-      leaseWatch.stop();
+      const result = gameplay
+        ? await execute(project, phase, passSignal, previous, gameplay)
+        : await execute(project, phase, passSignal, previous);
       passSignal.throwIfAborted();
+      const accepted = result.review.verdict === "accept";
+      if (project.game && !result.project.game)
+        throw Error("The detached review removed the game program.");
       const response = buildAuthoringReviewResponse(
         result,
         phase,
         available - 1,
       );
+      if (accepted && (project.game || result.project.game)) {
+        if (
+          !gameplay?.passed ||
+          result.review.projectId !== project.id ||
+          result.review.reviewedRevision !== project.revision ||
+          result.project.id !== project.id ||
+          result.project.revision !== project.revision ||
+          result.project.seed !== project.seed ||
+          result.binding.version !== previous.binding.version ||
+          result.binding.projectId !== project.id ||
+          result.binding.revision !== project.revision ||
+          result.binding.digest !== previous.binding.digest ||
+          result.corrections.length !== 0 ||
+          (await createGameplayGeometryDigest(result.project)) !==
+            gameplay.geometryDigest
+        )
+          throw Error(
+            "The accepted candidate did not pass gameplay verification.",
+          );
+        response.gameplayVerificationDigest = gameplay.geometryDigest;
+      }
       if (
         Buffer.byteLength(JSON.stringify(response)) >
         MAX_EXTENDED_REVIEW_RESULT_BYTES
       )
         throw Error("The detached review result is too large to archive.");
-      const accepted = result.review.verdict === "accept";
+      // The ledger clears the lease at completion and fences the write itself.
+      leaseWatch.stop();
+      passSignal.throwIfAborted();
       await admission.complete(result.binding, accepted, passSignal, response);
       completedPasses += 1;
       if (accepted) return finish("accepted");

@@ -1,6 +1,7 @@
 import type { Project } from "./protocol";
 import type { SceneReviewImage } from "./review-image";
 import type { SceneReviewPhase } from "./scene-review";
+import type { GameVerificationPlan } from "./game-verification-plan";
 import type { SceneReviewStructuralObservations } from "./server/scene-review-observations";
 import { validatedClientRunId } from "./generation-observability";
 import {
@@ -22,6 +23,7 @@ export type AuthoringReviewRequest = {
   reviewImage?: SceneReviewImage;
   structuralObservations?: SceneReviewStructuralObservations;
   feedback?: string;
+  gameplayPlans?: readonly GameVerificationPlan[];
 };
 
 export type AuthoringReviewStartRequest = {
@@ -124,6 +126,11 @@ export function authoringReviewRequest(
       ? { structuralObservations: input.structuralObservations }
       : {}),
     ...(input.feedback ? { feedback: input.feedback } : {}),
+    ...(connection.provider === "openrouter" &&
+    connection.authoringReviewProfile === "extended" &&
+    input.gameplayPlans?.length
+      ? { gameplayPlans: input.gameplayPlans }
+      : {}),
     ...(hosted
       ? { model: connection.model, effort: connection.effort }
       : connection.provider === "free"

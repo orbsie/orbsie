@@ -28,6 +28,7 @@ import {
   resolveEditorCatalogForProjects,
 } from "./editor-catalog";
 import { assertAppliedAuthoringReviewBinding } from "./authoring-review-binding";
+import { createGameplayGeometryDigest } from "./scene-binding";
 import {
   authoringReviewRequest,
   authoringReviewStartRequest,
@@ -1859,6 +1860,18 @@ export const useOrb = create<State>((setState, getState) => ({
     let responseOutcomeUnknown: "start" | "review" | undefined;
     let reviewImageSupported = continuation.reviewImageSupported;
     let lastReviewScope: "visual+structural" | "structural-only" | undefined;
+    let gameplayVerified = false;
+    const recordReviewEvidence = async (
+      result: AuthoringReviewResult,
+      project: Project,
+    ) => {
+      lastReviewScope = result.scope;
+      gameplayVerified =
+        !!project.game &&
+        !!result.gameplayVerificationDigest &&
+        result.gameplayVerificationDigest ===
+          (await createGameplayGeometryDigest(project));
+    };
     let resumeUnavailable = false;
     let resumeBusy = false;
     let remainingExtendedCalls: number | undefined;
@@ -2142,7 +2155,7 @@ export const useOrb = create<State>((setState, getState) => ({
           expectedRemainingCalls,
           entityIds: project.entities.map((entity) => entity.id),
         });
-        lastReviewScope = parsed.scope;
+        await recordReviewEvidence(parsed, project);
         return parsed;
       };
 
@@ -2178,7 +2191,7 @@ export const useOrb = create<State>((setState, getState) => ({
                     expectedRemainingCalls: pass.response.remainingCalls,
                     entityIds: project.entities.map(({ id }) => id),
                   });
-                  lastReviewScope = parsed.scope;
+                  await recordReviewEvidence(parsed, project);
                   return parsed;
                 },
                 validated: () => {
@@ -2357,7 +2370,9 @@ export const useOrb = create<State>((setState, getState) => ({
       const message = partialIssue
         ? reviewFindingCopy(partialIssue, workflow.keptPrevious === true)
         : extended && getState().project.game
-          ? "Scene review finished. Gameplay still needs verification."
+          ? gameplayVerified
+            ? "Game verified. Changes are applied."
+            : "Scene review finished. Gameplay still needs verification."
           : lastReviewScope === "visual+structural"
             ? "Scene verified. Changes are applied."
             : "Scene structure verified. Changes are applied.";
@@ -3378,6 +3393,7 @@ export const useOrb = create<State>((setState, getState) => ({
           ...(evidence.reviewImage
             ? { reviewImage: evidence.reviewImage }
             : {}),
+          ...(plans.length ? { gameplayPlans: plans } : {}),
           ...(feedback ? { feedback } : {}),
         },
         runId,

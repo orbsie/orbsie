@@ -12,12 +12,17 @@ independent parts concurrently, reports measurements from exact baked meshes,
 and keeps stable recipe node IDs available to follow-up prompts. Vision-capable
 connections can receive four-angle review images.
 
-**Extended builds** with an AI Gateway connection allow up to ten calls in
-fifteen minutes. After reopening the saved scene and reconnecting the
+**Extended builds** with a supported linked connection allow up to ten calls
+in fifteen minutes. After reopening the saved scene and reconnecting the
 original model, **Resume build** spends only the calls left on that run.
 Orbsie rebuilds the preview from completed passes and verifies the reconstructed
 scene before saving it. An accepted verdict can be recovered without a new
 model call. Already admitted calls stay spent.
+
+An admitted OpenRouter review can continue within its server invocation
+after the editor closes. For a game with declared checks, each candidate is
+tested with the same fixed-step runtime. Accepted gameplay evidence is tied
+to the saved revision and the exact mesh bounds used by the simulation.
 
 ## One coordinator and five roles
 

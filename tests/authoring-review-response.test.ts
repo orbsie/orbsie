@@ -93,6 +93,30 @@ describe("public authoring review response", () => {
     ).toBe(2);
   });
 
+  it("carries a server gameplay proof only on terminal acceptance", () => {
+    expect(
+      parseAuthoringReviewResponse(
+        { ...reply(), gameplayVerificationDigest: digest },
+        expected,
+      ).gameplayVerificationDigest,
+    ).toBe(digest);
+    expect(() =>
+      parseAuthoringReviewResponse(
+        { ...reply("revise"), gameplayVerificationDigest: digest },
+        expected,
+      ),
+    ).toThrow("inconsistent");
+    expect(() =>
+      parseAuthoringReviewResponse(
+        {
+          ...reply("revise", "final-review"),
+          gameplayVerificationDigest: digest,
+        },
+        { ...expected, phase: "final-review" },
+      ),
+    ).toThrow("inconsistent");
+  });
+
   it("accepts a final partial verdict without another correction call", () => {
     const result = parseAuthoringReviewResponse(
       reply("revise", "final-review"),
