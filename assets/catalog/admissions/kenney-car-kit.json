@@ -1,0 +1,527 @@
+{
+  "publisher": "Kenney",
+  "authorAttribution": "Kenney (www.kenney.nl)",
+  "downloadedAt": "2026-12-01",
+  "storage": "gcs",
+  "format": "external-glb",
+  "atlas": "Textures/colormap.png",
+  "modelRoot": "Models/GLB format",
+  "licenseEntry": "License.txt",
+  "sourceId": "kenney-car-kit-2-0",
+  "namespace": "kenney.car",
+  "title": "Kenney Car Kit",
+  "sourcePageUrl": "https://kenney.nl/assets/car-kit",
+  "downloadUrl": "https://kenney-assets.itch.io/car-kit/purchase",
+  "version": "2.0",
+  "archiveSha256": "f8a69b83fbf94c9850079bc6e078ea3d8ba4c7393dd9f57f8ba544963d1b1d14",
+  "licenseSha256": "068ebfb25d58425afa39fe4901dc0d74b9f2155a6b1c6f0487a7e986a50c706c",
+  "assets": [
+    {
+      "file": "ambulance.glb",
+      "id": "ambulance",
+      "label": "Ambulance",
+      "summary": "A low-poly emergency ambulance for a medical response or street scene.",
+      "tags": [
+        "ambulance",
+        "emergency vehicle",
+        "medical transport",
+        "road vehicle"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "cone.glb",
+      "id": "cone",
+      "label": "Traffic cone",
+      "summary": "An upright cone-shaped marker for roadworks, parking areas, or a driving course.",
+      "tags": [
+        "traffic cone",
+        "road marker",
+        "roadworks",
+        "driving course"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "cone-flat.glb",
+      "id": "cone-flat",
+      "label": "Low traffic cone",
+      "summary": "A squat cone-shaped marker for a course edge or roadside scene.",
+      "tags": [
+        "low traffic cone",
+        "road marker",
+        "roadworks",
+        "driving course"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "delivery-flat.glb",
+      "id": "delivery-flat",
+      "label": "Flatbed delivery truck",
+      "summary": "A commercial truck with an open cargo bed for a loading yard or delivery route.",
+      "tags": [
+        "flatbed truck",
+        "delivery vehicle",
+        "cargo truck",
+        "road vehicle"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "delivery.glb",
+      "id": "delivery",
+      "label": "Delivery truck",
+      "summary": "An enclosed commercial delivery truck for a street or loading scene.",
+      "tags": [
+        "delivery truck",
+        "cargo vehicle",
+        "commercial vehicle",
+        "road vehicle"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "firetruck.glb",
+      "id": "firetruck",
+      "label": "Fire engine",
+      "summary": "An emergency fire engine for a fire station or response scene.",
+      "tags": [
+        "fire engine",
+        "firetruck",
+        "emergency vehicle",
+        "road vehicle"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "garbage-truck.glb",
+      "id": "garbage-truck",
+      "label": "Garbage truck",
+      "summary": "A refuse truck for a collection route, depot, or city street.",
+      "tags": [
+        "garbage truck",
+        "refuse truck",
+        "waste collection",
+        "road vehicle"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "hatchback-sports.glb",
+      "id": "hatchback-sports",
+      "label": "Sports hatchback",
+      "summary": "A compact sporty hatchback for a road, parking, or racing scene.",
+      "tags": [
+        "sports hatchback",
+        "hatchback",
+        "compact car",
+        "road vehicle"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "police.glb",
+      "id": "police",
+      "label": "Police car",
+      "summary": "A patrol car for a city street, station, or traffic scene.",
+      "tags": [
+        "police car",
+        "patrol vehicle",
+        "emergency vehicle",
+        "road vehicle"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "race-future.glb",
+      "id": "race-future",
+      "label": "Futuristic race car",
+      "summary": "A streamlined futuristic racing car for a science-fiction track.",
+      "tags": [
+        "futuristic car",
+        "race car",
+        "racing",
+        "sci-fi vehicle"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "race.glb",
+      "id": "race",
+      "label": "Race car",
+      "summary": "A low-profile race car for a track, garage, or motorsport scene.",
+      "tags": [
+        "race car",
+        "racing vehicle",
+        "sports car",
+        "track"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "sedan-sports.glb",
+      "id": "sedan-sports",
+      "label": "Sports sedan",
+      "summary": "A sporty four-door sedan for a road, garage, or motorsport scene.",
+      "tags": [
+        "sports sedan",
+        "sedan",
+        "passenger car",
+        "road vehicle"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "sedan.glb",
+      "id": "sedan",
+      "label": "Sedan",
+      "summary": "A passenger sedan for a street, parking lot, or neighborhood scene.",
+      "tags": [
+        "sedan",
+        "passenger car",
+        "road vehicle",
+        "street vehicle"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "suv-luxury.glb",
+      "id": "suv-luxury",
+      "label": "Luxury SUV",
+      "summary": "A large luxury sport utility vehicle for a road or parking scene.",
+      "tags": [
+        "luxury SUV",
+        "sport utility vehicle",
+        "passenger car",
+        "road vehicle"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "suv.glb",
+      "id": "suv",
+      "label": "SUV",
+      "summary": "A sport utility vehicle for a street, parking, or travel scene.",
+      "tags": [
+        "SUV",
+        "sport utility vehicle",
+        "passenger car",
+        "road vehicle"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "taxi.glb",
+      "id": "taxi",
+      "label": "Taxi",
+      "summary": "A city taxi for a street, taxi stand, or transport scene.",
+      "tags": [
+        "taxi",
+        "cab",
+        "public transport",
+        "road vehicle"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "tractor-police.glb",
+      "id": "tractor-police",
+      "label": "Police tractor",
+      "summary": "A compact tractor variant for a patrol or novelty scene.",
+      "tags": [
+        "police tractor",
+        "tractor",
+        "utility vehicle",
+        "farm vehicle"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "tractor-shovel.glb",
+      "id": "tractor-shovel",
+      "label": "Front-shovel tractor",
+      "summary": "A tractor with a front shovel attachment for a farm or worksite scene.",
+      "tags": [
+        "front shovel tractor",
+        "tractor",
+        "loader",
+        "work vehicle"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "tractor.glb",
+      "id": "tractor",
+      "label": "Tractor",
+      "summary": "A compact farm tractor for a field, barn, or worksite scene.",
+      "tags": [
+        "tractor",
+        "farm vehicle",
+        "agricultural machinery",
+        "work vehicle"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "truck-flat.glb",
+      "id": "truck-flat",
+      "label": "Flatbed truck",
+      "summary": "A road truck with a flat cargo deck for a yard or transport scene.",
+      "tags": [
+        "flatbed truck",
+        "truck",
+        "cargo vehicle",
+        "road vehicle"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "truck.glb",
+      "id": "truck",
+      "label": "Truck",
+      "summary": "A compact low-poly truck for a road, yard, or transport scene.",
+      "tags": [
+        "truck",
+        "road vehicle",
+        "commercial vehicle",
+        "transport"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "van.glb",
+      "id": "van",
+      "label": "Van",
+      "summary": "A road van for a delivery, service, or neighborhood scene.",
+      "tags": [
+        "van",
+        "delivery vehicle",
+        "utility vehicle",
+        "road vehicle"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "debris-bumper.glb",
+      "id": "debris-bumper",
+      "label": "Detached vehicle bumper",
+      "summary": "A detached bumper part for a damaged vehicle, repair bay, or scrap pile.",
+      "tags": [
+        "vehicle bumper",
+        "car part",
+        "vehicle debris",
+        "automotive repair"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "debris-door-window.glb",
+      "id": "debris-door-window",
+      "label": "Detached car door with window",
+      "summary": "A detached vehicle door with its window for a repair or wreck scene.",
+      "tags": [
+        "car door",
+        "window",
+        "vehicle part",
+        "vehicle debris"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "debris-door.glb",
+      "id": "debris-door",
+      "label": "Detached car door",
+      "summary": "A detached vehicle door for a repair bay, wreck, or scrap pile.",
+      "tags": [
+        "car door",
+        "vehicle part",
+        "vehicle debris",
+        "automotive repair"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "debris-drivetrain-axle.glb",
+      "id": "debris-drivetrain-axle",
+      "label": "Drivetrain axle assembly",
+      "summary": "A compact axle assembly for a vehicle repair or mechanical parts scene.",
+      "tags": [
+        "axle",
+        "drivetrain",
+        "vehicle part",
+        "mechanical assembly"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "debris-drivetrain.glb",
+      "id": "debris-drivetrain",
+      "label": "Drivetrain assembly",
+      "summary": "A long drivetrain assembly for a vehicle repair bay or parts display.",
+      "tags": [
+        "drivetrain",
+        "vehicle part",
+        "automotive assembly",
+        "mechanical parts"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "debris-plate-a.glb",
+      "id": "debris-plate-a",
+      "label": "Vehicle debris plate, full size",
+      "summary": "A broad, thin plate-shaped vehicle fragment for a wreck or scrap scene.",
+      "tags": [
+        "vehicle plate",
+        "car body panel",
+        "vehicle debris",
+        "full size part"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "debris-plate-b.glb",
+      "id": "debris-plate-b",
+      "label": "Vehicle debris plate, thick",
+      "summary": "A broad, thicker plate-shaped vehicle fragment for a wreck or scrap scene.",
+      "tags": [
+        "vehicle plate",
+        "car body panel",
+        "vehicle debris",
+        "thick part"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "debris-plate-small-a.glb",
+      "id": "debris-plate-small-a",
+      "label": "Small vehicle debris plate, thin",
+      "summary": "A small, thin plate-shaped vehicle fragment for a wreck or parts scene.",
+      "tags": [
+        "small vehicle plate",
+        "car body panel",
+        "vehicle debris",
+        "thin part"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "debris-plate-small-b.glb",
+      "id": "debris-plate-small-b",
+      "label": "Small vehicle debris plate, thick",
+      "summary": "A small, thicker plate-shaped vehicle fragment for a wreck or parts scene.",
+      "tags": [
+        "small vehicle plate",
+        "car body panel",
+        "vehicle debris",
+        "thick part"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "debris-spoiler-a.glb",
+      "id": "debris-spoiler-a",
+      "label": "Vehicle spoiler A",
+      "summary": "A detached rear spoiler for a vehicle build, repair, or wreck scene.",
+      "tags": [
+        "car spoiler",
+        "rear wing",
+        "vehicle part",
+        "vehicle debris"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "debris-spoiler-b.glb",
+      "id": "debris-spoiler-b",
+      "label": "Vehicle spoiler B",
+      "summary": "A second spoiler shape for a vehicle build, repair, or wreck scene.",
+      "tags": [
+        "car spoiler",
+        "rear wing",
+        "vehicle part",
+        "vehicle debris"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "debris-tire.glb",
+      "id": "debris-tire",
+      "label": "Detached tire",
+      "summary": "A loose tire for a garage, roadside, or vehicle repair scene.",
+      "tags": [
+        "tire",
+        "car part",
+        "vehicle debris",
+        "automotive repair"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "wheel-default.glb",
+      "id": "wheel-default",
+      "label": "Standard car wheel",
+      "summary": "A standard wheel prop for a vehicle parts display or build scene.",
+      "tags": [
+        "car wheel",
+        "vehicle wheel",
+        "automotive part",
+        "wheel"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "wheel-racing.glb",
+      "id": "wheel-racing",
+      "label": "Racing wheel",
+      "summary": "A sport-style wheel prop for a vehicle parts display or build scene.",
+      "tags": [
+        "racing wheel",
+        "car wheel",
+        "vehicle wheel",
+        "automotive part"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "wheel-tractor-back.glb",
+      "id": "wheel-tractor-back",
+      "label": "Large tractor rear wheel",
+      "summary": "A wide rear tractor wheel for agricultural vehicle parts or repair scenes.",
+      "tags": [
+        "tractor wheel",
+        "rear wheel",
+        "farm vehicle part",
+        "wheel"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "wheel-tractor-front.glb",
+      "id": "wheel-tractor-front",
+      "label": "Small tractor front wheel",
+      "summary": "A smaller front tractor wheel for agricultural vehicle parts or repair scenes.",
+      "tags": [
+        "tractor wheel",
+        "front wheel",
+        "farm vehicle part",
+        "wheel"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "wheel-truck.glb",
+      "id": "wheel-truck",
+      "label": "Truck wheel",
+      "summary": "A heavy truck wheel for a transport vehicle parts display or repair scene.",
+      "tags": [
+        "truck wheel",
+        "vehicle wheel",
+        "commercial vehicle part",
+        "wheel"
+      ],
+      "collision": "visual-only"
+    }
+  ]
+}

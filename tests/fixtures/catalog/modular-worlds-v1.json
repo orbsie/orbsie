@@ -1,0 +1,102 @@
+[
+  {
+    "prompt": "Use a wide arched passage in a modular building wall",
+    "want": ["kenney.building.wall-doorway-wide-round"]
+  },
+  {
+    "prompt": "Add a low building wall as a room divider",
+    "want": ["kenney.building.wall-low"]
+  },
+  {
+    "prompt": "Add a roof hatch opening frame and an inset flat roof corner",
+    "want": [
+      "kenney.building.roof-flat-square",
+      "kenney.building.roof-flat-corner-inner"
+    ]
+  },
+  {
+    "prompt": "Make access between floors with a center-spine staircase",
+    "want": ["kenney.building.stairs-center"]
+  },
+  {
+    "prompt": "Place a braced doorway barricade over the opening",
+    "want": ["kenney.building.barricade-doorway-c"]
+  },
+  {
+    "prompt": "Cover the long outside wall in wide ribbed facade panels",
+    "want": ["kenney.building.plating-wide"]
+  },
+  {
+    "prompt": "Supply a fenced roller conveyor for a factory sorting line",
+    "want": ["kenney.conveyor.conveyor-bars-fence"]
+  },
+  {
+    "prompt": "Place a tall parcel scanner after a long conveyor with side guides",
+    "want": [
+      "kenney.conveyor.scanner-high",
+      "kenney.conveyor.conveyor-long-sides"
+    ]
+  },
+  {
+    "prompt": "Use a claw-gripper robot arm at the assembly station",
+    "want": ["kenney.conveyor.robot-arm-b"]
+  },
+  {
+    "prompt": "An open loading gate panel and a wide factory doorway frame",
+    "want": [
+      "kenney.conveyor.door-wide-open",
+      "kenney.conveyor.structure-doorway-wide"
+    ]
+  },
+  {
+    "prompt": "Park an ambulance beside a fire engine",
+    "want": ["kenney.car.ambulance", "kenney.car.firetruck"]
+  },
+  {
+    "prompt": "Add a city cab for a taxi pickup",
+    "want": ["kenney.car.taxi"]
+  },
+  {
+    "prompt": "Use a small front tractor wheel as a wheel part",
+    "want": ["kenney.car.wheel-tractor-front"]
+  },
+  {
+    "prompt": "Place a detached bumper and an axle assembly on the workbench",
+    "want": ["kenney.car.debris-bumper", "kenney.car.debris-drivetrain-axle"]
+  },
+  {
+    "prompt": "Put a large yellow-rimmed rear tractor wheel by the farm machine",
+    "want": ["kenney.car.wheel-tractor-back"]
+  },
+  {
+    "prompt": "A shallow-water airboat with a rear fan",
+    "want": ["kenney.watercraft.boat-fan"]
+  },
+  {
+    "prompt": "A small wooden rowboat with oars",
+    "want": ["kenney.watercraft.boat-row-small"]
+  },
+  {
+    "prompt": "Add a flag buoy and a boat race finish gate",
+    "want": ["kenney.watercraft.buoy-flag", "kenney.watercraft.gate-finish"]
+  },
+  {
+    "prompt": "A large ocean liner for a passenger port",
+    "want": ["kenney.watercraft.ship-ocean-liner"]
+  },
+  {
+    "prompt": "Place a cargo container next to a freighter",
+    "want": [
+      "kenney.watercraft.cargo-container-a",
+      "kenney.watercraft.ship-cargo-a"
+    ]
+  },
+  {
+    "prompt": "A wide wooden boat launch ramp",
+    "want": ["kenney.watercraft.ramp-wide"]
+  },
+  {
+    "prompt": "A small fishing boat for a harbor",
+    "want": ["kenney.watercraft.boat-fishing-small"]
+  }
+]

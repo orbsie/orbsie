@@ -245,6 +245,8 @@ function isMissingError(error) {
 }
 
 function isTransientError(error) {
+  // execFile's timeout has no timeout text and terminates the child with SIGTERM.
+  if (error?.killed === true && error.signal === "SIGTERM") return true;
   const message = errorText(error);
   return /(?:\b(?:408|429|500|502|503|504)\b|temporar(?:y|ily)|timed? out|ECONNRESET|ECONNREFUSED|EHOSTUNREACH|ENETUNREACH|EAI_AGAIN|connection reset|socket hang up|internal error|service unavailable)/i.test(
     message,

@@ -1,0 +1,556 @@
+{
+  "sourceId": "kenney-conveyor-kit-2-0",
+  "namespace": "kenney.conveyor",
+  "title": "Kenney Conveyor Kit",
+  "publisher": "Kenney",
+  "authorAttribution": "Kenney (www.kenney.nl)",
+  "sourcePageUrl": "https://kenney-assets.itch.io/conveyor-kit",
+  "downloadUrl": "https://kenney-assets.itch.io/conveyor-kit/purchase",
+  "version": "2.0",
+  "downloadedAt": "2026-12-01",
+  "archiveSha256": "5ae214fb473cc5d4aa75828da2a61310c0f88abefbfb1fb6c7da592b18d0ee50",
+  "modelRoot": "Models/GLB format",
+  "licenseEntry": "License.txt",
+  "licenseSha256": "d6961f77cd0bfa6bd9dc8d3766c9c62899566b36d3aae2dac81d4a45b189201a",
+  "format": "external-glb",
+  "atlas": "Textures/colormap.png",
+  "storage": "gcs",
+  "assets": [
+    {
+      "file": "arrow-basic.glb",
+      "id": "arrow-basic",
+      "label": "Arrow basic",
+      "summary": "A directional pointer for a machine, conveyor lane, or waypoint.",
+      "tags": [
+        "arrow basic",
+        "direction marker",
+        "arrow sign",
+        "wayfinding",
+        "factory prop"
+      ],
+      "collision": "none"
+    },
+    {
+      "file": "arrow.glb",
+      "id": "arrow",
+      "label": "Arrow",
+      "summary": "A directional pointer for a machine, conveyor lane, or waypoint.",
+      "tags": [
+        "arrow",
+        "direction marker",
+        "arrow sign",
+        "wayfinding",
+        "factory prop"
+      ],
+      "collision": "none"
+    },
+    {
+      "file": "box-large.glb",
+      "id": "box-large",
+      "label": "Box large",
+      "summary": "A shipping package for a sorting game, warehouse shelf, or conveyor line.",
+      "tags": ["box large", "shipping box", "parcel", "package", "warehouse"],
+      "collision": "box"
+    },
+    {
+      "file": "box-long.glb",
+      "id": "box-long",
+      "label": "Box long",
+      "summary": "A shipping package for a sorting game, warehouse shelf, or conveyor line.",
+      "tags": ["box long", "shipping box", "parcel", "package", "warehouse"],
+      "collision": "box"
+    },
+    {
+      "file": "box-small.glb",
+      "id": "box-small",
+      "label": "Box small",
+      "summary": "A shipping package for a sorting game, warehouse shelf, or conveyor line.",
+      "tags": ["box small", "shipping box", "parcel", "package", "warehouse"],
+      "collision": "box"
+    },
+    {
+      "file": "box-wide.glb",
+      "id": "box-wide",
+      "label": "Box wide",
+      "summary": "A shipping package for a sorting game, warehouse shelf, or conveyor line.",
+      "tags": ["box wide", "shipping box", "parcel", "package", "warehouse"],
+      "collision": "box"
+    },
+    {
+      "file": "conveyor-bars-fence.glb",
+      "id": "conveyor-bars-fence",
+      "label": "Fenced roller conveyor",
+      "summary": "A fixed roller or belt segment for assembling a conveyor line. Motion comes from scene logic.",
+      "tags": [
+        "fenced roller conveyor",
+        "conveyor belt",
+        "sorting line",
+        "factory machinery",
+        "industrial"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "conveyor-bars-high.glb",
+      "id": "conveyor-bars-high",
+      "label": "Raised roller conveyor",
+      "summary": "A fixed roller or belt segment for assembling a conveyor line. Motion comes from scene logic.",
+      "tags": [
+        "raised roller conveyor",
+        "conveyor belt",
+        "sorting line",
+        "factory machinery",
+        "industrial"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "conveyor-bars-sides.glb",
+      "id": "conveyor-bars-sides",
+      "label": "Roller conveyor with side guides",
+      "summary": "A fixed roller or belt segment for assembling a conveyor line. Motion comes from scene logic.",
+      "tags": [
+        "roller conveyor with side guides",
+        "conveyor belt",
+        "sorting line",
+        "factory machinery",
+        "industrial"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "conveyor-bars.glb",
+      "id": "conveyor-bars",
+      "label": "Roller conveyor segment",
+      "summary": "A fixed roller or belt segment for assembling a conveyor line. Motion comes from scene logic.",
+      "tags": [
+        "roller conveyor segment",
+        "conveyor belt",
+        "sorting line",
+        "factory machinery",
+        "industrial"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "conveyor-long-sides.glb",
+      "id": "conveyor-long-sides",
+      "label": "Long conveyor with side guides",
+      "summary": "A fixed roller or belt segment for assembling a conveyor line. Motion comes from scene logic.",
+      "tags": [
+        "long conveyor with side guides",
+        "conveyor belt",
+        "sorting line",
+        "factory machinery",
+        "industrial"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "conveyor-long.glb",
+      "id": "conveyor-long",
+      "label": "Long conveyor segment",
+      "summary": "A fixed roller or belt segment for assembling a conveyor line. Motion comes from scene logic.",
+      "tags": [
+        "long conveyor segment",
+        "conveyor belt",
+        "sorting line",
+        "factory machinery",
+        "industrial"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "conveyor-sides.glb",
+      "id": "conveyor-sides",
+      "label": "Conveyor with side guides",
+      "summary": "A fixed roller or belt segment for assembling a conveyor line. Motion comes from scene logic.",
+      "tags": [
+        "conveyor with side guides",
+        "conveyor belt",
+        "sorting line",
+        "factory machinery",
+        "industrial"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "conveyor.glb",
+      "id": "conveyor",
+      "label": "Standard conveyor segment",
+      "summary": "A fixed roller or belt segment for assembling a conveyor line. Motion comes from scene logic.",
+      "tags": [
+        "standard conveyor segment",
+        "conveyor belt",
+        "sorting line",
+        "factory machinery",
+        "industrial"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "cover-bar.glb",
+      "id": "cover-bar",
+      "label": "Cover bar",
+      "summary": "A machine enclosure part for covering a conveyor or sorting station.",
+      "tags": [
+        "cover bar",
+        "machine guard",
+        "machine cover",
+        "conveyor enclosure",
+        "factory equipment"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "cover-corner.glb",
+      "id": "cover-corner",
+      "label": "Cover corner",
+      "summary": "A machine enclosure part for covering a conveyor or sorting station.",
+      "tags": [
+        "cover corner",
+        "machine guard",
+        "machine cover",
+        "conveyor enclosure",
+        "factory equipment"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "cover-hopper.glb",
+      "id": "cover-hopper",
+      "label": "Cover hopper",
+      "summary": "A machine enclosure part for covering a conveyor or sorting station.",
+      "tags": [
+        "cover hopper",
+        "machine guard",
+        "machine cover",
+        "conveyor enclosure",
+        "factory equipment"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "cover-top.glb",
+      "id": "cover-top",
+      "label": "Cover top",
+      "summary": "A machine enclosure part for covering a conveyor or sorting station.",
+      "tags": [
+        "cover top",
+        "machine guard",
+        "machine cover",
+        "conveyor enclosure",
+        "factory equipment"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "cover-window.glb",
+      "id": "cover-window",
+      "label": "Cover window",
+      "summary": "A machine enclosure part for covering a conveyor or sorting station.",
+      "tags": [
+        "cover window",
+        "machine guard",
+        "machine cover",
+        "conveyor enclosure",
+        "factory equipment"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "cover.glb",
+      "id": "cover",
+      "label": "Cover",
+      "summary": "A machine enclosure part for covering a conveyor or sorting station.",
+      "tags": [
+        "cover",
+        "machine guard",
+        "machine cover",
+        "conveyor enclosure",
+        "factory equipment"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "door-wide-closed.glb",
+      "id": "door-wide-closed",
+      "label": "Closed loading gate panel",
+      "summary": "A full-height factory gate panel shown in its lowered position.",
+      "tags": [
+        "closed loading gate panel",
+        "loading bay",
+        "closed loading gate",
+        "industrial door",
+        "roller shutter"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "door-wide-half.glb",
+      "id": "door-wide-half",
+      "label": "Half-raised loading gate panel",
+      "summary": "A shortened gate panel with its lower opening exposed at the source origin.",
+      "tags": [
+        "half-raised loading gate panel",
+        "loading bay",
+        "half-open loading gate",
+        "industrial door",
+        "roller shutter"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "door-wide-open.glb",
+      "id": "door-wide-open",
+      "label": "Raised loading gate panel",
+      "summary": "A fully raised gate panel for the matching factory doorway. Keep its source origin when aligning the frame.",
+      "tags": [
+        "raised loading gate panel",
+        "loading bay",
+        "open loading gate",
+        "industrial door",
+        "roller shutter"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "floor-large.glb",
+      "id": "floor-large",
+      "label": "Large industrial floor tile",
+      "summary": "A wide square panel for a factory floor or enclosure top.",
+      "tags": [
+        "large industrial floor tile",
+        "industrial floor",
+        "warehouse floor",
+        "modular floor tile",
+        "enclosure top"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "floor.glb",
+      "id": "floor",
+      "label": "Industrial floor tile",
+      "summary": "A square panel for a factory floor or enclosure top.",
+      "tags": [
+        "industrial floor tile",
+        "industrial floor",
+        "warehouse floor",
+        "modular floor tile",
+        "enclosure top"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "robot-arm-a.glb",
+      "id": "robot-arm-a",
+      "label": "Ring-gripper robot arm",
+      "summary": "An articulated-looking assembly robot with a ring-shaped end effector posed upright.",
+      "tags": [
+        "ring-gripper robot arm",
+        "robot arm",
+        "ring gripper",
+        "assembly robot",
+        "automation"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "robot-arm-b.glb",
+      "id": "robot-arm-b",
+      "label": "Claw-gripper robot arm",
+      "summary": "An upright segmented assembly robot with a claw-shaped end effector and safety-yellow accents.",
+      "tags": [
+        "claw-gripper robot arm",
+        "robot arm",
+        "claw gripper",
+        "assembly robot",
+        "automation"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "scanner-high.glb",
+      "id": "scanner-high",
+      "label": "Tall parcel scanner",
+      "summary": "A fixed scanning frame for a parcel inspection or sorting checkpoint.",
+      "tags": [
+        "tall parcel scanner",
+        "parcel scanner",
+        "inspection gate",
+        "sorting checkpoint",
+        "automation"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "scanner-low.glb",
+      "id": "scanner-low",
+      "label": "Low parcel scanner",
+      "summary": "A fixed scanning frame for a parcel inspection or sorting checkpoint.",
+      "tags": [
+        "low parcel scanner",
+        "parcel scanner",
+        "inspection gate",
+        "sorting checkpoint",
+        "automation"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "structure-corner-inner.glb",
+      "id": "structure-corner-inner",
+      "label": "Structure corner inner",
+      "summary": "A modular frame for building partitions around machinery and work areas.",
+      "tags": [
+        "structure corner inner",
+        "factory frame",
+        "industrial partition",
+        "machine enclosure",
+        "warehouse structure"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "structure-corner-outer.glb",
+      "id": "structure-corner-outer",
+      "label": "Structure corner outer",
+      "summary": "A modular frame for building partitions around machinery and work areas.",
+      "tags": [
+        "structure corner outer",
+        "factory frame",
+        "industrial partition",
+        "machine enclosure",
+        "warehouse structure"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "structure-doorway-wide.glb",
+      "id": "structure-doorway-wide",
+      "label": "Wide factory doorway frame",
+      "summary": "A modular wall frame with a wide clear passage for machinery.",
+      "tags": [
+        "wide factory doorway frame",
+        "factory frame",
+        "industrial partition",
+        "machine enclosure",
+        "warehouse structure"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "structure-doorway.glb",
+      "id": "structure-doorway",
+      "label": "Factory doorway frame",
+      "summary": "A modular wall frame with a pass-through opening.",
+      "tags": [
+        "factory doorway frame",
+        "factory frame",
+        "industrial partition",
+        "machine enclosure",
+        "warehouse structure"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "structure-high.glb",
+      "id": "structure-high",
+      "label": "Structure high",
+      "summary": "A modular frame for building partitions around machinery and work areas.",
+      "tags": [
+        "structure high",
+        "factory frame",
+        "industrial partition",
+        "machine enclosure",
+        "warehouse structure"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "structure-medium.glb",
+      "id": "structure-medium",
+      "label": "Structure medium",
+      "summary": "A modular frame for building partitions around machinery and work areas.",
+      "tags": [
+        "structure medium",
+        "factory frame",
+        "industrial partition",
+        "machine enclosure",
+        "warehouse structure"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "structure-short.glb",
+      "id": "structure-short",
+      "label": "Structure short",
+      "summary": "A modular frame for building partitions around machinery and work areas.",
+      "tags": [
+        "structure short",
+        "factory frame",
+        "industrial partition",
+        "machine enclosure",
+        "warehouse structure"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "structure-tall.glb",
+      "id": "structure-tall",
+      "label": "Structure tall",
+      "summary": "A modular frame for building partitions around machinery and work areas.",
+      "tags": [
+        "structure tall",
+        "factory frame",
+        "industrial partition",
+        "machine enclosure",
+        "warehouse structure"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "structure-wall.glb",
+      "id": "structure-wall",
+      "label": "Structure wall",
+      "summary": "A modular frame for building partitions around machinery and work areas.",
+      "tags": [
+        "structure wall",
+        "factory frame",
+        "industrial partition",
+        "machine enclosure",
+        "warehouse structure"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "structure-window-wide.glb",
+      "id": "structure-window-wide",
+      "label": "Structure window wide",
+      "summary": "A modular frame for building partitions around machinery and work areas.",
+      "tags": [
+        "structure window wide",
+        "factory frame",
+        "industrial partition",
+        "machine enclosure",
+        "warehouse structure"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "structure-window.glb",
+      "id": "structure-window",
+      "label": "Structure window",
+      "summary": "A modular frame for building partitions around machinery and work areas.",
+      "tags": [
+        "structure window",
+        "factory frame",
+        "industrial partition",
+        "machine enclosure",
+        "warehouse structure"
+      ],
+      "collision": "visual-only"
+    }
+  ]
+}

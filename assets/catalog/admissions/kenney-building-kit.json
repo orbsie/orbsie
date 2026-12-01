@@ -1,0 +1,891 @@
+{
+  "sourceId": "kenney-building-kit-1-0",
+  "namespace": "kenney.building",
+  "title": "Kenney Building Kit",
+  "publisher": "Kenney",
+  "authorAttribution": "Kenney (www.kenney.nl)",
+  "sourcePageUrl": "https://kenney-assets.itch.io/building-kit",
+  "downloadUrl": "https://kenney-assets.itch.io/building-kit/purchase",
+  "version": "1.0",
+  "downloadedAt": "2026-12-01",
+  "archiveSha256": "b46e4fc873d02dad2ab2153846ede6cc242208e751b778d37f4e75bce23cb2be",
+  "modelRoot": "Models/GLB format",
+  "licenseEntry": "License.txt",
+  "licenseSha256": "294dadf6bd9704c27fed6af9494fedb6655cf82e5d068db958725b10bba19fbb",
+  "format": "external-glb",
+  "atlas": "Textures/colormap.png",
+  "storage": "gcs",
+  "assets": [
+    {
+      "file": "barricade-doorway-a.glb",
+      "id": "barricade-doorway-a",
+      "label": "Two-board doorway barricade",
+      "summary": "Two spaced timber boards for a partially boarded doorway.",
+      "tags": [
+        "two-board doorway barricade",
+        "doorway barricade",
+        "two boards",
+        "boarded door",
+        "wood"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "barricade-doorway-b.glb",
+      "id": "barricade-doorway-b",
+      "label": "Four-board doorway barricade",
+      "summary": "Four slanted boards for boarding a doorway.",
+      "tags": [
+        "four-board doorway barricade",
+        "doorway barricade",
+        "four boards",
+        "boarded door",
+        "wood"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "barricade-doorway-c.glb",
+      "id": "barricade-doorway-c",
+      "label": "Braced doorway barricade",
+      "summary": "Cross-braced boards for covering a doorway.",
+      "tags": [
+        "braced doorway barricade",
+        "doorway barricade",
+        "cross brace",
+        "boarded door",
+        "wood"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "barricade-window-a.glb",
+      "id": "barricade-window-a",
+      "label": "Two-board window barricade",
+      "summary": "Two boards spaced to cover a short window opening.",
+      "tags": [
+        "two-board window barricade",
+        "window barricade",
+        "two boards",
+        "boarded window",
+        "wood"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "barricade-window-b.glb",
+      "id": "barricade-window-b",
+      "label": "Slatted window barricade",
+      "summary": "Four angled boards for boarding a window.",
+      "tags": [
+        "slatted window barricade",
+        "window barricade",
+        "window slats",
+        "boarded window",
+        "wood"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "barricade-window-c.glb",
+      "id": "barricade-window-c",
+      "label": "Braced window barricade",
+      "summary": "A short braced timber panel for a boarded window.",
+      "tags": [
+        "braced window barricade",
+        "window barricade",
+        "cross brace",
+        "boarded window",
+        "wood"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "border-corner-diagonal.glb",
+      "id": "border-corner-diagonal",
+      "label": "Border corner diagonal",
+      "summary": "Trim for joining the edges of modular walls and roofs.",
+      "tags": [
+        "border corner diagonal",
+        "trim",
+        "border",
+        "modular building",
+        "edge molding"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "border-corner-round.glb",
+      "id": "border-corner-round",
+      "label": "Border corner round",
+      "summary": "Trim for joining the edges of modular walls and roofs.",
+      "tags": [
+        "border corner round",
+        "trim",
+        "border",
+        "modular building",
+        "edge molding"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "border-corner-small.glb",
+      "id": "border-corner-small",
+      "label": "Border corner small",
+      "summary": "Trim for joining the edges of modular walls and roofs.",
+      "tags": [
+        "border corner small",
+        "trim",
+        "border",
+        "modular building",
+        "edge molding"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "border-corner.glb",
+      "id": "border-corner",
+      "label": "Border corner",
+      "summary": "Trim for joining the edges of modular walls and roofs.",
+      "tags": [
+        "border corner",
+        "trim",
+        "border",
+        "modular building",
+        "edge molding"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "border-high-corner-diagonal.glb",
+      "id": "border-high-corner-diagonal",
+      "label": "Tall beveled corner trim",
+      "summary": "Trim for joining the edges of modular walls and roofs.",
+      "tags": [
+        "tall beveled corner trim",
+        "trim",
+        "border",
+        "modular building",
+        "edge molding"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "border-high-corner-round.glb",
+      "id": "border-high-corner-round",
+      "label": "Tall rounded corner trim",
+      "summary": "Trim for joining the edges of modular walls and roofs.",
+      "tags": [
+        "tall rounded corner trim",
+        "trim",
+        "border",
+        "modular building",
+        "edge molding"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "border-high-corner-small.glb",
+      "id": "border-high-corner-small",
+      "label": "Tall compact corner trim",
+      "summary": "Trim for joining the edges of modular walls and roofs.",
+      "tags": [
+        "tall compact corner trim",
+        "trim",
+        "border",
+        "modular building",
+        "edge molding"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "border-high-corner.glb",
+      "id": "border-high-corner",
+      "label": "Tall right-angle corner trim",
+      "summary": "Trim for joining the edges of modular walls and roofs.",
+      "tags": [
+        "tall right-angle corner trim",
+        "trim",
+        "border",
+        "modular building",
+        "edge molding"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "border-high.glb",
+      "id": "border-high",
+      "label": "Tall straight border",
+      "summary": "Trim for joining the edges of modular walls and roofs.",
+      "tags": [
+        "tall straight border",
+        "trim",
+        "border",
+        "modular building",
+        "edge molding"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "border.glb",
+      "id": "border",
+      "label": "Straight building border",
+      "summary": "Trim for joining the edges of modular walls and roofs.",
+      "tags": [
+        "straight building border",
+        "trim",
+        "border",
+        "modular building",
+        "edge molding"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "column-thin.glb",
+      "id": "column-thin",
+      "label": "Column thin",
+      "summary": "A vertical support sized for the matching modular building pieces.",
+      "tags": [
+        "column thin",
+        "column",
+        "pillar",
+        "vertical support",
+        "modular building"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "column-wide.glb",
+      "id": "column-wide",
+      "label": "Column wide",
+      "summary": "A vertical support sized for the matching modular building pieces.",
+      "tags": [
+        "column wide",
+        "column",
+        "pillar",
+        "vertical support",
+        "modular building"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "column.glb",
+      "id": "column",
+      "label": "Column",
+      "summary": "A vertical support sized for the matching modular building pieces.",
+      "tags": ["column", "pillar", "vertical support", "modular building"],
+      "collision": "box"
+    },
+    {
+      "file": "detail-pipe.glb",
+      "id": "detail-pipe",
+      "label": "Exterior vent cap",
+      "summary": "An octagonal service fitting for an exterior vent termination.",
+      "tags": [
+        "exterior vent cap",
+        "vent cap",
+        "wall vent",
+        "utility fitting",
+        "ventilation"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "floor-corner-diagonal.glb",
+      "id": "floor-corner-diagonal",
+      "label": "Floor corner diagonal",
+      "summary": "A floor section for laying out rooms or platforms in the building kit.",
+      "tags": [
+        "floor corner diagonal",
+        "floor tile",
+        "room floor",
+        "modular interior",
+        "floor slab"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "floor-corner-round.glb",
+      "id": "floor-corner-round",
+      "label": "Floor corner round",
+      "summary": "A floor section for laying out rooms or platforms in the building kit.",
+      "tags": [
+        "floor corner round",
+        "floor tile",
+        "room floor",
+        "modular interior",
+        "floor slab"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "floor-half.glb",
+      "id": "floor-half",
+      "label": "Half floor tile",
+      "summary": "A floor section for laying out rooms or platforms in the building kit.",
+      "tags": [
+        "half floor tile",
+        "floor tile",
+        "room floor",
+        "modular interior",
+        "floor slab"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "floor-quarter.glb",
+      "id": "floor-quarter",
+      "label": "Quarter floor tile",
+      "summary": "A floor section for laying out rooms or platforms in the building kit.",
+      "tags": [
+        "quarter floor tile",
+        "floor tile",
+        "room floor",
+        "modular interior",
+        "floor slab"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "floor.glb",
+      "id": "floor",
+      "label": "Full-size floor tile",
+      "summary": "A square slab for an indoor floor or the center of a flat roof.",
+      "tags": [
+        "full-size floor tile",
+        "floor tile",
+        "room floor",
+        "floor slab",
+        "flat roof center"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "gutter-vertical-bottom.glb",
+      "id": "gutter-vertical-bottom",
+      "label": "Downspout outlet",
+      "summary": "A downspout section for routing rainwater from a roof to the ground.",
+      "tags": [
+        "downspout outlet",
+        "gutter",
+        "downspout",
+        "drainpipe",
+        "rainwater"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "gutter-vertical-short.glb",
+      "id": "gutter-vertical-short",
+      "label": "Short downspout",
+      "summary": "A downspout section for routing rainwater from a roof to the ground.",
+      "tags": [
+        "short downspout",
+        "gutter",
+        "downspout",
+        "drainpipe",
+        "rainwater"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "gutter-vertical-top.glb",
+      "id": "gutter-vertical-top",
+      "label": "Downspout roof connection",
+      "summary": "A downspout section for routing rainwater from a roof to the ground.",
+      "tags": [
+        "downspout roof connection",
+        "gutter",
+        "downspout",
+        "drainpipe",
+        "rainwater"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "gutter-vertical-wall.glb",
+      "id": "gutter-vertical-wall",
+      "label": "Wall-mounted downspout section",
+      "summary": "A downspout section for routing rainwater from a roof to the ground.",
+      "tags": [
+        "wall-mounted downspout section",
+        "gutter",
+        "downspout",
+        "drainpipe",
+        "rainwater"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "gutter-vertical.glb",
+      "id": "gutter-vertical",
+      "label": "Full-height downspout",
+      "summary": "A downspout section for routing rainwater from a roof to the ground.",
+      "tags": [
+        "full-height downspout",
+        "gutter",
+        "downspout",
+        "drainpipe",
+        "rainwater"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "plating-detailed-wide.glb",
+      "id": "plating-detailed-wide",
+      "label": "Wide detailed ribbed facade panel",
+      "summary": "A wall panel for cladding a building surface or covering a seam.",
+      "tags": [
+        "wide detailed ribbed facade panel",
+        "wall panel",
+        "facade cladding",
+        "ribbed panel",
+        "exterior"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "plating-detailed.glb",
+      "id": "plating-detailed",
+      "label": "Detailed ribbed facade panel",
+      "summary": "A wall panel for cladding a building surface or covering a seam.",
+      "tags": [
+        "detailed ribbed facade panel",
+        "wall panel",
+        "facade cladding",
+        "ribbed panel",
+        "exterior"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "plating-wide.glb",
+      "id": "plating-wide",
+      "label": "Wide ribbed facade panel",
+      "summary": "A wall panel for cladding a building surface or covering a seam.",
+      "tags": [
+        "wide ribbed facade panel",
+        "wall panel",
+        "facade cladding",
+        "ribbed panel",
+        "exterior"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "plating.glb",
+      "id": "plating",
+      "label": "Ribbed facade panel",
+      "summary": "A wall panel for cladding a building surface or covering a seam.",
+      "tags": [
+        "ribbed facade panel",
+        "wall panel",
+        "facade cladding",
+        "ribbed panel",
+        "exterior"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "roof-flat-corner-inner.glb",
+      "id": "roof-flat-corner-inner",
+      "label": "Inset flat roof corner",
+      "summary": "A roof piece for an inside corner of a flat roof footprint.",
+      "tags": [
+        "inset flat roof corner",
+        "flat roof",
+        "roof module",
+        "building roof",
+        "weather cover"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "roof-flat-corner.glb",
+      "id": "roof-flat-corner",
+      "label": "Outer flat roof corner",
+      "summary": "A roof piece for an outside corner of a flat roof footprint.",
+      "tags": [
+        "outer flat roof corner",
+        "flat roof",
+        "roof module",
+        "building roof",
+        "weather cover"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "roof-flat-patch-large.glb",
+      "id": "roof-flat-patch-large",
+      "label": "Large flat roof patch",
+      "summary": "A cover segment spanning a wider gap in a flat roof.",
+      "tags": [
+        "large flat roof patch",
+        "flat roof",
+        "roof module",
+        "building roof",
+        "weather cover"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "roof-flat-patch.glb",
+      "id": "roof-flat-patch",
+      "label": "Small flat roof patch",
+      "summary": "A cover segment for a small gap in a flat roof.",
+      "tags": [
+        "small flat roof patch",
+        "flat roof",
+        "roof module",
+        "building roof",
+        "weather cover"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "roof-flat-side.glb",
+      "id": "roof-flat-side",
+      "label": "Roof flat side",
+      "summary": "A flat roof section for joining to adjacent roof pieces.",
+      "tags": [
+        "roof flat side",
+        "flat roof",
+        "roof module",
+        "building roof",
+        "weather cover"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "roof-flat-square.glb",
+      "id": "roof-flat-square",
+      "label": "Square roof opening frame",
+      "summary": "A square trim frame for a roof aperture or hatch opening.",
+      "tags": [
+        "square roof opening frame",
+        "roof opening",
+        "roof hatch frame",
+        "flat roof",
+        "roof aperture"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "stairs-center-short.glb",
+      "id": "stairs-center-short",
+      "label": "Short center-spine staircase",
+      "summary": "A stair segment for joining floors. Plan walkable collision around the steps.",
+      "tags": [
+        "short center-spine staircase",
+        "central stringer",
+        "stairs",
+        "staircase",
+        "open treads"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "stairs-center.glb",
+      "id": "stairs-center",
+      "label": "Center-spine staircase",
+      "summary": "A stair segment for joining floors. Plan walkable collision around the steps.",
+      "tags": [
+        "center-spine staircase",
+        "central stringer",
+        "stairs",
+        "staircase",
+        "open treads"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "stairs-closed-short.glb",
+      "id": "stairs-closed-short",
+      "label": "Short solid stair block",
+      "summary": "A stair segment for joining floors. Plan walkable collision around the steps.",
+      "tags": [
+        "short solid stair block",
+        "solid stairs",
+        "closed staircase",
+        "stair block",
+        "steps"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "stairs-closed.glb",
+      "id": "stairs-closed",
+      "label": "Solid stair block",
+      "summary": "A stair segment for joining floors. Plan walkable collision around the steps.",
+      "tags": [
+        "solid stair block",
+        "solid stairs",
+        "closed staircase",
+        "stair block",
+        "steps"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "stairs-open-short.glb",
+      "id": "stairs-open-short",
+      "label": "Short open-tread staircase",
+      "summary": "A stair segment for joining floors. Plan walkable collision around the steps.",
+      "tags": [
+        "short open-tread staircase",
+        "open treads",
+        "open staircase",
+        "stairs",
+        "steps"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "stairs-open.glb",
+      "id": "stairs-open",
+      "label": "Open-tread staircase",
+      "summary": "A stair segment for joining floors. Plan walkable collision around the steps.",
+      "tags": [
+        "open-tread staircase",
+        "open treads",
+        "open staircase",
+        "stairs",
+        "steps"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "stairs-sides-short.glb",
+      "id": "stairs-sides-short",
+      "label": "Short side-supported staircase",
+      "summary": "A stair segment for joining floors. Plan walkable collision around the steps.",
+      "tags": [
+        "short side-supported staircase",
+        "side supports",
+        "staircase",
+        "stairs",
+        "side stringers"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "stairs-sides.glb",
+      "id": "stairs-sides",
+      "label": "Side-supported staircase",
+      "summary": "A stair segment for joining floors. Plan walkable collision around the steps.",
+      "tags": [
+        "side-supported staircase",
+        "side supports",
+        "staircase",
+        "stairs",
+        "side stringers"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "wall-corner-column-bottom.glb",
+      "id": "wall-corner-column-bottom",
+      "label": "Wall corner column bottom",
+      "summary": "A modular wall segment for composing room boundaries.",
+      "tags": [
+        "wall corner column bottom",
+        "wall segment",
+        "modular wall",
+        "room boundary",
+        "building kit"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "wall-corner-column-small-bottom.glb",
+      "id": "wall-corner-column-small-bottom",
+      "label": "Wall corner column small bottom",
+      "summary": "A modular wall segment for composing room boundaries.",
+      "tags": [
+        "wall corner column small bottom",
+        "wall segment",
+        "modular wall",
+        "room boundary",
+        "building kit"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "wall-corner-column-small.glb",
+      "id": "wall-corner-column-small",
+      "label": "Wall corner column small",
+      "summary": "A modular wall segment for composing room boundaries.",
+      "tags": [
+        "wall corner column small",
+        "wall segment",
+        "modular wall",
+        "room boundary",
+        "building kit"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "wall-corner-column.glb",
+      "id": "wall-corner-column",
+      "label": "Wall corner column",
+      "summary": "A modular wall segment for composing room boundaries.",
+      "tags": [
+        "wall corner column",
+        "wall segment",
+        "modular wall",
+        "room boundary",
+        "building kit"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "wall-corner-diagonal.glb",
+      "id": "wall-corner-diagonal",
+      "label": "Wall corner diagonal",
+      "summary": "A modular wall segment for composing room boundaries.",
+      "tags": [
+        "wall corner diagonal",
+        "wall segment",
+        "modular wall",
+        "room boundary",
+        "building kit"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "wall-corner-round.glb",
+      "id": "wall-corner-round",
+      "label": "Wall corner round",
+      "summary": "A modular wall segment for composing room boundaries.",
+      "tags": [
+        "wall corner round",
+        "wall segment",
+        "modular wall",
+        "room boundary",
+        "building kit"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "wall-corner.glb",
+      "id": "wall-corner",
+      "label": "Wall corner",
+      "summary": "A modular wall segment for composing room boundaries.",
+      "tags": [
+        "wall corner",
+        "wall segment",
+        "modular wall",
+        "room boundary",
+        "building kit"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "wall-doorway-round.glb",
+      "id": "wall-doorway-round",
+      "label": "Arched doorway wall",
+      "summary": "A wall module with a rounded passage opening.",
+      "tags": [
+        "arched doorway wall",
+        "doorway",
+        "door opening",
+        "walk-through wall",
+        "building kit",
+        "arched passage",
+        "arched opening"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "wall-doorway-square.glb",
+      "id": "wall-doorway-square",
+      "label": "Rectangular doorway wall",
+      "summary": "A wall module with a square-topped passage opening.",
+      "tags": [
+        "rectangular doorway wall",
+        "doorway",
+        "door opening",
+        "walk-through wall",
+        "building kit",
+        "rectangular passage",
+        "square-topped opening"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "wall-doorway-wide-round.glb",
+      "id": "wall-doorway-wide-round",
+      "label": "Wide arched doorway wall",
+      "summary": "A wall module with a wide rounded passage opening.",
+      "tags": [
+        "wide arched doorway wall",
+        "doorway",
+        "door opening",
+        "walk-through wall",
+        "building kit",
+        "wide arched passage",
+        "arched opening",
+        "modular building wall"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "wall-doorway-wide-square.glb",
+      "id": "wall-doorway-wide-square",
+      "label": "Wide rectangular doorway wall",
+      "summary": "A wall module with a wide square-topped passage opening.",
+      "tags": [
+        "wide rectangular doorway wall",
+        "doorway",
+        "door opening",
+        "walk-through wall",
+        "building kit",
+        "wide rectangular passage",
+        "square-topped opening"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "wall-half.glb",
+      "id": "wall-half",
+      "label": "Half-width building wall",
+      "summary": "A narrower wall panel for ending a row or filling an offset.",
+      "tags": [
+        "half-width building wall",
+        "wall segment",
+        "modular wall",
+        "room boundary",
+        "building kit"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "wall-low.glb",
+      "id": "wall-low",
+      "label": "Low building wall",
+      "summary": "A low wall for a parapet, divider, or balcony edge.",
+      "tags": [
+        "low building wall",
+        "wall segment",
+        "modular wall",
+        "room boundary",
+        "building kit"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "wall.glb",
+      "id": "wall",
+      "label": "Full building wall",
+      "summary": "A solid, full-height module for closing a room boundary.",
+      "tags": [
+        "full building wall",
+        "wall segment",
+        "modular wall",
+        "room boundary",
+        "building kit"
+      ],
+      "collision": "box"
+    }
+  ]
+}

@@ -1,0 +1,347 @@
+{
+  "publisher": "Kenney",
+  "authorAttribution": "Kenney (www.kenney.nl)",
+  "downloadedAt": "2026-12-01",
+  "storage": "gcs",
+  "format": "external-glb",
+  "atlas": "Textures/colormap.png",
+  "modelRoot": "Models/GLB format",
+  "licenseEntry": "License.txt",
+  "sourceId": "kenney-watercraft-kit-2-1",
+  "namespace": "kenney.watercraft",
+  "title": "Kenney Watercraft Kit",
+  "sourcePageUrl": "https://kenney.nl/assets/watercraft-kit",
+  "downloadUrl": "https://kenney-assets.itch.io/watercraft-kit/purchase",
+  "version": "2.1",
+  "archiveSha256": "cd1470c1cf441c7f46d0944ae6d0d897242365dc97677c5079b3238965d659f3",
+  "licenseSha256": "f5f520f81277128fb422aebe334d2f08e6d8e5f7face6008885d8ff920253724",
+  "assets": [
+    {
+      "file": "boat-fan.glb",
+      "id": "boat-fan",
+      "label": "Fan boat",
+      "summary": "A small boat with a rear fan assembly for a marsh or shallow-water scene.",
+      "tags": ["fan boat", "airboat", "motorboat", "watercraft"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "boat-fishing-small.glb",
+      "id": "boat-fishing-small",
+      "label": "Small fishing boat",
+      "summary": "A small open fishing boat for a lake, river, or harbor scene.",
+      "tags": ["fishing boat", "small boat", "motorboat", "watercraft"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "boat-house-a.glb",
+      "id": "boat-house-a",
+      "label": "Houseboat A",
+      "summary": "A low-poly houseboat with a compact cabin for a dock or canal scene.",
+      "tags": ["houseboat", "floating home", "boat", "watercraft"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "boat-house-b.glb",
+      "id": "boat-house-b",
+      "label": "Houseboat B",
+      "summary": "A houseboat with a longer cabin silhouette for a dock or canal scene.",
+      "tags": ["houseboat", "floating home", "boat", "watercraft"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "boat-house-c.glb",
+      "id": "boat-house-c",
+      "label": "Houseboat C",
+      "summary": "A houseboat with a taller cabin silhouette for a dock or canal scene.",
+      "tags": ["houseboat", "floating home", "boat", "watercraft"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "boat-house-d.glb",
+      "id": "boat-house-d",
+      "label": "Houseboat D",
+      "summary": "A houseboat with a raised cabin profile for a dock or canal scene.",
+      "tags": ["houseboat", "floating home", "boat", "watercraft"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "boat-row-large.glb",
+      "id": "boat-row-large",
+      "label": "Large rowboat",
+      "summary": "A larger open rowboat for a lake, riverbank, or boathouse scene.",
+      "tags": ["rowboat", "rowing boat", "large boat", "watercraft"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "boat-row-small.glb",
+      "id": "boat-row-small",
+      "label": "Small rowboat",
+      "summary": "A smaller open rowboat for a lake, riverbank, or boathouse scene.",
+      "tags": ["rowboat", "rowing boat", "small boat", "watercraft"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "boat-sail-a.glb",
+      "id": "boat-sail-a",
+      "label": "Sailboat A",
+      "summary": "A mast-and-sail boat for a marina, harbor, or open-water scene.",
+      "tags": ["sailboat", "sailing vessel", "boat", "watercraft"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "boat-sail-b.glb",
+      "id": "boat-sail-b",
+      "label": "Sailboat B",
+      "summary": "A second sailboat silhouette for a marina, harbor, or open-water scene.",
+      "tags": ["sailboat", "sailing vessel", "boat", "watercraft"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "boat-speed-a.glb",
+      "id": "boat-speed-a",
+      "label": "Speedboat A",
+      "summary": "A low-poly speedboat hull variant for a race course, marina, or open-water scene.",
+      "tags": ["speedboat", "motorboat", "racing boat", "watercraft"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "boat-speed-b.glb",
+      "id": "boat-speed-b",
+      "label": "Speedboat B",
+      "summary": "A low-poly speedboat hull variant for a race course, marina, or open-water scene.",
+      "tags": ["speedboat", "motorboat", "racing boat", "watercraft"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "boat-speed-c.glb",
+      "id": "boat-speed-c",
+      "label": "Speedboat C",
+      "summary": "A low-poly speedboat hull variant for a race course, marina, or open-water scene.",
+      "tags": ["speedboat", "motorboat", "racing boat", "watercraft"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "boat-speed-d.glb",
+      "id": "boat-speed-d",
+      "label": "Speedboat D",
+      "summary": "A low-poly speedboat hull variant for a race course, marina, or open-water scene.",
+      "tags": ["speedboat", "motorboat", "racing boat", "watercraft"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "boat-speed-e.glb",
+      "id": "boat-speed-e",
+      "label": "Speedboat E",
+      "summary": "A low-poly speedboat hull variant for a race course, marina, or open-water scene.",
+      "tags": ["speedboat", "motorboat", "racing boat", "watercraft"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "boat-speed-f.glb",
+      "id": "boat-speed-f",
+      "label": "Speedboat F",
+      "summary": "A low-poly speedboat hull variant for a race course, marina, or open-water scene.",
+      "tags": ["speedboat", "motorboat", "racing boat", "watercraft"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "boat-speed-g.glb",
+      "id": "boat-speed-g",
+      "label": "Speedboat G",
+      "summary": "A low-poly speedboat hull variant for a race course, marina, or open-water scene.",
+      "tags": ["speedboat", "motorboat", "racing boat", "watercraft"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "boat-speed-h.glb",
+      "id": "boat-speed-h",
+      "label": "Speedboat H",
+      "summary": "A low-poly speedboat hull variant for a race course, marina, or open-water scene.",
+      "tags": ["speedboat", "motorboat", "racing boat", "watercraft"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "boat-speed-i.glb",
+      "id": "boat-speed-i",
+      "label": "Speedboat I",
+      "summary": "A low-poly speedboat hull variant for a race course, marina, or open-water scene.",
+      "tags": ["speedboat", "motorboat", "racing boat", "watercraft"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "boat-speed-j.glb",
+      "id": "boat-speed-j",
+      "label": "Speedboat J",
+      "summary": "A low-poly speedboat hull variant for a race course, marina, or open-water scene.",
+      "tags": ["speedboat", "motorboat", "racing boat", "watercraft"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "boat-tow-a.glb",
+      "id": "boat-tow-a",
+      "label": "Towboat A",
+      "summary": "A working towboat for a harbor, river, or cargo scene.",
+      "tags": ["towboat", "workboat", "harbor vessel", "watercraft"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "boat-tow-b.glb",
+      "id": "boat-tow-b",
+      "label": "Towboat B",
+      "summary": "A second towboat silhouette for a harbor, river, or cargo scene.",
+      "tags": ["towboat", "workboat", "harbor vessel", "watercraft"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "boat-tug-a.glb",
+      "id": "boat-tug-a",
+      "label": "Tugboat A",
+      "summary": "A harbor tugboat for a shipyard, port, or river scene.",
+      "tags": ["tugboat", "harbor vessel", "workboat", "watercraft"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "boat-tug-b.glb",
+      "id": "boat-tug-b",
+      "label": "Tugboat B",
+      "summary": "A second tugboat form for a shipyard, port, or river scene.",
+      "tags": ["tugboat", "harbor vessel", "workboat", "watercraft"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "boat-tug-c.glb",
+      "id": "boat-tug-c",
+      "label": "Tugboat C",
+      "summary": "A compact tugboat form for a shipyard, port, or river scene.",
+      "tags": ["tugboat", "harbor vessel", "workboat", "watercraft"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "buoy.glb",
+      "id": "buoy",
+      "label": "Water buoy",
+      "summary": "A floating buoy marker for a harbor, channel, or race course.",
+      "tags": ["buoy", "water marker", "harbor", "watercraft prop"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "buoy-flag.glb",
+      "id": "buoy-flag",
+      "label": "Flag buoy",
+      "summary": "A buoy with a raised flag for a harbor, channel, or race course.",
+      "tags": ["flag buoy", "water marker", "harbor", "watercraft prop"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "cargo-container-a.glb",
+      "id": "cargo-container-a",
+      "label": "Shipping container",
+      "summary": "A ribbed cargo container for a ship deck, dock, or freight yard.",
+      "tags": ["shipping container", "cargo", "freight", "port prop"],
+      "collision": "box"
+    },
+    {
+      "file": "cargo-pile-a.glb",
+      "id": "cargo-pile-a",
+      "label": "Deck cargo pile A",
+      "summary": "A compact cargo pile for a ship deck, dock, or freight yard.",
+      "tags": ["deck cargo", "cargo pile", "freight", "port prop"],
+      "collision": "box"
+    },
+    {
+      "file": "cargo-pile-b.glb",
+      "id": "cargo-pile-b",
+      "label": "Deck cargo pile B",
+      "summary": "A larger cargo pile for a ship deck, dock, or freight yard.",
+      "tags": ["deck cargo", "cargo pile", "freight", "port prop"],
+      "collision": "box"
+    },
+    {
+      "file": "gate-finish.glb",
+      "id": "gate-finish",
+      "label": "Water race finish gate",
+      "summary": "A finish gate for a boat race course or event scene.",
+      "tags": [
+        "finish gate",
+        "boat race",
+        "course marker",
+        "watercraft prop",
+        "water race gate",
+        "race checkpoint arch"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "ramp.glb",
+      "id": "ramp",
+      "label": "Boat ramp",
+      "summary": "A narrow ramp for a boat launch or watercourse scene.",
+      "tags": ["boat ramp", "launch ramp", "dock", "watercraft prop"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "ramp-wide.glb",
+      "id": "ramp-wide",
+      "label": "Wide boat ramp",
+      "summary": "A broad ramp for a boat launch or watercourse scene.",
+      "tags": ["wide boat ramp", "launch ramp", "dock", "watercraft prop"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "ship-cargo-a.glb",
+      "id": "ship-cargo-a",
+      "label": "Cargo ship A",
+      "summary": "A cargo vessel with deck freight for a port or shipping scene.",
+      "tags": ["cargo ship", "freight vessel", "container ship", "watercraft"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "ship-cargo-b.glb",
+      "id": "ship-cargo-b",
+      "label": "Cargo ship B",
+      "summary": "A second cargo vessel silhouette for a port or shipping scene.",
+      "tags": ["cargo ship", "freight vessel", "cargo vessel", "watercraft"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "ship-cargo-c.glb",
+      "id": "ship-cargo-c",
+      "label": "Cargo ship C",
+      "summary": "A compact cargo vessel silhouette for a port or shipping scene.",
+      "tags": ["cargo ship", "freight vessel", "cargo vessel", "watercraft"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "ship-large.glb",
+      "id": "ship-large",
+      "label": "Large ship",
+      "summary": "A large multi-deck ship for an ocean, port, or harbor scene.",
+      "tags": ["large ship", "passenger ship", "ocean vessel", "watercraft"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "ship-ocean-liner-small.glb",
+      "id": "ship-ocean-liner-small",
+      "label": "Small ocean liner",
+      "summary": "A smaller ocean-liner model for a harbor or passenger-ship scene.",
+      "tags": ["ocean liner", "passenger ship", "small ship", "watercraft"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "ship-ocean-liner.glb",
+      "id": "ship-ocean-liner",
+      "label": "Ocean liner",
+      "summary": "A large ocean liner for a harbor, passenger-ship, or open-water scene.",
+      "tags": ["ocean liner", "passenger ship", "large ship", "watercraft"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "ship-small.glb",
+      "id": "ship-small",
+      "label": "Small sailing ship",
+      "summary": "A small multi-sail ship for a harbor, historical, or open-water scene.",
+      "tags": ["sailing ship", "small ship", "sailing vessel", "watercraft"],
+      "collision": "visual-only"
+    }
+  ]
+}
