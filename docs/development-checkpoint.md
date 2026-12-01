@@ -1,5 +1,38 @@
 # Development checkpoint
 
+## DeepSeek recipe recovery and 1,000 original materials
+
+Production serves `ab71190` on `dpl_GfywHZLRrgziPFbS5ymVr8nyhjv7`.
+A production DeepSeek request failed at operation 11. Its browser recipe
+declared an output that did not reference three additional nodes. The
+relay now drops unused nodes only when that is the entire validation
+failure and preserves the declared geometry. Canonical saved recipes
+remain strict. Missing references, cycles, duplicate IDs, invalid
+dimensions, and exceeded budgets still fail. The relay records when it
+prunes unused nodes. The production-shaped replay and 101 focused tests
+passed. The earlier grid merge event was on a deployment preceding that
+fix.
+
+All 1,000 original 256-pixel material packages are available to the
+generation shortlist and the editor, with 976 stored in private Google
+Cloud storage. The 48 existing packages kept exact identities. The 952
+new finishes add 136 base patterns across 17 families. Their packed color,
+normal, and occlusion/roughness/metalness maps passed validation. All
+1,000 public URLs served 161,539,596 verified bytes, with immutable cache
+headers. Shortlisting honors exact IDs and keeps broad searches diverse
+across base patterns. The standalone player ships only each world's
+referenced materials.
+
+A single capped DeepSeek V4.1 Flash 1017 request applied Ginkgo Leaf
+Imprint and committed without rebuilding geometry. WebGL and Canvas2D
+production browser replays kept the mesh through reload, embedded all
+three maps in GLB, and loaded the one requested material offline in the
+ZIP. The botanical mask came from built-in OpenAI ImageGen using a
+flat grayscale ginkgo-and-fern filigree stencil with black tile edges.
+The retained source is `assets/surface-materials/sources/ginkgo-fern-relief.png`.
+The build and standalone source rebuild passed. The free prompt limit
+remains 25.
+
 ## Sharper landing worlds and object refinement proposal
 
 Production serves `e3c8ea7` on Vercel deployment
