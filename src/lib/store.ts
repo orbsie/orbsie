@@ -97,6 +97,7 @@ import {
 } from "./generation-diagnostics-client";
 import {
   generationDiagnostic,
+  safeSceneFailureDetails,
   sceneFailureDetailsForRecord,
   type SceneFailureDetails,
 } from "./generation-diagnostics";
@@ -2723,18 +2724,26 @@ export const useOrb = create<State>((setState, getState) => ({
           command = commandSchema.parse({ ...modelCommand, geometry });
         } catch (error) {
           applyFailure = true;
-          if (!signal.aborted && active === controller)
-            setState({
-              modelingFeedback: modelingFeedbackForFailure({
-                projectId: project.id,
-                entityId,
-                backend: job.backend,
-                ...(job.backend === "browser-manifold"
-                  ? { recipe: job.recipe }
-                  : {}),
-                error,
-              }),
+          if (!signal.aborted && active === controller) {
+            const feedback = modelingFeedbackForFailure({
+              projectId: project.id,
+              entityId,
+              backend: job.backend,
+              ...(job.backend === "browser-manifold"
+                ? { recipe: job.recipe }
+                : {}),
+              error,
             });
+            setState({ modelingFeedback: feedback });
+            if (feedback.error.startsWith("[browser-modeling-kernel]"))
+              sceneFailure = safeSceneFailureDetails({
+                code: "INVALID_SCENE_PROTOCOL",
+                commandType: "set_geometry",
+                operation: cursor.sequence + 1,
+                issues: [],
+                protocolSubreason: "model-geometry-rejected",
+              });
+          }
           throw error;
         }
         if (signal.aborted || active !== controller || !writerCurrent())

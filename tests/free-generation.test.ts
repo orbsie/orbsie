@@ -17,6 +17,21 @@ const quota = vi.hoisted(() => ({
   authoringConfigured: vi.fn(() => false),
   admitAuthoring: vi.fn(),
 }));
+const meshPreflight = vi.hoisted(() => ({
+  validate: vi.fn<
+    (
+      recipe: import("../src/lib/browser-modeling").BrowserModelRecipe,
+    ) => Promise<
+      | { status: "valid" }
+      | { status: "rejected"; message: string }
+      | { status: "unavailable" }
+    >
+  >(async () => ({ status: "valid" })),
+  close: vi.fn(async () => {}),
+}));
+vi.mock("../src/lib/server/manifold-preflight", () => ({
+  createManifoldPreflight: () => meshPreflight,
+}));
 vi.mock("@/lib/protocol", async () => import("../src/lib/protocol"));
 vi.mock("@/lib/server/auth", async () => import("../src/lib/server/auth"));
 vi.mock(
@@ -54,6 +69,7 @@ afterEach(() => {
   quota.providerAvailable.mockResolvedValue(true);
   quota.remaining.mockResolvedValue(2);
   quota.authoringConfigured.mockReturnValue(false);
+  meshPreflight.validate.mockReset().mockResolvedValue({ status: "valid" });
 });
 function request(extra = {}) {
   vi.stubEnv("AI_GATEWAY_API_KEY_FREE", "private-synthetic-shared-key");
@@ -377,6 +393,141 @@ it.each(["rejected-command", "output-limit", "content-filter"] as const)(
         rejectedCommand: invalid,
       });
     expect(records).toEqual([reserved, repaired, commit]);
+  },
+);
+it.each([
+  { format: "ndjson", repair: "valid" },
+  { format: "json-object", repair: "valid" },
+  { format: "json-object", repair: "rejected" },
+  { format: "ndjson", repair: "no-budget" },
+] as const)(
+  "checks the generated mesh before relay and bounds $format repair ($repair)",
+  async ({ format, repair }) => {
+    vi.stubEnv("FREE_GENERATION_PROVIDER", "openrouter");
+    vi.stubEnv("OPENROUTER_API_KEY_FREE", "private-synthetic-openrouter-key");
+    vi.stubEnv(
+      "ORBSIE_GENERATION_FORMAT_OVERRIDES",
+      JSON.stringify({ [`openrouter:${OPENROUTER_FREE_MODEL}`]: format }),
+    );
+    const reserved = {
+      type: "reserve_entity",
+      entity: {
+        id: "table",
+        label: "Table",
+        position: [0, 0, 0],
+        scale: [1, 1, 1],
+        color: "#77aa55",
+        stage: "seed",
+      },
+    };
+    const geometry = (touching: boolean) => ({
+      type: "set_geometry",
+      id: "table",
+      geometry: {
+        kind: "generated",
+        detail: "refined",
+        job: {
+          backend: "browser-manifold",
+          recipe: {
+            version: 1,
+            revision: 0,
+            output: "assembly",
+            nodes: [
+              { id: "base", kind: "box", size: [1, 1, 1] },
+              { id: "top", kind: "box", size: [2, 0.2, 2] },
+              {
+                id: "raised-top",
+                kind: "transform",
+                input: "top",
+                position: [0, touching ? 0.6 : 0.58, 0],
+                rotation: [0, 0, 0],
+                scale: [1, 1, 1],
+              },
+              touching
+                ? {
+                    id: "assembly",
+                    kind: "compose",
+                    inputs: ["base", "raised-top"],
+                  }
+                : {
+                    id: "assembly",
+                    kind: "boolean",
+                    operation: "union",
+                    operands: ["base", "raised-top"],
+                  },
+            ],
+          },
+        },
+      },
+    });
+    const invalid = geometry(true);
+    const replacement = repair === "valid" ? geometry(false) : invalid;
+    const discarded = { type: "set_label", id: "table", label: "Unverified" };
+    const commit = { type: "commit_revision", message: "Table ready." };
+    const answer = (commands: unknown[]) => {
+      const content =
+        format === "ndjson"
+          ? commands.map((command) => JSON.stringify(command) + "\n").join("")
+          : JSON.stringify({ commands });
+      return new Response(
+        `data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\ndata: {"choices":[{"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n`,
+      );
+    };
+    const workerRejection = {
+      status: "rejected" as const,
+      message:
+        "[browser-modeling-kernel] node assembly contains touching or overlapping solids.",
+    };
+    meshPreflight.validate.mockResolvedValueOnce(workerRejection);
+    if (repair === "rejected")
+      meshPreflight.validate.mockResolvedValueOnce(workerRejection);
+    quota.claimContinuation.mockResolvedValueOnce(repair !== "no-budget");
+    const upstream = vi
+      .fn(async (_url: string, _options?: RequestInit) => answer([]))
+      .mockResolvedValueOnce(answer([reserved, invalid, discarded, commit]))
+      .mockResolvedValueOnce(answer([replacement, commit]));
+    vi.stubGlobal("fetch", upstream);
+
+    const response = await POST(request({ browserModeling: true }));
+    const records = (await response.text())
+      .trim()
+      .split("\n")
+      .map((line) => JSON.parse(line));
+    expect(quota.claim).toHaveBeenCalledOnce();
+    expect(quota.claimContinuation).toHaveBeenCalledOnce();
+    const rounds = repair === "no-budget" ? 1 : 2;
+    expect(upstream).toHaveBeenCalledTimes(rounds);
+    expect(meshPreflight.validate).toHaveBeenCalledTimes(rounds);
+    expect(meshPreflight.validate).toHaveBeenNthCalledWith(
+      1,
+      invalid.geometry.job.recipe,
+    );
+    expect(meshPreflight.close).toHaveBeenCalledOnce();
+    if (rounds === 2) {
+      const continuation = JSON.parse(String(upstream.mock.calls[1][1]?.body));
+      expect(JSON.parse(continuation.messages.at(-1).content)).toMatchObject({
+        reason: "rejected-command",
+        validationFailure: {
+          operation: 2,
+          protocolSubreason: "model-geometry-rejected",
+        },
+        modelBuildError: workerRejection.message,
+        rejectedCommand: invalid,
+        project: { entities: [reserved.entity] },
+      });
+    }
+    expect(records).toHaveLength(repair === "valid" ? 3 : 2);
+    expect(records[0]).toEqual(reserved);
+    if (repair === "valid") {
+      expect(records[1]).toMatchObject(replacement);
+      expect(records[2]).toEqual(commit);
+    } else {
+      expect(records[1]).toMatchObject({
+        failure: "parser-failure",
+        diagnostic: { protocolSubreason: "model-geometry-rejected" },
+      });
+      expect(records[1]).not.toHaveProperty("modelBuildError");
+    }
   },
 );
 it("leaves anonymous BYOK outside the shared quota", async () => {

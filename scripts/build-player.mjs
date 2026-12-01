@@ -90,6 +90,8 @@ const paths = [
   "src/lib/browser-modeling.ts",
   "src/lib/browser-modeling-connection.ts",
   "src/lib/browser-modeling-kernel.ts",
+  "src/lib/browser-modeling-errors.ts",
+  "src/lib/browser-modeling-manifold.ts",
   "src/lib/browser-modeling-glb.ts",
   "src/lib/browser-modeling-queue.ts",
   "src/lib/browser-modeling-worker.ts",

@@ -3,6 +3,7 @@ import {
   BROWSER_MESH_INVALID_ERROR,
   validateBrowserMesh,
 } from "./browser-mesh-validation";
+import { BrowserModelGeometryError } from "./browser-modeling-errors";
 
 export const MAX_BROWSER_SWEEP_PATH_POINTS = 63;
 
@@ -17,7 +18,7 @@ export interface BrowserSweepMesh {
 }
 
 function invalid(): never {
-  throw new Error(BROWSER_MESH_INVALID_ERROR);
+  throw new BrowserModelGeometryError(BROWSER_MESH_INVALID_ERROR);
 }
 
 function dot(a: Vec3, b: Vec3): number {

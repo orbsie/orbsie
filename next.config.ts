@@ -10,6 +10,10 @@ const config: NextConfig = {
   },
   serverExternalPackages: ["@vercel/sandbox"],
   outputFileTracingIncludes: {
+    "/api/generate": [
+      "./.orbsie/manifold-preflight/worker.mjs",
+      "./public/modeling/manifold.wasm",
+    ],
     "/api/chatgpt/*": [
       "./.orbsie/chatgpt-host/server.mjs",
       "./.orbsie/chatgpt-host/package.json",

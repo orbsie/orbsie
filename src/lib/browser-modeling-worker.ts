@@ -1,21 +1,17 @@
-import Module from "manifold-3d";
+import Module, { type ManifoldToplevel } from "manifold-3d";
 import {
   measureAssemblySolidPair,
   type AssemblySolidInput,
   type AssemblySolidResult,
 } from "./assembly-solid-kernel";
-import {
-  evaluateBrowserModelRecipe,
-  type BrowserModelEvaluation,
-  type BrowserModelKernel,
-} from "./browser-modeling-kernel";
+import type { BrowserModelEvaluation } from "./browser-modeling-kernel";
+import { evaluateManifoldBrowserModelRecipe } from "./browser-modeling-manifold";
 import {
   browserModelRecipeSchema,
   type BrowserModelRecipe,
 } from "./browser-modeling";
 import {
   browserModelWorkerPayloadBytes,
-  MAX_BROWSER_MODEL_WORKER_MATERIAL_SPANS_BYTES,
   MAX_BROWSER_MODEL_WORKER_REQUEST_BYTES,
 } from "./browser-modeling-materials";
 import {
@@ -71,41 +67,9 @@ export type BrowserObjectInspectionResponse = {
   summaries: (ObjectMeshSummary | undefined)[];
 };
 
-type ManifoldModule = Awaited<ReturnType<typeof Module>>;
+let manifoldPromise: Promise<ManifoldToplevel> | undefined;
 
-function createKernel(manifold: ManifoldModule): BrowserModelKernel {
-  return {
-    cube: (size, center) => manifold.Manifold.cube(size, center),
-    sphere: (radius, segments) => manifold.Manifold.sphere(radius, segments),
-    extrude: (profile, depth) => manifold.Manifold.extrude(profile, depth),
-    cylinder: (depth, radiusLow, radiusHigh, segments, center) =>
-      manifold.Manifold.cylinder(
-        depth,
-        radiusLow,
-        radiusHigh,
-        segments,
-        center,
-      ),
-    revolve: (profile, segments, degrees) =>
-      manifold.Manifold.revolve(profile, segments, degrees),
-    compose: (manifolds) =>
-      manifold.Manifold.compose(
-        manifolds as unknown as ReturnType<typeof manifold.Manifold.cube>[],
-      ),
-    mesh: (vertices, triangles) =>
-      manifold.Manifold.ofMesh(
-        new manifold.Mesh({
-          numProp: 3,
-          vertProperties: vertices,
-          triVerts: triangles,
-        }),
-      ),
-  };
-}
-
-let manifoldPromise: Promise<ManifoldModule> | undefined;
-
-function getManifold(): Promise<ManifoldModule> {
+function getManifold(): Promise<ManifoldToplevel> {
   manifoldPromise ??= Module({
     locateFile: () =>
       new URL("/modeling/manifold.wasm", globalThis.location.origin).href,
@@ -201,18 +165,10 @@ scope.onmessage = async ({ data }) => {
     }
     request = requestFrom(data);
     const manifold = await getManifold();
-    const evaluation = evaluateBrowserModelRecipe(
+    const evaluation = evaluateManifoldBrowserModelRecipe(
       request.recipe,
-      createKernel(manifold),
+      manifold,
     );
-    if (
-      evaluation.materialSpans &&
-      browserModelWorkerPayloadBytes(evaluation.materialSpans) >
-        MAX_BROWSER_MODEL_WORKER_MATERIAL_SPANS_BYTES
-    )
-      throw new Error(
-        "Browser modeling material spans exceed their payload budget.",
-      );
     const response: BrowserModelWorkerSuccess = {
       type: "result",
       jobId: request.jobId,

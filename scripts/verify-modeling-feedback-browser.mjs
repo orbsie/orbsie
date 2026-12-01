@@ -135,9 +135,7 @@ const followupCommands = [
 
 const report = {
   mode: "fixture-modeling-feedback-real-editor-worker",
-  source: "33148de",
-  sourceProvenance:
-    "Application feedback changes under test were committed at 33148de; this run used the production build from checkout HEAD 54c09ec.",
+  source: process.env.ORBSIE_RELEASE_SOURCE_COMMIT ?? null,
   fixture: {
     transport: "intercepted /api/generate NDJSON",
     liveInference: false,
@@ -404,7 +402,7 @@ try {
     initialUnrelated,
   );
   const errorText = await page.locator(".toast.error").innerText();
-  assert.match(errorText, /touching or overlapping/i);
+  assert.match(errorText, /generated geometry could not be built/i);
   report.checks.invalidEditPreservedLastGood = {
     targetId: invalidState.entities.find((entity) => entity.id === targetId)
       ?.id,

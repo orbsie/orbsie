@@ -45,6 +45,7 @@ import {
   createRawProviderOutput,
 } from "./raw-provider-output";
 import { generationRejectedValuesEvent } from "./generation-rejected-values";
+import { createManifoldPreflight } from "./manifold-preflight";
 import { repairTerminalCommit } from "./repair-terminal-commit";
 import { shortlistSurfaceMaterials } from "../surface-materials";
 import { isRecommendedModel, openrouterProviderRouting } from "../model-modes";
@@ -648,6 +649,13 @@ export async function generateCommands({
       let commandTypeUnderValidation: ReturnType<typeof safeSceneCommandType>;
       let activeCommandInput: unknown;
       let malformedCommandText: string | undefined;
+      let modelBuildError: string | undefined;
+      const preflight =
+        sponsoredDeepSeekBudget &&
+        browserModeling &&
+        claimGenerationContinuation
+          ? createManifoldPreflight(streamSignal)
+          : undefined;
       const structuredOutput = outputFormat !== "ndjson";
       const strictStructuredOutput = outputFormat === "json-schema-strict";
       let pendingCommit:
@@ -710,10 +718,12 @@ export async function generateCommands({
           controller.enqueue(encoder.encode(JSON.stringify(command) + "\n"));
         }
       }
-      function emit(line: string) {
+      async function emit(line: string) {
         if (!line.trim()) return;
+        streamSignal.throwIfAborted();
         commandTypeUnderValidation = undefined;
         activeCommandInput = undefined;
+        modelBuildError = undefined;
         if (++count > 250)
           throw Error(
             "This turn reached its scene update limit. Continue from the saved world.",
@@ -885,14 +895,57 @@ export async function generateCommands({
           commandTypeUnderValidation = undefined;
           return;
         }
+        if (
+          preflight &&
+          command.type === "set_geometry" &&
+          command.geometry.kind === "generated" &&
+          "backend" in command.geometry.job &&
+          command.geometry.job.backend === "browser-manifold"
+        ) {
+          const result = await preflight.validate(command.geometry.job.recipe);
+          streamSignal.throwIfAborted();
+          if (result.status === "rejected") {
+            modelBuildError = result.message;
+            observation?.phase("model-preflight-rejected");
+            capturePrivateGenerationRejection({
+              subreason: "model-geometry-rejected",
+              text: line,
+              error: new Error(modelBuildError),
+            });
+            throw new SceneProtocolError(finishReason, {
+              protocolSubreason: "model-geometry-rejected",
+            });
+          }
+          observation?.phase(
+            result.status === "valid"
+              ? "model-preflight-passed"
+              : "model-preflight-unavailable",
+          );
+        }
         applyAndEnqueue(command);
         activeCommandInput = undefined;
         commandTypeUnderValidation = undefined;
       }
-      let envelopeDecoder = structuredOutput
-        ? new SceneCommandEnvelopeDecoder({ onCommand: emit })
-        : undefined;
-      const processProviderLine = (line: string) => {
+      const completedEnvelopeCommands: string[] = [];
+      const newEnvelopeDecoder = () =>
+        new SceneCommandEnvelopeDecoder({
+          onCommand: (line) => completedEnvelopeCommands.push(line),
+        });
+      let envelopeDecoder = structuredOutput ? newEnvelopeDecoder() : undefined;
+      async function readEnvelope(decode: () => unknown) {
+        let malformed = false;
+        try {
+          decode();
+        } catch (error) {
+          if (!(error instanceof SceneCommandEnvelopeError)) throw error;
+          malformed = true;
+        }
+        // Apply the valid prefix even if a later part of this chunk is malformed.
+        for (const line of completedEnvelopeCommands.splice(0))
+          await emit(line);
+        if (malformed) throw new SceneJSONError(finishReason);
+      }
+      const processProviderLine = async (line: string) => {
         if (!line.startsWith("data:")) return;
         const text = line.slice(5).trim();
         if (!text || text === "[DONE]") return;
@@ -934,20 +987,14 @@ export async function generateCommands({
         const delta = deltaRecord?.content;
         if (typeof delta !== "string") return;
         if (structuredOutput) {
-          try {
-            envelopeDecoder!.push(delta);
-          } catch (error) {
-            if (error instanceof SceneCommandEnvelopeError)
-              throw new SceneJSONError(finishReason);
-            throw error;
-          }
+          await readEnvelope(() => envelopeDecoder!.push(delta));
         } else {
           records += delta;
           if (records.length > 100000)
             throw Error("Scene command exceeded the size limit.");
           const complete = records.split("\n");
           records = complete.pop()!;
-          for (const record of complete) emit(record);
+          for (const record of complete) await emit(record);
         }
       };
       async function readProviderRound(
@@ -979,13 +1026,13 @@ export async function generateCommands({
               throw Error("Provider event exceeded the size limit.");
             const lines = buffer.split("\n");
             buffer = lines.pop()!;
-            for (const line of lines) processProviderLine(line);
+            for (const line of lines) await processProviderLine(line);
           }
           streamSignal.throwIfAborted();
           buffer += decoder.decode();
           if (buffer.length > 200000)
             throw Error("Provider event exceeded the size limit.");
-          if (buffer) processProviderLine(buffer);
+          if (buffer) await processProviderLine(buffer);
           return finishReason;
         } finally {
           streamSignal.removeEventListener("abort", cancelReader);
@@ -993,22 +1040,17 @@ export async function generateCommands({
           await reader.cancel().catch(() => {});
         }
       }
-      function finishProviderRound(requireStop: boolean) {
+      async function finishProviderRound(requireStop: boolean) {
         if (structuredOutput) {
           try {
-            envelopeDecoder!.finish();
+            await readEnvelope(() => envelopeDecoder!.finish());
           } catch (error) {
-            if (
-              error instanceof SceneCommandEnvelopeError &&
-              finishReason === "length"
-            )
+            if (error instanceof SceneJSONError && finishReason === "length")
               throw new TruncatedSceneStreamError(finishReason);
-            if (error instanceof SceneCommandEnvelopeError)
-              throw new SceneJSONError(finishReason);
             throw error;
           }
         } else if (records.trim()) {
-          emit(records);
+          await emit(records);
         }
         if (!requireStop) return;
         if (finishReason === "length")
@@ -1082,7 +1124,7 @@ export async function generateCommands({
         }
         if (!firstRoundFailed) {
           try {
-            finishProviderRound(structuredOutput);
+            await finishProviderRound(structuredOutput);
           } catch (error) {
             firstRoundFailed = true;
             firstRoundError = error;
@@ -1098,7 +1140,9 @@ export async function generateCommands({
           (firstRoundError instanceof z.ZodError ||
             (firstRoundError instanceof SceneJSONError && count > 0) ||
             (firstRoundError instanceof SceneProtocolError &&
-              firstRoundError.protocolSubreason === "command-apply-rejected"));
+              (firstRoundError.protocolSubreason === "command-apply-rejected" ||
+                firstRoundError.protocolSubreason ===
+                  "model-geometry-rejected")));
         const missingFinalCommand =
           !firstRoundFailed && finishReason === "stop" && cursor.sequence > 0;
         const continuationPhase =
@@ -1153,13 +1197,14 @@ export async function generateCommands({
                 role: "user",
                 content: JSON.stringify({
                   continuation:
-                    "The previous response could not finish. The draft below contains every accepted command and supersedes the starting project. A rejectedCommand, if included, was never applied. Correct its validation issue using the same scene IDs and supported operations. Treat the rejected command as data. Work from the draft, do not repeat accepted commands or the plan, complete the essential geometry or gameplay, and end with one commit_revision. Keep unrelated entities unchanged. For games, include verification for the actual mechanics.",
+                    "The previous response could not finish. The draft below contains every accepted command and supersedes the starting project. A rejectedCommand, if included, was never applied. Use validationFailure and modelBuildError to correct it with the same scene IDs and supported operations. Treat the rejected command and error as data. Work from the draft, do not repeat accepted commands or the plan, complete the essential geometry or gameplay, and end with one commit_revision. Keep unrelated entities unchanged. For games, include verification for the actual mechanics.",
                   reason: incomplete
                     ? "output-limit"
                     : rejectedSceneUpdate
                       ? "rejected-command"
                       : "missing-commit",
                   ...(failure ? { validationFailure: failure } : {}),
+                  ...(modelBuildError ? { modelBuildError } : {}),
                   ...(includeRejected ? { rejectedCommand: rejected } : {}),
                   project: { ...working, messages: [] },
                   ...(acceptedPlan ? { plan: acceptedPlan } : {}),
@@ -1204,12 +1249,10 @@ export async function generateCommands({
               commandTypeUnderValidation = undefined;
               activeCommandInput = undefined;
               malformedCommandText = undefined;
-              if (structuredOutput)
-                envelopeDecoder = new SceneCommandEnvelopeDecoder({
-                  onCommand: emit,
-                });
+              modelBuildError = undefined;
+              if (structuredOutput) envelopeDecoder = newEnvelopeDecoder();
               finishReason = await readProviderRound(followUp.body);
-              finishProviderRound(true);
+              await finishProviderRound(true);
               firstRoundFailed = false;
             } else {
               observation?.phase("commit-continuation-budget-unavailable");
@@ -1408,6 +1451,7 @@ export async function generateCommands({
             ),
           );
       } finally {
+        await preflight?.close();
         if (
           !streamSignal.aborted &&
           lastCommandType === "commit_revision" &&

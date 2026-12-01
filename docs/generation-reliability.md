@@ -28,11 +28,18 @@ using the generation request ID and scene revision.
    early on acceptance or a user decision to keep the saved version. Reject
    stale revisions and new budget claims against the same extended run.
 
-The initial DeepSeek continuation handles server validation and stream
-completion. A modeling worker rejection still uses the browser's existing
-diagnostic and recovery path. The next integration should report worker
-failures to the same budgeted coordinator with the current scene and exact
-failed recipe. Preserve the saved revision if either repair cannot finish.
+For sponsored DeepSeek builds, the relay runs browser-manifold recipes through
+the same pinned Manifold evaluator before applying them to its draft. A geometry
+rejection supplies the worker error and, when it fits, the rejected command to
+the same single continuation. The continuation starts from the accepted draft,
+and the relay checks its replacement recipe before sending it to the editor.
+Preflight uses disposable worker threads with a two-second deadline per
+recipe and a per-process concurrency cap. If the check is unavailable, the
+browser still validates the recipe as before.
+
+Procedural source execution, GLB export, and local storage still happen in the
+browser. A failure there can still require the browser's recovery action. The
+modeling-worker rejection has its own diagnostic reason and error message.
 
 ## Investigate production failures
 

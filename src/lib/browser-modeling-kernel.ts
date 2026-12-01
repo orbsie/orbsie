@@ -7,6 +7,7 @@ import {
   BrowserMeshValidationBudgetError,
   validateBrowserMesh,
 } from "./browser-mesh-validation";
+import { BrowserModelGeometryError } from "./browser-modeling-errors";
 import { validateBrowserTube } from "./browser-tube-validation";
 import { validateBrowserSweep } from "./browser-sweep-validation";
 import {
@@ -119,8 +120,10 @@ const GEOMETRY_EPSILON = 1e-6;
 const GAP_SEARCH_LENGTH = MODEL_SPACE_LIMIT * 4;
 const MAX_SEPARATION_PAIRS = 4_096;
 
-function fail(message: string): never {
-  throw new Error(`[browser-modeling-kernel] ${message}`);
+function fail(message: string, cause?: unknown): never {
+  throw new BrowserModelGeometryError(`[browser-modeling-kernel] ${message}`, {
+    cause,
+  });
 }
 
 function requireValid(condition: unknown, message: string): asserts condition {
@@ -256,8 +259,8 @@ function assertSeparated(
   let gap: number;
   try {
     gap = first.minGap(second, GAP_SEARCH_LENGTH);
-  } catch {
-    fail(`node ${nodeId} separation check failed.`);
+  } catch (cause) {
+    fail(`node ${nodeId} separation check failed.`, cause);
   }
   requireValid(
     Number.isFinite(gap) && gap > GEOMETRY_EPSILON,
@@ -310,8 +313,8 @@ function composeSeparated(
   let result: BrowserModelKernelManifold;
   try {
     result = kernel.compose(objects);
-  } catch {
-    fail(`node ${nodeId} composition failed.`);
+  } catch (cause) {
+    fail(`node ${nodeId} composition failed.`, cause);
   }
   const composed = own(result!, nodeId);
   assertSolid(composed, nodeId);
@@ -428,14 +431,14 @@ function deformedSolid(
   let validated;
   try {
     validated = validateBrowserMesh(vertices, triangles);
-  } catch {
-    throw new Error(BROWSER_MESH_INVALID_ERROR);
+  } catch (cause) {
+    throw new BrowserModelGeometryError(BROWSER_MESH_INVALID_ERROR, { cause });
   }
   let built;
   try {
     built = kernel.mesh(validated.vertices, validated.triangles);
-  } catch {
-    throw new Error(BROWSER_MESH_INVALID_ERROR);
+  } catch (cause) {
+    throw new BrowserModelGeometryError(BROWSER_MESH_INVALID_ERROR, { cause });
   }
   const deformed = own(built, nodeId);
   assertSolid(deformed, nodeId);
@@ -581,7 +584,9 @@ function readMesh(
           mesh.triVerts.length,
         );
       } catch {
-        throw new Error("backend mesh material spans are invalid.");
+        throw new BrowserModelGeometryError(
+          "backend mesh material spans are invalid.",
+        );
       }
     }
   }
@@ -699,7 +704,7 @@ export function evaluateBrowserModelRecipe(
           validated = validateBrowserMesh(node.vertices, node.triangles);
         } catch (error) {
           if (error instanceof BrowserMeshValidationBudgetError)
-            throw new Error(BROWSER_MESH_INVALID_ERROR);
+            throw new BrowserModelGeometryError(BROWSER_MESH_INVALID_ERROR);
           throw error;
         }
         try {
@@ -707,8 +712,10 @@ export function evaluateBrowserModelRecipe(
             kernel.mesh(validated.vertices, validated.triangles),
             node.id,
           );
-        } catch {
-          throw new Error(BROWSER_MESH_INVALID_ERROR);
+        } catch (cause) {
+          throw new BrowserModelGeometryError(BROWSER_MESH_INVALID_ERROR, {
+            cause,
+          });
         }
         break;
       }
@@ -720,16 +727,20 @@ export function evaluateBrowserModelRecipe(
             node.radius,
             node.segments,
           );
-        } catch {
-          throw new Error(BROWSER_MESH_INVALID_ERROR);
+        } catch (cause) {
+          throw new BrowserModelGeometryError(BROWSER_MESH_INVALID_ERROR, {
+            cause,
+          });
         }
         try {
           object = own(
             kernel.mesh(generated.vertices, generated.triangles),
             node.id,
           );
-        } catch {
-          throw new Error(BROWSER_MESH_INVALID_ERROR);
+        } catch (cause) {
+          throw new BrowserModelGeometryError(BROWSER_MESH_INVALID_ERROR, {
+            cause,
+          });
         }
         break;
       }
@@ -737,16 +748,20 @@ export function evaluateBrowserModelRecipe(
         let generated;
         try {
           generated = validateBrowserSweep(node.path, node.profiles);
-        } catch {
-          throw new Error(BROWSER_MESH_INVALID_ERROR);
+        } catch (cause) {
+          throw new BrowserModelGeometryError(BROWSER_MESH_INVALID_ERROR, {
+            cause,
+          });
         }
         try {
           object = own(
             kernel.mesh(generated.vertices, generated.triangles),
             node.id,
           );
-        } catch {
-          throw new Error(BROWSER_MESH_INVALID_ERROR);
+        } catch (cause) {
+          throw new BrowserModelGeometryError(BROWSER_MESH_INVALID_ERROR, {
+            cause,
+          });
         }
         break;
       }

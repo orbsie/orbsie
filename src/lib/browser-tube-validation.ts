@@ -3,6 +3,7 @@ import {
   BROWSER_MESH_INVALID_ERROR,
   validateBrowserMesh,
 } from "./browser-mesh-validation";
+import { BrowserModelGeometryError } from "./browser-modeling-errors";
 
 export const MIN_BROWSER_TUBE_RADIUS = 1e-4;
 export const MAX_BROWSER_TUBE_RADIUS = 50;
@@ -20,7 +21,7 @@ export interface BrowserTubeMesh {
 }
 
 function invalid(): never {
-  throw new Error(BROWSER_MESH_INVALID_ERROR);
+  throw new BrowserModelGeometryError(BROWSER_MESH_INVALID_ERROR);
 }
 
 function dot(a: Vec3, b: Vec3): number {

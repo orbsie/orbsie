@@ -1,3 +1,5 @@
+import { BrowserModelGeometryError } from "./browser-modeling-errors";
+
 export const MAX_BROWSER_MESH_VERTICES = 4096;
 export const MAX_BROWSER_MESH_TRIANGLES = 8192;
 export const MAX_BROWSER_MESH_RECIPE_VERTICES = 8192;
@@ -12,7 +14,7 @@ const MAX_INTERSECTION_CANDIDATES = 250_000;
 const MAX_INTERSECTION_PAIR_VISITS = 500_000;
 export const BROWSER_MESH_INVALID_ERROR = "Browser mesh is invalid.";
 
-export class BrowserMeshValidationBudgetError extends Error {
+export class BrowserMeshValidationBudgetError extends BrowserModelGeometryError {
   readonly code = "BROWSER_MESH_VALIDATION_BUDGET";
 
   constructor() {
@@ -44,7 +46,7 @@ export interface ValidatedBrowserMesh {
 }
 
 function invalid(): never {
-  throw new Error(BROWSER_MESH_INVALID_ERROR);
+  throw new BrowserModelGeometryError(BROWSER_MESH_INVALID_ERROR);
 }
 
 function failWork(): never {

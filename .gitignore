@@ -9,8 +9,9 @@ playwright-report/
 .vercel
 .env*.local
 
-# Generated isolated ChatGPT host deployment bundle
+# Generated server runtime bundles
 .orbsie/chatgpt-host/
+.orbsie/manifold-preflight/
 
 # Generated cloud texture packages are staged for upload.
 /assets/surface-materials/*.pbr

@@ -151,6 +151,9 @@ it("carries a bounded browser build rejection into the next correction request",
   await useOrb.getState().run("Build the selected shape");
 
   expect(useOrb.getState().project.entities[0].geometry).toEqual(original);
+  expect(useOrb.getState().error).toBe(
+    "The generated geometry could not be built. Your last working scene is safe.",
+  );
   expect(useOrb.getState().modelingFeedback).toEqual({
     version: 1,
     projectId: useOrb.getState().project.id,

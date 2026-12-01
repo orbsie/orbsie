@@ -1,4 +1,5 @@
 import { validateBrowserMesh } from "./browser-mesh-validation";
+import { BrowserModelGeometryError } from "./browser-modeling-errors";
 
 type Point = [number, number];
 type Vertex = [number, number, number];
@@ -21,7 +22,9 @@ export function insetConvexProfile(profile: Point[], amount: number): Point[] {
     const turn = a[0] * b[1] - a[1] * b[0];
     const divisor = 1 + a[0] * b[0] + a[1] * b[1];
     if (turn <= EPSILON || divisor <= EPSILON)
-      throw Error("Profile modifiers require a strictly convex polygon.");
+      throw new BrowserModelGeometryError(
+        "Profile modifiers require a strictly convex polygon.",
+      );
     return [
       x + ((a[0] + b[0]) * amount) / divisor,
       y + ((a[1] + b[1]) * amount) / divisor,
@@ -35,13 +38,17 @@ export function insetConvexProfile(profile: Point[], amount: number): Point[] {
         (next[1] - vertex[1]) * direction[0] <=
       EPSILON
     )
-      throw Error("The modifier thickness collapses the profile.");
+      throw new BrowserModelGeometryError(
+        "The modifier thickness collapses the profile.",
+      );
     for (const { normal, origin } of edges) {
       const distance =
         (vertex[0] - origin[0]) * normal[0] +
         (vertex[1] - origin[1]) * normal[1];
       if (distance < amount - EPSILON)
-        throw Error("The modifier thickness collapses the profile.");
+        throw new BrowserModelGeometryError(
+          "The modifier thickness collapses the profile.",
+        );
     }
   }
   return inset;
@@ -63,7 +70,9 @@ export function buildBeveledProfile(
   segments: number,
 ) {
   if (2 * radius >= depth)
-    throw Error("Bevel radius must be less than half the extrusion depth.");
+    throw new BrowserModelGeometryError(
+      "Bevel radius must be less than half the extrusion depth.",
+    );
   const leading: Vertex[][] = [];
   for (let ring = 0; ring <= segments; ring++) {
     // One segment makes a straight chamfer. Additional segments approximate

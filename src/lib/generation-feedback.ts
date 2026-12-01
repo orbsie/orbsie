@@ -72,12 +72,17 @@ export function generationStreamFailureForRecord(
 export function generationFailureCopy(
   reason: GenerationStreamFailureReason,
   applicationReason?: SceneApplicationReason,
-  sceneFailure?: Pick<SceneFailureDetails, "commandType" | "issues">,
+  sceneFailure?: Pick<
+    SceneFailureDetails,
+    "commandType" | "issues" | "protocolSubreason"
+  >,
 ) {
   switch (reason) {
     case "clean-eof-without-commit":
       return "The model stopped before finishing this scene update. Your last working scene is safe.";
     case "parser-failure":
+      if (sceneFailure?.protocolSubreason === "model-geometry-rejected")
+        return "The generated geometry could not be built. Your last working scene is safe.";
       if (applicationReason === "missing-game-entity")
         return "The model added game rules that refer to missing objects. Your last working scene is safe.";
       if (applicationReason === "unready-game-entity")

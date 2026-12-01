@@ -46,6 +46,9 @@ export const generationObservationPhases = [
   "commit-delimiter-repaired",
   "unused-model-nodes-pruned",
   "model-recipe-output-recovered",
+  "model-preflight-passed",
+  "model-preflight-rejected",
+  "model-preflight-unavailable",
   "commit",
 ] as const;
 export type GenerationObservationPhase =
