@@ -8,6 +8,7 @@ import {
 } from "./game-program";
 
 const caseId = z.string().regex(/^[a-z][a-z0-9-]{0,39}$/);
+const entityId = z.string().regex(/^[\w-]{1,80}$/);
 const numericExpectation = {
   comparison: z.enum(["eq", "gte", "lte"]),
   value: z
@@ -15,6 +16,16 @@ const numericExpectation = {
     .min(-GAME_PROGRAM_LIMITS.maxNumericValue)
     .max(GAME_PROGRAM_LIMITS.maxNumericValue),
 };
+const traversalWaypointSchema = z.discriminatedUnion("type", [
+  z.strictObject({ type: z.literal("land"), entityId }),
+  z.strictObject({ type: z.literal("bounce"), entityId }),
+  z.strictObject({ type: z.literal("touch"), entityId }),
+  z.strictObject({
+    type: z.literal("ride"),
+    entityId,
+    minMeters: z.number().min(0.05).max(100),
+  }),
+]);
 const checkSchema = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("input-response") }),
   z.strictObject({
@@ -24,17 +35,21 @@ const checkSchema = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("score"), ...numericExpectation }),
   z.strictObject({
     type: z.literal("collect"),
-    entityId: z.string().regex(/^[\w-]{1,80}$/),
+    entityId,
   }),
   z.strictObject({
     type: z.literal("entity-moved"),
-    entityId: z.string().regex(/^[\w-]{1,80}$/),
+    entityId,
     minMeters: z.number().min(0.05).max(1000),
   }),
   z.strictObject({
+    type: z.literal("traverse"),
+    waypoints: z.array(traversalWaypointSchema).min(1).max(8),
+  }),
+  z.strictObject({
     type: z.literal("object-contact"),
-    firstId: z.string().regex(/^[\w-]{1,80}$/),
-    secondId: z.string().regex(/^[\w-]{1,80}$/),
+    firstId: entityId,
+    secondId: entityId,
     phase: z.enum(["enter", "exit"]),
   }),
   z.strictObject({
@@ -78,6 +93,7 @@ export const gameVerificationPlanSchema = z
 
 export type GameVerificationPlan = z.infer<typeof gameVerificationPlanSchema>;
 export type GameVerificationCheck = z.infer<typeof checkSchema>;
+export type GameTraversalWaypoint = z.infer<typeof traversalWaypointSchema>;
 
 export function gameVerificationCheckLabel(check: GameVerificationCheck) {
   switch (check.type) {
@@ -91,6 +107,8 @@ export function gameVerificationCheckLabel(check: GameVerificationCheck) {
       return "collection";
     case "entity-moved":
       return "character movement";
+    case "traverse":
+      return "traversal";
     case "object-contact":
       return check.phase === "enter" ? "object contact" : "object separation";
     case "countdown-expirations":
@@ -155,7 +173,8 @@ export function missingGameVerificationCoverage(
       if (
         check.type === "collect" ||
         check.type === "entity-moved" ||
-        check.type === "object-contact"
+        check.type === "object-contact" ||
+        check.type === "traverse"
       )
         return true;
       if (check.type !== "variable") return false;

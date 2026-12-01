@@ -489,6 +489,32 @@ it("observes delivered countdowns and rejects evidence for undeclared ones", asy
   ]);
 });
 
+it("can observe a touch without adding a collision rule or inventing a landing", async () => {
+  const result = await runGameVerification(
+    crystalGame(),
+    {
+      version: 1,
+      cases: [
+        {
+          id: "reach-crystal",
+          segments: [{ frames: 60, held: ["right"] }],
+          checks: [
+            { type: "traverse", waypoints: [{ type: "touch", entityId: "gem" }] },
+            { type: "outcome", outcome: "won" },
+            { type: "traverse", waypoints: [{ type: "land", entityId: "gem" }] },
+          ],
+        },
+      ],
+    },
+    new AbortController().signal,
+  );
+  expect(result.cases[0].checks).toMatchObject([
+    { status: "passed", traversal: { completed: 1, total: 1 } },
+    { status: "passed" },
+    { status: "inconclusive" },
+  ]);
+});
+
 it("honors cancellation for a verification suite", async () => {
   const controller = new AbortController();
   controller.abort();

@@ -643,15 +643,7 @@ export function stepGameProgram(
   const ensureSteering = () =>
     (steering ??= copyDictionary(state.steering ?? {}));
   const markPoseJump = (id: string, position: GameProgramVec3) => {
-    if (
-      samePosition(currentOverrides()[id]?.position, position) ||
-      !parsed.rules.some(
-        ({ trigger }) =>
-          trigger.type === "object-contact" &&
-          (trigger.firstId === id || trigger.secondId === id),
-      )
-    )
-      return;
+    if (samePosition(currentOverrides()[id]?.position, position)) return;
     poseEpochs ??= copyDictionary(state.poseEpochs ?? {});
     poseEpochs[id] = (poseEpochs[id] ?? 0) + 1;
   };

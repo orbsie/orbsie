@@ -2835,10 +2835,16 @@ export const useOrb = create<State>((setState, getState) => ({
                 id,
                 segments,
                 frames: observed?.frames ?? 0,
-                checks: checks.map((check, index) => ({
-                  ...check,
-                  observed: observed?.checks[index]?.status ?? "inconclusive",
-                })),
+                checks: checks.map((check, index) => {
+                  const result = observed?.checks[index];
+                  return {
+                    ...check,
+                    observed: result?.status ?? "inconclusive",
+                    ...(result?.traversal
+                      ? { traversal: result.traversal }
+                      : {}),
+                  };
+                }),
               };
             }),
           });
@@ -3351,9 +3357,27 @@ export const useOrb = create<State>((setState, getState) => ({
                 );
                 for (const [index, check] of test.checks.entries()) {
                   const label = gameVerificationCheckLabel(check);
-                  if (observed?.checks[index]?.status === "passed")
-                    verified.push(label);
-                  else unverified.push(label);
+                  const result = observed?.checks[index];
+                  if (result?.status === "passed") verified.push(label);
+                  else if (check.type === "traverse" && result?.traversal) {
+                    const next = check.waypoints[result.traversal.completed];
+                    const entity = candidate.entities.find(
+                      ({ id }) => id === next?.entityId,
+                    );
+                    const action =
+                      next &&
+                      {
+                        land: "landing on",
+                        ride: "riding",
+                        bounce: "bouncing on",
+                        touch: "reaching",
+                      }[next.type];
+                    unverified.push(
+                      entity && action
+                        ? `${action} ${authoringEntityLabel(entity.label)}`
+                        : label,
+                    );
+                  } else unverified.push(label);
                 }
               }
             }

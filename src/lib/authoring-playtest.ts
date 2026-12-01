@@ -7,12 +7,16 @@ import type {
   GameVerificationPlan,
 } from "./game-verification-plan";
 import { gameVerificationPlanSchema } from "./game-verification-plan";
+import { GameTraversalWitness } from "./game-traversal-witness";
 import { GameSession, type GameSessionInput } from "./game-session";
 import { gameObjectPairKey } from "./game-program";
 import { playerGameplayInput } from "./player-input";
 import {
+  isGameplayPlatform,
   playerSpawnForProject,
   stepGameplay,
+  type GameplayStep,
+  type PlayerInput,
   type PlayerState,
 } from "./gameplay";
 import type { Entity, Project } from "./protocol";
@@ -46,6 +50,17 @@ type RuntimeWorld = {
   heldInputs?: readonly GameSessionInput[];
 };
 
+type TraversalObserver = {
+  contacts?: ReadonlySet<string>;
+  observe(previous: PlayerState, step: GameplayStep, input: PlayerInput): void;
+};
+
+type VerificationCheckResult = {
+  type: GameVerificationCheck["type"];
+  status: "passed" | "failed" | "inconclusive";
+  traversal?: { completed: number; total: number };
+};
+
 function startPlayer(project: Project): PlayerState {
   return {
     position: playerSpawnForProject(project),
@@ -62,6 +77,7 @@ function advanceRuntimeWorld(
   frame: number,
   beforePhysics?: () => boolean,
   allowQueuedClick?: (entityId: string) => boolean,
+  traversal?: TraversalObserver,
 ): boolean {
   const { session } = world;
   const generation = session.resetGeneration;
@@ -106,21 +122,31 @@ function advanceRuntimeWorld(
   const activeEntities = project.entities
     .map((entity) => session.effectiveEntity(entity))
     .filter((entity): entity is Entity => entity !== null);
+  const input = playerGameplayInput(
+    (action) => held.includes(action),
+    pressed,
+    controller,
+  );
   const step = stepGameplay(
     world.player,
-    playerGameplayInput((action) => held.includes(action), pressed, controller),
+    input,
     activeEntities,
     world.collections,
     time,
     STEP_SECONDS,
-    session.collisionTargets,
+    traversal?.contacts ?? session.collisionTargets,
     matrices,
     controller,
   );
+  traversal?.observe(world.player, step, input);
   world.player = step;
   world.collections = step.collected;
   const beforeContacts = session.resetGeneration;
-  session.emitContacts(step.contacts);
+  session.emitContacts(
+    traversal?.contacts
+      ? step.contacts.filter((id) => session.collisionTargets.has(id))
+      : step.contacts,
+  );
   if (session.resetGeneration === beforeContacts)
     session.emitCollections(world.collections);
   if (session.resetGeneration !== beforeContacts) {
@@ -356,10 +382,7 @@ export async function runGameVerification(
   const cases: Array<{
     id: string;
     frames: number;
-    checks: Array<{
-      type: GameVerificationCheck["type"];
-      status: "passed" | "failed" | "inconclusive";
-    }>;
+    checks: VerificationCheckResult[];
   }> = [];
   const projectReady = project.entities.every(
     ({ stage, geometry }) =>
@@ -398,6 +421,84 @@ export async function runGameVerification(
       : undefined;
     const initialState = candidateSession.state;
     const initialPlayer = candidate.player;
+    const traversalChecks = scenario.checks.map((check) =>
+      check.type === "traverse" &&
+      check.waypoints.every((waypoint) => {
+        const entity = project.entities.find(
+          ({ id }) => id === waypoint.entityId,
+        );
+        return Boolean(
+          entity &&
+          isReadyRenderable(entity) &&
+          (waypoint.type === "touch" ||
+            (!project.game?.controller &&
+              isGameplayPlatform(entity) &&
+              (waypoint.type !== "bounce" ||
+                entity.behavior?.type === "bounce"))),
+        );
+      })
+        ? { check, witness: new GameTraversalWitness(check.waypoints) }
+        : undefined,
+    );
+    const traversals = traversalChecks.filter((entry) => entry !== undefined);
+    const touchTargets = traversals.flatMap(({ check }) =>
+      check.waypoints.flatMap((waypoint) =>
+        waypoint.type === "touch" ? [waypoint.entityId] : [],
+      ),
+    );
+    let previousTouches: ReadonlySet<string> | undefined;
+    let traversalGeneration = candidateSession.resetGeneration;
+    const resetTraversalIfNeeded = () => {
+      const generation = candidateSession.resetGeneration;
+      if (generation === traversalGeneration) return;
+      traversalGeneration = generation;
+      previousTouches = undefined;
+      for (const { witness } of traversals) witness.reset();
+    };
+    const traversal: TraversalObserver | undefined = traversals.length
+      ? {
+          ...(touchTargets.length
+            ? {
+                contacts: new Set([
+                  ...candidateSession.collisionTargets,
+                  ...touchTargets,
+                ]),
+              }
+            : {}),
+          observe(previous, step, input) {
+            resetTraversalIfNeeded();
+            const { groundedOn, platformContactId, bounceContactId } = step;
+            const touches = touchTargets.length
+              ? new Set(step.contacts)
+              : undefined;
+            const sample = {
+              position: step.position,
+              groundedOn,
+              landedOn:
+                groundedOn === platformContactId &&
+                groundedOn !== previous.groundedOn
+                  ? groundedOn
+                  : undefined,
+              bouncedOn: bounceContactId,
+              touched:
+                touches &&
+                [...touches].filter((id) => !previousTouches?.has(id)),
+              rideEligible: Boolean(
+                groundedOn &&
+                groundedOn === previous.groundedOn &&
+                !input.x &&
+                !input.z &&
+                !input.jump,
+              ),
+              supportEpoch: groundedOn
+                ? (candidateSession.state?.poseEpochs?.[groundedOn] ?? 0)
+                : 0,
+            };
+            previousTouches = touches;
+            for (const { witness } of traversals) witness.observe(sample);
+          },
+        }
+      : undefined;
     const movingIds = new Set(scenario.checks.flatMap((check) =>
       check.type === "entity-moved" ? [check.entityId] : [],
     ));
@@ -470,7 +571,9 @@ export async function runGameVerification(
                 return delivered;
               }
             : undefined,
+          traversal,
         );
+        if (traversal) resetTraversalIfNeeded();
         const baselineAdvanced =
           !baseline ||
           inputResponded ||
@@ -539,7 +642,7 @@ export async function runGameVerification(
     let restartVerified = false;
     const observedState = candidateSession.state;
     const observedCollections = [...candidate.collections];
-    const checkStatuses = scenario.checks.map((check) => {
+    const checkStatuses = scenario.checks.map((check, index) => {
       const state = observedState;
       let status: "passed" | "failed" | "inconclusive";
       switch (check.type) {
@@ -635,6 +738,16 @@ export async function runGameVerification(
               ? "passed"
               : "failed";
           break;
+        case "traverse": {
+          const witness = traversalChecks[index]?.witness;
+          if (!witness) return { type: check.type, status: "inconclusive" as const };
+          status = witness.passed ? "passed" : "failed";
+          return {
+            type: check.type,
+            status,
+            traversal: { completed: witness.completed, total: check.waypoints.length },
+          };
+        }
       }
       return { type: check.type, status };
     });

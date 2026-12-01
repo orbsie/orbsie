@@ -847,6 +847,20 @@ function stepGridGameplay(
   };
 }
 
+export function isGameplayPlatform(entity: Entity) {
+  return (
+    entity.stage === "ready" &&
+    (entity.geometry?.kind === "platform" ||
+      (entity.geometry?.kind === "generated" &&
+        entity.geometry.collision === "platform" &&
+        !!entity.geometry.model) ||
+      (entity.geometry?.kind === "asset" &&
+        requireCatalogAsset(entity.geometry.assetId).tags.some(
+          (tag) => tag === "platform" || tag === "bridge",
+        )))
+  );
+}
+
 export function stepGameplay(
   state: PlayerState,
   input: PlayerInput,
@@ -874,18 +888,7 @@ export function stepGameplay(
   const position: Vec3 = [...state.position];
   const movementStartX = position[0];
   const movementStartZ = position[2];
-  const readyPlatforms = entities.filter(
-    (entity) =>
-      entity.stage === "ready" &&
-      (entity.geometry?.kind === "platform" ||
-        (entity.geometry?.kind === "generated" &&
-          entity.geometry.collision === "platform" &&
-          !!entity.geometry.model) ||
-        (entity.geometry?.kind === "asset" &&
-          requireCatalogAsset(entity.geometry.assetId).tags.some(
-            (tag) => tag === "platform" || tag === "bridge",
-          ))),
-  );
+  const readyPlatforms = entities.filter(isGameplayPlatform);
 
   // A grounded player inherits the exact displacement of a moving platform.
   // This also makes compatible speed/amplitude edits reconcile without a reset.
