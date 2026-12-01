@@ -698,16 +698,19 @@ export const browserModelRecipeSchema =
       );
 
     const state = new Map<string, "visiting" | "visited">();
-    const reachable = new Set<string>();
     let hasCycle = false;
-    const visit = (id: string, path: string[]) => {
+    const visit = (
+      id: string,
+      path: string[],
+      cyclePath: (string | number)[],
+    ) => {
       const currentState = state.get(id);
       if (currentState === "visiting") {
         hasCycle = true;
         context.addIssue(
           graphIssue(
             `Browser recipe graph contains a cycle: ${[...path, id].join(" -> ")}.`,
-            ["output"],
+            cyclePath,
           ),
         );
         return;
@@ -716,13 +719,12 @@ export const browserModelRecipeSchema =
       const node = byId.get(id);
       if (!node) return;
       state.set(id, "visiting");
-      reachable.add(id);
       const refs = references(node);
-      refs.forEach((reference) => visit(reference, [...path, id]));
+      refs.forEach((reference) => visit(reference, [...path, id], cyclePath));
       state.set(id, "visited");
     };
 
-    if (byId.has(recipe.output)) visit(recipe.output, []);
+    if (byId.has(recipe.output)) visit(recipe.output, [], ["output"]);
 
     if (!hasCycle && byId.has(recipe.output)) {
       const heights = new Map<string, number>();
@@ -792,20 +794,61 @@ export const browserModelRecipeSchema =
         );
     }
 
+    const reachable = new Set(state.keys());
     recipe.nodes.forEach((node, index) => {
-      if (!reachable.has(node.id))
-        context.addIssue(
-          graphIssue(
-            `Browser recipe node is unreachable from output: ${node.id}.`,
-            ["nodes", index, "id"],
-            UNREACHABLE_RECIPE_NODE,
-          ),
-        );
+      if (reachable.has(node.id)) return;
+      const path = ["nodes", index, "id"];
+      // A disconnected cycle is invalid even when the output omits it.
+      visit(node.id, [], path);
+      context.addIssue(
+        graphIssue(
+          `Browser recipe node is unreachable from output: ${node.id}.`,
+          path,
+          UNREACHABLE_RECIPE_NODE,
+        ),
+      );
     });
   });
 
 export function parseBrowserModelRecipe(input: unknown): BrowserModelRecipe {
   return browserModelRecipeSchema.parse(input);
+}
+
+/** Remove unused nodes from a provider recipe that has no other errors. */
+export function pruneUnusedModelRecipeNodes(
+  input: unknown,
+): BrowserModelRecipe | undefined {
+  const validation = browserModelRecipeSchema.safeParse(input);
+  if (validation.success) return;
+
+  const unused = new Set<number>();
+  for (const issue of validation.error.issues) {
+    const [field, index, property] = issue.path;
+    if (
+      issue.code !== "custom" ||
+      issue.params?.diagnosticReason !== UNREACHABLE_RECIPE_NODE ||
+      issue.path.length !== 3 ||
+      field !== "nodes" ||
+      typeof index !== "number" ||
+      !Number.isInteger(index) ||
+      index < 0 ||
+      property !== "id"
+    )
+      return;
+    unused.add(index);
+  }
+  if (!unused.size) return;
+
+  const parsed = browserModelRecipeBaseSchema.safeParse(input);
+  if (!parsed.success) return;
+  const recipe = parsed.data;
+  if ([...unused].some((index) => index >= recipe.nodes.length)) return;
+
+  const normalized = browserModelRecipeSchema.safeParse({
+    ...recipe,
+    nodes: recipe.nodes.filter((_, index) => !unused.has(index)),
+  });
+  return normalized.data;
 }
 
 /**

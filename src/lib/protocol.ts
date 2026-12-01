@@ -19,6 +19,7 @@ import { generatedModelMetadataSchema } from "./generated-models";
 import {
   browserModelNodeSchema,
   browserModelRecipeSchema,
+  pruneUnusedModelRecipeNodes,
   replaceBrowserModelRecipeNodes,
 } from "./browser-modeling";
 import { browserProceduralSourceSchema } from "./browser-procedural";
@@ -594,6 +595,43 @@ type BrowserProceduralSetGeometryCommand = Omit<
 > & { geometry: BrowserProceduralGeneratedGeometry };
 /** The model stream is canonical commands plus one browser-only source command. */
 export type ModelCommand = Command | BrowserProceduralSetGeometryCommand;
+
+function normalizeDirectModelRecipeCommand(input: unknown) {
+  if (
+    typeof input !== "object" ||
+    input === null ||
+    Array.isArray(input) ||
+    !("type" in input) ||
+    input.type !== "set_geometry" ||
+    !("geometry" in input)
+  )
+    return;
+  const { geometry } = input;
+  if (
+    typeof geometry !== "object" ||
+    geometry === null ||
+    Array.isArray(geometry) ||
+    !("kind" in geometry) ||
+    geometry.kind !== "generated" ||
+    !("job" in geometry)
+  )
+    return;
+  const { job } = geometry;
+  if (
+    typeof job !== "object" ||
+    job === null ||
+    Array.isArray(job) ||
+    !("backend" in job) ||
+    job.backend !== "browser-manifold" ||
+    !("recipe" in job)
+  )
+    return;
+
+  const recipe = pruneUnusedModelRecipeNodes(job.recipe);
+  if (recipe)
+    return { ...input, geometry: { ...geometry, job: { ...job, recipe } } };
+}
+
 /** Parse advertised model output while preserving capability-specific errors. */
 export function parseModelCommandForProcessing(
   input: unknown,
@@ -601,15 +639,23 @@ export function parseModelCommandForProcessing(
   browserModeling: boolean,
   project?: Pick<Project, "entities">,
 ): ModelCommand {
-  const advertised = modelCommandSchemaForCapabilities(
+  const schema = modelCommandSchemaForCapabilities(
     localModeling,
     browserModeling,
-  ).safeParse(input);
+  );
+  const advertised = schema.safeParse(input);
   if (advertised.success) {
     const command = advertised.data as ModelCommand;
     return command.type === "build_grid_layout"
       ? normalizeGridLayoutMerges(command)
       : command;
+  }
+  if (browserModeling) {
+    const normalized = normalizeDirectModelRecipeCommand(input);
+    if (normalized) {
+      const result = schema.safeParse(normalized);
+      if (result.success) return result.data as ModelCommand;
+    }
   }
   if (
     browserModeling &&

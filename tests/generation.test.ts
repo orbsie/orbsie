@@ -77,6 +77,97 @@ it("keeps OpenRouter automatic provider routing for other models", async () => {
   const submitted = JSON.parse(String(fetcher.mock.calls[0][1]?.body));
   expect(submitted.provider).toBeUndefined();
 });
+it("relays DeepSeek’s declared shape and commit when one update contains unused recipe nodes", async () => {
+  const id = "crown";
+  const nodes = [
+    { id: "base", kind: "box", size: [2, 2, 2] },
+    { id: "cap", kind: "sphere", radius: 1.2 },
+    { id: "spike", kind: "box", size: [0.2, 0.4, 0.2] },
+    {
+      id: "spikes",
+      kind: "linear-array",
+      input: "spike",
+      count: 3,
+      offset: [0.6, 0, 0],
+    },
+    { id: "body", kind: "boolean", operation: "union", operands: ["base", "cap"] },
+    {
+      id: "crown-spikes",
+      kind: "transform",
+      input: "spikes",
+      position: [-0.6, 1, 0],
+      rotation: [0, 0, 0],
+      scale: [1, 1, 1],
+    },
+  ];
+  const commands = [
+    {
+      type: "reserve_entity",
+      entity: { id, label: "Crown", position: [0, 0, 0], stage: "seed" },
+    },
+    ...Array.from({ length: 9 }, (_, index) => ({
+      type: "set_transform",
+      id,
+      position: [0, index / 10, 0],
+    })),
+    {
+      type: "set_geometry",
+      id,
+      geometry: {
+        kind: "generated",
+        detail: "refined",
+        job: {
+          backend: "browser-manifold",
+          recipe: { version: 1, revision: 0, output: "body", nodes },
+        },
+      },
+    },
+    { type: "commit_revision", message: "Crown ready." },
+  ];
+  const sse = (body: object) => `data: ${JSON.stringify(body)}\n\n`;
+  const upstream =
+    sse({
+      choices: [
+        {
+          delta: {
+            content:
+              commands.map((command) => JSON.stringify(command)).join("\n") +
+              "\n",
+          },
+        },
+      ],
+    }) +
+    sse({ choices: [{ finish_reason: "stop", delta: {} }] }) +
+    "data: [DONE]\n\n";
+  const fetcher = vi.fn(async () => new Response(upstream));
+  vi.stubGlobal("fetch", fetcher);
+  const result = await generateCommands({
+    provider: "gateway",
+    model: "deepseek/deepseek-v4.1-flash-1017",
+    key: "test-key",
+    prompt: "Make a carved crown",
+    project: blankProject(),
+    browserModeling: true,
+    signal: new AbortController().signal,
+  });
+  const records = (await new Response(result).text())
+    .trim()
+    .split("\n")
+    .map((line) => JSON.parse(line));
+  expect(records, JSON.stringify(records.at(-1))).toHaveLength(12);
+  expect(records[10]).toMatchObject({
+    type: "set_geometry",
+    id,
+    geometry: {
+      job: {
+        recipe: { output: "body", nodes: [nodes[0], nodes[1], nodes[4]] },
+      },
+    },
+  });
+  expect(records[11]).toMatchObject({ type: "commit_revision" });
+  expect(fetcher).toHaveBeenCalledOnce();
+});
+
 for (const provider of ["openrouter", "gateway"] as const) {
   it(`${provider} buffers fragments until a complete validated command arrives`, async () => {
     const encoder = new TextEncoder();

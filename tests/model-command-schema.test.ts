@@ -1,4 +1,6 @@
 import { expect, it } from "vitest";
+import { z } from "zod";
+import { browserModelRecipeSchema } from "../src/lib/browser-modeling";
 import {
   BROWSER_PROCEDURAL_SOURCE_MAX_BYTES,
   browserProceduralSourceSchema,
@@ -6,8 +8,10 @@ import {
 import {
   blankProject,
   applyModelOperation,
+  commandSchema,
   modelCommandJSONSchemaForCapabilities,
   modelCommandSchemaForCapabilities,
+  parseModelCommandForProcessing,
   projectSchema,
 } from "../src/lib/protocol";
 
@@ -55,6 +59,149 @@ function setGeometry(geometry: unknown) {
     geometry,
   };
 }
+
+const recipeWithUnusedSpikes = {
+  version: 1,
+  revision: 7,
+  output: "capital",
+  nodes: [
+    { id: "rim", kind: "sphere", radius: 1 },
+    { id: "block", kind: "box", size: [2, 1, 2] },
+    { id: "spike", kind: "cylinder", radius: 0.1, depth: 0.5, axis: "y" },
+    {
+      id: "spikes",
+      kind: "linear-array",
+      input: "spike",
+      count: 4,
+      offset: [0.5, 0, 0],
+    },
+    { id: "capital", kind: "compose", inputs: ["block", "rim"] },
+    {
+      id: "crown-spikes",
+      kind: "transform",
+      input: "spikes",
+      position: [0, 1, 0],
+      rotation: [0, 0, 0],
+      scale: [1, 1, 1],
+    },
+  ],
+};
+
+function setDirectRecipe(recipe: unknown) {
+  return setGeometry({
+    ...browserGeometry,
+    job: { ...browserJob, recipe },
+  });
+}
+
+it("prunes unused direct recipe nodes only while processing supported model output", () => {
+  const recipe = recipeWithUnusedSpikes;
+  const command = setDirectRecipe(recipe);
+  const expectedRecipe = {
+    ...recipe,
+    nodes: [
+      { ...recipe.nodes[0], segments: 32 },
+      recipe.nodes[1],
+      recipe.nodes[4],
+    ],
+  };
+
+  expect(browserModelRecipeSchema.safeParse(recipe).error?.issues).toEqual(
+    [2, 3, 5].map((index) =>
+      expect.objectContaining({
+        code: "custom",
+        path: ["nodes", index, "id"],
+        params: { diagnosticReason: "unreachable_recipe_node" },
+      }),
+    ),
+  );
+  expect(commandSchema.safeParse(command).success).toBe(false);
+  expect(
+    modelCommandSchemaForCapabilities(false, true).safeParse(command).success,
+  ).toBe(false);
+  expect(() => parseModelCommandForProcessing(command, false, false)).toThrow(
+    z.ZodError,
+  );
+  const parsed = parseModelCommandForProcessing(command, false, true);
+  expect(parsed).toEqual(commandSchema.parse(setDirectRecipe(expectedRecipe)));
+  expect(recipe.nodes.map(({ id }) => id)).toEqual([
+    "rim",
+    "block",
+    "spike",
+    "spikes",
+    "capital",
+    "crown-spikes",
+  ]);
+});
+
+it.each([
+  [
+    "a missing dependency in the unused branch",
+    {
+      ...recipeWithUnusedSpikes,
+      nodes: recipeWithUnusedSpikes.nodes.map((node) =>
+        node.id === "spikes" ? { ...node, input: "missing" } : node,
+      ),
+    },
+  ],
+  [
+    "a cycle in the unused branch",
+    {
+      ...recipeWithUnusedSpikes,
+      nodes: recipeWithUnusedSpikes.nodes.map((node) =>
+        node.id === "spikes" ? { ...node, input: "crown-spikes" } : node,
+      ),
+    },
+  ],
+  [
+    "a duplicate node",
+    {
+      ...recipeWithUnusedSpikes,
+      nodes: [...recipeWithUnusedSpikes.nodes, recipeWithUnusedSpikes.nodes[2]],
+    },
+  ],
+  [
+    "an invalid unused primitive dimension",
+    {
+      ...recipeWithUnusedSpikes,
+      nodes: recipeWithUnusedSpikes.nodes.map((node) =>
+        node.id === "spike" ? { ...node, radius: 101 } : node,
+      ),
+    },
+  ],
+  [
+    "an excessive submitted node count",
+    {
+      ...recipeWithUnusedSpikes,
+      nodes: [
+        ...recipeWithUnusedSpikes.nodes,
+        ...Array.from({ length: 59 }, (_, index) => ({
+          ...recipeWithUnusedSpikes.nodes[2],
+          id: `unused-${index}`,
+        })),
+      ],
+    },
+  ],
+  ["an undeclared output", { ...recipeWithUnusedSpikes, output: "missing" }],
+])("rejects a direct recipe with %s and unused nodes", (_reason, recipe) => {
+  expect(() =>
+    parseModelCommandForProcessing(setDirectRecipe(recipe), false, true),
+  ).toThrow(z.ZodError);
+});
+
+it("rejects provider-supplied authoring metadata alongside unused recipe nodes", () => {
+  const command = setGeometry({
+    ...browserGeometry,
+    job: {
+      ...browserJob,
+      recipe: recipeWithUnusedSpikes,
+      authoring: { source: proceduralSource, sourceHash: "a".repeat(64) },
+    },
+  });
+  expect(() => parseModelCommandForProcessing(command, false, true)).toThrow(
+    z.ZodError,
+  );
+});
 
 it("advertises and accepts only browser recipes for browser capability", () => {
   const schema = modelCommandSchemaForCapabilities(false, true);

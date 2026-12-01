@@ -792,6 +792,22 @@ export async function generateCommands({
             protocolSubreason: "unsupported-command",
           });
         }
+        if (
+          parsed.type === "set_geometry" &&
+          parsed.geometry.kind === "generated" &&
+          "backend" in parsed.geometry.job &&
+          parsed.geometry.job.backend === "browser-manifold" &&
+          objectRecord(input)?.type === "set_geometry"
+        ) {
+          const rawGeometry = objectRecord(objectRecord(input)?.geometry);
+          const rawJob = objectRecord(rawGeometry?.job);
+          const rawNodes = objectRecord(rawJob?.recipe)?.nodes;
+          if (
+            Array.isArray(rawNodes) &&
+            rawNodes.length > parsed.geometry.job.recipe.nodes.length
+          )
+            observation?.phase("unused-model-nodes-pruned");
+        }
         let command: ModelCommand;
         try {
           command = enforceAssetPolicy(working, parsed, assetPolicy);
