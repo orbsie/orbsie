@@ -221,7 +221,7 @@ describe("static GLB model export", () => {
       const material = mesh.material as THREE.MeshStandardMaterial;
       expect(material.map?.colorSpace).toBe(THREE.SRGBColorSpace);
       expect(material.normalMap?.colorSpace).toBe(THREE.NoColorSpace);
-      expect(material.normalScale.toArray()).toEqual([0.5, 0.5]);
+      expect(material.normalScale.toArray()).toEqual([0.5, -0.5]);
       expect(material.roughnessMap?.colorSpace).toBe(THREE.NoColorSpace);
       expect(material.roughnessMap).toBe(material.metalnessMap);
       expect(material.aoMap).toBe(material.roughnessMap);

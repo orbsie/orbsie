@@ -46,7 +46,14 @@ export function applyCatalogSurface(
     surface?.occlusionStrength !== undefined ? (surface.packed ?? null) : null;
   material.roughness = surface?.roughness ?? 0.76;
   material.metalness = surface?.metalness ?? 0.02;
-  material.normalScale.setScalar(surface?.normalScale ?? 1);
+  const normalScale = surface?.normalScale ?? 1;
+  // Catalog geometry is merged without explicit tangents. Three's glTF loader
+  // negates Y for the resulting derivative tangent basis, and its exporter
+  // expects that sign when writing the original normal map back to glTF.
+  material.normalScale.set(
+    normalScale,
+    material.normalMap ? -normalScale : normalScale,
+  );
   material.aoMapIntensity = surface?.occlusionStrength ?? 1;
 }
 

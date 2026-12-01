@@ -184,8 +184,15 @@ try {
 
   if (verifyPbr) {
     const modelDownload = page.waitForEvent("download");
+    const alert = page.getByRole("dialog").getByRole("alert");
+    const completion = Promise.race([
+      modelDownload,
+      alert.waitFor({ state: "visible" }).then(async () => {
+        throw new Error(`GLB export reported: ${await alert.innerText()}`);
+      }),
+    ]);
     await page.getByRole("button", { name: /^Download 3D model/ }).click();
-    const download = await modelDownload;
+    const download = await completion;
     await download.saveAs(directory + "/mixed.glb");
     const glb = await readFile(directory + "/mixed.glb");
     expect(glb.toString("ascii", 0, 4)).toBe("glTF");
