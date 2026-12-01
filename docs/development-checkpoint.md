@@ -1,5 +1,27 @@
 # Development checkpoint
 
+## Sharper landing worlds and object refinement proposal
+
+Production serves `e3c8ea7` on Vercel deployment
+`dpl_ARYiDFFWsJc98gXATBbDqW2xs4fH`. All ten randomly selected landing
+worlds now have sculpted terrain, filtered color and normal maps, and a
+distinct modeled landmark framed above the composer on phones. WebGL
+adapts the landing resolution within a separate pixel budget. Canvas2D
+uses responsive 512 and 1,024 pixel portraits baked from the same models.
+
+All 30 preview checks passed across desktop WebGL, phone-sized WebGL,
+and Canvas2D. Twelve production browser checks covered four representative
+worlds across the same three paths. All 40 production WebPs and the
+standalone player matched the release bytes. The build, standalone source
+rebuild, and globe-to-world transition checks passed, including reduced
+motion. Representative desktop GPU and forced Canvas2D runs met the
+performance target on median first paint and frame time. Phone viewports
+were emulated on desktop hardware. The free prompt limit remains 25.
+
+[Multi-step object refinement](object-refinement-plan.md) proposes a
+coordinator-led build, inspection, and bounded repair loop with live
+part-level progress and verification against the rendered revision.
+
 ## Private object storage for surface textures
 
 Production serves `36c7b71` on Vercel deployment
