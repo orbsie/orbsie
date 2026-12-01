@@ -1,5 +1,32 @@
 # Development checkpoint
 
+## Queue the first review from a saved build
+
+Production serves `8e3304f` on `dpl_H3mat5yHawNwWjhE1KwYhqRC8uSk`. The
+production migration, release smoke, and save-confirmation origin checks
+passed.
+
+An opted-in Extended OpenRouter build now stages the first review at the
+initial commit. The worker waits for the editor to confirm that the bound
+revision and its recovery record are saved. The live editor can claim that
+same review slot while it gathers evidence. A staged job that never receives
+save confirmation expires without spending a review call. The original
+fifteen-minute and ten-call limits still apply. The editor shows Resume and
+Stop controls if a queued pass has started or already finished.
+
+The worker rebuilds missing geometry from the exact committed snapshot,
+reuses geometry for linked copies, and checks its binding after baking. It
+uses the generation-time color for stable mesh hashes after recoloring.
+Game review requires declared checks and acceptance uses matching gameplay
+evidence. A tab closed before the initial scene and recovery record are
+saved still uses the editor's recovery path.
+
+The 302 focused tests, 40 disposable PostgreSQL tests, production build, and
+standalone rebuild passed. The PostgreSQL fixture exercised the first queued
+game review, foreground takeover, and the unconfirmed-save timeout. Chromium
+confirmed the saved revision, showed the background controls, and restored
+without a key. All model replies in these checks were simulated.
+
 ## Run Extended refinement across invocations
 
 Production serves `76aad16` on `dpl_3id1Dj7MwUFKazTwnRPKwMqbDzdt`.
