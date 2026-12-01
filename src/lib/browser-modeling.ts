@@ -16,6 +16,7 @@ import {
 import {
   MAX_BROWSER_SWEEP_PATH_POINTS,
   browserSweepMeshCounts,
+  browserSweepRingCount,
 } from "./browser-sweep-validation";
 import { bevelProfileMeshCounts } from "./browser-profile-modifiers";
 import {
@@ -183,11 +184,36 @@ const sweepNodeSchema = z
     id: identifier,
     kind: z.literal("sweep"),
     path: z.array(vector3).min(2).max(MAX_BROWSER_SWEEP_PATH_POINTS),
-    /** Full width and depth for each rectangular section, ordered with path. */
+    /** Full width and depth for each section, ordered with path. */
     profiles: z
       .array(z.tuple([dimension, dimension]))
       .min(2)
       .max(MAX_BROWSER_SWEEP_PATH_POINTS),
+    interpolation: z
+      .strictObject({
+        kind: z.literal("catmull-rom"),
+        samplesPerSpan: z.number().int().min(2).max(8),
+      })
+      .optional(),
+    section: z
+      .discriminatedUnion("kind", [
+        z.strictObject({
+          kind: z.literal("ellipse"),
+          segments: z.number().int().min(8).max(32).multipleOf(4),
+        }),
+        z.strictObject({
+          kind: z.literal("rounded-rectangle"),
+          cornerFraction: z.number().finite().min(0.05).max(0.95),
+          segmentsPerCorner: z.number().int().min(1).max(6),
+        }),
+      ])
+      .optional(),
+    widthDirection: vector3
+      .refine(
+        ([x, y, z]) => x * x + y * y + z * z > 1e-12,
+        "Sweep width direction must be nonzero.",
+      )
+      .optional(),
   })
   .strict();
 
@@ -579,13 +605,25 @@ export const browserModelRecipeSchema =
         if (issue)
           context.addIssue(graphIssue(issue, ["nodes", index, "profile"]));
       }
-      if (node.kind === "sweep" && node.path.length !== node.profiles.length)
-        context.addIssue(
-          graphIssue(
-            "Sweep path and profiles must contain the same number of sections.",
-            ["nodes", index, "profiles"],
-          ),
-        );
+      if (node.kind === "sweep") {
+        if (node.path.length !== node.profiles.length)
+          context.addIssue(
+            graphIssue(
+              "Sweep path and profiles must contain the same number of sections.",
+              ["nodes", index, "profiles"],
+            ),
+          );
+        if (
+          browserSweepRingCount(node.path.length, node) >
+          MAX_BROWSER_SWEEP_PATH_POINTS
+        )
+          context.addIssue(
+            graphIssue(
+              `Sweep interpolation exceeds ${MAX_BROWSER_SWEEP_PATH_POINTS} section rings. Reduce the control points or samples per span.`,
+              ["nodes", index, "interpolation"],
+            ),
+          );
+      }
       const refs = references(node);
       const seenRefs = new Set<string>();
       const referenceField =
@@ -660,7 +698,7 @@ export const browserModelRecipeSchema =
           browserTubeMeshCounts(node.path.length, node.segments).vertices
         );
       if (node.kind === "sweep")
-        return total + browserSweepMeshCounts(node.path.length).vertices;
+        return total + browserSweepMeshCounts(node.path.length, node).vertices;
       if (node.kind === "bevel")
         return (
           total +
@@ -676,7 +714,7 @@ export const browserModelRecipeSchema =
           browserTubeMeshCounts(node.path.length, node.segments).triangles
         );
       if (node.kind === "sweep")
-        return total + browserSweepMeshCounts(node.path.length).triangles;
+        return total + browserSweepMeshCounts(node.path.length, node).triangles;
       if (node.kind === "bevel")
         return (
           total +

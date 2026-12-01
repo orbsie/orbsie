@@ -3,7 +3,11 @@ import Module from "manifold-3d";
 import {
   browserModelRecipeSchema,
   parseBrowserModelRecipe,
+  replaceBrowserModelRecipeNode,
 } from "../src/lib/browser-modeling";
+import { measureAssemblySolidPair } from "../src/lib/assembly-solid-kernel";
+import { bakeBrowserModelGLB } from "../src/lib/browser-modeling-glb";
+import { generatedGLBBounds } from "../src/lib/generated-glb";
 import {
   evaluateBrowserModelRecipe,
   type BrowserModelKernel,
@@ -108,6 +112,159 @@ describe("browser variable-profile sweep", () => {
     expect(first.bounds.max[0] - first.bounds.min[0]).toBeGreaterThan(2.29);
     expect(first.indices).toEqual(repeat.indices);
     expect(first.vertices).toEqual(repeat.vertices);
+  });
+
+  it("bakes an editable spline sweep and measures deliberate clearance after a section edit", async () => {
+    const wasm = await Module();
+    wasm.setup();
+    const kernel = manifoldKernel(wasm);
+    const sweep = {
+      ...bentSweep,
+      path: [
+        [0, 0, 0],
+        [0, 0.65, 0],
+        [0.5, 1.4, 0],
+      ],
+      profiles: [
+        [0.18, 0.2],
+        [0.2, 0.2],
+        [0.22, 0.2],
+      ],
+      interpolation: { kind: "catmull-rom", samplesPerSpan: 6 },
+      section: { kind: "ellipse", segments: 16 },
+      widthDirection: [1, 0, 0],
+    } as const;
+    const recipe = parseBrowserModelRecipe({
+      version: 1,
+      revision: 0,
+      output: sweep.id,
+      nodes: [sweep],
+    });
+    const plate = evaluateBrowserModelRecipe(
+      parseBrowserModelRecipe({
+        version: 1,
+        revision: 0,
+        output: "plate",
+        nodes: [
+          { id: "slab", kind: "box", size: [2, 2, 0.05] },
+          {
+            id: "plate",
+            kind: "transform",
+            input: "slab",
+            position: [0.25, 0.65, 0.16],
+            rotation: [0, 0, 0],
+            scale: [1, 1, 1],
+          },
+        ],
+      }),
+      kernel,
+    );
+    const matrix = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+    const initial = evaluateBrowserModelRecipe(recipe, kernel);
+    const edited = replaceBrowserModelRecipeNode(
+      recipe,
+      sweep.id,
+      {
+        ...sweep,
+        profiles: [
+          [0.18, 0.2],
+          [0.2, 0.24],
+          [0.22, 0.2],
+        ],
+      },
+      0,
+    );
+    const reopened = parseBrowserModelRecipe(
+      JSON.parse(JSON.stringify(edited)),
+    );
+    const result = evaluateBrowserModelRecipe(reopened, kernel);
+    const clearanceFromPlate = (part: typeof initial) =>
+      measureAssemblySolidPair(
+        wasm,
+        { positions: part.vertices, indices: part.indices, matrix },
+        { positions: plate.vertices, indices: plate.indices, matrix },
+      );
+    expect(edited.revision).toBe(1);
+    expect(reopened.nodes[0]).toMatchObject({
+      id: sweep.id,
+      interpolation: sweep.interpolation,
+      section: sweep.section,
+      widthDirection: sweep.widthDirection,
+    });
+    expect(initial.statistics.vertices).toBe(208);
+    expect(clearanceFromPlate(initial)).toMatchObject({
+      status: "separated",
+      gapMeters: expect.closeTo(0.035, 5),
+    });
+    expect(clearanceFromPlate(result)).toMatchObject({
+      status: "separated",
+      gapMeters: expect.closeTo(0.015, 5),
+    });
+    expect(
+      generatedGLBBounds(bakeBrowserModelGLB(result, { color: "#439aa1" })),
+    ).toEqual(result.bounds);
+  });
+
+  it("rejects invalid sections and more than 63 baked rings before mesh evaluation", () => {
+    const recipe = (node: unknown) => ({
+      version: 1,
+      revision: 0,
+      output: bentSweep.id,
+      nodes: [node],
+    });
+    const oversizedPath = Array.from({ length: 9 }, (_, index) => [
+      0,
+      index,
+      0,
+    ]);
+    expect(() =>
+      parseBrowserModelRecipe(
+        recipe({
+          ...bentSweep,
+          path: oversizedPath,
+          profiles: oversizedPath.map(() => [0.5, 0.5]),
+          interpolation: { kind: "catmull-rom", samplesPerSpan: 8 },
+        }),
+      ),
+    ).toThrow(/exceeds 63 section rings/);
+    expect(
+      browserModelRecipeSchema.safeParse(
+        recipe({ ...bentSweep, section: { kind: "ellipse", segments: 10 } }),
+      ).success,
+    ).toBe(false);
+    expect(
+      browserModelRecipeSchema.safeParse(
+        recipe({
+          ...bentSweep,
+          section: {
+            kind: "rounded-rectangle",
+            cornerFraction: 1,
+            segmentsPerCorner: 3,
+          },
+        }),
+      ).success,
+    ).toBe(false);
+  });
+
+  it("reports how to reduce a thin spline that exhausts the mesh validation budget", () => {
+    const path = Array.from({ length: 32 }, (_, index) => [0, index * 0.5, 0]);
+    const recipe = parseBrowserModelRecipe({
+      version: 1,
+      revision: 0,
+      output: bentSweep.id,
+      nodes: [
+        {
+          ...bentSweep,
+          path,
+          profiles: path.map(() => [0.2, 0.3]),
+          interpolation: { kind: "catmull-rom", samplesPerSpan: 2 },
+          section: { kind: "ellipse", segments: 32 },
+        },
+      ],
+    });
+    expect(() =>
+      evaluateBrowserModelRecipe(recipe, manifoldKernelShapeForTypecheck()),
+    ).toThrow(/Reduce its path samples or section segments/);
   });
 
   it("bakes consistent-wall shells and rounded end bevels from editable profiles", async () => {

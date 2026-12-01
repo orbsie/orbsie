@@ -223,6 +223,80 @@ describe("strict scene wire schema", () => {
     });
   });
 
+  it("round-trips editable spline and section options in a strict scene response", () => {
+    const command = {
+      type: "set_geometry",
+      id: "shape",
+      geometry: {
+        kind: "generated",
+        collision: "none",
+        detail: "refined",
+        job: {
+          backend: "browser-manifold",
+          recipe: {
+            version: 1,
+            revision: 0,
+            output: "handle",
+            nodes: [
+              {
+                id: "handle",
+                kind: "sweep",
+                path: [
+                  [0, 0, 0],
+                  [0.2, 1, 0],
+                ],
+                profiles: [
+                  [0.1, 0.12],
+                  [0.12, 0.08],
+                ],
+                interpolation: present({
+                  kind: "catmull-rom",
+                  samplesPerSpan: 4,
+                }),
+                section: present({
+                  kind: "rounded-rectangle",
+                  cornerFraction: 0.3,
+                  segmentsPerCorner: 3,
+                }),
+                widthDirection: present([1, 0, 0]),
+              },
+            ],
+          },
+        },
+        tint: absent(),
+      },
+      assetPolicy: absent(),
+    };
+    expect(decodeStrictSceneCommand(command, false, true)).toMatchObject({
+      geometry: {
+        job: {
+          recipe: {
+            nodes: [
+              {
+                id: "handle",
+                path: [
+                  [0, 0, 0],
+                  [0.2, 1, 0],
+                ],
+                profiles: [
+                  [0.1, 0.12],
+                  [0.12, 0.08],
+                ],
+                interpolation: { kind: "catmull-rom", samplesPerSpan: 4 },
+                section: {
+                  kind: "rounded-rectangle",
+                  cornerFraction: 0.3,
+                  segmentsPerCorner: 3,
+                },
+                widthDirection: [1, 0, 0],
+              },
+            ],
+          },
+        },
+      },
+    });
+  });
+
   it("uses discriminator-safe unions and restores heterogeneous recipe tuples", () => {
     const command = {
       type: "set_geometry",

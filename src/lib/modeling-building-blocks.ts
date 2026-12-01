@@ -6,7 +6,7 @@ export const modelingBuildingBlocks = {
   coordinates:
     "Y up. Recipe points and parent-local positions are XYZ meters, rotations are XYZ radians, and scale is unitless. Adapt dimensions and IDs to the requested design.",
   profilesAndPaths: {
-    edit: "Move the centerline stations to shape the bend. Each matching pair sets the full rectangular width and depth at that station.",
+    edit: "Move the centerline control points to shape the smooth bend. Each matching pair sets the full section width and depth at that control point. Use an ellipse for a rounded tube or a rounded rectangle for broad faces and soft corners.",
     recipe: {
       version: 1,
       revision: 0,
@@ -25,6 +25,9 @@ export const modelingBuildingBlocks = {
             [0.32, 0.2],
             [0.18, 0.12],
           ],
+          interpolation: { kind: "catmull-rom", samplesPerSpan: 6 },
+          section: { kind: "ellipse", segments: 16 },
+          widthDirection: [1, 0, 0],
         },
       ],
     } satisfies BrowserModelRecipe,

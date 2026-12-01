@@ -747,8 +747,17 @@ export function evaluateBrowserModelRecipe(
       case "sweep": {
         let generated;
         try {
-          generated = validateBrowserSweep(node.path, node.profiles);
+          generated = validateBrowserSweep(node.path, node.profiles, {
+            interpolation: node.interpolation,
+            section: node.section,
+            widthDirection: node.widthDirection,
+          });
         } catch (cause) {
+          if (cause instanceof BrowserMeshValidationBudgetError)
+            throw new BrowserModelGeometryError(
+              `Sweep ${node.id} exhausted the mesh validation budget. Reduce its path samples or section segments.`,
+              { cause },
+            );
           throw new BrowserModelGeometryError(BROWSER_MESH_INVALID_ERROR, {
             cause,
           });

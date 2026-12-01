@@ -1,6 +1,8 @@
 import {
   BROWSER_MESH_EPSILON,
   BROWSER_MESH_INVALID_ERROR,
+  MAX_BROWSER_MESH_TRIANGLES,
+  MAX_BROWSER_MESH_VERTICES,
   validateBrowserMesh,
 } from "./browser-mesh-validation";
 import { BrowserModelGeometryError } from "./browser-modeling-errors";
@@ -11,6 +13,22 @@ type Vec3 = readonly [number, number, number];
 type MutableVec3 = [number, number, number];
 type Triangle = [number, number, number];
 type Profile = readonly [number, number];
+
+export interface BrowserSweepOptions {
+  /** Positive width axis before projection onto the plane of the initial ring. */
+  readonly widthDirection?: Vec3;
+  readonly interpolation?: {
+    readonly kind: "catmull-rom";
+    readonly samplesPerSpan: number;
+  };
+  readonly section?:
+    | { readonly kind: "ellipse"; readonly segments: number }
+    | {
+        readonly kind: "rounded-rectangle";
+        readonly cornerFraction: number;
+        readonly segmentsPerCorner: number;
+      };
+}
 
 export interface BrowserSweepMesh {
   readonly vertices: Float32Array;
@@ -52,6 +70,72 @@ function addScaled(a: Vec3, b: Vec3, scale: number): MutableVec3 {
   return [a[0] + b[0] * scale, a[1] + b[1] * scale, a[2] + b[2] * scale];
 }
 
+function interpolatePoint(a: Vec3, b: Vec3, fraction: number): MutableVec3 {
+  return addScaled(a, subtract(b, a), fraction);
+}
+
+function sampleSweep(
+  knots: readonly Vec3[],
+  knotProfiles: readonly Profile[],
+  samplesPerSpan: number,
+) {
+  const path: Vec3[] = [];
+  const profiles: Profile[] = [];
+  for (let span = 0; span < knots.length - 1; span += 1) {
+    const p1 = knots[span];
+    const p2 = knots[span + 1];
+    const p0 = knots[span - 1] ?? interpolatePoint(p1, p2, -1);
+    const p3 = knots[span + 2] ?? interpolatePoint(p2, p1, -1);
+    // Centripetal knot intervals are the square roots of the chord lengths.
+    const t0 = -Math.sqrt(length(subtract(p1, p0)));
+    const t2 = Math.sqrt(length(subtract(p2, p1)));
+    const t3 = t2 + Math.sqrt(length(subtract(p3, p2)));
+    path.push(p1);
+    const [width, depth] = knotProfiles[span];
+    const [nextWidth, nextDepth] = knotProfiles[span + 1];
+    profiles.push(knotProfiles[span]);
+    for (let sample = 1; sample < samplesPerSpan; sample += 1) {
+      const fraction = sample / samplesPerSpan;
+      const t = fraction * t2;
+      const a1 = interpolatePoint(p0, p1, (t - t0) / -t0);
+      const a2 = interpolatePoint(p1, p2, fraction);
+      const a3 = interpolatePoint(p2, p3, (t - t2) / (t3 - t2));
+      const b1 = interpolatePoint(a1, a2, (t - t0) / (t2 - t0));
+      const b2 = interpolatePoint(a2, a3, t / t3);
+      const [x, y, z] = interpolatePoint(b1, b2, fraction);
+      path.push([Math.fround(x), Math.fround(y), Math.fround(z)]);
+      profiles.push([
+        width + fraction * (nextWidth - width),
+        depth + fraction * (nextDepth - depth),
+      ]);
+    }
+  }
+  path.push(knots[knots.length - 1]);
+  profiles.push(knotProfiles[knotProfiles.length - 1]);
+  return { path, profiles };
+}
+
+function validatePathPoints(path: readonly Vec3[]): void {
+  const pointKeys = new Set<string>();
+  for (const point of path) {
+    if (point.some((value) => !Number.isFinite(value) || Math.abs(value) > 100))
+      invalid();
+    const key = point.join(",");
+    if (pointKeys.has(key)) invalid();
+    pointKeys.add(key);
+  }
+}
+
+function getSegmentTangents(path: readonly Vec3[]): MutableVec3[] {
+  const segmentTangents: MutableVec3[] = [];
+  for (let index = 0; index < path.length - 1; index += 1)
+    segmentTangents.push(normalize(subtract(path[index + 1], path[index])));
+  for (let index = 0; index < segmentTangents.length - 1; index += 1)
+    if (dot(segmentTangents[index], segmentTangents[index + 1]) <= -1 + 1e-5)
+      invalid();
+  return segmentTangents;
+}
+
 function rotateAroundAxis(
   value: Vec3,
   axis: Vec3,
@@ -67,7 +151,14 @@ function rotateAroundAxis(
   ];
 }
 
-function chooseInitialNormal(tangent: Vec3): MutableVec3 {
+function chooseInitialNormal(
+  tangent: Vec3,
+  widthDirection?: Vec3,
+): MutableVec3 {
+  if (widthDirection)
+    return normalize(
+      addScaled(widthDirection, tangent, -dot(widthDirection, tangent)),
+    );
   const axes: Vec3[] = [
     [1, 0, 0],
     [0, 1, 0],
@@ -114,17 +205,150 @@ function reverseWinding(triangles: Triangle[]): void {
     [triangle[1], triangle[2]] = [triangle[2], triangle[1]];
 }
 
-export function browserSweepMeshCounts(pathPoints: number) {
+type SweepSection = BrowserSweepOptions["section"];
+
+const RECTANGLE_CORNERS = [
+  [-1, -1],
+  [1, -1],
+  [1, 1],
+  [-1, 1],
+] as const;
+
+const SECTION_AXES = [
+  [1, 0],
+  [0, 1],
+  [-1, 0],
+  [0, -1],
+] as const;
+
+function sectionArcPoint(
+  quadrant: number,
+  step: number,
+  steps: number,
+): Profile {
+  const start = SECTION_AXES[quadrant];
+  const end = SECTION_AXES[(quadrant + 1) % SECTION_AXES.length];
+  if (step === 0) return start;
+  if (step === steps) return end;
+  const angle = (Math.PI * step) / (2 * steps);
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  return [start[0] * cos + end[0] * sin, start[1] * cos + end[1] * sin];
+}
+
+function sectionPerimeter(section: SweepSection): readonly Profile[] {
+  if (!section) return RECTANGLE_CORNERS;
+  if (section.kind === "ellipse") {
+    const steps = section.segments / 4;
+    return Array.from({ length: section.segments }, (_, index) =>
+      sectionArcPoint(Math.floor(index / steps), index % steps, steps),
+    );
+  }
+  const { cornerFraction, segmentsPerCorner } = section;
+  const centerScale = 1 - cornerFraction;
+  const perimeter: Profile[] = [];
+  RECTANGLE_CORNERS.forEach(([x, y], corner) => {
+    for (let step = 0; step <= segmentsPerCorner; step += 1) {
+      const [dx, dy] = sectionArcPoint(
+        (corner + 2) % 4,
+        step,
+        segmentsPerCorner,
+      );
+      perimeter.push([
+        x * centerScale + dx * cornerFraction,
+        y * centerScale + dy * cornerFraction,
+      ]);
+    }
+  });
+  return perimeter;
+}
+
+function validateOptions(options: BrowserSweepOptions): void {
+  if (!options || typeof options !== "object" || Array.isArray(options))
+    invalid();
+  const { interpolation, section } = options;
+  if (
+    interpolation !== undefined &&
+    (interpolation?.kind !== "catmull-rom" ||
+      !Number.isInteger(interpolation.samplesPerSpan) ||
+      interpolation.samplesPerSpan < 2 ||
+      interpolation.samplesPerSpan > 8)
+  )
+    invalid();
+  if (section === undefined) return;
+  switch (section?.kind) {
+    case "ellipse":
+      if (
+        !Number.isInteger(section.segments) ||
+        section.segments < 8 ||
+        section.segments > 32 ||
+        section.segments % 4 !== 0
+      )
+        invalid();
+      break;
+    case "rounded-rectangle":
+      if (
+        !Number.isInteger(section.segmentsPerCorner) ||
+        section.segmentsPerCorner < 1 ||
+        section.segmentsPerCorner > 6 ||
+        !Number.isFinite(section.cornerFraction) ||
+        section.cornerFraction < 0.05 ||
+        section.cornerFraction > 0.95
+      )
+        invalid();
+      break;
+    default:
+      invalid();
+  }
+}
+
+function normalizeWidthDirection(
+  direction: Vec3 | undefined,
+): Vec3 | undefined {
+  if (direction === undefined) return;
+  if (
+    !Array.isArray(direction) ||
+    direction.length !== 3 ||
+    direction.some((value) => !Number.isFinite(value) || Math.abs(value) > 100)
+  )
+    invalid();
+  return normalize(direction);
+}
+
+export function browserSweepRingCount(
+  pathPoints: number,
+  { interpolation }: BrowserSweepOptions = {},
+): number {
+  return interpolation
+    ? (pathPoints - 1) * interpolation.samplesPerSpan + 1
+    : pathPoints;
+}
+
+export function browserSweepMeshCounts(
+  pathPoints: number,
+  options: BrowserSweepOptions = {},
+) {
+  const rings = browserSweepRingCount(pathPoints, options);
+  let ringVertices = 4;
+  switch (options.section?.kind) {
+    case "ellipse":
+      ringVertices = options.section.segments;
+      break;
+    case "rounded-rectangle":
+      ringVertices = 4 * (options.section.segmentsPerCorner + 1);
+      break;
+  }
   return {
-    vertices: pathPoints * 4,
-    triangles: pathPoints * 8 - 4,
+    vertices: rings * ringVertices,
+    triangles: 2 * rings * ringVertices - 4,
   };
 }
 
-/** Build a closed rectangular-profile sweep; profile widths/depths are full dimensions. */
+/** Build a closed sweep with full width and depth dimensions at each path knot. */
 export function validateBrowserSweep(
-  pathInput: readonly (readonly [number, number, number])[],
+  pathInput: readonly Vec3[],
   profilesInput: readonly Profile[],
+  options: BrowserSweepOptions = {},
 ): BrowserSweepMesh {
   if (
     pathInput.length < 2 ||
@@ -132,26 +356,27 @@ export function validateBrowserSweep(
     profilesInput.length !== pathInput.length
   )
     invalid();
+  validateOptions(options);
+  const widthDirection = normalizeWidthDirection(options.widthDirection);
+  const rings = browserSweepRingCount(pathInput.length, options);
+  const counts = browserSweepMeshCounts(pathInput.length, options);
+  if (
+    rings > MAX_BROWSER_SWEEP_PATH_POINTS ||
+    counts.vertices > MAX_BROWSER_MESH_VERTICES ||
+    counts.triangles > MAX_BROWSER_MESH_TRIANGLES
+  )
+    invalid();
 
-  const path = pathInput.map((source) => {
+  const knots = pathInput.map((source): Vec3 => {
     if (!Array.isArray(source) || source.length !== 3) invalid();
-    const point: MutableVec3 = [
+    return [
       Math.fround(source[0]),
       Math.fround(source[1]),
       Math.fround(source[2]),
     ];
-    if (point.some((value) => !Number.isFinite(value) || Math.abs(value) > 100))
-      invalid();
-    return point;
   });
-  const pointKeys = new Set<string>();
-  for (const point of path) {
-    const key = point.join(",");
-    if (pointKeys.has(key)) invalid();
-    pointKeys.add(key);
-  }
-
-  const profiles = profilesInput.map((profile) => {
+  validatePathPoints(knots);
+  const knotProfiles = profilesInput.map((profile): Profile => {
     if (
       !Array.isArray(profile) ||
       profile.length !== 2 ||
@@ -163,16 +388,18 @@ export function validateBrowserSweep(
       )
     )
       invalid();
-    return [Math.fround(profile[0]), Math.fround(profile[1])] as const;
+    return [Math.fround(profile[0]), Math.fround(profile[1])];
   });
 
-  const segmentTangents: MutableVec3[] = [];
-  for (let index = 0; index < path.length - 1; index += 1)
-    segmentTangents.push(normalize(subtract(path[index + 1], path[index])));
-  for (let index = 0; index < segmentTangents.length - 1; index += 1)
-    if (dot(segmentTangents[index], segmentTangents[index + 1]) <= -1 + 1e-5)
-      invalid();
-
+  const { interpolation, section } = options;
+  const knotTangents = getSegmentTangents(knots);
+  const { path, profiles } = interpolation
+    ? sampleSweep(knots, knotProfiles, interpolation.samplesPerSpan)
+    : { path: knots, profiles: knotProfiles };
+  if (interpolation) validatePathPoints(path);
+  const segmentTangents = interpolation
+    ? getSegmentTangents(path)
+    : knotTangents;
   const tangents: MutableVec3[] = path.map((_, index) => {
     if (index === 0) return [...segmentTangents[0]];
     if (index === path.length - 1) return [...segmentTangents.at(-1)!];
@@ -180,7 +407,9 @@ export function validateBrowserSweep(
       addScaled(segmentTangents[index - 1], segmentTangents[index], 1),
     );
   });
-  const normals: MutableVec3[] = [chooseInitialNormal(tangents[0])];
+  const normals: MutableVec3[] = [
+    chooseInitialNormal(tangents[0], widthDirection),
+  ];
   const binormals: MutableVec3[] = [normalize(cross(tangents[0], normals[0]))];
   for (let index = 1; index < path.length; index += 1) {
     const previousTangent = tangents[index - 1];
@@ -209,21 +438,15 @@ export function validateBrowserSweep(
     binormals.push(normalize(cross(tangent, normals[index])));
   }
 
-  const counts = browserSweepMeshCounts(path.length);
   const vertices = new Float32Array(counts.vertices * 3);
   const triangles: Triangle[] = [];
-  const ringIndex = (pathIndex: number, corner: number) =>
-    pathIndex * 4 + corner;
-  const corners = [
-    [-1, -1],
-    [1, -1],
-    [1, 1],
-    [-1, 1],
-  ] as const;
+  const perimeter = sectionPerimeter(section);
+  const ringIndex = (pathIndex: number, index: number) =>
+    pathIndex * perimeter.length + index;
   for (let pathIndex = 0; pathIndex < path.length; pathIndex += 1) {
     const [width, depth] = profiles[pathIndex];
-    for (let corner = 0; corner < 4; corner += 1) {
-      const [normalScale, binormalScale] = corners[corner];
+    for (let index = 0; index < perimeter.length; index += 1) {
+      const [normalScale, binormalScale] = perimeter[index];
       const point = addScaled(
         addScaled(
           path[pathIndex],
@@ -237,27 +460,33 @@ export function validateBrowserSweep(
         point.some((value) => !Number.isFinite(value) || Math.abs(value) > 100)
       )
         invalid();
-      vertices.set(point.map(Math.fround), ringIndex(pathIndex, corner) * 3);
+      vertices.set(point.map(Math.fround), ringIndex(pathIndex, index) * 3);
     }
   }
 
   for (let pathIndex = 0; pathIndex < path.length - 1; pathIndex += 1) {
-    for (let corner = 0; corner < 4; corner += 1) {
-      const next = (corner + 1) % 4;
-      const a = ringIndex(pathIndex, corner);
+    for (let index = 0; index < perimeter.length; index += 1) {
+      const next = (index + 1) % perimeter.length;
+      const a = ringIndex(pathIndex, index);
       const b = ringIndex(pathIndex, next);
       const c = ringIndex(pathIndex + 1, next);
-      const d = ringIndex(pathIndex + 1, corner);
+      const d = ringIndex(pathIndex + 1, index);
       triangles.push([a, b, c], [a, c, d]);
     }
   }
+  for (let index = 1; index < perimeter.length - 1; index += 1)
+    triangles.push([
+      ringIndex(0, 0),
+      ringIndex(0, index + 1),
+      ringIndex(0, index),
+    ]);
   const lastRing = path.length - 1;
-  triangles.push(
-    [ringIndex(0, 0), ringIndex(0, 2), ringIndex(0, 1)],
-    [ringIndex(0, 0), ringIndex(0, 3), ringIndex(0, 2)],
-    [ringIndex(lastRing, 0), ringIndex(lastRing, 1), ringIndex(lastRing, 2)],
-    [ringIndex(lastRing, 0), ringIndex(lastRing, 2), ringIndex(lastRing, 3)],
-  );
+  for (let index = 1; index < perimeter.length - 1; index += 1)
+    triangles.push([
+      ringIndex(lastRing, 0),
+      ringIndex(lastRing, index),
+      ringIndex(lastRing, index + 1),
+    ]);
 
   if (signedVolume(vertices, triangles) < 0) reverseWinding(triangles);
   const validated = validateBrowserMesh(
