@@ -1,5 +1,47 @@
 # Development checkpoint
 
+## Realistic catalog materials
+
+Production serves `1ee4b25` on Vercel deployment
+`dpl_EsLAwCo8EFz5WyF7zaiUzMEtXXQo`. The active snapshot
+`2026-12-01.realistic-props-restored` at
+`7ddaa60a77501d3227d6643765edd66827743a3a1d1b61dcf52052b75c521f40`
+has 143 supplemental records for 266 approved searchable models.
+The eight new CC0 assets preserve
+the exact source mesh buffers, transforms, and material factors.
+They include individually attributed Poly Haven tools, furniture,
+storage, and a food prop. Their derived GLBs total 12,833,400 bytes.
+
+The browser worker decodes the base-color, normal, and packed
+metallic-roughness maps and accounts for all decoded pixels. The editor,
+standalone player, and GLB exporter use the maps. The offline stager
+reduces suitable publisher images to a maximum 512-pixel edge and
+embeds the PNGs. It rejected the oversized tool cart. The radio and wall
+lamp were outside the pilot material profile. Rebuilding two original
+source archives from publisher downloads reproduced their exact SHA-256.
+
+The release CLI can promote up to 24 reviewed directories in one
+compare-and-swap update. Development and production read back every
+GLB and the shared CC0 license object. The first public GLB download
+exposed a Three.js normal-map error. Merged catalog geometry derives
+its tangent basis and requires the glTF loader's negative Y normal
+scale. Search temporarily withdrew the eight props while approved IDs
+continued to resolve. Production restored all eight after the fix.
+
+Chromium rendered all eight models from three angles. The public
+editor's mixed tool-chest export preserved all three textures
+pixel-for-pixel in the GLB. The exported ZIP and a rebuild from its
+source played offline with both surface maps and no external requests.
+The build and 550 targeted tests passed, with one optional skip.
+The 12 affected texture and export tests passed again after the fix.
+All 24 labeled retrieval checks passed against the restored snapshot.
+The fixtures made zero inference calls. The free prompt cap is 25.
+
+Next catalog gates include a lower-transfer material profile, support
+for additional materials and rigs, and deduplicating identical license
+bytes in the editor export response before admitting large per-model
+source sets. The paired live generation comparison remains open.
+
 ## Furniture and kitchen catalog expansion
 
 Production serves `16042bd` on Vercel deployment
