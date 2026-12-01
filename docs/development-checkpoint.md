@@ -1,5 +1,21 @@
 # Development checkpoint
 
+## Object contact rules
+
+Games can watch a named pair of ready objects and run ordinary rules on
+contact and physical separation. Each continuous overlap emits one entry
+and one exit. The engine checks world-space geometry bounds, including
+group transforms, and sweeps the bounds between continuous samples to
+detect thin sensors. Explicit repositioning uses endpoint checks. Hidden
+or unavailable objects disarm the pair.
+
+The editor, standalone player and fixed-time verifier share the same
+contact events. The controlled fixture drives a cart through a sensor,
+awards four points at contact and six at separation, and ends the round
+while the player stands elsewhere. After restart, teleporting the cart
+across the sensor leaves the score at zero. These checks use synthetic
+generation.
+
 ## Rule-driven game characters
 
 Game rules can make a character follow or retreat from the player or

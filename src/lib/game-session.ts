@@ -1,8 +1,16 @@
 import type { Entity, Project } from "./protocol";
 import { GameAgentMotion } from "./game-agent-motion";
 import {
+  objectContactTransitions,
+  type ObjectContactBounds,
+} from "./game-object-contact";
+import { worldContactBoundsForEntity } from "./gameplay";
+import { resolveRuntimeScene, runtimeEntityMatrix } from "./scene-runtime";
+import {
   createGameProgramState,
   gameProgramSchema,
+  gameObjectPairKey,
+  type GameObjectContactEvent,
   type GameProgram,
   type GameProgramEvent,
   type GameProgramState,
@@ -23,6 +31,7 @@ const MAX_QUEUED_CLICKS = 64;
 const MAX_CONTACTS = 256;
 const MAX_COLLECTIONS = 256;
 const MAX_TICK_DELTA = 0.04;
+const MAX_CONTACT_SAMPLE_GAP = 0.25;
 export const GAME_RULES_RESTART_NOTICE =
   "Rules changed. Play restarted from the beginning.";
 
@@ -54,6 +63,10 @@ function sanitizeInputs(actions: readonly GameSessionInput[]) {
   return next;
 }
 
+type ObjectSample = { bounds: ObjectContactBounds; epoch: number };
+type ObjectPair = Pick<GameObjectContactEvent, "firstId" | "secondId">;
+const NO_OBJECT_CONTACTS: readonly GameObjectContactEvent[] = Object.freeze([]);
+
 /**
  * Owns one in-memory game-program run for a rendered scene.
  *
@@ -81,6 +94,14 @@ export class GameSession {
   private generation = 0;
   private collisionTargetIds: ReadonlySet<string> = new Set();
   private readonly agentMotion = new GameAgentMotion();
+  private objectPairs: readonly ObjectPair[] = [];
+  private objectContactIds = new Set<string>();
+  private objectSamples?: {
+    project: Project;
+    time: number;
+    objects: ReadonlyMap<string, ObjectSample>;
+  };
+  private objectEvents = NO_OBJECT_CONTACTS;
 
   get collisionTargets(): ReadonlySet<string> {
     return this.collisionTargetIds;
@@ -88,6 +109,10 @@ export class GameSession {
 
   get state(): GameProgramState | undefined {
     return this.currentState;
+  }
+
+  get recentObjectContacts(): readonly GameObjectContactEvent[] {
+    return this.objectEvents;
   }
 
   get error(): Error | undefined {
@@ -132,12 +157,24 @@ export class GameSession {
     this.sourceProgram = program;
     this.restartToken = reset;
     this.program = parsedProgram;
-    if (programChanged)
+    if (programChanged) {
       this.collisionTargetIds = new Set(
         parsedProgram?.rules.flatMap((rule) =>
           rule.trigger.type === "collision" ? [rule.trigger.entityId] : [],
         ) ?? [],
       );
+      const pairs = new Map<string, ObjectPair>();
+      this.objectContactIds = new Set();
+      for (const { trigger } of parsedProgram?.rules ?? []) {
+        if (trigger.type !== "object-contact") continue;
+        const { firstId, secondId } = trigger;
+        this.objectContactIds.add(firstId);
+        this.objectContactIds.add(secondId);
+        const key = gameObjectPairKey(firstId, secondId);
+        if (!pairs.has(key)) pairs.set(key, { firstId, secondId });
+      }
+      this.objectPairs = [...pairs.values()];
+    }
     this.programSignature = signature;
     this.hasSynced = true;
     if (!firstSync && !restartChanged && !projectChanged && !programChanged)
@@ -153,6 +190,8 @@ export class GameSession {
     this.queuedClicks = [];
     this.queuedInputs = [];
     this.agentMotion.clear();
+    this.objectSamples = undefined;
+    this.objectEvents = NO_OBJECT_CONTACTS;
     this.currentState = parsedProgram
       ? createGameProgramState(parsedProgram)
       : undefined;
@@ -221,16 +260,26 @@ export class GameSession {
     return this.currentState;
   }
 
-  /** Advance rule-driven characters before the player collision pass. */
-  advanceAgents(
+  /** Advance the scene. A terminal outcome or reset ends this frame. */
+  advanceWorld(
     project: Project,
     player: [number, number, number],
     delta: number,
     time: number,
-  ) {
-    if (!this.currentState || this.stopped) return;
+    collected: readonly string[] = [],
+  ): boolean {
+    this.objectEvents = NO_OBJECT_CONTACTS;
+    if (!this.currentState || !this.started) return true;
+    if (this.stopped) return false;
     const dt = Math.min(MAX_TICK_DELTA, Math.max(0, delta));
-    if (!Number.isFinite(dt) || !Number.isFinite(time)) return;
+    if (
+      !Number.isFinite(dt) ||
+      dt <= 0 ||
+      !Number.isFinite(time) ||
+      this.currentState.status !== "playing"
+    )
+      return true;
+    const generation = this.generation;
     try {
       this.currentState = this.agentMotion.advance(
         this.currentState,
@@ -239,11 +288,88 @@ export class GameSession {
         dt,
         time,
       );
+      if (this.objectPairs.length)
+        this.advanceObjectContacts(project, time, collected);
     } catch (error) {
       this.currentError = asError(error);
       this.stopped = true;
       this.agentMotion.clear();
+      this.objectSamples = undefined;
     }
+    return (
+      !this.stopped &&
+      this.generation === generation &&
+      this.currentState?.status === "playing"
+    );
+  }
+
+  private advanceObjectContacts(
+    project: Project,
+    time: number,
+    collected: readonly string[],
+  ) {
+    const state = this.currentState!;
+    const scene = resolveRuntimeScene(project);
+    const objects = new Map<string, ObjectSample>();
+    for (const entity of project.entities) {
+      if (
+        !this.objectContactIds.has(entity.id) ||
+        collected.includes(entity.id) ||
+        entity.stage !== "ready" ||
+        !entity.geometry ||
+        entity.geometry.detail === "coarse"
+      )
+        continue;
+      const override = state.entityOverrides[entity.id];
+      if (override?.visible === false) continue;
+      const matrix = runtimeEntityMatrix(
+        scene,
+        entity,
+        time,
+        override?.position,
+      );
+      const bounds = worldContactBoundsForEntity(entity, matrix);
+      if (bounds)
+        objects.set(entity.id, {
+          bounds,
+          epoch: state.poseEpochs?.[entity.id] ?? 0,
+        });
+    }
+    const previous = this.objectSamples;
+    this.objectSamples = { project, time, objects };
+    const events: GameObjectContactEvent[] = [];
+    const generation = this.generation;
+    for (const pair of this.objectPairs) {
+      const left = objects.get(pair.firstId);
+      const right = objects.get(pair.secondId);
+      const previousLeft = previous?.objects.get(pair.firstId);
+      const previousRight = previous?.objects.get(pair.secondId);
+      const phases = objectContactTransitions(
+        previousLeft && previousRight
+          ? [previousLeft.bounds, previousRight.bounds]
+          : undefined,
+        left && right ? [left.bounds, right.bounds] : undefined,
+        previous?.project === project &&
+          time >= previous.time &&
+          time - previous.time <= MAX_CONTACT_SAMPLE_GAP &&
+          previousLeft?.epoch === left?.epoch &&
+          previousRight?.epoch === right?.epoch,
+      );
+      for (const phase of phases) {
+        const event = { type: "object-contact" as const, ...pair, phase };
+        events.push(event);
+        this.applyEvent(event);
+        if (
+          this.stopped ||
+          this.generation !== generation ||
+          this.currentState?.status !== "playing"
+        ) {
+          this.objectEvents = events;
+          return;
+        }
+      }
+    }
+    this.objectEvents = events;
   }
 
   /** Emit only collision edges for IDs that were not present last frame. */
@@ -327,5 +453,7 @@ export class GameSession {
     this.queuedClicks = [];
     this.queuedInputs = [];
     this.agentMotion.clear();
+    this.objectSamples = undefined;
+    this.objectEvents = NO_OBJECT_CONTACTS;
   }
 }

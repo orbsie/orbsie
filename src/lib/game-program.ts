@@ -59,6 +59,12 @@ const variableName = z
 
 const inputAction = z.enum(["jump", "up", "down", "left", "right"]);
 const comparison = z.enum(["eq", "ne", "lt", "lte", "gt", "gte"]);
+const objectContactFields = {
+  type: z.literal("object-contact"),
+  firstId: entityId,
+  secondId: entityId,
+  phase: z.enum(["enter", "exit"]),
+};
 
 export const gameProgramVariableSchema = z.object({
   name: variableName,
@@ -70,6 +76,7 @@ export const gameProgramTriggerSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("click"), entityId }),
   z.object({ type: z.literal("collision"), entityId }),
   z.object({ type: z.literal("collect"), entityId }),
+  z.strictObject(objectContactFields),
   z.object({ type: z.literal("input"), action: inputAction }),
   z.object({
     type: z.literal("timer"),
@@ -198,6 +205,15 @@ export const gameProgramSchema = z
           message: "Rule IDs must be unique.",
         });
       ruleIds.add(rule.id);
+      if (
+        rule.trigger.type === "object-contact" &&
+        rule.trigger.firstId === rule.trigger.secondId
+      )
+        context.addIssue({
+          code: "custom",
+          path: ["rules", ruleIndex, "trigger"],
+          message: "An object contact needs two different objects.",
+        });
 
       for (const [conditionIndex, condition] of rule.conditions.entries()) {
         if (
@@ -249,6 +265,7 @@ export const gameProgramEventSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("click"), entityId }),
   z.object({ type: z.literal("collision"), entityId }),
   z.object({ type: z.literal("collect"), entityId }),
+  z.strictObject(objectContactFields),
   z.object({ type: z.literal("input"), action: inputAction }),
   z.object({
     type: z.literal("tick"),
@@ -263,6 +280,15 @@ export type GameProgramCondition = z.infer<typeof gameProgramConditionSchema>;
 export type GameProgramAction = z.infer<typeof gameProgramActionSchema>;
 export type GameProgramRule = z.infer<typeof gameProgramRuleSchema>;
 export type GameProgramEvent = z.infer<typeof gameProgramEventSchema>;
+export type GameObjectContactEvent = Extract<
+  GameProgramEvent,
+  { type: "object-contact" }
+>;
+export function gameObjectPairKey(firstId: string, secondId: string) {
+  return firstId < secondId
+    ? `${firstId}:${secondId}`
+    : `${secondId}:${firstId}`;
+}
 export type GameProgramStatus = "playing" | "won" | "lost";
 export type GameProgramVec3 = [number, number, number];
 export type GameProgramEntityOverride = {
@@ -287,6 +313,7 @@ export type GameProgramState = {
   timerElapsed: Readonly<Record<string, number>>;
   pathStates: Readonly<Record<string, GameProgramPathState>>;
   steering?: Readonly<Record<string, GameProgramSteering>>;
+  poseEpochs?: Readonly<Record<string, number>>;
 };
 
 // Project snapshots are immutable after they enter the runtime. Cache the
@@ -328,6 +355,10 @@ function collectReferences(program: GameProgram) {
       rule.trigger.type === "collect"
     )
       addEntity(rule.trigger.entityId);
+    if (rule.trigger.type === "object-contact") {
+      addEntity(rule.trigger.firstId);
+      addEntity(rule.trigger.secondId);
+    }
     for (const condition of rule.conditions)
       if (condition.operand.type === "variable")
         addVariable(condition.operand.name);
@@ -486,6 +517,14 @@ function triggerMatches(trigger: GameProgramTrigger, event: GameProgramEvent) {
   if (trigger.type === "start") return true;
   if (trigger.type === "input" && event.type === "input")
     return trigger.action === event.action;
+  if (trigger.type === "object-contact" && event.type === "object-contact")
+    return (
+      trigger.phase === event.phase &&
+      ((trigger.firstId === event.firstId &&
+        trigger.secondId === event.secondId) ||
+        (trigger.firstId === event.secondId &&
+          trigger.secondId === event.firstId))
+    );
   if (
     (trigger.type === "click" ||
       trigger.type === "collision" ||
@@ -521,6 +560,7 @@ export function stepGameProgram(
   let timerElapsed: Record<string, number> | undefined;
   let pathStates: Record<string, GameProgramPathState> | undefined;
   let steering: Record<string, GameProgramSteering> | undefined;
+  let poseEpochs: Record<string, number> | undefined;
   let changed = false;
   let halted = false;
   let actionCount = 0;
@@ -540,6 +580,19 @@ export function stepGameProgram(
   const ensurePaths = () => (pathStates ??= copyDictionary(state.pathStates));
   const ensureSteering = () =>
     (steering ??= copyDictionary(state.steering ?? {}));
+  const markPoseJump = (id: string, position: GameProgramVec3) => {
+    if (
+      samePosition(currentOverrides()[id]?.position, position) ||
+      !parsed.rules.some(
+        ({ trigger }) =>
+          trigger.type === "object-contact" &&
+          (trigger.firstId === id || trigger.secondId === id),
+      )
+    )
+      return;
+    poseEpochs ??= copyDictionary(state.poseEpochs ?? {});
+    poseEpochs[id] = (poseEpochs[id] ?? 0) + 1;
+  };
 
   const setVariable = (name: string, value: number) => {
     const bounded = clampNumeric(value);
@@ -582,6 +635,7 @@ export function stepGameProgram(
     timerElapsed = initialTimerElapsed(parsed);
     pathStates = createDictionary<GameProgramPathState>();
     steering = createDictionary<GameProgramSteering>();
+    poseEpochs = createDictionary<number>();
     changed = true;
     halted = true;
   };
@@ -647,6 +701,7 @@ export function stepGameProgram(
         setOverride(action.entityId, { visible: action.visible });
         break;
       case "set_position":
+        markPoseJump(action.entityId, action.position);
         setOverride(action.entityId, { position: [...action.position] });
         stopPath(action.entityId);
         stopSteering(action.entityId);
@@ -660,6 +715,7 @@ export function stepGameProgram(
           elapsed: 0,
         };
         ensurePaths()[action.entityId] = path;
+        markPoseJump(action.entityId, path.points[0]);
         setOverride(action.entityId, { position: [...path.points[0]] });
         changed = true;
         break;
@@ -785,5 +841,12 @@ export function stepGameProgram(
     ...(activeSteering && Object.keys(activeSteering).length
       ? { steering: activeSteering }
       : {}),
+    ...(poseEpochs === undefined
+      ? state.poseEpochs
+        ? { poseEpochs: state.poseEpochs }
+        : {}
+      : Object.keys(poseEpochs).length
+        ? { poseEpochs }
+        : {}),
   };
 }

@@ -52,6 +52,20 @@ export type GameplayStep = PlayerState & {
   won: boolean;
 };
 
+export function settledGameplayFrame(
+  state: PlayerState,
+  collected: readonly string[],
+): GameplayStep {
+  return {
+    ...state,
+    collected: [...collected],
+    contacts: [],
+    platformContactId: undefined,
+    bounceContactId: undefined,
+    won: false,
+  };
+}
+
 function recipeHasCommittedContactBounds(recipe: Entity["geometry"]): boolean {
   if (!recipe) return false;
   if (recipe.kind === "asset")
@@ -378,6 +392,14 @@ function committedContactBounds(entity: Entity): ContactBounds | undefined {
     }
   }
   return bounds;
+}
+
+export function worldContactBoundsForEntity(
+  entity: Entity,
+  matrix: Matrix4,
+): WorldBounds | undefined {
+  const bounds = committedContactBounds(entity);
+  return bounds && transformBounds(matrix, bounds);
 }
 
 /** Contacts use rendered bounds. A grid step also tests its cardinal path. */

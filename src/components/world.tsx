@@ -134,6 +134,7 @@ import {
   movingEntityPosition,
   playerSpawnForProject,
   registerContactBounds,
+  settledGameplayFrame,
   stepGameplay,
   type PlayerState,
 } from "@/lib/gameplay";
@@ -1558,8 +1559,15 @@ function Player({
       onInputLatencyRef.current?.(input.getLatencySnapshot());
     for (const action of pressed) session.queueInput(action);
     session.advance(dt);
-    const didReset = resetAvatar();
-    session.advanceAgents(s.project, state.current.position, dt, clock.elapsedTime);
+    const didResetBeforeWorld = resetAvatar();
+    const continuePhysics = session.advanceWorld(
+      s.project,
+      state.current.position,
+      dt,
+      clock.elapsedTime,
+      useOrb.getState().score,
+    );
+    const didReset = resetAvatar() || didResetBeforeWorld;
     const controller = s.project.game?.controller;
     const moveInput = playerGameplayInput(
       (action) => input.isHeld(action),
@@ -1582,26 +1590,29 @@ function Player({
           ]),
         )
       : undefined;
-    const result = stepGameplay(
-      state.current,
-      moveInput,
-      s.project.entities
-        .map((entity) =>
-          gameplayEntityFromDisplayedRecipe(
-            entity,
-            displayedGameplayRecipes,
-            recipeByEntity.get(entity.id) ?? "",
-          ),
+    const collected = didReset ? [] : useOrb.getState().score;
+    const result = continuePhysics
+      ? stepGameplay(
+          state.current,
+          moveInput,
+          s.project.entities
+            .map((entity) =>
+              gameplayEntityFromDisplayedRecipe(
+                entity,
+                displayedGameplayRecipes,
+                recipeByEntity.get(entity.id) ?? "",
+              ),
+            )
+            .map((entity) => session.effectiveEntity(entity))
+            .filter((entity): entity is Entity => entity !== null),
+          collected,
+          clock.elapsedTime,
+          session.state && session.state.status !== "playing" ? 0 : dt,
+          session.collisionTargets,
+          worldMatrices,
+          controller,
         )
-        .map((entity) => session.effectiveEntity(entity))
-        .filter((entity): entity is Entity => entity !== null),
-      didReset ? [] : useOrb.getState().score,
-      clock.elapsedTime,
-      session.state && session.state.status !== "playing" ? 0 : dt,
-      session.collisionTargets,
-      worldMatrices,
-      controller,
-    );
+      : settledGameplayFrame(state.current, collected);
     const facingX = controller
       ? result.position[0] - state.current.position[0]
       : moveInput.x;
@@ -1610,10 +1621,12 @@ function Player({
       : moveInput.z;
     state.current = result;
     followPositionRef.current = result.position;
-    const beforeContacts = session.resetGeneration;
-    session.emitContacts(result.contacts);
-    if (session.resetGeneration === beforeContacts)
-      session.emitCollections(result.collected);
+    if (continuePhysics) {
+      const beforeContacts = session.resetGeneration;
+      session.emitContacts(result.contacts);
+      if (session.resetGeneration === beforeContacts)
+        session.emitCollections(result.collected);
+    }
     const resetAfterEvents = resetAvatar();
     if (
       !resetAfterEvents &&

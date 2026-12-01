@@ -8,6 +8,7 @@ import type {
 } from "./game-verification-plan";
 import { gameVerificationPlanSchema } from "./game-verification-plan";
 import { GameSession, type GameSessionInput } from "./game-session";
+import { gameObjectPairKey } from "./game-program";
 import { playerGameplayInput } from "./player-input";
 import {
   playerSpawnForProject,
@@ -79,7 +80,16 @@ function advanceRuntimeWorld(
   if (session.state?.status !== "playing") return true;
 
   const time = frame * STEP_SECONDS;
-  session.advanceAgents(project, world.player.position, STEP_SECONDS, time);
+  const beforeWorld = session.resetGeneration;
+  const continuePhysics = session.advanceWorld(
+    project, world.player.position, STEP_SECONDS, time, world.collections,
+  );
+  if (beforeWorld !== session.resetGeneration) {
+    world.player = startPlayer(project);
+    world.collections = [];
+    return !session.error;
+  }
+  if (!continuePhysics) return !session.error;
   const matrices =
     scene &&
     new Map(
@@ -398,6 +408,7 @@ export async function runGameVerification(
     });
     let frames = 0;
     let inputResponded = false;
+    const objectContacts = new Set<string>();
     let caseInconclusive = Boolean(
       !initialState ||
       candidateSession.error ||
@@ -481,6 +492,8 @@ export async function runGameVerification(
         }
         if (baseline && !inputResponded)
           inputResponded = hasMeaningfulInputEffect(candidate, baseline);
+        for (const { firstId, secondId, phase } of candidateSession.recentObjectContacts)
+          objectContacts.add(`${gameObjectPairKey(firstId, secondId)}:${phase}`);
         if (motionScene)
           for (const track of motion) {
             const override =
@@ -562,6 +575,11 @@ export async function runGameVerification(
           status = !track?.seen
             ? "inconclusive"
             : track.farthest >= check.minMeters ? "passed" : "failed";
+          break;
+        }
+        case "object-contact": {
+          const key = gameObjectPairKey(check.firstId, check.secondId);
+          status = objectContacts.has(`${key}:${check.phase}`) ? "passed" : "failed";
           break;
         }
         case "variable":

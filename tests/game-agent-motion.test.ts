@@ -82,7 +82,7 @@ describe("rule-driven character motion", () => {
     session.sync(project.id, project.game);
     for (let frame = 1; frame <= 90; frame++) {
       session.advance(1 / 60);
-      session.advanceAgents(project, [5, 0.42, 2], 1 / 60, frame / 60);
+      session.advanceWorld(project, [5, 0.42, 2], 1 / 60, frame / 60);
     }
     const position = session.state?.entityOverrides.guide.position;
     expect(position?.[0]).toBeCloseTo(7, 8);
@@ -97,12 +97,12 @@ describe("rule-driven character motion", () => {
     const session = new GameSession();
     session.sync(project.id, project.game);
     session.advance(0.04);
-    session.advanceAgents(project, [5, 0.42, 2], 0.04, 0.04);
+    session.advanceWorld(project, [5, 0.42, 2], 0.04, 0.04);
     expect(session.state?.entityOverrides.guide.position?.[0]).toBeGreaterThan(
       5,
     );
     session.advance(0.04, ["right"]);
-    session.advanceAgents(project, [5, 0.42, 2], 0.04, 0.08);
+    session.advanceWorld(project, [5, 0.42, 2], 0.04, 0.08);
     expect(session.state?.steering).toBeUndefined();
     expect(session.state?.entityOverrides.guide.position).toEqual([3, 1, 1]);
     session.advance(0.04, ["up"]);

@@ -35,6 +35,7 @@ import {
   isTextEntryTarget,
   movingEntityPosition,
   playerSpawnForProject,
+  settledGameplayFrame,
   stepGameplay,
   type PlayerState,
 } from "@/lib/gameplay";
@@ -2704,8 +2705,15 @@ export default function SoftwareWorld({
           session.advance(delta);
           // Input/start/tick actions can run a reset rule. Reconcile that
           // generation before physics and use the post-reset store score.
-          const didAdvanceReset = resetAvatar();
-          session.advanceAgents(projectNow, playerRef.current.position, delta, now / 1000);
+          const didResetBeforeWorld = resetAvatar();
+          const continuePhysics = session.advanceWorld(
+            projectNow,
+            playerRef.current.position,
+            delta,
+            now / 1000,
+            useOrb.getState().score,
+          );
+          const didAdvanceReset = resetAvatar() || didResetBeforeWorld;
           const afterAdvance = useOrb.getState();
           const controller = projectNow.game?.controller;
           const matrices = usesSceneHierarchy(projectNow)
@@ -2724,26 +2732,31 @@ export default function SoftwareWorld({
           const playable = playableEntities(projectNow, geometriesRef.current)
             .map((entity) => session.effectiveEntity(entity))
             .filter((entity): entity is Entity => entity !== null);
-          const result = stepGameplay(
-            playerRef.current,
-            playerGameplayInput(
-              (action) => inputRef.current.isHeld(action),
-              pressed,
-              controller,
-            ),
-            playable,
-            didAdvanceReset ? [] : afterAdvance.score,
-            now / 1000,
-            session.state && session.state.status !== "playing" ? 0 : delta,
-            session.collisionTargets,
-            matrices,
-            controller,
-          );
+          const collected = didAdvanceReset ? [] : afterAdvance.score;
+          const result = continuePhysics
+            ? stepGameplay(
+                playerRef.current,
+                playerGameplayInput(
+                  (action) => inputRef.current.isHeld(action),
+                  pressed,
+                  controller,
+                ),
+                playable,
+                collected,
+                now / 1000,
+                session.state && session.state.status !== "playing" ? 0 : delta,
+                session.collisionTargets,
+                matrices,
+                controller,
+              )
+            : settledGameplayFrame(playerRef.current, collected);
           playerRef.current = result;
-          const beforeContacts = session.resetGeneration;
-          session.emitContacts(result.contacts);
-          if (session.resetGeneration === beforeContacts)
-            session.emitCollections(result.collected);
+          if (continuePhysics) {
+            const beforeContacts = session.resetGeneration;
+            session.emitContacts(result.contacts);
+            if (session.resetGeneration === beforeContacts)
+              session.emitCollections(result.collected);
+          }
           const didReset = resetAvatar();
           const next = useOrb.getState();
           if (
