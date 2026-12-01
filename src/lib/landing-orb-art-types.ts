@@ -1,11 +1,46 @@
 import type { LandingOrbColor, LandingOrbTheme } from "./landing-orb-themes";
 
 export type OrbVector = readonly [number, number, number];
-export type OrbShape =
-  "mesa" | "cone" | "pebble" | "crystal" | "tile" | "sphere" | "bar" | "arch";
+export type OrbMiniatureShape =
+  | "cedar"
+  | "fern-spray"
+  | "root-bridge"
+  | "wood-cottage"
+  | "pressure-dome"
+  | "coral-fan"
+  | "kelp"
+  | "reef-fish"
+  | "manta"
+  | "snow-conifer"
+  | "ice-observatory"
+  | "frost-spires"
+  | "sand-monument"
+  | "palm"
+  | "dune-ruin"
+  | "lava-forge"
+  | "basalt-cluster"
+  | "ember-vent"
+  | "lunar-lander"
+  | "dish"
+  | "moon-rock"
+  | "habitat"
+  | "neon-core"
+  | "node-beacon"
+  | "relay"
+  | "circuit-chip"
+  | "cupcake"
+  | "bonbon"
+  | "peppermint"
+  | "berry"
+  | "ring-satellite"
+  | "cloud-buoy"
+  | "balloon"
+  | "crystal-grotto"
+  | "crystal-cluster"
+  | "ore-flowers";
 
 export interface OrbLandmark {
-  shape: OrbShape;
+  shape: OrbMiniatureShape;
   direction: OrbVector;
   scale: OrbVector;
   color: string;
@@ -16,7 +51,7 @@ export interface OrbLandmark {
   drift?: true;
 }
 
-export interface OrbArt {
+export interface OrbTerrain {
   sky: readonly [string, string, string];
   fill: string;
   roughness: number;
@@ -31,16 +66,11 @@ export interface OrbArt {
     color: LandingOrbColor;
     bump?: number;
   };
-  landmarks: readonly OrbLandmark[];
-  hero?: {
-    anchor: OrbVector;
-    start?: number;
-    count: number;
-    scale: number;
-    lift?: number;
-  };
 }
 
+export interface OrbArt extends OrbTerrain {
+  landmarks: readonly OrbLandmark[];
+}
 export function mixOrbColor(
   a: LandingOrbColor,
   b: LandingOrbColor,
@@ -63,7 +93,7 @@ export function orbRamp(value: number, from: number, to: number) {
 export function orbLandmark(
   x: number,
   y: number,
-  shape: OrbShape,
+  shape: OrbMiniatureShape,
   scale: OrbVector,
   color: string,
   options: {

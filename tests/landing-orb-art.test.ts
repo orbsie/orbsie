@@ -1,20 +1,41 @@
 import { describe, expect, it } from "vitest";
+import assert from "node:assert/strict";
 import sharp from "sharp";
 import { landingOrbArt, sculptedOrbSurface } from "../src/lib/landing-orb-art";
+import { orbLandmarkGeometry } from "../src/lib/landing-orb-geometry";
 import { LANDING_ORB_THEMES } from "../src/lib/landing-orb-themes";
-import { landingOrbVisualBase } from "../src/lib/landing-orb-visuals";
+import {
+  landingOrbPortraitBase,
+  landingOrbVisualBase,
+} from "../src/lib/landing-orb-visuals";
+
+const previousModelCounts: Record<string, number> = {
+  "fern-archipelago": 141,
+  "deep-sea-currents": 39,
+  "ice-fractures": 48,
+  "desert-canyons": 35,
+  "molten-cracks": 39,
+  "lunar-impact": 64,
+  "neon-circuitry": 119,
+  "candy-strata": 71,
+  "ringed-gas-giant": 18,
+  "crystal-geode": 84,
+};
 
 describe("landing Orb art", () => {
-  it("provides a distinct bounded diorama profile for every random landing theme", () => {
-    const keys = new Set();
+  it("ships five times as many 3D models and a distinct centerpiece on every globe", () => {
+    const centerpieces = new Set();
     for (const theme of LANDING_ORB_THEMES) {
       const art = landingOrbArt(theme);
-      expect(art.landmarks.length).toBeGreaterThan(0);
-      expect(art.landmarks.length).toBeLessThanOrEqual(160);
+      assert(art);
+      expect(art.landmarks).toHaveLength(5 * previousModelCounts[theme.id]);
+      centerpieces.add(art.landmarks[0].shape);
       expect(art.sky).toMatchObject(
         art.sky.map(() => expect.stringMatching(/^#[0-9a-f]{6}$/i)),
       );
-      keys.add([art.sky[0], art.sky[1], art.landmarks.length].join(":"));
+      expect(
+        new Set(art.landmarks.map(({ shape }) => shape)).size,
+      ).toBeGreaterThanOrEqual(3);
       for (const landmark of art.landmarks) {
         expect(landmark.direction.every(Number.isFinite)).toBe(true);
         expect(
@@ -22,7 +43,47 @@ describe("landing Orb art", () => {
         ).toBe(true);
       }
     }
-    expect(keys.size).toBe(10);
+    expect(centerpieces.size).toBe(10);
+  });
+
+  it("uses full 3D geometry with per-part colors and bounded instance work", () => {
+    const costByShape = new Map<string, number>();
+    for (const theme of LANDING_ORB_THEMES) {
+      const art = landingOrbArt(theme);
+      assert(art);
+      let triangles = 0;
+      for (const { shape } of art.landmarks) {
+        let cost = costByShape.get(shape);
+        if (cost === undefined) {
+          const geometry = orbLandmarkGeometry(shape);
+          const positions = geometry.getAttribute("position");
+          const colors = geometry.getAttribute("color");
+          const shades = new Set<string>();
+          for (let vertex = 0; vertex < colors.count; vertex++)
+            shades.add(
+              [
+                colors.getX(vertex),
+                colors.getY(vertex),
+                colors.getZ(vertex),
+              ].join(","),
+            );
+          geometry.computeBoundingBox();
+          const { min, max } = geometry.boundingBox!;
+          expect(
+            [0, 1, 2].every(
+              (axis) => max.getComponent(axis) > min.getComponent(axis),
+            ),
+          ).toBe(true);
+          expect(positions.count).toBe(colors.count);
+          expect(shades.size).toBeGreaterThan(1);
+          cost = (geometry.index?.count ?? positions.count) / 3;
+          geometry.dispose();
+          costByShape.set(shape, cost);
+        }
+        triangles += cost;
+      }
+      expect(triangles, theme.name).toBeLessThan(160_000);
+    }
   });
 
   it.each(LANDING_ORB_THEMES)(
@@ -30,11 +91,13 @@ describe("landing Orb art", () => {
     async ({ id }) => {
       const base = landingOrbVisualBase(id);
       expect(base).toBeDefined();
+      const portrait = landingOrbPortraitBase(id);
+      expect(portrait).toBeDefined();
       const dimensions = await Promise.all(
         ["surface", "normal", "portrait-1024", "portrait-2048"].map(
           async (suffix) => {
             const { width, height } = await sharp(
-              `public${base}-${suffix}.webp`,
+              `public${suffix.startsWith("portrait-") ? portrait : base}-${suffix}.webp`,
             ).metadata();
             return [width, height];
           },

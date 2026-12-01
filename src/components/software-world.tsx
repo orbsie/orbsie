@@ -38,7 +38,7 @@ import {
 import { findSurfaceMaterial } from "@/lib/surface-materials";
 import type { LoadedSurfaceMaps } from "@/lib/surface-material-loader";
 import {
-  landingOrbVisualBase,
+  landingOrbPortraitBase,
   ORB_PORTRAIT_FULL_SIZE,
   ORB_PORTRAIT_HALF_EXTENT,
   ORB_PORTRAIT_PREVIEW_SIZE,
@@ -1365,7 +1365,7 @@ let landingPortrait:
   | undefined;
 
 function landingOrbPortrait(themeId: string, deviceDiameter: number) {
-  const base = landingOrbVisualBase(themeId);
+  const base = landingOrbPortraitBase(themeId);
   if (!base) return undefined;
   const size =
     deviceDiameter <= 920 ? ORB_PORTRAIT_PREVIEW_SIZE : ORB_PORTRAIT_FULL_SIZE;
@@ -1406,50 +1406,23 @@ function drawOrbLandmark(
     centerX + x * radius,
     centerY - y * radius - landmark.lift * radius * 0.68,
   );
-  ctx.rotate(
-    landmark.shape === "bar" || landmark.shape === "tile"
-      ? landmark.turn
-      : -x * 0.5,
-  );
+  ctx.rotate(-x * 0.5);
   ctx.scale(0.6 + Math.max(0, z) * 0.4, 1);
   ctx.globalAlpha *= opacity;
   ctx.fillStyle = landmark.color;
   ctx.beginPath();
-  if (landmark.shape === "arch") {
-    ctx.lineWidth = Math.max(1, h * 0.25);
+  if (
+    landmark.shape === "root-bridge" ||
+    landmark.shape === "sand-monument" ||
+    landmark.shape === "crystal-grotto"
+  ) {
+    ctx.lineWidth = Math.max(1, h * 0.22);
     ctx.strokeStyle = landmark.color;
     ctx.ellipse(0, h * 0.45, w, h, 0, Math.PI, Math.PI * 2);
     ctx.stroke();
-  } else if (landmark.shape === "crystal" || landmark.shape === "cone") {
-    ctx.moveTo(-w * 0.88, h * 0.32);
-    ctx.lineTo(-w * 0.42, -h * 0.39);
-    ctx.lineTo(w * 0.16, -h * 1.03);
-    ctx.lineTo(w * 0.67, -h * 0.35);
-    ctx.lineTo(w * 0.8, h * 0.42);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = "rgba(255, 253, 245, .35)";
-    ctx.beginPath();
-    ctx.moveTo(-w * 0.32, h * 0.42);
-    ctx.lineTo(w * 0.16, -h * 1.03);
-    ctx.lineTo(w * 0.4, h * 0.4);
-    ctx.fill();
-  } else if (landmark.shape === "tile" || landmark.shape === "bar") {
-    if (typeof ctx.roundRect === "function") {
-      ctx.roundRect(-w, -h, 2 * w, 2 * h, Math.min(w, h) * 0.21);
-    } else {
-      ctx.rect(-w, -h, 2 * w, 2 * h);
-    }
-    ctx.fill();
   } else {
-    ctx.ellipse(0, 0, w, h, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 0, w * 0.76, h * 0.65, 0, 0, Math.PI * 2);
     ctx.fill();
-    if (landmark.shape !== "sphere") {
-      ctx.fillStyle = "rgba(255, 254, 236, .28)";
-      ctx.beginPath();
-      ctx.ellipse(-w * 0.13, -h * 0.24, w * 0.75, h * 0.4, 0, 0, Math.PI * 2);
-      ctx.fill();
-    }
   }
   ctx.restore();
 }
@@ -1495,8 +1468,8 @@ function landingPlanetSurface(theme: LandingOrbTheme) {
   }
 
   surface.putImageData(image, 0, 0);
-  for (const landmark of art?.landmarks ?? [])
-    drawOrbLandmark(surface, landmark, size / 2, size / 2, size / 2);
+  for (const landmark of art?.landmarks.slice(0, 18) ?? [])
+    drawOrbLandmark(surface, landmark, size / 2, size / 2, size / 2, 0.64);
   landingPlanetTexture = { themeId: theme.id, canvas: texture };
   return texture;
 }
@@ -1780,7 +1753,7 @@ function drawScene(
   const detailedLanding =
     landingProgress !== undefined &&
     landingProgress < 0.99 &&
-    Boolean(landingOrbVisualBase(landingTheme.id));
+    Boolean(landingOrbPortraitBase(landingTheme.id));
   const dpr = Math.min(
     isPhoneSizedCanvas ? (detailedLanding ? 1.5 : 1) : 2,
     window.devicePixelRatio || 1,

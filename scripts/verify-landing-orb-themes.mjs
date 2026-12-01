@@ -145,7 +145,7 @@ async function record(index, lane) {
     const visuals = [];
     page.on("response", (response) => {
       const { pathname } = new URL(response.url());
-      if (pathname.startsWith("/landing-art/v3/"))
+      if (/^\/landing-art\/v[34]\//.test(pathname))
         visuals.push({ path: pathname, status: response.status() });
     });
     page.on("pageerror", (error) => {
@@ -155,7 +155,7 @@ async function record(index, lane) {
     await page.goto(url);
     const id = await visibleTheme(page, software);
     if (verifyDetails) {
-      const base = `/landing-art/v3/${id}`;
+      const base = `/landing-art/v${software ? 4 : 3}/${id}`;
       await expect.poll(() => visuals.length).toBe(software ? 1 : 2);
       assert(
         visuals.every(

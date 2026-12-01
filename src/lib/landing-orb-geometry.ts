@@ -1,6 +1,11 @@
 import * as THREE from "three";
 import { sculptedOrbSurface } from "./landing-orb-art";
-import type { OrbArt, OrbLandmark, OrbShape } from "./landing-orb-art-types";
+import type {
+  OrbArt,
+  OrbLandmark,
+  OrbMiniatureShape,
+} from "./landing-orb-art-types";
+import { orbMiniatureGeometry } from "./landing-orb-miniatures";
 import type { LandingOrbTheme } from "./landing-orb-themes";
 
 const up = new THREE.Vector3(0, 1, 0);
@@ -53,51 +58,10 @@ export function landingOrbGeometry(
   return geometry;
 }
 
-export function orbLandmarkGeometry(shape: OrbShape): THREE.BufferGeometry {
-  switch (shape) {
-    case "mesa":
-      return new THREE.CylinderGeometry(0.84, 1, 1, 8);
-    case "cone":
-      return new THREE.ConeGeometry(1, 1, 6);
-    case "pebble":
-      return new THREE.DodecahedronGeometry(1);
-    case "tile":
-      return new THREE.BoxGeometry(2, 1, 2);
-    case "sphere":
-      return new THREE.SphereGeometry(1, 10, 6);
-    case "bar":
-      return new THREE.BoxGeometry(1, 1, 1);
-    case "crystal":
-      return new THREE.LatheGeometry(
-        [
-          [0, -0.5],
-          [0.78, -0.5],
-          [1, 0.13],
-          [0, 0.66],
-        ].map(([radius, height]) => new THREE.Vector2(radius, height)),
-        5,
-      );
-    case "arch": {
-      const outline = new THREE.Shape();
-      outline.moveTo(-1, -0.48);
-      outline.bezierCurveTo(-1, 0.05, -0.67, 0.48, 0, 0.48);
-      outline.bezierCurveTo(0.67, 0.48, 1, 0.05, 1, -0.48);
-      outline.lineTo(0.65, -0.48);
-      outline.bezierCurveTo(0.66, -0.02, 0.4, 0.21, 0, 0.21);
-      outline.bezierCurveTo(-0.4, 0.21, -0.66, -0.02, -0.65, -0.48);
-      outline.closePath();
-      const geometry = new THREE.ExtrudeGeometry(outline, {
-        depth: 0.34,
-        bevelSize: 0.04,
-        bevelThickness: 0.06,
-        bevelSegments: 2,
-        curveSegments: 8,
-      });
-      geometry.translate(0, 0, -0.17);
-      geometry.computeVertexNormals();
-      return geometry;
-    }
-  }
+export { orbMiniatureGeometry as orbLandmarkGeometry };
+
+export function orbLandmarkRoughness(shape: OrbMiniatureShape) {
+  return shape.startsWith("crystal") || shape === "frost-spires" ? 0.37 : 0.67;
 }
 
 export function orbLandmarkMatrix(
@@ -114,18 +78,6 @@ export function orbLandmarkMatrix(
       3 * (sculptedOrbSurface(theme, art, ...direction).radius + lift),
     );
   const worldScale = new THREE.Vector3(...scale).multiplyScalar(3);
-  const hero = art.hero;
-  if (hero) {
-    const start = hero.start ?? 0;
-    const index = art.landmarks.indexOf(landmark);
-    if (index >= start && index < start + hero.count) {
-      const pivot = new THREE.Vector3(...hero.anchor).normalize();
-      const surface = sculptedOrbSurface(theme, art, pivot.x, pivot.y, pivot.z);
-      pivot.multiplyScalar(3 * (surface.radius + (hero.lift ?? 0)));
-      position.sub(pivot).multiplyScalar(hero.scale).add(pivot);
-      worldScale.multiplyScalar(hero.scale);
-    }
-  }
   if (inverse) {
     normal.applyQuaternion(inverse);
     position.applyQuaternion(inverse);

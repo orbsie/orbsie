@@ -1,7 +1,7 @@
 import { build } from "esbuild";
 import { chromium } from "@playwright/test";
 import { createServer } from "node:http";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 
 const result = await build({
@@ -10,7 +10,7 @@ const result = await build({
 import * as THREE from "three";
 import { LANDING_ORB_THEMES } from "./src/lib/landing-orb-themes";
 import { landingOrbArt } from "./src/lib/landing-orb-art";
-import { landingOrbGeometry, orbLandmarkGeometry, orbLandmarkMatrix } from "./src/lib/landing-orb-geometry";
+import { landingOrbGeometry, orbLandmarkGeometry, orbLandmarkMatrix, orbLandmarkRoughness } from "./src/lib/landing-orb-geometry";
 import { ORB_MAP_WIDTH, ORB_MAP_HEIGHT, ORB_PORTRAIT_HALF_EXTENT, ORB_PORTRAIT_PREVIEW_SIZE, ORB_PORTRAIT_FULL_SIZE, landingOrbVisualBase } from "./src/lib/landing-orb-visuals";
 
 function maps(theme, art) {
@@ -53,15 +53,21 @@ function maps(theme, art) {
 }
 
 window.landingOrbIds = LANDING_ORB_THEMES.map(({ id }) => id);
-window.renderLandingOrb = (id) => {
+window.renderLandingOrb = async ({id, portraitsOnly}) => {
   const theme = LANDING_ORB_THEMES.find((entry) => entry.id === id);
   const art = theme && landingOrbArt(theme);
   if (!theme || !art || !landingOrbVisualBase(id)) throw Error("Expected a detailed landing theme.");
-  const { surface, normal } = maps(theme, art);
-  const map = new THREE.CanvasTexture(surface);
+  const base = landingOrbVisualBase(id);
+  const { surface, normal } = portraitsOnly ? {} : maps(theme, art);
+  const loader = new THREE.TextureLoader();
+  const [map, normalMap] = surface && normal
+    ? [new THREE.CanvasTexture(surface), new THREE.CanvasTexture(normal)]
+    : await Promise.all([
+        loader.loadAsync(base + "-surface.webp"),
+        loader.loadAsync(base + "-normal.webp"),
+      ]);
   map.colorSpace = THREE.SRGBColorSpace;
   map.wrapS = THREE.RepeatWrapping;
-  const normalMap = new THREE.CanvasTexture(normal);
   normalMap.wrapS = THREE.RepeatWrapping;
 
   const scene = new THREE.Scene();
@@ -78,30 +84,27 @@ window.renderLandingOrb = (id) => {
     }),
   );
   scene.add(sphere);
-  const primitives = new Map();
-  const materials = new Map();
+  const batches = new Map();
   for (const landmark of art.landmarks) {
-    let geometry = primitives.get(landmark.shape);
-    if (!geometry) {
-      geometry = orbLandmarkGeometry(landmark.shape);
-      primitives.set(landmark.shape, geometry);
+    const key = [landmark.shape, Boolean(landmark.light)].join(":");
+    if (!batches.has(key)) batches.set(key, []);
+    batches.get(key).push(landmark);
+  }
+  for (const landmarks of batches.values()) {
+    const first = landmarks[0];
+    const geometry = orbLandmarkGeometry(first.shape);
+    const material = first.light
+      ? new THREE.MeshBasicMaterial({ vertexColors: true })
+      : new THREE.MeshStandardMaterial({
+          roughness: orbLandmarkRoughness(first.shape),
+          vertexColors: true,
+        });
+    const batch = new THREE.InstancedMesh(geometry, material, landmarks.length);
+    for (const [index, landmark] of landmarks.entries()) {
+      batch.setMatrixAt(index, orbLandmarkMatrix(landmark, theme, art));
+      batch.setColorAt(index, new THREE.Color(landmark.color));
     }
-    const finish = [landmark.shape, landmark.color, Boolean(landmark.light)].join(":");
-    let material = materials.get(finish);
-    if (!material) {
-      material = landmark.light
-        ? new THREE.MeshBasicMaterial({color: landmark.color})
-        : new THREE.MeshStandardMaterial({
-            color: landmark.color,
-            roughness: landmark.shape === "crystal" ? 0.31 : 0.75,
-            flatShading: landmark.shape === "crystal" || landmark.shape === "pebble",
-          });
-      materials.set(finish, material);
-    }
-    const piece = new THREE.Mesh(geometry, material);
-    piece.matrix.copy(orbLandmarkMatrix(landmark, theme, art));
-    piece.matrixAutoUpdate = false;
-    scene.add(piece);
+    scene.add(batch);
   }
 
   const extent = ORB_PORTRAIT_HALF_EXTENT;
@@ -120,8 +123,10 @@ window.renderLandingOrb = (id) => {
   downsample.imageSmoothingQuality = "high";
   downsample.drawImage(portrait, 0, 0, ORB_PORTRAIT_PREVIEW_SIZE, ORB_PORTRAIT_PREVIEW_SIZE);
   const encoded = {
-    surface: surface.toDataURL("image/webp", 0.90),
-    normal: normal.toDataURL("image/webp", 0.89),
+    ...(surface && normal ? {
+      surface: surface.toDataURL("image/webp", 0.90),
+      normal: normal.toDataURL("image/webp", 0.89),
+    } : {}),
     ["portrait-" + ORB_PORTRAIT_PREVIEW_SIZE]: small.toDataURL("image/webp", 0.90),
     ["portrait-" + ORB_PORTRAIT_FULL_SIZE]: portrait.toDataURL("image/webp", 0.90),
   };
@@ -144,7 +149,22 @@ window.renderLandingOrb = (id) => {
   format: "iife",
 });
 
-const server = createServer((request, response) => {
+const server = createServer(async (request, response) => {
+  if (
+    /^\/landing-art\/v3\/[a-z-]+-(surface|normal)\.webp$/.test(
+      request.url ?? "",
+    )
+  ) {
+    try {
+      const bytes = await readFile(
+        resolve(process.cwd(), "public" + request.url),
+      );
+      response.writeHead(200, { "content-type": "image/webp" }).end(bytes);
+    } catch {
+      response.writeHead(404).end();
+    }
+    return;
+  }
   if (request.url === "/fixture.js")
     response
       .writeHead(200, { "content-type": "text/javascript" })
@@ -163,18 +183,22 @@ const browser = await chromium.launch({
   ],
 });
 try {
-  const folder = resolve(process.argv[2] ?? "public/landing-art/v3");
+  const args = process.argv.slice(2);
+  const portraitsOnly = args.includes("--portraits-only");
+  const [output, ...requested] = args.filter(
+    (value) => value !== "--portraits-only",
+  );
+  const folder = resolve(output ?? "public/landing-art/v4");
   await mkdir(folder, { recursive: true });
   const page = await browser.newPage();
   await page.goto(`http://127.0.0.1:${server.address().port}`);
-  const requested = process.argv.slice(3);
   const ids = await page.evaluate(() => window.landingOrbIds);
   if (requested.some((id) => !ids.includes(id)))
     throw Error("An unknown landing theme was selected.");
   for (const id of requested.length ? requested : ids) {
     const files = await page.evaluate(
-      (themeId) => window.renderLandingOrb(themeId),
-      id,
+      (options) => window.renderLandingOrb(options),
+      { id, portraitsOnly },
     );
     for (const [kind, data] of Object.entries(files)) {
       if (!data.startsWith("data:image/webp;base64,"))

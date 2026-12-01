@@ -5,15 +5,26 @@ import {
 } from "./landing-orb-themes";
 import { ORB_PROTOTYPES } from "./landing-orb-prototypes";
 import { ORB_EXTRA_ART } from "./landing-orb-extra-art";
-import type { OrbArt } from "./landing-orb-art-types";
+import type { OrbArt, OrbTerrain } from "./landing-orb-art-types";
+import { layoutOrbMiniatures } from "./landing-orb-layout";
 
-const artProfiles: Readonly<Record<string, OrbArt>> = {
+const terrainProfiles: Readonly<Record<string, OrbTerrain>> = {
   ...ORB_PROTOTYPES,
   ...ORB_EXTRA_ART,
 };
 
+const artProfiles = new WeakMap<LandingOrbTheme, OrbArt>();
+
 export function landingOrbArt(theme: LandingOrbTheme) {
-  return artProfiles[theme.id];
+  const cached = artProfiles.get(theme);
+  if (cached) return cached;
+  if (!Object.hasOwn(terrainProfiles, theme.id)) return undefined;
+  const art = {
+    ...terrainProfiles[theme.id],
+    landmarks: layoutOrbMiniatures(theme.id, theme.seed),
+  };
+  artProfiles.set(theme, art);
+  return art;
 }
 
 export function sculptedOrbSurface(

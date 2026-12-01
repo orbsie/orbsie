@@ -4,6 +4,7 @@ import * as THREE from "three";
 import {
   orbLandmarkGeometry,
   orbLandmarkMatrix,
+  orbLandmarkRoughness,
 } from "@/lib/landing-orb-geometry";
 import type { OrbArt, OrbLandmark } from "@/lib/landing-orb-art-types";
 import type { LandingOrbTheme } from "@/lib/landing-orb-themes";
@@ -70,12 +71,13 @@ function LandmarkBatch({
         <meshBasicMaterial
           ref={material as React.RefObject<THREE.MeshBasicMaterial>}
           transparent={Boolean(first.drift)}
+          vertexColors
         />
       ) : (
         <meshStandardMaterial
           ref={material as React.RefObject<THREE.MeshStandardMaterial>}
-          roughness={first.shape === "crystal" ? 0.31 : 0.75}
-          flatShading={first.shape === "crystal" || first.shape === "pebble"}
+          roughness={orbLandmarkRoughness(first.shape)}
+          vertexColors
         />
       )}
     </instancedMesh>
