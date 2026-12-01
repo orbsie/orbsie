@@ -19,10 +19,14 @@ Orbsie rebuilds the preview from completed passes and verifies the reconstructed
 scene before saving it. An accepted verdict can be recovered without a new
 model call. Already admitted calls stay spent.
 
-An admitted OpenRouter review can continue within its server invocation
-after the editor closes. For a game with declared checks, each candidate is
-tested with the same fixed-step runtime. Accepted gameplay evidence is tied
-to the saved revision and the exact mesh bounds used by the simulation.
+An admitted OpenRouter review can continue after the editor closes. With
+background refinement enabled, the next pass runs in a separate invocation
+from the candidate saved by the preceding pass. Redelivery uses the same
+fifteen-minute and ten-call budget. The editor can restore a finished review
+without sending the provider key. For a game with declared checks, each
+candidate is tested with the same fixed-step runtime. Accepted gameplay
+evidence is tied to the saved revision and the exact mesh bounds used by the
+simulation.
 
 ## One coordinator and five roles
 

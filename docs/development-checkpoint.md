@@ -1,5 +1,32 @@
 # Development checkpoint
 
+## Run Extended refinement across invocations
+
+Production serves `76aad16` on `dpl_3id1Dj7MwUFKazTwnRPKwMqbDzdt`.
+Production smoke, the queue callback probe, and the additive PostgreSQL
+migration passed. `ORBSIE_DURABLE_REVIEW_QUEUE` is enabled in Production.
+
+OpenRouter users can opt into background refinement from the Extended builds
+setting. When a tab closes during an eligible review, the server archives the
+validated revision and queues its next pass. Each delivery admits one pass
+under the original fifteen-minute, ten-call budget. A stale worker loses its
+lease, and any call it already admitted stays spent. The next delivery uses
+the last archived candidate. Game candidates repeat the declared gameplay
+checks and still require a matching revision and mesh digest.
+
+Queue messages contain run and job IDs. The ledger holds a short-lived
+encrypted credential, scene, and feedback. Stop and Disconnect revoke review
+authority. A fresh tab can restore a finished review from the same saved
+checkpoint without sending a provider key or starting inference. A build
+closed before review admission still uses the existing editor recovery path.
+
+The 173 focused tests, 37 disposable PostgreSQL integration tests, production
+build, and standalone source rebuild passed. The integration fixtures ran an
+object and a game through separate queue deliveries with intercepted DeepSeek
+replies. Chromium verified explicit consent, keyless restore, and the
+Disconnect request. Production accepted a synthetic queue wake and returned
+HTTP 200 from the private worker. These checks made zero live model calls.
+
 ## Complete missing finishes and link editable scene objects
 
 Production serves `ab4b727` on `dpl_2Y7jtp1PuzxUZ8oJDrdLXdyADEPu`. The
