@@ -1,0 +1,33 @@
+{
+  "sourceId": "poly-haven-life-jacket",
+  "namespace": "polyhaven.realistic",
+  "title": "Poly Haven Life Jacket",
+  "publisher": "Poly Haven",
+  "authorAttribution": "PierreB3D (All)",
+  "sourcePageUrl": "https://polyhaven.com/a/life_jacket",
+  "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/life_jacket/life_jacket_1k.gltf",
+  "version": "1K glTF, files 94cef5a5cde9afe795c7cf940b7916f2cd3ea2d1",
+  "downloadedAt": "2026-12-01",
+  "archiveSha256": "ff09b62191e90a77445e35bf3a6592fc7b7d2c3268a4d0560c1c04e5ac12f141",
+  "modelRoot": "source",
+  "licenseEntry": "LICENSE.txt",
+  "licenseSha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
+  "storage": "gcs",
+  "textureProfile": "compact",
+  "assets": [
+    {
+      "file": "model.gltf",
+      "id": "life-jacket",
+      "label": "Life jacket",
+      "summary": "A flotation vest for a boat, marina, or waterside scene.",
+      "tags": [
+        "life jacket",
+        "flotation vest",
+        "life vest",
+        "boating safety",
+        "photorealistic"
+      ],
+      "collision": "visual-only"
+    }
+  ]
+}

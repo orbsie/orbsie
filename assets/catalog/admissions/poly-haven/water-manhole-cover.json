@@ -1,0 +1,32 @@
+{
+  "sourceId": "poly-haven-water-manhole-cover",
+  "namespace": "polyhaven.realistic",
+  "title": "Poly Haven Water Manhole Cover",
+  "publisher": "Poly Haven",
+  "authorAttribution": "Raunox (All)",
+  "sourcePageUrl": "https://polyhaven.com/a/water_manhole_cover",
+  "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/water_manhole_cover/water_manhole_cover_1k.gltf",
+  "version": "1K glTF, files 88b0825bb7daa072702c8238ed1f245321008fc5",
+  "downloadedAt": "2026-12-01",
+  "archiveSha256": "babddab6d4586221fa0d3ef3ae7a5d1fb0c9ff3f660ac692801b7ba52d0cb10a",
+  "modelRoot": "source",
+  "licenseEntry": "LICENSE.txt",
+  "licenseSha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
+  "storage": "gcs",
+  "textureProfile": "compact",
+  "assets": [
+    {
+      "file": "model.gltf",
+      "id": "water-manhole-cover",
+      "label": "Manhole cover",
+      "summary": "A metal access cover for streets, sidewalks, or utility scenes.",
+      "tags": [
+        "manhole cover",
+        "utility access",
+        "sewer lid",
+        "photorealistic"
+      ],
+      "collision": "visual-only"
+    }
+  ]
+}

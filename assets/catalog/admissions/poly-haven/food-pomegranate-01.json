@@ -1,0 +1,32 @@
+{
+  "sourceId": "poly-haven-food-pomegranate-01",
+  "namespace": "polyhaven.realistic",
+  "title": "Poly Haven Food Pomegranate 01",
+  "publisher": "Poly Haven",
+  "authorAttribution": "Oliver Harries (All)",
+  "sourcePageUrl": "https://polyhaven.com/a/food_pomegranate_01",
+  "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/food_pomegranate_01/food_pomegranate_01_1k.gltf",
+  "version": "1K glTF, files 3998876df4918643a59766ce2ca12bc609f8b057",
+  "downloadedAt": "2026-12-01",
+  "archiveSha256": "c7094c6902882fc2f12256c1e0f56f859482654d1d2d0c1a1e940a20baea1c17",
+  "modelRoot": "source",
+  "licenseEntry": "LICENSE.txt",
+  "licenseSha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
+  "storage": "gcs",
+  "textureProfile": "compact",
+  "assets": [
+    {
+      "file": "model.gltf",
+      "id": "food-pomegranate-01",
+      "label": "Pomegranate",
+      "summary": "A round pomegranate for a market stall or kitchen scene.",
+      "tags": [
+        "pomegranate",
+        "fresh fruit",
+        "market produce",
+        "photorealistic"
+      ],
+      "collision": "visual-only"
+    }
+  ]
+}

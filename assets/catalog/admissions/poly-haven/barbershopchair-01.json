@@ -1,0 +1,33 @@
+{
+  "sourceId": "poly-haven-barbershopchair-01",
+  "namespace": "polyhaven.realistic",
+  "title": "Poly Haven Barber Shop Chair 01",
+  "publisher": "Poly Haven",
+  "authorAttribution": "Fernando Quinn (All)",
+  "sourcePageUrl": "https://polyhaven.com/a/BarberShopChair_01",
+  "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/BarberShopChair_01/BarberShopChair_01_1k.gltf",
+  "version": "1K glTF, files f111fa76f5ccc8748e6f665ad8eca21b8e2a4001",
+  "downloadedAt": "2026-12-01",
+  "archiveSha256": "4336bda3bf320736ff46e73c9763a75ff3f80faba6917184827d56f5bfc4b397",
+  "modelRoot": "source",
+  "licenseEntry": "LICENSE.txt",
+  "licenseSha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
+  "storage": "gcs",
+  "textureProfile": "compact",
+  "assets": [
+    {
+      "file": "model.gltf",
+      "id": "barbershopchair-01",
+      "label": "Barber chair",
+      "summary": "An adjustable barber chair for a salon or grooming shop interior.",
+      "tags": [
+        "barber chair",
+        "salon chair",
+        "hair salon",
+        "shop furniture",
+        "photorealistic"
+      ],
+      "collision": "visual-only"
+    }
+  ]
+}

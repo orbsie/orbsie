@@ -1,0 +1,32 @@
+{
+  "sourceId": "poly-haven-chinese-chandelier",
+  "namespace": "polyhaven.realistic",
+  "title": "Poly Haven Chinese Chandelier",
+  "publisher": "Poly Haven",
+  "authorAttribution": "Kirill Sannikov (All)",
+  "sourcePageUrl": "https://polyhaven.com/a/chinese_chandelier",
+  "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/chinese_chandelier/chinese_chandelier_1k.gltf",
+  "version": "1K glTF, files 01a9a9868343a7d3629576ac888600cbeeda1e37",
+  "downloadedAt": "2026-12-01",
+  "archiveSha256": "277c1bd412a9b72be0617ec0b7aeb00b32d0b0dcb96330104782c9e7f0926ee8",
+  "modelRoot": "source",
+  "licenseEntry": "LICENSE.txt",
+  "licenseSha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
+  "storage": "gcs",
+  "textureProfile": "compact",
+  "assets": [
+    {
+      "file": "model.gltf",
+      "id": "chinese-chandelier",
+      "label": "Traditional Chinese chandelier",
+      "summary": "A decorative hanging fixture for a traditional interior.",
+      "tags": [
+        "chinese chandelier",
+        "hanging light",
+        "overhead fixture",
+        "photorealistic"
+      ],
+      "collision": "visual-only"
+    }
+  ]
+}

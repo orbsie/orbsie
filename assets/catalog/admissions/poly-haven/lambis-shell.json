@@ -1,0 +1,33 @@
+{
+  "sourceId": "poly-haven-lambis-shell",
+  "namespace": "polyhaven.realistic",
+  "title": "Poly Haven Lambis Shell",
+  "publisher": "Poly Haven",
+  "authorAttribution": "Kuutti Siitonen (All)",
+  "sourcePageUrl": "https://polyhaven.com/a/lambis_shell",
+  "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/lambis_shell/lambis_shell_1k.gltf",
+  "version": "1K glTF, files 541aa6fe3432c07646559a84f5384e248ab4dffe",
+  "downloadedAt": "2026-12-01",
+  "archiveSha256": "39b8e42004308a284d6142093b5d9b121b4c81a2bd3a687a43cab2c9e15eb375",
+  "modelRoot": "source",
+  "licenseEntry": "LICENSE.txt",
+  "licenseSha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
+  "storage": "gcs",
+  "textureProfile": "compact",
+  "assets": [
+    {
+      "file": "model.gltf",
+      "id": "lambis-shell",
+      "label": "Lambis seashell",
+      "summary": "A spiny sea shell for coastal scenes and natural history displays.",
+      "tags": [
+        "lambis shell",
+        "spider conch",
+        "seashell",
+        "natural history",
+        "photorealistic"
+      ],
+      "collision": "visual-only"
+    }
+  ]
+}

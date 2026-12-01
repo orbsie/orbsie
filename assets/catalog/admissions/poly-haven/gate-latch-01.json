@@ -1,0 +1,32 @@
+{
+  "sourceId": "poly-haven-gate-latch-01",
+  "namespace": "polyhaven.realistic",
+  "title": "Poly Haven Gate Latch 01",
+  "publisher": "Poly Haven",
+  "authorAttribution": "Desktoy (All)",
+  "sourcePageUrl": "https://polyhaven.com/a/gate_latch_01",
+  "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/gate_latch_01/gate_latch_01_1k.gltf",
+  "version": "1K glTF, files bfe033e15d12c2513652457660c429e5ede95e1a",
+  "downloadedAt": "2026-12-01",
+  "archiveSha256": "bc700449f6d9edb3f97b779a9bdf632d1fc3c462ae6740e4f8a549e7d4e1deb5",
+  "modelRoot": "source",
+  "licenseEntry": "LICENSE.txt",
+  "licenseSha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
+  "storage": "gcs",
+  "textureProfile": "compact",
+  "assets": [
+    {
+      "file": "model.gltf",
+      "id": "gate-latch-01",
+      "label": "Gate latch",
+      "summary": "A latch for a garden gate, shed, or timber door.",
+      "tags": [
+        "gate latch",
+        "gate hardware",
+        "door latch",
+        "photorealistic"
+      ],
+      "collision": "visual-only"
+    }
+  ]
+}

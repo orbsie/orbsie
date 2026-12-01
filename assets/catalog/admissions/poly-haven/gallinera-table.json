@@ -1,0 +1,32 @@
+{
+  "sourceId": "poly-haven-gallinera-table",
+  "namespace": "polyhaven.realistic",
+  "title": "Poly Haven Gallinera Table",
+  "publisher": "Poly Haven",
+  "authorAttribution": "Ulan Cabanilla (All)",
+  "sourcePageUrl": "https://polyhaven.com/a/gallinera_table",
+  "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/gallinera_table/gallinera_table_1k.gltf",
+  "version": "1K glTF, files c4800dff250e8756f32bd8c8b0feaa9ce39fe0e7",
+  "downloadedAt": "2026-12-01",
+  "archiveSha256": "5124c90c2e0878eb76304f3c016d065d8e3b440ccffebd4e650b6057d916506c",
+  "modelRoot": "source",
+  "licenseEntry": "LICENSE.txt",
+  "licenseSha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
+  "storage": "gcs",
+  "textureProfile": "compact",
+  "assets": [
+    {
+      "file": "model.gltf",
+      "id": "gallinera-table",
+      "label": "Low Gallinera table",
+      "summary": "A low, chest-shaped wooden table for a traditional interior.",
+      "tags": [
+        "gallinera table",
+        "low wooden table",
+        "carved table",
+        "photorealistic"
+      ],
+      "collision": "visual-only"
+    }
+  ]
+}

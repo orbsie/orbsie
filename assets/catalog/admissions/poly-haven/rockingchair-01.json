@@ -1,0 +1,33 @@
+{
+  "sourceId": "poly-haven-rockingchair-01",
+  "namespace": "polyhaven.realistic",
+  "title": "Poly Haven Rockingchair 01",
+  "publisher": "Poly Haven",
+  "authorAttribution": "Jorge Camacho (All)",
+  "sourcePageUrl": "https://polyhaven.com/a/Rockingchair_01",
+  "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/Rockingchair_01/Rockingchair_01_1k.gltf",
+  "version": "1K glTF, files cad30a6e8f6569971447bd4d7c4d9064ca17aec3",
+  "downloadedAt": "2026-12-01",
+  "archiveSha256": "4683efe660aa99baee602f5d427641bfd0007d1a36f4c1b0d64967ca13dbe74b",
+  "modelRoot": "source",
+  "licenseEntry": "LICENSE.txt",
+  "licenseSha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
+  "storage": "gcs",
+  "textureProfile": "compact",
+  "assets": [
+    {
+      "file": "model.gltf",
+      "id": "rockingchair-01",
+      "label": "Rocking chair",
+      "summary": "A chair with curved rockers for a porch, nursery, or reading room.",
+      "tags": [
+        "rocking chair",
+        "rocker",
+        "reading chair",
+        "porch furniture",
+        "photorealistic"
+      ],
+      "collision": "visual-only"
+    }
+  ]
+}

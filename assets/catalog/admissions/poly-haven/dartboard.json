@@ -1,0 +1,33 @@
+{
+  "sourceId": "poly-haven-dartboard",
+  "namespace": "polyhaven.realistic",
+  "title": "Poly Haven Dartboard",
+  "publisher": "Poly Haven",
+  "authorAttribution": "Satyaki Mandal (All)",
+  "sourcePageUrl": "https://polyhaven.com/a/dartboard",
+  "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/dartboard/dartboard_1k.gltf",
+  "version": "1K glTF, files 5e28b6807f86ea1c78ac3198ac93d24bb8130e1f",
+  "downloadedAt": "2026-12-01",
+  "archiveSha256": "fbd3deda0495b608f14f9baaf853acc16fda1f54d3bdb3858516d9cf6f5423f8",
+  "modelRoot": "source",
+  "licenseEntry": "LICENSE.txt",
+  "licenseSha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
+  "storage": "gcs",
+  "textureProfile": "compact",
+  "assets": [
+    {
+      "file": "model.gltf",
+      "id": "dartboard",
+      "label": "Dartboard",
+      "summary": "A round wall-mounted dartboard for a pub or game room.",
+      "tags": [
+        "dartboard",
+        "dart board",
+        "pub games",
+        "game room",
+        "photorealistic"
+      ],
+      "collision": "visual-only"
+    }
+  ]
+}

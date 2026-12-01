@@ -1,0 +1,32 @@
+{
+  "sourceId": "poly-haven-sofa-01",
+  "namespace": "polyhaven.realistic",
+  "title": "Poly Haven Sofa 01",
+  "publisher": "Poly Haven",
+  "authorAttribution": "Kirill Sannikov (All)",
+  "sourcePageUrl": "https://polyhaven.com/a/Sofa_01",
+  "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/Sofa_01/Sofa_01_1k.gltf",
+  "version": "1K glTF, files 06d253c13e53259a35bd5291b921bf959c4a025a",
+  "downloadedAt": "2026-12-01",
+  "archiveSha256": "6e8bec01d686df1ee0e9e232ee59ee134cd52b61bd16798e52ff0e239c2dfe1b",
+  "modelRoot": "source",
+  "licenseEntry": "LICENSE.txt",
+  "licenseSha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
+  "storage": "gcs",
+  "textureProfile": "compact",
+  "assets": [
+    {
+      "file": "model.gltf",
+      "id": "sofa-01",
+      "label": "Living room sofa",
+      "summary": "A realistic sofa for a living room seating area.",
+      "tags": [
+        "sofa",
+        "couch",
+        "living room seating",
+        "photorealistic"
+      ],
+      "collision": "visual-only"
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "sourceId": "poly-haven-armchair-01",
+  "namespace": "polyhaven.realistic",
+  "title": "Poly Haven Arm Chair 01",
+  "publisher": "Poly Haven",
+  "authorAttribution": "Kirill Sannikov (All)",
+  "sourcePageUrl": "https://polyhaven.com/a/ArmChair_01",
+  "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/ArmChair_01/ArmChair_01_1k.gltf",
+  "version": "1K glTF, files 8a04a102d4a1e1a480bc4288384d4a2dfd649608",
+  "downloadedAt": "2026-12-01",
+  "archiveSha256": "7aee3a7e7da1beae13dfbf9173b5b4b1a7082cdd7066f8a1671070c9493d3549",
+  "modelRoot": "source",
+  "licenseEntry": "LICENSE.txt",
+  "licenseSha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
+  "storage": "gcs",
+  "textureProfile": "compact",
+  "assets": [
+    {
+      "file": "model.gltf",
+      "id": "armchair-01",
+      "label": "Upholstered armchair",
+      "summary": "A cushioned armchair for realistic lounges and living rooms.",
+      "tags": [
+        "armchair",
+        "upholstered chair",
+        "lounge seating",
+        "living room",
+        "photorealistic"
+      ],
+      "collision": "visual-only"
+    }
+  ]
+}

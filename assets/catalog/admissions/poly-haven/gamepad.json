@@ -1,0 +1,32 @@
+{
+  "sourceId": "poly-haven-gamepad",
+  "namespace": "polyhaven.realistic",
+  "title": "Poly Haven Gamepad",
+  "publisher": "Poly Haven",
+  "authorAttribution": "Josh Dean (All)",
+  "sourcePageUrl": "https://polyhaven.com/a/gamepad",
+  "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/gamepad/gamepad_1k.gltf",
+  "version": "1K glTF, files 5c8dcfd40d6e66cac6ad8555a40317333f1827ba",
+  "downloadedAt": "2026-12-01",
+  "archiveSha256": "6cd397df216cd0489c5837e6675e26d20ac1dd42e129dbff45ae97d80c9cffe1",
+  "modelRoot": "source",
+  "licenseEntry": "LICENSE.txt",
+  "licenseSha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
+  "storage": "gcs",
+  "textureProfile": "compact",
+  "assets": [
+    {
+      "file": "model.gltf",
+      "id": "gamepad",
+      "label": "Game controller",
+      "summary": "A handheld gamepad for a desk or gaming setup.",
+      "tags": [
+        "game controller",
+        "gamepad",
+        "gaming accessory",
+        "photorealistic"
+      ],
+      "collision": "visual-only"
+    }
+  ]
+}

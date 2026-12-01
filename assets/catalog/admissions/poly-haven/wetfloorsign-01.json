@@ -1,0 +1,33 @@
+{
+  "sourceId": "poly-haven-wetfloorsign-01",
+  "namespace": "polyhaven.realistic",
+  "title": "Poly Haven Wet Floor Sign 01",
+  "publisher": "Poly Haven",
+  "authorAttribution": "Fran Calvente (All)",
+  "sourcePageUrl": "https://polyhaven.com/a/WetFloorSign_01",
+  "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/WetFloorSign_01/WetFloorSign_01_1k.gltf",
+  "version": "1K glTF, files 79eb7de75bfe5924b67412f11e3e63c8abb82593",
+  "downloadedAt": "2026-12-01",
+  "archiveSha256": "22208e55273ddc86132a1f0b794e3591ce3ea848354df1ca13d3b5a7246ff231",
+  "modelRoot": "source",
+  "licenseEntry": "LICENSE.txt",
+  "licenseSha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
+  "storage": "gcs",
+  "textureProfile": "compact",
+  "assets": [
+    {
+      "file": "model.gltf",
+      "id": "wetfloorsign-01",
+      "label": "Wet floor sign",
+      "summary": "A freestanding caution sign for a recently cleaned floor.",
+      "tags": [
+        "wet floor sign",
+        "caution sign",
+        "cleaning sign",
+        "maintenance",
+        "photorealistic"
+      ],
+      "collision": "visual-only"
+    }
+  ]
+}

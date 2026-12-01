@@ -1,0 +1,32 @@
+{
+  "sourceId": "poly-haven-baseball-01",
+  "namespace": "polyhaven.realistic",
+  "title": "Poly Haven Baseball 01",
+  "publisher": "Poly Haven",
+  "authorAttribution": "Rico Cilliers (All)",
+  "sourcePageUrl": "https://polyhaven.com/a/baseball_01",
+  "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/baseball_01/baseball_01_1k.gltf",
+  "version": "1K glTF, files 2570badfc665299a65e2d65140a8e7f66b9ef413",
+  "downloadedAt": "2026-12-01",
+  "archiveSha256": "b0087bad26c691614c1f7fa62752ea3ecdff98dc5b1ac506ed4ebed0fc40f1c6",
+  "modelRoot": "source",
+  "licenseEntry": "LICENSE.txt",
+  "licenseSha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
+  "storage": "gcs",
+  "textureProfile": "compact",
+  "assets": [
+    {
+      "file": "model.gltf",
+      "id": "baseball-01",
+      "label": "Baseball",
+      "summary": "A stitched ball for a baseball field or sports display.",
+      "tags": [
+        "baseball",
+        "stitched ball",
+        "baseball equipment",
+        "photorealistic"
+      ],
+      "collision": "visual-only"
+    }
+  ]
+}

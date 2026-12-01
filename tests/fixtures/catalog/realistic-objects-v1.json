@@ -1,0 +1,57 @@
+[
+  {
+    "prompt": "bunsen burner in a science lab and a clipboard",
+    "want": [
+      "polyhaven.realistic.bunsen-burner",
+      "polyhaven.realistic.clipboard"
+    ],
+    "limit": 8
+  },
+  {
+    "prompt": "an adjustable barber chair for a hair salon",
+    "want": ["polyhaven.realistic.barbershopchair-01"],
+    "limit": 6
+  },
+  {
+    "prompt": "a lambis spider conch for a natural history display",
+    "want": ["polyhaven.realistic.lambis-shell"],
+    "limit": 6
+  },
+  {
+    "prompt": "mariner compass and a lateral sea marker for a harbor",
+    "want": [
+      "polyhaven.realistic.seadogs-compass",
+      "polyhaven.realistic.lateral-sea-marker"
+    ],
+    "limit": 9
+  },
+  {
+    "prompt": "sungka game board and an elephant carving",
+    "want": [
+      "polyhaven.realistic.sungka-board",
+      "polyhaven.realistic.carved-wooden-elephant"
+    ],
+    "limit": 8
+  },
+  {
+    "prompt": "wooden stepladder and a two-wheeled hand truck",
+    "want": [
+      "polyhaven.realistic.wooden-ladder",
+      "polyhaven.realistic.hand-truck"
+    ],
+    "limit": 8
+  },
+  {
+    "prompt": "a ukulele string instrument",
+    "want": ["polyhaven.realistic.ukulele-01"],
+    "limit": 5
+  },
+  {
+    "prompt": "rocking chair beside a stone fire pit",
+    "want": [
+      "polyhaven.realistic.rockingchair-01",
+      "polyhaven.realistic.stone-fire-pit"
+    ],
+    "limit": 8
+  }
+]

@@ -1,0 +1,33 @@
+{
+  "sourceId": "poly-haven-croissant",
+  "namespace": "polyhaven.realistic",
+  "title": "Poly Haven Croissant",
+  "publisher": "Poly Haven",
+  "authorAttribution": "Greg Zaal (Processing), Dario Barresi (Scanning)",
+  "sourcePageUrl": "https://polyhaven.com/a/croissant",
+  "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/croissant/croissant_1k.gltf",
+  "version": "1K glTF, files 16023b7dcc7d8c5660c4d128e079e878fc08ab23",
+  "downloadedAt": "2026-12-01",
+  "archiveSha256": "8a3cee5f79b3ddbd6e02120c92bd1458c91c855730156878a45327a23605ab9e",
+  "modelRoot": "source",
+  "licenseEntry": "LICENSE.txt",
+  "licenseSha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
+  "storage": "gcs",
+  "textureProfile": "compact",
+  "assets": [
+    {
+      "file": "model.gltf",
+      "id": "croissant",
+      "label": "Croissant",
+      "summary": "A baked crescent pastry for a cafe table or bakery counter.",
+      "tags": [
+        "croissant",
+        "crescent pastry",
+        "baked pastry",
+        "bakery",
+        "photorealistic"
+      ],
+      "collision": "visual-only"
+    }
+  ]
+}

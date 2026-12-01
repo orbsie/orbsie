@@ -1,0 +1,32 @@
+{
+  "sourceId": "poly-haven-lateral-sea-marker",
+  "namespace": "polyhaven.realistic",
+  "title": "Poly Haven Lateral Sea Marker",
+  "publisher": "Poly Haven",
+  "authorAttribution": "James Ray Cock (Additional texture wear), Kuutti Siitonen (All)",
+  "sourcePageUrl": "https://polyhaven.com/a/lateral_sea_marker",
+  "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/lateral_sea_marker/lateral_sea_marker_1k.gltf",
+  "version": "1K glTF, files 162937f0d3a623b8446237e8a6c51b3717f5e32a",
+  "downloadedAt": "2026-12-01",
+  "archiveSha256": "9df516a30fabed74e8169663d22ac2959036a3d6b5c3ea86b516ab1c036c5627",
+  "modelRoot": "source",
+  "licenseEntry": "LICENSE.txt",
+  "licenseSha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
+  "storage": "gcs",
+  "textureProfile": "compact",
+  "assets": [
+    {
+      "file": "model.gltf",
+      "id": "lateral-sea-marker",
+      "label": "Lateral marine marker",
+      "summary": "A marine navigation marker for channels and harbor entrances.",
+      "tags": [
+        "lateral sea marker",
+        "navigation buoy",
+        "harbor marker",
+        "photorealistic"
+      ],
+      "collision": "visual-only"
+    }
+  ]
+}

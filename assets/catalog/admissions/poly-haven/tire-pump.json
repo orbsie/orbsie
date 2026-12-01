@@ -1,0 +1,32 @@
+{
+  "sourceId": "poly-haven-tire-pump",
+  "namespace": "polyhaven.realistic",
+  "title": "Poly Haven Tire Pump",
+  "publisher": "Poly Haven",
+  "authorAttribution": "Garrison Gager (All)",
+  "sourcePageUrl": "https://polyhaven.com/a/tire_pump",
+  "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/tire_pump/tire_pump_1k.gltf",
+  "version": "1K glTF, files a9eab957cd4549a29f6ce0f0db13efdd99b28a5c",
+  "downloadedAt": "2026-12-01",
+  "archiveSha256": "10a60f7dc1e981bf13c76f775db14845dd0c85e0bae16eee0295b45d80b0a218",
+  "modelRoot": "source",
+  "licenseEntry": "LICENSE.txt",
+  "licenseSha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
+  "storage": "gcs",
+  "textureProfile": "compact",
+  "assets": [
+    {
+      "file": "model.gltf",
+      "id": "tire-pump",
+      "label": "Tire pump",
+      "summary": "A manual pump for bicycles, garages, and maintenance setups.",
+      "tags": [
+        "tire pump",
+        "bicycle pump",
+        "manual air pump",
+        "photorealistic"
+      ],
+      "collision": "visual-only"
+    }
+  ]
+}
