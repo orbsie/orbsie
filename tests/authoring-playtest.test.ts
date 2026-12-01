@@ -4,8 +4,180 @@ import {
   runGameVerification,
 } from "../src/lib/authoring-playtest";
 import type { GameVerificationPlan } from "../src/lib/game-verification-plan";
+import { buildGridLayout } from "../src/lib/grid-layout";
 import { blankProject, projectSchema } from "../src/lib/protocol";
 import { createSceneBinding } from "../src/lib/scene-binding";
+
+function gatedGridGame(openGate: boolean) {
+  const { group, entities } = buildGridLayout({
+    type: "build_grid_layout",
+    id: "lab",
+    label: "Lab corridor",
+    origin: [-1.5, 0, -1.5],
+    cellSize: 1.5,
+    rows: ["######", "#.KGE#", "######"],
+    tiles: [
+      {
+        key: "#",
+        color: "#607080",
+        label: "Wall",
+        shape: "box",
+        behavior: "solid",
+        height: 1.2,
+        merge: true,
+      },
+      {
+        key: "K",
+        color: "#dbce68",
+        label: "Pass",
+        shape: "sphere",
+        behavior: "collect",
+        height: 0.3,
+        elevation: 0.27,
+        footprint: 0.3,
+      },
+      {
+        key: "G",
+        color: "#b45585",
+        label: "Gate",
+        shape: "box",
+        behavior: "solid",
+        height: 1.2,
+      },
+      {
+        key: "E",
+        color: "#69dbac",
+        label: "Exit",
+        shape: "cylinder",
+        behavior: "portal",
+        height: 0.4,
+        elevation: 0.22,
+        footprint: 0.4,
+      },
+    ],
+  });
+  return projectSchema.parse({
+    ...blankProject(),
+    revision: 8,
+    groups: [group],
+    entities,
+    game: {
+      spawn: [0, 0.42, 0],
+      controller: {
+        type: "grid",
+        cellSize: 1.5,
+        stepSeconds: 0.185,
+        repeat: "hold",
+      },
+      variables: [],
+      rules: [
+        {
+          id: "pass",
+          trigger: { type: "collect", entityId: "lab-r1-c2" },
+          actions: [
+            { type: "add_score", amount: 1 },
+            ...(openGate
+              ? [
+                  {
+                    type: "set_visibility",
+                    entityId: "lab-r1-c3",
+                    visible: false,
+                  },
+                ]
+              : []),
+          ],
+        },
+        {
+          id: "exit",
+          trigger: { type: "collision", entityId: "lab-r1-c4" },
+          conditions: [
+            { operand: { type: "score" }, comparison: "eq", value: 1 },
+          ],
+          actions: [{ type: "start_countdown", name: "release", seconds: 0.3 }],
+        },
+        {
+          id: "finish",
+          trigger: { type: "countdown", name: "release" },
+          actions: [{ type: "win" }],
+        },
+      ],
+    },
+  });
+}
+
+const gatedRoute: GameVerificationPlan = {
+  version: 1,
+  cases: [
+    {
+      id: "unlock",
+      gridRoute: { targets: ["lab-r1-c2", "lab-r1-c4"], settleFrames: 22 },
+      checks: [
+        { type: "input-response" },
+        { type: "collect", entityId: "lab-r1-c2" },
+        { type: "score", comparison: "eq", value: 1 },
+        { type: "outcome", outcome: "won" },
+        { type: "restart" },
+      ],
+    },
+  ],
+};
+
+it("derives real grid inputs after a pickup opens a gate and waits for a delayed win", async () => {
+  const project = gatedGridGame(true);
+  const result = await runGameVerification(
+    project,
+    gatedRoute,
+    AbortSignal.timeout(4000),
+  );
+  expect(result).toMatchObject({
+    revision: 8,
+    digest: (await createSceneBinding(project)).digest,
+    status: "passed",
+    cases: [
+      {
+        id: "unlock",
+        route: { status: "passed", completed: 2, total: 2 },
+        checks: gatedRoute.cases[0].checks.map(({ type }) => ({
+          type,
+          status: "passed",
+        })),
+      },
+    ],
+  });
+});
+
+it("reports a route blocked by scene geometry without producing a verified win", async () => {
+  const result = await runGameVerification(
+    gatedGridGame(false),
+    gatedRoute,
+    AbortSignal.timeout(4000),
+  );
+  expect(result).toMatchObject({
+    status: "inconclusive",
+    cases: [
+      {
+        route: { status: "not-found", completed: 1, total: 2 },
+        checks: gatedRoute.cases[0].checks.map(({ type }) => ({
+          type,
+          status: type === "outcome" ? "inconclusive" : "passed",
+        })),
+      },
+    ],
+  });
+});
+
+it("identifies the wall enclosing a grid spawn when no route can be found", async () => {
+  const project = gatedGridGame(true);
+  if (!project.game) throw Error("Expected the gated game.");
+  project.game.spawn = [-1.5, 0.42, -1.5];
+  const result = await runGameVerification(project, gatedRoute, AbortSignal.timeout(4000));
+  expect(result).toMatchObject({
+    status: "inconclusive",
+    cases: [{
+      route: { status: "spawn-blocked", completed: 0, total: 2, blockingEntityId: "lab-r0-c0" },
+    }],
+  });
+});
 
 function crystalGame() {
   return projectSchema.parse({

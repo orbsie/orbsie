@@ -608,7 +608,7 @@ function heldGridDirection(
   return x !== 0 ? [x, 0] : [0, z];
 }
 
-function blockedGridStep(
+export function blockedGridStep(
   startX: number,
   startZ: number,
   targetX: number,

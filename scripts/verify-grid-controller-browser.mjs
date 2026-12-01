@@ -43,7 +43,6 @@ const game = {
     },
   ],
 };
-const move = (frames, ...held) => ({ frames, held });
 const commands = [
   {
     type: "build_grid_layout",
@@ -114,14 +113,7 @@ const commands = [
       cases: [
         {
           id: "route",
-          segments: [
-            move(12, "right"),
-            move(12, "up"),
-            move(15, "right"),
-            move(1),
-            move(12, "right"),
-            move(12, "down"),
-          ],
+          gridRoute: { targets: [jade, amber, dock] },
           checks: [
             { type: "input-response" },
             { type: "collect", entityId: jade },

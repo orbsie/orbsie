@@ -72,6 +72,34 @@ function auditSchema(schema: unknown) {
 }
 
 describe("strict scene wire schema", () => {
+  it("decodes an ordered grid route with no manual input segments", () => {
+    const checks = [{ type: "outcome", outcome: "won" }];
+    const route = { targets: ["key", "exit"] };
+    expect(
+      decodeStrictSceneCommand(
+        {
+          type: "commit_revision",
+          message: "Route complete",
+          playtest: absent(),
+          verification: present({
+            version: 1,
+            cases: [
+              {
+                id: "route",
+                gridRoute: { ...route, settleFrames: absent() },
+                checks,
+              },
+            ],
+          }),
+        },
+        false,
+        true,
+      ),
+    ).toMatchObject({
+      verification: { cases: [{ id: "route", gridRoute: route, checks }] },
+    });
+  });
+
   it("projects every optional property into a closed presence wrapper", () => {
     const schema = strictSceneCommandJSONSchemaForCapabilities(false, true);
     const encoded = JSON.stringify(schema);

@@ -2921,12 +2921,13 @@ export const useOrb = create<State>((setState, getState) => ({
             digest: witness.digest,
             status: witness.status,
             missingCoverage,
-            cases: plan.cases.map(({ id, segments, checks }) => {
+            cases: plan.cases.map(({ id, checks, ...input }) => {
               const observed = witness.cases.find((result) => result.id === id);
               return {
                 id,
-                segments,
+                ...input,
                 frames: observed?.frames ?? 0,
+                route: observed?.route,
                 checks: checks.map((check, index) => {
                   const result = observed?.checks[index];
                   return {
@@ -3450,6 +3451,24 @@ export const useOrb = create<State>((setState, getState) => ({
                 const observed = witness?.cases.find(
                   ({ id }) => id === test.id,
                 );
+                if (observed?.route?.status === "spawn-blocked") {
+                  unverified.push("a clear starting point");
+                } else if (
+                  observed?.route &&
+                  observed.route.status !== "passed"
+                ) {
+                  const targetId =
+                    "gridRoute" in test
+                      ? test.gridRoute.targets[observed.route.completed]
+                      : undefined;
+                  const target = candidate.entities.find(
+                    ({ id }) => id === targetId,
+                  );
+                  if (target)
+                    unverified.push(
+                      `a route to ${authoringEntityLabel(target.label)}`,
+                    );
+                }
                 for (const [index, check] of test.checks.entries()) {
                   const label = gameVerificationCheckLabel(check);
                   const result = observed?.checks[index];

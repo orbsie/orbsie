@@ -877,7 +877,7 @@ describe("structured generation envelopes", () => {
   });
 
   it("carries a strict multi-case verification plan through to the browser", async () => {
-    const verification: GameVerificationPlan = {
+    const verification = {
       version: 1,
       cases: [
         {
@@ -896,7 +896,7 @@ describe("structured generation envelopes", () => {
           checks: [{ type: "outcome", outcome: "lost" }],
         },
       ],
-    };
+    } satisfies GameVerificationPlan;
     const fetcher = vi.fn(async () =>
       responseFor(
         JSON.stringify({
@@ -909,11 +909,12 @@ describe("structured generation envelopes", () => {
                   ...verification,
                   cases: verification.cases.map((item) => ({
                     ...item,
-                    segments: item.segments.map(({ click, ...segment }) => ({
+                    segments: item.segments.map((segment) => ({
                       ...segment,
-                      click: click
-                        ? { present: true, value: click }
-                        : { present: false },
+                      click:
+                        "click" in segment
+                          ? { present: true, value: segment.click }
+                          : { present: false },
                     })),
                   })),
                 },

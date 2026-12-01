@@ -9,6 +9,8 @@ import {
 
 const caseId = z.string().regex(/^[a-z][a-z0-9-]{0,39}$/);
 const entityId = z.string().regex(/^[\w-]{1,80}$/);
+export const MAX_VERIFICATION_FRAMES = 1500;
+export const MAX_GRID_ROUTE_FRAMES = 900;
 const numericExpectation = {
   comparison: z.enum(["eq", "gte", "lte"]),
   value: z
@@ -65,16 +67,31 @@ const checkSchema = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("restart") }),
 ]);
 
+const gridVerificationRouteSchema = z.strictObject({
+  targets: z
+    .array(entityId)
+    .min(1)
+    .max(12)
+    .refine(
+      (targets) => new Set(targets).size === targets.length,
+      "Grid route targets must be distinct.",
+    ),
+  settleFrames: z.number().int().min(1).max(180).optional(),
+});
+const caseSchema = z.strictObject({
+  id: caseId,
+  checks: z.array(checkSchema).min(1).max(8),
+});
+
 export const gameVerificationPlanSchema = z
   .strictObject({
     version: z.literal(1),
     cases: z
       .array(
-        z.strictObject({
-          id: caseId,
-          segments: authoringPlaytestSegmentsSchema,
-          checks: z.array(checkSchema).min(1).max(8),
-        }),
+        z.union([
+          caseSchema.extend({ segments: authoringPlaytestSegmentsSchema }),
+          caseSchema.extend({ gridRoute: gridVerificationRouteSchema }),
+        ]),
       )
       .min(1)
       .max(4),
@@ -83,15 +100,19 @@ export const gameVerificationPlanSchema = z
     ({ cases }) =>
       new Set(cases.map(({ id }) => id)).size === cases.length &&
       cases.reduce(
-        (total, { segments }) =>
-          total + segments.reduce((count, { frames }) => count + frames, 0),
+        (total, test) =>
+          total +
+          ("segments" in test
+            ? test.segments.reduce((count, { frames }) => count + frames, 0)
+            : 0),
         0,
-      ) <= 1500 &&
+      ) <= MAX_VERIFICATION_FRAMES &&
       cases.reduce((total, { checks }) => total + checks.length, 0) <= 16,
     "Game verification exceeds its case, frame or check budget.",
   );
 
 export type GameVerificationPlan = z.infer<typeof gameVerificationPlanSchema>;
+export type GridVerificationRoute = z.infer<typeof gridVerificationRouteSchema>;
 export type GameVerificationCheck = z.infer<typeof checkSchema>;
 export type GameTraversalWaypoint = z.infer<typeof traversalWaypointSchema>;
 

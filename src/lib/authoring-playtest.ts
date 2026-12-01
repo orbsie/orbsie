@@ -6,7 +6,15 @@ import type {
   GameVerificationCheck,
   GameVerificationPlan,
 } from "./game-verification-plan";
-import { gameVerificationPlanSchema } from "./game-verification-plan";
+import {
+  gameVerificationPlanSchema,
+  MAX_GRID_ROUTE_FRAMES,
+  MAX_VERIFICATION_FRAMES,
+} from "./game-verification-plan";
+import {
+  createGridRoutePlayback,
+  type GridRouteIssue,
+} from "./grid-route-playtest";
 import { GameTraversalWitness } from "./game-traversal-witness";
 import { GameSession, type GameSessionInput } from "./game-session";
 import { gameObjectPairKey } from "./game-program";
@@ -59,6 +67,20 @@ type VerificationCheckResult = {
   type: GameVerificationCheck["type"];
   status: "passed" | "failed" | "inconclusive";
   traversal?: { completed: number; total: number };
+};
+
+type VerificationRouteResult = {
+  status: "passed" | GridRouteIssue;
+  completed: number;
+  total: number;
+  blockingEntityId?: string;
+};
+
+type VerificationCaseResult = {
+  id: string;
+  frames: number;
+  checks: VerificationCheckResult[];
+  route?: VerificationRouteResult;
 };
 
 function startPlayer(project: Project): PlayerState {
@@ -371,19 +393,27 @@ export async function runGameVerification(
   const unresolved = (
     scenario: GameVerificationPlan["cases"][number],
     frames = 0,
-  ) => ({
+    route?: VerificationRouteResult,
+  ): VerificationCaseResult => ({
     id: scenario.id,
     frames,
+    ...(route && { route }),
     checks: scenario.checks.map((check) => ({
       type: check.type,
       status: "inconclusive" as const,
     })),
   });
-  const cases: Array<{
-    id: string;
-    frames: number;
-    checks: VerificationCheckResult[];
-  }> = [];
+  const cases: VerificationCaseResult[] = [];
+  let availableRouteFrames =
+    MAX_VERIFICATION_FRAMES -
+    parsedPlan.cases.reduce(
+      (total, test) =>
+        total +
+        ("segments" in test
+          ? test.segments.reduce((count, { frames }) => count + frames, 0)
+          : 0),
+      0,
+    );
   const projectReady = project.entities.every(
     ({ stage, geometry }) =>
       stage === "ready" &&
@@ -421,6 +451,15 @@ export async function runGameVerification(
       : undefined;
     const initialState = candidateSession.state;
     const initialPlayer = candidate.player;
+    const routeInput = "gridRoute" in scenario ? scenario.gridRoute : undefined;
+    const routeWitness = routeInput
+      ? new GameTraversalWitness(
+          routeInput.targets.map((entityId) => ({
+            type: "touch",
+            entityId,
+          })),
+        )
+      : undefined;
     const traversalChecks = scenario.checks.map((check) =>
       check.type === "traverse" &&
       check.waypoints.every((waypoint) => {
@@ -441,11 +480,13 @@ export async function runGameVerification(
         : undefined,
     );
     const traversals = traversalChecks.filter((entry) => entry !== undefined);
-    const touchTargets = traversals.flatMap(({ check }) =>
-      check.waypoints.flatMap((waypoint) =>
-        waypoint.type === "touch" ? [waypoint.entityId] : [],
-      ),
-    );
+    const touchTargets = traversals
+      .flatMap(({ check }) =>
+        check.waypoints.flatMap((waypoint) =>
+          waypoint.type === "touch" ? [waypoint.entityId] : [],
+        ),
+      )
+      .concat(routeInput?.targets ?? []);
     let previousTouches: ReadonlySet<string> | undefined;
     let traversalGeneration = candidateSession.resetGeneration;
     const resetTraversalIfNeeded = () => {
@@ -454,8 +495,11 @@ export async function runGameVerification(
       traversalGeneration = generation;
       previousTouches = undefined;
       for (const { witness } of traversals) witness.reset();
+      routeWitness?.reset();
     };
-    const traversal: TraversalObserver | undefined = traversals.length
+    const shouldObserveTraversal =
+      traversals.length > 0 || routeWitness !== undefined;
+    const traversal: TraversalObserver | undefined = shouldObserveTraversal
       ? {
           ...(touchTargets.length
             ? {
@@ -496,6 +540,8 @@ export async function runGameVerification(
             };
             previousTouches = touches;
             for (const { witness } of traversals) witness.observe(sample);
+            if (routeWitness && touches?.size)
+              routeWitness.observe({ ...sample, touched: step.contacts });
           },
         }
       : undefined;
@@ -517,8 +563,29 @@ export async function runGameVerification(
       candidateSession.error ||
       (baselineSession && (!baselineSession.state || baselineSession.error)),
     );
+    const derivedRoute =
+      routeInput && routeWitness
+        ? createGridRoutePlayback({
+            project,
+            route: routeInput,
+            session: candidateSession,
+            progress: () => ({
+              player: candidate.player,
+              frames,
+              completed: routeWitness.completed,
+            }),
+            stepSeconds: STEP_SECONDS,
+            frameBudget: Math.min(MAX_GRID_ROUTE_FRAMES, availableRouteFrames),
+            shouldContinue: () => {
+              signal.throwIfAborted();
+              return performance.now() - begin < VERIFICATION_BUDGET_MS;
+            },
+          })
+        : undefined;
 
-    for (const { held, frames: count, click } of scenario.segments) {
+    const segments =
+      "segments" in scenario ? scenario.segments : (derivedRoute?.segments ?? []);
+    for (const { held, frames: count, click } of segments) {
       if (caseInconclusive) break;
       let pendingClick: Entity | undefined;
       if (click) {
@@ -634,14 +701,29 @@ export async function runGameVerification(
         break;
     }
 
+    if (derivedRoute) availableRouteFrames -= frames;
+    const route: VerificationRouteResult | undefined =
+      routeWitness && routeInput
+        ? {
+            status: routeWitness.passed
+              ? "passed"
+              : (derivedRoute?.issue ?? "replay-incomplete"),
+            completed: routeWitness.completed,
+            total: routeInput.targets.length,
+            ...(derivedRoute?.blockingEntityId && {
+              blockingEntityId: derivedRoute.blockingEntityId,
+            }),
+          }
+        : undefined;
     if (caseInconclusive) {
-      cases.push(unresolved(scenario, frames));
+      cases.push(unresolved(scenario, frames, route));
       continue;
     }
 
     let restartVerified = false;
     const observedState = candidateSession.state;
     const observedCollections = [...candidate.collections];
+    const incompleteRoute = route && route.status !== "passed";
     const checkStatuses = scenario.checks.map((check, index) => {
       const state = observedState;
       let status: "passed" | "failed" | "inconclusive";
@@ -749,15 +831,27 @@ export async function runGameVerification(
           };
         }
       }
-      return { type: check.type, status };
+      return {
+        type: check.type,
+        status:
+          incompleteRoute && state?.status === "playing" && status === "failed"
+            ? "inconclusive"
+            : status,
+      };
     });
-    cases.push({ id: scenario.id, frames, checks: checkStatuses });
+    cases.push({
+      id: scenario.id,
+      frames,
+      checks: checkStatuses,
+      ...(route && { route }),
+    });
   }
 
   signal.throwIfAborted();
-  const statuses = cases.flatMap(({ checks }) =>
-    checks.map(({ status }) => status),
-  );
+  const statuses = cases.flatMap(({ checks, route }) => [
+    ...checks.map(({ status }) => status),
+    ...(route && route.status !== "passed" ? ["inconclusive" as const] : []),
+  ]);
   const status = statuses.includes("failed")
     ? "failed"
     : statuses.includes("inconclusive")

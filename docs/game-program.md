@@ -25,6 +25,17 @@ game, set the same cell size on the controller, place the spawn on an open
 cell, and define the rules and verification inputs with `set_game` and
 `commit_revision`.
 
+For grid verification, a case can set
+`gridRoute: { targets: ["key-id", "exit-id"] }` in place of input segments.
+Orbsie finds cardinal moves against the saved scene's collision bounds
+and plays each move through the same input and game rules as the editor.
+It observes actual contacts and searches again after each target, so
+picking up a key can change the next route. Optional `settleFrames` gives a
+delayed outcome time to run. The case still needs its usual gameplay
+checks. A route that cannot be found within the search budget or replayed
+leaves the case unverified. Direct input segments remain available for
+timed actions, jump controls, clicks and continuous movement.
+
 ## Action-triggered countdowns
 
 Rules can use `start_countdown` to arm a named timer for 0.05–3,600 seconds.
