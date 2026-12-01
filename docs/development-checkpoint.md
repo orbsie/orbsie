@@ -1,5 +1,42 @@
 # Development checkpoint
 
+## Shared trim textures, reflections, and realistic models
+
+Production serves `b7b9414` on Vercel deployment
+`dpl_8M1t2gZM8N9U8E1F3yUKd9Zme2gm`. Catalog data from `0e94ead` is
+active in `2026-12-01.realistic-props-c2` at
+`3810cfa3e6164f6935b31c2cba2501a04326fc737bdfd233d2251d64d41f7196`.
+The final release has 542 supplemental searchable IDs and 91 sources.
+With the bundled 123 models, production has 665 approved models.
+The development snapshot is `c88c0d742b65b0d88fa32ddb42c038dbe94c78f4787189217b4df25569e5769b`.
+The free-prompt cap is 25.
+
+The release adds 42 Quaternius sci-fi modules and 39 Poly Haven props,
+totaling 26,710,744 GLB bytes. The Quaternius archive had 190 glTF entries.
+The current opaque single-set profile staged 49 and duplicate review
+held seven. Of 60 Poly Haven candidates, 46 yielded compatible source
+archive layouts and 39 passed staging. A repeated temporary ZIP path
+was caught at staging and fixed before release. A new regression verifies
+all outputs from a multi-candidate acquisition retain their own hashes.
+Both buckets verified the derivative and license bytes. All 40 source
+archives were copied by SHA-256 to private production storage and read
+back. Independent checks matched 405 source member hashes, unmodified
+mesh buffers, transforms, and material coefficients. Geometry fingerprints
+found no duplicates among the 81 additions or against the 584-model baseline.
+
+Quaternius shared 2K trim maps are resized to the existing compact runtime
+limits. A local reflection texture restores readable highlights on metallic
+surfaces in the editor, player, and model inspection. A fixed Chromium review
+crop of the same metal floor measured median 8-bit luma of 6 before the
+reflection, 101 in the daytime fixture and 40 in the reduced-intensity fixture.
+The production dark-world fixture also played offline with exact model and
+license hashes. Production Chromium rendered all 81 models from three
+angles with no page errors or external requests and passed all 74 labeled
+retrieval cases. A sci-fi crate and a Bunsen burner both passed standalone
+ZIP playback and GLB export with their PBR maps. The production build,
+71 focused TypeScript tests, and four offline acquisition tests passed.
+These checks made zero inference calls.
+
 ## Catalog tools during connected generation
 
 Production serves `181ded8` on Vercel deployment
