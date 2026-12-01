@@ -1102,6 +1102,755 @@
         ]
       },
       "tags": []
+    },
+    {
+      "id": "kaykit.dungeon.stone-floor",
+      "path": "/models/kaykit/dungeon/stone-floor.glb",
+      "sizeBytes": 20500,
+      "sha256": "bee653732961e82b554bac9007efb59da25847dd1e55608c798b715ecd14b093",
+      "bounds": {
+        "min": [
+          -2,
+          -0.10000000894069672,
+          -2
+        ],
+        "max": [
+          2,
+          0.05000000819563866,
+          2
+        ]
+      },
+      "tags": [
+        "platform"
+      ]
+    },
+    {
+      "id": "kaykit.dungeon.small-stone-floor",
+      "path": "/models/kaykit/dungeon/small-stone-floor.glb",
+      "sizeBytes": 13144,
+      "sha256": "0a4ee3463f1a12ef43d02840a8a6f916a1e3acad64ecd4bab4433a9e013ca13e",
+      "bounds": {
+        "min": [
+          -1,
+          -0.10000000894069672,
+          -1
+        ],
+        "max": [
+          1,
+          0.05000000447034836,
+          1
+        ]
+      },
+      "tags": [
+        "platform"
+      ]
+    },
+    {
+      "id": "kaykit.dungeon.broken-floor",
+      "path": "/models/kaykit/dungeon/broken-floor.glb",
+      "sizeBytes": 14536,
+      "sha256": "434543ed6c5831ce5a99ebefd0d0ab9f7d20bb6eccec1c20724ce1bfa87ab692",
+      "bounds": {
+        "min": [
+          -1,
+          -0.10000000894069672,
+          -1
+        ],
+        "max": [
+          1,
+          0.05000000447034836,
+          1
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.dungeon.dirt-floor",
+      "path": "/models/kaykit/dungeon/dirt-floor.glb",
+      "sizeBytes": 17020,
+      "sha256": "6847916c00a4a6fac92c0659b5d3be79bc80d890591a53cf1f7eb35038d79ce4",
+      "bounds": {
+        "min": [
+          -1.999999761581421,
+          -0.09999999403953552,
+          -1.9999877214431763
+        ],
+        "max": [
+          2.000000238418579,
+          0.10860617458820343,
+          2.0000123977661133
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.dungeon.weedy-ground",
+      "path": "/models/kaykit/dungeon/weedy-ground.glb",
+      "sizeBytes": 33628,
+      "sha256": "accd5ee77f7bef8007d67fcb7ead6f9c83957becd90cc24983689fce24aac420",
+      "bounds": {
+        "min": [
+          -1.0000123977661133,
+          -0.09999999403953552,
+          -1.0000003576278687
+        ],
+        "max": [
+          0.9999876022338867,
+          0.19547581672668457,
+          0.9999996423721313
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.dungeon.plank-floor",
+      "path": "/models/kaykit/dungeon/plank-floor.glb",
+      "sizeBytes": 28016,
+      "sha256": "986a348178400a6327012844213ac8c3eaa1df2e4064fd9d55c3b7645184d916",
+      "bounds": {
+        "min": [
+          -2,
+          -0.10000000149011612,
+          -2
+        ],
+        "max": [
+          2,
+          0.04999999701976776,
+          2
+        ]
+      },
+      "tags": [
+        "platform"
+      ]
+    },
+    {
+      "id": "kaykit.dungeon.stone-foundation",
+      "path": "/models/kaykit/dungeon/stone-foundation.glb",
+      "sizeBytes": 37348,
+      "sha256": "1a8e85d58bedeb81a0f7201d39d8cb403550ef19929fc1a6155794de8946c2ce",
+      "bounds": {
+        "min": [
+          -1.100000023841858,
+          0,
+          -1.100000023841858
+        ],
+        "max": [
+          1.100000023841858,
+          2,
+          1.100000023841858
+        ]
+      },
+      "tags": [
+        "platform"
+      ]
+    },
+    {
+      "id": "kaykit.dungeon.floor-grate",
+      "path": "/models/kaykit/dungeon/floor-grate.glb",
+      "sizeBytes": 19100,
+      "sha256": "7363e0c3cfe374017df4c022a1a299dfd53013987468e51f476a4e13d14914a9",
+      "bounds": {
+        "min": [
+          -2,
+          -0.9799999594688416,
+          -1
+        ],
+        "max": [
+          2,
+          0.04999999701976776,
+          1
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.dungeon.stone-wall",
+      "path": "/models/kaykit/dungeon/stone-wall.glb",
+      "sizeBytes": 45532,
+      "sha256": "a5f9430ab10addb3ce284086fca8154da71058f87ca8f9e6caca10b76f7c42d8",
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -0.5
+        ],
+        "max": [
+          2,
+          4,
+          0.5
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.dungeon.short-wall",
+      "path": "/models/kaykit/dungeon/short-wall.glb",
+      "sizeBytes": 29244,
+      "sha256": "6cc4ac85ecd6ddd6767d469b0c9c5df24ac496877866cdb4568ca72ed8b3cacb",
+      "bounds": {
+        "min": [
+          -1.6292068494294654e-7,
+          0,
+          -0.5000006556510925
+        ],
+        "max": [
+          2.000000238418579,
+          4,
+          0.5
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.dungeon.wall-corner",
+      "path": "/models/kaykit/dungeon/wall-corner.glb",
+      "sizeBytes": 41616,
+      "sha256": "802fffae2bbc104a49208362dc68a71ede7f28bdc977b20cc092039da5df3ac0",
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -0.5
+        ],
+        "max": [
+          0.5000000596046448,
+          4,
+          2.00006103515625
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.dungeon.wall-junction",
+      "path": "/models/kaykit/dungeon/wall-junction.glb",
+      "sizeBytes": 52484,
+      "sha256": "925273ed0b748de1ce3fb756390b043037a5a3d478801df55b83e16f654af84e",
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -0.5000006556510925
+        ],
+        "max": [
+          2,
+          4,
+          2.00006103515625
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.dungeon.wall-crossing",
+      "path": "/models/kaykit/dungeon/wall-crossing.glb",
+      "sizeBytes": 59260,
+      "sha256": "616d1d030397ddbf3faf35c3ca6f268c2c33acf561c024b4bb6157d59e8ed5ff",
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -2
+        ],
+        "max": [
+          2,
+          4,
+          2.00006103515625
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.dungeon.wall-endcap",
+      "path": "/models/kaykit/dungeon/wall-endcap.glb",
+      "sizeBytes": 26108,
+      "sha256": "805874ce688452f5b69abf495312253d8714c937d3813a60f0f34136859999a4",
+      "bounds": {
+        "min": [
+          0,
+          0,
+          -0.5
+        ],
+        "max": [
+          1.0669052600860596,
+          4,
+          0.49999991059303284
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.dungeon.ruined-wall",
+      "path": "/models/kaykit/dungeon/ruined-wall.glb",
+      "sizeBytes": 61680,
+      "sha256": "e5999a9ef21b82a784c5a2b92ce7832ef133a06ba7c6e47e14c55dd7f0d40721",
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -0.4999999701976776
+        ],
+        "max": [
+          2,
+          4,
+          0.4999999701976776
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.dungeon.stone-doorway",
+      "path": "/models/kaykit/dungeon/stone-doorway.glb",
+      "sizeBytes": 93000,
+      "sha256": "b4b8c25a6edf2c951077744230f8777c1a75f3ea568c4c8f22921cb5a7fed6f3",
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -0.4999999701976776
+        ],
+        "max": [
+          2,
+          4,
+          0.4999999701976776
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.dungeon.arched-window",
+      "path": "/models/kaykit/dungeon/arched-window.glb",
+      "sizeBytes": 50432,
+      "sha256": "f1a4c884b00c0c8ad8ac4d25202dbb05f55d5f735ef48bee86bf46f932e50f91",
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -0.5
+        ],
+        "max": [
+          2,
+          4,
+          0.5
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.dungeon.gated-wall",
+      "path": "/models/kaykit/dungeon/gated-wall.glb",
+      "sizeBytes": 38768,
+      "sha256": "ee4c2fd12523f87264de1a110bab3fa717f6a9e18169ffe47b708b9d37d6c542",
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -0.4999999701976776
+        ],
+        "max": [
+          2,
+          4,
+          0.4999999701976776
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.dungeon.wall-shelves",
+      "path": "/models/kaykit/dungeon/wall-shelves.glb",
+      "sizeBytes": 114648,
+      "sha256": "855baa0935ea7d54112b9fa7bd9a71470fe156edfe901725cef3827b94189282",
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -0.5
+        ],
+        "max": [
+          2,
+          4,
+          0.8676002621650696
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.dungeon.barrier-corner",
+      "path": "/models/kaykit/dungeon/barrier-corner.glb",
+      "sizeBytes": 18520,
+      "sha256": "781f864fc21e71ba2446f0f5248c96c980942293c9eb48b1e167a2ad60a0fae6",
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -0.3949747085571289
+        ],
+        "max": [
+          0.3949747383594513,
+          1.4000000953674316,
+          2
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.dungeon.stone-pillar",
+      "path": "/models/kaykit/dungeon/stone-pillar.glb",
+      "sizeBytes": 17956,
+      "sha256": "5df849ae4001c3bcc6aeb8b4a7b69b3d19d904e8f513119cf29af3a63b24004b",
+      "bounds": {
+        "min": [
+          -0.7500120401382446,
+          0,
+          -0.7499999403953552
+        ],
+        "max": [
+          0.7499879598617554,
+          4,
+          0.75
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.dungeon.stone-stairs",
+      "path": "/models/kaykit/dungeon/stone-stairs.glb",
+      "sizeBytes": 35772,
+      "sha256": "d03f7c2cb8d0a56f8776004d4315a74cd1bc24a9210cb52553648bfa5b112101",
+      "bounds": {
+        "min": [
+          -2.500000238418579,
+          0,
+          -1.092784742695585e-7
+        ],
+        "max": [
+          2.5,
+          5.099999904632568,
+          4
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.dungeon.wood-stairs",
+      "path": "/models/kaykit/dungeon/wood-stairs.glb",
+      "sizeBytes": 27032,
+      "sha256": "6877c2c287da61988fab0990a2145e82ed492bf0d34c4ca2c217ac3077e3d0f8",
+      "bounds": {
+        "min": [
+          -1.649999976158142,
+          -6.705522537231445e-8,
+          0
+        ],
+        "max": [
+          1.649999976158142,
+          4.050000190734863,
+          6
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.dungeon.stone-rubble",
+      "path": "/models/kaykit/dungeon/stone-rubble.glb",
+      "sizeBytes": 52600,
+      "sha256": "1057f882d33faa3905794a579c9cc20021b093056385a06ea87dfee45ef345a7",
+      "bounds": {
+        "min": [
+          -4.068856716156006,
+          0,
+          -1.5856541395187378
+        ],
+        "max": [
+          4.060417175292969,
+          3.4960880279541016,
+          1.597455382347107
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.dungeon.wood-barrel",
+      "path": "/models/kaykit/dungeon/wood-barrel.glb",
+      "sizeBytes": 24464,
+      "sha256": "162b4f4643782f21ab796fda9c9e21d0b0d2578d00bd8fc52970e93e4be6478d",
+      "bounds": {
+        "min": [
+          -0.5006820559501648,
+          -1.1641532182693481e-9,
+          -0.5006832480430603
+        ],
+        "max": [
+          0.5006820559501648,
+          1.0176637172698975,
+          0.5006809234619141
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.dungeon.tavern-keg",
+      "path": "/models/kaykit/dungeon/tavern-keg.glb",
+      "sizeBytes": 52316,
+      "sha256": "7c09d3c89cbd6a42b3dd48f78a075b5c8163dc3b243eee3df30dacbf43e24e7b",
+      "bounds": {
+        "min": [
+          -0.9000009894371033,
+          3.5762786865234375e-7,
+          -0.9756078720092773
+        ],
+        "max": [
+          0.8999990224838257,
+          2.050724506378174,
+          1.0243921279907227
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.dungeon.wood-crate",
+      "path": "/models/kaykit/dungeon/wood-crate.glb",
+      "sizeBytes": 21096,
+      "sha256": "cab45ee094613c9be7d802a2af764f247af84df042b87eceeacfd5824a63d0ed",
+      "bounds": {
+        "min": [
+          -0.5,
+          2.9802322387695312e-8,
+          -0.5
+        ],
+        "max": [
+          0.5,
+          1,
+          0.5
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.dungeon.treasure-chest",
+      "path": "/models/kaykit/dungeon/treasure-chest.glb",
+      "sizeBytes": 73816,
+      "sha256": "fe761d8245ea6ea6c34d225df212cc035a3dd214cf9409106739c73e2d39d4d2",
+      "bounds": {
+        "min": [
+          -0.8500000238418579,
+          -2.384185791015625e-7,
+          -0.7000007927417755
+        ],
+        "max": [
+          0.8500000238418579,
+          1.300000011920929,
+          0.7458029985427856
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.dungeon.metal-key",
+      "path": "/models/kaykit/dungeon/metal-key.glb",
+      "sizeBytes": 16832,
+      "sha256": "a0fae03aba6f1456c72b2fd95ec5aaef01f77f6622dac1b935f564bab0d8e375",
+      "bounds": {
+        "min": [
+          -0.1949632167816162,
+          -0.2014402449131012,
+          -0.07090152055025101
+        ],
+        "max": [
+          0.7006962895393372,
+          0.2014387845993042,
+          0.07090155780315399
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.dungeon.coin-pile",
+      "path": "/models/kaykit/dungeon/coin-pile.glb",
+      "sizeBytes": 93480,
+      "sha256": "994098ef08cf6ad7762ec98499a1aa521984650daa34811ee64f733a827d2f1b",
+      "bounds": {
+        "min": [
+          -0.7193039059638977,
+          0,
+          -0.8155794143676758
+        ],
+        "max": [
+          0.7171959280967712,
+          1.1568886041641235,
+          0.8431025743484497
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.dungeon.wall-torch",
+      "path": "/models/kaykit/dungeon/wall-torch.glb",
+      "sizeBytes": 25620,
+      "sha256": "741ba095d578e7c80890b07040a956b9ceac06b469d6b3141c85bd2e0b165c3f",
+      "bounds": {
+        "min": [
+          -0.2751365005970001,
+          -0.3808070421218872,
+          -4.093442029784455e-9
+        ],
+        "max": [
+          0.2751467823982239,
+          0.6816596984863281,
+          0.615840494632721
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.dungeon.candle-cluster",
+      "path": "/models/kaykit/dungeon/candle-cluster.glb",
+      "sizeBytes": 20640,
+      "sha256": "305ae7df1824e1daebc3e6c2ae019ea7e8dfa9fb67d322f0a8a0ab33db6af4be",
+      "bounds": {
+        "min": [
+          -0.16718551516532898,
+          0,
+          -0.15952658653259277
+        ],
+        "max": [
+          0.3339931070804596,
+          0.8729820251464844,
+          0.230397567152977
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.dungeon.shield-banner",
+      "path": "/models/kaykit/dungeon/shield-banner.glb",
+      "sizeBytes": 47504,
+      "sha256": "3cd3d17d16269ec02998a02d7d805cf7db4c1c7c57a918295d7de10efbc7c787",
+      "bounds": {
+        "min": [
+          -1.1159993410110474,
+          0.5313930511474609,
+          0.31542640924453735
+        ],
+        "max": [
+          1.116003155708313,
+          3.7274699211120605,
+          0.6895275712013245
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.dungeon.long-table",
+      "path": "/models/kaykit/dungeon/long-table.glb",
+      "sizeBytes": 27528,
+      "sha256": "3f4fc65a13b57deb1e51b0c2d9d403b690c456c21be18bc44ac2a4b12b6cea60",
+      "bounds": {
+        "min": [
+          -1.0000003576278687,
+          8.195638656616211e-8,
+          -2
+        ],
+        "max": [
+          1,
+          1,
+          2.000000476837158
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.dungeon.wood-chair",
+      "path": "/models/kaykit/dungeon/wood-chair.glb",
+      "sizeBytes": 28652,
+      "sha256": "9f6f41b013f3ea59b549a3adbf9b8b2c431cc7dbdc21b182509945e261c5975b",
+      "bounds": {
+        "min": [
+          -0.3737069070339203,
+          2.9802322387695312e-8,
+          -0.3750058114528656
+        ],
+        "max": [
+          0.3762931525707245,
+          1.2265056371688843,
+          0.37500765919685364
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.dungeon.furnished-bed",
+      "path": "/models/kaykit/dungeon/furnished-bed.glb",
+      "sizeBytes": 87088,
+      "sha256": "30919e997515b229276ad8bfe2e5463eb4a82e295f7b11295711a0e26f961435",
+      "bounds": {
+        "min": [
+          -0.75,
+          0,
+          -1.557247519493103
+        ],
+        "max": [
+          1.8563222885131836,
+          1.700795292854309,
+          1.5
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.dungeon.wood-shelves",
+      "path": "/models/kaykit/dungeon/wood-shelves.glb",
+      "sizeBytes": 19400,
+      "sha256": "d7fa8668ff4a9f903403ad3e93710cfe90295aaafb21b9cc3ca322e06aa4d39a",
+      "bounds": {
+        "min": [
+          -1,
+          0.75,
+          0.25
+        ],
+        "max": [
+          1,
+          2.6999998092651367,
+          0.75
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.dungeon.food-plate",
+      "path": "/models/kaykit/dungeon/food-plate.glb",
+      "sizeBytes": 33640,
+      "sha256": "c9f0eb662e5ccc00350f0aa6dd78323bf3499b5545760d9cc3053d36d0292fb5",
+      "bounds": {
+        "min": [
+          -0.5398640632629395,
+          8.382642135984497e-7,
+          -0.4858718514442444
+        ],
+        "max": [
+          0.48511451482772827,
+          0.7875469326972961,
+          0.4847327768802643
+        ]
+      },
+      "tags": []
+    },
+    {
+      "id": "kaykit.dungeon.green-bottle",
+      "path": "/models/kaykit/dungeon/green-bottle.glb",
+      "sizeBytes": 19000,
+      "sha256": "e612428976a0769a2cc80b7a3d9ec050d9d7bb88d40facd3fa7a19a37c26d9f0",
+      "bounds": {
+        "min": [
+          -0.1842050403356552,
+          0.0000013634562492370605,
+          -0.18420475721359253
+        ],
+        "max": [
+          0.18420502543449402,
+          0.885714590549469,
+          0.1842053383588791
+        ]
+      },
+      "tags": []
     }
   ]
 }

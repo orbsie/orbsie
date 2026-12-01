@@ -60,7 +60,7 @@ function itemAt(items, index, label) {
   return items[index];
 }
 
-function parseGlb(bytes) {
+export function parseCatalogGlb(bytes) {
   if (!(bytes instanceof Uint8Array))
     reject("input must be a Uint8Array or Buffer.");
   if (bytes.byteLength > MAX_GLB_BYTES)
@@ -632,7 +632,7 @@ function validateBounds(bounds) {
 
 /** Inspect a small, self-contained GLB for offline catalog admission. */
 export async function inspectCatalogGlb(bytes) {
-  const { json, binary } = parseGlb(bytes);
+  const { json, binary } = parseCatalogGlb(bytes);
   const { bufferViews, accessors } = validateContainers(json, binary);
   const materialData = validateMaterials(json, binary, bufferViews);
   const geometry = validateGeometry(json, accessors, materialData.textureCount);

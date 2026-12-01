@@ -2,8 +2,8 @@
   "$schema": "https://orbsie.com/schemas/asset-catalog-v1.json",
   "schemaVersion": "orbsie.asset-catalog/v1",
   "catalogId": "orbsie-curated-3d-assets",
-  "catalogVersion": "2026-12-01.1",
-  "generatedAt": "2026-12-01T09:09:47.998392+00:00",
+  "catalogVersion": "2026-12-01.2",
+  "generatedAt": "2026-12-01T09:56:17.804Z",
   "policy": {
     "allowCatalogAssets": true,
     "allowGeneratedAssets": true,
@@ -130,6 +130,35 @@
         "entryRoot": "KayKit-City-Builder-Bits-1.0-63976910ca04d16f0fc531b9c614244be8128713/addons/kaykit_city_builder_bits/Assets/gltf/"
       },
       "notes": "Mesh buffers and transforms are unchanged. The bundled PNG atlas was downsampled to at most 256×256 with nearest-neighbor filtering (Sharp 0.35.4); both resources are embedded in each GLB."
+    },
+    {
+      "sourceId": "kaykit-dungeon-remastered-1-0",
+      "title": "KayKit Dungeon Remastered",
+      "publisher": "KayKit",
+      "authorAttribution": "Kay Lousberg (www.kaylousberg.com)",
+      "sourcePageUrl": "https://github.com/KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0/tree/b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07",
+      "downloadUrl": "https://codeload.github.com/KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0/zip/b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07",
+      "license": {
+        "spdx": "CC0-1.0",
+        "name": "Creative Commons Zero 1.0 Universal",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "textFile": "assets/catalog/licenses/kaykit-dungeon-remastered-1-0-LICENSE.txt",
+        "textSha256": "c5f17abf619731f57f6bbff450f6484214605c13aa96bb75bbcfc70930941ff7",
+        "commercialUse": true,
+        "redistribution": true,
+        "attributionRequired": false,
+        "attributionRecommended": true
+      },
+      "version": "1.0, Git commit b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07",
+      "downloadedAt": "2026-12-01",
+      "archive": {
+        "fileName": "kaykit-dungeon-b0ca9bd9.zip",
+        "sha256": "e96a65ce4040b6b630f04470a60fd523d621c124cfbad062809cf7b94ccf714b",
+        "sizeBytes": 6357418,
+        "storedInRepository": false,
+        "entryRoot": "KayKit-Dungeon-Remastered-1.0-b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/"
+      },
+      "notes": "Source mesh data and transforms are unchanged. Each embedded PNG atlas was downsampled to at most 256×256 with nearest-neighbor filtering (Sharp 0.35.4)."
     }
   ],
   "assets": [
@@ -623,7 +652,7 @@
         "animationCount": 0
       },
       "bounds": {
-        "min": [-1.1759612560272217, -1.8477439880371094e-6, -1],
+        "min": [-1.1759612560272217, -0.0000018477439880371094, -1],
         "max": [1.0722213983535767, 0.9999999403953552, 1.1759612560272217],
         "size": [2.2481826543807983, 1.0000017881393433, 2.1759612560272217],
         "origin": "source scene origin; bottom Y=0"
@@ -739,7 +768,7 @@
         "animationCount": 0
       },
       "bounds": {
-        "min": [-1, -1.8477439880371094e-6, -1.0961776971817017],
+        "min": [-1, -0.0000018477439880371094, -1.0961776971817017],
         "max": [1, 0.9999999403953552, 1.2777777910232544],
         "size": [2, 1.0000017881393433, 2.373955488204956],
         "origin": "source scene origin; bottom Y=0"
@@ -1088,7 +1117,7 @@
       },
       "bounds": {
         "min": [
-          -0.6717513799667358, -3.039836883544922e-6, -0.6717513799667358
+          -0.6717513799667358, -0.000003039836883544922, -0.6717513799667358
         ],
         "max": [0.7000023126602173, 1.1921340227127075, 0.75],
         "size": [1.3717536926269531, 1.192137062549591, 1.4217513799667358],
@@ -1147,7 +1176,9 @@
         "animationCount": 0
       },
       "bounds": {
-        "min": [-1.250000238418579, -3.039836883544922e-6, -1.250000238418579],
+        "min": [
+          -1.250000238418579, -0.000003039836883544922, -1.250000238418579
+        ],
         "max": [1.25, 0.49999991059303284, 1.2500003576278687],
         "size": [2.500000238418579, 0.5000029504299164, 2.5000005960464478],
         "origin": "source scene origin; bottom Y=0"
@@ -1206,7 +1237,7 @@
       },
       "bounds": {
         "min": [
-          -0.33999553322792053, -1.2838389693570207e-6, -0.33998996019363403
+          -0.33999553322792053, -0.0000012838389693570207, -0.33998996019363403
         ],
         "max": [0.33999547362327576, 0.9983767867088318, 0.33998996019363403],
         "size": [0.6799910068511963, 0.9983780705478011, 0.6799799203872681],
@@ -1382,7 +1413,7 @@
       },
       "bounds": {
         "min": [
-          -0.44999998807907104, -2.7492642402648926e-6, -0.22500136494636536
+          -0.44999998807907104, -0.0000027492642402648926, -0.22500136494636536
         ],
         "max": [0.44999998807907104, 0.3709160387516022, 0.2249986231327057],
         "size": [0.8999999761581421, 0.37091878801584244, 0.44999998807907104],
@@ -1908,7 +1939,7 @@
       },
       "bounds": {
         "min": [
-          -0.8326148986816406, -2.5676779387140414e-6, -0.5546435713768005
+          -0.8326148986816406, -0.0000025676779387140414, -0.5546435713768005
         ],
         "max": [0.8326230645179749, 2.9999879598617554, 0.4452035427093506],
         "size": [1.6652379631996155, 2.999990527539694, 0.9998471140861511],
@@ -3146,7 +3177,7 @@
       },
       "bounds": {
         "min": [
-          -0.2392103672027588, 9.156763553619385e-6, -0.034511469304561615
+          -0.2392103672027588, 0.000009156763553619385, -0.034511469304561615
         ],
         "max": [0.030096590518951416, 0.9599239826202393, 0.0345110222697258],
         "size": [0.2693069577217102, 0.9599148258566856, 0.06902249157428741],
@@ -3206,7 +3237,7 @@
       },
       "bounds": {
         "min": [
-          -0.13457560539245605, 9.156763553619385e-6, -0.03985767439007759
+          -0.13457560539245605, 0.000009156763553619385, -0.03985767439007759
         ],
         "max": [0.0398561954498291, 0.7294950485229492, 0.11071021109819412],
         "size": [0.17443180084228516, 0.7294858917593956, 0.1505678854882717],
@@ -3280,6 +3311,1900 @@
       },
       "collision": {
         "recommended": "visual-only",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.dungeon.stone-floor",
+      "label": "Large stone floor tile",
+      "sourceId": "kaykit-dungeon-remastered-1-0",
+      "format": "glb",
+      "path": "/models/kaykit/dungeon/stone-floor.glb",
+      "tags": ["stone floor", "dungeon tile", "modular floor", "platform"],
+      "promptSummary": "A square masonry floor module for covering rooms and courtyards.",
+      "archiveEntry": "KayKit-Dungeon-Remastered-1.0-b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/floor_tile_large.gltf.glb",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Dungeon-Remastered-1.0-b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/floor_tile_large.gltf.glb",
+          "sizeBytes": 28100,
+          "sha256": "5b6bbbc683f6729d094732056f157a928435de97ec3cf94c341c7465907fe17b"
+        }
+      ],
+      "sizeBytes": 20500,
+      "sha256": "bee653732961e82b554bac9007efb59da25847dd1e55608c798b715ecd14b093",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 188,
+        "vertices": 311,
+        "materials": ["texture"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-2, -0.10000000894069672, -2],
+        "max": [2, 0.05000000819563866, 2],
+        "size": [4, 0.15000001713633537, 4],
+        "origin": "source scene origin; bottom Y=-0.1"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "platform",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.dungeon.small-stone-floor",
+      "label": "Small stone floor tile",
+      "sourceId": "kaykit-dungeon-remastered-1-0",
+      "format": "glb",
+      "path": "/models/kaykit/dungeon/small-stone-floor.glb",
+      "tags": ["stone tile", "walkway", "modular floor", "platform"],
+      "promptSummary": "A compact square stone tile for narrow hallways, landings, and room edges.",
+      "archiveEntry": "KayKit-Dungeon-Remastered-1.0-b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/floor_tile_small.gltf.glb",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Dungeon-Remastered-1.0-b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/floor_tile_small.gltf.glb",
+          "sizeBytes": 20740,
+          "sha256": "645f02c82d1fa15e3e1daa7892b70c8a9d44f44d0e520d76ae6afd08633c5b34"
+        }
+      ],
+      "sizeBytes": 13144,
+      "sha256": "0a4ee3463f1a12ef43d02840a8a6f916a1e3acad64ecd4bab4433a9e013ca13e",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 66,
+        "vertices": 104,
+        "materials": ["texture"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-1, -0.10000000894069672, -1],
+        "max": [1, 0.05000000447034836, 1],
+        "size": [2, 0.15000001341104507, 2],
+        "origin": "source scene origin; bottom Y=-0.1"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "platform",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.dungeon.broken-floor",
+      "label": "Broken stone floor tile",
+      "sourceId": "kaykit-dungeon-remastered-1-0",
+      "format": "glb",
+      "path": "/models/kaykit/dungeon/broken-floor.glb",
+      "tags": ["ruined floor", "broken stone", "ruin", "tile"],
+      "promptSummary": "A damaged stone floor section for ruined passages or patches of irregular masonry.",
+      "archiveEntry": "KayKit-Dungeon-Remastered-1.0-b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/floor_tile_small_broken_A.gltf.glb",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Dungeon-Remastered-1.0-b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/floor_tile_small_broken_A.gltf.glb",
+          "sizeBytes": 22132,
+          "sha256": "d1acc3407f941623b3b01ec9a1751c36a5ca82bb14721fc8f28e5559317edad4"
+        }
+      ],
+      "sizeBytes": 14536,
+      "sha256": "434543ed6c5831ce5a99ebefd0d0ab9f7d20bb6eccec1c20724ce1bfa87ab692",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 94,
+        "vertices": 142,
+        "materials": ["texture"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-1, -0.10000000894069672, -1],
+        "max": [1, 0.05000000447034836, 1],
+        "size": [2, 0.15000001341104507, 2],
+        "origin": "source scene origin; bottom Y=-0.1"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "visual-only",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.dungeon.dirt-floor",
+      "label": "Packed dirt tile",
+      "sourceId": "kaykit-dungeon-remastered-1-0",
+      "format": "glb",
+      "path": "/models/kaykit/dungeon/dirt-floor.glb",
+      "tags": ["dirt floor", "earth", "terrain tile", "cellar"],
+      "promptSummary": "A square earthen ground patch for cellar floors or a rustic room.",
+      "archiveEntry": "KayKit-Dungeon-Remastered-1.0-b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/floor_dirt_large.gltf.glb",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Dungeon-Remastered-1.0-b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/floor_dirt_large.gltf.glb",
+          "sizeBytes": 24620,
+          "sha256": "48cc8018237fbdca3f7fccef95c93ef32e877d8fc59f481b9369fed71fec895b"
+        }
+      ],
+      "sizeBytes": 17020,
+      "sha256": "6847916c00a4a6fac92c0659b5d3be79bc80d890591a53cf1f7eb35038d79ce4",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 104,
+        "vertices": 216,
+        "materials": ["texture"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-1.999999761581421, -0.09999999403953552, -1.9999877214431763],
+        "max": [2.000000238418579, 0.10860617458820343, 2.0000123977661133],
+        "size": [4, 0.20860616862773895, 4.0000001192092896],
+        "origin": "source scene origin; bottom Y=-0.1"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "visual-only",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.dungeon.weedy-ground",
+      "label": "Earthen ground with weeds",
+      "sourceId": "kaykit-dungeon-remastered-1-0",
+      "format": "glb",
+      "path": "/models/kaykit/dungeon/weedy-ground.glb",
+      "tags": ["weeds", "earth", "overgrown", "terrain tile"],
+      "promptSummary": "A small dirt patch with low plants for overgrown interior or outdoor edges.",
+      "archiveEntry": "KayKit-Dungeon-Remastered-1.0-b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/floor_dirt_small_weeds.gltf.glb",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Dungeon-Remastered-1.0-b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/floor_dirt_small_weeds.gltf.glb",
+          "sizeBytes": 41224,
+          "sha256": "cbee93076f46232eac8ab07f5c10e8b733941d8615e524b9ee34c1758ba3e1d4"
+        }
+      ],
+      "sizeBytes": 33628,
+      "sha256": "accd5ee77f7bef8007d67fcb7ead6f9c83957becd90cc24983689fce24aac420",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 416,
+        "vertices": 676,
+        "materials": ["texture"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-1.0000123977661133, -0.09999999403953552, -1.0000003576278687],
+        "max": [0.9999876022338867, 0.19547581672668457, 0.9999996423721313],
+        "size": [2, 0.2954758107662201, 2],
+        "origin": "source scene origin; bottom Y=-0.1"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "visual-only",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.dungeon.plank-floor",
+      "label": "Wood plank floor tile",
+      "sourceId": "kaykit-dungeon-remastered-1-0",
+      "format": "glb",
+      "path": "/models/kaykit/dungeon/plank-floor.glb",
+      "tags": ["wood floor", "planks", "walkway", "platform"],
+      "promptSummary": "A square plank module for tavern rooms, cabins, lofts, and wooden walkways.",
+      "archiveEntry": "KayKit-Dungeon-Remastered-1.0-b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/floor_wood_large.gltf.glb",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Dungeon-Remastered-1.0-b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/floor_wood_large.gltf.glb",
+          "sizeBytes": 35612,
+          "sha256": "d22eb1c1fb6ab434e8c9599ecb2cd00c2e34a713783603ba7a3e2cbb1611709d"
+        }
+      ],
+      "sizeBytes": 28016,
+      "sha256": "986a348178400a6327012844213ac8c3eaa1df2e4064fd9d55c3b7645184d916",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 272,
+        "vertices": 530,
+        "materials": ["texture"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-2, -0.10000000149011612, -2],
+        "max": [2, 0.04999999701976776, 2],
+        "size": [4, 0.14999999850988388, 4],
+        "origin": "source scene origin; bottom Y=-0.1"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "platform",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.dungeon.stone-foundation",
+      "label": "Stone foundation block",
+      "sourceId": "kaykit-dungeon-remastered-1-0",
+      "format": "glb",
+      "path": "/models/kaykit/dungeon/stone-foundation.glb",
+      "tags": ["foundation", "stone base", "pedestal", "platform"],
+      "promptSummary": "A deep square masonry foundation for an elevated ruin or raised architectural base.",
+      "archiveEntry": "KayKit-Dungeon-Remastered-1.0-b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/floor_foundation_allsides.gltf.glb",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Dungeon-Remastered-1.0-b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/floor_foundation_allsides.gltf.glb",
+          "sizeBytes": 44944,
+          "sha256": "5b167b3f5fbc0d8a61c5681d028590e78f27f15ff3da3e171ba9c898ed051408"
+        }
+      ],
+      "sizeBytes": 37348,
+      "sha256": "1a8e85d58bedeb81a0f7201d39d8cb403550ef19929fc1a6155794de8946c2ce",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 360,
+        "vertices": 804,
+        "materials": ["texture"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-1.100000023841858, 0, -1.100000023841858],
+        "max": [1.100000023841858, 2, 1.100000023841858],
+        "size": [2.200000047683716, 2, 2.200000047683716],
+        "origin": "source scene origin; bottom Y=0"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "platform",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.dungeon.floor-grate",
+      "label": "Dungeon floor grate",
+      "sourceId": "kaykit-dungeon-remastered-1-0",
+      "format": "glb",
+      "path": "/models/kaykit/dungeon/floor-grate.glb",
+      "tags": ["floor grate", "drain", "sewer", "dungeon tile"],
+      "promptSummary": "A stone floor section with a grate for a cellar, drain or dungeon corridor.",
+      "archiveEntry": "KayKit-Dungeon-Remastered-1.0-b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/floor_tile_grate.gltf.glb",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Dungeon-Remastered-1.0-b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/floor_tile_grate.gltf.glb",
+          "sizeBytes": 26700,
+          "sha256": "d39a8c32aa995458eb758ebc9bebe140e81c56a9e5bf52e0f85bf6df0eb7dce0"
+        }
+      ],
+      "sizeBytes": 19100,
+      "sha256": "7363e0c3cfe374017df4c022a1a299dfd53013987468e51f476a4e13d14914a9",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 142,
+        "vertices": 276,
+        "materials": ["texture"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-2, -0.9799999594688416, -1],
+        "max": [2, 0.04999999701976776, 1],
+        "size": [4, 1.0299999564886093, 2],
+        "origin": "source scene origin; bottom Y=-0.98"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "visual-only",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.dungeon.stone-wall",
+      "label": "Solid stone wall",
+      "sourceId": "kaykit-dungeon-remastered-1-0",
+      "format": "glb",
+      "path": "/models/kaykit/dungeon/stone-wall.glb",
+      "tags": ["stone wall", "masonry", "maze wall", "level module"],
+      "promptSummary": "A straight masonry wall module for room borders, maze partitions, and castle walls.",
+      "archiveEntry": "KayKit-Dungeon-Remastered-1.0-b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/wall.gltf.glb",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Dungeon-Remastered-1.0-b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/wall.gltf.glb",
+          "sizeBytes": 53132,
+          "sha256": "f2f343a7bdf2d45947e3f354494e16095a923485e05637e3804e3b81ce11d921"
+        }
+      ],
+      "sizeBytes": 45532,
+      "sha256": "a5f9430ab10addb3ce284086fca8154da71058f87ca8f9e6caca10b76f7c42d8",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 494,
+        "vertices": 1037,
+        "materials": ["texture"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-2, 0, -0.5],
+        "max": [2, 4, 0.5],
+        "size": [4, 4, 1],
+        "origin": "source scene origin; bottom Y=0"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "box",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.dungeon.short-wall",
+      "label": "Short stone wall segment",
+      "sourceId": "kaykit-dungeon-remastered-1-0",
+      "format": "glb",
+      "path": "/models/kaykit/dungeon/short-wall.glb",
+      "tags": ["wall segment", "stone wall", "masonry", "level module"],
+      "promptSummary": "A narrower wall section for filling gaps and closing off small rooms.",
+      "archiveEntry": "KayKit-Dungeon-Remastered-1.0-b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/wall_half.gltf.glb",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Dungeon-Remastered-1.0-b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/wall_half.gltf.glb",
+          "sizeBytes": 36840,
+          "sha256": "9e65c438f55d96cbcd554489bf2dec236feb575a8192c709d3bf6886599339a8"
+        }
+      ],
+      "sizeBytes": 29244,
+      "sha256": "6cc4ac85ecd6ddd6767d469b0c9c5df24ac496877866cdb4568ca72ed8b3cacb",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 272,
+        "vertices": 568,
+        "materials": ["texture"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-1.6292068494294654e-7, 0, -0.5000006556510925],
+        "max": [2.000000238418579, 4, 0.5],
+        "size": [2.000000401339264, 4, 1.0000006556510925],
+        "origin": "source scene origin; bottom Y=0"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "box",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.dungeon.wall-corner",
+      "label": "Stone wall corner",
+      "sourceId": "kaykit-dungeon-remastered-1-0",
+      "format": "glb",
+      "path": "/models/kaykit/dungeon/wall-corner.glb",
+      "tags": ["wall corner", "corner join", "masonry", "level module"],
+      "promptSummary": "An L-shaped masonry piece for joining walls at a right angle.",
+      "archiveEntry": "KayKit-Dungeon-Remastered-1.0-b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/wall_corner.gltf.glb",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Dungeon-Remastered-1.0-b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/wall_corner.gltf.glb",
+          "sizeBytes": 49212,
+          "sha256": "3c8cbcbf3abf78c9dc49f440b152340ef681fee9cccf9ca6ed27b6670a34eb81"
+        }
+      ],
+      "sizeBytes": 41616,
+      "sha256": "802fffae2bbc104a49208362dc68a71ede7f28bdc977b20cc092039da5df3ac0",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 443,
+        "vertices": 923,
+        "materials": ["texture"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-2, 0, -0.5],
+        "max": [0.5000000596046448, 4, 2.00006103515625],
+        "size": [2.5000000596046448, 4, 2.50006103515625],
+        "origin": "source scene origin; bottom Y=0"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "visual-only",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.dungeon.wall-junction",
+      "label": "Stone wall T-junction",
+      "sourceId": "kaykit-dungeon-remastered-1-0",
+      "format": "glb",
+      "path": "/models/kaykit/dungeon/wall-junction.glb",
+      "tags": ["wall junction", "maze junction", "masonry", "level module"],
+      "promptSummary": "A branching stone wall piece for dividing adjoining rooms or corridors.",
+      "archiveEntry": "KayKit-Dungeon-Remastered-1.0-b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/wall_Tsplit.gltf.glb",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Dungeon-Remastered-1.0-b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/wall_Tsplit.gltf.glb",
+          "sizeBytes": 60080,
+          "sha256": "a93b661ce2ebeff9aa349d727922cee2107c64b0ab69a02326ce1b5cb8e65d44"
+        }
+      ],
+      "sizeBytes": 52484,
+      "sha256": "925273ed0b748de1ce3fb756390b043037a5a3d478801df55b83e16f654af84e",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 596,
+        "vertices": 1234,
+        "materials": ["texture"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-2, 0, -0.5000006556510925],
+        "max": [2, 4, 2.00006103515625],
+        "size": [4, 4, 2.5000616908073425],
+        "origin": "source scene origin; bottom Y=0"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "visual-only",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.dungeon.wall-crossing",
+      "label": "Cross-shaped stone wall junction",
+      "sourceId": "kaykit-dungeon-remastered-1-0",
+      "format": "glb",
+      "path": "/models/kaykit/dungeon/wall-crossing.glb",
+      "tags": ["wall crossing", "maze junction", "stone wall", "level module"],
+      "promptSummary": "A four-way joining piece for meeting stone partitions.",
+      "archiveEntry": "KayKit-Dungeon-Remastered-1.0-b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/wall_crossing.gltf.glb",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Dungeon-Remastered-1.0-b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/wall_crossing.gltf.glb",
+          "sizeBytes": 66856,
+          "sha256": "ec4d4efc6dccc2ac74c26977797df4f50926329e67dfb7a56bce7bc2466695ab"
+        }
+      ],
+      "sizeBytes": 59260,
+      "sha256": "616d1d030397ddbf3faf35c3ca6f268c2c33acf561c024b4bb6157d59e8ed5ff",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 698,
+        "vertices": 1427,
+        "materials": ["texture"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-2, 0, -2],
+        "max": [2, 4, 2.00006103515625],
+        "size": [4, 4, 4.00006103515625],
+        "origin": "source scene origin; bottom Y=0"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "visual-only",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.dungeon.wall-endcap",
+      "label": "Stone wall end cap",
+      "sourceId": "kaykit-dungeon-remastered-1-0",
+      "format": "glb",
+      "path": "/models/kaykit/dungeon/wall-endcap.glb",
+      "tags": ["wall endcap", "masonry", "stone wall", "level module"],
+      "promptSummary": "A narrow masonry end section for finishing a freestanding wall.",
+      "archiveEntry": "KayKit-Dungeon-Remastered-1.0-b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/wall_endcap.gltf.glb",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Dungeon-Remastered-1.0-b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/wall_endcap.gltf.glb",
+          "sizeBytes": 33708,
+          "sha256": "e9d0fee6895f402d4777f7aa92455b56b5bd506877a654a8027a67a185010e23"
+        }
+      ],
+      "sizeBytes": 26108,
+      "sha256": "805874ce688452f5b69abf495312253d8714c937d3813a60f0f34136859999a4",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 222,
+        "vertices": 480,
+        "materials": ["texture"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [0, 0, -0.5],
+        "max": [1.0669052600860596, 4, 0.49999991059303284],
+        "size": [1.0669052600860596, 4, 0.9999999105930328],
+        "origin": "source scene origin; bottom Y=0"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "box",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.dungeon.ruined-wall",
+      "label": "Ruined stone wall",
+      "sourceId": "kaykit-dungeon-remastered-1-0",
+      "format": "glb",
+      "path": "/models/kaykit/dungeon/ruined-wall.glb",
+      "tags": ["ruined wall", "rubble", "masonry", "castle"],
+      "promptSummary": "A damaged wall with an uneven silhouette for ruins and collapsed buildings.",
+      "archiveEntry": "KayKit-Dungeon-Remastered-1.0-b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/wall_broken.gltf.glb",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Dungeon-Remastered-1.0-b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/wall_broken.gltf.glb",
+          "sizeBytes": 69276,
+          "sha256": "ee7598ef2b88aaeb7b61e46d5f1da1a059de3860b080b38b7a507ca2f461302c"
+        }
+      ],
+      "sizeBytes": 61680,
+      "sha256": "e5999a9ef21b82a784c5a2b92ce7832ef133a06ba7c6e47e14c55dd7f0d40721",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 784,
+        "vertices": 1486,
+        "materials": ["texture"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-2, 0, -0.4999999701976776],
+        "max": [2, 4, 0.4999999701976776],
+        "size": [4, 4, 0.9999999403953552],
+        "origin": "source scene origin; bottom Y=0"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "visual-only",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.dungeon.stone-doorway",
+      "label": "Closed wooden door in stone wall",
+      "sourceId": "kaykit-dungeon-remastered-1-0",
+      "format": "glb",
+      "path": "/models/kaykit/dungeon/stone-doorway.glb",
+      "tags": [
+        "stone doorway",
+        "closed door",
+        "dungeon entrance",
+        "level module"
+      ],
+      "promptSummary": "A static closed wooden door set in a masonry wall. Use separate geometry and gameplay rules for a door that opens.",
+      "archiveEntry": "KayKit-Dungeon-Remastered-1.0-b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/wall_doorway.glb",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Dungeon-Remastered-1.0-b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/wall_doorway.glb",
+          "sizeBytes": 100596,
+          "sha256": "2be5369a2d1d1d8795150b2156d8343b3e37620d78de256cb03276c54ea70c97"
+        }
+      ],
+      "sizeBytes": 93000,
+      "sha256": "b4b8c25a6edf2c951077744230f8777c1a75f3ea568c4c8f22921cb5a7fed6f3",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 2,
+        "nodes": 2,
+        "primitives": 2,
+        "triangles": 1068,
+        "vertices": 1563,
+        "materials": ["texture"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-2, 0, -0.4999999701976776],
+        "max": [2, 4, 0.4999999701976776],
+        "size": [4, 4, 0.9999999403953552],
+        "origin": "source scene origin; bottom Y=0"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "visual-only",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.dungeon.arched-window",
+      "label": "Open arched stone window",
+      "sourceId": "kaykit-dungeon-remastered-1-0",
+      "format": "glb",
+      "path": "/models/kaykit/dungeon/arched-window.glb",
+      "tags": ["arched window", "stone wall", "castle", "level module"],
+      "promptSummary": "A masonry wall section with an arched window opening.",
+      "archiveEntry": "KayKit-Dungeon-Remastered-1.0-b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/wall_archedwindow_open.gltf.glb",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Dungeon-Remastered-1.0-b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/wall_archedwindow_open.gltf.glb",
+          "sizeBytes": 58028,
+          "sha256": "8c75cb77edc51c94b91c5625828391fb56c70bf31e2235cf5abf718eae0d842a"
+        }
+      ],
+      "sizeBytes": 50432,
+      "sha256": "f1a4c884b00c0c8ad8ac4d25202dbb05f55d5f735ef48bee86bf46f932e50f91",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 635,
+        "vertices": 1163,
+        "materials": ["texture"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-2, 0, -0.5],
+        "max": [2, 4, 0.5],
+        "size": [4, 4, 1],
+        "origin": "source scene origin; bottom Y=0"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "visual-only",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.dungeon.gated-wall",
+      "label": "Gated dungeon wall",
+      "sourceId": "kaykit-dungeon-remastered-1-0",
+      "format": "glb",
+      "path": "/models/kaykit/dungeon/gated-wall.glb",
+      "tags": ["barred gate", "cell wall", "portcullis", "masonry"],
+      "promptSummary": "A stone wall fitted with gate bars for a cell or secured passage.",
+      "archiveEntry": "KayKit-Dungeon-Remastered-1.0-b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/wall_gated.gltf.glb",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Dungeon-Remastered-1.0-b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/wall_gated.gltf.glb",
+          "sizeBytes": 46364,
+          "sha256": "68e766c2b4eb05c4bf2c0fcd908ea5dc5192dda56cfdd5d56b7cbf446063220c"
+        }
+      ],
+      "sizeBytes": 38768,
+      "sha256": "ee4c2fd12523f87264de1a110bab3fa717f6a9e18169ffe47b708b9d37d6c542",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 449,
+        "vertices": 833,
+        "materials": ["texture"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-2, 0, -0.4999999701976776],
+        "max": [2, 4, 0.4999999701976776],
+        "size": [4, 4, 0.9999999403953552],
+        "origin": "source scene origin; bottom Y=0"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "visual-only",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.dungeon.wall-shelves",
+      "label": "Stone wall with shelves",
+      "sourceId": "kaykit-dungeon-remastered-1-0",
+      "format": "glb",
+      "path": "/models/kaykit/dungeon/wall-shelves.glb",
+      "tags": ["shelf wall", "storage", "masonry", "interior"],
+      "promptSummary": "A furnished stone wall for a pantry, workshop, tavern or storeroom.",
+      "archiveEntry": "KayKit-Dungeon-Remastered-1.0-b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/wall_shelves.gltf.glb",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Dungeon-Remastered-1.0-b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/wall_shelves.gltf.glb",
+          "sizeBytes": 122244,
+          "sha256": "8c794dfbc320af9f18c9d04d555fb1e8dce3c4cb4c2b4de01ddd2b95d1f85e9c"
+        }
+      ],
+      "sizeBytes": 114648,
+      "sha256": "855baa0935ea7d54112b9fa7bd9a71470fe156edfe901725cef3827b94189282",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 1582,
+        "vertices": 2992,
+        "materials": ["texture"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-2, 0, -0.5],
+        "max": [2, 4, 0.8676002621650696],
+        "size": [4, 4, 1.3676002621650696],
+        "origin": "source scene origin; bottom Y=0"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "visual-only",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.dungeon.barrier-corner",
+      "label": "Low stone barrier corner",
+      "sourceId": "kaykit-dungeon-remastered-1-0",
+      "format": "glb",
+      "path": "/models/kaykit/dungeon/barrier-corner.glb",
+      "tags": ["railing corner", "low wall", "parapet", "level module"],
+      "promptSummary": "A right-angle low railing section for an elevated edge or courtyard.",
+      "archiveEntry": "KayKit-Dungeon-Remastered-1.0-b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/barrier_corner.gltf.glb",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Dungeon-Remastered-1.0-b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/barrier_corner.gltf.glb",
+          "sizeBytes": 26116,
+          "sha256": "b78a21661f4acd0d76176cf0dc11fcfc3f5bd8a2de72d251f1551497aa78598c"
+        }
+      ],
+      "sizeBytes": 18520,
+      "sha256": "781f864fc21e71ba2446f0f5248c96c980942293c9eb48b1e167a2ad60a0fae6",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 128,
+        "vertices": 260,
+        "materials": ["texture"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-2, 0, -0.3949747085571289],
+        "max": [0.3949747383594513, 1.4000000953674316, 2],
+        "size": [2.3949747383594513, 1.4000000953674316, 2.394974708557129],
+        "origin": "source scene origin; bottom Y=0"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "visual-only",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.dungeon.stone-pillar",
+      "label": "Faceted stone pillar",
+      "sourceId": "kaykit-dungeon-remastered-1-0",
+      "format": "glb",
+      "path": "/models/kaykit/dungeon/stone-pillar.glb",
+      "tags": ["pillar", "column", "masonry", "structural support"],
+      "promptSummary": "A tall faceted masonry column for halls, temples, and ruined interiors.",
+      "archiveEntry": "KayKit-Dungeon-Remastered-1.0-b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/pillar.gltf.glb",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Dungeon-Remastered-1.0-b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/pillar.gltf.glb",
+          "sizeBytes": 25552,
+          "sha256": "e31da496461921475384c62ce761cd23924892bd6f32aeea68bd913545caee33"
+        }
+      ],
+      "sizeBytes": 17956,
+      "sha256": "5df849ae4001c3bcc6aeb8b4a7b69b3d19d904e8f513119cf29af3a63b24004b",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 136,
+        "vertices": 241,
+        "materials": ["texture"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-0.7500120401382446, 0, -0.7499999403953552],
+        "max": [0.7499879598617554, 4, 0.75],
+        "size": [1.5, 4, 1.4999999403953552],
+        "origin": "source scene origin; bottom Y=0"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "box",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.dungeon.stone-stairs",
+      "label": "Stone staircase",
+      "sourceId": "kaykit-dungeon-remastered-1-0",
+      "format": "glb",
+      "path": "/models/kaykit/dungeon/stone-stairs.glb",
+      "tags": [
+        "stairs",
+        "stone staircase",
+        "vertical traversal",
+        "level module"
+      ],
+      "promptSummary": "A solid masonry staircase for changing elevation in an interior or ruined hall.",
+      "archiveEntry": "KayKit-Dungeon-Remastered-1.0-b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/stairs.gltf.glb",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Dungeon-Remastered-1.0-b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/stairs.gltf.glb",
+          "sizeBytes": 43368,
+          "sha256": "5ba16e5d919aaa8958435c4b73c1f8a94c98febeacf716faa1359f24e6b27d70"
+        }
+      ],
+      "sizeBytes": 35772,
+      "sha256": "d03f7c2cb8d0a56f8776004d4315a74cd1bc24a9210cb52553648bfa5b112101",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 358,
+        "vertices": 756,
+        "materials": ["texture"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-2.500000238418579, 0, -1.092784742695585e-7],
+        "max": [2.5, 5.099999904632568, 4],
+        "size": [5.000000238418579, 5.099999904632568, 4.000000109278474],
+        "origin": "source scene origin; bottom Y=0"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "visual-only",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.dungeon.wood-stairs",
+      "label": "Wooden staircase",
+      "sourceId": "kaykit-dungeon-remastered-1-0",
+      "format": "glb",
+      "path": "/models/kaykit/dungeon/wood-stairs.glb",
+      "tags": ["stairs", "wood staircase", "loft", "vertical traversal"],
+      "promptSummary": "A wood staircase for a loft, cellar or multilevel interior.",
+      "archiveEntry": "KayKit-Dungeon-Remastered-1.0-b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/stairs_wood.gltf.glb",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Dungeon-Remastered-1.0-b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/stairs_wood.gltf.glb",
+          "sizeBytes": 34632,
+          "sha256": "3b2cf5c08aec60ea7b217e1c499885d803419dc39a2968e8da0da5e725adb140"
+        }
+      ],
+      "sizeBytes": 27032,
+      "sha256": "6877c2c287da61988fab0990a2145e82ed492bf0d34c4ca2c217ac3077e3d0f8",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 296,
+        "vertices": 494,
+        "materials": ["texture"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-1.649999976158142, -6.705522537231445e-8, 0],
+        "max": [1.649999976158142, 4.050000190734863, 6],
+        "size": [3.299999952316284, 4.050000257790089, 6],
+        "origin": "source scene origin; bottom Y=0"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "visual-only",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.dungeon.stone-rubble",
+      "label": "Collapsed masonry pile",
+      "sourceId": "kaykit-dungeon-remastered-1-0",
+      "format": "glb",
+      "path": "/models/kaykit/dungeon/stone-rubble.glb",
+      "tags": ["rubble", "debris", "broken stone", "ruins"],
+      "promptSummary": "A broad irregular heap of stone debris for ruins or collapsed interior boundaries.",
+      "archiveEntry": "KayKit-Dungeon-Remastered-1.0-b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/rubble_large.gltf.glb",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Dungeon-Remastered-1.0-b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/rubble_large.gltf.glb",
+          "sizeBytes": 60196,
+          "sha256": "0292da1b5788a5a52b616d5d27d3270c676a5fbf9e921b6dd3dc30364d355b54"
+        }
+      ],
+      "sizeBytes": 52600,
+      "sha256": "1057f882d33faa3905794a579c9cc20021b093056385a06ea87dfee45ef345a7",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 788,
+        "vertices": 1200,
+        "materials": ["texture"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-4.068856716156006, 0, -1.5856541395187378],
+        "max": [4.060417175292969, 3.4960880279541016, 1.597455382347107],
+        "size": [8.129273891448975, 3.4960880279541016, 3.1831095218658447],
+        "origin": "source scene origin; bottom Y=0"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "visual-only",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.dungeon.wood-barrel",
+      "label": "Small wooden barrel",
+      "sourceId": "kaykit-dungeon-remastered-1-0",
+      "format": "glb",
+      "path": "/models/kaykit/dungeon/wood-barrel.glb",
+      "tags": ["barrel", "container", "storage", "tavern"],
+      "promptSummary": "A banded barrel for taverns, cellars, docks, and storage rooms.",
+      "archiveEntry": "KayKit-Dungeon-Remastered-1.0-b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/barrel_small.gltf.glb",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Dungeon-Remastered-1.0-b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/barrel_small.gltf.glb",
+          "sizeBytes": 32060,
+          "sha256": "f46d0c421e46080aff079286ce9459a22da25e1b4f3489a04243f17617175212"
+        }
+      ],
+      "sizeBytes": 24464,
+      "sha256": "162b4f4643782f21ab796fda9c9e21d0b0d2578d00bd8fc52970e93e4be6478d",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 207,
+        "vertices": 429,
+        "materials": ["texture"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [
+          -0.5006820559501648, -1.1641532182693481e-9, -0.5006832480430603
+        ],
+        "max": [0.5006820559501648, 1.0176637172698975, 0.5006809234619141],
+        "size": [1.0013641119003296, 1.0176637184340507, 1.0013641715049744],
+        "origin": "source scene origin; bottom Y=0"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "box",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.dungeon.tavern-keg",
+      "label": "Wooden tap keg",
+      "sourceId": "kaykit-dungeon-remastered-1-0",
+      "format": "glb",
+      "path": "/models/kaykit/dungeon/tavern-keg.glb",
+      "tags": ["keg", "cask", "brewery", "tavern"],
+      "promptSummary": "A horizontal keg for a tavern bar, brewery, or cellar.",
+      "archiveEntry": "KayKit-Dungeon-Remastered-1.0-b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/keg.gltf.glb",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Dungeon-Remastered-1.0-b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/keg.gltf.glb",
+          "sizeBytes": 59912,
+          "sha256": "cc620e27439ab8dbbf93b1c4bd94d1d634798757c0314b2c9f12bb445afd0f51"
+        }
+      ],
+      "sizeBytes": 52316,
+      "sha256": "7c09d3c89cbd6a42b3dd48f78a075b5c8163dc3b243eee3df30dacbf43e24e7b",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 807,
+        "vertices": 1187,
+        "materials": ["texture"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [
+          -0.9000009894371033, 3.5762786865234375e-7, -0.9756078720092773
+        ],
+        "max": [0.8999990224838257, 2.050724506378174, 1.0243921279907227],
+        "size": [1.800000011920929, 2.050724148750305, 2],
+        "origin": "source scene origin; bottom Y=0"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "box",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.dungeon.wood-crate",
+      "label": "Wooden storage crate",
+      "sourceId": "kaykit-dungeon-remastered-1-0",
+      "format": "glb",
+      "path": "/models/kaykit/dungeon/wood-crate.glb",
+      "tags": ["crate", "box", "storage", "wood"],
+      "promptSummary": "A square crate for workshops, shops, and medieval storage rooms.",
+      "archiveEntry": "KayKit-Dungeon-Remastered-1.0-b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/box_small.gltf.glb",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Dungeon-Remastered-1.0-b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/box_small.gltf.glb",
+          "sizeBytes": 28692,
+          "sha256": "3052015d7cd670c170742317fd9c728e5643221450857abbae9eefe6dbc66092"
+        }
+      ],
+      "sizeBytes": 21096,
+      "sha256": "cab45ee094613c9be7d802a2af764f247af84df042b87eceeacfd5824a63d0ed",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 188,
+        "vertices": 330,
+        "materials": ["texture"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-0.5, 2.9802322387695312e-8, -0.5],
+        "max": [0.5, 1, 0.5],
+        "size": [1, 0.9999999701976776, 1],
+        "origin": "source scene origin; bottom Y=0"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "box",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.dungeon.treasure-chest",
+      "label": "Wooden treasure chest",
+      "sourceId": "kaykit-dungeon-remastered-1-0",
+      "format": "glb",
+      "path": "/models/kaykit/dungeon/treasure-chest.glb",
+      "tags": ["treasure chest", "loot prop", "storage", "container"],
+      "promptSummary": "A compact lidded chest for treasure rooms, bedrooms, or loot markers.",
+      "archiveEntry": "KayKit-Dungeon-Remastered-1.0-b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/chest.glb",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Dungeon-Remastered-1.0-b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/chest.glb",
+          "sizeBytes": 81412,
+          "sha256": "f72fd2201cd42ad399928a0b7bcc34d5b0e6d0624aeaf824fef81852109955f8"
+        }
+      ],
+      "sizeBytes": 73816,
+      "sha256": "fe761d8245ea6ea6c34d225df212cc035a3dd214cf9409106739c73e2d39d4d2",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 2,
+        "nodes": 2,
+        "primitives": 2,
+        "triangles": 728,
+        "vertices": 1204,
+        "materials": ["texture"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [
+          -0.8500000238418579, -2.384185791015625e-7, -0.7000007927417755
+        ],
+        "max": [0.8500000238418579, 1.300000011920929, 0.7458029985427856],
+        "size": [1.7000000476837158, 1.300000250339508, 1.4458037912845612],
+        "origin": "source scene origin; bottom Y=0"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "box",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.dungeon.metal-key",
+      "label": "Dungeon key",
+      "sourceId": "kaykit-dungeon-remastered-1-0",
+      "format": "glb",
+      "path": "/models/kaykit/dungeon/metal-key.glb",
+      "tags": ["key", "pickup", "puzzle prop", "metal"],
+      "promptSummary": "A stylized key model for an inventory pickup or locked-door puzzle.",
+      "archiveEntry": "KayKit-Dungeon-Remastered-1.0-b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/key.gltf.glb",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Dungeon-Remastered-1.0-b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/key.gltf.glb",
+          "sizeBytes": 24432,
+          "sha256": "e9ea072e6e5f8b1f049677f62144d9ae1dcc1cfd2252aec54b42bec29d518dff"
+        }
+      ],
+      "sizeBytes": 16832,
+      "sha256": "a0fae03aba6f1456c72b2fd95ec5aaef01f77f6622dac1b935f564bab0d8e375",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 160,
+        "vertices": 200,
+        "materials": ["texture"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-0.1949632167816162, -0.2014402449131012, -0.07090152055025101],
+        "max": [0.7006962895393372, 0.2014387845993042, 0.07090155780315399],
+        "size": [0.8956595063209534, 0.4028790295124054, 0.141803078353405],
+        "origin": "source scene origin; bottom Y=-0.20144"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "none",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.dungeon.coin-pile",
+      "label": "Coins and coin stacks",
+      "sourceId": "kaykit-dungeon-remastered-1-0",
+      "format": "glb",
+      "path": "/models/kaykit/dungeon/coin-pile.glb",
+      "tags": ["coins", "treasure", "pickup", "reward prop"],
+      "promptSummary": "A small group of coins for treasure rooms, reward displays, and markets.",
+      "archiveEntry": "KayKit-Dungeon-Remastered-1.0-b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/coin_stack_large.gltf.glb",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Dungeon-Remastered-1.0-b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/coin_stack_large.gltf.glb",
+          "sizeBytes": 101076,
+          "sha256": "1a64011dc0d6754bc95d932744ad7717132c538206976a0262293bd4ba31627e"
+        }
+      ],
+      "sizeBytes": 93480,
+      "sha256": "994098ef08cf6ad7762ec98499a1aa521984650daa34811ee64f733a827d2f1b",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 1776,
+        "vertices": 2292,
+        "materials": ["texture"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-0.7193039059638977, 0, -0.8155794143676758],
+        "max": [0.7171959280967712, 1.1568886041641235, 0.8431025743484497],
+        "size": [1.436499834060669, 1.1568886041641235, 1.6586819887161255],
+        "origin": "source scene origin; bottom Y=0"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "none",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.dungeon.wall-torch",
+      "label": "Wall-mounted torch",
+      "sourceId": "kaykit-dungeon-remastered-1-0",
+      "format": "glb",
+      "path": "/models/kaykit/dungeon/wall-torch.glb",
+      "tags": ["torch", "sconce", "wall light", "wayfinding"],
+      "promptSummary": "A torch with a wall mount for marking corridors and doorways. Add a scene light for illumination.",
+      "archiveEntry": "KayKit-Dungeon-Remastered-1.0-b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/torch_mounted.gltf.glb",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Dungeon-Remastered-1.0-b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/torch_mounted.gltf.glb",
+          "sizeBytes": 33220,
+          "sha256": "a617c159e02932db48ca81ec46f1f100acc8904fb6ece43e919d2f93c13950e9"
+        }
+      ],
+      "sizeBytes": 25620,
+      "sha256": "741ba095d578e7c80890b07040a956b9ceac06b469d6b3141c85bd2e0b165c3f",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 278,
+        "vertices": 452,
+        "materials": ["texture"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [
+          -0.2751365005970001, -0.3808070421218872, -4.093442029784455e-9
+        ],
+        "max": [0.2751467823982239, 0.6816596984863281, 0.615840494632721],
+        "size": [0.550283282995224, 1.0624667406082153, 0.615840498726163],
+        "origin": "source scene origin; bottom Y=-0.38081"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "none",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.dungeon.candle-cluster",
+      "label": "Cluster of candles",
+      "sourceId": "kaykit-dungeon-remastered-1-0",
+      "format": "glb",
+      "path": "/models/kaykit/dungeon/candle-cluster.glb",
+      "tags": ["candle", "table light", "shrine", "decoration"],
+      "promptSummary": "A small group of candles for shelves, tables, and shrines. Add lighting separately.",
+      "archiveEntry": "KayKit-Dungeon-Remastered-1.0-b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/candle_triple.gltf.glb",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Dungeon-Remastered-1.0-b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/candle_triple.gltf.glb",
+          "sizeBytes": 28240,
+          "sha256": "3536f0a55df50c728ec9c369c4a6a81c913b33a507ac4a192d418d28fd6677c2"
+        }
+      ],
+      "sizeBytes": 20640,
+      "sha256": "305ae7df1824e1daebc3e6c2ae019ea7e8dfa9fb67d322f0a8a0ab33db6af4be",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 198,
+        "vertices": 312,
+        "materials": ["texture"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-0.16718551516532898, 0, -0.15952658653259277],
+        "max": [0.3339931070804596, 0.8729820251464844, 0.230397567152977],
+        "size": [0.5011786222457886, 0.8729820251464844, 0.38992415368556976],
+        "origin": "source scene origin; bottom Y=0"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "none",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.dungeon.shield-banner",
+      "label": "Red shield wall banner",
+      "sourceId": "kaykit-dungeon-remastered-1-0",
+      "format": "glb",
+      "path": "/models/kaykit/dungeon/shield-banner.glb",
+      "tags": ["banner", "shield emblem", "red fabric", "decoration"],
+      "promptSummary": "A red hanging banner with a shield motif for marking interiors or teams.",
+      "archiveEntry": "KayKit-Dungeon-Remastered-1.0-b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/banner_shield_red.gltf.glb",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Dungeon-Remastered-1.0-b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/banner_shield_red.gltf.glb",
+          "sizeBytes": 55104,
+          "sha256": "d332133c940fa9dc6bea1668f2f8f2c07b5dce5db23b865ade5d035c8dc8e949"
+        }
+      ],
+      "sizeBytes": 47504,
+      "sha256": "3cd3d17d16269ec02998a02d7d805cf7db4c1c7c57a918295d7de10efbc7c787",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 639,
+        "vertices": 1068,
+        "materials": ["texture"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-1.1159993410110474, 0.5313930511474609, 0.31542640924453735],
+        "max": [1.116003155708313, 3.7274699211120605, 0.6895275712013245],
+        "size": [2.2320024967193604, 3.1960768699645996, 0.3741011619567871],
+        "origin": "source scene origin; bottom Y=0.53139"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "none",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.dungeon.long-table",
+      "label": "Long wooden table",
+      "sourceId": "kaykit-dungeon-remastered-1-0",
+      "format": "glb",
+      "path": "/models/kaykit/dungeon/long-table.glb",
+      "tags": ["long table", "furniture", "dining", "workbench"],
+      "promptSummary": "A long dining or work table for taverns, banquet rooms, and workshops.",
+      "archiveEntry": "KayKit-Dungeon-Remastered-1.0-b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/table_long.gltf.glb",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Dungeon-Remastered-1.0-b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/table_long.gltf.glb",
+          "sizeBytes": 35128,
+          "sha256": "83996a7a544a257630510b61eadebb8842e4313ca3c774b35774cad9b6f949c8"
+        }
+      ],
+      "sizeBytes": 27528,
+      "sha256": "3f4fc65a13b57deb1e51b0c2d9d403b690c456c21be18bc44ac2a4b12b6cea60",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 280,
+        "vertices": 513,
+        "materials": ["texture"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-1.0000003576278687, 8.195638656616211e-8, -2],
+        "max": [1, 1, 2.000000476837158],
+        "size": [2.0000003576278687, 0.9999999180436134, 4.000000476837158],
+        "origin": "source scene origin; bottom Y=0"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "box",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.dungeon.wood-chair",
+      "label": "Wooden chair",
+      "sourceId": "kaykit-dungeon-remastered-1-0",
+      "format": "glb",
+      "path": "/models/kaykit/dungeon/wood-chair.glb",
+      "tags": ["chair", "seat", "furniture", "wood"],
+      "promptSummary": "A simple wood chair for rooms, workshops, or tavern seating.",
+      "archiveEntry": "KayKit-Dungeon-Remastered-1.0-b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/chair.gltf.glb",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Dungeon-Remastered-1.0-b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/chair.gltf.glb",
+          "sizeBytes": 36252,
+          "sha256": "5f133281686d398304c0a458c4d407dd483eeea8aba67220b585ceb89366efa2"
+        }
+      ],
+      "sizeBytes": 28652,
+      "sha256": "9f6f41b013f3ea59b549a3adbf9b8b2c431cc7dbdc21b182509945e261c5975b",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 294,
+        "vertices": 544,
+        "materials": ["texture"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [
+          -0.3737069070339203, 2.9802322387695312e-8, -0.3750058114528656
+        ],
+        "max": [0.3762931525707245, 1.2265056371688843, 0.37500765919685364],
+        "size": [0.7500000596046448, 1.226505607366562, 0.7500134706497192],
+        "origin": "source scene origin; bottom Y=0"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "box",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.dungeon.furnished-bed",
+      "label": "Furnished wooden bed",
+      "sourceId": "kaykit-dungeon-remastered-1-0",
+      "format": "glb",
+      "path": "/models/kaykit/dungeon/furnished-bed.glb",
+      "tags": ["bed", "furniture", "inn", "barracks"],
+      "promptSummary": "A decorated sleeping setup for a cabin, barracks, inn, or guest room.",
+      "archiveEntry": "KayKit-Dungeon-Remastered-1.0-b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/bed_decorated.gltf.glb",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Dungeon-Remastered-1.0-b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/bed_decorated.gltf.glb",
+          "sizeBytes": 94688,
+          "sha256": "253e40b87607ac3646c0b3ecf6d252a198e175dd7cd89fd47fec64a7dcb545c4"
+        }
+      ],
+      "sizeBytes": 87088,
+      "sha256": "30919e997515b229276ad8bfe2e5463eb4a82e295f7b11295711a0e26f961435",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 1410,
+        "vertices": 2162,
+        "materials": ["texture"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-0.75, 0, -1.557247519493103],
+        "max": [1.8563222885131836, 1.700795292854309, 1.5],
+        "size": [2.6063222885131836, 1.700795292854309, 3.057247519493103],
+        "origin": "source scene origin; bottom Y=0"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "box",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.dungeon.wood-shelves",
+      "label": "Pair of wooden wall shelves",
+      "sourceId": "kaykit-dungeon-remastered-1-0",
+      "format": "glb",
+      "path": "/models/kaykit/dungeon/wood-shelves.glb",
+      "tags": ["shelves", "furniture", "storage", "shop"],
+      "promptSummary": "Two floating wooden shelves that can be mounted against a wall in shops, pantries, and libraries.",
+      "archiveEntry": "KayKit-Dungeon-Remastered-1.0-b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/shelves.gltf.glb",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Dungeon-Remastered-1.0-b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/shelves.gltf.glb",
+          "sizeBytes": 26996,
+          "sha256": "8df148ae0f4909512295302491f2b40dc3ae84d072f2cacdfd929c7848d7062e"
+        }
+      ],
+      "sizeBytes": 19400,
+      "sha256": "d7fa8668ff4a9f903403ad3e93710cfe90295aaafb21b9cc3ca322e06aa4d39a",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 152,
+        "vertices": 284,
+        "materials": ["texture"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-1, 0.75, 0.25],
+        "max": [1, 2.6999998092651367, 0.75],
+        "size": [2, 1.9499998092651367, 0.5],
+        "origin": "source scene origin; bottom Y=0.75"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "box",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.dungeon.food-plate",
+      "label": "Plate of food",
+      "sourceId": "kaykit-dungeon-remastered-1-0",
+      "format": "glb",
+      "path": "/models/kaykit/dungeon/food-plate.glb",
+      "tags": ["food", "plate", "meal", "tavern"],
+      "promptSummary": "A plated meal for dressing tables and counters in taverns, homes, or shops.",
+      "archiveEntry": "KayKit-Dungeon-Remastered-1.0-b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/plate_food_A.gltf.glb",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Dungeon-Remastered-1.0-b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/plate_food_A.gltf.glb",
+          "sizeBytes": 41236,
+          "sha256": "4549db448834c615e753f65327d01b8f55b9d20d915e004c8a0da123cb76e86e"
+        }
+      ],
+      "sizeBytes": 33640,
+      "sha256": "c9f0eb662e5ccc00350f0aa6dd78323bf3499b5545760d9cc3053d36d0292fb5",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 547,
+        "vertices": 652,
+        "materials": ["texture"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [-0.5398640632629395, 8.382642135984497e-7, -0.4858718514442444],
+        "max": [0.48511451482772827, 0.7875469326972961, 0.4847327768802643],
+        "size": [1.0249785780906677, 0.7875460944330825, 0.9706046283245087],
+        "origin": "source scene origin; bottom Y=0"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "none",
+        "source": "catalog review",
+        "embedded": false
+      }
+    },
+    {
+      "id": "kaykit.dungeon.green-bottle",
+      "label": "Labeled green bottle",
+      "sourceId": "kaykit-dungeon-remastered-1-0",
+      "format": "glb",
+      "path": "/models/kaykit/dungeon/green-bottle.glb",
+      "tags": ["bottle", "glass", "potion", "tableware"],
+      "promptSummary": "A small green glass bottle with a label for counters, shelves, and pickups.",
+      "archiveEntry": "KayKit-Dungeon-Remastered-1.0-b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/bottle_A_labeled_green.gltf.glb",
+      "sourceFiles": [
+        {
+          "path": "KayKit-Dungeon-Remastered-1.0-b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/bottle_A_labeled_green.gltf.glb",
+          "sizeBytes": 26596,
+          "sha256": "48cd6a367b14d305e78f575ac2d16a524bf9d371282cf7efb3270071a7ef02fd"
+        }
+      ],
+      "sizeBytes": 19000,
+      "sha256": "e612428976a0769a2cc80b7a3d9ec050d9d7bb88d40facd3fa7a19a37c26d9f0",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 144,
+        "vertices": 270,
+        "materials": ["texture"],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [
+          -0.1842050403356552, 0.0000013634562492370605, -0.18420475721359253
+        ],
+        "max": [0.18420502543449402, 0.885714590549469, 0.1842053383588791],
+        "size": [0.36841006577014923, 0.8857132270932198, 0.3684100955724716],
+        "origin": "source scene origin; bottom Y=0"
+      },
+      "scale": {
+        "axis": "Y-up",
+        "units": "glTF source meters",
+        "sourceToRuntime": 1,
+        "normalization": "identity; preserve source origin and proportions"
+      },
+      "collision": {
+        "recommended": "none",
         "source": "catalog review",
         "embedded": false
       }

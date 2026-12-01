@@ -1,6 +1,6 @@
 # Catalog-backed scene generation
 
-Orbsie supports `geometry: { kind: "asset", assetId, detail, tint? }` alongside procedural geometry. The model-facing schema describes the shape of an ID. Runtime validation still requires membership in the reviewed catalog. The catalog contains 57 CC0 GLBs from Kenney, Asset Quest, and KayKit. Their bundled licenses and provenance are in `assets/catalog/`.
+Orbsie supports `geometry: { kind: "asset", assetId, detail, tint? }` alongside procedural geometry. The model-facing schema describes the shape of an ID. Runtime validation still requires membership in the reviewed catalog. The catalog contains 96 CC0 GLBs from Kenney, Asset Quest, and KayKit. Their bundled licenses and provenance are in `assets/catalog/`.
 
 Generation searches a reusable lexical index over the model names, tags, and use cases. Provider context includes up to 12 assets. It prioritizes the selected asset and can retain up to two other models from the scene when space remains. The metadata includes the authored palette and placement bounds. When the request or selected object requires original geometry, the shortlist is empty and the runtime independently enforces that policy. Server observations record shortlist count and lookup time without recording the query or retrieved IDs.
 
@@ -25,3 +25,51 @@ The worker integration passed real browser decoding in the editor, direct ZIP pl
 Historical source `7f76c36` release evidence confirms exact player and worker hashes and a working landing page; see `docs/evidence/catalog-worker-release/`. Consult `docs/development-checkpoint.md` for the current deployment; this historical check does not verify current production assets.
 
 A controlled local three-mode fixture now measures procedural-only, catalog-only and mixed rendering with fixed scene inputs and fresh browser contexts. Actual GLB response bytes and worker decoding are verified. See [catalog comparison evidence](evidence/catalog-comparison/README.md). This establishes reproducible measurements, not a catalog speed improvement: inference is excluded, geometry differs, and the mixed catalog update exceeded 100 ms on SwiftShader. Hardware performance and the full live-provider comparison remain open.
+
+## Plan for 10,000 approved models
+
+Make the collection searchable from Orbsie and keep model files, previews, and rights records out of the generation context. Count distinct approved geometries or usable assemblies. Alternate formats, resolutions, recolors, and animation clips belong to the same model record. Track category coverage, style compatibility, and models that work together at a common scale.
+
+| Primary category | Target |
+| --- | ---: |
+| Architecture, room modules, and infrastructure | 2,000 |
+| Terrain, plants, and natural formations | 1,600 |
+| Furniture, interiors, and everyday objects | 1,600 |
+| Tools, machinery, and industrial components | 1,200 |
+| Vehicles and transport infrastructure | 1,000 |
+| Characters, creatures, and compatible rigs | 1,000 |
+| Food, collectibles, and tabletop props | 800 |
+| Abstract, educational, and science-fiction objects | 800 |
+| **Total** | **10,000** |
+
+### Discover and acquire
+
+1. Inventory official creator packs from KayKit, Kenney, and individually verified Quaternius releases. Start with coherent sets for terrain, buildings, furniture and everyday objects. Use Poly Haven for realistic props and explicitly CC0 Smithsonian records for distinctive scientific and historical objects. Use Objaverse as a discovery index and follow each candidate back to its original rights record. Estimate unique admissible models in each category after deduplication before committing to the full count. [KayKit](https://github.com/KayKit-Game-Assets) · [Kenney](https://kenney.nl/support) · [Quaternius example](https://quaternius.com/packs/ultimateanimatedanimals.html) · [Poly Haven API and terms](https://polyhaven.com/our-api) · [Smithsonian 3D API](https://3d-api.si.edu/api-docs/) · [Objaverse](https://objaverse.allenai.org/docs/objaverse-xl/)
+2. Record the source page, asset ID, author, source version, original download URL, exact license evidence, archive and member hashes, and license obligations. Use CC0 for the first batches. Consider CC BY only after the runtime and exports reliably carry the required credits and modification notices. Hold unclear or conflicting records outside the available catalog.
+3. Fetch approved sources in resumable, rate-limited offline jobs that verify pinned hashes. Store originals privately and separately from published derivatives. Process archives and converters in bounded, isolated workers. Repeated ingestion of the same source version should reuse verified output and produce the same asset IDs.
+4. Deduplicate exact content by hash. Group likely duplicates by normalized topology, dimensions, and rendered silhouette. Keep variants in one record where interchangeable and retain pieces that serve different construction roles. Review borderline groups before promoting them.
+
+### Normalize, inspect, and publish
+
+1. Produce self-contained GLBs with measured meter-scale bounds, predictable pivots, renderer-compatible materials, and a mobile-size profile. Preserve the original palette and meaningful parts. Record named materials and attachment points where verified. Publish a preview and a collider recommendation for each asset. Pass visual-only passages, stairs and thin surfaces through separate collider review before advertising them for gameplay. Keep existing source files and measurements alongside the derivative provenance.
+2. Render front, rear and three-quarter thumbnails. Check the exact derivative in the editor's geometry worker, independently validate dimensions and hash, and compare materials and silhouette with the source. Reject unsupported extensions and missing textures. Add a separate runtime profile and playback fixtures for skinned or animated GLBs before admitting them as usable animated models.
+3. Put immutable derivatives and previews in Orbsie-controlled object storage with CDN delivery. Keep immutable catalog releases and promote a verified index snapshot only after every referenced derivative and license is available. Keep the previous snapshot for rollback and continue resolving revisions referenced by saved worlds. Move current editor playback metadata to bounded per-scene or per-revision batches before bulk intake. Standalone and published worlds continue packaging their exact assets and attribution. [Vercel Blob immutable objects](https://vercel.com/docs/vercel-blob)
+
+Budget storage and transfer from the pilot's measured bytes per profile. An average 150 KiB GLB plus 50 KiB of previews would use about 2 GB for 10,000 models before originals, replication, or extra revisions. Meter downloaded bytes, cache misses, conversion time, license rejections, and rollback events by source and catalog release.
+
+### Give DeepSeek a small, measured catalog surface
+
+- Reuse the current lexical shortlist. Add facets for category, style, dimensions, part slots, collider suitability, and mobile cost. Match separately against the object roles in a prompt and rank compatible pack pieces together. Grade the lexical baseline first. Add semantic ranking where labeled queries show missed relevant models.
+- Keep the initial prompt to at most 12 compact records. Add bounded follow-up search and inspection operations where the provider adapter can support them within the run budget. Return stable IDs, dimensions, origin, suggested use, format capabilities, and attachment points. Give vision-capable adapters previews of the exact candidate when needed. Resolve placements through the existing typed asset reference. Orbsie resolves and verifies model bytes through approved IDs.
+- Enforce original-geometry intent before retrieval and at scene validation. An agent can generate a custom door, use matching walls from a catalog, and inspect fitting clearances against the authored revision. Keep game behavior in the gameplay runtime and verify reachability and restart separately from mesh quality.
+
+### Rollout and acceptance
+
+| Milestone | Gate |
+| --- | --- |
+| 100 to 250 approved models | Repeatable acquisition from at least three publishers, useful results across several categories, exact provenance and offline playback. |
+| 1,000 approved models | Versioned index and scoped editor delivery, repeatable promotion and rollback, production renderer tests for every supported format profile. |
+| 3,000 approved models | Category and style coverage audit, deduplication sampling, desktop and mobile latency and memory verification, saved-scene and publication compatibility. |
+| 10,000 approved models | Count only production-searchable, exportable records with verified rights. Verify successful lookup and old revision resolution and validate results against the labeled prompts and quality baseline. |
+
+Set initial targets of at least 90% of labeled object queries finding an acceptable asset in the top 12, warm server search p95 below 50 ms, and model-bearing editor startup within 10% of the small-catalog baseline on the same device. Use paired catalog-enabled and procedural-only prompts for single objects, interiors, outdoor worlds and playable games. Record time to first usable content and first playable revision, total inference tokens, asset fit, visible substitution errors, worker failures, and publication export success. Compare quality and timing on the same model and prompt budget where the testing policy permits. Treat speedup as unverified until the paired runs show it.

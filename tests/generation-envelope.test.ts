@@ -204,6 +204,42 @@ const strictGeneratedRevolve = {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("structured generation envelopes", () => {
+  it("finds modular dungeon assets and applies an approved doorway by ID", async () => {
+    const doorway = "kaykit.dungeon.stone-doorway";
+    const geometry = {
+      type: "set_geometry",
+      id: reservation.entity.id,
+      geometry: { kind: "asset", assetId: doorway, detail: "refined" },
+    };
+    const commands = [reservation, geometry, commit];
+    const fetcher = vi.fn(async () =>
+      responseFor(
+        commands.map((command) => JSON.stringify(command)).join("\n") + "\n",
+      ),
+    );
+    vi.stubGlobal("fetch", fetcher);
+
+    const records = await recordsOf(
+      await generateCommands({
+        ...generationOptions("ndjson"),
+        model: OPENROUTER_FREE_MODEL,
+        prompt:
+          "Build a dungeon with a stone doorway, stone stairs, and a wooden treasure chest.",
+      }),
+    );
+
+    expect(records).toEqual(commands);
+    const { assetCatalog } = JSON.parse(bodyOf(fetcher).messages[1].content);
+    expect(assetCatalog.length).toBeLessThanOrEqual(12);
+    expect(assetCatalog).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: doorway, bounds: expect.any(Object) }),
+        expect.objectContaining({ id: "kaykit.dungeon.stone-stairs" }),
+        expect.objectContaining({ id: "kaykit.dungeon.treasure-chest" }),
+      ]),
+    );
+  });
+
   it("finds a landing pad and rover from the admitted space kit", async () => {
     const fetcher = vi.fn(async () =>
       responseFor(JSON.stringify(commit) + "\n"),

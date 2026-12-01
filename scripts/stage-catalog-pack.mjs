@@ -11,6 +11,10 @@ import {
 import { unzipSync } from "fflate";
 import sharp from "sharp";
 import { z } from "zod";
+import {
+  optimizeCatalogEmbeddedAtlas,
+  packCatalogGlb,
+} from "./lib/catalog-glb-atlas.mjs";
 import { inspectCatalogGlb } from "./lib/catalog-glb-inspection.mjs";
 
 const MAX_ARCHIVE_BYTES = 50 * 1024 * 1024;
@@ -34,7 +38,7 @@ const httpsUrl = z.url().regex(/^https:\/\//);
 const shortText = z.string().trim().min(1).max(250);
 const reviewedModel = z
   .object({
-    file: sourceStem,
+    file: z.string().regex(/^[a-zA-Z0-9_-]{1,100}(?:\.(?:gltf\.)?glb)?$/),
     id: slug,
     label: shortText,
     summary: shortText,
@@ -60,12 +64,24 @@ const packSchema = z
     modelRoot: entryPath,
     licenseEntry: entryPath,
     licenseSha256: digest,
-    atlas: z.string().regex(/^[a-zA-Z0-9_-]{1,100}\.png$/),
+    format: z.enum(["external-gltf", "embedded-glb"]).default("external-gltf"),
+    atlas: z
+      .string()
+      .regex(/^[a-zA-Z0-9_-]{1,100}\.png$/)
+      .optional(),
     assets: z.array(reviewedModel).min(1).max(MAX_PACK_ASSETS),
   })
-  .strict();
+  .strict()
+  .refine(
+    ({ format, atlas, assets }) =>
+      format === "embedded-glb"
+        ? !atlas && assets.every(({ file }) => file.endsWith(".glb"))
+        : Boolean(atlas) &&
+          assets.every(({ file }) => sourceStem.safeParse(file).success),
+    "Use exact GLB filenames for embedded assets, or glTF source stems and a shared PNG atlas.",
+  );
 
-function packGlb(document, sourceBin, atlas) {
+function embedExternalAtlas(document, sourceBin, atlas) {
   if (
     document.asset?.version !== "2.0" ||
     document.buffers?.length !== 1 ||
@@ -93,22 +109,10 @@ function packGlb(document, sourceBin, atlas) {
       ...(name ? { name } : {}),
     },
   ];
-  const json = Buffer.from(JSON.stringify(document));
-  const jsonLength = Math.ceil(json.length / 4) * 4;
-  const output = Buffer.alloc(12 + 8 + jsonLength + 8 + binLength);
-  output.write("glTF");
-  output.writeUInt32LE(2, 4);
-  output.writeUInt32LE(output.length, 8);
-  output.writeUInt32LE(jsonLength, 12);
-  output.writeUInt32LE(0x4e4f534a, 16);
-  output.fill(0x20, 20, 20 + jsonLength);
-  json.copy(output, 20);
-  const binHeader = 20 + jsonLength;
-  output.writeUInt32LE(binLength, binHeader);
-  output.writeUInt32LE(0x004e4942, binHeader + 4);
-  sourceBin.copy(output, binHeader + 8);
-  atlas.copy(output, binHeader + 8 + imageOffset);
-  return output;
+  const binary = Buffer.alloc(binLength);
+  sourceBin.copy(binary);
+  atlas.copy(binary, imageOffset);
+  return packCatalogGlb(document, binary);
 }
 
 const [recordPath, archivePath, outputPath] = process.argv.slice(2);
@@ -131,14 +135,19 @@ if (hash(archive) !== pack.archiveSha256)
   throw Error("Source archive hash does not match the reviewed record.");
 
 const entry = (filename) => `${pack.modelRoot}/${filename}`;
-const atlasEntry = entry(pack.atlas);
-const wanted = new Set([pack.licenseEntry, atlasEntry]);
+const atlasEntry = pack.atlas ? entry(pack.atlas) : null;
+const wanted = new Set([pack.licenseEntry]);
+if (atlasEntry) wanted.add(atlasEntry);
 const ids = new Set();
 for (const asset of pack.assets) {
   if (ids.has(asset.id)) throw Error(`Duplicate reviewed ID ${asset.id}.`);
   ids.add(asset.id);
-  wanted.add(entry(`${asset.file}.gltf`));
-  wanted.add(entry(`${asset.file}.bin`));
+  if (pack.format === "embedded-glb") {
+    wanted.add(entry(asset.file));
+  } else {
+    wanted.add(entry(`${asset.file}.gltf`));
+    wanted.add(entry(`${asset.file}.bin`));
+  }
 }
 const files = unzipSync(archive, {
   filter({ name, originalSize }) {
@@ -161,36 +170,67 @@ if (
 )
   throw Error("The exact CC0 license bytes must match the reviewed record.");
 
-const originalAtlas = sourceBytes(atlasEntry);
-const atlas = await sharp(originalAtlas, { limitInputPixels: 1024 * 1024 })
-  .resize(256, 256, {
-    fit: "inside",
-    withoutEnlargement: true,
-    kernel: "nearest",
-  })
-  .png({ compressionLevel: 9, palette: false })
-  .toBuffer();
 const sourceReport = (path, bytes) => ({
   path,
   sizeBytes: bytes.length,
   sha256: hash(bytes),
 });
-const atlasReport = sourceReport(atlasEntry, originalAtlas);
+async function stageExternalAtlas(path) {
+  const original = sourceBytes(path);
+  const bytes = await sharp(original, { limitInputPixels: 1024 * 1024 })
+    .resize(256, 256, {
+      fit: "inside",
+      withoutEnlargement: true,
+      kernel: "nearest",
+    })
+    .png({ compressionLevel: 9, palette: false })
+    .toBuffer();
+  return { bytes, report: sourceReport(path, original) };
+}
+const atlas = atlasEntry ? await stageExternalAtlas(atlasEntry) : null;
+
+async function stageModel(file) {
+  if (!atlas) {
+    const archiveEntry = entry(file);
+    const original = sourceBytes(archiveEntry);
+    let bytes;
+    try {
+      bytes = await optimizeCatalogEmbeddedAtlas(original);
+    } catch (cause) {
+      throw Error(`Cannot stage ${archiveEntry}.`, { cause });
+    }
+    return {
+      bytes,
+      archiveEntry,
+      sourceFiles: [sourceReport(archiveEntry, original)],
+    };
+  }
+
+  const archiveEntry = entry(`${file}.gltf`);
+  const binPath = entry(`${file}.bin`);
+  const gltfSource = sourceBytes(archiveEntry);
+  const binary = sourceBytes(binPath);
+  const document = JSON.parse(gltfSource.toString("utf8"));
+  if (
+    document.buffers?.[0]?.uri !== `${file}.bin` ||
+    document.images?.[0]?.uri !== pack.atlas
+  )
+    throw Error(`Unapproved external resource in ${archiveEntry}.`);
+  return {
+    bytes: embedExternalAtlas(document, binary, atlas.bytes),
+    archiveEntry,
+    sourceFiles: [
+      sourceReport(archiveEntry, gltfSource),
+      sourceReport(binPath, binary),
+      atlas.report,
+    ],
+  };
+}
 const outputFiles = new Map();
 const assetHashes = new Set();
 const models = [];
 for (const asset of pack.assets) {
-  const gltfPath = entry(`${asset.file}.gltf`);
-  const binPath = entry(`${asset.file}.bin`);
-  const gltfSource = sourceBytes(gltfPath);
-  const binary = sourceBytes(binPath);
-  const document = JSON.parse(gltfSource.toString("utf8"));
-  if (
-    document.buffers?.[0]?.uri !== `${asset.file}.bin` ||
-    document.images?.[0]?.uri !== pack.atlas
-  )
-    throw Error(`Unapproved external resource in ${gltfPath}.`);
-  const bytes = packGlb(document, binary, atlas);
+  const { bytes, archiveEntry, sourceFiles } = await stageModel(asset.file);
   const { gltf, bounds } = await inspectCatalogGlb(bytes);
   const sha256 = hash(bytes);
   if (assetHashes.has(sha256))
@@ -207,12 +247,8 @@ for (const asset of pack.assets) {
     path,
     tags: asset.tags,
     promptSummary: asset.summary,
-    archiveEntry: gltfPath,
-    sourceFiles: [
-      sourceReport(gltfPath, gltfSource),
-      sourceReport(binPath, binary),
-      atlasReport,
-    ],
+    archiveEntry,
+    sourceFiles,
     sizeBytes: bytes.length,
     sha256,
     gltf,
@@ -259,7 +295,9 @@ const source = {
     storedInRepository: false,
     entryRoot: `${pack.modelRoot}/`,
   },
-  notes: `Mesh buffers and transforms are unchanged. The bundled PNG atlas was downsampled to at most 256×256 with nearest-neighbor filtering (Sharp ${sharp.versions.sharp}); both resources are embedded in each GLB.`,
+  notes: atlas
+    ? `Mesh buffers and transforms are unchanged. The bundled PNG atlas was downsampled to at most 256×256 with nearest-neighbor filtering (Sharp ${sharp.versions.sharp}); both resources are embedded in each GLB.`
+    : `Source mesh data and transforms are unchanged. Each embedded PNG atlas was downsampled to at most 256×256 with nearest-neighbor filtering (Sharp ${sharp.versions.sharp}).`,
 };
 outputFiles.set(
   "manifest-additions.json",

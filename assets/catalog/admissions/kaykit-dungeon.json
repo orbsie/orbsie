@@ -1,0 +1,340 @@
+{
+  "sourceId": "kaykit-dungeon-remastered-1-0",
+  "namespace": "kaykit.dungeon",
+  "title": "KayKit Dungeon Remastered",
+  "publisher": "KayKit",
+  "authorAttribution": "Kay Lousberg (www.kaylousberg.com)",
+  "sourcePageUrl": "https://github.com/KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0/tree/b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07",
+  "downloadUrl": "https://codeload.github.com/KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0/zip/b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07",
+  "version": "1.0, Git commit b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07",
+  "downloadedAt": "2026-12-01",
+  "archiveSha256": "e96a65ce4040b6b630f04470a60fd523d621c124cfbad062809cf7b94ccf714b",
+  "modelRoot": "KayKit-Dungeon-Remastered-1.0-b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf",
+  "licenseEntry": "KayKit-Dungeon-Remastered-1.0-b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/LICENSE.txt",
+  "licenseSha256": "c5f17abf619731f57f6bbff450f6484214605c13aa96bb75bbcfc70930941ff7",
+  "format": "embedded-glb",
+  "assets": [
+    {
+      "file": "floor_tile_large.gltf.glb",
+      "id": "stone-floor",
+      "label": "Large stone floor tile",
+      "summary": "A square masonry floor module for covering rooms and courtyards.",
+      "tags": ["stone floor", "dungeon tile", "modular floor", "platform"],
+      "collision": "platform"
+    },
+    {
+      "file": "floor_tile_small.gltf.glb",
+      "id": "small-stone-floor",
+      "label": "Small stone floor tile",
+      "summary": "A compact square stone tile for narrow hallways, landings, and room edges.",
+      "tags": ["stone tile", "walkway", "modular floor", "platform"],
+      "collision": "platform"
+    },
+    {
+      "file": "floor_tile_small_broken_A.gltf.glb",
+      "id": "broken-floor",
+      "label": "Broken stone floor tile",
+      "summary": "A damaged stone floor section for ruined passages or patches of irregular masonry.",
+      "tags": ["ruined floor", "broken stone", "ruin", "tile"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "floor_dirt_large.gltf.glb",
+      "id": "dirt-floor",
+      "label": "Packed dirt tile",
+      "summary": "A square earthen ground patch for cellar floors or a rustic room.",
+      "tags": ["dirt floor", "earth", "terrain tile", "cellar"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "floor_dirt_small_weeds.gltf.glb",
+      "id": "weedy-ground",
+      "label": "Earthen ground with weeds",
+      "summary": "A small dirt patch with low plants for overgrown interior or outdoor edges.",
+      "tags": ["weeds", "earth", "overgrown", "terrain tile"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "floor_wood_large.gltf.glb",
+      "id": "plank-floor",
+      "label": "Wood plank floor tile",
+      "summary": "A square plank module for tavern rooms, cabins, lofts, and wooden walkways.",
+      "tags": ["wood floor", "planks", "walkway", "platform"],
+      "collision": "platform"
+    },
+    {
+      "file": "floor_foundation_allsides.gltf.glb",
+      "id": "stone-foundation",
+      "label": "Stone foundation block",
+      "summary": "A deep square masonry foundation for an elevated ruin or raised architectural base.",
+      "tags": ["foundation", "stone base", "pedestal", "platform"],
+      "collision": "platform"
+    },
+    {
+      "file": "floor_tile_grate.gltf.glb",
+      "id": "floor-grate",
+      "label": "Dungeon floor grate",
+      "summary": "A stone floor section with a grate for a cellar, drain or dungeon corridor.",
+      "tags": ["floor grate", "drain", "sewer", "dungeon tile"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "wall.gltf.glb",
+      "id": "stone-wall",
+      "label": "Solid stone wall",
+      "summary": "A straight masonry wall module for room borders, maze partitions, and castle walls.",
+      "tags": ["stone wall", "masonry", "maze wall", "level module"],
+      "collision": "box"
+    },
+    {
+      "file": "wall_half.gltf.glb",
+      "id": "short-wall",
+      "label": "Short stone wall segment",
+      "summary": "A narrower wall section for filling gaps and closing off small rooms.",
+      "tags": ["wall segment", "stone wall", "masonry", "level module"],
+      "collision": "box"
+    },
+    {
+      "file": "wall_corner.gltf.glb",
+      "id": "wall-corner",
+      "label": "Stone wall corner",
+      "summary": "An L-shaped masonry piece for joining walls at a right angle.",
+      "tags": ["wall corner", "corner join", "masonry", "level module"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "wall_Tsplit.gltf.glb",
+      "id": "wall-junction",
+      "label": "Stone wall T-junction",
+      "summary": "A branching stone wall piece for dividing adjoining rooms or corridors.",
+      "tags": ["wall junction", "maze junction", "masonry", "level module"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "wall_crossing.gltf.glb",
+      "id": "wall-crossing",
+      "label": "Cross-shaped stone wall junction",
+      "summary": "A four-way joining piece for meeting stone partitions.",
+      "tags": ["wall crossing", "maze junction", "stone wall", "level module"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "wall_endcap.gltf.glb",
+      "id": "wall-endcap",
+      "label": "Stone wall end cap",
+      "summary": "A narrow masonry end section for finishing a freestanding wall.",
+      "tags": ["wall endcap", "masonry", "stone wall", "level module"],
+      "collision": "box"
+    },
+    {
+      "file": "wall_broken.gltf.glb",
+      "id": "ruined-wall",
+      "label": "Ruined stone wall",
+      "summary": "A damaged wall with an uneven silhouette for ruins and collapsed buildings.",
+      "tags": ["ruined wall", "rubble", "masonry", "castle"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "wall_doorway.glb",
+      "id": "stone-doorway",
+      "label": "Closed wooden door in stone wall",
+      "summary": "A static closed wooden door set in a masonry wall. Use separate geometry and gameplay rules for a door that opens.",
+      "tags": [
+        "stone doorway",
+        "closed door",
+        "dungeon entrance",
+        "level module"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "wall_archedwindow_open.gltf.glb",
+      "id": "arched-window",
+      "label": "Open arched stone window",
+      "summary": "A masonry wall section with an arched window opening.",
+      "tags": ["arched window", "stone wall", "castle", "level module"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "wall_gated.gltf.glb",
+      "id": "gated-wall",
+      "label": "Gated dungeon wall",
+      "summary": "A stone wall fitted with gate bars for a cell or secured passage.",
+      "tags": ["barred gate", "cell wall", "portcullis", "masonry"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "wall_shelves.gltf.glb",
+      "id": "wall-shelves",
+      "label": "Stone wall with shelves",
+      "summary": "A furnished stone wall for a pantry, workshop, tavern or storeroom.",
+      "tags": ["shelf wall", "storage", "masonry", "interior"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "barrier_corner.gltf.glb",
+      "id": "barrier-corner",
+      "label": "Low stone barrier corner",
+      "summary": "A right-angle low railing section for an elevated edge or courtyard.",
+      "tags": ["railing corner", "low wall", "parapet", "level module"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "pillar.gltf.glb",
+      "id": "stone-pillar",
+      "label": "Faceted stone pillar",
+      "summary": "A tall faceted masonry column for halls, temples, and ruined interiors.",
+      "tags": ["pillar", "column", "masonry", "structural support"],
+      "collision": "box"
+    },
+    {
+      "file": "stairs.gltf.glb",
+      "id": "stone-stairs",
+      "label": "Stone staircase",
+      "summary": "A solid masonry staircase for changing elevation in an interior or ruined hall.",
+      "tags": [
+        "stairs",
+        "stone staircase",
+        "vertical traversal",
+        "level module"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "stairs_wood.gltf.glb",
+      "id": "wood-stairs",
+      "label": "Wooden staircase",
+      "summary": "A wood staircase for a loft, cellar or multilevel interior.",
+      "tags": ["stairs", "wood staircase", "loft", "vertical traversal"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "rubble_large.gltf.glb",
+      "id": "stone-rubble",
+      "label": "Collapsed masonry pile",
+      "summary": "A broad irregular heap of stone debris for ruins or collapsed interior boundaries.",
+      "tags": ["rubble", "debris", "broken stone", "ruins"],
+      "collision": "visual-only"
+    },
+    {
+      "file": "barrel_small.gltf.glb",
+      "id": "wood-barrel",
+      "label": "Small wooden barrel",
+      "summary": "A banded barrel for taverns, cellars, docks, and storage rooms.",
+      "tags": ["barrel", "container", "storage", "tavern"],
+      "collision": "box"
+    },
+    {
+      "file": "keg.gltf.glb",
+      "id": "tavern-keg",
+      "label": "Wooden tap keg",
+      "summary": "A horizontal keg for a tavern bar, brewery, or cellar.",
+      "tags": ["keg", "cask", "brewery", "tavern"],
+      "collision": "box"
+    },
+    {
+      "file": "box_small.gltf.glb",
+      "id": "wood-crate",
+      "label": "Wooden storage crate",
+      "summary": "A square crate for workshops, shops, and medieval storage rooms.",
+      "tags": ["crate", "box", "storage", "wood"],
+      "collision": "box"
+    },
+    {
+      "file": "chest.glb",
+      "id": "treasure-chest",
+      "label": "Wooden treasure chest",
+      "summary": "A compact lidded chest for treasure rooms, bedrooms, or loot markers.",
+      "tags": ["treasure chest", "loot prop", "storage", "container"],
+      "collision": "box"
+    },
+    {
+      "file": "key.gltf.glb",
+      "id": "metal-key",
+      "label": "Dungeon key",
+      "summary": "A stylized key model for an inventory pickup or locked-door puzzle.",
+      "tags": ["key", "pickup", "puzzle prop", "metal"],
+      "collision": "none"
+    },
+    {
+      "file": "coin_stack_large.gltf.glb",
+      "id": "coin-pile",
+      "label": "Coins and coin stacks",
+      "summary": "A small group of coins for treasure rooms, reward displays, and markets.",
+      "tags": ["coins", "treasure", "pickup", "reward prop"],
+      "collision": "none"
+    },
+    {
+      "file": "torch_mounted.gltf.glb",
+      "id": "wall-torch",
+      "label": "Wall-mounted torch",
+      "summary": "A torch with a wall mount for marking corridors and doorways. Add a scene light for illumination.",
+      "tags": ["torch", "sconce", "wall light", "wayfinding"],
+      "collision": "none"
+    },
+    {
+      "file": "candle_triple.gltf.glb",
+      "id": "candle-cluster",
+      "label": "Cluster of candles",
+      "summary": "A small group of candles for shelves, tables, and shrines. Add lighting separately.",
+      "tags": ["candle", "table light", "shrine", "decoration"],
+      "collision": "none"
+    },
+    {
+      "file": "banner_shield_red.gltf.glb",
+      "id": "shield-banner",
+      "label": "Red shield wall banner",
+      "summary": "A red hanging banner with a shield motif for marking interiors or teams.",
+      "tags": ["banner", "shield emblem", "red fabric", "decoration"],
+      "collision": "none"
+    },
+    {
+      "file": "table_long.gltf.glb",
+      "id": "long-table",
+      "label": "Long wooden table",
+      "summary": "A long dining or work table for taverns, banquet rooms, and workshops.",
+      "tags": ["long table", "furniture", "dining", "workbench"],
+      "collision": "box"
+    },
+    {
+      "file": "chair.gltf.glb",
+      "id": "wood-chair",
+      "label": "Wooden chair",
+      "summary": "A simple wood chair for rooms, workshops, or tavern seating.",
+      "tags": ["chair", "seat", "furniture", "wood"],
+      "collision": "box"
+    },
+    {
+      "file": "bed_decorated.gltf.glb",
+      "id": "furnished-bed",
+      "label": "Furnished wooden bed",
+      "summary": "A decorated sleeping setup for a cabin, barracks, inn, or guest room.",
+      "tags": ["bed", "furniture", "inn", "barracks"],
+      "collision": "box"
+    },
+    {
+      "file": "shelves.gltf.glb",
+      "id": "wood-shelves",
+      "label": "Pair of wooden wall shelves",
+      "summary": "Two floating wooden shelves that can be mounted against a wall in shops, pantries, and libraries.",
+      "tags": ["shelves", "furniture", "storage", "shop"],
+      "collision": "box"
+    },
+    {
+      "file": "plate_food_A.gltf.glb",
+      "id": "food-plate",
+      "label": "Plate of food",
+      "summary": "A plated meal for dressing tables and counters in taverns, homes, or shops.",
+      "tags": ["food", "plate", "meal", "tavern"],
+      "collision": "none"
+    },
+    {
+      "file": "bottle_A_labeled_green.gltf.glb",
+      "id": "green-bottle",
+      "label": "Labeled green bottle",
+      "summary": "A small green glass bottle with a label for counters, shelves, and pickups.",
+      "tags": ["bottle", "glass", "potion", "tableware"],
+      "collision": "none"
+    }
+  ]
+}
