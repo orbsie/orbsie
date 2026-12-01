@@ -11,6 +11,7 @@ const base = process.env.TEST_URL ?? "http://localhost:3047";
 const origin = new URL(base).origin;
 const grounded = process.env.ORBSIE_VERIFY_GROUNDED_PROGRESS === "1";
 const forceSoftware = process.env.ORBSIE_VERIFY_SOFTWARE === "1";
+const planPilot = process.env.ORBSIE_VERIFY_AUTHORING_PLAN === "1";
 const reducedMotion =
   process.env.ORBSIE_VERIFY_REDUCED_MOTION === "1" ? "reduce" : "no-preference";
 const output = process.argv[2];
@@ -27,6 +28,7 @@ const report = {
   liveModelCalls: 0,
   grounded,
   forceSoftware,
+  planPilot,
   reducedMotion,
   streamDelaysMs: [160, 160, 160],
   cancellationStreamDelayMs: 5_000,
@@ -49,6 +51,10 @@ const source = {
 // These promises control only the synthetic transport, not renderer state.
 let sendGeometry;
 let sendCommit;
+let sendReservation;
+const reservationGate = new Promise((resolve) => {
+  sendReservation = resolve;
+});
 const geometryGate = new Promise((resolve) => {
   sendGeometry = resolve;
 });
@@ -64,6 +70,31 @@ const streamFor = (body) => {
     ];
   }
   return [
+    ...(planPilot
+      ? [
+          {
+            type: "authoring_plan",
+            version: 1,
+            intent: "object",
+            requirements: [
+              {
+                id: "lantern-shape",
+                kind: "ready-entities",
+                targets: ["lantern"],
+              },
+            ],
+            steps: [
+              {
+                id: "lantern-case",
+                summary: "Shape the lantern case",
+                targets: ["lantern"],
+                dependsOn: [],
+                requirements: ["lantern-shape"],
+              },
+            ],
+          },
+        ]
+      : []),
     {
       type: "reserve_entity",
       entity: {
@@ -104,6 +135,8 @@ try {
       projectId: body.project?.id,
       revision: body.project?.revision,
       prompt: body.prompt,
+      provider: body.provider,
+      planRequested: body.authoringPlan === true,
     });
     const commands = streamFor(body);
     response.writeHead(200, {
@@ -115,11 +148,13 @@ try {
       ? commands.map(() => report.cancellationStreamDelayMs)
       : report.streamDelaysMs;
     for (const [index, command] of commands.entries()) {
-      if (grounded && commands.length === 3) {
-        if (index === 1) await geometryGate;
-        if (index === 2) await commitGate;
+      if (!body.project?.entities?.length) {
+        if (planPilot && command.type === "reserve_entity")
+          await reservationGate;
+        if (grounded && command.type === "set_geometry") await geometryGate;
+        if (grounded && command.type === "commit_revision") await commitGate;
       }
-      await new Promise((resolve) => setTimeout(resolve, delays[index]));
+      await new Promise((resolve) => setTimeout(resolve, delays[index] ?? 160));
       if (response.destroyed) return;
       response.write(`${JSON.stringify(command)}\n`);
     }
@@ -180,6 +215,7 @@ try {
         chatgptHosted: false,
         chatgptGeneration: false,
         groundedAuthoringProgress: grounded,
+        authoringPlan: planPilot,
       },
     }),
   );
@@ -187,7 +223,11 @@ try {
     route.fulfill({ json: { enabled: true, remaining: 3, limit: 3 } }),
   );
   await context.route("**/api/models", (route) =>
-    route.fulfill({ json: { models: [] } }),
+    route.fulfill({
+      json: {
+        models: planPilot ? [{ id: "openai/gpt-6-luna", name: "Luna" }] : [],
+      },
+    }),
   );
   await context.route("**/api/projects", (route) =>
     route.fulfill({ json: { projects: [] } }),
@@ -215,6 +255,21 @@ try {
   ).toBeVisible();
   if (forceSoftware)
     await expect(page.locator(".software-world canvas")).toBeVisible();
+  if (planPilot) {
+    await page
+      .getByRole("button", { name: "3 free prompts", exact: true })
+      .click();
+    await page
+      .getByRole("group", { name: "Creation quality" })
+      .getByRole("button", { name: "Balanced" })
+      .click();
+    await page
+      .getByPlaceholder("Kept in memory for this tab only")
+      .fill("synthetic-fixture-key");
+    await page
+      .getByRole("button", { name: "Continue with this connection" })
+      .click();
+  }
   await page
     .getByPlaceholder("What experience to build?")
     .fill("Build a lantern");
@@ -224,6 +279,17 @@ try {
   const latestText = latest.locator("p");
   await expect(latestText).toHaveText("Waiting for a response…");
   report.checks.waitingBeforeEntity = true;
+  if (planPilot) {
+    await expect(latestText).toHaveText(
+      "First on the plan: Shape the lantern case",
+      { timeout: 15000 },
+    );
+    assert.equal(report.requests.length, 1);
+    assert.equal(report.requests[0].provider, "openrouter");
+    assert.equal(report.requests[0].planRequested, true);
+    report.checks.connectedPlanBeforeAnyEntityCommand = true;
+    sendReservation();
+  }
   const constructionMessage = grounded
     ? "Lantern began to glow in the preview."
     : "Building Lantern…";
@@ -397,6 +463,7 @@ try {
   ).catch(() => undefined);
   throw error;
 } finally {
+  sendReservation();
   sendGeometry();
   sendCommit();
   await browser?.close().catch(() => undefined);

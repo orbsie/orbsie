@@ -14,7 +14,14 @@ import {
   hasPendingAuthoringDraw,
   reportAuthoringDraw,
 } from "@/lib/authoring-progress";
-import { entityGeometry, terrainValue } from "@/lib/geometry";
+import { entityGeometry } from "@/lib/geometry";
+import {
+  DEFAULT_LANDING_ORB_THEME,
+  landingOrbSurfaceColor,
+  sampleLandingOrbSurface,
+  type LandingOrbColor,
+  type LandingOrbTheme,
+} from "@/lib/landing-orb-themes";
 import { useAssetGeometry } from "@/lib/use-asset-geometry";
 import { useGeneratedGeometry } from "@/lib/use-generated-geometry";
 import { isAssetId } from "@/lib/asset-catalog";
@@ -161,6 +168,7 @@ type SoftwareWorldProps = {
   onNavigationReady?: () => void;
   onRendererReady?: (renderer?: "software") => void;
   onError?: (message: string) => void;
+  landingTheme?: LandingOrbTheme;
 };
 
 const softwareRendererError =
@@ -1223,10 +1231,16 @@ type SoftwareSceneDrawResult = Readonly<{
   visibleProxyIds: ReadonlySet<string>;
 }>;
 
-let landingPlanetTexture: HTMLCanvasElement | undefined;
+let landingPlanetTexture:
+  { themeId: string; canvas: HTMLCanvasElement } | undefined;
 
-function landingPlanetSurface() {
-  if (landingPlanetTexture) return landingPlanetTexture;
+function landingOrbRgbCss(color: LandingOrbColor, alpha = 1) {
+  return `rgba(${color[0]}, ${color[1]}, ${color[2]}, ${alpha})`;
+}
+
+function landingPlanetSurface(theme: LandingOrbTheme) {
+  if (landingPlanetTexture?.themeId === theme.id)
+    return landingPlanetTexture.canvas;
 
   const size = 256;
   const texture = document.createElement("canvas");
@@ -1236,17 +1250,6 @@ function landingPlanetSurface() {
   if (!surface) return undefined;
 
   const image = surface.createImageData(size, size);
-  const palette: readonly (readonly [
-    number,
-    readonly [number, number, number],
-  ])[] = [
-    [-0.45, [17, 82, 112]],
-    [-0.05, [36, 139, 157]],
-    [0.16, [75, 192, 185]],
-    [0.27, [219, 210, 158]],
-    [0.72, [148, 188, 120]],
-    [1.2, [85, 139, 92]],
-  ] as const;
   const light = [-0.44, 0.48, 0.76] as const;
 
   for (let py = 0; py < size; py++) {
@@ -1257,21 +1260,11 @@ function landingPlanetSurface() {
       if (radiusSquared > 1) continue;
 
       const z = Math.sqrt(1 - radiusSquared);
-      const terrain = terrainValue(x, y, z);
-      let lower = palette[0];
-      let upper = palette[1];
-      for (let index = 1; index < palette.length; index++) {
-        if (terrain <= palette[index][0]) {
-          lower = palette[index - 1];
-          upper = palette[index];
-          break;
-        }
-        lower = palette[index - 1];
-        upper = palette[index];
-      }
-      const blend = Math.max(
-        0,
-        Math.min(1, (terrain - lower[0]) / (upper[0] - lower[0])),
+      const sample = sampleLandingOrbSurface(theme, x, y, z);
+      const color = landingOrbSurfaceColor(
+        theme,
+        sample.elevation,
+        sample.pattern,
       );
       const illumination = Math.max(
         0.36,
@@ -1283,16 +1276,14 @@ function landingPlanetSurface() {
       const offset = (py * size + px) * 4;
       for (let channel = 0; channel < 3; channel++)
         image.data[offset + channel] = Math.round(
-          (lower[1][channel] +
-            (upper[1][channel] - lower[1][channel]) * blend) *
-            illumination,
+          color[channel] * illumination,
         );
       image.data[offset + 3] = 255;
     }
   }
 
   surface.putImageData(image, 0, 0);
-  landingPlanetTexture = texture;
+  landingPlanetTexture = { themeId: theme.id, canvas: texture };
   return texture;
 }
 
@@ -1303,12 +1294,13 @@ function drawLandingSpace(
   time: number,
   progress: number,
   ground: string,
+  theme: LandingOrbTheme,
 ) {
   const groundBlend = smoothTransition(progress, 0.73, 0.99);
   const sky = ctx.createLinearGradient(0, 0, 0, height);
-  sky.addColorStop(0, "#071322");
-  sky.addColorStop(0.52, "#0b2436");
-  sky.addColorStop(1, "#102d3b");
+  sky.addColorStop(0, theme.skyTop);
+  sky.addColorStop(0.52, theme.skyMiddle);
+  sky.addColorStop(1, theme.skyBottom);
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, width, height);
 
@@ -1327,8 +1319,8 @@ function drawLandingSpace(
     height * 0.31,
     Math.max(width, height) * 0.62,
   );
-  nebula.addColorStop(0, "rgba(58, 139, 157, .17)");
-  nebula.addColorStop(0.52, "rgba(39, 81, 120, .07)");
+  nebula.addColorStop(0, theme.nebula);
+  nebula.addColorStop(0.52, landingOrbRgbCss(theme.atmosphereRgb, 0.06));
   nebula.addColorStop(1, "rgba(14, 32, 58, 0)");
   ctx.fillStyle = nebula;
   ctx.fillRect(0, 0, width, height);
@@ -1342,10 +1334,12 @@ function drawLandingSpace(
     const radius = index % 9 === 0 ? 1.45 : index % 3 === 0 ? 0.95 : 0.6;
     ctx.beginPath();
     ctx.arc(x, y, radius, 0, Math.PI * 2);
-    ctx.fillStyle = `rgba(220, 244, 241, ${twinkle})`;
+    ctx.globalAlpha = twinkle;
+    ctx.fillStyle = theme.star;
     ctx.fill();
+    ctx.globalAlpha = 1;
     if (index % 9 === 0) {
-      ctx.strokeStyle = `rgba(183, 233, 231, ${twinkle * 0.35})`;
+      ctx.strokeStyle = landingOrbRgbCss(theme.accent, twinkle * 0.35);
       ctx.lineWidth = 0.65;
       ctx.beginPath();
       ctx.moveTo(x - 4, y);
@@ -1365,6 +1359,7 @@ function drawLandingPlanet(
   time: number,
   progress: number,
   reducedMotion: boolean,
+  theme: LandingOrbTheme,
 ) {
   const radius = Math.min(width * 0.59, height * 0.43);
   const zoom = globeScale(progress);
@@ -1376,11 +1371,11 @@ function drawLandingPlanet(
 
   ctx.save();
   ctx.globalAlpha = opacity;
-  ctx.shadowColor = "rgba(74, 222, 219, .48)";
+  ctx.shadowColor = landingOrbRgbCss(theme.atmosphereRgb, 0.62);
   ctx.shadowBlur = Math.max(18, radius * 0.14);
   ctx.beginPath();
   ctx.arc(centerX, centerY, planetRadius * 1.018, 0, Math.PI * 2);
-  ctx.fillStyle = "rgba(68, 203, 207, .12)";
+  ctx.fillStyle = landingOrbRgbCss(theme.atmosphereRgb, 0.16);
   ctx.fill();
   ctx.shadowBlur = 0;
 
@@ -1396,10 +1391,20 @@ function drawLandingPlanet(
     centerY,
     planetRadius * 1.15,
   );
-  ocean.addColorStop(0, "#71e6d9");
-  ocean.addColorStop(0.43, "#37bfc2");
-  ocean.addColorStop(0.8, "#19758f");
-  ocean.addColorStop(1, "#0b304c");
+  const oceanGlow = landingOrbSurfaceColor(theme, 0.43, 0.16);
+  const oceanMid = landingOrbSurfaceColor(theme, -0.12, 0.08);
+  const oceanDeep = landingOrbSurfaceColor(theme, -0.62, 0);
+  ocean.addColorStop(0, landingOrbRgbCss(oceanGlow));
+  ocean.addColorStop(0.43, landingOrbRgbCss(oceanMid));
+  ocean.addColorStop(0.8, landingOrbRgbCss(oceanDeep));
+  ocean.addColorStop(
+    1,
+    landingOrbRgbCss([
+      oceanDeep[0] * 0.48,
+      oceanDeep[1] * 0.48,
+      oceanDeep[2] * 0.48,
+    ]),
+  );
   ctx.fillStyle = ocean;
   ctx.fillRect(
     centerX - planetRadius,
@@ -1408,7 +1413,7 @@ function drawLandingPlanet(
     planetRadius * 2,
   );
 
-  const texture = landingPlanetSurface();
+  const texture = landingPlanetSurface(theme);
   if (texture) {
     ctx.save();
     ctx.translate(centerX, centerY);
@@ -1431,7 +1436,7 @@ function drawLandingPlanet(
     : Math.sin(time * 0.17) * planetRadius * 0.025;
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
-  ctx.strokeStyle = `rgba(236, 255, 245, ${cloudOpacity})`;
+  ctx.strokeStyle = landingOrbRgbCss(theme.accent, cloudOpacity);
   ctx.lineWidth = Math.max(3, planetRadius * 0.028);
   ctx.beginPath();
   ctx.moveTo(
@@ -1473,7 +1478,7 @@ function drawLandingPlanet(
   );
   atmosphere.addColorStop(0, "rgba(4, 27, 47, 0)");
   atmosphere.addColorStop(0.77, "rgba(5, 37, 57, .08)");
-  atmosphere.addColorStop(1, "rgba(3, 26, 47, .64)");
+  atmosphere.addColorStop(1, landingOrbRgbCss(theme.atmosphereRgb, 0.42));
   ctx.fillStyle = atmosphere;
   ctx.fillRect(
     centerX - planetRadius,
@@ -1490,9 +1495,9 @@ function drawLandingPlanet(
     centerY - planetRadius * 0.25,
     planetRadius * 0.88,
   );
-  highlight.addColorStop(0, "rgba(236, 255, 231, .18)");
-  highlight.addColorStop(0.65, "rgba(204, 252, 236, .025)");
-  highlight.addColorStop(1, "rgba(204, 252, 236, 0)");
+  highlight.addColorStop(0, "rgba(255, 255, 255, .16)");
+  highlight.addColorStop(0.65, landingOrbRgbCss(theme.accent, 0.035));
+  highlight.addColorStop(1, landingOrbRgbCss(theme.accent, 0));
   ctx.fillStyle = highlight;
   ctx.fillRect(
     centerX - planetRadius,
@@ -1504,7 +1509,7 @@ function drawLandingPlanet(
 
   ctx.beginPath();
   ctx.arc(centerX, centerY, planetRadius * 1.002, 0, Math.PI * 2);
-  ctx.strokeStyle = "rgba(164, 245, 230, .72)";
+  ctx.strokeStyle = landingOrbRgbCss(theme.atmosphereRgb, 0.78);
   ctx.lineWidth = Math.max(1, radius * 0.009);
   ctx.stroke();
   ctx.restore();
@@ -1533,6 +1538,7 @@ function drawScene(
   settledWorkspace: boolean,
   landingProgress: number | undefined,
   reducedMotion: boolean,
+  landingTheme: LandingOrbTheme,
   navigation: WorldNavigationState,
   terrainCache: TerrainChunkSelectionCache,
   visibilityCache: SoftwareVisibilityCache,
@@ -1563,8 +1569,17 @@ function drawScene(
       time,
       landingProgress,
       project.environment.ground,
+      landingTheme,
     );
-    drawLandingPlanet(ctx, width, height, time, landingProgress, reducedMotion);
+    drawLandingPlanet(
+      ctx,
+      width,
+      height,
+      time,
+      landingProgress,
+      reducedMotion,
+      landingTheme,
+    );
   } else {
     if (groundVisible) ctx.fillStyle = project.environment.ground;
     else {
@@ -1882,6 +1897,7 @@ export default function SoftwareWorld({
   onNavigationReady,
   onRendererReady,
   onError,
+  landingTheme = DEFAULT_LANDING_ORB_THEME,
 }: SoftwareWorldProps) {
   const navigationRef = useRef(navigation);
   navigationRef.current = navigation;
@@ -2820,6 +2836,7 @@ export default function SoftwareWorld({
             ? progress
             : undefined,
           reduced(),
+          landingTheme,
           activeNavigation,
           terrainCacheRef.current,
           visibilityCacheRef.current,
@@ -3222,7 +3239,11 @@ export default function SoftwareWorld({
   ]);
 
   return (
-    <div className="software-world" aria-label="Software world renderer">
+    <div
+      className="software-world"
+      aria-label="Software world renderer"
+      data-landing-orb-theme={landingTheme.id}
+    >
       <canvas ref={canvasRef} />
       {project.entities
         .filter((entity) =>

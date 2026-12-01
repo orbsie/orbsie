@@ -120,6 +120,14 @@
       },
       "pageErrors": [],
       "consoleErrors": []
+    },
+    "connectedPlan": {
+      "passed": true,
+      "planBeforeReservation": true,
+      "currentShapeDrawnBeforeCommit": true,
+      "actualModelCalls": 0,
+      "pageErrors": [],
+      "unexpectedRequests": []
     }
   }
 }

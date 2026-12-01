@@ -124,7 +124,7 @@ export const authoringPromptSections = {
 
 const baseSystemPrompt = Object.values(authoringPromptSections).join("\n\n");
 
-const authoringPlanInstruction = `For a multi-step build, you may begin with one authoring_plan object as the first record. Follow it with ordinary scene commands in dependency order. A plan is optional for small edits. Describe the core object, world or game with concrete editable targets, compact step summaries and observable requirements. Prioritize the first valid reservation and functional core over decorative detail. Keep each step independent where possible. Plan schema: ${JSON.stringify(z.toJSONSchema(authoringPlanSchema))}`;
+const authoringPlanInstruction = `For a multi-step build, you may begin with one authoring_plan object as the first record. Follow it with ordinary scene commands in dependency order. A plan is optional for small edits. Describe the core object, world or game with concrete editable targets, compact step summaries and observable requirements. For a game, you may supply one short fixed-60Hz keyboard playtest on a gameplay requirement, with the expected terminal outcome and any required collectible IDs. Prioritize the first valid reservation and functional core over decorative detail. Keep each step independent where possible. Plan schema: ${JSON.stringify(z.toJSONSchema(authoringPlanSchema))}`;
 
 const sponsoredDeepSeekFlashBudgetInstruction =
   "Sponsored DeepSeek Flash output budget: start with the smallest complete functional core and essential requested geometry. Add optional detail only while budget remains. Reserve enough output for commit_revision and emit it as soon as the core is complete.";

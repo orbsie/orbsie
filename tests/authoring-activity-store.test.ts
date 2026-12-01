@@ -184,6 +184,91 @@ async function waitForPreparation() {
 }
 
 describe("store authoring activity", () => {
+  it("reports a simulated win only after the one-stream game has a committed revision", async () => {
+    vi.useRealTimers();
+    const plan = {
+      type: "authoring_plan",
+      version: 1,
+      intent: "game",
+      requirements: [
+        {
+          id: "goal",
+          kind: "gameplay",
+          summary: "Collect the crystal",
+          playtest: {
+            expected: "won",
+            collect: ["gem"],
+            segments: [{ frames: 60, held: ["right"] }],
+          },
+        },
+      ],
+      steps: [
+        {
+          id: "objective",
+          summary: "Set up the crystal goal",
+          targets: ["gem"],
+          dependsOn: [],
+          requirements: ["goal"],
+        },
+      ],
+    };
+    const scene = [
+      {
+        type: "reserve_entity",
+        entity: {
+          id: "gem",
+          label: "Crystal",
+          position: [1.75, 0.5, -0.96],
+          behavior: { type: "collect" },
+        },
+      },
+      {
+        type: "set_geometry",
+        id: "gem",
+        geometry: { kind: "crystal", detail: "refined" },
+      },
+      {
+        type: "set_game",
+        game: {
+          spawn: [0, 0.42, 0],
+          variables: [],
+          rules: [
+            {
+              id: "goal",
+              trigger: { type: "collect", entityId: "gem" },
+              conditions: [],
+              actions: [{ type: "win" }],
+            },
+          ],
+        },
+      },
+      { type: "commit_revision", message: "Ready." },
+    ];
+    await useOrb.getState().load(blankProject());
+    const fetcher = vi.fn(async () =>
+      rawResponse(
+        [plan, ...scene].map((event) => JSON.stringify(event) + "\n").join(""),
+      ),
+    );
+    vi.stubGlobal("fetch", fetcher);
+    await useOrb.getState().run("Build a crystal collecting game", {
+      provider: "openrouter",
+      model: "openai/gpt-6-luna",
+      key: "synthetic-fixture",
+      authoringPlan: true,
+    });
+    const state = useOrb.getState();
+    expect(state.saved).toBe(true);
+    expect(state.authoringActivity.at(-1)).toMatchObject({
+      kind: "completed",
+      revision: state.project.revision,
+      message:
+        "Changes are applied. The keyboard simulation reached the expected win.",
+    });
+    expect(state.won).toBe(false);
+    expect(fetcher).toHaveBeenCalledOnce();
+  });
+
   it("announces visible formation only for the drawn entity revision and discards pending updates on Stop", async () => {
     mocks.browserBuild.mockResolvedValue(browserMetadata);
     let stream!: ReadableStreamDefaultController<Uint8Array>;
@@ -209,12 +294,10 @@ describe("store authoring activity", () => {
         .getState()
         .project.entities.find((entry) => entry.id === "lantern");
     const [reserve, geometry] = commandsForLantern();
-    const run = useOrb
-      .getState()
-      .run("Build a lantern", {
-        ...connection,
-        groundedAuthoringProgress: true,
-      });
+    const run = useOrb.getState().run("Build a lantern", {
+      ...connection,
+      groundedAuthoringProgress: true,
+    });
     await vi.advanceTimersByTimeAsync(0);
     append(reserve);
     await vi.advanceTimersByTimeAsync(2_000);

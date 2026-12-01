@@ -1,0 +1,73 @@
+{
+  "scope": "Fresh Chromium documents with deterministic test randomness",
+  "webgl": [
+    {
+      "index": 0,
+      "id": "fern-archipelago",
+      "sha256": "ccb52af8d03ca7b41e4f935f212ae7ee561380b339eaee40adbcd9678568224e"
+    },
+    {
+      "index": 1,
+      "id": "deep-sea-currents",
+      "sha256": "3e226f521948a14772735333a9e7109f69f1d27b43308fd88234f1d05d113017"
+    },
+    {
+      "index": 2,
+      "id": "ice-fractures",
+      "sha256": "8ffe0d16d0c55d8158171f8d7fe9b8fcfa5ff86203584696a292040244c7f6b5"
+    },
+    {
+      "index": 3,
+      "id": "desert-canyons",
+      "sha256": "44bda1eda94b0af398b0fa6af2fccfa001bb7d2ab7f1a6bfecfc7feae1622893"
+    },
+    {
+      "index": 4,
+      "id": "molten-cracks",
+      "sha256": "dea7439b2ba57f28d42d17d9e0f03c8050626a5423158763651f54140b78a8da"
+    },
+    {
+      "index": 5,
+      "id": "lunar-impact",
+      "sha256": "1fd95326b1db6037273e99cc1b5dad6af54e76e8c655925fe09602987f618c86"
+    },
+    {
+      "index": 6,
+      "id": "neon-circuitry",
+      "sha256": "e087d47efc481267e5529d48cfe80113d4afe1068cf5ecf31c06c81cf02a7d4e"
+    },
+    {
+      "index": 7,
+      "id": "candy-strata",
+      "sha256": "aa344668dd0df67bfeb1cd456a9baec502a881a5a7ce714906a7950994be5ecd"
+    },
+    {
+      "index": 8,
+      "id": "ringed-gas-giant",
+      "sha256": "37ce545a8aa3d0dd59b29c7c7aabd25c8e2440532e2ec821dc28b1534c29924b"
+    },
+    {
+      "index": 9,
+      "id": "crystal-geode",
+      "sha256": "df242a1cefcaad55f01ad09e6f33e493ab0c806b32143f06a56de40fc7cf8ea1"
+    }
+  ],
+  "software": [
+    {
+      "index": 0,
+      "id": "fern-archipelago",
+      "sha256": "42d2da0d78b57a097b5f3f9de21170193c306d87b241ed0b84a568e27af915a9"
+    },
+    {
+      "index": 8,
+      "id": "ringed-gas-giant",
+      "sha256": "790822a68621c5075b35b8361ee6cc81de42df684bc64476354f502831b5a4fd"
+    }
+  ],
+  "reload": {
+    "first": "fern-archipelago",
+    "second": "deep-sea-currents"
+  },
+  "modelRequests": 0,
+  "passed": true
+}

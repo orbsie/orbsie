@@ -1,5 +1,16 @@
 # Development checkpoint
 
+## Nov 30 landing Orbs
+
+The landing canvas selects one of ten procedural themes on each fresh load.
+Selection happens before the first draw and remains stable through descent and
+renderer fallback. Tabs with session storage skip the last theme on reload.
+The desktop Chromium gallery rendered all ten themes and a visible composer.
+Two mobile-sized Canvas2D cases and the reload selection passed. The same
+production build passed the connected plan and Boolean shape fixture after
+entering the editor. See the [gallery](evidence/landing-orb-themes-20261130/gallery.webp)
+and [report](evidence/landing-orb-themes-20261130/report.json).
+
 ## Nov 30 one-prompt authoring implementation
 
 `ORBSIE_GROUNDED_AUTHORING_PROGRESS=1` enables activity grounded in accepted
@@ -18,9 +29,15 @@ intentionally forced WebGL initialization failure. See the
 [browser results](evidence/grounded-authoring-20261130/report.json). Unit and
 route fixtures cover stale draws, Stop, plan graph rejection, and early command
 delivery before EOF on one provider request. These runs made no inference
-requests. Native device performance, live complex plan quality, usable
-intermediate checkpoints, revision-bound playtests and broader modeling and
-game capabilities remain open.
+requests. The connected browser fixture also passed with a synthetic OpenRouter
+connection, showing the validated plan before the first reservation and
+finishing the original stream. The game pilot can now run an optional bounded
+keyboard trace over the committed scene using the existing rules and physics.
+The witness carries a scene digest, bake hashes and bounds, and the observed
+outcome. A test proved a real simulated collection and win, and a stationary
+control left the same goal unresolved. Native device performance, live complex
+plan quality, durable intermediate checkpoints, browser playtest evidence for
+generated traces, and broader modeling and game capabilities remain open.
 
 The sponsored DeepSeek route received an output-limit report. The matching
 production trace had emitted zero scene commands. The request allowed provider
@@ -30,7 +47,9 @@ disables reasoning, requires parameter support, and prompts for an early
 complete core and final commit. An explicit length retry requests a smaller
 complete pass. Connected-provider policy and sponsored quotas retain their
 existing behavior. The focused integration set passed 86 tests. No live
-DeepSeek test was run under the Luna-only rule.
+DeepSeek test was run under the Luna-only rule. Deployment `024b6cc` was
+promoted to `orbsie.com` after confirming a 10-prompt limit and renderer-backed
+progress on the staged build. The authoring plan pilot remains opt-in.
 
 ## Nov 30 sponsored generation migration
 

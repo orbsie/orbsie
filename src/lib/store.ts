@@ -84,7 +84,11 @@ import { validatedClientRunId } from "./generation-observability";
 import type { GenerationStreamFailureReason } from "./generation-observability";
 import { CHATGPT_STALE_CONNECTION_CODE } from "./chatgpt-connection-errors";
 import { beginAuthoringDraws } from "./authoring-progress";
-import { compileAuthoringPlan, isAuthoringPlanRecord } from "./authoring-plan";
+import {
+  compileAuthoringPlan,
+  isAuthoringPlanRecord,
+  type AuthoringPlan,
+} from "./authoring-plan";
 
 const generationErrorCodes = new Set([
   "FREE_LIMIT_REACHED",
@@ -2142,7 +2146,7 @@ export const useOrb = create<State>((setState, getState) => ({
       connection.authoringPlan === true &&
       (connection.provider === "openrouter" ||
         connection.provider === "gateway");
-    let planReceived = false;
+    const buildPlan: { current?: AuthoringPlan } = {};
     let streamEnded = false;
     let streamErrorRecord = false;
     let streamFailure: GenerationStreamFailureReason | undefined;
@@ -2775,13 +2779,13 @@ export const useOrb = create<State>((setState, getState) => ({
         const consumeRecord = async (record: unknown) => {
           if (isAuthoringPlanRecord(record)) {
             if (!currentAt()) return false;
-            if (!planRequested || planReceived || lastAppliedCommand)
+            if (!planRequested || buildPlan.current || lastAppliedCommand)
               throw Error("The build plan arrived out of order.");
             const plan = compileAuthoringPlan(
               record,
               project.entities.map(({ id }) => id),
             );
-            planReceived = true;
+            buildPlan.current = plan;
             publishActivity(
               "waiting",
               `First on the plan: ${authoringEntityLabel(plan.steps[0].summary)}`,
@@ -2902,16 +2906,43 @@ export const useOrb = create<State>((setState, getState) => ({
       if (active === controller && !signal.aborted) {
         await runAuthoringReview();
         if (!currentAt()) return;
+        const testRequirement = buildPlan.current?.requirements.find(
+          (entry) => entry.kind === "gameplay" && entry.playtest !== undefined,
+        );
+        const playtest =
+          testRequirement?.kind === "gameplay"
+            ? testRequirement.playtest
+            : undefined;
+        let completionMessage = "Generation complete. Changes are applied.";
+        if (!reviewIncomplete && !reviewPartial && playtest) {
+          const candidate = getState().project;
+          const witness = await import("./authoring-playtest")
+            .then(({ runAuthoringPlaytest }) =>
+              runAuthoringPlaytest(candidate, playtest, signal),
+            )
+            .catch(() => undefined);
+          if (
+            !currentAt(candidate.revision) ||
+            getState().project !== candidate
+          )
+            return;
+          completionMessage =
+            witness?.status === "passed"
+              ? `Changes are applied. The keyboard simulation reached the expected ${playtest.expected === "won" ? "win" : "loss"}.`
+              : "Changes are applied. The keyboard simulation did not verify the expected outcome.";
+        }
         await finishReviewedRun(
           reviewIncomplete
             ? "Scene saved, but review could not finish."
             : reviewPartial
               ? `The correction was applied; the final review still found: ${reviewRemainingIssue}`
-              : reviewEnabled
-                ? reviewImageSupported
-                  ? "Scene verified. Changes are applied."
-                  : "Scene structure verified. Changes are applied."
-                : "Generation complete. Changes are applied.",
+              : playtest
+                ? completionMessage
+                : reviewEnabled
+                  ? reviewImageSupported
+                    ? "Scene verified. Changes are applied."
+                    : "Scene structure verified. Changes are applied."
+                  : completionMessage,
           reviewIncomplete || reviewPartial ? "failed" : "completed",
           reviewPartial ? reviewRemainingIssue : undefined,
           reviewPartial ? reviewContinuationRevision : undefined,
