@@ -11,6 +11,17 @@ production build passed the connected plan and Boolean shape fixture after
 entering the editor. See the [gallery](evidence/landing-orb-themes-20261130/gallery.webp)
 and [report](evidence/landing-orb-themes-20261130/report.json).
 
+Production serves `093dbc2` at `orbsie.com` from the verified Vercel deployment
+`dpl_7zesgjVtPtYeL8BSyTxwa9HaPFuf`. A clean public Chromium tab rendered Desert
+Canyons, then Molten Cracks on reload, with the composer visible, zero page
+errors, and zero inference calls. The staged and public quota checks reported
+the 10-prompt limit. The grounded progress flag is durable on the production
+project. Continue staging and promoting verified slices as they are ready.
+The working release package came from the tracked production files and build
+inputs. A full-checkout archive failed when it retained tests whose helper
+scripts were excluded. Keep the connected plan and simulated game pilot gated
+pending live quality evidence.
+
 ## Nov 30 one-prompt authoring implementation
 
 `ORBSIE_GROUNDED_AUTHORING_PROGRESS=1` enables activity grounded in accepted
