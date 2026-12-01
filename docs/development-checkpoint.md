@@ -14,7 +14,20 @@ real OpenRouter key and trial database probes. The development database
 concurrency test admitted 10 of 12 requests, rejected a new visitor on the same
 network, and passed refund checks. Synthetic route tests exercise both models.
 DeepSeek inference quality remains unverified under the Luna-only live test
-rule. The deployed authoring review feature flag was off at preflight.
+rule. Type checking, the production build and 161 deterministic tests passed,
+plus both tests in the opt-in development database run. Production deployment
+`orbsie-4yd091mec-grappeggias-projects.vercel.app` from `e423957` was staged,
+verified with Vercel CLI, and promoted to `orbsie.com`. The public `/api/trial`
+returned `enabled:true`, `remaining:10`, `limit:10`. The existing key is stored
+as a sensitive Vercel variable and has no provider-side spend limit. The app's
+shared limits still apply. Production authoring review was verified off.
+A fresh Chromium browser showed “10 free prompts” in the public composer with
+zero inference requests and zero page errors.
+
+The [one-prompt platform plan](one-prompt-platform-plan.md) proposes grounded
+formation updates as the first implementation slice. A streamable plan,
+durable playable checkpoints and revision-bound gameplay verification follow
+before raising complexity limits. This is a proposal.
 
 ## Nov 13 publish-readiness execution (partial; owner gates open)
 The remaining local gates ran on the production build with SwiftShader
