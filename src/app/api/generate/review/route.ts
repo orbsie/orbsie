@@ -53,6 +53,7 @@ import {
   type AuthoringReviewDiagnosticScope,
 } from "../../../../lib/server/authoring-review-observability";
 import { isRecommendedModel } from "../../../../lib/model-modes";
+import type { AuthoringReviewResponse } from "../../../../lib/authoring-review-response";
 
 export const runtime = "nodejs";
 export const maxDuration = 180;
@@ -263,11 +264,25 @@ export async function POST(request: Request) {
       capabilities: catalogModel.capabilities,
       signal,
     });
-    await admission.complete(
-      result.binding,
-      result.review.verdict === "accept",
-      signal,
-    );
+    const accepted = result.review.verdict === "accept";
+    const response: AuthoringReviewResponse = {
+      review: result.review,
+      corrections: result.corrections,
+      binding: {
+        revision: result.binding.revision,
+        digest: result.binding.digest,
+      },
+      revision: result.binding.revision,
+      digest: result.binding.digest,
+      scope: result.review.scope,
+      remainingCalls:
+        accepted || input.phase === "final-review"
+          ? 0
+          : admission.remainingReviewSlots,
+    };
+    if (reviewProfile === "extended")
+      await admission.complete(result.binding, accepted, signal, response);
+    else await admission.complete(result.binding, accepted, signal);
     emitAuthoringReviewDiagnostic({
       requestId,
       clientRunId: observation.clientRunId,
@@ -284,31 +299,13 @@ export async function POST(request: Request) {
     });
     reviewTerminalEmitted = true;
     observation.terminal({ reason: "completed" });
-    const remainingCalls =
-      result.review.verdict === "accept" || input.phase === "final-review"
-        ? 0
-        : admission.remainingReviewSlots;
     return respond(
-      Response.json(
-        {
-          review: result.review,
-          corrections: result.corrections,
-          binding: {
-            revision: result.binding.revision,
-            digest: result.binding.digest,
-          },
-          revision: result.binding.revision,
-          digest: result.binding.digest,
-          scope: result.review.scope,
-          remainingCalls,
+      Response.json(response, {
+        headers: {
+          "Cache-Control": "no-store",
+          ...cookieHeaders(admission),
         },
-        {
-          headers: {
-            "Cache-Control": "no-store",
-            ...cookieHeaders(admission),
-          },
-        },
-      ),
+      }),
     );
   } catch (error) {
     await admission?.fail(error);

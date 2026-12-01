@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
 import { readFile } from "node:fs/promises";
+import type { AuthoringReviewResponse } from "../src/lib/authoring-review-response";
 
 const state = vi.hoisted(() => ({ database: vi.fn() }));
 vi.mock("../src/lib/server/auth", async (importOriginal) => ({
@@ -92,12 +93,15 @@ async function extendedRecoveryFixture() {
       ...initialCheckpoint,
       phaseToken: issued.phaseToken,
     });
-  const admit = (reviewPhase: "review" | "final-review" = "review") =>
+  const admit = (
+    reviewPhase: "review" | "final-review" = "review",
+    before = initialCheckpoint,
+  ) =>
     admitAuthoringReview({
       ...binding,
       reviewPhase,
-      expectedRevision: initialCheckpoint.revision,
-      expectedSceneBindingDigest: initialCheckpoint.sceneBindingDigest,
+      expectedRevision: before.revision,
+      expectedSceneBindingDigest: before.sceneBindingDigest,
     });
   const cleanup = () =>
     pool!.query("DELETE FROM orbsie_authoring_runs WHERE project_id=$1", [
@@ -113,6 +117,63 @@ async function extendedRecoveryFixture() {
     admit,
     cleanup,
   };
+}
+
+function archivedResponse(
+  projectId: string,
+  before: { revision: number; sceneBindingDigest: string },
+  variant: "correction" | "accepted" | "partial",
+  remainingCalls: number,
+  digest = before.sceneBindingDigest,
+): AuthoringReviewResponse {
+  const correction = { type: "set_environment", sky: "#99bbdd" } as const;
+  const corrections = variant === "correction" ? [correction] : [];
+  const revision = before.revision + (corrections.length ? 2 : 0);
+  const scope = "structural-only";
+  return {
+    review: {
+      version: 1,
+      projectId,
+      reviewedRevision: before.revision,
+      scope,
+      verdict: variant === "accepted" ? "accept" : "revise",
+      summary: "The sky was reviewed.",
+      issues:
+        variant === "accepted"
+          ? []
+          : [{ summary: "Check the sky.", entityIds: [] }],
+      corrections,
+    },
+    corrections: corrections.length
+      ? [
+          ...corrections,
+          { type: "commit_revision", message: "Review correction applied." },
+        ]
+      : [],
+    binding: { revision, digest },
+    revision,
+    digest,
+    scope,
+    remainingCalls,
+  };
+}
+
+async function completeArchivedReview(
+  binding: Awaited<ReturnType<typeof extendedRecoveryFixture>>["binding"],
+  admission: Awaited<ReturnType<typeof admitAuthoringReview>>,
+  response: AuthoringReviewResponse,
+  signal?: AbortSignal,
+) {
+  return completeAuthoringReview({
+    ...binding,
+    reviewPhase: admission.reviewPhase,
+    phaseToken: admission.phaseToken,
+    revision: response.revision,
+    sceneBindingDigest: response.digest,
+    accepted: response.review.verdict === "accept",
+    response,
+    signal,
+  });
 }
 
 beforeAll(async () => {
@@ -168,6 +229,301 @@ afterAll(async () => {
 });
 
 describe("authoring run ledger PostgreSQL contention", () => {
+  run(
+    "restores archived Extended corrections across spent gaps and retains an accepted verdict after a lost response",
+    async () => {
+      const {
+        binding,
+        issued,
+        initialCheckpoint,
+        recovery,
+        complete,
+        admit,
+        cleanup,
+      } = await extendedRecoveryFixture();
+      const restore = { ...recovery, replayMode: "restore" as const };
+      try {
+        await complete();
+        const first = archivedResponse(
+          binding.projectId,
+          initialCheckpoint,
+          "correction",
+          8,
+          "e".repeat(64),
+        );
+        await completeArchivedReview(binding, await admit(), first);
+        const candidate = {
+          revision: first.revision,
+          sceneBindingDigest: first.digest,
+        };
+        const failed = await admit("review", candidate);
+        await failAuthoringRun({
+          ...binding,
+          ...candidate,
+          phaseToken: failed.phaseToken,
+        });
+
+        await expect(resumeExtendedAuthoringRun(restore)).resolves.toEqual({
+          runId: issued.runId,
+          remainingCalls: 7,
+          expiresAt: issued.expiresAt.getTime(),
+          replay: [{ phase: "review", response: first }],
+        });
+        await expect(admit()).rejects.toMatchObject({
+          code: "revision-mismatch",
+        });
+
+        const second = archivedResponse(
+          binding.projectId,
+          candidate,
+          "correction",
+          6,
+          "f".repeat(64),
+        );
+        await completeArchivedReview(
+          binding,
+          await admit("review", candidate),
+          second,
+        );
+        const next = {
+          revision: second.revision,
+          sceneBindingDigest: second.digest,
+        };
+        const interrupted = await admit("review", next);
+        for (const replayMode of ["restore", "restart", undefined] as const) {
+          await expect(
+            resumeExtendedAuthoringRun({ ...recovery, replayMode }),
+          ).rejects.toMatchObject({ code: "review-in-progress" });
+        }
+        await pool!.query(
+          "UPDATE orbsie_authoring_runs SET extended_review_lease_until=clock_timestamp()-interval '1 second' WHERE run_id=$1",
+          [issued.runId],
+        );
+        await expect(
+          resumeExtendedAuthoringRun(restore),
+        ).resolves.toMatchObject({
+          remainingCalls: 5,
+          replay: [
+            { phase: "review", response: first },
+            { phase: "review", response: second },
+          ],
+        });
+        const verdict = archivedResponse(
+          binding.projectId,
+          next,
+          "accepted",
+          0,
+        );
+        const admitted = await admit("review", next);
+        await expect(
+          completeArchivedReview(binding, interrupted, verdict),
+        ).rejects.toMatchObject({ code: "token-mismatch" });
+
+        const controller = new AbortController();
+        const lag = await holdNextCommitAcknowledgement();
+        try {
+          const completion = completeArchivedReview(
+            binding,
+            admitted,
+            verdict,
+            controller.signal,
+          );
+          const cancelled = expect(completion).rejects.toThrow(
+            "The response was lost.",
+          );
+          await lag.committed;
+          controller.abort(Error("The response was lost."));
+          lag.release();
+          await cancelled;
+        } finally {
+          lag.release();
+          lag.restore();
+        }
+        await expect(
+          resumeExtendedAuthoringRun({
+            ...restore,
+            identityHash: "f".repeat(64),
+          }),
+        ).rejects.toMatchObject({ code: "binding-mismatch" });
+        await expect(resumeExtendedAuthoringRun(restore)).resolves.toEqual({
+          runId: issued.runId,
+          remainingCalls: 0,
+          expiresAt: issued.expiresAt.getTime(),
+          replay: [
+            { phase: "review", response: first },
+            { phase: "review", response: second },
+            { phase: "review", response: verdict },
+          ],
+        });
+        await expect(
+          resumeExtendedAuthoringRun({ ...recovery, replayMode: "restart" }),
+        ).rejects.toMatchObject({ code: "phase-conflict" });
+        await expect(readAuthoringRun(issued.runId)).resolves.toMatchObject({
+          phase: "finalized",
+          remainingReviewSlots: 0,
+          completedRevision: next.revision,
+        });
+        await expect(
+          pool!.query(
+            "SELECT call_ordinal FROM orbsie_extended_review_results WHERE run_id=$1 ORDER BY call_ordinal",
+            [issued.runId],
+          ),
+        ).resolves.toMatchObject({
+          rows: [{ call_ordinal: 1 }, { call_ordinal: 3 }, { call_ordinal: 5 }],
+        });
+      } finally {
+        await cleanup();
+      }
+    },
+  );
+
+  run(
+    "rewinds incomplete archives or explicit Extended restarts with the same budget",
+    async () => {
+      const {
+        binding,
+        issued,
+        initialCheckpoint,
+        recovery,
+        complete,
+        admit,
+        cleanup,
+      } = await extendedRecoveryFixture();
+      const recover = { ...recovery, replayMode: "restore" as const };
+      try {
+        await complete();
+        const first = archivedResponse(
+          binding.projectId,
+          initialCheckpoint,
+          "correction",
+          8,
+          "e".repeat(64),
+        );
+        await completeArchivedReview(binding, await admit(), first);
+        const next = {
+          revision: first.revision,
+          sceneBindingDigest: first.digest,
+        };
+        const second = archivedResponse(
+          binding.projectId,
+          next,
+          "correction",
+          7,
+          "f".repeat(64),
+        );
+        await completeArchivedReview(
+          binding,
+          await admit("review", next),
+          second,
+        );
+        await pool!.query(
+          "DELETE FROM orbsie_extended_review_results WHERE run_id=$1 AND call_ordinal=1",
+          [issued.runId],
+        );
+        const original = {
+          runId: issued.runId,
+          expiresAt: issued.expiresAt.getTime(),
+        };
+        await expect(resumeExtendedAuthoringRun(recover)).resolves.toEqual({
+          ...original,
+          remainingCalls: 7,
+        });
+        const third = archivedResponse(
+          binding.projectId,
+          initialCheckpoint,
+          "correction",
+          6,
+          "a".repeat(64),
+        );
+        await completeArchivedReview(binding, await admit(), third);
+        await expect(resumeExtendedAuthoringRun(recover)).resolves.toEqual({
+          ...original,
+          remainingCalls: 6,
+          replay: [{ phase: "review", response: third }],
+        });
+        await expect(
+          resumeExtendedAuthoringRun({ ...recovery, replayMode: "restart" }),
+        ).resolves.toEqual({ ...original, remainingCalls: 6 });
+        await expect(resumeExtendedAuthoringRun(recover)).resolves.toEqual({
+          ...original,
+          remainingCalls: 6,
+        });
+        await expect(readAuthoringRun(issued.runId)).resolves.toMatchObject({
+          phase: "completed",
+          remainingReviewSlots: 6,
+          completedRevision: initialCheckpoint.revision,
+          completedSceneBindingDigest: initialCheckpoint.sceneBindingDigest,
+        });
+      } finally {
+        await cleanup();
+      }
+    },
+  );
+
+  run(
+    "restores a partial final Extended verdict and leaves spent runs without a terminal archive unavailable",
+    async () => {
+      const {
+        binding,
+        issued,
+        recovery,
+        initialCheckpoint,
+        complete,
+        admit,
+        cleanup,
+      } = await extendedRecoveryFixture();
+      const restore = { ...recovery, replayMode: "restore" as const };
+      try {
+        await complete();
+        await pool!.query(
+          "UPDATE orbsie_authoring_runs SET remaining_review_slots=1 WHERE run_id=$1",
+          [issued.runId],
+        );
+        const final = await admit("final-review");
+        await expect(resumeExtendedAuthoringRun(restore)).rejects.toMatchObject(
+          {
+            code: "review-in-progress",
+          },
+        );
+        const partial = archivedResponse(
+          binding.projectId,
+          initialCheckpoint,
+          "partial",
+          0,
+        );
+        await completeArchivedReview(binding, final, partial);
+        await expect(resumeExtendedAuthoringRun(restore)).resolves.toEqual({
+          runId: issued.runId,
+          expiresAt: issued.expiresAt.getTime(),
+          remainingCalls: 0,
+          replay: [{ phase: "final-review", response: partial }],
+        });
+        await pool!.query(
+          "UPDATE orbsie_extended_review_results SET expires_at=clock_timestamp()-interval '1 second' WHERE run_id=$1",
+          [issued.runId],
+        );
+        await expect(resumeExtendedAuthoringRun(restore)).rejects.toMatchObject(
+          {
+            code: "phase-conflict",
+          },
+        );
+        const later = await extendedRecoveryFixture();
+        try {
+          await expect(
+            pool!.query(
+              "SELECT call_ordinal FROM orbsie_extended_review_results WHERE run_id=$1",
+              [issued.runId],
+            ),
+          ).resolves.toMatchObject({ rows: [] });
+        } finally {
+          await later.cleanup();
+        }
+      } finally {
+        await cleanup();
+      }
+    },
+  );
+
   run(
     "rewinds completed and interrupted corrections to the same Extended checkpoint without refunding calls",
     async () => {
@@ -359,7 +715,7 @@ describe("authoring run ledger PostgreSQL contention", () => {
         };
         await expect(
           resumeExtendedAuthoringRun(recovery),
-        ).rejects.toMatchObject({ code: "phase-conflict" });
+        ).rejects.toMatchObject({ code: "review-in-progress" });
         await completeAuthoringReview(completion);
         await expect(
           resumeExtendedAuthoringRun(recovery),
@@ -1600,6 +1956,7 @@ describe("authoring run ledger PostgreSQL contention", () => {
         );
         await client.query(`
           CREATE TABLE orbsie_authoring_runs (
+            run_id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
             provider text NOT NULL, identity_hash text, created_at timestamptz,
             expires_at timestamptz, remaining_review_slots smallint NOT NULL DEFAULT 2,
             CONSTRAINT orbsie_authoring_runs_remaining_review_slots_check

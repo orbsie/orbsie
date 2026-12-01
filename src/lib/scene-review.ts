@@ -108,7 +108,8 @@ export function parseSceneReviewResult(
     scope: SceneReviewScope;
     phase: SceneReviewPhase;
     browserModeling: boolean;
-    entityIds: readonly string[];
+    /** Null for an archived verdict whose IDs were checked against the original scene. */
+    entityIds: readonly string[] | null;
   },
 ): SceneReviewResult {
   const result = sceneReviewResultSchema(expected.browserModeling).parse(raw);
@@ -139,8 +140,9 @@ export function parseSceneReviewResult(
       "phase-contract",
       "The first review must provide a correction for its defect.",
     );
-  const entities = new Set(expected.entityIds);
+  const entities = expected.entityIds && new Set(expected.entityIds);
   if (
+    entities &&
     result.issues.some((issue) =>
       issue.entityIds.some((id) => !entities.has(id)),
     )

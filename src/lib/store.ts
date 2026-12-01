@@ -29,7 +29,11 @@ import {
   authoringReviewRequest,
   authoringReviewStartRequest,
 } from "./authoring-review-connection";
-import { parseAuthoringReviewResponse } from "./authoring-review-response";
+import {
+  parseAuthoringReviewResponse,
+  parseExtendedReviewReplay,
+  type ArchivedAuthoringReviewPass,
+} from "./authoring-review-response";
 import { captureSceneReview } from "./scene-review-capture";
 import { measureAssemblyFit } from "./assembly-fit-client";
 import { measureObjectReviewEvidence } from "./object-review-evidence-client";
@@ -158,6 +162,7 @@ export type InterruptedReviewContinuation = {
   effort?: string;
   reviewImageSupported: boolean;
   reviewProfile?: "extended";
+  restartReview?: true;
 };
 
 type PersistedInterruptedReviewContinuation = {
@@ -194,6 +199,7 @@ function parseInterruptedReviewContinuation(
     "effort",
     "reviewImageSupported",
     "reviewProfile",
+    "restartReview",
   ]);
   if (Object.keys(record).some((key) => !allowedKeys.has(key)))
     return undefined;
@@ -224,6 +230,8 @@ function parseInterruptedReviewContinuation(
     !(continuationProviders as readonly unknown[]).includes(provider) ||
     (reviewProfile !== undefined &&
       (reviewProfile !== "extended" || provider !== "gateway")) ||
+    (record.restartReview !== undefined &&
+      (reviewProfile !== "extended" || record.restartReview !== true)) ||
     typeof model !== "string" ||
     model.length > (provider === "chatgpt-hosted" ? 256 : 150) ||
     (provider !== "free" && model.length === 0) ||
@@ -253,6 +261,7 @@ function parseInterruptedReviewContinuation(
     ...(effort === undefined ? {} : { effort }),
     reviewImageSupported: record.reviewImageSupported,
     ...(reviewProfile === "extended" ? { reviewProfile } : {}),
+    ...(record.restartReview === true ? { restartReview: true } : {}),
   };
 }
 
@@ -397,6 +406,7 @@ function sameInterruptedReviewContinuation(
     "effort",
     "reviewImageSupported",
     "reviewProfile",
+    "restartReview",
   ] as const;
   return fields.every((field) => left[field] === right[field]);
 }
@@ -551,6 +561,14 @@ async function runAuthoringReviewWorkflow(options: {
   initialEvidence?: AuthoringReviewEvidence;
   reviewSlots?: number;
   deadline?: AbortSignal;
+  replay?: {
+    passes: readonly ArchivedAuthoringReviewPass[];
+    read: (
+      pass: ArchivedAuthoringReviewPass,
+      project: Project,
+    ) => Promise<AuthoringReviewResult>;
+    validated: () => void;
+  };
   capture: (project: Project) => Promise<AuthoringReviewEvidence>;
   request: (
     phase: "review" | "final-review",
@@ -599,17 +617,25 @@ async function runAuthoringReviewWorkflow(options: {
   let correctionReviews = 0;
   let remainingCalls = options.reviewSlots;
   let previousReviewFeedback: string | undefined;
+  let replayIndex = 0;
+  const replay = options.replay;
   while (true) {
     options.deadline?.throwIfAborted();
     if (!options.isCurrent(reviewed.revision))
       throw Error("The scene review is stale.");
-    const result = await options.request(
-      phase,
-      reviewed,
-      evidence,
-      previousReviewFeedback,
-      remainingCalls === undefined ? undefined : remainingCalls - 1,
-    );
+    const archived = replay?.passes[replayIndex];
+    if (!archived && remainingCalls === 0) return { incomplete: true };
+    const passPhase = archived?.phase ?? phase;
+    const result =
+      replay && archived
+        ? await replay.read(archived, reviewed)
+        : await options.request(
+            passPhase,
+            reviewed,
+            evidence,
+            previousReviewFeedback,
+            remainingCalls === undefined ? undefined : remainingCalls - 1,
+          );
     options.deadline?.throwIfAborted();
     if (!options.isCurrent(reviewed.revision))
       throw Error("The scene review is stale.");
@@ -618,14 +644,16 @@ async function runAuthoringReviewWorkflow(options: {
         projectId: reviewed.id,
         ...result.binding,
       });
+      if (archived) replay?.validated();
       if (correctionReviews) await options.acceptCandidate?.(reviewed);
       return { incomplete: false };
     }
-    if (phase === "final-review") {
+    if (passPhase === "final-review") {
       await assertAppliedAuthoringReviewBinding(reviewed, {
         projectId: reviewed.id,
         ...result.binding,
       });
+      if (archived) replay?.validated();
       const issue = authoringReviewIssueSummary(
         result.review.issues[0]!.summary,
       );
@@ -645,7 +673,8 @@ async function runAuthoringReviewWorkflow(options: {
       result.remainingCalls !== 1
     )
       return { incomplete: true };
-    if (remainingCalls !== undefined) remainingCalls = result.remainingCalls;
+    if (!archived && remainingCalls !== undefined)
+      remainingCalls = result.remainingCalls;
     const issue = authoringReviewIssueSummary(result.review.issues[0]!.summary);
     const previousInspection = evidence.structuralObservations.objectInspection;
     previousReviewFeedback = [
@@ -667,6 +696,10 @@ async function runAuthoringReviewWorkflow(options: {
       projectId: corrected.id,
       ...result.binding,
     });
+    if (archived) {
+      replay?.validated();
+      replayIndex += 1;
+    }
     if (
       options.discardCandidate &&
       refinementGeometryFingerprint(corrected) ===
@@ -696,7 +729,7 @@ async function runAuthoringReviewWorkflow(options: {
     evidence = checked;
     correctionReviews += 1;
     phase =
-      result.remainingCalls > 1 &&
+      (remainingCalls ?? result.remainingCalls) > 1 &&
       (options.reviewSlots !== undefined || correctionReviews < 2)
         ? "review"
         : "final-review";
@@ -1769,6 +1802,7 @@ export const useOrb = create<State>((setState, getState) => ({
       : controller.signal;
     active = controller;
     let expectedProject = initialProject;
+    let recoveryRecord = continuation;
     let latestSavedProject = savedCheckpoint;
     const stageCorrections =
       extended || stageObjectCorrections(savedCheckpoint, journal);
@@ -1781,6 +1815,8 @@ export const useOrb = create<State>((setState, getState) => ({
     let resumeUnavailable = false;
     let resumeBusy = false;
     let remainingExtendedCalls: number | undefined;
+    let archivedPasses: readonly ArchivedAuthoringReviewPass[] = [];
+    let applyingArchivedPass = false;
     let durableRun: GenerationRun | undefined;
     let assetPolicy = deriveAssetPolicy(
       continuation.prompt,
@@ -1839,7 +1875,7 @@ export const useOrb = create<State>((setState, getState) => ({
         state.project === expectedProject &&
         state.project.id === continuation.projectId &&
         (revision === undefined || state.project.revision === revision) &&
-        state.interruptedReviewContinuation === continuation &&
+        state.interruptedReviewContinuation === recoveryRecord &&
         !state.readOnly &&
         activateWriter(continuation.projectId) &&
         (!journal || journal.isCurrent())
@@ -1942,6 +1978,7 @@ export const useOrb = create<State>((setState, getState) => ({
           project: reviewed,
           ...(continuation.selected ? { selected: continuation.selected } : {}),
           browserModeling: continuation.browserModeling,
+          restartReview: continuation.restartReview,
         },
         clientRunId,
       );
@@ -1980,17 +2017,40 @@ export const useOrb = create<State>((setState, getState) => ({
           admittedRunId !== continuation.priorRunId ||
           startBody.expiresAt !== continuation.expiresAt ||
           !Number.isInteger(startBody.remainingCalls) ||
-          startBody.remainingCalls < 1 ||
+          startBody.remainingCalls < 0 ||
           startBody.remainingCalls > EXTENDED_AUTHORING_RUN_REVIEW_SLOTS
         )
           throw Error("The saved review returned a different build budget.");
         remainingExtendedCalls = startBody.remainingCalls;
+        applyingArchivedPass =
+          !continuation.restartReview && startBody.replay !== undefined;
+        archivedPasses = parseExtendedReviewReplay(
+          startBody.replay,
+          startBody.remainingCalls,
+        );
+        if (continuation.restartReview && archivedPasses.length)
+          throw Error("The saved preview was supposed to be discarded.");
+        applyingArchivedPass = false;
+        if (continuation.restartReview) {
+          recoveryRecord = { ...recoveryRecord };
+          delete recoveryRecord.restartReview;
+          setState({ interruptedReviewContinuation: recoveryRecord });
+          await persistInterruptedReviewContinuation(
+            savedCheckpoint,
+            recoveryRecord,
+            currentAt,
+          );
+          signal.throwIfAborted();
+          if (!currentAt(reviewed.revision)) return;
+        }
       }
       admittedAt = startRequestedAt;
       reviewImageSupported = startBody.reviewImageSupported;
       publishRecoveryActivity(
         "waiting",
-        "Reviewing the saved scene…",
+        archivedPasses.length
+          ? "Restoring the preview from earlier passes…"
+          : "Reviewing the saved scene…",
         reviewed.revision,
       );
       const reviewScope = () =>
@@ -2074,6 +2134,35 @@ export const useOrb = create<State>((setState, getState) => ({
         initialEvidence: firstEvidence,
         ...(extended
           ? { deadline: signal, reviewSlots: remainingExtendedCalls }
+          : {}),
+        ...(archivedPasses.length
+          ? {
+              replay: {
+                passes: archivedPasses,
+                read: async (pass, project) => {
+                  await resolveEditorCatalogForCommands(
+                    pass.response.corrections,
+                    signal,
+                  );
+                  signal.throwIfAborted();
+                  if (!currentAt(project.revision))
+                    throw Error("The scene review is stale.");
+                  applyingArchivedPass = true;
+                  return parseAuthoringReviewResponse(pass.response, {
+                    projectId: project.id,
+                    revision: project.revision,
+                    phase: pass.phase,
+                    scope: pass.response.scope,
+                    browserModeling: continuation.browserModeling,
+                    expectedRemainingCalls: pass.response.remainingCalls,
+                    entityIds: project.entities.map(({ id }) => id),
+                  });
+                },
+                validated: () => {
+                  applyingArchivedPass = false;
+                },
+              },
+            }
           : {}),
         capture: captureEvidence,
         request: requestReview,
@@ -2276,7 +2365,7 @@ export const useOrb = create<State>((setState, getState) => ({
       if (
         getState().project !== expectedProject ||
         getState().project.id !== continuation.projectId ||
-        getState().interruptedReviewContinuation !== continuation
+        getState().interruptedReviewContinuation !== recoveryRecord
       )
         return;
       const failedProject = expectedProject;
@@ -2295,7 +2384,7 @@ export const useOrb = create<State>((setState, getState) => ({
       if (
         active !== controller ||
         getState().project !== failedProject ||
-        getState().interruptedReviewContinuation !== continuation
+        getState().interruptedReviewContinuation !== recoveryRecord
       )
         return;
       const refreshContinuation =
@@ -2308,16 +2397,21 @@ export const useOrb = create<State>((setState, getState) => ({
       const refreshed =
         resumeUnavailable || continuation.expiresAt <= Date.now()
           ? undefined
-          : refreshContinuation
-            ? {
-                ...continuation,
-                revision: latestSavedProject.revision,
-                expiresAt:
-                  (admittedAt ?? Date.now()) + INTERRUPTED_REVIEW_LEDGER_TTL_MS,
-                priorRunId: admittedRunId!,
-                reviewImageSupported,
-              }
-            : continuation;
+          : applyingArchivedPass
+            ? remainingExtendedCalls
+              ? { ...recoveryRecord, restartReview: true as const }
+              : undefined
+            : refreshContinuation
+              ? {
+                  ...continuation,
+                  revision: latestSavedProject.revision,
+                  expiresAt:
+                    (admittedAt ?? Date.now()) +
+                    INTERRUPTED_REVIEW_LEDGER_TTL_MS,
+                  priorRunId: admittedRunId!,
+                  reviewImageSupported,
+                }
+              : recoveryRecord;
       publishRecoveryActivity(
         "failed",
         "Scene saved, but review could not finish.",
@@ -2335,16 +2429,20 @@ export const useOrb = create<State>((setState, getState) => ({
             ? "This extended build has ended. Your saved scene is still available."
             : resumeBusy
               ? "The previous review is still finishing. Try resuming shortly."
-              : responseOutcomeUnknown === "start"
-                ? "The review start response was lost. Your scene is saved, but admission is unknown; retrying may conflict with a review already in progress."
-                : responseOutcomeUnknown === "review"
-                  ? "The review response was lost. Your scene is saved, but admission is unknown; retrying may conflict with a review already in progress."
-                  : error instanceof Error &&
-                      [
-                        "The saved scene changed before review could resume. Save it again before continuing.",
-                      ].includes(error.message)
-                    ? error.message
-                    : "Scene saved, but review could not finish. Your world is safe.",
+              : applyingArchivedPass
+                ? refreshed
+                  ? "The preview could not be restored. Resume from the saved scene to use the remaining calls."
+                  : "The preview could not be restored. Your saved scene is still available."
+                : responseOutcomeUnknown === "start"
+                  ? "The review start response was lost. Your scene is saved, but admission is unknown; retrying may conflict with a review already in progress."
+                  : responseOutcomeUnknown === "review"
+                    ? "The review response was lost. Your scene is saved, but admission is unknown; retrying may conflict with a review already in progress."
+                    : error instanceof Error &&
+                        [
+                          "The saved scene changed before review could resume. Save it again before continuing.",
+                        ].includes(error.message)
+                      ? error.message
+                      : "Scene saved, but review could not finish. Your world is safe.",
         notice: "",
       });
       await persistInterruptedReviewContinuation(

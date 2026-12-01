@@ -2105,7 +2105,7 @@ async function runSignedInJournalScenario(
   }
 }
 
-async function runExtendedReopen() {
+async function runExtendedReopen(terminal = false) {
   const browser = await chromium.launch({
     args: [
       "--no-sandbox",
@@ -2121,6 +2121,9 @@ async function runExtendedReopen() {
   const blocked = [];
   const replyToClosedTab = Promise.withResolvers();
   let saved;
+  let preview;
+  let archivedCorrection;
+  const remainingCalls = terminal ? 0 : 7;
   try {
     const context = await browser.newContext({ reducedMotion: "reduce" });
     await context.route("**/*", async (route) => {
@@ -2184,14 +2187,38 @@ async function runExtendedReopen() {
             request.headers()["x-orbsie-authoring-profile"],
             "extended",
           );
+          assert.equal(
+            request.headers()["x-orbsie-authoring-replay"],
+            "restore",
+          );
           assert.deepEqual(input.project, saved);
           requests.push("resume");
           return route.fulfill({
             json: {
               runId: authoringRunId,
               reviewImageSupported: false,
-              remainingCalls: 7,
+              remainingCalls,
               expiresAt,
+              replay: [
+                { phase: "review", response: archivedCorrection },
+                ...(terminal
+                  ? [
+                      {
+                        phase: "review",
+                        response: reviewReply(
+                          preview,
+                          "review",
+                          "accept",
+                          1,
+                          false,
+                          true,
+                          false,
+                          "structural-only",
+                        ),
+                      },
+                    ]
+                  : []),
+              ],
             },
           });
         }
@@ -2202,31 +2229,31 @@ async function runExtendedReopen() {
           requests.push("review");
           if (requests.length === 2) {
             saved = input.project;
-            return route.fulfill({
-              json: {
-                ...reviewReply(
-                  saved,
-                  "review",
-                  "accept",
-                  1,
-                  false,
-                  false,
-                  false,
-                  "structural-only",
-                ),
-                remainingCalls: 8,
-              },
-            });
+            archivedCorrection = {
+              ...reviewReply(
+                saved,
+                "review",
+                "accept",
+                1,
+                false,
+                false,
+                false,
+                "structural-only",
+              ),
+              remainingCalls: 8,
+            };
+            return route.fulfill({ json: archivedCorrection });
           }
           if (requests.length === 3) {
             assert(input.project.revision > saved.revision);
+            preview = input.project;
             await replyToClosedTab.promise;
             return;
           }
-          assert.deepEqual(input.project, saved);
+          assert.deepEqual(input.project, preview);
           return route.fulfill({
             json: reviewReply(
-              saved,
+              preview,
               "review",
               "accept",
               1,
@@ -2302,18 +2329,19 @@ async function runExtendedReopen() {
       "review",
       "review",
       "resume",
-      "review",
+      ...(terminal ? [] : ["review"]),
     ]);
     assert.deepEqual(
       canonicalize((await storageSnapshot(page)).project),
-      canonicalize(saved),
+      canonicalize(preview),
     );
     assert.deepEqual(errors, []);
     assert.deepEqual(blocked, []);
     return {
       requests,
       savedRevision: saved.revision,
-      remainingCalls: 7,
+      restoredRevision: preview.revision,
+      remainingCalls,
       expiresAt,
     };
   } finally {
@@ -2349,6 +2377,7 @@ try {
   }
   if (failureOnly === "extended-reopen") {
     report.extendedReopen = await runExtendedReopen();
+    report.extendedTerminalReopen = await runExtendedReopen(true);
   } else if (objectInspectionOnly) {
     report.renderers.webgl = await runRenderer("webgl", {
       inspectObject: true,

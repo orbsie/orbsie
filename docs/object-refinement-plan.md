@@ -15,7 +15,9 @@ connections can receive four-angle review images.
 **Extended builds** with an AI Gateway connection allow up to ten calls in
 fifteen minutes. After reopening the saved scene and reconnecting the
 original model, **Resume build** spends only the calls left on that run.
-An unfinished preview is discarded and already admitted calls stay spent.
+Orbsie rebuilds the preview from completed passes and verifies the reconstructed
+scene before saving it. An accepted verdict can be recovered without a new
+model call. Already admitted calls stay spent.
 
 ## One coordinator and five roles
 

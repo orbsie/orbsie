@@ -96,6 +96,13 @@ export async function POST(request: Request) {
       input.provider,
       true,
     );
+    const replayMode = request.headers.get("X-Orbsie-Authoring-Replay");
+    if (
+      replayMode !== null &&
+      (reviewProfile !== "extended" ||
+        (replayMode !== "restore" && replayMode !== "restart"))
+    )
+      throw new HttpError(400, "Invalid Extended review recovery mode.");
     const { provider, model } = reviewTarget(input);
     const free = input.provider === "free";
     if (free) {
@@ -127,7 +134,10 @@ export async function POST(request: Request) {
     };
     const extended =
       reviewProfile === "extended"
-        ? await admitExtendedAuthoringRecovery(admissionInput)
+        ? await admitExtendedAuthoringRecovery({
+            ...admissionInput,
+            ...(replayMode ? { replayMode } : {}),
+          })
         : undefined;
     const admitted =
       extended ?? (await admitReviewOnlyAuthoringRun(admissionInput));
@@ -148,6 +158,7 @@ export async function POST(request: Request) {
             ? {
                 remainingCalls: extended.remainingCalls,
                 expiresAt: extended.expiresAt,
+                ...(extended.replay ? { replay: extended.replay } : {}),
               }
             : {}),
         },

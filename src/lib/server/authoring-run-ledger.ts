@@ -1,6 +1,10 @@
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import type { PoolClient, QueryResultRow } from "pg";
 import {
+  parseAuthoringReviewResponse,
+  type AuthoringReviewResponse,
+} from "../authoring-review-response";
+import {
   claimTrialInTransaction,
   type TrialIdentity,
   withDatabaseTransaction,
@@ -9,6 +13,7 @@ import { database } from "./auth";
 import {
   AUTHORING_RUN_REVIEW_SLOTS,
   AUTHORING_RUN_REVIEW_SLOTS_BY_PROFILE,
+  EXTENDED_AUTHORING_RUN_REVIEW_SLOTS,
   FREE_AUTHORING_GLOBAL_UNITS,
   type AuthoringReviewProfile,
 } from "./authoring-run-limits";
@@ -22,6 +27,12 @@ export type AuthoringProvider = "free" | "openrouter" | "gateway" | "chatgpt";
 // ledger bounded and catalog-admitted without narrowing that provider-owned set.
 export type AuthoringEffort = string;
 export type AuthoringReviewPhase = "review" | "final-review";
+export type ExtendedAuthoringReplayMode = "restore" | "restart";
+
+type ExtendedReviewReplayEntry = {
+  phase: AuthoringReviewPhase;
+  response: AuthoringReviewResponse;
+};
 
 export class AuthoringRunLedgerError extends Error {
   constructor(
@@ -82,6 +93,7 @@ export type ResumeExtendedAuthoringRunInput = AuthoringRunBinding & {
   runId: string;
   checkpointRevision: number;
   checkpointDigest: string;
+  replayMode?: ExtendedAuthoringReplayMode;
   signal?: AbortSignal;
 };
 
@@ -92,6 +104,7 @@ export type CompleteAuthoringReviewInput = AuthoringRunBinding & {
   revision: number;
   sceneBindingDigest: string;
   accepted: boolean;
+  response?: AuthoringReviewResponse;
   signal?: AbortSignal;
 };
 
@@ -159,6 +172,109 @@ const REVIEW_TRANSACTION_OPTIONS = {
 // The public review route has a 180-second runtime limit. Give it time to
 // finish and release the phase before another request can rewind the scene.
 const EXTENDED_REVIEW_LEASE_SECONDS = 190;
+const MAX_EXTENDED_REVIEW_RESULT_BYTES = 256 * 1024;
+const EXPIRED_EXTENDED_REVIEW_CLEANUP_LIMIT = 32;
+
+type ExtendedReviewResultRow = {
+  call_ordinal: number;
+  review_phase: AuthoringReviewPhase;
+  before_revision: string;
+  before_digest: string;
+  after_revision: string;
+  after_digest: string;
+  response: string;
+};
+
+function validateExtendedReviewResponse(
+  raw: AuthoringReviewResponse,
+  phase: AuthoringReviewPhase,
+  projectId: string,
+  before: AuthoringReviewResponse["binding"],
+  after: AuthoringReviewResponse["binding"],
+  remainingCalls: number,
+) {
+  if (
+    raw.binding.revision !== after.revision ||
+    raw.binding.digest !== after.digest ||
+    raw.remainingCalls !== remainingCalls ||
+    (remainingCalls === 0 && before.digest !== after.digest)
+  )
+    throw Error("Archived review response does not match its bindings.");
+  // Provider execution validated every issue reference against the actual
+  // scene. The archive stores commands and bindings, without the scene itself.
+  const parsed = parseAuthoringReviewResponse(raw, {
+    projectId,
+    revision: before.revision,
+    scope: raw.scope,
+    phase,
+    browserModeling: true,
+    entityIds: null,
+    expectedRemainingCalls: remainingCalls,
+  });
+  return { ...parsed, revision: after.revision, digest: after.digest };
+}
+
+async function readExtendedReviewReplay(
+  client: PoolClient,
+  row: LedgerRow,
+  checkpointRevision: number,
+  checkpointDigest: string,
+) {
+  const { rows } = await client.query<ExtendedReviewResultRow>(
+    `SELECT call_ordinal,review_phase,before_revision,before_digest,
+      after_revision,after_digest,response FROM orbsie_extended_review_results
+      WHERE run_id=$1 AND expires_at > clock_timestamp()
+      ORDER BY call_ordinal`,
+    [row.run_id],
+  );
+  if (!rows.length) return undefined;
+
+  const replay: ExtendedReviewReplayEntry[] = [];
+  const spentCalls =
+    EXTENDED_AUTHORING_RUN_REVIEW_SLOTS - row.remaining_review_slots;
+  let revision = checkpointRevision;
+  let digest = checkpointDigest;
+  let terminal = false;
+  try {
+    for (const entry of rows) {
+      if (
+        terminal ||
+        entry.call_ordinal > spentCalls ||
+        Number(entry.before_revision) !== revision ||
+        entry.before_digest !== digest
+      )
+        return undefined;
+      const raw = JSON.parse(entry.response) as AuthoringReviewResponse;
+      const after = {
+        revision: Number(entry.after_revision),
+        digest: entry.after_digest,
+      };
+      terminal =
+        entry.review_phase === "final-review" ||
+        raw.review.verdict === "accept";
+      const response = validateExtendedReviewResponse(
+        raw,
+        entry.review_phase,
+        row.project_id,
+        { revision, digest },
+        after,
+        terminal ? 0 : EXTENDED_AUTHORING_RUN_REVIEW_SLOTS - entry.call_ordinal,
+      );
+      replay.push({ phase: entry.review_phase, response });
+      revision = after.revision;
+      digest = after.digest;
+    }
+  } catch {
+    return undefined;
+  }
+  if (
+    terminal !== (row.phase === "finalized") ||
+    revision !== row.completed_revision ||
+    digest !== row.completed_scene_digest
+  )
+    return undefined;
+  return replay;
+}
 
 function secret() {
   const value = process.env.BETTER_AUTH_SECRET;
@@ -277,9 +393,9 @@ async function lockedRun(client: PoolClient, runId: string) {
   const result = await client.query<RawLedgerRow>(
     `SELECT *, expires_at > clock_timestamp() AS live,
       (phase_token_expires_at IS NOT NULL AND phase_token_expires_at > clock_timestamp()) AS token_live,
-      (extended_review_lease_until IS NOT NULL AND extended_review_lease_until <= clock_timestamp()) AS extended_review_stale
+      (COALESCE(extended_review_lease_until, updated_at+$2 * interval '1 second') <= clock_timestamp()) AS extended_review_stale
       FROM orbsie_authoring_runs WHERE run_id=$1 FOR UPDATE`,
-    [runId],
+    [runId, EXTENDED_REVIEW_LEASE_SECONDS],
   );
   const row = result.rows[0];
   if (!row)
@@ -392,6 +508,15 @@ export async function issueAuthoringRun(input: IssueAuthoringRunInput) {
   const runId = randomUUID();
   const phaseToken = randomUUID();
   const result = await withDatabaseTransaction(async (client) => {
+    if (reviewProfile === "extended")
+      await client.query(
+        `DELETE FROM orbsie_extended_review_results AS expired
+          USING (SELECT run_id,call_ordinal FROM orbsie_extended_review_results
+            WHERE expires_at <= statement_timestamp()
+            ORDER BY expires_at LIMIT $1 FOR UPDATE SKIP LOCKED) AS batch
+          WHERE expired.run_id=batch.run_id AND expired.call_ordinal=batch.call_ordinal`,
+        [EXPIRED_EXTENDED_REVIEW_CLEANUP_LIMIT],
+      );
     const trialRemaining =
       input.provider === "free"
         ? await claimTrialInTransaction(
@@ -558,7 +683,7 @@ export async function completeInitialAuthoringRun(
   );
 }
 
-/** Rewind an Extended run to its durable initial checkpoint without reissuing it. */
+/** Recover an Extended review without reissuing the run or its spent calls. */
 export async function resumeExtendedAuthoringRun(
   input: ResumeExtendedAuthoringRunInput,
 ) {
@@ -584,40 +709,59 @@ export async function resumeExtendedAuthoringRun(
           "binding-mismatch",
           "Extended build checkpoint does not match.",
         );
-      if (
-        row.remaining_review_slots <= 0 ||
-        (row.phase !== "completed" &&
-          row.phase !== "failed" &&
-          row.phase !== "reviewing")
-      )
-        throw new AuthoringRunLedgerError(
-          "phase-conflict",
-          "The extended build has no recoverable review phase.",
-        );
-      if (row.phase === "reviewing" && !row.extended_review_stale)
+      const reviewing =
+        row.phase === "reviewing" || row.phase === "final-review";
+      if (reviewing && !row.extended_review_stale)
         throw new AuthoringRunLedgerError(
           "review-in-progress",
           "A review is still running.",
         );
 
+      const replay =
+        input.replayMode === "restore"
+          ? await readExtendedReviewReplay(
+              client,
+              row,
+              input.checkpointRevision,
+              input.checkpointDigest,
+            )
+          : undefined;
+      const recovered = {
+        runId: row.run_id,
+        remainingCalls: row.remaining_review_slots,
+        expiresAt: new Date(row.expires_at).getTime(),
+        ...(replay ? { replay } : {}),
+      };
+      if (row.phase === "finalized" && replay) return recovered;
+      if (
+        row.remaining_review_slots <= 0 ||
+        (row.phase !== "completed" && row.phase !== "failed" && !reviewing)
+      )
+        throw new AuthoringRunLedgerError(
+          "phase-conflict",
+          "The extended build has no recoverable review phase.",
+        );
+
+      if (!replay)
+        await client.query(
+          "DELETE FROM orbsie_extended_review_results WHERE run_id=$1",
+          [row.run_id],
+        );
       const updated = await client.query(
         `UPDATE orbsie_authoring_runs SET phase='completed',
-          completed_revision=extended_checkpoint_revision,completed_scene_digest=extended_checkpoint_digest,
+          completed_revision=CASE WHEN $2 THEN completed_revision ELSE extended_checkpoint_revision END,
+          completed_scene_digest=CASE WHEN $2 THEN completed_scene_digest ELSE extended_checkpoint_digest END,
           phase_token_hash=NULL,phase_token_expires_at=NULL,extended_review_lease_until=NULL,
           failed_at=NULL,updated_at=clock_timestamp()
           WHERE run_id=$1 AND expires_at > clock_timestamp()`,
-        [input.runId],
+        [input.runId, Boolean(replay)],
       );
       if (updated.rowCount !== 1)
         throw new AuthoringRunLedgerError(
           "expired",
           "Authoring run has expired.",
         );
-      return {
-        runId: row.run_id,
-        remainingCalls: row.remaining_review_slots,
-        expiresAt: new Date(row.expires_at).getTime(),
-      };
+      return recovered;
     },
     { ...REVIEW_TRANSACTION_OPTIONS, signal: input.signal },
   );
@@ -716,7 +860,7 @@ export async function admitAuthoringReview(input: AdmitAuthoringReviewInput) {
         const updated = await client.query(
           `UPDATE orbsie_authoring_runs SET phase=$2,remaining_review_slots=remaining_review_slots-1,
             phase_token_hash=$3,phase_token_expires_at=LEAST(expires_at,clock_timestamp()+$5 * interval '1 minute'),
-            extended_review_lease_until=CASE WHEN review_profile='extended' AND $2='reviewing'
+            extended_review_lease_until=CASE WHEN review_profile='extended'
               THEN clock_timestamp()+$6 * interval '1 second' END,
             updated_at=clock_timestamp()
             WHERE run_id=$1 AND phase='completed' AND remaining_review_slots=$4 AND expires_at > clock_timestamp()`,
@@ -847,9 +991,60 @@ export async function completeAuthoringReview(
           (input.reviewPhase === "review" && input.accepted);
         const nextPhase = terminal ? "finalized" : "completed";
         const nextSlots = terminal ? 0 : row.remaining_review_slots;
+        const response =
+          row.review_profile === "extended" ? input.response : undefined;
+        const serialized = response && JSON.stringify(response);
+        const archive =
+          serialized !== undefined &&
+          Buffer.byteLength(serialized) <= MAX_EXTENDED_REVIEW_RESULT_BYTES;
+        if (response && archive) {
+          if (
+            (response.review.verdict === "accept") !== input.accepted ||
+            row.completed_revision === null ||
+            row.completed_scene_digest === null
+          )
+            throw new AuthoringRunLedgerError(
+              "invalid-input",
+              "The review result cannot be archived.",
+            );
+          validateExtendedReviewResponse(
+            response,
+            input.reviewPhase,
+            row.project_id,
+            {
+              revision: row.completed_revision,
+              digest: row.completed_scene_digest,
+            },
+            { revision: input.revision, digest: input.sceneBindingDigest },
+            nextSlots,
+          );
+          const ordinal =
+            EXTENDED_AUTHORING_RUN_REVIEW_SLOTS - row.remaining_review_slots;
+          await client.query(
+            `INSERT INTO orbsie_extended_review_results
+              (run_id,call_ordinal,review_phase,before_revision,before_digest,
+               after_revision,after_digest,response,expires_at)
+              SELECT run_id,$2,$3,completed_revision,completed_scene_digest,$4,$5,$6,expires_at
+              FROM orbsie_authoring_runs WHERE run_id=$1`,
+            [
+              input.runId,
+              ordinal,
+              input.reviewPhase,
+              input.revision,
+              input.sceneBindingDigest,
+              serialized,
+            ],
+          );
+        }
         if (input.signal?.aborted) throw cancellationReason(input.signal);
+        // A committed archive is the recovery record even if the HTTP reply
+        // is lost. Clear its token so post-commit failure cannot undo it.
         const updated = await client.query(
-          "UPDATE orbsie_authoring_runs SET phase=$2,remaining_review_slots=$3,completed_revision=$4,completed_scene_digest=$5,extended_review_lease_until=NULL,updated_at=clock_timestamp() WHERE run_id=$1 AND phase=$6 AND expires_at > clock_timestamp()",
+          `UPDATE orbsie_authoring_runs SET phase=$2,remaining_review_slots=$3,
+            completed_revision=$4,completed_scene_digest=$5,extended_review_lease_until=NULL,
+            phase_token_hash=CASE WHEN $7 THEN NULL ELSE phase_token_hash END,
+            phase_token_expires_at=CASE WHEN $7 THEN NULL ELSE phase_token_expires_at END,
+            updated_at=clock_timestamp() WHERE run_id=$1 AND phase=$6 AND expires_at > clock_timestamp()`,
           [
             input.runId,
             nextPhase,
@@ -857,6 +1052,7 @@ export async function completeAuthoringReview(
             input.revision,
             input.sceneBindingDigest,
             expectedPhase,
+            archive,
           ],
         );
         if (updated.rowCount !== 1)

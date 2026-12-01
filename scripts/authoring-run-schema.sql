@@ -87,3 +87,23 @@ CREATE INDEX IF NOT EXISTS orbsie_authoring_runs_expiry_idx
   ON orbsie_authoring_runs(expires_at);
 CREATE UNIQUE INDEX IF NOT EXISTS orbsie_authoring_runs_recovered_from_run_id_idx
   ON orbsie_authoring_runs(recovered_from_run_id);
+
+CREATE TABLE IF NOT EXISTS orbsie_extended_review_results (
+  run_id uuid NOT NULL REFERENCES orbsie_authoring_runs(run_id) ON DELETE CASCADE,
+  call_ordinal smallint NOT NULL CHECK (call_ordinal BETWEEN 1 AND 9),
+  review_phase text NOT NULL CHECK (
+    (review_phase = 'review' AND call_ordinal < 9)
+    OR (review_phase = 'final-review' AND call_ordinal = 9)
+  ),
+  before_revision bigint NOT NULL CHECK (before_revision >= 0),
+  before_digest text NOT NULL CHECK (before_digest ~ '^[0-9a-f]{64}$'),
+  after_revision bigint NOT NULL CHECK (after_revision >= before_revision),
+  after_digest text NOT NULL CHECK (after_digest ~ '^[0-9a-f]{64}$'),
+  response text NOT NULL CHECK (octet_length(response) BETWEEN 1 AND 262144),
+  expires_at timestamptz NOT NULL,
+  PRIMARY KEY (run_id, call_ordinal)
+);
+
+REVOKE ALL ON orbsie_extended_review_results FROM PUBLIC;
+CREATE INDEX IF NOT EXISTS orbsie_extended_review_results_expiry_idx
+  ON orbsie_extended_review_results(expires_at);

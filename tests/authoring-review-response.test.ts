@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { parseAuthoringReviewResponse } from "../src/lib/authoring-review-response";
+import {
+  parseAuthoringReviewResponse,
+  parseExtendedReviewReplay,
+} from "../src/lib/authoring-review-response";
 
 const digest = "a".repeat(64);
 const expected = {
@@ -48,6 +51,33 @@ function reply(
 }
 
 describe("public authoring review response", () => {
+  it("allows gaps for lost passes and requires a terminal record for zero slots", () => {
+    const first = {
+      phase: "review",
+      response: { ...reply("revise"), remainingCalls: 8 },
+    };
+    const next = {
+      phase: "review",
+      response: { ...reply("revise"), remainingCalls: 6 },
+    };
+    const terminal = {
+      phase: "final-review",
+      response: reply("revise", "final-review"),
+    };
+    expect(parseExtendedReviewReplay([first, next], 4)).toHaveLength(2);
+    expect(parseExtendedReviewReplay([first, next, terminal], 0)).toHaveLength(
+      3,
+    );
+    expect(() => parseExtendedReviewReplay([first, next], 0)).toThrow("budget");
+    expect(() => parseExtendedReviewReplay([first, next], 7)).toThrow("budget");
+    expect(() => parseExtendedReviewReplay([next, first], 4)).toThrow(
+      "sequence",
+    );
+    expect(() => parseExtendedReviewReplay([first, terminal, next], 0)).toThrow(
+      "sequence",
+    );
+  });
+
   it("accepts a bound accept verdict and a single canonical correction batch", () => {
     const accepted = parseAuthoringReviewResponse(reply(), expected);
     expect(accepted.review.verdict).toBe("accept");

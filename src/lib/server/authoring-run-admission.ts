@@ -1,6 +1,7 @@
 import { createSceneBinding } from "../scene-binding";
 import type { Project } from "../protocol";
 import type { SceneBinding } from "../scene-binding";
+import type { AuthoringReviewResponse } from "../authoring-review-response";
 import {
   admitAuthoringReview,
   AUTHORING_RUN_REVIEW_SLOTS,
@@ -17,6 +18,7 @@ import {
   type AuthoringProvider,
   type AuthoringRunBinding,
   type AuthoringReviewProfile,
+  type ExtendedAuthoringReplayMode,
 } from "./authoring-run-ledger";
 import { HttpError } from "./auth";
 import {
@@ -78,6 +80,7 @@ export type AuthoringReviewAdmission = {
     binding: AuthoritativeSceneBinding,
     accepted: boolean,
     signal: AbortSignal,
+    response?: AuthoringReviewResponse,
   ): Promise<void>;
   fail(error: unknown): Promise<void>;
 };
@@ -144,7 +147,7 @@ async function readReviewSceneBinding(project: Project) {
 }
 
 export async function admitExtendedAuthoringRecovery(
-  input: ReviewRecoveryInput,
+  input: ReviewRecoveryInput & { replayMode?: ExtendedAuthoringReplayMode },
 ) {
   if (input.provider !== "gateway" || !extendedAuthoringConfigured())
     throw new HttpError(
@@ -172,6 +175,7 @@ export async function admitExtendedAuthoringRecovery(
       reviewProfile,
       checkpointRevision: checkpoint.revision,
       checkpointDigest: checkpoint.digest,
+      ...(input.replayMode ? { replayMode: input.replayMode } : {}),
       signal: input.signal,
     });
     return {
@@ -561,6 +565,7 @@ export async function admitAuthoringReviewPhase(input: {
     completedBinding: AuthoritativeSceneBinding,
     accepted: boolean,
     signal: AbortSignal,
+    response?: AuthoringReviewResponse,
   ) => {
     if (terminal !== "active" || signal.aborted)
       throw cancellationError(signal);
@@ -581,6 +586,7 @@ export async function admitAuthoringReviewPhase(input: {
       sceneBindingDigest: completedBinding.digest,
       accepted,
       signal,
+      ...(response ? { response } : {}),
     });
     if (signal.aborted || terminal !== "active")
       throw cancellationError(signal);

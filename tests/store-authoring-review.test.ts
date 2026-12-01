@@ -452,13 +452,21 @@ describe("store browser authoring review loop", () => {
     expect(useOrb.getState().interruptedReviewContinuation).toBeUndefined();
   });
 
-  it.each([1, 7])(
-    "reopens a saved extended checkpoint with %i calls left and ignores the lost preview",
-    async (remainingCalls) => {
+  it.each([
+    { mode: "rewind", remainingCalls: 1 },
+    { mode: "correction", remainingCalls: 7 },
+    { mode: "acceptance", remainingCalls: 0 },
+    { mode: "partial", remainingCalls: 0 },
+    { mode: "broken-replay", remainingCalls: 7 },
+  ] as const)(
+    "reopens a saved extended checkpoint with $mode and $remainingCalls calls left",
+    async ({ mode, remainingCalls }) => {
       const deadline = Date.now() + 60_000;
       const pending = deferred<Response>();
       const phases: string[] = [];
+      let archived: Awaited<ReturnType<typeof reviewReply>>;
       let resumed = false;
+      const keepsPreview = mode === "correction" || mode === "acceptance";
       const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
         const body = JSON.parse(String(init?.body));
         expect(
@@ -469,21 +477,51 @@ describe("store browser authoring review loop", () => {
           return extendedGeneration(body.project, deadline);
         }
         if (url === "/api/generate/review/start") {
-          phases.push("resume");
+          const replayMode = new Headers(init?.headers).get(
+            "X-Orbsie-Authoring-Replay",
+          );
+          expect(replayMode).toBe(resumed ? "restart" : "restore");
+          phases.push(resumed ? "restart" : "resume");
           expect(body.priorRunId).toBe(authoringRunId);
           expect(body.project).toEqual(saved);
+          const replay =
+            resumed || mode === "rewind"
+              ? undefined
+              : [
+                  {
+                    phase: "review",
+                    response:
+                      mode === "broken-replay"
+                        ? { ...archived, digest: "0".repeat(64) }
+                        : archived,
+                  },
+                ];
+          if (replay && remainingCalls === 0)
+            replay.push({
+              phase: "final-review",
+              response: await reviewReply(
+                preview,
+                mode === "partial" ? "revise" : "accept",
+                "structural-only",
+                { final: true },
+              ),
+            });
           resumed = true;
           return Response.json({
             runId: authoringRunId,
             reviewImageSupported: false,
             remainingCalls,
             expiresAt: deadline,
+            replay,
           });
         }
         phases.push(body.phase);
         expect(body.runId).toBe(authoringRunId);
         if (resumed) {
-          expect(body.project).toEqual(saved);
+          expect(body.project).toEqual(keepsPreview ? preview : saved);
+          expect(
+            useOrb.getState().interruptedReviewContinuation?.restartReview,
+          ).toBeUndefined();
           return Response.json(
             await reviewReply(body.project, "accept", "structural-only"),
           );
@@ -498,12 +536,13 @@ describe("store browser authoring review loop", () => {
         const binding = await createSceneBinding(
           applyReviewCorrections(body.project, review.corrections),
         );
-        return Response.json({
+        archived = {
           ...review,
           binding: { revision: binding.revision, digest: binding.digest },
           revision: binding.revision,
           digest: binding.digest,
-        });
+        };
+        return Response.json(archived);
       });
       vi.stubGlobal("fetch", fetcher);
       const first = useOrb.getState().run("Build a clearer sky", extended);
@@ -538,15 +577,41 @@ describe("store browser authoring review loop", () => {
         ...extended,
         authoringReviewProfile: undefined,
       });
+      if (mode === "broken-replay") {
+        expect(phases).toEqual(["generate", "review", "review", "resume"]);
+        expect(useOrb.getState().project).toEqual(saved);
+        expect(useOrb.getState().interruptedReviewContinuation).toMatchObject({
+          priorRunId: authoringRunId,
+          expiresAt: deadline,
+          restartReview: true,
+        });
+        expect(useOrb.getState().error).toContain(
+          "preview could not be restored",
+        );
+        await useOrb.getState().resumeInterruptedReview(extended);
+      }
       expect(phases).toEqual([
         "generate",
         "review",
         "review",
         "resume",
-        remainingCalls === 1 ? "final-review" : "review",
+        ...(mode === "broken-replay" ? ["restart"] : []),
+        ...(remainingCalls === 0
+          ? []
+          : [remainingCalls === 1 ? "final-review" : "review"]),
       ]);
-      expect(useOrb.getState().project).toEqual(saved);
-      expect(useOrb.getState().notice).toContain("verified");
+      if (mode === "partial") {
+        expect(useOrb.getState().project.environment).toEqual(
+          saved.environment,
+        );
+        expect(useOrb.getState().project.revision).toBe(saved.revision);
+        expect(useOrb.getState().notice).toContain("Kept the saved version");
+      } else {
+        expect(useOrb.getState().project).toEqual(
+          keepsPreview ? preview : saved,
+        );
+        expect(useOrb.getState().notice).toContain("verified");
+      }
       expect(useOrb.getState().interruptedReviewContinuation).toBeUndefined();
       expect(mocks.db.has(key)).toBe(false);
     },

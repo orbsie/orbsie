@@ -26,9 +26,18 @@ using the generation request ID and scene revision.
 4. Use one server-owned budget per extended AI Gateway build. Allow at most
    ten calls within fifteen minutes, including a verdict-only last slot. Stop
    early on acceptance or a user decision to keep the saved version. A reopened
-   build can resume from its exact saved initial checkpoint. Keep the same run
-   ID and deadline, and leave prior calls spent. A live review holds its phase
-   until it finishes, is canceled, or its lease expires.
+   build starts at its exact saved checkpoint and replays completed correction
+   commands and verdicts. Verify every reconstructed revision before saving it.
+   Keep the same run ID and deadline, and leave prior calls spent. A live
+   review holds its phase until it finishes, is canceled, or its lease expires.
+   If a replay cannot be applied, the user can resume from the saved scene
+   with the calls that remain.
+
+Extended review results are stored with their before and after bindings in the
+same transaction as the phase result. Recovery checks the original owner,
+model, request and saved scene. The archive holds validated scene commands and
+verdict data for the run's recovery window. Subsequent Extended admissions
+remove expired rows in bounded batches.
 
 For sponsored DeepSeek builds, the relay runs browser-manifold recipes through
 the same pinned Manifold evaluator before applying them to its draft. A geometry

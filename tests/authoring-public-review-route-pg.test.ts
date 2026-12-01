@@ -19,6 +19,7 @@ import {
 import type { AuthoringProvider } from "../src/lib/server/authoring-run-ledger";
 import { readAuthoringRun } from "../src/lib/server/authoring-run-ledger";
 import { POST } from "../src/app/api/generate/review/route";
+import { POST as startReview } from "../src/app/api/generate/review/start/route";
 
 const databaseUrl = process.env.ORBSIE_LEDGER_TEST_DATABASE_URL;
 const pool = databaseUrl
@@ -33,6 +34,7 @@ async function seedCompletedRun(
   seedModel = model,
   provider: AuthoringProvider = "gateway",
   seedTrialIdentity?: TrialIdentity,
+  reviewProfile?: "extended",
 ) {
   const initialRequest = new Request("https://orbsie.test/api/generate", {
     headers: { cookie },
@@ -45,6 +47,7 @@ async function seedCompletedRun(
     model: seedModel,
     localModeling: false,
     browserModeling: false,
+    reviewProfile,
     signal: new AbortController().signal,
     ...(provider === "free" ? { trialIdentity: seedTrialIdentity } : {}),
   });
@@ -55,13 +58,22 @@ async function seedCompletedRun(
   return initial;
 }
 
-function reviewRequest(cookie: string, body: Record<string, unknown>) {
-  return new Request("https://orbsie.test/api/generate/review", {
+function reviewRequest(
+  cookie: string,
+  body: Record<string, unknown>,
+  options: { extended?: boolean; replayMode?: "restore" | "restart" } = {},
+) {
+  const path = options.replayMode ? "/review/start" : "/review";
+  return new Request(`https://orbsie.test/api/generate${path}`, {
     method: "POST",
     headers: {
       origin: "https://orbsie.test",
       cookie,
       "Content-Type": "application/json",
+      ...(options.extended ? { "X-Orbsie-Authoring-Profile": "extended" } : {}),
+      ...(options.replayMode
+        ? { "X-Orbsie-Authoring-Replay": options.replayMode }
+        : {}),
     },
     body: JSON.stringify(body),
   });
@@ -71,6 +83,7 @@ beforeAll(async () => {
   vi.stubEnv("BETTER_AUTH_SECRET", "synthetic-public-review-secret");
   vi.stubEnv("BETTER_AUTH_URL", "https://orbsie.test");
   vi.stubEnv("ORBSIE_AUTHORING_REVIEW", "1");
+  vi.stubEnv("ORBSIE_EXTENDED_AUTHORING", "1");
   vi.stubEnv("AI_GATEWAY_API_KEY_FREE", "synthetic-free-key");
   vi.stubEnv("DATABASE_URL", databaseUrl ?? "synthetic");
   if (!pool) return;
@@ -85,7 +98,122 @@ beforeAll(async () => {
 afterAll(async () => {
   await pool?.end();
   vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
 });
+
+it.runIf(process.env.RUN_AUTHORING_LEDGER_DATABASE_TEST === "1")(
+  "restores the exact public Extended review response through PostgreSQL without calling the model",
+  async () => {
+    if (!pool) throw Error("Synthetic PostgreSQL URL required");
+    const project = blankProject();
+    const cookie = trialIdentity(
+      new Request("https://orbsie.test/api/generate"),
+    ).cookie.split(";", 1)[0];
+    const initial = await seedCompletedRun(
+      project,
+      cookie,
+      model,
+      "gateway",
+      undefined,
+      "extended",
+    );
+    const providerFetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === "https://ai-gateway.vercel.sh/v1/models")
+        return Response.json({
+          data: [
+            {
+              id: model,
+              type: "language",
+              architecture: { output_modalities: ["text"] },
+              modalities: { input: ["text"] },
+            },
+          ],
+        });
+      if (url === "https://ai-gateway.vercel.sh/v1/chat/completions")
+        return Response.json({
+          choices: [
+            {
+              message: {
+                content: JSON.stringify({
+                  version: 1,
+                  projectId: project.id,
+                  reviewedRevision: project.revision,
+                  scope: "structural-only",
+                  verdict: "accept",
+                  summary: "The scene is coherent.",
+                  issues: [],
+                  corrections: [],
+                }),
+              },
+              finish_reason: "stop",
+            },
+          ],
+        });
+      throw Error(`Unexpected synthetic fetch: ${url}`);
+    });
+    vi.stubGlobal("fetch", providerFetch);
+    try {
+      const input = {
+        provider: "gateway",
+        model,
+        key: "synthetic-provider-key",
+        prompt: "Make a garden",
+        project,
+      };
+      const result = await POST(
+        reviewRequest(
+          cookie,
+          {
+            ...input,
+            runId: initial.runId,
+            phase: "review",
+          },
+          { extended: true },
+        ),
+      );
+      expect(result.status).toBe(200);
+      const response = await result.json();
+      expect(response).toMatchObject({
+        review: { verdict: "accept" },
+        remainingCalls: 0,
+      });
+
+      const restore = { extended: true, replayMode: "restore" } as const;
+      const start = { ...input, priorRunId: initial.runId };
+      const replayed = await startReview(reviewRequest(cookie, start, restore));
+      expect(replayed.status).toBe(200);
+      expect(replayed.headers.get("Cache-Control")).toBe("no-store");
+      expect(await replayed.json()).toEqual({
+        runId: initial.runId,
+        reviewImageSupported: false,
+        remainingCalls: 0,
+        expiresAt: initial.extendedDeadline,
+        replay: [{ phase: "review", response }],
+      });
+      const wrongOwner = await startReview(reviewRequest("", start, restore));
+      expect(wrongOwner.status).toBe(410);
+      expect(await wrongOwner.json()).not.toHaveProperty("replay");
+      const restart = await startReview(
+        reviewRequest(cookie, start, {
+          extended: true,
+          replayMode: "restart",
+        }),
+      );
+      expect(restart.status).toBe(410);
+      expect(
+        providerFetch.mock.calls.filter(([input]) =>
+          String(input).endsWith("/chat/completions"),
+        ),
+      ).toHaveLength(1);
+    } finally {
+      await pool.query("DELETE FROM orbsie_authoring_runs WHERE run_id=$1", [
+        initial.runId,
+      ]);
+    }
+  },
+  15000,
+);
 
 it.runIf(process.env.RUN_AUTHORING_LEDGER_DATABASE_TEST === "1")(
   "admits two correction reviews and one final verdict through PostgreSQL",

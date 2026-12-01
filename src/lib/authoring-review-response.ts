@@ -8,6 +8,7 @@ import {
   type SceneReviewPhase,
   type SceneReviewScope,
 } from "./scene-review";
+import { EXTENDED_AUTHORING_RUN_REVIEW_SLOTS } from "./server/authoring-run-limits";
 
 export type AuthoringReviewResponseExpectation = {
   projectId: string;
@@ -15,9 +16,65 @@ export type AuthoringReviewResponseExpectation = {
   phase: SceneReviewPhase;
   scope: SceneReviewScope;
   browserModeling: boolean;
-  entityIds: readonly string[];
+  entityIds: readonly string[] | null;
   expectedRemainingCalls?: number;
 };
+
+export type AuthoringReviewResponse = ReturnType<
+  typeof parseAuthoringReviewResponse
+> & {
+  revision: number;
+  digest: string;
+};
+
+const archivedPassSchema = z.strictObject({
+  phase: z.enum(["review", "final-review"]),
+  response: z.looseObject({
+    scope: z.enum(["visual+structural", "structural-only"]),
+    remainingCalls: z
+      .number()
+      .int()
+      .min(0)
+      .max(EXTENDED_AUTHORING_RUN_REVIEW_SLOTS - 1),
+    review: z.looseObject({ verdict: z.enum(["accept", "revise"]) }),
+    corrections: z.array(z.unknown()).max(17),
+  }),
+});
+export type ArchivedAuthoringReviewPass = z.infer<typeof archivedPassSchema>;
+
+/** Validate pass order and budget before replaying any correction commands. */
+export function parseExtendedReviewReplay(
+  value: unknown,
+  remainingCalls: number,
+) {
+  if (
+    !Number.isInteger(remainingCalls) ||
+    remainingCalls < 0 ||
+    remainingCalls > EXTENDED_AUTHORING_RUN_REVIEW_SLOTS
+  )
+    throw Error("The saved review budget is invalid.");
+  const passes = z
+    .array(archivedPassSchema)
+    .max(EXTENDED_AUTHORING_RUN_REVIEW_SLOTS)
+    .parse(value ?? []);
+  let available = EXTENDED_AUTHORING_RUN_REVIEW_SLOTS;
+  let terminal = false;
+  for (const { phase, response } of passes) {
+    const after = response.remainingCalls;
+    if (
+      terminal ||
+      after >= available ||
+      (phase === "final-review" || response.review.verdict === "accept") !==
+        (after === 0)
+    )
+      throw Error("The saved review sequence is invalid.");
+    terminal = after === 0;
+    available = after;
+  }
+  if (remainingCalls > available || (remainingCalls === 0 && !terminal))
+    throw Error("The saved review budget does not match its passes.");
+  return passes;
+}
 
 /** Parse a public review reply before applying any server-approved command. */
 export function parseAuthoringReviewResponse(

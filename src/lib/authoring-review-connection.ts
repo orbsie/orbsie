@@ -26,6 +26,7 @@ export type AuthoringReviewStartRequest = {
   project: Project;
   selected?: string;
   browserModeling: boolean;
+  restartReview?: boolean;
 };
 
 /** Recover the original extended budget, or admit a standard review-only run. */
@@ -72,7 +73,12 @@ export function authoringReviewStartRequest(
         "X-Orbsie-Client-Run-Id": validatedClientId,
         ...(connection.provider === "gateway" &&
         connection.authoringReviewProfile === "extended"
-          ? { "X-Orbsie-Authoring-Profile": "extended" }
+          ? {
+              "X-Orbsie-Authoring-Profile": "extended",
+              "X-Orbsie-Authoring-Replay": input.restartReview
+                ? "restart"
+                : "restore",
+            }
           : {}),
       },
       body: JSON.stringify(body),

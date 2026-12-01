@@ -71,6 +71,8 @@ function fakeDatabase(
       return { rows: [] };
     }
     if (text.startsWith("SET LOCAL ")) return { rows: [] };
+    if (text.startsWith("DELETE FROM orbsie_extended_review_results"))
+      return { rows: [] };
     if (text.startsWith("INSERT INTO orbsie_trial_usage")) {
       const key = String(params[0]);
       if (!trialUsage.has(key)) trialUsage.set(key, 0);
@@ -167,14 +169,16 @@ function fakeDatabase(
       ledger.phase_token_hash = String(params[2]);
       return { rowCount: 1, rows: [] };
     }
-    if (
-      text.includes("SET phase=$2,remaining_review_slots=$3,completed_revision")
-    ) {
+    if (text.includes("SET phase=$2,remaining_review_slots=$3,")) {
       if (!ledger) return { rowCount: 0, rows: [] };
       ledger.phase = String(params[1]);
       ledger.remaining_review_slots = Number(params[2]);
       ledger.completed_revision = Number(params[3]);
       ledger.completed_scene_digest = String(params[4]);
+      if (params[6]) {
+        ledger.phase_token_hash = null;
+        ledger.phase_token_expires_at = null;
+      }
       return { rowCount: 1, rows: [] };
     }
     throw Error(`Unhandled synthetic query: ${text}`);
