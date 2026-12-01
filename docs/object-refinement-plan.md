@@ -91,3 +91,58 @@ specific further refinement without repeating the original prompt.
    first usable form, verified exports remain editable, the preview stays
    responsive, and the run stays within its token, time, and draw budgets.
    Compare the initial and final versions side by side for each benchmark.
+
+## Blender capability roadmap
+
+Give DeepSeek a versioned modeling API that describes the editable scene and
+the operations supported by its current tools. Blender's data-block model is
+the reference for persistent objects, shared geometry, materials, collections,
+and animation. Each operation takes explicit IDs and a base revision so it can
+run in the browser or headless Blender. [Blender Python API quickstart](https://docs.blender.org/api/current/info_quickstart.html)
+
+1. **Scene and data-block editing.** Add typed queries and atomic edit batches
+   over collections, meshes, curves, material slots, cameras, lights, and
+   animation. Support linked instances, independent copies, named selections,
+   parenting, anchors, local and world transforms, and stable IDs across
+   follow-ups. Reference reusable components by version and expose only the
+   parameters intended for an edit.
+2. **Mesh, curve, and surface operations.** Start with spline sweeps, lofts,
+   extrude, inset, bridge, weld, and selected bevels. Add symmetry,
+   subdivision, shell, Boolean, and array as reorderable modifiers. Add bounded
+   remesh, sculpt masks, smoothing, and decimation after topology IDs and
+   selection validation are stable. Let each operation target named face or
+   edge groups, attributes, or an explicit selection query.
+3. **Reusable procedural graphs.** Introduce typed inputs, named sockets,
+   attributes, field evaluation, repeat and scatter, and linked instances.
+   Version reusable groups and let one graph serve as an editable asset or
+   drive many scene objects. Keep evaluation limits on nodes, iterations,
+   instances, vertices, and time. Begin with a small compatible graph surface
+   and advertise backend support per operation. [Geometry Nodes manual](https://docs.blender.org/manual/en/latest/modeling/geometry_nodes/introduction.html)
+4. **Look development and motion.** Add UV unwrap and named projections,
+   per-slot PBR settings, graph-based materials, texture bake, and color-space
+   controls. Add keyframes, constraints, skeletal animation, and bounded baked
+   simulations incrementally. Track animation and collision capabilities
+   separately for Blender exports and the interactive Orbsie runtime.
+5. **Evaluation, preview, and export.** Start with a responsive browser
+   preview. Send expensive supported jobs through the isolated headless Blender
+   executor. Return progress only when a stage produces a result, plus
+   dimensions, topology, fit, surface assignments, and multi-angle previews
+   tied to the evaluated revision. Save editable `.blend` projects and baked
+   GLB through the same artifact interface. Report unsupported export features
+   before baking them where possible. [Blender background rendering](https://docs.blender.org/manual/en/latest/advanced/command_line/render.html) · [Blender glTF export](https://docs.blender.org/manual/en/latest/addons/import_export/scene_gltf2.html)
+
+Give the agent discovery, bounded transaction, inspection, and preview tools.
+The discovery result supplies exact argument schemas and limits for relevant
+operations. Transactions run validated data-only operations and report the
+affected IDs. A failure rolls back the batch, while accepted stages remain
+editable and visible during later work. Constrain the Blender executor to
+isolated files, approved assets, and explicit CPU, memory, and duration limits.
+
+Track parity per capability as **editable**, **bakeable**, or **unavailable**
+for the browser, Blender, and export. Use the same scene fixtures on both
+backends and compare measured geometry and rendered views within documented
+tolerances. The first release should prove a curved multi-part object with
+deliberate clearance, a procedural environment reused at multiple scales, and
+an animated game asset with materials and collision. Each fixture must accept a
+follow-up edit on one part, preserve the surrounding scene, reopen correctly,
+and stay within the existing model-call and runtime budgets.

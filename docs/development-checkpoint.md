@@ -1,5 +1,29 @@
 # Development checkpoint
 
+## OpenRouter DeepSeek output limits and recovery
+
+Production serves `9f58e54` on `dpl_A7w6ztYkTHF41a2jLiDpeUZJEwKP`.
+New DeepSeek requests require OpenRouter. Flash 1017 generation and review
+request 393,216 completion tokens and `xhigh` reasoning. OpenRouter connections
+can use the Extended profile and its ten-call, fifteen-minute budget. The
+updated constraint supports both connected providers and was verified on the
+production ledger before promotion.
+
+The previous 4,096-token cap included thinking. A capped diagnostic run
+spent all 4,096 tokens on thinking before it emitted any scene commands.
+The relay now gives one eligible same-draft recovery call the main output
+budget, accepts a fully validated and framed commit when it precedes a length
+finish, and keeps the previous saved scene if both attempts fail. The exact
+reported user request was not correlated with a provider trace.
+
+The isolated staging run used production's existing OpenRouter connection,
+requested `xhigh` at the 4,096-token live test cap, and returned four commands
+ending in a commit for an editable box. Regression fixtures exercised the
+production token request, clipped streams, completed commits, and exhausted
+recovery. The 253 focused tests, 26 PostgreSQL tests, production smoke,
+build, and standalone source rebuild passed. The Blender capability roadmap
+is in [the object-refinement plan](object-refinement-plan.md#blender-capability-roadmap).
+
 ## Core-first builds and background gameplay verification
 
 Production serves `61fdb86` on `dpl_BBZXQxixCez1ELuxaR4WcHmEW8Yv`.
