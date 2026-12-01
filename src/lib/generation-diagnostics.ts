@@ -44,6 +44,7 @@ const sceneCommandTypes = [
   "set_game",
   "reserve_entity",
   "set_geometry",
+  "patch_model_recipe",
   "set_material",
   "set_label",
   "set_transform",

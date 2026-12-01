@@ -276,20 +276,29 @@ function projectSchema(schema: JSONSchema, path: string[] = []): JSONSchema {
   return output;
 }
 
-function schemaKey(localModeling: boolean, browserModeling: boolean): string {
-  return `${localModeling ? 1 : 0}:${browserModeling ? 1 : 0}`;
+function schemaKey(
+  localModeling: boolean,
+  browserModeling: boolean,
+  recipePatches: boolean,
+): string {
+  return `${localModeling ? 1 : 0}:${browserModeling ? 1 : 0}:${recipePatches ? 1 : 0}`;
 }
 
 export function strictSceneCommandJSONSchemaForCapabilities(
   localModeling: boolean,
   browserModeling: boolean,
+  recipePatches = false,
 ): JSONSchema {
-  const key = schemaKey(localModeling, browserModeling);
+  const key = schemaKey(localModeling, browserModeling, recipePatches);
   const cached = schemaCache.get(key);
   if (cached) return cached;
   const projected = projectSchema(
     cloneSchema(
-      modelCommandJSONSchemaForCapabilities(localModeling, browserModeling),
+      modelCommandJSONSchemaForCapabilities(
+        localModeling,
+        browserModeling,
+        recipePatches,
+      ),
     ),
   );
   schemaCache.set(key, projected);
@@ -492,12 +501,17 @@ function decodeValue(
 function validatorForCapabilities(
   localModeling: boolean,
   browserModeling: boolean,
+  recipePatches: boolean,
 ): z.ZodType {
-  const key = schemaKey(localModeling, browserModeling);
+  const key = schemaKey(localModeling, browserModeling, recipePatches);
   const cached = validatorCache.get(key);
   if (cached) return cached;
   const validator = z.fromJSONSchema(
-    strictSceneCommandJSONSchemaForCapabilities(localModeling, browserModeling),
+    strictSceneCommandJSONSchemaForCapabilities(
+      localModeling,
+      browserModeling,
+      recipePatches,
+    ),
     { defaultTarget: "draft-2020-12" },
   );
   validatorCache.set(key, validator);
@@ -509,9 +523,14 @@ export function decodeStrictSceneCommand(
   input: unknown,
   localModeling = false,
   browserModeling = false,
+  recipePatches = false,
 ): unknown {
   const original = cloneSchema(
-    modelCommandJSONSchemaForCapabilities(localModeling, browserModeling),
+    modelCommandJSONSchemaForCapabilities(
+      localModeling,
+      browserModeling,
+      recipePatches,
+    ),
   );
   // Fill new optional wrappers for older providers' strict commands.
   let wire =
@@ -533,13 +552,19 @@ export function decodeStrictSceneCommand(
     !hasOwn(wire.game, "controller")
   )
     wire = { ...wire, game: { ...wire.game, controller: { present: false } } };
-  const parsed = validatorForCapabilities(localModeling, browserModeling).parse(
-    wire,
-  );
+  const parsed = validatorForCapabilities(
+    localModeling,
+    browserModeling,
+    recipePatches,
+  ).parse(wire);
   return decodeValue(
     parsed,
     original,
-    strictSceneCommandJSONSchemaForCapabilities(localModeling, browserModeling),
+    strictSceneCommandJSONSchemaForCapabilities(
+      localModeling,
+      browserModeling,
+      recipePatches,
+    ),
     [],
   );
 }

@@ -82,6 +82,13 @@ export function generationFailureCopy(
         return "The model added game rules before their objects were ready. Your last working scene is safe.";
       if (applicationReason === "duplicate-scene-id")
         return "The model tried to create an object or group that already exists. Your last working scene is safe.";
+      if (applicationReason === "stale-model-recipe")
+        return "The edit used an older model recipe. Your last working scene is safe.";
+      if (
+        applicationReason === "ineligible-model-recipe" ||
+        applicationReason === "invalid-model-recipe-patch"
+      )
+        return "The model edit could not be applied to the saved recipe. Your last working scene is safe.";
       if (
         applicationReason === "missing-group-parent" ||
         applicationReason === "self-parent"
@@ -174,7 +181,11 @@ export function generationFeedbackInstruction(
         : applicationReason === "missing-group-parent" ||
             applicationReason === "self-parent"
           ? " Create each parent group before its children. Never make an object its own parent."
-          : "";
+          : applicationReason === "stale-model-recipe" ||
+              applicationReason === "ineligible-model-recipe" ||
+              applicationReason === "invalid-model-recipe-patch"
+            ? " Read the current object recipe and its revision. Replace only existing nodes with valid complete definitions, or send a full refined set_geometry when the job requires a different graph."
+            : "";
   return `A previous explicit attempt for this same project failed local scene validation (${code}, finish ${finishReason ?? "unknown"}; ${issueText}). Correct the reported structure using the current project and instruction, preserve valid unrelated work, and finish with a commit_revision.${orderingInstruction}${retryInstruction}`;
 }
 

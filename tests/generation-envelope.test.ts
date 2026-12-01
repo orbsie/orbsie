@@ -6,6 +6,7 @@ import {
 import {
   modelCommandJSONSchemaForCapabilities,
   blankProject,
+  projectSchema,
 } from "../src/lib/protocol";
 import { OPENROUTER_FREE_MODEL } from "../src/lib/server/free-provider-config";
 import type { GameVerificationPlan } from "../src/lib/game-verification-plan";
@@ -202,6 +203,114 @@ const strictGeneratedRevolve = {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("structured generation envelopes", () => {
+  const editableProject = projectSchema.parse({
+    ...blankProject(),
+    entities: [
+      {
+        ...reservation.entity,
+        stage: "ready",
+        geometry: {
+          kind: "generated",
+          detail: "refined",
+          collision: "platform",
+          tint: "#556677",
+          job: {
+            backend: "browser-manifold",
+            recipe: {
+              version: 1,
+              revision: 5,
+              output: "main",
+              nodes: [{ id: "main", kind: "box", size: [1, 1, 1] }],
+            },
+          },
+        },
+      },
+    ],
+  });
+  const recipePatch = {
+    type: "patch_model_recipe",
+    id: "tree-0",
+    expectedRevision: 5,
+    replacements: [{ id: "main", kind: "box", size: [2, 1, 1] }],
+  };
+
+  it.each([
+    "ndjson",
+    "json-object",
+    "json-schema",
+    "json-schema-strict",
+  ] as const)(
+    "lowers a compact recipe edit over %s before streaming the canonical command",
+    async (format) => {
+      const records = [recipePatch, commit];
+      const fetcher = vi.fn(async () =>
+        responseFor(
+          format === "ndjson"
+            ? records.map((record) => JSON.stringify(record)).join("\n") + "\n"
+            : JSON.stringify({ commands: records }),
+        ),
+      );
+      vi.stubGlobal("fetch", fetcher);
+      const stream = await generateCommands({
+        ...generationOptions(format),
+        project: editableProject,
+        selected: "tree-0",
+        browserModeling: true,
+      });
+      const [update, final] = await recordsOf(stream);
+      expect(final).toEqual(commit);
+      expect(update).toMatchObject({
+        type: "set_geometry",
+        id: "tree-0",
+        geometry: {
+          kind: "generated",
+          collision: "platform",
+          tint: "#556677",
+          job: {
+            backend: "browser-manifold",
+            recipe: { revision: 6, nodes: recipePatch.replacements },
+          },
+        },
+      });
+      expect(update.geometry).not.toHaveProperty("model");
+      const request = bodyOf(fetcher);
+      expect(request.messages[0].content).toContain("patch_model_recipe");
+      if (format === "json-schema" || format === "json-schema-strict")
+        expect(JSON.stringify(request.response_format)).toContain(
+          "patch_model_recipe",
+        );
+    },
+  );
+
+  it("reports stale recipe edits without forwarding a partial edit or commit", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        responseFor(
+          JSON.stringify({ ...recipePatch, expectedRevision: 4 }) +
+            "\n" +
+            JSON.stringify(commit) +
+            "\n",
+        ),
+      ),
+    );
+    const records = await recordsOf(
+      await generateCommands({
+        ...generationOptions("ndjson"),
+        project: editableProject,
+        browserModeling: true,
+      }),
+    );
+    expect(records).toHaveLength(1);
+    expect(records[0]).toMatchObject({
+      failure: "parser-failure",
+      diagnostic: {
+        commandType: "patch_model_recipe",
+        application: { reason: "stale-model-recipe" },
+      },
+    });
+  });
+
   it.each([false, true])(
     "relays plan and scene records before EOF with one provider request (checkpoints: %s)",
     async (checkpoints) => {

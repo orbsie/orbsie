@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { blankProject } from "../src/lib/protocol";
+import { blankProject, projectSchema } from "../src/lib/protocol";
 import { createChatGPTSceneStream } from "../src/lib/server/chatgpt-scene-stream";
 import { createGenerationObservation } from "../src/lib/server/generation-observability";
 import { generationFeedbackForFailure } from "../src/lib/generation-feedback";
@@ -87,6 +87,62 @@ describe("hosted ChatGPT scene stream", () => {
         (event) => (event as Record<string, unknown>).event === "terminal",
       ),
     ).toEqual([expect.objectContaining({ terminalReason: "completed" })]);
+  });
+  it("lowers a compact follow-up for a hosted ChatGPT model", async () => {
+    const project = projectSchema.parse({
+      ...blankProject(),
+      entities: [
+        {
+          ...reserve.entity,
+          stage: "ready",
+          geometry: {
+            kind: "generated",
+            detail: "refined",
+            job: {
+              backend: "browser-manifold",
+              recipe: {
+                version: 1,
+                revision: 2,
+                output: "main",
+                nodes: [{ id: "main", kind: "box", size: [1, 1, 1] }],
+              },
+            },
+          },
+        },
+      ],
+    });
+    const result = await output(
+      createChatGPTSceneStream(
+        { ...request(), project },
+        {
+          generate: async (input) => {
+            expect(input.instructions).toContain("patch_model_recipe");
+            input.onText(
+              JSON.stringify({
+                type: "patch_model_recipe",
+                id: "orb-1",
+                expectedRevision: 2,
+                replacements: [{ id: "main", kind: "box", size: [1, 2, 1] }],
+              }) +
+                "\n" +
+                commit +
+                "\n",
+            );
+          },
+        },
+      ),
+    );
+    const [update, final] = result
+      .trim()
+      .split("\n")
+      .map((line) => JSON.parse(line));
+    expect(update).toMatchObject({
+      type: "set_geometry",
+      geometry: {
+        job: { recipe: { revision: 3, nodes: [{ size: [1, 2, 1] }] } },
+      },
+    });
+    expect(final).toEqual(JSON.parse(commit));
   });
   it("never emits a pending final commit after provider failure", async () => {
     const result = await output(

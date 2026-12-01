@@ -826,17 +826,55 @@ export function replaceBrowserModelRecipeNode(
     );
   if (!current.nodes.some((node) => node.id === nodeId))
     throw new Error(`Browser recipe node does not exist: ${nodeId}.`);
-
   const nextNode = browserModelNodeSchema.parse(replacement);
   if (nextNode.id !== nodeId)
     throw new Error(
       `Browser recipe replacement must preserve node ID ${nodeId}; received ${nextNode.id}.`,
     );
+  return replaceBrowserModelRecipeNodes(current, [nextNode], expectedRevision);
+}
+
+/**
+ * Replace a bounded set of already-identified nodes as one recipe edit. The
+ * node order and output stay fixed, and the whole resulting graph is validated
+ * before its revision advances once.
+ */
+export function replaceBrowserModelRecipeNodes(
+  recipe: BrowserModelRecipe,
+  replacements: readonly unknown[],
+  expectedRevision: number,
+): BrowserModelRecipe {
+  const current = browserModelRecipeSchema.parse(recipe);
+  if (current.revision !== expectedRevision)
+    throw new Error(
+      `Browser recipe revision is stale: expected ${expectedRevision}, current ${current.revision}.`,
+    );
+  if (current.revision >= 2_147_483_647)
+    throw new Error("Browser recipe revision cannot be incremented further.");
+  if (replacements.length < 1 || replacements.length > 8)
+    throw new Error(
+      "A browser recipe patch must replace between 1 and 8 nodes.",
+    );
+
+  const nextNodes = replacements.map((replacement) =>
+    browserModelNodeSchema.parse(replacement),
+  );
+  const replacementIds = new Set<string>();
+  const nextNodesById = new Map<string, BrowserModelNode>();
+  const existingIds = new Set(current.nodes.map((node) => node.id));
+  for (const node of nextNodes) {
+    if (replacementIds.has(node.id))
+      throw new Error(`Browser recipe patch repeats node ID: ${node.id}.`);
+    replacementIds.add(node.id);
+    if (!existingIds.has(node.id))
+      throw new Error(`Browser recipe node does not exist: ${node.id}.`);
+    nextNodesById.set(node.id, node);
+  }
 
   return browserModelRecipeSchema.parse({
     ...current,
     revision: current.revision + 1,
-    nodes: current.nodes.map((node) => (node.id === nodeId ? nextNode : node)),
+    nodes: current.nodes.map((node) => nextNodesById.get(node.id) ?? node),
   });
 }
 

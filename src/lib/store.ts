@@ -2374,7 +2374,12 @@ export const useOrb = create<State>((setState, getState) => ({
       try {
         modelCommand = enforceAssetPolicy(
           s.project,
-          parseModelCommandForProcessing(input, false, browserModeling),
+          parseModelCommandForProcessing(
+            input,
+            false,
+            browserModeling,
+            s.project,
+          ),
           assetPolicy,
         );
         assertModelingCommand(modelCommand, false, browserModeling);

@@ -9,7 +9,11 @@ import {
 } from "./game-program";
 import { modelingJobSchema } from "./modeling";
 import { generatedModelMetadataSchema } from "./generated-models";
-import { browserModelRecipeSchema } from "./browser-modeling";
+import {
+  browserModelNodeSchema,
+  browserModelRecipeSchema,
+  replaceBrowserModelRecipeNodes,
+} from "./browser-modeling";
 import { browserProceduralSourceSchema } from "./browser-procedural";
 import {
   catalogAssetIds,
@@ -453,6 +457,96 @@ export function modelCommandSchemaForCapabilities(
     commitRevisionCommandSchema,
   ]);
 }
+const modelRecipePatchCommandSchema = z
+  .object({
+    type: z.literal("patch_model_recipe"),
+    id: z.string().regex(/^[\w-]{1,80}$/),
+    expectedRevision: z.number().int().min(0).max(2_147_483_647),
+    replacements: z.array(browserModelNodeSchema).min(1).max(8),
+  })
+  .strict();
+type ModelRecipePatchCommand = z.infer<typeof modelRecipePatchCommandSchema>;
+type EditableBrowserModelGeometry = Extract<
+  GeometryRecipe,
+  { kind: "generated" }
+> & { job: BrowserModelingJob };
+
+function editableModelRecipeGeometry(
+  entity: Entity,
+): EditableBrowserModelGeometry | undefined {
+  const geometry = entity.geometry;
+  if (
+    entity.stage !== "ready" ||
+    geometry?.kind !== "generated" ||
+    geometry.detail !== "refined"
+  )
+    return undefined;
+  const job = geometry.job;
+  if (
+    !("backend" in job) ||
+    job.backend !== "browser-manifold" ||
+    job.authoring !== undefined
+  )
+    return undefined;
+  const recipe = browserModelRecipeSchema.safeParse(job.recipe);
+  if (!recipe.success || recipe.data.revision >= 2_147_483_647)
+    return undefined;
+  return geometry as EditableBrowserModelGeometry;
+}
+
+/** Whether at least one scene entity can accept a compact recipe patch. */
+export function hasEditableModelRecipes(
+  project: Pick<Project, "entities">,
+): boolean {
+  return project.entities.some((entity) => editableModelRecipeGeometry(entity));
+}
+
+function lowerModelRecipePatch(
+  project: Pick<Project, "entities">,
+  command: ModelRecipePatchCommand,
+): ModelCommand {
+  const entity = project.entities.find(({ id }) => id === command.id);
+  const geometry = entity && editableModelRecipeGeometry(entity);
+  if (!entity || !geometry)
+    throw new SceneApplicationError(
+      "That object does not have an editable browser model recipe.",
+      { reason: "ineligible-model-recipe" },
+    );
+  if (geometry.job.recipe.revision !== command.expectedRevision)
+    throw new SceneApplicationError(
+      "That browser model recipe changed. Read the latest recipe before editing it again.",
+      { reason: "stale-model-recipe" },
+    );
+
+  let recipe;
+  try {
+    recipe = replaceBrowserModelRecipeNodes(
+      geometry.job.recipe,
+      command.replacements,
+      command.expectedRevision,
+    );
+  } catch (error) {
+    throw new SceneApplicationError(
+      error instanceof Error
+        ? error.message
+        : "The browser model recipe patch is invalid.",
+      { reason: "invalid-model-recipe-patch" },
+    );
+  }
+
+  return {
+    type: "set_geometry",
+    id: entity.id,
+    geometry: {
+      kind: "generated",
+      collision: geometry.collision,
+      job: { backend: "browser-manifold", recipe },
+      detail: "refined",
+      ...(geometry.tint === undefined ? {} : { tint: geometry.tint }),
+    },
+  };
+}
+
 type BrowserProceduralGeneratedGeometry = {
   kind: "generated";
   collision: "none" | "platform";
@@ -471,12 +565,25 @@ export function parseModelCommandForProcessing(
   input: unknown,
   localModeling: boolean,
   browserModeling: boolean,
+  project?: Pick<Project, "entities">,
 ): ModelCommand {
   const advertised = modelCommandSchemaForCapabilities(
     localModeling,
     browserModeling,
   ).safeParse(input);
   if (advertised.success) return advertised.data as ModelCommand;
+  if (
+    browserModeling &&
+    project &&
+    typeof input === "object" &&
+    input !== null &&
+    "type" in input &&
+    input.type === "patch_model_recipe"
+  )
+    return lowerModelRecipePatch(
+      project,
+      modelRecipePatchCommandSchema.parse(input),
+    );
   // Let the modeling policy produce its stable unavailable/unsupported error
   // for a job sent outside the advertised capability. Trusted model metadata
   // and canonical authoring metadata remain rejected by this fallback.
@@ -497,13 +604,23 @@ const modelCommandJSONSchemaCache = new Map<string, object>();
 export function modelCommandJSONSchemaForCapabilities(
   localModeling: boolean,
   browserModeling: boolean,
+  recipePatches = false,
 ) {
-  const key = `${localModeling ? 1 : 0}:${browserModeling ? 1 : 0}`;
+  const key = `${localModeling ? 1 : 0}:${browserModeling ? 1 : 0}:${recipePatches ? 1 : 0}`;
   const cached = modelCommandJSONSchemaCache.get(key);
   if (cached) return cached;
-  const schema = z.toJSONSchema(
-    modelCommandSchemaForCapabilities(localModeling, browserModeling),
+  const commandSchema = modelCommandSchemaForCapabilities(
+    localModeling,
+    browserModeling,
   );
+  const advertisedSchema =
+    recipePatches && browserModeling
+      ? z.discriminatedUnion("type", [
+          ...commandSchema.options,
+          modelRecipePatchCommandSchema,
+        ])
+      : commandSchema;
+  const schema = z.toJSONSchema(advertisedSchema);
   modelCommandJSONSchemaCache.set(key, schema);
   return schema;
 }

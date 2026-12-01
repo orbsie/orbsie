@@ -14,7 +14,25 @@ const materialSlots = process.env.ORBSIE_VERIFY_MATERIAL_SLOTS === "1";
 const engine =
   process.env.ORBSIE_EXPORT_BROWSER === "webkit" ? webkit : chromium;
 const prompt = "Compose the private model export fixture";
-const slotEditPrompt = "Polish the ceramic insert without changing its shape";
+const slotEditPrompt =
+  "Polish the ceramic insert and widen only the ring opening";
+const staleEditPrompt = "Try an outdated recipe revision";
+const ringPatch = {
+  type: "patch_model_recipe",
+  id: "ring",
+  expectedRevision: 0,
+  replacements: [
+    { id: "inner", kind: "cylinder", radius: 0.8, depth: 0.5, axis: "y" },
+    {
+      id: "ceramic",
+      kind: "material",
+      input: "insert",
+      color: "#2da6bb",
+      roughness: 0.21,
+      metalness: 0,
+    },
+  ],
+};
 const reserve = (id, label, position, transform = {}) => ({
   type: "reserve_entity",
   entity: {
@@ -189,6 +207,38 @@ function assertMaterialSlots(artifact, ceramicRoughness = 0.84) {
   }
 }
 
+function assertRingOpening(artifact, expectedRadius) {
+  const { document, binary } = artifact;
+  const ring = document.nodes.find(({ name }) => name === "Baked bronze ring");
+  const bronze = document.meshes[ring.mesh].primitives.find(
+    ({ material }) =>
+      document.materials[material].name === "orbsie:material:bronze",
+  );
+  assert(bronze);
+  const position = document.accessors[bronze.attributes.POSITION];
+  const view = document.bufferViews[position.bufferView];
+  const base = (view.byteOffset ?? 0) + (position.byteOffset ?? 0);
+  const indices = document.accessors[bronze.indices];
+  assert(indices, "Expected an indexed bronze primitive");
+  const indexView = document.bufferViews[indices.bufferView];
+  const indexBase = (indexView.byteOffset ?? 0) + (indices.byteOffset ?? 0);
+  const indexSize = { 5121: 1, 5123: 2, 5125: 4 }[indices.componentType];
+  assert(indexSize);
+  let radius = Infinity;
+  for (let i = 0; i < indices.count; i++) {
+    const vertex = binary.readUIntLE(indexBase + i * indexSize, indexSize);
+    const offset = base + vertex * (view.byteStride ?? 12);
+    radius = Math.min(
+      radius,
+      Math.hypot(binary.readFloatLE(offset), binary.readFloatLE(offset + 8)),
+    );
+  }
+  assert(
+    Math.abs(radius - expectedRadius) < 0.0001,
+    `Ring opening was ${radius}`,
+  );
+}
+
 function boxBounds(artifact, label) {
   const { document, binary } = artifact;
   const local = (node) =>
@@ -276,20 +326,16 @@ try {
     let responseCommands = commands;
     if (
       materialSlots &&
-      route.request().postDataJSON().prompt === slotEditPrompt
+      [slotEditPrompt, staleEditPrompt].includes(
+        route.request().postDataJSON().prompt,
+      )
     ) {
-      const update = structuredClone(
-        commands.find(
-          ({ type, id }) => type === "set_geometry" && id === "ring",
-        ),
-      );
-      update.geometry.job.recipe.revision = 1;
-      update.geometry.job.recipe.nodes.find(
-        ({ id }) => id === "ceramic",
-      ).roughness = 0.21;
       responseCommands = [
-        update,
-        { type: "commit_revision", message: "Polished the insert." },
+        ringPatch,
+        {
+          type: "commit_revision",
+          message: "Polished the insert and widened the opening.",
+        },
       ];
     }
     await route.fulfill({
@@ -392,7 +438,10 @@ try {
   if (evidence)
     await dialog.screenshot({ path: join(evidence, "desktop-share.png") });
   const full = await download(/^Download 3D model/, "full.glb");
-  if (materialSlots) assertMaterialSlots(full);
+  if (materialSlots) {
+    assertMaterialSlots(full);
+    assertRingOpening(full, 0.7);
+  }
   assert.equal(
     full.document.nodes.filter((node) => node.mesh !== undefined).length,
     3,
@@ -436,7 +485,7 @@ try {
   assert(selectedBounds.max.distanceTo(fullBounds.max) < 0.0001);
   if (evidence)
     await dialog.screenshot({ path: join(evidence, "mobile-share.png") });
-  if (materialSlots && !archiveRoundTrip) {
+  if (materialSlots) {
     await dialog.getByRole("button", { name: "Close dialog" }).click();
     await page.setViewportSize({ width: 1280, height: 850 });
     const ringObject = page.getByRole("button", { name: /Baked bronze ring/ });
@@ -451,7 +500,9 @@ try {
       .getByRole("button", { name: "Change this", exact: true })
       .click();
     await expect(
-      page.getByText("Polished the insert.", { exact: true }),
+      page.getByText("Polished the insert and widened the opening.", {
+        exact: true,
+      }),
     ).toBeVisible();
     await expect
       .poll(async () => {
@@ -470,12 +521,50 @@ try {
       after.geometry.job.recipe.nodes.map(({ id }) => id),
       before.geometry.job.recipe.nodes.map(({ id }) => id),
     );
+    const changedIds = new Set(ringPatch.replacements.map(({ id }) => id));
+    const untouched = (entity) =>
+      entity.geometry.job.recipe.nodes.filter(({ id }) => !changedIds.has(id));
+    assert.deepEqual(untouched(after), untouched(before));
+    assert.deepEqual(after.position, before.position);
+    assert.equal(
+      after.geometry.job.recipe.output,
+      before.geometry.job.recipe.output,
+    );
+    const { model: _bakedModel, ...modelInput } = after.geometry;
+    const fullCommand = {
+      type: "set_geometry",
+      id: "ring",
+      geometry: modelInput,
+    };
+    const patchBytes = Buffer.byteLength(JSON.stringify(ringPatch));
+    const fullBytes = Buffer.byteLength(JSON.stringify(fullCommand));
+    assert(patchBytes < fullBytes);
+    console.log(
+      `Two-node edit used ${patchBytes} command bytes. The equivalent full recipe used ${fullBytes} bytes.`,
+    );
+    await page.locator("#prompt").fill(staleEditPrompt);
+    await page
+      .getByRole("button", { name: "Change this", exact: true })
+      .click();
+    await expect(
+      page.getByText(
+        "The edit used an older model recipe. Your last working scene is safe.",
+        { exact: true },
+      ),
+    ).toBeVisible();
+    assert.deepEqual(
+      (await storageSnapshot(page)).project.entities.find(
+        ({ id }) => id === "ring",
+      ),
+      after,
+    );
     await share.click();
     const updated = await download(
       /^Download selected model/,
       "updated-slots.glb",
     );
     assertMaterialSlots(updated, 0.21);
+    assertRingOpening(updated, 0.8);
   }
   if (archiveRoundTrip) {
     const firstSession = new URL(page.url()).searchParams.get("session");
@@ -575,7 +664,10 @@ try {
       await readFile(await (await copyGlbEvent).path()),
     );
     assert.equal(copyGlb.document.meshes.length, 3);
-    if (materialSlots) assertMaterialSlots(copyGlb);
+    if (materialSlots) {
+      assertMaterialSlots(copyGlb, 0.21);
+      assertRingOpening(copyGlb, 0.8);
+    }
     await restored
       .getByRole("button", { name: "Close dialog", exact: true })
       .click();
@@ -665,7 +757,10 @@ try {
       "Imported and edited a real Orbsie ZIP, reopened its session, won with keyboard input, and rejected a tampered archive.",
     );
   }
-  assert.equal(generateRequests, archiveRoundTrip || materialSlots ? 2 : 1);
+  assert.equal(
+    generateRequests,
+    1 + Number(archiveRoundTrip) + (materialSlots ? 2 : 0),
+  );
   assert.deepEqual(external, []);
   assert.deepEqual(pageErrors, []);
   assert.deepEqual(shaderErrors, []);

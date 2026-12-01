@@ -20,6 +20,7 @@ import {
 import {
   commandSchema,
   applyModelOperation,
+  hasEditableModelRecipes,
   modelCommandJSONSchemaForCapabilities,
   parseModelCommandForProcessing,
   type Project,
@@ -183,20 +184,26 @@ export function systemPromptForCapabilities(
   localModeling = false,
   browserModeling = false,
   outputFormat: GenerationOutputFormat = "ndjson",
+  recipePatches = false,
 ) {
+  const editableRecipeInstruction =
+    recipePatches && browserModeling
+      ? "For a scoped edit to a ready browser-manifold model with a direct recipe, prefer patch_model_recipe with the scene entity id, expectedRevision equal to the current recipe revision, and replacements containing one to eight complete definitions of existing recipe nodes. Preserve each node id. The edit keeps the other nodes, output, transforms, collision and tint. Use a full set_geometry for additions or removals of graph nodes or if the saved job has a procedural authoring source."
+      : "";
   const schemaInstruction =
     outputFormat === "json-schema-strict"
       ? "Each command in the commands array must match the strict wire schema supplied in response_format. Preserve every optional field with its presence wrapper and use itemN objects for heterogeneous tuples; the server restores canonical project commands before applying them."
       : outputFormat === "json-schema"
         ? "Each command in the commands array must match the command schema supplied in response_format."
-        : `You may only use commands matching this schema: ${JSON.stringify(modelCommandJSONSchemaForCapabilities(localModeling, browserModeling))}`;
-  return `${baseSystemPrompt} ${outputFormatInstruction(outputFormat)} ${modelingFeedbackInstruction} ${catalogCompositionInstruction} ${modelingInstructionsForOutputFormat(localModeling, browserModeling, outputFormat)} ${schemaInstruction}`;
+        : `You may only use commands matching this schema: ${JSON.stringify(modelCommandJSONSchemaForCapabilities(localModeling, browserModeling, recipePatches))}`;
+  return `${baseSystemPrompt} ${outputFormatInstruction(outputFormat)} ${modelingFeedbackInstruction} ${catalogCompositionInstruction} ${modelingInstructionsForOutputFormat(localModeling, browserModeling, outputFormat)} ${editableRecipeInstruction} ${schemaInstruction}`;
 }
 
 function responseFormatFor(
   outputFormat: GenerationOutputFormat,
   localModeling: boolean,
   browserModeling: boolean,
+  recipePatches: boolean,
 ) {
   if (outputFormat === "ndjson") return undefined;
   if (outputFormat === "json-object") return { type: "json_object" as const };
@@ -205,8 +212,13 @@ function responseFormatFor(
       ? strictSceneCommandJSONSchemaForCapabilities(
           localModeling,
           browserModeling,
+          recipePatches,
         )
-      : modelCommandJSONSchemaForCapabilities(localModeling, browserModeling);
+      : modelCommandJSONSchemaForCapabilities(
+          localModeling,
+          browserModeling,
+          recipePatches,
+        );
   return {
     type: "json_schema" as const,
     json_schema: {
@@ -302,6 +314,7 @@ export function buildProviderMessages({
           localModeling,
           browserModeling,
           outputFormat,
+          browserModeling && hasEditableModelRecipes(project),
         ),
         generationFeedbackInstruction(generationFeedback, {
           smallerCorePassOnLength: sponsoredDeepSeekFlashOutputBudget,
@@ -404,10 +417,12 @@ export async function generateCommands({
     (outputFormat !== "ndjson" || sponsoredDeepSeekBudget)
       ? { ...(providerRouting ?? {}), require_parameters: true }
       : providerRouting;
+  const recipePatches = browserModeling && hasEditableModelRecipes(project);
   const responseFormat = responseFormatFor(
     outputFormat,
     localModeling,
     browserModeling,
+    recipePatches,
   );
   const validatedGenerationFeedback = generationFeedback
     ? generationFeedbackSchema.parse(generationFeedback)
@@ -654,6 +669,7 @@ export async function generateCommands({
               input,
               localModeling,
               browserModeling,
+              recipePatches,
             );
           } catch (error) {
             if (error instanceof StrictSceneSchemaError)
@@ -669,9 +685,15 @@ export async function generateCommands({
             input,
             localModeling,
             browserModeling,
+            working,
           );
         } catch (error) {
           if (error instanceof z.ZodError) throw error;
+          if (error instanceof SceneApplicationError)
+            throw new SceneProtocolError(finishReason, {
+              protocolSubreason: "command-apply-rejected",
+              application: error.detail,
+            });
           throw new SceneProtocolError(finishReason, {
             protocolSubreason: "unsupported-command",
           });

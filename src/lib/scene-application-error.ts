@@ -6,6 +6,9 @@ export const sceneApplicationReasons = [
   "self-parent",
   "missing-game-entity",
   "unready-game-entity",
+  "stale-model-recipe",
+  "ineligible-model-recipe",
+  "invalid-model-recipe-patch",
 ] as const;
 
 export type SceneApplicationReason = (typeof sceneApplicationReasons)[number];

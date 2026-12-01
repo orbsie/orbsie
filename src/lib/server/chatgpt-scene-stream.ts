@@ -3,10 +3,12 @@ import {
   projectSchema,
   entitySchema,
   applyModelOperation,
+  hasEditableModelRecipes,
   parseModelCommandForProcessing,
   type Cursor,
   type ModelCommand,
 } from "../protocol";
+import { SceneApplicationError } from "../scene-application-error";
 import { deriveAssetPolicy, enforceAssetPolicy } from "../asset-policy";
 import { promptCatalogForPolicy } from "../asset-catalog";
 import { authoringHistory } from "../authoring-history";
@@ -89,6 +91,8 @@ export function createChatGPTSceneStream(
           revision: input.project.revision,
         });
   const policy = deriveAssetPolicy(input.prompt, input.selected, input.project);
+  const recipePatches =
+    input.browserModeling && hasEditableModelRecipes(input.project);
   const modelInput = JSON.stringify({
     instruction: input.prompt,
     recentConversation: authoringHistory(input.project, input.prompt),
@@ -151,15 +155,23 @@ export function createChatGPTSceneStream(
           if (++count > 250) throw Error("Too many scene commands.");
           const proposal = JSON.parse(line) as { type?: unknown } | null;
           commandType = safeSceneCommandType(proposal?.type);
-          const command = enforceAssetPolicy(
-            working,
-            parseModelCommandForProcessing(
+          let parsed: ModelCommand;
+          try {
+            parsed = parseModelCommandForProcessing(
               proposal,
               false,
               input.browserModeling,
-            ),
-            policy,
-          );
+              working,
+            );
+          } catch (error) {
+            if (error instanceof SceneApplicationError)
+              throw new SceneProtocolError(null, {
+                protocolSubreason: "command-apply-rejected",
+                application: error.detail,
+              });
+            throw error;
+          }
+          const command = enforceAssetPolicy(working, parsed, policy);
           assertModelingCommand(command, false, input.browserModeling);
           if (pendingCommit)
             throw new SceneProtocolError(null, {
@@ -199,7 +211,12 @@ export function createChatGPTSceneStream(
             model: input.model,
             effort: input.effort,
             instructions:
-              systemPromptForCapabilities(false, input.browserModeling) +
+              systemPromptForCapabilities(
+                false,
+                input.browserModeling,
+                "ndjson",
+                recipePatches,
+              ) +
               (input.generationFeedback
                 ? ` ${generationFeedbackInstruction(input.generationFeedback)}`
                 : ""),
