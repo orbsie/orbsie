@@ -1,0 +1,84 @@
+import { isAssetId } from "./asset-catalog";
+import type { Entity, Project } from "./protocol";
+
+const MAX_GENERATED_MODEL_BYTES = 2 * 1024 * 1024;
+const ENTITY_COLOR = /^#[0-9a-fA-F]{6}$/;
+const SHA256 = /^[a-f0-9]{64}$/;
+
+function isCompleteEntity(entity: Entity): boolean {
+  if (
+    !entity ||
+    entity.stage !== "ready" ||
+    typeof entity.label !== "string" ||
+    !entity.label.trim() ||
+    typeof entity.color !== "string" ||
+    !ENTITY_COLOR.test(entity.color)
+  )
+    return false;
+
+  const geometry = entity.geometry;
+  if (!geometry) return false;
+  if (geometry.detail !== "refined") return false;
+
+  switch (geometry.kind) {
+    case "asset":
+      return isAssetId(geometry.assetId);
+    case "generated":
+      return (
+        !!geometry.model &&
+        SHA256.test(geometry.model.sha256) &&
+        Number.isSafeInteger(geometry.model.bytes) &&
+        geometry.model.bytes > 0 &&
+        geometry.model.bytes <= MAX_GENERATED_MODEL_BYTES
+      );
+    case "tree":
+    case "mushroom":
+    case "platform":
+    case "arch":
+    case "crystal":
+    case "pond":
+    case "flower":
+    case "rock":
+    case "custom":
+      return true;
+    default:
+      return false;
+  }
+}
+
+/**
+ * Static exports require a complete, fully refined snapshot. With no entity ID
+ * the whole scene is the selection, so any ineligible entity rejects the export.
+ */
+export function canExportStaticModel(
+  project: Project,
+  entityId?: string,
+): boolean {
+  if (!project || !Array.isArray(project.entities) || !project.entities.length)
+    return false;
+
+  const selected =
+    entityId === undefined
+      ? project.entities
+      : project.entities.filter((entity) => entity?.id === entityId);
+  if (!selected.length) return false;
+  if (
+    entityId !== undefined &&
+    (typeof entityId !== "string" || selected.length !== 1)
+  )
+    return false;
+
+  const ids = new Set<string>();
+  for (const entity of selected) {
+    if (
+      !entity ||
+      typeof entity.id !== "string" ||
+      ids.has(entity.id) ||
+      !isCompleteEntity(entity)
+    )
+      return false;
+    ids.add(entity.id);
+  }
+
+  return true;
+}

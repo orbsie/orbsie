@@ -1,5 +1,23 @@
 # Development checkpoint
 
+## Nov 30 static 3D model downloads
+
+Share Orb can download the finished scene or a selected object as a standalone
+GLB. It uses the existing procedural geometry and verified baked/catalog
+loaders. Local transforms and group ancestry preserve placement, scale, and
+rotations. Embedded textures, vertex colors, and catalog provenance travel
+with the model. Gameplay uses the existing standalone ZIP. The GLB contains
+no conversation, code recipes, or gameplay. Export fails for unbaked or
+over-limit geometry instead of publishing placeholders.
+
+The browser fixture `node scripts/verify-model-export.mjs` created a procedural
+case nested under a scaled group, a textured catalog mushroom, and a browser
+Boolean ring. Chromium and WebKit downloaded the full and selected models with
+the original world-space bounds, and the Khronos validator reported zero
+errors and warnings for all four files. Both test lanes made zero inference
+calls. The live original-asset prompt and editable import round trip remain
+open for the full platform milestone.
+
 ## Nov 30 scene validation and local build recovery
 
 A production sponsored DeepSeek Flash request accepted one scene command

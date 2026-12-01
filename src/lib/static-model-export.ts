@@ -1,0 +1,349 @@
+import * as THREE from "three";
+import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
+import { AssetGeometryLoader } from "./asset-geometry";
+import { assetManifest, isAssetId, requireCatalogAsset } from "./asset-catalog";
+import { createAssetDataTexture } from "./asset-texture";
+import { entityGeometry } from "./geometry";
+import { GeneratedGeometryLoader } from "./generated-geometry";
+import { resolveSceneTransforms } from "./scene-transform";
+import type { Entity, Project } from "./protocol";
+import { canExportStaticModel } from "./static-model-export-eligibility";
+
+export { canExportStaticModel } from "./static-model-export-eligibility";
+
+const MAX_EXPORT_VERTICES = 400_000;
+const MAX_EXPORT_SOURCE_BYTES = 24 * 1024 * 1024;
+const MAX_EXPORT_GLB_BYTES = 32 * 1024 * 1024;
+const MAX_SINGLE_GEOMETRY_BYTES = 12 * 1024 * 1024;
+const MAX_SINGLE_GEOMETRY_VERTICES = 100_000;
+
+type OwnedAppearance = {
+  readonly geometry?: THREE.BufferGeometry;
+  readonly texture?: THREE.DataTexture;
+  readonly material?: THREE.MeshStandardMaterial;
+  readonly release?: () => void;
+  readonly sourceId?: string;
+  readonly leasedBytes?: number;
+};
+
+type ExportLoaders = {
+  readonly assets: AssetGeometryLoader;
+  readonly generated: GeneratedGeometryLoader;
+};
+
+function geometryBytes(geometry: THREE.BufferGeometry): number {
+  let bytes = 0;
+  for (const attribute of Object.values(geometry.attributes)) {
+    if (!ArrayBuffer.isView(attribute.array))
+      throw new Error("The model contains an unsupported geometry attribute.");
+    bytes += attribute.array.byteLength;
+  }
+  if (geometry.index) bytes += geometry.index.array.byteLength;
+  return bytes;
+}
+
+function stripRendererFormationAttributes(
+  geometry: THREE.BufferGeometry,
+): void {
+  for (const name of [
+    "formationPosition",
+    "formationColor",
+    "aFrom",
+    "aFromColor",
+  ])
+    geometry.deleteAttribute(name);
+}
+
+function overwriteVertexColor(geometry: THREE.BufferGeometry, color: string) {
+  const colors = geometry.getAttribute("color");
+  if (!colors) return;
+  const tint = new THREE.Color(color);
+  for (let index = 0; index < colors.count; index++)
+    colors.setXYZ(index, tint.r, tint.g, tint.b);
+  colors.needsUpdate = true;
+}
+
+function requireRedistributableSource(sourceId: string) {
+  const source = assetManifest.sources.find(
+    (item) => item.sourceId === sourceId,
+  );
+  if (!source || source.license.redistribution !== true)
+    throw new Error(
+      "This catalog asset cannot be redistributed in a static export.",
+    );
+  return source;
+}
+
+function matrixGroup(name: string, localMatrix: THREE.Matrix4): THREE.Group {
+  const group = new THREE.Group();
+  group.name = name;
+  group.matrix.copy(localMatrix);
+  group.matrixAutoUpdate = false;
+  group.matrixWorldNeedsUpdate = true;
+  return group;
+}
+
+function assertExportableMatrix(matrix: THREE.Matrix4): void {
+  const e = matrix.elements;
+  if (
+    e.length !== 16 ||
+    !e.every(Number.isFinite) ||
+    e[3] !== 0 ||
+    e[7] !== 0 ||
+    e[11] !== 0 ||
+    e[15] !== 1
+  )
+    throw new Error("The scene contains a transform that cannot be exported.");
+}
+
+function insertSelectedHierarchy(
+  project: Project,
+  entity: Entity,
+  resolved: ReturnType<typeof resolveSceneTransforms>,
+  root: THREE.Scene,
+  groups: Map<string, THREE.Group>,
+): THREE.Object3D {
+  const chain: string[] = [];
+  let parentId = entity.parentId ?? null;
+  while (parentId) {
+    const groupNode = resolved.groups.get(parentId);
+    const sourceGroup = project.groups?.find((group) => group.id === parentId);
+    if (!groupNode || !sourceGroup)
+      throw new Error("The scene hierarchy is incomplete.");
+    chain.push(parentId);
+    parentId = sourceGroup.parentId ?? null;
+  }
+  chain.reverse();
+
+  let parent: THREE.Object3D = root;
+  for (const id of chain) {
+    let child = groups.get(id);
+    if (!child) {
+      const source = project.groups?.find((group) => group.id === id);
+      const node = resolved.groups.get(id);
+      if (!source || !node)
+        throw new Error("The scene hierarchy is incomplete.");
+      assertExportableMatrix(node.localMatrix);
+      child = matrixGroup(source.label.trim(), node.localMatrix);
+      groups.set(id, child);
+      parent.add(child);
+    } else if (child.parent !== parent) {
+      throw new Error("The scene hierarchy contains conflicting parents.");
+    }
+    parent = child;
+  }
+  return parent;
+}
+
+async function loadAppearance(
+  entity: Entity,
+  loaders: ExportLoaders,
+): Promise<OwnedAppearance> {
+  const recipe = entity.geometry;
+  if (recipe?.kind === "asset") {
+    if (!isAssetId(recipe.assetId))
+      throw new Error("The catalog model is not recognized.");
+    const asset = requireCatalogAsset(recipe.assetId);
+    const source = requireRedistributableSource(asset.sourceId);
+    const loaded = await loaders.assets.load(recipe.assetId);
+    let geometry: THREE.BufferGeometry | undefined;
+    let texture: THREE.DataTexture | undefined;
+    let material: THREE.MeshStandardMaterial | undefined;
+    try {
+      geometry = loaded.geometry.clone();
+      if (recipe.tint) overwriteVertexColor(geometry, recipe.tint);
+      else if (loaded.baseColorTexture)
+        texture = createAssetDataTexture(loaded.baseColorTexture);
+      material = new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        vertexColors: true,
+        roughness: 0.76,
+        metalness: 0.02,
+        ...(recipe.tint ? {} : texture ? { map: texture } : {}),
+      });
+      return {
+        geometry,
+        texture,
+        material,
+        release: loaded.release,
+        sourceId: source.sourceId,
+        leasedBytes: loaded.byteLength,
+      };
+    } catch (error) {
+      material?.dispose();
+      texture?.dispose();
+      geometry?.dispose();
+      loaded.release();
+      throw error;
+    }
+  }
+
+  if (recipe?.kind === "generated") {
+    const hash = recipe.model?.sha256;
+    if (!hash) throw new Error("The generated model is not finished.");
+    const loaded = await loaders.generated.load(hash);
+    let geometry: THREE.BufferGeometry | undefined;
+    let material: THREE.MeshStandardMaterial | undefined;
+    try {
+      geometry = loaded.geometry.clone();
+      if (recipe.tint) overwriteVertexColor(geometry, recipe.tint);
+      material = new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        vertexColors: true,
+        roughness: 0.76,
+        metalness: 0.02,
+      });
+      return {
+        geometry,
+        material,
+        release: loaded.release,
+        leasedBytes: loaded.byteLength,
+      };
+    } catch (error) {
+      material?.dispose();
+      geometry?.dispose();
+      loaded.release();
+      throw error;
+    }
+  }
+
+  const geometry = entityGeometry(entity);
+  try {
+    const material = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      vertexColors: true,
+      roughness: 0.76,
+      metalness: 0.02,
+    });
+    return { geometry, material };
+  } catch (error) {
+    geometry.dispose();
+    throw error;
+  }
+}
+
+/** Export the selected entity, or the complete scene, as a self-contained GLB. */
+export async function exportStaticModel(
+  project: Project,
+  entityId?: string,
+): Promise<ArrayBuffer> {
+  if (!canExportStaticModel(project, entityId))
+    throw new Error(
+      "Finish every selected object before exporting a static model.",
+    );
+
+  const entities =
+    entityId === undefined
+      ? project.entities
+      : project.entities.filter((entity) => entity.id === entityId);
+  const resolved = resolveSceneTransforms(project);
+  const loaders: ExportLoaders = {
+    assets: new AssetGeometryLoader({
+      maxCacheEntries: 2,
+      maxCacheBytes: MAX_EXPORT_SOURCE_BYTES,
+      maxGeometryBytes: MAX_SINGLE_GEOMETRY_BYTES,
+      maxVertices: MAX_SINGLE_GEOMETRY_VERTICES,
+    }),
+    generated: new GeneratedGeometryLoader({
+      maxCacheEntries: 2,
+      maxCacheBytes: MAX_EXPORT_SOURCE_BYTES,
+      maxGeometryBytes: MAX_SINGLE_GEOMETRY_BYTES,
+      maxVertices: MAX_SINGLE_GEOMETRY_VERTICES,
+    }),
+  };
+  const scene = new THREE.Scene();
+  scene.name = "Orbsie Scene";
+  const groupNodes = new Map<string, THREE.Group>();
+  const appearances: OwnedAppearance[] = [];
+  const sourceIds = new Set<string>();
+  let sourceBytes = 0;
+  let totalVertices = 0;
+
+  try {
+    for (const entity of entities) {
+      const parent = insertSelectedHierarchy(
+        project,
+        entity,
+        resolved,
+        scene,
+        groupNodes,
+      );
+      const node = resolved.entities.get(entity.id);
+      if (!node)
+        throw new Error("The selected object is missing from the scene.");
+      assertExportableMatrix(node.localMatrix);
+
+      const appearance = await loadAppearance(entity, loaders);
+      appearances.push(appearance);
+      if (appearance.sourceId) sourceIds.add(appearance.sourceId);
+      const geometry = appearance.geometry;
+      const material = appearance.material;
+      if (!geometry || !material)
+        throw new Error("The selected object has no exportable geometry.");
+      stripRendererFormationAttributes(geometry);
+      const position = geometry.getAttribute("position");
+      if (!position || position.count <= 0)
+        throw new Error("The selected object has no vertices to export.");
+      totalVertices += position.count;
+      sourceBytes += geometryBytes(geometry);
+      sourceBytes += appearance.leasedBytes ?? 0;
+      if (appearance.texture) {
+        const imageData = appearance.texture.image.data;
+        if (!imageData || !ArrayBuffer.isView(imageData))
+          throw new Error("The catalog texture has no bounded pixel data.");
+        sourceBytes += imageData.byteLength;
+      }
+      if (
+        position.count > MAX_EXPORT_VERTICES ||
+        totalVertices > MAX_EXPORT_VERTICES ||
+        sourceBytes > MAX_EXPORT_SOURCE_BYTES
+      )
+        throw new Error("This scene is too large for a bounded static export.");
+
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.name = entity.label;
+      mesh.matrix.copy(node.localMatrix);
+      mesh.matrixAutoUpdate = false;
+      mesh.matrixWorldNeedsUpdate = true;
+      parent.add(mesh);
+    }
+
+    if (!entities.length)
+      throw new Error("There is no complete geometry to export.");
+
+    if (sourceIds.size) {
+      scene.userData = {
+        catalogAttribution: {
+          schemaVersion: assetManifest.schemaVersion,
+          catalogVersion: assetManifest.catalogVersion,
+          sources: assetManifest.sources.filter((source) =>
+            sourceIds.has(source.sourceId),
+          ),
+        },
+      };
+    }
+
+    scene.updateMatrixWorld(true);
+    const exported = await new GLTFExporter().parseAsync(scene, {
+      binary: true,
+      onlyVisible: false,
+    });
+    if (!(exported instanceof ArrayBuffer))
+      throw new Error(
+        "The static model exporter did not produce a binary GLB.",
+      );
+    if (exported.byteLength > MAX_EXPORT_GLB_BYTES)
+      throw new Error("The static model export exceeds its size limit.");
+    return exported;
+  } finally {
+    for (const appearance of appearances) {
+      appearance.geometry?.dispose();
+      appearance.material?.dispose();
+      appearance.texture?.dispose();
+      appearance.release?.();
+    }
+    loaders.assets.dispose();
+    loaders.generated.dispose();
+    scene.clear();
+  }
+}

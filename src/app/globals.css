@@ -1072,6 +1072,9 @@ kbd {
   margin-top: 5px;
   line-height: 1.5;
 }
+.share-modal .share-option span {
+  color: var(--green);
+}
 .publish-box {
   margin-top: 20px;
   padding-top: 16px;

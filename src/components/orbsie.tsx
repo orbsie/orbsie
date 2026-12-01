@@ -13,6 +13,7 @@ import {
 import {
   ArrowUp,
   ArrowUpRight,
+  Box,
   ChevronDown,
   ChevronLeft,
   Download,
@@ -100,6 +101,7 @@ const OAUTH_PENDING_KEY = "orbsie-openrouter-oauth";
 const OAUTH_STORAGE_MESSAGE =
   "OpenRouter sign-in needs browser storage. Enable site storage and try again.";
 import { exportWorld, shareWorld, decodeWorld } from "@/lib/export";
+import { canExportStaticModel } from "@/lib/static-model-export-eligibility";
 import {
   exportGenerationDiagnostics,
   recordStartupDiagnostic,
@@ -2548,6 +2550,48 @@ export default function Orbsie() {
       setBusy(false);
     }
   };
+  const downloadModel = async (entityId?: string) => {
+    const { project, building } = useOrb.getState();
+    if (building || !canExportStaticModel(project, entityId)) return;
+    const isCurrent = projectScope.current.capture();
+    const label = entityId
+      ? project.entities.find(({ id }) => id === entityId)?.label
+      : project.title;
+    const name = label
+      ?.normalize("NFKC")
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}]+/gu, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 60);
+    setBusy(true);
+    setModalError("");
+    try {
+      const { exportStaticModel } = await import("@/lib/static-model-export");
+      const data = await exportStaticModel(project, entityId);
+      if (!isCurrent()) return;
+      const url = URL.createObjectURL(
+        new Blob([data], { type: "model/gltf-binary" }),
+      );
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `${name || `orbsie-${project.id.slice(0, 8)}`}.glb`;
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (error) {
+      if (isCurrent())
+        setModalError(
+          error instanceof Error
+            ? error.message
+            : "The 3D model could not be downloaded.",
+        );
+    } finally {
+      if (isCurrent()) setBusy(false);
+    }
+  };
+  const selectedModel =
+    modal === "share" && s.project.entities.length > 1 && s.selected
+      ? s.project.entities.find(({ id }) => id === s.selected)
+      : undefined;
   const downloadDiagnostics = () => {
     try {
       const blob = new Blob([exportGenerationDiagnostics()], {
@@ -3628,7 +3672,8 @@ export default function Orbsie() {
       )}
       <dialog
         ref={dialog}
-        className="modal"
+        className={modal === "share" ? "modal share-modal" : "modal"}
+        aria-label={modal === "share" ? "Share Orb" : undefined}
         onCancel={() => setModal(null)}
         onClick={(e) => {
           if (e.target === e.currentTarget) setModal(null);
@@ -4024,6 +4069,37 @@ export default function Orbsie() {
                   <ArrowUpRight size={18} />
                 )}
               </button>
+              {canExportStaticModel(s.project) && (
+                <button
+                  className="share-option"
+                  onClick={() => void downloadModel()}
+                  disabled={busy || s.building}
+                >
+                  <Box />
+                  <div>
+                    <strong>Download 3D model</strong>
+                    <span>
+                      All objects with their colors and textures in a GLB file.
+                    </span>
+                  </div>
+                  <ArrowUpRight size={18} />
+                </button>
+              )}
+              {selectedModel &&
+                canExportStaticModel(s.project, selectedModel.id) && (
+                  <button
+                    className="share-option"
+                    onClick={() => void downloadModel(selectedModel.id)}
+                    disabled={busy || s.building}
+                  >
+                    <Box />
+                    <div>
+                      <strong>Download selected model</strong>
+                      <span>{selectedModel.label} · GLB</span>
+                    </div>
+                    <ArrowUpRight size={18} />
+                  </button>
+                )}
               <div className="publish-box">
                 <strong>A home of its own</strong>
                 <p>
