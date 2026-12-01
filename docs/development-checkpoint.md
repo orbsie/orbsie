@@ -17,6 +17,10 @@ exported the named materials again. The Khronos validator reported zero
 errors or warnings on three inspected GLBs. The tests used synthetic commands
 with zero provider calls.
 
+Production serves `d801997` on Vercel deployment
+`dpl_4xC9VHwMQLBLLkbGsRyMVYJPp4ct`. The public signed-out slot-edit and model
+export fixture passed. The public trial allowance remains 25.
+
 ## Editable browser modeling blocks and inspection
 
 Modeling requests include five editable source families for profiles and paths,
