@@ -80,6 +80,7 @@ function movingWorldBounds(
  */
 export function worldNavigationBoundsByEntity(
   project: Project,
+  options: { includeMotion?: boolean } = {},
 ): WorldNavigationEntityBounds {
   const boundsByEntity = new Map<string, WorldNavigationBounds | undefined>(
     project.entities.map((entity) => [entity.id, undefined]),
@@ -93,7 +94,12 @@ export function worldNavigationBoundsByEntity(
         const local = localEntityBounds(entity);
         if (!local) continue;
         const world = transformBounds(worldMatrix, local);
-        boundsByEntity.set(entity.id, movingWorldBounds(entity, world));
+        boundsByEntity.set(
+          entity.id,
+          options.includeMotion === false
+            ? world
+            : movingWorldBounds(entity, world),
+        );
       } catch {
         // Keep unknown geometry conservatively drawable.
       }

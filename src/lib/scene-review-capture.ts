@@ -35,6 +35,10 @@ export type SceneReviewCaptureSource = {
   getState: () => SceneReviewSourceState;
   /** Returns a PNG data URL containing the game canvas only. */
   capture: () => string;
+  captureModelViews?: (
+    selectedEntityId: string | undefined,
+    signal: AbortSignal,
+  ) => Promise<string>;
   /** Snapshot the camera used for the synchronous capture, when available. */
   getCameraView?: () => SceneReviewCameraView | undefined;
 };
@@ -45,6 +49,7 @@ export type SceneReviewCaptureRequest = {
   renderer?: SceneReviewRenderer;
   timeoutMs?: number;
   signal?: AbortSignal;
+  modelViews?: { selectedEntityId?: string };
 };
 
 export type SceneReviewCaptureFraming = {
@@ -540,8 +545,27 @@ export class SceneReviewCaptureBridge {
       let image: string;
       let cameraView: SceneReviewCameraView | undefined;
       try {
-        image = source.capture();
-        const observedCamera = source.getCameraView?.();
+        let modelViews: string | undefined;
+        if (request.modelViews && source.captureModelViews) {
+          const timeout = AbortSignal.timeout(
+            Math.max(1, deadline - Date.now()),
+          );
+          const signal = request.signal
+            ? AbortSignal.any([request.signal, timeout])
+            : timeout;
+          try {
+            modelViews = await source.captureModelViews(
+              request.modelViews.selectedEntityId,
+              signal,
+            );
+          } catch {
+            assertNotAborted(request.signal);
+          }
+        }
+        image = modelViews ?? source.capture();
+        const observedCamera = modelViews
+          ? undefined
+          : source.getCameraView?.();
         cameraView = observedCamera
           ? {
               position: [...observedCamera.position],

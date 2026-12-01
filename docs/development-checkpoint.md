@@ -1,5 +1,29 @@
 # Development checkpoint
 
+## Editable browser modeling blocks and inspection
+
+Modeling requests include five editable source families for profiles and paths,
+solid modifiers, assembly connections, repetition, and per-entity surfaces.
+The examples provide parameters, stable IDs, and mating anchors. They use
+Orbsie's typed recipe graph and no downloaded reference meshes. The new nodes
+support a varying rectangular sweep, an open shell from a convex profile, and
+one- to six-segment bevels on the ends of a convex extrusion.
+
+Generation and the existing bounded review workflow receive resting dimensions
+and assembly bounds for the exact project revision. Gaps are lower bounds on
+clearance. The report supplies disjoint bounds clusters and candidate overlaps.
+WebGL review can render a four-view orthographic sheet from verified baked
+geometry without moving the live camera. Canvas2D can still supply its normal
+review capture. Individual generated objects can be grouped and colored
+independently. Material slots within a single baked mesh and exact general
+mesh-intersection checks remain open.
+
+The browser fixture baked a sweep, shell, and bevel in one graph, captured
+the resulting revision in WebGL, and verified normal Canvas2D capture and a
+revision replacement. All five reference geometries baked in the Manifold tests.
+The focused set passed 184 tests. Live model quality and rollout of automatic
+review remain separate acceptance gates.
+
 ## Gameplay verification in the generation stream
 
 The final scene command can propose a bounded game playtest through the same

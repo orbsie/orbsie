@@ -10,6 +10,7 @@ import sharp from "sharp";
 const base = process.env.TEST_URL ?? "http://localhost:3091";
 const appOrigin = new URL(base).origin;
 const output = process.argv[2];
+const profileBlocks = process.env.ORBSIE_VERIFY_PROFILE_BLOCKS === "1";
 if (!output || process.argv.length !== 3)
   throw Error(
     "Usage: node scripts/verify-scene-review-capture.mjs NEW_EVIDENCE_DIRECTORY",
@@ -23,6 +24,7 @@ const report = {
   liveModelCalls: 0,
   externalRequests: [],
   rendererResults: {},
+  profileBlocks,
   pageErrors: {},
   consoleErrors: {},
   requestFailures: {},
@@ -67,6 +69,62 @@ const streamServer = createServer(async (request, response) => {
   let raw = "";
   for await (const chunk of request) raw += chunk;
   const body = JSON.parse(raw);
+  const profile = [
+    [-0.22, -0.22],
+    [0.22, -0.22],
+    [0.22, 0.22],
+    [-0.22, 0.22],
+  ];
+  const editableBlocks = {
+    kind: "generated",
+    collision: "none",
+    detail: "refined",
+    job: {
+      backend: "browser-manifold",
+      recipe: {
+        version: 1,
+        revision: 0,
+        output: "parts",
+        nodes: [
+          {
+            id: "swept",
+            kind: "sweep",
+            path: [
+              [-0.65, 0, 0],
+              [-0.65, 0.6, 0],
+              [-0.8, 0.95, 0.28],
+            ],
+            profiles: [
+              [0.25, 0.18],
+              [0.19, 0.2],
+              [0.11, 0.14],
+            ],
+          },
+          {
+            id: "open-wall",
+            kind: "shell",
+            profile,
+            depth: 0.36,
+            wall: 0.04,
+            floor: 0.06,
+          },
+          {
+            id: "round-ends",
+            kind: "bevel",
+            profile: profile.map(([x, y]) => [x + 0.65, y]),
+            depth: 0.38,
+            radius: 0.08,
+            segments: 4,
+          },
+          {
+            id: "parts",
+            kind: "compose",
+            inputs: ["swept", "open-wall", "round-ends"],
+          },
+        ],
+      },
+    },
+  };
   const commands = body.project?.entities?.length
     ? [{ type: "commit_revision", message: "Applied." }]
     : [
@@ -84,7 +142,9 @@ const streamServer = createServer(async (request, response) => {
         {
           type: "set_geometry",
           id: "lantern",
-          geometry: { kind: "platform", detail: "refined", tint: "#e4c79b" },
+          geometry: profileBlocks
+            ? editableBlocks
+            : { kind: "platform", detail: "refined", tint: "#e4c79b" },
         },
         {
           type: "reserve_entity",
@@ -259,27 +319,31 @@ async function runRenderer(renderer) {
       "Generation complete. Changes are applied.",
       { timeout: 15_000 },
     );
-    const captureReview = () =>
-      page.evaluate(async (expectedRenderer) => {
-        const fixture = window.__orbsieSceneReviewFixture?.[expectedRenderer];
-        if (!fixture)
-          throw new Error(`Missing ${expectedRenderer} capture source.`);
-        const state = fixture.read();
-        try {
-          return await fixture.capture({
-            projectId: state.projectId,
-            revision: state.revision,
-            renderer: expectedRenderer,
-            timeoutMs: 10000,
-          });
-        } catch (error) {
-          const message =
-            error instanceof Error ? error.message : String(error);
-          throw new Error(
-            `${message} State: ${JSON.stringify(fixture.read())}`,
-          );
-        }
-      }, renderer);
+    const captureReview = (multiView = false) =>
+      page.evaluate(
+        async ({ expectedRenderer, multiView }) => {
+          const fixture = window.__orbsieSceneReviewFixture?.[expectedRenderer];
+          if (!fixture)
+            throw new Error(`Missing ${expectedRenderer} capture source.`);
+          const state = fixture.read();
+          try {
+            return await fixture.capture({
+              projectId: state.projectId,
+              revision: state.revision,
+              renderer: expectedRenderer,
+              timeoutMs: 10000,
+              ...(multiView ? { modelViews: {} } : {}),
+            });
+          } catch (error) {
+            const message =
+              error instanceof Error ? error.message : String(error);
+            throw new Error(
+              `${message} State: ${JSON.stringify(fixture.read())}`,
+            );
+          }
+        },
+        { expectedRenderer: renderer, multiView },
+      );
     const initial = await captureReview();
     assert.equal(initial.renderer, renderer);
     const assertCameraView = (capture) => {
@@ -319,6 +383,27 @@ async function runRenderer(renderer) {
       initialBluePixels >= 30,
       `Expected visible blue fruit pixels in ${renderer} initial capture; found ${initialBluePixels}.`,
     );
+    let modelViews;
+    if (renderer === "webgl") {
+      const capture = await captureReview(true);
+      assert.equal(capture.revision, initial.revision);
+      assert.equal(capture.projectId, initial.projectId);
+      assert.equal(capture.cameraView, undefined);
+      assert.equal(capture.width, Math.round((capture.height * 192) / 214));
+      assert.ok((await countBluePixels(capture.image)) >= 30);
+      await writeFile(
+        `${output}/webgl-model-views.png`,
+        Buffer.from(
+          capture.image.slice("data:image/png;base64,".length),
+          "base64",
+        ),
+      );
+      modelViews = {
+        revision: capture.revision,
+        width: capture.width,
+        height: capture.height,
+      };
+    }
     const initialState = await page.evaluate((expectedRenderer) => {
       const fixture = window.__orbsieSceneReviewFixture?.[expectedRenderer];
       if (!fixture)
@@ -412,6 +497,7 @@ async function runRenderer(renderer) {
       replacementRevision: replacement.revision,
       renderer: replacement.renderer,
       cameraViewPresent: true,
+      ...(modelViews ? { modelViews } : {}),
       initial: {
         dimensions: { width: initial.width, height: initial.height },
         byteLength: initial.byteLength,

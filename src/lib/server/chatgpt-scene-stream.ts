@@ -10,6 +10,7 @@ import {
 import { deriveAssetPolicy, enforceAssetPolicy } from "../asset-policy";
 import { promptCatalogForPolicy } from "../asset-catalog";
 import { authoringHistory } from "../authoring-history";
+import { modelingAgentContext } from "./modeling-agent-context";
 import { assertModelingCommand } from "../modeling-policy";
 import {
   ChatGPTGenerationError,
@@ -95,6 +96,7 @@ export function createChatGPTSceneStream(
     browserModeling: input.browserModeling,
     assetPolicy: policy,
     assetCatalog: promptCatalogForPolicy(policy.requestAssetPolicy),
+    ...modelingAgentContext(input.project, input.browserModeling),
     selectedEntityId: input.selected,
     ...(input.modelingFeedback
       ? { modelingFeedback: input.modelingFeedback }

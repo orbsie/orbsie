@@ -8,6 +8,11 @@ import {
   validateBrowserMesh,
 } from "./browser-mesh-validation";
 import { validateBrowserTube } from "./browser-tube-validation";
+import { validateBrowserSweep } from "./browser-sweep-validation";
+import {
+  buildBeveledProfile,
+  insetConvexProfile,
+} from "./browser-profile-modifiers";
 
 export type BrowserModelVec3 = readonly [number, number, number];
 
@@ -367,7 +372,9 @@ function deformedSolid(
     value: BrowserModelKernelManifold,
     nodeId: string,
   ) => BrowserModelKernelManifold,
-  makeDeformer: (bounds: BrowserModelMeshBounds) => (
+  makeDeformer: (
+    bounds: BrowserModelMeshBounds,
+  ) => (
     x: number,
     y: number,
     z: number,
@@ -568,6 +575,40 @@ export function evaluateBrowserModelRecipe(
         object = own(extruded.translate([0, 0, -node.depth / 2]), node.id);
         break;
       }
+      case "shell": {
+        requireValid(
+          node.floor < node.depth,
+          `shell ${node.id} requires a floor thinner than its depth.`,
+        );
+        const profile = normalizedProfile(node.profile);
+        const cavityProfile = insetConvexProfile(profile, node.wall);
+        const flatOuter = own(kernel.extrude(profile, node.depth), node.id);
+        const outer = own(
+          flatOuter.translate([0, 0, -node.depth / 2]),
+          node.id,
+        );
+        const capMargin = Math.min(node.wall, node.floor) / 2;
+        const flatCavity = own(
+          kernel.extrude(cavityProfile, node.depth - node.floor + capMargin),
+          node.id,
+        );
+        const cavity = own(
+          flatCavity.translate([0, 0, -node.depth / 2 + node.floor]),
+          node.id,
+        );
+        object = own(outer.subtract(cavity), node.id);
+        break;
+      }
+      case "bevel": {
+        const mesh = buildBeveledProfile(
+          normalizedProfile(node.profile),
+          node.depth,
+          node.radius,
+          node.segments,
+        );
+        object = own(kernel.mesh(mesh.vertices, mesh.triangles), node.id);
+        break;
+      }
       case "revolve": {
         const revolved = own(
           kernel.revolve(normalizedProfile(node.profile), node.segments, 360),
@@ -603,6 +644,23 @@ export function evaluateBrowserModelRecipe(
             node.radius,
             node.segments,
           );
+        } catch {
+          throw new Error(BROWSER_MESH_INVALID_ERROR);
+        }
+        try {
+          object = own(
+            kernel.mesh(generated.vertices, generated.triangles),
+            node.id,
+          );
+        } catch {
+          throw new Error(BROWSER_MESH_INVALID_ERROR);
+        }
+        break;
+      }
+      case "sweep": {
+        let generated;
+        try {
+          generated = validateBrowserSweep(node.path, node.profiles);
         } catch {
           throw new Error(BROWSER_MESH_INVALID_ERROR);
         }
@@ -698,8 +756,7 @@ export function evaluateBrowserModelRecipe(
           const bottomScale = node.bottomScale;
           const topScale = node.topScale;
           return (x, y, z, t, centerX, centerZ) => {
-            const scale =
-              bottomScale * (0.5 - t) + topScale * (0.5 + t);
+            const scale = bottomScale * (0.5 - t) + topScale * (0.5 + t);
             return [
               centerX + (x - centerX) * scale,
               y,

@@ -5,6 +5,7 @@ import {
 import { deriveAssetPolicy, enforceAssetPolicy } from "../asset-policy";
 import { promptCatalogForPolicy } from "../asset-catalog";
 import { authoringHistory } from "../authoring-history";
+import { modelingAgentContext } from "./modeling-agent-context";
 import {
   authoringStepRecordSchema,
   isAuthoringStepRecord,
@@ -271,6 +272,7 @@ export function buildProviderMessages({
     browserModeling,
     assetPolicy,
     assetCatalog: promptCatalogForPolicy(assetPolicy.requestAssetPolicy),
+    ...modelingAgentContext(project, browserModeling),
     selectedEntityId: selected,
     ...(modelingFeedback ? { modelingFeedback } : {}),
     project: { ...project, messages: [] },

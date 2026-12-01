@@ -13,6 +13,11 @@ import {
   MIN_BROWSER_TUBE_RADIUS,
   browserTubeMeshCounts,
 } from "./browser-tube-validation";
+import {
+  MAX_BROWSER_SWEEP_PATH_POINTS,
+  browserSweepMeshCounts,
+} from "./browser-sweep-validation";
+import { bevelProfileMeshCounts } from "./browser-profile-modifiers";
 
 const MAX_NODES = 64;
 const MAX_DEPTH = 16;
@@ -90,6 +95,27 @@ const extrudeNodeSchema = z
   })
   .strict();
 
+const modifierProfile = z
+  .array(z.tuple([coordinate, coordinate]))
+  .min(3)
+  .max(32);
+const shellNodeSchema = z.strictObject({
+  id: identifier,
+  kind: z.literal("shell"),
+  profile: modifierProfile,
+  depth: dimension,
+  wall: dimension,
+  floor: dimension,
+});
+const bevelNodeSchema = z.strictObject({
+  id: identifier,
+  kind: z.literal("bevel"),
+  profile: modifierProfile,
+  depth: dimension,
+  radius: dimension,
+  segments: z.number().int().min(1).max(6).default(1),
+});
+
 const revolveRadius = z
   .number()
   .finite()
@@ -143,6 +169,19 @@ const tubeNodeSchema = z
       .min(3)
       .max(MAX_BROWSER_TUBE_SEGMENTS)
       .default(DEFAULT_BROWSER_TUBE_SEGMENTS),
+  })
+  .strict();
+
+const sweepNodeSchema = z
+  .object({
+    id: identifier,
+    kind: z.literal("sweep"),
+    path: z.array(vector3).min(2).max(MAX_BROWSER_SWEEP_PATH_POINTS),
+    /** Full width and depth for each rectangular section, ordered with path. */
+    profiles: z
+      .array(z.tuple([dimension, dimension]))
+      .min(2)
+      .max(MAX_BROWSER_SWEEP_PATH_POINTS),
   })
   .strict();
 
@@ -262,9 +301,12 @@ export const browserModelNodeSchema = z.discriminatedUnion("kind", [
   sphereNodeSchema,
   cylinderNodeSchema,
   extrudeNodeSchema,
+  shellNodeSchema,
+  bevelNodeSchema,
   revolveNodeSchema,
   meshNodeSchema,
   tubeNodeSchema,
+  sweepNodeSchema,
   composeNodeSchema,
   mirrorNodeSchema,
   linearArrayNodeSchema,
@@ -505,7 +547,12 @@ export const browserModelRecipeSchema =
             ]),
           );
       }
-      if (node.kind === "extrude" || node.kind === "revolve") {
+      if (
+        node.kind === "extrude" ||
+        node.kind === "revolve" ||
+        node.kind === "shell" ||
+        node.kind === "bevel"
+      ) {
         const issue = polygonProfileIssue(
           node.profile,
           node.kind === "extrude" ? "Extrude profile" : "Revolve profile",
@@ -513,6 +560,13 @@ export const browserModelRecipeSchema =
         if (issue)
           context.addIssue(graphIssue(issue, ["nodes", index, "profile"]));
       }
+      if (node.kind === "sweep" && node.path.length !== node.profiles.length)
+        context.addIssue(
+          graphIssue(
+            "Sweep path and profiles must contain the same number of sections.",
+            ["nodes", index, "profiles"],
+          ),
+        );
       const refs = references(node);
       const seenRefs = new Set<string>();
       const referenceField =
@@ -558,6 +612,13 @@ export const browserModelRecipeSchema =
           total +
           browserTubeMeshCounts(node.path.length, node.segments).vertices
         );
+      if (node.kind === "sweep")
+        return total + browserSweepMeshCounts(node.path.length).vertices;
+      if (node.kind === "bevel")
+        return (
+          total +
+          bevelProfileMeshCounts(node.profile.length, node.segments).vertices
+        );
       return total;
     }, 0);
     const meshTriangles = recipe.nodes.reduce((total, node) => {
@@ -566,6 +627,13 @@ export const browserModelRecipeSchema =
         return (
           total +
           browserTubeMeshCounts(node.path.length, node.segments).triangles
+        );
+      if (node.kind === "sweep")
+        return total + browserSweepMeshCounts(node.path.length).triangles;
+      if (node.kind === "bevel")
+        return (
+          total +
+          bevelProfileMeshCounts(node.profile.length, node.segments).triangles
         );
       return total;
     }, 0);
@@ -743,6 +811,7 @@ export const browserModelRecipeLimits = Object.freeze({
   maxTubePathPoints: MAX_BROWSER_TUBE_PATH_POINTS,
   defaultTubeSegments: DEFAULT_BROWSER_TUBE_SEGMENTS,
   maxTubeSegments: MAX_BROWSER_TUBE_SEGMENTS,
+  maxSweepPathPoints: MAX_BROWSER_SWEEP_PATH_POINTS,
   maxComposeInputs: MAX_COMPOSE_INPUTS,
   maxCopyCount: MAX_COPY_COUNT,
   maxExpandedLeaves: MAX_EXPANDED_LEAVES,

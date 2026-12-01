@@ -256,9 +256,18 @@ for (const provider of ["openrouter", "gateway"] as const) {
       const request = JSON.parse(
         String((fetcher.mock.calls[0]?.[1] as RequestInit | undefined)?.body),
       );
-      expect(JSON.parse(request.messages[1].content).browserModeling).toBe(
-        browserModeling,
-      );
+      const context = JSON.parse(request.messages[1].content);
+      expect(context.browserModeling).toBe(browserModeling);
+      if (browserModeling)
+        expect(Object.keys(context.editableModelingBlocks)).toEqual([
+          "coordinates",
+          "profilesAndPaths",
+          "solidModifiers",
+          "assemblyConnections",
+          "instancesAndPatterns",
+          "surfaceAssignments",
+        ]);
+      else expect(context.editableModelingBlocks).toBeUndefined();
       expect(request.messages[0].content).toContain(
         browserModeling ? "browser-manifold" : "3D worlds",
       );

@@ -138,6 +138,7 @@ function insertSelectedHierarchy(
 async function loadAppearance(
   entity: Entity,
   loaders: ExportLoaders,
+  signal?: AbortSignal,
 ): Promise<OwnedAppearance> {
   const recipe = entity.geometry;
   if (recipe?.kind === "asset") {
@@ -145,7 +146,7 @@ async function loadAppearance(
       throw new Error("The catalog model is not recognized.");
     const asset = requireCatalogAsset(recipe.assetId);
     const source = requireRedistributableSource(asset.sourceId);
-    const loaded = await loaders.assets.load(recipe.assetId);
+    const loaded = await loaders.assets.load(recipe.assetId, { signal });
     let geometry: THREE.BufferGeometry | undefined;
     let texture: THREE.DataTexture | undefined;
     let material: THREE.MeshStandardMaterial | undefined;
@@ -181,7 +182,7 @@ async function loadAppearance(
   if (recipe?.kind === "generated") {
     const hash = recipe.model?.sha256;
     if (!hash) throw new Error("The generated model is not finished.");
-    const loaded = await loaders.generated.load(hash);
+    const loaded = await loaders.generated.load(hash, { signal });
     let geometry: THREE.BufferGeometry | undefined;
     let material: THREE.MeshStandardMaterial | undefined;
     try {
@@ -222,11 +223,13 @@ async function loadAppearance(
   }
 }
 
-/** Export the selected entity, or the complete scene, as a self-contained GLB. */
-export async function exportStaticModel(
+/** Use one verified, resource-bounded snapshot for export or offscreen rendering. */
+export async function withStaticModelScene<T>(
   project: Project,
-  entityId?: string,
-): Promise<ArrayBuffer> {
+  entityId: string | undefined,
+  useScene: (scene: THREE.Scene) => T | Promise<T>,
+  signal?: AbortSignal,
+): Promise<T> {
   if (!canExportStaticModel(project, entityId))
     throw new Error(
       "Finish every selected object before exporting a static model.",
@@ -261,6 +264,7 @@ export async function exportStaticModel(
 
   try {
     for (const entity of entities) {
+      signal?.throwIfAborted();
       const parent = insertSelectedHierarchy(
         project,
         entity,
@@ -273,8 +277,9 @@ export async function exportStaticModel(
         throw new Error("The selected object is missing from the scene.");
       assertExportableMatrix(node.localMatrix);
 
-      const appearance = await loadAppearance(entity, loaders);
+      const appearance = await loadAppearance(entity, loaders, signal);
       appearances.push(appearance);
+      signal?.throwIfAborted();
       if (appearance.sourceId) sourceIds.add(appearance.sourceId);
       const geometry = appearance.geometry;
       const material = appearance.material;
@@ -324,17 +329,7 @@ export async function exportStaticModel(
     }
 
     scene.updateMatrixWorld(true);
-    const exported = await new GLTFExporter().parseAsync(scene, {
-      binary: true,
-      onlyVisible: false,
-    });
-    if (!(exported instanceof ArrayBuffer))
-      throw new Error(
-        "The static model exporter did not produce a binary GLB.",
-      );
-    if (exported.byteLength > MAX_EXPORT_GLB_BYTES)
-      throw new Error("The static model export exceeds its size limit.");
-    return exported;
+    return await useScene(scene);
   } finally {
     for (const appearance of appearances) {
       appearance.geometry?.dispose();
@@ -346,4 +341,24 @@ export async function exportStaticModel(
     loaders.generated.dispose();
     scene.clear();
   }
+}
+
+/** Export the selected entity, or the complete scene, as a self-contained GLB. */
+export async function exportStaticModel(
+  project: Project,
+  entityId?: string,
+): Promise<ArrayBuffer> {
+  return withStaticModelScene(project, entityId, async (scene) => {
+    const exported = await new GLTFExporter().parseAsync(scene, {
+      binary: true,
+      onlyVisible: false,
+    });
+    if (!(exported instanceof ArrayBuffer))
+      throw new Error(
+        "The static model exporter did not produce a binary GLB.",
+      );
+    if (exported.byteLength > MAX_EXPORT_GLB_BYTES)
+      throw new Error("The static model export exceeds its size limit.");
+    return exported;
+  });
 }

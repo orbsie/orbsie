@@ -1581,6 +1581,7 @@ export const useOrb = create<State>((setState, getState) => ({
         projectId: reviewed.id,
         revision: reviewed.revision,
         timeoutMs: 10_000,
+        modelViews: { selectedEntityId: continuation.selected },
         ...(connection.renderer === "webgl" ||
         connection.renderer === "software"
           ? { renderer: connection.renderer }
@@ -2689,6 +2690,9 @@ export const useOrb = create<State>((setState, getState) => ({
         // A forming mesh can settle just after the default five-second window
         // on slower browser renderers; keep the review tied to this revision.
         timeoutMs: 10_000,
+        ...(reviewImageSupported
+          ? { modelViews: { selectedEntityId: selected } }
+          : {}),
         ...(connection.renderer === "webgl" ||
         connection.renderer === "software"
           ? { renderer: connection.renderer }

@@ -2412,6 +2412,15 @@ function Scene({
           renderOrigin: renderOrigin.current,
         });
       },
+      captureModelViews: async (
+        selectedEntityId: string | undefined,
+        signal: AbortSignal,
+      ) => {
+        const snapshot = useOrb.getState().project;
+        const { captureModelReviewViews } =
+          await import("@/lib/scene-review-views");
+        return captureModelReviewViews(gl, snapshot, selectedEntityId, signal);
+      },
       getCameraView: () =>
         sceneReviewCameraViewFromMatrixWorld(
           camera.matrixWorld.elements,
