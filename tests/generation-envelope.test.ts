@@ -358,6 +358,105 @@ describe("structured generation envelopes", () => {
     }
   });
 
+  it("logs proposed grid spawn operands rejected during scene application", async () => {
+    const requestId = crypto.randomUUID();
+    const spawn = {
+      type: "set_grid_spawn",
+      groupId: "missing-grid",
+      row: 11,
+      column: 23,
+      elevation: -0.5,
+    };
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => responseFor(JSON.stringify(spawn) + "\n")),
+    );
+    try {
+      const records = await recordsOf(
+        await generateCommands({
+          ...generationOptions("ndjson"),
+          observability: createGenerationObservation({
+            layer: "provider",
+            requestId,
+            provider: "gateway",
+            sink: vi.fn(),
+          }),
+        }),
+      );
+      expect(records[0]).toMatchObject({
+        failure: "parser-failure",
+        diagnostic: {
+          application: { reason: "grid-spawn-controller-required" },
+        },
+      });
+      expect(JSON.stringify(records)).not.toContain(spawn.groupId);
+      const rejection = warn.mock.calls
+        .map(([line]) => JSON.parse(String(line)))
+        .find(({ event }) => event === "generation-rejected-values");
+      expect(rejection).toMatchObject({
+        requestId,
+        commandType: "set_grid_spawn",
+        protocolSubreason: "command-apply-rejected",
+        application: { reason: "grid-spawn-controller-required" },
+        fields: expect.arrayContaining([
+          { path: ["groupId"], value: spawn.groupId },
+          { path: ["row"], value: spawn.row },
+          { path: ["column"], value: spawn.column },
+          { path: ["elevation"], value: spawn.elevation },
+        ]),
+      });
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it("keeps malformed command structure without publishing provider content", async () => {
+    const requestId = crypto.randomUUID();
+    const malformed =
+      '{"type":"set_transform","position":[12,"private invented text",}';
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => responseFor(malformed + "\n")),
+    );
+    try {
+      const records = await recordsOf(
+        await generateCommands({
+          ...generationOptions("ndjson"),
+          observability: createGenerationObservation({
+            layer: "provider",
+            requestId,
+            provider: "gateway",
+            sink: vi.fn(),
+          }),
+        }),
+      );
+      expect(records[0]).toMatchObject({
+        failure: "parser-failure",
+        code: "INVALID_SCENE_JSON",
+      });
+      expect(JSON.stringify(records)).not.toContain("private invented text");
+      expect(
+        warn.mock.calls.map(([line]) => JSON.parse(String(line))),
+      ).toContainEqual(
+        expect.objectContaining({
+          event: "generation-rejected-values",
+          requestId,
+          malformedRecord: {
+            length: malformed.length,
+            structure: '{"type":?,"position":[?,?,}',
+          },
+        }),
+      );
+      expect(JSON.stringify(warn.mock.calls)).not.toContain(
+        "private invented text",
+      );
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
   it("repairs one missing verification array closer after an explicit provider stop", async () => {
     const fetcher = vi.fn(async () =>
       responseFor(

@@ -160,7 +160,8 @@ export function createChatGPTSceneStream(
         let failed = false;
         let missingCommit = false;
         let commandType: ReturnType<typeof safeSceneCommandType>;
-        let rejectedSchemaInput: unknown;
+        let activeCommandInput: unknown;
+        let malformedCommandText: string | undefined;
         let cursor: Cursor = {
           runId: crypto.randomUUID(),
           sequence: 0,
@@ -175,8 +176,16 @@ export function createChatGPTSceneStream(
         const emit = (line: string) => {
           if (!line.trim()) return;
           commandType = undefined;
+          activeCommandInput = undefined;
           if (++count > 250) throw Error("Too many scene commands.");
-          const proposal = JSON.parse(line) as { type?: unknown } | null;
+          let proposal: { type?: unknown } | null;
+          try {
+            proposal = JSON.parse(line);
+          } catch (error) {
+            malformedCommandText = line;
+            throw error;
+          }
+          activeCommandInput = proposal;
           commandType = safeSceneCommandType(proposal?.type);
           let parsed: ModelCommand;
           try {
@@ -187,7 +196,6 @@ export function createChatGPTSceneStream(
               working,
             );
           } catch (error) {
-            if (error instanceof z.ZodError) rejectedSchemaInput = proposal;
             if (error instanceof SceneApplicationError)
               throw new SceneProtocolError(null, {
                 protocolSubreason: "command-apply-rejected",
@@ -206,6 +214,7 @@ export function createChatGPTSceneStream(
           observation?.noteOutputBytes(encoder.encode(line + "\n").byteLength);
           if (command.type === "commit_revision") {
             pendingCommit = command;
+            activeCommandInput = undefined;
             commandType = undefined;
             return;
           }
@@ -227,6 +236,7 @@ export function createChatGPTSceneStream(
           cursor = applied.cursor;
           updateSceneProvenance(provenance, command);
           enqueue(command);
+          activeCommandInput = undefined;
           commandType = undefined;
         };
         try {
@@ -263,6 +273,7 @@ export function createChatGPTSceneStream(
           const commit = pendingCommit;
           pendingCommit = undefined;
           commandType = commit.type;
+          activeCommandInput = commit;
           const applied = applyModelOperation(
             working,
             {
@@ -280,6 +291,7 @@ export function createChatGPTSceneStream(
           latestProject = working;
           cursor = applied.cursor;
           updateSceneProvenance(provenance, commit);
+          activeCommandInput = undefined;
           commandType = undefined;
           await lifecycleController.complete();
           committed = true;
@@ -309,14 +321,6 @@ export function createChatGPTSceneStream(
               code: diagnostic.code,
               commandType,
             });
-          if (sceneFailure) {
-            const rejectedValues = generationRejectedValuesEvent(
-              observation?.requestId,
-              rejectedSchemaInput,
-              sceneFailure,
-            );
-            if (rejectedValues) console.warn(JSON.stringify(rejectedValues));
-          }
           const validationFailure =
             diagnostic !== undefined &&
             !providerFailure &&
@@ -340,6 +344,23 @@ export function createChatGPTSceneStream(
                     : validationFailure
                       ? "parser-failure"
                       : "stream-error";
+          if (
+            !clientAborted &&
+            !generationCancelled &&
+            sceneFailure &&
+            (failure === "parser-failure" || failure === "output-limit")
+          ) {
+            const rejectedValues = generationRejectedValuesEvent(
+              observation?.requestId,
+              activeCommandInput,
+              sceneFailure,
+              {
+                malformedText: malformedCommandText,
+                finishReason: diagnostic?.diagnostic.finishReason,
+              },
+            );
+            if (rejectedValues) console.warn(JSON.stringify(rejectedValues));
+          }
           observation?.terminal({
             reason: timedOut
               ? "deadline"

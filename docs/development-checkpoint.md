@@ -1,5 +1,24 @@
 # Development checkpoint
 
+## Private rejected scene values
+
+Private Vercel logs now emit version 2 of `generation-rejected-values`.
+Look up the request ID from Download diagnostics to see up to 16 exact
+allowlisted scene values, including sampled vectors, grid rows, tile
+fields, and the operands from commands rejected during application. Each
+string is bounded to 256 UTF-16 units and the serialized samples to 6 KiB.
+The event carries the operation number, known command type, application
+reason, and provider stop reason when available. Invalid JSON records log
+bounded punctuation and known field names. Recognized credential signatures
+and free text in structured fields are redacted. Browser diagnostics retain
+safe paths and reason codes. Use the project-scoped Vercel log query
+`vercel logs --environment production --no-branch --since 1h --query REQUEST_ID --expand`
+to correlate records. Historical logs cannot recover omitted values.
+
+The focused suite passed 123 tests covering hosted and gateway relays,
+diagnostics, secret redaction, sampling limits, and client response
+isolation. No live inference was used for validation.
+
 ## Production layout rejection and cell-based spawn
 
 Production serves `54435d0` on Vercel deployment

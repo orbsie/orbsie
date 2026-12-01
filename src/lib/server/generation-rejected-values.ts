@@ -2,28 +2,39 @@ import {
   generationDiagnosticPathKeys,
   safeSceneCommandType,
   type SceneFailureDetails,
+  type GenerationFinishReason,
 } from "../generation-diagnostics";
 import { validatedGenerationRequestId } from "../generation-observability";
 
 type Path = readonly (string | number)[];
+type Scalar = string | number | boolean | null;
 type RejectedField = {
   path: Path;
-  value?: string | number | boolean | null;
+  value?: Scalar;
+  length?: number;
   received?: "missing" | "object" | "array";
   truncated?: true;
 };
 
 export type GenerationRejectedValuesEvent = {
-  schemaVersion: 1;
+  schemaVersion: 2;
   event: "generation-rejected-values";
   requestId: string;
   commandType?: SceneFailureDetails["commandType"];
   operation: number;
+  code?: SceneFailureDetails["code"];
+  protocolSubreason?: SceneFailureDetails["protocolSubreason"];
+  application?: SceneFailureDetails["application"];
+  finishReason?: GenerationFinishReason;
+  malformedRecord?: { length: number; structure: string; truncated?: true };
   fields: RejectedField[];
 };
 
-const MAX_FIELDS = 6;
-const MAX_STRING_UNITS = 128;
+const MAX_FIELDS = 16;
+const MAX_STRING_UNITS = 256;
+const MAX_FIELD_BYTES = 6 * 1024;
+const MAX_ARRAY_SAMPLE = 16;
+const MAX_CONTEXT_VISITS = 192;
 const knownKeys = new Set<string>(generationDiagnosticPathKeys);
 const gridTileFields = new Set([
   "key",
@@ -51,8 +62,62 @@ const scalarFields = new Set([
   "cellSize",
   "stepSeconds",
   "repeat",
+  "id",
+  "entityId",
+  "fromId",
+  "targetId",
+  "backend",
+  "version",
+  "revision",
+  "controller",
+  "color",
+  "tint",
+  "visible",
+  "collision",
+  "speed",
+  "duration",
+  "value",
+  "amount",
+  "initial",
+  "points",
+  "height",
+  "radius",
+  "segments",
+  "depth",
+  "elevation",
+  "bevel",
+  "subdivision",
+  "footprint",
+  "merge",
+  "seconds",
 ]);
-const coordinateFields = new Set(["position", "scale", "rotation", "spawn"]);
+const coordinateFields = new Set([
+  "position",
+  "scale",
+  "rotation",
+  "spawn",
+  "size",
+  "origin",
+  "min",
+  "max",
+]);
+const containerFields = new Set([
+  "entity",
+  "geometry",
+  "behavior",
+  "job",
+  "recipe",
+  "nodes",
+  "parts",
+  "gridRoute",
+  "targets",
+  "game",
+  "rules",
+  "variables",
+  "trigger",
+  "conditions",
+  "actions",
+]);
 const sensitiveKeys = new Set([
   "prompt",
   "history",
@@ -60,7 +125,9 @@ const sensitiveKeys = new Set([
   "messages",
   "text",
   "source",
-  "job",
+  "title",
+  "label",
+  "name",
 ]);
 const credentialPatterns = [
   /\b(?:bearer|basic)\s+\S|\b(?:authorization|api[-_ ]?key|access[-_ ]?token|refresh[-_ ]?token|client[-_ ]?secret|password|credential)\s*[:=]/i,
@@ -91,28 +158,34 @@ function capturePath(path: Path, grid: boolean): Path | undefined {
     return;
 
   const [first, index, field] = path;
-  if (
-    grid &&
-    first === "rows" &&
-    isIndex(index) &&
-    (path.length === 2 || (path.length === 3 && isIndex(field)))
-  ) {
-    return ["rows", index];
+  if (grid && first === "rows") {
+    if (path.length === 1) return path;
+    if (
+      isIndex(index) &&
+      (path.length === 2 || (path.length === 3 && isIndex(field)))
+    )
+      return ["rows", index];
+    return;
   }
+  if (grid && first === "tiles") {
+    if (path.length <= 2) return path;
+    if (
+      path.length === 3 &&
+      typeof field === "string" &&
+      gridTileFields.has(field)
+    )
+      return path;
+    return;
+  }
+  const last = path.at(-1);
   if (
-    grid &&
-    first === "tiles" &&
-    path.length === 3 &&
-    isIndex(index) &&
-    typeof field === "string" &&
-    gridTileFields.has(field)
-  ) {
+    typeof last === "string" &&
+    (scalarFields.has(last) ||
+      coordinateFields.has(last) ||
+      containerFields.has(last))
+  )
     return path;
-  }
-  if (first === "rows" || first === "tiles") return;
-  const last = path[path.length - 1];
-  if (typeof last === "string" && scalarFields.has(last)) return path;
-  const parent = path[path.length - 2];
+  const parent = path.at(-2);
   if (
     typeof last === "number" &&
     last <= 2 &&
@@ -133,12 +206,19 @@ function ownValue(input: unknown, path: Path): unknown {
 
 function boundedField(path: Path, value: unknown): RejectedField | undefined {
   if (typeof value === "string") {
-    if (credentialPatterns.some((pattern) => pattern.test(value))) {
+    const leaf = path.at(-1);
+    const freeform =
+      !(path[0] === "rows" && path.length === 2) &&
+      ((leaf !== "key" && /\s/u.test(value)) ||
+        (typeof leaf === "string" &&
+          (containerFields.has(leaf) || coordinateFields.has(leaf))));
+    if (freeform || credentialPatterns.some((pattern) => pattern.test(value))) {
       return { path, value: "[redacted]" };
     }
     if (value.length <= MAX_STRING_UNITS) return { path, value };
     const end =
-      value.codePointAt(MAX_STRING_UNITS - 1)! > 0xffff
+      value.charCodeAt(MAX_STRING_UNITS - 1) >= 0xd800 &&
+      value.charCodeAt(MAX_STRING_UNITS - 1) <= 0xdbff
         ? MAX_STRING_UNITS - 1
         : MAX_STRING_UNITS;
     return { path, value: value.slice(0, end), truncated: true };
@@ -151,38 +231,170 @@ function boundedField(path: Path, value: unknown): RejectedField | undefined {
   )
     return { path, value };
   if (typeof value === "object") {
-    return { path, received: Array.isArray(value) ? "array" : "object" };
+    return Array.isArray(value)
+      ? { path, received: "array", length: value.length }
+      : { path, received: "object" };
   }
 }
+
+/**
+ * Render JSON punctuation and known keys only. A malformed record may include
+ * echoed prompts, reasoning, or credentials, so never log its raw text.
+ */
+function malformedRecord(text: string) {
+  const sample = text.slice(0, 1024);
+  const tokens = sample.matchAll(
+    /"(?:\\[\s\S]|[^"\\])*(?:"|$)|[{}\[\],:]|[^\s"{}\[\],:]+/g,
+  );
+  let structure = "";
+  for (const token of tokens) {
+    const part = token[0];
+    const key = part.slice(1, -1);
+    const followedByColon = /^\s*:/.test(
+      sample.slice(token.index + part.length),
+    );
+    structure +=
+      part.length === 1 && "{}[],:".includes(part)
+        ? part
+        : part.startsWith('"') &&
+            part.endsWith('"') &&
+            followedByColon &&
+            knownKeys.has(key)
+          ? part
+          : "?";
+    if (structure.length >= MAX_STRING_UNITS) break;
+  }
+  return {
+    length: text.length,
+    structure: structure.slice(0, MAX_STRING_UNITS),
+    ...(sample.length < text.length || structure.length >= MAX_STRING_UNITS
+      ? { truncated: true as const }
+      : {}),
+  };
+}
+
+type Failure = Pick<
+  SceneFailureDetails,
+  "commandType" | "operation" | "issues"
+> &
+  Partial<
+    Pick<SceneFailureDetails, "code" | "protocolSubreason" | "application">
+  >;
 
 /** Private server logging only. The scene failure response stays schema-only. */
 export function generationRejectedValuesEvent(
   requestId: string | undefined,
   input: unknown,
-  failure: Pick<SceneFailureDetails, "commandType" | "operation" | "issues">,
+  failure: Failure,
+  options: {
+    malformedText?: string;
+    finishReason?: GenerationFinishReason;
+  } = {},
 ): GenerationRejectedValuesEvent | undefined {
   const id = validatedGenerationRequestId(requestId);
-  if (!id || !input || typeof input !== "object" || Array.isArray(input)) return;
+  if (!id) return;
+
   const commandType = safeSceneCommandType(failure.commandType);
+  const grid = commandType === "build_grid_layout";
   const fields: RejectedField[] = [];
   const seen = new Set<string>();
-  for (const issue of failure.issues) {
-    const path = capturePath(issue.path, commandType === "build_grid_layout");
-    if (!path) continue;
+  let bytes = 0;
+  let visits = 0;
+
+  function record(path: Path, value: unknown): void {
+    if (fields.length >= MAX_FIELDS || bytes >= MAX_FIELD_BYTES) return;
     const key = JSON.stringify(path);
-    if (seen.has(key)) continue;
+    if (seen.has(key)) return;
+    const field = boundedField(path, value);
+    if (!field) return;
+    const size = Buffer.byteLength(JSON.stringify(field)) + 1;
+    if (bytes + size > MAX_FIELD_BYTES) return;
     seen.add(key);
-    const field = boundedField(path, ownValue(input, path));
-    if (field) fields.push(field);
-    if (fields.length >= MAX_FIELDS) break;
+    fields.push(field);
+    bytes += size;
   }
-  if (fields.length === 0) return;
+
+  function sample(path: Path, value: unknown, context: boolean): void {
+    if (
+      ++visits > MAX_CONTEXT_VISITS ||
+      fields.length >= MAX_FIELDS ||
+      path.length > 12
+    )
+      return;
+    const selected = capturePath(path, grid);
+    if (selected && selected.length === path.length) {
+      record(path, value);
+    }
+    if (!value || typeof value !== "object") return;
+    if (Array.isArray(value)) {
+      if (context || selected) {
+        const last = path.at(-1);
+        for (let i = 0; i < Math.min(value.length, MAX_ARRAY_SAMPLE); i++) {
+          const childPath = [...path, i];
+          const child = ownValue(value, [i]);
+          if (
+            typeof last === "string" &&
+            coordinateFields.has(last) &&
+            child !== undefined
+          )
+            record(childPath, child);
+          else sample(childPath, child, context);
+        }
+      }
+    } else {
+      // Iterate trusted keys, including for a rejected object whose own keys
+      // may contain arbitrary model text. Read own data properties only.
+      for (const key of knownKeys) {
+        if (sensitiveKeys.has(key) || !Object.hasOwn(value, key)) continue;
+        sample([...path, key], ownValue(value, [key]), context);
+      }
+    }
+  }
+
+  if (input && typeof input === "object" && !Array.isArray(input)) {
+    for (const issue of failure.issues) {
+      const path = capturePath(issue.path, grid);
+      if (path) sample(path, ownValue(input, path), false);
+      if (fields.length >= MAX_FIELDS) break;
+    }
+    // Policy and application errors frequently have no schema issue paths.
+    // Fall back to command context, prioritizing top-level operands.
+    if (fields.length === 0) {
+      const keys = [
+        "type",
+        "id",
+        "entityId",
+        "groupId",
+        "row",
+        "column",
+        ...knownKeys,
+      ];
+      for (const key of new Set(keys)) {
+        if (!sensitiveKeys.has(key) && Object.hasOwn(input, key))
+          sample([key], ownValue(input, [key]), true);
+        if (fields.length >= MAX_FIELDS) break;
+      }
+    }
+  }
+
+  const malformed =
+    options.malformedText === undefined
+      ? undefined
+      : malformedRecord(options.malformedText);
+  if (fields.length === 0 && !malformed) return;
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     event: "generation-rejected-values",
     requestId: id,
     ...(commandType ? { commandType } : {}),
     operation: failure.operation,
+    ...(failure.code ? { code: failure.code } : {}),
+    ...(failure.protocolSubreason
+      ? { protocolSubreason: failure.protocolSubreason }
+      : {}),
+    ...(failure.application ? { application: failure.application } : {}),
+    ...(options.finishReason ? { finishReason: options.finishReason } : {}),
+    ...(malformed ? { malformedRecord: malformed } : {}),
     fields,
   };
 }

@@ -135,6 +135,56 @@ describe("hosted ChatGPT scene stream", () => {
       ),
     ).toEqual([expect.objectContaining({ terminalReason: "completed" })]);
   });
+  it("records hosted application rejections privately with the proposed scene operands", async () => {
+    const requestId = crypto.randomUUID();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const record = {
+      type: "set_grid_spawn",
+      groupId: "unexpected-hosted-group",
+      row: 7,
+      column: 12,
+    };
+    try {
+      const result = await output(
+        createChatGPTSceneStream(
+          request(),
+          {
+            generate: async (i) => i.onText(JSON.stringify(record) + "\n"),
+          },
+          undefined,
+          {
+            observability: createGenerationObservation({
+              layer: "provider",
+              requestId,
+              provider: "chatgpt",
+              sink: vi.fn(),
+            }),
+          },
+        ),
+      );
+      expect(JSON.parse(result)).toMatchObject({
+        failure: "parser-failure",
+        diagnostic: {
+          application: { reason: "grid-spawn-controller-required" },
+        },
+      });
+      expect(result).not.toContain(record.groupId);
+      const events = warn.mock.calls.map(([line]) => JSON.parse(String(line)));
+      expect(events).toContainEqual(
+        expect.objectContaining({
+          requestId,
+          commandType: "set_grid_spawn",
+          application: { reason: "grid-spawn-controller-required" },
+          fields: expect.arrayContaining([
+            { path: ["groupId"], value: record.groupId },
+            { path: ["row"], value: record.row },
+          ]),
+        }),
+      );
+    } finally {
+      warn.mockRestore();
+    }
+  });
   it("reports the instruction size and preflight reason without treating a model command as involved", async () => {
     const sink = vi.fn();
     const observation = createGenerationObservation({

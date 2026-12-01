@@ -610,7 +610,8 @@ export async function generateCommands({
         lastCommandType = "";
       let missingCommit = false;
       let commandTypeUnderValidation: ReturnType<typeof safeSceneCommandType>;
-      let rejectedSchemaInput: unknown;
+      let activeCommandInput: unknown;
+      let malformedCommandText: string | undefined;
       const structuredOutput = outputFormat !== "ndjson";
       const strictStructuredOutput = outputFormat === "json-schema-strict";
       let pendingCommit:
@@ -676,6 +677,7 @@ export async function generateCommands({
       function emit(line: string) {
         if (!line.trim()) return;
         commandTypeUnderValidation = undefined;
+        activeCommandInput = undefined;
         if (++count > 250)
           throw Error(
             "This turn reached its scene update limit. Continue from the saved world.",
@@ -689,6 +691,7 @@ export async function generateCommands({
             ? undefined
             : repairTerminalCommit(line);
           if (!repaired) {
+            malformedCommandText = line;
             capturePrivateGenerationRejection({
               subreason: "json",
               text: line,
@@ -698,6 +701,7 @@ export async function generateCommands({
           input = repaired;
           repairedLine = true;
         }
+        activeCommandInput = input;
         commandTypeUnderValidation = safeSceneCommandType(
           objectRecord(input)?.type,
         );
@@ -719,6 +723,7 @@ export async function generateCommands({
           const bytes = encoder.encode(JSON.stringify(acceptedPlan) + "\n");
           observation?.noteOutputBytes(bytes.byteLength);
           controller.enqueue(bytes);
+          activeCommandInput = undefined;
           return;
         }
         if (
@@ -737,6 +742,7 @@ export async function generateCommands({
             observation?.noteOutputBytes(bytes.byteLength);
             controller.enqueue(bytes);
           }
+          activeCommandInput = undefined;
           return;
         }
         if (strictStructuredOutput) {
@@ -747,6 +753,7 @@ export async function generateCommands({
               browserModeling,
               recipePatches,
             );
+            activeCommandInput = input;
           } catch (error) {
             if (error instanceof StrictSceneSchemaError)
               throw new SceneProtocolError(finishReason, {
@@ -765,7 +772,6 @@ export async function generateCommands({
           );
         } catch (error) {
           if (error instanceof z.ZodError) {
-            rejectedSchemaInput = input;
             capturePrivateGenerationRejection({
               subreason: "command-schema-rejected",
               text: line,
@@ -808,10 +814,12 @@ export async function generateCommands({
         if (command.type === "commit_revision") {
           pendingCommit = command;
           repairedPendingCommit = repairedLine;
+          activeCommandInput = undefined;
           commandTypeUnderValidation = undefined;
           return;
         }
         applyAndEnqueue(command);
+        activeCommandInput = undefined;
         commandTypeUnderValidation = undefined;
       }
       const envelopeDecoder = structuredOutput
@@ -1031,7 +1039,9 @@ export async function generateCommands({
           });
         pendingCommit = undefined;
         commandTypeUnderValidation = commit.type;
+        activeCommandInput = commit;
         applyAndEnqueue(commit, true);
+        activeCommandInput = undefined;
         commandTypeUnderValidation = undefined;
         await lifecycleController.complete();
         if (repairedPendingCommit)
@@ -1068,11 +1078,16 @@ export async function generateCommands({
                       parserFailure
                     ? "parser-failure"
                     : "stream-error";
-        if (failure === "parser-failure" && sceneFailure) {
+        if (
+          !aborted &&
+          sceneFailure &&
+          (failure === "parser-failure" || failure === "output-limit")
+        ) {
           const rejectedValues = generationRejectedValuesEvent(
             observation?.requestId,
-            rejectedSchemaInput,
+            activeCommandInput,
             sceneFailure,
+            { malformedText: malformedCommandText, finishReason },
           );
           if (rejectedValues) console.warn(JSON.stringify(rejectedValues));
         }
