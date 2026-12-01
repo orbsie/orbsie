@@ -15,6 +15,10 @@ an input-driven win and restart with the real player, an unreached objective,
 and a scenery-only result. All three results survived reopening the session.
 No provider calls ran. This check covers the submitted objective trace.
 
+Production serves `2b1c97a` on Vercel deployment
+`dpl_Hh5o4VXzhzc8WmW8EbyxpRNKEAm4`. The signed-out fixture passed all three
+cases on the public domain. The public trial allowance remains 25.
+
 ## Nov 30 richer landing worlds and daylight lighting
 
 Fern Archipelago, Neon Circuitry, and Crystal Geode were reviewed against
