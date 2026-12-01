@@ -9,8 +9,9 @@ The pure engine supports start, click, collision, collection, input and timer ev
 ## Compact grid layouts
 
 `build_grid_layout` creates a new group of ready, editable objects from
-rectangular rows of glyphs and a tile legend. Each glyph is one printable
-non-space ASCII character. A dot leaves a cell empty.
+rows of glyphs and a tile legend. Each cell holds one printable Unicode
+code point or an ASCII space. Dots and spaces are empty when absent from
+the legend. Short rows leave their trailing cells empty.
 The origin is the base of the first cell. Columns advance along +X and rows
 along +Z. The center of a placed object lies half its height above the
 optional tile elevation. Rows and columns are limited to 24 each.
@@ -22,9 +23,12 @@ and other interactive tiles keep independent IDs. The command accepts or
 rejects the whole layout against the existing object and group limits.
 
 Use normal scene edits on the resulting objects. To play the layout as a grid
-game, set the same cell size on the controller, place the spawn on an open
-cell, and define the rules and verification inputs with `set_game` and
-`commit_revision`.
+game, set its rules and matching controller cell size with `set_game`.
+Then use `set_grid_spawn` with the layout's `groupId` and the open cell's
+zero-based `row` and `column`. Optional `elevation` raises the local cell
+plane. Orbsie resolves the current group transform and saves the resulting
+world-space player position. Movement still follows the grid controller.
+Add verification inputs to `commit_revision`.
 
 For grid verification, a case can set
 `gridRoute: { targets: ["key-id", "exit-id"] }` in place of input segments.

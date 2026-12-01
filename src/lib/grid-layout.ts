@@ -2,13 +2,23 @@ import { z } from "zod";
 import { assetRequestPolicySchema } from "./asset-policy";
 import type { Entity, Group } from "./protocol";
 
+export const MAX_GRID_LAYOUT_CELLS_PER_AXIS = 24;
 const coordinateSchema = z.number().finite().min(-1_000_000).max(1_000_000);
-// Printable ASCII keeps row offsets and tool-schema character counts aligned.
-// A dot is reserved for empty space.
-const glyphSchema = z
-  .string()
-  .length(1)
-  .regex(/^[\x21-\x2d\x2f-\x7e]$/);
+const MAX_GRID_ROW_UTF16_UNITS = MAX_GRID_LAYOUT_CELLS_PER_AXIS * 2;
+const printableGridGlyph = /^[\p{L}\p{N}\p{P}\p{S} ]$/u;
+const glyphSchema = z.string().superRefine((key, context) => {
+  if (
+    key.length > 2 ||
+    [...key].length !== 1 ||
+    !printableGridGlyph.test(key)
+  ) {
+    context.addIssue({
+      code: "custom",
+      message: "A tile key must be one printable Unicode code point.",
+      params: { diagnosticReason: "grid-invalid-glyph" },
+    });
+  }
+});
 const layoutIdSchema = z
   .string()
   .min(1)
@@ -43,32 +53,12 @@ const gridLayoutCommandSchema = z
     label: z.string().max(100).regex(/\S/),
     origin: z.tuple([coordinateSchema, coordinateSchema, coordinateSchema]),
     cellSize: z.number().finite().min(0.5).max(8),
-    rows: z
-      .array(
-        z
-          .string()
-          .min(1)
-          .max(24)
-          .regex(/^[\x21-\x7e]+$/),
-      )
-      .min(1)
-      .max(24),
+    rows: z.array(z.string()).min(1).max(MAX_GRID_LAYOUT_CELLS_PER_AXIS),
     tiles: z.array(tileSchema).min(1).max(16),
     assetPolicy: assetRequestPolicySchema.optional(),
   })
   .strict()
   .superRefine((command, context) => {
-    const width = command.rows[0]?.length ?? 0;
-    command.rows.forEach((row, rowIndex) => {
-      if (row.length !== width) {
-        context.addIssue({
-          code: "custom",
-          path: ["rows", rowIndex],
-          message: "Grid rows must have the same width.",
-        });
-      }
-    });
-
     const tilesByKey = new Map<string, (typeof command.tiles)[number]>();
     command.tiles.forEach((tile, index) => {
       if (tilesByKey.has(tile.key)) {
@@ -76,6 +66,7 @@ const gridLayoutCommandSchema = z
           code: "custom",
           path: ["tiles", index, "key"],
           message: "Tile keys must be unique.",
+          params: { diagnosticReason: "grid-duplicate-tile" },
         });
       } else {
         tilesByKey.set(tile.key, tile);
@@ -92,28 +83,50 @@ const gridLayoutCommandSchema = z
           path: ["tiles", index, "merge"],
           message:
             "Merged tiles must use full-footprint boxes with static or solid behavior.",
+          params: { diagnosticReason: "grid-invalid-merge" },
         });
       }
     });
 
+    if (command.rows.length > MAX_GRID_LAYOUT_CELLS_PER_AXIS) return;
+    let allRowsVoid = true;
     command.rows.forEach((row, rowIndex) => {
-      for (let column = 0; column < row.length; column += 1) {
-        const key = row[column];
-        if (key !== "." && !tilesByKey.has(key)) {
+      const cells = row.length <= MAX_GRID_ROW_UTF16_UNITS ? [...row] : [];
+      if (
+        cells.length === 0 ||
+        cells.length > MAX_GRID_LAYOUT_CELLS_PER_AXIS ||
+        !cells.every((key) => printableGridGlyph.test(key))
+      ) {
+        context.addIssue({
+          code: "custom",
+          path: ["rows", rowIndex],
+          message: `Grid rows must contain 1 to ${MAX_GRID_LAYOUT_CELLS_PER_AXIS} printable Unicode code points.`,
+          params: { diagnosticReason: "grid-invalid-row" },
+        });
+        allRowsVoid = false;
+        return;
+      }
+      cells.forEach((key, column) => {
+        const defined = tilesByKey.has(key);
+        if (!defined && (key === "." || key === " ")) return;
+        allRowsVoid = false;
+        if (!defined) {
           context.addIssue({
             code: "custom",
-            path: ["rows", rowIndex],
-            message: `Grid glyph ${JSON.stringify(key)} has no tile definition.`,
+            path: ["rows", rowIndex, column],
+            message: "Grid glyph has no tile definition.",
+            params: { diagnosticReason: "grid-undefined-tile" },
           });
         }
-      }
+      });
     });
 
-    if (!command.rows.some((row) => /[^.]/.test(row))) {
+    if (allRowsVoid && command.rows.length > 0) {
       context.addIssue({
         code: "custom",
         path: ["rows"],
         message: "Grid content must include at least one tile.",
+        params: { diagnosticReason: "grid-empty-layout" },
       });
     }
   });
@@ -183,11 +196,9 @@ export function buildGridLayout(command: GridLayoutCommand): {
 } {
   const layout = gridLayoutCommandSchema.parse(command);
   const tileByKey = new Map(layout.tiles.map((tile) => [tile.key, tile]));
-  const height = layout.rows.length;
-  const width = layout.rows[0].length;
-  const visited = Array.from({ length: height }, () =>
-    Array.from({ length: width }, () => false),
-  );
+  const rows = layout.rows.map((row) => [...row]);
+  const height = rows.length;
+  const visited = rows.map((row) => row.map(() => false));
   const entities: Entity[] = [];
 
   const addEntity = (
@@ -230,12 +241,14 @@ export function buildGridLayout(command: GridLayoutCommand): {
   };
 
   for (let row = 0; row < height; row += 1) {
+    const cells = rows[row];
+    const width = cells.length;
     for (let column = 0; column < width; column += 1) {
       if (visited[row][column]) continue;
       visited[row][column] = true;
-      const key = layout.rows[row][column];
-      if (key === ".") continue;
-      const tile = tileByKey.get(key)!;
+      const key = cells[column];
+      const tile = tileByKey.get(key);
+      if (!tile) continue;
       if (!canMerge(tile)) {
         addEntity(tile, row, column);
         continue;
@@ -245,7 +258,7 @@ export function buildGridLayout(command: GridLayoutCommand): {
       while (
         column + rectangleWidth < width &&
         !visited[row][column + rectangleWidth] &&
-        layout.rows[row][column + rectangleWidth] === key
+        cells[column + rectangleWidth] === key
       ) {
         rectangleWidth += 1;
       }
@@ -256,7 +269,7 @@ export function buildGridLayout(command: GridLayoutCommand): {
         for (let offset = 0; offset < rectangleWidth; offset += 1) {
           if (
             visited[row + rectangleHeight][column + offset] ||
-            layout.rows[row + rectangleHeight][column + offset] !== key
+            rows[row + rectangleHeight][column + offset] !== key
           ) {
             rowMatches = false;
             break;

@@ -22,6 +22,12 @@ export const generationDiagnosticCodes = [
 export const chatGPTGenerationDiagnosticCode =
   "CHATGPT_GENERATION_ERROR" as const;
 export const generationDiagnosticReasons = [
+  "grid-invalid-glyph",
+  "grid-invalid-row",
+  "grid-undefined-tile",
+  "grid-duplicate-tile",
+  "grid-invalid-merge",
+  "grid-empty-layout",
   "duplicate_recipe_node_id",
   "unreachable_recipe_node",
 ] as const;
@@ -44,6 +50,7 @@ export type SceneProtocolSubreason = (typeof sceneProtocolSubreasons)[number];
 const knownSceneProtocolSubreasons = new Set<string>(sceneProtocolSubreasons);
 const sceneCommandTypes = [
   "set_game",
+  "set_grid_spawn",
   "build_grid_layout",
   "reserve_entity",
   "set_geometry",
@@ -108,6 +115,9 @@ export const generationDiagnosticPathKeys = [
   "geometry",
   "assetPolicy",
   "game",
+  "controller",
+  "spawn",
+  "stepSeconds",
   "sky",
   "ground",
   "water",
@@ -116,6 +126,9 @@ export const generationDiagnosticPathKeys = [
   "origin",
   "cellSize",
   "rows",
+  "groupId",
+  "row",
+  "column",
   "tiles",
   "key",
   "height",

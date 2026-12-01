@@ -1,5 +1,9 @@
 import { Matrix4 } from "three";
-import { GAME_PROGRAM_LIMITS, type GridPlayerController } from "./game-program";
+import {
+  GAME_PROGRAM_LIMITS,
+  PLAYER_GROUND_CENTER_Y,
+  type GridPlayerController,
+} from "./game-program";
 import type { GameSessionInput } from "./game-session";
 import {
   composeTransformMatrix,
@@ -116,7 +120,7 @@ export function gameplayEntityForVisualState(
   return { ...entity, stage: "seed" };
 }
 
-export const GROUND_CENTER_Y = 0.42;
+export const GROUND_CENTER_Y = PLAYER_GROUND_CENTER_Y;
 export const PLAYER_HALF_HEIGHT = 0.42;
 const MOVE_SPEED = 4;
 export const JUMP_SPEED = 6;

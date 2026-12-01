@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  generationFailureCopy,
   generationFeedbackForFailure,
   generationFeedbackInstruction,
   generationFeedbackSchema,
@@ -27,6 +28,22 @@ const diagnosticRecord = {
 };
 
 describe("generation retry feedback", () => {
+  it("names an undefined layout tile without needing its raw value", () => {
+    const details = {
+      commandType: "build_grid_layout" as const,
+      issues: [
+        {
+          code: "custom" as const,
+          path: ["rows", 2, 1],
+          reason: "grid-undefined-tile",
+        },
+      ],
+    };
+    expect(
+      generationFailureCopy("parser-failure", undefined, details),
+    ).toContain("tile with no definition");
+  });
+
   it("extracts only bounded diagnostic fields and builds a safe correction instruction", () => {
     const feedback = generationFeedbackForFailure(
       "project-a",
@@ -81,6 +98,26 @@ describe("generation retry feedback", () => {
     );
     expect(feedback?.projectId).toBe("project-b");
     expect(generationFeedbackInstruction(undefined)).toBe("");
+  });
+
+  it("uses safe starting-cell ordering guidance on an explicit retry", () => {
+    const feedback = generationFeedbackForFailure("project-a", {
+      ...diagnosticRecord,
+      diagnostic: {
+        issues: [],
+        operation: 1,
+        commandType: "set_grid_spawn",
+        application: {
+          reason: "grid-spawn-controller-required",
+          layoutName: "private",
+        },
+      },
+    });
+    expect(feedback?.applicationReason).toBe("grid-spawn-controller-required");
+    expect(generationFeedbackInstruction(feedback)).toContain(
+      "before set_grid_spawn",
+    );
+    expect(JSON.stringify(feedback)).not.toContain("private");
   });
 
   it("retains safe callback and transport metadata without scene correction", () => {

@@ -164,33 +164,100 @@ describe("grid layout authoring", () => {
     expect(gridLayoutEntityId("map", 23, 19)).toBe("map-r23-c19");
   });
 
-  it("uses printable symbols for tiles while keeping dots empty", () => {
+  it("uses printable symbols and treats unlisted dots and spaces as void", () => {
     const entries = [
       { ...tile, key: "~" },
       { ...tile, key: "=" },
       { ...tile, key: "*" },
     ];
     const input = {
-      ...command(["~.=*"]),
+      ...command(["~. =*"]),
       tiles: entries,
       assetPolicy: "catalog-allowed" as const,
     };
     const { entities } = buildGridLayout(input);
     const ids = entities.map(({ id }) => id);
-    expect(ids).toEqual(["floor-r0-c0", "floor-r0-c2", "floor-r0-c3"]);
+    expect(ids).toEqual(["floor-r0-c0", "floor-r0-c3", "floor-r0-c4"]);
     expect(
       entities.every(({ assetPolicy }) => assetPolicy === "catalog-allowed"),
     ).toBe(true);
     const schema = buildGridLayoutCommandSchema();
-    for (const key of [".", " ", "\n", "AB"]) {
+    for (const key of ["\n", "AB", "\u0301", "\u00a0", "\ud800", "❤️"]) {
       const parsed = schema.safeParse({
         ...input,
         tiles: [...entries, { ...tile, key }],
       });
       expect(parsed.error?.issues).toContainEqual(
-        expect.objectContaining({ path: ["tiles", 3, "key"] }),
+        expect.objectContaining({
+          path: ["tiles", 3, "key"],
+          params: { diagnosticReason: "grid-invalid-glyph" },
+        }),
       );
     }
+  });
+
+  it("counts Unicode code points for tile coordinates and row limits", () => {
+    const tiles = [
+      { ...tile, key: "😀" },
+      { ...tile, key: "界" },
+      { ...tile, key: "٣" },
+    ];
+    const input = { ...command(["😀界٣"]), tiles };
+    expect(
+      buildGridLayout(input).entities.map(({ id, position }) => [id, position]),
+    ).toEqual([
+      ["floor-r0-c0", [0, 1, 0]],
+      ["floor-r0-c1", [2, 1, 0]],
+      ["floor-r0-c2", [4, 1, 0]],
+    ]);
+    const schema = buildGridLayoutCommandSchema();
+    expect(
+      schema.safeParse({ ...input, rows: ["😀".repeat(24)] }).success,
+    ).toBe(true);
+    for (const row of [
+      "😀".repeat(25),
+      "A".repeat(25),
+      "",
+      "😀\n",
+      "A\u0301",
+      "A\u00a0",
+      "A\udfff",
+    ]) {
+      expect(
+        schema.safeParse({ ...input, rows: [row] }).error?.issues,
+      ).toContainEqual(
+        expect.objectContaining({
+          path: ["rows", 0],
+          params: { diagnosticReason: "grid-invalid-row" },
+        }),
+      );
+    }
+    expect(
+      schema.safeParse({ ...input, rows: ["😀Z"] }).error?.issues,
+    ).toContainEqual(
+      expect.objectContaining({
+        path: ["rows", 0, 1],
+        params: { diagnosticReason: "grid-undefined-tile" },
+      }),
+    );
+  });
+
+  it("merges explicit dot and space tiles while omitted trailing cells stay void", () => {
+    const output = buildGridLayout({
+      ...command([".", "... ", "..", "  "]),
+      tiles: [
+        { ...tile, key: "." },
+        { ...tile, key: " " },
+      ],
+    });
+
+    expect(output.entities.map(({ id, position }) => [id, position])).toEqual([
+      ["floor-r0-c0", [0, 1, 2]],
+      ["floor-r1-c1", [3, 1, 2]],
+      ["floor-r1-c3", [6, 1, 2]],
+      ["floor-r2-c1", [2, 1, 4]],
+      ["floor-r3-c0", [1, 1, 6]],
+    ]);
   });
 
   it("supports the full 24-by-24 extent within protocol vector bounds", () => {
@@ -218,23 +285,37 @@ describe("grid layout authoring", () => {
       false,
     );
     expect(schema.safeParse({ ...valid, cellSize: 8.01 }).success).toBe(false);
-    expect(schema.safeParse({ ...valid, rows: ["A", "AA"] }).success).toBe(
-      false,
-    );
     expect(schema.safeParse({ ...valid, rows: ["AZ"] }).success).toBe(false);
-    expect(schema.safeParse({ ...valid, rows: [".."] }).success).toBe(false);
+    expect(
+      schema.safeParse({ ...valid, rows: [". "] }).error?.issues,
+    ).toContainEqual(
+      expect.objectContaining({
+        path: ["rows"],
+        params: { diagnosticReason: "grid-empty-layout" },
+      }),
+    );
     expect(
       schema.safeParse({
         ...valid,
         tiles: [tile, { ...tile, label: "Duplicate" }],
-      }).success,
-    ).toBe(false);
+      }).error?.issues,
+    ).toContainEqual(
+      expect.objectContaining({
+        path: ["tiles", 1, "key"],
+        params: { diagnosticReason: "grid-duplicate-tile" },
+      }),
+    );
     expect(
       schema.safeParse({
         ...valid,
         tiles: [{ ...tile, shape: "sphere" }],
-      }).success,
-    ).toBe(false);
+      }).error?.issues,
+    ).toContainEqual(
+      expect.objectContaining({
+        path: ["tiles", 0, "merge"],
+        params: { diagnosticReason: "grid-invalid-merge" },
+      }),
+    );
     expect(schema.safeParse({ ...valid, extra: true }).success).toBe(false);
   });
 

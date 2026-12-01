@@ -26,6 +26,8 @@ export const GAME_PROGRAM_LIMITS = Object.freeze({
   maxTimerSeconds: 3600,
 });
 
+export const PLAYER_GROUND_CENTER_Y = 0.42;
+
 const numeric = z
   .number()
   .finite()

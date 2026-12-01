@@ -64,6 +64,57 @@ it("decodes grid settings and accepts older strict game commands", () => {
   });
 });
 
+it("installs a resolved grid spawn without replacing rules or requiring a new save format", () => {
+  const layout = apply(world(), {
+    type: "build_grid_layout",
+    id: "workshop",
+    label: "Workshop",
+    origin: [10, 2, -10],
+    cellSize: grid.cellSize,
+    rows: ["###", "#.#", "###"],
+    tiles: [
+      {
+        key: "#",
+        label: "Wall",
+        color: "#8b9eb4",
+        shape: "box",
+        behavior: "solid",
+        height: 1,
+        merge: true,
+      },
+    ],
+  });
+  const placed = {
+    type: "set_grid_spawn",
+    groupId: "workshop",
+    row: 1,
+    column: 1,
+  } as const;
+  expect(() => apply(layout, placed)).toThrow(
+    expect.objectContaining({
+      detail: { reason: "grid-spawn-controller-required" },
+    }),
+  );
+  const withRules = apply(layout, {
+    type: "set_game",
+    game: { ...game, controller: grid },
+  });
+  const result = apply(withRules, placed);
+  expect(result.revision).toBe(withRules.revision + 1);
+  expect(result.game).toMatchObject({
+    ...game,
+    controller: grid,
+    spawn: [11.6, 2.42, -8.4],
+  });
+  expect(result.entities).toBe(withRules.entities);
+  expect(
+    projectSchema.parse(JSON.parse(JSON.stringify(result))).game?.spawn,
+  ).toEqual([11.6, 2.42, -8.4]);
+  expect(
+    decodeStrictSceneCommand({ ...placed, elevation: { present: false } }),
+  ).toEqual(placed);
+});
+
 function world(): Project {
   return projectSchema.parse({
     ...blankProject(),

@@ -260,6 +260,104 @@ const strictGeneratedRevolve = {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("structured generation envelopes", () => {
+  const tolerantLayout = {
+    type: "build_grid_layout",
+    id: "layout",
+    label: "Grid",
+    origin: [0, 0, 0],
+    cellSize: 1.5,
+    rows: ["###", "# .", "#★"],
+    tiles: [
+      {
+        key: "#",
+        label: "Wall",
+        color: "#556677",
+        shape: "box",
+        behavior: "solid",
+        height: 1,
+        merge: true,
+      },
+      {
+        key: ".",
+        label: "Floor",
+        color: "#aaccee",
+        shape: "box",
+        behavior: "static",
+        height: 0.1,
+      },
+      {
+        key: "★",
+        label: "Star",
+        color: "#ffee66",
+        shape: "sphere",
+        behavior: "collect",
+        height: 0.4,
+      },
+    ],
+  };
+
+  it("relays a valid layout with an explicit dot tile, Unicode, and a short row", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        responseFor(
+          [tolerantLayout, commit]
+            .map((record) => JSON.stringify(record))
+            .join("\n") + "\n",
+        ),
+      ),
+    );
+    const records = await recordsOf(
+      await generateCommands(generationOptions("ndjson")),
+    );
+    expect(records).toEqual([tolerantLayout, commit]);
+  });
+
+  it("logs the actual rejected row with the request ID and sends safe client diagnostics", async () => {
+    const badRow = "#✶";
+    const requestId = crypto.randomUUID();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        responseFor(
+          JSON.stringify({ ...tolerantLayout, rows: [badRow] }) + "\n",
+        ),
+      ),
+    );
+    try {
+      const records = await recordsOf(
+        await generateCommands({
+          ...generationOptions("ndjson"),
+          observability: createGenerationObservation({
+            layer: "provider",
+            requestId,
+            provider: "gateway",
+            sink: vi.fn(),
+          }),
+        }),
+      );
+      expect(records[0]).toMatchObject({
+        failure: "parser-failure",
+        diagnostic: {
+          commandType: "build_grid_layout",
+          issues: [{ path: ["rows", 0, 1], reason: "grid-undefined-tile" }],
+        },
+      });
+      expect(JSON.stringify(records)).not.toContain(badRow);
+      const rejection = warn.mock.calls
+        .map(([line]) => JSON.parse(String(line)))
+        .find(({ event }) => event === "generation-rejected-values");
+      expect(rejection).toMatchObject({
+        requestId,
+        commandType: "build_grid_layout",
+        fields: [{ path: ["rows", 0], value: badRow }],
+      });
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
   it("repairs one missing verification array closer after an explicit provider stop", async () => {
     const fetcher = vi.fn(async () =>
       responseFor(

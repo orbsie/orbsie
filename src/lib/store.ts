@@ -2592,7 +2592,8 @@ export const useOrb = create<State>((setState, getState) => ({
           throw error;
         }
       }
-      if (command.type === "set_game") authoredRules = true;
+      if (command.type === "set_game" || command.type === "set_grid_spawn")
+        authoredRules = true;
       if (command.type === "commit_revision") {
         committedPlaytest = command.playtest ?? committedPlaytest;
         committedVerification = command.verification ?? committedVerification;
@@ -2718,6 +2719,12 @@ export const useOrb = create<State>((setState, getState) => ({
           authoringDraws
             ? "Updated the world rules."
             : "Previewing the world rules.",
+          result.project.revision,
+        );
+      else if (command.type === "set_grid_spawn")
+        publishActivity(
+          "applied",
+          "Set the player's starting point.",
           result.project.revision,
         );
       else if (command.type === "set_environment")
@@ -3758,6 +3765,7 @@ export const useOrb = create<State>((setState, getState) => ({
                 : generationFailureCopy(
                     failureReason ?? "parser-failure",
                     sceneFailure?.application?.reason,
+                    sceneFailure,
                   ),
         });
         if (reviewStarted)

@@ -10,8 +10,8 @@
 - Commit and push coherent reviewed changes frequently throughout implementation.
 
 - Keep Apache 2.0.
-- Use GPT-6 Astra with low reasoning and regular/standard processing for the lead. Disable Fast mode. Explicitly delegated Luna workers use GPT-6 Luna with xhigh reasoning and regular/standard processing. Orbsie calls use standard processing. Use DeepSeek only for live model-backed validation. Speed tier is separate from reasoning effort.
-- Continue implementation with Astra owning planning, integration, and quality, strategically delegating bounded work to Luna xhigh under the execution plan below. Use at most one Luna worker at a time with concise task context, with frequent pushes to main. Use the owner's Google Cloud project `orbsie` for private object storage and Neon PostgreSQL for relational data.
+- Use GPT-6 Astra with low reasoning and regular/standard processing for the lead. Disable Fast mode. Delegated workers use GPT-6.2 Sol with low reasoning and regular processing. Use DeepSeek only for live model-backed validation.
+- Astra owns planning, integration, and quality with at most one Sol worker at a time. Keep delegated tasks bounded and push reviewed work frequently. Use the owner's Google Cloud project `orbsie` for private object storage and Neon PostgreSQL for relational data.
 - Present Quality, Balanced, and Budget creation modes with provider-verified model recommendations. The chat model trigger opens these three choices directly in an anchored dropdown, without a settings dialog or confirmation. Keep connection management separate and put the full compatible model catalog under Advanced. Preserve drafts and support keyboard and mobile touch selection.
 - Center the prompt over the globe, remove Island/Garden selectors, use the exact placeholder "What experience to build?", and support microphone dictation.
 - All live model-backed tests must use DeepSeek only. This test-only authorization does not change development agent roles or the models available to end users. Verify the selected model ID before the run and fail if it is unavailable. Deterministic unit and browser fixture checks make no model calls.
@@ -23,7 +23,7 @@
 ## Development execution and quality plan
 
 1. Astra low/regular owns the task breakdown, architecture, shared interfaces, acceptance criteria, integration, review of every finished diff, and final delivery. Before delegation, inspect the relevant source and define the intended behavior, file ownership, constraints, and required evidence.
-2. Delegate at most one cohesive, bounded implementation task to Luna xhigh/regular at a time. Keep small work in that task instead of creating separate investigation, review, or documentation workers. Use `luna_worker` where supported, or explicitly select `gpt-6-luna` and `xhigh`; workers must not spawn agents.
+2. Delegate at most one cohesive, bounded implementation task at a time. Select `gpt-6.2-sol` and `low`. Workers must not spawn agents.
 3. Give the worker only task-specific context and use `fork_turns="none"`, including the files in scope and acceptance evidence. Astra may do useful independent work while the worker runs, but does not duplicate its investigation without a concrete evidence gap. Worker completion reports list changed files, targeted checks and results, assumptions, and unresolved risks.
 4. Use completion notifications to drive follow-up. Avoid status-only polling and automatic continuation chatter. When explicit tool waiting is necessary, wait at most 60 seconds per blocking call and do not start a new turn solely to recheck unchanged state.
 5. Astra reviews each delegated diff against the contract and surrounding code, checks failure paths and regressions, and keeps ambiguous product decisions, cross-cutting architecture, authentication/data-boundary decisions, and final visual judgment. Worker completion alone is not acceptance.

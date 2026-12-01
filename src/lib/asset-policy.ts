@@ -254,7 +254,11 @@ export function enforceAssetPolicy(
     requireReplacementForCommit(project, context);
     return command;
   }
-  if (command.type === "set_environment" || command.type === "set_game")
+  if (
+    command.type === "set_environment" ||
+    command.type === "set_game" ||
+    command.type === "set_grid_spawn"
+  )
     return command;
 
   const groupOperation =

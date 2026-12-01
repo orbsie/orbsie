@@ -26,7 +26,6 @@ const jade = "chip-route-r1-c2";
 const amber = "chip-route-r1-c3";
 const dock = "chip-route-r2-c3";
 const game = {
-  spawn: [0, 0.42, 0],
   controller,
   variables: [],
   rules: [
@@ -105,6 +104,7 @@ const commands = [
   ),
   { type: "set_label", id: dock, label: "Workshop exit dock" },
   { type: "set_game", game },
+  { type: "set_grid_spawn", groupId: "chip-route", row: 2, column: 1 },
   {
     type: "commit_revision",
     message: "The chip route is built.",
@@ -293,6 +293,7 @@ async function editAndPlay(software) {
     files = unzipSync(await readFile(await download.path()));
     const project = JSON.parse(strFromU8(files["project.json"]));
     assert.deepEqual(project.game.controller, controller);
+    assert.deepEqual(project.game.spawn, [0, 0.42, 0]);
     assert.equal(
       project.groups.find(({ id }) => id === "chip-route")?.label,
       "Workshop chip route",

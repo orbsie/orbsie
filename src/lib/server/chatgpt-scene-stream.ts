@@ -22,6 +22,7 @@ import {
   SceneProtocolError,
 } from "../generation-diagnostics";
 import { systemPromptForCapabilities } from "./generation";
+import { generationRejectedValuesEvent } from "./generation-rejected-values";
 import type { createChatGPTGeneration } from "./chatgpt-generation";
 import { modelingFeedbackSchema } from "../modeling-feedback";
 import {
@@ -159,6 +160,7 @@ export function createChatGPTSceneStream(
         let failed = false;
         let missingCommit = false;
         let commandType: ReturnType<typeof safeSceneCommandType>;
+        let rejectedSchemaInput: unknown;
         let cursor: Cursor = {
           runId: crypto.randomUUID(),
           sequence: 0,
@@ -185,6 +187,7 @@ export function createChatGPTSceneStream(
               working,
             );
           } catch (error) {
+            if (error instanceof z.ZodError) rejectedSchemaInput = proposal;
             if (error instanceof SceneApplicationError)
               throw new SceneProtocolError(null, {
                 protocolSubreason: "command-apply-rejected",
@@ -306,6 +309,14 @@ export function createChatGPTSceneStream(
               code: diagnostic.code,
               commandType,
             });
+          if (sceneFailure) {
+            const rejectedValues = generationRejectedValuesEvent(
+              observation?.requestId,
+              rejectedSchemaInput,
+              sceneFailure,
+            );
+            if (rejectedValues) console.warn(JSON.stringify(rejectedValues));
+          }
           const validationFailure =
             diagnostic !== undefined &&
             !providerFailure &&

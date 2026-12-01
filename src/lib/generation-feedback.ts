@@ -7,6 +7,7 @@ import {
   generationDiagnosticIssueCodes,
   generationDiagnosticPathKeys,
   generationDiagnosticReasons,
+  type SceneFailureDetails,
 } from "./generation-diagnostics";
 import {
   validatedGenerationStreamFailure,
@@ -71,6 +72,7 @@ export function generationStreamFailureForRecord(
 export function generationFailureCopy(
   reason: GenerationStreamFailureReason,
   applicationReason?: SceneApplicationReason,
+  sceneFailure?: Pick<SceneFailureDetails, "commandType" | "issues">,
 ) {
   switch (reason) {
     case "clean-eof-without-commit":
@@ -80,6 +82,12 @@ export function generationFailureCopy(
         return "The model added game rules that refer to missing objects. Your last working scene is safe.";
       if (applicationReason === "unready-game-entity")
         return "The model added game rules before their objects were ready. Your last working scene is safe.";
+      if (applicationReason === "grid-spawn-controller-required")
+        return "The model set a starting cell before adding grid controls. Your last working scene is safe.";
+      if (applicationReason === "missing-grid-spawn-group")
+        return "The model chose a starting cell in a missing layout. Your last working scene is safe.";
+      if (applicationReason === "grid-spawn-out-of-range")
+        return "The starting cell was outside the supported world. Your last working scene is safe.";
       if (applicationReason === "duplicate-scene-id")
         return "The model tried to create an object or group that already exists. Your last working scene is safe.";
       if (applicationReason === "stale-model-recipe")
@@ -99,6 +107,27 @@ export function generationFailureCopy(
         applicationReason === "group-limit"
       )
         return "This world reached its scene size limit. Your last working scene is safe.";
+      if (sceneFailure?.commandType === "build_grid_layout") {
+        const tileIssue = sceneFailure.issues.find(({ reason }) =>
+          reason?.startsWith("grid-"),
+        )?.reason;
+        switch (tileIssue) {
+          case "grid-undefined-tile":
+            return "The layout used a tile with no definition. Your last working scene is safe.";
+          case "grid-duplicate-tile":
+            return "The layout defined the same tile symbol more than once. Your last working scene is safe.";
+          case "grid-invalid-glyph":
+            return "A layout tile needs a single printable symbol. Your last working scene is safe.";
+          case "grid-invalid-row":
+            return "A layout row was empty, too long, or contained an unsupported character. Your last working scene is safe.";
+          case "grid-invalid-merge":
+            return "The layout tried to merge tiles that need to stay separate. Your last working scene is safe.";
+          case "grid-empty-layout":
+            return "The generated layout contained no tiles. Your last working scene is safe.";
+          default:
+            return "The generated grid layout could not be applied. Your last working scene is safe.";
+        }
+      }
       return "The model returned a scene change that could not be applied. Your last working scene is safe.";
     case "provider-error":
       return "Your AI provider could not complete this request. Check its connection or try again.";
@@ -172,6 +201,11 @@ export function generationFeedbackInstruction(
     options.smallerCorePassOnLength && finishReason === "length"
       ? " For this retry, produce a smaller complete core pass: keep only essential requested objects and commands, omit optional details and decoration, preserve enough output for commit_revision, and emit the commit as soon as the core is complete."
       : "";
+  const gridInstruction = issues.some(({ reason }) =>
+    reason?.startsWith("grid-"),
+  )
+    ? " Use one printable character per tile, define each nonempty cell symbol once, and keep rows within 24 cells."
+    : "";
   const orderingInstruction =
     applicationReason === "missing-game-entity" ||
     applicationReason === "unready-game-entity"
@@ -185,8 +219,12 @@ export function generationFeedbackInstruction(
               applicationReason === "ineligible-model-recipe" ||
               applicationReason === "invalid-model-recipe-patch"
             ? " Read the current object recipe and its revision. Replace only existing nodes with valid complete definitions, or send a full refined set_geometry when the job requires a different graph."
-            : "";
-  return `A previous explicit attempt for this same project failed local scene validation (${code}, finish ${finishReason ?? "unknown"}; ${issueText}). Correct the reported structure using the current project and instruction, preserve valid unrelated work, and finish with a commit_revision.${orderingInstruction}${retryInstruction}`;
+            : applicationReason === "grid-spawn-controller-required" ||
+                applicationReason === "missing-grid-spawn-group" ||
+                applicationReason === "grid-spawn-out-of-range"
+              ? " Build the layout and set grid gameplay before set_grid_spawn. Name the existing layout group and select a zero-based open row and column within the world bounds."
+              : "";
+  return `A previous explicit attempt for this same project failed local scene validation (${code}, finish ${finishReason ?? "unknown"}; ${issueText}). Correct the reported structure using the current project and instruction, preserve valid unrelated work, and finish with a commit_revision.${orderingInstruction}${gridInstruction}${retryInstruction}`;
 }
 
 export function generationFeedbackMatchesProject(

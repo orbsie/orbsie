@@ -2,6 +2,7 @@ import { z } from "zod";
 import { authoringPlaytestInputSchema } from "./authoring-playtest-input";
 import { gameVerificationPlanSchema } from "./game-verification-plan";
 import { buildGridLayout, buildGridLayoutCommandSchema } from "./grid-layout";
+import { resolveGridSpawn, setGridSpawnCommandSchema } from "./grid-spawn";
 import {
   gameProgramSchema,
   collectGameProgramEntityIds,
@@ -392,6 +393,7 @@ function setGeometryCommandSchema<T extends z.ZodType>(
 }
 export const commandSchema = z.discriminatedUnion("type", [
   setGameCommandSchema,
+  setGridSpawnCommandSchema,
   buildGridLayoutCommandSchema(),
   reserveEntityCommandSchema(entitySchema),
   setGeometryCommandSchema(geometrySchema),
@@ -449,6 +451,7 @@ export function modelCommandSchemaForCapabilities(
   const setGeometry = setGeometryCommandSchema(geometry, true);
   return z.discriminatedUnion("type", [
     setGameCommandSchema,
+    setGridSpawnCommandSchema,
     buildGridLayoutCommandSchema(),
     reserveEntity,
     setGeometry,
@@ -792,6 +795,10 @@ export function applyOperation(
         );
     }
     game = c.game ?? undefined;
+  } else if (c.type === "set_grid_spawn") {
+    // The resolver requires an existing game with grid controls.
+    const spawn = resolveGridSpawn(project, c);
+    game = { ...game!, spawn };
   } else if (c.type === "commit_revision") {
     messages = [...messages, { role: "assistant", text: c.message }];
   } else if (c.type === "set_group_transform") {
