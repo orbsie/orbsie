@@ -26,6 +26,11 @@ const checkSchema = z.discriminatedUnion("type", [
     entityId: z.string().regex(/^[\w-]{1,80}$/),
   }),
   z.strictObject({
+    type: z.literal("entity-moved"),
+    entityId: z.string().regex(/^[\w-]{1,80}$/),
+    minMeters: z.number().min(0.05).max(1000),
+  }),
+  z.strictObject({
     type: z.literal("variable"),
     name: gameProgramVariableSchema.shape.name,
     ...numericExpectation,
@@ -72,6 +77,8 @@ export function gameVerificationCheckLabel(check: GameVerificationCheck) {
       return "score";
     case "collect":
       return "collection";
+    case "entity-moved":
+      return "character movement";
     case "variable":
       return "game progress";
     case "restart":
@@ -129,7 +136,8 @@ export function missingGameVerificationCoverage(
     actions.some(({ type }) => type === "win" || type === "lose") ||
     meaningfulScore ||
     checks.some((check) => {
-      if (check.type === "collect") return true;
+      if (check.type === "collect" || check.type === "entity-moved")
+        return true;
       if (check.type !== "variable") return false;
       const initial = program.variables.find(
         ({ name }) => name === check.name,

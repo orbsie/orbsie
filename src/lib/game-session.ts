@@ -1,4 +1,5 @@
-import type { Entity } from "./protocol";
+import type { Entity, Project } from "./protocol";
+import { GameAgentMotion } from "./game-agent-motion";
 import {
   createGameProgramState,
   gameProgramSchema,
@@ -79,6 +80,7 @@ export class GameSession {
   private queuedInputs: GameSessionInput[] = [];
   private generation = 0;
   private collisionTargetIds: ReadonlySet<string> = new Set();
+  private readonly agentMotion = new GameAgentMotion();
 
   get collisionTargets(): ReadonlySet<string> {
     return this.collisionTargetIds;
@@ -150,6 +152,7 @@ export class GameSession {
     this.collectionIds.clear();
     this.queuedClicks = [];
     this.queuedInputs = [];
+    this.agentMotion.clear();
     this.currentState = parsedProgram
       ? createGameProgramState(parsedProgram)
       : undefined;
@@ -216,6 +219,31 @@ export class GameSession {
       if (this.stopped || !this.started) break;
     }
     return this.currentState;
+  }
+
+  /** Advance rule-driven characters before the player collision pass. */
+  advanceAgents(
+    project: Project,
+    player: [number, number, number],
+    delta: number,
+    time: number,
+  ) {
+    if (!this.currentState || this.stopped) return;
+    const dt = Math.min(MAX_TICK_DELTA, Math.max(0, delta));
+    if (!Number.isFinite(dt) || !Number.isFinite(time)) return;
+    try {
+      this.currentState = this.agentMotion.advance(
+        this.currentState,
+        project,
+        player,
+        dt,
+        time,
+      );
+    } catch (error) {
+      this.currentError = asError(error);
+      this.stopped = true;
+      this.agentMotion.clear();
+    }
   }
 
   /** Emit only collision edges for IDs that were not present last frame. */
@@ -298,5 +326,6 @@ export class GameSession {
     this.collectionIds.clear();
     this.queuedClicks = [];
     this.queuedInputs = [];
+    this.agentMotion.clear();
   }
 }

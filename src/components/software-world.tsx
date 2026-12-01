@@ -2705,6 +2705,7 @@ export default function SoftwareWorld({
           // Input/start/tick actions can run a reset rule. Reconcile that
           // generation before physics and use the post-reset store score.
           const didAdvanceReset = resetAvatar();
+          session.advanceAgents(projectNow, playerRef.current.position, delta, now / 1000);
           const afterAdvance = useOrb.getState();
           const controller = projectNow.game?.controller;
           const matrices = usesSceneHierarchy(projectNow)

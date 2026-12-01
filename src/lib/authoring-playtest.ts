@@ -79,6 +79,7 @@ function advanceRuntimeWorld(
   if (session.state?.status !== "playing") return true;
 
   const time = frame * STEP_SECONDS;
+  session.advanceAgents(project, world.player.position, STEP_SECONDS, time);
   const matrices =
     scene &&
     new Map(
@@ -385,6 +386,16 @@ export async function runGameVerification(
       : undefined;
     const initialState = candidateSession.state;
     const initialPlayer = candidate.player;
+    const movingIds = new Set(scenario.checks.flatMap((check) =>
+      check.type === "entity-moved" ? [check.entityId] : [],
+    ));
+    const motionScene = movingIds.size ? resolveRuntimeScene(project) : undefined;
+    const motion = project.entities.flatMap((entity) => {
+      const start = motionScene?.entities.get(entity.id)?.worldPosition;
+      return movingIds.has(entity.id) && start && isReadyRenderable(entity)
+        ? [{ entity, start, farthest: 0, seen: false }]
+        : [];
+    });
     let frames = 0;
     let inputResponded = false;
     let caseInconclusive = Boolean(
@@ -470,6 +481,27 @@ export async function runGameVerification(
         }
         if (baseline && !inputResponded)
           inputResponded = hasMeaningfulInputEffect(candidate, baseline);
+        if (motionScene)
+          for (const track of motion) {
+            const override =
+              candidateSession.state?.entityOverrides[track.entity.id];
+            if (override?.visible === false) continue;
+            const { elements } = runtimeEntityMatrix(
+              motionScene,
+              track.entity,
+              frames * STEP_SECONDS,
+              override?.position,
+            );
+            track.seen = true;
+            track.farthest = Math.max(
+              track.farthest,
+              Math.hypot(
+                elements[12] - track.start[0],
+                elements[13] - track.start[1],
+                elements[14] - track.start[2],
+              ),
+            );
+          }
         if (performance.now() - begin > VERIFICATION_BUDGET_MS) {
           caseInconclusive = true;
           break;
@@ -523,6 +555,13 @@ export async function runGameVerification(
               : observedCollections.includes(check.entityId)
                 ? "passed"
                 : "failed";
+          break;
+        }
+        case "entity-moved": {
+          const track = motion.find(({ entity }) => entity.id === check.entityId);
+          status = !track?.seen
+            ? "inconclusive"
+            : track.farthest >= check.minMeters ? "passed" : "failed";
           break;
         }
         case "variable":

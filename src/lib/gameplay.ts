@@ -421,7 +421,7 @@ export function touchesEntity(
 
 type SolidCollisionBounds = WorldBounds & { id: string };
 
-function solidCollisionBounds(
+export function solidCollisionBounds(
   entity: Entity,
   matrix?: Matrix4,
 ): SolidCollisionBounds | undefined {

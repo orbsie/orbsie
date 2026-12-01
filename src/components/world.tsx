@@ -1559,6 +1559,7 @@ function Player({
     for (const action of pressed) session.queueInput(action);
     session.advance(dt);
     const didReset = resetAvatar();
+    session.advanceAgents(s.project, state.current.position, dt, clock.elapsedTime);
     const controller = s.project.game?.controller;
     const moveInput = playerGameplayInput(
       (action) => input.isHeld(action),

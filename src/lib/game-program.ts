@@ -16,6 +16,7 @@ export const GAME_PROGRAM_LIMITS = Object.freeze({
   maxConditionsPerRule: 8,
   maxActionsPerRule: 8,
   maxPathPoints: 16,
+  maxSteeringActors: 8,
   maxActionsPerStep: 256,
   maxTickDelta: 3600,
   maxTimerCatchupPerRule: 16,
@@ -88,6 +89,22 @@ export const gameProgramConditionSchema = z.object({
   value: numeric,
 });
 
+const steerEntityActionSchema = z.strictObject({
+  type: z.literal("steer_entity"),
+  entityId,
+  mode: z.enum(["follow", "flee"]),
+  target: z.discriminatedUnion("type", [
+    z.strictObject({ type: z.literal("player") }),
+    z.strictObject({ type: z.literal("entity"), entityId }),
+  ]),
+  speed: z.number().min(0.1).max(8),
+  radius: z.number().min(0.05).max(3),
+  range: z.number().min(0.5).max(120),
+  stopDistance: z.number().min(0).max(16),
+});
+
+export type GameProgramSteering = z.infer<typeof steerEntityActionSchema>;
+
 export const gameProgramActionSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("set_variable"),
@@ -121,6 +138,8 @@ export const gameProgramActionSchema = z.discriminatedUnion("type", [
       .max(GAME_PROGRAM_LIMITS.maxTimerSeconds),
     loop: z.boolean().default(false),
   }),
+  steerEntityActionSchema,
+  z.strictObject({ type: z.literal("stop_motion"), entityId }),
 ]);
 
 export const gameProgramRuleSchema = z.object({
@@ -170,6 +189,7 @@ export const gameProgramSchema = z
     }
 
     const ruleIds = new Set<string>();
+    const steeringActors = new Set<string>();
     for (const [ruleIndex, rule] of program.rules.entries()) {
       if (ruleIds.has(rule.id))
         context.addIssue({
@@ -191,6 +211,20 @@ export const gameProgramSchema = z
           });
       }
       for (const [actionIndex, action] of rule.actions.entries()) {
+        if (action.type === "steer_entity") {
+          steeringActors.add(action.entityId);
+          if (
+            (action.target.type === "entity" &&
+              action.target.entityId === action.entityId) ||
+            (action.mode === "follow" && action.stopDistance > action.range)
+          )
+            context.addIssue({
+              code: "custom",
+              path: ["rules", ruleIndex, "actions", actionIndex],
+              message:
+                "Steering requires a different target and a reachable stopping distance.",
+            });
+        }
         if (
           (action.type === "set_variable" || action.type === "add_variable") &&
           !variableNames.has(action.name)
@@ -202,6 +236,12 @@ export const gameProgramSchema = z
           });
       }
     }
+    if (steeringActors.size > GAME_PROGRAM_LIMITS.maxSteeringActors)
+      context.addIssue({
+        code: "custom",
+        path: ["rules"],
+        message: "Too many rule-driven characters.",
+      });
   });
 
 export const gameProgramEventSchema = z.discriminatedUnion("type", [
@@ -246,6 +286,7 @@ export type GameProgramState = {
   firedRuleIds: readonly string[];
   timerElapsed: Readonly<Record<string, number>>;
   pathStates: Readonly<Record<string, GameProgramPathState>>;
+  steering?: Readonly<Record<string, GameProgramSteering>>;
 };
 
 // Project snapshots are immutable after they enter the runtime. Cache the
@@ -297,9 +338,13 @@ function collectReferences(program: GameProgram) {
         action.type === "set_color" ||
         action.type === "set_visibility" ||
         action.type === "set_position" ||
-        action.type === "move_path"
+        action.type === "move_path" ||
+        action.type === "steer_entity" ||
+        action.type === "stop_motion"
       )
         addEntity(action.entityId);
+      if (action.type === "steer_entity" && action.target.type === "entity")
+        addEntity(action.target.entityId);
     }
   }
   return { entities, variables };
@@ -475,6 +520,7 @@ export function stepGameProgram(
   let firedRuleIds: string[] | undefined;
   let timerElapsed: Record<string, number> | undefined;
   let pathStates: Record<string, GameProgramPathState> | undefined;
+  let steering: Record<string, GameProgramSteering> | undefined;
   let changed = false;
   let halted = false;
   let actionCount = 0;
@@ -484,6 +530,7 @@ export function stepGameProgram(
   const currentFired = () => firedRuleIds ?? state.firedRuleIds;
   const currentTimers = () => timerElapsed ?? state.timerElapsed;
   const currentPaths = () => pathStates ?? state.pathStates;
+  const currentSteering = () => steering ?? state.steering;
   const ensureVariables = () => (variables ??= copyDictionary(state.variables));
   const ensureOverrides = () =>
     (entityOverrides ??= copyDictionary(state.entityOverrides));
@@ -491,6 +538,8 @@ export function stepGameProgram(
   const ensureTimers = () =>
     (timerElapsed ??= copyDictionary(state.timerElapsed));
   const ensurePaths = () => (pathStates ??= copyDictionary(state.pathStates));
+  const ensureSteering = () =>
+    (steering ??= copyDictionary(state.steering ?? {}));
 
   const setVariable = (name: string, value: number) => {
     const bounded = clampNumeric(value);
@@ -532,6 +581,7 @@ export function stepGameProgram(
     firedRuleIds = [];
     timerElapsed = initialTimerElapsed(parsed);
     pathStates = createDictionary<GameProgramPathState>();
+    steering = createDictionary<GameProgramSteering>();
     changed = true;
     halted = true;
   };
@@ -543,6 +593,18 @@ export function stepGameProgram(
           : currentVariables()[condition.operand.name];
       return compare(left, condition.comparison, condition.value);
     });
+
+  const stopPath = (entityId: string) => {
+    if (!Object.hasOwn(currentPaths(), entityId)) return;
+    delete ensurePaths()[entityId];
+    changed = true;
+  };
+  const stopSteering = (entityId: string) => {
+    const active = currentSteering();
+    if (!active || !Object.hasOwn(active, entityId)) return;
+    delete ensureSteering()[entityId];
+    changed = true;
+  };
 
   const applyAction = (action: GameProgramAction) => {
     if (halted && action.type !== "reset") return;
@@ -586,14 +648,11 @@ export function stepGameProgram(
         break;
       case "set_position":
         setOverride(action.entityId, { position: [...action.position] });
-        if (
-          Object.prototype.hasOwnProperty.call(currentPaths(), action.entityId)
-        ) {
-          delete ensurePaths()[action.entityId];
-          changed = true;
-        }
+        stopPath(action.entityId);
+        stopSteering(action.entityId);
         break;
       case "move_path": {
+        stopSteering(action.entityId);
         const path: GameProgramPathState = {
           points: action.points.map((point) => [...point] as GameProgramVec3),
           duration: action.duration,
@@ -605,6 +664,17 @@ export function stepGameProgram(
         changed = true;
         break;
       }
+      case "steer_entity":
+        stopPath(action.entityId);
+        if (currentSteering()?.[action.entityId] !== action) {
+          ensureSteering()[action.entityId] = action;
+          changed = true;
+        }
+        break;
+      case "stop_motion":
+        stopPath(action.entityId);
+        stopSteering(action.entityId);
+        break;
     }
   };
   const applyRule = (rule: GameProgramRule) => {
@@ -701,6 +771,7 @@ export function stepGameProgram(
   }
 
   if (!changed) return state;
+  const activeSteering = currentSteering();
   return {
     variables: variables ?? state.variables,
     score,
@@ -711,5 +782,8 @@ export function stepGameProgram(
     firedRuleIds: firedRuleIds ?? state.firedRuleIds,
     timerElapsed: timerElapsed ?? state.timerElapsed,
     pathStates: pathStates ?? state.pathStates,
+    ...(activeSteering && Object.keys(activeSteering).length
+      ? { steering: activeSteering }
+      : {}),
   };
 }

@@ -1,5 +1,24 @@
 # Development checkpoint
 
+## Rule-driven game characters
+
+Game rules can make a character follow or retreat from the player or
+another entity. They can switch a character between steering, an authored
+patrol path, and a stop at its current position. Speed, sensing range, wall
+clearance, and following distance are editable gameplay data. Movement
+stays on the character's horizontal plane. The shared runtime checks ready
+solid bounds for direct paths and detours. The bounded planner uses corners
+from up to twelve obstacles and checks every route segment against all
+relevant obstacles. Characters pause when they have no clear route.
+
+The same positions drive rendering, contact rules, and fixed-time game
+verification. A verification case can measure a named character's
+displacement from its authored starting point. The browser fixture checked
+an original sentinel routing around a wall and scoring on contact, a scout
+following a beacon, and a player action that changes the sentinel to
+retreat and stops the scout after restart. It exercised both editor
+renderers and the offline archive using synthetic generation.
+
 ## Grid movement for games
 
 An authored game can select cardinal grid movement with a cell size, step
