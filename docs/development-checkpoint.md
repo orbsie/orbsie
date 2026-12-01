@@ -1,5 +1,51 @@
 # Development checkpoint
 
+## Bounded DeepSeek repair, material regions, and extended builds
+
+Production serves `eef1ee8` on `dpl_BUyk7aKdo8PkAPPVWtNRnG7UJCpj`.
+Optional **Extended builds** on a connected AI Gateway model admit one
+generation call, up to eight correction-bearing reviews, and a final
+verdict-only call. The ledger limits the whole run to 15 minutes and
+the browser stops review and discards an unverified candidate at expiry.
+Acceptance can end the run early. A stale phase token, profile downgrade,
+or review-only restart cannot expand the run's budget. The free allowance
+and ordinary automatic review keep their existing caps. Current evidence
+capture needs an open browser.
+
+An islet response on the prior release failed at operation 5. Its bounded
+log showed a generated recipe and misplaced asset policy, which is a
+known normalizable shape. The exact remaining validation issue was outside
+that retained sample. Sponsored DeepSeek now has one shared-budgeted
+continuation for eligible schema and application failures, output cutoff
+after valid commands, or a clean stop without a commit. Subsequent updates
+still pass canonical validation. A second failure preserves the last
+saved scene. The production-shaped synthetic cases cover rejected
+geometry, cutoff, refusal, missing commit, and exhausted shared capacity.
+
+Production privately stores the provider bytes it receives under the
+request ID and provider round. Each capture records whether it reached
+the end and is limited to 2 MiB. Writes prune expired rows after seven
+days. The initial schema check reached the local database because of
+dotenv precedence. The corrected migration ran in a clean directory
+using the verified deployment credential. A fresh live DeepSeek request
+then committed and its captured SSE contained all 31,229 observed bytes,
+103 frames, and the terminal stop. [Generation reliability](generation-reliability.md)
+documents capture lookup and the remaining modeling-worker recovery work.
+
+DeepSeek can assign a different library material to each named region of
+an editable model and change a region during refinement. A live DeepSeek
+plinth request committed with distinct oak and brass assignments. WebGL
+and Canvas2D replays independently changed a tabletop finish and kept the
+marble base and baked mesh hash. Both exported the two PBR sets into GLB
+and loaded the referenced textures from the standalone ZIP offline.
+
+The extended release passed 134 focused tests, 19 disposable PostgreSQL
+tests, the build, standalone source rebuild, a Chromium composer check,
+and a production smoke check against the deployed runtime. Its maze,
+multipart object, and multi-step edit benchmarks passed in 24.8 s,
+54.0 s, and 12.1 s with zero provider calls. A measured threefold release
+speedup remains open.
+
 ## DeepSeek recipe recovery and automatic refinement
 
 Production serves `ad76b51` on `dpl_7xsRMS2wFEqmaz8jWe16XUx1NjnP`.
