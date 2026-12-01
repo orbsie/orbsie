@@ -1,5 +1,40 @@
 # Development checkpoint
 
+## Production layout rejection and cell-based spawn
+
+Production serves `54435d0` on Vercel deployment
+`dpl_7wuybs1bgmQKSDTR989RG8RURE1K`. A 06:47 Pacific sponsored DeepSeek
+request applied one command and rejected its next `build_grid_layout`
+with `invalid_format` at `tiles[1].key` and custom issues at
+`rows[2]` and `rows[4]`. The old logs did not retain the values.
+A fixture with an explicit dot tile and two short rows reproduced that
+exact signature on the previous release and passed the new validator.
+
+Grid layouts now accept printable Unicode glyphs and short rows.
+Unlisted dots, spaces and omitted trailing cells stay empty. Actual
+undefined tiles retain a rejection with row and column and clear user
+copy. Private server logs can retain up to six rejected field samples
+under their request ID. Strings are bounded to 128 UTF-16 units, and
+recognized credential signatures are redacted. Client diagnostics keep
+bounded paths and reason codes. Local relay tests verified both outputs.
+
+`set_grid_spawn` resolves an authored starting cell using the current
+group transform and saves an ordinary world-space player position.
+One live Gateway call used only DeepSeek V4.1 Flash 1017 and a 4,096-token
+cap. The original tidal observatory stream authored its own map and built
+99 pieces in four commands. Its named start was resolved to
+`[3, 0.42, 9]`; all eight checks passed, including the three input-driven
+pickups, required gate, score, win, and restart. There were no retries.
+The exact DeepSeek scene passed signed-out production keyboard and
+touch play, reload, and offline ZIP playback through a win and restart.
+
+The production build, 233 targeted tests and standalone source rebuild
+passed. Hosted edit instructions measured 64,226 UTF-8 bytes under the
+65,536-byte limit. The public trial cap remains 25 and the 665-model
+catalog remained active. Development
+instructions now specify GPT-6.2 Sol with low reasoning for delegated work
+and retain DeepSeek-only live validation.
+
 ## Grid generation compatibility and terminal recovery
 
 Production serves `33636aa` on Vercel deployment
