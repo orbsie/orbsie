@@ -3318,6 +3318,8 @@ export default function SoftwareWorld({
       if (!camera) return undefined;
       const currentNavigation = getNavigation();
       return {
+        left: rect.left,
+        top: rect.top,
         width: rect.width,
         height: rect.height,
         verticalFovRadians: (camera.fov * Math.PI) / 180,

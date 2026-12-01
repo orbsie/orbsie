@@ -137,7 +137,9 @@ describe("world navigation gesture recognizer", () => {
       { pointerId: 11, x: 250, y: 100 },
       viewport,
     );
-    expect(pinch.commands).toEqual([{ type: "zoom", factor: 2 / 3 }]);
+    expect(pinch.commands).toMatchObject([
+      { type: "transform_view", factor: 2 / 3, rotation: 0 },
+    ]);
     expect(pinch.suppressClick).toBe(true);
     expect(gestures.pointerUp(10)).toMatchObject({
       handled: true,
@@ -149,6 +151,64 @@ describe("world navigation gesture recognizer", () => {
     });
     expect(gestures.consumeClickSuppression(10)).toBe(true);
     expect(gestures.consumeClickSuppression(11)).toBe(true);
+  });
+
+  it("twists through the angle boundary without zooming and uses the canvas origin", () => {
+    const gestures = new WorldNavigationGestureController();
+    gestures.pointerDown({
+      pointerId: 12,
+      pointerType: "touch",
+      x: 600,
+      y: 550,
+    });
+    gestures.pointerDown({
+      pointerId: 11,
+      pointerType: "touch",
+      x: 500,
+      y: 555,
+    });
+    const twist = gestures.pointerMove(
+      { pointerId: 11, x: 500, y: 545 },
+      { ...viewport, left: 50, top: 50 },
+    );
+    const command = twist.commands[0];
+    expect(command?.type).toBe("transform_view");
+    if (command?.type !== "transform_view") return;
+    expect(command.factor).toBe(1);
+    expect(command.rotation).toBeCloseTo(2 * Math.atan(0.05));
+    expect(command.from[0]).toBe(0);
+    expect(command.from[1]).toBeCloseTo(-0.005);
+    expect(command.to[0]).toBe(0);
+    expect(command.to[1]).toBeCloseTo(0.005);
+    expect(gestures.pointerUp(11).suppressClick).toBe(true);
+    expect(
+      gestures.pointerMove({ pointerId: 12, x: 602, y: 550 }, viewport)
+        .commands,
+    ).toEqual([]);
+  });
+
+  it("rebases finger pairs that cross at very small separation", () => {
+    const gestures = new WorldNavigationGestureController();
+    gestures.pointerDown({
+      pointerId: 10,
+      pointerType: "touch",
+      x: 500,
+      y: 500,
+    });
+    gestures.pointerDown({
+      pointerId: 11,
+      pointerType: "touch",
+      x: 530,
+      y: 500,
+    });
+    const move = (x: number) =>
+      gestures.pointerMove({ pointerId: 11, x, y: 500 }, viewport).commands;
+    expect(move(520)).toMatchObject([{ type: "transform_view", factor: 1.5 }]);
+    expect(move(504)).toEqual([]);
+    expect(move(482)).toEqual([]);
+    expect(move(476)).toMatchObject([
+      { type: "transform_view", factor: 0.75, rotation: 0 },
+    ]);
   });
 
   it("zooms from wheel delta and rejects invalid wheel or projection values", () => {
@@ -184,10 +244,26 @@ describe("world navigation gesture recognizer", () => {
     expect(gestures.consumeClickSuppression(5)).toBe(false);
 
     gestures.pointerDown({
+      pointerId: 7,
+      pointerType: "touch",
+      x: 200,
+      y: 100,
+      objectHit: true,
+    });
+    expect(
+      gestures.pointerMove({ pointerId: 7, x: 250, y: 100 }, viewport),
+    ).toEqual({ commands: [], handled: false, suppressClick: false });
+    expect(gestures.pointerUp(7).suppressClick).toBe(false);
+  });
+
+  it("can navigate with two fingers starting on scene objects", () => {
+    const gestures = new WorldNavigationGestureController();
+    gestures.pointerDown({
       pointerId: 6,
       pointerType: "touch",
       x: 100,
       y: 100,
+      objectHit: true,
     });
     gestures.pointerDown({
       pointerId: 7,
@@ -197,8 +273,11 @@ describe("world navigation gesture recognizer", () => {
       objectHit: true,
     });
     expect(
-      gestures.pointerMove({ pointerId: 6, x: 250, y: 100 }, viewport),
-    ).toEqual({ commands: [], handled: false, suppressClick: false });
+      gestures.pointerMove({ pointerId: 7, x: 250, y: 100 }, viewport),
+    ).toMatchObject({
+      commands: [{ type: "transform_view", factor: 2 / 3 }],
+      suppressClick: true,
+    });
   });
 
   it("keeps pinch, mouse drag, and cleanup isolated by pointer ID", () => {
@@ -233,13 +312,13 @@ describe("world navigation gesture recognizer", () => {
     expect(
       gestures.pointerMove({ pointerId: 11, x: 250, y: 100 }, viewport)
         .commands,
-    ).toEqual([{ type: "zoom", factor: 2 / 3 }]);
+    ).toMatchObject([{ type: "transform_view", factor: 2 / 3 }]);
 
     gestures.pointerCancel(2);
     expect(
       gestures.pointerMove({ pointerId: 11, x: 300, y: 100 }, viewport)
         .commands,
-    ).toEqual([{ type: "zoom", factor: 150 / 200 }]);
+    ).toMatchObject([{ type: "transform_view", factor: 150 / 200 }]);
   });
 
   it("clears cancelled or blurred pointers and suppression state", () => {

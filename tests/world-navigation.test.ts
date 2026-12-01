@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { PerspectiveCamera, Plane, Raycaster, Vector2, Vector3 } from "three";
 import { requireCatalogAsset } from "../src/lib/asset-catalog";
 import {
   resolveSceneTransforms,
@@ -17,6 +18,7 @@ import {
   WORLD_NAVIGATION_LIMITS,
   WORLD_NAVIGATION_PLAY_MIN_DISTANCE,
   type WorldNavigationBounds,
+  type WorldNavigationState,
   type WorldNavigationVec3,
 } from "../src/lib/world-navigation";
 import { committedWorldNavigationBounds } from "../src/lib/world-navigation-bounds";
@@ -293,6 +295,66 @@ describe("shared world navigation", () => {
         delta: [50, -50],
       }).target,
     ).toEqual([WORLD_NAVIGATION_LIMITS.maxTargetCoordinate, 0, -50]);
+  });
+
+  it("keeps the touch midpoint over the same world point during a combined twist, pan, and clamped pinch", () => {
+    const initial = createWorldNavigationState({
+      target: [600, 4, -710],
+      heading: (Math.PI * 19) / 10,
+      distance: 12,
+    });
+    const command = {
+      type: "transform_view",
+      factor: 0.2,
+      rotation: Math.PI / 5,
+      from: [0.22, -0.37],
+      to: [0.45, -0.16],
+      viewportAspect: 0.63,
+      verticalFovRadians: (43 * Math.PI) / 180,
+    } as const;
+    const next = applyWorldNavigationCommand(initial, command);
+    expect(next.heading).toBeCloseTo(Math.PI / 10);
+    expect(next.distance).toBe(WORLD_NAVIGATION_LIMITS.minDistance);
+    expect(next.target[1]).toBe(initial.target[1]);
+
+    const plane = new Plane(new Vector3(0, 1, 0), -initial.target[1]);
+    const sample = (
+      state: WorldNavigationState,
+      point: readonly [number, number],
+    ) => {
+      const pose = worldNavigationCameraPose(state);
+      const camera = new PerspectiveCamera(43, command.viewportAspect);
+      camera.position.set(...pose.position);
+      camera.lookAt(...pose.target);
+      camera.updateMatrixWorld();
+      const raycaster = new Raycaster();
+      raycaster.setFromCamera(new Vector2(...point), camera);
+      return raycaster.ray.intersectPlane(plane, new Vector3());
+    };
+    const before = sample(initial, command.from);
+    const after = sample(next, command.to);
+    expect(before).not.toBeNull();
+    expect(after).not.toBeNull();
+    expect(before?.distanceTo(after!)).toBeCloseTo(0, 8);
+  });
+
+  it("keeps zoom and rotation bounded when the midpoint ray approaches the horizon", () => {
+    const initial = createWorldNavigationState({ target: [2, 1, 3] });
+    expect(
+      applyWorldNavigationCommand(initial, {
+        type: "transform_view",
+        factor: 0.5,
+        rotation: Math.PI / 2,
+        from: [0, 0.57],
+        to: [0, 0.58],
+        viewportAspect: 1,
+        verticalFovRadians: Math.PI / 2,
+      }),
+    ).toEqual({
+      target: initial.target,
+      heading: Math.PI / 2,
+      distance: initial.distance / 2,
+    });
   });
 
   it("resets north while preserving world target and zoom", () => {

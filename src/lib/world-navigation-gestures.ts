@@ -11,6 +11,8 @@ export type NavigationPointerButton = "primary" | "secondary" | "other";
 export type NavigationViewport = Readonly<{
   width: number;
   height: number;
+  left?: number;
+  top?: number;
   verticalFovRadians: number;
   distance: number;
   heading: number;
@@ -54,16 +56,21 @@ type ActivePointer = {
   current: Point;
   recognized: boolean;
 };
-type PinchGesture = {
+type TouchPairSample = {
+  distance: number;
+  angle: number;
+  midpoint: Point;
+};
+type TouchPairGesture = {
   pointerIds: readonly [number, number];
-  previousDistance?: number;
+  previous?: TouchPairSample;
   recognized: boolean;
 };
 
 const DRAG_THRESHOLD_PX = 6;
-const PINCH_START_DISTANCE_PX = 8;
+const MIN_PAIR_DISTANCE_PX = 8;
 const PINCH_THRESHOLD_PX = 3;
-const MIN_PINCH_DISTANCE_PX = 1;
+const TWIST_THRESHOLD_RADIANS = Math.PI / 45;
 const WHEEL_EXPONENT_LIMIT = 3;
 const EMPTY_RESULT: NavigationGestureResult = {
   commands: [],
@@ -73,6 +80,30 @@ const EMPTY_RESULT: NavigationGestureResult = {
 
 function pointDistance(a: Point, b: Point) {
   return Math.hypot(a.x - b.x, a.y - b.y);
+}
+
+function touchPairSample(
+  first: Point,
+  second: Point,
+): TouchPairSample | undefined {
+  const distance = pointDistance(first, second);
+  if (!Number.isFinite(distance) || distance < MIN_PAIR_DISTANCE_PX)
+    return undefined;
+  return {
+    distance,
+    angle: Math.atan2(second.y - first.y, second.x - first.x),
+    midpoint: { x: first.x / 2 + second.x / 2, y: first.y / 2 + second.y / 2 },
+  };
+}
+
+function normalizedMidpoint(
+  point: Point,
+  viewport: NavigationViewport,
+): WorldNavigationVec2 {
+  return [
+    ((point.x - (viewport.left ?? 0)) / viewport.width) * 2 - 1,
+    1 - ((point.y - (viewport.top ?? 0)) / viewport.height) * 2,
+  ];
 }
 
 function validPointerId(pointerId: number) {
@@ -89,6 +120,8 @@ function validViewport(viewport: NavigationViewport) {
     viewport.width >= 1 &&
     Number.isFinite(viewport.height) &&
     viewport.height >= 1 &&
+    Number.isFinite(viewport.left ?? 0) &&
+    Number.isFinite(viewport.top ?? 0) &&
     Number.isFinite(viewport.verticalFovRadians) &&
     viewport.verticalFovRadians > 0 &&
     viewport.verticalFovRadians < Math.PI &&
@@ -113,14 +146,13 @@ function result(
 }
 
 /**
- * Deterministic adapter-facing input recognizer. It only consumes normalized
- * pointer coordinates and camera projection values; DOM events, hit tests,
- * stores, and cameras remain the renderer adapter's responsibility.
+ * Shared input recognizer for pointer coordinates in CSS pixels and viewport
+ * projection values. Adapters own DOM events, hit tests, stores, and cameras.
  */
 export class WorldNavigationGestureController {
   private readonly pointers = new Map<number, ActivePointer>();
   private readonly suppressedClicks = new Set<number>();
-  private pinch?: PinchGesture;
+  private touchPair?: TouchPairGesture;
 
   pointerDown(input: NavigationPointerDown): NavigationGestureResult {
     if (
@@ -210,8 +242,8 @@ export class WorldNavigationGestureController {
     const handled =
       pointer.recognized ||
       suppressClick ||
-      (this.pinch?.pointerIds.includes(pointerId) === true &&
-        this.pinch.recognized);
+      (this.touchPair?.pointerIds.includes(pointerId) === true &&
+        this.touchPair.recognized);
     this.pointers.delete(pointerId);
     if (pointer.pointerType === "touch") this.resetTouchGesture();
     return result([], handled, suppressClick);
@@ -224,8 +256,8 @@ export class WorldNavigationGestureController {
     const hadGesture =
       pointer.recognized ||
       this.suppressedClicks.has(pointerId) ||
-      (this.pinch?.pointerIds.includes(pointerId) === true &&
-        this.pinch.recognized);
+      (this.touchPair?.pointerIds.includes(pointerId) === true &&
+        this.touchPair.recognized);
     this.pointers.delete(pointerId);
     this.suppressedClicks.delete(pointerId);
     if (pointer.pointerType === "touch") this.resetTouchGesture();
@@ -264,16 +296,10 @@ export class WorldNavigationGestureController {
     pointer: ActivePointer,
     viewport: NavigationViewport,
   ): NavigationGestureResult {
+    if (this.touchPair) return this.moveTouchPair(this.touchPair, viewport);
     const touchPointers = [...this.pointers.values()].filter(
       (candidate) => candidate.pointerType === "touch",
     );
-    if (
-      touchPointers.length === 2 &&
-      !touchPointers.some((item) => item.blocked)
-    ) {
-      return this.movePinch(touchPointers);
-    }
-    this.pinch = undefined;
     if (touchPointers.length !== 1 || pointer.blocked) return EMPTY_RESULT;
 
     const dx = pointer.current.x - pointer.last.x;
@@ -290,38 +316,61 @@ export class WorldNavigationGestureController {
     return result([{ type: "pan", delta }], true, true);
   }
 
-  private movePinch(pointers: ActivePointer[]): NavigationGestureResult {
-    const ordered = [...pointers].sort((a, b) => a.pointerId - b.pointerId);
-    const first = ordered[0];
-    const second = ordered[1];
-    const ids = [first.pointerId, second.pointerId] as const;
+  private moveTouchPair(
+    pair: TouchPairGesture,
+    viewport: NavigationViewport,
+  ): NavigationGestureResult {
+    const [firstId, secondId] = pair.pointerIds;
+    const first = this.pointers.get(firstId);
+    const second = this.pointers.get(secondId);
+    if (!first || !second) return EMPTY_RESULT;
+    const next = touchPairSample(first.current, second.current);
+    const previous = pair.previous;
+    if (!next || !previous) {
+      pair.previous = next;
+      return pair.recognized ? result([], true, true) : EMPTY_RESULT;
+    }
+
+    const separationChange = next.distance - previous.distance;
+    const angleChange = next.angle - previous.angle;
+    const rotation = Math.atan2(Math.sin(angleChange), Math.cos(angleChange));
+    const midpointTravel = pointDistance(next.midpoint, previous.midpoint);
     if (
-      !this.pinch ||
-      this.pinch.pointerIds[0] !== ids[0] ||
-      this.pinch.pointerIds[1] !== ids[1]
-    ) {
-      this.pinch = { pointerIds: ids, recognized: false };
-    }
-
-    const distance = pointDistance(first.current, second.current);
-    if (!Number.isFinite(distance) || distance < MIN_PINCH_DISTANCE_PX)
+      !pair.recognized &&
+      Math.abs(separationChange) < PINCH_THRESHOLD_PX &&
+      Math.abs(rotation) < TWIST_THRESHOLD_RADIANS &&
+      midpointTravel < DRAG_THRESHOLD_PX
+    )
       return EMPTY_RESULT;
-    if (this.pinch.previousDistance === undefined) {
-      if (distance >= PINCH_START_DISTANCE_PX)
-        this.pinch.previousDistance = distance;
+    const factor = previous.distance / next.distance;
+    const from = normalizedMidpoint(previous.midpoint, viewport);
+    const to = normalizedMidpoint(next.midpoint, viewport);
+    if (
+      !Number.isFinite(factor) ||
+      factor <= 0 ||
+      ![...from, ...to].every(Number.isFinite)
+    )
       return EMPTY_RESULT;
-    }
-
-    const difference = distance - this.pinch.previousDistance;
-    if (!this.pinch.recognized && Math.abs(difference) < PINCH_THRESHOLD_PX)
-      return EMPTY_RESULT;
-    if (difference === 0) return EMPTY_RESULT;
-    const factor = this.pinch.previousDistance / distance;
-    this.pinch.previousDistance = distance;
-    if (!Number.isFinite(factor) || factor <= 0) return EMPTY_RESULT;
-    this.pinch.recognized = true;
-    for (const id of ids) this.suppressedClicks.add(id);
-    return result([{ type: "zoom", factor }], true, true);
+    pair.previous = next;
+    pair.recognized = true;
+    for (const id of pair.pointerIds) this.suppressedClicks.add(id);
+    if (separationChange === 0 && rotation === 0 && midpointTravel === 0)
+      return result([], true, true);
+    return result(
+      [
+        {
+          type: "transform_view",
+          factor,
+          rotation,
+          from,
+          to,
+          viewportAspect: viewport.width / viewport.height,
+          verticalFovRadians: viewport.verticalFovRadians,
+        },
+      ],
+      true,
+      true,
+    );
   }
 
   private resetTouchGesture() {
@@ -333,17 +382,13 @@ export class WorldNavigationGestureController {
       pointer.last = { ...pointer.current };
       pointer.recognized = false;
     }
-    this.pinch = undefined;
-    if (touches.length !== 2 || touches.some((pointer) => pointer.blocked))
-      return;
-    const ordered = [...touches].sort((a, b) => a.pointerId - b.pointerId);
-    const distance = pointDistance(ordered[0].current, ordered[1].current);
-    this.pinch = {
-      pointerIds: [ordered[0].pointerId, ordered[1].pointerId],
-      previousDistance:
-        Number.isFinite(distance) && distance >= PINCH_START_DISTANCE_PX
-          ? distance
-          : undefined,
+    this.touchPair = undefined;
+    if (touches.length !== 2) return;
+    // Keep the order fixed for this pair, regardless of which finger moves.
+    const [first, second] = touches;
+    this.touchPair = {
+      pointerIds: [first.pointerId, second.pointerId],
+      previous: touchPairSample(first.current, second.current),
       recognized: false,
     };
   }
@@ -351,7 +396,7 @@ export class WorldNavigationGestureController {
   private clear() {
     this.pointers.clear();
     this.suppressedClicks.clear();
-    this.pinch = undefined;
+    this.touchPair = undefined;
   }
 }
 

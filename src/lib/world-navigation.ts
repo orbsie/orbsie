@@ -37,6 +37,16 @@ export type WorldNavigationProjectState = Readonly<{
 export type WorldNavigationCommand =
   | Readonly<{ type: "pan"; delta: WorldNavigationVec2 }>
   | Readonly<{ type: "zoom"; factor: number }>
+  | Readonly<{
+      type: "transform_view";
+      factor: number;
+      rotation: number;
+      /** Previous and current touch midpoints in normalized camera coordinates. */
+      from: WorldNavigationVec2;
+      to: WorldNavigationVec2;
+      viewportAspect: number;
+      verticalFovRadians: number;
+    }>
   | Readonly<{ type: "rotate_to_heading"; heading: number }>
   | Readonly<{ type: "north_reset" }>
   | Readonly<{
@@ -349,6 +359,30 @@ function requireFinitePair(value: WorldNavigationVec2, label: string) {
     throw new RangeError(`${label} must contain two finite numbers.`);
 }
 
+function targetPlaneOffset(
+  { distance, heading }: WorldNavigationState,
+  midpoint: WorldNavigationVec2,
+  horizontalTangent: number,
+  verticalTangent: number,
+): WorldNavigationVec2 | undefined {
+  const sinElevation = Math.sin(WORLD_NAVIGATION_CAMERA_ELEVATION_RADIANS);
+  const cosElevation = Math.cos(WORLD_NAVIGATION_CAMERA_ELEVATION_RADIANS);
+  const x = clamp(midpoint[0], -1, 1) * horizontalTangent;
+  const y = clamp(midpoint[1], -1, 1) * verticalTangent;
+  const downwardAngle = sinElevation - y * cosElevation;
+  // Near the horizon, a tiny pointer move would shift the world very far.
+  if (downwardAngle < 0.05) return undefined;
+  const right = (distance * sinElevation * x) / downwardAngle;
+  const outward = (-distance * y) / downwardAngle;
+  const sinHeading = Math.sin(heading);
+  const cosHeading = Math.cos(heading);
+  const offset: WorldNavigationVec2 = [
+    right * cosHeading + outward * sinHeading,
+    -right * sinHeading + outward * cosHeading,
+  ];
+  return offset.every(Number.isFinite) ? offset : undefined;
+}
+
 /** Apply a pure navigation command and return a fresh normalized state. */
 export function applyWorldNavigationCommand(
   state: WorldNavigationState,
@@ -373,6 +407,49 @@ export function applyWorldNavigationCommand(
       return {
         ...current,
         distance: boundedDistance(current.distance * command.factor),
+      };
+    }
+    case "transform_view": {
+      requireFinitePair(command.from, "Previous touch midpoint");
+      requireFinitePair(command.to, "Current touch midpoint");
+      if (
+        !Number.isFinite(command.factor) ||
+        command.factor <= 0 ||
+        !Number.isFinite(command.rotation) ||
+        !Number.isFinite(command.viewportAspect) ||
+        command.viewportAspect <= 0 ||
+        !Number.isFinite(command.verticalFovRadians) ||
+        command.verticalFovRadians <= 0 ||
+        command.verticalFovRadians >= Math.PI
+      )
+        throw new RangeError("Invalid touch camera transform.");
+      const next = {
+        ...current,
+        heading: normalizedHeading(current.heading + command.rotation),
+        distance: boundedDistance(current.distance * command.factor),
+      };
+      const verticalTangent = Math.tan(command.verticalFovRadians / 2);
+      const horizontalTangent = verticalTangent * command.viewportAspect;
+      const before = targetPlaneOffset(
+        current,
+        command.from,
+        horizontalTangent,
+        verticalTangent,
+      );
+      const after = targetPlaneOffset(
+        next,
+        command.to,
+        horizontalTangent,
+        verticalTangent,
+      );
+      if (!before || !after) return next;
+      return {
+        ...next,
+        target: boundedTarget([
+          current.target[0] + before[0] - after[0],
+          current.target[1],
+          current.target[2] + before[1] - after[1],
+        ]),
       };
     }
     case "rotate_to_heading": {

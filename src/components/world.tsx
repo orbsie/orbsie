@@ -2830,19 +2830,15 @@ function Scene({
     const getViewport = () => {
       const rect = canvas.getBoundingClientRect();
       const currentNavigation = getNavigation();
-      if (camera instanceof THREE.PerspectiveCamera) {
-        return {
-          width: rect.width,
-          height: rect.height,
-          verticalFovRadians: (camera.fov * Math.PI) / 180,
-          distance: currentNavigation.distance,
-          heading: currentNavigation.heading,
-        };
-      }
       return {
+        left: rect.left,
+        top: rect.top,
         width: rect.width,
         height: rect.height,
-        verticalFovRadians: (43 * Math.PI) / 180,
+        verticalFovRadians:
+          ((camera instanceof THREE.PerspectiveCamera ? camera.fov : 43) *
+            Math.PI) /
+          180,
         distance: currentNavigation.distance,
         heading: currentNavigation.heading,
       };
