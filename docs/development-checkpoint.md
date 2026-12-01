@@ -2,6 +2,9 @@
 
 ## Structural review without capture and automatic surface finishes
 
+Production serves `ebe1fb9` on `dpl_EmyLSFnGBfWar8EgmAGJPEhYPzVZ`.
+The production smoke checks passed.
+
 A nearby production build reached generation and had no review request in
 the available logs. Its exact user prompt was not correlated. The previous
 structural review path required a successful renderer capture even for
@@ -26,6 +29,12 @@ appearance. Explicit finishes or clears, established objects, and gameplay
 indicators keep their authored treatment. The 104 focused surface and
 generation tests exercised mixed finishes, recovery, and exact scene binding.
 Four sampled production texture files matched their catalog hashes.
+A Chromium fixture ran the actual generation relay with an intercepted
+DeepSeek response that omitted textures. It assigned White Oak Grain and
+Honed Basalt Blocks, fetched both packages from production, verified their
+hashes, and observed both color maps upload to WebGL. The assignments
+persisted in the saved scene. The integrated 168 tests, build, and
+standalone source rebuild passed.
 
 ## Editable profile lofts and live planning notes
 
