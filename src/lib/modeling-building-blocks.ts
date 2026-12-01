@@ -142,7 +142,52 @@ export const modelingBuildingBlocks = {
     } satisfies BrowserModelRecipe,
   },
   surfaceAssignments: {
-    edit: "Model each independently colored region as its own entity. After reserving the sleeve and pin above, apply each role's color to its entire entity.",
+    edit: "Wrap each modeled region in a material node to name its slot inside one generated mesh. Edit the stable slot node to adjust color, roughness, and metalness. For independently movable entities such as the sleeve and pin, use the per-entity roles.",
+    recipe: {
+      version: 1,
+      revision: 0,
+      output: "finished-parts",
+      nodes: [
+        { id: "plate", kind: "box", size: [1, 0.2, 0.65] },
+        {
+          id: "painted-plate",
+          kind: "material",
+          input: "plate",
+          color: "#385368",
+          roughness: 0.68,
+          metalness: 0,
+        },
+        {
+          id: "spacer",
+          kind: "cylinder",
+          radius: 0.12,
+          depth: 0.3,
+          axis: "y",
+          segments: 24,
+        },
+        {
+          id: "spacer-offset",
+          kind: "transform",
+          input: "spacer",
+          position: [0.68, 0, 0],
+          rotation: [0, 0, 0],
+          scale: [1, 1, 1],
+        },
+        {
+          id: "brass-spacer",
+          kind: "material",
+          input: "spacer-offset",
+          color: "#c89458",
+          roughness: 0.32,
+          metalness: 0.74,
+        },
+        {
+          id: "finished-parts",
+          kind: "compose",
+          inputs: ["painted-plate", "brass-spacer"],
+        },
+      ],
+    } satisfies BrowserModelRecipe,
     roles: {
       housing: { type: "set_material", id: "sleeve", color: "#385368" },
       slidingContact: { type: "set_material", id: "pin", color: "#C89458" },

@@ -1,5 +1,22 @@
 # Development checkpoint
 
+## Editable material slots
+
+Generated recipes can assign up to sixteen named material nodes to parts of
+one mesh. Each node has a stable ID and controls color, roughness, and
+metalness. Manifold carries source assignments through placement, repetition,
+assembly, and Boolean operations. Apply geometry-rebuilding deformations
+before assigning the slots. Old unslotted assets keep their existing bytes
+and display path.
+
+WebGL and the orthographic review sheet preserve the physical finish.
+Canvas2D preserves each region's color. Static GLB export preserves the names
+and physical values. Chromium edited one slot while keeping the graph IDs and
+geometry bounds. Chromium and WebKit reopened a real editable ZIP and
+exported the named materials again. The Khronos validator reported zero
+errors or warnings on three inspected GLBs. The tests used synthetic commands
+with zero provider calls.
+
 ## Editable browser modeling blocks and inspection
 
 Modeling requests include five editable source families for profiles and paths,

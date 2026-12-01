@@ -6,6 +6,12 @@ import {
   browserModelRecipeSchema,
   type BrowserModelRecipe,
 } from "./browser-modeling";
+import {
+  browserModelWorkerPayloadBytes,
+  MAX_BROWSER_MODEL_WORKER_MATERIAL_SPANS_BYTES,
+  MAX_BROWSER_MODEL_WORKER_REQUEST_BYTES,
+  validateBrowserModelMaterialSpans,
+} from "./browser-modeling-materials";
 import type {
   BrowserModelWorkerRequest,
   BrowserModelWorkerResponse,
@@ -131,6 +137,7 @@ function validateEvaluation(data: unknown, job: Job): BrowserModelEvaluation {
     indices?: unknown;
     bounds?: unknown;
     statistics?: unknown;
+    materialSpans?: unknown;
   };
   if (response.jobId !== job.id || response.revision !== job.recipe.revision)
     throw protocolError("Browser modeling worker returned a stale result.");
@@ -223,11 +230,33 @@ function validateEvaluation(data: unknown, job: Job): BrowserModelEvaluation {
       "Browser modeling worker returned inconsistent statistics.",
     );
 
+  let materialSpans: BrowserModelEvaluation["materialSpans"];
+  if (response.materialSpans !== undefined) {
+    try {
+      materialSpans = validateBrowserModelMaterialSpans(
+        response.materialSpans,
+        response.indices.length,
+      );
+    } catch {
+      throw protocolError(
+        "Browser modeling worker returned invalid material spans.",
+      );
+    }
+    if (
+      browserModelWorkerPayloadBytes(materialSpans) >
+      MAX_BROWSER_MODEL_WORKER_MATERIAL_SPANS_BYTES
+    )
+      throw protocolError(
+        "Browser modeling worker material spans exceed their payload budget.",
+      );
+  }
+
   return {
     vertices: response.vertices,
     indices: response.indices,
     bounds: { min, max },
     statistics: { triangles, vertices, bytes },
+    ...(materialSpans ? { materialSpans } : {}),
   };
 }
 
@@ -313,7 +342,19 @@ function pump(): void {
     }
   };
   try {
-    worker.postMessage({ type: "evaluate", jobId: job.id, recipe: job.recipe });
+    const request = {
+      type: "evaluate" as const,
+      jobId: job.id,
+      recipe: job.recipe,
+    };
+    if (
+      browserModelWorkerPayloadBytes(request) >
+      MAX_BROWSER_MODEL_WORKER_REQUEST_BYTES
+    )
+      throw protocolError(
+        "Browser modeling worker request exceeds its payload budget.",
+      );
+    worker.postMessage(request);
   } catch (error) {
     finish(
       new BrowserModelWorkerError(
@@ -347,6 +388,16 @@ export function evaluateBrowserModelRecipeInWorker(
       DEFAULT_DEADLINE_MS,
     );
     validatedRecipe = browserModelRecipeSchema.parse(recipe);
+    if (
+      browserModelWorkerPayloadBytes({
+        type: "evaluate",
+        jobId: "x".repeat(64),
+        recipe: validatedRecipe,
+      }) > MAX_BROWSER_MODEL_WORKER_REQUEST_BYTES
+    )
+      throw new RangeError(
+        "Browser modeling worker request exceeds its payload budget.",
+      );
   } catch (error) {
     return Promise.reject(error);
   }

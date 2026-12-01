@@ -5,6 +5,10 @@ import { assetManifest, isAssetId, requireCatalogAsset } from "./asset-catalog";
 import { createAssetDataTexture } from "./asset-texture";
 import { entityGeometry } from "./geometry";
 import { GeneratedGeometryLoader } from "./generated-geometry";
+import {
+  GENERATED_SURFACE_ATTRIBUTE,
+  generatedMaterialSpans,
+} from "./generated-materials";
 import { resolveSceneTransforms } from "./scene-transform";
 import type { Entity, Project } from "./protocol";
 import { canExportStaticModel } from "./static-model-export-eligibility";
@@ -17,10 +21,12 @@ const MAX_EXPORT_GLB_BYTES = 32 * 1024 * 1024;
 const MAX_SINGLE_GEOMETRY_BYTES = 12 * 1024 * 1024;
 const MAX_SINGLE_GEOMETRY_VERTICES = 100_000;
 
+type ExportMaterials =
+  THREE.MeshStandardMaterial | THREE.MeshStandardMaterial[];
 type OwnedAppearance = {
   readonly geometry?: THREE.BufferGeometry;
   readonly texture?: THREE.DataTexture;
-  readonly material?: THREE.MeshStandardMaterial;
+  readonly material?: ExportMaterials;
   readonly release?: () => void;
   readonly sourceId?: string;
   readonly leasedBytes?: number;
@@ -50,8 +56,46 @@ function stripRendererFormationAttributes(
     "formationColor",
     "aFrom",
     "aFromColor",
+    GENERATED_SURFACE_ATTRIBUTE,
   ])
     geometry.deleteAttribute(name);
+}
+
+function disposeExportMaterials(material: ExportMaterials | undefined) {
+  if (Array.isArray(material)) material.forEach((entry) => entry.dispose());
+  else material?.dispose();
+}
+
+function generatedExportMaterials(
+  geometry: THREE.BufferGeometry,
+): ExportMaterials {
+  const spans = generatedMaterialSpans(geometry);
+  if (!spans?.length)
+    return new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 0.76,
+      metalness: 0.02,
+    });
+
+  const materials: THREE.MeshStandardMaterial[] = [];
+  const materialIndices = new Map<string, number>();
+  for (const { start, count, name, roughness, metalness } of spans) {
+    const key = JSON.stringify([name, roughness, metalness]);
+    let index = materialIndices.get(key);
+    if (index === undefined) {
+      index = materials.length;
+      materialIndices.set(key, index);
+      const material = new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        roughness,
+        metalness,
+      });
+      if (name) material.name = name;
+      materials.push(material);
+    }
+    geometry.addGroup(start, count, index);
+  }
+  return materials;
 }
 
 function overwriteVertexColor(geometry: THREE.BufferGeometry, color: string) {
@@ -184,16 +228,11 @@ async function loadAppearance(
     if (!hash) throw new Error("The generated model is not finished.");
     const loaded = await loaders.generated.load(hash, { signal });
     let geometry: THREE.BufferGeometry | undefined;
-    let material: THREE.MeshStandardMaterial | undefined;
+    let material: ExportMaterials | undefined;
     try {
       geometry = loaded.geometry.clone();
       if (recipe.tint) overwriteVertexColor(geometry, recipe.tint);
-      material = new THREE.MeshStandardMaterial({
-        color: 0xffffff,
-        vertexColors: true,
-        roughness: 0.76,
-        metalness: 0.02,
-      });
+      material = generatedExportMaterials(geometry);
       return {
         geometry,
         material,
@@ -201,7 +240,7 @@ async function loadAppearance(
         leasedBytes: loaded.byteLength,
       };
     } catch (error) {
-      material?.dispose();
+      disposeExportMaterials(material);
       geometry?.dispose();
       loaded.release();
       throw error;
@@ -333,7 +372,7 @@ export async function withStaticModelScene<T>(
   } finally {
     for (const appearance of appearances) {
       appearance.geometry?.dispose();
-      appearance.material?.dispose();
+      disposeExportMaterials(appearance.material);
       appearance.texture?.dispose();
       appearance.release?.();
     }

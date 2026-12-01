@@ -13,6 +13,12 @@ import {
   buildBeveledProfile,
   insetConvexProfile,
 } from "./browser-profile-modifiers";
+import {
+  MAX_BROWSER_MODEL_MATERIAL_RUNS,
+  type BrowserModelMaterial,
+  type BrowserModelMaterialSpan,
+  validateBrowserModelMaterialSpans,
+} from "./browser-modeling-materials";
 
 export type BrowserModelVec3 = readonly [number, number, number];
 
@@ -20,6 +26,8 @@ export interface BrowserModelKernelMesh {
   readonly numProp: number;
   readonly vertProperties: Float32Array;
   readonly triVerts: Uint32Array;
+  readonly runIndex?: Uint32Array;
+  readonly runOriginalID?: Uint32Array;
 }
 
 export interface BrowserModelKernelBounds {
@@ -43,6 +51,8 @@ export interface BrowserModelKernelManifold {
   status(): string;
   boundingBox(): BrowserModelKernelBounds;
   getMesh(): BrowserModelKernelMesh;
+  asOriginal?(): BrowserModelKernelManifold;
+  originalID?(): number;
   delete(): void;
 }
 
@@ -95,6 +105,7 @@ export interface BrowserModelEvaluation {
   readonly indices: Uint32Array;
   readonly bounds: BrowserModelMeshBounds;
   readonly statistics: BrowserModelEvaluationStatistics;
+  readonly materialSpans?: readonly BrowserModelMaterialSpan[];
 }
 
 export const browserModelKernelLimits = Object.freeze({
@@ -454,6 +465,7 @@ function assertBounds(
 function readMesh(
   object: BrowserModelKernelManifold,
   nodeId: string,
+  materialAssignments?: ReadonlyMap<number, BrowserModelMaterial>,
 ): BrowserModelEvaluation {
   const mesh = object.getMesh();
   requireValid(
@@ -511,11 +523,74 @@ function readMesh(
     bytes <= browserModelKernelLimits.maxMeshBytes,
     "output mesh exceeds the byte budget.",
   );
+  let materialSpans: BrowserModelMaterialSpan[] | undefined;
+  if (materialAssignments?.size) {
+    const runIndex = mesh.runIndex;
+    const runOriginalID = mesh.runOriginalID;
+    requireValid(
+      runIndex instanceof Uint32Array &&
+        runOriginalID instanceof Uint32Array &&
+        runIndex.length === runOriginalID.length + 1 &&
+        runOriginalID.length > 0 &&
+        runOriginalID.length <= MAX_BROWSER_MODEL_MATERIAL_RUNS,
+      "backend mesh has invalid material provenance runs.",
+    );
+    requireValid(
+      runIndex[0] === 0 &&
+        runIndex[runIndex.length - 1] === mesh.triVerts.length,
+      "backend material provenance does not cover the complete index buffer.",
+    );
+    const spans: BrowserModelMaterialSpan[] = [];
+    let foundAssignedSurface = false;
+    for (let run = 0; run < runOriginalID.length; run += 1) {
+      const startIndex = runIndex[run];
+      const endIndex = runIndex[run + 1];
+      requireValid(
+        startIndex % 3 === 0 &&
+          endIndex % 3 === 0 &&
+          endIndex >= startIndex &&
+          endIndex <= mesh.triVerts.length,
+        "backend material provenance has an invalid triangle range.",
+      );
+      if (endIndex === startIndex) continue;
+      const material = materialAssignments.get(runOriginalID[run]);
+      if (material) foundAssignedSurface = true;
+      const previous = spans.at(-1);
+      const sameMaterial =
+        previous?.material?.id === material?.id &&
+        previous?.material?.color === material?.color &&
+        previous?.material?.roughness === material?.roughness &&
+        previous?.material?.metalness === material?.metalness;
+      if (previous && sameMaterial) {
+        spans[spans.length - 1] = {
+          ...previous,
+          indexCount: previous.indexCount + endIndex - startIndex,
+        };
+      } else {
+        spans.push({
+          startIndex,
+          indexCount: endIndex - startIndex,
+          ...(material ? { material } : {}),
+        });
+      }
+    }
+    if (foundAssignedSurface) {
+      try {
+        materialSpans = validateBrowserModelMaterialSpans(
+          spans,
+          mesh.triVerts.length,
+        );
+      } catch {
+        throw new Error("backend mesh material spans are invalid.");
+      }
+    }
+  }
   return {
     vertices: positions,
     indices: new Uint32Array(mesh.triVerts),
     bounds: assertBounds(object.boundingBox()),
     statistics: { triangles, vertices, bytes },
+    ...(materialSpans ? { materialSpans } : {}),
   };
 }
 
@@ -529,6 +604,7 @@ export function evaluateBrowserModelRecipe(
   const memo = new Map<string, BrowserModelKernelManifold>();
   const owned: BrowserModelKernelManifold[] = [];
   const pairChecks = { value: 0 };
+  const materialAssignments = new Map<number, BrowserModelMaterial>();
 
   const own = (object: BrowserModelKernelManifold, nodeId: string) => {
     if (!owned.includes(object)) owned.push(object);
@@ -684,6 +760,36 @@ export function evaluateBrowserModelRecipe(
         );
         break;
       }
+      case "material": {
+        const inputObject = evaluateNode(node.input);
+        const asOriginal = inputObject.asOriginal;
+        requireValid(
+          typeof asOriginal === "function",
+          `backend does not support material provenance required by node ${node.id}.`,
+        );
+        object = own(asOriginal.call(inputObject), node.id);
+        const getOriginalID = object.originalID;
+        requireValid(
+          typeof getOriginalID === "function",
+          `backend does not support material provenance required by node ${node.id}.`,
+        );
+        const originalID = getOriginalID.call(object);
+        requireValid(
+          Number.isInteger(originalID) && originalID >= 0,
+          `backend returned an invalid original ID for material node ${node.id}.`,
+        );
+        requireValid(
+          !materialAssignments.has(originalID),
+          `backend reused original ID ${originalID} for material node ${node.id}.`,
+        );
+        materialAssignments.set(originalID, {
+          id: node.id,
+          color: node.color,
+          roughness: node.roughness,
+          metalness: node.metalness,
+        });
+        break;
+      }
       case "mirror": {
         const inputObject = evaluateNode(node.input);
         assertCopyBudget(inputObject, 1, node.id);
@@ -817,7 +923,7 @@ export function evaluateBrowserModelRecipe(
   let cleanupError: unknown;
   try {
     const output = evaluateNode(recipe.output);
-    result = readMesh(output, recipe.output);
+    result = readMesh(output, recipe.output, materialAssignments);
   } catch (error) {
     operationFailed = true;
     operationError = error;

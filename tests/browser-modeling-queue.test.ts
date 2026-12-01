@@ -117,6 +117,33 @@ describe("browser modeling worker queue", () => {
     expect(worker.terminate).toHaveBeenCalledOnce();
   });
 
+  it("accepts a complete material span from the worker", async () => {
+    const job = start();
+    success(FakeWorker.instances[0], {
+      materialSpans: [
+        {
+          startIndex: 0,
+          indexCount: 3,
+          material: { id: "paint", color: "#abcdef" },
+        },
+      ] as unknown as BrowserModelWorkerSuccess["materialSpans"],
+    });
+    await expect(job.promise).resolves.toMatchObject({
+      materialSpans: [
+        {
+          startIndex: 0,
+          indexCount: 3,
+          material: {
+            id: "paint",
+            color: "#abcdef",
+            roughness: 0.76,
+            metalness: 0.02,
+          },
+        },
+      ],
+    });
+  });
+
   it("allows one active job and bounds pending work", async () => {
     const first = start();
     const waiting = Array.from({ length: BROWSER_MODEL_MAX_PENDING }, () =>
@@ -226,6 +253,42 @@ describe("browser modeling worker queue", () => {
     await expect(second.promise).resolves.toMatchObject({
       statistics: { triangles: 1 },
     });
+  });
+
+  it.each([
+    ["a gap", [{ startIndex: 0, indexCount: 2 }]],
+    [
+      "an unaligned span",
+      [
+        {
+          startIndex: 0,
+          indexCount: 2,
+          material: { id: "paint", color: "#abcdef" },
+        },
+      ],
+    ],
+    [
+      "invalid material values",
+      [
+        {
+          startIndex: 0,
+          indexCount: 3,
+          material: {
+            id: "paint",
+            color: "#abc",
+            roughness: 1.5,
+            metalness: 0,
+          },
+        },
+      ],
+    ],
+  ])("rejects material spans with %s", async (_label, materialSpans) => {
+    const job = start();
+    success(FakeWorker.instances[0], {
+      materialSpans:
+        materialSpans as unknown as BrowserModelWorkerSuccess["materialSpans"],
+    });
+    await expect(job.promise).rejects.toMatchObject({ code: "protocol" });
   });
 
   it("snapshots the recipe and validates options before starting work", async () => {

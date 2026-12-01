@@ -53,6 +53,87 @@ describe("browser modeling recipe contract", () => {
     });
   });
 
+  it("accepts material slots with bounded PBR defaults and rejects lost surfaces", () => {
+    const recipe = parseBrowserModelRecipe({
+      version: 1,
+      revision: 0,
+      output: "placed",
+      nodes: [
+        { id: "box", kind: "box", size: [2, 2, 2] },
+        { id: "paint", kind: "material", input: "box", color: "#c08040" },
+        {
+          id: "placed",
+          kind: "transform",
+          input: "paint",
+          position: [1, 0, 0],
+          rotation: [0, 0, 0],
+          scale: [1, 1, 1],
+        },
+      ],
+    });
+    expect(recipe.nodes[1]).toMatchObject({
+      id: "paint",
+      kind: "material",
+      roughness: 0.76,
+      metalness: 0.02,
+    });
+
+    expect(() =>
+      parseBrowserModelRecipe({
+        version: 1,
+        revision: 0,
+        output: "twisted",
+        nodes: [
+          { id: "box", kind: "box", size: [2, 2, 2] },
+          { id: "paint", kind: "material", input: "box", color: "#c08040" },
+          { id: "twisted", kind: "twist", input: "paint", angle: 0.25 },
+        ],
+      }),
+    ).toThrow(/place the material node after the deformation/i);
+
+    expect(() =>
+      parseBrowserModelRecipe({
+        version: 1,
+        revision: 0,
+        output: "invalid",
+        nodes: [
+          { id: "box", kind: "box", size: [2, 2, 2] },
+          {
+            id: "invalid",
+            kind: "material",
+            input: "box",
+            color: "#fff",
+            roughness: 2,
+          },
+        ],
+      }),
+    ).toThrow();
+  });
+
+  it("limits recipes to sixteen authored material slots", () => {
+    const nodes: { id: string; kind: string; [key: string]: unknown }[] = [
+      { id: "box", kind: "box", size: [2, 2, 2] },
+    ];
+    let input = "box";
+    for (
+      let index = 0;
+      index <= browserModelRecipeLimits.maxMaterialSlots;
+      index += 1
+    ) {
+      const id = `paint-${index}`;
+      nodes.push({ id, kind: "material", input, color: "#abcdef" });
+      input = id;
+    }
+    expect(() =>
+      parseBrowserModelRecipe({
+        version: 1,
+        revision: 0,
+        output: input,
+        nodes,
+      }),
+    ).toThrow("uses more than 16 material slots");
+  });
+
   it("accepts a simple concave extrusion profile in either winding", () => {
     const counterClockwise = [
       [-1, -1],
@@ -554,7 +635,14 @@ describe("browser modeling recipe contract", () => {
       revision: 0,
       output: "varied",
       nodes: [
-        { id: "cyl", kind: "cylinder", radius: 1, depth: 3, axis: "y", segments: 48 },
+        {
+          id: "cyl",
+          kind: "cylinder",
+          radius: 1,
+          depth: 3,
+          axis: "y",
+          segments: 48,
+        },
         { id: "varied", kind: "vary", input: "cyl", seed: 7, amplitude: 0.3 },
       ],
     };
@@ -606,8 +694,7 @@ describe("browser modeling recipe contract", () => {
           node.id === "varied"
             ? {
                 ...node,
-                amplitude:
-                  browserModelRecipeLimits.maxVaryAmplitude + 0.01,
+                amplitude: browserModelRecipeLimits.maxVaryAmplitude + 0.01,
               }
             : node,
         ),

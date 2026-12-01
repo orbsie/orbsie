@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict";
-import { mkdir, readFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { chromium, expect, webkit } from "@playwright/test";
 import { Box3, Euler, Matrix4, Quaternion, Vector3 } from "three";
@@ -10,9 +10,11 @@ import { storageSnapshot } from "./lib/browser-storage-snapshot.mjs";
 const origin = new URL(process.env.TEST_URL ?? "http://localhost:3147").origin;
 const evidence = process.argv[2];
 const archiveRoundTrip = process.env.ORBSIE_VERIFY_ARCHIVE === "1";
+const materialSlots = process.env.ORBSIE_VERIFY_MATERIAL_SLOTS === "1";
 const engine =
   process.env.ORBSIE_EXPORT_BROWSER === "webkit" ? webkit : chromium;
 const prompt = "Compose the private model export fixture";
+const slotEditPrompt = "Polish the ceramic insert without changing its shape";
 const reserve = (id, label, position, transform = {}) => ({
   type: "reserve_entity",
   entity: {
@@ -59,7 +61,7 @@ const commands = [
       recipe: {
         version: 1,
         revision: 0,
-        output: "ring",
+        output: materialSlots ? "ring-and-insert" : "ring",
         nodes: [
           { id: "outer", kind: "cylinder", radius: 1, depth: 0.3, axis: "y" },
           { id: "inner", kind: "cylinder", radius: 0.7, depth: 0.5, axis: "y" },
@@ -69,6 +71,32 @@ const commands = [
             operation: "subtract",
             operands: ["outer", "inner"],
           },
+          ...(materialSlots
+            ? [
+                {
+                  id: "bronze",
+                  kind: "material",
+                  input: "ring",
+                  color: "#c97d43",
+                  roughness: 0.38,
+                  metalness: 0.76,
+                },
+                { id: "insert", kind: "box", size: [0.5, 0.16, 0.5] },
+                {
+                  id: "ceramic",
+                  kind: "material",
+                  input: "insert",
+                  color: "#2da6bb",
+                  roughness: 0.84,
+                  metalness: 0,
+                },
+                {
+                  id: "ring-and-insert",
+                  kind: "compose",
+                  inputs: ["bronze", "ceramic"],
+                },
+              ]
+            : []),
         ],
       },
     },
@@ -89,7 +117,18 @@ const commands = [
         },
       ]
     : []),
-  { type: "commit_revision", message: "Fixture complete." },
+  {
+    type: "commit_revision",
+    message: "Fixture complete.",
+    ...(archiveRoundTrip
+      ? {
+          playtest: {
+            expected: "won",
+            segments: [{ frames: 12, held: ["jump"] }],
+          },
+        }
+      : {}),
+  },
 ];
 
 function inspectGlb(bytes) {
@@ -125,6 +164,29 @@ function inspectGlb(bytes) {
     );
   }
   return { document, binary: bytes.subarray(binHeader + 8) };
+}
+
+function assertMaterialSlots(artifact, ceramicRoughness = 0.84) {
+  const document = artifact.document;
+  const ring = document.nodes.find(({ name }) => name === "Baked bronze ring");
+  assert(ring);
+  const mesh = document.meshes[ring.mesh];
+  assert.equal(mesh.primitives.length, 2);
+  const slots = new Map(
+    mesh.primitives.map(({ material }) => {
+      const slot = document.materials[material];
+      return [slot.name, slot.pbrMetallicRoughness];
+    }),
+  );
+  for (const [name, roughness, metalness] of [
+    ["bronze", 0.38, 0.76],
+    ["ceramic", ceramicRoughness, 0],
+  ]) {
+    const slot = slots.get(`orbsie:material:${name}`);
+    assert(slot);
+    assert.equal(slot.roughnessFactor, roughness);
+    assert.equal(slot.metallicFactor, metalness);
+  }
 }
 
 function boxBounds(artifact, label) {
@@ -189,6 +251,10 @@ try {
     viewport: { width: 1280, height: 850 },
     serviceWorkers: "block",
   });
+  if (materialSlots)
+    await context.addInitScript(() => {
+      window.__orbsieSceneReviewFixture = {};
+    });
   const external = [];
   let generateRequests = 0;
   await context.route("**/*", async (route) => {
@@ -207,14 +273,43 @@ try {
   );
   await context.route("**/api/generate", async (route) => {
     ++generateRequests;
+    let responseCommands = commands;
+    if (
+      materialSlots &&
+      route.request().postDataJSON().prompt === slotEditPrompt
+    ) {
+      const update = structuredClone(
+        commands.find(
+          ({ type, id }) => type === "set_geometry" && id === "ring",
+        ),
+      );
+      update.geometry.job.recipe.revision = 1;
+      update.geometry.job.recipe.nodes.find(
+        ({ id }) => id === "ceramic",
+      ).roughness = 0.21;
+      responseCommands = [
+        update,
+        { type: "commit_revision", message: "Polished the insert." },
+      ];
+    }
     await route.fulfill({
       contentType: "application/x-ndjson",
-      body: commands.map((command) => JSON.stringify(command) + "\n").join(""),
+      body: responseCommands
+        .map((command) => JSON.stringify(command) + "\n")
+        .join(""),
     });
   });
   const page = await context.newPage();
   const pageErrors = [];
+  const shaderErrors = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
+  page.on("console", (message) => {
+    if (
+      message.type() === "error" &&
+      /WebGLProgram|shader error/i.test(message.text())
+    )
+      shaderErrors.push(message.text());
+  });
   await page.goto(origin);
   await expect(
     page.getByRole("button", { name: "10 free prompts", exact: true }),
@@ -229,10 +324,49 @@ try {
   await page.getByPlaceholder("What experience to build?").fill(prompt);
   await page.getByRole("button", { name: "Create", exact: true }).click();
   await expect(
-    page.getByText("Generation complete. Changes are applied.", {
-      exact: true,
-    }),
+    page.getByText(
+      archiveRoundTrip
+        ? "Game saved. The playtest reached the expected win and verified restart."
+        : "Generation complete. Changes are applied.",
+      { exact: true },
+    ),
   ).toBeVisible({ timeout: 30_000 });
+  if (materialSlots) {
+    await page.waitForFunction(
+      () => {
+        const sources = window.__orbsieSceneReviewFixture;
+        const frame = (sources?.webgl ?? sources?.software)?.read();
+        return (
+          frame?.transitionSettled &&
+          frame.renderedRevision === frame.revision &&
+          frame.readyAssetIds.includes("ring")
+        );
+      },
+      undefined,
+      { timeout: 30_000 },
+    );
+    if (evidence) {
+      await page.screenshot({ path: join(evidence, "material-world.png") });
+      const sheet = await page.evaluate(async () => {
+        const source = window.__orbsieSceneReviewFixture?.webgl;
+        if (!source) return null;
+        const state = source.read();
+        return source.capture({
+          projectId: state.projectId,
+          revision: state.revision,
+          modelViews: { selectedEntityId: "ring" },
+        });
+      });
+      if (sheet)
+        await writeFile(
+          join(evidence, "material-views.png"),
+          Buffer.from(
+            sheet.image.replace(/^data:image\/png;base64,/, ""),
+            "base64",
+          ),
+        );
+    }
+  }
   const share = page.getByRole("button", { name: "Share Orb", exact: true });
   const dialog = page.getByRole("dialog", { name: "Share Orb" });
   const download = async (name, filename) => {
@@ -258,6 +392,7 @@ try {
   if (evidence)
     await dialog.screenshot({ path: join(evidence, "desktop-share.png") });
   const full = await download(/^Download 3D model/, "full.glb");
+  if (materialSlots) assertMaterialSlots(full);
   assert.equal(
     full.document.nodes.filter((node) => node.mesh !== undefined).length,
     3,
@@ -301,6 +436,47 @@ try {
   assert(selectedBounds.max.distanceTo(fullBounds.max) < 0.0001);
   if (evidence)
     await dialog.screenshot({ path: join(evidence, "mobile-share.png") });
+  if (materialSlots && !archiveRoundTrip) {
+    await dialog.getByRole("button", { name: "Close dialog" }).click();
+    await page.setViewportSize({ width: 1280, height: 850 });
+    const ringObject = page.getByRole("button", { name: /Baked bronze ring/ });
+    if (!(await ringObject.isVisible()))
+      await page.getByRole("button", { name: "Show objects" }).click();
+    await ringObject.click();
+    const before = (await storageSnapshot(page)).project.entities.find(
+      ({ id }) => id === "ring",
+    );
+    await page.locator("#prompt").fill(slotEditPrompt);
+    await page
+      .getByRole("button", { name: "Change this", exact: true })
+      .click();
+    await expect(
+      page.getByText("Polished the insert.", { exact: true }),
+    ).toBeVisible();
+    await expect
+      .poll(async () => {
+        const current = (await storageSnapshot(page)).project.entities.find(
+          ({ id }) => id === "ring",
+        );
+        return current.geometry.job.recipe.revision;
+      })
+      .toBe(1);
+    const after = (await storageSnapshot(page)).project.entities.find(
+      ({ id }) => id === "ring",
+    );
+    assert.notEqual(after.geometry.model.sha256, before.geometry.model.sha256);
+    assert.deepEqual(after.geometry.model.bounds, before.geometry.model.bounds);
+    assert.deepEqual(
+      after.geometry.job.recipe.nodes.map(({ id }) => id),
+      before.geometry.job.recipe.nodes.map(({ id }) => id),
+    );
+    await share.click();
+    const updated = await download(
+      /^Download selected model/,
+      "updated-slots.glb",
+    );
+    assertMaterialSlots(updated, 0.21);
+  }
   if (archiveRoundTrip) {
     const firstSession = new URL(page.url()).searchParams.get("session");
     assert.match(firstSession, /^[a-z]+-[a-z]+-u[a-z0-9]+$/);
@@ -399,6 +575,7 @@ try {
       await readFile(await (await copyGlbEvent).path()),
     );
     assert.equal(copyGlb.document.meshes.length, 3);
+    if (materialSlots) assertMaterialSlots(copyGlb);
     await restored
       .getByRole("button", { name: "Close dialog", exact: true })
       .click();
@@ -488,9 +665,10 @@ try {
       "Imported and edited a real Orbsie ZIP, reopened its session, won with keyboard input, and rejected a tampered archive.",
     );
   }
-  assert.equal(generateRequests, archiveRoundTrip ? 2 : 1);
+  assert.equal(generateRequests, archiveRoundTrip || materialSlots ? 2 : 1);
   assert.deepEqual(external, []);
   assert.deepEqual(pageErrors, []);
+  assert.deepEqual(shaderErrors, []);
   console.log(
     `Downloaded and checked the 3-object GLB and selected model GLB in ${engine.name()}. No inference calls.`,
   );

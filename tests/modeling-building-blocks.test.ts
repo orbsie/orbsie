@@ -55,6 +55,7 @@ describe("editable modeling building blocks", () => {
     sleeve.recipe,
     pin.recipe,
     blocks.instancesAndPatterns.recipe,
+    blocks.surfaceAssignments.recipe,
   ])("bakes $output to a valid GLB from its serialized source", (recipe) => {
     const mesh = evaluate(JSON.parse(JSON.stringify(recipe)));
     const glb = bakeBrowserModelGLB(mesh, { color: "#ffffff" });

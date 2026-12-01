@@ -127,6 +127,7 @@ import {
 import { landingOrbArt, sculptedOrbSurface } from "@/lib/landing-orb-art";
 import { LandingOrbLandmarks } from "./landing-orb-landmarks";
 import { getWorldLighting } from "@/lib/world-lighting";
+import { GENERATED_SURFACE_ATTRIBUTE } from "@/lib/generated-materials";
 import {
   isTextEntryTarget,
   movingEntityPosition,
@@ -440,6 +441,7 @@ function Formation({
   const navigationHitData = useMemo(() => ({ orbsieNavigationHit: true }), []);
   const gameTint = useMemo(() => ({ value: new THREE.Color() }), []);
   const gameTintEnabled = useRef({ value: 0 });
+  const authoredSurface = useRef({ value: 0 });
   const gameplayCulled = useRef(false);
   const target = useMemo(() => new THREE.Vector3(), []);
   const targetScale = useMemo(() => new THREE.Vector3(), []);
@@ -829,15 +831,20 @@ function Formation({
       shader.uniforms.uFormation = progress.current;
       shader.uniforms.uGameTint = gameTint;
       shader.uniforms.uGameTintEnabled = gameTintEnabled.current;
+      shader.uniforms.uOrbsieSurfaceEnabled = authoredSurface.current;
       shader.fragmentShader =
-        "uniform vec3 uGameTint; uniform float uGameTintEnabled;\n" +
+        "uniform vec3 uGameTint; uniform float uGameTintEnabled; uniform float uOrbsieSurfaceEnabled; varying vec2 vOrbsieSurface;\n" +
         shader.fragmentShader;
       shader.fragmentShader = shader.fragmentShader.replace(
         "#include <color_fragment>",
         "#include <color_fragment>\nif(uGameTintEnabled > 0.5) diffuseColor.rgb = uGameTint;",
       );
+      shader.fragmentShader = shader.fragmentShader.replace(
+        "#include <metalnessmap_fragment>",
+        "#include <metalnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, vOrbsieSurface.x, uOrbsieSurfaceEnabled);\nmetalnessFactor = mix(metalnessFactor, vOrbsieSurface.y, uOrbsieSurfaceEnabled);",
+      );
       shader.vertexShader =
-        "attribute vec3 aFrom; attribute vec3 aFromColor; uniform float uFormation;\n" +
+        `attribute vec3 aFrom; attribute vec3 aFromColor; attribute vec2 ${GENERATED_SURFACE_ATTRIBUTE}; varying vec2 vOrbsieSurface; uniform float uFormation;\n` +
         shader.vertexShader;
       shader.vertexShader = shader.vertexShader.replace(
         "#include <color_vertex>",
@@ -845,12 +852,19 @@ function Formation({
       );
       shader.vertexShader = shader.vertexShader.replace(
         "#include <begin_vertex>",
-        "vec3 transformed=mix(aFrom,position,smoothstep(0.0,1.0,uFormation));",
+        `vOrbsieSurface = ${GENERATED_SURFACE_ATTRIBUTE};\nvec3 transformed=mix(aFrom,position,smoothstep(0.0,1.0,uFormation));`,
       );
     };
-    m.customProgramCacheKey = () => "orbsie-formation-v3";
+    m.customProgramCacheKey = () => "orbsie-formation-v4";
     return m;
   }, []);
+  useLayoutEffect(() => {
+    authoredSurface.current.value = geometry.hasAttribute(
+      GENERATED_SURFACE_ATTRIBUTE,
+    )
+      ? 1
+      : 0;
+  }, [geometry]);
   useLayoutEffect(() => {
     const nextTexture = texture ?? null;
     if (material.map === nextTexture) return;

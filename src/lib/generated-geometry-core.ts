@@ -1,9 +1,18 @@
 import * as THREE from "three";
+import {
+  BROWSER_MATERIAL_NAME_PREFIX,
+  GENERATED_SURFACE_ATTRIBUTE,
+  type GeneratedMaterialSpan,
+} from "./generated-materials";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { validateGeneratedGLB } from "./generated-glb";
 import { GeneratedGeometryError } from "./generated-geometry-error";
 import { prepareFormationParticles } from "./formation-particles";
+import {
+  MAX_BROWSER_MODEL_MATERIAL_SLOTS,
+  MAX_BROWSER_MODEL_MATERIAL_SPANS,
+} from "./browser-modeling-materials";
 export function bytesOfGeometry(geometry: THREE.BufferGeometry): number {
   let bytes = 0;
   for (const attribute of Object.values(geometry.attributes)) {
@@ -115,7 +124,35 @@ function addVertexColors(
   geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
 }
 
-function sourceParts(mesh: THREE.Mesh): THREE.BufferGeometry[] {
+type GeneratedPart = {
+  geometry: THREE.BufferGeometry;
+  surface: Omit<GeneratedMaterialSpan, "start" | "count">;
+};
+
+function materialSurface(material?: THREE.Material): GeneratedPart["surface"] {
+  const standard = material as THREE.MeshStandardMaterial | undefined;
+  const slot = material?.name.startsWith(BROWSER_MATERIAL_NAME_PREFIX)
+    ? material.name.slice(BROWSER_MATERIAL_NAME_PREFIX.length)
+    : "";
+  return {
+    ...(/^[\w-]{1,64}$/.test(slot) && standard?.isMeshStandardMaterial
+      ? { name: standard.name }
+      : {}),
+    roughness: boundedFactor(standard?.roughness, 0.76),
+    metalness: boundedFactor(standard?.metalness, 0.02),
+  };
+}
+
+function boundedFactor(value: number | undefined, fallback: number) {
+  return value !== undefined &&
+    Number.isFinite(value) &&
+    value >= 0 &&
+    value <= 1
+    ? value
+    : fallback;
+}
+
+function sourceParts(mesh: THREE.Mesh): GeneratedPart[] {
   const source = mesh.geometry;
   const materials: THREE.Material[] = Array.isArray(mesh.material)
     ? mesh.material
@@ -135,10 +172,12 @@ function sourceParts(mesh: THREE.Mesh): THREE.BufferGeometry[] {
           materialIndex: 0,
         },
       ];
-  const parts: THREE.BufferGeometry[] = [];
+  const parts: GeneratedPart[] = [];
   try {
     for (const group of groups) {
       const part = asNonIndexedPart(source, group.start, group.count);
+      const material = materials[group.materialIndex ?? 0] ?? materials[0];
+      parts.push({ geometry: part, surface: materialSurface(material) });
       for (const name of [
         "uv",
         "uv1",
@@ -149,16 +188,12 @@ function sourceParts(mesh: THREE.Mesh): THREE.BufferGeometry[] {
       ])
         part.deleteAttribute(name);
       if (!part.getAttribute("normal")) part.computeVertexNormals();
-      addVertexColors(
-        part,
-        materials[group.materialIndex ?? 0] ?? materials[0],
-      );
+      addVertexColors(part, material);
       part.applyMatrix4(mesh.matrixWorld);
-      parts.push(part);
     }
     return parts;
   } catch (error) {
-    parts.forEach((part) => part.dispose());
+    parts.forEach(({ geometry }) => geometry.dispose());
     throw error;
   }
 }
@@ -170,7 +205,7 @@ function mergeSourceGeometry(
   maxGeometryBytes: number,
 ): THREE.BufferGeometry {
   gltf.scene.updateMatrixWorld(true);
-  const parts: THREE.BufferGeometry[] = [];
+  const parts: GeneratedPart[] = [];
   let vertices = 0;
   let merged: THREE.BufferGeometry | undefined;
   try {
@@ -184,11 +219,12 @@ function mergeSourceGeometry(
         );
       const meshParts = sourceParts(mesh);
       vertices += meshParts.reduce(
-        (total, part) => total + part.getAttribute("position").count,
+        (total, { geometry }) =>
+          total + geometry.getAttribute("position").count,
         0,
       );
       if (vertices > maxVertices) {
-        meshParts.forEach((part) => part.dispose());
+        meshParts.forEach(({ geometry }) => geometry.dispose());
         throw new GeneratedGeometryError(
           "too-large",
           `Generated geometry exceeds the ${maxVertices.toLocaleString()} vertex limit.`,
@@ -201,12 +237,46 @@ function mergeSourceGeometry(
         "empty-geometry",
         "Generated GLB contains no mesh geometry.",
       );
-    merged = mergeGeometries(parts, false);
+    const namedSlots = new Set(
+      parts.flatMap(({ surface }) => (surface.name ? [surface.name] : [])),
+    );
+    if (
+      namedSlots.size &&
+      (namedSlots.size > MAX_BROWSER_MODEL_MATERIAL_SLOTS ||
+        parts.length > MAX_BROWSER_MODEL_MATERIAL_SPANS)
+    )
+      throw new GeneratedGeometryError(
+        "too-large",
+        "Generated geometry exceeds its material slot budget.",
+      );
+    merged = mergeGeometries(
+      parts.map(({ geometry }) => geometry),
+      false,
+    );
     if (!merged)
       throw new GeneratedGeometryError(
         "parse-failed",
         "Could not merge generated GLB geometry.",
       );
+    if (namedSlots.size) {
+      const surfaceFactors = new Float32Array(vertices * 2);
+      const spans: GeneratedMaterialSpan[] = [];
+      let start = 0;
+      for (const { geometry, surface } of parts) {
+        const count = geometry.getAttribute("position").count;
+        spans.push({ start, count, ...surface });
+        for (let index = start; index < start + count; index++) {
+          surfaceFactors[index * 2] = surface.roughness;
+          surfaceFactors[index * 2 + 1] = surface.metalness;
+        }
+        start += count;
+      }
+      merged.setAttribute(
+        GENERATED_SURFACE_ATTRIBUTE,
+        new THREE.BufferAttribute(surfaceFactors, 2),
+      );
+      merged.userData.orbsieMaterialSpans = spans;
+    }
     merged.computeBoundingBox();
     merged.computeBoundingSphere();
     prepareFormationParticles(merged);
@@ -223,7 +293,7 @@ function mergeSourceGeometry(
     merged.userData.sourceMaterialColorsPreserved = true;
     return merged;
   } finally {
-    parts.forEach((part) => part.dispose());
+    parts.forEach(({ geometry }) => geometry.dispose());
   }
 }
 

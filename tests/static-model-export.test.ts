@@ -8,7 +8,14 @@ import {
   vi,
 } from "vitest";
 import * as THREE from "three";
+import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
 import { assetManifest } from "../src/lib/asset-catalog";
+import { decodeGeneratedGeometry } from "../src/lib/generated-geometry-core";
+import {
+  BROWSER_MATERIAL_NAME_PREFIX,
+  GENERATED_SURFACE_ATTRIBUTE,
+  generatedMaterialSpans,
+} from "../src/lib/generated-materials";
 import { blankProject, type Entity, type Project } from "../src/lib/protocol";
 import { resolveSceneTransforms } from "../src/lib/scene-transform";
 import {
@@ -306,6 +313,95 @@ describe("static GLB model export", () => {
     expect(releaseGenerated).toHaveBeenCalledOnce();
     assetGeometry.dispose();
     generatedGeometry.dispose();
+  });
+
+  it("preserves decoded material spans through static export", async () => {
+    const source = new THREE.BoxGeometry().toNonIndexed();
+    source.clearGroups();
+    source.addGroup(0, 18, 0);
+    source.addGroup(18, 18, 1);
+    const materials = [
+      new THREE.MeshStandardMaterial({
+        name: `${BROWSER_MATERIAL_NAME_PREFIX}brass`,
+        color: "#cc8844",
+        roughness: 0.25,
+        metalness: 0.9,
+      }),
+      new THREE.MeshStandardMaterial({
+        name: `${BROWSER_MATERIAL_NAME_PREFIX}ceramic`,
+        color: "#4488cc",
+        roughness: 0.8,
+        metalness: 0.0,
+      }),
+    ];
+    const bytes = new Uint8Array(
+      (await new GLTFExporter().parseAsync(new THREE.Mesh(source, materials), {
+        binary: true,
+      })) as ArrayBuffer,
+    );
+    source.dispose();
+    materials.forEach((material) => material.dispose());
+    const hash = Buffer.from(
+      await crypto.subtle.digest("SHA-256", bytes),
+    ).toString("hex");
+    const geometry = await decodeGeneratedGeometry(bytes, hash, 500, 1_000_000);
+    const spans = generatedMaterialSpans(geometry)!;
+    expect(spans).toEqual([
+      {
+        start: 0,
+        count: 18,
+        name: `${BROWSER_MATERIAL_NAME_PREFIX}brass`,
+        roughness: 0.25,
+        metalness: 0.9,
+      },
+      {
+        start: 18,
+        count: 18,
+        name: `${BROWSER_MATERIAL_NAME_PREFIX}ceramic`,
+        roughness: 0.8,
+        metalness: 0.0,
+      },
+    ]);
+    const factors = geometry.getAttribute(GENERATED_SURFACE_ATTRIBUTE);
+    expect(factors.getX(17)).toBeCloseTo(0.25);
+    expect(factors.getY(17)).toBeCloseTo(0.9);
+    expect(factors.getX(18)).toBeCloseTo(0.8);
+    const colors = geometry.getAttribute("color");
+    expect(colors.getX(17)).toBeGreaterThan(colors.getZ(17));
+    expect(colors.getX(18)).toBeLessThan(colors.getZ(18));
+    loaderMocks.generated.mockResolvedValue({
+      geometry,
+      release: () => geometry.dispose(),
+      byteLength: bytes.byteLength,
+    });
+    const object = entity("two-part", "Two surfaces", {
+      kind: "generated",
+      detail: "refined",
+      collision: "none",
+      job: {} as never,
+      model: {
+        version: 1,
+        sha256: hash,
+        bytes: bytes.byteLength,
+        bounds: { min: [-0.5, -0.5, -0.5], max: [0.5, 0.5, 0.5] },
+        createdAt: "2026-11-30T00:00:00.000Z",
+        source: "browser-manifold",
+        kernelVersion: "3.3.2",
+      },
+    });
+    const result = readGlb(await exportStaticModel(projectWith([object])));
+    expect(result.json.meshes[0].primitives).toHaveLength(2);
+    expect(result.json.materials).toMatchObject(
+      spans.map(({ name, roughness, metalness }) => ({
+        name,
+        pbrMetallicRoughness: {
+          roughnessFactor: roughness,
+          metallicFactor: metalness,
+        },
+      })),
+    );
+    for (const primitive of result.json.meshes[0].primitives)
+      expect(primitive.attributes).not.toHaveProperty("_ORBSIESURFACE");
   });
 
   it("rejects empty, missing, partial, seed, coarse, and unfinished snapshots", async () => {

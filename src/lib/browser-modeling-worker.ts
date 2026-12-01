@@ -8,6 +8,11 @@ import {
   browserModelRecipeSchema,
   type BrowserModelRecipe,
 } from "./browser-modeling";
+import {
+  browserModelWorkerPayloadBytes,
+  MAX_BROWSER_MODEL_WORKER_MATERIAL_SPANS_BYTES,
+  MAX_BROWSER_MODEL_WORKER_REQUEST_BYTES,
+} from "./browser-modeling-materials";
 
 export interface BrowserModelWorkerRequest {
   readonly type: "evaluate";
@@ -23,6 +28,7 @@ export interface BrowserModelWorkerSuccess {
   readonly indices: Uint32Array;
   readonly bounds: BrowserModelEvaluation["bounds"];
   readonly statistics: BrowserModelEvaluation["statistics"];
+  readonly materialSpans?: BrowserModelEvaluation["materialSpans"];
 }
 
 export interface BrowserModelWorkerFailure {
@@ -84,13 +90,26 @@ function requestFrom(value: unknown): BrowserModelWorkerRequest {
   if (!value || typeof value !== "object")
     throw new Error("Browser modeling worker received an invalid request.");
   const request = value as Partial<BrowserModelWorkerRequest>;
-  if (request.type !== "evaluate" || typeof request.jobId !== "string")
+  if (
+    request.type !== "evaluate" ||
+    typeof request.jobId !== "string" ||
+    request.jobId.length > 64
+  )
     throw new Error("Browser modeling worker received an invalid request.");
-  return {
-    type: "evaluate",
+  const recipe = browserModelRecipeSchema.parse(request.recipe);
+  const normalized = {
+    type: "evaluate" as const,
     jobId: request.jobId,
-    recipe: browserModelRecipeSchema.parse(request.recipe),
+    recipe,
   };
+  if (
+    browserModelWorkerPayloadBytes(normalized) >
+    MAX_BROWSER_MODEL_WORKER_REQUEST_BYTES
+  )
+    throw new Error(
+      "Browser modeling worker request exceeds its payload budget.",
+    );
+  return normalized;
 }
 
 function failure(
@@ -123,6 +142,14 @@ scope.onmessage = async ({ data }) => {
       request.recipe,
       createKernel(manifold),
     );
+    if (
+      evaluation.materialSpans &&
+      browserModelWorkerPayloadBytes(evaluation.materialSpans) >
+        MAX_BROWSER_MODEL_WORKER_MATERIAL_SPANS_BYTES
+    )
+      throw new Error(
+        "Browser modeling material spans exceed their payload budget.",
+      );
     const response: BrowserModelWorkerSuccess = {
       type: "result",
       jobId: request.jobId,
@@ -131,6 +158,9 @@ scope.onmessage = async ({ data }) => {
       indices: evaluation.indices,
       bounds: evaluation.bounds,
       statistics: evaluation.statistics,
+      ...(evaluation.materialSpans
+        ? { materialSpans: evaluation.materialSpans }
+        : {}),
     };
     scope.postMessage(response, [
       response.vertices.buffer,

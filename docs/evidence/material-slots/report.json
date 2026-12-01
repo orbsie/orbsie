@@ -1,0 +1,68 @@
+{
+  "providerCalls": 0,
+  "checks": [
+    {
+      "fixture": "chromium-before",
+      "errors": 0,
+      "warnings": 0,
+      "slots": [
+        {
+          "pbrMetallicRoughness": {
+            "metallicFactor": 0.76,
+            "roughnessFactor": 0.38
+          },
+          "name": "orbsie:material:bronze"
+        },
+        {
+          "pbrMetallicRoughness": {
+            "metallicFactor": 0,
+            "roughnessFactor": 0.84
+          },
+          "name": "orbsie:material:ceramic"
+        }
+      ]
+    },
+    {
+      "fixture": "chromium-slot-edit",
+      "errors": 0,
+      "warnings": 0,
+      "slots": [
+        {
+          "pbrMetallicRoughness": {
+            "metallicFactor": 0.76,
+            "roughnessFactor": 0.38
+          },
+          "name": "orbsie:material:bronze"
+        },
+        {
+          "pbrMetallicRoughness": {
+            "metallicFactor": 0,
+            "roughnessFactor": 0.21
+          },
+          "name": "orbsie:material:ceramic"
+        }
+      ]
+    },
+    {
+      "fixture": "webkit-archive-export",
+      "errors": 0,
+      "warnings": 0,
+      "slots": [
+        {
+          "pbrMetallicRoughness": {
+            "metallicFactor": 0.76,
+            "roughnessFactor": 0.38
+          },
+          "name": "orbsie:material:bronze"
+        },
+        {
+          "pbrMetallicRoughness": {
+            "metallicFactor": 0,
+            "roughnessFactor": 0.84
+          },
+          "name": "orbsie:material:ceramic"
+        }
+      ]
+    }
+  ]
+}

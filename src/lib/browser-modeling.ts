@@ -18,6 +18,10 @@ import {
   browserSweepMeshCounts,
 } from "./browser-sweep-validation";
 import { bevelProfileMeshCounts } from "./browser-profile-modifiers";
+import {
+  browserModelMaterialNodeSchema,
+  MAX_BROWSER_MODEL_MATERIAL_SLOTS,
+} from "./browser-modeling-materials";
 
 const MAX_NODES = 64;
 const MAX_DEPTH = 16;
@@ -308,6 +312,7 @@ export const browserModelNodeSchema = z.discriminatedUnion("kind", [
   tubeNodeSchema,
   sweepNodeSchema,
   composeNodeSchema,
+  browserModelMaterialNodeSchema,
   mirrorNodeSchema,
   linearArrayNodeSchema,
   instancesNodeSchema,
@@ -491,8 +496,20 @@ export const browserModelRecipeSchema =
         ),
       );
 
+    const authoredMaterialSlots = recipe.nodes.filter(
+      (node) => node.kind === "material",
+    ).length;
+    if (authoredMaterialSlots > MAX_BROWSER_MODEL_MATERIAL_SLOTS)
+      context.addIssue(
+        graphIssue(
+          `Browser recipe uses more than ${MAX_BROWSER_MODEL_MATERIAL_SLOTS} material slots.`,
+          ["nodes"],
+        ),
+      );
+
     const references = (node: BrowserModelNode): string[] => {
       if (
+        node.kind === "material" ||
         node.kind === "transform" ||
         node.kind === "mirror" ||
         node.kind === "linear-array" ||
@@ -603,6 +620,34 @@ export const browserModelRecipeSchema =
             ),
           );
       });
+    });
+
+    const hasMaterialUpstream = (
+      id: string,
+      visited = new Set<string>(),
+    ): boolean => {
+      if (visited.has(id)) return false;
+      visited.add(id);
+      const node = byId.get(id);
+      if (!node) return false;
+      if (node.kind === "material") return true;
+      return references(node).some((reference) =>
+        hasMaterialUpstream(reference, visited),
+      );
+    };
+    recipe.nodes.forEach((node, index) => {
+      if (
+        (node.kind === "twist" ||
+          node.kind === "taper" ||
+          node.kind === "vary") &&
+        hasMaterialUpstream(node.input)
+      )
+        context.addIssue(
+          graphIssue(
+            `Material assignments cannot precede ${node.kind} node ${node.id}; place the material node after the deformation.`,
+            ["nodes", index, "input"],
+          ),
+        );
     });
 
     const meshVertices = recipe.nodes.reduce((total, node) => {
@@ -725,6 +770,7 @@ export const browserModelRecipeSchema =
         else if (node.kind === "instances")
           count = node.transforms.length * expandedLeavesOf(node.input);
         else if (
+          node.kind === "material" ||
           node.kind === "transform" ||
           node.kind === "mirror" ||
           node.kind === "twist" ||
@@ -797,6 +843,7 @@ export function replaceBrowserModelRecipeNode(
 export const browserModelRecipeLimits = Object.freeze({
   maxNodes: MAX_NODES,
   maxDepth: MAX_DEPTH,
+  maxMaterialSlots: MAX_BROWSER_MODEL_MATERIAL_SLOTS,
   maxSegments: MAX_SEGMENTS,
   maxCoordinateMeters: MAX_COORDINATE_METERS,
   maxDimensionMeters: MAX_DIMENSION_METERS,
