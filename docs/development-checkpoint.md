@@ -1,5 +1,39 @@
 # Development checkpoint
 
+## Original surface material pilot
+
+Production serves `574efcf` on Vercel deployment
+`dpl_ChcEoABbDMrBM3LmqRba1Ub2zAd2`. The library has 24 original seamless
+256-pixel surface packages across nine families. Each content-addressed
+package carries sRGB base color, a linear normal map, and a linear packed
+occlusion, roughness, and metalness map. The 24 verified packages total
+3,303,345 bytes. Generation and hosted ChatGPT edit context include a
+bounded material shortlist. The `set_surface` operation applies an ID
+and optional meter-scale repeat to original objects without rebaking
+geometry. Non-WebGL playback approximates base color per triangle.
+
+A live DeepSeek V4.1 Flash 1017 request created and committed an editable
+browser-manifold object with White Oak Grain in four commands. A preceding
+three-level design exhausted the 4,096-token output budget before applying
+its materials. Each prompt made one live Gateway call. A production browser
+replay replaced the oak with Green Veined Marble while preserving the baked
+mesh hash, reloaded the saved scene, exported a GLB with three embedded
+maps, and rendered the ZIP offline with all external requests blocked.
+The signed-out replay passed in WebGL and forced Canvas2D. The deterministic
+browser verifier is `scripts/verify-surface-material-browser.mjs`.
+
+The build, 199 targeted tests, standalone source rebuild, hosted instruction
+size checks, and exact deployed runtime and material byte checks passed.
+Publication artifact verification rejects missing or wrong material bytes.
+A newly textured world was exercised through download, and publication was
+verified with a simulated deployment. The trial limit remains 25.
+
+For expansion, store the large catalog outside the standalone runtime budget
+and give each exported world an index of only its referenced materials.
+The pilot uses object-level texture projection. Retaining explicit UVs and
+binding these maps to the existing named material slots within one mesh are
+separate work. The full 1,000-material library remains open.
+
 ## Private rejected scene values
 
 Production serves `67c08ae` on Vercel deployment
