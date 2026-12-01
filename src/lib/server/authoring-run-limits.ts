@@ -7,6 +7,12 @@
 
 export type AuthoringReviewProfile = "standard" | "extended";
 
+export function isExtendedAuthoringProvider(
+  provider: unknown,
+): provider is "gateway" | "openrouter" {
+  return provider === "gateway" || provider === "openrouter";
+}
+
 /** Standard review calls admitted after the initial generation call. */
 export const AUTHORING_RUN_REVIEW_SLOTS = 3;
 

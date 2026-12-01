@@ -16,6 +16,7 @@ import {
   EXTENDED_AUTHORING_RUN_REVIEW_SLOTS,
   FREE_AUTHORING_GLOBAL_UNITS,
   type AuthoringReviewProfile,
+  isExtendedAuthoringProvider,
 } from "./authoring-run-limits";
 
 export const AUTHORING_RUN_TTL_MS = 15 * 60 * 1000;
@@ -337,10 +338,13 @@ function assertBinding(value: AuthoringRunBinding) {
       "invalid-input",
       "Review profile is invalid.",
     );
-  if (value.reviewProfile === "extended" && value.provider !== "gateway")
+  if (
+    value.reviewProfile === "extended" &&
+    !isExtendedAuthoringProvider(value.provider)
+  )
     throw new AuthoringRunLedgerError(
       "invalid-input",
-      "Extended authoring review requires a Gateway connection.",
+      "Extended authoring review requires an OpenRouter or AI Gateway connection.",
     );
 }
 

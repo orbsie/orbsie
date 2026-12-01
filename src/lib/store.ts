@@ -1,6 +1,9 @@
 "use client";
 import { ZodError } from "zod";
-import { EXTENDED_AUTHORING_RUN_REVIEW_SLOTS } from "./server/authoring-run-limits";
+import {
+  EXTENDED_AUTHORING_RUN_REVIEW_SLOTS,
+  isExtendedAuthoringProvider,
+} from "./server/authoring-run-limits";
 import {
   appendCloudGenerationOperation,
   cancelCloudGenerationRun,
@@ -234,7 +237,8 @@ function parseInterruptedReviewContinuation(
     typeof record.reviewImageSupported !== "boolean" ||
     !(continuationProviders as readonly unknown[]).includes(provider) ||
     (reviewProfile !== undefined &&
-      (reviewProfile !== "extended" || provider !== "gateway")) ||
+      (reviewProfile !== "extended" ||
+        !isExtendedAuthoringProvider(provider))) ||
     (record.restartReview !== undefined &&
       (reviewProfile !== "extended" || record.restartReview !== true)) ||
     typeof model !== "string" ||
@@ -2819,7 +2823,11 @@ export const useOrb = create<State>((setState, getState) => ({
       if (previous) return previous;
       const result = import("./game-verification-browser")
         .then(({ verifyGameInBackground }) =>
-          verifyGameInBackground(candidate, plan, extendedReviewSignal ?? signal),
+          verifyGameInBackground(
+            candidate,
+            plan,
+            extendedReviewSignal ?? signal,
+          ),
         )
         .catch(() => undefined);
       measuredGameplay.set(key, result);
@@ -2848,7 +2856,7 @@ export const useOrb = create<State>((setState, getState) => ({
     let authoringRunExpiresAt: number | undefined;
     let extendedReviewSignal: AbortSignal | undefined;
     const requestedExtendedReview =
-      connection.provider === "gateway" &&
+      isExtendedAuthoringProvider(connection.provider) &&
       connection.authoringReviewProfile === "extended";
     let reviewImageSupported = false;
     let reviewStarted = false;
@@ -3949,7 +3957,12 @@ export const useOrb = create<State>((setState, getState) => ({
             diagnostic.noteOutputBytes(value.byteLength);
             diagnostic.phase("first-byte");
             pending += decoder.decode(value, { stream: true });
-            if (pending.length > 100000) {
+            const lines = pending.split("\n");
+            pending = lines.pop()!;
+            if (
+              pending.length > 100000 ||
+              lines.some((line) => line.length > 100000)
+            ) {
               observationLimit = true;
               diagnostic.terminal({
                 reason: "output-limit",
@@ -3957,8 +3970,6 @@ export const useOrb = create<State>((setState, getState) => ({
               });
               throw Error("The provider sent an oversized scene update.");
             }
-            const lines = pending.split("\n");
-            pending = lines.pop()!;
             for (const line of lines) {
               if (!line.trim()) continue;
               let record: unknown;

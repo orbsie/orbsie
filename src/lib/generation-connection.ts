@@ -1,7 +1,10 @@
 import type { ModelingFeedback } from "./modeling-feedback";
 import type { GenerationFeedback } from "./generation-feedback";
 import { validatedClientRunId } from "./generation-observability";
-import { EXTENDED_REPAIR_HEADER } from "./server/authoring-run-limits";
+import {
+  EXTENDED_REPAIR_HEADER,
+  isExtendedAuthoringProvider,
+} from "./server/authoring-run-limits";
 
 export type GenerationConnection = {
   provider: string;
@@ -103,7 +106,7 @@ export function generationRequest(
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        ...(connection.provider === "gateway" &&
+        ...(isExtendedAuthoringProvider(connection.provider) &&
         connection.authoringReviewProfile === "extended"
           ? {
               "X-Orbsie-Authoring-Profile": "extended",

@@ -102,6 +102,33 @@ function expectCode(
 }
 
 describe("executeSceneReview", () => {
+  it("requests the full OpenRouter DeepSeek budget and maximum thinking for review", async () => {
+    const project = blankProject();
+    const fetcher = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      Response.json({
+        choices: [
+          {
+            finish_reason: "stop",
+            message: {
+              reasoning_content: "x".repeat(530_000),
+              content: JSON.stringify(reviewFor(project)),
+            },
+          },
+        ],
+      }),
+    );
+    const result = await executeSceneReview(
+      inputFor(project, {
+        provider: "openrouter",
+        model: "deepseek/deepseek-v4.1-flash-1017",
+      }),
+    );
+    expect(result.review.verdict).toBe("accept");
+    expect(JSON.parse(String(fetcher.mock.calls[0]?.[1]?.body))).toMatchObject({
+      max_tokens: 393_216,
+      reasoning: { effort: "xhigh" },
+    });
+  });
   beforeEach(() => {
     vi.restoreAllMocks();
   });

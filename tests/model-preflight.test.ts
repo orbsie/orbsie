@@ -62,3 +62,21 @@ it("fails clearly when catalog verification is unavailable", async () => {
     requireGenerationModel("gateway", "a/model", new AbortController().signal),
   ).rejects.toMatchObject({ status: 503 });
 });
+it("asks for OpenRouter before looking up a Gateway DeepSeek selection", async () => {
+  const upstream = vi.spyOn(globalThis, "fetch");
+  try {
+    await expect(
+      requireGenerationModel(
+        "gateway",
+        "deepseek/deepseek-v4.1-flash-1017",
+        AbortSignal.timeout(1000),
+      ),
+    ).rejects.toMatchObject({
+      status: 400,
+      message: "Connect OpenRouter to build with DeepSeek.",
+    });
+    expect(upstream).not.toHaveBeenCalled();
+  } finally {
+    upstream.mockRestore();
+  }
+});

@@ -57,8 +57,13 @@ import {
   captureRejectedProviderResponse,
   createRawProviderOutput,
 } from "./raw-provider-output";
+import {
+  DEEPSEEK_MAX_REASONING_EFFORT,
+  deepSeekOutputLimit,
+} from "./deepseek-generation";
 
 const MAX_REVIEW_RESPONSE_BYTES = 512 * 1024;
+const MAX_DEEPSEEK_REVIEW_RESPONSE_BYTES = 8 * 1024 * 1024;
 const MAX_REVIEW_INPUT_BYTES = 256 * 1024;
 const MAX_REVIEW_TEXT_BYTES = 64 * 1024;
 const DEFAULT_REVIEW_MAX_TOKENS = 4096;
@@ -384,6 +389,7 @@ async function readBoundedBody(
   response: Response,
   signal: AbortSignal,
   capture: ReturnType<typeof createRawProviderOutput>,
+  responseByteLimit: number,
 ) {
   if (!response.body) {
     await capture?.finish(false);
@@ -435,7 +441,7 @@ async function readBoundedBody(
       if (part.done) break;
       capture?.append(part.value);
       total += part.value.byteLength;
-      if (total > MAX_REVIEW_RESPONSE_BYTES)
+      if (total > responseByteLimit)
         throw safeError(
           "provider-response",
           "The scene review response is too large.",
@@ -484,19 +490,21 @@ async function reviewFromProvider(
       : "https://ai-gateway.vercel.sh/v1/chat/completions";
   const outputFormat = outputFormatFor(input)!;
   const format = responseFormat(input, outputFormat);
+  const deepSeekLimit = deepSeekOutputLimit(apiProvider, input.model);
+  const effort = deepSeekLimit ? DEEPSEEK_MAX_REASONING_EFFORT : input.effort;
   const baseRouting =
     apiProvider === "openrouter"
       ? openrouterProviderRouting(input.model)
       : undefined;
   const routing =
-    apiProvider === "openrouter" && format
+    apiProvider === "openrouter" && (format || deepSeekLimit)
       ? { ...(baseRouting ?? {}), require_parameters: true }
       : baseRouting;
   const body = {
     model: input.model,
     stream: false,
-    ...(input.effort ? { reasoning: { effort: input.effort } } : {}),
-    max_tokens: input.maxTokens ?? DEFAULT_REVIEW_MAX_TOKENS,
+    ...(effort ? { reasoning: { effort } } : {}),
+    max_tokens: input.maxTokens ?? deepSeekLimit ?? DEFAULT_REVIEW_MAX_TOKENS,
     messages: providerMessages(instruction, reviewData, image),
     ...(format ? { response_format: format } : {}),
     ...(routing ? { provider: routing } : {}),
@@ -543,7 +551,14 @@ async function reviewFromProvider(
       "The scene review provider rejected the request.",
     );
   }
-  const payload = await readBoundedBody(response, input.signal, capture);
+  const payload = await readBoundedBody(
+    response,
+    input.signal,
+    capture,
+    deepSeekLimit
+      ? MAX_DEEPSEEK_REVIEW_RESPONSE_BYTES
+      : MAX_REVIEW_RESPONSE_BYTES,
+  );
   const payloadRecord = record(payload);
   if (payloadRecord?.error)
     throw safeError(

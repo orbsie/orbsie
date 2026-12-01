@@ -1,4 +1,6 @@
 "use client";
+
+import { isExtendedAuthoringProvider } from "@/lib/server/authoring-run-limits";
 import dynamic from "next/dynamic";
 import { markExperience } from "@/lib/experience-metrics";
 import { capturePublicationThumbnail } from "@/lib/publication-thumbnail";
@@ -2418,7 +2420,7 @@ export default function Orbsie() {
         ...(authoringReview &&
         capabilities.extendedAuthoring &&
         extendedAuthoring &&
-        selectedConnection.provider === "gateway"
+        isExtendedAuthoringProvider(selectedConnection.provider)
           ? { authoringReviewProfile: "extended" as const }
           : {}),
         authoringPlan: capabilities.authoringPlan === true,
@@ -4210,7 +4212,7 @@ export default function Orbsie() {
                 </div>
               )}
               {capabilities.extendedAuthoring &&
-                connection.provider === "gateway" &&
+                isExtendedAuthoringProvider(connection.provider) &&
                 isGenerationReady(connection) && (
                   <label className="setup-note">
                     <input
@@ -4223,8 +4225,8 @@ export default function Orbsie() {
                     <strong>Extended builds</strong>
                     <span className="fine-print">
                       {" "}
-                      Run up to 10 model calls or 15 minutes through your AI
-                      Gateway connection.
+                      Run up to 10 model calls or 15 minutes through your
+                      connected provider.
                     </span>
                   </label>
                 )}

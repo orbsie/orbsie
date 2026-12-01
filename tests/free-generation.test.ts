@@ -87,6 +87,79 @@ function request(extra = {}) {
     }),
   });
 }
+
+it.each(["stop", "length"])(
+  "uses at most one quota-reserved follow-up after a thinking-only DeepSeek cutoff (%s)",
+  async (finish) => {
+    vi.stubEnv("FREE_GENERATION_PROVIDER", "openrouter");
+    vi.stubEnv("OPENROUTER_API_KEY_FREE", "private-synthetic-openrouter-key");
+    const frame = (delta: object, finish_reason: string) =>
+      new Response(
+        `data: ${JSON.stringify({ choices: [{ delta, finish_reason }] })}\n\n`,
+      );
+    const commit = { type: "commit_revision", message: "Ready" };
+    const upstream = vi
+      .fn(async (_url: string, _options?: RequestInit) => frame({}, "length"))
+      .mockResolvedValueOnce(frame({ reasoning: "Planning" }, "length"))
+      .mockResolvedValueOnce(
+        frame(
+          finish === "stop" ? { content: JSON.stringify(commit) } : {},
+          finish,
+        ),
+      );
+    vi.stubGlobal("fetch", upstream);
+    const response = await POST(request());
+    const records = (await response.text())
+      .trim()
+      .split("\n")
+      .map((line) => JSON.parse(line));
+    expect(quota.claim).toHaveBeenCalledOnce();
+    expect(quota.claimContinuation).toHaveBeenCalledOnce();
+    expect(upstream).toHaveBeenCalledTimes(2);
+    for (const [, options] of upstream.mock.calls) {
+      expect(JSON.parse(String(options?.body))).toMatchObject({
+        max_tokens: 393_216,
+        reasoning: { effort: "xhigh" },
+      });
+    }
+    expect(records).toHaveLength(1);
+    expect(records[0]).toMatchObject(
+      finish === "stop" ? commit : { failure: "output-limit" },
+    );
+  },
+);
+
+it("retries a connected OpenRouter DeepSeek cutoff without charging free prompts", async () => {
+  const commit = { type: "commit_revision", message: "Ready" };
+  const upstream = vi
+    .fn(
+      async (_url: string, _options?: RequestInit) =>
+        new Response(
+          `data: ${JSON.stringify({ choices: [{ delta: { content: JSON.stringify(commit) }, finish_reason: "stop" }] })}\n\n`,
+        ),
+    )
+    .mockResolvedValueOnce(
+      new Response('data: {"choices":[{"finish_reason":"length"}]}\n\n'),
+    );
+  vi.stubGlobal("fetch", upstream);
+  const response = await POST(
+    request({
+      provider: "openrouter",
+      key: "private-synthetic-openrouter-key",
+      model: OPENROUTER_FREE_MODEL,
+    }),
+  );
+  expect(JSON.parse((await response.text()).trim())).toEqual(commit);
+  expect(quota.claim).not.toHaveBeenCalled();
+  expect(quota.claimContinuation).not.toHaveBeenCalled();
+  expect(upstream).toHaveBeenCalledTimes(2);
+  for (const [, options] of upstream.mock.calls) {
+    expect(JSON.parse(String(options?.body))).toMatchObject({
+      max_tokens: 393_216,
+      reasoning: { effort: "xhigh" },
+    });
+  }
+});
 it.each([
   {
     provider: "gateway",
@@ -119,7 +192,7 @@ it.each([
         model: "expensive-other-model",
         maxTokens: 100000,
         // Unknown client fields cannot enable or disable this server policy.
-        sponsoredDeepSeekFlashOutputBudget: provider === "gateway",
+        reasoning: { effort: "none" },
       }),
     );
     expect(response.status).toBe(200);
@@ -136,19 +209,19 @@ it.each([
     const body = JSON.parse(options.body as string);
     expect(body).toMatchObject({
       model,
-      max_tokens: 4096,
+      max_tokens: provider === "openrouter" ? 393_216 : 4096,
     });
     if (provider === "openrouter") {
-      expect(body.reasoning).toEqual({ enabled: false });
+      expect(body.reasoning).toEqual({ effort: "xhigh" });
       expect(body.provider).toEqual({ require_parameters: true });
       expect(body.messages[0].content).toContain(
-        "Sponsored DeepSeek Flash output budget",
+        "COMPLETE THE CORE IN THIS PASS",
       );
     } else {
       expect(body.reasoning).toEqual({ effort: "low" });
       expect(body.provider?.require_parameters).toBeUndefined();
       expect(body.messages[0].content).not.toContain(
-        "Sponsored DeepSeek Flash output budget",
+        "COMPLETE THE CORE IN THIS PASS",
       );
     }
     expect(
@@ -249,7 +322,7 @@ it.each([
       const continuation = JSON.parse(String(upstream.mock.calls[1][1]?.body));
       expect(continuation).toMatchObject({
         model: OPENROUTER_FREE_MODEL,
-        max_tokens: 1024,
+        max_tokens: 393_216,
       });
       expect(continuation.messages.at(-1).content).toContain('"id":"rocket"');
     }
@@ -382,7 +455,7 @@ it.each(["rejected-command", "output-limit", "content-filter"] as const)(
     expect(upstream).toHaveBeenCalledTimes(2);
     const continuation = JSON.parse(String(upstream.mock.calls[1][1]?.body));
     const context = JSON.parse(continuation.messages.at(-1).content);
-    expect(continuation.max_tokens).toBe(2048);
+    expect(continuation.max_tokens).toBe(393_216);
     expect(context).toMatchObject({
       reason,
       project: { entities: [reserved.entity] },

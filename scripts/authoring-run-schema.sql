@@ -22,7 +22,7 @@ CREATE TABLE IF NOT EXISTS orbsie_authoring_runs (
   updated_at timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT orbsie_authoring_runs_review_profile_check CHECK (
     (review_profile = 'standard' AND remaining_review_slots BETWEEN 0 AND 3)
-    OR (review_profile = 'extended' AND provider = 'gateway'
+    OR (review_profile = 'extended' AND provider IN ('gateway', 'openrouter')
         AND recovered_from_run_id IS NULL AND remaining_review_slots BETWEEN 0 AND 9)
   ),
   CHECK ((phase_token_hash IS NULL) = (phase_token_expires_at IS NULL)),
@@ -45,17 +45,26 @@ ALTER TABLE orbsie_authoring_runs
 DO $$
 DECLARE
   slot_constraint_definition text;
+  profile_constraint_definition text;
 BEGIN
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_constraint
-    WHERE conrelid = 'orbsie_authoring_runs'::regclass
-      AND conname = 'orbsie_authoring_runs_review_profile_check'
-      AND contype = 'c'
-  ) THEN
+  SELECT pg_get_constraintdef(oid) INTO profile_constraint_definition
+  FROM pg_constraint
+  WHERE conrelid = 'orbsie_authoring_runs'::regclass
+    AND conname = 'orbsie_authoring_runs_review_profile_check'
+    AND contype = 'c';
+
+  IF profile_constraint_definition IS NOT NULL
+     AND position('''openrouter''' IN profile_constraint_definition) = 0 THEN
+    ALTER TABLE orbsie_authoring_runs
+      DROP CONSTRAINT orbsie_authoring_runs_review_profile_check;
+    profile_constraint_definition := NULL;
+  END IF;
+
+  IF profile_constraint_definition IS NULL THEN
     ALTER TABLE orbsie_authoring_runs
       ADD CONSTRAINT orbsie_authoring_runs_review_profile_check CHECK (
         (review_profile = 'standard' AND remaining_review_slots BETWEEN 0 AND 3)
-        OR (review_profile = 'extended' AND provider = 'gateway'
+        OR (review_profile = 'extended' AND provider IN ('gateway', 'openrouter')
             AND recovered_from_run_id IS NULL AND remaining_review_slots BETWEEN 0 AND 9)
       );
   END IF;

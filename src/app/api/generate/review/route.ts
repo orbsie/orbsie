@@ -14,6 +14,10 @@ import {
 } from "../../../../lib/server/trial";
 import { requireGenerationModel } from "../../../../lib/server/model-preflight";
 import {
+  DEEPSEEK_REQUEST_DEADLINE_MS,
+  deepSeekOutputLimit,
+} from "../../../../lib/server/deepseek-generation";
+import {
   GenerationFormatConfigError,
   parseGenerationFormatOverrides,
   resolveGenerationOutputFormat,
@@ -59,7 +63,7 @@ import { isRecommendedModel } from "../../../../lib/model-modes";
 import type { AuthoringReviewResponse } from "../../../../lib/authoring-review-response";
 
 export const runtime = "nodejs";
-export const maxDuration = 180;
+export const maxDuration = 300;
 
 const reviewRequestSchema = z
   .object({
@@ -199,6 +203,7 @@ export async function DELETE(request: Request) {
 }
 
 export async function POST(request: Request) {
+  const started = performance.now();
   const requestId = generationRequestId();
   const observation = createGenerationObservation({
     layer: "route",
@@ -207,7 +212,7 @@ export async function POST(request: Request) {
   });
   const respond = (response: Response) =>
     withGenerationRequestId(response, requestId);
-  const invocationDeadline = AbortSignal.timeout(175_000);
+  let invocationDeadline = AbortSignal.timeout(175_000);
   let signal = AbortSignal.any([request.signal, invocationDeadline]);
   let admission: AuthoringReviewAdmission | undefined;
   let identity: TrialIdentity | undefined;
@@ -245,6 +250,17 @@ export async function POST(request: Request) {
       input.structuralObservations,
     );
     const { provider, model, key } = reviewConnection(input);
+    if (deepSeekOutputLimit(provider, model)) {
+      invocationDeadline = AbortSignal.timeout(
+        Math.max(
+          0,
+          Math.floor(
+            DEEPSEEK_REQUEST_DEADLINE_MS - (performance.now() - started),
+          ),
+        ),
+      );
+      signal = AbortSignal.any([request.signal, invocationDeadline]);
+    }
 
     const catalogModel = await requireGenerationModel(provider, model, signal);
     const outputFormat = resolveGenerationOutputFormat({

@@ -42,6 +42,7 @@ export const generationObservationPhases = [
   "commit-continuation",
   "scene-update-continuation",
   "output-limit-continuation",
+  "commit-after-output-limit",
   "commit-continuation-budget-unavailable",
   "commit-delimiter-repaired",
   "unused-model-nodes-pruned",
@@ -131,7 +132,7 @@ export const generationObservationFailureCodes = [
 export type GenerationObservationFailureCode =
   (typeof generationObservationFailureCodes)[number];
 
-const reasoningEfforts = ["low", "medium", "high"] as const;
+const reasoningEfforts = ["low", "medium", "high", "xhigh"] as const;
 const finishReasons = [
   "stop",
   "length",
@@ -163,7 +164,8 @@ export type GenerationObservationEvent = {
   provider?: GenerationObservationProvider;
   model?: string;
   serviceTier?: "default";
-  reasoningEffort?: "low" | "medium" | "high";
+  reasoningEffort?: (typeof reasoningEfforts)[number];
+  requestedOutputTokens?: number;
   buildId?: string;
   phase?: GenerationObservationPhase;
   terminalReason?: GenerationObservationTerminalReason;
@@ -305,6 +307,7 @@ export type GenerationObservationOptions = {
   admittedModel?: string;
   serviceTier?: GenerationObservationEvent["serviceTier"];
   reasoningEffort?: GenerationObservationEvent["reasoningEffort"];
+  requestedOutputTokens?: number;
   buildId?: string;
   now?: () => number;
   sink?: (event: GenerationObservationEvent) => void;
@@ -331,6 +334,7 @@ export function createGenerationObservation(
   let catalogTools: GenerationObservationEvent["catalogTools"];
   let providerRequestBytes: GenerationObservationEvent["providerRequestBytes"];
   const providerTokenUsage = new Map<number, ProviderTokenUsage>();
+  const requestedOutputTokens = options.requestedOutputTokens;
 
   const emit = (event: GenerationObservationEvent) => {
     try {
@@ -351,6 +355,12 @@ export function createGenerationObservation(
       : {}),
     ...(safeReasoningEffort(options.reasoningEffort)
       ? { reasoningEffort: safeReasoningEffort(options.reasoningEffort) }
+      : {}),
+    ...(requestedOutputTokens !== undefined &&
+    Number.isSafeInteger(requestedOutputTokens) &&
+    requestedOutputTokens > 0 &&
+    requestedOutputTokens <= 1_048_576
+      ? { requestedOutputTokens }
       : {}),
     ...(buildId ? { buildId } : {}),
     durationMs: boundedDuration(now() - startedAt),

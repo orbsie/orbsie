@@ -67,11 +67,13 @@ function deferred<T = void>() {
   return { promise, resolve, reject };
 }
 
-async function extendedRecoveryFixture() {
+async function extendedRecoveryFixture(
+  provider: "gateway" | "openrouter" = "gateway",
+) {
   const extended = {
     identityHash: "a".repeat(64),
     projectId: `extended-recovery-${randomUUID()}`,
-    provider: "gateway",
+    provider,
     model: "deepseek/model",
     requestFingerprint: "b".repeat(64),
     reviewProfile: "extended",
@@ -231,7 +233,7 @@ afterAll(async () => {
 
 describe("authoring run ledger PostgreSQL contention", () => {
   run(
-    "charges an Extended initial repair once and keeps the same budget during replay",
+    "charges an OpenRouter Extended repair once and keeps the same budget during replay",
     async () => {
       const {
         binding,
@@ -241,7 +243,7 @@ describe("authoring run ledger PostgreSQL contention", () => {
         complete,
         admit,
         cleanup,
-      } = await extendedRecoveryFixture();
+      } = await extendedRecoveryFixture("openrouter");
       const claim = { ...binding, phaseToken: issued.phaseToken };
       try {
         await expect(

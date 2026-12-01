@@ -154,7 +154,7 @@ describe("Node Manifold preflight", () => {
       expect(claim).toHaveBeenCalledOnce();
       expect(upstream).toHaveBeenCalledTimes(2);
       const body = JSON.parse(String(upstream.mock.calls[1][1]?.body));
-      expect(body.max_tokens).toBe(2048);
+      expect(body.max_tokens).toBe(4096);
       expect(JSON.parse(body.messages.at(-1).content)).toMatchObject({
         modelBuildError: expect.stringContaining("touching or overlapping"),
         rejectedCommand: broken,

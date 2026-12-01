@@ -1022,7 +1022,6 @@ describe("structured generation envelopes", () => {
       ...generationOptions("ndjson"),
       model: OPENROUTER_FREE_MODEL,
       maxTokens: 4096,
-      sponsoredDeepSeekFlashOutputBudget: true,
       generationFeedback: {
         version: 1,
         projectId: project.id,
@@ -1034,7 +1033,7 @@ describe("structured generation envelopes", () => {
 
     const body = bodyOf(fetcher);
     expect(body.max_tokens).toBe(4096);
-    expect(body.reasoning).toEqual({ enabled: false });
+    expect(body.reasoning).toEqual({ effort: "xhigh" });
     expect(body.provider.require_parameters).toBe(true);
     expect(body.messages[0].content).toContain(
       "For this retry, produce a smaller complete core pass",
@@ -1080,7 +1079,7 @@ describe("structured generation envelopes", () => {
     expect(fetcher).toHaveBeenCalledOnce();
     expect(bodyOf(fetcher)).toMatchObject({
       max_tokens: 4096,
-      reasoning: { effort: "none" },
+      reasoning: { effort: "xhigh" },
       stream_options: { include_usage: true },
     });
     expect(bodyOf(fetcher).messages[0].content).toMatch(
@@ -1099,23 +1098,64 @@ describe("structured generation envelopes", () => {
     });
   });
 
-  it("preserves the provider default for full-budget Gateway DeepSeek calls", async () => {
+  it("uses maximum thinking and the core-first prompt at the full OpenRouter budget", async () => {
     const fetcher = vi.fn(async () =>
       responseFor(JSON.stringify(commit) + "\n"),
     );
     vi.stubGlobal("fetch", fetcher);
     const stream = await generateCommands({
       ...generationOptions("ndjson"),
-      provider: "gateway",
+      provider: "openrouter",
       model: OPENROUTER_FREE_MODEL,
-      maxTokens: 10_000,
+      maxTokens: 393_216,
     });
     await new Response(stream).text();
-    expect(bodyOf(fetcher)).not.toHaveProperty("reasoning");
-    expect(bodyOf(fetcher)).not.toHaveProperty("stream_options");
-    expect(bodyOf(fetcher).messages[0].content).not.toContain(
+    expect(bodyOf(fetcher)).toMatchObject({
+      max_tokens: 393_216,
+      reasoning: { effort: "xhigh" },
+      stream_options: { include_usage: true },
+    });
+    expect(bodyOf(fetcher).messages[0].content).toContain(
       "COMPLETE THE CORE IN THIS PASS",
     );
+  });
+
+  it.each(["ndjson", "json-object"] as const)(
+    "saves a complete DeepSeek %s commit if the provider then reports length",
+    async (format) => {
+      const content =
+        format === "ndjson"
+          ? JSON.stringify(commit)
+          : JSON.stringify({ commands: [commit] });
+      const fetcher = vi.fn(
+        async () => new Response(sseEvent(content, "length")),
+      );
+      const claim = vi.fn(async () => true);
+      vi.stubGlobal("fetch", fetcher);
+      const stream = await generateCommands({
+        ...generationOptions(format),
+        model: OPENROUTER_FREE_MODEL,
+        claimGenerationContinuation: claim,
+      });
+      await expect(recordsOf(stream)).resolves.toEqual([commit]);
+      expect(fetcher).toHaveBeenCalledOnce();
+      expect(claim).not.toHaveBeenCalled();
+    },
+  );
+
+  it("requires complete framing even if a capped DeepSeek envelope contains a commit object", async () => {
+    const content = `{"commands":[${JSON.stringify(commit)}`;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(sseEvent(content, "length"))),
+    );
+    const stream = await generateCommands({
+      ...generationOptions("json-object"),
+      model: OPENROUTER_FREE_MODEL,
+    });
+    const output = await recordsOf(stream);
+    expect(output).toHaveLength(1);
+    expect(output[0]).toMatchObject({ failure: "output-limit" });
   });
 
   it("requests the capability-specific non-strict JSON schema", async () => {

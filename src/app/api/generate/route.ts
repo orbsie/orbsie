@@ -2,8 +2,12 @@ import { ensureCatalogRelease } from "@/lib/server/catalog-release";
 import { requireGenerationModel } from "../../../lib/server/model-preflight";
 import { z } from "zod";
 import { generationMaxTokens } from "@/lib/server/generation-limits";
+import {
+  DEEPSEEK_MAX_REASONING_EFFORT,
+  DEEPSEEK_REQUEST_DEADLINE_MS,
+  deepSeekOutputLimit,
+} from "@/lib/server/deepseek-generation";
 import { EXTENDED_REPAIR_HEADER } from "@/lib/server/authoring-run-limits";
-import { OPENROUTER_FREE_MODEL } from "@/lib/server/free-provider-config";
 import { projectSchema, entitySchema } from "@/lib/protocol";
 import { modelingFeedbackSchema } from "@/lib/modeling-feedback";
 import { assemblyFitSchema } from "@/lib/assembly-fit";
@@ -49,8 +53,9 @@ import {
   observeGenerationStream,
   withGenerationRequestId,
 } from "@/lib/server/generation-observability";
-export const maxDuration = 180;
+export const maxDuration = 300;
 export async function POST(request: Request) {
+  const started = performance.now();
   const requestId = generationRequestId();
   const routeObservation = createGenerationObservation({
     layer: "route",
@@ -59,7 +64,7 @@ export async function POST(request: Request) {
   });
   const respond = (response: Response) =>
     withGenerationRequestId(response, requestId);
-  const generationSignal = AbortSignal.any([
+  let generationSignal = AbortSignal.any([
     request.signal,
     AbortSignal.timeout(175000),
   ]);
@@ -184,6 +189,23 @@ export async function POST(request: Request) {
         throw new HttpError(400, "Check your connection and world data.");
       connection = { provider, model, key };
     }
+    const deepSeekLimit = deepSeekOutputLimit(
+      connection.provider,
+      connection.model,
+    );
+    if (deepSeekLimit) {
+      generationSignal = AbortSignal.any([
+        request.signal,
+        AbortSignal.timeout(
+          Math.max(
+            0,
+            Math.floor(
+              DEEPSEEK_REQUEST_DEADLINE_MS - (performance.now() - started),
+            ),
+          ),
+        ),
+      ]);
+    }
     const catalogModel = await requireGenerationModel(
       connection.provider,
       connection.model,
@@ -222,20 +244,21 @@ export async function POST(request: Request) {
       if (authoringAdmission.trialRemaining !== null)
         remaining = authoringAdmission.trialRemaining;
     }
+    const requestedOutputTokens =
+      deepSeekLimit ??
+      (reviewProfile === "extended" ? Math.min(4096, maxTokens) : maxTokens);
     providerObservation = createGenerationObservation({
       layer: "provider",
       requestId,
       clientRunId: routeObservation.clientRunId,
       provider,
       admittedModel: admittedModelId,
+      requestedOutputTokens,
+      ...(deepSeekLimit
+        ? { reasoningEffort: DEEPSEEK_MAX_REASONING_EFFORT }
+        : {}),
     });
-    const sponsoredDeepSeekFlashOutputBudget =
-      free &&
-      connection.provider === "openrouter" &&
-      connection.model === OPENROUTER_FREE_MODEL;
-    const continuationIdentity = sponsoredDeepSeekFlashOutputBudget
-      ? identity
-      : undefined;
+    const continuationIdentity = free && deepSeekLimit ? identity : undefined;
     const authoringPlan =
       (!free || parsed.data.authoringReview === true) &&
       parsed.data.authoringPlan === true &&
@@ -244,8 +267,7 @@ export async function POST(request: Request) {
     const stream = await generateCommands({
       ...parsed.data,
       ...connection,
-      maxTokens:
-        reviewProfile === "extended" ? Math.min(4096, maxTokens) : maxTokens,
+      maxTokens: requestedOutputTokens,
       surfaceSlotEditing:
         parsed.data.browserModeling &&
         request.headers.get("X-Orbsie-Surface-Slots") === "1",
@@ -263,12 +285,15 @@ export async function POST(request: Request) {
         parsed.data.authoringReview !== true &&
         parsed.data.authoringCheckpoints === true &&
         process.env.ORBSIE_AUTHORING_CHECKPOINTS === "1",
-      sponsoredDeepSeekFlashOutputBudget,
       claimGenerationContinuation: continuationIdentity
         ? (signal) => claimTrialContinuation(continuationIdentity, signal)
-        : request.headers.get(EXTENDED_REPAIR_HEADER) === "1"
-          ? authoringAdmission?.claimInitialRepair
-          : undefined,
+        : reviewProfile === "extended"
+          ? request.headers.get(EXTENDED_REPAIR_HEADER) === "1"
+            ? authoringAdmission?.claimInitialRepair
+            : undefined
+          : deepSeekLimit && !free
+            ? async () => true
+            : undefined,
       observability: providerObservation,
       lifecycle: authoringAdmission?.lifecycle,
     });

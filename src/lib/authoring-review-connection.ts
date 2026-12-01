@@ -71,7 +71,7 @@ export function authoringReviewStartRequest(
       headers: {
         "Content-Type": "application/json",
         "X-Orbsie-Client-Run-Id": validatedClientId,
-        ...(connection.provider === "gateway" &&
+        ...(isExtendedAuthoringProvider(connection.provider) &&
         connection.authoringReviewProfile === "extended"
           ? {
               "X-Orbsie-Authoring-Profile": "extended",
@@ -138,7 +138,7 @@ export function authoringReviewRequest(
         "Content-Type": "application/json",
         "X-Orbsie-Client-Run-Id": validatedClientId,
         ...(input.browserModeling ? { "X-Orbsie-Surface-Slots": "1" } : {}),
-        ...(connection.provider === "gateway" &&
+        ...(isExtendedAuthoringProvider(connection.provider) &&
         connection.authoringReviewProfile === "extended"
           ? { "X-Orbsie-Authoring-Profile": "extended" }
           : {}),
@@ -150,3 +150,4 @@ export function authoringReviewRequest(
     },
   };
 }
+import { isExtendedAuthoringProvider } from "./server/authoring-run-limits";

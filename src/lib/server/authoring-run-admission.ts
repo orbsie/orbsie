@@ -34,7 +34,10 @@ import {
   type TrialIdentity,
 } from "./trial";
 import type { AuthoringLifecycleHooks } from "../scene-binding";
-import { EXTENDED_AUTHORING_RUN_REVIEW_SLOTS } from "./authoring-run-limits";
+import {
+  EXTENDED_AUTHORING_RUN_REVIEW_SLOTS,
+  isExtendedAuthoringProvider,
+} from "./authoring-run-limits";
 
 const AUTHORING_REVIEW_FLAG = "1";
 
@@ -124,13 +127,13 @@ export function readAuthoringReviewProfile(
   if (requested === null) return undefined;
   if (
     requested !== "extended" ||
-    provider !== "gateway" ||
+    !isExtendedAuthoringProvider(provider) ||
     !enabled ||
     !extendedAuthoringConfigured()
   )
     throw new HttpError(
       400,
-      "Extended builds require a connected AI Gateway model and an available extended review.",
+      "Extended builds require an OpenRouter or AI Gateway connection and available extended review.",
     );
   return requested;
 }
@@ -156,10 +159,13 @@ async function readReviewSceneBinding(project: Project) {
 export async function admitExtendedAuthoringRecovery(
   input: ReviewRecoveryInput & { replayMode?: ExtendedAuthoringReplayMode },
 ) {
-  if (input.provider !== "gateway" || !extendedAuthoringConfigured())
+  if (
+    !isExtendedAuthoringProvider(input.provider) ||
+    !extendedAuthoringConfigured()
+  )
     throw new HttpError(
       400,
-      "Extended builds require a connected AI Gateway model and an available extended review.",
+      "Extended builds require an OpenRouter or AI Gateway connection and available extended review.",
     );
   if (input.signal.aborted) throw cancellationError(input.signal);
 

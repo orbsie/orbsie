@@ -48,6 +48,7 @@ import { generationRejectedValuesEvent } from "./generation-rejected-values";
 import { createManifoldPreflight } from "./manifold-preflight";
 import { repairTerminalCommit } from "./repair-terminal-commit";
 import { DEEPSEEK_FLASH_1017_MODEL } from "./free-provider-config";
+import { DEEPSEEK_MAX_REASONING_EFFORT } from "./deepseek-generation";
 import { shortlistSurfaceMaterials } from "../surface-materials";
 import { isRecommendedModel, openrouterProviderRouting } from "../model-modes";
 import {
@@ -165,9 +166,6 @@ const authoringPlanInstruction = `For a multi-step build, you may begin with one
 const authoringCheckpointInstruction =
   'After finishing a whole step and before starting a dependent step, you may emit {"type":"authoring_step","version":1,"stepId":"the-planned-id"} as one record. Emit it only after all affected objects are ready and scene references are intact. Put each step’s object IDs in its targets. A checkpoint does not end your response. Finish with the usual commit_revision.';
 
-const sponsoredDeepSeekFlashBudgetInstruction =
-  "Sponsored DeepSeek Flash output budget applies to this pass.";
-
 const deepSeekCoreInstruction =
   "COMPLETE THE CORE IN THIS PASS. Spend this response on the smallest complete version of the actual request. Emit commands as soon as their dependencies are clear. For a game, build only the pieces needed for the route, player interactions, and requested mechanics before set_game. Prefer one compact build_grid_layout for compatible cell-based levels, or a few ready built-in shapes for continuous play. Reserve an individual entity and finish its geometry before creating another. Write set_game as soon as its targets are ready, then commit_revision with a compact verification suite for controls, the objective, any requested failure path, and restart. For an object, put every required part and named material in the first assembly and use compact parametric shapes. On an edit, make the smallest scoped change that satisfies the instruction. Finish with commit_revision immediately after the essential work. Leave decorative detail and polish to later passes.";
 
@@ -274,9 +272,10 @@ function responseFormatFor(
 export const systemPrompt = systemPromptForCapabilities();
 
 const MAX_PROVIDER_REQUEST_BYTES = 512 * 1024;
-const COMMIT_CONTINUATION_MAX_TOKENS = 1024;
-const SCENE_UPDATE_CONTINUATION_MAX_TOKENS = 2048;
 const MAX_REJECTED_COMMAND_CONTEXT_BYTES = 24 * 1024;
+const MAX_SCENE_COMMAND_CHARS = 100_000;
+const MAX_PROVIDER_EVENT_CHARS = 200_000;
+const MAX_DEEPSEEK_ENVELOPE_BYTES = 2 * 1024 * 1024;
 
 type ProviderMessage = {
   role: "system" | "user";
@@ -314,7 +313,6 @@ export function buildProviderMessages({
   authoringPlan,
   authoringCheckpoints,
   surfaceSlotEditing,
-  sponsoredDeepSeekFlashOutputBudget,
   deepSeekCorePass,
   catalogTools,
   observability,
@@ -334,7 +332,6 @@ export function buildProviderMessages({
   authoringPlan?: boolean;
   authoringCheckpoints?: boolean;
   surfaceSlotEditing?: boolean;
-  sponsoredDeepSeekFlashOutputBudget?: boolean;
   deepSeekCorePass?: boolean;
   catalogTools?: boolean;
   assetCatalog?: readonly AssetPromptMetadata[];
@@ -381,9 +378,6 @@ export function buildProviderMessages({
         authoringPlan ? authoringPlanInstruction : "",
         authoringCheckpoints ? authoringCheckpointInstruction : "",
         catalogTools ? catalogToolInstruction : "",
-        sponsoredDeepSeekFlashOutputBudget
-          ? sponsoredDeepSeekFlashBudgetInstruction
-          : "",
       ]
         .filter(Boolean)
         .join(" "),
@@ -410,7 +404,6 @@ export async function generateCommands({
   authoringPlan = false,
   authoringCheckpoints = false,
   surfaceSlotEditing = false,
-  sponsoredDeepSeekFlashOutputBudget = false,
   catalogTools = false,
   reviewImage,
   capabilities,
@@ -435,8 +428,6 @@ export async function generateCommands({
   authoringPlan?: boolean;
   authoringCheckpoints?: boolean;
   surfaceSlotEditing?: boolean;
-  /** Set only by the server for the sponsored pinned OpenRouter route. */
-  sponsoredDeepSeekFlashOutputBudget?: boolean;
   /** Set by the connected Gateway route after checking the admitted model. */
   catalogTools?: boolean;
   /** A server-preflight capability snapshot; never supplied by the client. */
@@ -480,16 +471,9 @@ export async function generateCommands({
       : "https://ai-gateway.vercel.sh/v1/chat/completions";
   const providerRouting =
     provider === "openrouter" ? openrouterProviderRouting(model) : undefined;
-  const sponsoredDeepSeekBudget =
-    provider === "openrouter" && sponsoredDeepSeekFlashOutputBudget;
-  const gatewayDeepSeekCorePass =
-    provider === "gateway" &&
-    model === DEEPSEEK_FLASH_1017_MODEL &&
-    maxTokens <= 4096;
-  const deepSeekCorePass = sponsoredDeepSeekBudget || gatewayDeepSeekCorePass;
+  const deepSeekCorePass = model === DEEPSEEK_FLASH_1017_MODEL;
   const openRouterRoutingWithRequiredParameters =
-    provider === "openrouter" &&
-    (outputFormat !== "ndjson" || sponsoredDeepSeekBudget)
+    provider === "openrouter" && (outputFormat !== "ndjson" || deepSeekCorePass)
       ? { ...(providerRouting ?? {}), require_parameters: true }
       : providerRouting;
   const recipePatches = browserModeling && hasEditableModelRecipes(project);
@@ -539,7 +523,6 @@ export async function generateCommands({
     authoringPlan,
     authoringCheckpoints: authoringPlan && authoringCheckpoints,
     surfaceSlotEditing,
-    sponsoredDeepSeekFlashOutputBudget: sponsoredDeepSeekBudget,
     deepSeekCorePass,
     catalogTools: useCatalogTools,
     assetCatalog,
@@ -550,19 +533,17 @@ export async function generateCommands({
     model,
     stream: true,
     max_tokens: maxTokens,
-    ...(sponsoredDeepSeekBudget
-      ? { reasoning: { enabled: false } }
-      : gatewayDeepSeekCorePass
-        ? { reasoning: { effort: "none" } }
-        : isRecommendedModel(model)
-          ? { reasoning: { effort: "low" } }
-          : {}),
+    ...(deepSeekCorePass
+      ? { reasoning: { effort: DEEPSEEK_MAX_REASONING_EFFORT } }
+      : isRecommendedModel(model)
+        ? { reasoning: { effort: "low" } }
+        : {}),
     ...(openRouterRoutingWithRequiredParameters
       ? { provider: openRouterRoutingWithRequiredParameters }
       : {}),
     ...(responseFormat ? { response_format: responseFormat } : {}),
     ...(catalogSession ? { tools: catalogToolDefinitions } : {}),
-    ...(catalogSession || gatewayDeepSeekCorePass
+    ...(catalogSession || deepSeekCorePass
       ? { stream_options: { include_usage: true } }
       : {}),
     messages,
@@ -732,6 +713,8 @@ export async function generateCommands({
         }
       }
       async function emit(line: string) {
+        if (line.length > MAX_SCENE_COMMAND_CHARS)
+          throw Error("Scene command exceeded the size limit.");
         if (!line.trim()) return;
         streamSignal.throwIfAborted();
         commandTypeUnderValidation = undefined;
@@ -918,7 +901,7 @@ export async function generateCommands({
           const result =
             job.backend === "browser-manifold"
               ? await preflight.validate(job.recipe)
-              : gatewayDeepSeekCorePass
+              : deepSeekCorePass
                 ? await preflight.bake(
                     job,
                     working.entities.find(({ id }) => id === command.id)
@@ -952,6 +935,9 @@ export async function generateCommands({
       const completedEnvelopeCommands: string[] = [];
       const newEnvelopeDecoder = () =>
         new SceneCommandEnvelopeDecoder({
+          ...(deepSeekCorePass
+            ? { maxTotalBytes: MAX_DEEPSEEK_ENVELOPE_BYTES }
+            : {}),
           onCommand: (line) => completedEnvelopeCommands.push(line),
         });
       let envelopeDecoder = structuredOutput ? newEnvelopeDecoder() : undefined;
@@ -969,6 +955,8 @@ export async function generateCommands({
         if (malformed) throw new SceneJSONError(finishReason);
       }
       const processProviderLine = async (line: string) => {
+        if (line.length > MAX_PROVIDER_EVENT_CHARS)
+          throw Error("Provider event exceeded the size limit.");
         if (!line.startsWith("data:")) return;
         const text = line.slice(5).trim();
         if (!text || text === "[DONE]") return;
@@ -1014,10 +1002,10 @@ export async function generateCommands({
           await readEnvelope(() => envelopeDecoder!.push(delta));
         } else {
           records += delta;
-          if (records.length > 100000)
-            throw Error("Scene command exceeded the size limit.");
           const complete = records.split("\n");
           records = complete.pop()!;
+          if (records.length > MAX_SCENE_COMMAND_CHARS)
+            throw Error("Scene command exceeded the size limit.");
           for (const record of complete) await emit(record);
         }
       };
@@ -1046,16 +1034,14 @@ export async function generateCommands({
             observation?.noteInputBytes(value.byteLength);
             observation?.phase("first-byte");
             buffer += decoder.decode(value, { stream: true });
-            if (buffer.length > 200000)
-              throw Error("Provider event exceeded the size limit.");
             const lines = buffer.split("\n");
             buffer = lines.pop()!;
+            if (buffer.length > MAX_PROVIDER_EVENT_CHARS)
+              throw Error("Provider event exceeded the size limit.");
             for (const line of lines) await processProviderLine(line);
           }
           streamSignal.throwIfAborted();
           buffer += decoder.decode();
-          if (buffer.length > 200000)
-            throw Error("Provider event exceeded the size limit.");
           if (buffer) await processProviderLine(buffer);
           return finishReason;
         } finally {
@@ -1077,13 +1063,23 @@ export async function generateCommands({
           await emit(records);
         }
         if (!requireStop) return;
-        if (finishReason === "length")
+        if (finishReason === "length") {
+          if (hasCompleteCutoffCommit()) return;
           throw new TruncatedSceneStreamError(finishReason);
+        }
         if (refusalSeen || finishReason !== "stop")
           throw new SceneProtocolError(finishReason, {
             message: "The model did not complete this scene update.",
             protocolSubreason: "provider-incomplete",
           });
+      }
+      function hasCompleteCutoffCommit() {
+        return Boolean(
+          deepSeekCorePass &&
+          pendingCommit &&
+          !repairedPendingCommit &&
+          !refusalSeen,
+        );
       }
       try {
         let firstRoundFailed = false;
@@ -1098,7 +1094,8 @@ export async function generateCommands({
           !firstRoundFailed &&
           catalogTurn &&
           catalogSession &&
-          (finishReason === "tool_calls" || catalogTurn.hasCalls)
+          (finishReason === "tool_calls" ||
+            (catalogTurn.hasCalls && finishReason !== "length"))
         ) {
           // Resume at a command boundary with the same cursor and working scene.
           if (
@@ -1169,18 +1166,16 @@ export async function generateCommands({
                   "model-geometry-rejected")));
         const missingFinalCommand =
           !firstRoundFailed && finishReason === "stop" && cursor.sequence > 0;
-        const continuationPhase =
-          incomplete && cursor.sequence > 0
-            ? "output-limit-continuation"
-            : rejectedSceneUpdate
-              ? "scene-update-continuation"
-              : missingFinalCommand
-                ? "commit-continuation"
-                : undefined;
+        const continuationPhase = incomplete
+          ? "output-limit-continuation"
+          : rejectedSceneUpdate
+            ? "scene-update-continuation"
+            : missingFinalCommand
+              ? "commit-continuation"
+              : undefined;
         const canContinue = Boolean(
           claimGenerationContinuation &&
           deepSeekCorePass &&
-          !catalogTurn &&
           !validatedReviewImage &&
           (finishReason === null ||
             finishReason === "stop" ||
@@ -1188,7 +1183,7 @@ export async function generateCommands({
           !refusalSeen &&
           !streamSignal.aborted &&
           count < 250 &&
-          !pendingCommit &&
+          (!pendingCommit || (incomplete && firstRoundFailed)) &&
           continuationPhase,
         );
         if (canContinue && claimGenerationContinuation && continuationPhase) {
@@ -1209,12 +1204,10 @@ export async function generateCommands({
               MAX_REJECTED_COMMAND_CONTEXT_BYTES;
           const continuationBody = JSON.stringify({
             ...requestBody,
-            max_tokens: Math.min(
-              maxTokens,
-              continuationPhase === "commit-continuation"
-                ? COMMIT_CONTINUATION_MAX_TOKENS
-                : SCENE_UPDATE_CONTINUATION_MAX_TOKENS,
-            ),
+            // Thinking and scene commands share the output budget. The repair
+            // needs display tokens even when the first call used its full budget.
+            max_tokens: maxTokens,
+            tools: undefined,
             messages: [
               ...messages,
               {
@@ -1280,7 +1273,10 @@ export async function generateCommands({
                   finishReason,
                 );
               }
+              continued = true;
               records = "";
+              pendingCommit = undefined;
+              repairedPendingCommit = false;
               commandTypeUnderValidation = undefined;
               activeCommandInput = undefined;
               malformedCommandText = undefined;
@@ -1316,7 +1312,11 @@ export async function generateCommands({
             protocolSubreason: "missing-commit",
           });
         }
-        if (finishReason && finishReason !== "stop") {
+        if (
+          finishReason &&
+          finishReason !== "stop" &&
+          !(finishReason === "length" && hasCompleteCutoffCommit())
+        ) {
           if (finishReason === "length")
             throw new TruncatedSceneStreamError(
               finishReason,
@@ -1346,6 +1346,8 @@ export async function generateCommands({
         activeCommandInput = undefined;
         commandTypeUnderValidation = undefined;
         await lifecycleController.complete();
+        if (finishReason === "length")
+          observation?.phase("commit-after-output-limit");
         if (repairedPendingCommit)
           observation?.phase("commit-delimiter-repaired");
         observation?.commit();

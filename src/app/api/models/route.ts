@@ -1,8 +1,9 @@
 import { catalogModels } from "../../../lib/model-catalog";
 import { modelRankingMetadata } from "../../../lib/model-rankings";
+import { requiresOpenRouter } from "../../../lib/server/deepseek-generation";
 export async function GET(request: Request) {
   const provider = new URL(request.url).searchParams.get("provider");
-  if (!["openrouter", "gateway"].includes(provider ?? ""))
+  if (provider !== "openrouter" && provider !== "gateway")
     return Response.json({ error: "Unknown provider" }, { status: 400 });
   try {
     const response = await fetch(
@@ -14,7 +15,9 @@ export async function GET(request: Request) {
     if (!response.ok) throw Error("Catalog unavailable");
     const data = await response.json();
     return Response.json({
-      models: catalogModels(data.data, provider as "openrouter" | "gateway"),
+      models: catalogModels(data.data, provider).filter(
+        ({ id }) => !requiresOpenRouter(provider, id),
+      ),
       ranking: modelRankingMetadata,
       pricing: {
         currency: "USD",
