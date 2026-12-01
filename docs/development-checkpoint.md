@@ -1,5 +1,27 @@
 # Development checkpoint
 
+## Editable spline sweeps
+
+Production serves `f7f27d5` on `dpl_7T3PDqNAFQnn6M5m5hnt77LccBwf`.
+The browser recipe and agent examples support sampled centripetal
+Catmull–Rom paths, elliptical and rounded rectangular sections, and an
+explicit section width direction. Older rectangular recipes retain their
+vertex and triangle bytes. The mesh validator checks the capped solid for
+self-intersection and exhausted work. Thin, dense curves can exhaust that
+budget and now return guidance to reduce samples or segments.
+
+The Manifold fixture measured a reduction in the gap to a fixed plate from
+35 to 15 mm after thickening one section. Chromium displayed the generated
+mesh, saved and reopened its edited recipe and changed GLB, and preserved
+the plate in a two-prompt OpenRouter fixture without live inference. The 126
+focused tests, production build, standalone source rebuild, and production
+smoke passed. Headless Blender support for these editable sweep fields and
+durable scheduling of later passes remain open.
+
+The landing audit produced the [ten-theme diorama plan](landing-orb-diorama-plan.md).
+It starts with Fern, Deep-sea, and Neon and measures visual legibility and
+performance on physical phones before expanding the treatment.
+
 ## OpenRouter DeepSeek output limits and recovery
 
 Production serves `9f58e54` on `dpl_A7w6ztYkTHF41a2jLiDpeUZJEwKP`.
