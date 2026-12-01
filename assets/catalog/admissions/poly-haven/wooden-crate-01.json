@@ -1,0 +1,32 @@
+{
+  "sourceId": "poly-haven-wooden-crate-01",
+  "namespace": "polyhaven.realistic",
+  "title": "Poly Haven Wooden Crate 01",
+  "publisher": "Poly Haven",
+  "authorAttribution": "James Ray Cock (All)",
+  "sourcePageUrl": "https://polyhaven.com/a/wooden_crate_01",
+  "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/wooden_crate_01/wooden_crate_01_1k.gltf",
+  "version": "1K glTF, files 1ac5d053ce4c72e3fbb4c3065e7979522bf1908e",
+  "downloadedAt": "2026-12-01",
+  "archiveSha256": "5c6ec4aa475df31bdb4d6ed521f34f21b63527ba4edfb71ab91796c9ee3a55f9",
+  "modelRoot": "source",
+  "licenseEntry": "LICENSE.txt",
+  "licenseSha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
+  "storage": "gcs",
+  "assets": [
+    {
+      "file": "model.gltf",
+      "id": "wooden-crate-01",
+      "label": "Weathered wooden crate",
+      "summary": "A realistic crate for packing, storage, warehouse clutter, or dockside scenes.",
+      "tags": [
+        "wooden crate",
+        "packing crate",
+        "storage box",
+        "warehouse prop",
+        "realistic"
+      ],
+      "collision": "none"
+    }
+  ]
+}

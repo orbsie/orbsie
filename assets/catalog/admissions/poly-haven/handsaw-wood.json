@@ -1,0 +1,32 @@
+{
+  "sourceId": "poly-haven-handsaw-wood",
+  "namespace": "polyhaven.realistic",
+  "title": "Poly Haven Handsaw Wood",
+  "publisher": "Poly Haven",
+  "authorAttribution": "Konrad Szałankiewicz (All)",
+  "sourcePageUrl": "https://polyhaven.com/a/handsaw_wood",
+  "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/handsaw_wood/handsaw_wood_1k.gltf",
+  "version": "1K glTF, files 657045bf8621c94eab8bf63f46781d5e0c92441c",
+  "downloadedAt": "2026-12-01",
+  "archiveSha256": "b88caf3187c00dc9f9740eec41606fa9dc8cf3051d34a8c61d4825ca10c795ef",
+  "modelRoot": "source",
+  "licenseEntry": "LICENSE.txt",
+  "licenseSha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
+  "storage": "gcs",
+  "assets": [
+    {
+      "file": "model.gltf",
+      "id": "handsaw-wood",
+      "label": "Wood-handled handsaw",
+      "summary": "A realistic hand saw for a carpentry shop, lumber shed, or workshop tool rack.",
+      "tags": [
+        "handsaw",
+        "hand saw",
+        "carpentry",
+        "workshop tool",
+        "realistic"
+      ],
+      "collision": "none"
+    }
+  ]
+}

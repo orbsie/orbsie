@@ -1,5 +1,6 @@
 import fs from "node:fs/promises";
 import path from "node:path";
+import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 import { assetManifest, type CatalogAsset } from "../src/lib/asset-catalog";
 import { inspectCatalogGlb } from "../scripts/lib/catalog-glb-inspection.mjs";
@@ -54,6 +55,43 @@ function joinGlb({ json, binary }: GlbDocument): Buffer {
     output.set(binary, binHeader + 8);
   }
   return output;
+}
+
+async function addPbrMaps(bytes: Uint8Array): Promise<Buffer> {
+  const document = splitGlb(bytes);
+  const png = await sharp({
+    create: {
+      width: 8,
+      height: 8,
+      channels: 3,
+      background: { r: 120, g: 140, b: 160 },
+    },
+  })
+    .png()
+    .toBuffer();
+  const appendImage = () => {
+    const offset = Math.ceil(document.binary.byteLength / 4) * 4;
+    const padding = Buffer.alloc(offset - document.binary.byteLength);
+    const index = document.json.bufferViews.length;
+    document.binary = Buffer.concat([document.binary, padding, png]);
+    document.json.bufferViews.push({
+      buffer: 0,
+      byteOffset: offset,
+      byteLength: png.byteLength,
+    });
+    return { mimeType: "image/png", bufferView: index };
+  };
+  document.json.images = [appendImage(), appendImage(), appendImage()];
+  document.json.buffers[0].byteLength = document.binary.byteLength;
+  document.json.textures = [{ source: 0 }, { source: 1 }, { source: 2 }];
+  for (const material of document.json.materials) {
+    const pbr = material.pbrMetallicRoughness;
+    pbr.baseColorTexture = { index: 0 };
+    pbr.metallicRoughnessTexture = { index: 2 };
+    material.normalTexture = { index: 1 };
+    material.occlusionTexture = { index: 2 };
+  }
+  return joinGlb(document);
 }
 
 async function mutate(
@@ -210,6 +248,38 @@ describe("offline catalog GLB inspection", () => {
     const normalMap = await mutate(assetManifest.assets[0], ({ json }) => {
       json.materials[0].normalTexture = { index: 0 };
     });
-    await expect(inspectCatalogGlb(normalMap)).rejects.toThrow(/normalTexture/);
+    await expect(inspectCatalogGlb(normalMap)).rejects.toThrow(
+      /image and material texture references must be complete/,
+    );
+  });
+
+  it("admits opaque PBR maps with AO shared through packed metallic-roughness", async () => {
+    const textured = assetManifest.assets.find(
+      (asset) => asset.gltf.textureCount === 1,
+    )!;
+    const result = await inspectCatalogGlb(
+      await addPbrMaps(await bytesFor(textured)),
+    );
+    expect(result.gltf.textureCount).toBe(3);
+    expect(result.gltf.embeddedTextures).toBe(true);
+
+    const separateAo = splitGlb(await addPbrMaps(await bytesFor(textured)));
+    separateAo.json.materials[0].occlusionTexture = { index: 1 };
+    separateAo.json.materials[0].normalTexture = { index: 1 };
+    separateAo.json.materials[0].pbrMetallicRoughness.metallicRoughnessTexture =
+      {
+        index: 0,
+      };
+    await expect(inspectCatalogGlb(joinGlb(separateAo))).rejects.toThrow(
+      /occlusionTexture must share the metallic-roughness texture/,
+    );
+
+    const alphaChannel = splitGlb(await addPbrMaps(await bytesFor(textured)));
+    const image = alphaChannel.json.images[0];
+    const imageView = alphaChannel.json.bufferViews[image.bufferView];
+    alphaChannel.binary[(imageView.byteOffset ?? 0) + 25] = 6;
+    await expect(inspectCatalogGlb(joinGlb(alphaChannel))).rejects.toThrow(
+      /opaque RGB pixels/,
+    );
   });
 });

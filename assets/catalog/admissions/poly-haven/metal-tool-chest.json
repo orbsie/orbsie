@@ -1,0 +1,32 @@
+{
+  "sourceId": "poly-haven-metal-tool-chest",
+  "namespace": "polyhaven.realistic",
+  "title": "Poly Haven Metal Tool Chest",
+  "publisher": "Poly Haven",
+  "authorAttribution": "John Hutcheson (Modeling & Texturing), Yann Kervran (Rigging)",
+  "sourcePageUrl": "https://polyhaven.com/a/metal_tool_chest",
+  "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/metal_tool_chest/metal_tool_chest_1k.gltf",
+  "version": "1K glTF, files 8fdd3f7409ad7cfd5a4fc3091933d1e1d3785b0e",
+  "downloadedAt": "2026-12-01",
+  "archiveSha256": "2bcdf03456dd7671f31373f1fafb0492e45e272a088750fbd612a33ae2ca2fb0",
+  "modelRoot": "source",
+  "licenseEntry": "LICENSE.txt",
+  "licenseSha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
+  "storage": "gcs",
+  "assets": [
+    {
+      "file": "model.gltf",
+      "id": "metal-tool-chest",
+      "label": "Open metal tool chest",
+      "summary": "A realistic red metal tool chest with an open lid and closed drawers for a garage or repair workshop.",
+      "tags": [
+        "tool chest",
+        "tool cabinet",
+        "workshop storage",
+        "garage",
+        "realistic"
+      ],
+      "collision": "visual-only"
+    }
+  ]
+}

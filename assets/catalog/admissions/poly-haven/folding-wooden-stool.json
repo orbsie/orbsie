@@ -1,0 +1,32 @@
+{
+  "sourceId": "poly-haven-folding-wooden-stool",
+  "namespace": "polyhaven.realistic",
+  "title": "Poly Haven Folding Wooden Stool",
+  "publisher": "Poly Haven",
+  "authorAttribution": "Ulan Cabanilla (All)",
+  "sourcePageUrl": "https://polyhaven.com/a/folding_wooden_stool",
+  "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/folding_wooden_stool/folding_wooden_stool_1k.gltf",
+  "version": "1K glTF, files 3892e7a739a932db568f2493f78dabfd162416c3",
+  "downloadedAt": "2026-12-01",
+  "archiveSha256": "3e9e908ca524a00b3c4c1349b2d5f8a3d8da09001af714696d9ec35d6eb66240",
+  "modelRoot": "source",
+  "licenseEntry": "LICENSE.txt",
+  "licenseSha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
+  "storage": "gcs",
+  "assets": [
+    {
+      "file": "model.gltf",
+      "id": "folding-wooden-stool",
+      "label": "Folding wooden stool",
+      "summary": "A compact folding wooden stool for an interior, campsite, or workshop.",
+      "tags": [
+        "folding stool",
+        "wooden stool",
+        "portable seating",
+        "interior furniture",
+        "realistic"
+      ],
+      "collision": "visual-only"
+    }
+  ]
+}

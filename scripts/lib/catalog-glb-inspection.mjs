@@ -60,6 +60,21 @@ function itemAt(items, index, label) {
   return items[index];
 }
 
+function hasPngTransparencyChunk(bytes) {
+  let offset = 8;
+  while (offset + 12 <= bytes.byteLength) {
+    const view = new DataView(bytes.buffer, bytes.byteOffset + offset, 8);
+    const length = view.getUint32(0, false);
+    const type = view.getUint32(4, false);
+    const end = offset + 12 + length;
+    if (end > bytes.byteLength) reject("embedded PNG chunk is truncated.");
+    if (type === 0x74524e53) return true;
+    if (type === 0x49454e44) return false;
+    offset = end;
+  }
+  reject("embedded PNG chunks are incomplete.");
+}
+
 export function parseCatalogGlb(bytes) {
   if (!(bytes instanceof Uint8Array))
     reject("input must be a Uint8Array or Buffer.");
@@ -243,10 +258,11 @@ function validateMaterials(json, binary, bufferViews) {
   const textures = array(json.textures ?? [], "textures");
   const images = array(json.images ?? [], "images");
   const samplers = array(json.samplers ?? [], "samplers");
-  if (textures.length > 1 || images.length > 1)
-    reject("only one embedded base-color PNG texture is supported.");
+  if (textures.length > 3 || images.length > 3)
+    reject("textured assets may use at most three embedded PNG textures.");
 
-  const textureIndices = new Set();
+  const materialTextureSets = [];
+  let hasPbrMaps = false;
   for (let index = 0; index < materials.length; index++) {
     const material = object(materials[index], `materials[${index}]`);
     if (material.alphaMode !== undefined && material.alphaMode !== "OPAQUE")
@@ -260,18 +276,44 @@ function validateMaterials(json, binary, bufferViews) {
       material.pbrMetallicRoughness ?? {},
       `materials[${index}].pbrMetallicRoughness`,
     );
-    for (const key of ["normalTexture", "occlusionTexture", "emissiveTexture"])
-      if (material[key] !== undefined)
-        reject(`material ${key} maps are unsupported.`);
-    if (pbr.metallicRoughnessTexture !== undefined)
-      reject("metallic-roughness texture maps are unsupported.");
-    if (pbr.baseColorTexture !== undefined) {
-      const textureInfo = object(pbr.baseColorTexture, "baseColorTexture");
-      const textureIndex = integer(textureInfo.index, "baseColorTexture.index");
-      if (textureInfo.texCoord !== undefined && textureInfo.texCoord !== 0)
-        reject("only TEXCOORD_0 base-color maps are supported.");
-      textureIndices.add(textureIndex);
+    const textureReferences = {};
+    for (const [role, infoValue] of [
+      ["baseColor", pbr.baseColorTexture],
+      ["normal", material.normalTexture],
+      ["metallicRoughness", pbr.metallicRoughnessTexture],
+      ["occlusion", material.occlusionTexture],
+    ]) {
+      if (infoValue === undefined) continue;
+      const info = object(infoValue, `${role}Texture`);
+      const textureIndex = integer(info.index, `${role}Texture.index`);
+      if (info.texCoord !== undefined && info.texCoord !== 0)
+        reject(`only TEXCOORD_0 ${role} maps are supported.`);
+      if (role === "normal") {
+        const scale = info.scale ?? 1;
+        if (!Number.isFinite(scale) || scale < 0 || scale > 8)
+          reject("normalTexture.scale must be between 0 and 8.");
+      }
+      if (role === "occlusion") {
+        const strength = info.strength ?? 1;
+        if (!Number.isFinite(strength) || strength < 0 || strength > 1)
+          reject("occlusionTexture.strength must be between 0 and 1.");
+      }
+      textureReferences[role] = textureIndex;
     }
+    if (material.emissiveTexture !== undefined)
+      reject("emissiveTexture maps are unsupported.");
+    if (
+      textureReferences.normal !== undefined ||
+      textureReferences.metallicRoughness !== undefined ||
+      textureReferences.occlusion !== undefined
+    )
+      hasPbrMaps = true;
+    if (
+      textureReferences.occlusion !== undefined &&
+      textureReferences.occlusion !== textureReferences.metallicRoughness
+    )
+      reject("occlusionTexture must share the metallic-roughness texture.");
+    materialTextureSets.push(textureReferences);
     for (const [owner, factor] of [
       [pbr, "baseColorFactor"],
       [material, "emissiveFactor"],
@@ -283,90 +325,142 @@ function validateMaterials(json, binary, bufferViews) {
         reject(`material ${factor} must contain finite numbers.`);
     }
     for (const factor of ["metallicFactor", "roughnessFactor"]) {
-      if (pbr[factor] !== undefined && !Number.isFinite(pbr[factor]))
-        reject(`material ${factor} must be finite.`);
+      const value = pbr[factor] ?? 1;
+      if (!Number.isFinite(value)) reject(`material ${factor} must be finite.`);
+    }
+    const baseColorFactor = pbr.baseColorFactor ?? [1, 1, 1, 1];
+    if (
+      !Array.isArray(baseColorFactor) ||
+      !baseColorFactor.every(Number.isFinite)
+    )
+      reject("material baseColorFactor must contain finite numbers.");
+  }
+  if (hasPbrMaps) {
+    for (const material of materials) {
+      const pbr = material.pbrMetallicRoughness ?? {};
+      const baseColorFactor = pbr.baseColorFactor ?? [1, 1, 1, 1];
+      if (
+        baseColorFactor.length !== 4 ||
+        !baseColorFactor.every((value) => value >= 0 && value <= 1) ||
+        baseColorFactor[3] !== 1
+      )
+        reject("PBR catalog baseColorFactor must be opaque and within [0, 1].");
+      for (const factor of ["metallicFactor", "roughnessFactor"]) {
+        const value = pbr[factor] ?? 1;
+        if (value < 0 || value > 1)
+          reject(`PBR material ${factor} must be between 0 and 1.`);
+      }
     }
   }
 
+  const textureIndices = new Set(
+    materialTextureSets.flatMap((references) => Object.values(references)),
+  );
   if (!textures.length && (images.length || textureIndices.size))
     reject("image and material texture references must be complete.");
   if (!textures.length)
-    return { materials, textureCount: 0, embeddedTextures: false };
+    return {
+      materials,
+      materialTextureSets,
+      pbr: false,
+      textureCount: 0,
+      embeddedTextures: false,
+    };
   if (
     (json.extensionsUsed ?? []).length ||
     (json.extensionsRequired ?? []).length
   )
     reject("extensions are unsupported for textured catalog assets.");
-  if (
-    textures.length !== 1 ||
-    images.length !== 1 ||
-    textureIndices.size !== 1 ||
-    !textureIndices.has(0)
-  )
-    reject(
-      "textured assets require one referenced base-color texture and image.",
-    );
+  if (!materialTextureSets.length)
+    reject("textured assets require material definitions.");
+  if (!hasPbrMaps && (textures.length !== 1 || images.length !== 1))
+    reject("legacy textured assets require one embedded base-color PNG.");
+  if (textureIndices.size !== textures.length)
+    reject("all textures must be referenced by catalog materials.");
+  if (!textureIndices.has(0) && !hasPbrMaps)
+    reject("legacy base-color texture must use texture index 0.");
 
-  const texture = object(textures[0], "texture");
-  if (texture.source !== 0) reject("texture must use the embedded image.");
-  if (texture.sampler !== undefined) {
-    const sampler = object(
-      itemAt(samplers, texture.sampler, "texture.sampler"),
-      "sampler",
-    );
-    const wrapping = new Set([33071, 33648, 10497]);
-    const minification = new Set([9728, 9729, 9984, 9985, 9986, 9987]);
-    if (sampler.wrapS !== undefined && !wrapping.has(sampler.wrapS))
-      reject("sampler.wrapS is unsupported.");
-    if (sampler.wrapT !== undefined && !wrapping.has(sampler.wrapT))
-      reject("sampler.wrapT is unsupported.");
-    if (
-      sampler.magFilter !== undefined &&
-      ![9728, 9729].includes(sampler.magFilter)
-    )
-      reject("sampler.magFilter is unsupported.");
-    if (sampler.minFilter !== undefined && !minification.has(sampler.minFilter))
-      reject("sampler.minFilter is unsupported.");
+  const referencedImages = new Set();
+  for (let index = 0; index < textures.length; index++) {
+    const texture = object(textures[index], `textures[${index}]`);
+    const source = integer(texture.source, `textures[${index}].source`);
+    if (source >= images.length)
+      reject("texture image source is out of range.");
+    referencedImages.add(source);
+    if (texture.sampler !== undefined) {
+      const sampler = object(
+        itemAt(samplers, texture.sampler, "texture.sampler"),
+        "sampler",
+      );
+      const wrapping = new Set([33071, 33648, 10497]);
+      const minification = new Set([9728, 9729, 9984, 9985, 9986, 9987]);
+      if (sampler.wrapS !== undefined && !wrapping.has(sampler.wrapS))
+        reject("sampler.wrapS is unsupported.");
+      if (sampler.wrapT !== undefined && !wrapping.has(sampler.wrapT))
+        reject("sampler.wrapT is unsupported.");
+      if (
+        sampler.magFilter !== undefined &&
+        ![9728, 9729].includes(sampler.magFilter)
+      )
+        reject("sampler.magFilter is unsupported.");
+      if (
+        sampler.minFilter !== undefined &&
+        !minification.has(sampler.minFilter)
+      )
+        reject("sampler.minFilter is unsupported.");
+    }
   }
-  const image = object(images[0], "image");
-  if (Object.hasOwn(image, "uri"))
-    reject("external and data URI images are unsupported.");
-  if (image.mimeType !== "image/png")
-    reject("only embedded PNG images are supported.");
-  const imageView = object(
-    itemAt(bufferViews, image.bufferView, "image.bufferView"),
-    "image bufferView",
-  );
-  const imageOffset = imageView.byteOffset ?? 0;
-  const imageBytes = binary.subarray(
-    imageOffset,
-    imageOffset + imageView.byteLength,
-  );
-  if (
-    imageBytes.byteLength < 33 ||
-    PNG_SIGNATURE.some((byte, index) => imageBytes[index] !== byte)
-  )
-    reject("embedded image is not a PNG.");
-  const pngView = new DataView(
-    imageBytes.buffer,
-    imageBytes.byteOffset,
-    imageBytes.byteLength,
-  );
-  const width = pngView.getUint32(16, false);
-  const height = pngView.getUint32(20, false);
-  if (
-    pngView.getUint32(8, false) !== 13 ||
-    pngView.getUint32(12, false) !== 0x49484452 ||
-    width < 1 ||
-    height < 1 ||
-    width > 1024 ||
-    height > 1024 ||
-    width * height > 1024 * 1024
-  )
-    reject("embedded PNG dimensions are invalid or exceed the 1024px limit.");
-  if (imageView.byteLength > MAX_GLB_BYTES)
-    reject("embedded PNG exceeds the compressed image limit.");
-  return { materials, textureCount: 1, embeddedTextures: true };
+  if (referencedImages.size !== images.length)
+    reject("all embedded images must be referenced by catalog textures.");
+  for (let index = 0; index < images.length; index++) {
+    const image = object(images[index], `images[${index}]`);
+    if (Object.hasOwn(image, "uri"))
+      reject("external and data URI images are unsupported.");
+    if (image.mimeType !== "image/png")
+      reject("only embedded PNG images are supported.");
+    const imageView = object(
+      itemAt(bufferViews, image.bufferView, "image.bufferView"),
+      "image bufferView",
+    );
+    const imageOffset = imageView.byteOffset ?? 0;
+    const imageBytes = binary.subarray(
+      imageOffset,
+      imageOffset + imageView.byteLength,
+    );
+    if (
+      imageBytes.byteLength < 33 ||
+      imageBytes.byteLength > MAX_GLB_BYTES ||
+      PNG_SIGNATURE.some((byte, byteIndex) => imageBytes[byteIndex] !== byte)
+    )
+      reject("embedded image is not a bounded PNG.");
+    const pngView = new DataView(
+      imageBytes.buffer,
+      imageBytes.byteOffset,
+      imageBytes.byteLength,
+    );
+    const width = pngView.getUint32(16, false);
+    const height = pngView.getUint32(20, false);
+    const colorType = imageBytes[25];
+    if (
+      pngView.getUint32(8, false) !== 13 ||
+      pngView.getUint32(12, false) !== 0x49484452 ||
+      width < 1 ||
+      height < 1 ||
+      width > 1024 ||
+      height > 1024 ||
+      width * height > 1024 * 1024
+    )
+      reject("embedded PNG dimensions are invalid or exceed the 1024px limit.");
+    if (hasPbrMaps && (colorType !== 2 || hasPngTransparencyChunk(imageBytes)))
+      reject("PBR catalog PNG images must use opaque RGB pixels.");
+  }
+  return {
+    materials,
+    materialTextureSets,
+    pbr: hasPbrMaps,
+    textureCount: textureIndices.size,
+    embeddedTextures: true,
+  };
 }
 
 function validateSceneGraph(json, primitiveTriangleVertices) {
@@ -586,11 +680,15 @@ function validateGeometry(json, accessors, textureCount) {
   };
 }
 
-function validateMaterialReferences(json, materials, textureCount) {
+function validateMaterialReferences(json, materialData, textureCount) {
   const meshItems = array(json.meshes ?? [], "meshes");
+  const { materials, materialTextureSets } = materialData;
+  const isPbrProfile = materialData.pbr;
   const doubleSided = materials.some(
     (material) => material.doubleSided === true,
   );
+  let sharedTextureSet;
+  let sharedCoefficients;
   if (doubleSided && !textureCount)
     reject("double-sided assets require a base-color texture.");
   for (const mesh of meshItems) {
@@ -609,11 +707,36 @@ function validateMaterialReferences(json, materials, textureCount) {
             "mixed single-sided and double-sided catalog primitives are unsupported.",
           );
         const pbr = material.pbrMetallicRoughness ?? {};
-        if (pbr.baseColorTexture?.index !== 0)
+        const textureSet = materialTextureSets[primitive.material];
+        if (textureSet.baseColor === undefined)
           reject("mixed textured and untextured primitives are unsupported.");
+        if (sharedTextureSet === undefined) sharedTextureSet = textureSet;
+        else if (
+          JSON.stringify(sharedTextureSet) !== JSON.stringify(textureSet)
+        )
+          reject("textured primitives must share one material texture set.");
+        if (isPbrProfile) {
+          const coefficients = {
+            baseColorFactor: pbr.baseColorFactor ?? [1, 1, 1, 1],
+            metallicFactor: pbr.metallicFactor ?? 1,
+            roughnessFactor: pbr.roughnessFactor ?? 1,
+            normalScale: material.normalTexture?.scale ?? 1,
+            occlusionStrength: material.occlusionTexture?.strength ?? 1,
+            emissiveFactor: material.emissiveFactor ?? [0, 0, 0],
+            doubleSided: material.doubleSided === true,
+          };
+          if (sharedCoefficients === undefined)
+            sharedCoefficients = coefficients;
+          else if (
+            JSON.stringify(sharedCoefficients) !== JSON.stringify(coefficients)
+          )
+            reject("textured primitives must share PBR material coefficients.");
+        }
       }
     }
   }
+  if (isPbrProfile && textureCount && textureCount > 3)
+    reject("PBR catalog assets may use at most three textures.");
 }
 
 function validateBounds(bounds) {
@@ -649,11 +772,7 @@ export async function inspectCatalogGlb(bytes) {
   const { bufferViews, accessors } = validateContainers(json, binary);
   const materialData = validateMaterials(json, binary, bufferViews);
   const geometry = validateGeometry(json, accessors, materialData.textureCount);
-  validateMaterialReferences(
-    json,
-    materialData.materials,
-    materialData.textureCount,
-  );
+  validateMaterialReferences(json, materialData, materialData.textureCount);
   validateSceneGraph(json, geometry.primitiveTriangleVertices);
 
   let source;

@@ -14,6 +14,8 @@ The [KayKit Medieval Hexagon Pack](https://github.com/KayKit-Game-Assets/KayKit-
 
 The independent interiors and kitchens releases contribute 25 [KayKit Furniture Bits](https://github.com/KayKit-Game-Assets/KayKit-Furniture-Bits-1.0/tree/96d5930a8dbdb363409bbc2d3341718b00e17c9c) models and 94 [Kenney Food Kit](https://kenney.nl/assets/food-kit) models. They retain the source meshes, UVs, and transforms, with the reviewed source atlas embedded. The Kenney archive is available from the publisher's [free download flow on itch.io](https://kenney-assets.itch.io/food-kit/purchase). The staging record pins its archive and original CC0 license hashes.
 
+The realistic props pilot uses eight independently credited Poly Haven models. Each record in [`admissions/poly-haven/`](admissions/poly-haven/) pins the publisher's glTF version and a reproducible archive of its mesh, textures, and acquisition metadata. Exports include the exact model and CC0 legal text. [Poly Haven asset license](https://polyhaven.com/license)
+
 To stage another reviewed CC0 pack, save its publisher archive locally and fill out a record. Use [`admissions/kaykit-space-base.json`](admissions/kaykit-space-base.json) for glTF files with sibling BINs and a shared PNG atlas, [`admissions/kaykit-dungeon.json`](admissions/kaykit-dungeon.json) for GLBs with one embedded atlas, or [`admissions/kenney-food.json`](admissions/kenney-food.json) for GLBs with a pinned external PNG. The last profile can remove a redundant default UV selector while preserving geometry and actual UV coordinates. Run the staging tool from the repository root with an unused output directory.
 
 ```sh
@@ -21,6 +23,13 @@ node scripts/stage-catalog-pack.mjs assets/catalog/admissions/kaykit-space-base.
 ```
 
 The output contains the canonical manifest additions, GLBs, and license bytes for review. Compare staged IDs, paths, and hashes with the bundled baseline and approved release history. Build the player and run `verify-catalog-admission-browser.mjs` against that build to obtain contact sheets and verify that the actual browser worker decodes each staged asset. Standalone worlds get the relevant model records from their own `used-assets.json` file. Source and license records travel with the referenced models in exports.
+
+Poly Haven source acquisition runs offline from the product and validates the publisher's file sizes and checksums. Restore a reviewed source archive with `fetch-catalog-poly-haven.py`, then pass the printed archive path to the realistic GLB stager. The derived model embeds base-color, normal, and packed metallic-roughness PNGs at up to 512 pixels per edge. Use `ORBSIE_CATALOG_REVIEW_ANGLES=1` with the browser verifier to review three-quarter, front, and rear views. [Poly Haven API](https://polyhaven.com/our-api)
+
+```sh
+python3 scripts/fetch-catalog-poly-haven.py /path/to/source-cache assets/catalog/admissions/poly-haven/cross-pein-hammer.json
+node scripts/stage-catalog-pbr.mjs assets/catalog/admissions/poly-haven/cross-pein-hammer.json /path/to/source-cache/poly-haven-cross-pein-hammer-d9079c7c.zip /tmp/orbsie-hammer-review
+```
 
 A reviewed record with `storage: "gcs"` writes objects under `objects/catalog/v1/` in the staging directory. After visual and technical review, use the upload command to seed the existing bucket and read back every file against its checksum. The command conditions every upload on the object name being absent. It verifies existing copies on retry. Publish catalog metadata after all objects pass readback.
 
@@ -30,7 +39,7 @@ node scripts/publish-catalog-objects.mjs /tmp/orbsie-model-review gs://orbsie-as
 ORBSIE_CATALOG_OBJECTS_DIR=/tmp/orbsie-model-review/objects node scripts/verify-catalog-assets.mjs
 ```
 
-Promote reviewed metadata after confirming the files in the target bucket. Use `status` to record the prior release checksum. Snapshots are write-once and the active pointer uses a generation precondition to prevent concurrent updates from silently overwriting each other. To roll back search, pass the checksum of a previous release. Saved worlds continue to resolve approved models omitted from the selected search set. Use the development bucket before repeating the verified operation in production.
+Promote reviewed metadata after confirming the files in the target bucket. A command can include up to 24 staged directories in one release. Use `status` to record the prior release checksum. Snapshots are write-once and the active pointer uses a generation precondition to prevent concurrent updates from silently overwriting each other. To roll back search, pass the checksum of a previous release. Saved worlds continue to resolve approved models omitted from the selected search set. Use the development bucket before repeating the verified operation in production.
 
 ```sh
 node scripts/catalog-release.mjs status gs://orbsie-assets-dev
