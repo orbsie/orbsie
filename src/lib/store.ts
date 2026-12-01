@@ -25,6 +25,7 @@ import {
 } from "./authoring-review-connection";
 import { parseAuthoringReviewResponse } from "./authoring-review-response";
 import { captureSceneReview } from "./scene-review-capture";
+import { measureAssemblyFit } from "./assembly-fit-client";
 import { sceneReviewObservationsFromCapture } from "./scene-review-observations-client";
 import type { SceneReviewImage } from "./review-image";
 import { GAME_RULES_RESTART_NOTICE } from "./game-session";
@@ -1577,21 +1578,27 @@ export const useOrb = create<State>((setState, getState) => ({
     ): Promise<AuthoringReviewEvidence> => {
       if (!currentAt(reviewed.revision))
         throw Error("The scene review is stale.");
-      const capture = await captureSceneReview({
-        projectId: reviewed.id,
-        revision: reviewed.revision,
-        timeoutMs: 10_000,
-        modelViews: { selectedEntityId: continuation.selected },
-        ...(connection.renderer === "webgl" ||
-        connection.renderer === "software"
-          ? { renderer: connection.renderer }
-          : {}),
-        signal,
-      });
+      const [capture, assemblyFit] = await Promise.all([
+        captureSceneReview({
+          projectId: reviewed.id,
+          revision: reviewed.revision,
+          timeoutMs: 10_000,
+          modelViews: { selectedEntityId: continuation.selected },
+          ...(connection.renderer === "webgl" ||
+          connection.renderer === "software"
+            ? { renderer: connection.renderer }
+            : {}),
+          signal,
+        }),
+        measureAssemblyFit(reviewed, continuation.selected, signal),
+      ]);
       if (!currentAt(reviewed.revision))
         throw Error("The scene review is stale.");
       return {
-        structuralObservations: sceneReviewObservationsFromCapture(capture),
+        structuralObservations: sceneReviewObservationsFromCapture(
+          capture,
+          assemblyFit,
+        ),
         reviewImage: {
           projectId: capture.projectId,
           revision: capture.revision,
@@ -2684,25 +2691,30 @@ export const useOrb = create<State>((setState, getState) => ({
     const reviewEvidence = async (reviewed: Project) => {
       if (!currentAt(reviewed.revision))
         throw Error("The scene review is stale.");
-      const capture = await captureSceneReview({
-        projectId: reviewed.id,
-        revision: reviewed.revision,
-        // A forming mesh can settle just after the default five-second window
-        // on slower browser renderers; keep the review tied to this revision.
-        timeoutMs: 10_000,
-        ...(reviewImageSupported
-          ? { modelViews: { selectedEntityId: selected } }
-          : {}),
-        ...(connection.renderer === "webgl" ||
-        connection.renderer === "software"
-          ? { renderer: connection.renderer }
-          : {}),
-        signal,
-      });
+      const [capture, assemblyFit] = await Promise.all([
+        captureSceneReview({
+          projectId: reviewed.id,
+          revision: reviewed.revision,
+          // A forming mesh can settle just after the default five-second window
+          // on slower browser renderers; keep the review tied to this revision.
+          timeoutMs: 10_000,
+          ...(reviewImageSupported
+            ? { modelViews: { selectedEntityId: selected } }
+            : {}),
+          ...(connection.renderer === "webgl" ||
+          connection.renderer === "software"
+            ? { renderer: connection.renderer }
+            : {}),
+          signal,
+        }),
+        measureAssemblyFit(reviewed, selected, signal),
+      ]);
       if (!currentAt(reviewed.revision))
         throw Error("The scene review is stale.");
-      const structuralObservations =
-        sceneReviewObservationsFromCapture(capture);
+      const structuralObservations = sceneReviewObservationsFromCapture(
+        capture,
+        assemblyFit,
+      );
       return {
         structuralObservations,
         ...(reviewImageSupported
@@ -2891,6 +2903,14 @@ export const useOrb = create<State>((setState, getState) => ({
         }
       }
       {
+        const assemblyFit =
+          browserModeling && connection.provider !== "chatgpt-hosted"
+            ? await measureAssemblyFit(project, selected, signal)
+            : undefined;
+        if (!currentAt(project.revision)) {
+          cancelDurable();
+          return;
+        }
         diagnostic.phase("provider-start");
         const request = generationRequest(
           connection,
@@ -2908,6 +2928,7 @@ export const useOrb = create<State>((setState, getState) => ({
                 ? getState().modelingFeedback
                 : undefined,
             generationFeedback: retryFeedback,
+            assemblyFit,
           },
           { clientRunId: runId },
         );

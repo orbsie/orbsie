@@ -6,6 +6,7 @@ import { deriveAssetPolicy, enforceAssetPolicy } from "../asset-policy";
 import { promptCatalogForPolicy } from "../asset-catalog";
 import { authoringHistory } from "../authoring-history";
 import { modelingAgentContext } from "./modeling-agent-context";
+import type { AssemblyFit } from "../assembly-fit";
 import {
   authoringStepRecordSchema,
   isAuthoringStepRecord,
@@ -244,6 +245,7 @@ export function buildProviderMessages({
   browserModeling,
   assetPolicy,
   modelingFeedback,
+  assemblyFit,
   generationFeedback,
   outputFormat,
   authoringPlan,
@@ -258,6 +260,7 @@ export function buildProviderMessages({
   browserModeling: boolean;
   assetPolicy: ReturnType<typeof deriveAssetPolicy>;
   modelingFeedback?: ModelingFeedback;
+  assemblyFit?: AssemblyFit;
   generationFeedback?: GenerationFeedback;
   outputFormat: GenerationOutputFormat;
   authoringPlan?: boolean;
@@ -272,7 +275,7 @@ export function buildProviderMessages({
     browserModeling,
     assetPolicy,
     assetCatalog: promptCatalogForPolicy(assetPolicy.requestAssetPolicy),
-    ...modelingAgentContext(project, browserModeling),
+    ...modelingAgentContext(project, browserModeling, assemblyFit),
     selectedEntityId: selected,
     ...(modelingFeedback ? { modelingFeedback } : {}),
     project: { ...project, messages: [] },
@@ -323,6 +326,7 @@ export async function generateCommands({
   localModeling = false,
   browserModeling = false,
   modelingFeedback,
+  assemblyFit,
   generationFeedback,
   outputFormat = "ndjson",
   authoringPlan = false,
@@ -344,6 +348,7 @@ export async function generateCommands({
   localModeling?: boolean;
   browserModeling?: boolean;
   modelingFeedback?: ModelingFeedback;
+  assemblyFit?: AssemblyFit;
   generationFeedback?: GenerationFeedback;
   outputFormat?: GenerationOutputFormat;
   authoringPlan?: boolean;
@@ -409,6 +414,7 @@ export async function generateCommands({
     localModeling,
     browserModeling,
     assetPolicy,
+    assemblyFit,
     modelingFeedback: modelingFeedback
       ? modelingFeedbackSchema.parse(modelingFeedback)
       : undefined,

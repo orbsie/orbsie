@@ -1,5 +1,10 @@
 import Module from "manifold-3d";
 import {
+  measureAssemblySolidPair,
+  type AssemblySolidInput,
+  type AssemblySolidResult,
+} from "./assembly-solid-kernel";
+import {
   evaluateBrowserModelRecipe,
   type BrowserModelEvaluation,
   type BrowserModelKernel,
@@ -40,6 +45,17 @@ export interface BrowserModelWorkerFailure {
 
 export type BrowserModelWorkerResponse =
   BrowserModelWorkerSuccess | BrowserModelWorkerFailure;
+
+export type BrowserAssemblyFitRequest = {
+  type: "assembly-fit";
+  pairs: [AssemblySolidInput, AssemblySolidInput][];
+};
+
+export type BrowserAssemblyFitResponse = {
+  type: "assembly-fit-result";
+  index: number;
+  result: AssemblySolidResult;
+};
 
 type ManifoldModule = Awaited<ReturnType<typeof Module>>;
 
@@ -126,9 +142,11 @@ function failure(
 }
 
 const scope = globalThis as unknown as {
-  onmessage: (event: MessageEvent<BrowserModelWorkerRequest>) => void;
+  onmessage: (
+    event: MessageEvent<BrowserModelWorkerRequest | BrowserAssemblyFitRequest>,
+  ) => void;
   postMessage: (
-    value: BrowserModelWorkerResponse,
+    value: BrowserModelWorkerResponse | BrowserAssemblyFitResponse,
     transfer?: Transferable[],
   ) => void;
 };
@@ -136,6 +154,19 @@ const scope = globalThis as unknown as {
 scope.onmessage = async ({ data }) => {
   let request: BrowserModelWorkerRequest | undefined;
   try {
+    if (data?.type === "assembly-fit") {
+      if (!Array.isArray(data.pairs) || data.pairs.length > 6)
+        throw Error("Assembly measurement exceeds its pair budget.");
+      const manifold = await getManifold();
+      for (const [index, [left, right]] of data.pairs.entries()) {
+        scope.postMessage({
+          type: "assembly-fit-result",
+          index,
+          result: measureAssemblySolidPair(manifold, left, right),
+        });
+      }
+      return;
+    }
     request = requestFrom(data);
     const manifold = await getManifold();
     const evaluation = evaluateBrowserModelRecipe(

@@ -1,5 +1,6 @@
 import { overlappingTrunkCanopyUnionCommand } from "./browser-modeling-recipe-examples";
 import { browserModelRecipeLimits } from "./browser-modeling";
+import { assemblyFitInstructions } from "./assembly-fit";
 import type { ModelCommand } from "./protocol";
 
 const overlappingTrunkCanopyUnionExample = JSON.stringify(
@@ -19,7 +20,7 @@ export function modelingInstructions(
   return [
     localModeling ? localModelingInstructions : "",
     browserModeling
-      ? `${browserModelingInstructions} ${editableBlockInstructions}`
+      ? `${browserModelingInstructions} ${editableBlockInstructions} ${assemblyFitInstructions}`
       : "",
   ]
     .filter(Boolean)

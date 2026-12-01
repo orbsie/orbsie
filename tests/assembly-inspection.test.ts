@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { inspectSceneAssemblies } from "../src/lib/assembly-inspection";
+import { assemblyFitSchema } from "../src/lib/assembly-fit";
+import { deriveAssetPolicy } from "../src/lib/asset-policy";
 import { blankProject, projectSchema } from "../src/lib/protocol";
+import { buildProviderMessages } from "../src/lib/server/generation";
+import {
+  sceneReviewStructuralObservationsSchema,
+  validateSceneReviewStructuralObservations,
+} from "../src/lib/server/scene-review-observations";
 
 function part(id: string, x: number) {
   return {
@@ -81,5 +88,93 @@ describe("revision-bound assembly inspection", () => {
           { ids: ["body", "boss"], overlapMeters: [2, 1, 0.5] },
         ],
       });
+  });
+
+  it("supplies fit evidence only for the ready baked parts in that revision", () => {
+    const makePart = (id: string, sha256: string) => ({
+      ...part(id, 0),
+      parentId: undefined,
+      geometry: {
+        kind: "generated",
+        detail: "refined",
+        job: {
+          backend: "browser-manifold",
+          recipe: {
+            version: 1,
+            revision: 0,
+            output: "body",
+            nodes: [{ id: "body", kind: "box", size: [2, 2, 2] }],
+          },
+        },
+        model: {
+          source: "browser-manifold",
+          version: 1,
+          sha256,
+          bytes: 200,
+          createdAt: "2026-11-30T00:00:00.000Z",
+          bounds: { min: [-1, -1, -1], max: [1, 1, 1] },
+          kernelVersion: "fixture",
+        },
+      },
+    });
+    const project = projectSchema.parse({
+      ...blankProject(),
+      revision: 7,
+      entities: [
+        makePart("pin", "a".repeat(64)),
+        makePart("sleeve", "b".repeat(64)),
+      ],
+    });
+    const assemblyFit = assemblyFitSchema.parse({
+      projectId: project.id,
+      revision: project.revision,
+      basis: "resting-baked-solids",
+      candidatePairCount: 1,
+      pairs: [
+        {
+          parts: [
+            { entityId: "pin", sha256: "a".repeat(64) },
+            { entityId: "sleeve", sha256: "b".repeat(64) },
+          ],
+          result: { status: "separated", gapMeters: 0.199 },
+        },
+      ],
+    });
+    const prompt = "Check the clearance within the sleeve.";
+    const providerInput = (fit = assemblyFit) => {
+      const messages = buildProviderMessages({
+        prompt,
+        project,
+        localModeling: false,
+        browserModeling: true,
+        assetPolicy: deriveAssetPolicy(prompt, undefined, project),
+        outputFormat: "ndjson",
+        assemblyFit: fit,
+      });
+      return JSON.parse(
+        String(messages.find(({ role }) => role === "user")!.content),
+      );
+    };
+    expect(providerInput().assemblyFit).toEqual(assemblyFit);
+    expect(
+      providerInput({ ...assemblyFit, revision: 6 }).assemblyFit,
+    ).toBeUndefined();
+    const replaced = structuredClone(assemblyFit);
+    replaced.pairs[0].parts[1].sha256 = "c".repeat(64);
+    expect(providerInput(replaced).assemblyFit).toBeUndefined();
+    const observations = sceneReviewStructuralObservationsSchema.parse({
+      projectId: project.id,
+      revision: project.revision,
+      assemblyFit,
+    });
+    expect(() =>
+      validateSceneReviewStructuralObservations(project, observations),
+    ).not.toThrow();
+    expect(() =>
+      validateSceneReviewStructuralObservations(project, {
+        ...observations,
+        assemblyFit: replaced,
+      }),
+    ).toThrow("another scene revision");
   });
 });

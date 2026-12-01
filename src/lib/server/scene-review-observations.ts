@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { assemblyFitMatchesProject, assemblyFitSchema } from "../assembly-fit";
 import { MAX_SCENE_POSITION, type Project } from "../protocol";
 import { HttpError } from "./auth";
 
@@ -98,6 +99,7 @@ export const sceneReviewStructuralObservationsSchema = z
     supports: z.array(support).max(160).optional(),
     gameReferences: z.array(gameReference).max(160).optional(),
     workerErrors: z.array(workerError).max(32).optional(),
+    assemblyFit: assemblyFitSchema.optional(),
   })
   .strict()
   .superRefine((value, context) => {
@@ -113,7 +115,8 @@ export const sceneReviewStructuralObservationsSchema = z
       value.bounds === undefined &&
       value.supports === undefined &&
       value.gameReferences === undefined &&
-      value.workerErrors === undefined
+      value.workerErrors === undefined &&
+      value.assemblyFit === undefined
     )
       context.addIssue({
         code: "custom",
@@ -142,6 +145,11 @@ export function validateSceneReviewStructuralObservations(
       "Structural observations belong to another scene revision.",
     );
   const entityIds = new Set(project.entities.map((entity) => entity.id));
+  if (
+    observations.assemblyFit &&
+    !assemblyFitMatchesProject(observations.assemblyFit, project)
+  )
+    throw new HttpError(400, "Assembly fit belongs to another scene revision.");
   const assertEntity = (id: string) => {
     if (!entityIds.has(id))
       throw new HttpError(

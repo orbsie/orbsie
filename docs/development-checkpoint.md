@@ -1,5 +1,26 @@
 # Development checkpoint
 
+## Baked assembly fit
+
+The browser measures up to six nearby pairs of ready browser-generated solids
+within an authored group. It reads the same baked geometry used to render
+each part and applies the full resting world transform. The result records
+penetration volume, near contact, measured clearance within one meter, a
+lower bound, or an inconclusive outcome. Catalog objects and unbaked parts
+keep the existing bounds-based report.
+
+DeepSeek and API-connected models receive the measurements on the next edit,
+bound to the project revision and both mesh hashes. The bounded review loop
+can use the same evidence on its candidate and corrected revisions. The
+feature requires no additional inference request. The automatic review
+rollout remains separate.
+
+The Chromium fixture used a rotated, nested assembly with a material-slotted
+sleeve. It measured 0.1990 m of clearance, then 0.0757 m³ of overlap when the
+carriage moved, then the restored clearance. Each result used the revised
+transform and the original two mesh hashes. Synthetic commands exercised
+the public generation request path without provider calls.
+
 ## Editable material slots
 
 Generated recipes can assign up to sixteen named material nodes to parts of
@@ -36,8 +57,7 @@ clearance. The report supplies disjoint bounds clusters and candidate overlaps.
 WebGL review can render a four-view orthographic sheet from verified baked
 geometry without moving the live camera. Canvas2D can still supply its normal
 review capture. Individual generated objects can be grouped and colored
-independently. Material slots within a single baked mesh and exact general
-mesh-intersection checks remain open.
+independently.
 
 The browser fixture baked a sweep, shell, and bevel in one graph, captured
 the resulting revision in WebGL, and verified normal Canvas2D capture and a

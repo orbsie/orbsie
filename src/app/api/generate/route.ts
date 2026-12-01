@@ -4,6 +4,7 @@ import { generationMaxTokens } from "@/lib/server/generation-limits";
 import { OPENROUTER_FREE_MODEL } from "@/lib/server/free-provider-config";
 import { projectSchema, entitySchema } from "@/lib/protocol";
 import { modelingFeedbackSchema } from "@/lib/modeling-feedback";
+import { assemblyFitSchema } from "@/lib/assembly-fit";
 import { generationFeedbackSchema } from "@/lib/generation-feedback";
 import {
   generateCommands,
@@ -128,6 +129,7 @@ export async function POST(request: Request) {
         browserModeling: z.boolean().default(false),
         selected: entitySchema.shape.id.optional(),
         modelingFeedback: modelingFeedbackSchema.optional(),
+        assemblyFit: assemblyFitSchema.optional(),
         generationFeedback: generationFeedbackSchema.optional(),
         authoringReview: z.boolean().default(false),
         authoringPlan: z.boolean().optional(),

@@ -26,11 +26,11 @@ function dimensions(box: WorldBounds): Vector {
   ];
 }
 
-function compareBounds(left: MeasuredPart, right: MeasuredPart) {
+export function compareAssemblyBounds(left: WorldBounds, right: WorldBounds) {
   const intervals = axes.map(
     (axis) =>
-      Math.min(left.box.max[axis], right.box.max[axis]) -
-      Math.max(left.box.min[axis], right.box.min[axis]),
+      Math.min(left.max[axis], right.max[axis]) -
+      Math.max(left.min[axis], right.min[axis]),
   ) as Vector;
   const gap = Math.hypot(...intervals.map((span) => Math.max(0, -span)));
   return { intervals, gap };
@@ -44,7 +44,7 @@ function measureAssembly(groupId: string, members: MeasuredPart[]) {
   let overlapCount = 0;
   for (const [index, first] of measured.entries()) {
     for (const second of measured.slice(index + 1)) {
-      const { intervals, gap } = compareBounds(first, second);
+      const { intervals, gap } = compareAssemblyBounds(first.box, second.box);
       const ids: [string, string] = [first.id, second.id];
       if (gap > CONTACT_TOLERANCE_METERS) {
         if (!nearestClearance || gap < nearestClearance.lowerBoundMeters)
