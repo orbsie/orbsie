@@ -1,5 +1,26 @@
 # Development checkpoint
 
+## Show build progress during quiet streams and sharpen landing globes
+
+Production serves `dc7929f` on `dpl_36UPDvtgLG5ReQwKPAfu6MzYD7CH`.
+Production smoke passed and all 40 globe assets match the release bytes.
+
+DeepSeek receives guidance to send up to eight short public notes at concrete
+build milestones. Foreground review has its own progress message. During
+quiet periods the newest activity shows elapsed wait time every four seconds.
+The timer clears on the next update, completion, or cancellation. The
+timeline receives only milestone messages.
+
+All ten globe themes use irregular terrain and material detail with
+2,048 × 1,024 color and normal maps. Compatibility graphics use square
+1,024 and 2,048 px portraits from the same models. The former surface waves,
+grids, and temporary Canvas2D strokes were removed.
+
+The 196 focused tests, production build, and standalone rebuild passed.
+Chromium verified four- and eight-second updates on a delayed fixture and
+checked every theme on desktop, phone-sized WebGL, and compatibility mode.
+The progress fixture used simulated provider replies.
+
 ## Queue the first review from a saved build
 
 Production serves `8e3304f` on `dpl_H3mat5yHawNwWjhE1KwYhqRC8uSk`. The
