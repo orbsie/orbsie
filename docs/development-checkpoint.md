@@ -1,5 +1,29 @@
 # Development checkpoint
 
+## Ordered gameplay traversal checks
+
+One fixed-time verification case can require up to eight physical waypoints
+in order. A waypoint can witness a landing, a bounce, uninterrupted travel
+while carried by the same platform, or a named contact. Playback and the
+verifier use the same player physics. A discrete platform reposition
+breaks the ride measurement. Verification-only contacts are excluded
+from game rule dispatch. Progress is bound to the current round and the
+exact scene revision.
+
+When a route fails, Orbsie names the first unwitnessed step and sends its
+progress to the optional scene reviewer. Touch waypoints also work in grid
+games. Landing, riding, and bouncing use continuous movement.
+
+Production serves `d728850` on Vercel deployment
+`dpl_FbPMzCBofJGDpKfqXfUpScTs1MpL`. A signed-out Chromium fixture on the
+public domain verified the ordered ferry landing, ride, spring bounce,
+and beacon contact. Keyboard play reached the beacon for three points
+and restarted in both editor renderers and the downloaded offline player.
+A negative fixture met the score and win but failed the ride waypoint
+after the ferry was teleported. These fixture commands made zero inference
+calls. The production build and 490 targeted tests passed. The public
+trial cap is 25.
+
 ## Queued authoring follow-ups
 
 The editor can queue one follow-up while a prompt builds. The current run
