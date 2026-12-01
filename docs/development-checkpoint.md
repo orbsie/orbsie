@@ -1,5 +1,31 @@
 # Development checkpoint
 
+## Private object storage for surface textures
+
+Production serves `36c7b71` on Vercel deployment
+`dpl_9zK4JEDBjRz4VwcKUeZMRfZey8UC`. The app now serves the 24 expanded
+texture packages from private Google Cloud object storage at their
+existing immutable Orbsie URLs. The 24 pilot files are still bundled.
+All 48 URLs returned the exact 7,128,715 bytes in the current manifest.
+The production release archive fell from 12.2 MB to 8.6 MB. An
+unauthenticated direct bucket request was denied. Unknown material IDs
+returned uncached 404s without a cloud read.
+
+The uploader publishes content-addressed objects with a create-only
+condition, checks exact bytes on readback, and validates the dimensions
+and channels of all three maps. A malformed package fixture reached no
+storage command. The current 24 remote packages pass those checks.
+The staged originals are excluded from the Vercel release and future
+generated texture binaries default to upload staging instead of Git.
+
+A signed-out production replay of a prior DeepSeek edit fetched the
+cloud-backed herringbone, preserved the mesh through reload and GLB
+export, and played the resulting ZIP offline. Publication sizes now
+account for known texture bytes before reading package data.
+The build, 56 focused tests, and standalone source rebuild passed.
+Trial cap remains 25. The production catalog still has 48 of the
+planned 1,000 materials.
+
 ## Grid merge validation hotfix
 
 Production serves `5c35a69` on Vercel deployment

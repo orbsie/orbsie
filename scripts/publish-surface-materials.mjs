@@ -4,6 +4,7 @@ import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { resolve, join } from "node:path";
 import { promisify } from "node:util";
+import { inflateSync } from "node:zlib";
 
 const MAX_BYTES = 2 * 1024 * 1024;
 const MAX_MANIFEST_BYTES = 2 * 1024 * 1024;
@@ -50,6 +51,7 @@ for (const material of records) {
     !Number.isSafeInteger(material.bytes) ||
     material.bytes < 1 ||
     material.bytes > MAX_BYTES ||
+    ![64, 128, 256, 512].includes(material.size) ||
     ids.has(material.id) ||
     hashes.has(material.sha256)
   )
@@ -65,6 +67,20 @@ function verify(material, bytes) {
     createHash("sha256").update(bytes).digest("hex") !== material.sha256
   )
     throw Error(`Material failed integrity verification: ${material.id}`);
+
+  const stride = material.size ** 2 * 4;
+  const pixels = inflateSync(bytes, { maxOutputLength: 3 * stride });
+  if (pixels.length !== 3 * stride)
+    throw Error(`Material is missing a packed map: ${material.id}`);
+  for (let offset = 0; offset < stride; offset += 4) {
+    if (
+      pixels[offset + 3] !== 255 ||
+      pixels[stride + offset + 3] !== 255 ||
+      pixels[2 * stride + offset + 3] !== 255 ||
+      pixels[stride + offset + 2] < 128
+    )
+      throw Error(`Material has invalid packed map channels: ${material.id}`);
+  }
 }
 
 async function gcloud(...args) {
