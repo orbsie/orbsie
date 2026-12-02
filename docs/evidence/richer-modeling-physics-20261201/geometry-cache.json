@@ -1,0 +1,168 @@
+{
+  "browser": "153.0.8010.12",
+  "scope": "Real Worker, Manifold, GLB baking and IndexedDB through buildBrowserModel in two Chromium tabs",
+  "cold": {
+    "metadata": {
+      "version": 1,
+      "sha256": "ebb376ab43ca8d7667e4d21c17d43683e47461cb461171aa3236c60ed476431c",
+      "bytes": 1848,
+      "bounds": {
+        "min": [
+          -1,
+          -1,
+          -1
+        ],
+        "max": [
+          1,
+          1,
+          1
+        ]
+      },
+      "createdAt": "2026-12-02T06:59:38.453Z",
+      "source": "browser-manifold",
+      "kernelVersion": "3.3.2"
+    },
+    "elapsedMs": 74.40000000596046,
+    "evaluations": 1,
+    "bakes": 1,
+    "readBytes": 1848
+  },
+  "revisionHit": {
+    "metadata": {
+      "version": 1,
+      "sha256": "ebb376ab43ca8d7667e4d21c17d43683e47461cb461171aa3236c60ed476431c",
+      "bytes": 1848,
+      "bounds": {
+        "min": [
+          -1,
+          -1,
+          -1
+        ],
+        "max": [
+          1,
+          1,
+          1
+        ]
+      },
+      "createdAt": "2026-12-02T06:59:38.453Z",
+      "source": "browser-manifold",
+      "kernelVersion": "3.3.2"
+    },
+    "elapsedMs": 1,
+    "evaluations": 1,
+    "bakes": 1,
+    "readBytes": 1848
+  },
+  "colorMiss": {
+    "metadata": {
+      "version": 1,
+      "sha256": "1f3cb3e87f82629cbd7ada56d7c0fc2e267e1bca4d0a1a3127ff12b5a0cff9e6",
+      "bytes": 1848,
+      "bounds": {
+        "min": [
+          -1,
+          -1,
+          -1
+        ],
+        "max": [
+          1,
+          1,
+          1
+        ]
+      },
+      "createdAt": "2026-12-02T06:59:38.463Z",
+      "source": "browser-manifold",
+      "kernelVersion": "3.3.2"
+    },
+    "elapsedMs": 1.2000000178813934,
+    "evaluations": 1,
+    "bakes": 2,
+    "readBytes": 1848
+  },
+  "scaleMiss": {
+    "metadata": {
+      "version": 1,
+      "sha256": "d4a02fd2180e9242f6cf90eb737020b12ac85ccb5e7ce691388ff960bdc42f52",
+      "bytes": 1848,
+      "bounds": {
+        "min": [
+          -2,
+          -1,
+          -1
+        ],
+        "max": [
+          2,
+          1,
+          1
+        ]
+      },
+      "createdAt": "2026-12-02T06:59:38.514Z",
+      "source": "browser-manifold",
+      "kernelVersion": "3.3.2"
+    },
+    "elapsedMs": 51,
+    "evaluations": 2,
+    "bakes": 3,
+    "readBytes": 1848
+  },
+  "missingRecordHit": {
+    "metadata": {
+      "version": 1,
+      "sha256": "ebb376ab43ca8d7667e4d21c17d43683e47461cb461171aa3236c60ed476431c",
+      "bytes": 1848,
+      "bounds": {
+        "min": [
+          -1,
+          -1,
+          -1
+        ],
+        "max": [
+          1,
+          1,
+          1
+        ]
+      },
+      "createdAt": "2026-12-02T06:59:38.528Z",
+      "source": "browser-manifold",
+      "kernelVersion": "3.3.2"
+    },
+    "elapsedMs": 0.8999999761581421,
+    "evaluations": 2,
+    "bakes": 3,
+    "readBytes": 1848
+  },
+  "otherTab": {
+    "metadata": {
+      "version": 1,
+      "sha256": "ebb376ab43ca8d7667e4d21c17d43683e47461cb461171aa3236c60ed476431c",
+      "bytes": 1848,
+      "bounds": {
+        "min": [
+          -1,
+          -1,
+          -1
+        ],
+        "max": [
+          1,
+          1,
+          1
+        ]
+      },
+      "createdAt": "2026-12-02T06:59:38.528Z",
+      "source": "browser-manifold",
+      "kernelVersion": "3.3.2"
+    },
+    "elapsedMs": 94.40000000596046,
+    "evaluations": 1,
+    "bakes": 1,
+    "readBytes": 1848
+  },
+  "provenanceConflict": {
+    "error": "Generated model provenance conflicts with its saved record.",
+    "evaluations": 2,
+    "bakes": 3
+  },
+  "blocked": [],
+  "pageErrors": [],
+  "inferenceCalls": 0
+}

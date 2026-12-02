@@ -1,0 +1,15 @@
+{
+  "passed": true,
+  "assets": [
+    {
+      "path": "rigid-body.js",
+      "bytes": 4809227,
+      "sha256": "65825e02b378e9a22ec83519b05077d609fea63b43f45139c78fc46f8d97ce99"
+    },
+    {
+      "path": "rigid-body-LICENSE.txt",
+      "bytes": 11343,
+      "sha256": "4c05555705e3efde601fb1252ae48f1d63992af8a8fb8947745b7fa834e8f519"
+    }
+  ]
+}

@@ -1,5 +1,58 @@
 # Development checkpoint
 
+## Make Rapier available on demand and extend editable modeling
+
+Released `f9a3cc2b` on `dpl_GzMuXHQrWnFvKyEiWWKFfXdQoqDL`.
+Authoring can declare bounded fixed and dynamic bodies, sensors, a
+revolute hinge, and rule-driven impulses. Physics scenes load the pinned
+Rapier module. Existing games use their established controller. Physics
+downloads include the local engine and its license.
+
+The Brassgate Roll fixture played, moved the gate 1.363 m, scored eight,
+and restarted in both editor renderers and both independent players.
+Canvas2D now picks the visible mesh center, including a low launch pad.
+The legacy fixture finished without a physics request or archive entry.
+A two-stage fixture carried eight points out of its physics stage and
+finished at ten. The 766 focused tests, source rebuild, and production
+smoke passed. Seven environment-gated tests were skipped. Browser
+acceptance used synthetic responses and zero live inference.
+[Editor and ZIP evidence](evidence/richer-modeling-physics-20261201/editor-and-offline.json),
+[campaign physics](evidence/richer-modeling-physics-20261201/campaign-physics.json),
+[production](evidence/richer-modeling-physics-20261201/production.json).
+
+The model can create opening frames, shaft-and-sleeve fits, and curved
+rail assemblies from typed dimensions. Parts and anchors retain stable
+IDs. Independent geometry preparation overlaps across streamed
+reservations and applies in journal order. Cached browser geometry can
+reuse the evaluated mesh across color changes or restore exact saved GLB
+bytes on a matching hit. Named material slots can rotate, scale, offset,
+and fit curated texture atlas regions in the editor and exported GLB.
+The ongoing work covers parametric follow-up edits, progressive mesh
+detail, attached decals, and measured assembly repair.
+[Geometry cache evidence](evidence/richer-modeling-physics-20261201/geometry-cache.json).
+
+## Show the next level while the first is playable
+
+Released `b05f7e9c` on `dpl_HKvs27upBcXDH3mmi8Lh3pzGqUWN`.
+The campaign shows how many levels are ready, the actual level in
+progress, and elapsed time every four seconds. The screen-reader status
+stays steady while time advances. The 1200 px composer click and the
+360 px campaign intermission passed touch and keyboard checks.
+[Progress evidence](evidence/campaign-build-progress-20261201/browser.json),
+[production](evidence/richer-modeling-physics-20261201/campaign-progress-production.json).
+
+## Reuse modeling workers and carry catalog-backed campaign levels
+
+Released `de0abff3` on `dpl_9Cu7MYKyDYVFtQFyqypjgi9bmUqt`.
+Spline sections now accept a signed roll at each knot. Chromium baked
+ten successive booleans in 106–144 ms with one worker and 733–782 ms
+with ten cold workers, with pairwise identical GLB hashes. This
+measures the local geometry routine. Campaign stage responses also
+carry exact validated catalog descriptors. A two-level fixture and a
+shared-asset follow-up passed with the catalog endpoint unavailable.
+[Worker evidence](evidence/richer-modeling-physics-20261201/warm-workers.json),
+[production](evidence/richer-modeling-physics-20261201/modeling-production.json).
+
 ## Keep catalog-backed scenes saving through a metadata outage
 
 Released `62491a0c` on `dpl_E66MoWuwLHBb9USkTWX7a37bVVHW`.
