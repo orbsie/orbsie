@@ -1,0 +1,85 @@
+{
+  "version": 1,
+  "bounds": {
+    "min": [
+      -1,
+      -1,
+      -1
+    ],
+    "max": [
+      13,
+      1,
+      1
+    ],
+    "size": [
+      14,
+      2,
+      2
+    ]
+  },
+  "materials": [
+    {
+      "name": "orbsie_4a92c5_finish",
+      "color": "#4a92c5",
+      "parts": [
+        "glazed",
+        "glazed-twin"
+      ],
+      "roughness": 0.18,
+      "metalness": 0.25
+    },
+    {
+      "name": "orbsie_4a92c5_finish.001",
+      "color": "#4a92c5",
+      "parts": [
+        "metal"
+      ],
+      "roughness": 0.62,
+      "metalness": 0.75
+    },
+    {
+      "name": "orbsie_4a92c5",
+      "color": "#4a92c5",
+      "parts": [
+        "legacy",
+        "legacy-explicit"
+      ]
+    }
+  ],
+  "objects": [
+    {
+      "id": "glazed",
+      "shape": "box",
+      "triangles": 108,
+      "vertices": 56
+    },
+    {
+      "id": "metal",
+      "shape": "box",
+      "triangles": 12,
+      "vertices": 8
+    },
+    {
+      "id": "glazed-twin",
+      "shape": "box",
+      "triangles": 12,
+      "vertices": 8
+    },
+    {
+      "id": "legacy",
+      "shape": "box",
+      "triangles": 12,
+      "vertices": 8
+    },
+    {
+      "id": "legacy-explicit",
+      "shape": "box",
+      "triangles": 12,
+      "vertices": 8
+    }
+  ],
+  "blend": {
+    "bytes": 507958,
+    "sha256": "9b495bfc8303304806bbff3f94c29a6081cc84cfc09181188653917d36aa66ef"
+  }
+}

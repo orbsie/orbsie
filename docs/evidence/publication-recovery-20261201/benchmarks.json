@@ -1,0 +1,43 @@
+{
+  "startedAt": "2026-12-02T02:49:06.521Z",
+  "evidenceType": "browser-fixtures",
+  "passed": true,
+  "results": [
+    {
+      "name": "maze",
+      "status": "passed",
+      "elapsedMs": 26948,
+      "log": "maze.log"
+    },
+    {
+      "name": "object",
+      "status": "passed",
+      "elapsedMs": 48644,
+      "log": "object.log"
+    },
+    {
+      "name": "world-edit",
+      "status": "passed",
+      "elapsedMs": 16987,
+      "log": "world-edit.log"
+    },
+    {
+      "name": "assembly",
+      "status": "passed",
+      "elapsedMs": 9113,
+      "log": "assembly.log"
+    },
+    {
+      "name": "animated-platformer",
+      "status": "passed",
+      "elapsedMs": 36746,
+      "log": "animated-platformer.log"
+    },
+    {
+      "name": "independent-export",
+      "status": "passed",
+      "elapsedMs": 38256,
+      "log": "independent-export.log"
+    }
+  ]
+}

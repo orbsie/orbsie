@@ -1,0 +1,238 @@
+{
+  "origin": "http://127.0.0.1:3224",
+  "build": "c478509",
+  "prompts": [
+    "Build a small brass signal lantern with a carry loop and a separate cobalt compass block. Put the lantern left of the compass on a clean mint work surface.",
+    "Widen the selected lantern's carry loop and coat just the loop in coral enamel. Keep the lantern body, both positions, and the cobalt compass unchanged."
+  ],
+  "liveProviderCalls": 0,
+  "realPublications": 0,
+  "requests": [
+    {
+      "prompt": "Build a small brass signal lantern with a carry loop and a separate cobalt compass block. Put the lantern left of the compass on a clean mint work surface.",
+      "project": "1172dbcc-f6fa-4931-be57-956ef0a9b288",
+      "inputRevision": 0,
+      "trace": "8852f025-8f7b-42af-b0ab-bdf8af55cbc4",
+      "activityId": "840a15af-b34e-4755-be19-65b1d71767d1",
+      "visibleReplyMs": 655,
+      "settledMs": 711,
+      "savedRevision": 6
+    },
+    {
+      "prompt": "Widen the selected lantern's carry loop and coat just the loop in coral enamel. Keep the lantern body, both positions, and the cobalt compass unchanged.",
+      "project": "1172dbcc-f6fa-4931-be57-956ef0a9b288",
+      "inputRevision": 6,
+      "selected": "lantern-bronze",
+      "trace": "b731532a-8f87-482b-8889-060ba7cd9717",
+      "activityId": "63121314-02da-4aa4-82b2-d8a2861698d9",
+      "visibleReplyMs": 140,
+      "settledMs": 166,
+      "savedRevision": 8
+    }
+  ],
+  "recordReads": [
+    {
+      "atMs": 10180,
+      "projectId": "1172dbcc-f6fa-4931-be57-956ef0a9b288",
+      "status": "READY",
+      "servedRevision": 6,
+      "url": "/o/1172dbcc-f6fa-4931-be57-956ef0a9b288"
+    },
+    {
+      "atMs": 13033,
+      "projectId": "1172dbcc-f6fa-4931-be57-956ef0a9b288",
+      "status": "READY",
+      "servedRevision": 6,
+      "url": "http://127.0.0.1:3224/o/1172dbcc-f6fa-4931-be57-956ef0a9b288"
+    },
+    {
+      "atMs": 13051,
+      "projectId": "1172dbcc-f6fa-4931-be57-956ef0a9b288",
+      "status": "READY",
+      "servedRevision": 6,
+      "url": "http://127.0.0.1:3224/o/1172dbcc-f6fa-4931-be57-956ef0a9b288"
+    },
+    {
+      "atMs": 15497,
+      "projectId": "1172dbcc-f6fa-4931-be57-956ef0a9b288",
+      "status": "BUILDING",
+      "servedRevision": 6
+    },
+    {
+      "atMs": 15549,
+      "projectId": "1172dbcc-f6fa-4931-be57-956ef0a9b288",
+      "status": "BUILDING",
+      "servedRevision": 6
+    },
+    {
+      "atMs": 19163,
+      "projectId": "1172dbcc-f6fa-4931-be57-956ef0a9b288",
+      "status": "BUILDING",
+      "servedRevision": 6
+    },
+    {
+      "atMs": 19192,
+      "projectId": "1172dbcc-f6fa-4931-be57-956ef0a9b288",
+      "status": "BUILDING",
+      "servedRevision": 6
+    },
+    {
+      "atMs": 21701,
+      "projectId": "1172dbcc-f6fa-4931-be57-956ef0a9b288",
+      "status": "ERROR",
+      "servedRevision": 6
+    },
+    {
+      "atMs": 21747,
+      "projectId": "1172dbcc-f6fa-4931-be57-956ef0a9b288",
+      "status": "ERROR",
+      "servedRevision": 6
+    },
+    {
+      "atMs": 26750,
+      "projectId": "1172dbcc-f6fa-4931-be57-956ef0a9b288",
+      "status": "QUEUED",
+      "servedRevision": 6
+    },
+    {
+      "atMs": 29256,
+      "projectId": "1172dbcc-f6fa-4931-be57-956ef0a9b288",
+      "status": "READY",
+      "servedRevision": 8,
+      "url": "http://127.0.0.1:3224/o/1172dbcc-f6fa-4931-be57-956ef0a9b288"
+    },
+    {
+      "atMs": 29296,
+      "projectId": "1172dbcc-f6fa-4931-be57-956ef0a9b288",
+      "status": "READY",
+      "servedRevision": 8,
+      "url": "http://127.0.0.1:3224/o/1172dbcc-f6fa-4931-be57-956ef0a9b288"
+    }
+  ],
+  "publicationPosts": [
+    {
+      "atMs": 15440,
+      "projectId": "1172dbcc-f6fa-4931-be57-956ef0a9b288",
+      "revision": 8,
+      "oldServedRevision": 6,
+      "deploymentId": "fixture-lantern-deployment-1",
+      "hasThumbnail": true
+    },
+    {
+      "atMs": 26731,
+      "projectId": "1172dbcc-f6fa-4931-be57-956ef0a9b288",
+      "revision": 8,
+      "oldServedRevision": 6,
+      "deploymentId": "fixture-lantern-deployment-2",
+      "hasThumbnail": true
+    }
+  ],
+  "accountSaves": [
+    {
+      "atMs": 9785,
+      "projectId": "1172dbcc-f6fa-4931-be57-956ef0a9b288",
+      "revision": 8,
+      "baseRevision": null
+    }
+  ],
+  "publicVisits": [
+    {
+      "atMs": 14463,
+      "url": "/o/1172dbcc-f6fa-4931-be57-956ef0a9b288?session=golden-moss-u116rsu53whqe0h1cqbnzc0rd4",
+      "revision": 6,
+      "replacementState": "READY"
+    },
+    {
+      "atMs": 16305,
+      "url": "/o/1172dbcc-f6fa-4931-be57-956ef0a9b288?session=golden-moss-u116rsu53whqe0h1cqbnzc0rd4",
+      "revision": 6,
+      "replacementState": "BUILDING"
+    },
+    {
+      "atMs": 24554,
+      "url": "/o/1172dbcc-f6fa-4931-be57-956ef0a9b288?session=golden-moss-u116rsu53whqe0h1cqbnzc0rd4",
+      "revision": 6,
+      "replacementState": "ERROR"
+    },
+    {
+      "atMs": 29622,
+      "url": "/o/1172dbcc-f6fa-4931-be57-956ef0a9b288?session=golden-moss-u116rsu53whqe0h1cqbnzc0rd4",
+      "revision": 8,
+      "replacementState": "READY"
+    }
+  ],
+  "external": [],
+  "unexpected": [],
+  "pageErrors": [
+    {
+      "atMs": 10245,
+      "name": "TypeError",
+      "message": "Failed to construct 'URL': Invalid URL"
+    }
+  ],
+  "checks": {
+    "selectedEdit": {
+      "id": "lantern-bronze",
+      "originalRevision": 6,
+      "editedRevision": 8,
+      "reloadMs": 3655,
+      "otherEntityPreserved": true,
+      "bodyPreserved": true
+    },
+    "relativeReady": {
+      "behavior": "pageerror",
+      "elapsedMs": 282,
+      "expectedUrl": "/o/1172dbcc-f6fa-4931-be57-956ef0a9b288",
+      "pageErrors": [
+        {
+          "atMs": 10245,
+          "name": "TypeError",
+          "message": "Failed to construct 'URL': Invalid URL"
+        }
+      ]
+    },
+    "readyOld": {
+      "href": "http://127.0.0.1:3224/o/1172dbcc-f6fa-4931-be57-956ef0a9b288?session=golden-moss-u116rsu53whqe0h1cqbnzc0rd4",
+      "servedRevision": 6,
+      "draftRevision": 8,
+      "absoluteReadyFixture": true
+    },
+    "submissionMs": 990,
+    "building": {
+      "text": "A home of its own\n\nPublish to a dedicated Vercel project with a permanent URL.\n\nPublication: building\nRetry publication",
+      "publishedLinkVisible": false,
+      "publishedLinkHref": null,
+      "retryOffered": true,
+      "retryEnabled": true,
+      "displayedPlayUrl": "/o/1172dbcc-f6fa-4931-be57-956ef0a9b288",
+      "retainedServerRevision": 6
+    },
+    "reloadedBuilding": {
+      "text": "A home of its own\n\nPublish to a dedicated Vercel project with a permanent URL.\n\nPublication: building\nRetry publication",
+      "publishedLinkVisible": false,
+      "publishedLinkHref": null,
+      "retryOffered": true,
+      "retryEnabled": true,
+      "displayedPlayUrl": null,
+      "retainedServerRevision": 6
+    },
+    "failed": {
+      "text": "A home of its own\n\nPublish to a dedicated Vercel project with a permanent URL.\n\nPublication: error\nRetry publication",
+      "publishedLinkVisible": false,
+      "publishedLinkHref": null,
+      "retryOffered": true,
+      "retryEnabled": true,
+      "displayedPlayUrl": null,
+      "retainedServerRevision": 6
+    },
+    "completion": {
+      "href": "http://127.0.0.1:3224/o/1172dbcc-f6fa-4931-be57-956ef0a9b288?session=golden-moss-u116rsu53whqe0h1cqbnzc0rd4",
+      "servedRevision": 8,
+      "postCount": 2
+    }
+  },
+  "stage": "complete",
+  "projectId": "1172dbcc-f6fa-4931-be57-956ef0a9b288",
+  "session": "golden-moss-u116rsu53whqe0h1cqbnzc0rd4",
+  "passed": true
+}

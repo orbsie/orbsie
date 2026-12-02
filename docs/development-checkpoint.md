@@ -1,8 +1,50 @@
 # Development checkpoint
 
+## Restore publishing and preserve the previous public Orb
+
+Production serves `0a469b7` on `dpl_222gAYVZqNaGH9DuUQmpncqnFbKs`.
+The production build, source rebuild, smoke checks, and all six
+[browser fixture journeys](evidence/publication-recovery-20261201/benchmarks.json)
+passed. The deployed player is 2,226,137 bytes.
+
+- Publish previously returned HTTP 413 because the shipped player exceeded
+  the generic 2 MiB per-file budget. Only the reserved `runtime.js` path now
+  has a 2.25 MiB budget. The same path rule applies when creating, parsing,
+  and verifying a manifest. The route regression accepted the actual player
+  bundle and rejected a same-size wrong-hash file.
+- The editor now resolves the relative `/o/{id}` link against its own origin
+  and shows the last verified revision alongside the latest attempt. The
+  Lantern fixture previously crashed when Share opened with the real READY
+  response shape. The candidate retained revision 6 during building, reload,
+  failure, and verification. One explicit retry advanced the same public
+  path to revision 8 after the verified response. The selected loop edit
+  preserved both positions and the compass. Fixture creation and edit settled
+  in 1.060 s and 0.563 s. [Before](evidence/publication-recovery-20261201/baseline.json)
+  and [after](evidence/publication-recovery-20261201/candidate.json).
+- The browser checked that publishing continues after Share closes, a late
+  response cannot cross project boundaries, and a transient polling error
+  retries. An existing production Orb opened without cookies and accepted
+  Restart on desktop and emulated phone. This release used intercepted
+  deployment responses for the new publishing flow.
+- The isolated Blender executor preserves per-part roughness and metalness
+  in GLB and editable Blender files. Blender reopened a five-part native file
+  and verified three distinct finishes. An older fixture exported identical
+  GLB bytes. [Material evidence](evidence/publication-recovery-20261201/blender-finishes.json).
+- Review regression coverage now models archived candidate rows and retains
+  the ten-call and fifteen-minute limits. Forty disposable PostgreSQL tests
+  passed. Hosted instruction tests cover the UTF-8 byte boundary.
+
+The local suite passed 2,884 tests in the non-Blender batch and 14 in the
+installed-Blender batch. A Manifold preflight check returned unavailable
+under concurrent load, then passed with its six related checks in isolation.
+An earlier CPU-constrained flagship case also passed on isolated rerun.
+Blender ran with CPU affinity and the documented workstation resource profile.
+Fresh live DeepSeek authoring, a new external publication, and actual-device
+coverage remain open.
+
 ## Recover cutoffs and carry game objectives into downloads
 
-Production serves `834636e` on `dpl_HGMJAePwgcM9RACkiCwAWoninmSA`.
+Released `834636e` on `dpl_HGMJAePwgcM9RACkiCwAWoninmSA`.
 The production build and smoke checks, standalone source rebuild, all 451
 focused tests, and all six [browser fixture journeys](evidence/authoring-player-20261201/benchmarks.json)
 passed. The full suite reproduced the same

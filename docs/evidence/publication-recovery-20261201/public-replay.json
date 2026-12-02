@@ -1,0 +1,26 @@
+{
+  "share": "https://orbsie.com/o/pub-accept-mtwcf5pk",
+  "published": "https://orb-7358ab08c5000df5a5cf-2oyrbpgf0-grappeggias-projects.vercel.app/",
+  "readOnly": true,
+  "cases": [
+    {
+      "width": 1280,
+      "height": 800,
+      "touch": false,
+      "openStatus": 200,
+      "canRestart": true,
+      "errors": [],
+      "intercepted": []
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "touch": true,
+      "openStatus": 200,
+      "canRestart": true,
+      "errors": [],
+      "intercepted": []
+    }
+  ],
+  "status": "passed"
+}

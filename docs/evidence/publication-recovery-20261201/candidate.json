@@ -1,0 +1,245 @@
+{
+  "origin": "http://127.0.0.1:3225",
+  "build": "optimized integrated candidate :3225",
+  "prompts": [
+    "Build a small brass signal lantern with a carry loop and a separate cobalt compass block. Put the lantern left of the compass on a clean mint work surface.",
+    "Widen the selected lantern's carry loop and coat just the loop in coral enamel. Keep the lantern body, both positions, and the cobalt compass unchanged."
+  ],
+  "liveProviderCalls": 0,
+  "realPublications": 0,
+  "requests": [
+    {
+      "prompt": "Build a small brass signal lantern with a carry loop and a separate cobalt compass block. Put the lantern left of the compass on a clean mint work surface.",
+      "project": "fc446408-4d9c-4426-b861-21da0e6305d1",
+      "inputRevision": 0,
+      "trace": "eb7140f6-6266-4688-aa3c-e7fdd81be3d4",
+      "activityId": "74598e11-b718-48c5-94ec-0cfa10f63ee9",
+      "visibleReplyMs": 828,
+      "settledMs": 1060,
+      "savedRevision": 6
+    },
+    {
+      "prompt": "Widen the selected lantern's carry loop and coat just the loop in coral enamel. Keep the lantern body, both positions, and the cobalt compass unchanged.",
+      "project": "fc446408-4d9c-4426-b861-21da0e6305d1",
+      "inputRevision": 6,
+      "selected": "lantern-bronze",
+      "trace": "41edeab1-b7b3-4c34-915f-d41a8a1094f0",
+      "activityId": "1f9e6fb2-9882-4fbc-8c24-6f99d7a647c9",
+      "visibleReplyMs": 420,
+      "settledMs": 563,
+      "savedRevision": 8
+    }
+  ],
+  "recordReads": [
+    {
+      "atMs": 11808,
+      "projectId": "fc446408-4d9c-4426-b861-21da0e6305d1",
+      "status": "READY",
+      "servedRevision": 6,
+      "url": "/o/fc446408-4d9c-4426-b861-21da0e6305d1"
+    },
+    {
+      "atMs": 19348,
+      "projectId": "fc446408-4d9c-4426-b861-21da0e6305d1",
+      "status": "QUEUED",
+      "servedRevision": 6
+    },
+    {
+      "atMs": 21856,
+      "projectId": "fc446408-4d9c-4426-b861-21da0e6305d1",
+      "status": "BUILDING",
+      "servedRevision": 6
+    },
+    {
+      "atMs": 24368,
+      "projectId": "fc446408-4d9c-4426-b861-21da0e6305d1",
+      "status": "BUILDING",
+      "servedRevision": 6
+    },
+    {
+      "atMs": 27825,
+      "projectId": "fc446408-4d9c-4426-b861-21da0e6305d1",
+      "status": "BUILDING",
+      "servedRevision": 6
+    },
+    {
+      "atMs": 27841,
+      "projectId": "fc446408-4d9c-4426-b861-21da0e6305d1",
+      "status": "BUILDING",
+      "servedRevision": 6
+    },
+    {
+      "atMs": 30345,
+      "projectId": "fc446408-4d9c-4426-b861-21da0e6305d1",
+      "status": "ERROR",
+      "servedRevision": 6
+    },
+    {
+      "atMs": 30353,
+      "projectId": "fc446408-4d9c-4426-b861-21da0e6305d1",
+      "status": "ERROR",
+      "servedRevision": 6
+    },
+    {
+      "atMs": 34585,
+      "projectId": "fc446408-4d9c-4426-b861-21da0e6305d1",
+      "status": "QUEUED",
+      "servedRevision": 6
+    },
+    {
+      "atMs": 37091,
+      "projectId": "fc446408-4d9c-4426-b861-21da0e6305d1",
+      "status": "VERIFYING",
+      "servedRevision": 6
+    },
+    {
+      "atMs": 39606,
+      "projectId": "fc446408-4d9c-4426-b861-21da0e6305d1",
+      "status": "READY",
+      "servedRevision": 8,
+      "url": "/o/fc446408-4d9c-4426-b861-21da0e6305d1"
+    },
+    {
+      "atMs": 39656,
+      "projectId": "fc446408-4d9c-4426-b861-21da0e6305d1",
+      "status": "READY",
+      "servedRevision": 8,
+      "url": "/o/fc446408-4d9c-4426-b861-21da0e6305d1"
+    }
+  ],
+  "publicationPosts": [
+    {
+      "atMs": 19341,
+      "projectId": "fc446408-4d9c-4426-b861-21da0e6305d1",
+      "revision": 8,
+      "oldServedRevision": 6,
+      "deploymentId": "fixture-lantern-deployment-1",
+      "hasThumbnail": true
+    },
+    {
+      "atMs": 34579,
+      "projectId": "fc446408-4d9c-4426-b861-21da0e6305d1",
+      "revision": 8,
+      "oldServedRevision": 6,
+      "deploymentId": "fixture-lantern-deployment-2",
+      "hasThumbnail": true
+    }
+  ],
+  "accountSaves": [
+    {
+      "atMs": 11557,
+      "projectId": "fc446408-4d9c-4426-b861-21da0e6305d1",
+      "revision": 8,
+      "baseRevision": null
+    }
+  ],
+  "publicVisits": [
+    {
+      "atMs": 16668,
+      "url": "/o/fc446408-4d9c-4426-b861-21da0e6305d1?session=dewy-garden-uexnj8jo7sc7eqqpam1961824x",
+      "revision": 6,
+      "replacementState": "READY"
+    },
+    {
+      "atMs": 24377,
+      "url": "/o/fc446408-4d9c-4426-b861-21da0e6305d1?session=dewy-garden-uexnj8jo7sc7eqqpam1961824x",
+      "revision": 6,
+      "replacementState": "BUILDING"
+    },
+    {
+      "atMs": 32553,
+      "url": "/o/fc446408-4d9c-4426-b861-21da0e6305d1?session=dewy-garden-uexnj8jo7sc7eqqpam1961824x",
+      "revision": 6,
+      "replacementState": "ERROR"
+    },
+    {
+      "atMs": 39369,
+      "url": "/o/fc446408-4d9c-4426-b861-21da0e6305d1?session=dewy-garden-uexnj8jo7sc7eqqpam1961824x",
+      "revision": 6,
+      "replacementState": "VERIFYING"
+    },
+    {
+      "atMs": 39731,
+      "url": "/o/fc446408-4d9c-4426-b861-21da0e6305d1?session=dewy-garden-uexnj8jo7sc7eqqpam1961824x",
+      "revision": 8,
+      "replacementState": "READY"
+    }
+  ],
+  "external": [],
+  "unexpected": [],
+  "pageErrors": [],
+  "checks": {
+    "selectedEdit": {
+      "id": "lantern-bronze",
+      "originalRevision": 6,
+      "editedRevision": 8,
+      "reloadMs": 3606,
+      "otherEntityPreserved": true,
+      "bodyPreserved": true
+    },
+    "relativeReady": {
+      "behavior": "visible",
+      "elapsedMs": 228,
+      "expectedUrl": "/o/fc446408-4d9c-4426-b861-21da0e6305d1",
+      "pageErrors": []
+    },
+    "readyOld": {
+      "href": "http://127.0.0.1:3225/o/fc446408-4d9c-4426-b861-21da0e6305d1?session=dewy-garden-uexnj8jo7sc7eqqpam1961824x",
+      "servedRevision": 6,
+      "draftRevision": 8,
+      "absoluteReadyFixture": false
+    },
+    "submissionMs": 2572,
+    "building": {
+      "text": "A home of its own\n\nPublish to a dedicated Vercel project with a permanent URL.\n\nPublication: building\nPublished revision 6\nOpen published OrbPublication in progress",
+      "publishedLinkVisible": true,
+      "publishedLinkHref": "http://127.0.0.1:3225/o/fc446408-4d9c-4426-b861-21da0e6305d1?session=dewy-garden-uexnj8jo7sc7eqqpam1961824x",
+      "retryOffered": false,
+      "retryEnabled": false,
+      "displayedPlayUrl": null,
+      "enabledPublishActions": [],
+      "retainedServerRevision": 6
+    },
+    "reloadedBuilding": {
+      "text": "A home of its own\n\nPublish to a dedicated Vercel project with a permanent URL.\n\nPublication: building\nPublished revision 6\nOpen published OrbPublication in progress",
+      "publishedLinkVisible": true,
+      "publishedLinkHref": "http://127.0.0.1:3225/o/fc446408-4d9c-4426-b861-21da0e6305d1?session=dewy-garden-uexnj8jo7sc7eqqpam1961824x",
+      "retryOffered": false,
+      "retryEnabled": false,
+      "displayedPlayUrl": null,
+      "enabledPublishActions": [],
+      "retainedServerRevision": 6
+    },
+    "failed": {
+      "text": "A home of its own\n\nPublish to a dedicated Vercel project with a permanent URL.\n\nPublication: error\nPublished revision 6\nOpen published OrbRetry publication",
+      "publishedLinkVisible": true,
+      "publishedLinkHref": "http://127.0.0.1:3225/o/fc446408-4d9c-4426-b861-21da0e6305d1?session=dewy-garden-uexnj8jo7sc7eqqpam1961824x",
+      "retryOffered": true,
+      "retryEnabled": true,
+      "displayedPlayUrl": null,
+      "enabledPublishActions": [
+        "Retry publication"
+      ],
+      "retainedServerRevision": 6
+    },
+    "verifyingUnpromoted": {
+      "text": "A home of its own\n\nPublish to a dedicated Vercel project with a permanent URL.\n\nPublication: verifying\nPublished revision 6\nOpen published OrbPublication in progress",
+      "publishedLinkVisible": true,
+      "publishedLinkHref": "http://127.0.0.1:3225/o/fc446408-4d9c-4426-b861-21da0e6305d1?session=dewy-garden-uexnj8jo7sc7eqqpam1961824x",
+      "retryOffered": false,
+      "retryEnabled": false,
+      "displayedPlayUrl": null,
+      "enabledPublishActions": [],
+      "retainedServerRevision": 6
+    },
+    "completion": {
+      "href": "http://127.0.0.1:3225/o/fc446408-4d9c-4426-b861-21da0e6305d1?session=dewy-garden-uexnj8jo7sc7eqqpam1961824x",
+      "servedRevision": 8,
+      "postCount": 2
+    }
+  },
+  "stage": "complete",
+  "projectId": "fc446408-4d9c-4426-b861-21da0e6305d1",
+  "session": "dewy-garden-uexnj8jo7sc7eqqpam1961824x",
+  "passed": true
+}
