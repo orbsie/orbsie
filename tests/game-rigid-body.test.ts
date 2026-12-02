@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 import { GameRigidBodySession } from "../src/lib/game-rigid-body";
 import {
   GAME_RIGID_BODY_LIMITS,
   gameRigidBodySceneSchema,
+  gameRigidBodyStepSchema,
   type GameRigidBodyScene,
 } from "../src/lib/game-rigid-body-schema";
 import {
@@ -68,6 +70,7 @@ describe("rigid-body prototype", () => {
   it("canonicalizes declarations and simultaneous impulses across sessions", async () => {
     const reversed: GameRigidBodyScene = {
       ...hingedDoorScene,
+      gravity: [-0, -9.81, -0],
       bodies: [...hingedDoorScene.bodies].reverse(),
     };
     const forward = await GameRigidBodySession.create(hingedDoorScene);
@@ -163,6 +166,19 @@ describe("rigid-body prototype", () => {
       session.dispose();
       modified.dispose();
     }
+  });
+
+  it("exports the scene and step schemas for structured authoring", () => {
+    expect(z.toJSONSchema(gameRigidBodySceneSchema)).toMatchObject({
+      type: "object",
+      additionalProperties: false,
+      properties: { version: { const: 1 }, bodies: { type: "array" } },
+    });
+    expect(z.toJSONSchema(gameRigidBodyStepSchema)).toMatchObject({
+      type: "object",
+      additionalProperties: false,
+      properties: { impulses: { type: "array" } },
+    });
   });
 
   it("validates bounded data-only definitions before constructing physics", async () => {

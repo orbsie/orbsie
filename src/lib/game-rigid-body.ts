@@ -63,8 +63,13 @@ function compareIds(first: string, second: string) {
   return first < second ? -1 : first > second ? 1 : 0;
 }
 
+// JSON scene keys and Rapier initialization must agree on signed zero.
+function normalizeZero(value: number): number {
+  return value === 0 ? 0 : value;
+}
+
 function toVector([x, y, z]: Vec3): Vector {
-  return { x, y, z };
+  return { x: normalizeZero(x), y: normalizeZero(y), z: normalizeZero(z) };
 }
 
 function toTuple({ x, y, z }: Vector): Vec3 {
@@ -118,9 +123,8 @@ export class GameRigidBodySession {
         const bodyDesc = dynamic
           ? rapier.RigidBodyDesc.dynamic().setCcdEnabled(true)
           : rapier.RigidBodyDesc.fixed();
-        const body = world.createRigidBody(
-          bodyDesc.setTranslation(...definition.position),
-        );
+        const { x, y, z } = toVector(definition.position);
+        const body = world.createRigidBody(bodyDesc.setTranslation(x, y, z));
         bodies.set(definition.id, body.handle);
         if (dynamic) dynamicIds.add(definition.id);
 
@@ -134,7 +138,7 @@ export class GameRigidBodySession {
         desc
           .setActiveEvents(rapier.ActiveEvents.COLLISION_EVENTS)
           .setSensor(sensor)
-          .setFriction(collider.friction);
+          .setFriction(normalizeZero(collider.friction));
         if (dynamic) desc.setMass(definition.mass);
         const handle = world.createCollider(desc, body).handle;
         colliders.set(handle, { id: definition.id, sensor });
@@ -159,7 +163,10 @@ export class GameRigidBodySession {
         if (!(joint instanceof rapier.RevoluteImpulseJoint)) {
           throw new Error("Rapier did not create a revolute joint.");
         }
-        if (hinge.limits) joint.setLimits(...hinge.limits);
+        if (hinge.limits) {
+          const [lower, upper] = hinge.limits;
+          joint.setLimits(normalizeZero(lower), normalizeZero(upper));
+        }
       }
 
       return new GameRigidBodySession(

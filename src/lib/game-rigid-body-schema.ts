@@ -13,11 +13,7 @@ export const GAME_RIGID_BODY_LIMITS = Object.freeze({
 });
 
 function boundedNumber(min: number, max: number) {
-  return z
-    .number()
-    .min(min)
-    .max(max)
-    .transform((value) => (value === 0 ? 0 : value));
+  return z.number().min(min).max(max);
 }
 
 function vector(component: ReturnType<typeof boundedNumber>) {
