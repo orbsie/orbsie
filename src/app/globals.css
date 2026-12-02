@@ -520,6 +520,7 @@ p {
   position: absolute;
   z-index: 3;
   left: 390px;
+  right: 345px;
   top: 91px;
 }
 .back-button {
@@ -534,6 +535,9 @@ p {
   font-weight: 600;
   letter-spacing: -0.5px;
   margin-top: 10px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .chat-panel {
   left: 20px;
@@ -749,13 +753,14 @@ p {
   gap: 6px;
 }
 .play-toolbar {
+  --toolbar-gap: 3px;
   position: absolute;
   z-index: 3;
   top: 91px;
   right: 27px;
   display: flex;
   align-items: center;
-  gap: 3px;
+  gap: var(--toolbar-gap);
   background: #fffff0c9;
   padding: 5px;
   border: 1px solid #fff;
@@ -773,10 +778,51 @@ p {
   background: #315f4d;
   color: #fffff1;
 }
-.play-toolbar > span {
+.play-toolbar > span,
+.editor-camera-slot::before {
   height: 20px;
   border-left: 1px solid var(--border);
-  margin: 0 3px;
+  margin-inline: var(--toolbar-gap);
+}
+.editor-camera-slot {
+  display: flex;
+  align-items: center;
+  gap: var(--toolbar-gap);
+}
+.editor-camera-slot:empty {
+  display: none;
+}
+.editor-camera-slot::before {
+  content: "";
+}
+.editor-camera-controls {
+  display: flex;
+  gap: var(--toolbar-gap);
+}
+.editor-camera-controls > button {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--green);
+  touch-action: manipulation;
+}
+.editor-camera-controls > button:hover:not(:disabled) {
+  background: #53745e12;
+}
+.editor-camera-controls > button:focus-visible {
+  outline-offset: -3px;
+}
+.editor-camera-controls > button:disabled {
+  cursor: wait;
+  opacity: 0.62;
+}
+@media (pointer: coarse) {
+  .editor-camera-controls > button {
+    width: 44px;
+    height: 44px;
+  }
 }
 .scene-caption {
   position: absolute;
@@ -1475,6 +1521,7 @@ kbd {
   }
   .workspace-heading {
     left: 345px;
+    right: 27px;
   }
   .scene-caption,
   .keyboard-hint {
@@ -1594,20 +1641,17 @@ kbd {
   .workspace-heading {
     left: 20px;
     top: 80px;
-    right: 160px;
+    right: 20px;
     min-width: 0;
   }
   .workspace-heading h2 {
     font-size: 14px;
     margin-top: 6px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
   .play-toolbar {
-    top: 81px;
-    right: 17px;
-    gap: 0;
+    --toolbar-gap: 1px;
+    top: 126px;
+    right: max(17px, env(safe-area-inset-right));
     padding: 4px;
   }
   .play-toolbar > button {
@@ -1616,9 +1660,6 @@ kbd {
   }
   .play-toolbar > button svg {
     width: 14px;
-  }
-  .play-toolbar > span {
-    margin: 0 1px;
   }
   .chat-panel {
     top: auto;
@@ -1700,7 +1741,7 @@ kbd {
     bottom: 125px;
   }
   .game-hud-stack {
-    top: 136px;
+    top: 186px;
     right: 17px;
   }
   .game-hud {
@@ -1822,21 +1863,18 @@ kbd {
   .workspace-heading {
     left: 16px;
     top: 52px;
-    right: 250px;
+    right: 335px;
     min-width: 0;
   }
   .workspace-heading h2 {
     font-size: 13px;
     margin-top: 5px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
   .play-toolbar {
+    --toolbar-gap: 1px;
     top: 52px;
-    right: 16px;
+    right: max(16px, env(safe-area-inset-right));
     padding: 3px;
-    gap: 1px;
   }
   .play-toolbar > button {
     font-size: 10px;
@@ -2656,14 +2694,6 @@ kbd {
   }
 }
 
-@media (orientation: landscape) and (max-height: 350px) and (pointer: coarse) {
-  .is-workspace:not(.is-public)
-    .world-navigation-controls:has(.world-navigation-frame-selected) {
-    top: 84px;
-    gap: 1px;
-    padding: 3px;
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   .world-navigation-north-arrow {
     transition: none;
@@ -2672,7 +2702,7 @@ kbd {
 
 @media (max-width: 650px) and (orientation: portrait) {
   .is-workspace:not(.is-public) .graphics-error.is-advisory {
-    top: 136px;
+    top: 186px;
     left: 12px;
     width: min(240px, calc(100% - 150px));
     transform: none;
@@ -2682,12 +2712,12 @@ kbd {
     gap: 6px;
   }
   .is-workspace:not(.is-public) .toast {
-    top: 190px;
+    top: 240px;
     right: auto;
     bottom: auto;
     left: 12px;
     width: min(240px, calc(100% - 150px));
-    max-height: calc(100dvh - max(43dvh, 270px) - 270px);
+    max-height: calc(100dvh - max(43dvh, 270px) - 250px);
     overflow: auto;
     transform: none;
     font-size: 10px;
@@ -2695,20 +2725,6 @@ kbd {
 }
 
 @media (orientation: landscape) and (max-height: 600px) and (pointer: coarse) {
-  .is-workspace:not(.is-public) .world-navigation-controls {
-    top: 96px;
-    right: auto;
-    bottom: auto;
-    left: 10px;
-    flex-direction: column;
-    gap: 4px;
-    padding: 4px;
-    transform: none;
-  }
-  .is-workspace:not(.is-public) .world-navigation-controls > button {
-    width: 76px;
-    min-height: 44px;
-  }
   .is-workspace:not(.is-public) .graphics-error.is-advisory {
     top: 96px;
     right: auto;

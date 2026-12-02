@@ -17,6 +17,7 @@ import {
   Component,
   type ReactNode,
 } from "react";
+import { createPortal } from "react-dom";
 import * as THREE from "three";
 import { useOrb } from "@/lib/store";
 import {
@@ -3582,6 +3583,7 @@ function WorldNavigationControls({
   state,
   notice,
   enabled,
+  inline,
   onCommand,
   onFrame,
   onFrameSelected,
@@ -3589,6 +3591,7 @@ function WorldNavigationControls({
   state: WorldNavigationProjectState["navigation"];
   notice: string;
   enabled: boolean;
+  inline: boolean;
   onCommand: (command: WorldNavigationCommand) => void;
   onFrame: () => void;
   onFrameSelected?: () => void;
@@ -3596,61 +3599,70 @@ function WorldNavigationControls({
   const headingDegrees = Math.round((state.heading * 180) / Math.PI) % 360;
   const headingLabel = `${String(headingDegrees).padStart(3, "0")}°`;
   const zoom = navigationZoomLabel(state);
+  const framesSelected = inline && Boolean(onFrameSelected);
+  const frameLabel = framesSelected ? "Frame selected object" : "Frame content";
   return (
     <div
-      className="world-navigation-controls"
+      className={
+        inline ? "editor-camera-controls" : "world-navigation-controls"
+      }
+      data-heading={
+        inline && gameplayObservationRequested() ? headingDegrees : undefined
+      }
       role="group"
       aria-label="World navigation"
     >
       <button
         type="button"
         aria-label={`Zoom in, currently ${zoom}`}
-        title={`Zoom in · ${zoom}`}
+        title={inline ? "Zoom in" : `Zoom in · ${zoom}`}
         disabled={!enabled}
         onClick={() => onCommand({ type: "zoom", factor: 0.8 })}
       >
         <Plus size={17} aria-hidden="true" />
-        <span>{zoom}</span>
+        {!inline && <span>{zoom}</span>}
       </button>
       <button
         type="button"
         aria-label={`Zoom out, currently ${zoom}`}
-        title={`Zoom out · ${zoom}`}
+        title={inline ? "Zoom out" : `Zoom out · ${zoom}`}
         disabled={!enabled}
         onClick={() => onCommand({ type: "zoom", factor: 1.25 })}
       >
         <Minus size={17} aria-hidden="true" />
-        <span>{zoom}</span>
+        {!inline && <span>{zoom}</span>}
       </button>
-      <button
-        type="button"
-        className="world-navigation-compass"
-        aria-label={`Reset north. Current heading ${headingDegrees} degrees.`}
-        title={`Reset north · ${headingLabel}`}
-        disabled={!enabled}
-        onClick={() => onCommand({ type: "north_reset" })}
-      >
-        <svg
-          className="world-navigation-north-arrow"
-          viewBox="0 0 20 20"
-          style={{ transform: `rotate(${-headingDegrees}deg)` }}
-          aria-hidden="true"
+      {!inline && (
+        <button
+          type="button"
+          className="world-navigation-compass"
+          aria-label={`Reset north. Current heading ${headingDegrees} degrees.`}
+          title={`Reset north · ${headingLabel}`}
+          disabled={!enabled}
+          onClick={() => onCommand({ type: "north_reset" })}
         >
-          <path d="M10 1 15.5 19 10 15.8 4.5 19 10 1Z" />
-        </svg>
-        <span>{headingLabel}</span>
-      </button>
+          <svg
+            className="world-navigation-north-arrow"
+            viewBox="0 0 20 20"
+            style={{ transform: `rotate(${-headingDegrees}deg)` }}
+            aria-hidden="true"
+          >
+            <path d="M10 1 15.5 19 10 15.8 4.5 19 10 1Z" />
+          </svg>
+          <span>{headingLabel}</span>
+        </button>
+      )}
       <button
         type="button"
-        aria-label="Frame content"
-        title="Frame content"
+        aria-label={frameLabel}
+        title={frameLabel}
         disabled={!enabled}
-        onClick={onFrame}
+        onClick={framesSelected ? onFrameSelected : onFrame}
       >
         <Scan size={16} aria-hidden="true" />
-        <span>Frame</span>
+        {!inline && <span>Frame</span>}
       </button>
-      {onFrameSelected && (
+      {!inline && onFrameSelected && (
         <button
           type="button"
           className="world-navigation-frame-selected"
@@ -3702,6 +3714,7 @@ export default function World({
   onRendererFallback,
   rendererRetryToken = 0,
   initialNavigationDistance,
+  cameraControlsHost,
 }: {
   onReady?: () => void;
   onRendererReady?: (renderer?: "webgl" | "software") => void;
@@ -3711,6 +3724,8 @@ export default function World({
   onRendererFallback?: (message: string) => void;
   rendererRetryToken?: number;
   initialNavigationDistance?: number;
+  /** null waits for the editor slot; undefined uses the player overlay. */
+  cameraControlsHost?: HTMLDivElement | null;
 } = {}) {
   useEffect(
     () => () => countdownHud?.update(),
@@ -4261,6 +4276,29 @@ export default function World({
       </Boundary>
     );
   }
+  const navigationControls =
+    phase === "editing" &&
+    !playing &&
+    softwareFailedAttempt !== attempt &&
+    cameraControlsHost !== null ? (
+      <WorldNavigationControls
+        state={navigation}
+        notice={navigationNotice}
+        enabled={navigationReady}
+        inline={cameraControlsHost !== undefined}
+        onCommand={dispatchNavigation}
+        onFrame={() => frameContent({ userInitiated: true })}
+        onFrameSelected={
+          selectedFrame
+            ? () =>
+                frameContent({
+                  userInitiated: true,
+                  selection: selectedFrame,
+                })
+            : undefined
+        }
+      />
+    ) : null;
   return (
     <>
       {phase !== "landing" && (
@@ -4281,24 +4319,9 @@ export default function World({
           backgroundImage: `radial-gradient(ellipse at 36% 23%, #fffdf3a8, transparent 49%), linear-gradient(152deg, ${(landingOrbArt(landingTheme)?.sky ?? ["#a3c5d3", "#cde4e2", "#f5e8cf"]).join(", ")})`,
         }}
       />
-      {phase === "editing" && !playing && softwareFailedAttempt !== attempt && (
-        <WorldNavigationControls
-          state={navigation}
-          notice={navigationNotice}
-          enabled={navigationReady}
-          onCommand={dispatchNavigation}
-          onFrame={() => frameContent({ userInitiated: true })}
-          onFrameSelected={
-            selectedFrame
-              ? () =>
-                  frameContent({
-                    userInitiated: true,
-                    selection: selectedFrame,
-                  })
-              : undefined
-          }
-        />
-      )}
+      {cameraControlsHost
+        ? createPortal(navigationControls, cameraControlsHost)
+        : navigationControls}
       {renderer}
     </>
   );

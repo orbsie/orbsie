@@ -469,6 +469,8 @@ function ObjectFinder({
 export default function Orbsie() {
   const s = useOrb();
   const [countdownHud] = useState(createGameCountdownHud);
+  const [cameraControlsHost, setCameraControlsHost] =
+    useState<HTMLDivElement | null>(null);
   const spaceControl = playerSpaceControl(s.project);
   const [prompt, setPrompt] = useState("");
   const [followUp, setFollowUpState] = useState<FollowUp | null>(null);
@@ -3760,6 +3762,7 @@ export default function Orbsie() {
         <World
           key={rendererRetryToken}
           countdownHud={countdownHud}
+          cameraControlsHost={publicView ? undefined : cameraControlsHost}
           rendererRetryToken={rendererRetryToken}
           onRendererReady={handleRendererReady}
           onRendererFallback={handleRendererFallback}
@@ -3914,6 +3917,7 @@ export default function Orbsie() {
             >
               <Redo2 size={16} />
             </button>
+            <div className="editor-camera-slot" ref={setCameraControlsHost} />
           </div>
         </>
       )}

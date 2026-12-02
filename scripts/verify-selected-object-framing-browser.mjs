@@ -1,8 +1,12 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { chromium, expect } from "@playwright/test";
 import { build } from "esbuild";
+
+const evidenceDir = process.env.ORBSIE_CAMERA_EVIDENCE_DIR;
+if (evidenceDir) await mkdir(evidenceDir, { recursive: true });
 
 const { outputFiles } = await build({
   stdin: {
@@ -58,7 +62,7 @@ const { outputFiles } = await build({
           return { project, selected, history, future };
         },
         replaceDuringClick: (kind) => {
-          const button = document.querySelector(".world-navigation-frame-selected");
+          const button = document.querySelector('.editor-camera-controls button[aria-label="Frame selected object"]');
           button.addEventListener("click", () => {
             if (kind === "selection") useOrb.setState({ selected: "tower" });
             if (kind === "revision") useOrb.setState({
@@ -121,6 +125,7 @@ const { outputFiles } = await build({
   format: "esm",
   jsx: "automatic",
   define: { "process.env.NODE_ENV": '"production"' },
+  outfile: "fixture.js",
   write: false,
 });
 
@@ -132,11 +137,18 @@ const files = {
   },
   "/editor.css": {
     contentType: "text/css",
-    body: await readFile("src/app/globals.css"),
+    body: Buffer.concat([
+      await readFile("src/app/globals.css"),
+      Buffer.from(
+        outputFiles.find((file) => file.path.endsWith(".css")).contents,
+      ),
+    ]),
   },
   "/fixture.js": {
     contentType: "text/javascript",
-    body: Buffer.from(outputFiles[0].contents),
+    body: Buffer.from(
+      outputFiles.find((file) => file.path.endsWith(".js")).contents,
+    ),
   },
 };
 
@@ -154,12 +166,26 @@ try {
     for (const touch of [false, true]) {
       const context = await browser.newContext({
         viewport: touch
-          ? { width: 320, height: 640 }
+          ? { width: 320, height: 568 }
           : { width: 1280, height: 800 },
         isMobile: touch,
         hasTouch: touch,
         reducedMotion: "reduce",
         serviceWorkers: "block",
+      });
+      await context.addInitScript(() => {
+        window.__ORBSIE_GAMEPLAY_READ_REQUESTED__ = true;
+        window.sawCameraOverlay = false;
+        new MutationObserver((records) => {
+          window.sawCameraOverlay ||= records.some((record) =>
+            Array.from(record.addedNodes).some(
+              (node) =>
+                node instanceof Element &&
+                (node.matches(".world-navigation-controls") ||
+                  node.querySelector(".world-navigation-controls")),
+            ),
+          );
+        }).observe(document, { childList: true, subtree: true });
       });
       if (renderer === "software") {
         await context.addInitScript(() => {
@@ -189,7 +215,11 @@ try {
       const frame = button("Frame content");
       const frameSelected = button("Frame selected object");
       const zoom = page.getByRole("button", { name: /^Zoom out, currently/ });
-      const north = page.getByRole("button", { name: /^Reset north/ });
+      const controls = page.locator(".play-toolbar .editor-camera-controls");
+      const readHeading = () => controls.getAttribute("data-heading");
+      const capture = (name) =>
+        evidenceDir &&
+        page.screenshot({ path: join(evidenceDir, `${renderer}-${name}.png`) });
       const select = (id) =>
         page.evaluate((id) => window.frameFixture.select(id), id);
       const measure = (id = "beacon") =>
@@ -210,6 +240,23 @@ try {
       await page.evaluate(() => window.frameFixture.open());
       await expect(frame).toBeEnabled();
       await expect(frameSelected).toHaveCount(0);
+      await expect(controls.getByRole("button")).toHaveCount(3);
+      await expect(controls).toHaveText("");
+      await expect(
+        page.getByRole("button", { name: /^Reset north/ }),
+      ).toHaveCount(0);
+      assert.deepEqual(
+        await controls
+          .locator("button > svg")
+          .evaluateAll((icons) =>
+            icons.map((svg) =>
+              [...svg.classList].find((name) => name.startsWith("lucide-")),
+            ),
+          ),
+        ["lucide-plus", "lucide-minus", "lucide-scan"],
+      );
+      for (const control of await controls.getByRole("button").all())
+        assert.ok(await control.getAttribute("title"));
       if (renderer === "software") {
         const dismiss = button("Dismiss graphics advice");
         if (await dismiss.isVisible()) await dismiss.click();
@@ -217,25 +264,26 @@ try {
       const initialState = await readState();
       if (!touch) {
         await gesture("right", 460, 220, 495, 220);
-        await expect(north).not.toHaveAccessibleName(
-          "Reset north. Current heading 0 degrees.",
-        );
+        await expect(controls).not.toHaveAttribute("data-heading", "0");
       }
+      if (touch) await frame.tap();
+      else await frame.click();
+      await expect.poll(async () => (await measure()).width).toBeLessThan(3);
+      const whole = await measure();
+      assert.equal(whole.renderer, renderer);
       if (touch) await select("beacon");
       else {
         await button("Show objects").click();
         await button("Weather beacon, in Outpost, Mount, ready").click();
       }
       await expect(frameSelected).toBeEnabled();
-      const heading = await north.getAttribute("aria-label");
-      await frame.click();
-      await expect.poll(async () => (await measure()).width).toBeLessThan(3);
-      const whole = await measure();
-      assert.equal(whole.renderer, renderer);
+      const heading = await readHeading();
+      await expect(frame).toHaveCount(0);
+      await expect(controls.getByRole("button")).toHaveCount(3);
 
       if (touch) await frameSelected.tap();
       else {
-        await frame.focus();
+        await zoom.focus();
         await page.keyboard.press("Tab");
         await expect(frameSelected).toBeFocused();
         assert.equal(
@@ -252,7 +300,7 @@ try {
       const fitted = await measure();
       assert.ok(fitted.position[0] > 1550);
       assert.equal(fitted.overCanvas, true);
-      await expect(north).toHaveAccessibleName(heading);
+      await expect(controls).toHaveAttribute("data-heading", heading);
       assert.deepEqual(await readState(), {
         ...initialState,
         selected: "beacon",
@@ -261,7 +309,7 @@ try {
       if (touch) {
         const assertHitTargets = async () => {
           for (const control of await page
-            .locator(".world-navigation-controls > button")
+            .locator(".editor-camera-controls > button")
             .all()) {
             const rect = await control.boundingBox();
             const hit = await control.evaluate((element) => {
@@ -288,7 +336,17 @@ try {
           }
         };
         await assertHitTargets();
-        await page.setViewportSize({ width: 640, height: 320 });
+        const zoomLabel = await zoom.getAttribute("aria-label");
+        await zoom.tap();
+        await expect(zoom).not.toHaveAccessibleName(zoomLabel);
+        const zoomIn = controls.getByRole("button", {
+          name: /^Zoom in, currently/,
+        });
+        await zoomIn.tap();
+        await expect(zoom).toHaveAccessibleName(zoomLabel);
+        await frameSelected.tap();
+        await capture("320x568");
+        await page.setViewportSize({ width: 568, height: 320 });
         await assertHitTargets();
         await expect
           .poll(async () => (await measure()).position)
@@ -299,7 +357,9 @@ try {
           .poll(async () => (await measure()).width)
           .toBeGreaterThan(45);
         await expect.poll(async () => (await measure()).overCanvas).toBe(true);
+        await capture("568x320");
       } else {
+        await capture("desktop");
         const neighbor = await measure("neighbor");
         assert.equal(neighbor.overCanvas, true, JSON.stringify(neighbor));
         await page.mouse.click(neighbor.x, neighbor.y);
@@ -351,7 +411,7 @@ try {
         await expect
           .poll(async () => (await measure("tower")).width)
           .toBeGreaterThan(65);
-        await expect(north).toHaveAccessibleName(heading);
+        await expect(controls).toHaveAttribute("data-heading", heading);
 
         await button("Play").click();
         await expect(frameSelected).toHaveCount(0);
@@ -372,10 +432,19 @@ try {
         await expect
           .poll(async () => (await measure()).position[0])
           .toBeLessThan(100);
-        await expect(north).toHaveAccessibleName(
-          "Reset north. Current heading 0 degrees.",
-        );
+        await expect(controls).toHaveAttribute("data-heading", "0");
       }
+      await select(undefined);
+      await expect(frame).toBeEnabled();
+      if (touch) {
+        await frame.tap();
+        await expect.poll(async () => (await measure()).width).toBeLessThan(3);
+        await button("Play").tap();
+        await expect(controls).toHaveCount(0);
+        await button("Edit").tap();
+        await expect(frame).toBeEnabled();
+      }
+      assert.equal(await page.evaluate(() => window.sawCameraOverlay), false);
       assert.deepEqual(errors, []);
       console.log(
         `${renderer} / ${touch ? "touch" : "desktop"}: beacon ${whole.width.toFixed(2)} px whole world → ${fitted.width.toFixed(1)} px selected`,
