@@ -83,7 +83,18 @@ function installSpeechFixture(available) {
       if (window.__speechFixture.failAbort) throw new Error("abort failed");
     }
     emit(...entries) {
+      const previous = this.entries ?? [];
+      let resultIndex = 0;
+      while (
+        resultIndex < previous.length &&
+        resultIndex < entries.length &&
+        previous[resultIndex][0] === entries[resultIndex][0] &&
+        previous[resultIndex][1] === entries[resultIndex][1]
+      )
+        resultIndex += 1;
+      this.entries = entries;
       this.callbacks.result({
+        resultIndex,
         results: entries.map(([transcript, isFinal]) => ({
           0: { transcript },
           isFinal,
@@ -504,6 +515,12 @@ try {
       listening: document.querySelector(".dictation-status") !== null,
     })),
   ).toEqual({ stopped: true, listening: false });
+  await page.evaluate(() =>
+    window.__speechFixture.sessions[0].emit(["a sunny garden", true]),
+  );
+  await expect(prompt).toHaveValue("Create a sunny garden with a", {
+    timeout: 500,
+  });
   await page.evaluate(() => {
     const [session] = window.__speechFixture.sessions;
     session.emit(["a sunny garden", true], ["with a pond", true]);
@@ -512,7 +529,7 @@ try {
   await expect(prompt).toHaveValue("Create a sunny garden with a pond");
   await expect(microphone).toHaveAttribute("aria-pressed", "false");
   report.checks.push(
-    "Preserve typed prefix, replace interim results, accept final words after stop",
+    "Preserve typed prefix and displayed words until a new final segment arrives after Stop",
   );
 
   await microphone.click();

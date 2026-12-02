@@ -7,7 +7,12 @@ type Recognition = {
   lang: string;
   continuous: boolean;
   interimResults: boolean;
-  onresult: ((event: { results: ArrayLike<RecognitionResult> }) => void) | null;
+  onresult:
+    | ((event: {
+        resultIndex: number;
+        results: ArrayLike<RecognitionResult>;
+      }) => void)
+    | null;
   onerror: ((event: { error: string }) => void) | null;
   onend: (() => void) | null;
   start: () => void;
@@ -109,9 +114,12 @@ export function useDictation(
     current.onresult = (event) => {
       if (session.current !== active) return;
       const results = Array.from(event.results);
+      // The browser can withdraw interim words without finalizing a new segment.
       if (
         active.stopTimer !== undefined &&
-        !results.some((result) => result.isFinal && result[0].transcript.trim())
+        !results
+          .slice(event.resultIndex)
+          .some((result) => result.isFinal && result[0].transcript.trim())
       )
         return;
       const transcript = results
