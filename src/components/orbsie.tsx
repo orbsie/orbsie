@@ -367,7 +367,7 @@ function ObjectFinder({
             ? "No objects yet"
             : ""}
       </p>
-      <div className="object-list" ref={list}>
+      <div className="object-list" ref={list} tabIndex={-1}>
         {results.map((entity) => (
           <button
             key={entity.id}
@@ -3777,7 +3777,7 @@ export default function Orbsie() {
               </div>
               {objectList && (
                 <ObjectFinder
-                  key={s.project.id}
+                  key={`${s.project.id}:${sheet}`}
                   entities={s.project.entities}
                   selected={s.selected}
                   onSelect={selectListedObject}

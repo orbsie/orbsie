@@ -923,6 +923,7 @@ kbd {
   (orientation: landscape) and (max-height: 600px) and (pointer: coarse) {
   .sheet-open .chat-panel:has(.object-finder) {
     position: fixed;
+    z-index: 7;
     height: min(420px, calc(100dvh - 62px));
     min-height: 0;
     overflow-y: auto;

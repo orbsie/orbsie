@@ -175,16 +175,19 @@ try {
     await input.press("Enter");
     assert.equal(await selection(), null);
 
+    if (evidence)
+      await page.screenshot({ path: join(evidence, `${width}x${height}.png`) });
     if (mobile) {
       for (const target of [toggle, input, clear, firstGate]) {
         const box = await target.boundingBox();
-        const reachable = await target.evaluate((element) => {
+        const obstructions = await target.evaluate((element) => {
           const { left, right, top, bottom } = element.getBoundingClientRect();
-          return [left + 4, right - 4].every((x) =>
-            [top + 4, bottom - 4].every((y) =>
-              element.contains(document.elementFromPoint(x, y)),
-            ),
+          const points = [left + 4, right - 4].flatMap((x) =>
+            [top + 4, bottom - 4].map((y) => document.elementFromPoint(x, y)),
           );
+          return points
+            .filter((point) => !element.contains(point))
+            .map((point) => point?.outerHTML.slice(0, 150));
         });
         assert.ok(
           box &&
@@ -194,15 +197,13 @@ try {
             box.y >= 0 &&
             box.x + box.width <= width &&
             box.y + box.height <= height &&
-            reachable,
-          `Target is at least 44×44 and fits within the viewport: ${JSON.stringify(box)}`,
+            obstructions.length === 0,
+          `Target is at least 44×44 and fits within the viewport: ${JSON.stringify({ box, obstructions })}`,
         );
       }
       await input.tap();
       await expect(input).toBeFocused();
     }
-    if (evidence)
-      await page.screenshot({ path: join(evidence, `${width}x${height}.png`) });
 
     await page.keyboard.press("Tab");
     await expect(clear).toBeFocused();
@@ -269,6 +270,22 @@ try {
     await page.evaluate(() => window.finderFixture.reopenOriginal());
     await expect(input).toHaveValue("");
     await expect(rows).toHaveCount(39);
+    if (mobile) {
+      await input.fill("ridge-gate-02");
+      await secondGate.tap();
+      await expect(rows).toHaveCount(0);
+      assert.deepEqual(await selection(), ["ridge-gate-02", null]);
+    }
+    if (mobile && width < height) {
+      const handle = page.locator(".sheet-handle");
+      await toggle.tap();
+      await input.fill("gate-02");
+      await page.getByRole("button", { name: "Play", exact: true }).tap();
+      await expect(handle).toHaveAttribute("aria-expanded", "false");
+      await handle.tap();
+      await expect(input).toHaveValue("");
+      await expect(rows).toHaveCount(39);
+    }
     assert.deepEqual(pageErrors, []);
     assert.deepEqual(forbiddenRequests, []);
     console.log(
