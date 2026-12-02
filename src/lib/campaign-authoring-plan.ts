@@ -7,7 +7,7 @@ export type BuildScope = "scene" | "campaign" | "assets";
 const singleScene =
   /\b(?:single|one|same) (?:continuous |connected |seamless )?(?:scene|simulat(?:ion|or)|map|setting)\b|\b(?:continuous|connected|seamless) (?:world|map|scene|zones)\b/i;
 const separateScenes =
-  /\b(?:separately (?:saved|loaded|editable)|independently (?:saved|loaded|editable)|separate (?:saves|controllers|simulations|editor scenes|maps|level files)|loading screens? between|different controllers?|switch(?:ing)? (?:from .*? to .*? )?(?:controllers?|control (?:schemes|modes)))\b/i;
+  /\b(?:(?:separately|independently) (?:saved|loaded|editable) (?:levels?|stages?|acts?|maps?|scenes?)|(?:levels?|stages?|acts?|maps?|scenes?) (?:that are |are |stay )?(?:separately|independently) (?:saved|loaded|editable)|separate (?:saves|controllers|simulations|editor scenes|maps|level files)|loading screens? between|different controllers?|switch(?:ing)? (?:from .*? to .*? )?(?:controllers?|control (?:schemes|modes)))\b/i;
 const explicitCampaign =
   /\b(?:multi[-\s]?(?:level|stage|act|floor|map)(?! (?:tower|building|structure|shelf|pyramid))|campaign(?! (?:logo|poster|sign|banner|ad)\b)|(?:across|between|into) (?:the )?(?:next|different|separate|multiple) (?:levels?|stages?|acts?|maps?))\b/i;
 const countedStages =

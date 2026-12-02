@@ -121,6 +121,13 @@ function fixture(plan = greenhousePlan()) {
 describe("campaign build scope", () => {
   it.each([
     ["Make a one-scene lantern puzzle.", "scene"],
+    ["Build a lantern with two separately editable handles.", "scene"],
+    ["Make three props that stay independently editable.", "assets"],
+    [
+      "Create separately editable levels connected by a checkpoint.",
+      "campaign",
+    ],
+
     ["Build a tower with a courtyard and an access ramp.", "scene"],
     ["Make a multilevel tower for a tiny island.", "scene"],
     [
