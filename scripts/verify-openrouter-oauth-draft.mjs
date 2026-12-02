@@ -1,6 +1,6 @@
 /**
  * Browser acceptance fixture for preserving local authoring context across
- * successful and cancelled OpenRouter OAuth callbacks.
+ * successful, cancelled, and expired OpenRouter OAuth callbacks.
  *
  * The project and provider responses are synthetic local fixtures. This does
  * not exercise a live provider, account, or model request.
@@ -12,6 +12,7 @@ const base = process.env.TEST_URL ?? "http://localhost:3047";
 const fakeKey = "sk-or-v1-" + "a".repeat(64);
 const pendingKey = "orbsie-openrouter-oauth";
 const draftKey = "orbsie-openrouter-draft";
+const expiredByMs = 11 * 60 * 1000;
 
 const project = {
   version: 1,
@@ -47,13 +48,25 @@ const project = {
 
 const editPrompt = "Make the selected tree taller later";
 
-function installRoutes(context, { cancelled }) {
-  const stats = { auth: 0, exchange: 0 };
-  context.route("https://fonts.googleapis.com/**", (route) =>
+async function installRoutes(context, { cancelled, expired, wrongState }) {
+  const stats = { auth: 0, exchange: 0, generation: 0 };
+  if (expired) {
+    await context.addInitScript((ageMs) => {
+      const query = new URL(location.href).searchParams;
+      if (query.has("state") && (query.has("code") || query.has("error"))) {
+        const now = Date.now.bind(Date);
+        Date.now = () => now() + ageMs;
+      }
+    }, expiredByMs);
+  }
+  await context.route("https://fonts.googleapis.com/**", (route) =>
     route.fulfill({ contentType: "text/css", body: "" }),
   );
-  context.route("**/api/**", (route) => {
+  await context.route("https://openrouter.ai/**", (route) => route.abort());
+  await context.route(new URL("/api/**", base).href, (route) => {
     const path = new URL(route.request().url()).pathname;
+    if (/^\/api\/(?:generate|chatgpt\/(?:generate|review))(?:\/|$)/.test(path))
+      stats.generation++;
     if (path === "/api/config")
       return route.fulfill({
         json: { accounts: false, publishing: false, google: false },
@@ -77,7 +90,7 @@ function installRoutes(context, { cancelled }) {
       });
     return route.abort();
   });
-  context.route("https://openrouter.ai/auth?**", async (route) => {
+  await context.route("https://openrouter.ai/auth?**", async (route) => {
     stats.auth++;
     const auth = new URL(route.request().url());
     const callback = new URL(auth.searchParams.get("callback_url"));
@@ -85,6 +98,7 @@ function installRoutes(context, { cancelled }) {
       callback.searchParams.set("error", "access_denied");
       callback.searchParams.set("error_description", "User cancelled");
     } else callback.searchParams.set("code", "fixture-authorization-code");
+    if (wrongState) callback.searchParams.set("state", "x".repeat(43));
     callback.searchParams.delete("orbsie_oauth");
     await route.fulfill({
       status: 302,
@@ -92,10 +106,14 @@ function installRoutes(context, { cancelled }) {
       body: "",
     });
   });
-  context.route("https://openrouter.ai/api/v1/auth/keys", async (route) => {
-    stats.exchange++;
-    await route.fulfill({ json: { key: fakeKey } });
-  });
+  await context.route(
+    "https://openrouter.ai/api/v1/auth/keys",
+    async (route) => {
+      stats.exchange++;
+      assert.equal(route.request().method(), "POST");
+      await route.fulfill({ json: { key: fakeKey } });
+    },
+  );
   return stats;
 }
 
@@ -194,15 +212,20 @@ async function startOAuth(page) {
     .click();
 }
 
-async function resumeAndAssert(page, baseline) {
+async function resumeAndAssert(page, baseline, retainsDraft) {
   await page.getByRole("button", { name: "Close dialog" }).click();
   await expect(
     page.getByRole("button", { name: "Continue your saved world" }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Continue your saved world" }).click();
   await expect(page.locator(".app.is-workspace")).toBeVisible();
-  await expect(page.locator(".selection-chip")).toHaveText(/Target tree/);
-  await expect(page.locator("#prompt")).toHaveValue(editPrompt);
+  if (retainsDraft) {
+    await expect(page.locator("#prompt")).toHaveValue(editPrompt);
+    await expect(page.locator(".selection-chip")).toHaveText(/Target tree/);
+  } else {
+    await expect(page.locator("#prompt")).toHaveValue("");
+    await expect(page.locator(".selection-chip")).toHaveCount(0);
+  }
   const afterResume = await readLocalRecords(page);
   assert.deepEqual(afterResume.draft.entities, baseline.entities);
   assert.equal(afterResume.draft.revision, baseline.revision);
@@ -218,11 +241,12 @@ async function resumeAndAssert(page, baseline) {
   return afterResume;
 }
 
-async function runScenario(cancelled) {
+async function runScenario(outcome, options = {}) {
+  const { cancelled, expired, wrongState } = options;
   const context = await browser.newContext({
     viewport: { width: 1440, height: 1000 },
   });
-  const stats = installRoutes(context, { cancelled });
+  const stats = await installRoutes(context, options);
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
@@ -238,7 +262,7 @@ async function runScenario(cancelled) {
   await selectAndDraft(page);
   await startOAuth(page);
   await expect.poll(() => stats.auth).toBe(1);
-  if (cancelled) {
+  if (cancelled || expired || wrongState) {
     await expect(
       page.getByText(
         "OpenRouter sign-in expired or could not be completed. Try connecting again.",
@@ -255,18 +279,21 @@ async function runScenario(cancelled) {
     assert.equal(stats.exchange, 1);
   }
   assert.equal(new URL(page.url()).search, "");
-  const after = await resumeAndAssert(page, baseline);
+  const retainsDraft = !wrongState;
+  const after = await resumeAndAssert(page, baseline, retainsDraft);
   assert.deepEqual(after.draft.entities, project.entities);
+  assert.equal(stats.generation, 0);
   assert.equal(errors.length, 0, errors.join("\n"));
   await context.close();
   return {
-    outcome: cancelled ? "cancelled" : "successful",
+    outcome,
     authRequests: stats.auth,
     exchangeRequests: stats.exchange,
+    generationRequests: stats.generation,
     revision: after.draft.revision,
     entityIds: after.draft.entities.map((entity) => entity.id),
-    selectedId: "target-tree",
-    promptRetained: true,
+    selectedId: retainsDraft ? "target-tree" : null,
+    promptRetained: retainsDraft,
     pendingDraftRemoved: true,
     providerKeyPersisted: false,
   };
@@ -281,7 +308,13 @@ const browser = await chromium.launch({
   ],
 });
 try {
-  const results = [await runScenario(false), await runScenario(true)];
+  const results = [
+    await runScenario("successful"),
+    await runScenario("cancelled", { cancelled: true }),
+    await runScenario("expired-code", { expired: true }),
+    await runScenario("expired-error", { expired: true, cancelled: true }),
+    await runScenario("wrong-state", { wrongState: true }),
+  ];
   console.log(
     JSON.stringify({
       scope: "Synthetic local OAuth callback and saved-world draft recovery",

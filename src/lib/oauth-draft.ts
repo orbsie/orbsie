@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { OPENROUTER_OAUTH_TTL_MS } from "./openrouter-oauth";
+import type { OpenRouterOAuthDraftBinding } from "./openrouter-oauth";
 
 const draftSchema = z
   .object({
@@ -18,10 +18,10 @@ export function encodeOAuthDraft(draft: OAuthDraft): string {
   return JSON.stringify(draftSchema.parse(draft));
 }
 
-/** Ignore corrupt, expired, or unrelated return context without replacing input. */
+/** Read authoring context scoped to the consumed same-tab transaction. */
 export function decodeOAuthDraft(
   raw: string | null,
-  state: string,
+  binding: OpenRouterOAuthDraftBinding,
   now = Date.now(),
 ): OAuthDraft | null {
   if (!raw || raw.length > 30000) return null;
@@ -29,9 +29,9 @@ export function decodeOAuthDraft(
     const result = draftSchema.safeParse(JSON.parse(raw));
     if (
       !result.success ||
-      result.data.state !== state ||
-      result.data.createdAt > now ||
-      now - result.data.createdAt > OPENROUTER_OAUTH_TTL_MS
+      result.data.state !== binding.state ||
+      result.data.createdAt !== binding.createdAt ||
+      result.data.createdAt > now
     )
       return null;
     return result.data;

@@ -24,6 +24,11 @@ export type OpenRouterOAuthTransaction = {
   createdAt: number;
 };
 
+export type OpenRouterOAuthDraftBinding = Pick<
+  OpenRouterOAuthTransaction,
+  "state" | "createdAt"
+>;
+
 export type OpenRouterOAuthCallback = {
   code: string;
   transaction: OpenRouterOAuthTransaction;
@@ -82,14 +87,19 @@ function normalizedOrigin(value: string): string {
 
 function validTimestamp(value: unknown, now: number): value is number {
   return (
-    typeof value === "number" &&
-    Number.isSafeInteger(value) &&
-    value <= now &&
-    now - value <= OPENROUTER_OAUTH_TTL_MS
+    typeof value === "number" && Number.isSafeInteger(value) && value <= now
   );
 }
 
-function validateTransaction(
+function validateAuthorizationLifetime(
+  transaction: OpenRouterOAuthTransaction,
+  now: number,
+): void {
+  if (now - transaction.createdAt > OPENROUTER_OAUTH_TTL_MS)
+    throw oauthFailure("The OpenRouter sign-in attempt has expired.");
+}
+
+function validateTransactionBinding(
   transaction: OpenRouterOAuthTransaction,
   now: number,
 ): URL {
@@ -211,7 +221,7 @@ function validateCallbackState(
   transaction: OpenRouterOAuthTransaction,
   now: number,
 ): URL {
-  const expected = validateTransaction(transaction, now);
+  const expected = validateTransactionBinding(transaction, now);
   let callback: URL;
   try {
     callback = new URL(input.toString(), expected.origin);
@@ -233,14 +243,14 @@ function validateCallbackState(
   return callback;
 }
 
-/** Validate the callback's transaction binding without requiring success. */
-export function validateOpenRouterOAuthCallbackState(
+/** Recover same-tab authoring context even if authorization has expired. */
+export function validateOpenRouterOAuthDraftCallback(
   input: string | URL,
   transaction: OpenRouterOAuthTransaction,
   now = Date.now(),
-): string {
+): OpenRouterOAuthDraftBinding {
   validateCallbackState(input, transaction, now);
-  return transaction.state;
+  return { state: transaction.state, createdAt: transaction.createdAt };
 }
 
 export function consumeOpenRouterOAuthCallback(
@@ -249,6 +259,7 @@ export function consumeOpenRouterOAuthCallback(
   now = Date.now(),
 ): OpenRouterOAuthCallback {
   const callback = validateCallbackState(input, transaction, now);
+  validateAuthorizationLifetime(transaction, now);
 
   const codes = callback.searchParams.getAll("code");
   const errors = callback.searchParams.getAll("error");
@@ -308,7 +319,8 @@ export async function exchangeOpenRouterCode({
   now?: number;
   timeoutMs?: number;
 }): Promise<string> {
-  validateTransaction(callback.transaction, now);
+  validateTransactionBinding(callback.transaction, now);
+  validateAuthorizationLifetime(callback.transaction, now);
   const code = checkedCode(callback.code);
   if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 30_000)
     throw oauthFailure("OpenRouter sign-in could not start.");

@@ -131,7 +131,7 @@ import {
   startOpenRouterOAuth,
   consumeOpenRouterOAuthCallback,
   exchangeOpenRouterCode,
-  validateOpenRouterOAuthCallbackState,
+  validateOpenRouterOAuthDraftCallback,
 } from "@/lib/openrouter-oauth";
 import {
   encodeOAuthDraft,
@@ -853,15 +853,24 @@ export default function Orbsie() {
             callbackError = error;
           }
           if (transaction) {
+            const receivedAt = Date.now();
             try {
-              validateOpenRouterOAuthCallbackState(original, transaction);
-              oauthDraft.current = decodeOAuthDraft(draft, transaction.state);
+              const binding = validateOpenRouterOAuthDraftCallback(
+                original,
+                transaction,
+                receivedAt,
+              );
+              oauthDraft.current = decodeOAuthDraft(draft, binding, receivedAt);
               if (oauthDraft.current) setPrompt(oauthDraft.current.prompt);
             } catch {
               // Invalid or mismatched callbacks must not restore another draft.
             }
             try {
-              callback = consumeOpenRouterOAuthCallback(original, transaction);
+              callback = consumeOpenRouterOAuthCallback(
+                original,
+                transaction,
+                receivedAt,
+              );
             } catch (error) {
               callbackError = error;
             }

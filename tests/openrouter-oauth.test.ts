@@ -6,7 +6,7 @@ import {
   exchangeOpenRouterCode,
   OPENROUTER_OAUTH_TTL_MS,
   startOpenRouterOAuth,
-  validateOpenRouterOAuthCallbackState,
+  validateOpenRouterOAuthDraftCallback,
   type OpenRouterOAuthCallback,
   type OpenRouterOAuthTransaction,
 } from "../src/lib/openrouter-oauth";
@@ -123,14 +123,14 @@ it("restores a matching draft for a canceled callback without accepting a code",
     selectedId: "tree-1",
   };
 
-  const callbackState = validateOpenRouterOAuthCallbackState(
+  const binding = validateOpenRouterOAuthDraftCallback(
     callback,
     transactionValue,
     now + 1,
   );
-  expect(
-    decodeOAuthDraft(encodeOAuthDraft(draft), callbackState, now + 1),
-  ).toEqual(draft);
+  expect(decodeOAuthDraft(encodeOAuthDraft(draft), binding, now + 1)).toEqual(
+    draft,
+  );
   expect(() =>
     consumeOpenRouterOAuthCallback(callback, transactionValue, now + 1),
   ).toThrow("canceled");
@@ -239,6 +239,84 @@ it("rejects expired, future, and overlong authorization codes", async () => {
       now + 1,
     ),
   ).toThrow(/authorization code/);
+});
+
+it.each(["code", "error"])(
+  "binds a matching markerless %s return after authorization expires",
+  async (response) => {
+    const transactionValue = await transaction();
+    const now = transactionValue.createdAt + OPENROUTER_OAUTH_TTL_MS + 1;
+    const url = new URL(transactionValue.callbackUrl);
+    url.searchParams.delete("orbsie_oauth");
+    url.searchParams.set(response, "fixture-response");
+
+    expect(
+      validateOpenRouterOAuthDraftCallback(url, transactionValue, now),
+    ).toEqual({
+      state: transactionValue.state,
+      createdAt: transactionValue.createdAt,
+    });
+    expect(() =>
+      consumeOpenRouterOAuthCallback(url, transactionValue, now),
+    ).toThrow(/expired/);
+  },
+);
+
+it.each([
+  ["wrong state", (url: URL) => url.searchParams.set("state", "x".repeat(43))],
+  ["duplicate state", (url: URL) => url.searchParams.append("state", "x")],
+  ["wrong marker", (url: URL) => url.searchParams.set("orbsie_oauth", "other")],
+  [
+    "wrong origin",
+    (url: URL) => {
+      url.hostname = "other.test";
+    },
+  ],
+  [
+    "wrong path",
+    (url: URL) => {
+      url.pathname = "/other";
+    },
+  ],
+])(
+  "refuses draft recovery for an expired return with %s",
+  async (_name, mutate) => {
+    const transactionValue = await transaction();
+    const now = transactionValue.createdAt + OPENROUTER_OAUTH_TTL_MS + 1;
+    const url = callbackUrl(transactionValue);
+    mutate(url);
+
+    expect(() =>
+      validateOpenRouterOAuthDraftCallback(url, transactionValue, now),
+    ).toThrow(/did not match/);
+  },
+);
+
+it("rejects draft binding with a future transaction timestamp", async () => {
+  const transactionValue = await transaction();
+  expect(() =>
+    validateOpenRouterOAuthDraftCallback(
+      callbackUrl(transactionValue),
+      transactionValue,
+      transactionValue.createdAt - 1,
+    ),
+  ).toThrow(/expired/);
+});
+
+it("makes no key request if authorization expires between consumption and exchange", async () => {
+  const transactionValue = await transaction();
+  const expiresAt = transactionValue.createdAt + OPENROUTER_OAUTH_TTL_MS;
+  const callback = consumeOpenRouterOAuthCallback(
+    callbackUrl(transactionValue),
+    transactionValue,
+    expiresAt,
+  );
+  const fetcher = vi.fn<typeof fetch>();
+
+  await expect(
+    exchangeOpenRouterCode({ callback, fetcher, now: expiresAt + 1 }),
+  ).rejects.toThrow(/expired/);
+  expect(fetcher).not.toHaveBeenCalled();
 });
 
 function validCallback(): Promise<OpenRouterOAuthCallback> {
