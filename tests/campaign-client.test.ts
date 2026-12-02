@@ -282,6 +282,14 @@ function campaignTab() {
   return { page, values };
 }
 
+function savedAdmission(project: Project) {
+  return {
+    handle: fixtureHandle(project, "a1"),
+    purpose: "resume",
+    expiresAt: new Date(Date.now() + 60_000).toISOString(),
+  };
+}
+
 function fixture() {
   let head = { ...blankProject(), id: "dock-world", revision: 10 };
   const events: string[] = [];
@@ -531,6 +539,156 @@ describe("saved campaign continuation", () => {
       prior.campaign?.levels[0],
     );
   });
+
+  it("keeps the provider key out of storage and fences an overlapping resume through pagehide", async () => {
+    const run = await savedPrefix();
+    const prior = run.getProject();
+    const { page, values } = campaignTab();
+    const generating = Promise.withResolvers<void>();
+    const releaseStage = Promise.withResolvers<void>();
+    run.setGenerate(async (body) => {
+      generating.resolve();
+      await releaseStage.promise;
+      return longStage(body);
+    });
+    const building = resumeCampaignFromProject(run.input());
+    await generating.promise;
+    const record = JSON.parse(values.get(activeRunKey)!);
+    expect(record).toMatchObject({
+      purpose: "resume",
+      handle: { projectId: prior.id, baseRevision: prior.revision },
+    });
+    expect(values.get(activeRunKey)).not.toContain(run.input().connection.key);
+
+    await expect(resumeCampaignFromProject(run.input())).resolves.toMatchObject(
+      {
+        status: "failed",
+        calls: 0,
+        failure: { reason: "active-run" },
+      },
+    );
+    expect(run.events).toEqual(["start", "generate:2"]);
+    run.setCancel((request, options) => {
+      expect(request).toEqual({ action: "cancel", handle: record.handle });
+      expect(options.keepalive).toBe(true);
+      return Response.json({ status: "cancelled" });
+    });
+    page.dispatchEvent(new Event("pagehide"));
+    run.controller.abort();
+    releaseStage.resolve();
+    await expect(building).resolves.toMatchObject({ status: "cancelled" });
+    expect(run.events).toEqual(["start", "generate:2", "cancel"]);
+    expect(values.has(activeRunKey)).toBe(false);
+    expect(run.getProject()).toBe(prior);
+  });
+
+  it("keeps the remembered run and makes no new start when cleanup is unconfirmed", async () => {
+    const run = await savedPrefix();
+    const prior = run.getProject();
+    const { values } = campaignTab();
+    const record = JSON.stringify(savedAdmission(prior));
+    values.set(activeRunKey, record);
+    run.setCancel(() =>
+      Response.json(
+        { error: "The run belongs to another project." },
+        { status: 409 },
+      ),
+    );
+
+    await expect(resumeCampaignFromProject(run.input())).resolves.toMatchObject(
+      {
+        status: "failed",
+        calls: 0,
+        failure: { reason: "active-run" },
+      },
+    );
+    expect(run.events).toEqual(["cancel"]);
+    expect(values.get(activeRunKey)).toBe(record);
+    expect(run.commit).not.toHaveBeenCalled();
+    expect(run.getProject()).toBe(prior);
+  });
+
+  it.each(["Campaign run has already ended.", "Campaign run was not found."])(
+    "proceeds after a terminal cancellation receipt: %s",
+    async (error) => {
+      const run = await savedPrefix();
+      const { values } = campaignTab();
+      values.set(
+        activeRunKey,
+        JSON.stringify(savedAdmission(run.getProject())),
+      );
+      run.setCancel(() => Response.json({ error }, { status: 409 }));
+
+      await expect(
+        resumeCampaignFromProject(run.input()),
+      ).resolves.toMatchObject({ status: "complete", calls: 2 });
+      expect(run.events.slice(0, 3)).toEqual(["cancel", "start", "generate:2"]);
+      expect(values.has(activeRunKey)).toBe(false);
+    },
+  );
+
+  it.each(["expired", "other project", "scoped edit", "future revision"])(
+    "ignores an invalid remembered admission: %s",
+    async (kind) => {
+      const run = await savedPrefix();
+      const { values } = campaignTab();
+      const admission = savedAdmission(run.getProject());
+      if (kind === "expired")
+        admission.expiresAt = new Date(Date.now() - 1).toISOString();
+      if (kind === "other project")
+        admission.handle.projectId = "another-world";
+      if (kind === "scoped edit")
+        admission.handle.requestFingerprint = `e1${"b".repeat(62)}`;
+      if (kind === "future revision") admission.handle.baseRevision++;
+      values.set(activeRunKey, JSON.stringify(admission));
+
+      await expect(
+        resumeCampaignFromProject(run.input()),
+      ).resolves.toMatchObject({ status: "complete", calls: 2 });
+      expect(run.events.slice(0, 2)).toEqual(["start", "generate:2"]);
+      expect(values.has(activeRunKey)).toBe(false);
+    },
+  );
+
+  it("reports a previous build conflict for a plain start 409 without a receipt", async () => {
+    const run = await savedPrefix();
+    campaignTab();
+    run.setStart(() => new Response(null, { status: 409 }));
+    await expect(resumeCampaignFromProject(run.input())).resolves.toMatchObject(
+      {
+        status: "failed",
+        calls: 0,
+        failure: { reason: "active-run" },
+      },
+    );
+    expect(run.events).toEqual(["start"]);
+    expect(run.commit).not.toHaveBeenCalled();
+  });
+
+  it.each(["cancelled", "stale"] as const)(
+    "does not start when an attempt becomes %s during old-run cleanup",
+    async (status) => {
+      const run = await savedPrefix();
+      const prior = run.getProject();
+      const { values } = campaignTab();
+      values.set(activeRunKey, JSON.stringify(savedAdmission(prior)));
+      const newer = JSON.stringify(savedAdmission(prior));
+      run.setCancel(() => {
+        values.set(activeRunKey, newer);
+        if (status === "cancelled") run.controller.abort();
+        else run.advanceHead();
+        return Response.json({ status: "cancelled" });
+      });
+
+      await expect(
+        resumeCampaignFromProject(run.input()),
+      ).resolves.toMatchObject({ status, calls: 0 });
+      expect(run.events).toEqual(["cancel"]);
+      expect(values.get(activeRunKey)).toBe(newer);
+      expect(run.commit).not.toHaveBeenCalled();
+      expect(run.getProject().campaign).toBe(prior.campaign);
+    },
+  );
 
   it("replays score and inventory, adds only missing levels, and preserves an aliased binding", async () => {
     const run = await savedPrefix();
