@@ -56,6 +56,8 @@ const sceneCommandTypes = [
   "patch_game_module",
   "set_grid_spawn",
   "build_grid_layout",
+  "build_level_layout",
+  "revise_level_zone",
   "reserve_entity",
   "duplicate_entity",
   "make_instance_unique",

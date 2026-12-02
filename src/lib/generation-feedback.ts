@@ -90,6 +90,10 @@ export function generationFailureCopy(
         return "The model sent a progress or scene record in the wrong format. Your last working scene is safe.";
       if (sceneFailure?.protocolSubreason === "model-geometry-rejected")
         return "The generated geometry could not be built. Your last working scene is safe.";
+      if (applicationReason === "missing-level-layout")
+        return "The level selected for this edit could not be found. Your last working scene is safe.";
+      if (applicationReason === "invalid-level-layout")
+        return "The layout change could not preserve the level’s physical connections. Your last working scene is safe.";
       if (applicationReason === "missing-game-entity")
         return "The model added game rules that refer to missing objects. Your last working scene is safe.";
       if (applicationReason === "unready-game-entity")
@@ -252,6 +256,12 @@ export function generationFeedbackInstruction(
     applicationReason === "invalid-game-module"
       ? " Read the current game modules. Match the existing module ID, type, version, and expected revision."
       : "";
+  const layoutInstruction =
+    applicationReason === "invalid-level-layout"
+      ? " Keep the other zones and their connections. Use compatible floor heights and clear doorways, and keep the requested goal and return route reachable."
+      : applicationReason === "missing-level-layout"
+        ? " Use the saved level and zone IDs from the current project."
+        : "";
   const orderingInstruction =
     applicationReason === "missing-game-entity" ||
     applicationReason === "unready-game-entity"
@@ -270,7 +280,7 @@ export function generationFeedbackInstruction(
                 applicationReason === "grid-spawn-out-of-range"
               ? " Build the layout and set grid gameplay before set_grid_spawn. Name the existing layout group and select a zero-based open row and column within the world bounds."
               : "";
-  return `A previous explicit attempt for this same project failed local scene validation (${code}${protocolDetail}, finish ${finishReason ?? "unknown"}; ${issueText}). Correct the reported structure using the current project and instruction, preserve valid unrelated work, and finish with a commit_revision.${formatInstruction}${orderingInstruction}${gridInstruction}${moduleInstruction}${notesInstruction}${retryInstruction}`;
+  return `A previous explicit attempt for this same project failed local scene validation (${code}${protocolDetail}, finish ${finishReason ?? "unknown"}; ${issueText}). Correct the reported structure using the current project and instruction, preserve valid unrelated work, and finish with a commit_revision.${formatInstruction}${orderingInstruction}${gridInstruction}${layoutInstruction}${moduleInstruction}${notesInstruction}${retryInstruction}`;
 }
 
 export function generationFeedbackMatchesProject(

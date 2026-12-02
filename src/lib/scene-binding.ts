@@ -333,6 +333,9 @@ function bindingProjection(
       ...(group.parentId === undefined ? {} : { parentId: group.parentId }),
       ...(group.anchors?.length ? { anchors: group.anchors } : {}),
     })),
+    ...(project.levelLayouts === undefined
+      ? {}
+      : { levelLayouts: project.levelLayouts }),
     environment: project.environment,
     ...(project.game === undefined ? {} : { game: project.game }),
   };

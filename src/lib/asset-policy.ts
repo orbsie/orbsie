@@ -250,14 +250,30 @@ export function enforceAssetPolicy(
   command: ModelCommand,
   context: AssetPolicyContext,
 ): ModelCommand {
-  if (command.type === "build_grid_layout") {
+  if (
+    command.type === "build_grid_layout" ||
+    command.type === "build_level_layout"
+  ) {
     if (context.requestAssetPolicy !== "new-only") return command;
     if (context.scope === "selected")
       throw new AssetPolicyError(
         "scope-violation",
-        "Original-geometry edits cannot create a separate grid layout.",
+        command.type === "build_grid_layout"
+          ? "Original-geometry edits cannot create a separate grid layout."
+          : "Original-geometry edits cannot create a separate connected layout.",
       );
     return { ...command, assetPolicy: "new-only" };
+  }
+  if (command.type === "revise_level_zone") {
+    if (
+      context.requestAssetPolicy === "new-only" &&
+      context.scope === "selected"
+    )
+      throw new AssetPolicyError(
+        "scope-violation",
+        "Original-geometry edits cannot rebuild a separate zone.",
+      );
+    return command;
   }
   if (command.type === "reserve_entity") {
     if (

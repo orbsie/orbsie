@@ -14,6 +14,15 @@ import {
 } from "./grid-layout";
 import { resolveGridSpawn, setGridSpawnCommandSchema } from "./grid-spawn";
 import {
+  LevelLayoutError,
+  applyBuildLevelLayout,
+  buildLevelLayoutCommandSchema,
+  levelLayoutSpecSchema,
+  levelRootGroupId,
+  reviseLevelLayout,
+  reviseLevelZoneCommandSchema,
+} from "./level-layout";
+import {
   surfaceAssignmentSchema,
   surfaceSlotAssignmentSchema,
   surfaceSlotIdSchema,
@@ -338,6 +347,10 @@ export const projectSchema = z
     revision: z.number().int().min(0),
     entities: z.array(entitySchema).max(MAX_SCENE_ENTITIES),
     groups: z.array(groupSchema).max(MAX_SCENE_GROUPS).optional(),
+    levelLayouts: z
+      .array(levelLayoutSpecSchema)
+      .max(MAX_SCENE_GROUPS)
+      .optional(),
     environment: z.object({
       sky: color,
       ground: color,
@@ -381,6 +394,19 @@ export const projectSchema = z
     };
   })
   .superRefine((project, context) => {
+    if (project.levelLayouts?.length) {
+      const groupIds = new Set(project.groups?.map(({ id }) => id));
+      const seenLayouts = new Set<string>();
+      project.levelLayouts.forEach(({ id }, index) => {
+        if (seenLayouts.has(id) || !groupIds.has(levelRootGroupId(id)))
+          context.addIssue({
+            code: "custom",
+            path: ["levelLayouts", index, "id"],
+            message: "Each saved level needs its own existing root group.",
+          });
+        seenLayouts.add(id);
+      });
+    }
     let scene: ResolvedScene;
     try {
       scene = resolveSceneTransforms({
@@ -640,6 +666,8 @@ export const commandSchema = z.discriminatedUnion("type", [
   patchGameModuleCommandSchema,
   setGridSpawnCommandSchema,
   buildGridLayoutCommandSchema(),
+  buildLevelLayoutCommandSchema(),
+  reviseLevelZoneCommandSchema(),
   reserveEntityCommandSchema(entitySchema),
   setGeometryCommandSchema(geometrySchema),
   setMaterialCommandSchema,
@@ -724,6 +752,8 @@ export function modelCommandSchemaForCapabilities(
     patchGameModuleCommandSchema,
     setGridSpawnCommandSchema,
     buildGridLayoutCommandSchema(),
+    buildLevelLayoutCommandSchema(),
+    reviseLevelZoneCommandSchema(),
     reserveEntity,
     setGeometry,
     setMaterialCommandSchema,
@@ -1173,6 +1203,7 @@ export function applyOperation(
   const c = op.command;
   let entities = project.entities;
   let groups = project.groups;
+  let levelLayouts = project.levelLayouts;
   let environment = project.environment;
   let messages = project.messages;
   let game = project.game;
@@ -1232,6 +1263,40 @@ export function applyOperation(
       );
     groups = [...(groups ?? []), layout.group];
     entities = [...entities, ...layout.entities];
+  } else if (
+    c.type === "build_level_layout" ||
+    c.type === "revise_level_zone"
+  ) {
+    try {
+      if (c.type === "build_level_layout") {
+        const change = applyBuildLevelLayout(project, c);
+        const { type: _type, ...spec } = c;
+        groups = change.groups;
+        entities = change.entities;
+        levelLayouts = [...(levelLayouts ?? []), spec];
+      } else {
+        const spec = levelLayouts?.find(({ id }) => id === c.levelId);
+        if (!spec)
+          throw new SceneApplicationError(
+            "This level layout no longer exists.",
+            {
+              reason: "missing-level-layout",
+            },
+          );
+        const revised = reviseLevelLayout(spec, project, c);
+        groups = revised.change.groups;
+        entities = revised.change.entities;
+        levelLayouts = levelLayouts?.map((layout) =>
+          layout === spec ? revised.spec : layout,
+        );
+      }
+    } catch (error) {
+      if (!(error instanceof LevelLayoutError)) throw error;
+      throw new SceneApplicationError(error.message, {
+        reason: "invalid-level-layout",
+        levelLayoutIssue: error.code,
+      });
+    }
   } else if (c.type === "create_group") {
     if (
       entities.some((e) => e.id === c.group.id) ||
@@ -1264,6 +1329,9 @@ export function applyOperation(
     )
       throw Error("A group with children cannot be removed.");
     groups = groups!.filter((group) => group.id !== c.id);
+    levelLayouts = levelLayouts?.filter(
+      ({ id }) => levelRootGroupId(id) !== c.id,
+    );
   } else if (c.type === "set_environment") {
     const artDirection = applyArtDirectionPatch(
       environment.artDirection,
@@ -1521,6 +1589,7 @@ export function applyOperation(
   const next: Project = {
     ...project,
     ...(groups === undefined ? {} : { groups }),
+    ...(levelLayouts === undefined ? {} : { levelLayouts }),
     entities,
     environment,
     messages,

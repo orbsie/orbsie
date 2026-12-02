@@ -3242,6 +3242,23 @@ export const useOrb = create<State>((setState, getState) => ({
           authoringDraws?.expect(entity, result.project.revision, "geometry");
         }
       }
+      if (
+        command.type === "build_level_layout" ||
+        command.type === "revise_level_zone"
+      ) {
+        const previous = new Map(
+          s.project.entities.map((entity) => [entity.id, entity]),
+        );
+        for (const entity of result.project.entities) {
+          if (previous.get(entity.id) !== entity) {
+            noteSceneUpdate(project.id, entity, experienceToken);
+            authoringDraws?.forget(entity.id);
+            authoringDraws?.expect(entity, result.project.revision, "geometry");
+          }
+          previous.delete(entity.id);
+        }
+        for (const id of previous.keys()) authoringDraws?.forget(id);
+      }
       const linkedUpdates =
         command.type === "set_geometry" || command.type === "set_material"
           ? result.project.entities.filter(
@@ -3354,10 +3371,19 @@ export const useOrb = create<State>((setState, getState) => ({
           result.project.revision,
           updatedEntity,
         );
-      else if (command.type === "build_grid_layout")
+      else if (
+        command.type === "build_grid_layout" ||
+        command.type === "build_level_layout"
+      )
         publishActivity(
           "applied",
           `Built ${authoringEntityLabel(command.label)} in the scene.`,
+          result.project.revision,
+        );
+      else if (command.type === "revise_level_zone")
+        publishActivity(
+          "applied",
+          `Updated ${authoringEntityLabel(command.zone.label)} and checked its connections.`,
           result.project.revision,
         );
       else if (command.type === "duplicate_entity")
