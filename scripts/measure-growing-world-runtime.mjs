@@ -5,14 +5,18 @@ import { chromium } from "@playwright/test";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { cpus, platform, release, totalmem, tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 
 const repoRoot = dirname(dirname(fileURLToPath(import.meta.url)));
 const runId = new Date().toISOString().replace(/[:.]/g, "-");
+const nativeGpu = process.env.PERF_GPU === "native";
+const rendererMode = nativeGpu ? "native" : "swiftshader";
 const evidenceDirectory = join(
-  repoRoot,
-  "docs/evidence/growing-world-runtime",
-  `160-entity-swiftshader-${runId}`,
+  resolve(
+    process.env.PERF_OUTPUT ??
+      join(repoRoot, "docs/evidence/growing-world-runtime"),
+  ),
+  `160-entity-${rendererMode}-${runId}`,
 );
 const temporaryDirectory = await import("node:fs/promises").then(
   ({ mkdtemp }) => mkdtemp(join(tmpdir(), "orbsie-growing-world-")),
@@ -40,10 +44,11 @@ const report = {
   pageErrors: [],
   consoleErrors: [],
   limitations: [
-    "WebGL measurements use Chromium SwiftShader in a headless browser; they do not represent native GPU performance.",
-    "Frame intervals describe this container and software renderer, not a 60 fps or physical-device guarantee.",
-    "Browser JS heap values are CDP Performance metrics for this tab and may vary with garbage collection.",
-    "The software path is a browser canvas fixture, not a physical mobile device.",
+    "The fixture bundles production-mode shared renderer components and uses 160 small custom boxes with reduced motion.",
+    "rAF measures browser callback cadence; input and update timings end in renderer callbacks and exclude GPU completion and display scanout.",
+    "Input and transform samples run at the settled destination after travel. Transform timing starts after local validation and excludes provider, network and geometry decoding.",
+    "CDP measures the tab's JS heap, with garbage collection requested only at the two settled endpoints. GPU and other process allocations are outside this measurement.",
+    "Desktop hardware and the direct Canvas2D path provide fixture observations. Representative laptop and physical-phone checks are separate.",
   ],
   assumptions: [
     "The opt-in fixture appends 40 outer-cluster entities (30 visible and 10 nearby) to the unchanged 120-entity default scene.",
@@ -109,6 +114,7 @@ async function waitForFullResidents(page) {
   await page.waitForFunction(
     () =>
       window.formationResidencyFixture.renderer()?.fullFormationCount === 48,
+    undefined,
     { timeout: 30000 },
   );
   await page.evaluate(
@@ -128,6 +134,7 @@ async function waitForCompletedFormations(page) {
           sample.activeParticleTransitionCount === 0
         );
       },
+      undefined,
       { timeout: 10000 },
     );
   } catch (error) {
@@ -149,6 +156,8 @@ function summarizeWebGL(sample, selector) {
     formationMeshCount: sample.formationMeshCount,
     visibleFormationMeshCount: sample.visibleFormationMeshCount,
     particleMeshCount: sample.particleMeshCount,
+    sceneObjectCount: sample.sceneObjectCount,
+    cameraTargetX: sample.cameraTargetX,
     activeParticleTransitionCount: sample.activeParticleTransitionCount,
     selectedId: sample.selectedId,
     selectedFullRingCount: sample.selectedFullRingCount,
@@ -183,6 +192,11 @@ function assertWebGLState(sample, selector, { expectNoReplay = true } = {}) {
   assert.equal(sample.selectedId, selectedId);
   assert.equal(sample.selectedFullRingCount, 1);
   assert.ok(sample.selectedFullIds.includes(selectedId));
+  assert.ok(
+    sample.cameraTargetX !== null &&
+      Math.abs(sample.cameraTargetX - selector.targetX) < 5,
+    `The rendered camera centers on ${sample.cameraTargetX}, expected ${selector.targetX} ± 5 m.`,
+  );
   assertSelector(selector, selector.targetX);
   if (expectNoReplay) assert.equal(sample.activeParticleTransitionCount, 0);
 }
@@ -262,6 +276,75 @@ function percentile(values, proportion) {
   return sorted[lower] + (sorted[upper] - sorted[lower]) * (offset - lower);
 }
 
+function summarizeTimings(values, unit) {
+  return {
+    unit,
+    sampleCount: values.length,
+    p50: percentile(values, 0.5),
+    p95: percentile(values, 0.95),
+    p99: percentile(values, 0.99),
+    max: values.length ? Math.max(...values) : null,
+  };
+}
+
+async function measureSettledLatency(page) {
+  const inputSamples = [];
+  const transformSamples = [];
+  for (let index = 0; index < 12; index++) {
+    const direction = index % 2 === 0 ? "Zoom in" : "Zoom out";
+    const button = page.getByRole("button", {
+      name: new RegExp(`^${direction}`),
+    });
+    const label = await button.getAttribute("aria-label");
+    await page.evaluate(
+      (name) => window.formationResidencyFixture.armNavigationInput(name),
+      label,
+    );
+    await button.click();
+    const input = await page.waitForFunction(
+      () => {
+        const value = window.formationResidencyFixture.navigationInputMs();
+        return value === null ? false : { value };
+      },
+      undefined,
+      { timeout: 10000 },
+    );
+    inputSamples.push({ direction, ms: (await input.jsonValue()).value });
+    await input.dispose();
+
+    const sequence = await page.evaluate(() =>
+      window.formationResidencyFixture.applyTransformUpdate("home-visible-20"),
+    );
+    const update = await page.waitForFunction(
+      (index) => {
+        const sample =
+          window.formationResidencyFixture.transformUpdateSample(index);
+        return sample?.drawnAt == null ? false : sample;
+      },
+      sequence,
+      { timeout: 10000 },
+    );
+    transformSamples.push(await update.jsonValue());
+    await update.dispose();
+  }
+  return {
+    input: {
+      ...summarizeTimings(
+        inputSamples.map(({ ms }) => ms),
+        "milliseconds from trusted zoom click to a rendered camera movement",
+      ),
+      samples: inputSamples,
+    },
+    transform: {
+      ...summarizeTimings(
+        transformSamples.map(({ latencyMs }) => latencyMs),
+        "milliseconds from validated transform acceptance to the changed entity's draw callback",
+      ),
+      samples: transformSamples,
+    },
+  };
+}
+
 function frameProbeScript() {
   return `(() => {
     const probe = { running: false, last: null, intervals: [] };
@@ -319,6 +402,18 @@ async function verifyHeapSupport() {
       report.webgl.heap.samples.push({ phase: "warm-baseline", ...sample });
   } catch (error) {
     report.webgl.heap.error =
+      error instanceof Error ? error.message : String(error);
+  }
+}
+
+async function sampleRetainedHeap(phase) {
+  if (!report.webgl.heap.supported) return;
+  try {
+    await cdp.send("HeapProfiler.collectGarbage");
+    const sample = await readCDPMetrics();
+    if (sample) report.webgl.heap.retainedSamples.push({ phase, ...sample });
+  } catch (error) {
+    report.webgl.heap.retainedError =
       error instanceof Error ? error.message : String(error);
   }
 }
@@ -387,12 +482,21 @@ canvas{display:block;width:100%;height:100%}
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   const origin = `http://127.0.0.1:${server.address().port}`;
   browser = await chromium.launch({
-    args: [
-      "--no-sandbox",
-      "--use-gl=angle",
-      "--use-angle=swiftshader",
-      "--enable-unsafe-swiftshader",
-    ],
+    headless: !nativeGpu,
+    channel: process.env.PERF_BROWSER_CHANNEL,
+    args: nativeGpu
+      ? [
+          "--no-sandbox",
+          "--use-angle=vulkan",
+          "--enable-features=Vulkan",
+          "--ignore-gpu-blocklist",
+        ]
+      : [
+          "--no-sandbox",
+          "--use-gl=angle",
+          "--use-angle=swiftshader",
+          "--enable-unsafe-swiftshader",
+        ],
   });
 
   const webglContext = await browserContext(origin, {
@@ -409,10 +513,17 @@ canvas{display:block;width:100%;height:100%}
       ["webgl", "software", "software-fallback"].includes(
         window.__formationResidencyRenderer,
       ),
+    undefined,
     { timeout: 60000 },
   );
   report.runtime = {
-    browser: { name: "Chromium", version: browser.version() },
+    sourceCommit: process.env.ORBSIE_APP_SOURCE_COMMIT ?? "unrecorded",
+    browser: {
+      name: process.env.PERF_BROWSER_CHANNEL ?? "Chromium",
+      version: browser.version(),
+      mode: rendererMode,
+      headless: !nativeGpu,
+    },
     node: process.version,
     platform: `${platform()} ${release()}`,
     architecture: process.arch,
@@ -442,6 +553,7 @@ canvas{display:block;width:100%;height:100%}
   );
   await webglPage.waitForFunction(
     () => window.formationResidencyFixture?.ready(),
+    undefined,
     { timeout: 90000 },
   );
   await webglPage.evaluate(() =>
@@ -472,6 +584,17 @@ canvas{display:block;width:100%;height:100%}
     contextVersion: firstHome.contextVersion,
     debugRenderer: firstHome.debugRenderer,
   };
+  if (nativeGpu) {
+    assert.ok(
+      firstHome.debugRenderer !== "unavailable" &&
+        !/swiftshader|llvmpipe|softpipe|software/i.test(
+          firstHome.debugRenderer,
+        ),
+      `Expected a native GPU renderer, saw ${firstHome.debugRenderer}.`,
+    );
+  } else {
+    assert.match(firstHome.debugRenderer, /swiftshader/i);
+  }
   report.warmup = {
     outer: {
       travel: warmOuter,
@@ -497,6 +620,8 @@ canvas{display:block;width:100%;height:100%}
 
   const baselineResources = firstHome.resources;
   await verifyHeapSupport();
+  report.webgl.heap.retainedSamples = [];
+  await sampleRetainedHeap("warm-home-before-travel");
   await webglPage.evaluate(() => window.__growingWorldFrameProbe.start());
   for (let cycle = 1; cycle <= cycleCount; cycle++) {
     const outboundTravel = await travelTo(webglPage, outerX);
@@ -551,14 +676,11 @@ canvas{display:block;width:100%;height:100%}
   const frameIntervals = await webglPage.evaluate(() =>
     window.__growingWorldFrameProbe.stop(),
   );
-  report.webgl.frameIntervals = {
-    unit: "milliseconds between requestAnimationFrame callbacks",
-    sampleCount: frameIntervals.length,
-    p50: percentile(frameIntervals, 0.5),
-    p95: percentile(frameIntervals, 0.95),
-    p99: percentile(frameIntervals, 0.99),
-    max: frameIntervals.length ? Math.max(...frameIntervals) : null,
-  };
+  report.webgl.frameIntervals = summarizeTimings(
+    frameIntervals,
+    "milliseconds between requestAnimationFrame callbacks",
+  );
+  await sampleRetainedHeap("final-home-after-travel");
   const allResourceSamples = [
     ...report.cycles.flatMap((cycle) => [cycle.outer, cycle.homeReentry]),
   ];
@@ -570,6 +692,7 @@ canvas{display:block;width:100%;height:100%}
   assert.equal(report.cycles.length, cycleCount);
   assert.ok(report.cycles.every((cycle) => cycle.noFormationReplayOnReturn));
   assert.ok(report.webgl.frameIntervals.sampleCount > 100);
+  report.webgl.settledLatency = await measureSettledLatency(webglPage);
 
   const softwareContext = await browserContext(origin, {
     viewport: { width: 1280, height: 800 },
@@ -582,6 +705,7 @@ canvas{display:block;width:100%;height:100%}
   });
   await softwarePage.waitForFunction(
     () => window.formationResidencyFixture?.ready(),
+    undefined,
     { timeout: 90000 },
   );
   await softwarePage.evaluate(() =>
@@ -660,7 +784,7 @@ canvas{display:block;width:100%;height:100%}
     `# Growing world runtime probe\n\n` +
       `Result: **${report.passed ? "passed" : "incomplete/failed"}**. This no-model-call fixture appended 40 entities to the existing 120-entity scene, then measured six outer-cluster travel and home reentry cycles in the shared WebGL World and checked the direct software canvas path.\n\n` +
       `Provider calls: 0. External requests: ${report.externalRequests.length}. Ready entities: ${report.entities}. Full formation cap: ${report.residentCap}.\n\n` +
-      `The report records SwiftShader renderer identity, settled WebGL geometry/texture/program counts, requestAnimationFrame p50/p95/p99, and CDP JS heap metrics when available. SwiftShader and browser viewport measurements do not establish native GPU speed, 60 fps, physical mobile performance, or device behavior. See [report.json](./report.json) and the retained PNG captures.\n`,
+      `The report records the active WebGL renderer, scene and resource counts, frame-interval percentiles, settled navigation and draw timing, and CDP JS heap samples when available. See [report.json](./report.json) and the screenshots.\n`,
   );
   console.log(
     JSON.stringify({

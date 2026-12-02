@@ -8,7 +8,17 @@ import SoftwareWorld, {
   softwareProxyBoundsByEntity,
 } from "../src/components/software-world";
 import { useOrb } from "../src/lib/store";
-import { blankProject, type Entity } from "../src/lib/protocol";
+import {
+  applyOperation,
+  blankProject,
+  type Cursor,
+  type Entity,
+} from "../src/lib/protocol";
+import {
+  beginExperience,
+  getExperienceMetrics,
+  noteSceneUpdate,
+} from "../src/lib/experience-metrics";
 import { formationRecipeIdentity } from "../src/lib/formation-completion";
 import {
   committedWorldNavigationBounds,
@@ -21,7 +31,7 @@ import {
 import { selectFormationResidencyPresentation } from "../src/lib/formation-residency-presentation";
 import { selectSoftwareFormationResidency } from "../src/lib/software-formation-residency";
 import { WorldNavigationGestureController } from "../src/lib/world-navigation-gestures";
-import { _roots } from "@react-three/fiber";
+import { _roots, addAfterEffect } from "@react-three/fiber";
 
 const COLUMN_COUNT = 10;
 const ROW_COUNT = 5;
@@ -353,9 +363,24 @@ function readWebGLScene() {
   let particleMeshCount = 0;
   let visibleFormationMeshCount = 0;
   let activeParticleTransitionCount = 0;
+  let sceneObjectCount = 0;
   let fullGroupCount = 0;
   let proxyGroupCount = 0;
   let selectedFullRingCount = 0;
+  let workspaceFrame: THREE.Object3D | undefined;
+  state.scene.traverse((object) => {
+    sceneObjectCount++;
+    if (!workspaceFrame && object.userData.orbsieNavigationHit === true)
+      workspaceFrame = object.parent?.parent ?? undefined;
+  });
+  const viewPosition = state.camera.getWorldPosition(new THREE.Vector3());
+  const viewDirection = state.camera.getWorldDirection(new THREE.Vector3());
+  const worldOrigin = workspaceFrame?.getWorldPosition(new THREE.Vector3());
+  if (worldOrigin) viewPosition.sub(worldOrigin);
+  const cameraTargetX =
+    Math.abs(viewDirection.y) > 1e-6
+      ? viewPosition.x - (viewPosition.y / viewDirection.y) * viewDirection.x
+      : null;
   for (const { id, solids, points, hasSelectionRing } of navigationGroups(
     state.scene,
   )) {
@@ -414,6 +439,8 @@ function readWebGLScene() {
     particleMeshCount,
     visibleFormationMeshCount,
     activeParticleTransitionCount,
+    sceneObjectCount,
+    cameraTargetX,
     solidProgramKeys: [...solidProgramKeys].sort(),
     particleProgramKeys: [...particleProgramKeys].sort(),
     resources: {
@@ -427,6 +454,8 @@ function readWebGLScene() {
 
 function installWebGLFixture() {
   let predictedNavigation = createWorldNavigationState();
+  let updateCursor: Cursor | undefined;
+  let navigationInputMs: number | null = null;
   let tracked: {
     id: string;
     resources: { disposed: boolean; stop: () => void }[];
@@ -445,6 +474,75 @@ function installWebGLFixture() {
       );
     },
     renderer: readWebGLScene,
+    armNavigationInput(buttonName: string) {
+      navigationInputMs = null;
+      const button = document.querySelector(`[aria-label="${buttonName}"]`);
+      if (!button) throw Error(`Navigation button is missing: ${buttonName}`);
+      button.addEventListener(
+        "click",
+        (event) => {
+          if (!event.isTrusted) return;
+          const state = webglRoot()!;
+          const before = state.camera.position.clone();
+          const initialFrame = state.gl.info.render.frame;
+          const stop = addAfterEffect(() => {
+            if (
+              state.gl.info.render.frame <= initialFrame ||
+              state.camera.position.equals(before)
+            )
+              return;
+            navigationInputMs = performance.now() - event.timeStamp;
+            stop();
+          });
+        },
+        { capture: true, once: true },
+      );
+    },
+    navigationInputMs: () => navigationInputMs,
+    applyTransformUpdate(id: string) {
+      const state = useOrb.getState();
+      const { project } = state;
+      const entity = project.entities.find((candidate) => candidate.id === id);
+      if (!entity) throw Error(`Unknown fixture entity: ${id}`);
+      updateCursor ??= {
+        runId: beginExperience(project.id),
+        sequence: 0,
+        seen: new Set(),
+      };
+      const sequence = updateCursor.sequence + 1;
+      const [x, y, z] = entity.position;
+      const applied = applyOperation(
+        project,
+        {
+          version: 1,
+          projectId: project.id,
+          runId: updateCursor.runId,
+          operationId: `transform-${sequence}`,
+          sequence,
+          baseRevision: project.revision,
+          command: {
+            type: "set_transform",
+            id,
+            position: [x, y === 0 ? 0.12 : 0, z],
+          },
+        },
+        updateCursor,
+      );
+      updateCursor = applied.cursor;
+      const updated = applied.project.entities.find(
+        (candidate) => candidate.id === id,
+      )!;
+      noteSceneUpdate(project.id, updated, updateCursor.runId);
+      state.set({ project: applied.project });
+      return sequence;
+    },
+    transformUpdateSample(sequence: number) {
+      return (
+        getExperienceMetrics(useOrb.getState().project.id)[0]?.sceneUpdates[
+          sequence - 1
+        ] ?? null
+      );
+    },
     watchResidentResources() {
       for (const group of tracked)
         for (const resource of group.resources) resource.stop();
