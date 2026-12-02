@@ -1,4 +1,5 @@
 import { decodeGeneratedGeometry } from "./generated-geometry-core";
+import { restoreWorkerGeometry } from "./generated-geometry-transfer";
 import { readGeneratedModel } from "./generated-models";
 import {
   canReduceGeneratedGeometry,
@@ -37,6 +38,25 @@ function geometryBuffers({ attributes }: ReturnType<typeof workerGeometry>) {
 scope.onmessage = async ({ data }) => {
   let geometry: BufferGeometry | undefined;
   try {
+    if (data.type === "render-lod") {
+      geometry = restoreWorkerGeometry(data.geometry);
+      const detail = deriveGeneratedRenderLOD(geometry);
+      if (!detail) {
+        scope.postMessage({ type: "render-lod" });
+        return;
+      }
+      const { geometry: visual, ...metrics } = detail;
+      try {
+        const result = workerGeometry(visual);
+        scope.postMessage(
+          { type: "render-lod", geometry: result, ...metrics },
+          geometryBuffers(result),
+        );
+      } finally {
+        visual.dispose();
+      }
+      return;
+    }
     const bytes = data.bytes ?? (await readGeneratedModel(data.hash)).glb;
     geometry = await decodeGeneratedGeometry(
       bytes,
@@ -45,30 +65,9 @@ scope.onmessage = async ({ data }) => {
       data.maxGeometryBytes,
     );
     const exact = workerGeometry(geometry);
-    const detailPending =
+    const renderLODEligible =
       data.includeRenderLOD === true && canReduceGeneratedGeometry(geometry);
-    // Send the useful geometry first. Keep the worker's buffers only when a
-    // bounded optional reduction still needs them.
-    scope.postMessage(
-      { ...exact, detailPending },
-      detailPending ? [] : geometryBuffers(exact),
-    );
-    if (detailPending) {
-      const detail = deriveGeneratedRenderLOD(geometry);
-      if (!detail) scope.postMessage({ type: "render-lod" });
-      else {
-        const { geometry: visual, ...metrics } = detail;
-        try {
-          const result = workerGeometry(visual);
-          scope.postMessage(
-            { type: "render-lod", geometry: result, ...metrics },
-            geometryBuffers(result),
-          );
-        } finally {
-          visual.dispose();
-        }
-      }
-    }
+    scope.postMessage({ ...exact, renderLODEligible }, geometryBuffers(exact));
   } catch (error) {
     scope.postMessage({
       error:

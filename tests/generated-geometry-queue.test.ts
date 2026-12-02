@@ -8,7 +8,8 @@ class FakeWorker {
   onerror?: () => void;
   onmessageerror?: () => void;
   terminate = vi.fn();
-  postMessage = vi.fn();
+  postMessage =
+    vi.fn<(message: { type?: string }, transfer?: Transferable[]) => void>();
   constructor() {
     FakeWorker.instances.push(this);
   }
@@ -35,7 +36,7 @@ function start(controller = new AbortController(), includeRenderLOD = false) {
     ),
   };
 }
-function workerGeometry(detailPending = false) {
+function workerGeometry(renderLODEligible = false) {
   return {
     attributes: {
       position: {
@@ -47,9 +48,25 @@ function workerGeometry(detailPending = false) {
     box: { min: { x: 0, y: 0, z: 0 }, max: { x: 1, y: 1, z: 0 } },
     sphere: { center: { x: 0.5, y: 0.5, z: 0 }, radius: 1 },
     userData: {},
-    detailPending,
+    renderLODEligible,
   };
 }
+function workers(type: "exact" | "render-lod") {
+  return FakeWorker.instances.filter((worker) =>
+    worker.postMessage.mock.calls.some(([message]) =>
+      type === "exact" ? !message.type : message.type === type,
+    ),
+  );
+}
+
+async function waitForWorker(type: "exact" | "render-lod", index = 0) {
+  return vi.waitFor(() => {
+    const worker = workers(type)[index];
+    expect(worker).toBeDefined();
+    return worker;
+  });
+}
+
 function sendDetail(worker: FakeWorker) {
   worker.onmessage?.({
     data: {
@@ -112,6 +129,19 @@ it("wraps worker-transferred attributes without recomputing their bounds", async
   geometry.dispose();
 });
 
+it("accepts exact data sent by an older combined worker", async () => {
+  setup();
+  const job = start(undefined, true);
+  const worker = workers("exact")[0];
+  const { renderLODEligible: _, ...exact } = workerGeometry();
+  worker.onmessage?.({ data: { ...exact, detailPending: true } });
+  const { geometry, renderLOD } = await job.promise;
+  expect(geometry.getAttribute("position").count).toBe(3);
+  expect(renderLOD).toBeUndefined();
+  expect(worker.terminate).toHaveBeenCalledOnce();
+  geometry.dispose();
+});
+
 it("delivers the exact mesh before the optional worker detail", async () => {
   setup();
   const job = start(undefined, true);
@@ -122,11 +152,17 @@ it("delivers the exact mesh before the optional worker detail", async () => {
   expect(geometry.getAttribute("position").array).toBe(
     raw.attributes.position.array,
   );
-  expect(worker.terminate).not.toHaveBeenCalled();
-  sendDetail(worker);
+  expect(worker.terminate).toHaveBeenCalledOnce();
+  expect(workers("render-lod")).toHaveLength(0);
+  const detailWorker = await waitForWorker("render-lod");
+  expect(detailWorker.postMessage).toHaveBeenCalledWith({
+    type: "render-lod",
+    geometry: expect.objectContaining({ attributes: raw.attributes }),
+  });
+  sendDetail(detailWorker);
   const variant = await renderLOD;
   expect(variant?.maxDisplacement).toBe(0.02);
-  expect(worker.terminate).toHaveBeenCalledOnce();
+  expect(detailWorker.terminate).toHaveBeenCalledOnce();
   variant?.geometry.dispose();
   geometry.dispose();
 });
@@ -140,14 +176,14 @@ it("delivers the next exact mesh while stalled detail reaches its own deadline",
     FakeWorker.instances[0].onmessage?.({ data: workerGeometry(true) });
     const { geometry, renderLOD } = await first.promise;
     expect(FakeWorker.instances).toHaveLength(2);
-    expect(FakeWorker.instances[0].terminate).not.toHaveBeenCalled();
+    expect(FakeWorker.instances[0].terminate).toHaveBeenCalledOnce();
     FakeWorker.instances[1].onmessage?.({ data: workerGeometry() });
     const next = await second.promise;
     expect(next.geometry.getAttribute("position").count).toBe(3);
     expect(renderLOD).toBeDefined();
     await vi.advanceTimersByTimeAsync(1500);
     await expect(renderLOD).resolves.toBeUndefined();
-    expect(FakeWorker.instances[0].terminate).toHaveBeenCalledOnce();
+    expect(workers("render-lod")[0].terminate).toHaveBeenCalledOnce();
     next.geometry.dispose();
     geometry.dispose();
   } finally {
@@ -155,38 +191,59 @@ it("delivers the next exact mesh while stalled detail reaches its own deadline",
   }
 });
 
-it("bounds optional work and admits detail if the slot opens during exact decode", async () => {
+it("defers one optional reduction without delaying further exact meshes", async () => {
   setup();
   const first = start(undefined, true);
   const second = start(undefined, true);
   const third = start(undefined, true);
-  const firstWorker = FakeWorker.instances[0];
+  const firstWorker = workers("exact")[0];
   firstWorker.onmessage?.({ data: workerGeometry(true) });
   const initial = await first.promise;
-  const secondWorker = FakeWorker.instances[1];
-  expect(FakeWorker.instances).toHaveLength(2);
+  const firstDetail = await waitForWorker("render-lod");
+  const secondWorker = workers("exact")[1];
   secondWorker.onmessage?.({ data: workerGeometry(true) });
   const next = await second.promise;
-  expect(next.renderLOD).toBeUndefined();
+  expect(next.renderLOD).toBeDefined();
   expect(secondWorker.terminate).toHaveBeenCalledOnce();
-  expect(firstWorker.terminate).not.toHaveBeenCalled();
-  const thirdWorker = FakeWorker.instances[2];
-  expect(FakeWorker.instances).toHaveLength(3);
-  // Stale events from the discarded continuation cannot affect either slot.
-  sendDetail(secondWorker);
-  expect(thirdWorker.terminate).not.toHaveBeenCalled();
-  sendDetail(firstWorker);
+  expect(firstDetail.terminate).not.toHaveBeenCalled();
+  const thirdWorker = workers("exact")[2];
+  expect(workers("render-lod")).toHaveLength(1);
   thirdWorker.onmessage?.({ data: workerGeometry(true) });
   const last = await third.promise;
-  sendDetail(thirdWorker);
-  for (const result of [initial, last]) {
+  expect(last.renderLOD).toBeUndefined();
+  expect(thirdWorker.terminate).toHaveBeenCalledOnce();
+  sendDetail(firstDetail);
+  const secondDetail = await waitForWorker("render-lod", 1);
+  // Stale detail arriving after termination cannot release the next slot.
+  sendDetail(firstDetail);
+  expect(secondDetail.terminate).not.toHaveBeenCalled();
+  sendDetail(secondDetail);
+  for (const result of [initial, next]) {
     const variant = await result.renderLOD;
     expect(variant?.maxDisplacement).toBe(0.02);
     variant?.geometry.dispose();
     result.geometry.dispose();
   }
+  last.geometry.dispose();
+});
+
+it("removes cancelled deferred detail while leaving the active detail available", async () => {
+  setup();
+  const first = start(undefined, true);
+  const second = start(undefined, true);
+  workers("exact")[0].onmessage?.({ data: workerGeometry(true) });
+  const initial = await first.promise;
+  const firstDetail = await waitForWorker("render-lod");
+  workers("exact")[1].onmessage?.({ data: workerGeometry(true) });
+  const next = await second.promise;
+  second.controller.abort();
+  await expect(next.renderLOD).resolves.toBeUndefined();
+  expect(firstDetail.terminate).not.toHaveBeenCalled();
+  sendDetail(firstDetail);
+  (await initial.renderLOD)?.geometry.dispose();
+  expect(workers("render-lod")).toHaveLength(1);
+  initial.geometry.dispose();
   next.geometry.dispose();
-  expect(thirdWorker.terminate).toHaveBeenCalledOnce();
 });
 
 it.each([
@@ -215,11 +272,12 @@ it.each([
     const { geometry, renderLOD } = await first.promise;
     const disposed = vi.fn();
     geometry.addEventListener("dispose", disposed);
-    failDetail(firstWorker, first.controller);
+    const detailWorker = await waitForWorker("render-lod");
+    failDetail(detailWorker, first.controller);
     expect(renderLOD).toBeDefined();
     await expect(renderLOD).resolves.toBeUndefined();
-    expect(firstWorker.terminate).toHaveBeenCalledOnce();
-    const secondWorker = FakeWorker.instances[1];
+    expect(detailWorker.terminate).toHaveBeenCalledOnce();
+    const secondWorker = workers("exact")[1];
     expect(secondWorker.terminate).not.toHaveBeenCalled();
     secondWorker.onmessage?.({ data: workerGeometry() });
     const next = await second.promise;
@@ -248,6 +306,45 @@ it("reports exact worker budget errors and releases the next queued decode", asy
   next.geometry.dispose();
 });
 
+it("keeps a second eligible mesh's deferred detail on cache hits", async () => {
+  setup();
+  const resolveBytes = vi.fn(async () => new Uint8Array(20));
+  const loader = new GeneratedGeometryLoader({
+    includeRenderLOD: true,
+    resolveBytes,
+  });
+  const first = loader.load("a".repeat(64));
+  const secondHash = "b".repeat(64);
+  const second = loader.load(secondHash);
+  try {
+    for (let index = 0; index < 2; index++) {
+      const worker = await waitForWorker("exact", index);
+      const exact = workerGeometry(true);
+      exact.attributes.position.array = new Float32Array(12_096 * 9);
+      worker.onmessage?.({ data: exact });
+    }
+    const [initial, next] = await Promise.all([first, second]);
+    expect(next.geometry.getAttribute("position").count).toBe(12_096 * 3);
+    expect(next.renderLOD).toBeDefined();
+    const cached = await loader.load(secondHash);
+    expect(cached.geometry).toBe(next.geometry);
+    expect(cached.renderLOD).toBe(next.renderLOD);
+    expect(resolveBytes).toHaveBeenCalledTimes(2);
+    sendDetail(await waitForWorker("render-lod"));
+    sendDetail(await waitForWorker("render-lod", 1));
+    await expect(cached.renderLOD).resolves.toHaveProperty(
+      "maxDisplacement",
+      0.02,
+    );
+    expect(next.geometry.getAttribute("position").count).toBe(12_096 * 3);
+    initial.release();
+    next.release();
+    cached.release();
+  } finally {
+    loader.dispose();
+  }
+});
+
 it("keeps cached detail independent of consumer signals and disposes late detail", async () => {
   setup();
   const dispose = vi.spyOn(BufferGeometry.prototype, "dispose");
@@ -271,27 +368,60 @@ it("keeps cached detail independent of consumer signals and disposes late detail
   const cached = await loader.load(hash);
   expect(cached.geometry).toBe(initial.geometry);
   expect(cached.renderLOD).toBeDefined();
-  sendDetail(firstWorker);
+  sendDetail(await waitForWorker("render-lod"));
   const retained = await cached.renderLOD;
   expect(retained?.maxDisplacement).toBe(0.02);
   cached.release();
 
-  const secondWorker = FakeWorker.instances[1];
+  const secondWorker = workers("exact")[1];
   secondWorker.onmessage?.({ data: workerGeometry(true) });
   const next = await second;
   expect(next.renderLOD).toBeDefined();
+  const secondDetail = await waitForWorker("render-lod", 1);
   loader.dispose();
   expect(dispose.mock.contexts).toEqual([
     initial.geometry,
     retained?.geometry,
     next.geometry,
   ]);
-  sendDetail(secondWorker);
+  sendDetail(secondDetail);
   await expect(next.renderLOD).resolves.toBeUndefined();
-  expect(dispose.mock.contexts).toHaveLength(4);
-  expect(secondWorker.terminate).toHaveBeenCalledOnce();
+  expect(secondDetail.terminate).toHaveBeenCalledOnce();
   next.release();
-  expect(dispose.mock.contexts).toHaveLength(4);
+  expect(dispose.mock.contexts).toHaveLength(3);
+});
+
+it("drops deferred work as soon as its cache entry is evicted", async () => {
+  setup();
+  const loader = new GeneratedGeometryLoader({
+    includeRenderLOD: true,
+    maxCacheEntries: 2,
+    resolveBytes: async () => new Uint8Array(20),
+  });
+  const firstHash = "a".repeat(64);
+  const first = loader.load(firstHash);
+  const second = loader.load("b".repeat(64));
+  try {
+    (await waitForWorker("exact")).onmessage?.({ data: workerGeometry(true) });
+    const initial = await first;
+    const firstDetail = await waitForWorker("render-lod");
+    (await waitForWorker("exact", 1)).onmessage?.({
+      data: workerGeometry(true),
+    });
+    const next = await second;
+    next.release();
+    (await loader.load(firstHash)).release();
+    const third = loader.load("c".repeat(64));
+    (await waitForWorker("exact", 2)).onmessage?.({ data: workerGeometry() });
+    (await third).release();
+    await expect(next.renderLOD).resolves.toBeUndefined();
+    expect(firstDetail.terminate).not.toHaveBeenCalled();
+    sendDetail(firstDetail);
+    expect(await initial.renderLOD).toBeDefined();
+    initial.release();
+  } finally {
+    loader.dispose();
+  }
 });
 
 it("terminates a stalled worker at the deadline and releases the queue", async () => {

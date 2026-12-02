@@ -64,6 +64,7 @@ interface GeometryEntry {
   byteLength: number;
   renderLOD?: Promise<GeneratedRenderLOD | undefined>;
   reducedGeometry?: THREE.BufferGeometry;
+  detailController?: AbortController;
   cached: boolean;
   refs: number;
   released: boolean;
@@ -246,18 +247,10 @@ export class GeneratedGeometryLoader {
     this.#disposed = true;
     for (const pending of this.#pending.values()) pending.controller.abort();
     this.#pending.clear();
-    for (const entry of this.#cache.values()) {
-      entry.released = true;
-      entry.geometry.dispose();
-      entry.reducedGeometry?.dispose();
-    }
+    for (const entry of this.#cache.values()) this.#disposeEntry(entry);
     this.#cache.clear();
     this.#cacheBytes = 0;
-    for (const entry of this.#ephemeral) {
-      entry.released = true;
-      entry.geometry.dispose();
-      entry.reducedGeometry?.dispose();
-    }
+    for (const entry of this.#ephemeral) this.#disposeEntry(entry);
     this.#ephemeral.clear();
     this.#activeLeases = 0;
   }
@@ -323,8 +316,10 @@ export class GeneratedGeometryLoader {
           refs: 0,
           released: false,
         };
-        if (renderLOD)
+        if (renderLOD) {
+          entry.detailController = pending.controller;
           entry.renderLOD = renderLOD.then((detail) => {
+            entry.detailController = undefined;
             if (!detail) return;
             const bytes = Object.values(detail.geometry.attributes).reduce(
               (sum, attribute) => sum + attribute.array.byteLength,
@@ -346,6 +341,7 @@ export class GeneratedGeometryLoader {
             }
             if (!entry.released) return detail;
           });
+        }
         if (entry.byteLength <= this.#maxCacheBytes) {
           entry.cached = true;
           this.#cache.set(entry.hash, entry);
@@ -364,6 +360,7 @@ export class GeneratedGeometryLoader {
           this.#pending.delete(pending.hash);
 
         if (!transferred) {
+          if (renderLOD) pending.controller.abort();
           geometry?.dispose();
           void renderLOD?.then((detail) => detail?.geometry.dispose());
         }
@@ -388,10 +385,8 @@ export class GeneratedGeometryLoader {
       entry.refs = Math.max(0, entry.refs - 1);
       this.#activeLeases = Math.max(0, this.#activeLeases - 1);
       if (!entry.cached && entry.refs === 0) {
-        entry.released = true;
         this.#ephemeral.delete(entry);
-        entry.geometry.dispose();
-        entry.reducedGeometry?.dispose();
+        this.#disposeEntry(entry);
       }
       this.#trimCache();
     };
@@ -403,6 +398,14 @@ export class GeneratedGeometryLoader {
       release,
       dispose: release,
     };
+  }
+
+  #disposeEntry(entry: GeometryEntry): void {
+    if (entry.released) return;
+    entry.released = true;
+    entry.detailController?.abort();
+    entry.geometry.dispose();
+    entry.reducedGeometry?.dispose();
   }
 
   #touch(entry: GeometryEntry): void {
@@ -421,9 +424,7 @@ export class GeneratedGeometryLoader {
         continue;
       this.#cache.delete(hash);
       this.#cacheBytes -= entry.byteLength;
-      entry.released = true;
-      entry.geometry.dispose();
-      entry.reducedGeometry?.dispose();
+      this.#disposeEntry(entry);
     }
   }
 }

@@ -1,20 +1,16 @@
-import * as THREE from "three";
+import type { BufferGeometry } from "three";
+import {
+  restoreWorkerGeometry,
+  type WorkerGeometry,
+} from "./generated-geometry-transfer";
+import { GENERATED_SURFACE_ATTRIBUTE } from "./generated-materials";
 import { GeneratedGeometryError } from "./generated-geometry-error";
 import type { GeneratedRenderLOD } from "./generated-render-lod";
 // Static worker is bundled by build-player for both Next and standalone playback.
 const MAX_QUEUED = 8;
 type PreparedGeneratedGeometry = {
-  geometry: THREE.BufferGeometry;
+  geometry: BufferGeometry;
   renderLOD?: Promise<GeneratedRenderLOD | undefined>;
-};
-type WorkerGeometry = {
-  attributes: Record<
-    string,
-    { array: Float32Array; itemSize: number; normalized: boolean }
-  >;
-  box: { min: THREE.Vector3; max: THREE.Vector3 };
-  sphere: { center: THREE.Vector3; radius: number };
-  userData: Record<string, unknown>;
 };
 
 type Job = {
@@ -29,9 +25,16 @@ type Job = {
   cancel: () => void;
   stop?: () => void;
 };
+type DetailJob = {
+  source: WorkerGeometry;
+  signal: AbortSignal;
+  resolve: (detail: GeneratedRenderLOD | undefined) => void;
+  cancel: () => void;
+};
 const queue: Job[] = [];
 let activeDecode: Job | undefined;
-let activeDetail: Job | undefined;
+let activeDetail: DetailJob | undefined;
+let queuedDetail: DetailJob | undefined;
 function aborted() {
   return new GeneratedGeometryError(
     "aborted",
@@ -39,68 +42,126 @@ function aborted() {
   );
 }
 
-function restoreWorkerGeometry(data: WorkerGeometry): THREE.BufferGeometry {
-  const geometry = new THREE.BufferGeometry();
-  try {
-    for (const [name, attribute] of Object.entries(data.attributes))
-      geometry.setAttribute(
-        name,
-        new THREE.BufferAttribute(
-          attribute.array,
-          attribute.itemSize,
-          attribute.normalized,
-        ),
-      );
-    geometry.boundingBox = new THREE.Box3(
-      new THREE.Vector3().copy(data.box.min),
-      new THREE.Vector3().copy(data.box.max),
-    );
-    geometry.boundingSphere = new THREE.Sphere(
-      new THREE.Vector3().copy(data.sphere.center),
-      data.sphere.radius,
-    );
-    geometry.userData = data.userData;
-    return geometry;
-  } catch (error) {
-    geometry.dispose();
-    throw error;
-  }
+declare const ORBSIE_STANDALONE_WORKER: string | undefined;
+function startWorker() {
+  if (typeof Worker === "undefined")
+    throw Error("Web Workers are unavailable in this browser.");
+  // Export build substitutes the relative URL; editor uses the public runtime directory.
+  return new Worker(
+    typeof ORBSIE_STANDALONE_WORKER !== "undefined"
+      ? ORBSIE_STANDALONE_WORKER
+      : "/player/generated-geometry-worker.js",
+    { type: "module" },
+  );
 }
 
-function pump() {
+function pumpDetail() {
+  if (activeDetail || !queuedDetail) return;
+  const job = queuedDetail;
+  queuedDetail = undefined;
+  activeDetail = job;
+  let worker: Worker | undefined;
+  let timer: ReturnType<typeof setTimeout>;
+  const finish = (detail?: GeneratedRenderLOD) => {
+    if (activeDetail !== job) return;
+    worker?.terminate();
+    clearTimeout(timer);
+    job.signal.removeEventListener("abort", job.cancel);
+    activeDetail = undefined;
+    job.resolve(detail);
+    pumpDetail();
+  };
+  job.signal.removeEventListener("abort", job.cancel);
+  job.cancel = () => finish();
+  job.signal.addEventListener("abort", job.cancel, { once: true });
+  // Let exact delivery and admission of the next decode run before copying
+  // attributes for optional detail. No worker or copies are held while queued.
+  timer = setTimeout(() => {
+    try {
+      worker = startWorker();
+      worker.onerror = worker.onmessageerror = () => finish();
+      worker.onmessage = ({ data }) => {
+        if (activeDetail !== job) return;
+        try {
+          if (
+            data?.type === "render-lod" &&
+            data.geometry &&
+            [
+              data.maxDisplacement,
+              data.silhouetteDifference,
+              data.boundsDrift,
+            ].every(
+              (metric) =>
+                typeof metric === "number" &&
+                Number.isFinite(metric) &&
+                metric >= 0,
+            )
+          )
+            return finish({
+              geometry: restoreWorkerGeometry(data.geometry),
+              maxDisplacement: data.maxDisplacement,
+              silhouetteDifference: data.silhouetteDifference,
+              boundsDrift: data.boundsDrift,
+            });
+        } catch {
+          // A failed optional response leaves the exact mesh available.
+        }
+        finish();
+      };
+      timer = setTimeout(() => finish(), 1500);
+      // Structured clone keeps exact buffers on the main thread for the cache.
+      worker.postMessage({ type: "render-lod", geometry: job.source });
+    } catch {
+      finish();
+    }
+  }, 0);
+}
+
+function deferDetail(source: WorkerGeometry, signal: AbortSignal) {
+  if (queuedDetail || signal.aborted) return;
+  return new Promise<GeneratedRenderLOD | undefined>((resolve) => {
+    const job: DetailJob = {
+      source: {
+        ...source,
+        attributes: Object.fromEntries(
+          ["position", "normal", "color", GENERATED_SURFACE_ATTRIBUTE]
+            .filter((name) => source.attributes[name])
+            .map((name) => [name, source.attributes[name]]),
+        ),
+        userData: { orbsieMaterialSpans: source.userData?.orbsieMaterialSpans },
+      },
+      signal,
+      resolve,
+      cancel: () => {
+        queuedDetail = undefined;
+        resolve(undefined);
+      },
+    };
+    signal.addEventListener("abort", job.cancel, { once: true });
+    queuedDetail = job;
+    pumpDetail();
+  });
+}
+
+function pumpDecode() {
   if (activeDecode || !queue.length) return;
   const job = queue.shift()!;
   activeDecode = job;
   let worker: Worker | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  let resolveRenderLOD:
-    ((detail: GeneratedRenderLOD | undefined) => void) | undefined;
-  const finish = (error?: unknown, detail?: GeneratedRenderLOD) => {
+  const finish = (error?: unknown) => {
     if (!job.stop) return;
     job.stop = undefined;
     worker?.terminate();
     clearTimeout(timer);
     job.signal.removeEventListener("abort", job.cancel);
-    if (activeDetail === job) {
-      activeDetail = undefined;
-      resolveRenderLOD?.(detail);
-    } else {
-      activeDecode = undefined;
-      if (error) job.reject(error);
-    }
-    pump();
+    activeDecode = undefined;
+    if (error) job.reject(error);
+    pumpDecode();
   };
   job.stop = () => finish(aborted());
   try {
-    if (typeof Worker === "undefined")
-      throw Error("Web Workers are unavailable in this browser.");
-    // Export build substitutes the relative URL; editor uses the public runtime directory.
-    worker = new Worker(
-      typeof ORBSIE_STANDALONE_WORKER !== "undefined"
-        ? ORBSIE_STANDALONE_WORKER
-        : "/player/generated-geometry-worker.js",
-      { type: "module" },
-    );
+    worker = startWorker();
     worker.onerror = () =>
       finish(
         new GeneratedGeometryError(
@@ -120,46 +181,13 @@ function pump() {
       try {
         if (data?.error)
           return finish(new GeneratedGeometryError(data.code, data.error));
-        if (resolveRenderLOD) {
-          if (
-            data?.type === "render-lod" &&
-            data.geometry &&
-            [
-              data.maxDisplacement,
-              data.silhouetteDifference,
-              data.boundsDrift,
-            ].every(
-              (metric) =>
-                typeof metric === "number" &&
-                Number.isFinite(metric) &&
-                metric >= 0,
-            )
-          )
-            return finish(undefined, {
-              geometry: restoreWorkerGeometry(data.geometry),
-              maxDisplacement: data.maxDisplacement,
-              silhouetteDifference: data.silhouetteDifference,
-              boundsDrift: data.boundsDrift,
-            });
-          return finish();
-        }
         const geometry = restoreWorkerGeometry(data);
-        if (!data.detailPending || !job.includeRenderLOD || activeDetail) {
-          job.resolve({ geometry });
-          return finish();
-        }
-        const renderLOD = new Promise<GeneratedRenderLOD | undefined>(
-          (resolve) => {
-            resolveRenderLOD = resolve;
-          },
-        );
-        // Keep one optional continuation and immediately admit the next exact decode.
-        activeDecode = undefined;
-        activeDetail = job;
-        clearTimeout(timer);
-        timer = setTimeout(() => finish(), 1500);
+        const renderLOD =
+          data.renderLODEligible === true && job.includeRenderLOD
+            ? deferDetail(data, job.signal)
+            : undefined;
         job.resolve({ geometry, renderLOD });
-        pump();
+        finish();
       } catch (error) {
         finish(error);
       }
@@ -194,7 +222,7 @@ function pump() {
     );
   }
 }
-declare const ORBSIE_STANDALONE_WORKER: string | undefined;
+
 export async function prepareGeneratedGeometry(
   bytes: Uint8Array | undefined,
   hash: string,
@@ -243,6 +271,6 @@ export async function prepareGeneratedGeometry(
     };
     signal.addEventListener("abort", job.cancel, { once: true });
     queue.push(job);
-    pump();
+    pumpDecode();
   });
 }
