@@ -1,8 +1,25 @@
 # Development checkpoint
 
+## Seat the ten landing globe landmarks on their terrain
+
+Production serves `e198abf` on `dpl_9W3y8X9YXFcP5AR3rr5YBRFTUsJG`.
+The centerpieces are 37% narrower and 33% shorter. The secondary models
+shrank by 18–25%. The land-based models sit in the terrain and the fern
+bridge spans both banks. The brighter directional key casts shadows from
+the landmarks while the fine props stay instanced. All twenty compatibility
+portraits were rebuilt with the same models and lighting.
+
+All 97 focused tests, 30 desktop, emulated phone, and compatibility browser
+cases, the globe-to-world transition, and the standalone source rebuild
+passed. Production smoke, two live themes in both renderers, and byte-for-byte
+checks of all twenty portraits passed. The phone landmarks clear the composer.
+The gas ring still overlaps the small balloon, whose silhouette remains
+visible. [Phone comparison](evidence/grounded-landing-orbs-20261201/comparison.webp)
+and [desktop gallery](evidence/grounded-landing-orbs-20261201/gallery.webp).
+
 ## Recover finished reviews and verify interactive routes
 
-Production serves `16d51cb` on `dpl_8Ee1wXfujKAoBS2ngEDZevedo6sy`.
+Released `16d51cb` on `dpl_8Ee1wXfujKAoBS2ngEDZevedo6sy`.
 The production build, standalone source rebuild, 376 focused tests, all six
 [browser fixture benchmarks](evidence/authoring-interactions-20261201/benchmarks.json),
 and production smoke passed.
