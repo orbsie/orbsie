@@ -607,6 +607,7 @@ export function decodeStrictSceneCommand(
       game: {
         ...game,
         ...(!hasOwn(game, "controller") && { controller: { present: false } }),
+        ...(!hasOwn(game, "modules") && { modules: { present: false } }),
         ...(!hasOwn(game, "instructions") && {
           instructions: { present: false },
         }),
