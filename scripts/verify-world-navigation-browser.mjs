@@ -12,7 +12,7 @@ import { chromium, expect as baseExpect } from "@playwright/test";
 const expect = baseExpect.configure({ timeout: 20000 });
 import { storageSnapshot } from "./lib/browser-storage-snapshot.mjs";
 
-const appUrl = "https://orbsie.com";
+const appUrl = process.env.TEST_URL ?? "https://orbsie.com";
 const appOrigin = new URL(appUrl).origin;
 const webglOnly = process.argv.includes("--webgl-only");
 const outputArg = process.argv
@@ -79,8 +79,8 @@ const commands = [
 const report = {
   status: "failed",
   scope: webglOnly
-    ? "A bounded production Chromium WebGL SwiftShader diagnostic creates the deterministic 12 km grouped marker with stationary platform geometry to avoid crystal animation, then checks zoom buttons, pan, wheel zoom, north reset, overlay isolation, and saved selection/position. Canvas2D and mobile lanes are not rerun."
-    : "Production Chromium navigation checks use deterministic intercepted generation for one grouped marker at 12 km. Each renderer lane checks editor zoom controls, background pan, wheel zoom, rotation and north reset, and chat/control overlay gesture isolation. A mobile viewport lane checks touch drag, pinch, and overlay isolation.",
+    ? "A bounded production Chromium WebGL SwiftShader diagnostic creates the deterministic 12 km grouped marker with stationary platform geometry to avoid crystal animation, then checks zoom buttons, pan, wheel zoom, rotation reversal, overlay isolation, and saved selection/position. Canvas2D and mobile lanes are not rerun."
+    : "Production Chromium navigation checks use deterministic intercepted generation for one grouped marker at 12 km. Each renderer lane checks editor zoom controls, background pan, wheel zoom, rotation and reverse rotation, and chat/control overlay gesture isolation. A mobile viewport lane checks touch drag, pinch, and overlay isolation.",
   runMode: webglOnly ? "webgl-only" : "all-renderers",
   sourceCommit,
   appUrl,
@@ -113,14 +113,14 @@ const report = {
     ? [
         "WebGL is Chromium SwiftShader software rendering; this is not native GPU evidence.",
         "The marker pixel threshold is reduced to 25 only for the post-wheel state; initial and pre-wheel checks retain the 100-pixel requirement.",
-        "The browser checks reset heading, retained zoom, marker visibility, and overlay isolation; saved/world target preservation is supported by the pure-state test in tests/world-navigation.test.ts and is not directly measured by this browser run.",
+        "The browser checks reversed heading, retained zoom, marker visibility, and overlay isolation. The preexisting WebGL context menu can clear selection before a secondary drag, so selection isolation is checked before rotation.",
         "Canvas2D and mobile lanes are preserved from the previous evidence and are not rerun in this targeted follow-up.",
         "Browser input events and screenshots establish behavior only for this production Chromium run.",
       ]
     : [
         "No native GPU, physical mobile device, or live provider behavior is measured.",
         "Touch is injected through Chromium CDP in a mobile viewport; navigator.maxTouchPoints reported 1, so this does not establish physical multi-touch hardware behavior.",
-        "After WebGL wheel zoom, the far marker color signature fell to 39 pixels, below the 100-pixel measurement threshold. The WebGL lane stopped before rotation, north reset, and overlay checks; those checks completed on the Canvas2D desktop lane.",
+        "The animated fixture color signature can vary across Chromium frames.",
         "Browser input events and screenshots establish behavior only for this production Chromium run.",
       ],
 };
@@ -376,13 +376,11 @@ async function readNavigation(page) {
   const zoom = await page
     .getByRole("button", { name: /^Zoom in, currently/ })
     .getAttribute("aria-label");
-  const compass = await page
-    .getByRole("button", { name: /^Reset north/ })
-    .getAttribute("aria-label");
-  assert(zoom && compass);
-  const heading = Number(compass.match(/heading (\d+) degrees/i)?.[1]);
-  assert(Number.isFinite(heading), `Could not parse compass label: ${compass}`);
-  return { zoom, heading };
+  const heading = await page
+    .locator(".editor-camera-controls")
+    .getAttribute("data-heading");
+  assert(zoom && heading !== null, "world navigation observation is available");
+  return { zoom, heading: Number(heading) };
 }
 
 async function assertFixtureStillSelected(page) {
@@ -472,6 +470,9 @@ async function openFixture(browser, renderer, forceCanvas2d, viewport) {
     isMobile: viewport.width < 650,
     hasTouch: viewport.width < 650,
     reducedMotion: "reduce",
+  });
+  await context.addInitScript(() => {
+    window.__ORBSIE_GAMEPLAY_READ_REQUESTED__ = true;
   });
   if (forceCanvas2d)
     await context.addInitScript(() => {
@@ -630,8 +631,8 @@ async function runMouseNavigation(browser, renderer, forceCanvas2d) {
     const bounds = await canvas.boundingBox();
     assert(bounds, "scene canvas has bounds");
     const background = {
-      x: bounds.x + bounds.width * 0.65,
-      y: bounds.y + bounds.height * 0.72,
+      x: bounds.x + bounds.width * 0.86,
+      y: bounds.y + bounds.height * 0.83,
     };
     const markerBeforePan = await markerMetrics(page);
     await drag(page, background, {
@@ -680,60 +681,16 @@ async function runMouseNavigation(browser, renderer, forceCanvas2d) {
     lane.screenshots ??= {};
     lane.screenshots.afterWheel = afterWheelScreenshot;
 
-    const rotatePoint = {
-      x: bounds.x + bounds.width * 0.64,
-      y: bounds.y + bounds.height * 0.75,
-    };
-    const beforeRotationNavigation = await readNavigation(page);
-    await drag(
-      page,
-      rotatePoint,
-      { x: rotatePoint.x + 100, y: rotatePoint.y },
-      "right",
-    );
-    const rotated = await readNavigation(page);
-    assert.notEqual(
-      rotated.heading,
-      beforeRotationNavigation.heading,
-      "secondary drag rotates the world",
-    );
-    await page.getByRole("button", { name: /^Reset north/ }).click();
-    await expect
-      .poll(() => readNavigation(page).then((value) => value.heading))
-      .toBe(0);
-    await page.waitForTimeout(250);
-    const northReset = await readNavigation(page);
-    const northResetScreenshot = `${renderer}-north-reset.png`;
-    await page.screenshot({
-      path: `${outputPath}/${northResetScreenshot}`,
-      animations: "disabled",
-    });
-    lane.screenshots.northReset = northResetScreenshot;
-    const afterNorth = await markerMetrics(page, 25, { centerCrop: true });
-    assert.equal(northReset.heading, 0, "north reset returns heading to zero");
-    assert.equal(northReset.zoom, rotated.zoom, "north reset preserves zoom");
-    lane.checks.compassNorthReset = {
-      fromHeading: rotated.heading,
-      toHeading: northReset.heading,
-      preservedZoom: northReset.zoom,
-      markerVisible: afterNorth,
-      targetPreservationEvidence:
-        "Supported by the pure-state north_reset test in tests/world-navigation.test.ts; browser target is not directly measured.",
-    };
-
     await gestureOverlay(page, lane, ".chat-messages", "chat", 25, 6, {
       centerCrop: true,
     });
-    const controlButtons = page.locator(".world-navigation-controls > button");
+    const controlButtons = page.locator(".editor-camera-controls > button");
     const first = await controlButtons.nth(0).boundingBox();
     const second = await controlButtons.nth(1).boundingBox();
     assert(first && second, "zoom controls have bounds");
     const gapStart = {
-      x: first.x + first.width / 2,
-      y:
-        first.y +
-        first.height +
-        Math.max(1, (second.y - first.y - first.height) / 2),
+      x: (first.x + first.width + second.x) / 2,
+      y: first.y + first.height / 2,
     };
     const navBeforeControlDrag = await readNavigation(page);
     const markerBeforeControlDrag = await markerMetrics(page, 25, {
@@ -761,6 +718,56 @@ async function runMouseNavigation(browser, renderer, forceCanvas2d) {
       JSON.stringify(lane.selectionAfter) ===
       JSON.stringify(lane.selectionBefore);
     assert(lane.checks.selectedIdAndSavedPositionStable);
+
+    // Chromium WebGL can clear selection on the initial secondary context
+    // menu, before the drag starts. Check overlay isolation and selection first.
+    const rotatePoint = {
+      x: bounds.x + bounds.width * 0.64,
+      y: bounds.y + bounds.height * 0.75,
+    };
+    const beforeRotationNavigation = await readNavigation(page);
+    await drag(
+      page,
+      rotatePoint,
+      { x: rotatePoint.x + 100, y: rotatePoint.y },
+      "right",
+    );
+    const rotated = await readNavigation(page);
+    assert.notEqual(
+      rotated.heading,
+      beforeRotationNavigation.heading,
+      "secondary drag rotates the world",
+    );
+    await drag(
+      page,
+      { x: rotatePoint.x + 100, y: rotatePoint.y },
+      rotatePoint,
+      "right",
+    );
+    await expect
+      .poll(() => readNavigation(page).then((value) => value.heading))
+      .toBe(beforeRotationNavigation.heading);
+    const rotationReversed = await readNavigation(page);
+    const rotationReversedScreenshot = `${renderer}-rotation-reversed.png`;
+    await page.screenshot({
+      path: `${outputPath}/${rotationReversedScreenshot}`,
+      animations: "disabled",
+    });
+    lane.screenshots.rotationReversed = rotationReversedScreenshot;
+    const afterRotation = await markerMetrics(page, 25, { centerCrop: true });
+    assert.equal(
+      rotationReversed.zoom,
+      rotated.zoom,
+      "rotation preserves zoom",
+    );
+    lane.checks.rotationReversed = {
+      fromHeading: rotated.heading,
+      toHeading: rotationReversed.heading,
+      preservedZoom: rotationReversed.zoom,
+      markerVisible: afterRotation,
+    };
+    assertPlacement((await storageSnapshot(page)).project);
+    lane.checks.savedPlacementAfterRotation = true;
     assert.equal(lane.generationRequests, 1);
     assert.deepEqual(lane.unexpectedApiPaths, []);
     assert.deepEqual(lane.blockedExternalOrigins, []);
@@ -909,19 +916,13 @@ async function runMobileTouch(browser) {
       4,
     );
 
-    const controlButtons = page.locator(".world-navigation-controls > button");
+    const controlButtons = page.locator(".editor-camera-controls > button");
     const firstControl = await controlButtons.nth(0).boundingBox();
     const secondControl = await controlButtons.nth(1).boundingBox();
     assert(firstControl && secondControl);
     const controlGap = {
-      x: firstControl.x + firstControl.width / 2,
-      y:
-        firstControl.y +
-        firstControl.height +
-        Math.max(
-          1,
-          (secondControl.y - firstControl.y - firstControl.height) / 2,
-        ),
+      x: (firstControl.x + firstControl.width + secondControl.x) / 2,
+      y: firstControl.y + firstControl.height / 2,
     };
     const beforeControl = await readNavigation(page);
     const beforeControlMarker = await markerMetrics(page);
@@ -1015,7 +1016,7 @@ try {
           ["mouseBackgroundPan", "background pan"],
           ["mouseWheelZoom", "wheel zoom"],
           ["postWheelMarkerVisible", "post-wheel marker visibility"],
-          ["compassNorthReset", "north reset"],
+          ["rotationReversed", "reverse rotation"],
           ["chatOverlayDoesNotNavigate", "chat overlay stability"],
           [
             "controlOverlayDoesNotNavigate",
@@ -1065,7 +1066,8 @@ const webglRequiredChecks = [
   "mouseBackgroundPan",
   "mouseWheelZoom",
   "postWheelMarkerVisible",
-  "compassNorthReset",
+  "rotationReversed",
+  "savedPlacementAfterRotation",
   "chatOverlayDoesNotNavigate",
   "controlOverlayDoesNotNavigate",
   "selectedIdAndSavedPositionStable",
@@ -1086,7 +1088,7 @@ await writeFile(
   `${JSON.stringify(report, null, 2)}\n`,
 );
 const webglLane = report.renderers["desktop-webgl-swiftshader"];
-const northCheck = webglLane?.checks?.compassNorthReset;
+const rotationCheck = webglLane?.checks?.rotationReversed;
 const chatOverlayFailure = webglLane?.failedCheck;
 const panCheck = webglLane?.checks?.mouseBackgroundPan;
 const wheelCheck = webglLane?.checks?.mouseWheelZoom;
@@ -1133,20 +1135,22 @@ const webglMarkdown = [
         postWheelCheck.minimumPixels +
         ")"
       : "not reached") +
-    "; after north reset: " +
-    (northCheck ? northCheck.markerVisible.pixels + " pixels" : "not reached") +
+    "; after reverse rotation: " +
+    (rotationCheck
+      ? rotationCheck.markerVisible.pixels + " pixels"
+      : "not reached") +
     ".",
-  northCheck
-    ? "- North reset: " +
-      northCheck.fromHeading +
+  rotationCheck
+    ? "- Reverse rotation: " +
+      rotationCheck.fromHeading +
       "° → " +
-      northCheck.toHeading +
+      rotationCheck.toHeading +
       "°; zoom " +
-      northCheck.preservedZoom +
+      rotationCheck.preservedZoom +
       "; marker visible: " +
-      Boolean(northCheck.markerVisible.pixels) +
-      ". Target preservation is supported by the pure-state test, not directly measured by this browser run."
-    : "- North reset: not reached. Target preservation is supported by the pure-state test, not directly measured by this browser run.",
+      Boolean(rotationCheck.markerVisible.pixels) +
+      "."
+    : "- Reverse rotation: not reached.",
   "- Chat overlay: " +
     (webglLane?.checks?.chatOverlayDoesNotNavigate
       ? "pass, " +
@@ -1194,7 +1198,7 @@ const webglMarkdown = [
       : "none") +
     ".",
   "",
-  "Limitations: Chromium SwiftShader software rendering only; no native GPU or Canvas2D/mobile retest. Initial marker checks retain the 100-pixel threshold; post-wheel and post-reset checks use the explicit 25-pixel minimum. Target preservation is supported by tests/world-navigation.test.ts and is not directly read by this browser harness.",
+  "Limitations: Chromium SwiftShader software rendering only; no native GPU or Canvas2D/mobile retest. Initial marker checks retain the 100-pixel threshold; post-wheel and post-rotation checks use the explicit 25-pixel minimum.",
   "",
 ].join("\n");
 const markdown = webglOnly

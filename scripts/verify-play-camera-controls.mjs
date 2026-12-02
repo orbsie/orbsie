@@ -13,6 +13,7 @@ const cameraHeading =
 
 const fixture = `
 import { createRoot } from "react-dom/client";
+import { useState } from "react";
 import World from "./src/components/world";
 import { useOrb } from "./src/lib/store";
 import { blankProject } from "./src/lib/protocol";
@@ -29,8 +30,12 @@ window.__ORBSIE_GAMEPLAY_READ_REQUESTED__ = true;
 window.readPlayCamera = async (renderer) => (await captureSceneReview({
   projectId: project.id, revision: project.revision, renderer, timeoutMs: 10000,
 })).cameraView;
-createRoot(document.getElementById("root")).render(<>
-  <World initialNavigationDistance={${standalone} ? WORLD_NAVIGATION_PLAY_MIN_DISTANCE : undefined} />
+function Fixture() {
+  const [cameraHost, setCameraHost] = useState(null);
+  return <>
+  <World initialNavigationDistance={${standalone} ? WORLD_NAVIGATION_PLAY_MIN_DISTANCE : undefined}
+    cameraControlsHost={${standalone || resetNorth} ? undefined : cameraHost} />
+  <div className="play-toolbar" ref={setCameraHost} />
   <div className="controls">
     <button onClick={() => useOrb.getState().set({ playing: true })}>Play</button>
     <button onClick={() => useOrb.getState().set({ playing: false })}>Edit</button>
@@ -38,7 +43,9 @@ createRoot(document.getElementById("root")).render(<>
       onPointerUp={(event) => endPlayerPointerInput(event, "w")}
       onPointerCancel={(event) => endPlayerPointerInput(event, "w")}>Move up</button>
   </div>
-</>);
+  </>;
+}
+createRoot(document.getElementById("root")).render(<Fixture />);
 `;
 
 const {
@@ -69,7 +76,7 @@ const server = createServer((request, response) => {
   if (request.url === "/") {
     response.setHeader("Content-Type", "text/html");
     return response.end(
-      '<!doctype html><title>Play heading fixture</title><style>html,body,#root{margin:0;width:100%;height:100%;overflow:hidden}canvas{display:block;width:100%;height:100%}.controls,.world-navigation-controls{position:fixed;z-index:2}.controls{left:8px;bottom:8px;touch-action:none}.world-navigation-controls{right:8px;top:8px}.software-world{position:absolute;inset:0}</style><div id="root"></div><script type="module" src="/fixture.js"></script>',
+      '<!doctype html><title>Play heading fixture</title><style>html,body,#root{margin:0;width:100%;height:100%;overflow:hidden}canvas{display:block;width:100%;height:100%}.controls,.world-navigation-controls,.play-toolbar{position:fixed;z-index:2}.controls{left:8px;bottom:8px;touch-action:none}.world-navigation-controls,.play-toolbar{right:8px;top:8px}.editor-camera-controls{display:flex}.software-world{position:absolute;inset:0}</style><div id="root"></div><script type="module" src="/fixture.js"></script>',
     );
   }
   response.writeHead(404).end();
@@ -120,8 +127,10 @@ try {
     let editCamera;
     if (!standalone) {
       const compass = page.getByRole("button", { name: /^Reset north/ });
-      await expect(compass).toBeEnabled({ timeout: 15000 });
+      const zoomIn = page.getByRole("button", { name: /^Zoom in/ });
+      await expect(zoomIn).toBeEnabled({ timeout: 15000 });
       if (resetNorth) {
+        // Exercise the same explicit command through the player overlay.
         await compass.click();
         await expect(compass).toHaveAccessibleName(
           "Reset north. Current heading 0 degrees.",
@@ -136,9 +145,6 @@ try {
           box.y + box.height / 4,
         );
         await page.mouse.up({ button: "right" });
-        await expect(compass).toHaveAccessibleName(
-          "Reset north. Current heading 180 degrees.",
-        );
       }
       const editHeading = defaultHeading || resetNorth ? 0 : 180;
       await expect
@@ -146,6 +152,7 @@ try {
         .toBeCloseTo(editHeading, 7);
       editCamera = await readCamera();
       await page.getByRole("button", { name: "Play", exact: true }).click();
+      await expect(zoomIn).toHaveCount(0);
     }
     const read = () => page.evaluate(() => window.__ORBSIE_GAMEPLAY_READ__?.());
     await expect

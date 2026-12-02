@@ -67,6 +67,7 @@ const laneDefinitions = [
   { name: "portrait-390x844", viewport: { width: 390, height: 844 } },
   { name: "short-portrait-390x640", viewport: { width: 390, height: 640 } },
   { name: "short-landscape-844x390", viewport: { width: 844, height: 390 } },
+  { name: "narrow-landscape-568x320", viewport: { width: 568, height: 320 } },
 ];
 const report = {
   status: "failed",
@@ -204,6 +205,7 @@ async function runViewport(browser, lane) {
 
   try {
     await page.goto(appUrl, { waitUntil: "domcontentloaded", timeout: 20000 });
+    await expect(page.locator(".software-world canvas")).toBeVisible();
     await page
       .getByPlaceholder("What experience to build?")
       .fill("Create a marker for mobile overlay layout testing");
@@ -224,7 +226,7 @@ async function runViewport(browser, lane) {
     );
     const controls = await bounds(
       page,
-      ".world-navigation-controls",
+      ".play-toolbar .editor-camera-controls",
       "navigation controls",
     );
     const advisory = await bounds(
@@ -240,6 +242,11 @@ async function runViewport(browser, lane) {
       "workspace heading",
     );
     const toolbar = await bounds(page, ".play-toolbar", "action toolbar");
+    assert(
+      !overlap(toolbar.rect, heading.rect),
+      "toolbar clears workspace heading",
+    );
+    assert(!overlap(toolbar.rect, chat.rect), "toolbar clears chat");
     const dismissGraphics = await bounds(
       page,
       '.graphics-error.is-advisory button[aria-label="Dismiss graphics advice"]',
