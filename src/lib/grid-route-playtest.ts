@@ -1,3 +1,4 @@
+import type { GameProgram, GameProgramState } from "./game-program";
 import type { GameSession, GameSessionInput } from "./game-session";
 import type { GridVerificationRoute } from "./game-verification-plan";
 import type { PlayerState } from "./gameplay";
@@ -16,7 +17,84 @@ export type GridRouteIssue =
 type RouteSegment = { frames: number; held: GameSessionInput[]; click?: never };
 const SEARCH_BUDGET_MS = 160;
 
-/** Search from the actual player state again after each observed target. */
+function routePoseChanged(
+  before: GameProgramState | undefined,
+  after: GameProgramState | undefined,
+  entityIds: ReadonlySet<string>,
+): boolean {
+  if (before?.entityOverrides === after?.entityOverrides) return false;
+  for (const id of entityIds) {
+    const left = before?.entityOverrides[id];
+    const right = after?.entityOverrides[id];
+    if (left?.visible === false && right?.visible === false) continue;
+    if (
+      (left?.visible === false) !== (right?.visible === false) ||
+      left?.position !== right?.position ||
+      left?.rotation !== right?.rotation ||
+      left?.scale !== right?.scale
+    )
+      return true;
+  }
+  return false;
+}
+
+function routeClocks(
+  rules: GameProgram["rules"],
+  entityIds: ReadonlySet<string>,
+) {
+  const clocks = rules.filter(
+    ({ trigger }) => trigger.type === "timer" || trigger.type === "countdown",
+  );
+  const relevant = new Set(
+    clocks.filter(({ actions }) =>
+      actions.some(
+        (action) =>
+          action.type === "reset" ||
+          ("entityId" in action &&
+            action.type !== "set_color" &&
+            action.type !== "stop_motion" &&
+            entityIds.has(action.entityId)),
+      ),
+    ),
+  );
+  // Include clocks that can arm a relevant countdown, including chains.
+  for (const { trigger } of relevant) {
+    if (trigger.type !== "countdown") continue;
+    const { name } = trigger;
+    for (const clock of clocks) {
+      if (
+        clock.actions.some(
+          (action) => action.type === "start_countdown" && action.name === name,
+        )
+      )
+        relevant.add(clock);
+    }
+  }
+  return [...relevant];
+}
+
+function hasPendingRouteChange(
+  state: GameProgramState,
+  entityIds: ReadonlySet<string>,
+  clocks: ReturnType<typeof routeClocks>,
+): boolean {
+  for (const id of entityIds) {
+    if (state.pathStates[id] || state.steering?.[id]) return true;
+  }
+  return (
+    Object.values(state.animations ?? {}).some(({ action }) =>
+      entityIds.has(action.entityId),
+    ) ||
+    clocks.some(({ id, trigger }) =>
+      trigger.type === "timer"
+        ? trigger.repeat || !state.firedRuleIds.includes(id)
+        : trigger.type === "countdown" &&
+          Object.hasOwn(state.countdowns ?? {}, trigger.name),
+    )
+  );
+}
+
+/** Search and replay from the live player state and effective scene geometry. */
 export function createGridRoutePlayback({
   project,
   route,
@@ -37,8 +115,9 @@ export function createGridRoutePlayback({
   let issue: GridRouteIssue | undefined;
   let blockingEntityId: string | undefined;
   const segments = function* (): Generator<RouteSegment> {
-    const controller = project.game?.controller;
-    if (controller?.type !== "grid") {
+    const game = project.game;
+    const controller = game?.controller;
+    if (!game || controller?.type !== "grid") {
       issue = "controller-unavailable";
       return;
     }
@@ -51,15 +130,23 @@ export function createGridRoutePlayback({
     // Run the same start rules and spawn contacts as an ordinary playtest.
     yield { frames: 1, held: [] };
     const releaseFrames = Math.ceil(controller.stepSeconds / stepSeconds);
+    const stepFrames = releaseFrames + 1;
+    const solidIds = project.entities
+      .filter(({ behavior }) => behavior?.type === "solid")
+      .map(({ id }) => id);
     let searchTime = 0;
+    const withinBudget = (frames: number) =>
+      routeFrames - frames >= stepFrames &&
+      searchTime < SEARCH_BUDGET_MS &&
+      shouldContinue();
     while (progress().completed < route.targets.length) {
       const { player, frames, completed } = progress();
-      const remaining = routeFrames - frames;
-      const maxSteps = Math.floor(remaining / (releaseFrames + 1));
-      if (remaining < 1 || maxSteps < 1 || !shouldContinue()) {
+      if (!withinBudget(frames)) {
         issue = "budget";
         return;
       }
+      issue = undefined;
+      const targetId = route.targets[completed];
       const geometry = createGridNavigationGeometry(
         project,
         session,
@@ -70,14 +157,34 @@ export function createGridRoutePlayback({
         issue = "controller-unavailable";
         return;
       }
-      const reachesTarget = geometry.touchesTarget(route.targets[completed]);
+      const reachesTarget = geometry.touchesTarget(targetId);
       if (!reachesTarget) {
         issue = "target-unavailable";
         return;
       }
+      const searchState = session.state;
+      const generation = session.resetGeneration;
+      const entityIds = new Set([...solidIds, targetId]);
+      const target = project.entities.find(({ id }) => id === targetId);
+      const behavior = target?.behavior;
+      const legacyMotion = (state: GameProgramState | undefined) =>
+        behavior?.type === "move" &&
+        (behavior.speed ?? 1) > 0 &&
+        (behavior.amplitude ?? 0.5) > 0 &&
+        state?.entityOverrides[targetId]?.visible !== false &&
+        !state?.entityOverrides[targetId]?.position;
+      const routeChanged = () => {
+        const current = progress();
+        return (
+          session.resetGeneration !== generation ||
+          current.completed !== completed ||
+          routePoseChanged(searchState, session.state, entityIds) ||
+          (current.frames !== frames && legacyMotion(session.state))
+        );
+      };
       const searchStart = performance.now();
       const result = findGridRoute({
-        maxSteps,
+        maxSteps: Math.floor((routeFrames - frames) / stepFrames),
         shouldContinue: () =>
           searchTime + performance.now() - searchStart < SEARCH_BUDGET_MS &&
           shouldContinue(),
@@ -85,19 +192,47 @@ export function createGridRoutePlayback({
         reachesTarget,
       });
       searchTime += performance.now() - searchStart;
+      let changedDuringReplay = false;
       if (result.status !== "found") {
         if (frames === 1) [blockingEntityId] = geometry.blockersAtPlayer();
         issue = blockingEntityId ? "spawn-blocked" : result.status;
-        return;
-      }
-      for (const direction of result.directions) {
-        yield { frames: 1, held: [direction] };
-        yield { frames: releaseFrames, held: [] };
-        if (progress().completed !== completed) break;
-      }
-      if (progress().completed <= completed) {
+        if (issue !== "not-found") return;
+      } else {
+        if (!result.directions.length) yield { frames: 1, held: [] };
+        for (const direction of result.directions) {
+          const [x, , z] = progress().player.position;
+          yield { frames: 1, held: [direction] };
+          const [nextX, , nextZ] = progress().player.position;
+          changedDuringReplay ||= routeChanged();
+          yield { frames: releaseFrames, held: [] };
+          if (
+            (x === nextX && z === nextZ) ||
+            session.resetGeneration !== generation ||
+            progress().completed !== completed
+          )
+            break;
+        }
+        if (progress().completed > completed) continue;
         issue = "replay-incomplete";
-        return;
+      }
+
+      if (changedDuringReplay || routeChanged()) continue;
+      const clocks = routeClocks(game.rules, entityIds);
+      // Let the real verifier advance autonomous rules and physics. A clock
+      // can advance many frames before there is a new pose to search.
+      while (!routeChanged()) {
+        const state = session.state;
+        if (
+          !state ||
+          (!legacyMotion(state) &&
+            !hasPendingRouteChange(state, entityIds, clocks))
+        )
+          return;
+        if (!withinBudget(progress().frames)) {
+          issue = "budget";
+          return;
+        }
+        yield { frames: 1, held: [] };
       }
     }
     if (settleFrames) yield { frames: settleFrames, held: [] };

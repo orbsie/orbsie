@@ -93,7 +93,12 @@ import {
   type WorldNavigationBounds,
   WORLD_NAVIGATION_DEFAULT_DISTANCE,
 } from "@/lib/world-navigation";
-import { measureEditorFrameViewport } from "@/lib/editor-frame-viewport";
+import {
+  measureEditorFrameViewport,
+  observeEditorFrameViewport,
+  sameEditorFrameViewport,
+  type EditorFrameViewport,
+} from "@/lib/editor-frame-viewport";
 import {
   initialProjectFrameSettlement,
   isExistingProjectFrameOpen,
@@ -3718,13 +3723,18 @@ export default function World({
   const [navigationNotice, setNavigationNotice] = useState("");
   const [navigationReady, setNavigationReady] = useState(false);
   const frameAnchorRef = useRef<HTMLDivElement>(null);
-  const resizeFrameProjectIdRef = useRef<string | null>(null);
+  const lastFrameRef = useRef<{
+    projectId: string;
+    viewport: EditorFrameViewport;
+  } | null>(null);
   const previousRendererRetryToken = useRef(rendererRetryToken);
   useLayoutEffect(() => {
     const rendererAttemptChanged =
       previousRendererRetryToken.current !== rendererRetryToken;
     previousRendererRetryToken.current = rendererRetryToken;
     clearNavigationGestures();
+    if (lastFrameRef.current?.projectId !== projectId)
+      lastFrameRef.current = null;
     if (
       rendererAttemptChanged ||
       phase === "landing" ||
@@ -3758,7 +3768,7 @@ export default function World({
       if (userInitiated && pendingInitialFrame?.projectId === projectId)
         pendingInitialFrame.userNavigated = true;
       if (userInitiated && command.type !== "frame_content")
-        resizeFrameProjectIdRef.current = null;
+        lastFrameRef.current = null;
       const current = worldNavigationProjectStateWithInitialDistance(
         projectId,
         navigationProjectRef.current,
@@ -3772,18 +3782,28 @@ export default function World({
         navigationProjectRef.current = next;
         setNavigationProject(next);
         setNavigationNotice("");
+        return true;
       } catch {
         setNavigationNotice(
           command.type === "frame_content"
             ? "World content cannot fit in this view at the supported zoom."
             : "Navigation could not be applied.",
         );
+        return false;
       }
     },
     [initialNavigationDistance, projectId],
   );
   const frameCommittedContent = useCallback(
-    (userInitiated: boolean, bounds?: readonly WorldNavigationBounds[]) => {
+    ({
+      userInitiated = false,
+      bounds,
+      refit = false,
+    }: {
+      userInitiated?: boolean;
+      bounds?: readonly WorldNavigationBounds[];
+      refit?: boolean;
+    }) => {
       const current = useOrb.getState();
       if (
         current.project.id !== projectId ||
@@ -3791,17 +3811,25 @@ export default function World({
         current.playing
       )
         return;
+      const lastFrame = lastFrameRef.current;
+      if (refit && lastFrame?.projectId !== projectId) return;
       if (userInitiated) pendingInitialFrameRef.current = null;
-      resizeFrameProjectIdRef.current = projectId;
       const host = frameAnchorRef.current?.parentElement;
       const viewport = host && measureEditorFrameViewport(host);
       if (!viewport) {
-        setNavigationNotice(
-          "There is no visible canvas space to frame content.",
-        );
+        if (!refit)
+          setNavigationNotice(
+            "There is no visible canvas space to frame content.",
+          );
         return;
       }
-      dispatchNavigation(
+      if (
+        refit &&
+        lastFrame &&
+        sameEditorFrameViewport(lastFrame.viewport, viewport)
+      )
+        return;
+      const applied = dispatchNavigation(
         {
           type: "frame_content",
           committedEntityBounds:
@@ -3811,36 +3839,19 @@ export default function World({
         },
         userInitiated,
       );
+      // A failed refit still consumed this layout. Try again when it changes.
+      if (applied || refit) lastFrameRef.current = { projectId, viewport };
     },
     [dispatchNavigation, projectId],
   );
   useEffect(() => {
+    if (phase !== "editing" || playing) return;
     const host = frameAnchorRef.current?.parentElement;
     if (!host) return;
-    let request = 0;
-    const onResize = () => {
-      if (resizeFrameProjectIdRef.current !== projectId || request) return;
-      request = requestAnimationFrame(() => {
-        request = 0;
-        if (resizeFrameProjectIdRef.current === projectId)
-          frameCommittedContent(false);
-      });
-    };
-    const viewport = window.visualViewport;
-    const observer =
-      typeof ResizeObserver === "undefined"
-        ? undefined
-        : new ResizeObserver(onResize);
-    observer?.observe(host);
-    window.addEventListener("resize", onResize);
-    viewport?.addEventListener("resize", onResize);
-    return () => {
-      cancelAnimationFrame(request);
-      observer?.disconnect();
-      window.removeEventListener("resize", onResize);
-      viewport?.removeEventListener("resize", onResize);
-    };
-  }, [frameCommittedContent, projectId]);
+    return observeEditorFrameViewport(host, () =>
+      frameCommittedContent({ refit: true }),
+    );
+  }, [frameCommittedContent, phase, playing]);
   useEffect(() => {
     const previous = previousInitialFrameLifecycleRef.current;
     const current: InitialProjectFrameLifecycle = {
@@ -3882,7 +3893,7 @@ export default function World({
       if (settlement === "discard") pendingInitialFrameRef.current = null;
       else if (settlement === "frame") {
         pendingInitialFrameRef.current = null;
-        frameCommittedContent(false, committedBounds);
+        frameCommittedContent({ bounds: committedBounds });
       }
     }
     previousInitialFrameLifecycleRef.current = current;
@@ -4094,7 +4105,7 @@ export default function World({
           notice={navigationNotice}
           enabled={navigationReady}
           onCommand={dispatchNavigation}
-          onFrame={() => frameCommittedContent(true)}
+          onFrame={() => frameCommittedContent({ userInitiated: true })}
         />
       )}
       {renderer}

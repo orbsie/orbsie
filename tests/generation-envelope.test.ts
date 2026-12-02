@@ -81,6 +81,9 @@ const commitMissingCasesCloser = JSON.stringify(verifiedCommit).replace(
   /\]\}\]\}\}$/,
   "]}}}",
 );
+const ndjsonCommit = [reservation, commit]
+  .map((command) => JSON.stringify(command) + "\n")
+  .join("");
 const plan = {
   type: "authoring_plan",
   version: 1,
@@ -1877,43 +1880,192 @@ describe("structured generation envelopes", () => {
     );
   });
 
-  it("commits a ready scene when the reader errors after a complete stop event", async () => {
-    const geometry = {
-      type: "set_geometry",
-      id: reservation.entity.id,
-      geometry: { kind: "tree", detail: "refined" },
-    };
-    const commands = [reservation, geometry, commit];
-    const fetcher = vi.fn(async () =>
-      responseWithReadError([
-        sseEvent(JSON.stringify({ commands })),
-        sseEvent(undefined, "stop"),
-      ]),
-    );
-    const claim = vi.fn(async () => true);
-    const onComplete = vi.fn();
-    vi.stubGlobal("fetch", fetcher);
+  const stop = sseEvent(undefined, "stop");
+  it.each(["json-object", "ndjson"] as const)(
+    "commits a ready %s scene when the reader errors after a complete stop event",
+    async (format) => {
+      const geometry = {
+        type: "set_geometry",
+        id: reservation.entity.id,
+        geometry: { kind: "tree", detail: "refined" },
+      };
+      const commands = [reservation, geometry, commit];
+      const content =
+        format === "ndjson"
+          ? commands.map((command) => JSON.stringify(command) + "\n").join("")
+          : JSON.stringify({ commands });
+      const fetcher = vi.fn(async () =>
+        responseWithReadError([
+          sseEvent(content),
+          stop.slice(0, -1),
+          stop.slice(-1),
+        ]),
+      );
+      const claim = vi.fn(async () => true);
+      const onComplete = vi.fn();
+      const sink = vi.fn();
+      vi.stubGlobal("fetch", fetcher);
 
-    const records = await recordsOf(
-      await generateCommands({
-        ...generationOptions("json-object"),
-        model: OPENROUTER_FREE_MODEL,
-        claimGenerationContinuation: claim,
-        lifecycle: { onComplete },
-      }),
-    );
-    expect(records).toEqual(commands);
-    expect(onComplete).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({
-        project: expect.objectContaining({
-          revision: commands.length,
-          entities: [expect.objectContaining({ stage: "ready" })],
+      const records = await recordsOf(
+        await generateCommands({
+          ...generationOptions(format),
+          model: OPENROUTER_FREE_MODEL,
+          claimGenerationContinuation: claim,
+          lifecycle: { onComplete },
+          observability: createGenerationObservation({
+            layer: "provider",
+            requestId: "framed-stop-reader-error",
+            provider: "openrouter",
+            sink,
+          }),
         }),
-      }),
-    );
-    expect(fetcher).toHaveBeenCalledOnce();
-    expect(claim).not.toHaveBeenCalled();
-  });
+      );
+      expect(records).toEqual(commands);
+      expect(onComplete).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          project: expect.objectContaining({
+            revision: commands.length,
+            entities: [expect.objectContaining({ stage: "ready" })],
+          }),
+        }),
+      );
+      expect(fetcher).toHaveBeenCalledOnce();
+      expect(claim).not.toHaveBeenCalled();
+      expect(sink).toHaveBeenCalledWith(
+        expect.objectContaining({
+          event: "phase",
+          phase: "provider-read-failed-after-stop",
+        }),
+      );
+    },
+  );
+
+  it.each([
+    {
+      name: "no commit",
+      chunks: [sseEvent(JSON.stringify(reservation) + "\n"), stop],
+    },
+    {
+      name: "a done marker without a stop",
+      chunks: [sseEvent(ndjsonCommit), "data: [DONE]\n\n"],
+    },
+    {
+      name: "an undelimited SSE stop",
+      chunks: [sseEvent(ndjsonCommit), stop.slice(0, -1)],
+    },
+    {
+      name: "a stop with a whitespace-only SSE separator",
+      chunks: [sseEvent(ndjsonCommit), stop.slice(0, -1) + " \n"],
+    },
+    {
+      name: "a commit missing its NDJSON newline",
+      chunks: [sseEvent(ndjsonCommit.slice(0, -1)), stop],
+    },
+    {
+      name: "a partial record after the commit",
+      chunks: [sseEvent(ndjsonCommit + '{"type":'), stop],
+    },
+    {
+      name: "an unterminated whitespace record",
+      chunks: [sseEvent(ndjsonCommit + " "), stop],
+    },
+    {
+      name: "a repaired commit",
+      chunks: [
+        sseEvent(
+          JSON.stringify(reservation) + "\n" + commitMissingCasesCloser + "\n",
+        ),
+        stop,
+      ],
+    },
+    {
+      name: "a refusal",
+      chunks: [sseEvent(ndjsonCommit), sseEvent(undefined, "refusal"), stop],
+    },
+    {
+      name: "an incomplete SSE trailer",
+      chunks: [sseEvent(ndjsonCommit), stop, "data: [DO"],
+    },
+    {
+      name: "SSE garbage before a repeated stop",
+      chunks: [sseEvent(ndjsonCommit), stop, "garbage\n\n", stop],
+    },
+    {
+      name: "late content before a repeated stop",
+      chunks: [sseEvent(ndjsonCommit.slice(0, -1)), stop, sseEvent("\n"), stop],
+    },
+    {
+      name: "late content carried by a repeated stop",
+      chunks: [sseEvent(ndjsonCommit), stop, sseEvent("\n", "stop")],
+    },
+    {
+      name: "a trailing authoring note",
+      chunks: [
+        sseEvent(
+          ndjsonCommit +
+            '{"type":"authoring_note","version":1,"message":"Late note"}\n',
+        ),
+        stop,
+      ],
+    },
+    {
+      name: "an ignored malformed authoring note",
+      chunks: [sseEvent('{"type":"authoring_note",\n' + ndjsonCommit), stop],
+      authoringNotes: true,
+    },
+    {
+      name: "a malformed NDJSON record",
+      chunks: [sseEvent(ndjsonCommit), stop, sseEvent("garbage\n")],
+      failure: "parser-failure",
+    },
+    {
+      name: "a late scene command",
+      chunks: [
+        sseEvent(ndjsonCommit),
+        stop,
+        sseEvent(JSON.stringify(commit) + "\n"),
+      ],
+      failure: "parser-failure",
+    },
+    {
+      name: "a malformed SSE event",
+      chunks: [sseEvent(ndjsonCommit), stop, "data: {\n\n"],
+      failure: "parser-failure",
+    },
+    {
+      name: "a provider error",
+      chunks: [
+        sseEvent(ndjsonCommit),
+        stop,
+        'data: {"error":{"code":502}}\n\n',
+      ],
+      failure: "provider-error",
+    },
+  ])(
+    "withholds the NDJSON commit after $name",
+    async ({ chunks, failure, authoringNotes }) => {
+      const fetcher = vi.fn(async () => responseWithReadError(chunks));
+      const onComplete = vi.fn();
+      vi.stubGlobal("fetch", fetcher);
+
+      const records = await recordsOf(
+        await generateCommands({
+          ...generationOptions("ndjson"),
+          ...(authoringNotes && {
+            authoringNotes,
+            model: OPENROUTER_FREE_MODEL,
+          }),
+          lifecycle: { onComplete },
+        }),
+      );
+      expect(records).toEqual([
+        reservation,
+        expect.objectContaining({ failure: failure ?? "stream-error" }),
+      ]);
+      expect(onComplete).not.toHaveBeenCalled();
+      expect(fetcher).toHaveBeenCalledOnce();
+    },
+  );
 
   it.each([
     {
@@ -2029,40 +2181,47 @@ describe("structured generation envelopes", () => {
     },
   );
 
-  it("does not commit when cancellation coincides with a reader error after stop", async () => {
-    const abort = new AbortController();
-    const cancellation = new Error("Generation cancelled.");
-    const onComplete = vi.fn();
-    const onFailure = vi.fn();
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () =>
-        responseWithReadError(
-          [
-            sseEvent(JSON.stringify({ commands: [reservation, commit] })),
-            sseEvent(undefined, "stop"),
-          ],
-          () => abort.abort(cancellation),
+  it.each(["json-object", "ndjson"] as const)(
+    "does not commit %s when cancellation coincides with a reader error after stop",
+    async (format) => {
+      const abort = new AbortController();
+      const cancellation = new Error("Generation cancelled.");
+      const onComplete = vi.fn();
+      const onFailure = vi.fn();
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () =>
+          responseWithReadError(
+            [
+              sseEvent(
+                format === "ndjson"
+                  ? ndjsonCommit
+                  : JSON.stringify({ commands: [reservation, commit] }),
+              ),
+              sseEvent(undefined, "stop"),
+            ],
+            () => abort.abort(cancellation),
+          ),
         ),
-      ),
-    );
+      );
 
-    const records = await recordsOf(
-      await generateCommands({
-        ...generationOptions("json-object"),
-        signal: abort.signal,
-        lifecycle: { onComplete, onFailure },
-      }),
-    );
-    expect(records).toEqual([
-      reservation,
-      expect.objectContaining({ failure: "stream-error" }),
-    ]);
-    expect(onComplete).not.toHaveBeenCalled();
-    expect(onFailure).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ error: cancellation }),
-    );
-  });
+      const records = await recordsOf(
+        await generateCommands({
+          ...generationOptions(format),
+          signal: abort.signal,
+          lifecycle: { onComplete, onFailure },
+        }),
+      );
+      expect(records).toEqual([
+        reservation,
+        expect.objectContaining({ failure: "stream-error" }),
+      ]);
+      expect(onComplete).not.toHaveBeenCalled();
+      expect(onFailure).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ error: cancellation }),
+      );
+    },
+  );
 
   it("does not commit when the closed envelope has trailing garbage", async () => {
     const envelope = `${JSON.stringify({ commands: [reservation, commit] })} trailing`;

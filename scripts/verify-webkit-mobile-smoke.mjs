@@ -20,7 +20,8 @@ const PLAYER_FILES = [
   "asset-geometry-worker.js",
 ];
 const EVIDENCE_DIRECTORY = resolve(
-  "docs/evidence/webkit-mobile-smoke-20260924",
+  process.env.ORBSIE_WEBKIT_EVIDENCE_DIRECTORY ??
+    "docs/evidence/webkit-mobile-smoke-20260924",
 );
 const VIEWPORT = { width: 390, height: 844 };
 const EDITOR_URL = process.env.ORBSIE_EDITOR_URL ?? "http://127.0.0.1:3001/";
@@ -455,12 +456,19 @@ try {
       exact: true,
     }),
   ).toBeVisible();
-  await expect(accountDialog).toContainText(
+  const localOnlyNotice = accountDialog.getByText(
     "Cloud accounts are not connected yet.",
   );
+  const signIn = accountDialog.getByRole("button", {
+    name: "Sign in",
+    exact: true,
+  });
+  assert.equal(report.editor.initialCookies, 0);
+  await expect(localOnlyNotice.or(signIn)).toBeVisible();
   report.editor.signedOut = true;
-  report.editor.signedOutEvidence =
-    "zero initial cookies; anonymous account dialog and local-only account notice";
+  report.editor.signedOutEvidence = (await signIn.isVisible())
+    ? "zero initial cookies and an available sign-in form"
+    : "zero initial cookies and the local-only account notice";
   await tap(editorPage, "Close dialog");
   report.editor.status = "passed";
   await editorContext.close();

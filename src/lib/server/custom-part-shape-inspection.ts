@@ -1,15 +1,55 @@
 import { setImmediate as yieldToEventLoop } from "node:timers/promises";
 import { Box3, Vector3, type BufferGeometry } from "three";
+import { compareAssemblyBounds } from "../assembly-inspection";
 import { entityGeometry } from "../geometry";
 import { inspectObjectMesh } from "../object-mesh-inspection";
 import type { Project } from "../protocol";
+import type { WorldBounds } from "../scene-transform";
 
 const MAX_INSPECTED_ENTITIES = 3;
+const MAX_REPORTED_PAIRS_PER_KIND = 3;
 const PLANE_PRECISION = 1_000;
 const METERS_PRECISION = 10_000;
 
 function roundMeters(meters: number) {
   return Math.round(meters * METERS_PRECISION) / METERS_PRECISION;
+}
+
+function inspectPartClearance(bounds: WorldBounds[]) {
+  const separations: { partIndices: [number, number]; gap: number }[] = [];
+  const overlaps: {
+    partIndices: [number, number];
+    intervals: [number, number, number];
+  }[] = [];
+  // A validated object has at most 32 authored parts (496 pairs).
+  for (let first = 0; first < bounds.length; first++) {
+    for (let second = first + 1; second < bounds.length; second++) {
+      const { intervals, gap } = compareAssemblyBounds(
+        bounds[first],
+        bounds[second],
+      );
+      const partIndices: [number, number] = [first, second];
+      if (gap >= 1 / METERS_PRECISION) separations.push({ partIndices, gap });
+      else if (intervals.every((span) => span > 0))
+        overlaps.push({ partIndices, intervals });
+    }
+  }
+  return {
+    closestPositiveSeparations: separations
+      .sort((a, b) => a.gap - b.gap)
+      .slice(0, MAX_REPORTED_PAIRS_PER_KIND)
+      .map(({ partIndices, gap }) => ({
+        partIndices,
+        lowerBoundMeters: Math.floor(gap * METERS_PRECISION) / METERS_PRECISION,
+      })),
+    overlapCandidates: overlaps
+      .sort((a, b) => Math.min(...b.intervals) - Math.min(...a.intervals))
+      .slice(0, MAX_REPORTED_PAIRS_PER_KIND)
+      .map(({ partIndices, intervals }) => ({
+        partIndices,
+        overlapMeters: intervals.map(roundMeters),
+      })),
+  };
 }
 
 /** Share of triangle area in the largest approximately coplanar set. */
@@ -105,8 +145,8 @@ export async function inspectCustomPartShapes(
         return {
           index,
           shape,
-          min: bounds.min.toArray().map(roundMeters),
-          max: bounds.max.toArray().map(roundMeters),
+          min: bounds.min.toArray(),
+          max: bounds.max.toArray(),
           largestCoplanarAreaPercent: largestCoplanarAreaPercent(
             coordinates,
             bounds,
@@ -118,7 +158,14 @@ export async function inspectCustomPartShapes(
         kind,
         ...summary,
         dimensionsMeters: summary.dimensionsMeters.map(roundMeters),
-        parts: partObservations,
+        parts: partObservations.map(({ min, max, ...part }) => ({
+          ...part,
+          min: min.map(roundMeters),
+          max: max.map(roundMeters),
+        })),
+        ...(partObservations.length > 1
+          ? { partClearance: inspectPartClearance(partObservations) }
+          : {}),
       };
     } catch {
       // Optional inspection must never prevent review of the authored scene.
@@ -145,5 +192,9 @@ export async function inspectCustomPartShapes(
   } as const;
 }
 
-export const customPartShapeInspectionInstructions =
-  "customPartShapeInspection is measured from exactly this revision's procedural render meshes. Each of four views (front +Z, right +X, top +Y, three-quarter) is a top-first 16×16 silhouette grid with # for occupied and . for empty. Each view fits the complete object while preserving its aspect. Part indices are zero-based in geometry.parts. Bounds include each part's scale and rotation in object-local meters, before entity and group transforms. largestCoplanarAreaPercent is the approximate share of a part's triangle area on its largest plane. Mesh components count welded triangle islands; intersecting volumes may remain separate islands. Use contour cells and indexed measurements to locate coarse shapes, such as a wide rectangle where the request calls for an organic, tapered, or flowing form. Preserve intentionally flat and architectural surfaces. A high planar share alone does not prove a defect, and omitted objects are unmeasured. For a confirmed shape defect, use set_geometry with the same entity ID and preserve unrelated entries in parts. Verify the changed contour before accepting a repair.";
+export const customPartShapeInspectionInstructions = [
+  "customPartShapeInspection is measured from exactly this revision's procedural render meshes. Each of four views (front +Z, right +X, top +Y, three-quarter) is a top-first 16×16 silhouette grid with # for occupied and . for empty. Each view fits the complete object while preserving its aspect. Part indices are zero-based in geometry.parts. Bounds include each part's scale and rotation in object-local meters, before entity and group transforms.",
+  "partClearance compares the measured 3D axis-aligned bounds of indexed parts within one object, including rotated and profile parts. Built-in base geometry is excluded. closestPositiveSeparations lists up to three Euclidean distances between disjoint part bounds, rounded down to 0.0001 m as conservative lower bounds on mesh separation. Smaller gaps are omitted. Use positive gaps to check requested attachments and preserve intentional separation.",
+  "overlapCandidates lists up to three pairs with bounds overlapping on all three axes, prioritizing the largest minimum overlap. overlapMeters gives the rounded X, Y and Z interval overlaps. Overlap candidates alone cannot establish surface contact or mesh intersection. Omitted pairs and touching bounds are inconclusive, and omitted objects are unmeasured.",
+  "largestCoplanarAreaPercent is the approximate share of a part's triangle area on its largest plane. Mesh components count welded triangle islands. Intersecting volumes may remain separate islands. Use contour cells and indexed measurements to locate coarse shapes, such as a wide rectangle where the request calls for an organic, tapered, or flowing form. Preserve intentionally flat and architectural surfaces. A high planar share alone does not prove a defect. For a confirmed shape defect, use set_geometry with the same entity ID and preserve unrelated entries in parts. Verify the changed contour before accepting a repair.",
+].join(" ");

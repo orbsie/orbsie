@@ -541,6 +541,10 @@ describe("executeSceneReview", () => {
       expect(messages[0].content).toContain(
         "Preserve intentionally flat and architectural surfaces.",
       );
+      expect(messages[0].content).toContain("conservative lower bounds");
+      expect(messages[0].content).toContain(
+        "Overlap candidates alone cannot establish surface contact or mesh intersection.",
+      );
       return JSON.parse(
         messages[1].content.slice("REVIEW CONTENT JSON: ".length),
       ).customPartShapeInspection;
@@ -564,6 +568,12 @@ describe("executeSceneReview", () => {
     });
     expect(corrected.project.entities[0].position).toEqual(initial.position);
     expect(first.objects[0].parts[1]).toMatchObject({ index: 1, shape: "box" });
+    expect(first.objects[0].partClearance).toEqual({
+      closestPositiveSeparations: [],
+      overlapCandidates: [
+        { partIndices: [0, 1], overlapMeters: expect.any(Array) },
+      ],
+    });
     expect(
       first.objects[0].parts[1].largestCoplanarAreaPercent,
     ).toBeGreaterThan(35);
@@ -583,6 +593,12 @@ describe("executeSceneReview", () => {
       index: 1,
       shape: "lathe",
     });
+    expect(second.objects[0].partClearance).toEqual({
+      closestPositiveSeparations: [
+        { partIndices: [0, 1], lowerBoundMeters: 0.0241 },
+      ],
+      overlapCandidates: [],
+    });
     expect(second.objects[0].parts[1].largestCoplanarAreaPercent).toBeLessThan(
       first.objects[0].parts[1].largestCoplanarAreaPercent,
     );
@@ -592,6 +608,76 @@ describe("executeSceneReview", () => {
     expect(second.objects[0].silhouette.threeQuarter).not.toBe(
       first.objects[0].silhouette.threeQuarter,
     );
+  });
+
+  it("measures diagonal clearance and bound overlap for a rotated lathe and box", async () => {
+    const project = blankProject();
+    project.entities = [
+      customEntity("hollow-tube", [
+        partSchema.parse({
+          ...boxPart,
+          shape: "lathe",
+          profile: [
+            [1, -1],
+            [1, 1],
+          ],
+          scale: [1, 0.5, 1],
+          rotation: [0, 0, Math.PI / 2],
+        }),
+        partSchema.parse({
+          ...boxPart,
+          scale: [0.8, 0.2, 0.2],
+          rotation: [0, 0, Math.PI / 2],
+        }),
+        partSchema.parse({
+          ...boxPart,
+          position: [2, 0, 2.5],
+          scale: [1, 1, 1],
+        }),
+      ]),
+    ];
+    const evidence = await inspectCustomPartShapes(
+      project,
+      new AbortController().signal,
+    );
+    expect(evidence?.objects[0].partClearance).toEqual({
+      closestPositiveSeparations: [
+        { partIndices: [0, 2], lowerBoundMeters: 1.4142 },
+        { partIndices: [1, 2], lowerBoundMeters: 2.36 },
+      ],
+      // Part 1 sits inside the hollow of part 0. Their meshes are disjoint.
+      overlapCandidates: [
+        { partIndices: [0, 1], overlapMeters: [0.2, 0.8, 0.2] },
+      ],
+    });
+  });
+
+  it("reports only the closest positive lower bounds at display precision", async () => {
+    const project = blankProject();
+    project.entities = [
+      customEntity(
+        "side-by-side",
+        [0, 4, 5.00006, 6.00022, 7.00022, 9, 10.40016].map((x) =>
+          partSchema.parse({
+            ...boxPart,
+            position: [x, 0, 0],
+            scale: [1, 1, 1],
+          }),
+        ),
+      ),
+    ];
+    const evidence = await inspectCustomPartShapes(
+      project,
+      new AbortController().signal,
+    );
+    expect(evidence?.objects[0].partClearance).toEqual({
+      closestPositiveSeparations: [
+        { partIndices: [2, 3], lowerBoundMeters: 0.0001 },
+        { partIndices: [5, 6], lowerBoundMeters: 0.4001 },
+        { partIndices: [4, 5], lowerBoundMeters: 0.9997 },
+      ],
+      overlapCandidates: [],
+    });
   });
 
   it("prioritizes the selected object and measures attachments after the built-in mesh", async () => {
@@ -662,6 +748,14 @@ describe("executeSceneReview", () => {
     );
     expect(evidence?.objects[0].parts).toHaveLength(32);
     expect(evidence?.objects[0].triangleCount).toBeGreaterThan(25_000);
+    expect(evidence?.objects[0].partClearance).toMatchObject({
+      closestPositiveSeparations: [],
+      overlapCandidates: [
+        { partIndices: [0, 1] },
+        { partIndices: [0, 2] },
+        { partIndices: [0, 3] },
+      ],
+    });
   });
 
   it("counts both windings of a flattened part on the same plane", async () => {
@@ -980,7 +1074,7 @@ describe("executeSceneReview", () => {
 
   it("omits contour data and instructions when hosted image input fills the wire budget", async () => {
     const project = blankProject();
-    project.entities = [customEntity("shape", [boxPart])];
+    project.entities = [customEntity("shape", [boxPart, boxPart])];
     const reviewImage = largeReviewImage(project);
     const generate = vi.fn(
       async (
@@ -1002,7 +1096,9 @@ describe("executeSceneReview", () => {
     });
     await executeSceneReview(input);
     const measured = JSON.parse(generate.mock.calls[0][0].input);
-    expect(measured.customPartShapeInspection).toBeDefined();
+    expect(
+      measured.customPartShapeInspection.objects[0].partClearance,
+    ).toBeDefined();
     const { customPartShapeInspection, ...baseline } = measured;
     const hostedBytes = (content: object) =>
       Buffer.byteLength(
@@ -1027,6 +1123,7 @@ describe("executeSceneReview", () => {
     const sent = generate.mock.calls[1][0];
     expect(JSON.parse(sent.input)).toEqual({ ...baseline, feedback });
     expect(sent.instructions).not.toContain("customPartShapeInspection");
+    expect(sent.instructions).not.toContain("partClearance");
     expect(sent.reviewImage).toEqual(reviewImage);
   });
 
@@ -1689,7 +1786,7 @@ describe("executeSceneReview", () => {
       ]),
     });
     project.entities = [
-      customEntity("shape", [boxPart]),
+      customEntity("shape", [boxPart, boxPart]),
       ...Array.from({ length: 4 }, (_, index): Entity => ({
         ...customEntity(`draft-${index}`, Array(32).fill(lathe)),
         stage: "coarse",
@@ -1711,7 +1808,7 @@ describe("executeSceneReview", () => {
     };
     await executeSceneReview(inputFor(project));
     const { customPartShapeInspection, ...baseline } = readRequest(0).content;
-    expect(customPartShapeInspection).toBeDefined();
+    expect(customPartShapeInspection.objects[0].partClearance).toBeDefined();
     const limit = 256 * 1024;
     const room =
       limit -
@@ -1732,6 +1829,7 @@ describe("executeSceneReview", () => {
     const sent = readRequest(1);
     expect(sent.content).toEqual({ ...baseline, feedback });
     expect(sent.instructions).not.toContain("customPartShapeInspection");
+    expect(sent.instructions).not.toContain("partClearance");
   });
 
   it("rejects pre-aborted and late provider replies", async () => {

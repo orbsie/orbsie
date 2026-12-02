@@ -5,6 +5,7 @@ import {
 } from "../src/lib/authoring-playtest";
 import { gameProgramActionSchema } from "../src/lib/game-program";
 import {
+  MAX_GRID_ROUTE_FRAMES,
   missingGameVerificationCoverage,
   type GameVerificationPlan,
 } from "../src/lib/game-verification-plan";
@@ -182,6 +183,172 @@ const gatedRoute: GameVerificationPlan = {
     },
   ],
 };
+
+function delayedGridGate(seconds: number) {
+  const project = gatedGridGame(false);
+  if (!project.game) throw Error("Expected the gated game.");
+  project.game.rules[0].actions.push({
+    type: "start_countdown",
+    name: "gate-delay",
+    seconds,
+  });
+  project.game.rules.push({
+    id: "open-gate",
+    trigger: { type: "countdown", name: "gate-delay" },
+    conditions: [],
+    actions: [
+      { type: "set_visibility", entityId: "lab-r1-c3", visible: false },
+    ],
+  });
+  return project;
+}
+
+it.each(["countdown", "keyframes", "interrupted replay"])(
+  "verifies passage through a delayed gate with %s",
+  async (mode) => {
+    const project =
+      mode === "countdown"
+        ? delayedGridGate(0.75)
+        : gatedGridGame(mode === "interrupted replay");
+    if (!project.game) throw Error("Expected the gated game.");
+    if (mode === "keyframes") {
+      project.game.rules[0].actions.push(
+        gameProgramActionSchema.parse({
+          type: "animate_transform",
+          entityId: "lab-r1-c3",
+          channel: "position",
+          keyframes: [
+            { seconds: 0, value: [3, 0.6, 0] },
+            { seconds: 0.6, value: [3, 0.6, 0] },
+            { seconds: 0.75, value: [3, 3, 0] },
+          ],
+        }),
+      );
+    }
+    if (mode === "interrupted replay") {
+      project.game.rules.push(
+        {
+          id: "close-during-replay",
+          trigger: { type: "timer", seconds: 0.25, repeat: false },
+          conditions: [],
+          actions: [
+            { type: "set_visibility", entityId: "lab-r1-c3", visible: true },
+          ],
+        },
+        {
+          id: "schedule-reopen",
+          trigger: { type: "timer", seconds: 0.6, repeat: false },
+          conditions: [],
+          actions: [{ type: "start_countdown", name: "reopen", seconds: 0.2 }],
+        },
+        {
+          id: "reopen-gate",
+          trigger: { type: "countdown", name: "reopen" },
+          conditions: [],
+          actions: [
+            { type: "set_visibility", entityId: "lab-r1-c3", visible: false },
+          ],
+        },
+      );
+    }
+    const signal = AbortSignal.timeout(4000);
+    const trace = await runAuthoringPlaytest(
+      project,
+      {
+        expected: "won",
+        collect: ["lab-r1-c2"],
+        segments: [
+          { frames: 1, held: [] },
+          { frames: 1, held: ["right"] },
+          { frames: 12, held: [] },
+          { frames: 1, held: ["right"] },
+          { frames: 36, held: [] },
+          { frames: 60, held: ["right"] },
+        ],
+      },
+      signal,
+    );
+    expect(trace).toMatchObject({
+      status: "passed",
+      outcome: "won",
+      restartVerified: true,
+    });
+    const scenario = gatedRoute.cases[0];
+    const result = await runGameVerification(
+      project,
+      {
+        version: 1,
+        cases: [
+          {
+            ...scenario,
+            checks: [
+              {
+                type: "grid-blocker",
+                entityId: "lab-r1-c3",
+                targetId: "lab-r1-c4",
+                fromId: "lab-r1-c2",
+              },
+              ...scenario.checks,
+            ],
+          },
+        ],
+      },
+      signal,
+    );
+    expect(result.cases[0]).toMatchObject({
+      route: { status: "passed", completed: 2, total: 2 },
+      checks: [
+        {
+          type: "grid-blocker",
+          status: "passed",
+          blocker: {
+            status: "passed",
+            reason: "blocks-target",
+            reachedAfterChange: true,
+          },
+        },
+        ...scenario.checks.map(({ type }) => ({ type, status: "passed" })),
+      ],
+    });
+    expect(result.status).toBe("passed");
+    expect(result.cases[0].frames).toBeGreaterThan(48);
+  },
+);
+
+it("stops waiting when an expired countdown leaves the gate closed", async () => {
+  const project = delayedGridGate(0.75);
+  project.game!.rules.at(-1)!.conditions.push({
+    operand: { type: "score" },
+    comparison: "eq",
+    value: 99,
+  });
+  const result = await runGameVerification(
+    project,
+    gatedRoute,
+    AbortSignal.timeout(4000),
+  );
+  expect(result.status).toBe("inconclusive");
+  expect(result.cases[0]).toMatchObject({
+    frames: 47,
+    route: { status: "not-found", completed: 1, total: 2 },
+  });
+});
+
+it("keeps a gate opening beyond the route frame budget unverified", async () => {
+  const result = await runGameVerification(
+    delayedGridGate(30),
+    gatedRoute,
+    AbortSignal.timeout(4000),
+  );
+  expect(result.status).toBe("inconclusive");
+  expect(result.cases[0]).toMatchObject({
+    route: { status: "budget", completed: 1, total: 2 },
+    checks: expect.arrayContaining([
+      { type: "outcome", status: "inconclusive" },
+    ]),
+  });
+  expect(result.cases[0].frames).toBe(MAX_GRID_ROUTE_FRAMES - 22 - 12);
+});
 
 it.each([
   { fromId: undefined, moveGate: false },
@@ -392,9 +559,54 @@ it("derives real grid inputs after a pickup opens a gate and waits for a delayed
   });
 });
 
-it("reports a route blocked by scene geometry without producing a verified win", async () => {
+it.each([false, true])(
+  "stops at a static blocker with a color-only timer = %s",
+  async (colorTimer) => {
+    const project = gatedGridGame(false);
+    if (colorTimer)
+      project.game!.rules.push({
+        id: "recolor-gate",
+        trigger: { type: "timer", seconds: 0.25, repeat: true },
+        conditions: [],
+        actions: [
+          { type: "set_color", entityId: "lab-r1-c3", color: "#ff0000" },
+        ],
+      });
+    const result = await runGameVerification(
+      project,
+      gatedRoute,
+      AbortSignal.timeout(4000),
+    );
+    expect(result).toMatchObject({
+      status: "inconclusive",
+      cases: [
+        {
+          frames: 14,
+          route: { status: "not-found", completed: 1, total: 2 },
+          checks: gatedRoute.cases[0].checks.map(({ type }) => ({
+            type,
+            status: type === "outcome" ? "inconclusive" : "passed",
+          })),
+        },
+      ],
+    });
+  },
+);
+
+it("identifies the wall enclosing a grid spawn when no route can be found", async () => {
+  const project = gatedGridGame(true);
+  if (!project.game) throw Error("Expected the gated game.");
+  project.game.spawn = [-1.5, 0.42, -1.5];
+  project.game.rules.push({
+    id: "open-away-from-spawn",
+    trigger: { type: "timer", seconds: 0.75, repeat: false },
+    conditions: [],
+    actions: [
+      { type: "set_visibility", entityId: "lab-r1-c3", visible: false },
+    ],
+  });
   const result = await runGameVerification(
-    gatedGridGame(false),
+    project,
     gatedRoute,
     AbortSignal.timeout(4000),
   );
@@ -402,26 +614,15 @@ it("reports a route blocked by scene geometry without producing a verified win",
     status: "inconclusive",
     cases: [
       {
-        route: { status: "not-found", completed: 1, total: 2 },
-        checks: gatedRoute.cases[0].checks.map(({ type }) => ({
-          type,
-          status: type === "outcome" ? "inconclusive" : "passed",
-        })),
+        frames: 1,
+        route: {
+          status: "spawn-blocked",
+          completed: 0,
+          total: 2,
+          blockingEntityId: "lab-r0-c0",
+        },
       },
     ],
-  });
-});
-
-it("identifies the wall enclosing a grid spawn when no route can be found", async () => {
-  const project = gatedGridGame(true);
-  if (!project.game) throw Error("Expected the gated game.");
-  project.game.spawn = [-1.5, 0.42, -1.5];
-  const result = await runGameVerification(project, gatedRoute, AbortSignal.timeout(4000));
-  expect(result).toMatchObject({
-    status: "inconclusive",
-    cases: [{
-      route: { status: "spawn-blocked", completed: 0, total: 2, blockingEntityId: "lab-r0-c0" },
-    }],
   });
 });
 

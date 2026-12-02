@@ -749,6 +749,7 @@ export async function generateCommands({
       const strictStructuredOutput = outputFormat === "json-schema-strict";
       let pendingCommit:
         Extract<ModelCommand, { type: "commit_revision" }> | undefined;
+      let ndjsonRecoveryBlocked = false;
       let repairedPendingCommit = false;
       let refusalSeen = false;
       let finishReason: GenerationFinishReason = null;
@@ -852,6 +853,7 @@ export async function generateCommands({
           throw Error("Scene command exceeded the size limit.");
         if (!line.trim()) return;
         streamSignal.throwIfAborted();
+        if (!structuredOutput && pendingCommit) ndjsonRecoveryBlocked = true;
         commandTypeUnderValidation = undefined;
         activeCommandInput = undefined;
         modelBuildError = undefined;
@@ -864,8 +866,10 @@ export async function generateCommands({
             streamPublicNotes &&
             !structuredOutput &&
             /^\s*\{\s*"type"\s*:\s*"authoring_note"\s*,/u.test(line)
-          )
+          ) {
+            ndjsonRecoveryBlocked = true;
             return;
+          }
           const repaired = structuredOutput
             ? undefined
             : repairTerminalCommit(line);
@@ -883,6 +887,7 @@ export async function generateCommands({
         }
         if (isAuthoringNoteRecord(input)) {
           const note = authoringNoteSchema.safeParse(input);
+          if (!structuredOutput && !note.success) ndjsonRecoveryBlocked = true;
           if (streamPublicNotes && note.success && !pendingCommit)
             enqueueAuthoringNote(note.data.message);
           return;
@@ -920,6 +925,7 @@ export async function generateCommands({
           !pendingCommit
         ) {
           const step = authoringStepRecordSchema.safeParse(input);
+          if (!structuredOutput && !step.success) ndjsonRecoveryBlocked = true;
           if (
             step.success &&
             cursor.sequence > 0 &&
@@ -1112,7 +1118,10 @@ export async function generateCommands({
           await emit(line);
         if (malformed) throw new SceneJSONError(finishReason);
       }
-      const processProviderLine = async (line: string) => {
+      const processProviderLine = async (
+        line: string,
+        afterNdjsonStop = false,
+      ) => {
         if (line.length > MAX_PROVIDER_EVENT_CHARS)
           throw Error("Provider event exceeded the size limit.");
         if (!line.startsWith("data:")) return;
@@ -1171,6 +1180,7 @@ export async function generateCommands({
           if (structuredOutput) {
             await readEnvelope(() => envelopeDecoder!.push(delta));
           } else {
+            if (afterNdjsonStop && delta.length) ndjsonRecoveryBlocked = true;
             records += delta;
             const complete = records.split("\n");
             records = complete.pop()!;
@@ -1186,6 +1196,7 @@ export async function generateCommands({
         body: ReadableStream<Uint8Array>,
       ): Promise<GenerationFinishReason> {
         finishReason = null;
+        ndjsonRecoveryBlocked = false;
         const capture = captureResponse("sse");
         let providerEof = false;
         const reader = body.getReader();
@@ -1197,6 +1208,7 @@ export async function generateCommands({
         let buffer = "";
         let eventLine: "empty" | "stop" | "data" | "unrecognized" = "empty";
         let delimitedStop = false;
+        let sawFramedStop = false;
         try {
           streamSignal.throwIfAborted();
           while (true) {
@@ -1205,9 +1217,12 @@ export async function generateCommands({
               next = await reader.read();
             } catch (error) {
               // Only a read failure after a framed stop can reach the normal
-              // envelope and commit validation without a clean provider EOF.
+              // commit validation without a clean provider EOF.
               if (
-                !structuredOutput ||
+                (!structuredOutput &&
+                  (ndjsonRecoveryBlocked ||
+                    repairedPendingCommit ||
+                    records !== "")) ||
                 !delimitedStop ||
                 finishReason !== "stop" ||
                 refusalSeen ||
@@ -1216,6 +1231,7 @@ export async function generateCommands({
                 (buffer + decoder.decode()).trim()
               )
                 throw error;
+              observation?.phase("provider-read-failed-after-stop");
               return finishReason;
             }
             const { done, value } = next;
@@ -1232,12 +1248,21 @@ export async function generateCommands({
             if (buffer.length > MAX_PROVIDER_EVENT_CHARS)
               throw Error("Provider event exceeded the size limit.");
             for (const line of lines) {
-              const kind = await processProviderLine(line);
+              const kind = await processProviderLine(
+                line,
+                !structuredOutput && sawFramedStop,
+              );
               // The line parser also accepts a final data line at clean EOF.
               // A broken read requires a blank SSE delimiter on the wire.
               if (line === "" || line === "\r") {
-                if (eventLine === "stop")
+                // A repeated stop cannot restore NDJSON recovery eligibility.
+                if (
+                  eventLine === "stop" &&
+                  (structuredOutput || !sawFramedStop)
+                ) {
                   delimitedStop = Boolean(pendingCommit);
+                  sawFramedStop = true;
+                }
                 if (eventLine === "unrecognized") delimitedStop = false;
                 eventLine = "empty";
               } else if (line.trim()) {

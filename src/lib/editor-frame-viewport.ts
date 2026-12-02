@@ -7,10 +7,15 @@ type FrameRect = Readonly<{
   bottom: number;
 }>;
 
-type EditorFrameViewport = Readonly<{
+export type EditorFrameViewport = Readonly<{
   viewportAspect: number;
   frameViewport: WorldNavigationFrameViewport;
 }>;
+
+const editorSelector = ".app.is-workspace:not(.is-public)";
+const overlaySelector =
+  ".chat-panel, .world-navigation-controls, .workspace-heading, .play-toolbar, .topbar > *";
+const geometrySelector = `${overlaySelector}, canvas`;
 
 function intersect(a: FrameRect, b: FrameRect): FrameRect | null {
   const left = Math.max(a.left, b.left);
@@ -72,7 +77,7 @@ export function editorFrameViewport(
 
 export function measureEditorFrameViewport(host: HTMLElement) {
   const canvas = (host.querySelector("canvas") ?? host).getBoundingClientRect();
-  const editor = host.closest(".app.is-workspace:not(.is-public)");
+  const editor = host.closest(editorSelector);
   if (!editor) return editorFrameViewport(canvas, canvas, []);
 
   const viewport = window.visualViewport;
@@ -86,15 +91,167 @@ export function measureEditorFrameViewport(host: HTMLElement) {
   });
   if (!visible) return null;
 
-  const overlays = Array.from(
-    editor.querySelectorAll(
-      ".chat-panel, .world-navigation-controls, .workspace-heading, .play-toolbar, .topbar > *",
-    ),
-  ).flatMap((element) => {
-    const style = getComputedStyle(element);
-    return style.visibility === "visible" && Number(style.opacity) > 0
-      ? [element.getBoundingClientRect()]
-      : [];
-  });
+  const overlays = Array.from(editor.querySelectorAll(overlaySelector)).flatMap(
+    (element) => {
+      const style = getComputedStyle(element);
+      return style.visibility === "visible" && Number(style.opacity) > 0
+        ? [element.getBoundingClientRect()]
+        : [];
+    },
+  );
   return editorFrameViewport(canvas, visible, overlays);
+}
+
+export function sameEditorFrameViewport(
+  a: EditorFrameViewport,
+  b: EditorFrameViewport,
+): boolean {
+  const rect = a.frameViewport;
+  const other = b.frameViewport;
+  return (
+    a.viewportAspect === b.viewportAspect &&
+    rect.left === other.left &&
+    rect.right === other.right &&
+    rect.top === other.top &&
+    rect.bottom === other.bottom
+  );
+}
+
+export function observeEditorFrameViewport(
+  host: HTMLElement,
+  onChange: () => void,
+) {
+  const editor = host.closest(editorSelector);
+  const viewport = window.visualViewport;
+  const observed = new Set<Element>();
+  const pointers = new Set<number>();
+  const listeners = new AbortController();
+  const { signal } = listeners;
+  let request = 0;
+  let elementsChanged = true;
+  let deferred = false;
+
+  function schedule() {
+    if (request) return;
+    request = requestAnimationFrame(() => {
+      request = 0;
+      if (elementsChanged) {
+        elementsChanged = false;
+        observeCurrentElements();
+      }
+      if (pointers.size > 0) {
+        deferred = true;
+        return;
+      }
+      // A transform moves the visual box without resizing it. Wait for the
+      // transition to settle instead of refitting at each intermediate box.
+      for (const element of observed) {
+        if (
+          element
+            .getAnimations?.()
+            .some(
+              (animation) =>
+                "transitionProperty" in animation &&
+                (animation.pending || animation.playState === "running"),
+            )
+        )
+          return;
+      }
+      deferred = false;
+      onChange();
+    });
+  }
+
+  const resize =
+    typeof ResizeObserver === "undefined"
+      ? undefined
+      : new ResizeObserver(schedule);
+  function observeCurrentElements() {
+    const elements = new Set<Element>([host]);
+    const canvas = host.querySelector("canvas");
+    if (canvas) elements.add(canvas);
+    if (editor) {
+      elements.add(editor);
+      editor
+        .querySelectorAll(overlaySelector)
+        .forEach((element) => elements.add(element));
+    }
+    for (const element of observed) {
+      if (elements.has(element)) continue;
+      resize?.unobserve(element);
+      observed.delete(element);
+    }
+    for (const element of elements) {
+      if (observed.has(element)) continue;
+      resize?.observe(element, { box: "border-box" });
+      observed.add(element);
+    }
+  }
+
+  const affectsGeometry = (target: EventTarget | null) =>
+    target instanceof Element &&
+    [...observed].some((element) => target.contains(element));
+  const mutations = new MutationObserver((records) => {
+    if (
+      records.some(({ type, target, addedNodes, removedNodes }) =>
+        type === "attributes"
+          ? affectsGeometry(target) ||
+            (target instanceof Element && target.matches(overlaySelector))
+          : [...removedNodes].some(affectsGeometry) ||
+            [...addedNodes].some(
+              (node) =>
+                node instanceof Element &&
+                (node.matches(geometrySelector) ||
+                  node.querySelector(geometrySelector)),
+            ),
+      )
+    ) {
+      elementsChanged = true;
+      schedule();
+    }
+  });
+  const layoutRoot = editor ?? host;
+  mutations.observe(layoutRoot, {
+    subtree: true,
+    childList: true,
+    attributes: true,
+    attributeFilter: ["class", "style", "hidden"],
+  });
+  const transitionFinished = (event: Event) => {
+    if (affectsGeometry(event.target)) schedule();
+  };
+  const pointerDown = (event: PointerEvent) => {
+    if (event.target instanceof HTMLCanvasElement)
+      pointers.add(event.pointerId);
+  };
+  const pointerEnd = (event: PointerEvent) => {
+    if (pointers.delete(event.pointerId) && deferred && !pointers.size)
+      schedule();
+  };
+  const clearPointers = () => {
+    pointers.clear();
+    if (deferred) schedule();
+  };
+
+  schedule();
+  layoutRoot.addEventListener("transitionend", transitionFinished, { signal });
+  layoutRoot.addEventListener("transitioncancel", transitionFinished, {
+    signal,
+  });
+  host.addEventListener("pointerdown", pointerDown, { capture: true, signal });
+  window.addEventListener("pointerup", pointerEnd, { capture: true, signal });
+  window.addEventListener("pointercancel", pointerEnd, {
+    capture: true,
+    signal,
+  });
+  window.addEventListener("blur", clearPointers, { signal });
+  window.addEventListener("resize", schedule, { signal });
+  viewport?.addEventListener("resize", schedule, { signal });
+  viewport?.addEventListener("scroll", schedule, { signal });
+  return () => {
+    cancelAnimationFrame(request);
+    resize?.disconnect();
+    mutations.disconnect();
+    listeners.abort();
+  };
 }
