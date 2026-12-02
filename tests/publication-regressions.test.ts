@@ -12,6 +12,7 @@ import {
   type PublicationFile,
 } from "../src/lib/server/publication-artifact";
 import * as publicationArtifact from "../src/lib/server/publication-artifact";
+import { projectSnapshotToken } from "../src/lib/server/project-snapshot-token";
 import { assetManifest } from "../src/lib/asset-catalog";
 import { projectSchema, type Project } from "../src/lib/protocol";
 import {
@@ -311,10 +312,13 @@ function forceLargePublicationManifest() {
   );
 }
 
-function mockPublishRoute(snapshot: Project = publishSnapshot()) {
+function mockPublishRoute(
+  snapshot: Project = publishSnapshot(),
+  stored: Record<string, unknown> = {},
+) {
   const client = { query: vi.fn(), release: vi.fn() };
   mock.connect.mockResolvedValue(client);
-  mock.boundedJSON.mockResolvedValue({ projectId: "orb", revision: 2 });
+  mock.boundedJSON.mockImplementation((request: Request) => request.json());
   client.query
     .mockResolvedValueOnce({})
     .mockResolvedValueOnce({
@@ -326,6 +330,7 @@ function mockPublishRoute(snapshot: Project = publishSnapshot()) {
           revision: 2,
           snapshot,
           vercel_project_id: "prj_test",
+          ...stored,
         }),
       ],
     })
@@ -343,11 +348,11 @@ function preparePublishRoute() {
   };
 }
 
-function publishRequest() {
+function publishRequest(snapshotToken?: string) {
   return POST(
     new Request("https://orbsie.test/api/publish", {
       method: "POST",
-      body: JSON.stringify({ projectId: "orb", revision: 2 }),
+      body: JSON.stringify({ projectId: "orb", revision: 2, snapshotToken }),
     }),
   );
 }
@@ -415,6 +420,148 @@ it("returns the owned Vercel project mapping for an idempotent publication reque
     deploymentUrl: "https://existing.vercel.app",
     vercelProjectId: "prj_existing",
   });
+  expect(client.query).toHaveBeenLastCalledWith("COMMIT");
+});
+
+it("rejects a same-revision cloud save replacement before publication side effects", async () => {
+  const snapshot = publishSnapshot();
+  const client = mockPublishRoute(
+    { ...snapshot, title: "Cloud replacement" },
+    { deployment_id: "previous", publication_revision: 2 },
+  );
+  const fetchMock = vi.fn();
+  vi.stubGlobal("fetch", fetchMock);
+
+  const response = await publishRequest(projectSnapshotToken(snapshot));
+
+  expect(response.status).toBe(409);
+  expect(await response.json()).toEqual({
+    error:
+      "The cloud save changed. Save or reopen this world, then try publishing again.",
+  });
+  expect(client.query.mock.calls).toEqual([
+    ["BEGIN"],
+    [expect.stringContaining("owner_id=$2 FOR UPDATE"), ["orb", "owner"]],
+    ["ROLLBACK"],
+  ]);
+  expect(fetchMock).not.toHaveBeenCalled();
+  expect(client.release).toHaveBeenCalledOnce();
+});
+
+it("publishes the pinned artifact beyond an older deployment of the same revision", async () => {
+  const snapshot = { ...publishSnapshot(), title: "Newly saved world" };
+  const client = mockPublishRoute(snapshot, {
+    deployment_id: "previous",
+    publication_revision: 2,
+    published_revision: 2,
+  });
+  const previousArtifact = makePublicationManifest(
+    "orb",
+    2,
+    shippedPublicationFiles(),
+  );
+  const previousDeployment = {
+    id: "previous",
+    readyState: "READY",
+    url: "previous.vercel.app",
+    meta: {
+      orbId: "orb",
+      orbRevision: "2",
+      artifactDigest: previousArtifact.digest,
+    },
+  };
+  const fetchMock = vi.fn(
+    async (input: URL | RequestInfo, init?: RequestInit) => {
+      const path = new URL(String(input)).pathname;
+      if (path === "/v13/deployments/previous")
+        return Response.json(previousDeployment);
+      if (path === "/v7/deployments")
+        return Response.json({
+          deployments: [previousDeployment],
+          pagination: { next: null },
+        });
+      if (path === "/v13/deployments" && init?.method === "POST")
+        return Response.json({
+          id: "new-deployment",
+          readyState: "BUILDING",
+          url: "new.vercel.app",
+        });
+      throw new Error(`Unexpected Vercel call: ${path}`);
+    },
+  );
+  vi.stubGlobal("fetch", fetchMock);
+
+  const response = await publishRequest(projectSnapshotToken(snapshot));
+
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({
+    state: "BUILDING",
+    deploymentId: "new-deployment",
+    servedRevision: 2,
+    url: "/o/orb",
+  });
+  const posts = fetchMock.mock.calls.filter(
+    ([, init]) => init?.method === "POST",
+  );
+  expect(posts).toHaveLength(1);
+  const deployment = JSON.parse(String(posts[0][1]?.body));
+  const publishedJSON = deployment.files.find(
+    (file: { file: string }) => file.file === "project.json",
+  ).data;
+  expect(JSON.parse(publishedJSON)).toEqual(snapshot);
+  expect(deployment.meta).toEqual({
+    orbId: "orb",
+    orbRevision: "2",
+    artifactDigest: expect.stringMatching(/^[a-f0-9]{64}$/),
+  });
+  expect(deployment.meta.artifactDigest).not.toBe(previousArtifact.digest);
+  const updates = client.query.mock.calls.filter(([sql]) =>
+    sql.startsWith("UPDATE"),
+  );
+  expect(updates).toEqual([
+    [
+      "UPDATE orbs SET vercel_project_id=$1,deployment_id=$2,publication_revision=$3,publication_metadata=$4 WHERE id=$5",
+      ["prj_test", "new-deployment", 2, expect.any(String), "orb"],
+    ],
+  ]);
+});
+
+it("reuses an exact pinned deployment even before it appears in the deployment list", async () => {
+  const snapshot = publishSnapshot();
+  const client = mockPublishRoute(snapshot, {
+    deployment_id: "exact",
+    publication_revision: 2,
+    published_revision: 1,
+  });
+  const artifact = makePublicationManifest("orb", 2, shippedPublicationFiles());
+  const fetchMock = vi.fn(async (input: URL | RequestInfo) => {
+    expect(new URL(String(input)).pathname).toBe("/v13/deployments/exact");
+    return Response.json({
+      id: "exact",
+      readyState: "READY",
+      url: "exact.vercel.app",
+      meta: {
+        orbId: "orb",
+        orbRevision: "2",
+        artifactDigest: artifact.digest,
+      },
+    });
+  });
+  vi.stubGlobal("fetch", fetchMock);
+
+  const response = await publishRequest(projectSnapshotToken(snapshot));
+
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({
+    state: "VERIFYING",
+    deploymentId: "exact",
+    servedRevision: 1,
+    vercelProjectId: "prj_test",
+  });
+  expect(fetchMock).toHaveBeenCalledOnce();
+  expect(
+    client.query.mock.calls.some(([sql]) => sql.startsWith("UPDATE")),
+  ).toBe(false);
   expect(client.query).toHaveBeenLastCalledWith("COMMIT");
 });
 
@@ -781,7 +928,7 @@ it("rejects redirects from the trusted deployment host", async () => {
   expect(mock.query).toHaveBeenCalledTimes(1);
 });
 
-it("recovers an accepted deployment from a later Vercel page without POST", async () => {
+it("recovers an accepted pinned deployment from a later Vercel page without POST", async () => {
   const { artifact: smallArtifact } = preparePublishRoute();
   const artifact = versionFive(smallArtifact);
   forceLargePublicationManifest();
@@ -827,7 +974,9 @@ it("recovers an accepted deployment from a later Vercel page without POST", asyn
   );
   vi.stubGlobal("fetch", fetchMock);
 
-  const response = await publishRequest();
+  const response = await publishRequest(
+    projectSnapshotToken(publishSnapshot()),
+  );
 
   expect(response.status).toBe(200);
   expect(await response.json()).toMatchObject({

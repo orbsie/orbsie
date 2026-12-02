@@ -17,6 +17,11 @@ it.each([
   { revision: 1 },
   { projectId: "", revision: 1 },
   { projectId: "orb", revision: -1 },
+  { projectId: "orb", revision: 1, snapshotToken: "a".repeat(63) },
+  { projectId: "orb", revision: 1, snapshotToken: "A".repeat(64) },
+  { projectId: "orb", revision: 1, snapshotToken: "g".repeat(64) },
+  { projectId: "orb", revision: 1, snapshotToken: `${"a".repeat(64)}\n` },
+  { projectId: "orb", revision: 1, snapshotToken: null },
 ])(
   "rejects invalid publication input before accessing storage: %j",
   async (body) => {

@@ -15,6 +15,7 @@ import {
   HttpError,
 } from "@/lib/server/auth";
 import { projectSchema } from "@/lib/protocol";
+import { projectSnapshotToken } from "@/lib/server/project-snapshot-token";
 import {
   makeSurfaceMaterialIndex,
   referencedSurfaceMaterials,
@@ -49,6 +50,7 @@ import {
 import {
   recoverPublicationDeployment,
   PublicationRecoveryError,
+  type RecoveryDeployment,
 } from "../../../lib/server/publication-recovery";
 export const maxDuration = 60;
 const PUBLICATION_RECOVERY_BUDGET_MS = 15000;
@@ -58,6 +60,23 @@ function publicationFileBytes(file: PublicationFile) {
   return typeof file.data === "string"
     ? Buffer.byteLength(file.data)
     : file.data.byteLength;
+}
+function publicationResponse(
+  deployment: Pick<RecoveryDeployment, "readyState" | "state" | "url">,
+  deploymentId: string | undefined,
+  projectId: string,
+  servedRevision: number | null | undefined,
+  vercelProjectId: string | null | undefined,
+) {
+  const state = deployment.readyState ?? deployment.state;
+  return Response.json({
+    state: state === "READY" ? "VERIFYING" : state,
+    servedRevision: servedRevision ?? null,
+    url: publicPath(projectId),
+    deploymentUrl: `https://${deployment.url}`,
+    deploymentId,
+    vercelProjectId: vercelProjectId ?? null,
+  });
 }
 async function vercel(
   path: string,
@@ -106,6 +125,11 @@ export async function POST(request: Request) {
       .object({
         projectId: z.string().min(1).max(80),
         revision: z.number().int().min(0),
+        snapshotToken: z
+          .string()
+          .length(64)
+          .regex(/^[a-f0-9]+$/)
+          .optional(),
         thumbnail: publicationThumbnailSchema.optional(),
       })
       .safeParse(await boundedJSON(request, MAX_PUBLICATION_REQUEST_BYTES));
@@ -114,7 +138,7 @@ export async function POST(request: Request) {
         400,
         "Check your world and revision before publishing.",
       );
-    const { projectId, revision, thumbnail } = parsed.data;
+    const { projectId, revision, snapshotToken, thumbnail } = parsed.data;
     client = await database().connect();
     await client.query("BEGIN");
     const result = await client.query(
@@ -132,27 +156,37 @@ export async function POST(request: Request) {
         409,
         "Save this revision to the cloud before publishing.",
       );
-    if (orb.deployment_id && orb.publication_revision === revision) {
-      const deployment = await vercel(`/v13/deployments/${orb.deployment_id}`);
-      if (
-        !["ERROR", "CANCELED"].includes(deployment.readyState) &&
-        deployment.meta?.orbId === projectId &&
-        deployment.meta?.orbRevision === String(revision) &&
-        isPublicationDigest(deployment.meta?.artifactDigest)
-      ) {
-        await client.query("COMMIT");
-        return Response.json({
-          state:
-            deployment.readyState === "READY"
-              ? "VERIFYING"
-              : deployment.readyState,
-          servedRevision: orb.published_revision ?? null,
-          url: publicPath(projectId),
-          deploymentUrl: `https://${deployment.url}`,
-          deploymentId: deployment.id,
-          vercelProjectId: orb.vercel_project_id ?? null,
-        });
-      }
+    if (
+      snapshotToken !== undefined &&
+      projectSnapshotToken(orb.snapshot) !== snapshotToken
+    )
+      throw new HttpError(
+        409,
+        "The cloud save changed. Save or reopen this world, then try publishing again.",
+      );
+    const pending: RecoveryDeployment | undefined =
+      orb.deployment_id && orb.publication_revision === revision
+        ? await vercel(`/v13/deployments/${orb.deployment_id}`)
+        : undefined;
+    const reusable =
+      pending &&
+      !["ERROR", "CANCELED"].includes(
+        pending.readyState ?? pending.state ?? "",
+      ) &&
+      pending.meta?.orbId === projectId &&
+      pending.meta?.orbRevision === String(revision) &&
+      isPublicationDigest(pending.meta?.artifactDigest)
+        ? pending
+        : undefined;
+    if (snapshotToken === undefined && reusable) {
+      await client.query("COMMIT");
+      return publicationResponse(
+        reusable,
+        reusable.id,
+        projectId,
+        orb.published_revision,
+        orb.vercel_project_id,
+      );
     }
     const quota = await client.query(
       "SELECT count(*) FROM orbs WHERE owner_id=$1 AND vercel_project_id IS NOT NULL",
@@ -288,6 +322,17 @@ export async function POST(request: Request) {
       revision,
       publicationFiles,
     );
+    // The stored deployment may become visible here before Vercel lists it.
+    if (reusable && reusable.meta?.artifactDigest === artifact.digest) {
+      await client.query("COMMIT");
+      return publicationResponse(
+        reusable,
+        orb.deployment_id,
+        projectId,
+        orb.published_revision,
+        orb.vercel_project_id,
+      );
+    }
     const name = `orb-${createHash("sha256").update(projectId).digest("hex").slice(0, 20)}`;
     let target = orb.vercel_project_id;
     if (!target) {
@@ -307,7 +352,7 @@ export async function POST(request: Request) {
       }
     }
     // Recover an accepted deployment after a request timeout by its immutable
-    // revision metadata. An incomplete search must fail closed before POST.
+    // artifact digest. An incomplete search must fail closed before POST.
     let recovered;
     try {
       const recoverySignal = AbortSignal.any([
@@ -398,17 +443,13 @@ export async function POST(request: Request) {
       ],
     );
     await client.query("COMMIT");
-    return Response.json({
-      state:
-        (deployment.readyState ?? deployment.state) === "READY"
-          ? "VERIFYING"
-          : (deployment.readyState ?? deployment.state),
-      servedRevision: orb.published_revision ?? null,
-      url: publicPath(projectId),
-      deploymentUrl: `https://${deployment.url}`,
+    return publicationResponse(
+      deployment,
       deploymentId,
-      vercelProjectId: target ?? null,
-    });
+      projectId,
+      orb.published_revision,
+      target,
+    );
   } catch (e) {
     if (client) await client.query("ROLLBACK");
     return apiError(
