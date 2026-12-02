@@ -1,0 +1,49 @@
+{
+  "passed": true,
+  "results": [
+    {
+      "renderer": "webgl",
+      "editor": true,
+      "end": [
+        7.642691015053632,
+        0.75999956,
+        -4.1752211306305735
+      ],
+      "restart": true
+    },
+    {
+      "renderer": "software",
+      "editor": true,
+      "end": [
+        7.66410402950097,
+        0.75999956,
+        -4.186919113738224
+      ],
+      "restart": true
+    },
+    {
+      "renderer": "webgl",
+      "editor": false,
+      "end": [
+        7.68516601092358,
+        0.75999956,
+        -4.198425326630437
+      ],
+      "restart": true
+    },
+    {
+      "renderer": "software",
+      "editor": false,
+      "end": [
+        7.687272209134874,
+        0.75999956,
+        -4.199575947957378
+      ],
+      "restart": true
+    }
+  ],
+  "requests": {
+    "external": 0,
+    "fixtures": 4
+  }
+}

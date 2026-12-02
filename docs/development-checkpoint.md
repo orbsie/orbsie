@@ -1,5 +1,24 @@
 # Development checkpoint
 
+## Compose and revise connected level zones
+
+Released `0d2030e` on `dpl_9nmaTyXdxrFCp95zpkWuPzAwZQSz`. The agent can
+build named non-grid zones connected by physical stairs, bridges, and
+other traversal geometry. The saved layout keeps endpoints, route
+requirements, and seeded dressing. A zone edit replaces its generated
+parts and affected connectors. It rejects conflicting collisions and
+broken routes before saving. Unrelated scene elements keep their IDs and
+references.
+
+The 385 focused tests and optimized build passed, including actual
+fixed-step traversal and rejected disconnected layouts. Two editor
+fixtures and two downloaded-player fixtures traversed the revised
+elevated route, collected its objective, and restarted in Chromium WebGL
+and Canvas2D. The layout and its return route survived reload and ZIP
+export. The browser runs used fixture responses with zero external
+requests. [Browser evidence](evidence/connected-levels-20261201/browser.json),
+[production smoke](evidence/connected-levels-20261201/production.json).
+
 ## Compose gameplay mechanics and save art direction
 
 Released `1b25754` on `dpl_FCKMCeU7AtEh1v7Jbo5zTW4Pz5is`. New game modules
