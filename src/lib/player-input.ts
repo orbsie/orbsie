@@ -155,10 +155,11 @@ export class PlayerInputTracker {
     return value;
   }
 
-  setKeyboard(key: string, down: boolean): void {
+  setKeyboard(key: string, down: boolean, repeat = false): void {
     const normalized = key.toLowerCase();
     const action = actionForPlayerKey(normalized);
-    if (!action) return;
+    // A key held across a restart can keep repeating after its state is cleared.
+    if (!action || (down && repeat)) return;
     if (down) {
       if (this.keyboardKeys.has(normalized)) return;
       const wasHeld = this.isHeld(action);

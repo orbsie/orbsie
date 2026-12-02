@@ -50,7 +50,6 @@ import type { Entity, Project } from "@/lib/protocol";
 import { GameSession, GAME_RULES_RESTART_NOTICE } from "@/lib/game-session";
 import {
   PlayerInputTracker,
-  actionForPlayerKey,
   playerGameplayInput,
   type PlayerInputDetail,
   type PlayerInputLatencySnapshot,
@@ -1674,11 +1673,14 @@ function Player({
   const onInputLatencyRef = useRef(onInputLatency);
   onInputLatencyRef.current = onInputLatency;
   const playing = useOrb((s) => s.playing);
-  const reset = useOrb((s) => s.reset);
   const projectId = useOrb((s) => s.project.id);
   const hasEnteredPlay = useRef(playing);
   const enteredPlayProjectId = useRef(projectId);
   useEffect(() => {
+    if (enteredPlayProjectId.current !== projectId) {
+      enteredPlayProjectId.current = projectId;
+      hasEnteredPlay.current = false;
+    }
     if (!playing) {
       inputs.current.clear();
       return;
@@ -1691,24 +1693,9 @@ function Player({
     };
     followPositionRef.current = state.current.position;
     inputs.current.clear();
-  }, [followPositionRef, playing]);
-  useEffect(() => {
-    if (enteredPlayProjectId.current !== projectId) {
-      enteredPlayProjectId.current = projectId;
-      hasEnteredPlay.current = false;
-    }
-    state.current = {
-      position: playerSpawnForProject(useOrb.getState().project),
-      velocityY: 0,
-    };
-    followPositionRef.current = state.current.position;
-    inputs.current.clear();
-  }, [followPositionRef, reset, projectId]);
+  }, [followPositionRef, playing, projectId]);
   useEffect(() => {
     const legacyPointerIds = new Map<string, number | string>();
-    const changeKey = (key: string, down: boolean) => {
-      if (actionForPlayerKey(key)) inputs.current.setKeyboard(key, down);
-    };
     const key = (e: KeyboardEvent, down: boolean) => {
       const textEntry = isTextEntryTarget(e.target);
       const buttonActivation =
@@ -1721,7 +1708,7 @@ function Player({
         ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(e.key)
       )
         e.preventDefault();
-      changeKey(e.key.toLowerCase(), down);
+      inputs.current.setKeyboard(e.key, down, e.repeat);
     };
     const d = (e: KeyboardEvent) => key(e, true),
       u = (e: KeyboardEvent) => key(e, false);
@@ -1729,6 +1716,14 @@ function Player({
       inputs.current.clear();
       legacyPointerIds.clear();
     };
+    // Clear at the store change so a new press before the next frame survives.
+    const unsubscribe = useOrb.subscribe((next, previous) => {
+      if (
+        next.reset !== previous.reset ||
+        next.project.id !== previous.project.id
+      )
+        blur();
+    });
     const focus = (event: FocusEvent) => {
       if (isTextEntryTarget(event.target)) blur();
     };
@@ -1761,6 +1756,7 @@ function Player({
     inputsReady.current = true;
     return () => {
       inputsReady.current = false;
+      unsubscribe();
       blur();
       window.removeEventListener("keydown", d);
       window.removeEventListener("keyup", u);
@@ -1775,15 +1771,17 @@ function Player({
     if (!ref.current) return;
     ref.current.visible = playing;
     const s = useOrb.getState();
+    const input = inputs.current;
     const restartReason = session.sync(s.project.id, s.project.game, s.reset);
     if (playing && restartReason === "rules-changed")
       s.set({
         notice: GAME_RULES_RESTART_NOTICE,
         ruleRestartCount: s.ruleRestartCount + 1,
       });
-    const resetAvatar = () => {
+    const resetAvatar = (clearInput: boolean) => {
       if (generation.current === session.resetGeneration) return false;
       generation.current = session.resetGeneration;
+      if (clearInput) input.clear();
       state.current = {
         position: playerSpawnForProject(s.project),
         velocityY: 0,
@@ -1792,20 +1790,19 @@ function Player({
       s.set({ score: [], gameScore: 0, won: false, lost: false });
       return true;
     };
-    resetAvatar();
+    resetAvatar(restartReason === "rules-changed");
     followPositionRef.current = state.current.position;
     if (!playing) {
       inputs.current.clear();
       return;
     }
-    const dt = Math.min(delta, 0.04),
-      input = inputs.current;
+    const dt = Math.min(delta, 0.04);
     const pressed = input.consumePressed();
     if (pressed.length > 0)
       onInputLatencyRef.current?.(input.getLatencySnapshot());
     for (const action of pressed) session.queueInput(action);
     session.advance(dt);
-    const didResetBeforeWorld = resetAvatar();
+    const didResetBeforeWorld = resetAvatar(true);
     const continuePhysics = session.advanceWorld(
       s.project,
       state.current.position,
@@ -1813,11 +1810,12 @@ function Player({
       clock.elapsedTime,
       useOrb.getState().score,
     );
-    const didReset = resetAvatar() || didResetBeforeWorld;
+    const didReset = resetAvatar(true) || didResetBeforeWorld;
+    const stepPhysics = continuePhysics && !didReset;
     const controller = s.project.game?.controller;
     const moveInput = playerGameplayInput(
       (action) => input.isHeld(action),
-      pressed,
+      didReset ? [] : pressed,
       controller,
     );
     const hierarchyScene = usesRuntimeSceneMatrices(s.project)
@@ -1837,7 +1835,7 @@ function Player({
         )
       : undefined;
     const collected = didReset ? [] : useOrb.getState().score;
-    const result = continuePhysics
+    const result = stepPhysics
       ? stepGameplay(
           state.current,
           moveInput,
@@ -1867,13 +1865,13 @@ function Player({
       : moveInput.z;
     state.current = result;
     followPositionRef.current = result.position;
-    if (continuePhysics) {
+    if (stepPhysics) {
       const beforeContacts = session.resetGeneration;
       session.emitContacts(result.contacts);
       if (session.resetGeneration === beforeContacts)
         session.emitCollections(result.collected);
     }
-    const resetAfterEvents = resetAvatar();
+    const resetAfterEvents = resetAvatar(true);
     if (
       !resetAfterEvents &&
       result.collected.length !== useOrb.getState().score.length
@@ -1982,7 +1980,7 @@ function Player({
       onReady?.();
     }
     ref.current.position.set(...state.current.position);
-    if (facingX || facingZ) {
+    if (!resetAfterEvents && (facingX || facingZ)) {
       ref.current.rotation.y = Math.atan2(facingX, facingZ);
       if (!controller)
         ref.current.position.y +=
