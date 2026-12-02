@@ -645,15 +645,27 @@ it("carries exact catalog models through both stages and a selected shared-asset
       )?.geometry,
     ).toMatchObject({ assetId: beacon.id });
 
+    const sharedModelId = "3D_saved_ferry_" + "x".repeat(65);
+    head = projectSchema.parse({
+      ...head,
+      campaign: {
+        ...head.campaign!,
+        sharedModels: head.campaign!.sharedModels?.map((model) => ({
+          ...model,
+          id: sharedModelId,
+        })),
+      },
+    });
     const edited = await editCampaignFromPrompt({
       ...input(),
-      scope: { kind: "shared-asset", id: "ferry" },
+      scope: { kind: "shared-asset", id: sharedModelId },
     });
     expect(edited).toMatchObject({
       status: "committed",
       calls: 1,
       affectedLevelIds: ["quay", "tower"],
     });
+    expect(head.campaign?.sharedModels?.[0].id).toBe(sharedModelId);
     expect(
       campaignLevelProject(head, "tower")?.entities.find(
         ({ id }) => id === "ferry",

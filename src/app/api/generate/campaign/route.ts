@@ -5,8 +5,10 @@ import {
   requirePlaybackAsset,
 } from "@/lib/asset-playback-catalog";
 import {
+  campaignFollowUpScopeSchema,
   campaignPlanSchema,
   compileCampaignPlan,
+  parseCampaignScopeReference,
 } from "@/lib/campaign-authoring-plan";
 import { verifyCampaignRoute } from "@/lib/campaign-verification";
 import { campaignLevelProject } from "@/lib/campaign-world";
@@ -38,11 +40,6 @@ export const maxDuration = 300;
 const digest = z.string().regex(/^[0-9a-f]{64}$/);
 const modelId = z.string().min(10).max(150).startsWith("deepseek/");
 const userPrompt = z.string().trim().min(1).max(4000);
-const targetId = z.string().regex(/^[A-Za-z][A-Za-z0-9_-]{0,31}$/);
-const editScopeSchema = z.strictObject({
-  kind: z.enum(["level", "shared-asset"]),
-  id: targetId,
-});
 const hash = (value: string) =>
   createHash("sha256").update(value).digest("hex");
 const scopePrefix = (scope?: string) =>
@@ -64,7 +61,8 @@ const start = z.object({
   project: projectSchema,
   scope: z
     .string()
-    .regex(/^(level|shared-asset):[A-Za-z][A-Za-z0-9_-]{0,31}$/)
+    .max(93)
+    .refine((value) => Boolean(parseCampaignScopeReference(value)))
     .optional(),
 });
 const scene = z.object({
@@ -87,7 +85,7 @@ const scene = z.object({
   ]),
   capturePlan: z.boolean().default(false),
   baseProject: projectSchema.optional(),
-  scope: editScopeSchema.optional(),
+  scope: campaignFollowUpScopeSchema.optional(),
   selected: z
     .string()
     .regex(/^[\w-]{1,80}$/)

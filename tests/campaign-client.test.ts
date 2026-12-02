@@ -301,7 +301,11 @@ function fixture() {
   };
 }
 
-function withExplicitSharedBinding(project: Project, keepPlanIds: boolean) {
+function withExplicitSharedBinding(
+  project: Project,
+  keepPlanIds: boolean,
+  sharedModelId = "sign",
+) {
   const campaign = project.campaign!;
   const [mill] = campaign.levels;
   const instance = {
@@ -321,13 +325,19 @@ function withExplicitSharedBinding(project: Project, keepPlanIds: boolean) {
           ...mill,
           scene: {
             ...mill.scene,
-            entities: mill.scene.entities.filter(keepUnbound),
+            entities: mill.scene.entities
+              .filter(keepUnbound)
+              .map((entity) =>
+                entity.id === "exit" && keepPlanIds
+                  ? { ...entity, assetPolicy: "new-only" }
+                  : entity,
+              ),
           },
         },
       ],
       sharedModels: [
         {
-          id: "sign",
+          id: sharedModelId,
           source: { levelId: "mill", entityId: "exit" },
           instances: [{ levelId: "dock", entityId: "gate-marker" }],
         },
@@ -845,7 +855,14 @@ describe("campaign browser authoring", () => {
     async (keepPlanIds) => {
       const run = fixture();
       await createCampaignFromPrompt(run.input());
-      const prior = withExplicitSharedBinding(run.getProject(), keepPlanIds);
+      const sharedModelId = keepPlanIds
+        ? "sign"
+        : "3D_saved_model_" + "x".repeat(65);
+      const prior = withExplicitSharedBinding(
+        run.getProject(),
+        keepPlanIds,
+        sharedModelId,
+      );
       run.replaceHead(prior);
       if (!playableCampaign(prior))
         throw Error("Expected a playable campaign.");
@@ -883,6 +900,7 @@ describe("campaign browser authoring", () => {
                   ...entity,
                   position: [100, 1, 100],
                   geometry: { kind: "crystal", detail: "refined" },
+                  assetPolicy: keepPlanIds ? "catalog-allowed" : "new-only",
                 }
               : { ...entity, color: "#010203" },
           ),
@@ -891,7 +909,7 @@ describe("campaign browser authoring", () => {
       await expect(
         editCampaignFromPrompt({
           ...run.input(),
-          scope: { kind: "shared-asset", id: "sign" },
+          scope: { kind: "shared-asset", id: sharedModelId },
           selectedEntity: "gate-marker",
         }),
       ).resolves.toMatchObject({
@@ -911,8 +929,9 @@ describe("campaign browser authoring", () => {
       if (request?.action !== "generate")
         throw Error("Expected a stage request.");
       expect(request.prompt).toContain(
-        "sign: exit is the source. Edit this source mesh.",
+        `${sharedModelId}: exit is the source. Edit this source mesh.`,
       );
+      expect(request.prompt).toContain("Affected levels: dock, mill.");
       expect(request.prompt).not.toContain("exact ID as its ready entity ID");
 
       const committed = run.getProject();
@@ -928,6 +947,7 @@ describe("campaign browser authoring", () => {
       );
       expect(newSource).toMatchObject({
         geometry: { kind: "crystal" },
+        assetPolicy: "new-only",
         position: currentSource.position,
         behavior: currentSource.behavior,
       });

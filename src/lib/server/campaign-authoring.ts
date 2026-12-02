@@ -571,6 +571,7 @@ export type CampaignFollowUpInput<T> = Omit<
 > & {
   plan: CampaignPlan;
   currentRevision: number;
+  sharedMemberLevelIds?: readonly string[];
   deadlineMs?: number;
   admitInference: (
     request: CampaignFollowUpRequest,
@@ -597,6 +598,7 @@ export async function runCampaignFollowUp<T>(input: CampaignFollowUpInput<T>) {
     input.scope,
     input.expectedRevision,
     input.currentRevision,
+    input.sharedMemberLevelIds,
   );
   if (preview.status !== "ready")
     return { status: preview.status, calls: 0 } as const;

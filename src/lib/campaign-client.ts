@@ -981,6 +981,10 @@ function mergeSharedAsset(
     surface: next.surface,
     surfaceSlots: next.surfaceSlots,
     geometry: next.geometry,
+    assetPolicy:
+      old.assetPolicy === "new-only" || next.assetPolicy === "new-only"
+        ? "new-only"
+        : old.assetPolicy,
   };
   const entities = original.project.entities.map((item) =>
     item === old ? entity : item,
@@ -1005,21 +1009,24 @@ export async function editCampaignFromPrompt(
   if (!head.campaign?.plan)
     return { status: "unknown-target", calls: 0 } as const;
   const plan = compileCampaignPlan(head.campaign.plan);
-  const preview = previewCampaignFollowUp(
-    plan,
-    scope,
-    expectedRevision,
-    head.revision,
-  );
-  if (preview.status !== "ready")
-    return { status: preview.status, calls: 0 } as const;
-
   const shared =
     scope.kind === "shared-asset"
       ? head.campaign.sharedModels?.find(({ id }) => id === scope.id)
       : undefined;
   if (scope.kind === "shared-asset" && !shared)
     return { status: "unknown-target", calls: 0 } as const;
+  const sharedMemberLevelIds = shared
+    ? [shared.source, ...shared.instances].map(({ levelId }) => levelId)
+    : undefined;
+  const preview = previewCampaignFollowUp(
+    plan,
+    scope,
+    expectedRevision,
+    head.revision,
+    sharedMemberLevelIds,
+  );
+  if (preview.status !== "ready")
+    return { status: preview.status, calls: 0 } as const;
   const sourceId = shared?.source.levelId ?? scope.id;
   const target = plan.levels.find(({ id }) => id === sourceId);
   const original = stageFromProject(head, sourceId);
@@ -1060,6 +1067,7 @@ export async function editCampaignFromPrompt(
       plan,
       expectedRevision,
       currentRevision: head.revision,
+      sharedMemberLevelIds,
       scope,
       prompt: input.prompt,
       signal: input.signal,

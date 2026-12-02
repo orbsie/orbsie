@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { campaignFollowUpScopeSchema } from "./campaign-authoring-plan";
 
 const FOLLOW_UP_DRAFT_KEY = "orbsie.follow-up-draft.v1";
 const draftSchema = z.strictObject({
@@ -10,12 +11,7 @@ const draftSchema = z.strictObject({
     .regex(/^[\w-]{1,80}$/)
     .nullable(),
   targetLabel: z.string().max(100).optional(),
-  campaignScope: z
-    .strictObject({
-      kind: z.enum(["level", "shared-asset"]),
-      id: z.string().regex(/^[A-Za-z][A-Za-z0-9_-]{0,31}$/),
-    })
-    .optional(),
+  campaignScope: campaignFollowUpScopeSchema.optional(),
 });
 
 export type FollowUpDraft = z.infer<typeof draftSchema>;

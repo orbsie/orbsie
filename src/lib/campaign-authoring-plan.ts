@@ -161,10 +161,20 @@ export function compileCampaignPlan(value: unknown): CampaignPlan {
   return { ...plan, levels: orderedLevels };
 }
 
-export type CampaignFollowUpScope = {
-  kind: "level" | "shared-asset";
-  id: string;
-};
+export const campaignFollowUpScopeSchema = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.literal("level"), id }),
+  z.strictObject({
+    kind: z.literal("shared-asset"),
+    id: z.string().regex(/^[\w-]{1,80}$/),
+  }),
+]);
+export type CampaignFollowUpScope = z.infer<typeof campaignFollowUpScopeSchema>;
+
+export function parseCampaignScopeReference(value: string) {
+  const [kind, id, extra] = value.split(":");
+  if (extra !== undefined) return;
+  return campaignFollowUpScopeSchema.safeParse({ kind, id }).data;
+}
 
 /** Bind a preview to the project head that the edit must compare and swap. */
 export function previewCampaignFollowUp(
@@ -172,6 +182,7 @@ export function previewCampaignFollowUp(
   scope: CampaignFollowUpScope,
   expectedRevision: number,
   currentRevision: number,
+  sharedMemberLevelIds?: readonly string[],
 ) {
   if (
     !Number.isSafeInteger(expectedRevision) ||
@@ -183,7 +194,8 @@ export function previewCampaignFollowUp(
     .filter((level) =>
       scope.kind === "level"
         ? level.id === scope.id
-        : level.sharedAssetIds.includes(scope.id),
+        : (sharedMemberLevelIds?.includes(level.id) ??
+          level.sharedAssetIds.includes(scope.id)),
     )
     .map(({ id }) => id);
   if (!affectedLevelIds.length) return { status: "unknown-target" } as const;

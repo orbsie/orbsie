@@ -28,6 +28,16 @@ it("retains a queued prompt only for its saved project and account", () => {
     readFollowUpDraft({ ...scope, accountId: null }, storage),
   ).toBeUndefined();
 
+  const sharedDraft = {
+    ...draft,
+    campaignScope: {
+      kind: "shared-asset" as const,
+      id: "3D_" + "x".repeat(77),
+    },
+  };
+  writeFollowUpDraft(sharedDraft, storage);
+  expect(readFollowUpDraft(scope, storage)).toEqual(sharedDraft);
+
   const key = [...values.keys()][0];
   values.set(key, JSON.stringify({ ...draft, status: "ready" }));
   expect(readFollowUpDraft(scope, storage)).toBeUndefined();
