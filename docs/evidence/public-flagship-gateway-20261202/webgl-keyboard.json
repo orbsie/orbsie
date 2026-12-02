@@ -1,0 +1,132 @@
+{
+  "sourceZipSha256": "cce3ecd2d637c3f3f785d1f023bd246fc9131b39c9a6d5adaece6c809fa71b57",
+  "snapshotSha256": "83a282c3ba0ab5e1e02eafeeacc04f1311ba12d6b28a9efb554dc5975c59b731",
+  "publicationManifestSha256": "ff806da285decea7e225cbf3fc1cbfa8e1fd63e00d6b40e45571fe479052fc03",
+  "applicationSource": "81c124b72074a0be1ec7180e52fc9a3a8b6e8ac4",
+  "sourceRevision": 39,
+  "wrapper": "https://orbsie.com/o/pub-free-816671b2-cf71-4c75-bd96-d4dc88a42a03",
+  "deployment": "https://orb-ddd51e32ebb9e761e39e-65w7z1yq0-grappeggias-projects.vercel.app/",
+  "deploymentId": "dpl_5FB1xDdd8oVBzgvK685YvxRMheSv",
+  "browser": "153.0.8010.12",
+  "noAccountCookies": true,
+  "artifactChecks": {
+    "projectId": "pub-free-816671b2-cf71-4c75-bd96-d4dc88a42a03",
+    "revision": 1,
+    "files": [
+      {
+        "file": "assets/catalog/used-assets.json",
+        "kind": "catalog-provenance",
+        "bytes": 3088,
+        "sha256": "1155b23a02b78b3b953c3f858a53d465b71a897ab1cfb53d655473057a9b2eff"
+      },
+      {
+        "file": "models/kenney/nature-kit/tree_pineTallA.glb",
+        "kind": "catalog-glb",
+        "bytes": 7200,
+        "sha256": "e0a56eb196d8a64ba86c7304d607136e17e6f9ad748dffcf86bd53b18b91b196"
+      },
+      {
+        "file": "assets/catalog/licenses/kenney-nature-kit-License.txt",
+        "kind": "catalog-license",
+        "bytes": 611,
+        "sha256": "cb96b75e3560ac78d7a53ce6f083f4cdb5c53faea6141b62d63458dcfe1e4b9d"
+      }
+    ],
+    "catalogVersions": {
+      "archived": "2026-09-24.1",
+      "published": "2026-12-01.realistic-props-c2"
+    }
+  },
+  "runtimeFiles": {
+    "runtime.js": {
+      "sourceName": "runtime.js",
+      "bytes": 2447093,
+      "sha256": "1ddde0850dd27c4929b0d28e60a7b3b916e320eac5be3f00164692a28806241a"
+    },
+    "runtime.css": {
+      "sourceName": "runtime.css",
+      "bytes": 11620,
+      "sha256": "01b7dae3d971157568390268eaefe2c3494847ae28035b6668f75518eb877246"
+    },
+    "generated-geometry-worker.js": {
+      "sourceName": "generated-geometry-worker.js",
+      "bytes": 851301,
+      "sha256": "cf6aefd0db08de89b80b1c838601114d60b6a84e49ad484bb14a46371dcfab17"
+    },
+    "asset-geometry-worker.js": {
+      "sourceName": "asset-standalone-worker.js",
+      "bytes": 415585,
+      "sha256": "ed4d5b16caa1d7652dc129f49a0b07a66d55168dffdbfb934ce0036b6abf447e"
+    }
+  },
+  "requests": [],
+  "errors": [],
+  "gameplay": {
+    "status": "passed",
+    "renderer": "webgl",
+    "surface": "standalone-player",
+    "projectId": "pub-free-816671b2-cf71-4c75-bd96-d4dc88a42a03",
+    "revision": 1,
+    "elapsedMs": 14459,
+    "inputMode": "keyboard",
+    "movementDistance": 0.19960000002384148,
+    "collectedIds": [
+      "crystal-5",
+      "crystal-4",
+      "crystal-3",
+      "crystal-2",
+      "crystal-1"
+    ],
+    "score": 5,
+    "won": true,
+    "win": {
+      "projectId": "pub-free-816671b2-cf71-4c75-bd96-d4dc88a42a03",
+      "revision": 1,
+      "score": 5,
+      "status": "won",
+      "portalId": "portal"
+    },
+    "reset": {
+      "projectId": "pub-free-816671b2-cf71-4c75-bd96-d4dc88a42a03",
+      "revision": 1,
+      "control": "↻ Restart",
+      "scoreIds": [],
+      "reset": 1,
+      "score": 0,
+      "status": "playing",
+      "lifecycleAdvanced": true,
+      "player": {
+        "position": [
+          0,
+          0.42,
+          5
+        ],
+        "velocityY": 0
+      }
+    },
+    "observationCount": 190,
+    "platforms": [
+      {
+        "id": "platform-a",
+        "behavior": "bounce",
+        "groundedFrames": 2,
+        "bounceFrames": 2,
+        "maximumDisplacement": 0.770320000004768
+      },
+      {
+        "id": "platform-b",
+        "behavior": "bounce",
+        "groundedFrames": 2,
+        "bounceFrames": 2,
+        "maximumDisplacement": 0.770320000004768
+      },
+      {
+        "id": "platform-c",
+        "behavior": "bounce",
+        "groundedFrames": 2,
+        "bounceFrames": 2,
+        "maximumDisplacement": 0.770320000004768
+      }
+    ]
+  }
+}

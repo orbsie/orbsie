@@ -1,0 +1,88 @@
+{
+  "elapsedMs": 12556,
+  "cases": [
+    "single slot, stable target, saved revision, composer draft",
+    "stop pauses the queued request",
+    "failed response pauses without discarding text",
+    "removing a queued follow-up prevents its dispatch",
+    "mobile queue and deleted target",
+    "reload restores the queued prompt and target as a paused draft"
+  ],
+  "sampled": [
+    {
+      "ms": 1038,
+      "prompt": "Build a lantern with a separate handle.",
+      "id": "2b5108f0-42a3-4490-b90e-2f52b1961577",
+      "revision": 0
+    },
+    {
+      "ms": 1294,
+      "prompt": "Give the lantern a new copper finish.",
+      "id": "2b5108f0-42a3-4490-b90e-2f52b1961577",
+      "revision": 5,
+      "selection": "body"
+    },
+    {
+      "ms": 4216,
+      "prompt": "Make this part turquoise.",
+      "id": "2b5108f0-42a3-4490-b90e-2f52b1961577",
+      "revision": 7,
+      "selection": "body"
+    },
+    {
+      "ms": 4461,
+      "prompt": "Change the lantern again.",
+      "id": "2b5108f0-42a3-4490-b90e-2f52b1961577",
+      "revision": 9,
+      "selection": "handle"
+    },
+    {
+      "ms": 4987,
+      "prompt": "Polish the lantern edges next.",
+      "id": "2b5108f0-42a3-4490-b90e-2f52b1961577",
+      "revision": 9,
+      "selection": "handle"
+    },
+    {
+      "ms": 5532,
+      "prompt": "Keep the current lantern design.",
+      "id": "2b5108f0-42a3-4490-b90e-2f52b1961577",
+      "revision": 9,
+      "selection": "handle"
+    },
+    {
+      "ms": 7513,
+      "prompt": "Build a lantern with a separate handle.",
+      "id": "f346c079-348a-4487-ac45-94549b0747ce",
+      "revision": 0
+    },
+    {
+      "ms": 7693,
+      "prompt": "Remove the lantern body.",
+      "id": "f346c079-348a-4487-ac45-94549b0747ce",
+      "revision": 5,
+      "selection": "body"
+    },
+    {
+      "ms": 10026,
+      "prompt": "Build a lantern with a separate handle.",
+      "id": "eb26373f-048e-4830-8270-a191cafc7470",
+      "revision": 0
+    },
+    {
+      "ms": 10233,
+      "prompt": "Polish the lantern while keeping its handle.",
+      "id": "eb26373f-048e-4830-8270-a191cafc7470",
+      "revision": 5,
+      "selection": "body"
+    },
+    {
+      "ms": 11829,
+      "prompt": "Make this part turquoise.",
+      "id": "eb26373f-048e-4830-8270-a191cafc7470",
+      "revision": 5,
+      "selection": "body"
+    }
+  ],
+  "errors": []
+}

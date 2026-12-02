@@ -1,0 +1,43 @@
+{
+  "error": "No observation while approaching platform-c.",
+  "pageErrors": [
+    "THREE.WebGLRenderer: Error creating WebGL context."
+  ],
+  "blockedRequests": [],
+  "observationCount": 33,
+  "boundary": {
+    "observationAtMs": 11024.299999982119,
+    "renderer": {
+      "renderer": "software",
+      "mounted": true,
+      "canvasConnected": true,
+      "playing": true,
+      "phase": "editing",
+      "documentVisibility": "visible",
+      "documentHasFocus": true,
+      "loopStopped": false,
+      "frameScheduled": true,
+      "frameCount": 188,
+      "lastFrameAtMs": 11024,
+      "lastFrameAgeMs": 9.5,
+      "lastFrameGapMs": 16.600000000000364,
+      "maxFrameGapMs": 5333.2,
+      "lastFrameDurationMs": 4.300000011920929,
+      "maxFrameDurationMs": 28.69999998807907,
+      "heartbeatCount": 205,
+      "lastHeartbeatAtMs": 10986.199999988079,
+      "lastHeartbeatAgeMs": 47.30000001192093,
+      "maxHeartbeatGapMs": 152.90000000596046,
+      "observationCount": 188,
+      "lastObservationAtMs": 11024.299999982119,
+      "runtimeError": null
+    },
+    "longTasks": [
+      {
+        "startTime": 126.69999998807907,
+        "duration": 94
+      }
+    ],
+    "body": "◉ orbsie\nMake a sunny little island game where I…\n↻ Restart\nUsing compatibility graphics · Options\n×\nScore: 1\nUse the controls below to move and jump\n↑\n←\n↓\n→\n↗"
+  }
+}

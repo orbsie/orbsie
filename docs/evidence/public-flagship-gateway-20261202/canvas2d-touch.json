@@ -1,0 +1,76 @@
+{
+  "browser": "153.0.8010.12",
+  "inputMode": "touch",
+  "noAccountCookies": true,
+  "requests": [],
+  "expectedWebGLFailure": [
+    "THREE.WebGLRenderer: Error creating WebGL context."
+  ],
+  "gameplay": {
+    "status": "passed",
+    "renderer": "software",
+    "projectId": "pub-free-816671b2-cf71-4c75-bd96-d4dc88a42a03",
+    "revision": 1,
+    "elapsedMs": 32364.79999998212,
+    "inputMode": "touch",
+    "movementDistance": 0.16000000000000023,
+    "collectedIds": [
+      "crystal-2",
+      "crystal-5",
+      "crystal-4",
+      "crystal-3",
+      "crystal-1"
+    ],
+    "score": 5,
+    "won": true,
+    "win": {
+      "projectId": "pub-free-816671b2-cf71-4c75-bd96-d4dc88a42a03",
+      "revision": 1,
+      "score": 5,
+      "status": "won",
+      "portalId": "portal"
+    },
+    "reset": {
+      "projectId": "pub-free-816671b2-cf71-4c75-bd96-d4dc88a42a03",
+      "revision": 1,
+      "control": "↻ Restart",
+      "scoreIds": [],
+      "reset": 1,
+      "score": 0,
+      "status": "playing",
+      "lifecycleAdvanced": true,
+      "player": {
+        "position": [
+          0,
+          0.42,
+          5
+        ],
+        "velocityY": 0
+      }
+    },
+    "observationCount": 195,
+    "platforms": [
+      {
+        "id": "platform-a",
+        "behavior": "bounce",
+        "groundedFrames": 2,
+        "bounceFrames": 2,
+        "maximumDisplacement": 0.9186800000000006
+      },
+      {
+        "id": "platform-b",
+        "behavior": "bounce",
+        "groundedFrames": 2,
+        "bounceFrames": 2,
+        "maximumDisplacement": 0.9186800000000006
+      },
+      {
+        "id": "platform-c",
+        "behavior": "bounce",
+        "groundedFrames": 1,
+        "bounceFrames": 1,
+        "maximumDisplacement": 0.9186800000000006
+      }
+    ]
+  }
+}

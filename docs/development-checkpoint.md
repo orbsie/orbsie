@@ -1,5 +1,49 @@
 # Development checkpoint
 
+## Verify the retained Gateway game and long-distance editing
+
+The retained Gateway ZIP from revision 39 is live as a new revision-1 test
+Orb on deployment `dpl_5FB1xDdd8oVBzgvK685YvxRMheSv`. One synthetic account,
+one save and one publication used zero model calls. The public scene matches
+the retained scene with a new ID, a new revision and an empty conversation.
+Its catalog asset and license bytes match the ZIP. The current catalog
+re-stamped the provenance header with its release version, while every
+asset and license record stayed identical. The verifier now checks the
+publication digest and the archived records independently. The served
+player, stylesheet and both workers match the production release files.
+
+Signed-out keyboard users reached all three moving platforms, collected five
+crystals, won through the portal, and restarted at zero. Headed Chromium
+passed the same route with emulated touch and forced Canvas2D. Headless
+Chromium suspended animation callbacks for 5.33 seconds in one fallback
+attempt, while the renderer remained mounted and its heartbeat ran. That
+attempt timed out. Physical device checks and a real ERROR replacement
+preserving the previous release remain open. All 111 publication and
+flagship tests passed.
+[Public Orb](https://orbsie.com/o/pub-free-816671b2-cf71-4c75-bd96-d4dc88a42a03),
+[keyboard proof](evidence/public-flagship-gateway-20261202/webgl-keyboard.json),
+[touch proof](evidence/public-flagship-gateway-20261202/canvas2d-touch.json),
+and [headless diagnostics](evidence/public-flagship-gateway-20261202/headless-scheduling-diagnostic.json).
+
+The six-case browser edit benchmark passed, including Stop and reload of a
+paused prompt. A separate ferry validator journey resumed a scoped reader
+edit with the grey pedestal preserved, exported both entities, and imported
+the ZIP into a fresh signed-out browser. These browser runs used fixtures.
+[Edit benchmark](evidence/browser-journeys-20261202/queued-edits.json) and
+[ferry validator](evidence/browser-journeys-20261202/ferry-validator.json).
+
+The expanded benchmark measured six return trips with 160 entities. Each
+settled endpoint retained 48 full entities and the same geometry, texture
+and program counts. On one RTX 8000 workstation, p95 was 16.8 ms between
+animation callbacks during the automated run, 16.9 ms from a trusted zoom
+click to a rendered camera change, and 15.3 ms from a validated transform to
+its draw. Forced-GC tab heap rose from 22.29 to 23.45 MiB over the native
+run. SwiftShader repetitions had p95 frame intervals of 33.4 and 66.6 ms.
+These timings include browser automation where it ran inside the sampling
+window. GPU memory, sustained physical phone play and representative laptop
+performance remain open.
+[Workstation evidence](evidence/growing-world-workstation-20261202/).
+
 ## Keep the world and composer continuous through descent
 
 Released `81c124b7` on `dpl_Ed3DY2Gr4fofveW7851nH5QRs2cY`.

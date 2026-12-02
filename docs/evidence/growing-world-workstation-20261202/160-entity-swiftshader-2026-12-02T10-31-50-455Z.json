@@ -1,0 +1,182 @@
+{
+  "passed": true,
+  "runtime": {
+    "sourceCommit": "035b467b7e4856f8690f593bf541a3b842a63c78",
+    "browser": {
+      "name": "chrome",
+      "version": "158.0.8127.88",
+      "mode": "swiftshader",
+      "headless": true
+    },
+    "node": "v22.22.0",
+    "platform": "linux 6.8.0-146-generic",
+    "architecture": "x64",
+    "hardware": {
+      "cpuModel": "AMD EPYC 9755 128-Core Emb Processor",
+      "logicalCpuCount": 256,
+      "hostVisibleMemoryGiB": 122.84
+    },
+    "browserPage": {
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+      "hardwareConcurrency": 8,
+      "deviceMemoryGiB": 32,
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "devicePixelRatio": 1,
+      "renderer": "webgl"
+    }
+  },
+  "scope": "160 ready entities; six repeated outer-cluster travel and home reentry cycles",
+  "entities": 160,
+  "residentCap": 48,
+  "limitations": [
+    "The fixture bundles production-mode shared renderer components and uses 160 small custom boxes with reduced motion.",
+    "rAF measures browser callback cadence; input and update timings end in renderer callbacks and exclude GPU completion and display scanout.",
+    "Input and transform samples run at the settled destination after travel. Transform timing starts after local validation and excludes provider, network and geometry decoding.",
+    "CDP measures the tab's JS heap, with garbage collection requested only at the two settled endpoints. GPU and other process allocations are outside this measurement.",
+    "Desktop hardware and the direct Canvas2D path provide fixture observations. Representative laptop and physical-phone checks are separate."
+  ],
+  "assumptions": [
+    "The opt-in fixture appends 40 outer-cluster entities (30 visible and 10 nearby) to the unchanged 120-entity default scene.",
+    "One warm traversal forms both home and outer residents before the six measured return checks.",
+    "Settled WebGL resource growth tolerance over the warm home baseline is +8 geometries, +2 textures, and +2 programs."
+  ],
+  "providerCalls": 0,
+  "externalRequests": [],
+  "pageErrors": [],
+  "consoleErrors": [],
+  "cycles": [
+    {
+      "cycle": 1,
+      "outerCameraX": 1000.000034806551,
+      "homeCameraX": -599.9999896441489,
+      "outerResidentCount": 48,
+      "homeResidentCount": 48,
+      "outerSceneObjects": 429,
+      "homeSceneObjects": 429,
+      "noFormationReplayOnReturn": true
+    },
+    {
+      "cycle": 2,
+      "outerCameraX": 1000.000034806551,
+      "homeCameraX": -599.9999896441489,
+      "outerResidentCount": 48,
+      "homeResidentCount": 48,
+      "outerSceneObjects": 429,
+      "homeSceneObjects": 429,
+      "noFormationReplayOnReturn": true
+    },
+    {
+      "cycle": 3,
+      "outerCameraX": 1000.000034806551,
+      "homeCameraX": -599.9999896441489,
+      "outerResidentCount": 48,
+      "homeResidentCount": 48,
+      "outerSceneObjects": 429,
+      "homeSceneObjects": 429,
+      "noFormationReplayOnReturn": true
+    },
+    {
+      "cycle": 4,
+      "outerCameraX": 1000.000034806551,
+      "homeCameraX": -599.9999896441489,
+      "outerResidentCount": 48,
+      "homeResidentCount": 48,
+      "outerSceneObjects": 429,
+      "homeSceneObjects": 429,
+      "noFormationReplayOnReturn": true
+    },
+    {
+      "cycle": 5,
+      "outerCameraX": 1000.000034806551,
+      "homeCameraX": -599.9999896441489,
+      "outerResidentCount": 48,
+      "homeResidentCount": 48,
+      "outerSceneObjects": 429,
+      "homeSceneObjects": 429,
+      "noFormationReplayOnReturn": true
+    },
+    {
+      "cycle": 6,
+      "outerCameraX": 1000.000034806551,
+      "homeCameraX": -599.9999896441489,
+      "outerResidentCount": 48,
+      "homeResidentCount": 48,
+      "outerSceneObjects": 429,
+      "homeSceneObjects": 429,
+      "noFormationReplayOnReturn": true
+    }
+  ],
+  "webgl": {
+    "rendererDetails": {
+      "contextVersion": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+      "debugRenderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+    },
+    "frameIntervals": {
+      "unit": "milliseconds between requestAnimationFrame callbacks",
+      "sampleCount": 527,
+      "p50": 33.399999999999636,
+      "p95": 66.60000000000036,
+      "p99": 83.37399999999867,
+      "max": 116.69999999999982
+    },
+    "resourceStability": {
+      "baseline": {
+        "geometries": 183,
+        "textures": 3,
+        "programs": 4
+      },
+      "maximum": {
+        "geometries": 183,
+        "textures": 3,
+        "programs": 4
+      },
+      "maximumGrowth": {
+        "geometries": 0,
+        "textures": 0,
+        "programs": 0
+      },
+      "tolerance": {
+        "geometries": 8,
+        "textures": 2,
+        "programs": 2
+      }
+    },
+    "retainedHeap": [
+      {
+        "phase": "warm-home-before-travel",
+        "jsHeapUsedBytes": 23366412,
+        "jsHeapTotalBytes": 24125440,
+        "taskDurationSeconds": 0.025527
+      },
+      {
+        "phase": "final-home-after-travel",
+        "jsHeapUsedBytes": 24653712,
+        "jsHeapTotalBytes": 25698304,
+        "taskDurationSeconds": 5.619092
+      }
+    ],
+    "navigationFeedback": {
+      "unit": "milliseconds from trusted zoom click to a rendered camera movement",
+      "sampleCount": 12,
+      "p50": 39.5,
+      "p95": 55.05999998599289,
+      "p99": 67.73199997812512,
+      "max": 70.89999997615814
+    },
+    "transformFeedback": {
+      "unit": "milliseconds from validated transform acceptance to the changed entity's draw callback",
+      "sampleCount": 12,
+      "p50": 37.79999999701977,
+      "p95": 60.11000001579521,
+      "p99": 72.34200000792744,
+      "max": 75.40000000596046
+    }
+  },
+  "canvas2d": {
+    "outer": 1000,
+    "home": -600
+  }
+}
