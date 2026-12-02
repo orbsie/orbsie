@@ -81,6 +81,7 @@ import {
 import { playerSpaceControl } from "@/lib/player-controls";
 import {
   activeCampaignEditView,
+  activeCampaignGuidance,
   campaignEditView,
   rememberCampaignEditSelection,
   renderedProject,
@@ -93,6 +94,7 @@ import {
 import { campaignResumePrefix } from "@/lib/campaign-resume";
 import { createGameCountdownHud } from "@/lib/game-countdown-hud";
 import { AuthoringWaitTime } from "./authoring-wait-time";
+import { CampaignObjectives } from "./campaign-objectives";
 import { GameplayFeedback } from "./gameplay-feedback";
 import {
   GameCountdownHud,
@@ -559,6 +561,7 @@ export default function Orbsie() {
   const playProject = renderedProject(s);
   const campaign = useCampaignPlayback(s.project, s.playing, "editor");
   const campaignProgress = campaign.progress;
+  const campaignGuidance = activeCampaignGuidance(s);
   const intermission = campaignProgress?.status === "intermission";
   const campaignComplete = campaignProgress?.status === "completed";
   const nextLevel = campaignProgress?.nextLevel;
@@ -5161,6 +5164,15 @@ export default function Orbsie() {
                 className="game-hud-stack"
                 hidden={intermission && !nextLevel?.ready}
               >
+                {campaignGuidance && !s.lost && (
+                  <CampaignObjectives
+                    key={playProject.id}
+                    guidance={campaignGuidance}
+                    editor
+                    advisory={graphicsAdvisory && graphicsHelpVisible}
+                    chatOpen={sheet}
+                  />
+                )}
                 {campaignProgress && !intermission && (
                   <span
                     className="game-hud"

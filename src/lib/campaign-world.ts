@@ -97,6 +97,7 @@ export function projectPlaybackEntities(project: Project): Entity[] {
 
 export type CampaignPlaybackView = {
   ownerProjectId: string;
+  levelId: string;
   project: Project;
   attempt: number;
   paused?: boolean;
@@ -235,6 +236,16 @@ export function activeCampaignEditView({
 export function activeCampaignView(state: PlaybackState) {
   const view = state.campaignPlayback;
   if (state.playing && view?.ownerProjectId === state.project.id) return view;
+}
+
+export function activeCampaignGuidance(state: PlaybackState) {
+  const view = activeCampaignView(state);
+  if (!view || view.paused) return;
+  const instructions = view.project.game?.instructions;
+  if (instructions) return [instructions];
+  return state.project.campaign?.plan?.levels
+    .find(({ id }) => id === view.levelId)
+    ?.objectives.map(({ description }) => description);
 }
 
 export function renderedProject(state: PlaybackState) {

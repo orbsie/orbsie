@@ -16,7 +16,8 @@ import {
   MAX_GENERATED_MODEL_BYTES,
 } from "../lib/generated-models";
 import { playerControlsHelp, playerSpaceControl } from "../lib/player-controls";
-import { renderedProject } from "../lib/campaign-world";
+import { activeCampaignGuidance, renderedProject } from "../lib/campaign-world";
+import { CampaignObjectives } from "../components/campaign-objectives";
 import { useCampaignPlayback } from "../lib/use-campaign-playback";
 import { WORLD_NAVIGATION_PLAY_MIN_DISTANCE } from "../lib/world-navigation";
 import { GraphicsGuidance } from "../components/graphics-guidance";
@@ -168,6 +169,7 @@ function PlayerApp() {
   const playProject = renderedProject(s);
   const campaign = useCampaignPlayback(s.project, s.playing, "player");
   const campaignProgress = campaign.progress;
+  const campaignGuidance = activeCampaignGuidance(s);
   const intermission = campaignProgress?.status === "intermission";
   const campaignComplete = campaignProgress?.status === "completed";
   const nextLevel = campaignProgress?.nextLevel;
@@ -318,7 +320,13 @@ function PlayerApp() {
       )}
       {showHud && (
         <div className="player-hud">
-          {playProject.game?.instructions && (
+          {campaignGuidance && !s.lost && (
+            <CampaignObjectives
+              key={playProject.id}
+              guidance={campaignGuidance}
+            />
+          )}
+          {!campaignProgress && playProject.game?.instructions && (
             <p className="player-instructions">
               {playProject.game.instructions}
             </p>

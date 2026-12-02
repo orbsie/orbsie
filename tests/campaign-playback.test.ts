@@ -3,6 +3,7 @@ import {
   CampaignPlayback,
   playableCampaign,
 } from "../src/lib/campaign-playback";
+import { activeCampaignGuidance } from "../src/lib/campaign-world";
 import { GameSession } from "../src/lib/game-session";
 import { blankProject, projectSchema, type Project } from "../src/lib/protocol";
 
@@ -146,6 +147,76 @@ function click(session: GameSession, entityId: string) {
 }
 
 describe("campaign playback", () => {
+  it("shows only the active stage's authored instructions or saved objectives", () => {
+    const opening = ["Take the ferry key.", "Board the ferry."];
+    const instructions = "Use the carried key to open the lantern tower.";
+    const assembled = project([towerLevel]);
+    const planned = projectSchema.parse({
+      ...assembled,
+      campaign: {
+        ...assembled.campaign,
+        plan: {
+          ...manifest,
+          levels: manifest.levels.map((level) => ({
+            ...level,
+            controller: "continuous",
+            entry: "Enter the stage.",
+            objectives: (level.id === "harbor"
+              ? opening
+              : ["Open the door."]
+            ).map((description, index) => ({
+              id: `objective-${index}`,
+              description,
+            })),
+            dependsOn: level.id === "tower" ? ["harbor"] : [],
+            sharedAssetIds: [],
+          })),
+          sharedAssets: [],
+        },
+        levels: [
+          {
+            ...towerLevel,
+            scene: {
+              ...towerLevel.scene,
+              game: { ...tower, instructions },
+            },
+          },
+        ],
+      },
+    });
+    const { campaign, save } = host(planned);
+    const state = (playback: CampaignPlayback, playing = true) => ({
+      project: planned,
+      playing,
+      campaignPlayback: playback.view,
+    });
+    const { view, session } = start(campaign);
+    expect(activeCampaignGuidance(state(campaign))).toEqual(opening);
+    expect(activeCampaignGuidance(state(campaign, false))).toBeUndefined();
+    session.advance(1 / 60, ["right"]);
+    view.onWin(click(session, "ferry"));
+    expect(activeCampaignGuidance(state(campaign))).toBeUndefined();
+
+    expect(campaign.continueLevel()).toBe(true);
+    expect(activeCampaignGuidance(state(campaign))).toEqual([instructions]);
+    const restored = host(planned, save()).campaign;
+    expect(activeCampaignGuidance(state(restored))).toEqual([instructions]);
+    const second = start(restored);
+    second.view.onWin(click(second.session, "door"));
+    expect(activeCampaignGuidance(state(restored))).toBeUndefined();
+    restored.restart();
+    expect(activeCampaignGuidance(state(restored))).toEqual(opening);
+
+    const legacy = host(assembled).campaign;
+    expect(
+      activeCampaignGuidance({
+        project: assembled,
+        playing: true,
+        campaignPlayback: legacy.view,
+      }),
+    ).toBeUndefined();
+  });
+
   it("persists a verified gated exit and carries its state through reload and completion", () => {
     const partial = project();
     const first = host(partial);

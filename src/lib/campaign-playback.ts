@@ -223,6 +223,7 @@ export class CampaignPlayback {
       return previous;
     const view: CampaignPlaybackView = {
       ownerProjectId: this.project.id,
+      levelId: run.levelId,
       project,
       attempt: entryRun.attempt,
       paused: !attempt,

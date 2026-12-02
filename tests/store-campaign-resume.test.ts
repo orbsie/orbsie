@@ -188,6 +188,7 @@ it("keeps play and the new checkpoint when a resumed run is stopped", async () =
   const project = initial.project;
   const playback = {
     ownerProjectId: project.id,
+    levelId: "dock",
     project: campaignLevelProject(project, "dock")!,
     attempt: 3,
     paused: true,

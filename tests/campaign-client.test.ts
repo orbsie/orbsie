@@ -1348,6 +1348,7 @@ describe("campaign browser authoring", () => {
       playing: true,
       campaignPlayback: {
         ownerProjectId: project.id,
+        levelId: "dock",
         project: play,
         attempt: 1,
         onCheckpoint() {},

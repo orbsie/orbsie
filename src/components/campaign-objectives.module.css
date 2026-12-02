@@ -1,0 +1,115 @@
+.editor,
+.player {
+  min-width: 0;
+  max-width: 16rem;
+  color: #31594c;
+  font-size: 13px;
+  line-height: 1.4;
+  pointer-events: none;
+}
+
+.editor {
+  position: absolute;
+  top: 0;
+  right: calc(100% + 8px);
+  width: min(
+    16rem,
+    calc(
+      100vw - var(--campaign-progress-hud-width) - 42px -
+        env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)
+    )
+  );
+}
+
+.player {
+  align-self: flex-start;
+}
+
+.summary,
+.body {
+  border-radius: 12px;
+  background: #fffff0;
+  box-shadow: 0 4px 18px #294c3b1a;
+  pointer-events: auto;
+}
+
+.summary {
+  width: fit-content;
+  min-height: 44px;
+  padding: 13px 12px;
+  cursor: pointer;
+  font-weight: 600;
+  touch-action: manipulation;
+}
+
+.editor .summary {
+  margin-inline-start: auto;
+}
+
+.summary:focus-visible,
+.body:focus-visible {
+  outline: 3px solid #7653af;
+  outline-offset: 2px;
+}
+
+.body {
+  max-height: min(10rem, 24dvh);
+  margin-top: 6px;
+  padding: 9px 12px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+}
+
+.body p,
+.body ul {
+  margin: 0;
+}
+
+.body ul {
+  padding-inline-start: 17px;
+}
+
+.body li + li {
+  margin-top: 6px;
+}
+
+@media (max-width: 650px) and (orientation: portrait) {
+  .editor[data-graphics-advisory] {
+    top: 96px;
+  }
+
+  /* The expanded conversation raises the touch controls into the side column. */
+  .editor[data-chat-open] {
+    top: -52px;
+  }
+
+  .editor[data-chat-open] .body {
+    position: fixed;
+    top: 62px;
+    right: max(17px, env(safe-area-inset-right, 0px));
+    width: min(16rem, calc(100vw - 149px));
+    max-height: 62px;
+    margin-top: 0;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 600px) {
+  .body {
+    max-height: min(7rem, 22dvh);
+  }
+}
+
+@media (orientation: landscape) and (max-height: 600px) and (pointer: coarse) {
+  .editor[data-graphics-advisory] {
+    top: 60px;
+  }
+
+  .editor[data-graphics-advisory] .body {
+    max-height: clamp(
+      2.5rem,
+      calc(100dvh - 270px - env(safe-area-inset-bottom, 0px)),
+      7rem
+    );
+  }
+}
