@@ -1,9 +1,22 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { POST } from "../src/app/api/generate/campaign/route";
+import { assetManifest, installCatalogRelease } from "../src/lib/asset-catalog";
+import {
+  CATALOG_PLAYBACK_STREAM_HEADER,
+  installWorldPlaybackAssets,
+  isAssetId,
+  parsePlaybackAsset,
+} from "../src/lib/asset-playback-catalog";
+import bundledPlaybackCatalog from "../src/lib/bundled-playback-catalog";
 import {
   toCampaignManifest,
   type CampaignPlan,
 } from "../src/lib/campaign-authoring-plan";
+import {
+  createCampaignFromPrompt,
+  editCampaignFromPrompt,
+} from "../src/lib/campaign-client";
+import { campaignLevelProject } from "../src/lib/campaign-world";
 import type { GameVerificationPlan } from "../src/lib/game-verification-plan";
 import { blankProject, projectSchema, type Project } from "../src/lib/protocol";
 import { createSceneBinding } from "../src/lib/scene-binding";
@@ -240,6 +253,50 @@ it("charges and completes one slot around the first valid OpenRouter capture", a
 });
 
 it.each([
+  { requested: prompt, allowsCatalog: true },
+  {
+    requested: `${prompt} Build all geometry from scratch.`,
+    allowsCatalog: false,
+  },
+])(
+  "honors catalog policy for a caller using the original response format ($allowsCatalog)",
+  async ({ requested, allowsCatalog }) => {
+    const { handle, cookie } = await start();
+    const geometry = {
+      kind: "asset",
+      assetId: "kenney.nature.tree-default",
+      detail: "refined",
+    };
+    inference.mockResolvedValueOnce(
+      providerResponse([
+        { type: "authoring_campaign_plan", plan },
+        {
+          type: "reserve_entity",
+          entity: { id: "tree", label: "Tree", position: [5, 0, 5] },
+        },
+        { type: "set_geometry", id: "tree", geometry },
+        { type: "commit_revision", message: "The quay is ready." },
+      ]),
+    );
+    const response = await post(
+      { ...initialScene(handle), prompt: requested },
+      cookie,
+    );
+    expect(response.status).toBe(200);
+    const payload = await response.json();
+    expect(payload).not.toHaveProperty("catalogPlayback");
+    if (allowsCatalog) {
+      expect(payload).toMatchObject({ project: { entities: [{ geometry }] } });
+      expect(complete).toHaveBeenCalledOnce();
+    } else {
+      expect(payload).toMatchObject({ failure: expect.any(String) });
+      expect(payload).not.toHaveProperty("project");
+      expect(abandon).toHaveBeenCalledOnce();
+    }
+  },
+);
+
+it.each([
   { capturePlan: true, revision: base.revision },
   { capturePlan: true, revision: base.revision + 1 },
   { capturePlan: false, revision: base.revision },
@@ -417,6 +474,217 @@ function playableStage(id: string, startingScore: number, reward: number) {
     },
   };
 }
+
+it("carries exact catalog models through both stages and a selected shared-asset edit", async () => {
+  const template = assetManifest.assets.find(
+    ({ storage }) => storage === "gcs",
+  )!;
+  const released = ["ferry", "beacon", "replacement", "unused"].map(
+    (name, index) => {
+      const sha256 = String(index + 1).repeat(64);
+      return {
+        ...template,
+        id: `fixture.campaign.${name}`,
+        path: `/models/catalog/${sha256}.glb`,
+        sha256,
+      };
+    },
+  );
+  installCatalogRelease({
+    version: "campaign-playback-fixture",
+    assets: released,
+    sources: [],
+    searchIds: released.map(({ id }) => id),
+  });
+  const [ferry, beacon, replacement, unused] = released.map(parsePlaybackAsset);
+  const catalogPlan: CampaignPlan = {
+    ...plan,
+    levels: plan.levels.map((level) => ({
+      ...level,
+      sharedAssetIds: ["ferry"],
+    })),
+    sharedAssets: [
+      {
+        id: "ferry",
+        label: "Shared Ferry",
+        description:
+          "An ornamental ferry with a matching model in both levels.",
+        priority: "support",
+        source: "catalog-eligible",
+      },
+    ],
+  };
+  const modelCommands = (id: string, assetId: string) => [
+    {
+      type: "reserve_entity",
+      entity: { id, label: id, position: [15, 0, 15] },
+    },
+    {
+      type: "set_geometry",
+      id,
+      geometry: { kind: "asset", assetId, detail: "refined" },
+    },
+  ];
+  for (const [index, { verification, scene }] of [
+    playableStage("lantern", 0, 2),
+    playableStage("tower", 2, 3),
+  ].entries()) {
+    const [{ id, label, position, scale, color }] = scene.entities;
+    inference.mockResolvedValueOnce(
+      providerResponse([
+        ...(index === 0
+          ? [{ type: "authoring_campaign_plan", plan: catalogPlan }]
+          : []),
+        ...modelCommands(
+          index === 0 ? "ferry" : "beacon",
+          index === 0 ? ferry.id : beacon.id,
+        ),
+        {
+          type: "reserve_entity",
+          entity: { id, label, position, scale, color },
+        },
+        {
+          type: "set_geometry",
+          id,
+          geometry: { kind: "crystal", detail: "refined" },
+        },
+        { type: "set_game", game: scene.game },
+        {
+          type: "commit_revision",
+          message: "The stage is ready.",
+          verification,
+        },
+      ]),
+    );
+  }
+  inference.mockResolvedValueOnce(
+    providerResponse([
+      {
+        type: "set_geometry",
+        id: "ferry",
+        geometry: { kind: "asset", assetId: replacement.id, detail: "refined" },
+      },
+      { type: "commit_revision", message: "The ferry now has the new model." },
+    ]),
+  );
+
+  const registry = (assets: readonly (typeof ferry)[]) => ({
+    schemaVersion: "orbsie.asset-catalog/v1",
+    assets,
+  });
+  const descriptors = [ferry, beacon, replacement, unused];
+  const installBrowserRegistry = (assets: readonly (typeof ferry)[]) => {
+    installWorldPlaybackAssets(
+      registry(assets),
+      assets.map(({ id }) => id),
+    );
+  };
+  const providerFetch = fetch;
+  const stageResponses: unknown[] = [];
+  const catalogLookup = vi.fn(() => new Response(null, { status: 503 }));
+  let cookie: string | undefined;
+  let head = base;
+  function input() {
+    return {
+      project: head,
+      prompt,
+      connection: { model, key },
+      signal: new AbortController().signal,
+      getProject: () => head,
+      commit: ({ project }: { project: Project }) => {
+        head = project;
+        return true;
+      },
+    };
+  }
+  installBrowserRegistry([]);
+  vi.stubGlobal("fetch", async (url: string, options: RequestInit) => {
+    if (url === "/api/catalog/playback") return catalogLookup();
+    if (url !== "/api/generate/campaign") return providerFetch(url, options);
+    const headers = new Headers(options.headers);
+    expect(headers.get(CATALOG_PLAYBACK_STREAM_HEADER)).toBe("1");
+    headers.set("origin", app);
+    if (cookie) headers.set("cookie", cookie);
+    const browserAssets = descriptors.filter(({ id }) => isAssetId(id));
+    // The test process shares modules. Swap registries while a request is on the server.
+    installBrowserRegistry(descriptors);
+    try {
+      const response = await POST(
+        new Request(`${app}${url}`, { ...options, headers }),
+      );
+      cookie = response.headers.get("set-cookie")?.split(";")[0] ?? cookie;
+      if (JSON.parse(String(options.body)).action === "generate") {
+        expect(response.status).toBe(200);
+        stageResponses.push(await response.clone().json());
+      }
+      return response;
+    } finally {
+      installBrowserRegistry(browserAssets);
+    }
+  });
+
+  try {
+    expect(isAssetId(ferry.id)).toBe(false);
+    const built = await createCampaignFromPrompt(input());
+    expect(stageResponses[0]).toMatchObject({
+      project: {
+        entities: expect.arrayContaining([
+          expect.objectContaining({
+            geometry: { kind: "asset", assetId: ferry.id, detail: "refined" },
+          }),
+        ]),
+      },
+    });
+    expect(built).toMatchObject({ status: "complete", calls: 2 });
+    expect(
+      head.entities.find(({ id }) => id === "ferry")?.geometry,
+    ).toMatchObject({ assetId: ferry.id });
+    expect(
+      campaignLevelProject(head, "tower")?.entities.find(
+        ({ id }) => id === "beacon",
+      )?.geometry,
+    ).toMatchObject({ assetId: beacon.id });
+
+    const edited = await editCampaignFromPrompt({
+      ...input(),
+      scope: { kind: "shared-asset", id: "ferry" },
+    });
+    expect(edited).toMatchObject({
+      status: "committed",
+      calls: 1,
+      affectedLevelIds: ["quay", "tower"],
+    });
+    expect(
+      campaignLevelProject(head, "tower")?.entities.find(
+        ({ id }) => id === "ferry",
+      )?.geometry,
+    ).toMatchObject({ assetId: replacement.id });
+    expect(stageResponses).toMatchObject([
+      { catalogPlayback: registry([ferry]) },
+      { catalogPlayback: registry([ferry, beacon]) },
+      { catalogPlayback: registry([replacement]) },
+    ]);
+    expect(isAssetId(unused.id)).toBe(false);
+    expect(catalogLookup).not.toHaveBeenCalled();
+    expect(inference).toHaveBeenCalledTimes(3);
+    expect(
+      claim.mock.calls.map(([{ stage, levelIndex }]) => [stage, levelIndex]),
+    ).toEqual([
+      ["generate", 0],
+      ["generate", 1],
+      ["generate", 0],
+    ]);
+  } finally {
+    const bundled = bundledPlaybackCatalog.assets.map(parsePlaybackAsset);
+    installBrowserRegistry(bundled);
+    installCatalogRelease({
+      version: assetManifest.catalogVersion,
+      assets: [],
+      sources: [],
+      searchIds: [],
+    });
+  }
+});
 
 function savedCampaign(includeTower = true, towerEntryScore = 2): Project {
   const entry = playableStage("lantern", 0, 2);

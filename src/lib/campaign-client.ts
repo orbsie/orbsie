@@ -1,4 +1,9 @@
 import { z } from "zod";
+import {
+  addEditorPlaybackAssets,
+  CATALOG_PLAYBACK_STREAM_HEADER,
+  MAX_WORLD_PLAYBACK_ASSETS,
+} from "./asset-playback-catalog";
 import { buildBrowserModel } from "./browser-modeling-connection";
 import {
   campaignPlanSchema,
@@ -15,6 +20,7 @@ import {
   type CampaignPlayableStage,
 } from "./campaign-verification";
 import { campaignLevelProject } from "./campaign-world";
+import { resolveEditorCatalogForProjects } from "./editor-catalog";
 import {
   advanceGameCampaignRun,
   createGameCampaignRun,
@@ -28,6 +34,7 @@ import {
   sameGeneratedProvenance,
 } from "./generated-models";
 import { color, projectSchema, type Entity, type Project } from "./protocol";
+import { MAX_SCENE_ENTITIES } from "./scene-transform";
 import {
   CAMPAIGN_CALL_LIMIT,
   CAMPAIGN_TIME_LIMIT_MS,
@@ -84,12 +91,39 @@ const startResponse = z.strictObject({
   expiresAt: z.iso.datetime(),
   remainingCalls: z.number().int().min(0).max(CAMPAIGN_CALL_LIMIT),
 });
+const bound = z.tuple([z.number(), z.number(), z.number()]);
+const stageCatalogPlayback = z.strictObject({
+  schemaVersion: z.literal("orbsie.asset-catalog/v1"),
+  assets: z
+    .array(
+      z.strictObject({
+        id: z.string(),
+        path: z.string(),
+        sizeBytes: z.number(),
+        sha256: z.string(),
+        bounds: z.strictObject({ min: bound, max: bound }),
+        tags: z.array(z.enum(["platform", "bridge"])).max(2),
+      }),
+    )
+    .max(MAX_WORLD_PLAYBACK_ASSETS),
+});
+const assetReference = z.object({
+  geometry: z.object({ kind: z.literal("asset"), assetId: z.string() }),
+});
 const stageResponse = z.union([
   z.strictObject({
     plan: campaignPlanSchema.optional(),
-    project: projectSchema,
+    // Asset IDs are validated by projectSchema after playback metadata is installed.
+    project: z.looseObject({
+      id: projectSchema.shape.id,
+      seed: projectSchema.shape.seed,
+      revision: projectSchema.shape.revision,
+      campaign: z.undefined().optional(),
+      entities: z.array(z.unknown()).max(MAX_SCENE_ENTITIES),
+    }),
     verification: gameVerificationPlanSchema.optional(),
     bakeColors: z.record(z.string().regex(/^[\w-]{1,80}$/), color).optional(),
+    catalogPlayback: stageCatalogPlayback.optional(),
   }),
   z.strictObject({
     plan: campaignPlanSchema.optional(),
@@ -105,13 +139,16 @@ const finishResponse = z.discriminatedUnion("status", [
 ]);
 
 const sharedAssetInstructions =
-  "Use each declared shared asset's exact ID as its ready entity ID. Reuse any seeded shared entity by that ID, with its geometry preserved. Set its level-specific position, scale, material or surface as needed. Use a separate unique entity for a distinct geometry variant. An editable asset needs original geometry.";
+  "Use each declared shared asset's exact ID as its ready entity ID. Reuse any seeded shared entity by that ID, with its geometry preserved. Set its level-specific position, scale, material or surface as needed. Use a separate unique entity for a distinct geometry variant. Shared assets marked editable require a procedural or generated mesh.";
 
 async function campaignPost(body: object, signal: AbortSignal) {
   signal.throwIfAborted();
   const response = await fetch("/api/generate/campaign", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      [CATALOG_PLAYBACK_STREAM_HEADER]: "1",
+    },
     credentials: "same-origin",
     redirect: "error",
     cache: "no-store",
@@ -193,17 +230,42 @@ async function requestStage(
     failure: "Return the complete playable stage and its verification.",
   };
   if (!response.success) return { candidate: invalid };
-  const { plan: receivedPlan, ...candidate } = response.data;
+  const receivedPlan = response.data.plan;
+  if (receivedPlan && !capturePlan) return { candidate: invalid };
+  if ("failure" in response.data)
+    return {
+      plan: receivedPlan,
+      candidate: { failure: response.data.failure },
+    };
+
+  const { project, catalogPlayback, verification, bakeColors } = response.data;
   if (
-    ("project" in candidate &&
-      (candidate.project.id !== draft.id ||
-        candidate.project.seed !== draft.seed ||
-        candidate.project.revision <= draft.revision ||
-        candidate.project.campaign !== undefined)) ||
-    (receivedPlan && !capturePlan)
+    project.id !== draft.id ||
+    project.seed !== draft.seed ||
+    project.revision <= draft.revision
   )
     return { candidate: invalid };
-  return { plan: receivedPlan, candidate };
+  try {
+    if (catalogPlayback) {
+      const ids = new Set<string>();
+      for (const entity of project.entities) {
+        const reference = assetReference.safeParse(entity);
+        if (reference.success) ids.add(reference.data.geometry.assetId);
+      }
+      addEditorPlaybackAssets(catalogPlayback, [...ids]);
+    } else {
+      await resolveEditorCatalogForProjects([project], signal);
+    }
+  } catch {
+    signal.throwIfAborted();
+    return { candidate: invalid };
+  }
+  const parsed = projectSchema.safeParse(project);
+  if (!parsed.success) return { candidate: invalid };
+  return {
+    plan: receivedPlan,
+    candidate: { project: parsed.data, verification, bakeColors },
+  };
 }
 
 function campaignHead(input: CampaignClientInput, revision: number) {
@@ -386,7 +448,7 @@ function stageProblem(
     )
       return `Use a ready independent object with the exact ID ${assetId} for the shared asset.`;
     if (source && !sameMesh(entity.geometry, source.geometry))
-      return `Keep the seeded geometry for shared asset ${assetId}. Place or recolor that instance, or use a distinct ID for a new mesh.`;
+      return `Keep the seeded geometry for shared asset ${assetId}. Place or recolor that instance, or use a distinct ID for a different shape.`;
   }
 }
 

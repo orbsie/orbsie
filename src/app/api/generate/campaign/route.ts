@@ -1,6 +1,10 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import {
+  CATALOG_PLAYBACK_STREAM_HEADER,
+  requirePlaybackAsset,
+} from "@/lib/asset-playback-catalog";
+import {
   campaignPlanSchema,
   compileCampaignPlan,
 } from "@/lib/campaign-authoring-plan";
@@ -318,9 +322,28 @@ export async function POST(request: Request) {
         signal,
       });
       signal.throwIfAborted();
-      if ("failure" in candidate) await abandonCampaignInference(authority);
-      else await completeCampaignInference(authority);
-      return respond(candidate);
+      if ("failure" in candidate) {
+        await abandonCampaignInference(authority);
+        return respond(candidate);
+      }
+      // The scene has already been validated against the server registry. Send
+      // only playback records referenced by it, in a format the caller accepts.
+      const ids =
+        request.headers.get(CATALOG_PLAYBACK_STREAM_HEADER) === "1"
+          ? new Set(
+              candidate.project.entities.flatMap(({ geometry }) =>
+                geometry?.kind === "asset" ? [geometry.assetId] : [],
+              ),
+            )
+          : undefined;
+      const catalogPlayback = ids?.size
+        ? {
+            schemaVersion: "orbsie.asset-catalog/v1",
+            assets: Array.from(ids, requirePlaybackAsset),
+          }
+        : undefined;
+      await completeCampaignInference(authority);
+      return respond({ ...candidate, catalogPlayback });
     } catch (error) {
       await abandonCampaignInference(authority).catch(() => {});
       throw error;

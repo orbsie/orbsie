@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { isAssetId } from "../src/lib/asset-playback-catalog";
 import {
   createCampaignFromPrompt,
   editCampaignFromPrompt,
@@ -393,6 +394,120 @@ describe("campaign browser authoring", () => {
       entryVerification: expect.any(Object),
       levels: [],
     });
+  });
+
+  const catalogAsset = {
+    id: "fixture.campaign.late-model",
+    path: `/models/catalog/${"6".repeat(64)}.glb`,
+    sizeBytes: 1024,
+    sha256: "6".repeat(64),
+    bounds: { min: [-1, 0, -1], max: [1, 2, 1] },
+    tags: ["platform"],
+  };
+  const otherCatalogId = "fixture.campaign.different-model";
+  it.each([
+    {
+      name: "an unrelated model",
+      assets: [{ ...catalogAsset, id: otherCatalogId }],
+    },
+    { name: "a missing model", assets: [] },
+    { name: "a duplicate model", assets: [catalogAsset, catalogAsset] },
+    {
+      name: "an off-site path",
+      assets: [{ ...catalogAsset, path: "https://example.test/model.glb" }],
+    },
+    {
+      name: "unexpected provenance fields",
+      assets: [{ ...catalogAsset, sourceId: "fixture" }],
+    },
+    { name: "too many records", assets: Array(161).fill(catalogAsset) },
+  ])(
+    "preserves the first playable stage after receiving $name",
+    async ({ assets }) => {
+      const run = fixture();
+      run.setGenerate((body) => {
+        const next = stage(body.project, body.coordinate.levelIndex);
+        if (body.capturePlan) return { ...next, plan };
+        return {
+          ...next,
+          project: {
+            ...next.project,
+            entities: [
+              ...next.project.entities,
+              {
+                ...shape("late-prop", 20, "static"),
+                geometry: {
+                  kind: "asset",
+                  assetId: catalogAsset.id,
+                  detail: "refined",
+                },
+              },
+            ],
+          },
+          catalogPlayback: { schemaVersion: "orbsie.asset-catalog/v1", assets },
+        };
+      });
+
+      await expect(
+        createCampaignFromPrompt(run.input()),
+      ).resolves.toMatchObject({
+        status: "partial",
+        calls: 3,
+        failure: { reason: "verification", verification: { levelId: "mill" } },
+      });
+      expect(run.events).toEqual([
+        "start",
+        "generate:0",
+        "save:building",
+        "shown:dock",
+        "generate:1",
+        "repair:1",
+        "save:partial",
+        "cancel",
+      ]);
+      const firstStage = run.commit.mock.calls[0][0].project;
+      const head = run.getProject();
+      expect(head.entities).toBe(firstStage.entities);
+      expect(head.game).toBe(firstStage.game);
+      expect(head.campaign?.entryVerification).toBe(
+        firstStage.campaign?.entryVerification,
+      );
+      expect(head.campaign?.levels).toEqual([]);
+      expect(isAssetId(catalogAsset.id)).toBe(false);
+      expect(isAssetId(otherCatalogId)).toBe(false);
+    },
+  );
+
+  it("accepts a legacy stage with a bundled catalog object", async () => {
+    const run = fixture();
+    const assetId = "kenney.nature.tree-default";
+    expect(isAssetId(assetId)).toBe(true);
+    run.setGenerate((body) => {
+      const next = stage(body.project, body.coordinate.levelIndex);
+      if (!body.capturePlan) return next;
+      return {
+        ...next,
+        plan,
+        project: {
+          ...next.project,
+          entities: [
+            ...next.project.entities,
+            {
+              ...shape("tree", 20, "static"),
+              geometry: { kind: "asset", assetId, detail: "refined" },
+            },
+          ],
+        },
+      };
+    });
+
+    await expect(createCampaignFromPrompt(run.input())).resolves.toMatchObject({
+      status: "complete",
+      calls: 2,
+    });
+    expect(
+      run.getProject().entities.find(({ id }) => id === "tree")?.geometry,
+    ).toMatchObject({ assetId });
   });
 
   it("keeps an ending partial when the server declines its final proof", async () => {
