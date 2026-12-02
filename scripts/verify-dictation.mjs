@@ -76,9 +76,11 @@ function installSpeechFixture(available) {
     }
     stop() {
       this.stopped = true;
+      if (window.__speechFixture.failStop) throw new Error("stop failed");
     }
     abort() {
       this.aborted = true;
+      if (window.__speechFixture.failAbort) throw new Error("abort failed");
     }
     emit(...entries) {
       this.callbacks.result({
@@ -191,6 +193,97 @@ async function openComposer({ touch = false, supported = true } = {}) {
     requests,
     activate,
   };
+}
+
+async function verifyInterruptedStop({
+  page,
+  prompt,
+  microphone,
+  stop,
+  toast,
+}) {
+  await prompt.fill("Keep");
+  await microphone.click();
+  await page.evaluate(() =>
+    window.__speechFixture.sessions.at(-1).emit(["these words", false]),
+  );
+  await expect(prompt).toHaveValue("Keep these words");
+  await stop.click();
+  await page.evaluate(() => window.__speechFixture.sessions.at(-1).emit());
+  await expect(prompt).toHaveValue("Keep these words");
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() => {
+          const { aborted, onresult, onerror, onend } =
+            window.__speechFixture.sessions.at(-1);
+          return (
+            aborted && onresult === null && onerror === null && onend === null
+          );
+        }),
+      { timeout: 5000 },
+    )
+    .toBe(true);
+  await page.evaluate(() =>
+    window.__speechFixture.sessions.at(-1).emit(["after the deadline", true]),
+  );
+  await expect(prompt).toHaveValue("Keep these words");
+  report.checks.push("Stop without end times out and keeps the existing draft");
+
+  await microphone.click();
+  await stop.click();
+  await microphone.click();
+  expect(
+    await page.evaluate(() => {
+      const [previous, replacement] = window.__speechFixture.sessions.slice(-2);
+      previous.emit(["previous session", true]);
+      previous.callbacks.error({ error: "not-allowed" });
+      previous.callbacks.end();
+      replacement.emit(["and add more", true]);
+      return previous.aborted && replacement.started && !replacement.aborted;
+    }),
+  ).toBe(true);
+  await expect(stop).toHaveAttribute("aria-pressed", "true");
+  await expect(prompt).toHaveValue("Keep these words and add more");
+  await expect(toast("Microphone access was denied")).toHaveCount(0);
+  await stop.click();
+  expect(
+    await page.evaluate(() => {
+      Object.defineProperty(document, "hidden", {
+        configurable: true,
+        value: true,
+      });
+      document.dispatchEvent(new Event("visibilitychange"));
+      Reflect.deleteProperty(document, "hidden");
+      const session = window.__speechFixture.sessions.at(-1);
+      session.emit(["hidden session", true]);
+      return session.aborted;
+    }),
+  ).toBe(true);
+  await expect(prompt).toHaveValue("Keep these words and add more");
+  report.checks.push(
+    "Immediate restart and hiding invalidate previous callbacks",
+  );
+
+  await microphone.click();
+  await page.evaluate(() =>
+    Object.assign(window.__speechFixture, { failStop: true, failAbort: true }),
+  );
+  await stop.click();
+  expect(
+    await page.evaluate(() => {
+      Object.assign(window.__speechFixture, {
+        failStop: false,
+        failAbort: false,
+      });
+      const session = window.__speechFixture.sessions.at(-1);
+      session.emit(["failed session", true]);
+      return session.stopped && session.aborted;
+    }),
+  ).toBe(true);
+  await expect(microphone).toHaveAttribute("aria-pressed", "false");
+  await expect(prompt).toHaveValue("Keep these words and add more");
+  report.checks.push("Browser exceptions during stop and abort keep the draft");
 }
 
 async function checkComposerLayout(
@@ -333,6 +426,10 @@ async function verifyDictatedSubmission(landing, viewport) {
     window.__speechFixture.sessions.at(-1).emit(["purple", true]),
   );
   await expect(selectedPrompt).toHaveValue(changeText);
+  if (viewport === "touch")
+    await activate(
+      workspace.getByRole("button", { name: "Stop dictation", exact: true }),
+    );
   await activate(
     workspace.getByRole("button", { name: "Change this", exact: true }),
   );
@@ -402,8 +499,11 @@ try {
   await expect(prompt).toHaveValue("Create a sunny garden with a");
   await stop.click();
   expect(
-    await page.evaluate(() => window.__speechFixture.sessions[0].stopped),
-  ).toBe(true);
+    await page.evaluate(() => ({
+      stopped: window.__speechFixture.sessions[0].stopped,
+      listening: document.querySelector(".dictation-status") !== null,
+    })),
+  ).toEqual({ stopped: true, listening: false });
   await page.evaluate(() => {
     const [session] = window.__speechFixture.sessions;
     session.emit(["a sunny garden", true], ["with a pond", true]);
@@ -422,6 +522,7 @@ try {
   await expect(prompt).toHaveValue(
     "Create a sunny garden with a pond and a bench",
   );
+  await stop.click();
   await prompt.fill("Edited by hand");
   await expect(microphone).toHaveAttribute("aria-pressed", "false");
   expect(
@@ -484,6 +585,7 @@ try {
     "Permission denial, unavailable service, missing audio, silence, network, abort and startup failure",
   );
 
+  await verifyInterruptedStop(desktop);
   await verifyDictatedSubmission(desktop, "desktop");
   await desktop.context.close();
 

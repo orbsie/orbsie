@@ -18,6 +18,10 @@ type SpeechWindow = Window & {
   SpeechRecognition?: new () => Recognition;
   webkitSpeechRecognition?: new () => Recognition;
 };
+type Session = { recognition: Recognition; stopTimer?: number };
+
+const FINAL_RESULT_GRACE_MS = 2000;
+
 function recognitionConstructor() {
   const browser = window as SpeechWindow;
   return browser.SpeechRecognition ?? browser.webkitSpeechRecognition;
@@ -31,19 +35,33 @@ export function useDictation(
 ) {
   const [supported, setSupported] = useState<boolean | null>(null);
   const [listening, setListening] = useState(false);
-  const recognition = useRef<Recognition | null>(null);
+  const session = useRef<Session | null>(null);
   const latest = useRef({ value, onText, onError });
   latest.current = { value, onText, onError };
 
-  const cancel = useCallback(() => {
-    const current = recognition.current;
-    recognition.current = null;
-    if (current) {
-      current.onresult = current.onerror = current.onend = null;
-      current.abort();
-    }
-    setListening(false);
+  const releaseSession = useCallback(() => {
+    const current = session.current;
+    session.current = null;
+    if (!current) return;
+    const { recognition, stopTimer } = current;
+    window.clearTimeout(stopTimer);
+    recognition.onresult = recognition.onerror = recognition.onend = null;
+    return recognition;
   }, []);
+
+  const abortSession = useCallback(() => {
+    const recognition = releaseSession();
+    try {
+      recognition?.abort();
+    } catch {
+      // Browsers can reject abort after the native session has already closed.
+    }
+  }, [releaseSession]);
+
+  const cancel = useCallback(() => {
+    abortSession();
+    setListening(false);
+  }, [abortSession]);
 
   useEffect(() => {
     setSupported(!!recognitionConstructor());
@@ -53,21 +71,27 @@ export function useDictation(
     document.addEventListener("visibilitychange", hide);
     return () => {
       document.removeEventListener("visibilitychange", hide);
-      const current = recognition.current;
-      recognition.current = null;
-      if (current) {
-        current.onresult = current.onerror = current.onend = null;
-        current.abort();
-      }
+      abortSession();
     };
-  }, [cancel]);
+  }, [abortSession, cancel]);
 
   const toggle = useCallback(() => {
-    if (recognition.current) {
-      // Allow the service to deliver its final correction before ending.
-      recognition.current.stop();
+    const previous = session.current;
+    if (previous && previous.stopTimer === undefined) {
+      // Release the control immediately while the browser finalizes recognition.
+      setListening(false);
+      const discard = () => {
+        if (session.current === previous) abortSession();
+      };
+      previous.stopTimer = window.setTimeout(discard, FINAL_RESULT_GRACE_MS);
+      try {
+        previous.recognition.stop();
+      } catch {
+        discard();
+      }
       return;
     }
+    if (previous) abortSession();
     const Constructor = recognitionConstructor();
     if (!Constructor) {
       latest.current.onError(
@@ -76,16 +100,22 @@ export function useDictation(
       return;
     }
     const current = new Constructor();
+    const active: Session = { recognition: current };
     const prefix = latest.current.value.trimEnd();
-    recognition.current = current;
+    session.current = active;
     current.lang = navigator.language || "en-US";
     current.continuous = true;
     current.interimResults = true;
     current.onresult = (event) => {
-      if (recognition.current !== current) return;
-      const transcript = Array.from(event.results, (result) =>
-        result[0].transcript.trim(),
+      if (session.current !== active) return;
+      const results = Array.from(event.results);
+      if (
+        active.stopTimer !== undefined &&
+        !results.some((result) => result.isFinal && result[0].transcript.trim())
       )
+        return;
+      const transcript = results
+        .map((result) => result[0].transcript.trim())
         .filter(Boolean)
         .join(" ");
       latest.current.onText(
@@ -93,7 +123,7 @@ export function useDictation(
       );
     };
     current.onerror = (event) => {
-      if (recognition.current !== current) return;
+      if (session.current !== active) return;
       cancel();
       const messages: Record<string, string> = {
         "not-allowed":
@@ -112,10 +142,9 @@ export function useDictation(
         );
     };
     current.onend = () => {
-      if (recognition.current === current) {
-        recognition.current = null;
-        setListening(false);
-      }
+      if (session.current !== active) return;
+      releaseSession();
+      setListening(false);
     };
     try {
       setListening(true);
@@ -126,7 +155,7 @@ export function useDictation(
         "Couldn’t start the microphone. Check your browser permissions and try again.",
       );
     }
-  }, [cancel]);
+  }, [abortSession, cancel, releaseSession]);
 
   return { supported, listening, toggle, cancel };
 }
