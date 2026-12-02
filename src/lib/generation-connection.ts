@@ -1,3 +1,4 @@
+import type { CampaignFollowUpScope } from "./campaign-authoring-plan";
 import type { ModelingFeedback } from "./modeling-feedback";
 import type { GenerationFeedback } from "./generation-feedback";
 import { validatedClientRunId } from "./generation-observability";
@@ -21,6 +22,7 @@ export type GenerationConnection = {
   authoringReviewProfile?: "extended";
   durableBackgroundReview?: boolean;
   restoreFinishedReviewOnly?: boolean;
+  campaignScope?: CampaignFollowUpScope;
 };
 
 export function isGenerationReady(connection: GenerationConnection): boolean {

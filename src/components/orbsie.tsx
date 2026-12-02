@@ -81,6 +81,11 @@ import {
 import { playerSpaceControl } from "@/lib/player-controls";
 import { renderedProject } from "@/lib/campaign-world";
 import { useCampaignPlayback } from "@/lib/use-campaign-playback";
+import {
+  classifyBuildScope,
+  previewCampaignFollowUp,
+  type CampaignFollowUpScope,
+} from "@/lib/campaign-authoring-plan";
 import { createGameCountdownHud } from "@/lib/game-countdown-hud";
 import { AuthoringWaitTime } from "./authoring-wait-time";
 import { GameplayFeedback } from "./gameplay-feedback";
@@ -481,6 +486,26 @@ export default function Orbsie() {
   const campaignComplete = campaignProgress?.status === "completed";
   const nextLevel = campaignProgress?.nextLevel;
   const spaceControl = playerSpaceControl(playProject);
+  const [campaignScope, setCampaignScope] = useState<{
+    projectId: string;
+    scope: CampaignFollowUpScope;
+  }>();
+  const campaign = s.project.campaign;
+  const activeCampaignScope =
+    campaignScope?.projectId === s.project.id
+      ? campaignScope.scope
+      : campaign?.plan
+        ? { kind: "level" as const, id: campaign.manifest.startLevelId }
+        : undefined;
+  const campaignPreview =
+    campaign?.plan && activeCampaignScope
+      ? previewCampaignFollowUp(
+          campaign.plan,
+          activeCampaignScope,
+          s.project.revision,
+          s.project.revision,
+        )
+      : undefined;
   const [prompt, setPrompt] = useState("");
   const [followUp, setFollowUpState] = useState<FollowUp | null>(null);
   const followUpRef = useRef<FollowUp | null>(null);
@@ -2721,6 +2746,21 @@ export default function Orbsie() {
     if (!queued) dictation.cancel();
     const instruction = text.trim();
     if (!instruction) return;
+    const wantsCampaign =
+      Boolean(current.project.campaign?.plan) ||
+      classifyBuildScope(instruction) === "campaign";
+    if (
+      wantsCampaign &&
+      (connection.provider !== "openrouter" ||
+        !connection.model.startsWith("deepseek/") ||
+        !isGenerationReady(connection))
+    ) {
+      setModalNotice(
+        "Connect DeepSeek through OpenRouter to build or revise a multi-level game.",
+      );
+      setModal("settings");
+      return;
+    }
     if (
       chatGPTPreferredTier &&
       chatGPTRestoreStatus !== "idle" &&
@@ -2807,6 +2847,8 @@ export default function Orbsie() {
             }
           : {}),
         authoringPlan: capabilities.authoringPlan === true,
+        ...(wantsCampaign &&
+          activeCampaignScope && { campaignScope: activeCampaignScope }),
         authoringCheckpoints: capabilities.authoringCheckpoints === true,
         groundedAuthoringProgress:
           capabilities.groundedAuthoringProgress === true,
@@ -4266,6 +4308,64 @@ export default function Orbsie() {
                 >
                   <X size={14} />
                 </button>
+              </div>
+            )}
+            {campaign?.plan && activeCampaignScope && (
+              <div className="campaign-edit-scope">
+                <label htmlFor="campaign-edit-scope">Edit scope</label>
+                <select
+                  id="campaign-edit-scope"
+                  value={`${activeCampaignScope.kind}:${activeCampaignScope.id}`}
+                  disabled={s.building || s.readOnly}
+                  onChange={(event) => {
+                    const [kind, id] = event.target.value.split(":");
+                    if ((kind === "level" || kind === "shared-asset") && id)
+                      setCampaignScope({
+                        projectId: s.project.id,
+                        scope: { kind, id },
+                      });
+                  }}
+                >
+                  {campaign.manifest.levels
+                    .filter(
+                      ({ id }) =>
+                        id === campaign.manifest.startLevelId ||
+                        campaign.levels.some((level) => level.id === id),
+                    )
+                    .map(({ id, label }) => (
+                      <option key={id} value={`level:${id}`}>
+                        {label}
+                      </option>
+                    ))}
+                  {(campaign.sharedModels ?? []).map(({ id }) => (
+                    <option key={id} value={`shared-asset:${id}`}>
+                      {campaign.plan?.sharedAssets.find(
+                        (asset) => asset.id === id,
+                      )?.label ?? id}{" "}
+                      (shared)
+                    </option>
+                  ))}
+                </select>
+                {activeCampaignScope.kind === "shared-asset" &&
+                  campaignPreview?.status === "ready" && (
+                    <small>
+                      Updates{" "}
+                      {campaign.manifest.levels
+                        .filter(({ id }) =>
+                          campaignPreview.affectedLevelIds.includes(id),
+                        )
+                        .map(({ label }) => label)
+                        .join(", ")}
+                      .
+                    </small>
+                  )}
+                {(campaign.status === "partial" ||
+                  (!s.building && campaign.status === "building")) && (
+                  <small>
+                    Partial campaign · {1 + campaign.levels.length} of{" "}
+                    {campaign.manifest.levels.length} levels playable
+                  </small>
+                )}
               </div>
             )}
             <label className="sr-only" htmlFor="prompt">

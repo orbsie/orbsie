@@ -2,6 +2,7 @@
 
 import type { CampaignPlaybackView } from "./campaign-world";
 import { ZodError } from "zod";
+import { classifyBuildScope } from "./campaign-authoring-plan";
 import {
   BACKGROUND_REVIEW_ACTIVE_CODE,
   BACKGROUND_REVIEW_READY_CODE,
@@ -1775,7 +1776,17 @@ export const useOrb = create<State>((setState, getState) => ({
       );
     } else stopped?.abort();
     const s = getState();
-    const committedWorld = baseline ?? committed(s.project);
+    const savedWorld = baseline ?? committed(s.project);
+    const stoppedCampaign = savedWorld.campaign?.status === "building";
+    const committedWorld =
+      stoppedCampaign && savedWorld.campaign
+        ? {
+            ...savedWorld,
+            revision: savedWorld.revision + 1,
+            campaign: { ...savedWorld.campaign, status: "partial" as const },
+          }
+        : savedWorld;
+    if (stoppedCampaign) baseline = committedWorld;
     const buildHistory = s.draftHistory[committedWorld.id];
     const buildRecovery = localBuildRecovery(buildHistory, committedWorld);
     const recovery =
@@ -1828,6 +1839,7 @@ export const useOrb = create<State>((setState, getState) => ({
       committedWorld.messages.length > 0
     )
       void getState().save();
+    if (stoppedCampaign) void getState().save();
   },
   undo() {
     const s = getState();
@@ -2737,6 +2749,187 @@ export const useOrb = create<State>((setState, getState) => ({
         },
       ],
     };
+    const campaignPlan = before.campaign?.plan;
+    const campaignRequested =
+      campaignPlan || classifyBuildScope(prompt) === "campaign";
+    if (campaignRequested) {
+      if (
+        connection.provider !== "openrouter" ||
+        !connection.model.startsWith("deepseek/") ||
+        !connection.key.trim()
+      ) {
+        controller.abort();
+        active = undefined;
+        setState({
+          error:
+            "Connect DeepSeek through OpenRouter to build or revise a multi-level game.",
+        });
+        return;
+      }
+
+      const runId = crypto.randomUUID();
+      const current = () =>
+        !signal.aborted &&
+        active === controller &&
+        !getState().readOnly &&
+        getState().project.id === project.id;
+      const notify = (kind: AuthoringActivity["kind"], message: string) => {
+        if (!current()) return;
+        setState((state) => ({
+          authoringActivity: [
+            ...state.authoringActivity,
+            {
+              id: crypto.randomUUID(),
+              runId,
+              projectId: project.id,
+              revision: state.project.revision,
+              kind,
+              message,
+              at: Date.now(),
+            },
+          ].slice(-24),
+        }));
+      };
+      const history = [...preservedUiState.history, before].slice(
+        -HISTORY_LIMIT,
+      );
+      const commit = async (request: {
+        project: Project;
+        expectedRevision: number;
+        operationId: string;
+        signal: AbortSignal;
+      }) => {
+        const previous = getState().project;
+        if (
+          !current() ||
+          previous.revision !== request.expectedRevision ||
+          request.project.id !== previous.id ||
+          request.project.revision <= previous.revision ||
+          !activateWriter(previous.id)
+        )
+          return false;
+        const isCurrent = () =>
+          current() &&
+          !request.signal.aborted &&
+          getState().project === previous;
+        const next = projectSchema.parse(request.project);
+        const draft = { project: next, history, future: [] };
+        const saved = await withDraftWriteLock(next.id, () =>
+          persistLocalBuildCheckpoint(
+            baseline ?? before,
+            draft,
+            request.signal,
+            isCurrent,
+          ),
+        );
+        if (!saved || !isCurrent()) return false;
+        baseline = next;
+        setState((state) => ({
+          project: next,
+          phase: "editing",
+          history,
+          future: [],
+          saved: true,
+          recovered: next,
+          drafts: [next, ...state.drafts.filter(({ id }) => id !== next.id)],
+          draftHistory: { ...state.draftHistory, [next.id]: draft },
+        }));
+        return true;
+      };
+      setState({
+        project,
+        phase: initial ? "descending" : "editing",
+        building: true,
+        error: "",
+        notice: "",
+        saved: false,
+        selected: undefined,
+        generationRecovery: undefined,
+        authoringActivity: [],
+        ...(initial && {
+          playing: false,
+          won: false,
+          lost: false,
+          score: [],
+          gameScore: 0,
+        }),
+      });
+      notify(
+        "planning",
+        campaignPlan
+          ? "Preparing the selected level or shared model."
+          : "Planning the levels, objectives, and shared models.",
+      );
+      try {
+        const client = await import("./campaign-client");
+        const input = {
+          project,
+          prompt,
+          connection,
+          signal,
+          getProject: () => getState().project,
+          commit,
+          stageCommitted: (event: { label: string }) => {
+            notify("applied", `${event.label} is verified and playable.`);
+            const campaign = getState().project.campaign;
+            const next = campaign?.manifest.levels.find(
+              ({ id }) =>
+                id !== campaign.manifest.startLevelId &&
+                !campaign.levels.some((level) => level.id === id),
+            );
+            if (next) notify("constructing", `Building ${next.label}.`);
+          },
+        };
+        const result = campaignPlan
+          ? await client.editCampaignFromPrompt({
+              ...input,
+              scope: connection.campaignScope ?? {
+                kind: "level",
+                id: campaignPlan.startLevelId,
+              },
+              expectedRevision: project.revision,
+            })
+          : await client.createCampaignFromPrompt(input);
+        if (!current()) return;
+        const latest = getState().project;
+        const succeeded =
+          result.status === "complete" || result.status === "committed";
+        if (succeeded)
+          notify(
+            "completed",
+            campaignPlan
+              ? "The campaign edit passed verification."
+              : "The full campaign passed verification.",
+          );
+        else if (result.status === "partial")
+          notify(
+            "applied",
+            "Campaign partial. Your verified levels are playable.",
+          );
+        else {
+          notify("failed", "The campaign change could not be verified.");
+          setState({
+            error:
+              "The campaign change could not be verified. Your last saved levels are safe.",
+          });
+        }
+        if (latest.revision > before.revision) {
+          if (journal?.isCurrent() && journal.promoteVerified)
+            await journal.promoteVerified(latest, signal).catch(() => {});
+          return { projectId: latest.id, revision: latest.revision };
+        }
+      } catch {
+        if (current())
+          setState({
+            error:
+              "The campaign build was interrupted. Your last saved levels are safe.",
+          });
+      } finally {
+        if (current()) setState({ building: false, phase: "editing" });
+        if (active === controller) active = undefined;
+      }
+      return;
+    }
     const experienceToken = beginExperience(project.id);
     activeExperience = { projectId: project.id, token: experienceToken };
     let experienceFinished = false;

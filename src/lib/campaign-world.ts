@@ -34,7 +34,25 @@ function withSharedModels(
   if (!geometries.size) return entities;
   return entities.map((entity) => {
     const geometry = geometries.get(entity.id);
-    return geometry ? { ...entity, geometry } : entity;
+    if (!geometry) return entity;
+    const appearance = entity.geometry;
+    const variant =
+      appearance?.kind === geometry.kind && "tint" in appearance
+        ? {
+            ...geometry,
+            ...(appearance.tint !== undefined && { tint: appearance.tint }),
+          }
+        : geometry;
+    if (
+      variant.kind === "generated" &&
+      appearance?.kind === "generated" &&
+      appearance.collision !== undefined
+    )
+      return {
+        ...entity,
+        geometry: { ...variant, collision: appearance.collision },
+      };
+    return { ...entity, geometry: variant };
   });
 }
 

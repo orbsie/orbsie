@@ -901,6 +901,24 @@ kbd {
   padding: 4px 6px;
   border-radius: 4px;
 }
+.campaign-edit-scope {
+  display: grid;
+  gap: 5px;
+  margin: 0 0 10px;
+  font-size: 0.78rem;
+}
+.campaign-edit-scope select {
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid currentColor;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+}
+.campaign-edit-scope small {
+  line-height: 1.35;
+}
+
 .selection-chip,
 .entity-chip {
   display: inline-flex;
