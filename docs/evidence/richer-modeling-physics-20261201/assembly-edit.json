@@ -1,0 +1,148 @@
+{
+  "sourceCommit": "f674cbcd",
+  "fixtureId": "opening-frame-portal-bay-v1",
+  "mode": "full",
+  "prompt": "Build Portal Bay, a freestanding rectangular steel opening frame with a 2.40 metre clear width and a 2.80 metre clear height. Make the frame members 0.22 metres wide and 0.30 metres deep. Keep the two jambs, head rail and sill independently editable, with the sill just above the ground. Put a separate short blue cylindrical survey marker to the right of the frame.",
+  "followUp": "On the Portal Bay opening frame, change the clear opening width from 2.40 to exactly 3.05 metres. Give only the head rail a satin brass finish. Keep the opening height, steel jamb and sill finishes, joints, and blue survey marker unchanged.",
+  "passed": true,
+  "liveModelCalls": 0,
+  "created": {
+    "clearWidth": 2.4,
+    "clearHeight": 2.8,
+    "firstUsableMs": 878,
+    "revision": 26
+  },
+  "edited": {
+    "clearWidth": 3.05,
+    "clearHeight": 2.8,
+    "firstUsableMs": 484,
+    "revision": 40,
+    "change": {
+      "left-jamb": {
+        "hashBefore": "73ccd20a4c3fb2ac59152f2115ba72e39e3a770d277132f516f498779c1df577",
+        "hashAfter": "73ccd20a4c3fb2ac59152f2115ba72e39e3a770d277132f516f498779c1df577",
+        "before": [
+          -1.31,
+          1.4,
+          0
+        ],
+        "after": [
+          -1.635,
+          1.4,
+          0
+        ],
+        "finishBefore": "#60747e",
+        "finishAfter": "#60747e"
+      },
+      "right-jamb": {
+        "hashBefore": "73ccd20a4c3fb2ac59152f2115ba72e39e3a770d277132f516f498779c1df577",
+        "hashAfter": "73ccd20a4c3fb2ac59152f2115ba72e39e3a770d277132f516f498779c1df577",
+        "before": [
+          1.31,
+          1.4,
+          0
+        ],
+        "after": [
+          1.635,
+          1.4,
+          0
+        ],
+        "finishBefore": "#60747e",
+        "finishAfter": "#60747e"
+      },
+      "head": {
+        "hashBefore": "d45c41328489f9a76f90f8c8acd9fb7c27cb646d028ff9e92049bd454e221c26",
+        "hashAfter": "ae5365a2dca80be2c83ac4e8d59d1ce8bb7ad46c7ac78ca6dcea794a9dbd00b7",
+        "before": [
+          0,
+          2.9099999999999997,
+          0
+        ],
+        "after": [
+          0,
+          2.9099999999999997,
+          0
+        ],
+        "finishBefore": "#60747e",
+        "finishAfter": "#c59d53"
+      },
+      "sill": {
+        "hashBefore": "d45c41328489f9a76f90f8c8acd9fb7c27cb646d028ff9e92049bd454e221c26",
+        "hashAfter": "ae5365a2dca80be2c83ac4e8d59d1ce8bb7ad46c7ac78ca6dcea794a9dbd00b7",
+        "before": [
+          0,
+          -0.11,
+          0
+        ],
+        "after": [
+          0,
+          -0.11,
+          0
+        ],
+        "finishBefore": "#60747e",
+        "finishAfter": "#60747e"
+      }
+    }
+  },
+  "reload": {
+    "ready": [
+      "bay-frame--left-jamb",
+      "bay-frame--right-jamb",
+      "bay-frame--head",
+      "bay-frame--sill",
+      "survey-marker"
+    ],
+    "revision": 40,
+    "errors": [],
+    "pending": []
+  },
+  "archive": {
+    "bytes": 1784629,
+    "sha256": "ec83e708b517baa157bc045df384145a3305893d5d410b076541e02b11dcab62",
+    "verifiedBakedMeshes": [
+      {
+        "filename": "models/generated/73ccd20a4c3fb2ac59152f2115ba72e39e3a770d277132f516f498779c1df577.glb",
+        "bytes": 1864,
+        "meshCount": 1
+      },
+      {
+        "filename": "models/generated/73ccd20a4c3fb2ac59152f2115ba72e39e3a770d277132f516f498779c1df577.glb",
+        "bytes": 1864,
+        "meshCount": 1
+      },
+      {
+        "filename": "models/generated/ae5365a2dca80be2c83ac4e8d59d1ce8bb7ad46c7ac78ca6dcea794a9dbd00b7.glb",
+        "bytes": 1892,
+        "meshCount": 1
+      },
+      {
+        "filename": "models/generated/ae5365a2dca80be2c83ac4e8d59d1ce8bb7ad46c7ac78ca6dcea794a9dbd00b7.glb",
+        "bytes": 1892,
+        "meshCount": 1
+      },
+      {
+        "filename": "models/generated/2d427bb997e91d329b63b1694c66fc4745b08ded11e5c2f8bd240243fe19ac5d.glb",
+        "bytes": 8596,
+        "meshCount": 1
+      }
+    ]
+  },
+  "offline": {
+    "mounted": true,
+    "readyAssetIds": [
+      "bay-frame--left-jamb",
+      "bay-frame--right-jamb",
+      "bay-frame--head",
+      "bay-frame--sill",
+      "survey-marker"
+    ],
+    "failedAssetIds": [],
+    "pendingAssetIds": [],
+    "errors": []
+  },
+  "exportedSurface": {
+    "filename": "materials/d7498acc19be69ad6a35d8fb641bc0958332f878744f5275ed957d5d8777db55.pbr",
+    "bytes": 95488,
+    "sha256": "d7498acc19be69ad6a35d8fb641bc0958332f878744f5275ed957d5d8777db55"
+  }
+}

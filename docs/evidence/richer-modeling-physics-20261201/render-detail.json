@@ -1,0 +1,158 @@
+{
+  "browser": "153.0.8010.12",
+  "editor": {
+    "role": "resumed editor draft",
+    "exact": {
+      "type": "exact",
+      "count": 36288,
+      "spans": [
+        {
+          "name": "orbsie:material:copper",
+          "roughness": 0.68,
+          "metalness": 0.2
+        },
+        {
+          "name": "orbsie:material:teal",
+          "roughness": 0.42,
+          "metalness": 0.42
+        }
+      ],
+      "bounds": {
+        "isBox3": true,
+        "min": {
+          "x": -1,
+          "y": -1,
+          "z": -1
+        },
+        "max": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    "reduced": {
+      "type": "render-lod",
+      "count": 15810,
+      "spans": [
+        {
+          "name": "orbsie:material:copper",
+          "roughness": 0.68,
+          "metalness": 0.2
+        },
+        {
+          "name": "orbsie:material:teal",
+          "roughness": 0.42,
+          "metalness": 0.42
+        }
+      ],
+      "bounds": {
+        "isBox3": true,
+        "min": {
+          "x": -1,
+          "y": -1,
+          "z": -1
+        },
+        "max": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      },
+      "maxDisplacement": 0.09249398893978984,
+      "silhouetteDifference": 0.01864035087719298,
+      "boundsDrift": 0
+    },
+    "firstNear": 10,
+    "far": 4,
+    "returnedNear": 2
+  },
+  "playback": {
+    "role": "downloaded standalone player",
+    "exact": {
+      "type": "exact",
+      "count": 36288,
+      "spans": [
+        {
+          "name": "orbsie:material:copper",
+          "roughness": 0.68,
+          "metalness": 0.2
+        },
+        {
+          "name": "orbsie:material:teal",
+          "roughness": 0.42,
+          "metalness": 0.42
+        }
+      ],
+      "bounds": {
+        "isBox3": true,
+        "min": {
+          "x": -1,
+          "y": -1,
+          "z": -1
+        },
+        "max": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    "reduced": {
+      "type": "render-lod",
+      "count": 15810,
+      "spans": [
+        {
+          "name": "orbsie:material:copper",
+          "roughness": 0.68,
+          "metalness": 0.2
+        },
+        {
+          "name": "orbsie:material:teal",
+          "roughness": 0.42,
+          "metalness": 0.42
+        }
+      ],
+      "bounds": {
+        "isBox3": true,
+        "min": {
+          "x": -1,
+          "y": -1,
+          "z": -1
+        },
+        "max": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      },
+      "maxDisplacement": 0.09249398893978984,
+      "silhouetteDifference": 0.01864035087719298,
+      "boundsDrift": 0
+    },
+    "firstNear": 2,
+    "far": 2,
+    "returnedNear": 2
+  },
+  "exactGLB": {
+    "sha256": "fce72df543b304447d7d8b279bacc41f614dac6e50e1cdc33292de38ec6998e4",
+    "bytes": 872296,
+    "bounds": {
+      "min": [
+        -1,
+        -1,
+        -1
+      ],
+      "max": [
+        1,
+        1,
+        1
+      ]
+    },
+    "preservedInZip": true
+  },
+  "generationRequests": 0,
+  "external": [],
+  "pageErrors": [],
+  "shaderErrors": []
+}

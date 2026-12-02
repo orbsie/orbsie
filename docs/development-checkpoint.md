@@ -1,5 +1,40 @@
 # Development checkpoint
 
+## Refine editable assemblies, verify fit, and retain exact exports
+
+Released `fe771ab7` on `dpl_E6cWNpp5pjatCpW6rfm9kuRMyRJ3`.
+Assemblies retain their source parameters, part IDs, named anchors, and
+surface assignments. Follow-ups can change supported dimensions and edit a
+specific part. The Portal Bay fixture widened the opening from 2.40 m to
+3.05 m, finished the head in satin brass, and preserved both jamb meshes and
+the survey marker through reload and export. Independent geometry inside a
+stable assembly group prepares two parts at a time and applies in journal
+order.
+
+Distant generated models can use a bounded visual mesh while the editable
+geometry, collision, and export retain their original data. The browser and
+downloaded player reduced the sample from 12,096 to 5,270 triangles and
+restored exact detail when closer. Maximum measured silhouette difference was
+1.864%. The ZIP retained the original GLB hash.
+
+The review loop checks a requested assembly clearance again after repair on
+the same parts and revision. The pin-and-sleeve test measured 9.95 mm after
+repair. Inconclusive or still-penetrating repairs retain the saved revision.
+Editable decals attach to a surface, follow its movement, and export with
+it in GLB and in both player renderers. The editor and downloaded players
+accepted a physics launch through a visible decal in Play, then reached
+score eight and reset.
+
+The 961 focused tests, 35 tests repeated after the final input change,
+optimized build, deterministic source rebuild, and production smoke passed.
+Seven environment-gated tests were skipped. Browser authoring used simulated
+DeepSeek responses.
+[Assembly edit](evidence/richer-modeling-physics-20261201/assembly-edit.json),
+[render detail](evidence/richer-modeling-physics-20261201/render-detail.json),
+[decals](evidence/richer-modeling-physics-20261201/decals.json),
+[marked physics control](evidence/richer-modeling-physics-20261201/marked-physics-control.json),
+[production](evidence/richer-modeling-physics-20261201/detail-follow-through-production.json).
+
 ## Make Rapier available on demand and extend editable modeling
 
 Released `f9a3cc2b` on `dpl_GzMuXHQrWnFvKyEiWWKFfXdQoqDL`.

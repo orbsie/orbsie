@@ -1,0 +1,59 @@
+{
+  "passed": true,
+  "cases": [
+    {
+      "software": false,
+      "prompt": "Build a slate display block with a magenta sticker and an oak badge on top.",
+      "edit": "Make the sticker an open ring and move the block and its display group.",
+      "pageErrors": [],
+      "checks": {
+        "ellipse.png": {
+          "pixels": 17643,
+          "coverage": 0.7787341101694916,
+          "openCenter": false
+        },
+        "ring-reloaded.png": {
+          "pixels": 7181,
+          "coverage": 0.5074553035121193,
+          "openCenter": true
+        },
+        "glbParent": "Slate block",
+        "ring-offline.png": {
+          "pixels": 1640,
+          "coverage": 0.5176767676767676,
+          "openCenter": true
+        },
+        "offline": true,
+        "material": "eb744fe685a3fc7fb43759ccb43a5edbff70c5a5e0b13152f113a5f2789b702e"
+      },
+      "passed": true
+    },
+    {
+      "software": true,
+      "prompt": "Build a slate display block with a magenta sticker and an oak badge on top.",
+      "edit": "Make the sticker an open ring and move the block and its display group.",
+      "pageErrors": [],
+      "checks": {
+        "ellipse.png": {
+          "pixels": 17638,
+          "coverage": 0.778513418079096,
+          "openCenter": false
+        },
+        "ring-reloaded.png": {
+          "pixels": 7216,
+          "coverage": 0.5099286269521589,
+          "openCenter": true
+        },
+        "glbParent": "Slate block",
+        "ring-offline.png": {
+          "pixels": 1645,
+          "coverage": 0.5192550505050505,
+          "openCenter": true
+        },
+        "offline": true,
+        "material": "eb744fe685a3fc7fb43759ccb43a5edbff70c5a5e0b13152f113a5f2789b702e"
+      },
+      "passed": true
+    }
+  ]
+}
