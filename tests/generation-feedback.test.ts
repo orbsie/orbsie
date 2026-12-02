@@ -91,6 +91,37 @@ describe("generation retry feedback", () => {
     ).toBe(false);
   });
 
+  it.each([
+    "catalog-tool-turn-invalid",
+    "catalog-tool-budget-unavailable",
+    "model-geometry-rejected",
+  ])("retains the allowlisted %s reason", (protocolSubreason) => {
+    const feedback = generationFeedbackForFailure("project-a", {
+      ...diagnosticRecord,
+      code: "INVALID_SCENE_PROTOCOL",
+      diagnostic: { issues: [], protocolSubreason },
+    });
+    expect(feedback?.protocolSubreason).toBe(protocolSubreason);
+    const instruction = generationFeedbackInstruction(feedback);
+    expect(instruction).toContain(protocolSubreason);
+    expect(instruction).not.toContain("authoring record");
+  });
+
+  it("ignores an unknown protocol reason while preserving the other feedback", () => {
+    const protocolSubreason = "private provider output";
+    const feedback = generationFeedbackForFailure("project-a", {
+      ...diagnosticRecord,
+      diagnostic: { ...diagnosticRecord.diagnostic, protocolSubreason },
+    });
+    expect(feedback).toEqual(
+      generationFeedbackForFailure("project-a", diagnosticRecord),
+    );
+    expect(
+      generationFeedbackSchema.safeParse({ ...feedback, protocolSubreason })
+        .success,
+    ).toBe(false);
+  });
+
   it("does not create feedback for unrelated projects", () => {
     const feedback = generationFeedbackForFailure(
       "project-b",

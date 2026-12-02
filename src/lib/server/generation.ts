@@ -474,6 +474,7 @@ export function buildProviderMessages({
         ),
         generationFeedbackInstruction(generationFeedback, {
           smallerCorePassOnLength: deepSeekCorePass,
+          structuredOutput: outputFormat !== "ndjson",
         }),
         selectedSurface ? selectedSurfaceInstruction : "",
         authoringPlan ? authoringPlanInstructionForFormat(outputFormat) : "",

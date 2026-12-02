@@ -20,6 +20,8 @@ vi.mock("@/lib/server/trial", async () => ({
 }));
 
 import { afterEach, expect, it, vi } from "vitest";
+import { generationRequest } from "../src/lib/generation-connection";
+import { generationFeedbackForFailure } from "../src/lib/generation-feedback";
 import { blankProject } from "../src/lib/protocol";
 import {
   GATEWAY_FREE_MODEL,
@@ -367,6 +369,93 @@ it("accepts project-scoped bounded retry feedback", async () => {
     }),
   );
 });
+
+it.each([true, false])(
+  "corrects a root record on explicit retry with JSON object support %s",
+  async (jsonObject) => {
+    vi.stubEnv("ORBSIE_GENERATION_FORMAT_OVERRIDES", "");
+    const { generateCommands } = await vi.importActual<
+      typeof import("../src/lib/server/generation")
+    >("../src/lib/server/generation");
+    deps.generate
+      .mockImplementationOnce(generateCommands)
+      .mockImplementationOnce(generateCommands);
+    deps.preflight
+      .mockResolvedValueOnce({
+        ...modelWith(true, false),
+        id: OPENROUTER_FREE_MODEL,
+      })
+      .mockResolvedValueOnce({
+        ...modelWith(jsonObject, false),
+        id: OPENROUTER_FREE_MODEL,
+      });
+    const connection = {
+      provider: "openrouter",
+      model: OPENROUTER_FREE_MODEL,
+      key: "synthetic-provider-key",
+    };
+    const project = blankProject();
+    const payload = { prompt: "Build a tiny orb", project };
+    const commit = { type: "commit_revision", message: "Ready." };
+    const sse = (content: string) =>
+      new Response(
+        `data: ${JSON.stringify({ choices: [{ delta: { content }, finish_reason: "stop" }] })}\n\ndata: [DONE]\n\n`,
+      );
+    const rootRecord =
+      '{"type":"authoring_note","text":"private provider text"}';
+    const fetcher = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(sse(rootRecord))
+      .mockResolvedValueOnce(sse(rootRecord))
+      .mockResolvedValueOnce(
+        sse(
+          jsonObject
+            ? JSON.stringify({ commands: [commit] })
+            : `${JSON.stringify(commit)}\n`,
+        ),
+      );
+    vi.stubGlobal("fetch", fetcher);
+
+    const first = await POST(
+      request("openrouter", { ...payload, ...connection }),
+    );
+    const failed = JSON.parse((await first.text()).trim());
+    expect(failed).toMatchObject({
+      code: "INVALID_SCENE_PROTOCOL",
+      diagnostic: { protocolSubreason: "structured-root-record" },
+    });
+    expect(fetcher).toHaveBeenCalledTimes(2);
+
+    const retry = generationRequest(connection, {
+      ...payload,
+      generationFeedback: generationFeedbackForFailure(project.id, failed),
+    });
+    const headers = new Headers(retry.init.headers);
+    headers.set("origin", "https://orbsie.test");
+    const response = await POST(
+      new Request(`https://orbsie.test${retry.url}`, {
+        ...retry.init,
+        headers,
+      }),
+    );
+    expect(response.status).toBe(200);
+    expect(JSON.parse((await response.text()).trim())).toEqual(commit);
+    expect(fetcher).toHaveBeenCalledTimes(3);
+
+    const retryBody = JSON.parse(String(fetcher.mock.calls[2][1]?.body));
+    expect(retryBody.response_format).toEqual(
+      jsonObject ? { type: "json_object" } : undefined,
+    );
+    const instructions = retryBody.messages[0].content;
+    expect(instructions).toContain("structured-root-record");
+    expect(instructions).toContain(
+      jsonObject
+        ? 'Put every authoring record and scene command inside the "commands" array'
+        : "Write one complete authoring record or scene command per line",
+    );
+    expect(instructions).not.toContain("private provider text");
+  },
+);
 
 it("rejects malformed or cross-project retry feedback before preflight", async () => {
   const project = blankProject();

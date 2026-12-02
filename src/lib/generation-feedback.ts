@@ -7,6 +7,7 @@ import {
   generationDiagnosticIssueCodes,
   generationDiagnosticPathKeys,
   generationDiagnosticReasons,
+  sceneProtocolSubreasons,
   type SceneFailureDetails,
 } from "./generation-diagnostics";
 import {
@@ -36,6 +37,7 @@ const pathSegmentSchema = z.union([
   z.enum(["?", ...generationDiagnosticPathKeys]),
   z.number().int().min(0).max(255),
 ]);
+const protocolSubreasonSchema = z.enum(sceneProtocolSubreasons);
 
 export const generationFeedbackIssueSchema = z
   .object({
@@ -52,6 +54,7 @@ export const generationFeedbackSchema = z
     code: z.enum(generationFeedbackCodes),
     finishReason: z.enum(finishReasons).nullable(),
     issues: z.array(generationFeedbackIssueSchema).max(8),
+    protocolSubreason: protocolSubreasonSchema.optional(),
     applicationReason: z.enum(sceneApplicationReasons).optional(),
     stage: z.enum(chatGPTGenerationStages).optional(),
     reason: z.enum(chatGPTGenerationReasons).optional(),
@@ -165,12 +168,16 @@ export function generationFeedbackForFailure(
   if (!source || typeof source.error !== "string") return undefined;
   const diagnostic = record(source?.diagnostic);
   const application = safeSceneApplicationDetail(diagnostic?.application);
+  const protocolSubreason = protocolSubreasonSchema.safeParse(
+    diagnostic?.protocolSubreason,
+  ).data;
   const candidate = {
     version: 1 as const,
     projectId,
     code: source?.code,
     finishReason: diagnostic?.finishReason ?? null,
     issues: diagnostic?.issues,
+    ...(protocolSubreason ? { protocolSubreason } : {}),
     ...(application ? { applicationReason: application.reason } : {}),
     ...(typeof diagnostic?.stage === "string"
       ? { stage: diagnostic.stage }
@@ -189,13 +196,17 @@ export function generationFeedbackForFailure(
 /** Build a short, allowlisted instruction without forwarding raw diagnostics. */
 export function generationFeedbackInstruction(
   value: GenerationFeedback | undefined,
-  options: { smallerCorePassOnLength?: boolean } = {},
+  options: {
+    smallerCorePassOnLength?: boolean;
+    structuredOutput?: boolean;
+  } = {},
 ): string {
   if (!value) return "";
   const parsed = generationFeedbackSchema.safeParse(value);
   if (!parsed.success) return "";
   if (parsed.data.code === chatGPTGenerationDiagnosticCode) return "";
-  const { code, finishReason, issues, applicationReason } = parsed.data;
+  const { code, finishReason, issues, applicationReason, protocolSubreason } =
+    parsed.data;
   const issueText = issues.length
     ? issues
         .map(
@@ -204,6 +215,16 @@ export function generationFeedbackInstruction(
         )
         .join("; ")
     : "no issue details";
+  const protocolDetail = protocolSubreason
+    ? `, reason ${protocolSubreason}`
+    : "";
+  const formatInstruction =
+    code === "INVALID_SCENE_PROTOCOL" &&
+    protocolSubreason === "structured-root-record"
+      ? options.structuredOutput
+        ? ' Return one JSON object with only the "commands" array at its root. Put every authoring record and scene command inside the "commands" array in authoring order.'
+        : " Write one complete authoring record or scene command per line in authoring order, without an enclosing object or array."
+      : "";
   const retryInstruction =
     options.smallerCorePassOnLength && finishReason === "length"
       ? " For this retry, produce a smaller complete core pass: keep only essential requested objects and commands, omit optional details and decoration, preserve enough output for commit_revision, and emit the commit as soon as the core is complete."
@@ -231,7 +252,7 @@ export function generationFeedbackInstruction(
                 applicationReason === "grid-spawn-out-of-range"
               ? " Build the layout and set grid gameplay before set_grid_spawn. Name the existing layout group and select a zero-based open row and column within the world bounds."
               : "";
-  return `A previous explicit attempt for this same project failed local scene validation (${code}, finish ${finishReason ?? "unknown"}; ${issueText}). Correct the reported structure using the current project and instruction, preserve valid unrelated work, and finish with a commit_revision.${orderingInstruction}${gridInstruction}${retryInstruction}`;
+  return `A previous explicit attempt for this same project failed local scene validation (${code}${protocolDetail}, finish ${finishReason ?? "unknown"}; ${issueText}). Correct the reported structure using the current project and instruction, preserve valid unrelated work, and finish with a commit_revision.${formatInstruction}${orderingInstruction}${gridInstruction}${retryInstruction}`;
 }
 
 export function generationFeedbackMatchesProject(
