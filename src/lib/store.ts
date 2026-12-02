@@ -3351,6 +3351,7 @@ export const useOrb = create<State>((setState, getState) => ({
             false,
             browserModeling,
             s.project,
+            connection.provider !== "chatgpt-hosted",
           ),
           assetPolicy,
         );

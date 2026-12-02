@@ -72,9 +72,29 @@ describe("parametric assemblies", () => {
     (spec) => {
       const assembly = compileParametricAssembly(spec);
       const schema = modelCommandSchemaForCapabilities(false, true);
-      expect(assembly.commands.map((command) => schema.parse(command))).toEqual(
-        assembly.commands,
+      const ordinaryCommands = assembly.commands.filter(
+        ({ type }) => type !== "record_parametric_assembly",
       );
+      expect(ordinaryCommands.map((command) => schema.parse(command))).toEqual(
+        ordinaryCommands,
+      );
+      const finalGeometry = assembly.commands.findLastIndex(
+        ({ type }) => type === "set_geometry",
+      );
+      expect(
+        assembly.commands.findIndex(({ type }) => type === "set_anchor"),
+      ).toBeGreaterThan(finalGeometry);
+      expect(assembly.commands.at(-1)).toMatchObject({
+        type: "record_parametric_assembly",
+        id: spec.id,
+        expectedRevision: null,
+        assembly: {
+          version: 1,
+          revision: 0,
+          template: spec.template,
+          parameters: spec.parameters,
+        },
+      });
       let project = blankProject();
       let cursor: Cursor = {
         runId: "assembly-run",

@@ -332,6 +332,7 @@ function bindingProjection(
       scale: group.scale,
       ...(group.parentId === undefined ? {} : { parentId: group.parentId }),
       ...(group.anchors?.length ? { anchors: group.anchors } : {}),
+      ...(group.assembly === undefined ? {} : { assembly: group.assembly }),
     })),
     ...(project.levelLayouts === undefined
       ? {}

@@ -1,5 +1,6 @@
 import { AUTHORING_NOTES_HEADER } from "@/lib/authoring-activity";
 import { CATALOG_PLAYBACK_STREAM_HEADER } from "@/lib/asset-playback-catalog";
+import { PARAMETRIC_ASSEMBLY_STREAM_HEADER } from "@/lib/parametric-assembly-templates";
 import { ensureCatalogRelease } from "@/lib/server/catalog-release";
 import { requireGenerationModel } from "../../../lib/server/model-preflight";
 import { z } from "zod";
@@ -330,6 +331,8 @@ export async function POST(request: Request) {
       maxTokens: requestedOutputTokens,
       streamCatalogPlayback:
         request.headers.get(CATALOG_PLAYBACK_STREAM_HEADER) === "1",
+      streamAssemblyParameters:
+        request.headers.get(PARAMETRIC_ASSEMBLY_STREAM_HEADER) === "1",
       surfaceSlotEditing,
       signal: generationSignal,
       outputFormat,

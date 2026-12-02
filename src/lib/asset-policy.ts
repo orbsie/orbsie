@@ -340,6 +340,7 @@ export function enforceAssetPolicy(
 
   const groupOperation =
     command.type === "create_group" ||
+    command.type === "record_parametric_assembly" ||
     command.type === "remove_group" ||
     command.type === "set_group_transform" ||
     (command.type === "set_parent" && !targetEntity(project, command.id));

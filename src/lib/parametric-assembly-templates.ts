@@ -1,27 +1,16 @@
 import { z } from "zod";
 import type { BrowserModelNode, BrowserModelRecipe } from "./browser-modeling";
-import { scenePosition, vector, type Entity } from "./protocol";
+import type { Entity } from "./protocol";
 
 export const MAX_ASSEMBLY_RAIL_SECTIONS = 8;
+export const PARAMETRIC_ASSEMBLY_STREAM_HEADER = "X-Orbsie-Parametric-Assembly";
 
-const assemblyId = z
+export const parametricAssemblyIdSchema = z
   .string()
   .regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,47}$/)
   .refine((id) => !id.includes("--"), "Assembly IDs cannot contain '--'.");
-const sharedFields = {
-  version: z.literal(1),
-  id: assemblyId,
-  label: z.string().min(1).max(100).regex(/\S/).optional(),
-  parentId: z
-    .string()
-    .regex(/^[\w-]{1,80}$/)
-    .nullish(),
-  position: scenePosition.default([0, 0, 0]),
-  rotation: vector.optional(),
-};
 
 const openingFrame = z.strictObject({
-  ...sharedFields,
   template: z.literal("opening-frame"),
   parameters: z.strictObject({
     openingWidth: z.number().min(0.2).max(24),
@@ -32,7 +21,6 @@ const openingFrame = z.strictObject({
   }),
 });
 const shaftAndSleeve = z.strictObject({
-  ...sharedFields,
   template: z.literal("shaft-and-sleeve"),
   parameters: z
     .strictObject({
@@ -53,7 +41,6 @@ const shaftAndSleeve = z.strictObject({
     ),
 });
 const curvedRailing = z.strictObject({
-  ...sharedFields,
   template: z.literal("curved-railing"),
   parameters: z
     .strictObject({
@@ -87,21 +74,30 @@ const curvedRailing = z.strictObject({
     ),
 });
 
-const assemblyTemplatesSchema = z.discriminatedUnion("template", [
+export const parametricAssemblyTemplates = {
   openingFrame,
   shaftAndSleeve,
   curvedRailing,
-]);
-export const parametricAssemblySpecSchema = assemblyTemplatesSchema.refine(
-  ({ id, parentId }) => parentId !== id && !parentId?.startsWith(`${id}--`),
-  { path: ["parentId"], message: "Parent must be outside the assembly." },
+};
+export const parametricAssemblyRevisionSchema = z
+  .number()
+  .int()
+  .min(0)
+  .max(2_147_483_647);
+const state = {
+  version: z.literal(1),
+  revision: parametricAssemblyRevisionSchema,
+};
+export const authoredParametricAssemblySchema = z.discriminatedUnion(
+  "template",
+  [
+    openingFrame.extend(state),
+    shaftAndSleeve.extend(state),
+    curvedRailing.extend(state),
+  ],
 );
-
-export type ParametricAssemblyInput = z.input<
-  typeof parametricAssemblySpecSchema
->;
-export type ParametricAssemblySpec = z.output<
-  typeof parametricAssemblySpecSchema
+export type AuthoredParametricAssembly = z.infer<
+  typeof authoredParametricAssemblySchema
 >;
 
 type Vec3 = Entity["position"];
@@ -409,7 +405,10 @@ function buildCurvedRailing({
 }
 
 export function buildAssemblyTemplate(
-  spec: ParametricAssemblySpec,
+  spec:
+    | z.output<typeof openingFrame>
+    | z.output<typeof shaftAndSleeve>
+    | z.output<typeof curvedRailing>,
 ): AssemblyDraft {
   switch (spec.template) {
     case "opening-frame":

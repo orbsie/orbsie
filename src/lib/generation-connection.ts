@@ -1,5 +1,6 @@
 import type { CampaignFollowUpScope } from "./campaign-authoring-plan";
 import { CATALOG_PLAYBACK_STREAM_HEADER } from "./asset-playback-catalog";
+import { PARAMETRIC_ASSEMBLY_STREAM_HEADER } from "./parametric-assembly-templates";
 import type { ModelingFeedback } from "./modeling-feedback";
 import type { GenerationFeedback } from "./generation-feedback";
 import { validatedClientRunId } from "./generation-observability";
@@ -127,7 +128,10 @@ export function generationRequest(
             }
           : {}),
         ...("browserModeling" in payload && payload.browserModeling === true
-          ? { "X-Orbsie-Surface-Slots": "1" }
+          ? {
+              "X-Orbsie-Surface-Slots": "1",
+              [PARAMETRIC_ASSEMBLY_STREAM_HEADER]: "1",
+            }
           : {}),
         ...(validatedClientRunId(options.clientRunId)
           ? {

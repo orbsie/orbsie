@@ -102,6 +102,14 @@ export function generationFailureCopy(
         return "The level selected for this edit could not be found. Your last working scene is safe.";
       if (applicationReason === "invalid-level-layout")
         return "The layout change could not preserve the level’s physical connections. Your last working scene is safe.";
+      if (applicationReason === "missing-parametric-assembly")
+        return "The selected group no longer has saved assembly parameters. Your last working scene is safe.";
+      if (applicationReason === "stale-parametric-assembly")
+        return "The assembly parameters changed before this edit arrived. Your last working scene is safe.";
+      if (applicationReason === "customized-parametric-assembly")
+        return "An assembly part or socket was independently changed. Your last working scene is safe.";
+      if (applicationReason === "invalid-parametric-assembly-edit")
+        return "That dimension change could not preserve the assembly. Your last working scene is safe.";
       if (applicationReason === "missing-game-entity")
         return "The model added game rules that refer to missing objects. Your last working scene is safe.";
       if (applicationReason === "unready-game-entity")

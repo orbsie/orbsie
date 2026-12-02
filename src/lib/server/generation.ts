@@ -5,7 +5,10 @@ import {
   sceneCopyInstructions,
 } from "../modeling-policy";
 import { deriveAssetPolicy, enforceAssetPolicy } from "../asset-policy";
-import { compileParametricAssembly } from "../parametric-assembly";
+import {
+  compileParametricAssembly,
+  reviseParametricAssembly,
+} from "../parametric-assembly";
 import {
   AUTHORING_NOTE_LIMIT,
   authoringNoteSchema,
@@ -274,6 +277,7 @@ export function systemPromptForCapabilities(
   outputFormat: GenerationOutputFormat = "ndjson",
   recipePatches = false,
   surfaceSlotEditing = false,
+  streamAssemblyParameters = true,
 ) {
   const editableRecipeInstruction =
     recipePatches && browserModeling
@@ -282,7 +286,7 @@ export function systemPromptForCapabilities(
   const assemblyInstruction =
     browserModeling &&
     (outputFormat === "ndjson" || outputFormat === "json-object")
-      ? 'ASSEMBLIES: When a reusable frame, shaft fit, or railing helps, emit {type:"build_parametric_assembly",assembly:{version:1,id:"stable-group-id",template:"opening-frame",position:[0,0,0],parameters:{openingWidth:2,openingHeight:3,memberWidth:0.18,depth:0.24}}} as an additional command form. The other templates are "shaft-and-sleeve" with shaftRadius,shaftLength,sleeveLength,wallThickness,radialClearance,insertionDepth, and "curved-railing" with radius,sweepDegrees,height,railRadius,postRadius,sections. All dimensions are in meters except sweepDegrees. Use a fresh group id within 48 characters. The compiler creates editable parts, stable IDs and named sockets. Use ordinary scoped edit commands to revise existing parts.'
+      ? `ASSEMBLIES: When a reusable frame, shaft fit, or railing helps, emit {type:"build_parametric_assembly",assembly:{version:1,id:"stable-group-id",template:"opening-frame",position:[0,0,0],parameters:{openingWidth:2,openingHeight:3,memberWidth:0.18,depth:0.24}}} as an additional command form. The other templates are "shaft-and-sleeve" with shaftRadius,shaftLength,sleeveLength,wallThickness,radialClearance,insertionDepth, and "curved-railing" with radius,sweepDegrees,height,railRadius,postRadius,sections. All dimensions are in meters except sweepDegrees. Use a fresh group id within 48 characters. The compiler creates editable parts, stable IDs and named sockets. ${streamAssemblyParameters ? 'To change one saved dimension, read the group’s assembly.template, assembly.parameters, and assembly.revision from project.groups. Emit {type:"revise_parametric_assembly",id:"stable-group-id",expectedRevision:0,parameter:"openingWidth",value:2.3}. Use the resulting absolute value and current assembly revision. This edits the existing parts and preserves their identity and appearance. The part layout must stay the same.' : "Use ordinary scoped edit commands to revise existing parts."}`
       : "";
   const schemaInstruction =
     outputFormat === "json-schema-strict"
@@ -417,6 +421,7 @@ export function buildProviderMessages({
   authoringNotes,
   campaignPlanInstruction,
   surfaceSlotEditing = false,
+  streamAssemblyParameters = true,
   deepSeekCorePass,
   catalogTools,
   observability,
@@ -438,6 +443,7 @@ export function buildProviderMessages({
   authoringNotes?: boolean;
   campaignPlanInstruction?: string;
   surfaceSlotEditing?: boolean;
+  streamAssemblyParameters?: boolean;
   deepSeekCorePass?: boolean;
   catalogTools?: boolean;
   assetCatalog?: readonly AssetPromptMetadata[];
@@ -488,6 +494,7 @@ export function buildProviderMessages({
           outputFormat,
           browserModeling && hasEditableModelRecipes(project),
           surfaceSlotEditing,
+          streamAssemblyParameters,
         ),
         generationFeedbackInstruction(generationFeedback, {
           smallerCorePassOnLength: deepSeekCorePass,
@@ -535,6 +542,7 @@ export async function generateCommands({
   surfaceSlotEditing = false,
   catalogTools = false,
   streamCatalogPlayback = false,
+  streamAssemblyParameters = true,
   reviewImage,
   capabilities,
   observability,
@@ -564,6 +572,7 @@ export async function generateCommands({
   /** Set by the connected Gateway route after checking the admitted model. */
   catalogTools?: boolean;
   streamCatalogPlayback?: boolean;
+  streamAssemblyParameters?: boolean;
   /** A server-preflight capability snapshot; never supplied by the client. */
   capabilities?: ModelCapabilities;
   /** Internal trusted review capture, bound below to this project snapshot. */
@@ -671,6 +680,7 @@ export async function generateCommands({
     authoringNotes: streamPublicNotes,
     campaignPlanInstruction: campaignPlan?.instruction,
     surfaceSlotEditing,
+    streamAssemblyParameters,
     deepSeekCorePass,
     catalogTools: useCatalogTools,
     assetCatalog,
@@ -983,7 +993,7 @@ export async function generateCommands({
           emitToEditor(encoder.encode(JSON.stringify(command) + "\n"));
         }
       }
-      async function emit(line: string) {
+      async function emit(line: string, compiledAssembly = false) {
         if (line.length > MAX_SCENE_COMMAND_CHARS)
           throw Error("Scene command exceeded the size limit.");
         if (!line.trim()) return;
@@ -1039,24 +1049,39 @@ export async function generateCommands({
           objectRecord(input)?.type,
         );
         const candidate = objectRecord(input);
-        if (candidate?.type === "build_parametric_assembly") {
+        if (
+          candidate?.type === "build_parametric_assembly" ||
+          candidate?.type === "revise_parametric_assembly"
+        ) {
+          const building = candidate.type === "build_parametric_assembly";
           let commands: ModelCommand[];
           try {
             if (
               !browserModeling ||
               (outputFormat !== "ndjson" && outputFormat !== "json-object") ||
               pendingCommit ||
-              Object.keys(candidate).length !== 2 ||
-              !("assembly" in candidate)
+              (!building && !streamAssemblyParameters) ||
+              (building &&
+                (Object.keys(candidate).length !== 2 ||
+                  !("assembly" in candidate)))
             )
               throw Error("Unsupported assembly record.");
-            ({ commands } = compileParametricAssembly(candidate.assembly));
+            commands = building
+              ? compileParametricAssembly(candidate.assembly).commands
+              : reviseParametricAssembly(working, candidate);
+            if (!streamAssemblyParameters)
+              commands = commands.filter(
+                ({ type }) => type !== "record_parametric_assembly",
+              );
             if (count - 1 + commands.length > MAX_SCENE_RECORDS)
               throw Error("The assembly exceeds the remaining scene budget.");
             // Validate the whole structural expansion before streaming any child.
             let draft = working;
             let draftCursor = cursor;
+            const draftPolicy = { ...assetPolicy };
             for (const command of commands) {
+              const validated = enforceAssetPolicy(draft, command, draftPolicy);
+              assertModelingCommand(validated, localModeling, browserModeling);
               const applied = applyModelOperation(
                 draft,
                 {
@@ -1066,7 +1091,7 @@ export async function generateCommands({
                   operationId: crypto.randomUUID(),
                   sequence: draftCursor.sequence + 1,
                   baseRevision: draft.revision,
-                  command,
+                  command: validated,
                 },
                 draftCursor,
               );
@@ -1080,12 +1105,21 @@ export async function generateCommands({
               error,
             });
             throw new SceneProtocolError(finishReason, {
-              message: "The editable assembly could not be placed.",
-              protocolSubreason: "command-apply-rejected",
+              message: building
+                ? "The editable assembly could not be placed."
+                : "The editable assembly could not be revised.",
+              protocolSubreason: building
+                ? "command-apply-rejected"
+                : "parametric-assembly-revision-rejected",
+              application:
+                error instanceof SceneApplicationError
+                  ? error.detail
+                  : undefined,
             });
           }
           count -= 1;
-          for (const command of commands) await emit(JSON.stringify(command));
+          for (const command of commands)
+            await emit(JSON.stringify(command), true);
           return;
         }
         if (candidate?.type === "authoring_campaign_plan") {
@@ -1186,6 +1220,7 @@ export async function generateCommands({
             localModeling,
             browserModeling,
             working,
+            compiledAssembly,
           );
         } catch (error) {
           if (error instanceof z.ZodError) {
@@ -1721,6 +1756,11 @@ export async function generateCommands({
         const canContinue = Boolean(
           claimGenerationContinuation &&
           deepSeekCorePass &&
+          !(
+            firstRoundError instanceof SceneProtocolError &&
+            firstRoundError.protocolSubreason ===
+              "parametric-assembly-revision-rejected"
+          ) &&
           !validatedReviewImage &&
           !providerFinishGraceExpired &&
           (finishReason === null ||

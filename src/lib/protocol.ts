@@ -74,6 +74,11 @@ import {
 } from "./scene-transform";
 import { rampSupportSurface } from "./walkable-ramp";
 import { SceneApplicationError } from "./scene-application-error";
+import {
+  authoredParametricAssemblySchema,
+  parametricAssemblyIdSchema,
+  parametricAssemblyRevisionSchema,
+} from "./parametric-assembly-templates";
 function mutableVector(
   value: readonly [number, number, number],
 ): [number, number, number] {
@@ -343,6 +348,7 @@ export const groupSchema = z.object({
     .nullable()
     .optional(),
   anchors: sceneAnchorsSchema.optional(),
+  assembly: authoredParametricAssemblySchema.optional(),
 });
 export type Group = z.infer<typeof groupSchema>;
 const worldSceneFields = {
@@ -730,7 +736,13 @@ const makeInstanceUniqueCommandSchema = z.strictObject({
 });
 const createGroupCommandSchema = z.object({
   type: z.literal("create_group"),
-  group: groupSchema,
+  group: groupSchema.omit({ assembly: true }),
+});
+const recordParametricAssemblyCommandSchema = z.strictObject({
+  type: z.literal("record_parametric_assembly"),
+  id: parametricAssemblyIdSchema,
+  expectedRevision: parametricAssemblyRevisionSchema.nullable(),
+  assembly: authoredParametricAssemblySchema,
 });
 const removeGroupCommandSchema = z.object({
   type: z.literal("remove_group"),
@@ -826,6 +838,7 @@ export const commandSchema = z.discriminatedUnion("type", [
   duplicateEntityCommandSchema,
   makeInstanceUniqueCommandSchema,
   createGroupCommandSchema,
+  recordParametricAssemblyCommandSchema,
   removeGroupCommandSchema,
   setGroupTransformCommandSchema,
   setParentCommandSchema,
@@ -851,7 +864,7 @@ const modelEntityBaseSchema = entitySchema
   })
   .strict();
 const modelCreateGroupCommandSchema = createGroupCommandSchema.extend({
-  group: groupSchema.omit({ anchors: true }),
+  group: createGroupCommandSchema.shape.group.omit({ anchors: true }),
 });
 const modelSetTransformCommandSchema = setTransformCommandSchema.strict();
 function modelGeometrySchema(localModeling: boolean, browserModeling: boolean) {
@@ -1073,7 +1086,17 @@ export function parseModelCommandForProcessing(
   localModeling: boolean,
   browserModeling: boolean,
   project?: Pick<Project, "entities">,
+  compiledAssembly = false,
 ): ModelCommand {
+  if (
+    compiledAssembly &&
+    browserModeling &&
+    input &&
+    typeof input === "object" &&
+    "type" in input &&
+    input.type === "record_parametric_assembly"
+  )
+    return recordParametricAssemblyCommandSchema.parse(input);
   input = normalizeGeneratedGeometryAssetPolicy(input);
   const schema = modelCommandSchemaForCapabilities(
     localModeling,
@@ -1467,6 +1490,24 @@ export function applyOperation(
         { reason: "missing-group-parent" },
       );
     groups = [...(groups ?? []), c.group];
+  } else if (c.type === "record_parametric_assembly") {
+    const group = groups?.find(({ id }) => id === c.id);
+    if (!group)
+      throw new SceneApplicationError("The assembly group no longer exists.", {
+        reason: "missing-parametric-assembly",
+      });
+    const revision = group.assembly?.revision ?? null;
+    if (
+      revision !== c.expectedRevision ||
+      c.assembly.revision !== (revision === null ? 0 : revision + 1) ||
+      (group.assembly && group.assembly.template !== c.assembly.template)
+    )
+      throw new SceneApplicationError("The assembly parameters have changed.", {
+        reason: "stale-parametric-assembly",
+      });
+    groups = groups!.map((candidate) =>
+      candidate === group ? { ...group, assembly: c.assembly } : candidate,
+    );
   } else if (c.type === "remove_group") {
     const existingGroup = groups?.find((group) => group.id === c.id);
     if (!existingGroup) throw Error("That group no longer exists.");
@@ -1776,7 +1817,13 @@ export function applyModelOperation(
       command: z.unknown(),
     })
     .parse(input);
-  const command = parseModelCommandForProcessing(raw.command, true, true);
+  const command = parseModelCommandForProcessing(
+    raw.command,
+    true,
+    true,
+    undefined,
+    true,
+  );
   if (cursor.seen.has(raw.operationId)) return { project, cursor };
   if (raw.projectId !== project.id || raw.runId !== cursor.runId)
     throw Error("This change belongs to another world or an expired run.");

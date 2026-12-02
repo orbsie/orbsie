@@ -22,6 +22,10 @@ export const sceneApplicationReasons = [
   "invalid-game-module",
   "missing-level-layout",
   "invalid-level-layout",
+  "missing-parametric-assembly",
+  "stale-parametric-assembly",
+  "customized-parametric-assembly",
+  "invalid-parametric-assembly-edit",
 ] as const;
 
 export type SceneApplicationReason = (typeof sceneApplicationReasons)[number];
