@@ -18,7 +18,11 @@ import {
 import { GameTraversalWitness } from "./game-traversal-witness";
 import { measureGridBlocker } from "./grid-blocker-check";
 import { GameSession, type GameSessionInput } from "./game-session";
-import { gameObjectPairKey, type GameProgramState } from "./game-program";
+import {
+  gameObjectPairKey,
+  type GameProgramEntry,
+  type GameProgramState,
+} from "./game-program";
 import {
   gameModuleConditionIssue,
   gameModuleConditionPasses,
@@ -415,6 +419,10 @@ export async function runGameVerification(
   project: Project,
   plan: GameVerificationPlan,
   signal: AbortSignal,
+  options: {
+    entry?: GameProgramEntry;
+    onWon?: (caseId: string, state: GameProgramState) => void;
+  } = {},
 ) {
   const begin = performance.now();
   const parsedPlan = gameVerificationPlanSchema.parse(plan);
@@ -467,7 +475,7 @@ export async function runGameVerification(
     }
 
     const candidateSession = new GameSession();
-    candidateSession.sync(project.id, project.game);
+    candidateSession.sync(project.id, project.game, 0, options.entry);
     const needsInputResponse = scenario.checks.some(
       (check) => check.type === "input-response",
     );
@@ -489,7 +497,7 @@ export async function runGameVerification(
       needsInputResponse || needsNeutralCollections || needsNeutralBlockers
         ? new GameSession()
         : undefined;
-    baselineSession?.sync(project.id, project.game);
+    baselineSession?.sync(project.id, project.game, 0, options.entry);
     const candidate: RuntimeWorld = {
       session: candidateSession,
       player: startPlayer(project),
@@ -1088,7 +1096,7 @@ export async function runGameVerification(
             } else {
               const generation = candidateSession.resetGeneration;
               const previousPlayer = candidate.player;
-              candidateSession.sync(project.id, project.game, 1);
+              candidateSession.sync(project.id, project.game, 1, options.entry);
               candidate.player = startPlayer(project);
               candidate.collections = [];
               restartVerified =
@@ -1132,6 +1140,17 @@ export async function runGameVerification(
             : status,
       };
     });
+    if (
+      options.onWon &&
+      state?.status === "won" &&
+      scenario.checks.some(
+        ({ type, ...check }) =>
+          type === "outcome" && "outcome" in check && check.outcome === "won",
+      ) &&
+      checkStatuses.every(({ status }) => status === "passed") &&
+      (!route || route.status === "passed")
+    )
+      options.onWon(scenario.id, state);
     cases.push({
       id: scenario.id,
       frames,
