@@ -60,6 +60,7 @@ import {
 import { createAssetDataTexture } from "@/lib/asset-texture";
 import { isAssetId } from "@/lib/asset-playback-catalog";
 import {
+  clearGridPressBuffer,
   gameplayEntityForVisualState,
   isTextEntryTarget,
   movingEntityPosition,
@@ -3144,7 +3145,10 @@ export default function SoftwareWorld({
               lastObservationAtMs = performance.now();
             }
           }
-        } else inputRef.current.clear();
+        } else {
+          inputRef.current.clear();
+          playerRef.current = clearGridPressBuffer(playerRef.current);
+        }
         countdownHudRef.current?.update(
           current.playing && !campaign?.paused && !session.error
             ? session.state
@@ -3379,6 +3383,7 @@ export default function SoftwareWorld({
       cancelAnimationFrame(frame);
       navigationCameraRef.current = null;
       inputRef.current.clear();
+      playerRef.current = clearGridPressBuffer(playerRef.current);
       rendererReady.current = false;
       drawnRevisionRef.current = undefined;
       drawnGeometryGenerationRef.current = -1;
@@ -3401,6 +3406,7 @@ export default function SoftwareWorld({
     const up = (event: KeyboardEvent) => key(event, false);
     const blur = () => {
       inputRef.current.clear();
+      playerRef.current = clearGridPressBuffer(playerRef.current);
       legacyPointerIds.clear();
     };
     const syncCountdownActivity = () => {

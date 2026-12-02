@@ -26,6 +26,7 @@ export type GridPlayerState = {
   origin: Vec3;
   cell: [number, number];
   cooldown: number;
+  bufferedPresses?: GridDirection[];
   pendingDirection?: GridDirection;
   lastDirection?: GridDirection;
   heldDirection?: GridDirection;
@@ -58,6 +59,11 @@ export type GameplayStep = PlayerState & {
   bounceContactId?: string;
   won: boolean;
 };
+
+export function clearGridPressBuffer(state: PlayerState): PlayerState {
+  if (!state.grid?.bufferedPresses) return state;
+  return { ...state, grid: { ...state.grid, bufferedPresses: undefined } };
+}
 
 export function settledGameplayFrame(
   state: PlayerState,
@@ -685,6 +691,8 @@ export function blockedGridStep(
     .sort();
 }
 
+const MAX_BUFFERED_GRID_PRESSES = 3;
+
 function stepGridGameplay(
   state: PlayerState,
   input: PlayerInput,
@@ -705,19 +713,20 @@ function stepGridGameplay(
     Number.isFinite(controller.stepSeconds) && controller.stepSeconds > 0
       ? controller.stepSeconds
       : 0.2;
+  const pressMode = controller.repeat === "press";
   const oldGrid = state.grid;
   const grid: GridPlayerState = oldGrid
     ? {
         origin: [...oldGrid.origin],
         cell: [...oldGrid.cell],
         cooldown: Math.max(0, oldGrid.cooldown),
-        ...(oldGrid.pendingDirection
+        ...(!pressMode && oldGrid.pendingDirection
           ? { pendingDirection: [...oldGrid.pendingDirection] as GridDirection }
           : {}),
         ...(oldGrid.lastDirection
           ? { lastDirection: [...oldGrid.lastDirection] as GridDirection }
           : {}),
-        ...(oldGrid.heldDirection
+        ...(!pressMode && oldGrid.heldDirection
           ? { heldDirection: [...oldGrid.heldDirection] as GridDirection }
           : {}),
       }
@@ -729,23 +738,32 @@ function stepGridGameplay(
   const pressDirections = (input.pressed ?? [])
     .map(gridDirectionForInput)
     .filter((direction): direction is GridDirection => direction !== undefined);
-  const lastPressed = pressDirections.at(-1);
-  const heldDirection = heldGridDirection(
-    input,
-    lastPressed ?? grid.lastDirection ?? grid.heldDirection,
-  );
+  if (pressMode) {
+    const buffered = oldGrid?.bufferedPresses ?? [];
+    // Preserve earlier taps when the buffer fills, including repeated taps.
+    const available = MAX_BUFFERED_GRID_PRESSES - buffered.length;
+    if (buffered.length || pressDirections.length)
+      grid.bufferedPresses = [
+        ...buffered,
+        ...pressDirections.slice(0, available),
+      ];
+  } else {
+    const lastPressed = pressDirections.at(-1);
+    const heldDirection = heldGridDirection(
+      input,
+      lastPressed ?? grid.lastDirection ?? grid.heldDirection,
+    );
+    if (lastPressed) grid.pendingDirection = [...lastPressed];
+    else if (
+      heldDirection &&
+      !sameGridDirection(heldDirection, grid.heldDirection)
+    )
+      // Fallback edge detection keeps a new held direction responsive for
+      // callers that have not started forwarding the optional pressed list.
+      grid.pendingDirection = [...heldDirection];
+    grid.heldDirection = heldDirection;
+  }
 
-  if (lastPressed) grid.pendingDirection = [...lastPressed];
-  else if (
-    controller.repeat === "hold" &&
-    heldDirection &&
-    !sameGridDirection(heldDirection, grid.heldDirection)
-  )
-    // Fallback edge detection keeps a new held direction responsive for
-    // callers that have not started forwarding the optional pressed list.
-    grid.pendingDirection = [...heldDirection];
-
-  grid.heldDirection = heldDirection ? [...heldDirection] : undefined;
   const cooldownBeforeFrame = grid.cooldown;
   const cadenceOvershoot =
     cooldownBeforeFrame > 0 ? Math.max(0, dt - cooldownBeforeFrame) : 0;
@@ -759,9 +777,9 @@ function stepGridGameplay(
   let movedStart: Vec3 | undefined;
   let blockedIds: string[] = [];
   if (dt > 0 && grid.cooldown <= 0) {
-    const direction =
-      grid.pendingDirection ??
-      (controller.repeat === "hold" ? heldDirection : undefined);
+    const direction = pressMode
+      ? grid.bufferedPresses?.shift()
+      : (grid.pendingDirection ?? grid.heldDirection);
     if (direction) {
       const targetCell: [number, number] = [
         grid.cell[0] + direction[0],
@@ -792,6 +810,7 @@ function stepGridGameplay(
         grid.lastDirection = [...direction];
       }
       grid.pendingDirection = undefined;
+      if (grid.bufferedPresses?.length === 0) grid.bufferedPresses = undefined;
       // Carry time past the cadence boundary so 30 and 60 Hz frames do not
       // repeatedly round each hold interval up to the next frame.
       grid.cooldown = Math.max(0, stepSeconds - cadenceOvershoot);

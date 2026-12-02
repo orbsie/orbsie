@@ -172,6 +172,7 @@ import {
 } from "@/lib/art-direction";
 import { GENERATED_SURFACE_ATTRIBUTE } from "@/lib/generated-materials";
 import {
+  clearGridPressBuffer,
   isTextEntryTarget,
   movingEntityPosition,
   playerSpawnForProject,
@@ -1758,6 +1759,7 @@ function Player({
       u = (e: KeyboardEvent) => key(e, false);
     const blur = () => {
       inputs.current.clear();
+      state.current = clearGridPressBuffer(state.current);
       legacyPointerIds.clear();
     };
     const syncCountdownActivity = () => {
@@ -1869,6 +1871,7 @@ function Player({
     followPositionRef.current = state.current.position;
     if (!s.playing || campaign?.paused || document.hidden) {
       inputs.current.clear();
+      state.current = clearGridPressBuffer(state.current);
       countdownHud?.update();
       return;
     }

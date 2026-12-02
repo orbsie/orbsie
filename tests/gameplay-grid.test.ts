@@ -3,6 +3,11 @@ import { Matrix4 } from "three";
 import { fixtureEntities } from "../src/lib/fixtures";
 import { entitySchema, type Entity } from "../src/lib/protocol";
 import {
+  PlayerInputTracker,
+  playerGameplayInput,
+} from "../src/lib/player-input";
+import {
+  clearGridPressBuffer,
   stepGameplay,
   type PlayerInput,
   type PlayerState,
@@ -83,7 +88,9 @@ describe("opt-in grid gameplay", () => {
       ...idle,
       pressed: ["right"],
     });
-    const afterTapRelease = step(tapped, idle);
+    let afterTapRelease = tapped;
+    for (let frame = 0; frame < 10; frame++)
+      afterTapRelease = step(afterTapRelease, idle);
     expect(tapped.position).toEqual([1, 0.42, 0]);
     expect(afterTapRelease.position).toEqual([1, 0.42, 0]);
 
@@ -103,7 +110,16 @@ describe("opt-in grid gameplay", () => {
     expect(held.position).toEqual([2, 0.42, 0]);
   });
 
-  it("buffers the latest cardinal turn until the cooldown expires", () => {
+  it("does not turn a held axis into extra moves in press mode", () => {
+    const held = { ...idle, x: 1 };
+    let state = step(player([0, 0.42, 0]), held);
+    expect(state.position).toEqual([0, 0.42, 0]);
+    state = step(state, { ...held, pressed: ["right"] });
+    for (let frame = 0; frame < 10; frame++) state = step(state, held);
+    expect(state.position).toEqual([1, 0.42, 0]);
+  });
+
+  it("buffers a cardinal turn until the cooldown expires", () => {
     const controller = { ...grid, stepSeconds: 0.2 };
     let state = step(
       player([0, 0.5, 0]),
@@ -124,6 +140,71 @@ describe("opt-in grid gameplay", () => {
     expect(state.position).toEqual([1, 0.5, -1]);
   });
 
+  it("queues every released tap in a single frame in press mode", () => {
+    const tracker = new PlayerInputTracker();
+    for (const [index, key] of ["d", "w", "w"].entries()) {
+      tracker.setPointer(index, key, true);
+      tracker.setPointer(index, key, false);
+    }
+    const input = playerGameplayInput(
+      (action) => tracker.isHeld(action),
+      tracker.consumePressed(),
+      grid,
+    );
+    let state = step(player([0, 0.42, 0]), input);
+    expect(state.position).toEqual([1, 0.42, 0]);
+    for (let frame = 0; frame < 4; frame++) state = step(state, idle);
+    expect(state.position).toEqual([1, 0.42, 0]);
+    state = step(state, idle);
+    expect(state.position).toEqual([1, 0.42, -1]);
+    for (let frame = 0; frame < 10; frame++) state = step(state, idle);
+    expect(state.position).toEqual([1, 0.42, -2]);
+  });
+
+  it("preserves identical taps arriving on successive cooldown frames", () => {
+    const controller = { ...grid, stepSeconds: 0.18 };
+    let state = step(
+      player([0, 0.42, 0]),
+      { ...idle, pressed: ["left"] },
+      controller,
+    );
+    expect(state.position).toEqual([-1, 0.42, 0]);
+    state = step(state, idle, controller);
+    state = step(state, { ...idle, pressed: ["right"] }, controller);
+    state = step(state, idle, controller);
+    state = step(state, { ...idle, pressed: ["right"] }, controller);
+    expect(state.position).toEqual([-1, 0.42, 0]);
+    state = step(state, idle, controller);
+    expect(state.position).toEqual([0, 0.42, 0]);
+    for (let frame = 0; frame < 9; frame++)
+      state = step(state, idle, controller);
+    expect(state.position).toEqual([1, 0.42, 0]);
+  });
+
+  it("keeps the first three pending moves and drops excess presses", () => {
+    let state = step(player([0, 0.42, 0]), { ...idle, pressed: ["left"] });
+    state = step(state, { ...idle, pressed: ["right", "up"] });
+    state = step(state, { ...idle, pressed: ["right", "down", "left"] });
+    for (let frame = 0; frame < 25; frame++) state = step(state, idle);
+    expect(state.position).toEqual([1, 0.42, -1]);
+  });
+
+  it("clears buffered taps on input reset and accepts a fresh tap after cooldown", () => {
+    const moved = step(player([0, 0.42, 0]), {
+      ...idle,
+      pressed: ["right", "right"],
+    });
+    const cleared = clearGridPressBuffer(moved);
+    expect(cleared.position).toEqual([1, 0.42, 0]);
+    expect(cleared.grid?.cooldown).toBe(moved.grid?.cooldown);
+    expect(moved.grid?.bufferedPresses).toEqual([[1, 0]]);
+
+    let state = step(cleared, { ...idle, pressed: ["down"] });
+    expect(state.position).toEqual([1, 0.42, 0]);
+    for (let frame = 0; frame < 12; frame++) state = step(state, idle);
+    expect(state.position).toEqual([1, 0.42, 1]);
+  });
+
   it("does not consume a tap at zero delta and restart begins without buffered state", () => {
     const zeroDelta = step(
       player([3, 0.7, -2]),
@@ -134,14 +215,14 @@ describe("opt-in grid gameplay", () => {
     );
     expect(zeroDelta.position).toEqual([3, 0.7, -2]);
     expect(zeroDelta.velocityY).toBe(0);
-    expect(zeroDelta.grid?.pendingDirection).toEqual([-1, 0]);
+    expect(zeroDelta.grid?.bufferedPresses).toEqual([[-1, 0]]);
 
     const consumed = step(zeroDelta, idle);
     expect(consumed.position).toEqual([2, 0.7, -2]);
     const restarted = step(player([3, 0.7, -2]), idle);
     expect(restarted.position).toEqual([3, 0.7, -2]);
     expect(restarted.grid?.cell).toEqual([0, 0]);
-    expect(restarted.grid?.pendingDirection).toBeUndefined();
+    expect(restarted.grid?.bufferedPresses).toBeUndefined();
   });
 
   it("keeps integer cell offsets anchored in a large world", () => {
