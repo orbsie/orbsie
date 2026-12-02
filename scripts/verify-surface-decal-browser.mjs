@@ -201,6 +201,9 @@ try {
   attachErrorListener(page);
   editor.hash = `builder=${encodeURIComponent(JSON.stringify({ url: "http://127.0.0.1:9999", token: "a".repeat(43) }))}`;
   await page.goto(editor.href);
+  await expect(
+    page.locator(software ? ".software-world canvas" : "canvas").first(),
+  ).toBeVisible();
   await page.getByPlaceholder("What experience to build?").fill(prompt);
   await page.getByRole("button", { name: "Create", exact: true }).click();
 
