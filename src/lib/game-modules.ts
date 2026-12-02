@@ -12,8 +12,9 @@ export const gameModuleIdSchema = z
 const id = gameModuleIdSchema;
 const revision = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
 const nonnegative = z.number().finite().min(0).max(GAME_MODULE_LIMITS.maxValue);
-const positive = nonnegative.gt(0);
-const count = nonnegative.int();
+const positive = z.number().finite().gt(0).max(GAME_MODULE_LIMITS.maxValue);
+const count = z.number().int().min(0).max(GAME_MODULE_LIMITS.maxValue);
+const capacity = z.number().int().min(1).max(GAME_MODULE_LIMITS.maxValue);
 const coordinate = z
   .number()
   .finite()
@@ -26,7 +27,7 @@ const inventory = z.strictObject({
   type: z.literal("inventory"),
   ...fields,
   items: z
-    .array(z.strictObject({ id, initial: count, capacity: count.gt(0) }))
+    .array(z.strictObject({ id, initial: count, capacity }))
     .min(1)
     .max(GAME_MODULE_LIMITS.maxEntriesPerModule),
 });
@@ -67,7 +68,11 @@ export const gameModuleSchema = z.discriminatedUnion("type", [
 
 export const gameModuleEditSchema = z.strictObject({
   moduleId: id,
-  expectedRevision: revision.lt(Number.MAX_SAFE_INTEGER),
+  expectedRevision: z
+    .number()
+    .int()
+    .min(0)
+    .max(Number.MAX_SAFE_INTEGER - 1),
   module: z.discriminatedUnion("type", [
     inventory,
     health,
@@ -117,8 +122,11 @@ export const gameModuleActionSchema = z.discriminatedUnion("type", [
     type: z.literal("inventory_change"),
     moduleId: id,
     itemId: id,
-    amount: coordinate
+    amount: z
+      .number()
       .int()
+      .min(-GAME_MODULE_LIMITS.maxValue)
+      .max(GAME_MODULE_LIMITS.maxValue)
       .refine((amount) => amount !== 0, "Inventory changes must be nonzero."),
   }),
   z.strictObject({ type: z.literal("damage"), moduleId: id, amount: positive }),

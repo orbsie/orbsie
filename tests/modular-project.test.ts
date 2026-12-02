@@ -14,6 +14,7 @@ function operation(project: Project, cursor: Cursor, command: unknown) {
   return applyOperation(
     project,
     {
+      version: 1,
       projectId: project.id,
       runId: cursor.runId,
       operationId: `operation-${cursor.sequence + 1}`,
