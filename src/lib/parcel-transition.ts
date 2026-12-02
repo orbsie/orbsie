@@ -176,6 +176,7 @@ export function stepParcelTransition(
 }
 
 type UiBox = { x: number; y: number; width: number; height: number };
+const COMPOSER_MOTION_STYLES = ["translate", "width", "height", "min-height"];
 
 /**
  * The mounted editor and renderer share this controller. The controller only
@@ -186,9 +187,9 @@ export class ParcelTransitionController {
   private state = createParcelTransition();
   private rendererAttachments = new Set<symbol>();
   private uiElement: HTMLElement | undefined;
+  private uiLanding: boolean | undefined;
   private uiFrom: UiBox | undefined;
   private uiTo: UiBox | undefined;
-  private uiLast: UiBox | undefined;
   private uiLegProgress = 1;
 
   get snapshot() {
@@ -213,27 +214,18 @@ export class ParcelTransitionController {
 
   markRendererUnavailable() {
     this.rendererAttachments.clear();
+    this.uiLegProgress = 1;
+    this.applyUi();
   }
 
   reset(progress: 0 | 1) {
+    // A new project resets the camera even while the same composer is moving.
     this.state = createParcelTransition(progress);
-    this.uiFrom = undefined;
-    this.uiTo = undefined;
-    this.uiLast = undefined;
-    this.uiLegProgress = 1;
-    this.clearUiStyles();
-    this.refreshUi();
-    this.applyUi();
   }
 
   setTarget(target: 0 | 1) {
     if (this.state.target === target) return;
-    const current = this.currentUiBox();
     this.state = stepParcelTransition(this.state, target, 0);
-    this.uiFrom = current;
-    this.uiTo = undefined;
-    this.uiLegProgress = 0;
-    this.applyUi();
   }
 
   step(deltaSeconds: number, reducedMotion = false) {
@@ -246,45 +238,84 @@ export class ParcelTransitionController {
       frameSeconds,
       reducedMotion,
     );
-    this.uiLegProgress = reducedMotion
-      ? 1
-      : Math.min(
-          1,
-          this.uiLegProgress + frameSeconds / COMPOSER_TRANSITION_SECONDS,
-        );
-    this.applyUi();
+    if (this.uiLegProgress < 1) {
+      this.uiLegProgress = reducedMotion
+        ? 1
+        : Math.min(
+            1,
+            this.uiLegProgress + frameSeconds / COMPOSER_TRANSITION_SECONDS,
+          );
+      this.applyUi();
+    }
     return this.state;
   }
 
-  /** Register the persistent composer element after React commits its class. */
+  /** Register the persistent composer independently of renderer resets. */
   attachUi(element: HTMLElement | null) {
     this.uiElement = element ?? undefined;
-    if (element) this.refreshUi();
-    this.applyUi();
-    let attached = true;
+    this.refreshUi();
     return () => {
-      if (attached) {
-        attached = false;
-        if (this.uiElement === element) this.uiElement = undefined;
-      }
+      if (!element || this.uiElement !== element) return;
+      this.clearUiStyles(element);
+      element.removeAttribute("data-parcel-moving");
+      this.uiElement = undefined;
+      this.uiLanding = undefined;
+      this.uiFrom = undefined;
+      this.uiTo = undefined;
+      this.uiLegProgress = 1;
     };
+  }
+
+  /** React calls this after committing the new landing or workspace layout. */
+  setUiLayout(landing: boolean) {
+    const element = this.uiElement;
+    if (!element || this.uiLanding === landing) return;
+    const from = this.currentUiBox();
+    const changed = this.uiLanding !== undefined;
+    this.uiLanding = landing;
+    if (changed) element.setAttribute("data-parcel-moving", "");
+    if (
+      changed &&
+      from &&
+      this.hasRenderer &&
+      !window.matchMedia("(prefers-reduced-motion: reduce)").matches &&
+      !element.hasAttribute("data-keyboard-open")
+    ) {
+      this.uiFrom = from;
+      this.uiTo = undefined;
+      this.uiLegProgress = 0;
+    } else {
+      this.uiLegProgress = 1;
+    }
+    this.refreshUi();
   }
 
   /** Re-measure a responsive destination without disturbing active motion. */
   refreshUi() {
     const element = this.uiElement;
     if (!element || typeof window === "undefined") return;
-    const destination = this.measureDestination(element);
-    if (this.uiFrom && this.uiIsMoving()) {
-      this.uiFrom = this.uiTo
-        ? (this.currentUiBox() ?? this.uiFrom)
-        : this.uiFrom;
-      this.uiTo = destination;
+    const current = this.currentUiBox();
+    this.clearUiStyles(element);
+    this.uiTo = this.measure(element);
+    if (
+      current &&
+      this.uiLegProgress < 1 &&
+      !element.hasAttribute("data-keyboard-open")
+    ) {
+      // A resize or a previously collapsed sheet can put the starting box
+      // outside the viewport. Fit it before moving to the new layout.
+      const width = Math.min(current.width, window.innerWidth);
+      const height = Math.min(current.height, window.innerHeight);
+      this.uiFrom = {
+        width,
+        height,
+        x: Math.max(0, Math.min(current.x, window.innerWidth - width)),
+        y: Math.max(0, Math.min(current.y, window.innerHeight - height)),
+      };
       this.uiLegProgress = 0;
     } else {
-      this.uiFrom = destination;
-      this.uiTo = destination;
-      this.uiLast = destination;
+      this.uiFrom = this.uiTo;
+      this.uiLegProgress = 1;
     }
     this.applyUi();
   }
@@ -299,65 +330,40 @@ export class ParcelTransitionController {
     };
   }
 
-  private measureDestination(element: HTMLElement): UiBox {
-    const translate = element.style.getPropertyValue("translate");
-    const width = element.style.getPropertyValue("width");
-    element.style.removeProperty("translate");
-    element.style.removeProperty("width");
-    const destination = this.measure(element);
-    if (translate) element.style.setProperty("translate", translate);
-    if (width) element.style.setProperty("width", width);
-    return destination;
-  }
-
-  private uiIsMoving() {
-    return this.uiLegProgress < 1;
-  }
-
-  private clearUiStyles() {
-    this.uiElement?.style.removeProperty("translate");
-    this.uiElement?.style.removeProperty("width");
+  private clearUiStyles(element: HTMLElement) {
+    for (const property of COMPOSER_MOTION_STYLES)
+      element.style.removeProperty(property);
   }
 
   private currentUiBox() {
-    if (!this.uiFrom || !this.uiTo) return this.uiLast;
-    const progress = clampProgress(this.uiLegProgress);
+    const from = this.uiFrom;
+    const to = this.uiTo;
+    if (!from || !to) return from ?? to;
+    const progress = smoothTransition(this.uiLegProgress);
     return {
-      x: this.uiFrom.x + (this.uiTo.x - this.uiFrom.x) * progress,
-      y: this.uiFrom.y + (this.uiTo.y - this.uiFrom.y) * progress,
-      width:
-        this.uiFrom.width + (this.uiTo.width - this.uiFrom.width) * progress,
-      height:
-        this.uiFrom.height + (this.uiTo.height - this.uiFrom.height) * progress,
+      x: from.x + (to.x - from.x) * progress,
+      y: from.y + (to.y - from.y) * progress,
+      width: from.width + (to.width - from.width) * progress,
+      height: from.height + (to.height - from.height) * progress,
     };
   }
 
   private applyUi() {
     const element = this.uiElement;
     if (!element || typeof window === "undefined") return;
-    if (!this.uiTo || !this.uiFrom) return;
-    const to = this.uiTo;
-    const from = this.uiFrom ?? to;
-    const progress = clampProgress(this.uiLegProgress);
-    const box = {
-      x: from.x + (to.x - from.x) * progress,
-      y: from.y + (to.y - from.y) * progress,
-      width: from.width + (to.width - from.width) * progress,
-      height: from.height + (to.height - from.height) * progress,
-    };
-    const done = progress >= 1;
-    if (done) {
-      element.style.removeProperty("translate");
-      element.style.removeProperty("width");
-      this.uiLast = to;
-      this.uiFrom = to;
+    if (this.uiLegProgress >= 1) {
+      this.clearUiStyles(element);
+      element.removeAttribute("data-parcel-moving");
+      this.uiFrom = this.uiTo;
       return;
     }
-    // Keep the class-provided transform (landing centering, mobile sheet
-    // position, and responsive overrides) and add only an independent pixel
-    // translation. Width changes can alter percentage-based transforms, so
-    // measure the clean base anchor at the interpolated width first.
-    element.style.width = `${box.width}px`;
+    const box = this.currentUiBox();
+    if (!box) return;
+    // Class-provided transforms still anchor the composer. Measure at its
+    // interpolated size so percentage transforms account for both dimensions.
+    element.style.setProperty("width", `${box.width}px`);
+    element.style.setProperty("height", `${box.height}px`);
+    element.style.setProperty("min-height", "0");
     element.style.removeProperty("translate");
     const base = this.measure(element);
     element.style.setProperty(

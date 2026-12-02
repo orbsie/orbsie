@@ -2370,10 +2370,27 @@ export default function Orbsie() {
       </Fragment>
     );
   };
+  useLayoutEffect(
+    () =>
+      parcelTransitionController.attachUi(publicView ? null : composer.current),
+    [publicView],
+  );
   useLayoutEffect(() => {
     parcelTransitionController.setTarget(landing ? 0 : 1);
-    return parcelTransitionController.attachUi(composer.current);
-  }, [landing, publicView, s.phase]);
+    parcelTransitionController.setUiLayout(landing);
+  }, [landing, publicView]);
+  useLayoutEffect(() => {
+    if (!landing) parcelTransitionController.refreshUi();
+  }, [landing, sheet]);
+  const returnToPlanet = (resetReadOnly = false) => {
+    parcelTransitionController.refreshUi();
+    setSheet(true);
+    s.set({
+      phase: "landing",
+      playing: false,
+      ...(resetReadOnly ? { readOnly: false } : {}),
+    });
+  };
   useEffect(() => {
     const panel = composer.current;
     const field = textarea.current;
@@ -2383,9 +2400,11 @@ export default function Orbsie() {
     const touch = window.matchMedia("(pointer: coarse)");
     let frame = 0;
     const clear = () => {
+      if (!panel.hasAttribute("data-keyboard-open")) return;
       panel.removeAttribute("data-keyboard-open");
       panel.style.removeProperty("--composer-visual-bottom");
       panel.style.removeProperty("--composer-visual-height");
+      parcelTransitionController.refreshUi();
     };
     const update = () => {
       frame = 0;
@@ -2414,6 +2433,7 @@ export default function Orbsie() {
         `${Math.floor(viewport.height)}px`,
       );
       panel.setAttribute("data-keyboard-open", "");
+      parcelTransitionController.refreshUi();
     };
     const schedule = () => {
       if (!frame) frame = window.requestAnimationFrame(update);
@@ -3308,6 +3328,7 @@ export default function Orbsie() {
         retrying && current.generationRecovery?.projectId === originProjectId
           ? current.generationRecovery.feedback
           : undefined;
+      if (current.phase === "landing") parcelTransitionController.refreshUi();
       const generation = useOrb
         .getState()
         .run(
@@ -4431,7 +4452,7 @@ export default function Orbsie() {
           aria-label="Orbsie home"
           onClick={() => {
             if (s.building) s.stop();
-            s.set({ phase: "landing", playing: false, readOnly: false });
+            returnToPlanet(true);
             setPublicView(false);
             const url = new URL(location.href);
             url.searchParams.delete(ORB_SESSION_PARAMETER);
@@ -4504,7 +4525,7 @@ export default function Orbsie() {
               className="back-button"
               onClick={() => {
                 s.stop();
-                s.set({ phase: "landing", playing: false });
+                returnToPlanet();
                 const url = new URL(location.href);
                 url.searchParams.delete(ORB_SESSION_PARAMETER);
                 history.replaceState(history.state, "", url.href);
@@ -5121,6 +5142,7 @@ export default function Orbsie() {
               onClick={() => {
                 const draft = s.recovered;
                 if (!draft) return;
+                parcelTransitionController.refreshUi();
                 void s.load(draft).catch((error: unknown) => {
                   s.set({
                     error:

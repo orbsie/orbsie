@@ -7,6 +7,7 @@ function fakeComposer() {
   let mode: Mode = "landing";
   let workspace = { left: 20, top: 88, width: 342, height: 600 };
   const values = new Map<string, string>();
+  const attributes = new Set<string>();
   const style = {
     getPropertyValue: (name: string) => values.get(name) ?? "",
     removeProperty: (name: string) => {
@@ -42,12 +43,21 @@ function fakeComposer() {
         : mode === "landing"
           ? 500
           : workspace.width;
+      const heightValue = Number.parseFloat(values.get("height") ?? "");
+      const height = Number.isFinite(heightValue)
+        ? heightValue
+        : mode === "landing"
+          ? 200
+          : workspace.height;
       return mode === "landing"
-        ? { left: 500 - width / 2, top: 300, width, height: 200 }
-        : { ...workspace, width };
+        ? { left: 500 - width / 2, top: 300, width, height }
+        : { ...workspace, width, height };
     })();
   const element = {
     style,
+    setAttribute: (name: string) => attributes.add(name),
+    removeAttribute: (name: string) => attributes.delete(name),
+    hasAttribute: (name: string) => attributes.has(name),
     getBoundingClientRect: () => {
       const box = base();
       const translate = values.get("translate") ?? "";
@@ -83,7 +93,11 @@ describe("parcel transition controller", () => {
   beforeEach(() => {
     Object.defineProperty(globalThis, "window", {
       configurable: true,
-      value: { innerWidth: 1000, innerHeight: 800 },
+      value: {
+        innerWidth: 1000,
+        innerHeight: 800,
+        matchMedia: () => ({ matches: false }),
+      },
     });
   });
 
@@ -100,6 +114,7 @@ describe("parcel transition controller", () => {
     composer.setMode("workspace");
     controller.reset(1);
     controller.attachUi(composer);
+    controller.setUiLayout(false);
     expect(composer.style.getPropertyValue("translate")).toBe("");
     expect(composer.style.getPropertyValue("width")).toBe("");
   });
@@ -107,10 +122,12 @@ describe("parcel transition controller", () => {
   it("finishes the composer and descent at the same wall-clock times on a slow renderer", () => {
     const controller = new ParcelTransitionController();
     const composer = fakeComposer();
+    controller.attachRenderer();
     controller.attachUi(composer);
+    controller.setUiLayout(true);
     composer.setMode("workspace");
     controller.setTarget(1);
-    controller.attachUi(composer);
+    controller.setUiLayout(false);
     for (let frame = 0; frame < 3; frame++) controller.step(0.4);
     expect(composer.style.getPropertyValue("translate")).toBe("");
     expect(composer.style.getPropertyValue("width")).toBe("");
@@ -121,17 +138,21 @@ describe("parcel transition controller", () => {
   it("measures a clean destination and preserves the current visual box on reverse", () => {
     const controller = new ParcelTransitionController();
     const composer = fakeComposer();
+    controller.attachRenderer();
     controller.reset(0);
     controller.attachUi(composer);
+    controller.setUiLayout(true);
     composer.setMode("workspace");
     controller.setTarget(1);
-    controller.attachUi(composer);
+    controller.setUiLayout(false);
     controller.step(0.1);
     const beforeResize = composer.getBoundingClientRect();
     expect(beforeResize.left).toBeGreaterThan(20);
     expect(beforeResize.left).toBeLessThan(250);
     expect(beforeResize.width).toBeGreaterThan(342);
     expect(beforeResize.width).toBeLessThan(500);
+    expect(beforeResize.height).toBeGreaterThan(200);
+    expect(beforeResize.height).toBeLessThan(600);
 
     composer.setWorkspace({ left: 40, top: 100, width: 400, height: 600 });
     controller.refreshUi();
@@ -148,10 +169,11 @@ describe("parcel transition controller", () => {
     const beforeReverse = composer.getBoundingClientRect();
     composer.setMode("landing");
     controller.setTarget(0);
-    controller.attachUi(composer);
+    controller.setUiLayout(true);
     const reverseStart = composer.getBoundingClientRect();
     expect(reverseStart.left).toBeCloseTo(beforeReverse.left, 6);
     expect(reverseStart.width).toBeCloseTo(beforeReverse.width, 6);
+    expect(reverseStart.height).toBeCloseTo(beforeReverse.height, 6);
     controller.step(0.1);
     const reverseMid = composer.getBoundingClientRect();
     expect(reverseMid.left).toBeGreaterThan(reverseStart.left);
@@ -164,6 +186,54 @@ describe("parcel transition controller", () => {
     expect(reverseEnd.width).toBeCloseTo(500, 6);
     expect(composer.style.getPropertyValue("translate")).toBe("");
     expect(composer.style.getPropertyValue("width")).toBe("");
+    expect(composer.style.getPropertyValue("height")).toBe("");
+    expect(composer.hasAttribute("data-parcel-moving")).toBe(false);
+  });
+
+  it("preserves the composer leg across a camera reset for a new project", () => {
+    const controller = new ParcelTransitionController();
+    const composer = fakeComposer();
+    controller.attachRenderer();
+    controller.attachUi(composer);
+    controller.setUiLayout(true);
+
+    composer.setMode("workspace");
+    controller.setUiLayout(false);
+    controller.setTarget(1);
+    controller.step(0.2);
+    const beforeReset = composer.getBoundingClientRect();
+    expect(beforeReset.left).toBeGreaterThan(20);
+    expect(beforeReset.left).toBeLessThan(250);
+
+    controller.reset(0);
+    expect(controller.snapshot.progress).toBe(0);
+    expect(composer.getBoundingClientRect()).toMatchObject({
+      left: beforeReset.left,
+      top: beforeReset.top,
+      width: beforeReset.width,
+      height: beforeReset.height,
+    });
+    controller.step(0.2);
+    expect(composer.getBoundingClientRect().left).toBeLessThan(
+      beforeReset.left,
+    );
+  });
+
+  it("returns control to keyboard viewport styles as soon as the keyboard opens", () => {
+    const controller = new ParcelTransitionController();
+    const composer = fakeComposer();
+    controller.attachRenderer();
+    controller.attachUi(composer);
+    controller.setUiLayout(true);
+    composer.setMode("workspace");
+    controller.setUiLayout(false);
+    expect(composer.hasAttribute("data-parcel-moving")).toBe(true);
+
+    composer.setAttribute("data-keyboard-open", "");
+    controller.refreshUi();
+    expect(composer.hasAttribute("data-parcel-moving")).toBe(false);
+    expect(composer.style.getPropertyValue("translate")).toBe("");
+    expect(composer.style.getPropertyValue("height")).toBe("");
   });
 
   it("refreshes a settled responsive destination", () => {
@@ -183,11 +253,13 @@ describe("parcel transition controller", () => {
   it("reaches the final workspace on the first frame after a long stall", () => {
     const controller = new ParcelTransitionController();
     const composer = fakeComposer();
+    controller.attachRenderer();
     controller.reset(0);
     controller.attachUi(composer);
+    controller.setUiLayout(true);
     composer.setMode("workspace");
     controller.setTarget(1);
-    controller.attachUi(composer);
+    controller.setUiLayout(false);
     controller.step(10);
     const frame = composer.getBoundingClientRect();
     expect(frame.width).toBe(342);

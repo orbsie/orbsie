@@ -126,107 +126,6 @@ async function observe(page, name, screenshot, report) {
   return item;
 }
 
-function assertNear(label, actual, expected, tolerance = 16) {
-  if (Math.abs(actual - expected) > tolerance)
-    throw Error(
-      `${label}: expected ${actual} to be within ${tolerance}px of ${expected}`,
-    );
-}
-
-function assertBetween(label, actual, first, second, tolerance = 4) {
-  const low = Math.min(first, second) - tolerance;
-  const high = Math.max(first, second) + tolerance;
-  if (actual < low || actual > high)
-    throw Error(`${label}: ${actual} is outside [${low}, ${high}]`);
-}
-
-async function assertReturnGeometry(page, report, reducedMotion) {
-  const composer = page.locator(".composer-shell");
-  const workspace = await composer.boundingBox();
-  if (!workspace)
-    throw Error("Return geometry: workspace composer is missing.");
-  let start = await page.evaluate(
-    () =>
-      new Promise((resolve, reject) => {
-        const button = document.querySelector(".back-button");
-        const app = document.querySelector(".app");
-        if (!(button instanceof HTMLElement) || !app) {
-          reject(Error("Return geometry: back button or app is missing."));
-          return;
-        }
-        const sample = () => {
-          const element = document.querySelector(".composer-shell");
-          if (!(element instanceof HTMLElement)) {
-            reject(
-              Error("Return geometry: committed landing start is missing."),
-            );
-            return;
-          }
-          const rect = element.getBoundingClientRect();
-          resolve({
-            x: rect.x,
-            y: rect.y,
-            width: rect.width,
-            height: rect.height,
-          });
-        };
-        const observer = new MutationObserver(() => {
-          if (app.classList.contains("is-landing")) {
-            observer.disconnect();
-            sample();
-          }
-        });
-        observer.observe(app, { attributes: true, attributeFilter: ["class"] });
-        button.click();
-      }),
-  );
-  await expect(page.locator(".app.is-landing")).toBeVisible({
-    timeout: 30000,
-  });
-  if (reducedMotion) {
-    await page.evaluate(
-      () => new Promise((resolve) => requestAnimationFrame(resolve)),
-    );
-    const reducedStart = await composer.boundingBox();
-    if (!reducedStart)
-      throw Error("Return geometry: reduced landing start is missing.");
-    start = reducedStart;
-  }
-  await page.waitForTimeout(reducedMotion ? 80 : 380);
-  const mid = await composer.boundingBox();
-  if (!mid) throw Error("Return geometry: landing midpoint is missing.");
-  await page.waitForTimeout(reducedMotion ? 120 : 1500);
-  const end = await composer.boundingBox();
-  if (!end) throw Error("Return geometry: landing end is missing.");
-
-  if (reducedMotion) {
-    assertNear("reduced return start.left", start.x, end.x, 4);
-    assertNear("reduced return start.width", start.width, end.width, 4);
-    assertNear("reduced return midpoint.left", mid.x, end.x, 4);
-  } else {
-    assertNear("return start.left", start.x, workspace.x);
-    assertNear("return start.width", start.width, workspace.width);
-    assertBetween("return midpoint.left", mid.x, start.x, end.x, 2);
-    assertBetween(
-      "return midpoint.width",
-      mid.width,
-      start.width,
-      end.width,
-      2,
-    );
-    const viewportWidth = await page.evaluate(() => innerWidth);
-    assertNear("return end.left", end.x, viewportWidth / 2 - end.width / 2, 16);
-  }
-  report.returnGeometry ??= [];
-  report.returnGeometry.push({
-    reducedMotion,
-    workspace,
-    start,
-    mid,
-    end,
-  });
-}
-
 async function openLocalWorkspace(
   browser,
   fixture,
@@ -260,42 +159,180 @@ async function openLocalWorkspace(
   await expect(page.locator(".app.is-workspace")).toBeVisible({
     timeout: 30000,
   });
-  await page.waitForTimeout(700);
+  const awaitScene = () =>
+    expect(page.getByRole("button", { name: /^Zoom in\b/ })).toBeVisible({
+      timeout: 30000,
+    });
+  await awaitScene();
+  await expect
+    .poll(() =>
+      page
+        .locator(".composer-shell")
+        .evaluate((element) => element.style.translate),
+    )
+    .toBe("");
+  const suffix = reducedMotion ? "-reduced" : "";
   await observe(
     page,
-    reducedMotion ? "reduced-motion-direct-open" : "direct-local-open",
-    reducedMotion ? "reduced-motion-direct-open.png" : "direct-local-open.png",
+    "direct-local-open" + suffix,
+    "direct-local-open" + suffix + ".png",
     report,
   );
-  await assertReturnGeometry(page, report, reducedMotion);
-  await page.waitForTimeout(reducedMotion ? 120 : 2200);
+
+  const back = await captureComposerMotion(page, "is-landing", () =>
+    page.getByRole("button", { name: "Back to planet" }).click(),
+  );
+  const returnGeometry = { reducedMotion, back };
+  report.returnGeometry.push(returnGeometry);
+  checkComposerMotion(
+    "local world Back" + suffix,
+    back,
+    page.viewportSize(),
+    reducedMotion,
+  );
   await observe(
     page,
-    reducedMotion ? "reduced-motion-planet" : "back-to-planet",
-    reducedMotion ? "reduced-motion-planet.png" : "back-to-planet.png",
+    "back-to-planet" + suffix,
+    "back-to-planet" + suffix + ".png",
     report,
   );
-  await page.getByRole("button", { name: "Continue your saved world" }).click();
-  await expect(page.locator(".app.is-workspace")).toBeVisible({
-    timeout: 30000,
-  });
-  await page.waitForTimeout(reducedMotion ? 120 : 4500);
+
+  await page.getByRole("button", { name: "Your worlds" }).click();
+  const reopen = await captureComposerMotion(page, "is-workspace", () =>
+    page.getByRole("button", { name: new RegExp(fixture.title) }).click(),
+  );
+  returnGeometry.reopen = reopen;
+  checkComposerMotion(
+    "local world reopen" + suffix,
+    reopen,
+    page.viewportSize(),
+    reducedMotion,
+  );
+  await awaitScene();
   await observe(
     page,
-    reducedMotion
-      ? "reduced-motion-repeated-arrival"
-      : "repeated-project-arrival",
-    reducedMotion
-      ? "reduced-motion-repeated-arrival.png"
-      : "repeated-project-arrival.png",
+    "local-world-reopened" + suffix,
+    "local-world-reopened" + suffix + ".png",
     report,
   );
   await context.close();
 }
 
-async function runInitialDescent(browser, fixture, report) {
+async function captureComposerMotion(page, destination, action) {
+  await page.evaluate((destination) => {
+    const app = document.querySelector(".app");
+    const composer = document.querySelector(".composer-shell");
+    const prompt = composer.querySelector("textarea");
+    const canvas = app.querySelector(".scene canvas");
+    const box = (element) => {
+      const { x, y, width, height } = element.getBoundingClientRect();
+      return { x, y, width, height };
+    };
+    const sample = (elapsed) => ({
+      elapsed,
+      ...box(composer),
+      moving: composer.hasAttribute("data-parcel-moving"),
+      inlineBox: [
+        composer.style.translate,
+        composer.style.width,
+        composer.style.height,
+      ],
+      transform: getComputedStyle(composer).transform,
+      sameComposer: composer === app.querySelector(".composer-shell"),
+      samePrompt: prompt === composer.querySelector("textarea"),
+      sameCanvas: canvas === app.querySelector(".scene canvas"),
+      controls: [
+        ...composer.querySelectorAll("textarea, .composer-bottom button"),
+      ]
+        .filter((control) => control.getClientRects().length > 0)
+        .map((control) => ({
+          label:
+            control.getAttribute("aria-label") ||
+            control.textContent.trim() ||
+            control.id,
+          ...box(control),
+        })),
+    });
+    const origin = sample(0);
+    window.__orbsieComposerMotion = new Promise((resolve) => {
+      const observer = new MutationObserver(() => {
+        if (!app.classList.contains(destination)) return;
+        observer.disconnect();
+        const samples = [sample(0)];
+        const start = performance.now();
+        const frame = () => {
+          const elapsed = performance.now() - start;
+          samples.push(sample(Math.round(elapsed)));
+          if (elapsed < 1050) requestAnimationFrame(frame);
+          else resolve({ origin, samples });
+        };
+        requestAnimationFrame(frame);
+      });
+      observer.observe(app, { attributes: true, attributeFilter: ["class"] });
+    });
+  }, destination);
+  await action();
+  await expect(page.locator(`.app.${destination}`)).toBeVisible({
+    timeout: 30000,
+  });
+  return page.evaluate(() => window.__orbsieComposerMotion);
+}
+
+function checkComposerMotion(label, motion, viewport, reducedMotion) {
+  const { origin, samples } = motion;
+  const end = samples.at(-1);
+  const movingAxis = Math.abs(end.x - origin.x) > 20 ? "x" : "y";
+  const distance = (frame) => Math.abs(frame[movingAxis] - end[movingAxis]);
+  for (const frame of samples) {
+    if (!frame.sameComposer || !frame.samePrompt || !frame.sameCanvas)
+      throw Error(`${label}: composer, prompt, or canvas was replaced.`);
+    for (const rect of [frame, ...frame.controls]) {
+      if (
+        rect.x < -1 ||
+        rect.y < -1 ||
+        rect.x + rect.width > viewport.width + 1 ||
+        rect.y + rect.height > viewport.height + 1
+      )
+        throw Error(
+          `${label}: ${rect.label ?? "composer"} is clipped at ${frame.elapsed}ms (${rect.x}, ${rect.y}, ${rect.width}, ${rect.height}).`,
+        );
+    }
+    if (
+      reducedMotion &&
+      ["x", "y", "width", "height"].some(
+        (key) => Math.abs(frame[key] - end[key]) > 2,
+      )
+    )
+      throw Error(`${label}: moved despite reduced motion.`);
+  }
+  if (!reducedMotion) {
+    const total = distance(origin);
+    const start = samples[0];
+    if (
+      Math.abs(start.x - origin.x) > 2 ||
+      Math.abs(start.width - origin.width) > 2
+    )
+      throw Error(`${label}: lost the starting composer position.`);
+    if (
+      !samples.some(
+        (frame) => distance(frame) > 2 && distance(frame) < total - 2,
+      )
+    )
+      throw Error(
+        `${label}: skipped the intermediate composer position (${movingAxis}: ${origin[movingAxis]} → ${end[movingAxis]}).`,
+      );
+  }
+  if (end.moving || end.inlineBox.some(Boolean))
+    throw Error(`${label}: left inline movement at rest.`);
+}
+
+async function runInitialDescent(browser, fixture, report, scenario) {
+  const { name, viewport, mobile = false, reducedMotion = false } = scenario;
   const context = await browser.newContext({
-    viewport: { width: 1440, height: 1000 },
+    viewport,
+    isMobile: mobile,
+    hasTouch: mobile,
+    reducedMotion: reducedMotion ? "reduce" : "no-preference",
   });
   await installGuard(context, report);
   await context.route("**/api/trial", (route) =>
@@ -332,26 +369,49 @@ async function runInitialDescent(browser, fixture, report) {
     exact: true,
   });
   await expect(createButton).toBeEnabled({ timeout: 30000 });
-  await createButton.click();
-  await expect(page.locator(".app.is-workspace")).toBeVisible({
+  const create = await captureComposerMotion(page, "is-workspace", () =>
+    createButton.click(),
+  );
+  const motion = { name, create };
+  report.composerMotion.push(motion);
+  await expect(page.getByRole("button", { name: /^Zoom in\b/ })).toBeVisible({
     timeout: 30000,
   });
-  await page.waitForTimeout(180);
-  await observe(
-    page,
-    "initial-descent-early",
-    "initial-descent-early.png",
-    report,
+  await expect(page.getByText("Fixture descent is ready.")).toBeVisible();
+  await observe(page, name, `${name}.png`, report);
+  if (mobile) {
+    const sheet = page.locator(".sheet-handle");
+    const composer = page.locator(".composer-shell");
+    await sheet.click();
+    await expect(sheet).toHaveAttribute("aria-expanded", "false");
+    await expect
+      .poll(async () => (await composer.boundingBox()).y)
+      .toBeGreaterThan(viewport.height - 65);
+    await sheet.click();
+    await expect(sheet).toHaveAttribute("aria-expanded", "true");
+    await expect
+      .poll(async () => (await composer.boundingBox()).y)
+      .toBeCloseTo(create.samples.at(-1).y, 0);
+    if (!reducedMotion)
+      await expect(composer).toHaveCSS("transition-duration", "0.3s");
+    if (name === "phone-landscape") {
+      await sheet.click();
+      await expect
+        .poll(async () => (await composer.boundingBox()).y)
+        .toBeGreaterThan(viewport.height - 65);
+    }
+  }
+  motion.back = await captureComposerMotion(page, "is-landing", () =>
+    page.getByRole("button", { name: "Back to planet" }).click(),
   );
-  await page.waitForTimeout(520);
-  await observe(page, "initial-descent-mid", "initial-descent-mid.png", report);
-  await page.waitForTimeout(4000);
-  await observe(
-    page,
-    "initial-descent-settled",
-    "initial-descent-settled.png",
-    report,
+  motion.resume = await captureComposerMotion(page, "is-workspace", () =>
+    page.getByRole("button", { name: "Continue your saved world" }).click(),
   );
+  if (mobile)
+    await expect(page.locator(".sheet-handle")).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
   await context.close();
 }
 
@@ -378,6 +438,7 @@ const report = {
   externalRequests: [],
   pageErrors: [],
   returnGeometry: [],
+  composerMotion: [],
   standalone: null,
 };
 
@@ -399,39 +460,81 @@ const browser = await chromium.launch({
     "--enable-unsafe-swiftshader",
   ],
 });
+const descentScenarios = [
+  { name: "desktop", viewport: { width: 1440, height: 1000 } },
+  {
+    name: "phone-portrait",
+    viewport: { width: 390, height: 844 },
+    mobile: true,
+  },
+  {
+    name: "phone-landscape",
+    viewport: { width: 568, height: 320 },
+    mobile: true,
+  },
+  {
+    name: "phone-reduced-motion",
+    viewport: { width: 390, height: 844 },
+    mobile: true,
+    reducedMotion: true,
+  },
+].filter(
+  ({ name }) =>
+    !process.env.ORBSIE_PARCEL_SCENARIO ||
+    name === process.env.ORBSIE_PARCEL_SCENARIO,
+);
 try {
-  await runInitialDescent(browser, fixture, report);
-  await openLocalWorkspace(browser, fixture, report);
-  await openLocalWorkspace(browser, fixture, report, true);
+  for (const scenario of descentScenarios)
+    await runInitialDescent(browser, fixture, report, scenario);
+  if (!process.env.ORBSIE_PARCEL_SCENARIO) {
+    await openLocalWorkspace(browser, fixture, report);
+    await openLocalWorkspace(browser, fixture, report, true);
+  }
+
+  for (const { name, viewport, reducedMotion } of descentScenarios) {
+    const { create, back, resume } = report.composerMotion.find(
+      (motion) => motion.name === name,
+    );
+    for (const [action, motion] of Object.entries({ create, back, resume }))
+      checkComposerMotion(`${name} ${action}`, motion, viewport, reducedMotion);
+  }
+
+  if (report.pageErrors.length)
+    throw Error(`Browser errors: ${report.pageErrors.join(" | ")}`);
+  const unexpectedExternalRequests = report.externalRequests.filter(
+    ({ origin }) =>
+      !["https://fonts.googleapis.com", "https://fonts.gstatic.com"].includes(
+        origin,
+      ),
+  );
+  if (unexpectedExternalRequests.length)
+    throw Error(
+      `Unexpected external requests blocked: ${JSON.stringify(unexpectedExternalRequests)}`,
+    );
+  if (report.generationRequests.length !== descentScenarios.length)
+    throw Error(
+      `Expected ${descentScenarios.length} fixture generation requests, got ${report.generationRequests.length}.`,
+    );
+  for (const scenario of report.scenarios) {
+    if (scenario.canvasCount !== 1)
+      throw Error(`${scenario.name}: expected one canvas.`);
+    if (scenario.scrollWidth > scenario.viewportWidth)
+      throw Error(`${scenario.name}: horizontal overflow detected.`);
+  }
+
+  report.passed = true;
+} catch (error) {
+  report.passed = false;
+  report.error = error.message;
+  throw error;
 } finally {
   await browser.close();
+  await writeFile(
+    join(evidenceDir, "report.json"),
+    JSON.stringify(report, null, 2) + "\n",
+  );
 }
 
-if (report.pageErrors.length)
-  throw Error(`Browser errors: ${report.pageErrors.join(" | ")}`);
-const unexpectedExternalRequests = report.externalRequests.filter(
-  ({ origin }) =>
-    !["https://fonts.googleapis.com", "https://fonts.gstatic.com"].includes(
-      origin,
-    ),
+console.log(
+  `Verified composer motion. Evidence: ${join(evidenceDir, "report.json")}`,
 );
-if (unexpectedExternalRequests.length)
-  throw Error(
-    `Unexpected external requests blocked: ${JSON.stringify(unexpectedExternalRequests)}`,
-  );
-if (report.generationRequests.length !== 1)
-  throw Error(
-    `Expected one fixture generation request, got ${report.generationRequests.length}.`,
-  );
-for (const scenario of report.scenarios) {
-  if (scenario.canvasCount !== 1)
-    throw Error(`${scenario.name}: expected one canvas.`);
-  if (scenario.scrollWidth > scenario.viewportWidth)
-    throw Error(`${scenario.name}: horizontal overflow detected.`);
-}
-
-await writeFile(
-  join(evidenceDir, "report.json"),
-  JSON.stringify(report, null, 2) + "\n",
-);
-console.log(JSON.stringify(report, null, 2));

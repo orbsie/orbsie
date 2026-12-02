@@ -252,6 +252,10 @@ p {
   border: 1px solid #ffffffb0;
   backdrop-filter: blur(20px);
 }
+.composer-shell[data-parcel-moving] {
+  /* The sheet's own transition applies only when it opens or closes in chat. */
+  transition: none;
+}
 .landing-composer {
   width: 560px;
   left: 50%;
@@ -548,7 +552,7 @@ p {
   border-radius: 19px;
   display: flex;
   flex-direction: column;
-  /* Position and width are interpolated by the shared parcel controller. */
+  /* Position and size are interpolated by the shared parcel controller. */
   will-change: transform, width;
 }
 
