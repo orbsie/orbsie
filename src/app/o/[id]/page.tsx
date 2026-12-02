@@ -73,7 +73,12 @@ export default async function PublishedOrb({
   return (
     <main className="published-orb">
       <header>
-        <Link href="/" aria-label="Orbsie home" className="wordmark">
+        <Link
+          href="/"
+          prefetch={false}
+          aria-label="Orbsie home"
+          className="wordmark"
+        >
           <span className="brand-orb" />
         </Link>
         <div className="published-identity">
@@ -98,7 +103,7 @@ export default async function PublishedOrb({
             </span>
           </div>
         </div>
-        <Link className="primary small" href="/">
+        <Link className="primary small" href="/" prefetch={false}>
           Make your own
         </Link>
       </header>
