@@ -69,12 +69,10 @@ export function campaignLevelProject(
 /** Include the assets of every playable stage in the same downloaded package. */
 export function projectPlaybackEntities(project: Project): Entity[] {
   if (!project.campaign) return project.entities;
-  const results: Entity[] = [...project.entities];
-  for (const { id } of project.campaign.manifest.levels) {
-    const level = campaignLevelProject(project, id);
-    if (level) results.push(...level.entities);
-  }
-  return results;
+  return [
+    ...project.entities,
+    ...project.campaign.levels.flatMap(({ scene }) => scene.entities),
+  ];
 }
 
 export type CampaignPlaybackView = {

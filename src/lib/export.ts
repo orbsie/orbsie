@@ -6,6 +6,7 @@ import {
   strFromU8,
 } from "fflate";
 import { committed, projectSchema, type Project } from "./protocol";
+import { projectPlaybackEntities } from "./campaign-world";
 import {
   packCatalogAssets,
   referencedCatalogIds,
@@ -22,7 +23,11 @@ import {
 } from "./surface-materials";
 import { fetchSurfaceMaterial } from "./surface-material-loader";
 export function encodeWorld(project: Project) {
-  if (project.entities.some((entity) => entity.geometry?.kind === "generated"))
+  if (
+    projectPlaybackEntities(project).some(
+      (entity) => entity.geometry?.kind === "generated",
+    )
+  )
     throw Error(
       "Generated models are stored on this device and cannot travel in a quick share link. Download your world to share its complete files, or use publication when generated-model publishing is available.",
     );
@@ -63,7 +68,7 @@ export function playerHTML(title: string) {
 }
 export async function exportWorld(project: Project) {
   if (
-    project.entities.some(
+    projectPlaybackEntities(project).some(
       (entity) =>
         entity.geometry?.kind === "generated" && !entity.geometry.model,
     )
@@ -72,14 +77,15 @@ export async function exportWorld(project: Project) {
       "This world has an unfinished generated model. Finish modeling before exporting it.",
     );
   const snapshot = committed(project);
-  const materials = referencedSurfaceMaterials(snapshot.entities);
+  const entities = projectPlaybackEntities(snapshot);
+  const materials = referencedSurfaceMaterials(entities);
   const [js, css, source, worker, assetWorker, catalog] = await Promise.all([
     fetch("/player/runtime.js"),
     fetch("/player/runtime.css"),
     fetch("/player/source.json"),
     fetch("/player/generated-geometry-worker.js"),
     fetch("/player/asset-standalone-worker.js"),
-    readCatalogProvenance(referencedCatalogIds(snapshot.entities), {
+    readCatalogProvenance(referencedCatalogIds(entities), {
       includeLicenses: true,
     }),
   ]);
@@ -187,7 +193,7 @@ export async function exportWorld(project: Project) {
       ),
     );
   }
-  Object.assign(files, await bundleGeneratedAssets(snapshot));
+  Object.assign(files, await bundleGeneratedAssets({ ...snapshot, entities }));
   const data = zipSync(files, { level: 6 });
   const blob = new Blob([new Uint8Array(data)], { type: "application/zip" });
   const url = URL.createObjectURL(blob);

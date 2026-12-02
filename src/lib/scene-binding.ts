@@ -338,6 +338,7 @@ function bindingProjection(
       : { levelLayouts: project.levelLayouts }),
     environment: project.environment,
     ...(project.game === undefined ? {} : { game: project.game }),
+    ...(project.campaign === undefined ? {} : { campaign: project.campaign }),
   };
 }
 

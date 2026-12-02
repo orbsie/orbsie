@@ -64,11 +64,17 @@ export function resolveEditorCatalogForProjects(
   if (typeof ORBSIE_SCOPED_PLAYBACK !== "undefined" && ORBSIE_SCOPED_PLAYBACK)
     return;
   const ids = new Set<string>();
-  for (const project of projects) {
-    const entities = record(project)?.entities;
+  function collectScene(scene: unknown) {
+    const entities = record(scene)?.entities;
     if (!Array.isArray(entities) || entities.length > MAX_WORLD_PLAYBACK_ASSETS)
-      continue;
+      return;
     for (const entity of entities) collectId(record(entity)?.geometry, ids);
+  }
+  for (const project of projects) {
+    collectScene(project);
+    const levels = record(record(project)?.campaign)?.levels;
+    if (Array.isArray(levels) && levels.length <= 5)
+      for (const level of levels) collectScene(record(level)?.scene);
   }
   if (ids.size) return resolve(ids, signal);
 }

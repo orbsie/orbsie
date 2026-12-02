@@ -31,23 +31,33 @@ import {
   surfaceMaterialIdSchema,
 } from "../lib/surface-materials";
 
+const playbackEntityReferences = z
+  .array(
+    z.object({
+      geometry: z
+        .object({ kind: z.string(), assetId: z.unknown().optional() })
+        .optional(),
+      surface: z.object({ id: surfaceMaterialIdSchema }).optional(),
+      surfaceSlots: z
+        .array(z.object({ surface: z.object({ id: surfaceMaterialIdSchema }) }))
+        .max(MAX_BROWSER_MODEL_MATERIAL_SLOTS)
+        .optional(),
+    }),
+  )
+  .max(160);
 const projectReferencesSchema = z.object({
-  entities: z
-    .array(
-      z.object({
-        geometry: z
-          .object({ kind: z.string(), assetId: z.unknown().optional() })
-          .optional(),
-        surface: z.object({ id: surfaceMaterialIdSchema }).optional(),
-        surfaceSlots: z
-          .array(
-            z.object({ surface: z.object({ id: surfaceMaterialIdSchema }) }),
-          )
-          .max(MAX_BROWSER_MODEL_MATERIAL_SLOTS)
-          .optional(),
-      }),
-    )
-    .max(160),
+  entities: playbackEntityReferences,
+  campaign: z
+    .object({
+      levels: z
+        .array(
+          z.object({
+            scene: z.object({ entities: playbackEntityReferences }),
+          }),
+        )
+        .max(5),
+    })
+    .optional(),
   surfaceMaterialIndex: z.unknown().optional(),
 });
 const MAX_PROJECT_BYTES = 4 * 1024 * 1024;
@@ -120,10 +130,14 @@ async function loadStandaloneProject(signal: AbortSignal) {
     MAX_PROJECT_BYTES,
     "Could not open this world.",
   );
-  const { entities, surfaceMaterialIndex } =
+  const { entities, campaign, surfaceMaterialIndex } =
     projectReferencesSchema.parse(project);
+  const allEntities = [
+    ...entities,
+    ...(campaign?.levels.flatMap(({ scene }) => scene.entities) ?? []),
+  ];
   const references = new Set(
-    entities.flatMap(({ geometry }) => {
+    allEntities.flatMap(({ geometry }) => {
       if (geometry?.kind !== "asset") return [];
       if (typeof geometry.assetId !== "string")
         throw Error("This world has an invalid catalog model reference.");
@@ -141,7 +155,7 @@ async function loadStandaloneProject(signal: AbortSignal) {
     );
   installWorldSurfaceMaterials(
     surfaceMaterialIndex,
-    referencedSurfaceMaterialIds(entities),
+    referencedSurfaceMaterialIds(allEntities),
   );
   return projectSchema.parse(project);
 }
