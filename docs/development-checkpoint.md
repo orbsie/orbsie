@@ -1,8 +1,45 @@
 # Development checkpoint
 
+## Recover complete streams and verify timed scenes
+
+Production serves `5f335e3` on `dpl_CA6ozciQ3sDgWXieHTMvYgG72FJD`.
+The production build, smoke checks, standalone source rebuild, 302 focused
+tests, and all six fixture-backed Chromium journeys passed.
+
+- Fully framed provider stops can preserve a validated newline-delimited
+  commit after a transport read failure. Partial, malformed, or refused
+  output cannot use this path. Diagnostics record the read failure even when
+  the scene saves. The fixture made one mocked request and no continuation.
+- Review now reports up to three conservative part separations and three
+  bounds-overlap candidates per measured object, indexed to its exact
+  procedural geometry. The tests cover side gaps, rotated profiles, revised
+  parts, and a hollow form whose overlapping bounds need further evidence.
+- The grid verifier can wait for a delayed gate and replan from the live
+  player state within the existing frame and search budgets. Countdown and
+  keyframed gates, including a gate that closes during replay, passed the
+  traversal, actual crossing, win, and restart checks. Static blockers,
+  blocked spawns, and openings beyond the budget are still detected.
+- The editor refits framed content when the measured chat overlay changes.
+  It preserves a user-selected camera pose and waits for an in-progress
+  gesture. In the phone fixture, reopening chat previously kept 60–61% of
+  each object visible. The new fit preserved 100% in WebGL and Canvas2D.
+
+A six-agent wave used four independent Codex worktrees and a separate product
+review. Fresh Chromium fixtures passed selected latch editing and reload with
+6 cm clearance, and timed greenhouse play with keyboard, touch, and the
+offline player. The Android 15 emulator with Chrome 158 reproduced and
+verified the sheet fix, then passed offline touch, win, loss, and restart in
+Canvas2D. WebKit 26.6 passed signed-out editor and offline-player checks.
+The desktop greenhouse probe took 6.28 s to settle in one retry under local
+load. These runs used fixtures. Live DeepSeek and physical-device acceptance
+remain open.
+
+Evidence is recorded in `/tmp/orbsie-roadmap-bench-WH0K7v/evidence/benchmarks.json`
+and `/tmp/orbsie-pm-sheet-candidate.fck6Kq/candidate-report.md`.
+
 ## Sculpt richer models across all ten landing globes
 
-Production serves `f0e2efe` on `dpl_ALWMQjjLeJqL3pi92hKDuh2A3zHv`.
+Released `f0e2efe` on `dpl_ALWMQjjLeJqL3pi92hKDuh2A3zHv`.
 Twenty original model designs appear across 42 landmark placements. Each theme
 has two showcase designs, including a paneled ocean station and curved manta,
 an open crystal geode, a trussed lander, a carved sandstone arch, and a
