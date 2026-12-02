@@ -6,7 +6,10 @@ import { chromium, expect } from "@playwright/test";
 
 const standalone = process.argv.includes("--standalone");
 const measureOnly = process.argv.includes("--measure-only");
-const cameraHeading = standalone ? 0 : 180;
+const defaultHeading = process.argv.includes("--default-heading");
+const resetNorth = process.argv.includes("--reset-north");
+const cameraHeading =
+  standalone || resetNorth ? 0 : defaultHeading ? (0.5 * 180) / Math.PI : 180;
 
 const fixture = `
 import { createRoot } from "react-dom/client";
@@ -30,6 +33,7 @@ createRoot(document.getElementById("root")).render(<>
   <World initialNavigationDistance={${standalone} ? WORLD_NAVIGATION_PLAY_MIN_DISTANCE : undefined} />
   <div className="controls">
     <button onClick={() => useOrb.getState().set({ playing: true })}>Play</button>
+    <button onClick={() => useOrb.getState().set({ playing: false })}>Edit</button>
     <button onPointerDown={(event) => beginPlayerPointerInput(event, "w")}
       onPointerUp={(event) => endPlayerPointerInput(event, "w")}
       onPointerCancel={(event) => endPlayerPointerInput(event, "w")}>Move up</button>
@@ -107,33 +111,43 @@ try {
     const errors = [];
     page.on("pageerror", (error) => errors.push(error.message));
     await page.goto(origin);
+    const readCamera = () =>
+      page.evaluate((mode) => window.readPlayCamera(mode), renderer);
+    let editCamera;
     if (!standalone) {
       const compass = page.getByRole("button", { name: /^Reset north/ });
       await expect(compass).toBeEnabled({ timeout: 15000 });
-      const box = await page.locator("canvas").first().boundingBox();
-      assert(box);
-      await page.mouse.move(box.x + box.width / 8, box.y + box.height / 4);
-      await page.mouse.down({ button: "right" });
-      await page.mouse.move(
-        box.x + (box.width * 5) / 8,
-        box.y + box.height / 4,
-      );
-      await page.mouse.up({ button: "right" });
-      await expect(compass).toHaveAccessibleName(
-        "Reset north. Current heading 180 degrees.",
-      );
+      if (resetNorth) {
+        await compass.click();
+        await expect(compass).toHaveAccessibleName(
+          "Reset north. Current heading 0 degrees.",
+        );
+      } else if (!defaultHeading) {
+        const box = await page.locator("canvas").first().boundingBox();
+        assert(box);
+        await page.mouse.move(box.x + box.width / 8, box.y + box.height / 4);
+        await page.mouse.down({ button: "right" });
+        await page.mouse.move(
+          box.x + (box.width * 5) / 8,
+          box.y + box.height / 4,
+        );
+        await page.mouse.up({ button: "right" });
+        await expect(compass).toHaveAccessibleName(
+          "Reset north. Current heading 180 degrees.",
+        );
+      }
+      editCamera = await readCamera();
       await page.getByRole("button", { name: "Play", exact: true }).click();
     }
     const read = () => page.evaluate(() => window.__ORBSIE_GAMEPLAY_READ__?.());
     await expect
       .poll(async () => (await read())?.renderer, { timeout: 15000 })
       .toBe(renderer);
-    const camera = await page.evaluate(
-      (mode) => window.readPlayCamera(mode),
-      renderer,
-    );
+    const camera = await readCamera();
+    const measuredHeading =
+      (Math.atan2(-camera.forward[0], -camera.forward[2]) * 180) / Math.PI;
     assert(
-      camera.forward[2] * (standalone ? -1 : 1) > 0.85,
+      Math.abs(measuredHeading - cameraHeading) < 1e-7,
       JSON.stringify(camera),
     );
     const flatLength = Math.hypot(camera.forward[0], camera.forward[2]);
@@ -203,6 +217,10 @@ try {
           touchPoints: [],
         }),
     );
+    if (editCamera) {
+      await page.getByRole("button", { name: "Edit", exact: true }).click();
+      await expect.poll(readCamera).toEqual(editCamera);
+    }
     assert.deepEqual(
       errors.filter(
         (error) =>

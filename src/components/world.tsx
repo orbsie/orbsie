@@ -49,6 +49,7 @@ import {
 import type { Entity, Project } from "@/lib/protocol";
 import { GameSession, GAME_RULES_RESTART_NOTICE } from "@/lib/game-session";
 import {
+  DEFAULT_MOVEMENT_HEADING,
   PlayerInputTracker,
   STANDALONE_MOVEMENT_HEADING,
   playerGameplayInput,
@@ -3653,6 +3654,7 @@ function WorldNavigationControls({
 
 type EditorNavigationProjectState = WorldNavigationProjectState & {
   overviewDistance: boolean;
+  headingChosen: boolean;
 };
 
 function worldNavigationProjectStateWithInitialDistance(
@@ -3665,6 +3667,7 @@ function worldNavigationProjectStateWithInitialDistance(
     ...worldNavigationProjectState(projectId),
     navigation: createWorldNavigationState({ distance: initialDistance }),
     overviewDistance: false,
+    headingChosen: false,
   };
 }
 
@@ -3779,12 +3782,30 @@ export default function World({
     playing &&
     navigationProject.projectId === projectId &&
     navigationProject.overviewDistance;
+  // Start continuous Play at the heading used by authored traversal checks.
+  // A deliberate editor heading and the saved Edit pose take precedence.
+  const playWithDefaultHeading =
+    playing &&
+    !project.game?.controller &&
+    STANDALONE_MOVEMENT_HEADING === undefined &&
+    !(
+      navigationProject.projectId === projectId &&
+      navigationProject.headingChosen
+    );
   const rendererNavigation = useMemo(
     () =>
-      playFromOverview
-        ? { ...navigation, distance: WORLD_NAVIGATION_PLAY_MIN_DISTANCE }
+      playFromOverview || playWithDefaultHeading
+        ? {
+            ...navigation,
+            distance: playFromOverview
+              ? WORLD_NAVIGATION_PLAY_MIN_DISTANCE
+              : navigation.distance,
+            heading: playWithDefaultHeading
+              ? DEFAULT_MOVEMENT_HEADING
+              : navigation.heading,
+          }
         : navigation,
-    [navigation, playFromOverview],
+    [navigation, playFromOverview, playWithDefaultHeading],
   );
   const getNavigation = useCallback(
     () =>
@@ -3871,6 +3892,11 @@ export default function World({
         const next = {
           ...current,
           navigation,
+          headingChosen:
+            current.headingChosen ||
+            (userInitiated &&
+              (command.type === "north_reset" ||
+                navigation.heading !== current.navigation.heading)),
           overviewDistance:
             command.type === "frame_content"
               ? !framesSelection

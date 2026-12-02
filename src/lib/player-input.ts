@@ -3,7 +3,7 @@ import type { GridPlayerController } from "./game-program";
 import type { PlayerInput } from "./gameplay";
 
 declare const ORBSIE_STANDALONE_PLAYER: boolean | undefined;
-const DEFAULT_MOVEMENT_HEADING = 0.5;
+export const DEFAULT_MOVEMENT_HEADING = 0.5;
 
 /** Exported games retain the fixed movement basis used by their playtests. */
 export const STANDALONE_MOVEMENT_HEADING =
