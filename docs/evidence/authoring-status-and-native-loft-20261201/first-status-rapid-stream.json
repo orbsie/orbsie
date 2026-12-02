@@ -1,0 +1,149 @@
+{
+  "passed": true,
+  "scope": "deterministic local authoring stream with real editor and geometry worker",
+  "liveModelCalls": 0,
+  "grounded": false,
+  "forceSoftware": false,
+  "planPilot": false,
+  "reducedMotion": "no-preference",
+  "streamDelaysMs": [
+    160,
+    160,
+    160
+  ],
+  "postUpdateHoldMs": 4250,
+  "workerDelayMs": 2200,
+  "requests": [
+    {
+      "projectId": "a82103b2-a5e4-4b1b-91eb-2d9e23004b79",
+      "revision": 0,
+      "prompt": "Build a lantern",
+      "provider": "free",
+      "planRequested": false
+    },
+    {
+      "projectId": "a82103b2-a5e4-4b1b-91eb-2d9e23004b79",
+      "revision": 3,
+      "prompt": "Warm the lantern",
+      "provider": "free",
+      "planRequested": false
+    }
+  ],
+  "checks": {
+    "waitingBeforeEntity": true,
+    "desktopFirstWait": {
+      "firstRunId": "28be5d05-c80a-4ed7-b2cd-fff974f64b57",
+      "firstWait": {
+        "label": "4s elapsed",
+        "observedMs": 4555
+      },
+      "secondWait": {
+        "label": "8s elapsed",
+        "observedMs": 8350
+      }
+    },
+    "waitChangesOutsideLiveRegion": true,
+    "quietStreamUpdatesWithoutExtraMessages": true,
+    "waitClearedAfterRecordMs": 83,
+    "namedConstruction": true,
+    "geometryPreparation": true,
+    "waitEndsAtCompletion": true,
+    "completed": true,
+    "activityHistory": [
+      "✧Waiting for a response…",
+      "✧Building Lantern…",
+      "✧Preparing Lantern geometry…",
+      "✧Previewing the shape for Lantern.",
+      "✧Generation complete. Changes are applied."
+    ],
+    "flatSiblingMessages": true,
+    "singleLatestLiveAnnouncement": true,
+    "activityChronology": true,
+    "parentThreadChronology": true,
+    "workspaceTransitionSettled": true,
+    "narrowActivityBounds": [
+      {
+        "x": 23,
+        "width": 344
+      },
+      {
+        "x": 23,
+        "width": 344
+      },
+      {
+        "x": 23,
+        "width": 344
+      },
+      {
+        "x": 23,
+        "width": 344
+      },
+      {
+        "x": 23,
+        "width": 344
+      }
+    ],
+    "latestPhoneVisibility": {
+      "visible": true,
+      "top": 670.34375,
+      "bottom": 689.09375,
+      "containerTop": 548.09375,
+      "containerBottom": 713
+    },
+    "narrowPhone": {
+      "bounds": [
+        {
+          "x": 23,
+          "y": 617.34375,
+          "width": 344,
+          "height": 18.75
+        },
+        {
+          "x": 23,
+          "y": 648.09375,
+          "width": 344,
+          "height": 18.75
+        },
+        {
+          "x": 23,
+          "y": 678.84375,
+          "width": 344,
+          "height": 18.75
+        },
+        {
+          "x": 23,
+          "y": 709.59375,
+          "width": 344,
+          "height": 18.75
+        },
+        {
+          "x": 23,
+          "y": 802.34375,
+          "width": 344,
+          "height": 18.75
+        }
+      ],
+      "latestVisibility": {
+        "visible": true,
+        "top": 670.34375,
+        "bottom": 689.09375,
+        "containerTop": 548.09375,
+        "containerBottom": 713
+      },
+      "noHorizontalOverflow": true
+    },
+    "narrowFirstWait": {
+      "secondRunId": "9c574ef3-d210-42e0-9cc2-74334736cd4c",
+      "label": "4s elapsed",
+      "inChat": true,
+      "noHorizontalOverflow": true,
+      "observedMs": 4394
+    },
+    "waitClearedOnStopMs": 46,
+    "cancelled": true
+  },
+  "pageErrors": [],
+  "consoleErrors": [],
+  "requestFailures": [],
+  "unexpectedRequests": []
+}

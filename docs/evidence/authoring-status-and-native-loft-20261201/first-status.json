@@ -1,0 +1,189 @@
+{
+  "passed": true,
+  "scope": "deterministic local authoring stream with real editor and geometry worker",
+  "liveModelCalls": 0,
+  "grounded": true,
+  "forceSoftware": false,
+  "planPilot": false,
+  "reducedMotion": "no-preference",
+  "streamDelaysMs": [
+    160,
+    160,
+    160
+  ],
+  "postUpdateHoldMs": 4250,
+  "workerDelayMs": 2200,
+  "requests": [
+    {
+      "projectId": "79604a02-f238-48fd-9754-d7a710789b4b",
+      "revision": 0,
+      "prompt": "Build a lantern",
+      "provider": "free",
+      "planRequested": false
+    },
+    {
+      "projectId": "79604a02-f238-48fd-9754-d7a710789b4b",
+      "revision": 3,
+      "prompt": "Warm the lantern",
+      "provider": "free",
+      "planRequested": false
+    }
+  ],
+  "checks": {
+    "waitingBeforeEntity": true,
+    "desktopFirstWait": {
+      "firstRunId": "bee19309-a165-4a82-bfc8-404495dd7fb2",
+      "firstWait": {
+        "label": "4s elapsed",
+        "observedMs": 4534
+      },
+      "secondWait": {
+        "label": "8s elapsed",
+        "observedMs": 8334
+      }
+    },
+    "waitChangesOutsideLiveRegion": true,
+    "quietStreamUpdatesWithoutExtraMessages": true,
+    "waitClearedAfterRecordMs": 22,
+    "namedConstruction": true,
+    "noWaitAfterConcreteActivity": true,
+    "geometryPreparation": true,
+    "currentShapeDrawnBeforeCommit": true,
+    "waitEndsAtCompletion": true,
+    "completed": true,
+    "activityHistory": [
+      "✧Waiting for a response…",
+      "✧Placed a seed for Lantern in the scene.",
+      "✧Lantern began to glow in the preview.",
+      "✧Preparing Lantern geometry…",
+      "✧Updated the shape for Lantern in the scene.",
+      "✧Lantern began to take shape in the preview.",
+      "✧The new shape for Lantern appeared in the preview.",
+      "✧Generation complete. Changes are applied."
+    ],
+    "flatSiblingMessages": true,
+    "singleLatestLiveAnnouncement": true,
+    "activityChronology": true,
+    "parentThreadChronology": true,
+    "workspaceTransitionSettled": true,
+    "narrowActivityBounds": [
+      {
+        "x": 23,
+        "width": 344
+      },
+      {
+        "x": 23,
+        "width": 344
+      },
+      {
+        "x": 23,
+        "width": 344
+      },
+      {
+        "x": 23,
+        "width": 344
+      },
+      {
+        "x": 23,
+        "width": 344
+      },
+      {
+        "x": 23,
+        "width": 344
+      },
+      {
+        "x": 23,
+        "width": 344
+      },
+      {
+        "x": 23,
+        "width": 344
+      }
+    ],
+    "latestPhoneVisibility": {
+      "visible": true,
+      "top": 670.59375,
+      "bottom": 689.34375,
+      "containerTop": 548.09375,
+      "containerBottom": 713
+    },
+    "narrowPhone": {
+      "bounds": [
+        {
+          "x": 23,
+          "y": 614.34375,
+          "width": 344,
+          "height": 18.75
+        },
+        {
+          "x": 23,
+          "y": 645.09375,
+          "width": 344,
+          "height": 18.75
+        },
+        {
+          "x": 23,
+          "y": 699.84375,
+          "width": 344,
+          "height": 18.75
+        },
+        {
+          "x": 23,
+          "y": 754.59375,
+          "width": 344,
+          "height": 18.75
+        },
+        {
+          "x": 23,
+          "y": 785.34375,
+          "width": 344,
+          "height": 18.75
+        },
+        {
+          "x": 23,
+          "y": 840.09375,
+          "width": 344,
+          "height": 18.75
+        },
+        {
+          "x": 23,
+          "y": 894.84375,
+          "width": 344,
+          "height": 18.75
+        },
+        {
+          "x": 23,
+          "y": 987.59375,
+          "width": 344,
+          "height": 18.75
+        }
+      ],
+      "latestVisibility": {
+        "visible": true,
+        "top": 670.59375,
+        "bottom": 689.34375,
+        "containerTop": 548.09375,
+        "containerBottom": 713
+      },
+      "noHorizontalOverflow": true
+    },
+    "narrowFirstWait": {
+      "secondRunId": "c8eabd61-b8ac-4e37-9458-70cf640fd7e2",
+      "label": "4s elapsed",
+      "inChat": true,
+      "noHorizontalOverflow": true,
+      "observedMs": 4409
+    },
+    "waitClearedOnStopMs": 45,
+    "cancelled": true
+  },
+  "pageErrors": [],
+  "consoleErrors": [],
+  "requestFailures": [
+    {
+      "url": "http://127.0.0.1:38015/api/generate",
+      "failure": "net::ERR_ABORTED"
+    }
+  ],
+  "unexpectedRequests": []
+}

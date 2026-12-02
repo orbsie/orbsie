@@ -1,0 +1,12 @@
+{
+  "origin": "http://127.0.0.1:3240",
+  "tested": [
+    "WebGL editor",
+    "Canvas2D editor",
+    "Offline exported player"
+  ],
+  "stabilizedScore": 4,
+  "leakScore": 1,
+  "restartScore": 0,
+  "providerCalls": 0
+}

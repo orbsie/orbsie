@@ -1,0 +1,58 @@
+{
+  "schema": "orbsie.blender-modeling-result/v1",
+  "version": 1,
+  "sha256": "8a521cfbe7f2ba1bec595ef8afe2ebe8772b9143654a48130abd111179082494",
+  "bounds": {
+    "min": [
+      -2,
+      -1,
+      -2
+    ],
+    "max": [
+      10,
+      1.351297378540039,
+      2.646679162979126
+    ],
+    "size": [
+      12,
+      2.351297378540039,
+      4.646679162979126
+    ]
+  },
+  "materials": [
+    {
+      "name": "orbsie_ca6211",
+      "color": "#ca6211",
+      "parts": [
+        "tapered-loft"
+      ]
+    },
+    {
+      "name": "orbsie_1133ff",
+      "color": "#1133ff",
+      "parts": [
+        "companion"
+      ]
+    }
+  ],
+  "objects": [
+    {
+      "id": "tapered-loft",
+      "shape": "loft",
+      "triangles": 26,
+      "vertices": 15
+    },
+    {
+      "id": "companion",
+      "shape": "loft",
+      "triangles": 16,
+      "vertices": 10
+    }
+  ],
+  "blenderVersion": "5.0.1",
+  "blend": {
+    "file": "model.blend",
+    "sha256": "9f815d772d501d0668c1483bfe212b2d13cbf366a934a78f1a3aa84512b824c9",
+    "bytes": 462306
+  }
+}

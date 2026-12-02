@@ -1,5 +1,36 @@
 # Development checkpoint
 
+## Show the first-update wait and keep failed edits with their prompt
+
+Released `dc19ae9` on `dpl_2P2nKE1937pLto4e7X1zorKdhJ5R`. The elapsed
+label updates during the initial wait and clears as soon as the editor
+validates the first real update, including when the chat message is still
+coalescing. It stays outside the live announcement region. A failed edit
+keeps its prompt immediately above the failure in the live conversation.
+The exact saved project remains available for retry or reload. The failed
+attempt is transient across reload.
+[Initial status](evidence/authoring-status-and-native-loft-20261201/first-status.json),
+[retry and export](evidence/authoring-status-and-native-loft-20261201/failed-edit-conversation.json).
+
+The editor and downloaded player name the countdown whose delivered expiry
+actually caused the loss. WebGL editor, Canvas2D editor and the offline player
+passed the scored countdown route, loss and restart.
+[Countdown check](evidence/authoring-status-and-native-loft-20261201/countdown-loss.json).
+
+The isolated Blender runner now accepts lofts between positioned, rotated
+profiles. It uses the browser's checked triangulation and saves an editable
+mesh with the original part ID. A 50% widening of the final profile kept the
+second part's exact triangles and material. Both native files reopened in
+Blender 5.0.1. The JSON job remains the source for profile edits.
+[Original loft](evidence/authoring-status-and-native-loft-20261201/loft-before.json),
+[profile edit](evidence/authoring-status-and-native-loft-20261201/loft-after.json).
+
+The optimized build, standalone source rebuild, 135 focused tests, and
+production smoke passed. Prompt presentation candidate `3af1051` reduced
+synthetic requests by 15.5–16.4% and reconstructed the full original schema
+across 32 profiles. It awaits model behavior acceptance before promotion.
+[Production check](evidence/authoring-status-and-native-loft-20261201/production.json).
+
 ## Build capped partial revolutions in the isolated Blender runner
 
 Released `448862d` on `dpl_ExMyozNc2v7r7EqttYhcMbGZ2aZi`. A typed offline

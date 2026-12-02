@@ -32,7 +32,8 @@ const report = {
   reducedMotion,
   streamDelaysMs: [160, 160, 160],
   postUpdateHoldMs: 4_250,
-  workerDelayMs: grounded ? 2200 : 260,
+  // Keep the preparation stage observable through the two-second activity throttle.
+  workerDelayMs: 2_200,
   requests: [],
   checks: {},
   pageErrors: [],

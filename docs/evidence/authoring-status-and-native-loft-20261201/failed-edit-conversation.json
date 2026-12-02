@@ -1,0 +1,139 @@
+{
+  "status": "passed",
+  "origin": "http://127.0.0.1:3058",
+  "source": "b27f7e25242927779dedb480fe7fb5a04536affc",
+  "build": "local-webpack-dev",
+  "setup": {
+    "renderer": "headless Chromium, SwiftShader, reduced motion",
+    "viewport": [
+      1280,
+      900
+    ],
+    "tokenLimit": 512,
+    "trialLimit": 3,
+    "liveCalls": 0,
+    "externalRequests": [],
+    "unknownApi": [],
+    "pageErrors": []
+  },
+  "requests": [
+    {
+      "traceId": "orbsie-pm-beacon-create-20261201",
+      "clientRunId": "d153e10e-4bb1-4a3f-a24f-9632010f87a2",
+      "prompt": "Build a squat blue beacon pedestal with a separate amber marker beside it.",
+      "projectId": "8a24a89d-2f02-4b78-8054-435c8a4fe106",
+      "projectRevision": 0,
+      "projectDigest": "68d29c2a788d10f155d7f2feebff516cccab0d97736c6a70e04389fd777874f8",
+      "selected": null,
+      "provider": "free",
+      "browserModeling": true,
+      "feedback": null,
+      "emittedOperations": [
+        "reserve_entity",
+        "set_geometry",
+        "reserve_entity",
+        "set_geometry",
+        "commit_revision"
+      ]
+    },
+    {
+      "traceId": "orbsie-pm-beacon-rejected-20261201",
+      "clientRunId": "1a645087-35e7-4a2b-af2e-51a160aa2491",
+      "prompt": "Make just the selected blue beacon pedestal taller, and make clicking that pedestal end the game.",
+      "projectId": "8a24a89d-2f02-4b78-8054-435c8a4fe106",
+      "projectRevision": 5,
+      "projectDigest": "7ddd89a13385f43bbe378a0d3eba211ece3dbcbfee7aa7793fd505819ec7aa56",
+      "selected": "pm-beacon-pedestal",
+      "provider": "free",
+      "browserModeling": true,
+      "feedback": null,
+      "emittedOperations": [
+        "set_material",
+        "set_game",
+        "commit_revision"
+      ]
+    },
+    {
+      "traceId": "orbsie-pm-beacon-retry-20261201",
+      "clientRunId": "144892a1-f635-4a14-af6a-cc9f2b7f1c2f",
+      "prompt": "Make just the selected blue beacon pedestal taller, and make clicking that pedestal end the game.",
+      "projectId": "8a24a89d-2f02-4b78-8054-435c8a4fe106",
+      "projectRevision": 5,
+      "projectDigest": "7ddd89a13385f43bbe378a0d3eba211ece3dbcbfee7aa7793fd505819ec7aa56",
+      "selected": "pm-beacon-pedestal",
+      "provider": "free",
+      "browserModeling": true,
+      "feedback": {
+        "version": 1,
+        "projectId": "8a24a89d-2f02-4b78-8054-435c8a4fe106",
+        "code": "INVALID_SCENE_PROTOCOL",
+        "finishReason": null,
+        "issues": [],
+        "protocolSubreason": "command-apply-rejected",
+        "applicationReason": "missing-game-entity"
+      },
+      "emittedOperations": [
+        "patch_model_recipe",
+        "set_transform",
+        "set_game",
+        "commit_revision"
+      ]
+    }
+  ],
+  "timingMs": {
+    "createToSaved": 818,
+    "editToRejection": 353,
+    "noCallBeforeClickObservation": 1324,
+    "retryToSaved": 412,
+    "reloadToSavedEditorUi": 1812,
+    "reloadToVisiblyRenderedModel": 2783,
+    "downloadToSavedZip": 363,
+    "exportedPlayerToReadyWithGlbServed": 1688
+  },
+  "checks": {
+    "first": {
+      "revision": 5,
+      "projectDigest": "a91a43bf72d891b679dec68c65e90e4ba8764687169fe5c8a7ed4ca6d199e034",
+      "targetHash": "3740deebf188c7dd1961df997f8f0198cae11b4549a46f0f9dc4503ad596d82e",
+      "companionHash": "3d1e2dcbf89522c0e0cc73c2eae6f8c23e01f1d0dba522f55ec60a392dee2e89"
+    },
+    "failedAttemptChronology": {
+      "priorSuccessThenFailedPromptThenWaitThenRejection": true,
+      "singleFailedPrompt": true,
+      "composerPreservedFailedPrompt": true,
+      "failedPromptMissingFromSavedProject": true
+    },
+    "failure": {
+      "message": "The model added game rules that refer to missing objects. Your last working scene is safe.",
+      "storedProjectByteMatch": true,
+      "noAutomaticRetry": true
+    },
+    "retry": {
+      "firstEditBodyExactExceptFeedback": true,
+      "outboundProjectExactSavedProjectWithCurrentUserMessage": true,
+      "feedbackBytes": 215,
+      "rawFailedValuesPresent": false
+    },
+    "saved": {
+      "verificationNotice": "Game scene saved. Gameplay still needs verification.",
+      "revision": 9,
+      "projectDigest": "1b31aaa8909b9fa0448e20fed51cb0bf1600b0f1f6a71ec4ff7bc91dd1e25abc",
+      "targetHash": "6c7bcdf52729472ec4d55b66a538ca173d730c8869e1f985b704b9c0b4b7adce",
+      "companionHash": "3d1e2dcbf89522c0e0cc73c2eae6f8c23e01f1d0dba522f55ec60a392dee2e89"
+    },
+    "reloaded": {
+      "session": "amber-cove-u86f7z28bydbrnteudw6nf4op2",
+      "exactStoredProject": true,
+      "visibleBluePedestalPixels": 11243
+    },
+    "export": {
+      "filename": "orbsie-8a24a89d.zip",
+      "zipBytes": 1500782,
+      "glbBytes": 1860,
+      "exportedProjectId": "8a24a89d-2f02-4b78-8054-435c8a4fe106",
+      "exportedRevision": 9,
+      "glbHash": "6c7bcdf52729472ec4d55b66a538ca173d730c8869e1f985b704b9c0b4b7adce",
+      "standaloneReadyAndFetchedRevisedGlb": true
+    }
+  }
+}
