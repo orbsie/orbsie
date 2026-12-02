@@ -1,4 +1,27 @@
 import { z } from "zod";
+import {
+  GAME_MODULE_LIMITS,
+  applyGameModuleAction,
+  compareGameValues,
+  createGameModuleStates,
+  gameModuleActionIssue,
+  gameModuleActionSchema,
+  gameModuleComparisonSchema,
+  gameModuleConditionIssue,
+  gameModuleConditionPasses,
+  gameModuleConditionSchema,
+  gameModuleDefinitionIssue,
+  gameModuleEditSchema,
+  gameModuleSchema,
+  recordGameCheckpointRespawn,
+  type GameCheckpointRespawn,
+  type GameModule,
+  type GameModuleCondition,
+  type GameModuleEdit,
+  type GameModuleState,
+} from "./game-modules";
+
+export { gameModuleEditSchema, gameModuleSchema } from "./game-modules";
 
 /**
  * Small, data-only rules engine for project gameplay.
@@ -74,7 +97,6 @@ export const gameCountdownNameSchema = z
   );
 
 const inputAction = z.enum(["jump", "up", "down", "left", "right"]);
-const comparison = z.enum(["eq", "ne", "lt", "lte", "gt", "gte"]);
 const objectContactFields = {
   type: z.literal("object-contact"),
   firstId: entityId,
@@ -110,11 +132,15 @@ const gameProgramConditionOperandSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("score") }),
 ]);
 
-export const gameProgramConditionSchema = z.object({
+const legacyConditionSchema = z.object({
   operand: gameProgramConditionOperandSchema,
-  comparison,
+  comparison: gameModuleComparisonSchema,
   value: numeric,
 });
+export const gameProgramConditionSchema = z.union([
+  legacyConditionSchema,
+  gameModuleConditionSchema,
+]);
 
 const steerEntityActionSchema = z.strictObject({
   type: z.literal("steer_entity"),
@@ -242,6 +268,7 @@ export const gameProgramActionSchema = z.discriminatedUnion("type", [
     type: z.literal("cancel_countdown"),
     name: gameCountdownNameSchema,
   }),
+  ...gameModuleActionSchema.options,
 ]);
 
 export const gameProgramRuleSchema = z.object({
@@ -275,6 +302,11 @@ export const gameProgramSchema = z
       .optional(),
     spawn: position.optional(),
     controller: gridPlayerControllerSchema.optional(),
+    modules: z
+      .array(gameModuleSchema)
+      .min(1)
+      .max(GAME_MODULE_LIMITS.maxModules)
+      .optional(),
     variables: z
       .array(gameProgramVariableSchema)
       .max(GAME_PROGRAM_LIMITS.maxVariables)
@@ -285,6 +317,19 @@ export const gameProgramSchema = z
       .default([]),
   })
   .superRefine((program, context) => {
+    const modules = new Map<string, GameModule>();
+    for (const [index, module] of (program.modules ?? []).entries()) {
+      const issue = modules.has(module.id)
+        ? "Game module IDs must be unique."
+        : gameModuleDefinitionIssue(module);
+      if (issue)
+        context.addIssue({
+          code: "custom",
+          path: ["modules", index],
+          message: issue,
+        });
+      modules.set(module.id, module);
+    }
     const variableNames = new Set<string>();
     for (const [index, variable] of program.variables.entries()) {
       if (variableNames.has(variable.name))
@@ -321,6 +366,15 @@ export const gameProgramSchema = z
         });
 
       for (const [conditionIndex, condition] of rule.conditions.entries()) {
+        if (isGameModuleCondition(condition)) {
+          const issue = gameModuleConditionIssue(condition, modules);
+          if (issue)
+            context.addIssue({
+              code: "custom",
+              path: ["rules", ruleIndex, "conditions", conditionIndex],
+              message: issue,
+            });
+        }
         if (
           condition.operand.type === "variable" &&
           !variableNames.has(condition.operand.name)
@@ -332,6 +386,15 @@ export const gameProgramSchema = z
           });
       }
       for (const [actionIndex, action] of rule.actions.entries()) {
+        if ("moduleId" in action) {
+          const issue = gameModuleActionIssue(action, modules);
+          if (issue)
+            context.addIssue({
+              code: "custom",
+              path: ["rules", ruleIndex, "actions", actionIndex],
+              message: issue,
+            });
+        }
         if (action.type === "animate_transform") {
           animatedEntities.add(action.entityId);
           const issue = transformAnimationIssue(action);
@@ -421,6 +484,60 @@ export type GameProgramCondition = z.infer<typeof gameProgramConditionSchema>;
 export type GameProgramAction = z.infer<typeof gameProgramActionSchema>;
 export type GameProgramRule = z.infer<typeof gameProgramRuleSchema>;
 export type GameProgramEvent = z.infer<typeof gameProgramEventSchema>;
+
+function isGameModuleCondition(
+  condition: GameProgramCondition,
+): condition is GameModuleCondition {
+  return "moduleId" in condition.operand;
+}
+
+export class GameModuleEditError extends Error {
+  constructor(
+    readonly reason: "missing" | "stale" | "incompatible",
+    message: string,
+  ) {
+    super(message);
+    this.name = "GameModuleEditError";
+  }
+}
+
+/** Replace one module definition and verify all existing rule references. */
+export function editGameModule(
+  program: GameProgram,
+  edit: GameModuleEdit,
+): GameProgram {
+  const { moduleId, expectedRevision, module } =
+    gameModuleEditSchema.parse(edit);
+  const modules = program.modules;
+  const current = modules?.find(({ id }) => id === moduleId);
+  if (!modules || !current)
+    throw new GameModuleEditError(
+      "missing",
+      `Unknown game module: ${moduleId}`,
+    );
+  if (current.revision !== expectedRevision)
+    throw new GameModuleEditError(
+      "stale",
+      `Game module ${moduleId} has changed. Use revision ${current.revision}.`,
+    );
+  if (
+    module.id !== current.id ||
+    module.type !== current.type ||
+    module.version !== current.version
+  )
+    throw new GameModuleEditError(
+      "incompatible",
+      "A game module edit must retain its ID, type and version.",
+    );
+  const candidate: GameProgram = {
+    ...program,
+    modules: modules.map((entry) =>
+      entry === current ? { ...module, revision: expectedRevision + 1 } : entry,
+    ),
+  };
+  parseProgram(candidate);
+  return candidate;
+}
 export type GameProgramCountdownFrame = {
   seconds: number;
   armed?: Set<string>;
@@ -455,6 +572,8 @@ export type GameProgramPathState = {
 };
 export type GameProgramState = {
   variables: Readonly<Record<string, number>>;
+  modules?: Readonly<Record<string, GameModuleState>>;
+  checkpointRespawn?: GameCheckpointRespawn;
   score: number;
   status: GameProgramStatus;
   lossCountdownName?: string;
@@ -584,11 +703,13 @@ function copyDictionary<T>(
 /** Create an isolated runtime state; program edits do not mutate this state. */
 export function createGameProgramState(program: GameProgram): GameProgramState {
   const parsed = parseProgram(program);
+  const modules = createGameModuleStates(parsed.modules);
   const variables = createDictionary<number>();
   for (const variable of parsed.variables)
     variables[variable.name] = variable.initial;
   return {
     variables,
+    ...(modules && { modules }),
     score: 0,
     status: "playing",
     elapsed: 0,
@@ -598,27 +719,6 @@ export function createGameProgramState(program: GameProgram): GameProgramState {
     timerElapsed: initialTimerElapsed(parsed),
     pathStates: createDictionary<GameProgramPathState>(),
   };
-}
-
-function compare(
-  left: number,
-  operator: GameProgramCondition["comparison"],
-  right: number,
-) {
-  switch (operator) {
-    case "eq":
-      return left === right;
-    case "ne":
-      return left !== right;
-    case "lt":
-      return left < right;
-    case "lte":
-      return left <= right;
-    case "gt":
-      return left > right;
-    case "gte":
-      return left >= right;
-  }
 }
 
 function clampNumeric(value: number): number {
@@ -730,6 +830,8 @@ export function stepGameProgram(
   const parsed = parseProgram(program);
   const parsedEvent = gameProgramEventSchema.parse(event);
   let variables: Record<string, number> | undefined;
+  let modules: Record<string, GameModuleState> | undefined;
+  let checkpointRespawn = state.checkpointRespawn;
   let score = state.score;
   let status = state.status;
   let lossCountdownName = state.lossCountdownName;
@@ -749,6 +851,7 @@ export function stepGameProgram(
   let actionCount = 0;
 
   const currentVariables = () => variables ?? state.variables;
+  const currentModules = () => modules ?? state.modules;
   const currentOverrides = () => entityOverrides ?? state.entityOverrides;
   const currentFired = () => firedRuleIds ?? state.firedRuleIds;
   const currentTimers = () => timerElapsed ?? state.timerElapsed;
@@ -821,6 +924,8 @@ export function stepGameProgram(
     for (const variable of parsed.variables)
       initialVariables[variable.name] = variable.initial;
     variables = initialVariables;
+    modules = createGameModuleStates(parsed.modules);
+    checkpointRespawn = undefined;
     score = 0;
     status = "playing";
     lossCountdownName = undefined;
@@ -840,11 +945,13 @@ export function stepGameProgram(
   };
   const conditionsPass = (rule: GameProgramRule) =>
     rule.conditions.every((condition) => {
+      if (isGameModuleCondition(condition))
+        return gameModuleConditionPasses(condition, currentModules());
       const left =
         condition.operand.type === "score"
           ? score
           : currentVariables()[condition.operand.name];
-      return compare(left, condition.comparison, condition.value);
+      return compareGameValues(left, condition.comparison, condition.value);
     });
 
   const stopPath = (entityId: string) => {
@@ -875,6 +982,24 @@ export function stepGameProgram(
     actionCount += 1;
     if (actionCount > GAME_PROGRAM_LIMITS.maxActionsPerStep)
       throw new Error("Game-program action budget exceeded.");
+    if ("moduleId" in action) {
+      const states = currentModules();
+      const definition = parsed.modules?.find(
+        ({ id }) => id === action.moduleId,
+      );
+      if (!definition || !states || !Object.hasOwn(states, action.moduleId))
+        return;
+      const result = applyGameModuleAction(
+        action,
+        definition,
+        states[action.moduleId],
+      );
+      if (!result) return;
+      (modules ??= copyDictionary(states))[action.moduleId] = result.state;
+      if (result.respawn) checkpointRespawn = result.respawn;
+      changed = true;
+      return;
+    }
     switch (action.type) {
       case "set_variable":
         setVariable(action.name, action.value);
@@ -1143,14 +1268,30 @@ export function stepGameProgram(
     }
   }
 
+  // Each event sends the player to one destination, even if several rules
+  // requested a respawn. A full reset discards that pending relocation.
+  if (
+    modules &&
+    checkpointRespawn &&
+    checkpointRespawn !== state.checkpointRespawn
+  ) {
+    const { moduleId, checkpointId } = checkpointRespawn;
+    modules[moduleId] = recordGameCheckpointRespawn(
+      modules[moduleId],
+      checkpointId,
+    );
+  }
   if (!changed) return state;
   const activeSteering = currentSteering();
   const activeAnimations = currentAnimations();
+  const activeModules = currentModules();
   const activeCountdowns = countdowns ?? state.countdowns;
   const observedCountdownExpirations =
     countdownExpirations ?? state.countdownExpirations;
   return {
     variables: variables ?? state.variables,
+    ...(activeModules && { modules: activeModules }),
+    ...(checkpointRespawn && { checkpointRespawn }),
     score,
     status,
     ...(lossCountdownName === undefined ? {} : { lossCountdownName }),

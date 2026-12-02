@@ -126,6 +126,16 @@ export class GameSession {
     return this.generation;
   }
 
+  /** Present only when this generation began with a checkpoint respawn. */
+  get checkpointSpawn(): [number, number, number] | undefined {
+    const spawn = this.currentState?.checkpointRespawn?.spawn;
+    return spawn ? copyVec3(spawn) : undefined;
+  }
+
+  get acceptedCollections(): string[] {
+    return [...this.collectionIds];
+  }
+
   /** Connect the session to the current project snapshot. */
   sync(
     projectId: string,
@@ -274,7 +284,8 @@ export class GameSession {
     this.heldInputs = nextInputs;
     for (const action of [...this.queuedInputs.splice(0, 64), ...pressed]) {
       this.applyEvent({ type: "input", action }, countdownFrame);
-      if (this.stopped || !this.started) return this.currentState;
+      if (this.stopped || this.generation !== generationBeforeStart)
+        return this.currentState;
     }
     if (this.stopped) return this.currentState;
 
@@ -290,7 +301,7 @@ export class GameSession {
     for (const entityId of clicks) {
       if (allowQueuedClick?.(entityId) === false) continue;
       this.applyEvent({ type: "click", entityId });
-      if (this.stopped || !this.started) break;
+      if (this.stopped || this.generation !== generationBeforeTick) break;
     }
     return this.currentState;
   }
@@ -434,8 +445,12 @@ export class GameSession {
       const generationBefore = this.generation;
       this.applyEvent({ type: "collect", entityId: id });
       if (this.stopped) return this.currentState;
+      if (
+        this.generation === generationBefore ||
+        this.currentState.checkpointRespawn
+      )
+        this.collectionIds.add(id);
       if (this.generation !== generationBefore) return this.currentState;
-      this.collectionIds.add(id);
       emitted += 1;
     }
     return this.currentState;
@@ -477,6 +492,12 @@ export class GameSession {
       );
       this.currentState = next;
       if (next.resetCount !== previous.resetCount) this.handleEngineReset();
+      else if (next.checkpointRespawn !== previous.checkpointRespawn) {
+        this.generation += 1;
+        this.contactIds.clear();
+        this.queuedClicks = [];
+        this.queuedInputs = [];
+      }
     } catch (error) {
       this.currentError = asError(error);
       this.stopped = true;

@@ -2799,7 +2799,13 @@ export default function SoftwareWorld({
         const resetAvatar = (clearInput: boolean) => {
           if (generationRef.current === session.resetGeneration) return false;
           generationRef.current = session.resetGeneration;
-          if (clearInput) inputRef.current.clear();
+          const checkpoint = session.checkpointSpawn;
+          if (clearInput && !checkpoint) inputRef.current.clear();
+          if (checkpoint) {
+            playerRef.current = { position: checkpoint, velocityY: 0 };
+            useOrb.getState().set({ score: session.acceptedCollections });
+            return true;
+          }
           playerRef.current = playerStartForProject(useOrb.getState().project);
           useOrb.getState().set({
             score: [],
@@ -2817,13 +2823,15 @@ export default function SoftwareWorld({
           // Input/start/tick actions can run a reset rule. Reconcile that
           // generation before physics and use the post-reset store score.
           const didResetBeforeWorld = resetAvatar(true);
-          const continuePhysics = session.advanceWorld(
-            projectNow,
-            playerRef.current.position,
-            delta,
-            now / 1000,
-            useOrb.getState().score,
-          );
+          const continuePhysics =
+            !didResetBeforeWorld &&
+            session.advanceWorld(
+              projectNow,
+              playerRef.current.position,
+              delta,
+              now / 1000,
+              useOrb.getState().score,
+            );
           const didAdvanceReset = resetAvatar(true) || didResetBeforeWorld;
           const stepPhysics = continuePhysics && !didAdvanceReset;
           const afterAdvance = useOrb.getState();
@@ -2844,7 +2852,7 @@ export default function SoftwareWorld({
           const playable = playableEntities(projectNow, geometriesRef.current)
             .map((entity) => session.effectiveEntity(entity))
             .filter((entity): entity is Entity => entity !== null);
-          const collected = didAdvanceReset ? [] : afterAdvance.score;
+          const collected = afterAdvance.score;
           const result = stepPhysics
             ? stepGameplay(
                 playerRef.current,
@@ -2926,6 +2934,8 @@ export default function SoftwareWorld({
               lost: latest.lost,
               reset: latest.reset,
               sessionGeneration: session.resetGeneration,
+              modules: session.state?.modules,
+              checkpointRespawn: session.state?.checkpointRespawn,
             });
             if (collectFixtureDiagnostics) {
               observationCount += 1;

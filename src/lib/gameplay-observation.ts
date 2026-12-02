@@ -1,4 +1,5 @@
 import type { GameProgramStatus } from "./game-program";
+import type { GameCheckpointRespawn, GameModuleState } from "./game-modules";
 import type { PlayerState, Vec3 } from "./gameplay";
 
 export type GameplayObservationEntity = {
@@ -31,6 +32,8 @@ export type GameplayObservation = {
   collected: string[];
   scoreIds: string[];
   gameScore: number;
+  modules?: Readonly<Record<string, GameModuleState>>;
+  checkpointRespawn?: GameCheckpointRespawn;
   status: GameProgramStatus | null;
   won: boolean;
   lost: boolean;
@@ -106,9 +109,19 @@ export function publishGameplayObservation(
       ? { supportPosition: [...player.supportPosition] as Vec3 }
       : {}),
   });
-  const { platformContactId, bounceContactId, ...base } = value;
+  const {
+    platformContactId,
+    bounceContactId,
+    modules,
+    checkpointRespawn,
+    ...base
+  } = value;
   const snapshot: GameplayObservation = {
     ...base,
+    ...(modules && { modules: structuredClone(modules) }),
+    ...(checkpointRespawn && {
+      checkpointRespawn: structuredClone(checkpointRespawn),
+    }),
     atMs: performance.now(),
     player: copyPlayer(value.player),
     entities: value.entities.map((entity) => ({

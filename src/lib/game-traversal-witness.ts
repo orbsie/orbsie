@@ -54,6 +54,11 @@ export class GameTraversalWitness {
     this.clearRideMeasurement();
   }
 
+  /** Preserve reached waypoints across an authored teleport. */
+  interruptRide() {
+    this.clearRideMeasurement();
+  }
+
   private observeRide(
     waypoint: Extract<GameTraversalWaypoint, { type: "ride" }>,
     sample: GameTraversalSample,

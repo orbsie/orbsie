@@ -6,6 +6,13 @@ import {
   gameProgramVariableSchema,
   type GameProgram,
 } from "./game-program";
+import {
+  createGameModuleStates,
+  gameModuleConditionIssue,
+  gameModuleConditionPasses,
+  gameModuleConditionSchema,
+  gameModuleIdSchema,
+} from "./game-modules";
 
 const caseId = z.string().regex(/^[a-z][a-z0-9-]{0,39}$/);
 const entityId = z.string().regex(/^[\w-]{1,80}$/);
@@ -77,6 +84,16 @@ const checkSchema = z.discriminatedUnion("type", [
     type: z.literal("variable"),
     name: gameProgramVariableSchema.shape.name,
     ...numericExpectation,
+  }),
+  z.strictObject({
+    type: z.literal("module-state"),
+    condition: gameModuleConditionSchema,
+  }),
+  z.strictObject({
+    type: z.literal("checkpoint-respawn"),
+    moduleId: gameModuleIdSchema,
+    checkpointId: gameModuleIdSchema,
+    count: z.number().int().min(0).max(GAME_PROGRAM_LIMITS.maxNumericValue),
   }),
   z.strictObject({ type: z.literal("restart") }),
 ]);
@@ -167,6 +184,10 @@ export function gameVerificationCheckLabel(check: GameVerificationCheck) {
       return "countdown timing";
     case "variable":
       return "game progress";
+    case "module-state":
+      return "game module state";
+    case "checkpoint-respawn":
+      return "checkpoint recovery";
     case "restart":
       return "restart";
   }
@@ -245,6 +266,28 @@ export function missingGameVerificationCoverage(
         check.type === "traverse"
       )
         return true;
+      if (
+        check.type === "module-state" ||
+        check.type === "checkpoint-respawn"
+      ) {
+        const modules = new Map(
+          (program.modules ?? []).map((module) => [module.id, module]),
+        );
+        if (check.type === "module-state")
+          return (
+            !gameModuleConditionIssue(check.condition, modules) &&
+            !gameModuleConditionPasses(
+              check.condition,
+              createGameModuleStates(program.modules),
+            )
+          );
+        const module = modules.get(check.moduleId);
+        return (
+          check.count > 0 &&
+          module?.type === "checkpoints" &&
+          module.checkpoints.some(({ id }) => id === check.checkpointId)
+        );
+      }
       if (check.type !== "variable") return false;
       const initial = program.variables.find(
         ({ name }) => name === check.name,

@@ -1805,13 +1805,15 @@ function Player({
     const resetAvatar = (clearInput: boolean) => {
       if (generation.current === session.resetGeneration) return false;
       generation.current = session.resetGeneration;
-      if (clearInput) input.clear();
+      const checkpoint = session.checkpointSpawn;
+      if (clearInput && !checkpoint) input.clear();
       state.current = {
-        position: playerSpawnForProject(s.project),
+        position: checkpoint ?? playerSpawnForProject(s.project),
         velocityY: 0,
       };
       followPositionRef.current = state.current.position;
-      s.set({ score: [], gameScore: 0, won: false, lost: false });
+      if (checkpoint) s.set({ score: session.acceptedCollections });
+      else s.set({ score: [], gameScore: 0, won: false, lost: false });
       return true;
     };
     resetAvatar(restartReason === "rules-changed");
@@ -1828,13 +1830,15 @@ function Player({
     for (const action of pressed) session.queueInput(action);
     session.advanceFrame(dt, performance.now());
     const didResetBeforeWorld = resetAvatar(true);
-    const continuePhysics = session.advanceWorld(
-      s.project,
-      state.current.position,
-      dt,
-      clock.elapsedTime,
-      useOrb.getState().score,
-    );
+    const continuePhysics =
+      !didResetBeforeWorld &&
+      session.advanceWorld(
+        s.project,
+        state.current.position,
+        dt,
+        clock.elapsedTime,
+        useOrb.getState().score,
+      );
     const didReset = resetAvatar(true) || didResetBeforeWorld;
     const stepPhysics = continuePhysics && !didReset;
     const controller = s.project.game?.controller;
@@ -1860,7 +1864,7 @@ function Player({
           ]),
         )
       : undefined;
-    const collected = didReset ? [] : useOrb.getState().score;
+    const collected = useOrb.getState().score;
     const result = stepPhysics
       ? stepGameplay(
           state.current,
@@ -1959,6 +1963,8 @@ function Player({
         lost: latest.lost,
         reset: latest.reset,
         sessionGeneration: session.resetGeneration,
+        modules: session.state?.modules,
+        checkpointRespawn: session.state?.checkpointRespawn,
       });
     }
     if (inputsReady.current) {

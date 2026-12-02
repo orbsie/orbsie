@@ -19,6 +19,10 @@ import { GameTraversalWitness } from "./game-traversal-witness";
 import { measureGridBlocker } from "./grid-blocker-check";
 import { GameSession, type GameSessionInput } from "./game-session";
 import { gameObjectPairKey, type GameProgramState } from "./game-program";
+import {
+  gameModuleConditionIssue,
+  gameModuleConditionPasses,
+} from "./game-modules";
 import { playerGameplayInput } from "./player-input";
 import {
   blockedGridStep,
@@ -106,6 +110,15 @@ function startPlayer(project: Project): PlayerState {
   };
 }
 
+function reconcilePlayerSpawn(project: Project, world: RuntimeWorld) {
+  const checkpoint = world.session.checkpointSpawn;
+  world.player = checkpoint
+    ? { position: checkpoint, velocityY: 0 }
+    : startPlayer(project);
+  world.collections = checkpoint ? world.session.acceptedCollections : [];
+  return Boolean(checkpoint);
+}
+
 /** Advance one world through the same fixed-step rules and player physics. */
 function advanceRuntimeWorld(
   project: Project,
@@ -125,13 +138,12 @@ function advanceRuntimeWorld(
     : [];
   world.heldInputs = held;
   session.advance(STEP_SECONDS, held, allowQueuedClick);
-  if (generation !== session.resetGeneration) {
-    world.player = startPlayer(project);
-    world.collections = [];
-  }
+  const respawned =
+    generation !== session.resetGeneration &&
+    reconcilePlayerSpawn(project, world);
   if (session.error) return false;
   if (beforePhysics && !beforePhysics()) return false;
-  if (session.state?.status !== "playing") return true;
+  if (respawned || session.state?.status !== "playing") return true;
 
   const time = frame * STEP_SECONDS;
   const beforeWorld = session.resetGeneration;
@@ -143,8 +155,7 @@ function advanceRuntimeWorld(
     world.collections,
   );
   if (beforeWorld !== session.resetGeneration) {
-    world.player = startPlayer(project);
-    world.collections = [];
+    reconcilePlayerSpawn(project, world);
     return !session.error;
   }
   if (!continuePhysics) return !session.error;
@@ -192,8 +203,7 @@ function advanceRuntimeWorld(
   if (session.resetGeneration === beforeContacts)
     session.emitCollections(world.collections);
   if (session.resetGeneration !== beforeContacts) {
-    world.player = startPlayer(project);
-    world.collections = [];
+    reconcilePlayerSpawn(project, world);
   }
   return !session.error;
 }
@@ -212,6 +222,7 @@ function hasMeaningfulInputEffect(
         status: candidateState.status,
         score: candidateState.score,
         variables: candidateState.variables,
+        modules: candidateState.modules,
         countdowns: candidateState.countdowns,
         entityOverrides: candidateState.entityOverrides,
         resetCount: candidateState.resetCount,
@@ -220,6 +231,7 @@ function hasMeaningfulInputEffect(
         status: baselineState.status,
         score: baselineState.score,
         variables: baselineState.variables,
+        modules: baselineState.modules,
         countdowns: baselineState.countdowns,
         entityOverrides: baselineState.entityOverrides,
         resetCount: baselineState.resetCount,
@@ -424,6 +436,9 @@ export async function runGameVerification(
     })),
   });
   const cases: VerificationCaseResult[] = [];
+  const modules = new Map(
+    (project.game?.modules ?? []).map((module) => [module.id, module]),
+  );
   let blockerMeasurementTime = 0;
   let availableRouteFrames =
     MAX_VERIFICATION_FRAMES -
@@ -541,7 +556,8 @@ export async function runGameVerification(
         )
       : undefined;
     const routeClickTargets = new Set(routeInput?.clickTargets);
-    let pendingRouteClick: { entityId: string; poseEpoch: number } | undefined;
+    let pendingRouteClick:
+      { entityId: string; poseEpoch: number; generation: number } | undefined;
     const routeCompleted = () =>
       (routeWitness?.completed ?? 0) - Number(pendingRouteClick !== undefined);
     const traversalChecks = scenario.checks.map((check) =>
@@ -583,6 +599,10 @@ export async function runGameVerification(
       if (generation === traversalGeneration) return;
       traversalGeneration = generation;
       previousTouches = undefined;
+      if (candidateSession.state?.checkpointRespawn) {
+        for (const { witness } of traversals) witness.interruptRide();
+        return;
+      }
       for (const { witness } of traversals) witness.reset();
       routeWitness?.reset();
       pendingRouteClick = undefined;
@@ -659,6 +679,7 @@ export async function runGameVerification(
                   pendingRouteClick = {
                     entityId: id,
                     poseEpoch: candidateSession.state?.poseEpochs?.[id] ?? 0,
+                    generation: candidateSession.resetGeneration,
                   };
                 }
               } else {
@@ -744,6 +765,7 @@ export async function runGameVerification(
         !derivedRoute ||
         (routeClick?.entityId === id &&
           candidateSession.state?.status === "playing" &&
+          routeClick.generation === candidateSession.resetGeneration &&
           routeClick.poseEpoch ===
             (candidateSession.state.poseEpochs?.[id] ?? 0));
       let pendingClick: Entity | undefined;
@@ -1036,6 +1058,29 @@ export async function runGameVerification(
                 ? "passed"
                 : "failed";
           break;
+        case "module-state":
+          status =
+            !state || gameModuleConditionIssue(check.condition, modules)
+              ? "inconclusive"
+              : gameModuleConditionPasses(check.condition, state.modules)
+                ? "passed"
+                : "failed";
+          break;
+        case "checkpoint-respawn": {
+          const module = modules.get(check.moduleId);
+          const observed = state?.modules?.[check.moduleId];
+          status =
+            module?.type !== "checkpoints" ||
+            observed?.type !== "checkpoints" ||
+            !module.checkpoints.some(({ id }) => id === check.checkpointId)
+              ? "inconclusive"
+              : (Object.hasOwn(observed.respawns, check.checkpointId)
+                    ? observed.respawns[check.checkpointId]
+                    : 0) === check.count
+                ? "passed"
+                : "failed";
+          break;
+        }
         case "restart":
           if (!restartVerified) {
             if (!initialState || !state) {

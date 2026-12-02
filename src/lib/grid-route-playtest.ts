@@ -166,7 +166,8 @@ export function createGridRoutePlayback({
       // A reset invalidates the route after any click has already been sent.
       if (
         clickGeneration !== undefined &&
-        clickGeneration !== session.resetGeneration
+        clickGeneration !== session.resetGeneration &&
+        !session.state?.checkpointRespawn
       ) {
         issue = "replay-incomplete";
         return;
@@ -274,7 +275,10 @@ export function createGridRoutePlayback({
             clickGeneration = generation;
             // Use a neutral release frame when the press reached the target.
             yield { frames: 1, held: [], click: targetId };
-            if (session.resetGeneration !== generation) {
+            if (
+              session.resetGeneration !== generation &&
+              !session.state?.checkpointRespawn
+            ) {
               issue = "replay-incomplete";
               return;
             }
@@ -299,6 +303,7 @@ export function createGridRoutePlayback({
         game.rules,
         (action) =>
           action.type === "reset" ||
+          action.type === "respawn_checkpoint" ||
           ("entityId" in action &&
             action.type !== "set_color" &&
             action.type !== "stop_motion" &&
