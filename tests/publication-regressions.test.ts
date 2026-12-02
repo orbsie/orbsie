@@ -449,11 +449,25 @@ it("rejects a same-revision cloud save replacement before publication side effec
 });
 
 it("publishes the pinned artifact beyond an older deployment of the same revision", async () => {
-  const snapshot = { ...publishSnapshot(), title: "Newly saved world" };
+  const previousSnapshot = publishSnapshot();
+  const previousToken = projectSnapshotToken(previousSnapshot);
+  const snapshot: Project = {
+    ...previousSnapshot,
+    title: "Newly saved world",
+    messages: [{ role: "user", text: "Private draft instructions" }],
+  };
+  const publicSnapshot = { ...snapshot, messages: [] };
+  const publicToken = projectSnapshotToken(publicSnapshot);
   const client = mockPublishRoute(snapshot, {
     deployment_id: "previous",
     publication_revision: 2,
     published_revision: 2,
+    published_metadata: {
+      title: previousSnapshot.title,
+      creator: "Orb maker",
+      revision: 2,
+      snapshotToken: previousToken,
+    },
   });
   const previousArtifact = makePublicationManifest(
     "orb",
@@ -498,6 +512,7 @@ it("publishes the pinned artifact beyond an older deployment of the same revisio
     state: "BUILDING",
     deploymentId: "new-deployment",
     servedRevision: 2,
+    servedSnapshotToken: previousToken,
     url: "/o/orb",
   });
   const posts = fetchMock.mock.calls.filter(
@@ -508,7 +523,7 @@ it("publishes the pinned artifact beyond an older deployment of the same revisio
   const publishedJSON = deployment.files.find(
     (file: { file: string }) => file.file === "project.json",
   ).data;
-  expect(JSON.parse(publishedJSON)).toEqual(snapshot);
+  expect(JSON.parse(publishedJSON)).toEqual(publicSnapshot);
   expect(deployment.meta).toEqual({
     orbId: "orb",
     orbRevision: "2",
@@ -521,49 +536,93 @@ it("publishes the pinned artifact beyond an older deployment of the same revisio
   expect(updates).toEqual([
     [
       "UPDATE orbs SET vercel_project_id=$1,deployment_id=$2,publication_revision=$3,publication_metadata=$4 WHERE id=$5",
-      ["prj_test", "new-deployment", 2, expect.any(String), "orb"],
+      [
+        "prj_test",
+        "new-deployment",
+        2,
+        JSON.stringify({
+          title: snapshot.title,
+          creator: "Orbsie creator",
+          revision: 2,
+          snapshotToken: publicToken,
+        }),
+        "orb",
+      ],
     ],
   ]);
 });
 
-it("reuses an exact pinned deployment even before it appears in the deployment list", async () => {
-  const snapshot = publishSnapshot();
-  const client = mockPublishRoute(snapshot, {
-    deployment_id: "exact",
-    publication_revision: 2,
-    published_revision: 1,
-  });
-  const artifact = makePublicationManifest("orb", 2, shippedPublicationFiles());
-  const fetchMock = vi.fn(async (input: URL | RequestInfo) => {
-    expect(new URL(String(input)).pathname).toBe("/v13/deployments/exact");
-    return Response.json({
-      id: "exact",
-      readyState: "READY",
-      url: "exact.vercel.app",
-      meta: {
-        orbId: "orb",
-        orbRevision: "2",
-        artifactDigest: artifact.digest,
+it.each([false, true])(
+  "reuses an exact pinned deployment with existing fingerprint %s",
+  async (hasFingerprint) => {
+    const snapshot = publishSnapshot();
+    const snapshotToken = projectSnapshotToken(snapshot);
+    const legacyPending = {
+      title: snapshot.title,
+      creator: "Orb maker",
+      revision: 2,
+    };
+    const client = mockPublishRoute(snapshot, {
+      deployment_id: "exact",
+      publication_revision: 2,
+      published_revision: 1,
+      publication_metadata: hasFingerprint
+        ? { ...legacyPending, snapshotToken }
+        : legacyPending,
+      published_metadata: {
+        title: "Legacy release",
+        creator: "Orb maker",
+        revision: 1,
       },
     });
-  });
-  vi.stubGlobal("fetch", fetchMock);
+    const artifact = makePublicationManifest(
+      "orb",
+      2,
+      shippedPublicationFiles(),
+    );
+    const fetchMock = vi.fn(async (input: URL | RequestInfo) => {
+      expect(new URL(String(input)).pathname).toBe("/v13/deployments/exact");
+      return Response.json({
+        id: "exact",
+        readyState: "READY",
+        url: "exact.vercel.app",
+        meta: {
+          orbId: "orb",
+          orbRevision: "2",
+          artifactDigest: artifact.digest,
+        },
+      });
+    });
+    vi.stubGlobal("fetch", fetchMock);
 
-  const response = await publishRequest(projectSnapshotToken(snapshot));
+    const response = await publishRequest(snapshotToken);
 
-  expect(response.status).toBe(200);
-  expect(await response.json()).toMatchObject({
-    state: "VERIFYING",
-    deploymentId: "exact",
-    servedRevision: 1,
-    vercelProjectId: "prj_test",
-  });
-  expect(fetchMock).toHaveBeenCalledOnce();
-  expect(
-    client.query.mock.calls.some(([sql]) => sql.startsWith("UPDATE")),
-  ).toBe(false);
-  expect(client.query).toHaveBeenLastCalledWith("COMMIT");
-});
+    expect(response.status).toBe(200);
+    const responseBody = await response.json();
+    expect(responseBody).toMatchObject({
+      state: "VERIFYING",
+      deploymentId: "exact",
+      servedRevision: 1,
+      vercelProjectId: "prj_test",
+    });
+    expect(responseBody).not.toHaveProperty("servedSnapshotToken");
+    expect(fetchMock).toHaveBeenCalledOnce();
+    const updates = client.query.mock.calls.filter(([sql]) =>
+      sql.startsWith("UPDATE"),
+    );
+    expect(updates).toEqual(
+      hasFingerprint
+        ? []
+        : [
+            [
+              "UPDATE orbs SET publication_metadata=$1 WHERE id=$2",
+              [JSON.stringify({ ...legacyPending, snapshotToken }), "orb"],
+            ],
+          ],
+    );
+    expect(client.query).toHaveBeenLastCalledWith("COMMIT");
+  },
+);
 
 it("does not disclose a Vercel project mapping before owner authentication", async () => {
   mock.requireUser.mockRejectedValue(
@@ -620,23 +679,39 @@ it.each(["ERROR", "CANCELED"])(
 );
 
 it("verifies the shipped runtime and every immutable artifact before promoting the public URL", async () => {
-  mock.query.mockResolvedValueOnce({ rows: [row()] });
-  mock.query.mockResolvedValueOnce({ rows: [{ published_revision: 2 }] });
+  mock.query.mockResolvedValueOnce({
+    rows: [
+      row({
+        published_revision: 2,
+        published_metadata: {
+          title: "Different release at revision 2",
+          creator: "Orb maker",
+          revision: 2,
+          snapshotToken: "a".repeat(64),
+        },
+      }),
+    ],
+  });
+  mock.query.mockResolvedValueOnce({
+    rows: [{ published_revision: 2, published_metadata: null }],
+  });
   const deployment = publicDeployment(shippedPublicationFiles());
   expect(deployment.artifact.manifest.version).toBe(4);
   const { calls } = installFetch(deployment);
 
   const response = await get();
 
-  expect(await response.json()).toMatchObject({
+  const responseBody = await response.json();
+  expect(responseBody).toMatchObject({
     state: "READY",
     deploymentId: "d2",
     servedRevision: 2,
     deploymentUrl: "https://orb.vercel.app",
     vercelProjectId: "vp",
   });
+  expect(responseBody).not.toHaveProperty("servedSnapshotToken");
   expect(mock.query.mock.calls[1][0]).toContain(
-    "public_url=$1,published_revision=publication_revision",
+    "public_url=$1, published_revision=publication_revision",
   );
   expect(mock.query.mock.calls[1][1]).toEqual([
     "https://orb.vercel.app",
@@ -645,6 +720,7 @@ it("verifies the shipped runtime and every immutable artifact before promoting t
     "owner",
     "d2",
     2,
+    null,
   ]);
   expect(calls.slice(1).every(([, init]) => !init?.headers)).toBe(true);
   expect(calls.slice(1).map(([url]) => new URL(url).pathname)).toEqual(
@@ -655,25 +731,41 @@ it("verifies the shipped runtime and every immutable artifact before promoting t
   );
 });
 
-it("promotes matching pending metadata with the verified public URL", async () => {
-  const publicationMetadata = {
-    title: "Immutable world",
+it("reports the fingerprint of the promoted deployment after verifying a same-revision replacement", async () => {
+  const previousSnapshot = publishSnapshot();
+  const previousMetadata = {
+    title: previousSnapshot.title,
     creator: "Orb maker",
     revision: 2,
+    snapshotToken: projectSnapshotToken(previousSnapshot),
+  };
+  const snapshot = { ...previousSnapshot, title: "Immutable world" };
+  const publicationMetadata = {
+    title: snapshot.title,
+    creator: "Orb maker",
+    revision: 2,
+    snapshotToken: projectSnapshotToken(snapshot),
   };
   mock.query.mockResolvedValueOnce({
-    rows: [row({ publication_metadata: publicationMetadata })],
+    rows: [
+      row({
+        publication_metadata: publicationMetadata,
+        published_metadata: previousMetadata,
+        published_revision: 2,
+      }),
+    ],
   });
   mock.query.mockResolvedValueOnce({
     rows: [{ published_revision: 2, published_metadata: publicationMetadata }],
   });
-  installFetch(publicDeployment());
+  installFetch(publicDeployment(artifactFiles(JSON.stringify(snapshot))));
 
   const response = await get();
 
   expect(await response.json()).toMatchObject({
     state: "READY",
     servedRevision: 2,
+    servedSnapshotToken: publicationMetadata.snapshotToken,
     vercelProjectId: "vp",
   });
   expect(mock.query.mock.calls[1][1]).toEqual([
@@ -683,9 +775,10 @@ it("promotes matching pending metadata with the verified public URL", async () =
     "owner",
     "d2",
     2,
+    JSON.stringify(publicationMetadata),
   ]);
   expect(mock.query.mock.calls[1][0]).toContain(
-    "published_metadata=COALESCE($2::jsonb,published_metadata)",
+    "WHEN public_url=$1 AND published_revision=publication_revision",
   );
 });
 
@@ -793,6 +886,9 @@ it("does not claim readiness when an in-flight status request loses the deployme
   expect(mock.query.mock.calls[1][0]).toContain(
     "AND deployment_id=$5 AND publication_revision=$6",
   );
+  expect(mock.query.mock.calls[1][0]).toContain(
+    "AND NULLIF(publication_metadata,'null'::jsonb) IS NOT DISTINCT FROM $7::jsonb",
+  );
   expect(mock.query.mock.calls[1][1]).toEqual([
     "https://orb.vercel.app",
     JSON.stringify(pendingMetadata),
@@ -800,22 +896,27 @@ it("does not claim readiness when an in-flight status request loses the deployme
     "owner",
     "old",
     2,
+    JSON.stringify(pendingMetadata),
   ]);
 });
 
 it("keeps the previous public release when the shipped runtime has a same-length hash mismatch", async () => {
+  const previousToken = "a".repeat(64);
   mock.query.mockResolvedValueOnce({
     rows: [
       row({
+        published_revision: 2,
         publication_metadata: {
           title: "Pending release",
           creator: "Orb maker",
           revision: 2,
+          snapshotToken: "b".repeat(64),
         },
         published_metadata: {
           title: "Previous release",
           creator: "Orb maker",
-          revision: 1,
+          revision: 2,
+          snapshotToken: previousToken,
         },
       }),
     ],
@@ -833,7 +934,8 @@ it("keeps the previous public release when the shipped runtime has a same-length
 
   expect(await response.json()).toMatchObject({
     state: "VERIFYING",
-    servedRevision: 1,
+    servedRevision: 2,
+    servedSnapshotToken: previousToken,
     deploymentUrl: "https://old.example",
     vercelProjectId: "vp",
     error: "The public deployment asset runtime.js is missing or corrupt.",
@@ -1232,6 +1334,12 @@ it("republishes a legacy READY deployment with a new integrity manifest", async 
       expect.objectContaining({ file: PUBLICATION_USED_ASSETS_FILE }),
     ]),
   );
+  const deployedSnapshot = projectSchema.parse(
+    JSON.parse(
+      body.files.find((file: { file: string }) => file.file === "project.json")
+        .data,
+    ),
+  );
   expect(client.query).toHaveBeenCalledWith(
     expect.stringContaining("UPDATE orbs SET vercel_project_id"),
     [
@@ -1242,6 +1350,7 @@ it("republishes a legacy READY deployment with a new integrity manifest", async 
         title: "Test world",
         creator: "Orbsie creator",
         revision: 2,
+        snapshotToken: projectSnapshotToken(deployedSnapshot),
       }),
       "orb",
     ],

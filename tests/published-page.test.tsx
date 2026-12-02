@@ -13,6 +13,7 @@ beforeEach(() => {
   query.mockReset();
 });
 it("renders only metadata of the promoted revision", async () => {
+  const snapshotToken = "a".repeat(64);
   query.mockResolvedValue({
     rows: [
       {
@@ -23,6 +24,7 @@ it("renders only metadata of the promoted revision", async () => {
           title: "Released world",
           creator: "Artist",
           revision: 3,
+          snapshotToken,
         },
       },
     ],
@@ -33,6 +35,11 @@ it("renders only metadata of the promoted revision", async () => {
   expect(html).toContain("Released world");
   expect(html).toContain("By Artist");
   expect(html).not.toContain("Private draft");
+  expect(html).not.toContain(snapshotToken);
+  const metadata = await generateMetadata({
+    params: Promise.resolve({ id: "orb" }),
+  });
+  expect(JSON.stringify(metadata)).not.toContain(snapshotToken);
   expect(query.mock.calls[0][0]).not.toContain("SELECT title");
 });
 it("does not expose draft or mismatched metadata on legacy releases", async () => {

@@ -8,7 +8,7 @@ import {
 export type PublishedOrbRecord = {
   publicUrl: string;
   publishedRevision: number | null;
-  metadata: PublicationMetadata | null;
+  metadata: Omit<PublicationMetadata, "snapshotToken"> | null;
 };
 
 /** Read the immutable promoted projection used by both the page and its metadata. */
@@ -37,7 +37,15 @@ export const readPublishedOrb = cache(
     return {
       publicUrl: row.public_url,
       publishedRevision,
-      metadata: parsed && parsed.revision === publishedRevision ? parsed : null,
+      metadata:
+        parsed && parsed.revision === publishedRevision
+          ? {
+              title: parsed.title,
+              creator: parsed.creator,
+              thumbnail: parsed.thumbnail,
+              revision: parsed.revision,
+            }
+          : null,
     };
   },
 );

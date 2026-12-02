@@ -96,6 +96,11 @@ export const publicationMetadataSchema = z
       .refine(isSafeCreator, "Creator must be a public display name."),
     thumbnail: publicationThumbnailSchema.optional(),
     revision: z.number().int().min(0),
+    snapshotToken: z
+      .string()
+      .length(64)
+      .regex(/^[a-f0-9]+$/)
+      .optional(),
   })
   .strict();
 
@@ -106,12 +111,16 @@ export function createPublicationMetadata(input: {
   creator: unknown;
   thumbnail?: string;
   revision: number;
+  snapshotToken?: string;
 }): PublicationMetadata {
   return publicationMetadataSchema.parse({
     title: input.title,
     creator: safePublicCreator(input.creator),
     ...(input.thumbnail === undefined ? {} : { thumbnail: input.thumbnail }),
     revision: input.revision,
+    ...(input.snapshotToken === undefined
+      ? {}
+      : { snapshotToken: input.snapshotToken }),
   });
 }
 

@@ -69,6 +69,16 @@ describe("publication metadata", () => {
       }),
     ).toBeNull();
   });
+
+  it("accepts both legacy metadata and an optional verified snapshot fingerprint", () => {
+    const legacy = { title: "A world", creator: "Artist", revision: 4 };
+    const withFingerprint = { ...legacy, snapshotToken: "a".repeat(64) };
+    expect(parsePublicationMetadata(legacy)).toEqual(legacy);
+    expect(parsePublicationMetadata(withFingerprint)).toEqual(withFingerprint);
+    expect(
+      parsePublicationMetadata({ ...legacy, snapshotToken: "unverified" }),
+    ).toBeNull();
+  });
 });
 
 it("rejects truncated headers and excessive decoded dimensions", () => {

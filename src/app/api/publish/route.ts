@@ -61,17 +61,28 @@ function publicationFileBytes(file: PublicationFile) {
     ? Buffer.byteLength(file.data)
     : file.data.byteLength;
 }
+function servedPublication(
+  revision: number | null | undefined,
+  metadata: unknown,
+) {
+  const parsed = parsePublicationMetadata(metadata);
+  return {
+    servedRevision: revision ?? null,
+    servedSnapshotToken:
+      parsed && parsed.revision === revision ? parsed.snapshotToken : undefined,
+  };
+}
 function publicationResponse(
   deployment: Pick<RecoveryDeployment, "readyState" | "state" | "url">,
   deploymentId: string | undefined,
   projectId: string,
-  servedRevision: number | null | undefined,
+  served: ReturnType<typeof servedPublication>,
   vercelProjectId: string | null | undefined,
 ) {
   const state = deployment.readyState ?? deployment.state;
   return Response.json({
     state: state === "READY" ? "VERIFYING" : state,
-    servedRevision: servedRevision ?? null,
+    ...served,
     url: publicPath(projectId),
     deploymentUrl: `https://${deployment.url}`,
     deploymentId,
@@ -164,6 +175,10 @@ export async function POST(request: Request) {
         409,
         "The cloud save changed. Save or reopen this world, then try publishing again.",
       );
+    const served = servedPublication(
+      orb.published_revision,
+      orb.published_metadata,
+    );
     const pending: RecoveryDeployment | undefined =
       orb.deployment_id && orb.publication_revision === revision
         ? await vercel(`/v13/deployments/${orb.deployment_id}`)
@@ -184,7 +199,7 @@ export async function POST(request: Request) {
         reusable,
         reusable.id,
         projectId,
-        orb.published_revision,
+        served,
         orb.vercel_project_id,
       );
     }
@@ -202,11 +217,14 @@ export async function POST(request: Request) {
       );
     await ensureCatalogRelease();
     const snapshot = projectSchema.parse(orb.snapshot);
+    const publicSnapshot = { ...snapshot, messages: [] };
+    const publicSnapshotToken = projectSnapshotToken(publicSnapshot);
     const publicationMetadata = createPublicationMetadata({
       title: snapshot.title,
       creator: user.name,
       thumbnail,
       revision,
+      snapshotToken: publicSnapshotToken,
     });
     const generatedModels = await requireCloudGeneratedModels(
       user.id,
@@ -221,8 +239,7 @@ export async function POST(request: Request) {
       {
         file: "project.json",
         data: JSON.stringify({
-          ...snapshot,
-          messages: [],
+          ...publicSnapshot,
           surfaceMaterialIndex: makeSurfaceMaterialIndex(materials),
         }),
       },
@@ -324,12 +341,30 @@ export async function POST(request: Request) {
     );
     // The stored deployment may become visible here before Vercel lists it.
     if (reusable && reusable.meta?.artifactDigest === artifact.digest) {
+      const pendingMetadata = parsePublicationMetadata(
+        orb.publication_metadata,
+      );
+      if (
+        pendingMetadata?.revision !== revision ||
+        pendingMetadata.snapshotToken !== publicSnapshotToken
+      )
+        await client.query(
+          "UPDATE orbs SET publication_metadata=$1 WHERE id=$2",
+          [
+            JSON.stringify(
+              pendingMetadata?.revision === revision
+                ? { ...pendingMetadata, snapshotToken: publicSnapshotToken }
+                : publicationMetadata,
+            ),
+            projectId,
+          ],
+        );
       await client.query("COMMIT");
       return publicationResponse(
         reusable,
         orb.deployment_id,
         projectId,
-        orb.published_revision,
+        served,
         orb.vercel_project_id,
       );
     }
@@ -447,7 +482,7 @@ export async function POST(request: Request) {
       deployment,
       deploymentId,
       projectId,
-      orb.published_revision,
+      served,
       target,
     );
   } catch (e) {
@@ -470,6 +505,10 @@ export async function GET(request: Request) {
     const orb = result.rows[0];
     if (!orb?.deployment_id)
       throw new HttpError(404, "This world has not been published.");
+    let served = servedPublication(
+      orb.published_revision,
+      orb.published_metadata,
+    );
     const d = await vercel(`/v13/deployments/${orb.deployment_id}`);
     if (d.readyState === "READY") {
       const deploymentUrl =
@@ -488,7 +527,7 @@ export async function GET(request: Request) {
           state: "VERIFYING",
           retryable,
           deploymentId: orb.deployment_id,
-          servedRevision: orb.published_revision ?? null,
+          ...served,
           deploymentUrl: orb.public_url,
           vercelProjectId: orb.vercel_project_id ?? null,
           error: retryable
@@ -516,7 +555,7 @@ export async function GET(request: Request) {
           return Response.json({
             state: "PROTECTED",
             deploymentId: orb.deployment_id,
-            servedRevision: orb.published_revision ?? null,
+            ...served,
             deploymentUrl: orb.public_url,
             vercelProjectId: orb.vercel_project_id ?? null,
             error: verification.message,
@@ -525,7 +564,7 @@ export async function GET(request: Request) {
           state: "VERIFYING",
           retryable,
           deploymentId: orb.deployment_id,
-          servedRevision: orb.published_revision ?? null,
+          ...served,
           deploymentUrl: orb.public_url,
           vercelProjectId: orb.vercel_project_id ?? null,
           error: verification.message,
@@ -539,7 +578,16 @@ export async function GET(request: Request) {
           ? JSON.stringify(pendingMetadata)
           : null;
       const promoted = await database().query(
-        "UPDATE orbs SET public_url=$1,published_revision=publication_revision,published_metadata=COALESCE($2::jsonb,published_metadata) WHERE id=$3 AND owner_id=$4 AND deployment_id=$5 AND publication_revision=$6 RETURNING published_revision,published_metadata",
+        `UPDATE orbs
+         SET public_url=$1, published_revision=publication_revision,
+             published_metadata=CASE
+               WHEN public_url=$1 AND published_revision=publication_revision
+               THEN COALESCE($2::jsonb,published_metadata)
+               ELSE $2::jsonb
+             END
+         WHERE id=$3 AND owner_id=$4 AND deployment_id=$5 AND publication_revision=$6
+           AND NULLIF(publication_metadata,'null'::jsonb) IS NOT DISTINCT FROM $7::jsonb
+         RETURNING published_revision,published_metadata`,
         [
           deploymentUrl,
           promotedMetadata,
@@ -547,21 +595,27 @@ export async function GET(request: Request) {
           user.id,
           orb.deployment_id,
           orb.publication_revision,
+          orb.publication_metadata == null
+            ? null
+            : JSON.stringify(orb.publication_metadata),
         ],
       );
-      // A new POST may have replaced the attempt while artifact verification was in flight.
+      // A POST may have replaced the attempt or repaired its metadata during verification.
       if (!promoted.rows.length)
         return Response.json({
           state: "VERIFYING",
           deploymentId: orb.deployment_id,
           vercelProjectId: orb.vercel_project_id ?? null,
         });
-      orb.published_revision = promoted.rows[0].published_revision;
+      served = servedPublication(
+        promoted.rows[0].published_revision,
+        promoted.rows[0].published_metadata,
+      );
     }
     return Response.json({
       state: d.readyState,
       deploymentId: orb.deployment_id,
-      servedRevision: orb.published_revision ?? null,
+      ...served,
       url: d.readyState === "READY" ? publicPath(id!) : undefined,
       deploymentUrl:
         d.readyState === "READY" ? `https://${d.url}` : orb.public_url,
