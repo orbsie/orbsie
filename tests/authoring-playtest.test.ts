@@ -4,12 +4,14 @@ import {
   runGameVerification,
 } from "../src/lib/authoring-playtest";
 import { gameProgramActionSchema } from "../src/lib/game-program";
+import { GameSession } from "../src/lib/game-session";
 import {
   MAX_GRID_ROUTE_FRAMES,
   missingGameVerificationCoverage,
   type GameVerificationPlan,
 } from "../src/lib/game-verification-plan";
 import { buildGridLayout } from "../src/lib/grid-layout";
+import { createGridRoutePlayback } from "../src/lib/grid-route-playtest";
 import { blankProject, projectSchema } from "../src/lib/protocol";
 import { createSceneBinding } from "../src/lib/scene-binding";
 
@@ -183,6 +185,226 @@ const gatedRoute: GameVerificationPlan = {
     },
   ],
 };
+
+function hiddenGridTarget(seconds: number, targetId = "lab-r1-c2") {
+  const project = gatedGridGame(true);
+  project.game!.rules.push(
+    {
+      id: "hide-pass",
+      trigger: { type: "start" },
+      conditions: [],
+      actions: [
+        { type: "set_visibility", entityId: targetId, visible: false },
+        { type: "start_countdown", name: "arm-reveal", seconds },
+      ],
+    },
+    {
+      id: "arm-reveal",
+      trigger: { type: "countdown", name: "arm-reveal" },
+      conditions: [],
+      actions: [{ type: "start_countdown", name: "reveal", seconds: 0.1 }],
+    },
+    {
+      id: "reveal-pass",
+      trigger: { type: "countdown", name: "reveal" },
+      conditions: [],
+      actions: [{ type: "set_visibility", entityId: targetId, visible: true }],
+    },
+  );
+  return project;
+}
+
+it("wins with manual grid inputs after a countdown chain reveals the pickup", async () => {
+  const trace = await runAuthoringPlaytest(
+    hiddenGridTarget(0.2),
+    {
+      expected: "won",
+      collect: ["lab-r1-c2"],
+      segments: [
+        { frames: 19, held: [] },
+        { frames: 36, held: ["right"] },
+        { frames: 22, held: [] },
+      ],
+    },
+    AbortSignal.timeout(4000),
+  );
+  expect(trace).toMatchObject({
+    status: "passed",
+    outcome: "won",
+    collected: ["lab-r1-c2"],
+    restartVerified: true,
+  });
+});
+
+it.each(["lab-r1-c2", "lab-r1-c4"])(
+  "replans the grid route after a countdown chain reveals %s",
+  async (targetId) => {
+    const result = await runGameVerification(
+      hiddenGridTarget(0.2, targetId),
+      gatedRoute,
+      AbortSignal.timeout(4000),
+    );
+    expect(result).toMatchObject({
+      status: "passed",
+      cases: [
+        {
+          route: { status: "passed", completed: 2, total: 2 },
+          checks: gatedRoute.cases[0].checks.map(({ type }) => ({
+            type,
+            status: "passed",
+          })),
+        },
+      ],
+    });
+  },
+);
+
+it.each(["unknown target", "static hidden target", "fired timer"])(
+  "stops after the start frame for a %s",
+  async (mode) => {
+    const project = hiddenGridTarget(0.2);
+    const rules = project.game!.rules;
+    const scenario = gatedRoute.cases[0];
+    const targetId = mode === "unknown target" ? "missing-target" : "lab-r1-c2";
+    if (mode !== "unknown target") {
+      const [armReveal] = rules
+        .find(({ id }) => id === "hide-pass")!
+        .actions.splice(1);
+      if (mode === "fired timer")
+        rules.push({
+          id: "blocked-reveal-timer",
+          trigger: { type: "timer", seconds: 1 / 60, repeat: false },
+          conditions: [
+            { operand: { type: "score" }, comparison: "eq", value: 99 },
+          ],
+          actions: [armReveal],
+        });
+    }
+    rules.push({
+      id: "unrelated-clock",
+      trigger: { type: "timer", seconds: 0.25, repeat: true },
+      conditions: [],
+      actions: [
+        { type: "set_visibility", entityId: "lab-r1-c2", visible: false },
+        { type: "set_position", entityId: "lab-r1-c3", position: [3, 3, 0] },
+      ],
+    });
+    const result = await runGameVerification(
+      project,
+      {
+        version: 1,
+        cases: [
+          { ...scenario, gridRoute: { targets: [targetId, "lab-r1-c4"] } },
+        ],
+      },
+      AbortSignal.timeout(4000),
+    );
+    expect(result).toMatchObject({
+      status: "inconclusive",
+      cases: [
+        {
+          frames: 1,
+          route: { status: "target-unavailable", completed: 0, total: 2 },
+        },
+      ],
+    });
+  },
+);
+
+it("stops when a countdown expires without revealing the target", async () => {
+  const project = hiddenGridTarget(0.2);
+  project.game!.rules.at(-1)!.conditions.push({
+    operand: { type: "score" },
+    comparison: "eq",
+    value: 99,
+  });
+  const scenario = gatedRoute.cases[0];
+  const result = await runGameVerification(
+    project,
+    {
+      version: 1,
+      cases: [
+        {
+          ...scenario,
+          checks: [
+            ...scenario.checks,
+            { type: "countdown-expirations", name: "reveal", count: 1 },
+          ],
+        },
+      ],
+    },
+    AbortSignal.timeout(4000),
+  );
+  expect(result.status).toBe("inconclusive");
+  expect(result.cases[0]).toMatchObject({
+    frames: 18,
+    route: { status: "target-unavailable", completed: 0, total: 2 },
+    checks: expect.arrayContaining([
+      { type: "countdown-expirations", status: "passed" },
+    ]),
+  });
+});
+
+it("still requires a collision-free path after a hidden exit is revealed", async () => {
+  const project = hiddenGridTarget(0.2, "lab-r1-c4");
+  project.game!.rules[0].actions = [{ type: "add_score", amount: 1 }];
+  const result = await runGameVerification(
+    project,
+    gatedRoute,
+    AbortSignal.timeout(4000),
+  );
+  expect(result.status).toBe("inconclusive");
+  expect(result.cases[0]).toMatchObject({
+    frames: 18,
+    route: { status: "not-found", completed: 1, total: 2 },
+    checks: expect.arrayContaining([
+      { type: "collect", status: "passed" },
+      { type: "outcome", status: "inconclusive" },
+      { type: "restart", status: "passed" },
+    ]),
+  });
+});
+
+it("reserves movement and settle frames when a hidden target outlasts the route budget", async () => {
+  const result = await runGameVerification(
+    hiddenGridTarget(30),
+    gatedRoute,
+    AbortSignal.timeout(4000),
+  );
+  expect(result.status).toBe("inconclusive");
+  expect(result.cases[0]).toMatchObject({
+    frames: MAX_GRID_ROUTE_FRAMES - 22 - 12,
+    route: { status: "budget", completed: 0, total: 2 },
+  });
+});
+
+it("checks the playtest deadline on each neutral frame while a reveal is pending", () => {
+  const project = hiddenGridTarget(0.2);
+  const session = new GameSession();
+  session.sync(project.id, project.game);
+  const player = { position: project.game!.spawn!, velocityY: 0 };
+  const stepSeconds = 1 / 60;
+  let frames = 0;
+  const playback = createGridRoutePlayback({
+    project,
+    route: { targets: ["lab-r1-c2"] },
+    session,
+    progress: () => ({ player, frames, completed: 0 }),
+    stepSeconds,
+    frameBudget: MAX_GRID_ROUTE_FRAMES,
+    shouldContinue: () => frames < 4,
+  });
+  for (const segment of playback.segments) {
+    expect(segment).toEqual({ frames: 1, held: [] });
+    frames += segment.frames;
+    session.advance(stepSeconds, segment.held);
+  }
+  expect(frames).toBe(4);
+  expect(session.state?.countdowns?.["arm-reveal"]).toBeCloseTo(
+    0.2 - 4 * stepSeconds,
+  );
+  expect(playback.issue).toBe("budget");
+});
 
 function delayedGridGate(seconds: number) {
   const project = gatedGridGame(false);
@@ -1118,9 +1340,15 @@ it("can observe a touch without adding a collision rule or inventing a landing",
           id: "reach-crystal",
           segments: [{ frames: 60, held: ["right"] }],
           checks: [
-            { type: "traverse", waypoints: [{ type: "touch", entityId: "gem" }] },
+            {
+              type: "traverse",
+              waypoints: [{ type: "touch", entityId: "gem" }],
+            },
             { type: "outcome", outcome: "won" },
-            { type: "traverse", waypoints: [{ type: "land", entityId: "gem" }] },
+            {
+              type: "traverse",
+              waypoints: [{ type: "land", entityId: "gem" }],
+            },
           ],
         },
       ],

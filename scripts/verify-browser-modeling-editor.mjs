@@ -18,6 +18,7 @@ const tube = process.env.ORBSIE_MODELING_SHAPE === "tube";
 const deformation = process.env.ORBSIE_MODELING_SHAPE === "deformation";
 const composition = process.env.ORBSIE_MODELING_SHAPE === "composition";
 const pathArray = process.env.ORBSIE_MODELING_SHAPE === "path-array";
+const radialArray = process.env.ORBSIE_MODELING_SHAPE === "radial-array";
 const variation = process.env.ORBSIE_MODELING_SHAPE === "variation";
 const procedural = process.env.ORBSIE_PROCEDURAL === "1";
 const rejectedEdit =
@@ -25,27 +26,57 @@ const rejectedEdit =
   tube ||
   composition ||
   pathArray ||
+  radialArray ||
   procedural ||
   deformation ||
   variation;
-const label = pathArray
-  ? "Browser route markers"
-  : variation
-    ? "Browser boulder"
-    : deformation
-      ? "Browser twisted column"
-      : composition
-        ? "Browser colonnade"
-        : tube
-          ? "Browser pipe"
-          : mesh
-            ? "Browser pyramid"
-            : revolution
-              ? "Browser vase"
-              : extrusion
-                ? "Browser prism"
-                : "Browser arch";
+const label = radialArray
+  ? "Browser instrument ring"
+  : pathArray
+    ? "Browser route markers"
+    : variation
+      ? "Browser boulder"
+      : deformation
+        ? "Browser twisted column"
+        : composition
+          ? "Browser colonnade"
+          : tube
+            ? "Browser pipe"
+            : mesh
+              ? "Browser pyramid"
+              : revolution
+                ? "Browser vase"
+                : extrusion
+                  ? "Browser prism"
+                  : "Browser arch";
 const recipe = (revision, radius) => {
+  if (radialArray)
+    return {
+      version: 1,
+      revision,
+      output: "ring",
+      nodes: [
+        { id: "instrument", kind: "box", size: [0.36, 0.85, 0.6] },
+        {
+          id: "rim-position",
+          kind: "transform",
+          input: "instrument",
+          position: [2.15, 0.425, 0],
+          rotation: [0, 0, 0],
+          scale: [1, 1, 1],
+        },
+        {
+          id: "ring",
+          kind: "radial-array",
+          input: "rim-position",
+          center: [0, 0, 0],
+          axis: "y",
+          count: 6,
+          sweepDegrees: radius,
+          orientation: "fixed",
+        },
+      ],
+    };
   if (pathArray)
     return {
       version: 1,
@@ -81,7 +112,13 @@ const recipe = (revision, radius) => {
           axis: "y",
           segments: 32,
         },
-        { id: "boulder", kind: "vary", input: "core", seed: 7, amplitude: radius },
+        {
+          id: "boulder",
+          kind: "vary",
+          input: "core",
+          seed: 7,
+          amplitude: radius,
+        },
       ],
     };
   if (deformation)
@@ -250,23 +287,25 @@ const geometry = (revision, radius) => ({
 const report = {
   mode: "fixture-provider-real-editor-worker",
   procedural,
-  shape: pathArray
-    ? "path-array"
-    : variation
-      ? "variation"
-      : deformation
-        ? "deformation"
-        : composition
-          ? "composition"
-          : tube
-            ? "tube"
-            : mesh
-              ? "mesh"
-              : revolution
-                ? "revolution"
-                : extrusion
-                  ? "extrusion"
-                  : "arch",
+  shape: radialArray
+    ? "radial-array"
+    : pathArray
+      ? "path-array"
+      : variation
+        ? "variation"
+        : deformation
+          ? "deformation"
+          : composition
+            ? "composition"
+            : tube
+              ? "tube"
+              : mesh
+                ? "mesh"
+                : revolution
+                  ? "revolution"
+                  : extrusion
+                    ? "extrusion"
+                    : "arch",
   requests: 0,
   pageErrors: [],
   blocked: [],
@@ -310,13 +349,19 @@ try {
     const invalidMeshEdit = rejectedEdit && report.requests === 3;
     const nextGeometry = geometry(
       initial ? 0 : invalidMeshEdit ? 2 : 1,
-      initial
-        ? variation
-          ? 0.3
-          : 1.25
-        : variation
-          ? 0.45
-          : 1.6,
+      radialArray
+        ? invalidMeshEdit
+          ? 2
+          : initial
+            ? 150
+            : 240
+        : initial
+          ? variation
+            ? 0.3
+            : 1.25
+          : variation
+            ? 0.45
+            : 1.6,
     );
     if (invalidMeshEdit && deformation)
       nextGeometry.job.recipe.nodes.find(
@@ -379,12 +424,12 @@ try {
             },
           ]
         : []),
-      pathArray && !initial
+      (pathArray || radialArray) && !initial
         ? {
             type: "patch_model_recipe",
             id: "arch",
             expectedRevision: invalidMeshEdit ? 1 : 0,
-            replacements: [nextGeometry.job.recipe.nodes[1]],
+            replacements: [nextGeometry.job.recipe.nodes.at(-1)],
           }
         : {
             type: "set_geometry",
@@ -438,22 +483,25 @@ try {
   await page
     .getByPlaceholder("What experience to build?")
     .fill(
-      pathArray
-        ? "Place reusable markers along a bent route"
-        : deformation
-          ? "Build a twisted column with a flared top"
-          : composition
-            ? "Build two rows of mirrored columns using arrays and instances"
-            : tube
-              ? "Build a bent capped pipe along a 3D path"
-              : mesh
-                ? "Build an original pyramid from a custom triangle mesh"
-                : revolution
-                  ? "Build a new vase by revolving a profile"
-                  : extrusion
-                    ? "Build a triangular prism from an outline"
-                    : "Build a new stone arch",
+      radialArray
+        ? "Place six matching instruments around a curved observatory rim"
+        : pathArray
+          ? "Place reusable markers along a bent route"
+          : deformation
+            ? "Build a twisted column with a flared top"
+            : composition
+              ? "Build two rows of mirrored columns using arrays and instances"
+              : tube
+                ? "Build a bent capped pipe along a 3D path"
+                : mesh
+                  ? "Build an original pyramid from a custom triangle mesh"
+                  : revolution
+                    ? "Build a new vase by revolving a profile"
+                    : extrusion
+                      ? "Build a triangular prism from an outline"
+                      : "Build a new stone arch",
     );
+  const createStarted = performance.now();
   await page.getByRole("button", { name: "Create", exact: true }).click();
   const saved = async (revision) => {
     let project;
@@ -470,6 +518,9 @@ try {
     return project;
   };
   const first = await saved(0);
+  report.checks.firstCommittedMs = Math.round(
+    performance.now() - createStarted,
+  );
   assert.equal(first.entities[0].geometry.model.source, "browser-manifold");
   assert.equal(first.entities[0].stage, "ready");
   await expect(page.getByText(/This model could not be loaded/)).toHaveCount(0);
@@ -480,26 +531,32 @@ try {
   await page
     .locator("#prompt")
     .fill(
-      pathArray
-        ? "Extend the route while keeping the same markers"
-        : deformation
-          ? "Widen the top taper without changing the twist"
-          : variation
-            ? "Make the boulder more lumpy"
-            : composition
-              ? "Increase the spacing between columns"
-              : tube
-                ? "Make the pipe thicker without changing its path"
-                : mesh
-                  ? "Make the pyramid taller"
-                  : revolution
-                    ? "Make the vase wider"
-                    : extrusion
-                      ? "Make the extrusion deeper"
-                      : "Make the opening wider",
+      radialArray
+        ? "Spread the same instruments across a wider arc"
+        : pathArray
+          ? "Extend the route while keeping the same markers"
+          : deformation
+            ? "Widen the top taper without changing the twist"
+            : variation
+              ? "Make the boulder more lumpy"
+              : composition
+                ? "Increase the spacing between columns"
+                : tube
+                  ? "Make the pipe thicker without changing its path"
+                  : mesh
+                    ? "Make the pyramid taller"
+                    : revolution
+                      ? "Make the vase wider"
+                      : extrusion
+                        ? "Make the extrusion deeper"
+                        : "Make the opening wider",
     );
+  const editStarted = performance.now();
   await page.getByRole("button", { name: "Change this", exact: true }).click();
   const edited = await saved(1);
+  report.checks.followUpCommittedMs = Math.round(
+    performance.now() - editStarted,
+  );
   assert.equal(edited.entities.length, 1);
   assert.equal(edited.entities[0].id, first.entities[0].id);
   assert.notEqual(
@@ -610,6 +667,20 @@ try {
     assert(after.model.bounds.max[0] > before.model.bounds.max[0]);
     report.checks.routeEditedWithoutChangingSourcePart = true;
   }
+  if (radialArray) {
+    const before = first.entities[0].geometry;
+    const after = edited.entities[0].geometry;
+    assert.deepEqual(
+      after.job.recipe.nodes.slice(0, 2),
+      before.job.recipe.nodes.slice(0, 2),
+    );
+    assert.deepEqual(after.job.recipe.nodes[2], {
+      ...before.job.recipe.nodes[2],
+      sweepDegrees: 240,
+    });
+    assert(after.model.bounds.max[2] - before.model.bounds.max[2] > 1);
+    report.checks.arcEditedWithoutChangingSourcePart = true;
+  }
   if (tube) {
     const a = first.entities[0].geometry,
       b = edited.entities[0].geometry;
@@ -655,19 +726,21 @@ try {
     await page
       .locator("#prompt")
       .fill(
-        pathArray
-          ? "Fit the three marker copies in thirty centimeters"
-          : deformation
-            ? "Collapse the top taper to zero"
-            : variation
-              ? "Try an invalid variation"
-              : procedural
-                ? "Try an invalid procedural recipe"
-                : composition
-                  ? "Make the column copies overlap"
-                  : tube
-                    ? "Try an invalid reversing tube path"
-                    : "Try an invalid inverted mesh revision",
+        radialArray
+          ? "Fit all six instruments into a two-degree arc"
+          : pathArray
+            ? "Fit the three marker copies in thirty centimeters"
+            : deformation
+              ? "Collapse the top taper to zero"
+              : variation
+                ? "Try an invalid variation"
+                : procedural
+                  ? "Try an invalid procedural recipe"
+                  : composition
+                    ? "Make the column copies overlap"
+                    : tube
+                      ? "Try an invalid reversing tube path"
+                      : "Try an invalid inverted mesh revision",
       );
     await page
       .getByRole("button", { name: "Change this", exact: true })
@@ -676,19 +749,21 @@ try {
     const afterFailure = (await storageSnapshot(page)).project;
     assert.deepEqual(afterFailure.entities, edited.entities);
     report.checks[
-      pathArray
-        ? "overlappingPathCopiesPreserveFinishedObject"
-        : deformation
-          ? "invalidTaperPreservesFinishedObject"
-          : variation
-            ? "invalidVariationPreservesFinishedObject"
-            : procedural
-              ? "invalidProceduralSourcePreservesFinishedObject"
-              : composition
-                ? "invalidCompositionPreservesFinishedObject"
-                : tube
-                  ? "invalidTubePreservesFinishedObject"
-                  : "invalidMeshPreservesFinishedObject"
+      radialArray
+        ? "overlappingRadialCopiesPreserveFinishedObject"
+        : pathArray
+          ? "overlappingPathCopiesPreserveFinishedObject"
+          : deformation
+            ? "invalidTaperPreservesFinishedObject"
+            : variation
+              ? "invalidVariationPreservesFinishedObject"
+              : procedural
+                ? "invalidProceduralSourcePreservesFinishedObject"
+                : composition
+                  ? "invalidCompositionPreservesFinishedObject"
+                  : tube
+                    ? "invalidTubePreservesFinishedObject"
+                    : "invalidMeshPreservesFinishedObject"
     ] = true;
     await page.screenshot({ path: `${output}/invalid-edit.png` });
   }
@@ -742,7 +817,7 @@ try {
     files["runtime.js"] && files["index.html"],
     "Export must include the player",
   );
-  if (composition || pathArray) {
+  if (composition || pathArray || radialArray) {
     const header = new DataView(
       baked.buffer,
       baked.byteOffset,
@@ -761,7 +836,7 @@ try {
     );
     assert.equal(gltf.meshes[0].primitives.length, 1);
     const primitive = gltf.meshes[0].primitives[0];
-    const copies = pathArray ? 3 : 12;
+    const copies = radialArray ? 6 : pathArray ? 3 : 12;
     assert.equal(
       gltf.accessors[primitive.indices].count,
       copies * 12 * 3,

@@ -27,7 +27,7 @@ vi.mock("idb-keyval", () => ({
 
 import { blankProject, commandSchema, type Command } from "../src/lib/protocol";
 import { fixtureEntities } from "../src/lib/fixtures";
-import { useOrb } from "../src/lib/store";
+import { selectableAuthoringActivityEntity, useOrb } from "../src/lib/store";
 import {
   hasPendingAuthoringDraw,
   reportAuthoringDraw,
@@ -229,12 +229,18 @@ describe("store authoring activity", () => {
     add(note);
     add(note);
     add({ ...note, message: "<invalid>" });
+    add({ ...note, message: "Select the lantern.", entityId: "lantern" });
     await vi.advanceTimersByTimeAsync(0);
     expect(
       useOrb
         .getState()
         .authoringActivity.filter(({ kind }) => kind === "planning"),
     ).toMatchObject([{ message: note.message }]);
+    expect(
+      useOrb
+        .getState()
+        .authoringActivity.find(({ kind }) => kind === "planning"),
+    ).not.toHaveProperty("entityId");
     expect(
       useOrb.getState().project.messages.map(({ text }) => text),
     ).not.toContain(note.message);
@@ -453,25 +459,41 @@ describe("store authoring activity", () => {
     const seed = getLantern()!;
     const projectId = useOrb.getState().project.id;
     expect(hasPendingAuthoringDraw(projectId, seed)).toBe(true);
-    expect(activities().at(-1)).toBe("Placed a seed for Lantern in the scene.");
+    expect(useOrb.getState().authoringActivity.at(-1)).toMatchObject({
+      message: "Placed a seed for Lantern in the scene.",
+      entityId: seed.id,
+      projectId,
+      revision: useOrb.getState().project.revision,
+    });
     reportAuthoringDraw(projectId, { ...seed }, "seed");
     await vi.advanceTimersByTimeAsync(2_000);
     expect(activities()).not.toContain("Lantern began to glow in the preview.");
     reportAuthoringDraw(projectId, seed, "seed");
     await vi.advanceTimersByTimeAsync(0);
-    expect(activities().at(-1)).toBe("Lantern began to glow in the preview.");
+    expect(useOrb.getState().authoringActivity.at(-1)).toMatchObject({
+      message: "Lantern began to glow in the preview.",
+      entityId: seed.id,
+    });
 
     append(geometry);
     await vi.advanceTimersByTimeAsync(2_000);
     const next = getLantern()!;
     expect(hasPendingAuthoringDraw(projectId, seed)).toBe(false);
     expect(hasPendingAuthoringDraw(projectId, next)).toBe(true);
+    expect(useOrb.getState().authoringActivity.at(-1)).toMatchObject({
+      message: "Updated the shape for Lantern in the scene.",
+      entityId: next.id,
+    });
+    expect(activities()).not.toContain(
+      "The new shape for Lantern appeared in the preview.",
+    );
     reportAuthoringDraw(projectId, next, "forming");
     reportAuthoringDraw(projectId, next, "forming");
     await vi.advanceTimersByTimeAsync(2_000);
-    expect(activities().at(-1)).toBe(
-      "Lantern began to take shape in the preview.",
-    );
+    expect(useOrb.getState().authoringActivity.at(-1)).toMatchObject({
+      message: "Lantern began to take shape in the preview.",
+      entityId: next.id,
+    });
 
     reportAuthoringDraw(projectId, next, "ready");
     await vi.advanceTimersByTimeAsync(0);
@@ -484,6 +506,131 @@ describe("store authoring activity", () => {
       "The new shape for Lantern appeared in the preview.",
     );
   });
+
+  it("guards queued entity actions through duplicate labels, removal and ID reuse", async () => {
+    mocks.browserBuild.mockResolvedValue(browserMetadata);
+    let stream!: ReadableStreamDefaultController<Uint8Array>;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        async () =>
+          new Response(
+            new ReadableStream<Uint8Array>({
+              start(controller) {
+                stream = controller;
+              },
+            }),
+          ),
+      ),
+    );
+    const append = (command: unknown) =>
+      stream.enqueue(new TextEncoder().encode(`${JSON.stringify(command)}\n`));
+    const [reserve, geometry, commit] = commandsForLantern();
+    if (reserve.type !== "reserve_entity") throw Error("Invalid fixture.");
+    const run = useOrb.getState().run("Build two lanterns", {
+      ...connection,
+      groundedAuthoringProgress: true,
+    });
+    await vi.advanceTimersByTimeAsync(0);
+
+    append(reserve);
+    await vi.advanceTimersByTimeAsync(1_999);
+    expect(useOrb.getState().authoringActivity.map(({ kind }) => kind)).toEqual(
+      ["waiting"],
+    );
+    await vi.advanceTimersByTimeAsync(1);
+    const first = useOrb.getState().authoringActivity.at(-1)!;
+
+    append({ ...reserve, entity: { ...reserve.entity, id: "other-lantern" } });
+    await vi.advanceTimersByTimeAsync(2_000);
+    const state = useOrb.getState();
+    const second = state.authoringActivity.at(-1)!;
+    expect(first.message).toBe(second.message);
+    expect(selectableAuthoringActivityEntity(first, state)?.id).toBe("lantern");
+    expect(selectableAuthoringActivityEntity(second, state)?.id).toBe(
+      "other-lantern",
+    );
+    expect(
+      selectableAuthoringActivityEntity(second, { ...state, playing: true }),
+    ).toBeUndefined();
+    expect(
+      selectableAuthoringActivityEntity(second, {
+        ...state,
+        phase: "descending",
+      }),
+    ).toBeUndefined();
+    expect(
+      selectableAuthoringActivityEntity(second, { ...state, readOnly: true }),
+    ).toBeUndefined();
+    expect(
+      selectableAuthoringActivityEntity(second, {
+        ...state,
+        authoringActivity: [],
+      }),
+    ).toBeUndefined();
+
+    useOrb.getState().set({ selected: first.entityId });
+    append(geometry);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(
+      useOrb.getState().project.entities.find(({ id }) => id === "lantern")
+        ?.stage,
+    ).toBe("ready");
+    expect(useOrb.getState().selected).toBe("lantern");
+    expect(
+      selectableAuthoringActivityEntity(first, useOrb.getState())?.stage,
+    ).toBe("ready");
+    append({ type: "remove_entity", id: "lantern" });
+    await vi.advanceTimersByTimeAsync(2_000);
+    const removed = useOrb.getState();
+    expect(removed.project.entities.map(({ id }) => id)).not.toContain(
+      "lantern",
+    );
+    expect(removed.selected).toBeUndefined();
+    expect(removed.authoringActivity.at(-1)).toMatchObject({
+      message: "Updated the shape for Lantern in the scene.",
+    });
+    expect(removed.authoringActivity.at(-1)).not.toHaveProperty("entityId");
+    expect(selectableAuthoringActivityEntity(first, removed)).toBeUndefined();
+
+    append(reserve);
+    await vi.advanceTimersByTimeAsync(2_000);
+    const replacement = useOrb.getState().authoringActivity.at(-1)!;
+    expect(useOrb.getState().selected).toBeUndefined();
+    expect(
+      selectableAuthoringActivityEntity(first, useOrb.getState()),
+    ).toBeUndefined();
+    expect(
+      selectableAuthoringActivityEntity(replacement, useOrb.getState())?.id,
+    ).toBe("lantern");
+
+    append(geometry);
+    await vi.advanceTimersByTimeAsync(2_000);
+    const shaped = useOrb
+      .getState()
+      .project.entities.find(({ id }) => id === "lantern")!;
+    expect(hasPendingAuthoringDraw(state.project.id, shaped)).toBe(true);
+    reportAuthoringDraw(state.project.id, shaped, "ready");
+    await vi.advanceTimersByTimeAsync(2_000);
+    const ready = useOrb.getState().authoringActivity.at(-1)!;
+    expect(ready.message).toBe(
+      "The new shape for Lantern appeared in the preview.",
+    );
+    expect(selectableAuthoringActivityEntity(ready, useOrb.getState())).toBe(
+      shaped,
+    );
+
+    append(commit);
+    stream.close();
+    await run;
+    expect(
+      selectableAuthoringActivityEntity(second, useOrb.getState())?.id,
+    ).toBe("other-lantern");
+    expect(useOrb.getState().authoringActivity.at(-1)).not.toHaveProperty(
+      "entityId",
+    );
+  });
+
   it("correlates the generation request and clears diagnostics with local data", async () => {
     mocks.browserBuild.mockResolvedValue(browserMetadata);
     const fetcher = vi.fn<typeof fetch>(async () =>
@@ -669,6 +816,9 @@ describe("store authoring activity", () => {
     expect(useOrb.getState().error).toContain(
       "Your last working scene is safe.",
     );
+    expect(
+      useOrb.getState().authoringActivity.every((event) => !event.entityId),
+    ).toBe(true);
   });
 
   it("replays stream fixtures through the production store", async () => {

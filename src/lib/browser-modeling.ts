@@ -315,6 +315,28 @@ const pathArrayNodeSchema = z.strictObject({
   orientation: z.enum(["fixed", "heading", "tangent"]).optional(),
 });
 
+const radialArrayAxes = ["x", "y", "z"] as const;
+const radialArrayNodeSchema = z
+  .strictObject({
+    id: identifier,
+    kind: z.literal("radial-array"),
+    input: identifier,
+    center: vector3,
+    axis: z.enum(radialArrayAxes),
+    count: z.number().int().min(2).max(MAX_COPY_COUNT),
+    sweepDegrees: z
+      .number()
+      .finite()
+      .min(-360)
+      .max(360)
+      .refine((value) => value !== 0, "Radial array sweep must be nonzero."),
+    orientation: z.enum(["fixed", "rotate-with-array"]),
+  })
+  .meta({
+    description:
+      "Makes separated copies of an already positioned source. Use an outer transform, optionally wrapped in material, with its position off the axis through center. That transform position is the starting point in recipe coordinates. The first copy is the authored source. Sweep is nonzero in right-handed degrees about the named positive axis. Partial arcs include the endpoint; ±360° rings omit the duplicate endpoint. Fixed orientation preserves the source's world orientation; rotate-with-array turns the whole source around center.",
+  });
+
 const instanceTransformSchema = z
   .object({
     position: vector3,
@@ -410,6 +432,7 @@ export const browserModelNodeSchema = z.discriminatedUnion("kind", [
   mirrorNodeSchema,
   linearArrayNodeSchema,
   pathArrayNodeSchema,
+  radialArrayNodeSchema,
   instancesNodeSchema,
   transformNodeSchema,
   twistNodeSchema,
@@ -429,6 +452,22 @@ const browserModelRecipeBaseSchema = z
 
 export type BrowserModelNode = z.infer<typeof browserModelNodeSchema>;
 
+export function browserRadialArrayFrame(
+  node: Extract<BrowserModelNode, { kind: "radial-array" }>,
+  byId: ReadonlyMap<string, BrowserModelNode>,
+) {
+  let source = byId.get(node.input);
+  for (let depth = 0; source?.kind === "material" && depth < byId.size; depth++)
+    source = byId.get(source.input);
+  if (source?.kind !== "transform") return undefined;
+  const [cx, cy, cz] = node.center;
+  const [px, py, pz] = source.position;
+  const relative = [px - cx, py - cy, pz - cz];
+  const axis = radialArrayAxes.indexOf(node.axis);
+  // Cyclic plane axes make positive angles follow the right-hand rule.
+  return { relative, axis, u: (axis + 1) % 3, v: (axis + 2) % 3 };
+}
+
 function references(node: BrowserModelNode): string[] {
   if (
     node.kind === "material" ||
@@ -436,6 +475,7 @@ function references(node: BrowserModelNode): string[] {
     node.kind === "mirror" ||
     node.kind === "linear-array" ||
     node.kind === "path-array" ||
+    node.kind === "radial-array" ||
     node.kind === "instances" ||
     node.kind === "twist" ||
     node.kind === "taper" ||
@@ -612,6 +652,16 @@ export const browserModelRecipeSchema =
               ),
             );
         }
+      }
+      if (node.kind === "radial-array" && byId.has(node.input)) {
+        const frame = browserRadialArrayFrame(node, byId);
+        const issue = !frame
+          ? "A radial array needs an outer source transform to define the starting position."
+          : frame.relative[frame.u] === 0 && frame.relative[frame.v] === 0
+            ? "Place the radial array source transform off the pivot axis."
+            : undefined;
+        if (issue)
+          context.addIssue(graphIssue(issue, ["nodes", index, "input"]));
       }
       const refs = references(node);
       const seenRefs = new Set<string>();
@@ -800,7 +850,11 @@ export const browserModelRecipeSchema =
             (total, reference) => total + expandedLeavesOf(reference),
             0,
           );
-        else if (node.kind === "linear-array" || node.kind === "path-array")
+        else if (
+          node.kind === "linear-array" ||
+          node.kind === "path-array" ||
+          node.kind === "radial-array"
+        )
           count = node.count * expandedLeavesOf(node.input);
         else if (node.kind === "instances")
           count = node.transforms.length * expandedLeavesOf(node.input);

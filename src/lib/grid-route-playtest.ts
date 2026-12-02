@@ -1,4 +1,8 @@
-import type { GameProgram, GameProgramState } from "./game-program";
+import type {
+  GameProgram,
+  GameProgramAction,
+  GameProgramState,
+} from "./game-program";
 import type { GameSession, GameSessionInput } from "./game-session";
 import type { GridVerificationRoute } from "./game-verification-plan";
 import type { PlayerState } from "./gameplay";
@@ -40,22 +44,13 @@ function routePoseChanged(
 
 function routeClocks(
   rules: GameProgram["rules"],
-  entityIds: ReadonlySet<string>,
+  changesRoute: (action: GameProgramAction) => boolean,
 ) {
   const clocks = rules.filter(
     ({ trigger }) => trigger.type === "timer" || trigger.type === "countdown",
   );
   const relevant = new Set(
-    clocks.filter(({ actions }) =>
-      actions.some(
-        (action) =>
-          action.type === "reset" ||
-          ("entityId" in action &&
-            action.type !== "set_color" &&
-            action.type !== "stop_motion" &&
-            entityIds.has(action.entityId)),
-      ),
-    ),
+    clocks.filter(({ actions }) => actions.some(changesRoute)),
   );
   // Include clocks that can arm a relevant countdown, including chains.
   for (const { trigger } of relevant) {
@@ -75,22 +70,25 @@ function routeClocks(
 
 function hasPendingRouteChange(
   state: GameProgramState,
-  entityIds: ReadonlySet<string>,
   clocks: ReturnType<typeof routeClocks>,
+  entityIds?: ReadonlySet<string>,
 ): boolean {
-  for (const id of entityIds) {
-    if (state.pathStates[id] || state.steering?.[id]) return true;
-  }
-  return (
-    Object.values(state.animations ?? {}).some(({ action }) =>
-      entityIds.has(action.entityId),
-    ) ||
-    clocks.some(({ id, trigger }) =>
-      trigger.type === "timer"
-        ? trigger.repeat || !state.firedRuleIds.includes(id)
-        : trigger.type === "countdown" &&
-          Object.hasOwn(state.countdowns ?? {}, trigger.name),
+  if (entityIds) {
+    for (const id of entityIds) {
+      if (state.pathStates[id] || state.steering?.[id]) return true;
+    }
+    if (
+      Object.values(state.animations ?? {}).some(({ action }) =>
+        entityIds.has(action.entityId),
+      )
     )
+      return true;
+  }
+  return clocks.some(({ id, trigger }) =>
+    trigger.type === "timer"
+      ? trigger.repeat || !state.firedRuleIds.includes(id)
+      : trigger.type === "countdown" &&
+        Object.hasOwn(state.countdowns ?? {}, trigger.name),
   );
 }
 
@@ -139,6 +137,22 @@ export function createGridRoutePlayback({
       routeFrames - frames >= stepFrames &&
       searchTime < SEARCH_BUDGET_MS &&
       shouldContinue();
+    // Only the real verifier advances clocks, physics, and route witnesses.
+    function* waitForRouteChange(
+      routeChanged: () => boolean,
+      pendingChange: (state: GameProgramState) => boolean,
+    ): Generator<RouteSegment, boolean> {
+      while (!routeChanged()) {
+        const state = session.state;
+        if (state?.status !== "playing" || !pendingChange(state)) return false;
+        if (!withinBudget(progress().frames)) {
+          issue = "budget";
+          return false;
+        }
+        yield { frames: 1, held: [] };
+      }
+      return true;
+    }
     while (progress().completed < route.targets.length) {
       const { player, frames, completed } = progress();
       if (!withinBudget(frames)) {
@@ -158,13 +172,11 @@ export function createGridRoutePlayback({
         return;
       }
       const reachesTarget = geometry.touchesTarget(targetId);
-      if (!reachesTarget) {
-        issue = "target-unavailable";
-        return;
-      }
       const searchState = session.state;
       const generation = session.resetGeneration;
-      const entityIds = new Set([...solidIds, targetId]);
+      const entityIds = new Set(
+        reachesTarget ? [...solidIds, targetId] : [targetId],
+      );
       const target = project.entities.find(({ id }) => id === targetId);
       const behavior = target?.behavior;
       const legacyMotion = (state: GameProgramState | undefined) =>
@@ -182,6 +194,30 @@ export function createGridRoutePlayback({
           (current.frames !== frames && legacyMotion(session.state))
         );
       };
+      if (!reachesTarget) {
+        issue = "target-unavailable";
+        if (
+          !target?.geometry ||
+          target.stage !== "ready" ||
+          (target.geometry.kind === "generated" && !target.geometry.model) ||
+          searchState?.entityOverrides[targetId]?.visible !== false
+        )
+          return;
+        const revealClocks = routeClocks(
+          game.rules,
+          (action) =>
+            action.type === "set_visibility" &&
+            action.entityId === targetId &&
+            action.visible,
+        );
+        if (
+          yield* waitForRouteChange(routeChanged, (state) =>
+            hasPendingRouteChange(state, revealClocks),
+          )
+        )
+          continue;
+        return;
+      }
       const searchStart = performance.now();
       const result = findGridRoute({
         maxSteps: Math.floor((routeFrames - frames) / stepFrames),
@@ -217,23 +253,24 @@ export function createGridRoutePlayback({
       }
 
       if (changedDuringReplay || routeChanged()) continue;
-      const clocks = routeClocks(game.rules, entityIds);
-      // Let the real verifier advance autonomous rules and physics. A clock
-      // can advance many frames before there is a new pose to search.
-      while (!routeChanged()) {
-        const state = session.state;
-        if (
-          !state ||
-          (!legacyMotion(state) &&
-            !hasPendingRouteChange(state, entityIds, clocks))
-        )
-          return;
-        if (!withinBudget(progress().frames)) {
-          issue = "budget";
-          return;
-        }
-        yield { frames: 1, held: [] };
-      }
+      const clocks = routeClocks(
+        game.rules,
+        (action) =>
+          action.type === "reset" ||
+          ("entityId" in action &&
+            action.type !== "set_color" &&
+            action.type !== "stop_motion" &&
+            entityIds.has(action.entityId)),
+      );
+      if (
+        !(yield* waitForRouteChange(
+          routeChanged,
+          (state) =>
+            legacyMotion(state) ||
+            hasPendingRouteChange(state, clocks, entityIds),
+        ))
+      )
+        return;
     }
     if (settleFrames) yield { frames: settleFrames, held: [] };
   };

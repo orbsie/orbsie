@@ -100,12 +100,15 @@ import {
 } from "./generation-feedback";
 import {
   appendAuthoringActivity,
+  authoringActivityEntity,
   AUTHORING_NOTE_LIMIT,
   authoringEntityLabel,
   authoringNoteSchema,
   authoringReviewIssueSummary,
   createAuthoringActivityThrottle,
   isAuthoringNoteRecord,
+  retainAuthoringActivityEntities,
+  withAuthoringActivityEntity,
   type AuthoringActivity,
   type AuthoringActivityDraft,
   type AuthoringActivityKind,
@@ -1050,6 +1053,24 @@ interface State {
   ) => Promise<boolean>;
   collect: (id: string) => void;
 }
+
+export function selectableAuthoringActivityEntity(
+  activity: AuthoringActivity,
+  state: Pick<
+    State,
+    "authoringActivity" | "phase" | "playing" | "project" | "readOnly"
+  >,
+) {
+  if (
+    state.phase !== "editing" ||
+    state.playing ||
+    state.readOnly ||
+    !state.authoringActivity.includes(activity)
+  )
+    return;
+  return authoringActivityEntity(activity, state.project);
+}
+
 export type SavedGeneration = { projectId: string; revision: number };
 type GenerationUiCheckpoint = Pick<
   State,
@@ -2756,6 +2777,7 @@ export const useOrb = create<State>((setState, getState) => ({
       kind: AuthoringActivityKind,
       message: string,
       revision = getState().project.revision,
+      entity?: { id: string },
       isCurrent?: () => boolean,
     ) => {
       const event: AuthoringActivityDraft = {
@@ -2765,7 +2787,10 @@ export const useOrb = create<State>((setState, getState) => ({
         kind,
         message,
       };
-      activityThrottle.publish(event, isCurrent);
+      activityThrottle.publish(
+        entity ? withAuthoringActivityEntity(event, entity) : event,
+        isCurrent,
+      );
     };
     activityThrottle = createAuthoringActivityThrottle((event) => {
       if (signal.aborted || active !== controller) return;
@@ -2789,11 +2814,12 @@ export const useOrb = create<State>((setState, getState) => ({
           message: event.message,
           at: Date.now(),
         };
+        const entity = authoringActivityEntity(event, state.project);
         return {
           ...state,
           authoringActivity: appendAuthoringActivity(
             state.authoringActivity,
-            activity,
+            entity ? withAuthoringActivityEntity(activity, entity) : activity,
           ),
         };
       });
@@ -2816,7 +2842,13 @@ export const useOrb = create<State>((setState, getState) => ({
                 : draw.appearance === "forming"
                   ? `${label} began to take shape in the preview.`
                   : `The new shape for ${label} appeared in the preview.`;
-          publishActivity("applied", message, draw.revision, isCurrent);
+          publishActivity(
+            "applied",
+            message,
+            draw.revision,
+            draw.entity,
+            isCurrent,
+          );
         })
       : undefined;
     let manuallyAccepted: SavedGeneration | undefined;
@@ -3222,8 +3254,17 @@ export const useOrb = create<State>((setState, getState) => ({
           if (affected) noteSceneUpdate(project.id, entity, experienceToken);
         }
       }
+      const selectedBeforeApply = getState().selected;
+      retainAuthoringActivityEntities(
+        s.project.entities,
+        result.project.entities,
+      );
       setState({
         project: result.project,
+        ...(selectedBeforeApply &&
+        !result.project.entities.some(({ id }) => id === selectedBeforeApply)
+          ? { selected: undefined }
+          : {}),
         ...(previewOnly ? { saved: false } : {}),
         ...(!previewOnly && command.type === "commit_revision"
           ? {
@@ -3265,6 +3306,7 @@ export const useOrb = create<State>((setState, getState) => ({
             ? `Placed a seed for ${authoringEntityLabel(command.entity.label)} in the scene.`
             : `${authoringEntityLabel(command.entity.label)} is taking shape in the preview.`,
           result.project.revision,
+          updatedEntity,
         );
       else if (command.type === "build_grid_layout")
         publishActivity(
@@ -3277,18 +3319,21 @@ export const useOrb = create<State>((setState, getState) => ({
           "applied",
           `Added ${authoringEntityLabel(command.label)} as ${command.linked ? "a linked" : "an independent"} copy.`,
           result.project.revision,
+          updatedEntity,
         );
       else if (command.type === "make_instance_unique")
         publishActivity(
           "applied",
           `${authoringEntityLabel(updatedEntity?.label)} can now be edited on its own.`,
           result.project.revision,
+          updatedEntity,
         );
       else if (linkedUpdates.length)
         publishActivity(
           "applied",
           `Updated ${authoringEntityLabel(updatedEntity?.label)} and ${linkedUpdates.length} linked ${linkedUpdates.length === 1 ? "copy" : "copies"}.`,
           result.project.revision,
+          updatedEntity,
         );
       else if (command.type === "set_geometry")
         publishActivity(
@@ -3297,6 +3342,7 @@ export const useOrb = create<State>((setState, getState) => ({
             ? `Updated the shape for ${authoringEntityLabel(updatedEntity?.label)} in the scene.`
             : `Previewing the shape for ${authoringEntityLabel(updatedEntity?.label)}.`,
           result.project.revision,
+          updatedEntity,
         );
       else if (command.type === "commit_revision")
         publishActivity(
@@ -3311,6 +3357,7 @@ export const useOrb = create<State>((setState, getState) => ({
             ? `Updated ${authoringEntityLabel(updatedEntity.label)} in the scene.`
             : `Previewing changes to ${authoringEntityLabel(updatedEntity.label)}.`,
           result.project.revision,
+          updatedEntity,
         );
       else if (command.type === "set_game")
         publishActivity(

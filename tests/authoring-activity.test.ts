@@ -3,9 +3,11 @@ import {
   AUTHORING_ACTIVITY_LIMIT,
   AUTHORING_ACTIVITY_INTERVAL_MS,
   appendAuthoringActivity,
+  authoringActivityEntity,
   authoringEntityLabel,
   createAuthoringActivityThrottle,
   latestAuthoringActivity,
+  withAuthoringActivityEntity,
   type AuthoringActivity,
   type AuthoringActivityDraft,
 } from "../src/lib/authoring-activity";
@@ -140,6 +142,32 @@ describe("authoring activity", () => {
     expect(appendAuthoringActivity(activity, event("event-4"))).toEqual(
       activity,
     );
+  });
+
+  it("requires a grounded entity in the same project at its applied revision or later", () => {
+    const entity = { id: "lantern" };
+    const project = { id: "project-1", revision: 2, entities: [entity] };
+    const entry = { ...event("event-1"), revision: 2 };
+    const targeted = withAuthoringActivityEntity(entry, entity);
+    expect(targeted.entityId).toBe(entity.id);
+    expect(authoringActivityEntity(targeted, project)).toBe(entity);
+    expect(authoringActivityEntity(targeted, { ...project, revision: 3 })).toBe(
+      entity,
+    );
+    expect(
+      authoringActivityEntity(targeted, { ...project, revision: 1 }),
+    ).toBeUndefined();
+    expect(
+      authoringActivityEntity(targeted, { ...project, id: "another-world" }),
+    ).toBeUndefined();
+    expect(
+      authoringActivityEntity(targeted, {
+        ...project,
+        entities: [{ ...entity }],
+      }),
+    ).toBeUndefined();
+    expect(authoringActivityEntity(entry, project)).toBeUndefined();
+    expect(authoringActivityEntity({ ...targeted }, project)).toBeUndefined();
   });
 
   it("turns model labels into compact plain-language names", () => {

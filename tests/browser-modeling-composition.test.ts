@@ -51,6 +51,246 @@ function boxRecipe(output: string, nodes: Record<string, unknown>[]) {
   });
 }
 
+describe("browser modeling radial arrays", () => {
+  const part = { id: "part", kind: "box", size: [1, 0.4, 0.2] };
+  const source = {
+    id: "source",
+    kind: "transform",
+    input: "part",
+    position: [7, 2, 3],
+    rotation: [0, 0, 0],
+    scale: [1, 1, 1],
+  };
+  const radial = {
+    id: "arc",
+    kind: "radial-array",
+    input: "source",
+    center: [1, 2, 3],
+    axis: "z",
+    count: 3,
+    sweepDegrees: 90,
+    orientation: "fixed",
+  };
+  const build = (changes = {}, sourceChanges = {}) =>
+    boxRecipe("arc", [
+      part,
+      { ...source, ...sourceChanges },
+      { ...radial, ...changes },
+    ]);
+
+  it("replicates the authored source along a partial arc through its endpoint", async () => {
+    const wasm = await Module();
+    wasm.setup();
+    const result = evaluateBrowserModelRecipe(build(), manifoldKernel(wasm));
+    expect(result.statistics.triangles).toBe(36);
+    expect(result.bounds.min).toEqual([0.5, 1.8, 2.9]);
+    expect(result.bounds.max).toEqual([7.5, 8.2, 3.1]);
+    expect(result.vertices).toContain(Math.fround(1 + 6 / Math.sqrt(2) - 0.5));
+  });
+
+  it("changes the sweep direction through a targeted patch and keeps the part and starting transform", async () => {
+    const wasm = await Module();
+    wasm.setup();
+    const recipe = build();
+    const replacement = { ...radial, sweepDegrees: -90 };
+    const changed = replaceBrowserModelRecipeNode(
+      recipe,
+      "arc",
+      replacement,
+      0,
+    );
+    expect(changed).toEqual({
+      ...recipe,
+      revision: 1,
+      nodes: [part, source, replacement],
+    });
+    expect(recipe.nodes[2]).toEqual(radial);
+    const result = evaluateBrowserModelRecipe(changed, manifoldKernel(wasm));
+    expect(result.statistics.triangles).toBe(36);
+    expect(result.bounds.min).toEqual([0.5, -4.2, 2.9]);
+    expect(result.bounds.max).toEqual([7.5, 2.2, 3.1]);
+  });
+
+  it.each([
+    ["x", [7, 8, 3], [6.5, 1.8, 2.9], [7.5, 8.2, 9.1]],
+    ["y", [7, 2, 3], [0.5, 1.8, -3.1], [7.5, 2.2, 3.1]],
+  ])(
+    "orbits right-handed about the %s axis",
+    async (axis, position, min, max) => {
+      const wasm = await Module();
+      wasm.setup();
+      const result = evaluateBrowserModelRecipe(
+        build({ axis, count: 2 }, { position }),
+        manifoldKernel(wasm),
+      );
+      expect(result.bounds.min).toEqual(
+        min.map((value) => expect.closeTo(value, 8)),
+      );
+      expect(result.bounds.max).toEqual(
+        max.map((value) => expect.closeTo(value, 8)),
+      );
+    },
+  );
+
+  it("keeps the first copy exact and can turn an asymmetric source with the arc", async () => {
+    const wasm = await Module();
+    wasm.setup();
+    const kernel = manifoldKernel(wasm);
+    const placed = {
+      ...source,
+      rotation: [0, 0, Math.PI / 2],
+      scale: [2, 1, 1],
+    };
+    const paint = {
+      id: "paint",
+      kind: "material",
+      input: "source",
+      color: "#ff3311",
+    };
+    const authored = evaluateBrowserModelRecipe(
+      boxRecipe("paint", [part, placed, paint]),
+      kernel,
+    );
+    for (const orientation of ["fixed", "rotate-with-array"]) {
+      const result = evaluateBrowserModelRecipe(
+        boxRecipe("arc", [
+          part,
+          placed,
+          paint,
+          { ...radial, input: "paint", count: 2, orientation },
+        ]),
+        kernel,
+      );
+      const vertices = [];
+      const endpointX = [];
+      for (let index = 0; index < result.vertices.length; index += 3) {
+        const vertex = result.vertices.slice(index, index + 3);
+        if (vertex[0] > 5) vertices.push(vertex.join(","));
+        else endpointX.push(vertex[0]);
+      }
+      const originalVertices = [];
+      for (let index = 0; index < authored.vertices.length; index += 3)
+        originalVertices.push(
+          authored.vertices.slice(index, index + 3).join(","),
+        );
+      expect(vertices.sort()).toEqual(originalVertices.sort());
+      const endpointWidth = orientation === "fixed" ? 0.4 : 2;
+      expect(Math.min(...endpointX)).toBeCloseTo(1 - endpointWidth / 2);
+      expect(Math.max(...endpointX)).toBeCloseTo(1 + endpointWidth / 2);
+      expect(result.materialSpans).toEqual([
+        {
+          material: authored.materialSpans?.[0].material,
+          startIndex: 0,
+          indexCount: 72,
+        },
+      ]);
+      expect(result.materialSpans?.[0].material?.id).toBe("paint");
+    }
+  });
+
+  it.each([360, -360])(
+    "places four distinct copies on a %s-degree ring",
+    async (sweepDegrees) => {
+      const wasm = await Module();
+      wasm.setup();
+      const result = evaluateBrowserModelRecipe(
+        build({ count: 4, sweepDegrees }),
+        manifoldKernel(wasm),
+      );
+      expect(result.statistics.triangles).toBe(48);
+      expect(result.bounds.min).toEqual([-5.5, -4.2, 2.9]);
+      expect(result.bounds.max).toEqual([7.5, 8.2, 3.1]);
+    },
+  );
+
+  it("repeats a separated group with its original material assignments", async () => {
+    const wasm = await Module();
+    wasm.setup();
+    const result = evaluateBrowserModelRecipe(
+      boxRecipe("arc", [
+        part,
+        { id: "paint", kind: "material", input: "part", color: "#ff3311" },
+        { ...source, id: "bare", position: [0, 0, 1] },
+        { id: "group", kind: "compose", inputs: ["paint", "bare"] },
+        { ...source, input: "group" },
+        { ...radial, orientation: "rotate-with-array" },
+      ]),
+      manifoldKernel(wasm),
+    );
+    expect(result.statistics.triangles).toBe(72);
+    const paintedIndices = result.materialSpans?.reduce(
+      (count, span) =>
+        count + (span.material?.id === "paint" ? span.indexCount : 0),
+      0,
+    );
+    expect(paintedIndices).toBe(108);
+    expect(result.bounds.max[2]).toBeCloseTo(4.1);
+  });
+
+  it("rejects invalid fields and expanded leaf counts", () => {
+    for (const changes of [
+      { count: 1 },
+      { count: 2.5 },
+      { count: 33 },
+      { sweepDegrees: -0 },
+      { sweepDegrees: 360.1 },
+      { sweepDegrees: -360.1 },
+      { sweepDegrees: Number.NaN },
+      { sweepDegrees: Number.POSITIVE_INFINITY },
+      { center: [0, 0, 101] },
+      { axis: "w" },
+      { orientation: "heading" },
+    ])
+      expect(() => build(changes)).toThrow();
+    expect(() => build({ input: "missing" })).toThrow(
+      /reference does not exist/,
+    );
+    expect(() =>
+      boxRecipe("outer", [
+        part,
+        source,
+        { ...radial, count: 8 },
+        { ...source, id: "outer-source", input: "arc" },
+        { ...radial, id: "outer", input: "outer-source", count: 9 },
+      ]),
+    ).toThrow(/geometry leaves/);
+  });
+
+  it("rejects unpositioned and on-axis sources, touching or overlapping copies, and out-of-bounds placements", async () => {
+    const wasm = await Module();
+    wasm.setup();
+    const kernel = manifoldKernel(wasm);
+    expect(() =>
+      evaluateBrowserModelRecipe(
+        boxRecipe("arc", [part, { ...radial, input: "part" }]),
+        kernel,
+      ),
+    ).toThrow(/outer source transform/);
+    expect(() =>
+      evaluateBrowserModelRecipe(build({}, { position: [1, 2, 12] }), kernel),
+    ).toThrow(/off the pivot axis/);
+    for (const center of [
+      [6.5, 2, 3],
+      [6.75, 2, 3],
+    ])
+      expect(() =>
+        evaluateBrowserModelRecipe(
+          build({ center, sweepDegrees: 180, count: 2 }),
+          kernel,
+        ),
+      ).toThrow(/touching or overlapping/);
+    expect(() =>
+      evaluateBrowserModelRecipe(
+        build(
+          { center: [10, 2, 3], sweepDegrees: 180, count: 2 },
+          { position: [-99, 2, 3] },
+        ),
+        kernel,
+      ),
+    ).toThrow(/model-space coordinate budget/);
+  });
+});
+
 describe("browser modeling composition nodes", () => {
   it("composes separated solids and preserves disconnected output geometry", async () => {
     const wasm = await Module();
@@ -589,6 +829,35 @@ describe("browser modeling composition nodes", () => {
       mesh: make,
     } as BrowserModelKernel;
   }
+
+  it("checks the radial copy budget before allocating orbit copies", () => {
+    const log: string[] = [];
+    const recipe = boxRecipe("ring", [
+      { id: "part", kind: "box", size: [1, 1, 1] },
+      {
+        id: "source",
+        kind: "transform",
+        input: "part",
+        position: [2, 0, 0],
+        rotation: [0, 0, 0],
+        scale: [1, 1, 1],
+      },
+      {
+        id: "ring",
+        kind: "radial-array",
+        input: "source",
+        center: [0, 0, 0],
+        axis: "y",
+        count: 2,
+        sweepDegrees: 360,
+        orientation: "rotate-with-array",
+      },
+    ]);
+    expect(() =>
+      evaluateBrowserModelRecipe(recipe, trackingKernel(log, 50_001, 12)),
+    ).toThrow(/expanded geometry budget/);
+    expect(log).toEqual(["scale", "translate", "delete", "delete", "delete"]);
+  });
 
   it("checks copy budgets before allocation and cleans owned copies on rejection", () => {
     const overBudgetLog: string[] = [];

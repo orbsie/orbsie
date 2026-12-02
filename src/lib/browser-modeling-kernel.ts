@@ -1,5 +1,6 @@
 import {
   browserModelRecipeSchema,
+  browserRadialArrayFrame,
   type BrowserModelRecipe,
 } from "./browser-modeling";
 import {
@@ -918,6 +919,43 @@ export function evaluateBrowserModelRecipe(
             node.id,
           );
           copies.push(copy);
+        }
+        object = composeSeparated(copies, kernel, node.id, pairChecks, own);
+        break;
+      }
+      case "radial-array": {
+        const frame = browserRadialArrayFrame(node, byId);
+        requireValid(
+          frame,
+          `node ${node.id} requires an outer source transform.`,
+        );
+        const [cx, cy, cz] = node.center;
+        const { relative, axis, u, v } = frame;
+        const inputObject = evaluateNode(node.input);
+        assertCopyBudget(inputObject, node.count, node.id);
+        const copies = [inputObject];
+        const divisions =
+          Math.abs(node.sweepDegrees) === 360 ? node.count : node.count - 1;
+        const pivotLocal =
+          node.orientation === "rotate-with-array"
+            ? own(inputObject.translate([-cx, -cy, -cz]), node.id)
+            : undefined;
+        for (let index = 1; index < node.count; index += 1) {
+          const angle = node.sweepDegrees * (index / divisions);
+          if (pivotLocal) {
+            const rotation: [number, number, number] = [0, 0, 0];
+            rotation[axis] = angle;
+            const rotated = own(pivotLocal.rotate(rotation), node.id);
+            copies.push(own(rotated.translate(node.center), node.id));
+          } else {
+            const radians = (angle * Math.PI) / 180;
+            const cosine = Math.cos(radians);
+            const sine = Math.sin(radians);
+            const offset: [number, number, number] = [0, 0, 0];
+            offset[u] = cosine * relative[u] - sine * relative[v] - relative[u];
+            offset[v] = sine * relative[u] + cosine * relative[v] - relative[v];
+            copies.push(own(inputObject.translate(offset), node.id));
+          }
         }
         object = composeSeparated(copies, kernel, node.id, pairChecks, own);
         break;

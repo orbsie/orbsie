@@ -302,6 +302,7 @@ const MAX_REJECTED_COMMAND_CONTEXT_BYTES = 24 * 1024;
 const MAX_SCENE_RECORDS = 250;
 const MAX_SCENE_COMMAND_CHARS = 100_000;
 const MAX_PROVIDER_EVENT_CHARS = 200_000;
+const PROVIDER_STOP_GRACE_MS = 1_000;
 const MAX_DEEPSEEK_ENVELOPE_BYTES = 2 * 1024 * 1024;
 
 type ProviderMessage = {
@@ -761,7 +762,7 @@ export async function generateCommands({
     async start(controller) {
       if (streamSignal.aborted) {
         await Promise.all(inputCaptures);
-        await providerBody.cancel().catch(() => {});
+        void providerBody.cancel().catch(() => {});
         if (!consumerAbort.signal.aborted) controller.close();
         return;
       }
@@ -787,6 +788,7 @@ export async function generateCommands({
         count = 0,
         lastCommandType = "";
       let missingCommit = false;
+      let providerStopGraceExpired = false;
       let commandTypeUnderValidation: ReturnType<typeof safeSceneCommandType>;
       let activeCommandInput: unknown;
       let malformedCommandText: string | undefined;
@@ -1259,24 +1261,39 @@ export async function generateCommands({
         let eventLine: "empty" | "stop" | "data" | "unrecognized" = "empty";
         let delimitedStop = false;
         let sawFramedStop = false;
+        let graceDeadline: number | undefined;
+        let graceTimer: ReturnType<typeof setTimeout> | undefined;
+        const expireGrace = () => {
+          providerStopGraceExpired = true;
+          cancelReader();
+        };
+        const hasRecoverableStop = () =>
+          delimitedStop &&
+          finishReason === "stop" &&
+          !refusalSeen &&
+          (structuredOutput ||
+            (!ndjsonRecoveryBlocked &&
+              !repairedPendingCommit &&
+              records === ""));
         try {
-          streamSignal.throwIfAborted();
-          while (true) {
+          while (!providerStopGraceExpired) {
+            streamSignal.throwIfAborted();
+            // A stream of immediately available trailers can keep the timer
+            // callback from running until reads stop yielding microtasks.
+            if (
+              graceDeadline !== undefined &&
+              performance.now() >= graceDeadline
+            ) {
+              expireGrace();
+              break;
+            }
             let next: ReadableStreamReadResult<Uint8Array>;
             try {
               next = await reader.read();
             } catch (error) {
-              // Only a read failure after a framed stop can reach the normal
-              // commit validation without a clean provider EOF.
+              streamSignal.throwIfAborted();
               if (
-                (!structuredOutput &&
-                  (ndjsonRecoveryBlocked ||
-                    repairedPendingCommit ||
-                    records !== "")) ||
-                !delimitedStop ||
-                finishReason !== "stop" ||
-                refusalSeen ||
-                streamSignal.aborted ||
+                !hasRecoverableStop() ||
                 eventLine !== "empty" ||
                 (buffer + decoder.decode()).trim()
               )
@@ -1286,7 +1303,7 @@ export async function generateCommands({
             }
             const { done, value } = next;
             if (done) {
-              providerEof = !streamSignal.aborted;
+              providerEof = !streamSignal.aborted && !providerStopGraceExpired;
               break;
             }
             capture?.append(value);
@@ -1303,19 +1320,28 @@ export async function generateCommands({
                 !structuredOutput && sawFramedStop,
               );
               // The line parser also accepts a final data line at clean EOF.
-              // A broken read requires a blank SSE delimiter on the wire.
+              // Recovery requires a blank SSE delimiter on the wire.
               if (line === "" || line === "\r") {
-                // A repeated stop cannot restore NDJSON recovery eligibility.
+                // Repeated stops cannot restore eligibility after the grace
+                // starts, or after any previous framed stop in NDJSON.
                 if (
                   eventLine === "stop" &&
+                  graceDeadline === undefined &&
                   (structuredOutput || !sawFramedStop)
                 ) {
                   delimitedStop = Boolean(pendingCommit);
                   sawFramedStop = true;
+                  if (hasRecoverableStop()) {
+                    graceDeadline = performance.now() + PROVIDER_STOP_GRACE_MS;
+                    graceTimer = setTimeout(
+                      expireGrace,
+                      PROVIDER_STOP_GRACE_MS,
+                    );
+                  }
                 }
                 if (eventLine === "unrecognized") delimitedStop = false;
                 eventLine = "empty";
-              } else if (line.trim()) {
+              } else if (!line.startsWith(":") && line.trim()) {
                 if (kind === "content") delimitedStop = false;
                 eventLine =
                   eventLine !== "empty" || !line.startsWith("data:")
@@ -1328,12 +1354,20 @@ export async function generateCommands({
           }
           streamSignal.throwIfAborted();
           buffer += decoder.decode();
+          if (providerStopGraceExpired) {
+            observation?.phase("provider-stop-grace-expired");
+            if (!hasRecoverableStop() || eventLine !== "empty" || buffer)
+              throw Error("Provider stream did not end at a complete stop.");
+            return finishReason;
+          }
           if (buffer) await processProviderLine(buffer);
           return finishReason;
         } finally {
+          clearTimeout(graceTimer);
           streamSignal.removeEventListener("abort", cancelReader);
+          cancelReader();
+          reader.releaseLock();
           await capture?.finish(providerEof);
-          await reader.cancel().catch(() => {});
         }
       }
       async function finishProviderRound(requireStop: boolean) {
@@ -1463,6 +1497,7 @@ export async function generateCommands({
           claimGenerationContinuation &&
           deepSeekCorePass &&
           !validatedReviewImage &&
+          !providerStopGraceExpired &&
           (finishReason === null ||
             finishReason === "stop" ||
             finishReason === "length") &&

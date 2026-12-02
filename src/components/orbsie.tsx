@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import { markExperience } from "@/lib/experience-metrics";
 import { capturePublicationThumbnail } from "@/lib/publication-thumbnail";
 import {
+  Fragment,
   useCallback,
   useEffect,
   useEffectEvent,
@@ -44,6 +45,10 @@ import {
 } from "lucide-react";
 import { useDictation } from "@/lib/use-dictation";
 import {
+  authoringEntityLabel,
+  type AuthoringActivity,
+} from "@/lib/authoring-activity";
+import {
   connectionNoticeCopy,
   noticeForGenerationCode,
 } from "@/lib/connection-messages";
@@ -60,6 +65,7 @@ import {
 import {
   assertCloudJournalBaseline,
   authoringReviewEligibleForConnection,
+  selectableAuthoringActivityEntity,
   useOrb,
 } from "@/lib/store";
 import {
@@ -1887,31 +1893,69 @@ export default function Orbsie() {
       </div>
     </div>
   );
+  const activitySelectionTarget = (
+    activity: AuthoringActivity,
+    state: typeof s,
+    renderer: RendererAvailability,
+  ) =>
+    !publicView && renderer === "ready"
+      ? selectableAuthoringActivityEntity(activity, state)
+      : undefined;
   const renderAuthoringActivity = (
-    activity: (typeof s.authoringActivity)[number],
+    activity: AuthoringActivity,
     latest: boolean,
-  ) => (
-    <div
-      key={activity.id}
-      className={`message assistant authoring-activity-message${latest ? " authoring-activity-latest" : ""} is-${activity.kind}`}
-      role={latest ? "status" : undefined}
-      aria-live={latest ? "polite" : undefined}
-      aria-atomic={latest ? "true" : undefined}
-      aria-label={latest ? "Latest creation update" : undefined}
-      data-project-id={activity.projectId}
-      data-run-id={activity.runId}
-    >
-      <span className="assistant-icon" aria-hidden="true">
-        {latest && s.building ? <span className="pulse-orb" /> : "✧"}
-      </span>
-      <div>
-        <p>{activity.message}</p>
-        {latest && s.building && !terminalActivity.includes(activity) && (
-          <AuthoringWaitTime since={activity.at} />
+  ) => {
+    const entity = activitySelectionTarget(activity, s, rendererAvailability);
+    return (
+      <Fragment key={activity.id}>
+        <div
+          className={`message assistant authoring-activity-message${latest ? " authoring-activity-latest" : ""}${entity ? " has-entity-action" : ""} is-${activity.kind}`}
+          role={latest ? "status" : undefined}
+          aria-live={latest ? "polite" : undefined}
+          aria-atomic={latest ? "true" : undefined}
+          aria-label={latest ? "Latest creation update" : undefined}
+          data-project-id={activity.projectId}
+          data-run-id={activity.runId}
+        >
+          <span className="assistant-icon" aria-hidden="true">
+            {latest && s.building ? <span className="pulse-orb" /> : "✧"}
+          </span>
+          <div>
+            <p>{activity.message}</p>
+            {latest && s.building && !terminalActivity.includes(activity) && (
+              <AuthoringWaitTime since={activity.at} />
+            )}
+          </div>
+        </div>
+        {entity && (
+          <button
+            type="button"
+            className="authoring-activity-action"
+            aria-label={`Select object: ${authoringEntityLabel(entity.label)}`}
+            onMouseDown={(event) => {
+              if (
+                event.button === 0 &&
+                document.activeElement === textarea.current
+              )
+                event.preventDefault();
+            }}
+            onClick={() => {
+              const current = useOrb.getState();
+              const target = activitySelectionTarget(
+                activity,
+                current,
+                rendererAvailabilityRef.current,
+              );
+              if (target && current.selected !== target.id)
+                current.set({ selected: target.id });
+            }}
+          >
+            Select object
+          </button>
         )}
-      </div>
-    </div>
-  );
+      </Fragment>
+    );
+  };
   useLayoutEffect(() => {
     parcelTransitionController.setTarget(landing ? 0 : 1);
     return parcelTransitionController.attachUi(composer.current);

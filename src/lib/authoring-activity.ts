@@ -42,10 +42,59 @@ export type AuthoringActivity = {
   revision: number;
   kind: AuthoringActivityKind;
   message: string;
+  entityId?: string;
   at: number;
 };
 
 export type AuthoringActivityDraft = Omit<AuthoringActivity, "id" | "at">;
+
+type ActivityEntity = { id: string };
+const activityEntities = new WeakMap<AuthoringActivityDraft, object>();
+const entityIdentities = new WeakMap<ActivityEntity, object>();
+
+export function withAuthoringActivityEntity<T extends AuthoringActivityDraft>(
+  activity: T,
+  entity: ActivityEntity,
+): T {
+  const identity = entityIdentities.get(entity) ?? {};
+  entityIdentities.set(entity, identity);
+  const targeted = { ...activity, entityId: entity.id };
+  activityEntities.set(targeted, identity);
+  return targeted;
+}
+
+/** Carry targets across an applied operation for entities that still exist. */
+export function retainAuthoringActivityEntities(
+  previous: readonly ActivityEntity[],
+  next: readonly ActivityEntity[],
+) {
+  if (previous === next) return;
+  const identities = new Map<string, object>();
+  for (const entity of previous) {
+    const identity = entityIdentities.get(entity);
+    if (identity) identities.set(entity.id, identity);
+  }
+  if (!identities.size) return;
+  for (const entity of next) {
+    const identity = identities.get(entity.id);
+    if (identity) entityIdentities.set(entity, identity);
+  }
+}
+
+export function authoringActivityEntity<T extends ActivityEntity>(
+  activity: AuthoringActivityDraft,
+  project: { id: string; revision: number; entities: readonly T[] },
+): T | undefined {
+  if (activity.projectId !== project.id || activity.revision > project.revision)
+    return;
+  const identity = activityEntities.get(activity);
+  if (!identity) return;
+  return project.entities.find(
+    (entity) =>
+      entity.id === activity.entityId &&
+      entityIdentities.get(entity) === identity,
+  );
+}
 
 type ActivityTimer = ReturnType<typeof globalThis.setTimeout>;
 type ActivityScheduler = {

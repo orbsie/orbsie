@@ -44,6 +44,7 @@ export const generationObservationPhases = [
   "output-limit-continuation",
   "commit-after-output-limit",
   "provider-read-failed-after-stop",
+  "provider-stop-grace-expired",
   "commit-continuation-budget-unavailable",
   "commit-delimiter-repaired",
   "unused-model-nodes-pruned",

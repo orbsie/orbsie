@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { PoolClient } from "pg";
 import {
   generateCommands,
   systemPromptForCapabilities,
@@ -11,7 +12,12 @@ import {
 import { OPENROUTER_FREE_MODEL } from "../src/lib/server/free-provider-config";
 import type { GameVerificationPlan } from "../src/lib/game-verification-plan";
 import { createGenerationObservation } from "../src/lib/server/generation-observability";
+import { withDatabaseTransaction } from "../src/lib/server/trial";
 import { AUTHORING_NOTE_LIMIT } from "../src/lib/authoring-activity";
+
+vi.mock("../src/lib/server/trial", () => ({
+  withDatabaseTransaction: vi.fn(),
+}));
 
 it("shares repeated definitions in NDJSON instructions while retaining the full command schema", () => {
   for (const recipePatches of [false, true]) {
@@ -192,6 +198,23 @@ function responseWithReadError(
       { highWaterMark: 0 },
     ),
   );
+}
+
+function controlledProviderResponse(...chunks: string[]) {
+  const encoder = new TextEncoder();
+  let upstream!: ReadableStreamDefaultController<Uint8Array>;
+  const enqueue = (chunk: string) => upstream.enqueue(encoder.encode(chunk));
+  const cancel = vi.fn();
+  const response = new Response(
+    new ReadableStream<Uint8Array>({
+      start(controller) {
+        upstream = controller;
+        for (const chunk of chunks) enqueue(chunk);
+      },
+      cancel,
+    }),
+  );
+  return { response, enqueue, close: () => upstream.close(), cancel };
 }
 
 function bodyOf(fetcher: ReturnType<typeof vi.fn>) {
@@ -464,7 +487,11 @@ const strictGeneratedRevolve = {
   assetPolicy: { present: false },
 };
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+});
 
 describe("structured generation envelopes", () => {
   const tolerantLayout = {
@@ -1881,6 +1908,284 @@ describe("structured generation envelopes", () => {
   });
 
   const stop = sseEvent(undefined, "stop");
+  it.each(["json-object", "ndjson"] as const)(
+    "commits a %s scene within one second of a framed stop on a held-open stream",
+    async (format) => {
+      vi.useFakeTimers();
+      const abort = new AbortController();
+      const content =
+        format === "ndjson"
+          ? ndjsonCommit
+          : JSON.stringify({ commands: [reservation, commit] });
+      const upstream = controlledProviderResponse(sseEvent(content), stop);
+      const fetcher = vi.fn(async () => upstream.response);
+      vi.stubGlobal("fetch", fetcher);
+      let finishCancel!: () => void;
+      upstream.cancel.mockReturnValue(
+        new Promise<void>((resolve) => {
+          finishCancel = resolve;
+        }),
+      );
+
+      const completed = vi.fn();
+      const output = recordsOf(
+        await generateCommands({
+          ...generationOptions(format),
+          signal: abort.signal,
+        }),
+      ).then(completed);
+      try {
+        await vi.advanceTimersByTimeAsync(999);
+        expect(completed).not.toHaveBeenCalled();
+        await vi.advanceTimersByTimeAsync(1);
+        expect(completed).toHaveBeenCalledExactlyOnceWith([
+          reservation,
+          commit,
+        ]);
+        expect(fetcher).toHaveBeenCalledOnce();
+        expect(upstream.cancel).toHaveBeenCalledOnce();
+        expect(vi.getTimerCount()).toBe(0);
+      } finally {
+        abort.abort();
+        finishCancel();
+        await output;
+      }
+    },
+  );
+
+  it.each(["grace", "EOF"])(
+    "keeps trailer usage and exact raw bytes when finishing via %s",
+    async (ending) => {
+      vi.useFakeTimers();
+      vi.stubEnv("ORBSIE_RAW_PROVIDER_LOGS", "1");
+      const log = vi.spyOn(console, "info").mockImplementation(() => {});
+      const query = vi.fn<(sql: string, params: unknown[]) => Promise<void>>();
+      const transaction = vi.mocked(withDatabaseTransaction);
+      transaction.mockImplementation((work) =>
+        work({ query } as unknown as PoolClient),
+      );
+      const initial = sseEvent(ndjsonCommit) + stop;
+      const repeatStop = ": keepalive\n\n" + stop;
+      const usage =
+        'data: {"choices":[],"usage":{"prompt_tokens":11,"completion_tokens":7}}\n\n';
+      const eof = ending === "EOF";
+      const done = eof ? "data: [DONE]\n\n" : "";
+      const upstream = controlledProviderResponse(initial);
+      const fetcher = vi.fn(async () => upstream.response);
+      vi.stubGlobal("fetch", fetcher);
+      const abort = new AbortController();
+      const sink = vi.fn();
+      const completed = vi.fn();
+      const requestId = crypto.randomUUID();
+      const output = recordsOf(
+        await generateCommands({
+          ...generationOptions("ndjson"),
+          signal: abort.signal,
+          observability: createGenerationObservation({
+            layer: "provider",
+            requestId,
+            sink,
+          }),
+        }),
+      ).then(completed);
+      try {
+        await vi.advanceTimersByTimeAsync(600);
+        upstream.enqueue(repeatStop);
+        await vi.advanceTimersByTimeAsync(200);
+        upstream.enqueue(usage.slice(0, -1));
+        await vi.advanceTimersByTimeAsync(100);
+        upstream.enqueue(usage.slice(-1));
+        if (eof) {
+          upstream.enqueue(done);
+          upstream.close();
+          await output;
+        } else {
+          await vi.advanceTimersByTimeAsync(99);
+          expect(completed).not.toHaveBeenCalled();
+          await vi.advanceTimersByTimeAsync(1);
+          expect(upstream.cancel).toHaveBeenCalledOnce();
+          await output;
+        }
+        expect(completed).toHaveBeenCalledExactlyOnceWith([
+          reservation,
+          commit,
+        ]);
+        expect(fetcher).toHaveBeenCalledOnce();
+        expect(vi.getTimerCount()).toBe(0);
+        const bytes = Buffer.from(initial + repeatStop + usage + done);
+        const capture = query.mock.calls.find(
+          ([, params]) => params[10] === "provider-output",
+        )?.[1];
+        expect(capture?.slice(1, 11)).toEqual([
+          requestId,
+          "generation",
+          1,
+          "sse",
+          bytes.length,
+          bytes.length,
+          eof,
+          false,
+          bytes,
+          "provider-output",
+        ]);
+        expect(sink).toHaveBeenLastCalledWith(
+          expect.objectContaining({
+            terminalReason: "completed",
+            providerTokenUsage: [
+              { round: 1, promptTokens: 11, completionTokens: 7 },
+            ],
+          }),
+        );
+        expect(
+          sink.mock.calls.filter(
+            ([event]) => event.phase === "provider-stop-grace-expired",
+          ),
+        ).toHaveLength(eof ? 0 : 1);
+      } finally {
+        abort.abort();
+        await output;
+        log.mockRestore();
+        transaction.mockReset();
+      }
+    },
+  );
+
+  it.each([
+    { format: "json-object", tail: "data: [DO" },
+    { format: "json-object", tail: "garbage\n\n" + stop },
+    { format: "ndjson", tail: sseEvent("\n", "stop") },
+    { format: "ndjson", tail: sseEvent(undefined, "refusal") + stop },
+    { format: "ndjson", tail: 'data: {"choices":[]}\n' },
+    {
+      format: "json-object",
+      tail: sseEvent(undefined, "length"),
+      failure: "output-limit",
+    },
+    { format: "json-object", partial: true, failure: "parser-failure" },
+  ] as const)(
+    "withholds the $format commit on grace expiry with trailer $tail (partial envelope: $partial)",
+    async ({
+      format,
+      tail = "",
+      partial = false,
+      failure = "stream-error",
+    }) => {
+      vi.useFakeTimers();
+      const abort = new AbortController();
+      const envelope = JSON.stringify({ commands: [reservation, commit] });
+      const content =
+        format === "ndjson"
+          ? ndjsonCommit
+          : partial
+            ? envelope.slice(0, -1)
+            : envelope;
+      const upstream = controlledProviderResponse(
+        sseEvent(content),
+        stop,
+        tail,
+      );
+      const fetcher = vi.fn(async () => upstream.response);
+      vi.stubGlobal("fetch", fetcher);
+      const claim = vi.fn(async () => true);
+      const onComplete = vi.fn();
+      const completed = vi.fn();
+      const output = recordsOf(
+        await generateCommands({
+          ...generationOptions(format),
+          model: OPENROUTER_FREE_MODEL,
+          signal: abort.signal,
+          claimGenerationContinuation: claim,
+          lifecycle: { onComplete },
+        }),
+      ).then(completed);
+      try {
+        await vi.advanceTimersByTimeAsync(1_000);
+        expect(completed).toHaveBeenCalledExactlyOnceWith([
+          reservation,
+          expect.objectContaining({ failure }),
+        ]);
+        expect(onComplete).not.toHaveBeenCalled();
+        expect(claim).not.toHaveBeenCalled();
+        expect(fetcher).toHaveBeenCalledOnce();
+      } finally {
+        abort.abort();
+        await output;
+      }
+    },
+  );
+
+  it.each([
+    { content: ndjsonCommit, finish: stop.slice(0, -1) },
+    { content: ndjsonCommit.slice(0, -1), finish: stop },
+  ])(
+    "does not arm a grace for incomplete NDJSON or stop framing",
+    async ({ content, finish }) => {
+      vi.useFakeTimers();
+      const abort = new AbortController();
+      const upstream = controlledProviderResponse(sseEvent(content), finish);
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () => upstream.response),
+      );
+      const output = recordsOf(
+        await generateCommands({
+          ...generationOptions("ndjson"),
+          signal: abort.signal,
+        }),
+      );
+      try {
+        await vi.advanceTimersByTimeAsync(0);
+        expect(vi.getTimerCount()).toBe(0);
+        await vi.advanceTimersByTimeAsync(1_000);
+        expect(upstream.cancel).not.toHaveBeenCalled();
+      } finally {
+        abort.abort();
+        await output;
+      }
+      expect(await output).toEqual([
+        reservation,
+        expect.objectContaining({ failure: "stream-error" }),
+      ]);
+    },
+  );
+
+  it("honors caller abort when grace expiry cancels the reader", async () => {
+    vi.useFakeTimers();
+    const abort = new AbortController();
+    const reason = new Error("Caller cancelled.");
+    const upstream = controlledProviderResponse(sseEvent(ndjsonCommit), stop);
+    upstream.cancel.mockImplementation(() => abort.abort(reason));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => upstream.response),
+    );
+    const onComplete = vi.fn();
+    const onFailure = vi.fn();
+    const output = recordsOf(
+      await generateCommands({
+        ...generationOptions("ndjson"),
+        signal: abort.signal,
+        lifecycle: { onComplete, onFailure },
+      }),
+    );
+    try {
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(upstream.cancel).toHaveBeenCalledOnce();
+    } finally {
+      abort.abort(reason);
+      await output;
+    }
+    expect(await output).toEqual([
+      reservation,
+      expect.objectContaining({ failure: "stream-error" }),
+    ]);
+    expect(onComplete).not.toHaveBeenCalled();
+    expect(onFailure).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ error: reason }),
+    );
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it.each(["json-object", "ndjson"] as const)(
     "commits a ready %s scene when the reader errors after a complete stop event",
     async (format) => {
