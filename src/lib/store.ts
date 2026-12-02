@@ -29,6 +29,7 @@ import type { BrowserModelRecipe } from "./browser-modeling";
 import { deriveAssetPolicy, enforceAssetPolicy } from "./asset-policy";
 import {
   EditorCatalogLookupError,
+  applyGenerationCatalogRecord,
   resolveEditorCatalogForCommands,
   resolveEditorCatalogForProjects,
 } from "./editor-catalog";
@@ -4364,6 +4365,12 @@ export const useOrb = create<State>((setState, getState) => ({
           return work ? await work : currentAt();
         };
         const dispatchRecord = async (record: unknown) => {
+          if (!currentAt()) return false;
+          if (
+            connection.provider !== "chatgpt-hosted" &&
+            applyGenerationCatalogRecord(record)
+          )
+            return true;
           if (isAuthoringNoteRecord(record)) {
             if (!currentAt()) return false;
             const note = authoringNoteSchema.safeParse(record);

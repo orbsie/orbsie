@@ -13,6 +13,10 @@ import {
 import { assetCatalogForGeneration } from "./asset-generation-context";
 import type { AssetPromptMetadata } from "../asset-catalog";
 import {
+  CATALOG_PLAYBACK_RECORD,
+  requirePlaybackAsset,
+} from "../asset-playback-catalog";
+import {
   catalogToolDefinitions,
   catalogToolInstruction,
   createCatalogToolSession,
@@ -522,6 +526,7 @@ export async function generateCommands({
   authoringNotes = false,
   surfaceSlotEditing = false,
   catalogTools = false,
+  streamCatalogPlayback = false,
   reviewImage,
   capabilities,
   observability,
@@ -550,6 +555,7 @@ export async function generateCommands({
   surfaceSlotEditing?: boolean;
   /** Set by the connected Gateway route after checking the admitted model. */
   catalogTools?: boolean;
+  streamCatalogPlayback?: boolean;
   /** A server-preflight capability snapshot; never supplied by the client. */
   capabilities?: ModelCapabilities;
   /** Internal trusted review capture, bound below to this project snapshot. */
@@ -868,6 +874,7 @@ export async function generateCommands({
       let sawInvalidAuthoringStep = false;
       let planOnlyRecovery: "admitted" | "budget-unavailable" | undefined;
       const publishedNotes = new Set<string>();
+      const publishedCatalogAssets = new Set<string>();
       const explicitSurfaces = new Set<string>();
       const uniformProcedural = new Set<string>();
       const gridLayouts = new Set<string>();
@@ -946,6 +953,24 @@ export async function generateCommands({
           encoder.encode(JSON.stringify(command) + "\n").byteLength,
         );
         if (!deferCommit) {
+          if (
+            streamCatalogPlayback &&
+            command.type === "set_geometry" &&
+            command.geometry.kind === "asset" &&
+            !publishedCatalogAssets.has(command.geometry.assetId)
+          ) {
+            const asset = requirePlaybackAsset(command.geometry.assetId);
+            const bytes = encoder.encode(
+              JSON.stringify({
+                type: CATALOG_PLAYBACK_RECORD,
+                version: 1,
+                asset,
+              }) + "\n",
+            );
+            observation?.noteOutputBytes(bytes.byteLength);
+            emitToEditor(bytes);
+            publishedCatalogAssets.add(asset.id);
+          }
           if (command.type === "commit_revision") observation?.commit();
           emitToEditor(encoder.encode(JSON.stringify(command) + "\n"));
         }
@@ -1632,7 +1657,7 @@ export async function generateCommands({
           : rejectedSceneUpdate
             ? "scene-update-continuation"
             : actionlessStop
-              ? `${actionlessStop}-continuation` as const
+              ? (`${actionlessStop}-continuation` as const)
               : missingFinalCommand
                 ? "commit-continuation"
                 : undefined;

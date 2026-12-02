@@ -533,3 +533,40 @@ it("retains a free-provider 402 code and recovers the original prompt", async ()
   );
   expect(useOrb.getState().project.entities).toEqual([fixtureEntities()[0]]);
 });
+
+it("commits streamed asset metadata without a second catalog request", async () => {
+  const asset = {
+    id: "editor.fixture.live-catalog-model",
+    path: "/models/editor-fixture/live-catalog-model.glb",
+    sizeBytes: 2048,
+    sha256: "a".repeat(64),
+    bounds: { min: [-1, 0, -1], max: [1, 3, 1] },
+    tags: [],
+  };
+  const initial = useOrb.getState().project;
+  const id = initial.entities[0].id;
+  const geometry = { kind: "asset", assetId: asset.id };
+  const records = [
+    { type: "catalog_playback", version: 1, asset },
+    { type: "set_geometry", id, geometry },
+    { type: "commit_revision", message: "Ready." },
+  ];
+  const fetcher = vi.fn<typeof fetch>(async (input) => {
+    if (input !== "/api/generate")
+      throw Error("Catalog transport unavailable.");
+    return new Response(
+      records.map((entry) => JSON.stringify(entry)).join("\n") + "\n",
+    );
+  });
+  vi.stubGlobal("fetch", fetcher);
+
+  await useOrb.getState().run("Use the catalog model.", connection, journal);
+
+  expect(fetcher).toHaveBeenCalledOnce();
+  expect(useOrb.getState().project).toMatchObject({
+    revision: initial.revision + 2,
+    entities: [{ id, geometry }],
+  });
+  expect(durable.state).toBe("complete");
+  expect(useOrb.getState().error).toBe("");
+});

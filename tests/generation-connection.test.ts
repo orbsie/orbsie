@@ -198,5 +198,8 @@ it("sends only a validated client run correlation header", () => {
     { prompt: "test" },
     { clientRunId: "prompt-and-secret" },
   );
-  expect(invalid.init.headers).toEqual({ "Content-Type": "application/json" });
+  expect(invalid.init.headers).toEqual({
+    "Content-Type": "application/json",
+    "X-Orbsie-Catalog-Playback": "1",
+  });
 });

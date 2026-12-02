@@ -3,6 +3,8 @@ import type { AssetId } from "./asset-catalog";
 
 declare const ORBSIE_SCOPED_PLAYBACK: boolean | undefined;
 
+export const CATALOG_PLAYBACK_STREAM_HEADER = "X-Orbsie-Catalog-Playback";
+export const CATALOG_PLAYBACK_RECORD = "catalog_playback";
 export const MAX_CATALOG_ASSET_ID_LENGTH = 120;
 export const CATALOG_ASSET_ID_PATTERN = /^[a-z0-9]+(?:[.-][a-z0-9]+)+$/;
 export const MAX_WORLD_PLAYBACK_ASSETS = 160;

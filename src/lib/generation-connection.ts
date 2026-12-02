@@ -1,4 +1,5 @@
 import type { CampaignFollowUpScope } from "./campaign-authoring-plan";
+import { CATALOG_PLAYBACK_STREAM_HEADER } from "./asset-playback-catalog";
 import type { ModelingFeedback } from "./modeling-feedback";
 import type { GenerationFeedback } from "./generation-feedback";
 import { validatedClientRunId } from "./generation-observability";
@@ -112,6 +113,7 @@ export function generationRequest(
       method: "POST",
       headers: {
         "Content-Type": "application/json",
+        [CATALOG_PLAYBACK_STREAM_HEADER]: "1",
         ...(options.authoringNotes ? { [AUTHORING_NOTES_HEADER]: "1" } : {}),
         ...(isExtendedAuthoringProvider(connection.provider) &&
         connection.authoringReviewProfile === "extended"

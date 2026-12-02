@@ -1,5 +1,7 @@
 import {
   addEditorPlaybackAssets,
+  CATALOG_PLAYBACK_RECORD,
+  parsePlaybackAsset,
   CATALOG_ASSET_ID_PATTERN,
   isAssetId,
   MAX_CATALOG_ASSET_ID_LENGTH,
@@ -32,6 +34,23 @@ export class EditorCatalogLookupError extends Error {
   constructor(cause: unknown) {
     super("A catalog model could not be loaded. Please try again.", { cause });
   }
+}
+
+/** Generation can carry trusted playback metadata before the first use. */
+export function applyGenerationCatalogRecord(value: unknown): boolean {
+  const input = record(value);
+  if (input?.type !== CATALOG_PLAYBACK_RECORD) return false;
+  try {
+    if (input.version !== 1) throw Error("Unsupported catalog record.");
+    const asset = parsePlaybackAsset(input.asset);
+    addEditorPlaybackAssets(
+      { schemaVersion: "orbsie.asset-catalog/v1", assets: [asset] },
+      [asset.id],
+    );
+  } catch (error) {
+    throw new EditorCatalogLookupError(error);
+  }
+  return true;
 }
 
 async function resolve(ids: Set<string>, signal?: AbortSignal) {

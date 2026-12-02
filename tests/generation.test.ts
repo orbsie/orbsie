@@ -3,6 +3,7 @@ import {
   buildProviderMessages,
   generateCommands,
 } from "../src/lib/server/generation";
+import { requirePlaybackAsset } from "../src/lib/asset-playback-catalog";
 import { deriveAssetPolicy } from "../src/lib/asset-policy";
 import { blankProject, projectSchema, type Project } from "../src/lib/protocol";
 import { shortlistSurfaceMaterials } from "../src/lib/surface-materials";
@@ -870,5 +871,59 @@ it.each([
       },
     });
     expect(records.at(-1)).toEqual(commands[2]);
+  },
+);
+
+it.each([false, true])(
+  "includes playback metadata before the first asset use only for opted-in clients (%s)",
+  async (streamCatalogPlayback) => {
+    const assetId = "kenney.nature.tree-default";
+    const scene = projectSchema.parse({
+      ...blankProject(),
+      entities: [materialPart, { ...materialPart, id: "part-two" }],
+    });
+    const geometry = { kind: "asset", assetId, detail: "refined" };
+    const first = { type: "set_geometry", id: "part", geometry };
+    const second = { type: "set_geometry", id: "part-two", geometry };
+    const commit = { type: "commit_revision", message: "Ready." };
+    const content =
+      [first, second, commit].map((entry) => JSON.stringify(entry)).join("\n") +
+      "\n";
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        async () =>
+          new Response(
+            `data: ${JSON.stringify({ choices: [{ delta: { content }, finish_reason: "stop" }] })}\n\ndata: [DONE]\n\n`,
+          ),
+      ),
+    );
+    const stream = await generateCommands({
+      provider: "openrouter",
+      model: "test-model",
+      key: "test-key",
+      prompt: "Place the catalog trees.",
+      project: scene,
+      signal: new AbortController().signal,
+      streamCatalogPlayback,
+    });
+    const records = (await new Response(stream).text())
+      .trim()
+      .split("\n")
+      .map((line) => JSON.parse(line));
+    expect(records).toEqual([
+      ...(streamCatalogPlayback
+        ? [
+            {
+              type: "catalog_playback",
+              version: 1,
+              asset: requirePlaybackAsset(assetId),
+            },
+          ]
+        : []),
+      first,
+      second,
+      commit,
+    ]);
   },
 );
