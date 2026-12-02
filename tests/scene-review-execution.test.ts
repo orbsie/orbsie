@@ -9,11 +9,14 @@ import {
   applyOperation,
   blankProject,
   partSchema,
+  projectSchema,
   type Entity,
   type Project,
 } from "../src/lib/protocol";
 import type { ModelCapabilities } from "../src/lib/model-capabilities";
 import { createSceneBinding } from "../src/lib/scene-binding";
+import { resolveRuntimeScene } from "../src/lib/scene-runtime";
+import { assemblyFitSchema } from "../src/lib/assembly-fit";
 import { inspectCustomPartShapes } from "../src/lib/server/custom-part-shape-inspection";
 import * as rawProviderOutput from "../src/lib/server/raw-provider-output";
 import {
@@ -1277,6 +1280,101 @@ describe("executeSceneReview", () => {
       inputFor(project, { selected: "deleted-object" }),
     );
     expect(result.project.entities).toEqual([]);
+  });
+
+  it("offers a staged fit criterion only for a conclusive defect in the reviewed fit", async () => {
+    const project = projectSchema.parse({
+      ...blankProject(),
+      entities: ["bracket", "lid"].map((id, i) => ({
+        id,
+        label: id,
+        stage: "ready",
+        position: [0, i * 1.1, 0],
+        scale: [1, 1, 1],
+        color: "#ffffff",
+        geometry: {
+          kind: "generated",
+          collision: "none",
+          detail: "refined",
+          job: {
+            backend: "browser-manifold",
+            recipe: {
+              version: 1,
+              revision: 0,
+              output: "body",
+              nodes: [{ id: "body", kind: "box", size: [1, 1, 1] }],
+            },
+          },
+          model: {
+            source: "browser-manifold",
+            version: 1,
+            sha256: "a".repeat(64),
+            bytes: 200,
+            createdAt: "2026-11-30T00:00:00.000Z",
+            bounds: { min: [-0.5, -0.5, -0.5], max: [0.5, 0.5, 0.5] },
+            kernelVersion: "fixture",
+          },
+        },
+      })),
+    });
+    const scene = resolveRuntimeScene(project);
+    const assemblyFitRepair = assemblyFitSchema.parse({
+      projectId: project.id,
+      revision: project.revision,
+      basis: "resting-baked-solids",
+      candidatePairCount: 1,
+      pairs: [
+        {
+          parts: ["bracket", "lid"].map((entityId) => ({
+            entityId,
+            sha256: "a".repeat(64),
+            worldMatrix: scene.entities.get(entityId)!.worldMatrix.toArray(),
+          })),
+          result: { status: "separated", gapMeters: 0.1 },
+        },
+      ],
+    });
+    const fetcher = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(providerResponse(reviewFor(project)));
+    const input = inputFor(project, {
+      prompt: "Place the lid in contact with its bracket.",
+      browserModeling: true,
+      assemblyFitRepair,
+    });
+    await executeSceneReview({ ...input, outputFormat: "json-schema-strict" });
+    const body = JSON.parse(String(fetcher.mock.calls[0][1]?.body));
+    const issue =
+      body.response_format.json_schema.schema.properties.issues.items;
+    expect(issue.required).toContain("assemblyFitCheck");
+    expect(JSON.stringify(issue.properties.assemblyFitCheck)).toContain(
+      '"type":"null"',
+    );
+    const assemblyFitCheck = { kind: "contact" };
+    const reply = reviewFor(project, {
+      verdict: "revise",
+      issues: [
+        {
+          summary: "The lid should touch the bracket.",
+          entityIds: ["lid", "bracket"],
+          assemblyFitCheck,
+        },
+      ],
+      corrections: [{ type: "set_transform", id: "lid", position: [0, 1, 0] }],
+    });
+    fetcher.mockImplementation(async () => providerResponse(reply));
+    const result = await executeSceneReview(input);
+    expect(result.review.issues[0].assemblyFitCheck).toEqual(assemblyFitCheck);
+    await expectCode(
+      executeSceneReview({ ...input, assemblyFitRepair: undefined }),
+      "provider-response",
+    );
+    const staleFit = structuredClone(assemblyFitRepair);
+    staleFit.pairs[0].parts[1].worldMatrix![13] = 1;
+    await expectCode(
+      executeSceneReview({ ...input, assemblyFitRepair: staleFit }),
+      "provider-response",
+    );
   });
 
   it("binds a browser-procedural correction through server shadow provenance", async () => {

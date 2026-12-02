@@ -104,11 +104,18 @@ export const sceneReviewStructuralObservationsSchema = z
     gameReferences: z.array(gameReference).max(160).optional(),
     workerErrors: z.array(workerError).max(32).optional(),
     assemblyFit: assemblyFitSchema.optional(),
+    stagedAssemblyFitRepair: z.literal(true).optional(),
     objectInspection: objectReviewEvidenceSchema.optional(),
     objectInspectionSource: z.literal("baked-mesh").optional(),
   })
   .strict()
   .superRefine((value, context) => {
+    if (value.stagedAssemblyFitRepair && !value.assemblyFit)
+      context.addIssue({
+        code: "custom",
+        path: ["stagedAssemblyFitRepair"],
+        message: "A staged assembly fit repair requires assembly measurements.",
+      });
     if (value.objectInspectionSource && !value.objectInspection)
       context.addIssue({
         code: "custom",
@@ -145,7 +152,7 @@ export const SCENE_REVIEW_OBSERVATIONS_MAX_BYTES = 64 * 1024;
 
 /** Validate renderer claims against the exact scene being reviewed. */
 export function validateSceneReviewStructuralObservations(
-  project: Pick<Project, "id" | "revision" | "entities">,
+  project: Pick<Project, "id" | "revision" | "entities" | "groups">,
   observations: SceneReviewStructuralObservations | undefined,
 ) {
   if (!observations) return;
@@ -160,7 +167,11 @@ export function validateSceneReviewStructuralObservations(
   const entityIds = new Set(project.entities.map((entity) => entity.id));
   if (
     observations.assemblyFit &&
-    !assemblyFitMatchesProject(observations.assemblyFit, project)
+    !assemblyFitMatchesProject(
+      observations.assemblyFit,
+      project,
+      observations.stagedAssemblyFitRepair,
+    )
   )
     throw new HttpError(400, "Assembly fit belongs to another scene revision.");
   const inspection = observations.objectInspection;

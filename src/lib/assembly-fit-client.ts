@@ -3,6 +3,7 @@ import {
   assemblyFitSchema,
   MAX_ASSEMBLY_FIT_PAIRS,
   type AssemblyFit,
+  type AssemblyFitPairIds,
 } from "./assembly-fit";
 import type { AssemblySolidInput } from "./assembly-solid-kernel";
 import type {
@@ -17,7 +18,11 @@ import { transformBounds } from "./scene-transform";
 const MAX_CORNERS = 48_000;
 const ASSEMBLY_FIT_TIMEOUT_MS = 2_500;
 
-function fitCandidates(project: Project, selected: string | undefined) {
+function fitCandidates(
+  project: Project,
+  selected: string | undefined,
+  trackedPairs?: readonly AssemblyFitPairIds[],
+) {
   const scene = resolveRuntimeScene(project);
   const parents = new Map(
     (project.groups ?? []).map(({ id, parentId }) => [id, parentId]),
@@ -28,7 +33,11 @@ function fitCandidates(project: Project, selected: string | undefined) {
         ? entity.geometry.model
         : undefined;
     const world = scene.entities.get(entity.id)?.worldMatrix;
-    if (!entity.parentId || metadata?.source !== "browser-manifold" || !world)
+    if (
+      (!trackedPairs && !entity.parentId) ||
+      metadata?.source !== "browser-manifold" ||
+      !world
+    )
       return [];
     const ancestry = new Set<string>();
     for (
@@ -47,6 +56,16 @@ function fitCandidates(project: Project, selected: string | undefined) {
       },
     ];
   });
+  if (trackedPairs) {
+    const byId = new Map(parts.map((part) => [part.entityId, part]));
+    return trackedPairs
+      .slice(0, MAX_ASSEMBLY_FIT_PAIRS)
+      .flatMap(([leftId, rightId]) => {
+        const left = byId.get(leftId);
+        const right = byId.get(rightId);
+        return left && right ? [{ parts: [left, right] as const }] : [];
+      });
+  }
   const candidates = [];
   for (const [index, left] of parts.entries()) {
     for (let next = index + 1; next < parts.length; next++) {
@@ -113,11 +132,12 @@ export async function measureAssemblyFit(
   project: Project,
   selected: string | undefined,
   parentSignal: AbortSignal,
+  trackedPairs?: readonly AssemblyFitPairIds[],
 ): Promise<AssemblyFit | undefined> {
   if (
     parentSignal.aborted ||
     typeof Worker === "undefined" ||
-    !project.groups?.length
+    (!trackedPairs && !project.groups?.length)
   )
     return undefined;
   const controller = new AbortController();
@@ -129,7 +149,7 @@ export async function measureAssemblyFit(
     maxCacheEntries: 1,
   });
   try {
-    const candidates = fitCandidates(project, selected);
+    const candidates = fitCandidates(project, selected, trackedPairs);
     if (!candidates.length) return undefined;
     const pending = new Map<
       string,
@@ -166,16 +186,16 @@ export async function measureAssemblyFit(
     const entries = [];
     for (const { parts } of candidates.slice(0, MAX_ASSEMBLY_FIT_PAIRS)) {
       const [
-        { entityId: leftId, sha256: leftHash },
-        { entityId: rightId, sha256: rightHash },
+        { entityId: leftId, sha256: leftHash, matrix: leftMatrix },
+        { entityId: rightId, sha256: rightHash, matrix: rightMatrix },
       ] = parts;
       const [left, right] = await Promise.all([
         loadMesh(leftHash),
         loadMesh(rightHash),
       ]);
       const identity: AssemblyFit["pairs"][number]["parts"] = [
-        { entityId: leftId, sha256: leftHash },
-        { entityId: rightId, sha256: rightHash },
+        { entityId: leftId, sha256: leftHash, worldMatrix: leftMatrix },
+        { entityId: rightId, sha256: rightHash, worldMatrix: rightMatrix },
       ];
       if (!left || !right) {
         entries.push({ identity });
@@ -183,8 +203,8 @@ export async function measureAssemblyFit(
       }
       const index =
         batch.push([
-          { ...left, matrix: parts[0].matrix },
-          { ...right, matrix: parts[1].matrix },
+          { ...left, matrix: leftMatrix },
+          { ...right, matrix: rightMatrix },
         ]) - 1;
       entries.push({ identity, index });
     }
@@ -194,7 +214,7 @@ export async function measureAssemblyFit(
       projectId: project.id,
       revision: project.revision,
       basis: "resting-baked-solids",
-      candidatePairCount: candidates.length,
+      candidatePairCount: trackedPairs?.length ?? candidates.length,
       pairs: entries.map(({ identity: parts, index }) => ({
         parts,
         result: (index === undefined ? undefined : results[index]) ?? {

@@ -58,6 +58,14 @@ import {
 } from "./authoring-review-response";
 import { SceneReviewCaptureError } from "./scene-review-capture";
 import { measureAssemblyFit } from "./assembly-fit-client";
+import { assemblyFitPairIds, type AssemblyFitPairIds } from "./assembly-fit";
+import {
+  boundAssemblyFit,
+  compareAssemblyFit,
+  describeAssemblyFit,
+  failedAssemblyFitCheck,
+  type AssemblyFitFinding,
+} from "./assembly-fit-repair";
 import {
   collectAuthoringReviewEvidence,
   type AuthoringReviewEvidence,
@@ -690,7 +698,10 @@ async function runAuthoringReviewWorkflow(options: {
     ) => Promise<AuthoringReviewResult>;
     validated: () => void;
   };
-  capture: (project: Project) => Promise<AuthoringReviewEvidence>;
+  capture: (
+    project: Project,
+    trackedAssemblyPairs?: readonly AssemblyFitPairIds[],
+  ) => Promise<AuthoringReviewEvidence>;
   onCaptureFailure?: (error: unknown) => void;
   request: (
     phase: "review" | "final-review",
@@ -722,9 +733,12 @@ async function runAuthoringReviewWorkflow(options: {
     throw Error("The scene review is stale.");
   if (!options.isSaved()) return { incomplete: true };
   options.publish("Inspecting the saved scene…", reviewed.revision, true);
-  const capture = async (project: Project) => {
+  const capture = async (
+    project: Project,
+    trackedAssemblyPairs?: readonly AssemblyFitPairIds[],
+  ) => {
     try {
-      return await options.capture(project);
+      return await options.capture(project, trackedAssemblyPairs);
     } catch (error) {
       if (options.isCurrent(project.revision)) {
         options.onCaptureFailure?.(error);
@@ -744,12 +758,44 @@ async function runAuthoringReviewWorkflow(options: {
   let previousReviewFeedback: string | undefined;
   let replayIndex = 0;
   const replay = options.replay;
+  const repairChecks = new Map<string, AssemblyFitFinding>();
+  let trackedAssemblyPairs: readonly AssemblyFitPairIds[] | undefined;
+  const keepSaved = async (issue: string) => {
+    const saved = options.discardCandidate!();
+    await options.appendFinalFinding(saved.revision, issue);
+    return {
+      incomplete: false,
+      keptPrevious: true,
+      partialIssue: issue,
+      revision: saved.revision,
+    };
+  };
+  const discardUnfinished = () => {
+    if (options.isCurrent()) options.discardCandidate?.();
+    return { incomplete: true };
+  };
   while (true) {
     options.deadline?.throwIfAborted();
     if (!options.isCurrent(reviewed.revision))
       throw Error("The scene review is stale.");
     const archived = replay?.passes[replayIndex];
-    if (!archived && remainingCalls === 0) return { incomplete: true };
+    if (!archived && remainingCalls === 0)
+      return correctionReviews ? discardUnfinished() : { incomplete: true };
+    const beforeFit = boundAssemblyFit(
+      evidence.structuralObservations?.assemblyFit,
+      reviewed,
+    );
+    trackedAssemblyPairs ??= beforeFit?.pairs.map(assemblyFitPairIds);
+    const requestEvidence =
+      options.discardCandidate && beforeFit && evidence.structuralObservations
+        ? {
+            ...evidence,
+            structuralObservations: {
+              ...evidence.structuralObservations,
+              stagedAssemblyFitRepair: true as const,
+            },
+          }
+        : evidence;
     const passPhase = archived?.phase ?? phase;
     if (!archived && correctionReviews === 0)
       options.publish(
@@ -763,7 +809,7 @@ async function runAuthoringReviewWorkflow(options: {
         : await options.request(
             passPhase,
             reviewed,
-            evidence,
+            requestEvidence,
             previousReviewFeedback,
             remainingCalls === undefined ? undefined : remainingCalls - 1,
           );
@@ -775,7 +821,19 @@ async function runAuthoringReviewWorkflow(options: {
         projectId: reviewed.id,
         ...result.binding,
       });
+      if (!options.isCurrent(reviewed.revision))
+        throw Error("The scene review is stale.");
       if (archived) replay?.validated();
+      for (const finding of repairChecks.values()) {
+        const failed = failedAssemblyFitCheck(finding, beforeFit);
+        if (failed === false) continue;
+        const explanation = failed
+          ? "The corrected fit still falls short of the request."
+          : "The corrected fit could not be measured.";
+        return keepSaved(
+          `${explanation} ${authoringReviewIssueSummary(finding.summary)}`,
+        );
+      }
       if (correctionReviews) await options.acceptCandidate?.(reviewed);
       return { incomplete: false };
     }
@@ -784,6 +842,8 @@ async function runAuthoringReviewWorkflow(options: {
         projectId: reviewed.id,
         ...result.binding,
       });
+      if (!options.isCurrent(reviewed.revision))
+        throw Error("The scene review is stale.");
       if (archived) replay?.validated();
       const issue = authoringReviewIssueSummary(
         result.review.issues[0]!.summary,
@@ -809,19 +869,26 @@ async function runAuthoringReviewWorkflow(options: {
       correctionReviews === 1 &&
       result.remainingCalls !== 1
     )
-      return { incomplete: true };
+      return discardUnfinished();
     if (!archived && remainingCalls !== undefined)
       remainingCalls = result.remainingCalls;
     const issue = authoringReviewIssueSummary(result.review.issues[0]!.summary);
     const previousInspection =
       evidence.structuralObservations?.objectInspection;
-    previousReviewFeedback = [
-      authoringReviewFeedback(result.review.issues),
-      previousInspection &&
-        `Previous baked mesh measurements (before repair): ${JSON.stringify(previousInspection)}`,
-    ]
-      .filter(Boolean)
-      .join("\n");
+    for (const finding of result.review.issues) {
+      if (!finding.assemblyFitCheck) continue;
+      if (!options.discardCandidate)
+        throw Error("This review cannot stage a measured fit correction.");
+      if (failedAssemblyFitCheck(finding, beforeFit) !== true)
+        return keepSaved(
+          `The fit could not be verified before the correction. ${authoringReviewIssueSummary(finding.summary)}`,
+        );
+      const key = JSON.stringify([
+        [...finding.entityIds].sort(),
+        finding.assemblyFitCheck,
+      ]);
+      repairChecks.set(key, finding);
+    }
     options.appendFinding(reviewed.revision, issue);
     const corrected = await options.applyCorrections({
       project: reviewed,
@@ -829,11 +896,13 @@ async function runAuthoringReviewWorkflow(options: {
       issue,
     });
     options.deadline?.throwIfAborted();
-    if (!corrected) return { incomplete: true };
+    if (!corrected) return discardUnfinished();
     await assertAppliedAuthoringReviewBinding(corrected, {
       projectId: corrected.id,
       ...result.binding,
     });
+    if (!options.isCurrent(corrected.revision))
+      throw Error("The scene review is stale.");
     if (archived) {
       replay?.validated();
       replayIndex += 1;
@@ -843,25 +912,49 @@ async function runAuthoringReviewWorkflow(options: {
       refinementCandidateFingerprint(corrected) ===
         refinementCandidateFingerprint(reviewed)
     ) {
-      const saved = options.discardCandidate();
-      await options.appendFinalFinding(saved.revision, issue);
-      return {
-        incomplete: false,
-        keptPrevious: true,
-        partialIssue: issue,
-        revision: saved.revision,
-      };
+      return keepSaved(issue);
     }
     reviewed = corrected;
-    if (!options.isCurrent(reviewed.revision))
-      throw Error("The scene review is stale.");
     options.publish("Checking the corrected scene…", reviewed.revision, true);
-    const checked = await capture(reviewed);
+    const checked = await capture(reviewed, trackedAssemblyPairs);
     options.deadline?.throwIfAborted();
-    if (!checked) {
-      options.discardCandidate?.();
-      return { incomplete: true };
+    if (!checked) return discardUnfinished();
+    const afterFit = boundAssemblyFit(
+      checked.structuralObservations?.assemblyFit,
+      reviewed,
+    );
+    const comparison =
+      beforeFit && compareAssemblyFit(beforeFit, afterFit, reviewed.revision);
+    if (comparison) {
+      for (const { entityIds, before, after } of comparison.pairs) {
+        const start = describeAssemblyFit(before.result);
+        const end = describeAssemblyFit(after?.result);
+        if (start === end) continue;
+        const pair = entityIds
+          .map((id) =>
+            authoringEntityLabel(
+              reviewed.entities.find((entity) => entity.id === id)?.label ?? id,
+            ),
+          )
+          .join(" and ");
+        options.publish(
+          `Measured fit for ${pair} changed from ${start} to ${end}.`,
+          reviewed.revision,
+          true,
+        );
+      }
     }
+    previousReviewFeedback = [
+      authoringReviewFeedback(result.review.issues),
+      previousInspection &&
+        `Previous baked mesh measurements (before repair): ${JSON.stringify(previousInspection)}`,
+      comparison &&
+        `ASSEMBLY FIT BEFORE AND AFTER: ${JSON.stringify(comparison)}`,
+      repairChecks.size &&
+        `Assembly fit checks required for acceptance: ${JSON.stringify([...repairChecks.values()])}`,
+    ]
+      .filter(Boolean)
+      .join("\n");
     const change = measuredShapeChange(reviewed, evidence, checked);
     if (change) options.publish(change, reviewed.revision, true);
     evidence = checked;
@@ -2163,12 +2256,16 @@ export const useOrb = create<State>((setState, getState) => ({
         return { ...state, project, saved: false };
       });
     };
-    const captureEvidence = async (reviewed: Project) => {
+    const captureEvidence = async (
+      reviewed: Project,
+      trackedAssemblyPairs?: readonly AssemblyFitPairIds[],
+    ) => {
       if (!currentAt(reviewed.revision))
         throw Error("The scene review is stale.");
       const evidence = await collectAuthoringReviewEvidence({
         project: reviewed,
         selected: continuation.selected,
+        trackedAssemblyPairs,
         includeImage: reviewImageSupported,
         renderer:
           connection.renderer === "unknown" ? undefined : connection.renderer,
@@ -3859,19 +3956,27 @@ export const useOrb = create<State>((setState, getState) => ({
       diagnostic.reviewCaptureFailed(
         error instanceof SceneReviewCaptureError ? error.code : "unknown",
       );
-    const reviewEvidence = async (reviewed: Project) => {
+    const reviewEvidence = async (
+      reviewed: Project,
+      trackedAssemblyPairs?: readonly AssemblyFitPairIds[],
+    ) => {
+      const captureProject = getState().project;
       if (!currentAt(reviewed.revision))
         throw Error("The scene review is stale.");
       const evidence = await collectAuthoringReviewEvidence({
         project: reviewed,
         selected,
+        trackedAssemblyPairs,
         includeImage: reviewImageSupported,
         renderer:
           connection.renderer === "unknown" ? undefined : connection.renderer,
         signal: extendedReviewSignal ?? signal,
         onCaptureFailure: noteReviewCaptureFailure,
       });
-      if (!currentAt(reviewed.revision))
+      if (
+        !currentAt(reviewed.revision) ||
+        getState().project !== captureProject
+      )
         throw Error("The scene review is stale.");
       return evidence;
     };
@@ -3886,6 +3991,7 @@ export const useOrb = create<State>((setState, getState) => ({
       reviewSignal.throwIfAborted();
       if (!authoringRunId || !currentAt(reviewed.revision))
         throw Error("The scene review is unavailable.");
+      const requestProject = getState().project;
       const plans = gameplayPlans();
       if (reviewed.game && plans.length) {
         const missingCoverage = missingGameVerificationCoverage(
@@ -3953,9 +4059,17 @@ export const useOrb = create<State>((setState, getState) => ({
         ...request.init,
         signal: reviewSignal,
       });
-      if (!currentAt(reviewed.revision))
+      if (
+        !currentAt(reviewed.revision) ||
+        getState().project !== requestProject
+      )
         throw Error("The scene review is stale.");
       const body = await response.json().catch(() => ({}));
+      if (
+        !currentAt(reviewed.revision) ||
+        getState().project !== requestProject
+      )
+        throw Error("The scene review is stale.");
       if (
         response.status === 409 &&
         extendedReviewSignal &&
@@ -3973,7 +4087,10 @@ export const useOrb = create<State>((setState, getState) => ({
         );
       await resolveEditorCatalogForCommands(body?.corrections, reviewSignal);
       reviewSignal.throwIfAborted();
-      if (!currentAt(reviewed.revision))
+      if (
+        !currentAt(reviewed.revision) ||
+        getState().project !== requestProject
+      )
         throw Error("The scene review is stale.");
       const parsed = parseAuthoringReviewResponse(body, {
         projectId: reviewed.id,
@@ -4644,6 +4761,10 @@ export const useOrb = create<State>((setState, getState) => ({
           await runAuthoringReview();
         } catch (error) {
           if (!backgroundReviewStatus) throw error;
+          if (!currentAt()) return manuallyAccepted;
+          // A background status is not a verdict for an active local preview.
+          if (baseline && getState().project.revision !== baseline.revision)
+            setState({ project: baseline, saved: true });
           reviewIncomplete = true;
           return await finishReviewedRun(
             backgroundReviewStatus === "active"

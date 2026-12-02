@@ -6,7 +6,11 @@ import {
   captureSceneReview,
   type SceneReviewCaptureResult,
 } from "./scene-review-capture";
-import type { AssemblyFit } from "./assembly-fit";
+import {
+  assemblyFitMatchesProject,
+  type AssemblyFit,
+  type AssemblyFitPairIds,
+} from "./assembly-fit";
 import type { ObjectReviewEvidence } from "./object-review-evidence";
 import type { SceneReviewStructuralObservations } from "./server/scene-review-observations";
 
@@ -22,6 +26,7 @@ export async function collectAuthoringReviewEvidence({
   includeImage,
   signal,
   onCaptureFailure,
+  trackedAssemblyPairs,
 }: {
   project: Project;
   selected?: string;
@@ -29,9 +34,10 @@ export async function collectAuthoringReviewEvidence({
   includeImage: boolean;
   signal: AbortSignal;
   onCaptureFailure?: (error: unknown) => void;
+  trackedAssemblyPairs?: readonly AssemblyFitPairIds[];
 }): Promise<AuthoringReviewEvidence> {
   signal.throwIfAborted();
-  const [capture, assemblyFit, objectInspection] = await Promise.all([
+  const [capture, measuredFit, objectInspection] = await Promise.all([
     includeImage
       ? captureSceneReview({
           projectId: project.id,
@@ -46,10 +52,14 @@ export async function collectAuthoringReviewEvidence({
           return undefined;
         })
       : undefined,
-    measureAssemblyFit(project, selected, signal),
+    measureAssemblyFit(project, selected, signal, trackedAssemblyPairs),
     measureObjectReviewEvidence(project, selected, signal),
   ]);
   signal.throwIfAborted();
+  const assemblyFit =
+    measuredFit && assemblyFitMatchesProject(measuredFit, project)
+      ? measuredFit
+      : undefined;
   if (capture)
     return {
       structuralObservations: sceneReviewObservationsFromCapture(

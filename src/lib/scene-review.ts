@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { assemblyFitCheckSchema } from "./assembly-fit-repair";
 import { modelCommandSchemaForCapabilities } from "./protocol";
 
 export type SceneReviewPhase = "review" | "final-review";
@@ -16,6 +17,10 @@ const issueSchema = z
     entityIds: z.array(identifier).max(16),
   })
   .strict();
+
+const sceneReviewMeasuredIssueSchema = issueSchema.extend({
+  assemblyFitCheck: assemblyFitCheckSchema.nullish(),
+});
 
 const reviewVerdictSchema = z.strictObject({
   version: z.literal(1),
@@ -39,6 +44,7 @@ export function sceneReviewResultSchema(
 ) {
   return reviewVerdictSchema
     .extend({
+      issues: z.array(sceneReviewMeasuredIssueSchema).max(8),
       corrections: z
         .array(
           modelCommandSchemaForCapabilities(
@@ -65,6 +71,19 @@ export function sceneReviewResultSchema(
           code: "custom",
           path: ["issues"],
           message: "A revision verdict must identify a concrete defect.",
+        });
+      if (
+        result.issues.some(
+          (issue) =>
+            issue.assemblyFitCheck &&
+            (issue.entityIds.length !== 2 ||
+              issue.entityIds[0] === issue.entityIds[1]),
+        )
+      )
+        context.addIssue({
+          code: "custom",
+          path: ["issues"],
+          message: "An assembly fit check requires two distinct object IDs.",
         });
       if (
         result.corrections.some((command) => command.type === "commit_revision")

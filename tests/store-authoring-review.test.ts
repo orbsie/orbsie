@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import Module from "manifold-3d";
 
 const mocks = vi.hoisted(() => ({
   capture: vi.fn(),
@@ -38,6 +39,24 @@ vi.mock("idb-keyval", () => ({
   },
 }));
 
+import { measureAssemblySolidPair } from "../src/lib/assembly-solid-kernel";
+import { bakeBrowserModelGLB } from "../src/lib/browser-modeling-glb";
+import { evaluateManifoldBrowserModelRecipe } from "../src/lib/browser-modeling-manifold";
+import type {
+  BrowserAssemblyFitRequest,
+  BrowserObjectInspectionRequest,
+} from "../src/lib/browser-modeling-worker";
+import { decodeGeneratedGeometry } from "../src/lib/generated-geometry-core";
+import {
+  readGeneratedModel,
+  saveGeneratedModel,
+} from "../src/lib/generated-models";
+import { modelingBuildingBlocks } from "../src/lib/modeling-building-blocks";
+import { inspectObjectMesh } from "../src/lib/object-mesh-inspection";
+import {
+  sceneReviewStructuralObservationsSchema,
+  validateSceneReviewStructuralObservations,
+} from "../src/lib/server/scene-review-observations";
 import { runGameVerification } from "../src/lib/authoring-playtest";
 import type {
   GameVerificationWorkerRequest,
@@ -50,6 +69,7 @@ import {
 import {
   applyOperation,
   blankProject,
+  projectSchema,
   type Command,
   type Envelope,
 } from "../src/lib/protocol";
@@ -354,6 +374,325 @@ beforeEach(async () => {
 afterEach(() => {
   useOrb.getState().stop();
   vi.unstubAllGlobals();
+});
+
+describe("automatic assembly fit repair", () => {
+  it.each([
+    "passed",
+    "failed",
+    "unavailable",
+    "stale",
+    "intentional overlap",
+    "beyond-range",
+  ] as const)(
+    "handles %s using real baked pin and sleeve triangles",
+    async (outcome) => {
+      const manifold = await Module();
+      manifold.setup();
+      const color = "#908871";
+      const templates = modelingBuildingBlocks.assemblyConnections.parts;
+      const initialX = 0.04;
+      const entities = await Promise.all(
+        (["sleeve", "pin"] as const).map(async (id) => {
+          const template = templates[id];
+          const mesh = evaluateManifoldBrowserModelRecipe(
+            template.recipe,
+            manifold,
+          );
+          const model = await saveGeneratedModel(
+            bakeBrowserModelGLB(mesh, { color }),
+            {
+              source: "browser-manifold",
+              kernelVersion: "3.3.2",
+              bounds: mesh.bounds,
+            },
+          );
+          return {
+            id,
+            label: id === "pin" ? "Pin" : "Sleeve",
+            parentId: "fitting",
+            stage: "ready",
+            color,
+            position: id === "pin" ? [initialX, 0.45, 0] : template.position,
+            scale: [1, 1, 1],
+            geometry: {
+              kind: "generated",
+              detail: "refined",
+              job: { backend: "browser-manifold", recipe: template.recipe },
+              model,
+            },
+          };
+        }),
+      );
+      const initialProject = projectSchema.parse({
+        ...blankProject(),
+        entities,
+        groups: [
+          {
+            id: "fitting",
+            label: "Fitting",
+            position: [0, 0, 0],
+            scale: [1, 1, 1],
+          },
+        ],
+      });
+      await useOrb.getState().load(initialProject);
+      const requests: Array<{
+        project: typeof initialProject;
+        structuralObservations: ReturnType<
+          typeof sceneReviewStructuralObservationsSchema.parse
+        >;
+        feedback?: string;
+      }> = [];
+      class FixtureWorker {
+        onmessage?: (event: { data: unknown }) => void;
+        onerror?: () => void;
+        constructor(private readonly url: string) {}
+        terminate() {}
+        postMessage(
+          data:
+            | BrowserAssemblyFitRequest
+            | BrowserObjectInspectionRequest
+            | {
+                hash: string;
+                maxVertices: number;
+                maxGeometryBytes: number;
+              },
+        ) {
+          void this.respond(data).catch(() => this.onerror?.());
+        }
+        private async respond(
+          data:
+            | BrowserAssemblyFitRequest
+            | BrowserObjectInspectionRequest
+            | {
+                hash: string;
+                maxVertices: number;
+                maxGeometryBytes: number;
+              },
+        ) {
+          if ("hash" in data) {
+            expect(this.url).toBe("/player/generated-geometry-worker.js");
+            const { glb } = await readGeneratedModel(data.hash);
+            const geometry = await decodeGeneratedGeometry(
+              glb,
+              data.hash,
+              data.maxVertices,
+              data.maxGeometryBytes,
+            );
+            this.onmessage?.({
+              data: {
+                attributes: geometry.attributes,
+                box: geometry.boundingBox,
+                sphere: geometry.boundingSphere,
+                userData: geometry.userData,
+              },
+            });
+            geometry.dispose();
+          } else if (data.type === "assembly-fit") {
+            for (const [index, [left, right]] of data.pairs.entries()) {
+              if (requests.length === 1 && outcome === "stale") {
+                const staged = useOrb.getState().project;
+                useOrb.setState({ project: { ...staged } });
+              }
+              const result =
+                requests.length === 1 && outcome === "unavailable"
+                  ? { status: "inconclusive", reason: "kernel-error" }
+                  : measureAssemblySolidPair(manifold, left, right);
+              this.onmessage?.({
+                data: { type: "assembly-fit-result", index, result },
+              });
+            }
+          } else {
+            this.onmessage?.({
+              data: {
+                type: "object-mesh-summaries",
+                summaries: data.meshes.map(({ positions, indices }) =>
+                  inspectObjectMesh(positions, indices),
+                ),
+              },
+            });
+          }
+        }
+      }
+      vi.stubGlobal("Worker", FixtureWorker);
+
+      const correction: Command =
+        outcome === "intentional overlap"
+          ? { type: "set_label", id: "pin", label: "Marked Pin" }
+          : {
+              type: "set_transform",
+              id: "pin",
+              position: [
+                outcome === "beyond-range"
+                  ? 3
+                  : outcome === "failed"
+                    ? 0.03
+                    : 0,
+                0.45,
+                0,
+              ],
+            };
+      const fetcher = vi.fn<typeof fetch>(async (url, init) => {
+        const body = JSON.parse(String(init?.body));
+        if (url === "/api/generate") return streamResponse(body.project);
+        const project = projectSchema.parse(body.project);
+        const structuralObservations =
+          sceneReviewStructuralObservationsSchema.parse(
+            body.structuralObservations,
+          );
+        validateSceneReviewStructuralObservations(
+          project,
+          structuralObservations,
+        );
+        requests.push({
+          project,
+          structuralObservations,
+          feedback: body.feedback,
+        });
+        const scope = body.reviewImage
+          ? "visual+structural"
+          : "structural-only";
+        if (body.phase === "final-review")
+          return Response.json(await reviewReply(project, "accept", scope));
+        const response = await reviewReply(project, "revise", scope, {
+          correction,
+          remainingCalls: 1,
+        });
+        const candidate = applyReviewCorrections(project, response.corrections);
+        const { revision, digest } = await createSceneBinding(candidate);
+        return Response.json({
+          ...response,
+          binding: { revision, digest },
+          revision,
+          digest,
+          review: {
+            ...response.review,
+            issues: [
+              {
+                summary:
+                  outcome === "intentional overlap"
+                    ? "Label the pin."
+                    : outcome === "beyond-range"
+                      ? "The pin should make surface contact with the sleeve."
+                      : "The pin needs at least 5 mm of clearance inside the sleeve.",
+                entityIds:
+                  outcome === "intentional overlap"
+                    ? ["pin"]
+                    : ["pin", "sleeve"],
+                ...(outcome === "intentional overlap"
+                  ? {}
+                  : {
+                      assemblyFitCheck:
+                        outcome === "beyond-range"
+                          ? { kind: "contact" }
+                          : { kind: "minimum-clearance", meters: 0.005 },
+                    }),
+              },
+            ],
+          },
+        });
+      });
+      vi.stubGlobal("fetch", fetcher);
+      await useOrb
+        .getState()
+        .run(
+          outcome === "intentional overlap"
+            ? "Label the pin while keeping the deliberate interference fit."
+            : outcome === "beyond-range"
+              ? "Keep the pin in surface contact with the sleeve."
+              : "Give the pin at least 5 mm of clearance inside the sleeve.",
+          connection,
+        );
+
+      const before = requests[0];
+      expect(before?.structuralObservations.stagedAssemblyFitRepair).toBe(true);
+      const beforeFit = before.structuralObservations.assemblyFit!;
+      expect(beforeFit.pairs).toHaveLength(1);
+      expect(beforeFit.pairs[0].result).toMatchObject({
+        status: "penetrating",
+      });
+      expect(beforeFit.pairs[0].parts.map(({ entityId }) => entityId)).toEqual([
+        "sleeve",
+        "pin",
+      ]);
+      expect(beforeFit.pairs[0].parts[1].worldMatrix?.[12]).toBe(initialX);
+      if (outcome === "stale") {
+        expect(requests).toHaveLength(1);
+      } else {
+        expect(requests).toHaveLength(2);
+        const after = requests[1];
+        const afterFit = after.structuralObservations.assemblyFit!;
+        expect(afterFit.pairs[0].parts.map(({ sha256 }) => sha256)).toEqual(
+          beforeFit.pairs[0].parts.map(({ sha256 }) => sha256),
+        );
+        const comparison = after.feedback
+          ?.split("\n")
+          .find((line) => line.startsWith("ASSEMBLY FIT BEFORE AND AFTER: "));
+        expect(
+          JSON.parse(
+            comparison!.slice("ASSEMBLY FIT BEFORE AND AFTER: ".length),
+          ),
+        ).toEqual({
+          beforeRevision: beforeFit.revision,
+          afterRevision: afterFit.revision,
+          pairs: [
+            {
+              entityIds: ["sleeve", "pin"],
+              before: beforeFit.pairs[0],
+              after: afterFit.pairs[0],
+            },
+          ],
+        });
+        if (outcome === "passed") {
+          expect(afterFit.pairs[0].result).toMatchObject({
+            status: "separated",
+          });
+          const result = afterFit.pairs[0].result;
+          if (result.status === "separated")
+            expect(result.gapMeters).toBeCloseTo(0.00995, 5);
+          expect(
+            useOrb.getState().authoringActivity.map(({ message }) => message),
+          ).toEqual(
+            expect.arrayContaining([
+              expect.stringMatching(
+                /^Measured fit for Sleeve and Pin changed from .* mm³ overlap to .* mm clearance\./,
+              ),
+            ]),
+          );
+
+          // Even with the newest revision and the same hashes, the old placement is stale.
+          expect(() =>
+            validateSceneReviewStructuralObservations(after.project, {
+              ...after.structuralObservations,
+              assemblyFit: { ...beforeFit, revision: afterFit.revision },
+            }),
+          ).toThrow("another scene revision");
+        } else if (outcome === "beyond-range") {
+          expect(afterFit.pairs[0].result).toEqual({
+            status: "beyond-range",
+            minimumGapMeters: 1,
+          });
+        } else {
+          expect(afterFit.pairs[0].result).toMatchObject({
+            status: outcome === "unavailable" ? "inconclusive" : "penetrating",
+          });
+        }
+      }
+      const saved = useOrb.getState().project;
+      const library = mocks.db.get("orbsie-library") as Record<
+        string,
+        typeof initialProject
+      >;
+      expect(library[saved.id]).toEqual(saved);
+      const expected =
+        outcome === "passed" || outcome === "intentional overlap"
+          ? requests[1].project
+          : before.project;
+      expect(saved.revision).toBe(expected.revision);
+      expect(saved.entities).toEqual(expected.entities);
+    },
+  );
 });
 
 describe("store browser authoring review loop", () => {

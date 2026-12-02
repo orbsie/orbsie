@@ -372,6 +372,9 @@ export async function POST(request: Request) {
       phase: input.phase,
       reviewImage: validatedImage,
       feedback,
+      ...(input.structuralObservations?.stagedAssemblyFitRepair
+        ? { assemblyFitRepair: input.structuralObservations.assemblyFit }
+        : {}),
       signal,
     });
     const accepted = result.review.verdict === "accept";
@@ -416,6 +419,7 @@ export async function POST(request: Request) {
     const eligibleDetached =
       detachedRequested &&
       result.review.verdict === "revise" &&
+      !result.review.issues.some(({ assemblyFitCheck }) => assemblyFitCheck) &&
       (input.project.game || result.project.game
         ? !!gameplayPlans && !!result.project.game
         : !needsGameplayVerification(
