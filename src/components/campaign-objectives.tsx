@@ -16,14 +16,22 @@ export function CampaignObjectives({
       className={editor ? styles.editor : styles.player}
       data-graphics-advisory={advisory || undefined}
       data-chat-open={chatOpen || undefined}
-      onKeyDown={(event) => event.stopPropagation()}
     >
-      <summary className={styles.summary}>Objectives</summary>
+      <summary
+        className={styles.summary}
+        onKeyDown={(event) => {
+          if (event.key === " " || event.key === "Enter")
+            event.stopPropagation();
+        }}
+      >
+        Objectives
+      </summary>
       <div
         className={styles.body}
         role="region"
         aria-label="Level objectives"
         tabIndex={0}
+        onKeyDown={(event) => event.stopPropagation()}
       >
         {guidance.length === 1 ? (
           <p>{guidance[0]}</p>
