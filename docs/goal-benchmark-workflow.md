@@ -1,6 +1,6 @@
 # Goal benchmark workflow
 
-Use three repeatable browser fixtures to check fixes to authoring, play, and
+Use six repeatable browser fixtures to check fixes to authoring, play, and
 recovery. The fixtures exercise the built editor with fixed command streams
 and synthetic replies and make zero live model calls.
 
@@ -11,10 +11,10 @@ release candidate once, then keep it running for the affected checks.
 
 ```sh
 npm run build
-npm run start -- --port 3157
+BETTER_AUTH_URL=http://127.0.0.1:3157 npm run start -- --port 3157
 ```
 
-In another terminal, run the three cases together at an integration or release
+In another terminal, run all six cases at an integration or release
 milestone. Keep `benchmarks.json` and the separate case logs in the evidence
 directory.
 
@@ -32,6 +32,9 @@ Use a fresh output directory for every harness that takes a path argument.
 | Playable maze and grid    | `node scripts/verify-grid-controller-browser.mjs`                                                                   | The player starts in the authored cell, the divider blocks the direct move, and the route around it collects two chips for 5 and 10 points. The dock triggers a win and restart restores the starting cell and zero score. Editor reload, WebGL keyboard, Canvas2D touch, and the downloaded offline WebGL ZIP pass. The ZIP retains the grid controller, spawn, group, and dock label.                                                   |
 | Multipart editable object | `AUTHORING_REVIEW_OBJECT_INSPECTION_ONLY=1 node scripts/verify-authoring-review-loop.mjs "$evidence/object-review"` | The lantern inspection matches the rendered revision and baked SHA-256, with measured dimensions and front, right, and top masks. An accepted repair widens the mesh from 4 m to 5 m. Rejection restores the saved object across reload, **Use this version** holds the saved revision, and an interrupted review resumes. A subsequent selected edit patches the opening node against the saved recipe revision and preserves the stand. |
 | Multi-step world edit     | `node scripts/verify-queued-follow-up.mjs`                                                                          | A queued edit to the lantern body uses the committed project revision and copper finish from the preceding edit. Selection can move to the handle and an unfinished composer draft survives. Stopping or failing a run pauses the queue, removing a queued edit prevents dispatch, and desktop and phone-sized Chromium checks pass.                                                                                                      |
+| Assembly fit | `node scripts/verify-assembly-fit-browser.mjs` | Inspect the pin and sleeve, move the pin into overlap, and restore clearance on a follow-up. |
+| Animated platformer | `node scripts/verify-game-traversal-browser.mjs --keyframes` | Ride a keyframed ferry, jump, reach the goal, and restart in both editor renderers and the downloaded player. |
+| Independent export | `ORBSIE_VERIFY_ARCHIVE=1 ORBSIE_VERIFY_MATERIAL_SLOTS=1 node scripts/verify-model-export.mjs "$evidence/export"` | Export editable material assignments in GLB and verify archive import, rejection of modified files, and offline play. |
 
 Use `node scripts/verify-gameplay-verification.mjs "$evidence/maze"` when a
 change affects the maze's loss branch or whether unverified games are presented
@@ -39,7 +42,7 @@ as verified. It checks the two-shard, ten-point keyboard win, wrong-turn loss,
 restart, and persistence. It also checks missing score and control coverage.
 
 Run the focused unit checks for the affected benchmark. The commands below
-follow the table order.
+cover the first three rows.
 
 ```sh
 npm test -- tests/grid-layout.test.ts tests/grid-route-search.test.ts tests/gameplay-grid.test.ts tests/authoring-playtest.test.ts
@@ -51,12 +54,11 @@ npm test -- tests/store-generation-journal.test.ts tests/generation-observabilit
 
 1. Reproduce the issue against an identified source revision. Save the first
    failing assertion, fixture, and start of the cycle in the task evidence.
-2. The lead defines the acceptance check and gives at most one worker the
-   affected implementation or fixture. While the worker runs the focused check,
-   the lead records the baseline, prepares independent release checks, or
-   reviews interfaces outside the worker's files. The lead integrates and
-   reviews the diff and verifies the combined change. Follow the agent roles,
-   processing settings, and capacity rule in [prompt.md](../prompt.md).
+2. The lead defines the acceptance check and assigns one owner per ticket.
+   Up to four engineering worktrees can proceed in parallel on independent
+   tickets, with a separate product manager running browser checks. The lead
+   reviews shared interfaces, integrates each change, and verifies the combined
+   build. Follow the roles and processing settings in [prompt.md](../prompt.md).
 3. Batch related fixes before running the combined browser checks. Retain the
    passing report for the candidate commit. If it changes the standalone player,
    run `node scripts/verify-source-rebuild.mjs` from the candidate checkout.
@@ -77,9 +79,9 @@ Use a bounded live DeepSeek probe at a release when the change affects model
 authoring or review. Reuse the approved provider credential and select the
 smallest scenario that exercises the changed behavior. Verify the exact
 DeepSeek model ID and availability before submitting a prompt. Record the ID,
-call count, output cap, and result. The ceilings in `prompt.md` are five calls
-per Gateway test, two for routine OpenRouter tests, and three for a bounded
-OpenRouter authoring review. Use at most 4,096 output tokens per call, honor any
+call count, output cap, and result. The ceilings in `prompt.md` are two calls
+for routine OpenRouter tests and three for a bounded OpenRouter authoring
+review. Use at most 4,096 output tokens per call, honor any
 lower credential-specific cap, and disable automatic retries. The historical
 `verify-live-authoring-review.mjs` and live OpenRouter game and follow-up
 scripts hardcode Luna. Use an approved DeepSeek-configured probe for release
