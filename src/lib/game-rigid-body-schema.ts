@@ -84,7 +84,7 @@ export const gameRigidBodySceneSchema = z
         -GAME_RIGID_BODY_LIMITS.maxGravity,
         GAME_RIGID_BODY_LIMITS.maxGravity,
       ),
-    ).default(() => [0, -9.81, 0]),
+    ).default([0, -9.81, 0]),
     bodies: z.array(body).min(1).max(GAME_RIGID_BODY_LIMITS.maxBodies),
     hinge: hinge.optional(),
   })
