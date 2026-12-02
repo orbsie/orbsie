@@ -1813,6 +1813,7 @@ function Player({
       project.game,
       s.reset,
       campaign?.entry,
+      campaign?.checkpoint,
     );
     if (playing && restartReason === "rules-changed")
       s.set({
@@ -1930,6 +1931,10 @@ function Player({
       result.collected.length !== useOrb.getState().score.length
     )
       s.set({ score: result.collected });
+    if (campaign && !session.error) {
+      const checkpoint = session.takeCheckpointUpdate();
+      if (checkpoint !== undefined) campaign.onCheckpoint(checkpoint);
+    }
     if (session.state) {
       const current = useOrb.getState();
       const won = session.state.status === "won",

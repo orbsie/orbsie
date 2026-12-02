@@ -1,4 +1,5 @@
 import type { Entity, Project } from "./protocol";
+import type { GameCheckpointRespawn } from "./game-modules";
 import { GameAgentMotion } from "./game-agent-motion";
 import {
   objectContactTransitions,
@@ -13,11 +14,32 @@ import {
   type GameObjectContactEvent,
   type GameProgram,
   type GameProgramCountdownFrame,
+  type GameProgramCheckpoint,
   type GameProgramEntry,
   type GameProgramEvent,
   type GameProgramState,
 } from "./game-program";
 import { stepGameProgram } from "./game-program";
+
+export type GameSessionCheckpoint = Pick<
+  GameProgramState,
+  | "score"
+  | "modules"
+  | "variables"
+  | "firedRuleIds"
+  | "entityOverrides"
+  | "elapsed"
+  | "timerElapsed"
+  | "countdowns"
+  | "countdownExpirations"
+> & {
+  checkpoint: GameProgramCheckpoint;
+  collected: readonly string[];
+};
+
+export type GameSessionCheckpointEntry = GameSessionCheckpoint & {
+  spawn: GameCheckpointRespawn["spawn"];
+};
 
 export const GAME_SESSION_INPUTS = [
   "jump",
@@ -86,6 +108,8 @@ export class GameSession {
   private hasSynced = false;
   private currentState: GameProgramState | undefined;
   private entry: GameProgramEntry | undefined;
+  private checkpointEntry: GameSessionCheckpointEntry | undefined;
+  private checkpointChanged = false;
   private currentError: Error | undefined;
   private stopped = false;
   private started = false;
@@ -138,14 +162,40 @@ export class GameSession {
     return [...this.collectionIds];
   }
 
+  /** Deliver a named checkpoint or full reset once after the current frame. */
+  takeCheckpointUpdate(): GameSessionCheckpoint | null | undefined {
+    if (!this.checkpointChanged) return;
+    this.checkpointChanged = false;
+    const state = this.currentState;
+    if (!state || state.status !== "playing") return;
+    if (!state.checkpointReached) return null;
+    return {
+      checkpoint: state.checkpointReached,
+      collected: this.acceptedCollections,
+      score: state.score,
+      variables: state.variables,
+      modules: state.modules,
+      firedRuleIds: state.firedRuleIds,
+      entityOverrides: state.entityOverrides,
+      elapsed: state.elapsed,
+      timerElapsed: state.timerElapsed,
+      countdowns: state.countdowns,
+      countdownExpirations: state.countdownExpirations,
+    };
+  }
+
   /** Connect the session to the current project snapshot. */
   sync(
     projectId: string,
     program: GameProgram | undefined,
     reset = 0,
     entry?: GameProgramEntry,
+    checkpoint?: GameSessionCheckpointEntry,
   ): "rules-changed" | undefined {
-    const restartChanged = this.restartToken !== reset || this.entry !== entry;
+    const restartChanged =
+      this.restartToken !== reset ||
+      this.entry !== entry ||
+      this.checkpointEntry !== checkpoint;
     const projectChanged = this.projectId !== projectId;
     if (
       this.hasSynced &&
@@ -173,6 +223,7 @@ export class GameSession {
     this.sourceProgram = program;
     this.restartToken = reset;
     this.entry = entry;
+    this.checkpointEntry = checkpoint;
     this.program = parsedProgram;
     if (programChanged) {
       this.collisionTargetIds = new Set(
@@ -203,7 +254,8 @@ export class GameSession {
     this.started = false;
     this.heldInputs.clear();
     this.contactIds.clear();
-    this.collectionIds.clear();
+    this.collectionIds = new Set(checkpoint?.collected);
+    this.checkpointChanged = false;
     this.queuedClicks = [];
     this.queuedInputs = [];
     this.resetCountdownTime();
@@ -213,6 +265,20 @@ export class GameSession {
     this.currentState = parsedProgram
       ? createGameProgramState(parsedProgram, this.entry)
       : undefined;
+    if (this.currentState && checkpoint) {
+      const {
+        checkpoint: reached,
+        collected: _collected,
+        spawn,
+        ...state
+      } = checkpoint;
+      this.currentState = {
+        ...this.currentState,
+        ...state,
+        checkpointReached: reached,
+        checkpointRespawn: { ...reached, spawn },
+      };
+    }
     if (!firstSync && !restartChanged && !projectChanged && programChanged)
       return "rules-changed";
   }
@@ -496,6 +562,8 @@ export class GameSession {
         this.entry,
       );
       this.currentState = next;
+      this.checkpointChanged ||=
+        next.checkpointReached !== previous.checkpointReached;
       if (next.resetCount !== previous.resetCount) this.handleEngineReset();
       else if (next.checkpointRespawn !== previous.checkpointRespawn) {
         this.generation += 1;

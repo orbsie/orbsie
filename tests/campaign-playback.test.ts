@@ -130,7 +130,13 @@ function host(draft: Project, persisted?: unknown) {
 
 function start(campaign: CampaignPlayback, session = new GameSession()) {
   const view = campaign.view!;
-  session.sync(view.project.id, view.project.game, view.attempt, view.entry);
+  session.sync(
+    view.project.id,
+    view.project.game,
+    view.attempt,
+    view.entry,
+    view.checkpoint,
+  );
   return { view, session };
 }
 
@@ -274,5 +280,131 @@ describe("campaign playback", () => {
       nextLevel: { label: "Lantern Loft", ready: false },
     });
     expect(restored.save()).toEqual(game.save());
+  });
+
+  it("resumes a named checkpoint with earned objective progress and rejects stale saves", () => {
+    const station = {
+      ...towerLevel,
+      scene: {
+        ...towerLevel.scene,
+        entities: [
+          ...towerLevel.scene.entities,
+          { ...button("tool"), behavior: { type: "collect" } },
+        ],
+        game: {
+          ...tower,
+          modules: [
+            ...tower.modules,
+            {
+              type: "checkpoints",
+              id: "service",
+              version: 1,
+              checkpoints: [{ id: "bench", spawn: [1.5, 0.45, 0] }],
+            },
+          ],
+          variables: [{ name: "repairs", initial: 0 }],
+          rules: [
+            {
+              id: "arrive",
+              trigger: { type: "start" },
+              actions: [{ type: "add_score", amount: 1 }],
+            },
+            {
+              id: "tool",
+              trigger: { type: "collect", entityId: "tool" },
+              actions: [
+                { type: "add_score", amount: 5 },
+                { type: "add_variable", name: "repairs", amount: 1 },
+                { type: "set_visibility", entityId: "tool", visible: false },
+              ],
+            },
+            {
+              id: "service",
+              trigger: { type: "input", action: "up" },
+              actions: [
+                {
+                  type: "set_checkpoint",
+                  moduleId: "service",
+                  checkpointId: "bench",
+                },
+              ],
+            },
+            {
+              id: "reset",
+              trigger: { type: "input", action: "left" },
+              actions: [{ type: "reset" }],
+            },
+            ...tower.rules,
+          ],
+        },
+      },
+    };
+    const draft = project([station]);
+    const game = host(draft);
+    const first = start(game.campaign);
+    first.session.advance(1 / 60, ["right"]);
+    first.view.onWin(click(first.session, "ferry"));
+    expect(game.campaign.continueLevel()).toBe(true);
+
+    const towerRun = start(game.campaign);
+    towerRun.session.advance(1 / 60);
+    towerRun.session.emitCollections(["tool"]);
+    towerRun.session.advance(1 / 60, ["up"]);
+    const checkpoint = towerRun.session.takeCheckpointUpdate()!;
+    towerRun.view.onCheckpoint(checkpoint);
+    expect(towerRun.session.takeCheckpointUpdate()).toBeUndefined();
+    expect(towerRun.session.checkpointSpawn).toBeUndefined();
+
+    const restored = host(draft, game.save());
+    const resumed = start(restored.campaign);
+    expect(resumed.session.checkpointSpawn).toEqual([1.5, 0.45, 0]);
+    expect(resumed.session.acceptedCollections).toEqual(["tool"]);
+    expect(resumed.session.state).toMatchObject({
+      score: 16,
+      modules: {
+        cargo: { type: "inventory", items: { key: 1 } },
+        service: { type: "checkpoints", active: "bench" },
+      },
+      variables: { repairs: 1 },
+      firedRuleIds: ["arrive"],
+      entityOverrides: { tool: { visible: false } },
+    });
+    resumed.session.advance(1 / 60);
+    resumed.session.emitCollections(["tool"]);
+    expect(resumed.session.state?.score).toBe(16);
+    expect(resumed.session.takeCheckpointUpdate()).toBeUndefined();
+    expect(restored.campaign.score).toBe(16);
+
+    const winning = host(draft, game.save());
+    const repaired = start(winning.campaign);
+    repaired.view.onWin(click(repaired.session, "door"));
+    expect(winning.campaign.progress.status).toBe("completed");
+    expect(winning.campaign.score).toBe(19);
+
+    const edited = project([
+      {
+        ...station,
+        scene: {
+          ...station.scene,
+          game: { ...station.scene.game, instructions: "A revised tower" },
+        },
+      },
+    ]);
+    const incompatible = start(host(edited, game.save()).campaign);
+    expect(incompatible.session.checkpointSpawn).toBeUndefined();
+    expect(incompatible.session.state?.score).toBe(10);
+
+    resumed.session.advance(1 / 60, ["left"]);
+    expect(resumed.session.takeCheckpointUpdate()).toBeNull();
+    resumed.view.onCheckpoint(null);
+    expect(
+      start(host(draft, restored.save()).campaign).session.checkpointSpawn,
+    ).toBeUndefined();
+
+    game.campaign.restart();
+    towerRun.view.onCheckpoint(checkpoint);
+    const restarted = start(host(draft, game.save()).campaign);
+    expect(restarted.session.checkpointSpawn).toBeUndefined();
+    expect(restarted.session.state?.score).toBe(10);
   });
 });

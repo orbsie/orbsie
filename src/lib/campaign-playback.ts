@@ -11,6 +11,12 @@ import {
   resumeGameCampaignRun,
   type GameCampaignRun,
 } from "./game-campaign";
+import {
+  restoreCampaignCheckpoint,
+  saveCampaignCheckpoint,
+  type CampaignCheckpointSave,
+} from "./campaign-checkpoint";
+import type { GameSessionCheckpointEntry } from "./game-session";
 import type { GameProgramState } from "./game-program";
 import type { Project } from "./protocol";
 
@@ -20,6 +26,7 @@ type PlayingRun = Extract<GameCampaignRun, { status: "playing" }>;
 type PlaybackSave = {
   run: GameCampaignRun;
   levelEntry: PlayingRun;
+  checkpoint?: CampaignCheckpointSave;
 };
 
 export type CampaignPlaybackProgress = {
@@ -35,13 +42,23 @@ export function playableCampaign(project: Project): project is CampaignProject {
 function restorePlayback(
   project: CampaignProject,
   value: unknown,
-): PlaybackSave | undefined {
+):
+  | { save: PlaybackSave; startCheckpoint?: GameSessionCheckpointEntry }
+  | undefined {
   if (!value || typeof value !== "object") return;
   const saved = value as Partial<Record<keyof PlaybackSave, unknown>>;
   const { manifest } = project.campaign;
   const run = restoreGameCampaignRun(manifest, saved.run);
-  if (!run || !campaignLevelProject(project, run.levelId)) return;
-  if (run.status === "playing") return { run, levelEntry: run };
+  if (!run) return;
+  const level = campaignLevelProject(project, run.levelId);
+  if (!level) return;
+  if (run.status === "playing") {
+    const restored = restoreCampaignCheckpoint(level, saved.checkpoint);
+    return {
+      save: { run, levelEntry: run, checkpoint: restored?.stored },
+      startCheckpoint: restored?.seed,
+    };
+  }
   const entry = restoreGameCampaignRun(manifest, saved.levelEntry);
   if (
     entry?.status !== "playing" ||
@@ -50,7 +67,7 @@ function restorePlayback(
     entry.attempt !== run.attempt + 1
   )
     return;
-  return { run, levelEntry: { ...entry, attempt: run.attempt } };
+  return { save: { run, levelEntry: { ...entry, attempt: run.attempt } } };
 }
 
 function sameValue(first: unknown, second: unknown) {
@@ -73,6 +90,7 @@ function sameScene(first: Project, second: Project) {
 export class CampaignPlayback {
   private project: CampaignProject;
   private save: PlaybackSave;
+  private startCheckpoint?: GameSessionCheckpointEntry;
   private replay?: PlayingRun;
   private replayEntry?: PlayingRun;
   private frameAttempt?: PlayingRun;
@@ -85,14 +103,16 @@ export class CampaignPlayback {
     saved: unknown,
     private readonly newRunId: () => string,
     private readonly persist: (save: PlaybackSave) => void,
-    private readonly receiveWin: (
+    private readonly receiveResult: (
       playback: CampaignPlayback,
       view: CampaignPlaybackView,
       apply: () => void,
     ) => void,
   ) {
     this.project = project;
-    this.save = restorePlayback(project, saved) ?? this.freshRun();
+    const restored = restorePlayback(project, saved);
+    this.save = restored?.save ?? this.freshRun();
+    this.startCheckpoint = restored?.startCheckpoint;
     this.persist(this.save);
   }
 
@@ -104,10 +124,13 @@ export class CampaignPlayback {
     return { run, levelEntry: run };
   }
 
-  private enter(run: PlayingRun) {
+  private enter(run: PlayingRun, checkpoint?: CampaignCheckpointSave) {
     this.replay = undefined;
     this.replayEntry = undefined;
-    this.save = { run, levelEntry: run };
+    const level = checkpoint && campaignLevelProject(this.project, run.levelId);
+    const restored = level && restoreCampaignCheckpoint(level, checkpoint);
+    this.startCheckpoint = restored?.seed;
+    this.save = { run, levelEntry: run, checkpoint: restored?.stored };
     this.persist(this.save);
   }
 
@@ -157,7 +180,13 @@ export class CampaignPlayback {
   }
 
   get score() {
-    return this.replay?.score ?? this.save.run.score;
+    return (
+      this.replay?.score ??
+      (this.save.run.status === "playing"
+        ? this.startCheckpoint?.score
+        : undefined) ??
+      this.save.run.score
+    );
   }
 
   get view() {
@@ -197,6 +226,7 @@ export class CampaignPlayback {
       project,
       attempt: entryRun.attempt,
       paused: !attempt,
+      checkpoint: this.replay ? undefined : this.startCheckpoint,
       entry: sameEntry
         ? previous.entry
         : getGameCampaignLevelSeed(
@@ -204,9 +234,23 @@ export class CampaignPlayback {
             entryRun,
             project.game?.modules,
           ),
+      onCheckpoint: (checkpoint) => {
+        if (!attempt || this.save.run !== attempt || this.frame !== view)
+          return;
+        this.receiveResult(this, view, () => {
+          if (!checkpoint && !this.save.checkpoint) return;
+          this.save = {
+            ...this.save,
+            checkpoint: checkpoint
+              ? saveCampaignCheckpoint(project, checkpoint)
+              : undefined,
+          };
+          this.persist(this.save);
+        });
+      },
       onWin: (result) => {
         if (!attempt || result.status !== "won" || this.frame !== view) return;
-        this.receiveWin(this, view, () => this.win(attempt, result));
+        this.receiveResult(this, view, () => this.win(attempt, result));
       },
     };
     this.frame = view;
@@ -231,14 +275,15 @@ export class CampaignPlayback {
       },
     );
     if (next === this.save.run) return;
-    this.save = { ...this.save, run: next };
+    this.save = { run: next, levelEntry: this.save.levelEntry };
     this.persist(this.save);
   }
 
   /** Leave a running attempt at its entry while keeping completed exits intact. */
   suspend() {
-    if (this.save.run.status === "playing") {
-      this.restart();
+    const { run, checkpoint } = this.save;
+    if (run.status === "playing") {
+      this.enter(restartGameCampaignLevel(run) as PlayingRun, checkpoint);
     } else {
       this.replay = undefined;
     }
@@ -248,6 +293,7 @@ export class CampaignPlayback {
   restart() {
     const { run, levelEntry } = this.save;
     if (run.status === "completed") {
+      this.startCheckpoint = undefined;
       this.save = this.freshRun();
       this.persist(this.save);
     } else if (run.status === "intermission") {

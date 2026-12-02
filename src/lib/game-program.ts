@@ -570,10 +570,15 @@ export type GameProgramPathState = {
   loop: boolean;
   elapsed: number;
 };
+export type GameProgramCheckpoint = Pick<
+  GameCheckpointRespawn,
+  "moduleId" | "checkpointId"
+>;
 export type GameProgramState = {
   variables: Readonly<Record<string, number>>;
   modules?: Readonly<Record<string, GameModuleState>>;
   checkpointRespawn?: GameCheckpointRespawn;
+  checkpointReached?: GameProgramCheckpoint;
   score: number;
   status: GameProgramStatus;
   lossCountdownName?: string;
@@ -845,6 +850,7 @@ export function stepGameProgram(
   let variables: Record<string, number> | undefined;
   let modules: Record<string, GameModuleState> | undefined;
   let checkpointRespawn = state.checkpointRespawn;
+  let checkpointReached = state.checkpointReached;
   let score = state.score;
   let status = state.status;
   let lossCountdownName = state.lossCountdownName;
@@ -939,6 +945,7 @@ export function stepGameProgram(
     variables = initialVariables;
     modules = entryModules(parsed, entry);
     checkpointRespawn = undefined;
+    checkpointReached = undefined;
     score = entry?.score ?? 0;
     status = "playing";
     lossCountdownName = undefined;
@@ -1002,6 +1009,18 @@ export function stepGameProgram(
       );
       if (!definition || !states || !Object.hasOwn(states, action.moduleId))
         return;
+      if (
+        action.type === "set_checkpoint" &&
+        definition.type === "checkpoints" &&
+        (checkpointReached?.moduleId !== action.moduleId ||
+          checkpointReached.checkpointId !== action.checkpointId)
+      ) {
+        checkpointReached = {
+          moduleId: action.moduleId,
+          checkpointId: action.checkpointId,
+        };
+        changed = true;
+      }
       const result = applyGameModuleAction(
         action,
         definition,
@@ -1305,6 +1324,7 @@ export function stepGameProgram(
     variables: variables ?? state.variables,
     ...(activeModules && { modules: activeModules }),
     ...(checkpointRespawn && { checkpointRespawn }),
+    ...(checkpointReached && { checkpointReached }),
     score,
     status,
     ...(lossCountdownName === undefined ? {} : { lossCountdownName }),

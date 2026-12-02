@@ -47,7 +47,7 @@ export function useCampaignPlayback(
       playing: true,
       ...(reset && {
         selected: undefined,
-        score: [],
+        score: [...(view?.checkpoint?.collected ?? [])],
         gameScore: playback.score,
         won: false,
         lost: false,
@@ -93,7 +93,7 @@ export function useCampaignPlayback(
             return;
           }
           apply();
-          publish(playback, false);
+          if (playback.view !== view) publish(playback, false);
         },
       );
       publish(active.current, true);

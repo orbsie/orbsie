@@ -2884,6 +2884,7 @@ export default function SoftwareWorld({
           projectNow.game,
           current.reset,
           campaign?.entry,
+          campaign?.checkpoint,
         );
         if (current.playing && rulesChanged)
           current.set({
@@ -2983,6 +2984,10 @@ export default function SoftwareWorld({
               result.collected.some((id, i) => next.score[i] !== id))
           )
             next.set({ score: result.collected });
+          if (campaign && !session.error) {
+            const checkpoint = session.takeCheckpointUpdate();
+            if (checkpoint !== undefined) campaign.onCheckpoint(checkpoint);
+          }
           if (session.state) {
             const won = session.state.status === "won";
             const lost = session.state.status === "lost";

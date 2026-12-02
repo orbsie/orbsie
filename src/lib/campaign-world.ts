@@ -1,4 +1,8 @@
 import type { GameProgramEntry, GameProgramState } from "./game-program";
+import type {
+  GameSessionCheckpoint,
+  GameSessionCheckpointEntry,
+} from "./game-session";
 import type { Entity, Project } from "./protocol";
 
 type Campaign = NonNullable<Project["campaign"]>;
@@ -99,6 +103,8 @@ export type CampaignPlaybackView = {
   attempt: number;
   paused?: boolean;
   entry?: GameProgramEntry;
+  checkpoint?: GameSessionCheckpointEntry;
+  onCheckpoint: (checkpoint: GameSessionCheckpoint | null) => void;
   onWin: (state: GameProgramState) => void;
 };
 
