@@ -20,6 +20,8 @@ import type {
 const DEFAULT_MAX_PENDING = 8;
 const DEFAULT_DEADLINE_MS = 15_000;
 const MAX_ACTIVE_WORKERS = 2;
+const WORKER_IDLE_TIMEOUT_MS = 30_000;
+const MAX_JOBS_PER_WORKER = 16;
 
 export type BrowserModelWorkerErrorCode =
   "aborted" | "queue-full" | "unavailable" | "timeout" | "worker" | "protocol";
@@ -73,6 +75,10 @@ interface Job {
 
 const pending: Job[] = [];
 const active = new Map<Job, () => void>();
+const idle = new Map<
+  BrowserModelWorkerLike,
+  { completed: number; timer: ReturnType<typeof setTimeout> }
+>();
 let nextId = 0;
 
 function abortError(): BrowserModelWorkerError {
@@ -273,8 +279,41 @@ function pump(): void {
   }
 }
 
+function releaseIdle(worker: BrowserModelWorkerLike) {
+  const entry = idle.get(worker);
+  if (!entry) return;
+  clearTimeout(entry.timer);
+  idle.delete(worker);
+  return entry.completed;
+}
+
+function keepWorkerWarm(worker: BrowserModelWorkerLike, completed: number) {
+  const dispose = () => {
+    if (releaseIdle(worker) === undefined) return;
+    worker.onmessage = null;
+    worker.onerror = null;
+    worker.onmessageerror = null;
+    worker.terminate();
+  };
+  idle.set(worker, {
+    completed,
+    timer: setTimeout(dispose, WORKER_IDLE_TIMEOUT_MS),
+  });
+  worker.onmessage = dispose;
+  worker.onerror = dispose;
+  worker.onmessageerror = dispose;
+}
+
 function startJob(job: Job): void {
-  let worker: BrowserModelWorkerLike | undefined;
+  const pooled = !job.options.workerFactory && !job.options.workerUrl;
+  const idleWorker = idle.keys().next().value;
+  let worker = pooled ? idleWorker : undefined;
+  let completed = worker ? (releaseIdle(worker) ?? 0) : 0;
+  // Custom factories and worker URLs never share initialized module state.
+  if (!pooled && idleWorker && active.size + idle.size >= MAX_ACTIVE_WORKERS) {
+    releaseIdle(idleWorker);
+    idleWorker.terminate();
+  }
   let timer: ReturnType<typeof setTimeout> | undefined;
   let settled = false;
   const finish = (error?: unknown, evaluation?: BrowserModelEvaluation) => {
@@ -286,7 +325,10 @@ function startJob(job: Job): void {
       worker.onmessage = null;
       worker.onerror = null;
       worker.onmessageerror = null;
-      worker.terminate();
+      completed += 1;
+      if (pooled && error === undefined && completed < MAX_JOBS_PER_WORKER)
+        keepWorkerWarm(worker, completed);
+      else worker.terminate();
     }
     active.delete(job);
     if (error) job.reject(error);
@@ -298,7 +340,7 @@ function startJob(job: Job): void {
     if (worker) finish(abortError());
   });
   try {
-    worker = (job.options.workerFactory ?? defaultWorkerFactory)(
+    worker ??= (job.options.workerFactory ?? defaultWorkerFactory)(
       job.options.workerUrl ?? "/modeling/worker.js",
     );
   } catch (error) {

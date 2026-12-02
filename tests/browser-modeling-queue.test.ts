@@ -386,3 +386,78 @@ describe("browser modeling worker queue", () => {
 });
 
 const DEFAULT_TEST_DEADLINE = 15_000;
+
+describe("the default browser worker pool", () => {
+  function setup() {
+    vi.useFakeTimers();
+    vi.stubGlobal("Worker", FakeWorker);
+    return (input = recipe, overrides: Parameters<typeof start>[0] = {}) =>
+      start({ workerFactory: undefined, ...overrides }, input);
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("reuses the warm worker for a follow-up and terminates it after the idle interval", async () => {
+    const next = setup();
+    const first = next();
+    const [worker] = FakeWorker.instances;
+    success(worker);
+    await first.promise;
+
+    const followUp = next({ ...recipe, revision: 4 });
+    expect(FakeWorker.instances).toEqual([worker]);
+    expect(worker.request?.recipe.revision).toBe(4);
+    success(worker);
+    await followUp.promise;
+    expect(worker.terminate).not.toHaveBeenCalled();
+
+    vi.advanceTimersByTime(30_000);
+    expect(worker.terminate).toHaveBeenCalledOnce();
+  });
+
+  it("replaces a cancelled warm worker without accepting its old response", async () => {
+    const next = setup();
+    const first = next();
+    const [worker] = FakeWorker.instances;
+    success(worker);
+    await first.promise;
+
+    const cancelled = next();
+    const stale = worker.onmessage;
+    const rejection = expect(cancelled.promise).rejects.toMatchObject({
+      code: "aborted",
+    });
+    cancelled.controller.abort();
+    await rejection;
+    expect(worker.terminate).toHaveBeenCalledOnce();
+
+    const subsequent = next();
+    const replacement = FakeWorker.instances[1];
+    stale?.({
+      data: null,
+    } as unknown as MessageEvent<BrowserModelWorkerResponse>);
+    success(replacement);
+    await expect(subsequent.promise).resolves.toMatchObject({
+      statistics: { triangles: 1 },
+    });
+    vi.advanceTimersByTime(30_000);
+    expect(replacement.terminate).toHaveBeenCalledOnce();
+  });
+
+  it("only uses a ready worker a bounded number of times", async () => {
+    const next = setup();
+    const first = next();
+    const [worker] = FakeWorker.instances;
+    success(worker);
+    await first.promise;
+    for (let revision = 1; revision < 16; revision++) {
+      const job = next({ ...recipe, revision });
+      expect(FakeWorker.instances).toEqual([worker]);
+      success(worker);
+      await job.promise;
+    }
+    expect(worker.terminate).toHaveBeenCalledOnce();
+  });
+});
