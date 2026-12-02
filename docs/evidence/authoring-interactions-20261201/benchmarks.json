@@ -1,0 +1,37 @@
+{
+  "startedAt": "2026-12-02T02:06:19.566Z",
+  "evidenceType": "browser-fixtures",
+  "passed": true,
+  "results": [
+    {
+      "name": "maze",
+      "status": "passed",
+      "elapsedMs": 23387
+    },
+    {
+      "name": "object",
+      "status": "passed",
+      "elapsedMs": 42183
+    },
+    {
+      "name": "world-edit",
+      "status": "passed",
+      "elapsedMs": 17692
+    },
+    {
+      "name": "assembly",
+      "status": "passed",
+      "elapsedMs": 8676
+    },
+    {
+      "name": "animated-platformer",
+      "status": "passed",
+      "elapsedMs": 36698
+    },
+    {
+      "name": "independent-export",
+      "status": "passed",
+      "elapsedMs": 34470
+    }
+  ]
+}

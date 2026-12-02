@@ -195,6 +195,24 @@ async function center(page, color) {
     .toBe(true);
   return found;
 }
+async function settledCenter(page, color) {
+  let previous;
+  await expect
+    .poll(
+      async () => {
+        const next = await coloredCenter(page, color);
+        const stable =
+          next &&
+          previous &&
+          Math.hypot(next.x - previous.x, next.y - previous.y) < 1;
+        previous = next;
+        return Boolean(stable);
+      },
+      { timeout: 15000, intervals: [200] },
+    )
+    .toBe(true);
+  return previous;
+}
 
 async function verifyStandaloneRestartFocus(page, result) {
   result.renderer = "software-forced";
@@ -462,7 +480,7 @@ async function exercise(page, editor, result) {
   const expected = (value) => (editor ? String(value) : `Score: ${value}`);
   const tap = (key) => page.keyboard.press(key, { delay: 100 });
   await expect(score).toHaveText(expected(0));
-  const initial = await center(page, "pink");
+  await center(page, "pink");
   // A focused button owns Space activation. Click the ground to give gameplay
   // keyboard focus before exercising the jump-triggered variable rule.
   await page.mouse.click(1080, 650);
@@ -472,6 +490,7 @@ async function exercise(page, editor, result) {
   await tap("w");
   await expect(score).toHaveText(expected(7));
   result.variableConditions = true;
+  const initial = await settledCenter(page, "pink");
   await page.mouse.click(initial.x, initial.y);
   await expect(score).toHaveText(expected(10));
   const blue = await center(page, "blue");
@@ -484,38 +503,23 @@ async function exercise(page, editor, result) {
   await page.mouse.click(blue.x, blue.y);
   await expect(score).toHaveText(expected(10));
   result.hiddenNotClickable = true;
+  const targetPosition = () =>
+    page.evaluate(
+      () =>
+        window
+          .__ORBSIE_GAMEPLAY_READ__?.()
+          .entities.find(({ id }) => id === "target")?.position[0],
+    );
   await tap("s");
-  const moved = await center(page, "blue");
+  await expect.poll(targetPosition).toBeCloseTo(2.8, 3);
+  const moved = await settledCenter(page, "blue");
   console.log(`moved center: ${JSON.stringify(moved)}`);
-  expect(Math.abs(moved.x - blue.x)).toBeGreaterThan(50);
   await page.mouse.click(moved.x, moved.y);
   await expect(score).toHaveText(expected(13));
   result.setPositionVisible = true;
   await tap("d");
-  let end;
-  await expect
-    .poll(
-      async () => {
-        end = await coloredCenter(page, "blue");
-        return end ? end.x - moved.x : 0;
-      },
-      { timeout: 15000 },
-    )
-    .toBeGreaterThan(140);
-  // Wait for the path endpoint rather than click a moving centroid.
-  let previous = end.x;
-  await expect
-    .poll(
-      async () => {
-        const next = await coloredCenter(page, "blue");
-        const stable = next && Math.abs(next.x - previous) < 1;
-        previous = next?.x ?? previous;
-        end = next;
-        return stable;
-      },
-      { timeout: 15000, intervals: [200] },
-    )
-    .toBe(true);
+  await expect.poll(targetPosition, { timeout: 15000 }).toBeCloseTo(4.8, 3);
+  const end = await settledCenter(page, "blue");
   await page.mouse.click(end.x, end.y);
   await expect(score).toHaveText(expected(16));
   result.pathMovesVisibleObject = true;

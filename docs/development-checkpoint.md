@@ -1,8 +1,45 @@
 # Development checkpoint
 
+## Recover finished reviews and verify interactive routes
+
+Production serves `16d51cb` on `dpl_8Ee1wXfujKAoBS2ngEDZevedo6sy`.
+The production build, standalone source rebuild, 376 focused tests, all six
+[browser fixture benchmarks](evidence/authoring-interactions-20261201/benchmarks.json),
+and production smoke passed.
+
+- A complete, non-streaming OpenRouter DeepSeek review can finish when its
+  connection stays open. Orbsie gives the JSON body one second to close, then
+  validates the exact observed bytes and verdict. Refusals, invalid trailers,
+  partial JSON, and caller cancellation are handled separately. Diagnostics
+  record clean EOF or grace expiry. The recovery spends no additional call.
+- A grid route can now reach and activate a switch before choosing the next
+  path. Relay Switch previously stopped at 1 of 2 targets. Both updated
+  fixtures completed 3 of 3 targets in 38 frames, then passed controls, score,
+  win, and restart checks. A separate WebGL visibility fix kept hidden geometry
+  out of hit testing. The exact painted point that previously missed the
+  switch now activated it in a single click. [Browser comparison](/tmp/orbsie-pm-switch-grid.lqB4EL/candidate-evidence.md)
+- Releasing the keyboard and sampling the painted target after the camera
+  settled corrected stale coordinates in the Canvas2D acceptance script.
+  Click, hide, reposition, path movement, and restart passed in both the
+  editor and exported player.
+- Editable revolve recipes accept a capped partial sweep. A browser fixture
+  changed 90° to 210° while preserving the cross section, undo history, reload,
+  and offline export. Its baked mesh also exported through the isolated Blender
+  5.0.1 CLI. Browser and Blender bounds agreed within one millionth of a meter.
+  Older strict provider responses can omit the newly optional sweep and click
+  fields. Supplied values still pass through the strict schema.
+- Object Finder lists nested group paths and accepts pasted breadcrumbs. A
+  duplicate-label test changed only the Iron Cart wheel after selection and
+  preserved the result after reload. Finder checks passed on Chromium and
+  Firefox at desktop, emulated phone portrait, and emulated landscape sizes.
+
+Four isolated Sol worktrees and a product review delivered this release.
+Fixture reports are in `/tmp/orbsie-interaction-wave-gR2fto`. Live DeepSeek
+and physical-device acceptance remain open.
+
 ## Complete valid streams, reveal timed targets, and edit radial arrays
 
-Production serves `8fa4c41` on `dpl_BGf2UEtSkbpSgwz6Mh5WMGhVmaJT`.
+Released `8fa4c41` on `dpl_BGf2UEtSkbpSgwz6Mh5WMGhVmaJT`.
 The production build, standalone source rebuild, 394 focused tests, browser
 reproductions, and production smoke passed.
 All six [browser fixture benchmarks](evidence/authoring-routing-20261201/benchmarks.json)
