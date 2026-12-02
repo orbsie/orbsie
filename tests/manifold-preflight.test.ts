@@ -334,26 +334,33 @@ describe("Node Manifold preflight", () => {
     }
   });
 
-  it("bounds active threads across runs and releases slots on close", async () => {
+  it("reports a real geometry rejection after waiting for an occupied slot", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
     const signal = new AbortController().signal;
     const runs = Array.from({ length: 3 }, () =>
       createManifoldPreflight(signal),
     );
-    const [first, second, third] = runs;
-    const recipe = tableRecipe(0.7);
+    const [first, second, waiting] = runs;
     try {
-      const active = [first.validate(recipe), second.validate(recipe)];
-      await expect(third.validate(recipe)).resolves.toEqual({
-        status: "unavailable",
+      const active = [
+        first.validate(tableRecipe(0.7)),
+        second.validate(tableRecipe(0.7)),
+      ];
+      const queued = waiting.validate(tableRecipe(0.6));
+      vi.advanceTimersByTime(100);
+
+      await expect(queued).resolves.toEqual({
+        status: "rejected",
+        message:
+          "[browser-modeling-kernel] node assembly contains touching or overlapping solids.",
       });
-      await first.close();
-      await expect(active[0]).resolves.toEqual({ status: "unavailable" });
-      await expect(third.validate(recipe)).resolves.toEqual({
-        status: "valid",
-      });
-      await expect(active[1]).resolves.toEqual({ status: "valid" });
+      await expect(Promise.all(active)).resolves.toEqual([
+        { status: "valid" },
+        { status: "valid" },
+      ]);
     } finally {
       await Promise.all(runs.map((run) => run.close()));
+      vi.useRealTimers();
     }
   });
 });

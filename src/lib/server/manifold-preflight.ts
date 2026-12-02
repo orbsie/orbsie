@@ -29,11 +29,22 @@ export type ManifoldWorkerRequest =
   | { type: "bake"; job: ModeledSource; color: string };
 
 const MAX_ACTIVE_WORKERS = 2;
+const MAX_WAITING_VALIDATIONS = 2;
+const VALIDATION_SLOT_WAIT_MS = 250;
 const VALIDATION_TIMEOUT_MS = 2_000;
 const BAKE_TIMEOUT_MS = 4_000;
 let activeWorkers = 0;
+const waitingValidations = new Set<() => void>();
 
-/** Limit preflight to one disposable worker per recipe and two per process. */
+function startWaitingValidations() {
+  for (const start of waitingValidations) {
+    if (activeWorkers >= MAX_ACTIVE_WORKERS) break;
+    waitingValidations.delete(start);
+    start();
+  }
+}
+
+/** Run one evaluation per request and at most two workers across requests. */
 export function createManifoldPreflight(signal: AbortSignal) {
   let closed = false;
   let pending: Promise<unknown> | undefined;
@@ -41,67 +52,114 @@ export function createManifoldPreflight(signal: AbortSignal) {
 
   function evaluate<Result>(
     request: ManifoldWorkerRequest,
-    timeoutMs: number,
   ): Promise<Result | typeof UNAVAILABLE> {
+    if (closed || pending || signal.aborted)
+      return Promise.resolve(UNAVAILABLE);
+
+    const waitForSlot = activeWorkers >= MAX_ACTIVE_WORKERS;
     if (
-      closed ||
-      pending ||
-      signal.aborted ||
-      activeWorkers >= MAX_ACTIVE_WORKERS
+      waitForSlot &&
+      (request.type === "bake" ||
+        waitingValidations.size >= MAX_WAITING_VALIDATIONS)
     )
       return Promise.resolve(UNAVAILABLE);
 
-    let worker: Worker;
-    try {
-      // Next traces the packaged files explicitly. Load this bundle only in Node.
-      worker = Reflect.construct(Worker, [
-        resolve(process.cwd(), ".orbsie/manifold-preflight/worker.mjs"),
-        {
-          workerData: request,
-          env: {},
-          execArgv: [],
-          resourceLimits: { maxOldGenerationSizeMb: 128 },
-        } satisfies WorkerOptions,
-      ]);
-    } catch {
-      return Promise.resolve(UNAVAILABLE);
-    }
-    activeWorkers++;
+    const submittedAt = performance.now();
+    const slotDeadline = submittedAt + VALIDATION_SLOT_WAIT_MS;
+    const validationDeadline =
+      request.type === "validate"
+        ? submittedAt + VALIDATION_TIMEOUT_MS
+        : undefined;
+    const evaluation = Promise.withResolvers<Result | typeof UNAVAILABLE>();
+    let worker: Worker | undefined;
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    let finished = false;
 
-    const evaluation = new Promise<Result | typeof UNAVAILABLE>(
-      (resolveResult) => {
-        let finished = false;
-        function finish(result: Result | typeof UNAVAILABLE) {
-          if (finished) return;
-          finished = true;
-          clearTimeout(timeout);
-          signal.removeEventListener("abort", abort);
-          // Keep the slot occupied until the worker has stopped executing WASM.
-          const complete = (outcome: Result | typeof UNAVAILABLE) => {
-            pending = undefined;
-            abortEvaluation = undefined;
-            resolveResult(outcome);
-          };
-          void worker.terminate().then(
-            () => complete(result),
-            () => complete(UNAVAILABLE),
-          );
-        }
-        const abort = () => finish(UNAVAILABLE);
-        const timeout = setTimeout(abort, timeoutMs);
-        abortEvaluation = abort;
-        signal.addEventListener("abort", abort, { once: true });
-        worker.once("message", finish);
-        worker.once("error", abort);
-        worker.once("messageerror", abort);
-        worker.once("exit", () => {
-          activeWorkers--;
+    function complete(result: Result | typeof UNAVAILABLE) {
+      pending = undefined;
+      abortEvaluation = undefined;
+      evaluation.resolve(result);
+    }
+
+    function finish(result: Result | typeof UNAVAILABLE) {
+      if (finished) return;
+      finished = true;
+      clearTimeout(timeout);
+      signal.removeEventListener("abort", abort);
+      waitingValidations.delete(start);
+      if (!worker) {
+        complete(result);
+        return;
+      }
+      // Keep the slot occupied until the worker has stopped executing WASM.
+      void worker.terminate().then(
+        () => complete(result),
+        () => complete(UNAVAILABLE),
+      );
+    }
+
+    const abort = () => finish(UNAVAILABLE);
+
+    function start() {
+      clearTimeout(timeout);
+      if (
+        signal.aborted ||
+        (waitForSlot && performance.now() >= slotDeadline)
+      ) {
+        abort();
+        return;
+      }
+
+      try {
+        // Next traces the packaged files explicitly. Load this bundle only in Node.
+        worker = Reflect.construct(Worker, [
+          resolve(process.cwd(), ".orbsie/manifold-preflight/worker.mjs"),
+          {
+            workerData: request,
+            env: {},
+            execArgv: [],
+            resourceLimits: { maxOldGenerationSizeMb: 128 },
+          } satisfies WorkerOptions,
+        ]);
+      } catch {
+        abort();
+        return;
+      }
+      activeWorkers++;
+
+      // Validation spends the same budget on admission, startup, and evaluation.
+      const remainingMs =
+        validationDeadline === undefined
+          ? BAKE_TIMEOUT_MS
+          : Math.ceil(validationDeadline - performance.now());
+      timeout = setTimeout(abort, remainingMs);
+      worker.once("message", (result) => {
+        if (
+          validationDeadline !== undefined &&
+          performance.now() >= validationDeadline
+        )
           abort();
-        });
-      },
-    );
-    pending = evaluation;
-    return evaluation;
+        else finish(result);
+      });
+      worker.once("error", abort);
+      worker.once("messageerror", abort);
+      worker.once("exit", () => {
+        activeWorkers--;
+        abort();
+        startWaitingValidations();
+      });
+    }
+
+    pending = evaluation.promise;
+    abortEvaluation = abort;
+    signal.addEventListener("abort", abort, { once: true });
+    if (waitForSlot) {
+      waitingValidations.add(start);
+      timeout = setTimeout(abort, Math.ceil(slotDeadline - performance.now()));
+    } else {
+      start();
+    }
+    return evaluation.promise;
   }
 
   async function close() {
@@ -112,15 +170,9 @@ export function createManifoldPreflight(signal: AbortSignal) {
 
   return {
     validate: (recipe: BrowserModelRecipe) =>
-      evaluate<ManifoldPreflightResult>(
-        { type: "validate", recipe },
-        VALIDATION_TIMEOUT_MS,
-      ),
+      evaluate<ManifoldPreflightResult>({ type: "validate", recipe }),
     bake: (job: ModeledSource, color: string) =>
-      evaluate<ManifoldBakeResult>(
-        { type: "bake", job, color },
-        BAKE_TIMEOUT_MS,
-      ),
+      evaluate<ManifoldBakeResult>({ type: "bake", job, color }),
     close,
   };
 }

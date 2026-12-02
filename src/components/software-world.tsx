@@ -2286,7 +2286,6 @@ export default function SoftwareWorld({
   const playing = useOrb((state) => state.playing);
   const selected = useOrb((state) => state.selected);
   const score = useOrb((state) => state.score);
-  const reset = useOrb((state) => state.reset);
   const session = useMemo(() => new GameSession(), []);
   const hasEnteredPlay = useRef(playing);
   const [initialPlayerState] = useState(() => playerStartForProject(project));
@@ -2384,7 +2383,6 @@ export default function SoftwareWorld({
     projection: [],
   });
   const generationRef = useRef(-1);
-  const previousReset = useRef(reset);
   const previousProjectId = useRef(project.id);
   const transitionInitialized = useRef(false);
   const initializedScene = useRef(false);
@@ -2768,15 +2766,8 @@ export default function SoftwareWorld({
           previousViewportMobile.current = mobile;
           initializedScene.current = false;
         }
-        if (
-          previousReset.current !== current.reset ||
-          previousProjectId.current !== projectNow.id
-        ) {
-          playerRef.current = playerStartForProject(projectNow);
-          if (previousProjectId.current !== projectNow.id)
-            hasEnteredPlay.current = false;
-          inputRef.current.clear();
-          previousReset.current = current.reset;
+        if (previousProjectId.current !== projectNow.id) {
+          hasEnteredPlay.current = false;
           previousProjectId.current = projectNow.id;
         }
         if (current.playing && !hasEnteredPlay.current) {
@@ -2794,9 +2785,10 @@ export default function SoftwareWorld({
             notice: GAME_RULES_RESTART_NOTICE,
             ruleRestartCount: current.ruleRestartCount + 1,
           });
-        const resetAvatar = () => {
+        const resetAvatar = (clearInput: boolean) => {
           if (generationRef.current === session.resetGeneration) return false;
           generationRef.current = session.resetGeneration;
+          if (clearInput) inputRef.current.clear();
           playerRef.current = playerStartForProject(useOrb.getState().project);
           useOrb.getState().set({
             score: [],
@@ -2806,14 +2798,14 @@ export default function SoftwareWorld({
           });
           return true;
         };
-        resetAvatar();
+        resetAvatar(rulesChanged === "rules-changed");
         if (current.playing) {
           const pressed = inputRef.current.consumePressed();
           for (const action of pressed) session.queueInput(action);
           session.advance(delta);
           // Input/start/tick actions can run a reset rule. Reconcile that
           // generation before physics and use the post-reset store score.
-          const didResetBeforeWorld = resetAvatar();
+          const didResetBeforeWorld = resetAvatar(true);
           const continuePhysics = session.advanceWorld(
             projectNow,
             playerRef.current.position,
@@ -2821,7 +2813,8 @@ export default function SoftwareWorld({
             now / 1000,
             useOrb.getState().score,
           );
-          const didAdvanceReset = resetAvatar() || didResetBeforeWorld;
+          const didAdvanceReset = resetAvatar(true) || didResetBeforeWorld;
+          const stepPhysics = continuePhysics && !didAdvanceReset;
           const afterAdvance = useOrb.getState();
           const controller = projectNow.game?.controller;
           const matrices = usesRuntimeSceneMatrices(projectNow)
@@ -2841,7 +2834,7 @@ export default function SoftwareWorld({
             .map((entity) => session.effectiveEntity(entity))
             .filter((entity): entity is Entity => entity !== null);
           const collected = didAdvanceReset ? [] : afterAdvance.score;
-          const result = continuePhysics
+          const result = stepPhysics
             ? stepGameplay(
                 playerRef.current,
                 playerGameplayInput(
@@ -2859,13 +2852,13 @@ export default function SoftwareWorld({
               )
             : settledGameplayFrame(playerRef.current, collected);
           playerRef.current = result;
-          if (continuePhysics) {
+          if (stepPhysics) {
             const beforeContacts = session.resetGeneration;
             session.emitContacts(result.contacts);
             if (session.resetGeneration === beforeContacts)
               session.emitCollections(result.collected);
           }
-          const didReset = resetAvatar();
+          const didReset = resetAvatar(true);
           const next = useOrb.getState();
           if (
             !didReset &&
@@ -3173,7 +3166,7 @@ export default function SoftwareWorld({
       if (down && (isTextEntryTarget(event.target) || buttonActivation)) return;
       const action = actionForPlayerKey(event.key);
       if (down && action) event.preventDefault();
-      inputRef.current.setKeyboard(event.key, down);
+      inputRef.current.setKeyboard(event.key, down, event.repeat);
     };
     const down = (event: KeyboardEvent) => key(event, true);
     const up = (event: KeyboardEvent) => key(event, false);
@@ -3181,6 +3174,14 @@ export default function SoftwareWorld({
       inputRef.current.clear();
       legacyPointerIds.clear();
     };
+    // Clear at the store change so a new press before the next frame survives.
+    const unsubscribe = useOrb.subscribe((next, previous) => {
+      if (
+        next.reset !== previous.reset ||
+        next.project.id !== previous.project.id
+      )
+        blur();
+    });
     const focus = (event: FocusEvent) => {
       if (isTextEntryTarget(event.target)) blur();
     };
@@ -3215,6 +3216,7 @@ export default function SoftwareWorld({
     window.addEventListener("focusin", focus);
     window.addEventListener("orbsie-input", pointer);
     return () => {
+      unsubscribe();
       window.removeEventListener("keydown", down);
       window.removeEventListener("keyup", up);
       window.removeEventListener("blur", blur);

@@ -6,7 +6,7 @@ import {
   type ThreeEvent,
 } from "@react-three/fiber";
 import { ContactShadows, Stars } from "@react-three/drei";
-import { Minus, Plus, Scan } from "lucide-react";
+import { Focus, Minus, Plus, Scan } from "lucide-react";
 import {
   useEffect,
   useLayoutEffect,
@@ -50,7 +50,6 @@ import type { Entity, Project } from "@/lib/protocol";
 import { GameSession, GAME_RULES_RESTART_NOTICE } from "@/lib/game-session";
 import {
   PlayerInputTracker,
-  actionForPlayerKey,
   playerGameplayInput,
   type PlayerInputDetail,
   type PlayerInputLatencySnapshot,
@@ -113,6 +112,7 @@ import {
 } from "@/lib/render-origin";
 import {
   committedWorldNavigationBounds,
+  selectedWorldNavigationBounds,
   worldNavigationBoundsByEntity,
   type WorldNavigationEntityBounds,
 } from "@/lib/world-navigation-bounds";
@@ -462,6 +462,7 @@ function formationSlotMaterials(
               repeatMeters:
                 surface.repeatMeters ??
                 findSurfaceMaterial(surface.id)!.repeatMeters,
+              projection: surface.projection,
             },
           ]
         : [],
@@ -661,6 +662,7 @@ function Formation({
     assetRecipe?.kind === "generated" ? entity.surfaceSlots : undefined,
   );
   const wholeMaps = wholeSurface && loadedSurfaceMaps?.get(wholeSurface.id);
+  const projection = wholeSurface?.projection;
   const repeatMeters =
     wholeSurface?.repeatMeters ??
     (wholeSurface
@@ -733,7 +735,7 @@ function Formation({
         : entityGeometry(entity);
     }
     if (wholeMaps && repeatMeters) {
-      source = prepareSurfaceMaterialGeometry(source, repeatMeters);
+      source = prepareSurfaceMaterialGeometry(source, repeatMeters, projection);
       sourceTexture = createAssetDataTexture(wholeMaps.base);
       sourceSurface = createCatalogSurface(wholeMaps.surface);
     }
@@ -818,6 +820,7 @@ function Formation({
     wholeMaps,
     material,
     repeatMeters,
+    projection,
   ]);
   const appearance = resource.appearance;
   const particleGeometry = resource.particleGeometry;
@@ -1671,11 +1674,14 @@ function Player({
   const onInputLatencyRef = useRef(onInputLatency);
   onInputLatencyRef.current = onInputLatency;
   const playing = useOrb((s) => s.playing);
-  const reset = useOrb((s) => s.reset);
   const projectId = useOrb((s) => s.project.id);
   const hasEnteredPlay = useRef(playing);
   const enteredPlayProjectId = useRef(projectId);
   useEffect(() => {
+    if (enteredPlayProjectId.current !== projectId) {
+      enteredPlayProjectId.current = projectId;
+      hasEnteredPlay.current = false;
+    }
     if (!playing) {
       inputs.current.clear();
       return;
@@ -1688,24 +1694,9 @@ function Player({
     };
     followPositionRef.current = state.current.position;
     inputs.current.clear();
-  }, [followPositionRef, playing]);
-  useEffect(() => {
-    if (enteredPlayProjectId.current !== projectId) {
-      enteredPlayProjectId.current = projectId;
-      hasEnteredPlay.current = false;
-    }
-    state.current = {
-      position: playerSpawnForProject(useOrb.getState().project),
-      velocityY: 0,
-    };
-    followPositionRef.current = state.current.position;
-    inputs.current.clear();
-  }, [followPositionRef, reset, projectId]);
+  }, [followPositionRef, playing, projectId]);
   useEffect(() => {
     const legacyPointerIds = new Map<string, number | string>();
-    const changeKey = (key: string, down: boolean) => {
-      if (actionForPlayerKey(key)) inputs.current.setKeyboard(key, down);
-    };
     const key = (e: KeyboardEvent, down: boolean) => {
       const textEntry = isTextEntryTarget(e.target);
       const buttonActivation =
@@ -1718,7 +1709,7 @@ function Player({
         ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(e.key)
       )
         e.preventDefault();
-      changeKey(e.key.toLowerCase(), down);
+      inputs.current.setKeyboard(e.key, down, e.repeat);
     };
     const d = (e: KeyboardEvent) => key(e, true),
       u = (e: KeyboardEvent) => key(e, false);
@@ -1726,6 +1717,14 @@ function Player({
       inputs.current.clear();
       legacyPointerIds.clear();
     };
+    // Clear at the store change so a new press before the next frame survives.
+    const unsubscribe = useOrb.subscribe((next, previous) => {
+      if (
+        next.reset !== previous.reset ||
+        next.project.id !== previous.project.id
+      )
+        blur();
+    });
     const focus = (event: FocusEvent) => {
       if (isTextEntryTarget(event.target)) blur();
     };
@@ -1758,6 +1757,7 @@ function Player({
     inputsReady.current = true;
     return () => {
       inputsReady.current = false;
+      unsubscribe();
       blur();
       window.removeEventListener("keydown", d);
       window.removeEventListener("keyup", u);
@@ -1772,15 +1772,17 @@ function Player({
     if (!ref.current) return;
     ref.current.visible = playing;
     const s = useOrb.getState();
+    const input = inputs.current;
     const restartReason = session.sync(s.project.id, s.project.game, s.reset);
     if (playing && restartReason === "rules-changed")
       s.set({
         notice: GAME_RULES_RESTART_NOTICE,
         ruleRestartCount: s.ruleRestartCount + 1,
       });
-    const resetAvatar = () => {
+    const resetAvatar = (clearInput: boolean) => {
       if (generation.current === session.resetGeneration) return false;
       generation.current = session.resetGeneration;
+      if (clearInput) input.clear();
       state.current = {
         position: playerSpawnForProject(s.project),
         velocityY: 0,
@@ -1789,20 +1791,19 @@ function Player({
       s.set({ score: [], gameScore: 0, won: false, lost: false });
       return true;
     };
-    resetAvatar();
+    resetAvatar(restartReason === "rules-changed");
     followPositionRef.current = state.current.position;
     if (!playing) {
       inputs.current.clear();
       return;
     }
-    const dt = Math.min(delta, 0.04),
-      input = inputs.current;
+    const dt = Math.min(delta, 0.04);
     const pressed = input.consumePressed();
     if (pressed.length > 0)
       onInputLatencyRef.current?.(input.getLatencySnapshot());
     for (const action of pressed) session.queueInput(action);
     session.advance(dt);
-    const didResetBeforeWorld = resetAvatar();
+    const didResetBeforeWorld = resetAvatar(true);
     const continuePhysics = session.advanceWorld(
       s.project,
       state.current.position,
@@ -1810,11 +1811,12 @@ function Player({
       clock.elapsedTime,
       useOrb.getState().score,
     );
-    const didReset = resetAvatar() || didResetBeforeWorld;
+    const didReset = resetAvatar(true) || didResetBeforeWorld;
+    const stepPhysics = continuePhysics && !didReset;
     const controller = s.project.game?.controller;
     const moveInput = playerGameplayInput(
       (action) => input.isHeld(action),
-      pressed,
+      didReset ? [] : pressed,
       controller,
     );
     const hierarchyScene = usesRuntimeSceneMatrices(s.project)
@@ -1834,7 +1836,7 @@ function Player({
         )
       : undefined;
     const collected = didReset ? [] : useOrb.getState().score;
-    const result = continuePhysics
+    const result = stepPhysics
       ? stepGameplay(
           state.current,
           moveInput,
@@ -1864,13 +1866,13 @@ function Player({
       : moveInput.z;
     state.current = result;
     followPositionRef.current = result.position;
-    if (continuePhysics) {
+    if (stepPhysics) {
       const beforeContacts = session.resetGeneration;
       session.emitContacts(result.contacts);
       if (session.resetGeneration === beforeContacts)
         session.emitCollections(result.collected);
     }
-    const resetAfterEvents = resetAvatar();
+    const resetAfterEvents = resetAvatar(true);
     if (
       !resetAfterEvents &&
       result.collected.length !== useOrb.getState().score.length
@@ -1979,7 +1981,7 @@ function Player({
       onReady?.();
     }
     ref.current.position.set(...state.current.position);
-    if (facingX || facingZ) {
+    if (!resetAfterEvents && (facingX || facingZ)) {
       ref.current.rotation.y = Math.atan2(facingX, facingZ);
       if (!controller)
         ref.current.position.y +=
@@ -3553,12 +3555,14 @@ function WorldNavigationControls({
   enabled,
   onCommand,
   onFrame,
+  onFrameSelected,
 }: {
   state: WorldNavigationProjectState["navigation"];
   notice: string;
   enabled: boolean;
   onCommand: (command: WorldNavigationCommand) => void;
   onFrame: () => void;
+  onFrameSelected?: () => void;
 }) {
   const headingDegrees = Math.round((state.heading * 180) / Math.PI) % 360;
   const headingLabel = `${String(headingDegrees).padStart(3, "0")}°`;
@@ -3617,6 +3621,19 @@ function WorldNavigationControls({
         <Scan size={16} aria-hidden="true" />
         <span>Frame</span>
       </button>
+      {onFrameSelected && (
+        <button
+          type="button"
+          className="world-navigation-frame-selected"
+          aria-label="Frame selected object"
+          title="Frame selected object"
+          disabled={!enabled}
+          onClick={onFrameSelected}
+        >
+          <Focus size={16} aria-hidden="true" />
+          <span>Frame selected</span>
+        </button>
+      )}
       <span
         className="world-navigation-notice"
         role="status"
@@ -3691,6 +3708,7 @@ export default function World({
   const phase = useOrb((state) => state.phase);
   const building = useOrb((state) => state.building);
   const playing = useOrb((state) => state.playing);
+  const selected = useOrb((state) => state.selected);
   const error = useOrb((state) => state.error);
   const generationRecovery = useOrb((state) => state.generationRecovery);
   const pendingInitialFrameRef = useRef<InitialProjectFrameAttempt | null>(
@@ -3754,9 +3772,15 @@ export default function World({
   );
   const [navigationNotice, setNavigationNotice] = useState("");
   const [navigationReady, setNavigationReady] = useState(false);
+  const selectedFrame = useMemo(() => {
+    if (phase !== "editing" || playing || !selected) return undefined;
+    const bounds = selectedWorldNavigationBounds(project, selected);
+    return bounds && { project, id: selected, bounds };
+  }, [phase, playing, project, selected]);
   const frameAnchorRef = useRef<HTMLDivElement>(null);
   const lastFrameRef = useRef<{
     projectId: string;
+    selectedId?: string;
     viewport: EditorFrameViewport;
   } | null>(null);
   const previousRendererRetryToken = useRef(rendererRetryToken);
@@ -3793,6 +3817,12 @@ export default function World({
     projectId,
     rendererRetryToken,
   ]);
+  const frameableSelectedId = selectedFrame?.id;
+  useLayoutEffect(() => {
+    const lastSelectedId = lastFrameRef.current?.selectedId;
+    if (lastSelectedId && lastSelectedId !== frameableSelectedId)
+      lastFrameRef.current = null;
+  }, [frameableSelectedId]);
   useEffect(() => () => clearNavigationGestures(), [clearNavigationGestures]);
   const dispatchNavigation = useCallback(
     (command: WorldNavigationCommand, userInitiated = true) => {
@@ -3826,14 +3856,20 @@ export default function World({
     },
     [initialNavigationDistance, projectId],
   );
-  const frameCommittedContent = useCallback(
+  const frameContent = useCallback(
     ({
       userInitiated = false,
       bounds,
+      selection,
       refit = false,
     }: {
       userInitiated?: boolean;
       bounds?: readonly WorldNavigationBounds[];
+      selection?: {
+        project: Project;
+        id: string;
+        bounds: WorldNavigationBounds;
+      };
       refit?: boolean;
     }) => {
       const current = useOrb.getState();
@@ -3845,6 +3881,11 @@ export default function World({
         return;
       const lastFrame = lastFrameRef.current;
       if (refit && lastFrame?.projectId !== projectId) return;
+      // An activation from an older render must never frame a replacement
+      // project or an object whose ID has since been reused.
+      if (selection && current.project !== selection.project) return;
+      const selectedId = refit ? lastFrame?.selectedId : selection?.id;
+      if (selectedId && current.selected !== selectedId) return;
       if (userInitiated) pendingInitialFrameRef.current = null;
       const host = frameAnchorRef.current?.parentElement;
       const viewport = host && measureEditorFrameViewport(host);
@@ -3861,18 +3902,29 @@ export default function World({
         sameEditorFrameViewport(lastFrame.viewport, viewport)
       )
         return;
+      const selectedBounds = selectedId
+        ? (selection?.bounds ??
+          selectedWorldNavigationBounds(current.project, selectedId))
+        : undefined;
+      if (selectedId && !selectedBounds) return;
       const applied = dispatchNavigation(
         {
           type: "frame_content",
-          committedEntityBounds:
-            bounds ?? committedWorldNavigationBounds(current.project),
+          committedEntityBounds: selectedBounds
+            ? [selectedBounds]
+            : (bounds ?? committedWorldNavigationBounds(current.project)),
           verticalFovRadians: (43 * Math.PI) / 180,
           ...viewport,
         },
         userInitiated,
       );
+      if (!applied && selectedId)
+        setNavigationNotice(
+          "The selected object cannot fit in this view at the supported zoom.",
+        );
       // A failed refit still consumed this layout. Try again when it changes.
-      if (applied || refit) lastFrameRef.current = { projectId, viewport };
+      if (applied || refit)
+        lastFrameRef.current = { projectId, selectedId, viewport };
     },
     [dispatchNavigation, projectId],
   );
@@ -3881,9 +3933,9 @@ export default function World({
     const host = frameAnchorRef.current?.parentElement;
     if (!host) return;
     return observeEditorFrameViewport(host, () =>
-      frameCommittedContent({ refit: true }),
+      frameContent({ refit: true }),
     );
-  }, [frameCommittedContent, phase, playing]);
+  }, [frameContent, phase, playing]);
   useEffect(() => {
     const previous = previousInitialFrameLifecycleRef.current;
     const current: InitialProjectFrameLifecycle = {
@@ -3925,13 +3977,13 @@ export default function World({
       if (settlement === "discard") pendingInitialFrameRef.current = null;
       else if (settlement === "frame") {
         pendingInitialFrameRef.current = null;
-        frameCommittedContent({ bounds: committedBounds });
+        frameContent({ bounds: committedBounds });
       }
     }
     previousInitialFrameLifecycleRef.current = current;
   }, [
     building,
-    frameCommittedContent,
+    frameContent,
     error,
     generationRecovery,
     phase,
@@ -4137,7 +4189,16 @@ export default function World({
           notice={navigationNotice}
           enabled={navigationReady}
           onCommand={dispatchNavigation}
-          onFrame={() => frameCommittedContent({ userInitiated: true })}
+          onFrame={() => frameContent({ userInitiated: true })}
+          onFrameSelected={
+            selectedFrame
+              ? () =>
+                  frameContent({
+                    userInitiated: true,
+                    selection: selectedFrame,
+                  })
+              : undefined
+          }
         />
       )}
       {renderer}

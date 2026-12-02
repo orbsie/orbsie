@@ -286,7 +286,14 @@ function readWebGLScene() {
         hasSelectionRing = true;
       if (
         child.isMesh &&
-        child.material?.customProgramCacheKey?.() === "orbsie-formation-v3"
+        (Array.isArray(child.material)
+          ? child.material
+          : [child.material]
+        ).some((material: THREE.Material | undefined) =>
+          /^orbsie-formation-v\d+$/.test(
+            material?.customProgramCacheKey?.() ?? "",
+          ),
+        )
       ) {
         hasFormation = true;
         formationMeshCount += 1;

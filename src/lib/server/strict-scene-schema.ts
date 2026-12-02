@@ -589,6 +589,17 @@ export function decodeStrictSceneCommand(
             : {}),
         }
       : input;
+  if (
+    isRecord(wire) &&
+    wire.type === "set_surface" &&
+    isRecord(wire.surface) &&
+    !hasOwn(wire.surface, "projection")
+  ) {
+    wire = {
+      ...wire,
+      surface: { ...wire.surface, projection: { present: false } },
+    };
+  }
   if (isRecord(wire) && wire.type === "set_game" && isRecord(wire.game)) {
     const game = wire.game;
     wire = {

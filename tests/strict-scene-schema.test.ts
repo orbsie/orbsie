@@ -176,6 +176,55 @@ describe("strict scene wire schema", () => {
     },
   );
 
+  it.each([false, true])(
+    "decodes older and current strict surface assignments with slot editing %j",
+    (slotEditing) => {
+      const surface = { id: "white-oak-grain" };
+      const command = {
+        type: "set_surface",
+        id: "shape",
+        ...(slotEditing && { slot: present("front") }),
+      };
+      const decode = (value: unknown) =>
+        decodeStrictSceneCommand(value, false, true, true, slotEditing);
+      const canonical = {
+        type: "set_surface",
+        id: "shape",
+        ...(slotEditing && { slot: "front" }),
+      };
+      expect(
+        decode({ ...command, surface: { ...surface, repeatMeters: absent() } }),
+      ).toEqual({ ...canonical, surface });
+      expect(decode({ ...command, surface: null })).toEqual({
+        ...canonical,
+        surface: null,
+      });
+      expect(
+        decode({
+          ...command,
+          surface: {
+            ...surface,
+            repeatMeters: present(2),
+            projection: present("xz"),
+          },
+        }),
+      ).toEqual({
+        ...canonical,
+        surface: { ...surface, repeatMeters: 2, projection: "xz" },
+      });
+      expect(() =>
+        decode({
+          ...command,
+          surface: {
+            ...surface,
+            repeatMeters: absent(),
+            projection: present("uv"),
+          },
+        }),
+      ).toThrow();
+    },
+  );
+
   it("projects every optional property into a closed presence wrapper", () => {
     const schema = strictSceneCommandJSONSchemaForCapabilities(false, true);
     const encoded = JSON.stringify(schema);
@@ -184,8 +233,8 @@ describe("strict scene wire schema", () => {
     expect(encoded).not.toContain('"default"');
     expect(encoded).not.toContain('"$schema"');
     expect(encoded).not.toContain('"allOf"');
-    // Include expanded modeling recipes and mixed grid verification in the budget.
-    expect(encoded.length).toBeLessThan(66_000);
+    // Include expanded recipes, grid verification, and the projection wrapper.
+    expect(encoded.length).toBeLessThan(67_000);
     expect(encoded.length).toBeGreaterThan(23_992);
 
     const stats = auditSchema(schema);

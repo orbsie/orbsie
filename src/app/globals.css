@@ -2563,6 +2563,10 @@ kbd {
   cursor: wait;
   opacity: 0.62;
 }
+.world-navigation-frame-selected > span {
+  line-height: 1.1;
+  text-align: center;
+}
 .world-navigation-compass > span {
   min-width: 30px;
 }
@@ -2594,12 +2598,16 @@ kbd {
     transform: none;
   }
 }
-@media (max-width: 650px) and (orientation: portrait) and (max-height: 700px) {
+@media (max-width: 650px) and (orientation: portrait) and (max-height: 780px) {
   .world-navigation-controls {
     top: auto;
     right: auto;
     bottom: calc(max(43dvh, 270px) + 16px);
     left: 50%;
+    max-width: calc(
+      100% - 2 *
+        max(10px, env(safe-area-inset-left), env(safe-area-inset-right))
+    );
     flex-direction: row;
     gap: 2px;
     padding: 4px;
@@ -2607,7 +2615,12 @@ kbd {
   }
   .world-navigation-controls > button {
     width: 64px;
+    min-width: 44px;
     min-height: 44px;
+  }
+  .world-navigation-controls > .world-navigation-frame-selected {
+    gap: 3px;
+    padding-inline: 2px;
   }
 }
 @media (orientation: landscape) and (max-height: 600px) and (pointer: coarse) {
@@ -2624,6 +2637,15 @@ kbd {
   .world-navigation-controls > button {
     width: 64px;
     min-height: 44px;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 350px) and (pointer: coarse) {
+  .is-workspace:not(.is-public)
+    .world-navigation-controls:has(.world-navigation-frame-selected) {
+    top: 84px;
+    gap: 1px;
+    padding: 3px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

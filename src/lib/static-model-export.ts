@@ -258,7 +258,11 @@ async function loadAppearance(
         loaders,
         signal,
       );
-      geometry = prepareSurfaceMaterialGeometry(geometry, repeatMeters);
+      geometry = prepareSurfaceMaterialGeometry(
+        geometry,
+        repeatMeters,
+        entity.surface.projection,
+      );
       geometry.clearGroups();
       material = new THREE.MeshStandardMaterial({ map: appearance.base });
       applyCatalogSurface(material, appearance.pbr);
@@ -328,26 +332,21 @@ async function loadAppearance(
         entity.surface,
       );
       if (spans) {
-        const repeatByMaterial = new Map<string | undefined, number>();
         const projections = [];
         for (const span of spans) {
           if (!span.surface) continue;
-          let repeatMeters = repeatByMaterial.get(span.name);
-          if (repeatMeters === undefined) {
-            const loadedSurface = await loadExportSurface(
-              span.surface,
-              loaders,
-              signal,
-            );
-            textures.set(span.name, loadedSurface.appearance);
-            repeatMeters = loadedSurface.repeatMeters;
-            repeatByMaterial.set(span.name, repeatMeters);
-            mapsBytes += loadedSurface.mapsBytes;
-          }
+          const loadedSurface = await loadExportSurface(
+            span.surface,
+            loaders,
+            signal,
+          );
+          textures.set(span.name, loadedSurface.appearance);
+          mapsBytes += loadedSurface.mapsBytes;
           projections.push({
             start: span.start,
             count: span.count,
-            repeatMeters,
+            repeatMeters: loadedSurface.repeatMeters,
+            projection: span.surface.projection,
           });
         }
         geometry = prepareSurfaceMaterialSpanGeometry(geometry, projections);
@@ -358,7 +357,11 @@ async function loadAppearance(
           repeatMeters,
           mapsBytes: loadedBytes,
         } = await loadExportSurface(entity.surface, loaders, signal);
-        geometry = prepareSurfaceMaterialGeometry(geometry, repeatMeters);
+        geometry = prepareSurfaceMaterialGeometry(
+          geometry,
+          repeatMeters,
+          entity.surface.projection,
+        );
         geometry.clearGroups();
         material = new THREE.MeshStandardMaterial({ map: appearance.base });
         applyCatalogSurface(material, appearance.pbr);

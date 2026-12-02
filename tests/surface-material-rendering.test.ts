@@ -9,6 +9,7 @@ import { entitySchema } from "../src/lib/protocol";
 import { softwareGeometryMatchesEntity } from "../src/lib/software-formation-residency";
 import type { LoadedSurfaceMaps } from "../src/lib/surface-material-loader";
 import {
+  prepareSurfaceMaterialGeometry,
   prepareSurfaceMaterialSpanGeometry,
   resolveSurfaceMaterialSpans,
 } from "../src/lib/surface-material-uv";
@@ -71,6 +72,52 @@ function texture(color: [number, number, number]): LoadedSurfaceMaps {
     byteLength: 4,
   };
 }
+
+describe("surface material projection", () => {
+  const boxUvs = [1, 2, 5, 2, 1, 4, 5, -3, 1, -3, 1, -6].map(
+    (value) => value / 2,
+  );
+
+  function smoothFront() {
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute(
+      "position",
+      new THREE.Float32BufferAttribute(
+        [0, 0, 0, 2, 0, 0, 0, 2, 0, 0, -1, 3],
+        3,
+      ),
+    );
+    geometry.setIndex([0, 1, 2, 1, 0, 3]);
+    geometry.computeVertexNormals();
+    return geometry.scale(2, 1, 1).translate(1, 2, 3).toNonIndexed();
+  }
+
+  it("reproduces the box seam across a smooth front and preserves its original UV bytes", () => {
+    const legacy = prepareSurfaceMaterialGeometry(smoothFront(), 2);
+    expect([...legacy.getAttribute("uv").array]).toEqual(boxUvs);
+    const explicit = prepareSurfaceMaterialGeometry(smoothFront(), 2, "box");
+    expect(explicit.getAttribute("uv").array).toEqual(
+      legacy.getAttribute("uv").array,
+    );
+  });
+
+  it.each([
+    ["xy", [1, 2, 5, 2, 1, 4, 5, 2, 1, 2, 1, 1]],
+    ["xz", [1, 3, 5, 3, 1, 3, 5, 3, 1, 3, 1, 6]],
+    ["yz", [2, 3, 2, 3, 4, 3, 2, 3, 2, 3, 1, 6]],
+  ] as const)(
+    "keeps %s orientation and two-meter repeats across the shared edge",
+    (projection, positions) => {
+      const geometry = smoothFront();
+      const normals = geometry.getAttribute("normal").array.slice();
+      const result = prepareSurfaceMaterialGeometry(geometry, 2, projection);
+      expect([...result.getAttribute("uv").array]).toEqual(
+        positions.map((value) => value / 2),
+      );
+      expect(result.getAttribute("normal").array).toEqual(normals);
+    },
+  );
+});
 
 describe("decoded surface material spans", () => {
   it("projects only exact assigned ranges and preserves other authored attributes", () => {

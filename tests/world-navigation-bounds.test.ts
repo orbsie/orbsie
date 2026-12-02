@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { entitySchema, groupSchema, type Project } from "../src/lib/protocol";
 import {
   committedWorldNavigationBounds,
+  selectedWorldNavigationBounds,
   worldNavigationBoundsByEntity,
 } from "../src/lib/world-navigation-bounds";
 
@@ -118,5 +119,64 @@ describe("world navigation bounds by entity", () => {
       ["kept-b", undefined],
     ]);
     expect(committedWorldNavigationBounds(invalid)).toEqual([]);
+  });
+});
+
+describe("selected world navigation bounds", () => {
+  it("frames one object's transformed corners and bounded world-space motion", () => {
+    const selected = {
+      ...entity("beacon", "ready", [1, 2, -1], "inner", { type: "move" }),
+      scale: [0.5, 2, 1.5] as [number, number, number],
+    };
+    const scene = project(
+      [
+        entity("origin", "ready", [0, 0, 0]),
+        selected,
+        entity("tower", "ready", [40, 0, 0], "outer"),
+      ],
+      [
+        groupSchema.parse({
+          id: "outer",
+          label: "Outpost",
+          position: [1600, 5, -70],
+          rotation: [0, Math.PI / 2, 0],
+          scale: [2, 3, 4],
+        }),
+        groupSchema.parse({
+          id: "inner",
+          label: "Mount",
+          parentId: "outer",
+          position: [2, 1, 3],
+          rotation: [0, 0, Math.PI / 2],
+          scale: [1, 2, 1],
+        }),
+      ],
+    );
+
+    const selectedBounds = selectedWorldNavigationBounds(scene, "beacon")!;
+    for (const [axis, expected] of [1605, 9.75, -70].entries())
+      expect(selectedBounds.min[axis]).toBeCloseTo(expected);
+    for (const [axis, expected] of [1611, 12.25, -62].entries())
+      expect(selectedBounds.max[axis]).toBeCloseTo(expected);
+    expect(committedWorldNavigationBounds(scene)).toHaveLength(3);
+    expect(committedWorldNavigationBounds(scene)[1].min[1]).toBeCloseTo(10.25);
+  });
+
+  it("ignores missing, group, unfinished, and invalid selections", () => {
+    const scene = project(
+      [
+        entity("seed", "seed", [0, 0, 0]),
+        entity("coarse", "coarse", [1, 0, 0]),
+      ],
+      [groupSchema.parse({ id: "group", label: "Group", position: [0, 0, 0] })],
+    );
+    for (const id of [undefined, "deleted", "seed", "coarse", "group"])
+      expect(selectedWorldNavigationBounds(scene, id)).toBeUndefined();
+    expect(
+      selectedWorldNavigationBounds(
+        project([entity("invalid", "ready", [0, 0, 0], "missing-parent")]),
+        "invalid",
+      ),
+    ).toBeUndefined();
   });
 });

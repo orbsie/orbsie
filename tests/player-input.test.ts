@@ -74,6 +74,21 @@ describe("player input lifecycle", () => {
     expect(input.isHeld("right")).toBe(false);
     expect(input.isHeld("up")).toBe(false);
   });
+
+  it("ignores key repeats after a reset and accepts a fresh press", () => {
+    const input = new PlayerInputTracker();
+    input.setKeyboard("d", true);
+    input.clear();
+
+    input.setKeyboard("d", true, true);
+    expect(input.isHeld("right")).toBe(false);
+    expect(input.consumePressed()).toEqual([]);
+
+    input.setKeyboard("d", false);
+    input.setKeyboard("d", true);
+    expect(input.isHeld("right")).toBe(true);
+    expect(input.consumePressed()).toEqual(["right"]);
+  });
 });
 
 describe("player input latency telemetry", () => {
