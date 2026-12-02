@@ -3,7 +3,8 @@ import { Box3, Vector3, type BufferGeometry } from "three";
 import { compareAssemblyBounds } from "../assembly-inspection";
 import { entityGeometry } from "../geometry";
 import { inspectObjectMesh } from "../object-mesh-inspection";
-import type { Project } from "../protocol";
+import type { Entity, Project } from "../protocol";
+import { createSceneBinding } from "../scene-binding";
 import type { WorldBounds } from "../scene-transform";
 
 const MAX_INSPECTED_ENTITIES = 3;
@@ -93,21 +94,74 @@ function largestCoplanarAreaPercent(vertices: Float32Array, bounds: Box3) {
     : undefined;
 }
 
+function customPartGeometry(entity: Entity | undefined) {
+  const geometry = entity?.geometry;
+  if (
+    entity?.stage === "ready" &&
+    geometry &&
+    "parts" in geometry &&
+    geometry.parts?.length
+  )
+    return { entity, parts: geometry.parts, kind: geometry.kind };
+}
+
+/** Prefer an explicit selection, then a unique named or singleton target. */
+export function followUpShapeTarget(
+  project: Project,
+  prompt: string,
+  selected?: string,
+) {
+  if (selected !== undefined)
+    return customPartGeometry(
+      project.entities.find(({ id }) => id === selected),
+    )?.entity.id;
+
+  const words = (text: string) =>
+    text
+      .toLowerCase()
+      .match(/[\p{L}\p{N}]+/gu)
+      ?.join(" ") ?? "";
+  const request = ` ${words(prompt)} `;
+  const startsCreation =
+    /^ (?:please )?(?:add|build|create|design|generate|insert|make|model|place|sculpt) (?:me )?(?:a|an|another|new) /.test(
+      request,
+    );
+  const named = project.entities.filter(({ id, label }) =>
+    [id, label].some((value) => {
+      const name = words(value);
+      if (name.length < 2 || !request.includes(` ${name} `)) return false;
+      return (
+        !startsCreation ||
+        !["a", "an", "new", "another"].some((prefix) =>
+          request.includes(` ${prefix} ${name} `),
+        )
+      );
+    }),
+  );
+  if (named.length > 0)
+    return named.length === 1
+      ? customPartGeometry(named[0])?.entity.id
+      : undefined;
+  if (
+    !startsCreation &&
+    project.entities.length === 1 &&
+    /\b(?:it|its|this|the (?:object|shape|model))\b/.test(request)
+  )
+    return customPartGeometry(project.entities[0])?.entity.id;
+}
+
 /** Rebuild procedural render meshes from a validated project snapshot. */
 export async function inspectCustomPartShapes(
   project: Project,
   signal: AbortSignal,
   selected?: string,
+  scope: "scene" | "selected" = "scene",
 ) {
   if (signal.aborted) return undefined;
   const candidates = project.entities.flatMap((entity) => {
-    const geometry = entity.geometry;
-    return entity.stage === "ready" &&
-      geometry &&
-      "parts" in geometry &&
-      geometry.parts?.length
-      ? [{ entity, parts: geometry.parts, kind: geometry.kind }]
-      : [];
+    if (scope === "selected" && entity.id !== selected) return [];
+    const geometry = customPartGeometry(entity);
+    return geometry ? [geometry] : [];
   });
   candidates.sort(
     (a, b) =>
@@ -191,9 +245,38 @@ export async function inspectCustomPartShapes(
   } as const;
 }
 
-export const customPartShapeInspectionInstructions = [
+/** Measure only the resolved object and identify the full authored scene. */
+export async function inspectFollowUpShape(
+  project: Project,
+  entityId: string,
+  signal: AbortSignal,
+) {
+  const inspection = await inspectCustomPartShapes(
+    project,
+    signal,
+    entityId,
+    "selected",
+  );
+  if (!inspection || signal.aborted) return undefined;
+  // Older source records can lack a verifiable binding. The base authoring
+  // request still works, but it cannot claim revision-bound measurements.
+  const binding = await createSceneBinding(project).catch(() => undefined);
+  if (!binding || signal.aborted) return undefined;
+  return {
+    projectId: binding.projectId,
+    revision: binding.revision,
+    sceneDigest: binding.digest,
+    ...inspection,
+  };
+}
+
+const customPartShapeEvidenceInstructions = [
   "customPartShapeInspection is measured from exactly this revision's procedural render meshes. Each of four views (front +Z, right +X, top +Y, three-quarter) is a top-first 16×16 silhouette grid with # for occupied and . for empty. Each view fits the complete object while preserving its aspect. Part indices are zero-based in geometry.parts. Bounds include each part's scale and rotation in object-local meters, before entity and group transforms.",
   "partClearance compares the measured 3D axis-aligned bounds of indexed parts within one object, including rotated and profile parts. Built-in base geometry is excluded. closestPositiveSeparations lists up to three Euclidean distances between disjoint part bounds, rounded down to 0.0001 m as conservative lower bounds on mesh separation. Smaller gaps are omitted. Use positive gaps to check requested attachments and preserve intentional separation.",
   "overlapCandidates lists up to three pairs with bounds overlapping on all three axes, prioritizing the largest minimum overlap. overlapMeters gives the rounded X, Y and Z interval overlaps. Overlap candidates alone cannot establish surface contact or mesh intersection. Omitted pairs and touching bounds are inconclusive, and omitted objects are unmeasured.",
-  "largestCoplanarAreaPercent is the approximate share of a part's triangle area on its largest plane. Mesh components count welded triangle islands. Intersecting volumes may remain separate islands. Use contour cells and indexed measurements to locate coarse shapes, such as a wide rectangle where the request calls for an organic, tapered, or flowing form. Preserve intentionally flat and architectural surfaces. A high planar share alone does not prove a defect. For a confirmed shape defect, use set_geometry with the same entity ID and preserve unrelated entries in parts. Verify the changed contour before accepting a repair.",
+  "largestCoplanarAreaPercent is the approximate share of a part's triangle area on its largest plane. Mesh components count welded triangle islands. Intersecting volumes may remain separate islands. Use contour cells and indexed measurements to locate coarse shapes, such as a wide rectangle where the request calls for an organic, tapered, or flowing form. Preserve intentionally flat and architectural surfaces. A high planar share alone does not prove a defect.",
 ].join(" ");
+
+export const customPartShapeInspectionInstructions = `${customPartShapeEvidenceInstructions} For a confirmed shape defect, use set_geometry with the same entity ID and preserve unrelated entries in parts. Verify the changed contour before accepting a repair.`;
+
+export const followUpShapeInspectionInstructions = `${customPartShapeEvidenceInstructions} This is the starting project's shape evidence for the one measured object. The grids are sampled local silhouettes. Small features may fall between cells. Apply entity and group transforms for world-space placement. Grounding, fit, surface contact, and gameplay require their own checks. Use these observations to plan only the requested edit, retaining stable entity IDs and preserving unrelated parts, scene content, and gameplay rules. A draft with changed geometry needs fresh measurements.`;

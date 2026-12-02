@@ -6,7 +6,9 @@ vi.mock(
   async () => import("../src/lib/server/generation-limits"),
 );
 import { afterEach, expect, it, vi } from "vitest";
-import { blankProject } from "../src/lib/protocol";
+import { generationRequest } from "../src/lib/generation-connection";
+import { blankProject, projectSchema } from "../src/lib/protocol";
+import { createSceneBinding } from "../src/lib/scene-binding";
 const quota = vi.hoisted(() => ({
   claim: vi.fn(async () => 2),
   claimContinuation: vi.fn(async () => true),
@@ -87,6 +89,106 @@ function request(extra = {}) {
     }),
   });
 }
+
+it.each(["free", "extended"] as const)(
+  "sends revision-bound shape evidence through the %s DeepSeek generation route",
+  async (profile) => {
+    const extended = profile === "extended";
+    vi.stubEnv("BETTER_AUTH_URL", "https://orbsie.test");
+    vi.stubEnv("DATABASE_URL", "synthetic");
+    vi.stubEnv("BETTER_AUTH_SECRET", "synthetic");
+    vi.stubEnv("FREE_GENERATION_PROVIDER", "openrouter");
+    vi.stubEnv("OPENROUTER_API_KEY_FREE", "private-synthetic-openrouter-key");
+    vi.stubEnv("ORBSIE_GENERATION_FORMAT_OVERRIDES", "");
+    const onComplete = vi.fn();
+    if (extended) {
+      vi.stubEnv("ORBSIE_AUTHORING_REVIEW", "1");
+      vi.stubEnv("ORBSIE_EXTENDED_AUTHORING", "1");
+      quota.authoringConfigured.mockReturnValue(true);
+      quota.admitAuthoring.mockResolvedValueOnce({
+        runId: "synthetic-extended-run",
+        trialRemaining: null,
+        extendedDeadline: Date.now() + 60_000,
+        lifecycle: { onComplete },
+      });
+    }
+    const project = projectSchema.parse({
+      ...blankProject(),
+      revision: 8,
+      entities: [
+        {
+          id: "curved-screen",
+          label: "Curved Screen",
+          position: [4, 1, 7],
+          stage: "ready",
+          geometry: {
+            kind: "custom",
+            parts: [
+              {
+                shape: "box",
+                position: [0, 1, 0],
+                scale: [2, 2, 0.1],
+                color: "#a7552b",
+              },
+            ],
+          },
+        },
+      ],
+    });
+    const commit = { type: "commit_revision", message: "Ready." };
+    const upstream = vi.fn<typeof fetch>(
+      async () =>
+        new Response(
+          `data: ${JSON.stringify({ choices: [{ delta: { content: JSON.stringify(commit) }, finish_reason: "stop" }] })}\n\ndata: [DONE]\n\n`,
+        ),
+    );
+    vi.stubGlobal("fetch", upstream);
+    const { url, init } = generationRequest(
+      {
+        provider: extended ? "openrouter" : "free",
+        model: OPENROUTER_FREE_MODEL,
+        key: extended ? "private-synthetic-connected-key" : "",
+        ...(extended ? { authoringReviewProfile: "extended" as const } : {}),
+      },
+      {
+        project,
+        selected: "curved-screen",
+        prompt: "Round the top of this screen.",
+        authoringReview: extended,
+      },
+    );
+    const headers = new Headers(init.headers);
+    headers.set("origin", "https://orbsie.test");
+    const response = await POST(
+      new Request(new URL(url, "https://orbsie.test"), { ...init, headers }),
+    );
+    expect(response.status).toBe(200);
+    expect(JSON.parse((await response.text()).trim())).toEqual(commit);
+    expect(upstream).toHaveBeenCalledOnce();
+    expect(upstream.mock.calls[0][0]).toBe(
+      "https://openrouter.ai/api/v1/chat/completions",
+    );
+    const body = String(upstream.mock.calls[0][1]?.body);
+    expect(Buffer.byteLength(body)).toBeLessThanOrEqual(512 * 1024);
+    const submitted = JSON.parse(body);
+    expect(submitted).toMatchObject({
+      model: OPENROUTER_FREE_MODEL,
+      max_tokens: 393_216,
+      reasoning: { effort: "xhigh" },
+    });
+    const payload = JSON.parse(submitted.messages[1].content);
+    expect(payload.customPartShapeInspection).toMatchObject({
+      projectId: project.id,
+      revision: project.revision,
+      sceneDigest: (await createSceneBinding(project)).digest,
+      objects: [{ entityId: "curved-screen", dimensionsMeters: [2, 2, 0.1] }],
+    });
+    expect(quota.claim).toHaveBeenCalledTimes(extended ? 0 : 1);
+    expect(quota.claimContinuation).not.toHaveBeenCalled();
+    expect(quota.admitAuthoring).toHaveBeenCalledTimes(extended ? 1 : 0);
+    expect(onComplete).toHaveBeenCalledTimes(extended ? 1 : 0);
+  },
+);
 
 it.each(["stop", "length"])(
   "uses at most one quota-reserved follow-up after a thinking-only DeepSeek cutoff (%s)",

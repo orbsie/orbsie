@@ -34,6 +34,11 @@ import {
   modelingAgentContext,
   modelingSceneSnapshot,
 } from "./modeling-agent-context";
+import {
+  followUpShapeInspectionInstructions,
+  followUpShapeTarget,
+  inspectFollowUpShape,
+} from "./custom-part-shape-inspection";
 import type { AssemblyFit } from "../assembly-fit";
 import {
   authoringStepRecordSchema,
@@ -428,6 +433,7 @@ export function buildProviderMessages({
   observability,
   assetCatalog = providerCatalogShortlist(project, assetPolicy, observability),
   reviewImage,
+  customPartShapeInspection,
 }: {
   prompt: string;
   project: Project;
@@ -449,6 +455,7 @@ export function buildProviderMessages({
   catalogTools?: boolean;
   assetCatalog?: readonly AssetPromptMetadata[];
   reviewImage?: SceneReviewImage;
+  customPartShapeInspection?: Awaited<ReturnType<typeof inspectFollowUpShape>>;
   observability?: GenerationObservation;
 }): ProviderMessage[] {
   const selectedSurface = selectedSurfaceContext(
@@ -472,6 +479,7 @@ export function buildProviderMessages({
     ...modelingAgentContext(project, browserModeling, assemblyFit),
     selectedEntityId: selected,
     selectedSurface,
+    customPartShapeInspection,
     ...(modelingFeedback ? { modelingFeedback } : {}),
     project: modelingSceneSnapshot(project),
   });
@@ -502,6 +510,7 @@ export function buildProviderMessages({
           structuredOutput: outputFormat !== "ndjson",
         }),
         selectedSurface ? selectedSurfaceInstruction : "",
+        customPartShapeInspection ? followUpShapeInspectionInstructions : "",
         authoringPlan ? authoringPlanInstructionForFormat(outputFormat) : "",
         campaignPlanInstruction,
         authoringCheckpoints
@@ -593,6 +602,24 @@ export async function generateCommands({
   const observation = observability;
   const consumerAbort = new AbortController();
   const streamSignal = AbortSignal.any([signal, consumerAbort.signal]);
+  const validatedReviewImage =
+    reviewImage === undefined
+      ? undefined
+      : validateSceneReviewImage(reviewImage, {
+          projectId: project.id,
+          revision: project.revision,
+        });
+  if (validatedReviewImage && capabilities?.imageInput?.supported !== true)
+    throw new UnsupportedReviewImageError();
+  const shapeTarget =
+    provider === "openrouter" &&
+    model.startsWith("deepseek/") &&
+    !validatedReviewImage
+      ? followUpShapeTarget(project, prompt, selected)
+      : undefined;
+  // Inspection yields between mesh work and hashing. Own that same snapshot
+  // for the generation input, measurements, and streamed scene edits.
+  if (shapeTarget !== undefined) project = structuredClone(project);
   let latestProject = project;
   let initialReview: InitialReviewEvidence | undefined;
   const bakeColors = prepareBackgroundReview
@@ -606,15 +633,6 @@ export async function generateCommands({
     streamSignal,
     () => ({ project: latestProject, provenance, initialReview }),
   );
-  const validatedReviewImage =
-    reviewImage === undefined
-      ? undefined
-      : validateSceneReviewImage(reviewImage, {
-          projectId: project.id,
-          revision: project.revision,
-        });
-  if (validatedReviewImage && capabilities?.imageInput?.supported !== true)
-    throw new UnsupportedReviewImageError();
   const assetPolicy = deriveAssetPolicy(prompt, selected, project);
   const endpoint =
     provider === "openrouter"
@@ -663,7 +681,7 @@ export async function generateCommands({
         ),
       )
     : undefined;
-  const messages = buildProviderMessages({
+  const messageOptions = {
     prompt,
     project,
     selected,
@@ -687,7 +705,8 @@ export async function generateCommands({
     assetCatalog,
     reviewImage: validatedReviewImage,
     observability: observation,
-  });
+  };
+  const messages = buildProviderMessages(messageOptions);
   const requestBody = {
     model,
     stream: true,
@@ -708,9 +727,10 @@ export async function generateCommands({
     messages,
   };
   const serializedRequestBody = JSON.stringify(requestBody);
+  const requestEncoder = new TextEncoder();
   if (
     validatedReviewImage &&
-    new TextEncoder().encode(serializedRequestBody).byteLength >
+    requestEncoder.encode(serializedRequestBody).byteLength >
       MAX_PROVIDER_REQUEST_BYTES
   )
     throw new ReviewImageValidationError(
@@ -770,7 +790,6 @@ export async function generateCommands({
       signal: requestSignal,
     });
   }
-  observation?.phase("provider-start");
   const captureResponse = (format: "sse" | "json") =>
     createRawProviderOutput({
       requestId: observation?.requestId,
@@ -781,7 +800,37 @@ export async function generateCommands({
     });
   let response: Response;
   try {
-    response = await fetchProvider(serializedRequestBody, streamSignal);
+    let firstRequest = serializedRequestBody;
+    if (
+      shapeTarget !== undefined &&
+      requestEncoder.encode(firstRequest).byteLength <
+        MAX_PROVIDER_REQUEST_BYTES
+    ) {
+      const customPartShapeInspection = await inspectFollowUpShape(
+        project,
+        shapeTarget,
+        streamSignal,
+      );
+      if (customPartShapeInspection) {
+        const measuredRequest = JSON.stringify({
+          ...requestBody,
+          messages: buildProviderMessages({
+            ...messageOptions,
+            customPartShapeInspection,
+          }),
+        });
+        // Continuations use the baseline messages and their own working draft.
+        // These measurements apply only to the first request's scene.
+        if (
+          requestEncoder.encode(measuredRequest).byteLength <=
+          MAX_PROVIDER_REQUEST_BYTES
+        )
+          firstRequest = measuredRequest;
+      }
+    }
+    streamSignal.throwIfAborted();
+    observation?.phase("provider-start");
+    response = await fetchProvider(firstRequest, streamSignal);
   } catch (error) {
     await Promise.all(inputCaptures);
     await lifecycleController.fail(error);
