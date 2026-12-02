@@ -5,7 +5,14 @@ import {
   generatedMaterialSpans,
   type GeneratedMaterialSpan,
 } from "./generated-materials";
-import type { SurfaceAssignment, SurfaceProjection } from "./surface-materials";
+import {
+  findSurfaceMaterial,
+  type NamedSurfaceAssignment,
+  type SurfaceAssignment,
+  type SurfaceAtlasRegion,
+  type SurfaceProjection,
+  type SurfaceUvTransform,
+} from "./surface-materials";
 
 const planarAxes = { xy: [0, 1], xz: [0, 2], yz: [1, 2] } as const;
 
@@ -14,16 +21,23 @@ type SpanProjection = {
   readonly count: number;
   readonly repeatMeters: number;
   readonly projection?: SurfaceProjection;
+  readonly uvTransform?: SurfaceUvTransform;
+  readonly atlas?: {
+    readonly region: SurfaceAtlasRegion;
+    readonly size: number;
+    readonly slot: string;
+  };
 };
 
 export type SurfaceMaterialSpan = GeneratedMaterialSpan & {
-  readonly surface?: SurfaceAssignment;
+  readonly surface?: NamedSurfaceAssignment;
 };
 
 /** Resolve a catalog override or authored appearance for each decoded span. */
 export function resolveSurfaceMaterialSpans(
   geometry: BufferGeometry,
-  slots: readonly { slot: string; surface: SurfaceAssignment }[] | undefined,
+  slots:
+    readonly { slot: string; surface: NamedSurfaceAssignment }[] | undefined,
   fallback: SurfaceAssignment | undefined,
 ): readonly SurfaceMaterialSpan[] | undefined {
   if (!slots?.length) return;
@@ -41,6 +55,66 @@ export function resolveSurfaceMaterialSpans(
     ...span,
     surface: (span.name && assignments.get(span.name)) || fallback,
   }));
+}
+
+type UvBounds = { minU: number; minV: number; maxU: number; maxV: number };
+
+function expandUvBounds(
+  bounds: UvBounds,
+  uv: Float32Array,
+  start: number,
+  count: number,
+) {
+  for (let i = 2 * start; i < 2 * (start + count); i += 2) {
+    bounds.minU = Math.min(bounds.minU, uv[i]);
+    bounds.minV = Math.min(bounds.minV, uv[i + 1]);
+    bounds.maxU = Math.max(bounds.maxU, uv[i]);
+    bounds.maxV = Math.max(bounds.maxV, uv[i + 1]);
+  }
+}
+
+function remapUv(
+  uv: Float32Array,
+  { start, count, uvTransform, atlas }: SpanProjection,
+  fit?: UvBounds,
+) {
+  if (!uvTransform && !fit) return;
+  const [scaleU, scaleV] = uvTransform?.scale ?? [1, 1];
+  const [offsetU, offsetV] = uvTransform?.offset ?? [0, 0];
+  const angle = ((uvTransform?.rotationDegrees ?? 0) * Math.PI) / 180;
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  const pivot = fit ? 0.5 : 0;
+  const extentU = fit && fit.maxU - fit.minU;
+  const extentV = fit && fit.maxV - fit.minV;
+  // Inset to the centers of whole texels inside the region. Linear filtering
+  // with no mip level can then sample only texels belonging to this region.
+  const texels = atlas && {
+    minU: (Math.ceil(atlas.region.u0 * atlas.size) + 0.5) / atlas.size,
+    minV: (Math.ceil(atlas.region.v0 * atlas.size) + 0.5) / atlas.size,
+    maxU: (Math.floor(atlas.region.u1 * atlas.size) - 0.5) / atlas.size,
+    maxV: (Math.floor(atlas.region.v1 * atlas.size) - 0.5) / atlas.size,
+  };
+  for (let i = 2 * start; i < 2 * (start + count); i += 2) {
+    const u = fit ? (extentU ? (uv[i] - fit.minU) / extentU : 0.5) : uv[i];
+    const v = fit
+      ? extentV
+        ? (uv[i + 1] - fit.minV) / extentV
+        : 0.5
+      : uv[i + 1];
+    const scaledU = (u - pivot) * scaleU;
+    const scaledV = (v - pivot) * scaleV;
+    const mappedU = cos * scaledU - sin * scaledV + pivot + offsetU;
+    const mappedV = sin * scaledU + cos * scaledV + pivot + offsetV;
+    uv[i] = texels
+      ? texels.minU +
+        Math.min(1, Math.max(0, mappedU)) * (texels.maxU - texels.minU)
+      : mappedU;
+    uv[i + 1] = texels
+      ? texels.minV +
+        Math.min(1, Math.max(0, mappedV)) * (texels.maxV - texels.minV)
+      : mappedV;
+  }
 }
 
 function projectTriangles(
@@ -101,7 +175,13 @@ export function prepareSurfaceMaterialSpanGeometry(
   if (!projections.length) return owned;
   const position = owned.getAttribute("position");
   const source = owned.getAttribute("color");
+  const sourceUv = owned.getAttribute("uv");
   const uv = new Float32Array(position.count * 2);
+  if (sourceUv)
+    for (let i = 0; i < position.count; i++) {
+      uv[2 * i] = sourceUv.getX(i);
+      uv[2 * i + 1] = sourceUv.getY(i);
+    }
   const colors = new Float32Array(position.count * 3).fill(1);
   if (source) {
     for (let i = 0; i < position.count; i++) {
@@ -110,12 +190,34 @@ export function prepareSurfaceMaterialSpanGeometry(
       colors[3 * i + 2] = source.getZ(i);
     }
   }
+  const fitBySlot = new Map<string, UvBounds>();
   for (const projection of projections) {
     projectTriangles(position, uv, projection);
+    if (projection.atlas) {
+      const { slot } = projection.atlas;
+      let bounds = fitBySlot.get(slot);
+      if (!bounds) {
+        bounds = {
+          minU: Infinity,
+          minV: Infinity,
+          maxU: -Infinity,
+          maxV: -Infinity,
+        };
+        fitBySlot.set(slot, bounds);
+      }
+      expandUvBounds(bounds, uv, projection.start, projection.count);
+    }
     colors.fill(
       1,
       3 * projection.start,
       3 * (projection.start + projection.count),
+    );
+  }
+  for (const projection of projections) {
+    remapUv(
+      uv,
+      projection,
+      projection.atlas && fitBySlot.get(projection.atlas.slot),
     );
   }
   owned.setAttribute("uv", new BufferAttribute(uv, 2));
@@ -126,11 +228,38 @@ export function prepareSurfaceMaterialSpanGeometry(
   return owned;
 }
 
+/** Prepare renderer and export UVs from the same decoded assignments. */
+export function prepareAssignedSurfaceMaterialSpans(
+  geometry: BufferGeometry,
+  spans: readonly SurfaceMaterialSpan[],
+) {
+  const projections: SpanProjection[] = [];
+  for (const { start, count, name, surface } of spans) {
+    if (!surface) continue;
+    const material = findSurfaceMaterial(surface.id);
+    if (!material) throw Error("A surface material is unavailable.");
+    const atlas =
+      name && surface.atlas
+        ? { region: surface.atlas, size: material.size, slot: name }
+        : undefined;
+    projections.push({
+      start,
+      count,
+      repeatMeters: atlas ? 1 : (surface.repeatMeters ?? material.repeatMeters),
+      projection: surface.projection,
+      uvTransform: surface.uvTransform,
+      atlas,
+    });
+  }
+  return prepareSurfaceMaterialSpanGeometry(geometry, projections);
+}
+
 /** Take ownership of a cloned geometry and prepare its catalog UVs. */
 export function prepareSurfaceMaterialGeometry(
   owned: BufferGeometry,
   repeatMeters: number,
   projection?: SurfaceProjection,
+  uvTransform?: SurfaceUvTransform,
 ): BufferGeometry {
   const geometry = owned.index ? owned.toNonIndexed() : owned;
   if (geometry !== owned) {
@@ -140,12 +269,15 @@ export function prepareSurfaceMaterialGeometry(
   const position = geometry.getAttribute("position");
   const uv = new Float32Array(position.count * 2);
   const colors = new Float32Array(position.count * 3).fill(1);
-  projectTriangles(position, uv, {
+  const span = {
     start: 0,
     count: position.count,
     repeatMeters,
     projection,
-  });
+    uvTransform,
+  };
+  projectTriangles(position, uv, span);
+  remapUv(uv, span);
   geometry.setAttribute("uv", new BufferAttribute(uv, 2));
   geometry.setAttribute("color", new BufferAttribute(colors, 3));
   geometry.setAttribute(

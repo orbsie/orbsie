@@ -38,7 +38,7 @@ import {
   resolveSceneTransforms,
   transformBounds,
 } from "./scene-transform";
-import { surfaceAssignmentSchema } from "./surface-materials";
+import { layoutSurfaceAssignmentSchema } from "./surface-materials";
 
 export {
   LEVEL_PHYSICS,
@@ -151,7 +151,7 @@ const flatFloorSchema = z
       .min(LEVEL_LAYOUT_LIMITS.minFloorThickness)
       .max(LEVEL_LAYOUT_LIMITS.maxFloorThickness)
       .optional(),
-    surface: surfaceAssignmentSchema.optional(),
+    surface: layoutSurfaceAssignmentSchema.optional(),
   })
   .strict();
 
@@ -175,7 +175,7 @@ const steppedFloorSchema = z
       .min(LEVEL_LAYOUT_LIMITS.minFloorThickness)
       .max(LEVEL_LAYOUT_LIMITS.maxFloorThickness)
       .optional(),
-    surface: surfaceAssignmentSchema.optional(),
+    surface: layoutSurfaceAssignmentSchema.optional(),
   })
   .strict();
 
@@ -220,7 +220,7 @@ export const levelZoneWallsSchema = z
       .max(LEVEL_LAYOUT_LIMITS.maxWallThickness)
       .default(0.4),
     color: hexColorSchema.default("#8d96a6"),
-    surface: surfaceAssignmentSchema.optional(),
+    surface: layoutSurfaceAssignmentSchema.optional(),
     collider: z.enum(["solid", "decorative"]).default("solid"),
     lintels: z.boolean().default(true),
     openings: z.array(wallOpeningSchema).max(8).optional(),
@@ -349,7 +349,7 @@ export const levelConnectorSpecSchema = z
     padLength: z.number().finite().min(0.7).max(6).optional(),
     bounce: z.boolean().optional(),
     color: hexColorSchema.optional(),
-    surface: surfaceAssignmentSchema.optional(),
+    surface: layoutSurfaceAssignmentSchema.optional(),
     curbs: z.boolean().optional(),
   })
   .strict()

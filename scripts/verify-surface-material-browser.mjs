@@ -29,15 +29,25 @@ const initial =
   live?.find((record) => record.type === "set_surface")?.surface.id ??
   "white-oak-grain";
 const legacy = process.env.ORBSIE_SURFACE_LEGACY_PLAYBACK === "1";
-const slotted = process.env.ORBSIE_SURFACE_SLOTS === "1";
+const atlas =
+  process.env.ORBSIE_SURFACE_ATLAS === "1"
+    ? { u0: 0.25, v0: 0.125, u1: 0.75, v1: 0.375 }
+    : undefined;
+const slotted = Boolean(atlas) || process.env.ORBSIE_SURFACE_SLOTS === "1";
 const editSlot =
   live?.find((record) => record.type === "set_surface")?.slot ??
   (slotted ? "tabletop" : undefined);
-const baseFinish = "green-veined-marble";
+const baseFinish = atlas ? initial : "green-veined-marble";
 const edited =
   liveEdit?.find((record) => record.type === "set_surface")?.surface.id ??
   process.env.ORBSIE_TEST_SURFACE_EDIT_ID ??
-  (legacy ? "green-veined-marble" : "kiln-fired-herringbone");
+  (atlas ? initial : legacy ? "green-veined-marble" : "kiln-fired-herringbone");
+const trim = atlas && {
+  id: initial,
+  projection: "xy",
+  uvTransform: { rotationDegrees: 90 },
+  atlas,
+};
 const finishLabel = byId(edited).label;
 const label =
   live?.find((record) => record.entity?.id === id)?.entity.label ??
@@ -141,6 +151,37 @@ const report = {
   screenshots: [],
   checks: {},
 };
+function readGlb(bytes) {
+  assert.equal(bytes.toString("ascii", 0, 4), "glTF");
+  const binaryOffset = 20 + bytes.readUInt32LE(12);
+  return {
+    document: JSON.parse(bytes.toString("utf8", 20, binaryOffset)),
+    binary: bytes.subarray(binaryOffset + 8),
+  };
+}
+function primitiveUvs({ document, binary }, name) {
+  const material = document.materials.findIndex((m) => m.name === name);
+  const { indices, attributes } = document.meshes
+    .flatMap((mesh) => mesh.primitives)
+    .find((primitive) => primitive.material === material);
+  const index = document.accessors[indices];
+  const uv = document.accessors[attributes.TEXCOORD_0];
+  const indexOffset =
+    (document.bufferViews[index.bufferView].byteOffset ?? 0) +
+    (index.byteOffset ?? 0);
+  const uvOffset =
+    (document.bufferViews[uv.bufferView].byteOffset ?? 0) +
+    (uv.byteOffset ?? 0);
+  const vertices = Array.from({ length: index.count }, (_, i) =>
+    index.componentType === 5123
+      ? binary.readUInt16LE(indexOffset + i * 2)
+      : binary.readUInt32LE(indexOffset + i * 4),
+  );
+  return vertices.map((vertex) => [
+    binary.readFloatLE(uvOffset + vertex * 8),
+    binary.readFloatLE(uvOffset + vertex * 8 + 4),
+  ]);
+}
 let server;
 let page;
 function notePageError(error) {
@@ -186,6 +227,7 @@ try {
             {
               ...assignment(edited),
               id,
+              ...(trim && { surface: trim }),
             },
             {
               type: "commit_revision",
@@ -222,7 +264,7 @@ try {
     .getByPlaceholder("What experience to build?")
     .fill("Create this plinth in white oak.");
   await page.getByRole("button", { name: "Create", exact: true }).click();
-  async function savedSurface(surface) {
+  async function savedSurface(surfaceId, expectedTrim) {
     let project;
     await expect
       .poll(
@@ -235,12 +277,29 @@ try {
           )
             throw Error("The editor rejected a fixture command.");
           const e = project?.entities.find((entity) => entity.id === id);
-          return e?.geometry?.model?.sha256 && selectedSurface(e)?.id;
+          const surface = selectedSurface(e);
+          return (
+            e?.geometry?.model?.sha256 &&
+            (!expectedTrim || surface?.atlas) &&
+            surface?.id
+          );
         },
         { timeout: 40_000 },
       )
-      .toBe(surface);
+      .toBe(surfaceId);
+    if (expectedTrim)
+      assert.deepEqual(
+        selectedSurface(project.entities.find((e) => e.id === id)),
+        expectedTrim,
+      );
     return project;
+  }
+  async function download(button, target) {
+    const event = page.waitForEvent("download", { timeout: 40_000 });
+    await page.getByRole("button", { name: button }).click();
+    const file = await event;
+    await file.saveAs(`${output}/${target}`);
+    return readFile(`${output}/${target}`);
   }
   const first = await savedSurface(initial);
   await verifyMaterialResponse(initialResponse);
@@ -250,13 +309,24 @@ try {
   ).toBeEnabled();
   await page.waitForTimeout(1300);
   await page.screenshot({ path: `${output}/oak.png` });
+  let originalGlb;
+  if (trim) {
+    await page.getByRole("button", { name: "Share Orb", exact: true }).click();
+    originalGlb = readGlb(
+      await download(/^Download 3D model/, "plinth-before.glb"),
+    );
+    await page.keyboard.press("Escape");
+  }
   await page.getByRole("button", { name: "Show objects", exact: true }).click();
   await page.getByRole("button", { name: label }).click();
-  const editResponse = responseForMaterial(edited);
-  await page.locator("#prompt").fill(`Apply ${finishLabel} to this plinth.`);
+  const editResponse = trim ? undefined : responseForMaterial(edited);
+  const editPrompt = trim
+    ? "Rotate the oak grain 90 degrees and fit the atlas strip to the tabletop band."
+    : `Apply ${finishLabel} to this plinth.`;
+  await page.locator("#prompt").fill(editPrompt);
   await page.getByRole("button", { name: "Change this", exact: true }).click();
-  const after = await savedSurface(edited);
-  await verifyMaterialResponse(editResponse);
+  const after = await savedSurface(edited, trim);
+  if (editResponse) await verifyMaterialResponse(editResponse);
   assert.deepEqual(
     after.entities.find((e) => e.id === id).geometry,
     before.geometry,
@@ -274,7 +344,7 @@ try {
 
   const reloadResponse = responseForMaterial(edited);
   await page.reload();
-  await savedSurface(edited);
+  await savedSurface(edited, trim);
   await verifyMaterialResponse(reloadResponse);
   await expect(
     page.getByRole("button", { name: "Share Orb", exact: true }),
@@ -283,16 +353,8 @@ try {
   await page.screenshot({ path: `${output}/material-reloaded.png` });
   report.checks.reloaded = true;
   await page.getByRole("button", { name: "Share Orb", exact: true }).click();
-  async function download(button, target) {
-    const event = page.waitForEvent("download", { timeout: 40_000 });
-    await page.getByRole("button", { name: button }).click();
-    const file = await event;
-    await file.saveAs(`${output}/${target}`);
-    return readFile(`${output}/${target}`);
-  }
-  const glb = await download(/^Download 3D model/, "plinth.glb");
-  assert.equal(glb.toString("ascii", 0, 4), "glTF");
-  const gltf = JSON.parse(glb.toString("utf8", 20, 20 + glb.readUInt32LE(12)));
+  const glb = readGlb(await download(/^Download 3D model/, "plinth.glb"));
+  const gltf = glb.document;
   const textured = gltf.meshes
     .flatMap((mesh) => mesh.primitives)
     .filter((primitive) => primitive.attributes.TEXCOORD_0 !== undefined);
@@ -311,7 +373,45 @@ try {
       "orbsie:material:base",
       "orbsie:material:tabletop",
     ]);
-    assert.equal(gltf.images.length, 6);
+    assert.equal(gltf.images.length, trim ? 3 : 6);
+  }
+  if (trim) {
+    const base = "orbsie:material:base";
+    const tabletop = "orbsie:material:tabletop";
+    assert.deepEqual(primitiveUvs(glb, base), primitiveUvs(originalGlb, base));
+    const uvs = primitiveUvs(glb, tabletop);
+    assert.notDeepEqual(uvs, primitiveUvs(originalGlb, tabletop));
+    const bounds = [0, 1].map((axis) => {
+      const values = uvs.map((uv) => uv[axis]);
+      return [Math.min(...values), Math.max(...values)];
+    });
+    const texelRadius = 0.5 / byId(initial).size;
+    assert.deepEqual(bounds, [
+      [atlas.u0 + texelRadius, atlas.u1 - texelRadius],
+      [atlas.v0 + texelRadius, atlas.v1 - texelRadius],
+    ]);
+    for (const {
+      name,
+      normalTexture,
+      occlusionTexture,
+      pbrMetallicRoughness,
+    } of maps) {
+      const trimSampler = name === tabletop;
+      const sampler = trimSampler
+        ? { minFilter: 9729, magFilter: 9729, wrapS: 33071, wrapT: 33071 }
+        : { minFilter: 9987, magFilter: 9729, wrapS: 10497, wrapT: 10497 };
+      for (const texture of [
+        normalTexture,
+        occlusionTexture,
+        pbrMetallicRoughness.baseColorTexture,
+        pbrMetallicRoughness.metallicRoughnessTexture,
+      ])
+        assert.deepEqual(
+          gltf.samplers[gltf.textures[texture.index].sampler],
+          sampler,
+        );
+    }
+    report.checks.trim = { prompt: editPrompt, bounds, preservedBaseUvs: true };
   }
   assert((gltf.images ?? []).length >= 3);
   assert(
@@ -329,6 +429,11 @@ try {
     selectedSurface(saved.entities.find((e) => e.id === id)).id,
     edited,
   );
+  if (trim)
+    assert.deepEqual(
+      selectedSurface(saved.entities.find((e) => e.id === id)),
+      trim,
+    );
   const materialIds = [
     ...new Set(
       saved.entities.flatMap(({ surface, surfaceSlots }) => [

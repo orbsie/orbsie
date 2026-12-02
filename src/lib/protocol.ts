@@ -28,6 +28,7 @@ import {
   reviseLevelZoneCommandSchema,
 } from "./level-layout";
 import {
+  namedSurfaceAssignmentSchema,
   surfaceAssignmentSchema,
   surfaceSlotAssignmentSchema,
   surfaceSlotIdSchema,
@@ -683,12 +684,20 @@ const setMaterialCommandSchema = z
       color !== undefined || materialRole !== undefined,
     "Provide a material color or palette role.",
   );
-const setSurfaceCommandSchema = z.strictObject({
+const setWholeSurfaceCommandSchema = z.strictObject({
   type: z.literal("set_surface"),
   id: z.string().regex(/^[\w-]{1,80}$/),
-  slot: surfaceSlotIdSchema.optional(),
   surface: surfaceAssignmentSchema.nullable(),
 });
+const setSurfaceCommandSchema = setWholeSurfaceCommandSchema
+  .extend({
+    slot: surfaceSlotIdSchema.optional(),
+    surface: namedSurfaceAssignmentSchema.nullable(),
+  })
+  .refine(({ slot, surface }) => slot !== undefined || !surface?.atlas, {
+    path: ["slot"],
+    message: "An atlas region needs an existing material node.",
+  });
 const setLabelCommandSchema = z
   .object({
     type: z.literal("set_label"),
@@ -897,9 +906,7 @@ export function modelCommandSchemaForCapabilities(
     reserveEntity,
     setGeometry,
     setMaterialCommandSchema,
-    surfaceSlotEditing
-      ? setSurfaceCommandSchema
-      : setSurfaceCommandSchema.omit({ slot: true }),
+    surfaceSlotEditing ? setSurfaceCommandSchema : setWholeSurfaceCommandSchema,
     setLabelCommandSchema,
     modelSetTransformCommandSchema,
     duplicateEntityCommandSchema,

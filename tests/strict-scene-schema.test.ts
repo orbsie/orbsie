@@ -3,7 +3,10 @@ import {
   decodeStrictSceneCommand,
   strictSceneCommandJSONSchemaForCapabilities,
 } from "../src/lib/server/strict-scene-schema";
-import { parseModelCommandForProcessing } from "../src/lib/protocol";
+import {
+  commandSchema,
+  parseModelCommandForProcessing,
+} from "../src/lib/protocol";
 
 function absent() {
   return { present: false };
@@ -225,6 +228,45 @@ describe("strict scene wire schema", () => {
       ).toThrow();
     },
   );
+
+  it("decodes bounded UV edits and restricts atlas regions to named planes and slots", () => {
+    const id = "white-oak-grain";
+    const atlas = { u0: 0.25, v0: 0.125, u1: 0.75, v1: 0.375 };
+    const uvTransform = { rotationDegrees: 90, scale: [2, 1] };
+    const wire = {
+      type: "set_surface",
+      id: "panel",
+      slot: present("trim"),
+      surface: {
+        id,
+        repeatMeters: absent(),
+        projection: present("xy"),
+        atlas: present(atlas),
+        uvTransform: present({
+          rotationDegrees: present(90),
+          scale: present([2, 1]),
+          offset: absent(),
+        }),
+      },
+    };
+    const decoded = decodeStrictSceneCommand(wire, false, true, true, true);
+    const surface = { id, projection: "xy", atlas, uvTransform };
+    const command = { type: "set_surface", id: "panel", slot: "trim", surface };
+    expect(commandSchema.parse(decoded)).toEqual(command);
+    expect(
+      commandSchema.safeParse({ ...command, slot: undefined }).success,
+    ).toBe(false);
+    for (const invalid of [
+      { ...surface, projection: "box" },
+      { ...surface, atlas: { ...atlas, u1: 0.251 } },
+      { ...surface, atlas: { ...atlas, v1: 1.1 } },
+      { ...surface, uvTransform: { scale: [0, 1] } },
+      { ...surface, uvTransform: { offset: [0, Infinity] } },
+    ])
+      expect(
+        commandSchema.safeParse({ ...command, surface: invalid }).success,
+      ).toBe(false);
+  });
 
   it("projects every optional property into a closed presence wrapper", () => {
     const schema = strictSceneCommandJSONSchemaForCapabilities(false, true);

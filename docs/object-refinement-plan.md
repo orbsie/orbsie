@@ -208,3 +208,35 @@ across a sensor. Verify the same result and restart in editor WebGL, Canvas2D,
 the fixed-step verifier, and the offline ZIP. Include only the physics assets
 required by the downloaded project. Measure cold startup and phone frame time
 while checking that older projects keep their established playback behavior.
+
+## Editable trim regions
+
+Use `set_surface` to adjust a curated finish on an original object or its
+existing named material slot. Optional `uvTransform` fields apply UV scale,
+rotation in degrees, and offset in that order. The default is unit scale,
+zero rotation and zero offset. Scale is 0.05–20 per axis, rotation is
+−180°–180°, and offset is −10–10 per axis.
+
+A named slot can fit a rectangle from the same catalog maps. Choose a planar
+projection (`xy`, `xz` or `yz`) and specify `atlas` with normalized corners
+`u0`, `v0`, `u1` and `v1` at least 1/32 apart per axis. The projected bounds
+of the full slot fill that rectangle, with edges at the centers of its first
+and last complete texels. The fit normalizes across the full slot. UV scale
+and rotation pivot around the center of the fit,
+and transformed vertices clamp to the chosen rectangle. Ordinary tiled
+surfaces pivot around the local UV origin.
+
+The editable project and standalone ZIP retain the assignment. GLB bakes
+the UVs and the sampler for each binding. Base color, normal, and packed
+material maps share the verified source images. The atlas sampler uses only
+the base mip level to avoid sampling adjacent atlas regions. Tiled bindings
+retain mipmap filtering. Canvas2D uses its existing per-triangle base color
+approximation. A thin modeled band or panel can show a cropped finish
+through this assignment. Independently placed flat decals remain future work.
+
+Run the local browser fixture with `ORBSIE_SURFACE_ATLAS=1` and
+`TEST_URL` set to the editor origin.
+
+```sh
+node scripts/verify-surface-material-browser.mjs NEW_EVIDENCE_DIRECTORY
+```

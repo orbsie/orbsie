@@ -9,6 +9,7 @@ import { entitySchema } from "../src/lib/protocol";
 import { softwareGeometryMatchesEntity } from "../src/lib/software-formation-residency";
 import type { LoadedSurfaceMaps } from "../src/lib/surface-material-loader";
 import {
+  prepareAssignedSurfaceMaterialSpans,
   prepareSurfaceMaterialGeometry,
   prepareSurfaceMaterialSpanGeometry,
   resolveSurfaceMaterialSpans,
@@ -117,6 +118,18 @@ describe("surface material projection", () => {
       expect(result.getAttribute("normal").array).toEqual(normals);
     },
   );
+
+  it("scales, rotates and offsets tiled UVs in mesh-local space", () => {
+    const geometry = prepareSurfaceMaterialGeometry(smoothFront(), 2, "xy", {
+      scale: [2, 0.5],
+      rotationDegrees: 90,
+      offset: [0.5, -0.5],
+    });
+    const expected = [0, 0.5, 0, 4.5, -0.5, 0.5, 0, 4.5, 0, 0.5, 0.25, 0.5];
+    geometry.getAttribute("uv").array.forEach((value, index) => {
+      expect(value).toBeCloseTo(expected[index]);
+    });
+  });
 });
 
 describe("decoded surface material spans", () => {
@@ -224,6 +237,56 @@ describe("decoded surface material spans", () => {
       ...blueTriangle,
       ...redTriangle,
     ]);
+  });
+
+  it("fits split spans as one region and keeps linear Canvas2D samples inside it", () => {
+    const geometry = mesh();
+    const positions = geometry.getAttribute("position");
+    for (let i = 6; i < 9; i++) positions.setX(i, positions.getX(i) + 2);
+    const assignment = {
+      ...wood,
+      projection: "xy",
+      uvTransform: { rotationDegrees: 90 },
+      atlas: { u0: 0.25, v0: 0, u1: 0.75, v1: 1 },
+    } as const;
+    const spans = resolveSurfaceMaterialSpans(
+      geometry,
+      [{ slot: "shell", surface: assignment }],
+      wood,
+    )!;
+    prepareAssignedSurfaceMaterialSpans(geometry, spans);
+    const uv = geometry.getAttribute("uv");
+    // A shared projected position between two noncontiguous spans maps once.
+    expect(uv.getY(1)).toBe(0.5);
+    expect(uv.getY(6)).toBe(0.5);
+    expect(uv.getY(7)).toBe(1 - 0.5 / 256);
+    expect(uv.getY(0)).toBe(0.5 / 256);
+    expect(uv.getX(0)).toBe(0.75 - 0.5 / 256);
+    expect(uv.getX(2)).toBe(0.25 + 0.5 / 256);
+    expect([...uv.array.slice(6, 12)]).toEqual([0, 0, 1, 0, 0, 1]);
+
+    const map = texture([255, 0, 0]);
+    const pixels = new Uint8Array(256 * 256 * 4);
+    for (let i = 0; i < pixels.length; i += 4) {
+      const x = (i / 4) % 256;
+      pixels[i + (x >= 64 && x < 192 ? 0 : 2)] = 255;
+      pixels[i + 3] = 255;
+    }
+    bakeSoftwareSurfaceSpanColors(
+      geometry,
+      spans,
+      new Map([
+        [
+          wood.id,
+          {
+            ...map,
+            base: { ...map.base, pixels, width: 256, height: 256 },
+          },
+        ],
+      ]),
+    );
+    expect(geometry.getAttribute("color").getX(0)).toBe(1);
+    expect(geometry.getAttribute("color").getX(6)).toBe(1);
   });
 
   it("keeps a software draw pending while the displayed finish is stale", () => {

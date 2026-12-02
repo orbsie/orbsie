@@ -57,7 +57,31 @@ let materialsById = scopedPlayback
 const surfaceProjectionSchema = z.enum(["box", "xy", "xz", "yz"]);
 export type SurfaceProjection = z.infer<typeof surfaceProjectionSchema>;
 
-export const surfaceAssignmentSchema = z.strictObject({
+const uvScale = z.number().min(0.05).max(20);
+const uvOffset = z.number().min(-10).max(10);
+const surfaceUvTransformSchema = z.strictObject({
+  scale: z.tuple([uvScale, uvScale]).optional(),
+  rotationDegrees: z.number().min(-180).max(180).optional(),
+  offset: z.tuple([uvOffset, uvOffset]).optional(),
+});
+export type SurfaceUvTransform = z.infer<typeof surfaceUvTransformSchema>;
+
+const atlasCoordinate = z.number().min(0).max(1);
+const surfaceAtlasRegionSchema = z
+  .strictObject({
+    u0: atlasCoordinate,
+    v0: atlasCoordinate,
+    u1: atlasCoordinate,
+    v1: atlasCoordinate,
+  })
+  .refine(
+    // Leave room for a full texel even on a 64px map with unaligned bounds.
+    ({ u0, v0, u1, v1 }) => u1 - u0 >= 1 / 32 && v1 - v0 >= 1 / 32,
+    "An atlas region must span at least 1/32 along each axis.",
+  );
+export type SurfaceAtlasRegion = z.infer<typeof surfaceAtlasRegionSchema>;
+
+export const layoutSurfaceAssignmentSchema = z.strictObject({
   id: surfaceMaterialIdSchema.refine(
     (id) => materialsById.has(id),
     "Unknown surface material.",
@@ -70,11 +94,24 @@ export const surfaceAssignmentSchema = z.strictObject({
   projection: surfaceProjectionSchema.optional(),
 });
 
+export const surfaceAssignmentSchema = layoutSurfaceAssignmentSchema.extend({
+  uvTransform: surfaceUvTransformSchema.optional(),
+});
 export type SurfaceAssignment = z.infer<typeof surfaceAssignmentSchema>;
+export const namedSurfaceAssignmentSchema = surfaceAssignmentSchema
+  .extend({ atlas: surfaceAtlasRegionSchema.optional() })
+  .refine(
+    ({ atlas, projection }) =>
+      !atlas || (projection !== undefined && projection !== "box"),
+    { path: ["projection"], message: "An atlas region needs a named plane." },
+  );
+export type NamedSurfaceAssignment = z.infer<
+  typeof namedSurfaceAssignmentSchema
+>;
 export const surfaceSlotIdSchema = z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/);
 export const surfaceSlotAssignmentSchema = z.strictObject({
   slot: surfaceSlotIdSchema,
-  surface: surfaceAssignmentSchema,
+  surface: namedSurfaceAssignmentSchema,
 });
 export type SurfaceSlotAssignment = z.infer<typeof surfaceSlotAssignmentSchema>;
 type SurfaceReference = {

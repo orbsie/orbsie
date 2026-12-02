@@ -73,11 +73,15 @@ import { useGeneratedGeometry } from "@/lib/use-generated-geometry";
 import { useEntitySurfaceMaterials } from "@/lib/use-surface-material";
 import { findSurfaceMaterial } from "@/lib/surface-materials";
 import {
+  prepareAssignedSurfaceMaterialSpans,
   prepareSurfaceMaterialGeometry,
-  prepareSurfaceMaterialSpanGeometry,
   type SurfaceMaterialSpan,
 } from "@/lib/surface-material-uv";
-import type { LoadedSurfaceMaps } from "@/lib/surface-material-loader";
+import {
+  surfaceMapsForAssignment,
+  surfaceSamplerKey,
+  type LoadedSurfaceMaps,
+} from "@/lib/surface-material-loader";
 import { isAssetId } from "@/lib/asset-playback-catalog";
 import {
   maximumRenderDpr,
@@ -463,35 +467,21 @@ function formationSlotMaterials(
 ): THREE.MeshStandardMaterial[] {
   const materials: THREE.MeshStandardMaterial[] = [];
   const indices = new Map<string | undefined, number>();
-  prepareSurfaceMaterialSpanGeometry(
-    geometry,
-    spans.flatMap(({ start, count, surface }) =>
-      surface
-        ? [
-            {
-              start,
-              count,
-              repeatMeters:
-                surface.repeatMeters ??
-                findSurfaceMaterial(surface.id)!.repeatMeters,
-              projection: surface.projection,
-            },
-          ]
-        : [],
-    ),
-  );
+  prepareAssignedSurfaceMaterialSpans(geometry, spans);
   const side = catalogAssetMaterialSide(geometry);
   for (const { start, count, surface } of spans) {
-    const id = surface?.id;
-    let index = indices.get(id);
+    const key = surface && surfaceSamplerKey(surface);
+    let index = indices.get(key);
     if (index === undefined) {
       index = materials.length;
-      indices.set(id, index);
+      indices.set(key, index);
       const slotMaterial = new THREE.MeshStandardMaterial({
         vertexColors: true,
         side,
       });
-      const loaded = id === undefined ? undefined : maps.get(id);
+      const source = surface && maps.get(surface.id);
+      const loaded =
+        surface && source && surfaceMapsForAssignment(source, surface);
       if (loaded) slotMaterial.map = createAssetDataTexture(loaded.base);
       applyCatalogSurface(
         slotMaterial,
@@ -679,6 +669,7 @@ else if (uGameTintEnabled > 0.5) diffuseColor.rgb = uGameTint;`,
   );
   const wholeMaps = wholeSurface && loadedSurfaceMaps?.get(wholeSurface.id);
   const projection = wholeSurface?.projection;
+  const uvTransform = wholeSurface?.uvTransform;
   const repeatMeters =
     wholeSurface?.repeatMeters ??
     (wholeSurface
@@ -751,7 +742,12 @@ else if (uGameTintEnabled > 0.5) diffuseColor.rgb = uGameTint;`,
         : entityGeometry(entity);
     }
     if (wholeMaps && repeatMeters) {
-      source = prepareSurfaceMaterialGeometry(source, repeatMeters, projection);
+      source = prepareSurfaceMaterialGeometry(
+        source,
+        repeatMeters,
+        projection,
+        uvTransform,
+      );
       sourceTexture = createAssetDataTexture(wholeMaps.base);
       sourceSurface = createCatalogSurface(wholeMaps.surface);
     }
@@ -837,6 +833,7 @@ else if (uGameTintEnabled > 0.5) diffuseColor.rgb = uGameTint;`,
     material,
     repeatMeters,
     projection,
+    uvTransform,
   ]);
   const appearance = resource.appearance;
   const particleGeometry = resource.particleGeometry;

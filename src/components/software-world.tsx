@@ -38,12 +38,15 @@ import { useAssetGeometry } from "@/lib/use-asset-geometry";
 import { useGeneratedGeometry } from "@/lib/use-generated-geometry";
 import { useEntitySurfaceMaterials } from "@/lib/use-surface-material";
 import {
+  prepareAssignedSurfaceMaterialSpans,
   prepareSurfaceMaterialGeometry,
-  prepareSurfaceMaterialSpanGeometry,
   type SurfaceMaterialSpan,
 } from "@/lib/surface-material-uv";
 import { findSurfaceMaterial } from "@/lib/surface-materials";
-import type { LoadedSurfaceMaps } from "@/lib/surface-material-loader";
+import {
+  surfaceMapsForAssignment,
+  type LoadedSurfaceMaps,
+} from "@/lib/surface-material-loader";
 import {
   landingOrbPortraitBase,
   ORB_PORTRAIT_FULL_SIZE,
@@ -309,28 +312,14 @@ export function bakeSoftwareSurfaceSpanColors(
   maps: ReadonlyMap<string, LoadedSurfaceMaps>,
   tint?: string,
 ): void {
-  prepareSurfaceMaterialSpanGeometry(
-    geometry,
-    spans.flatMap(({ start, count, surface }) =>
-      surface
-        ? [
-            {
-              start,
-              count,
-              repeatMeters:
-                surface.repeatMeters ??
-                findSurfaceMaterial(surface.id)!.repeatMeters,
-              projection: surface.projection,
-            },
-          ]
-        : [],
-    ),
-  );
+  prepareAssignedSurfaceMaterialSpans(geometry, spans);
   const uv = geometry.getAttribute("uv");
   const colors = geometry.getAttribute("color");
   const authoredTint = tint ? new THREE.Color(tint) : undefined;
   for (const { start, count, surface } of spans) {
-    const sample = surface && maps.get(surface.id)?.base;
+    const source = surface && maps.get(surface.id);
+    const sample =
+      surface && source && surfaceMapsForAssignment(source, surface).base;
     if (!sample) {
       if (authoredTint)
         for (let i = start; i < start + count; i++)
@@ -415,6 +404,7 @@ function SoftwareEntity({
       ? findSurfaceMaterial(wholeSurface.id)?.repeatMeters
       : undefined);
   const projection = wholeSurface?.projection;
+  const uvTransform = wholeSurface?.uvTransform;
   const error = loaded?.error ?? surfaceError;
   useEffect(() => {
     onAssetError(entity.id, error);
@@ -446,6 +436,7 @@ function SoftwareEntity({
         entry.geometry,
         repeatMeters,
         projection,
+        uvTransform,
       );
       const sample = createAssetDataTexture(wholeMaps.base);
       try {
@@ -496,6 +487,7 @@ function SoftwareEntity({
     wholeMaps,
     repeatMeters,
     projection,
+    uvTransform,
   ]);
   useEffect(() => {
     return () => {

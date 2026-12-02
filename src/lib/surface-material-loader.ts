@@ -1,5 +1,10 @@
 import { unzlibSync } from "fflate";
-import { LinearFilter, LinearMipmapLinearFilter, RepeatWrapping } from "three";
+import {
+  ClampToEdgeWrapping,
+  LinearFilter,
+  LinearMipmapLinearFilter,
+  RepeatWrapping,
+} from "three";
 import type {
   AssetSurfaceTransfer,
   AssetTextureTransfer,
@@ -7,6 +12,7 @@ import type {
 import {
   findSurfaceMaterial,
   surfaceMaterialPath,
+  type NamedSurfaceAssignment,
   type SurfacePlaybackMaterial,
 } from "./surface-materials";
 
@@ -60,6 +66,39 @@ export interface LoadedSurfaceMaps {
   readonly base: AssetTextureTransfer;
   readonly surface: AssetSurfaceTransfer;
   readonly byteLength: number;
+}
+
+export function surfaceSamplerKey(assignment: NamedSurfaceAssignment): string {
+  return assignment.atlas ? `${assignment.id}:atlas` : assignment.id;
+}
+
+function atlasSampler(map: AssetTextureTransfer): AssetTextureTransfer {
+  return {
+    ...map,
+    wrapS: ClampToEdgeWrapping,
+    wrapT: ClampToEdgeWrapping,
+    magFilter: LinearFilter,
+    minFilter: LinearFilter,
+    generateMipmaps: false,
+  };
+}
+
+/** Atlas UVs are inset to the region's texels. Use only the base mip level. */
+export function surfaceMapsForAssignment(
+  maps: LoadedSurfaceMaps,
+  assignment: NamedSurfaceAssignment,
+): LoadedSurfaceMaps {
+  if (!assignment.atlas) return maps;
+  const { normalTexture, packedTexture } = maps.surface;
+  return {
+    ...maps,
+    base: atlasSampler(maps.base),
+    surface: {
+      ...maps.surface,
+      normalTexture: normalTexture && atlasSampler(normalTexture),
+      packedTexture: packedTexture && atlasSampler(packedTexture),
+    },
+  };
 }
 
 function decodeMaps(
