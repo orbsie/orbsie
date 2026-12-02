@@ -1,6 +1,11 @@
 "use client";
 
-import type { CampaignPlaybackView } from "./campaign-world";
+import {
+  activeCampaignEditView,
+  readCampaignEditSelection,
+  type CampaignEditSelection,
+  type CampaignPlaybackView,
+} from "./campaign-world";
 import { ZodError } from "zod";
 import { classifyBuildScope } from "./campaign-authoring-plan";
 import {
@@ -1156,6 +1161,7 @@ interface State {
   phase: Phase;
   playing: boolean;
   campaignPlayback?: CampaignPlaybackView;
+  campaignEditSelection?: CampaignEditSelection;
   building: boolean;
   selected?: string;
   history: Project[];
@@ -1483,6 +1489,21 @@ export const useOrb = create<State>((setState, getState) => ({
         ...patch,
         campaignPlayback: undefined,
       };
+    if (
+      patch.selected !== undefined &&
+      !(patch.playing ?? getState().playing)
+    ) {
+      const state = getState();
+      const source = activeCampaignEditView({
+        ...state,
+        ...patch,
+      })?.sharedSourceId;
+      if (source && patch.selected !== source)
+        patch = {
+          ...patch,
+          selected: state.selected === source ? source : undefined,
+        };
+    }
     setState(patch);
   },
   async save() {
@@ -1847,18 +1868,29 @@ export const useOrb = create<State>((setState, getState) => ({
     )
       return false;
     baseline = parsedProject;
+    const campaignEditSelection = play
+      ? undefined
+      : readCampaignEditSelection(parsedProject);
+    const selected = campaignEditSelection
+      ? activeCampaignEditView({
+          project: parsedProject,
+          playing: false,
+          campaignEditSelection,
+        })?.sharedSourceId
+      : undefined;
     setState({
       project: parsedProject,
       saved,
       phase: "editing",
       playing: play,
       campaignPlayback: undefined,
+      campaignEditSelection,
       building: false,
       score: [],
       won: false,
       lost: false,
       gameScore: 0,
-      selected: undefined,
+      selected,
       history: history?.history ?? [],
       future: history?.future ?? [],
       recovered: undefined,
@@ -2894,6 +2926,7 @@ export const useOrb = create<State>((setState, getState) => ({
       : requestSelection === undefined
         ? stateBeforeRun.selected
         : (requestSelection ?? undefined);
+    const campaignPlan = before.campaign?.plan;
     let assetPolicy = deriveAssetPolicy(prompt, selected, before);
     const browserModeling = browserModelingAvailable();
     const reviewEnabled =
@@ -2907,11 +2940,10 @@ export const useOrb = create<State>((setState, getState) => ({
         {
           role: "user" as const,
           text: prompt,
-          ...(selected ? { entityId: selected } : {}),
+          ...(selected && !campaignPlan ? { entityId: selected } : {}),
         },
       ],
     };
-    const campaignPlan = before.campaign?.plan;
     const campaignRequested =
       campaignPlan || classifyBuildScope(prompt) === "campaign";
     if (campaignRequested) {
@@ -3049,6 +3081,7 @@ export const useOrb = create<State>((setState, getState) => ({
                 kind: "level",
                 id: campaignPlan.startLevelId,
               },
+              selectedEntity: selected,
               expectedRevision: project.revision,
             })
           : await client.createCampaignFromPrompt(input);

@@ -2794,7 +2794,7 @@ function Scene({
               selectedEntityId: string | undefined,
               signal: AbortSignal,
             ) => {
-              const snapshot = useOrb.getState().project;
+              const snapshot = renderedProject(useOrb.getState());
               const { captureModelReviewViews } =
                 await import("@/lib/scene-review-views");
               return captureModelReviewViews(
@@ -4135,8 +4135,9 @@ export default function World({
       refit?: boolean;
     }) => {
       const current = useOrb.getState();
+      const currentScene = renderedProject(current);
       if (
-        current.project.id !== projectId ||
+        currentScene.id !== projectId ||
         current.phase !== "editing" ||
         current.playing
       )
@@ -4145,7 +4146,7 @@ export default function World({
       if (refit && lastFrame?.projectId !== projectId) return;
       // An activation from an older render must never frame a replacement
       // project or an object whose ID has since been reused.
-      if (selection && current.project !== selection.project) return;
+      if (selection && currentScene !== selection.project) return;
       const selectedId = refit ? lastFrame?.selectedId : selection?.id;
       if (selectedId && current.selected !== selectedId) return;
       if (userInitiated) pendingInitialFrameRef.current = null;
@@ -4166,7 +4167,7 @@ export default function World({
         return;
       const selectedBounds = selectedId
         ? (selection?.bounds ??
-          selectedWorldNavigationBounds(current.project, selectedId))
+          selectedWorldNavigationBounds(currentScene, selectedId))
         : undefined;
       if (selectedId && !selectedBounds) return;
       const applied = dispatchNavigation(
@@ -4174,7 +4175,7 @@ export default function World({
           type: "frame_content",
           committedEntityBounds: selectedBounds
             ? [selectedBounds]
-            : (bounds ?? committedWorldNavigationBounds(current.project)),
+            : (bounds ?? committedWorldNavigationBounds(currentScene)),
           verticalFovRadians: (43 * Math.PI) / 180,
           ...viewport,
         },

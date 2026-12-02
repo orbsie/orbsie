@@ -1,4 +1,5 @@
 import type { GameProgramEntry, GameProgramState } from "./game-program";
+import type { CampaignFollowUpScope } from "./campaign-authoring-plan";
 import type {
   GameSessionCheckpoint,
   GameSessionCheckpointEntry,
@@ -111,11 +112,111 @@ export type CampaignPlaybackView = {
   onWin: (state: GameProgramState) => void;
 };
 
+export type CampaignEditSelection = {
+  projectId: string;
+  scope: CampaignFollowUpScope;
+};
+
+const editorProjections = new WeakMap<Project, Map<string, Project>>();
+
+/** Resolve a writable scope against the saved campaign, then project its view. */
+export function campaignEditView(
+  project: Project,
+  scope: CampaignFollowUpScope,
+) {
+  const campaign = project.campaign;
+  if (!campaign?.plan || !project.game) return;
+  const source =
+    scope.kind === "shared-asset"
+      ? campaign.sharedModels?.find(({ id }) => id === scope.id)?.source
+      : undefined;
+  const levelId = scope.kind === "level" ? scope.id : source?.levelId;
+  if (!levelId) return;
+  let preview = project;
+  if (levelId !== campaign.manifest.startLevelId) {
+    let levels = editorProjections.get(project);
+    if (!levels) editorProjections.set(project, (levels = new Map()));
+    const existing = levels.get(levelId);
+    const projected = existing ?? campaignLevelProject(project, levelId);
+    if (!projected) return;
+    if (!existing) levels.set(levelId, projected);
+    preview = projected;
+  }
+  if (
+    source &&
+    !preview.entities.some(
+      ({ id, stage }) => id === source.entityId && stage === "ready",
+    )
+  )
+    return;
+  return {
+    scope,
+    levelId,
+    project: preview,
+    sharedSourceId: source?.entityId,
+  };
+}
+
+function editScopeKey(projectId: string) {
+  return `orbsie.campaign.edit-scope.v1.${projectId}`;
+}
+
+export function readCampaignEditSelection(
+  project: Project,
+): CampaignEditSelection | undefined {
+  if (!project.campaign?.plan) return;
+  try {
+    const value = window.sessionStorage.getItem(editScopeKey(project.id));
+    const [kind, id, extra] = value?.split(":") ?? [];
+    if (
+      extra !== undefined ||
+      !id ||
+      (kind !== "level" && kind !== "shared-asset")
+    )
+      return;
+    const scope: CampaignFollowUpScope = { kind, id };
+    if (campaignEditView(project, scope))
+      return { projectId: project.id, scope };
+  } catch {
+    // Tab storage may be unavailable.
+  }
+}
+
+export function rememberCampaignEditSelection({
+  projectId,
+  scope,
+}: CampaignEditSelection) {
+  try {
+    window.sessionStorage.setItem(
+      editScopeKey(projectId),
+      `${scope.kind}:${scope.id}`,
+    );
+  } catch {
+    // The current scope still works without tab storage.
+  }
+}
+
 type PlaybackState = {
   project: Project;
   playing: boolean;
   campaignPlayback?: CampaignPlaybackView;
+  campaignEditSelection?: CampaignEditSelection;
 };
+
+export function activeCampaignEditView({
+  project,
+  campaignEditSelection,
+}: PlaybackState) {
+  const start = project.campaign?.manifest.startLevelId;
+  return (
+    (campaignEditSelection?.projectId === project.id
+      ? campaignEditView(project, campaignEditSelection.scope)
+      : undefined) ??
+    (start
+      ? campaignEditView(project, { kind: "level", id: start })
+      : undefined)
+  );
+}
 
 export function activeCampaignView(state: PlaybackState) {
   const view = state.campaignPlayback;
@@ -123,5 +224,8 @@ export function activeCampaignView(state: PlaybackState) {
 }
 
 export function renderedProject(state: PlaybackState) {
-  return activeCampaignView(state)?.project ?? state.project;
+  return (
+    (state.playing ? activeCampaignView(state) : activeCampaignEditView(state))
+      ?.project ?? state.project
+  );
 }

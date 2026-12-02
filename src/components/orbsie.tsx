@@ -79,7 +79,12 @@ import {
   endPlayerPointerInput,
 } from "@/lib/player-input";
 import { playerSpaceControl } from "@/lib/player-controls";
-import { renderedProject } from "@/lib/campaign-world";
+import {
+  activeCampaignEditView,
+  campaignEditView,
+  rememberCampaignEditSelection,
+  renderedProject,
+} from "@/lib/campaign-world";
 import { useCampaignPlayback } from "@/lib/use-campaign-playback";
 import {
   classifyBuildScope,
@@ -527,10 +532,11 @@ export default function Orbsie() {
   const campaignComplete = campaignProgress?.status === "completed";
   const nextLevel = campaignProgress?.nextLevel;
   const spaceControl = playerSpaceControl(playProject);
-  const [campaignScope, setCampaignScope] = useState<{
-    projectId: string;
-    scope: CampaignFollowUpScope;
-  }>();
+  const editView = activeCampaignEditView(s);
+  const editProject = editView?.project ?? s.project;
+  const editableEntities = editView?.sharedSourceId
+    ? editProject.entities.filter(({ id }) => id === editView.sharedSourceId)
+    : editProject.entities;
   const campaignDefinition = s.project.campaign;
   const readyCampaignLevels =
     campaignDefinition?.manifest.levels.filter(({ id }) =>
@@ -538,15 +544,29 @@ export default function Orbsie() {
         ? Boolean(s.project.game)
         : campaignDefinition.levels.some((level) => level.id === id),
     ) ?? [];
-  const activeCampaignScope =
-    campaignScope?.projectId === s.project.id
-      ? campaignScope.scope
-      : campaignDefinition?.plan
-        ? {
-            kind: "level" as const,
-            id: campaignDefinition.manifest.startLevelId,
-          }
-        : undefined;
+  const activeCampaignScope = editView?.scope;
+  const selectCampaignEditScope = (
+    scope: CampaignFollowUpScope,
+    selected?: string | null,
+  ) => {
+    const current = useOrb.getState();
+    if (
+      current.project.id !== s.project.id ||
+      current.playing ||
+      current.building ||
+      current.readOnly
+    )
+      return;
+    const view = campaignEditView(current.project, scope);
+    if (!view) return;
+    const selection = { projectId: current.project.id, scope };
+    rememberCampaignEditSelection(selection);
+    current.set({
+      campaignEditSelection: selection,
+      selected:
+        selected === undefined ? view.sharedSourceId : (selected ?? undefined),
+    });
+  };
   const campaignPreview =
     campaignDefinition?.plan && activeCampaignScope
       ? previewCampaignFollowUp(
@@ -567,6 +587,7 @@ export default function Orbsie() {
         text: entry.text,
         selected: entry.selected,
         targetLabel: entry.targetLabel,
+        campaignScope: entry.campaignScope,
       },
     );
     followUpRef.current = entry;
@@ -922,7 +943,7 @@ export default function Orbsie() {
     if (!draft || draft.projectId !== s.project.id) return;
     if (
       draft.selectedId &&
-      s.project.entities.some((entity) => entity.id === draft.selectedId)
+      editProject.entities.some((entity) => entity.id === draft.selectedId)
     )
       s.set({ selected: draft.selectedId });
     oauthDraft.current = null;
@@ -1929,10 +1950,13 @@ export default function Orbsie() {
   };
   const selectListedObject = (id: string) => {
     const current = useOrb.getState();
+    const view = activeCampaignEditView(current);
     if (
       current.project.id !== s.project.id ||
       current.phase === "landing" ||
-      !current.project.entities.some((entity) => entity.id === id)
+      (view?.project ?? current.project) !== editProject ||
+      (view?.sharedSourceId && view.sharedSourceId !== id) ||
+      !editableEntities.some((entity) => entity.id === id)
     )
       return;
     current.set({ selected: id, playing: false });
@@ -1961,7 +1985,7 @@ export default function Orbsie() {
     });
   }, []);
   const landing = s.phase === "landing";
-  const selected = s.project.entities.find((e) => e.id === s.selected);
+  const selected = editableEntities.find((e) => e.id === s.selected);
   const total = playProject.entities.filter(
     (e) => e.stage === "ready" && e.behavior?.type === "collect",
   ).length;
@@ -2793,6 +2817,9 @@ export default function Orbsie() {
   const canSendFollowUp = (entry: FollowUp) => {
     if (entry.status !== "ready" && entry.status !== "sending") return false;
     const current = useOrb.getState();
+    const view = entry.campaignScope
+      ? campaignEditView(current.project, entry.campaignScope)
+      : activeCampaignEditView(current);
     return (
       followUpRef.current === entry &&
       current.saved &&
@@ -2804,8 +2831,9 @@ export default function Orbsie() {
       connectionVersion.current === entry.connectionVersion &&
       accountGeneration.current === entry.accountVersion &&
       rendererAvailabilityRef.current === "ready" &&
+      (!entry.campaignScope || Boolean(view)) &&
       (!entry.selected ||
-        current.project.entities.some(
+        (view?.project ?? current.project).entities.some(
           (entity) => entity.id === entry.selected && entity.stage === "ready",
         ))
     );
@@ -2830,6 +2858,8 @@ export default function Orbsie() {
     if (!queued) dictation.cancel();
     const instruction = text.trim();
     if (!instruction) return;
+    const requestScope =
+      queued?.campaignScope ?? activeCampaignEditView(current)?.scope;
     const wantsCampaign =
       Boolean(current.project.campaign?.plan) ||
       classifyBuildScope(instruction) === "campaign";
@@ -2931,8 +2961,7 @@ export default function Orbsie() {
             }
           : {}),
         authoringPlan: capabilities.authoringPlan === true,
-        ...(wantsCampaign &&
-          activeCampaignScope && { campaignScope: activeCampaignScope }),
+        ...(wantsCampaign && requestScope && { campaignScope: requestScope }),
         authoringCheckpoints: capabilities.authoringCheckpoints === true,
         groundedAuthoringProgress:
           capabilities.groundedAuthoringProgress === true,
@@ -2940,16 +2969,22 @@ export default function Orbsie() {
       const accountVersion = accountGeneration.current;
       const originProjectId = current.project.id;
       const requestProject = useOrb.getState().project;
+      const requestView = requestScope
+        ? campaignEditView(requestProject, requestScope)
+        : undefined;
+      if (requestScope && !requestView) {
+        useOrb
+          .getState()
+          .set({ notice: "This edit’s level or shared model is unavailable." });
+        return;
+      }
+      const requestScene = requestView?.project ?? requestProject;
       const selectedCandidate =
-        selectedOverride !== undefined
-          ? selectedOverride
-          : useOrb.getState().selected;
+        selectedOverride !== undefined ? selectedOverride : current.selected;
       const selectedId =
         requestProject.id === originProjectId &&
         selectedCandidate &&
-        requestProject.entities.some(
-          (entity) => entity.id === selectedCandidate,
-        )
+        requestScene.entities.some((entity) => entity.id === selectedCandidate)
           ? selectedCandidate
           : undefined;
       let baselineOverride: CloudBaseline | null | undefined;
@@ -2988,6 +3023,13 @@ export default function Orbsie() {
         );
       }
       if (sending && !canSendFollowUp(sending)) return;
+      const activeScope = activeCampaignEditView(useOrb.getState())?.scope;
+      if (
+        requestScope &&
+        (requestScope.kind !== activeScope?.kind ||
+          requestScope.id !== activeScope.id)
+      )
+        selectCampaignEditScope(requestScope, selectedId ?? null);
       submittedPrompt.current = instruction;
       if (sending) setFollowUp(null);
       else setPrompt("");
@@ -3149,7 +3191,8 @@ export default function Orbsie() {
       followUpRef.current
     )
       return;
-    const target = current.project.entities.find(
+    const view = activeCampaignEditView(current);
+    const target = (view?.project ?? current.project).entities.find(
       ({ id }) => id === current.selected,
     );
     setFollowUp({
@@ -3160,6 +3203,7 @@ export default function Orbsie() {
       text,
       selected: target?.id ?? null,
       targetLabel: target?.label,
+      campaignScope: view?.scope,
       connectionVersion: connectionVersion.current,
       accountVersion: accountGeneration.current,
     });
@@ -3177,9 +3221,20 @@ export default function Orbsie() {
       prompt.trim()
     )
       return;
-    const target = current.project.entities.find(
+    const view = entry.campaignScope
+      ? campaignEditView(current.project, entry.campaignScope)
+      : activeCampaignEditView(current);
+    if (entry.campaignScope && !view) {
+      current.set({
+        notice: "This follow-up’s level or shared model is unavailable.",
+      });
+      return;
+    }
+    const target = (view?.project ?? current.project).entities.find(
       ({ id, stage }) => id === entry.selected && stage === "ready",
     );
+    if (entry.campaignScope && view)
+      selectCampaignEditScope(entry.campaignScope, target?.id ?? null);
     current.set({
       selected: target?.id,
       ...(entry.selected && !target
@@ -3484,9 +3539,10 @@ export default function Orbsie() {
     }
   };
   const downloadModel = async (entityId?: string, animated = false) => {
-    const { project, building } = useOrb.getState();
+    const state = useOrb.getState();
+    const project = activeCampaignEditView(state)?.project ?? state.project;
     const canExport = animated ? canExportAnimatedModel : canExportStaticModel;
-    if (building || !canExport(project, entityId)) return;
+    if (state.building || !canExport(project, entityId)) return;
     const isCurrent = projectScope.current.capture();
     const label = entityId
       ? project.entities.find(({ id }) => id === entityId)?.label
@@ -3527,9 +3583,7 @@ export default function Orbsie() {
     }
   };
   const selectedModel =
-    modal === "share" && s.project.entities.length > 1 && s.selected
-      ? s.project.entities.find(({ id }) => id === s.selected)
-      : undefined;
+    modal === "share" && editProject.entities.length > 1 ? selected : undefined;
   const downloadDiagnostics = () => {
     try {
       const blob = new Blob([exportGenerationDiagnostics()], {
@@ -4089,9 +4143,9 @@ export default function Orbsie() {
               </button>
               {objectList && (
                 <ObjectFinder
-                  key={`${s.project.id}:${sheet}`}
-                  entities={s.project.entities}
-                  groups={s.project.groups}
+                  key={`${editProject.id}:${activeCampaignScope?.kind ?? ""}:${sheet}`}
+                  entities={editableEntities}
+                  groups={editProject.groups}
                   selected={s.selected}
                   onSelect={selectListedObject}
                   onClose={closeObjectList}
@@ -4375,14 +4429,11 @@ export default function Orbsie() {
                 <select
                   id="campaign-edit-scope"
                   value={`${activeCampaignScope.kind}:${activeCampaignScope.id}`}
-                  disabled={s.building || s.readOnly}
+                  disabled={s.playing || s.building || s.readOnly}
                   onChange={(event) => {
                     const [kind, id] = event.target.value.split(":");
                     if ((kind === "level" || kind === "shared-asset") && id)
-                      setCampaignScope({
-                        projectId: s.project.id,
-                        scope: { kind, id },
-                      });
+                      selectCampaignEditScope({ kind, id });
                   }}
                 >
                   {readyCampaignLevels.map(({ id, label }) => (
@@ -4402,7 +4453,13 @@ export default function Orbsie() {
                 {activeCampaignScope.kind === "shared-asset" &&
                   campaignPreview?.status === "ready" && (
                     <small>
-                      Updates{" "}
+                      Source in{" "}
+                      {
+                        campaignDefinition.manifest.levels.find(
+                          ({ id }) => id === editView?.levelId,
+                        )?.label
+                      }
+                      . Updates{" "}
                       {campaignDefinition.manifest.levels
                         .filter(({ id }) =>
                           campaignPreview.affectedLevelIds.includes(id),
@@ -5335,7 +5392,7 @@ export default function Orbsie() {
                   <ArrowUpRight size={18} />
                 )}
               </button>
-              {canExportStaticModel(s.project) && (
+              {canExportStaticModel(editProject) && (
                 <button
                   className="share-option"
                   onClick={() => void downloadModel()}
@@ -5352,7 +5409,7 @@ export default function Orbsie() {
                 </button>
               )}
               {selectedModel &&
-                canExportStaticModel(s.project, selectedModel.id) && (
+                canExportStaticModel(editProject, selectedModel.id) && (
                   <button
                     className="share-option"
                     onClick={() => void downloadModel(selectedModel.id)}
@@ -5366,7 +5423,7 @@ export default function Orbsie() {
                     <ArrowUpRight size={18} />
                   </button>
                 )}
-              {canExportAnimatedModel(s.project) && (
+              {canExportAnimatedModel(editProject) && (
                 <button
                   className="share-option"
                   onClick={() => void downloadModel(undefined, true)}
@@ -5383,7 +5440,7 @@ export default function Orbsie() {
                 </button>
               )}
               {selectedModel &&
-                canExportAnimatedModel(s.project, selectedModel.id) && (
+                canExportAnimatedModel(editProject, selectedModel.id) && (
                   <button
                     className="share-option"
                     onClick={() => void downloadModel(selectedModel.id, true)}

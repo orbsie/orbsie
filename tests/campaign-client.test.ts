@@ -6,7 +6,14 @@ import {
   type CampaignClientInput,
 } from "../src/lib/campaign-client";
 import { compileCampaignPlan } from "../src/lib/campaign-authoring-plan";
-import { campaignLevelProject } from "../src/lib/campaign-world";
+import {
+  activeCampaignEditView,
+  campaignLevelProject,
+  readCampaignEditSelection,
+  rememberCampaignEditSelection,
+  renderedProject,
+  type CampaignEditSelection,
+} from "../src/lib/campaign-world";
 import type { GeneratedModelMetadata } from "../src/lib/generated-models";
 import { blankProject, projectSchema, type Project } from "../src/lib/protocol";
 
@@ -593,6 +600,7 @@ describe("campaign browser authoring", () => {
     const result = await editCampaignFromPrompt({
       ...run.input(),
       scope: { kind: "level", id: "mill" },
+      selectedEntity: "exit",
     });
     expect(result).toMatchObject({
       status: "committed",
@@ -603,6 +611,12 @@ describe("campaign browser authoring", () => {
       action: "generate",
       scope: { kind: "level", id: "mill" },
       baseProject: { id: prior.id, revision: prior.revision },
+      selected: "exit",
+      project: {
+        entities: expect.not.arrayContaining([
+          expect.objectContaining({ id: "pass" }),
+        ]),
+      },
     });
     const head = run.getProject();
     expect(head.entities).toBe(prior.entities);
@@ -618,6 +632,121 @@ describe("campaign browser authoring", () => {
       action: "start",
       scope: "level:mill",
     });
+  });
+
+  it("views the scoped edit scene without replacing the saved campaign or active play level", async () => {
+    const run = fixture();
+    await createCampaignFromPrompt(run.input());
+    const project = run.getProject();
+    const campaignEditSelection: CampaignEditSelection = {
+      projectId: project.id,
+      scope: { kind: "level", id: "mill" },
+    };
+    const state = { project, playing: false, campaignEditSelection };
+    const view = renderedProject(state);
+    expect(view.id).toBe("dock-world:level:mill");
+    expect(view.entities.map(({ id }) => id)).toEqual(["sign", "exit"]);
+    expect(view.entities[0].geometry).toMatchObject({ kind: "generated" });
+    expect(renderedProject(state)).toBe(view);
+    expect(state.project.entities.map(({ id }) => id)).toEqual([
+      "sign",
+      "pass",
+      "exit",
+    ]);
+    const play = campaignLevelProject(project, "dock")!;
+    const duringPlay = {
+      ...state,
+      playing: true,
+      campaignPlayback: {
+        ownerProjectId: project.id,
+        project: play,
+        attempt: 1,
+        onCheckpoint() {},
+        onWin() {},
+      },
+    };
+    expect(renderedProject(duringPlay)).toBe(play);
+    expect(renderedProject({ ...duringPlay, playing: false })).toBe(view);
+
+    const shared = activeCampaignEditView({
+      ...state,
+      campaignEditSelection: {
+        projectId: project.id,
+        scope: { kind: "shared-asset", id: "sign" },
+      },
+    });
+    expect(shared).toMatchObject({
+      levelId: "dock",
+      sharedSourceId: "sign",
+      project,
+    });
+    const laterSource = {
+      ...project,
+      campaign: {
+        ...project.campaign!,
+        sharedModels: [
+          {
+            id: "sign",
+            source: { levelId: "mill", entityId: "exit" },
+            instances: [{ levelId: "dock", entityId: "exit" }],
+          },
+        ],
+      },
+    };
+    expect(
+      activeCampaignEditView({
+        project: laterSource,
+        playing: false,
+        campaignEditSelection: {
+          projectId: project.id,
+          scope: { kind: "shared-asset", id: "sign" },
+        },
+      }),
+    ).toMatchObject({
+      sharedSourceId: "exit",
+      project: { id: "dock-world:level:mill" },
+    });
+    const beforeMill = {
+      ...project,
+      campaign: { ...project.campaign!, levels: [] },
+    };
+    expect(renderedProject({ ...state, project: beforeMill })).toBe(beforeMill);
+    const anotherProject = { ...project, id: "another-campaign" };
+    expect(renderedProject({ ...state, project: anotherProject })).toBe(
+      anotherProject,
+    );
+  });
+
+  it("remembers a valid campaign edit scope for reopening this project in the same tab", async () => {
+    const run = fixture();
+    await createCampaignFromPrompt(run.input());
+    const project = run.getProject();
+    const storage = new Map<string, string>();
+    vi.stubGlobal("window", {
+      sessionStorage: {
+        getItem: (key: string) => storage.get(key) ?? null,
+        setItem: (key: string, value: string) => storage.set(key, value),
+      },
+    });
+    try {
+      const saved: CampaignEditSelection = {
+        projectId: project.id,
+        scope: { kind: "level", id: "mill" },
+      };
+      rememberCampaignEditSelection(saved);
+      expect(readCampaignEditSelection(project)).toEqual(saved);
+      expect(
+        readCampaignEditSelection({ ...project, id: "another-campaign" }),
+      ).toBeUndefined();
+      expect(
+        readCampaignEditSelection({
+          ...project,
+          campaign: { ...project.campaign!, levels: [] },
+        }),
+      ).toBeUndefined();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("projects a revised source mesh into every instance and ignores unrelated edits", async () => {

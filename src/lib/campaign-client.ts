@@ -925,6 +925,7 @@ function mergeSharedAsset(
 export async function editCampaignFromPrompt(
   input: CampaignClientInput & {
     scope: CampaignFollowUpScope;
+    selectedEntity?: string;
     expectedRevision?: number;
   },
 ) {
@@ -956,6 +957,12 @@ export async function editCampaignFromPrompt(
   const original = stageFromProject(head, sourceId);
   if (!target || !original)
     return { status: "unknown-target", calls: 0 } as const;
+  const selected =
+    scope.kind === "shared-asset"
+      ? (shared?.source.entityId ?? scope.id)
+      : original.project.entities.find(
+          ({ id, stage }) => id === input.selectedEntity && stage === "ready",
+        )?.id;
   if (playableStages(head, plan).length !== plan.levels.length)
     return {
       status: "failed",
@@ -1018,7 +1025,7 @@ export async function editCampaignFromPrompt(
           signal,
           {
             plan,
-            selected: scope.kind === "shared-asset" ? scope.id : undefined,
+            selected,
             followUp: { baseProject: input.project, scope },
           },
         );
@@ -1049,7 +1056,7 @@ export async function editCampaignFromPrompt(
         };
         const stage =
           scope.kind === "shared-asset"
-            ? mergeSharedAsset(original, replacement, scope.id)
+            ? mergeSharedAsset(original, replacement, selected ?? scope.id)
             : replacement;
         if (!stage)
           return {

@@ -17,6 +17,7 @@ it("retains a queued prompt only for its saved project and account", () => {
     text: "Make this part turquoise.",
     selected: "lantern-body",
     targetLabel: "Lantern body",
+    campaignScope: { kind: "level" as const, id: "later-scene" },
   };
   writeFollowUpDraft(draft, storage);
   expect(readFollowUpDraft(scope, storage)).toEqual(draft);
