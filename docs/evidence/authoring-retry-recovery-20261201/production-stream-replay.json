@@ -1,0 +1,23 @@
+{
+  "attemptedProviderCalls": 0,
+  "contexts": [
+    {
+      "mode": "webgl",
+      "readyEntities": 9,
+      "savedRevision": 21,
+      "gameSaved": true,
+      "genericSceneFailure": false,
+      "specificFormatFailure": false,
+      "renderedRevision": 21
+    },
+    {
+      "mode": "canvas2d",
+      "readyEntities": 9,
+      "savedRevision": 21,
+      "gameSaved": true,
+      "genericSceneFailure": false,
+      "specificFormatFailure": false,
+      "renderedRevision": 21
+    }
+  ]
+}

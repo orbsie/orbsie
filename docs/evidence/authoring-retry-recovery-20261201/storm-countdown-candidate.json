@@ -1,0 +1,263 @@
+{
+  "source": "20c0970",
+  "prompts": [
+    "Make a tiny Storm Shutter Depot grid game. Put a brass key one step east of the start, a solid storm shutter one step west, and a blue shelter one more step west. The shutter blocks movement before I collect the key. Picking up the key opens the shutter, awards one point, and starts a three-second storm timer. Reach the shelter before it expires to win one more point, or lose if the storm arrives first. Restart should restore the key and closed shutter.",
+    "Change only the storm timer from three seconds to six seconds. Keep the key, shutter, shelter, points, win and loss rules, and restart behavior the same."
+  ],
+  "checks": {
+    "initialWorker": {
+      "version": 1,
+      "projectId": "b3c68969-fdaf-47e1-af8f-6f2762325d74",
+      "revision": 11,
+      "digest": "a70f7707a59743d1919f36ea541469da58d5947385ccaa02e14d8ab1307cc247",
+      "seed": 42,
+      "status": "passed",
+      "cases": [
+        {
+          "id": "reach-shelter",
+          "frames": 69,
+          "checks": [
+            {
+              "type": "input-response",
+              "status": "passed"
+            },
+            {
+              "type": "collect-after-input",
+              "status": "passed",
+              "neutralCollected": false
+            },
+            {
+              "type": "countdown-expirations",
+              "status": "passed"
+            },
+            {
+              "type": "outcome",
+              "status": "passed"
+            },
+            {
+              "type": "score",
+              "status": "passed"
+            },
+            {
+              "type": "restart",
+              "status": "passed"
+            }
+          ]
+        },
+        {
+          "id": "wait-for-storm",
+          "frames": 181,
+          "checks": [
+            {
+              "type": "countdown-expirations",
+              "status": "passed"
+            },
+            {
+              "type": "outcome",
+              "status": "passed"
+            },
+            {
+              "type": "score",
+              "status": "passed"
+            }
+          ]
+        }
+      ]
+    },
+    "initialPlay": {
+      "renderer": "webgl",
+      "shutterBlockedBeforeKey": true,
+      "keyPickupMs": 1989,
+      "armedHud": {
+        "text": "Storm clock\n3s",
+        "accessibleName": "Storm clock, 3 seconds remaining",
+        "box": {
+          "x": 1139,
+          "y": 224,
+          "width": 114,
+          "height": 33.5
+        }
+      },
+      "clock": {
+        "fromFirstObservedKeyToLossMs": 4958,
+        "samples": 48,
+        "medianFrameMs": 58.7,
+        "p95FrameMs": 140.7
+      },
+      "hudSequence": [
+        3,
+        2,
+        1
+      ],
+      "lossMs": 6951,
+      "lossText": "✧\nTry another adventure\n\nFinal score: 1\n\nOne more adventure",
+      "restartAfterTimeout": true,
+      "winMsAfterRouteStart": 1024,
+      "winScore": 2,
+      "restartAfterWin": true
+    },
+    "editedWorker": {
+      "version": 1,
+      "projectId": "b3c68969-fdaf-47e1-af8f-6f2762325d74",
+      "revision": 13,
+      "digest": "d40bed41be063a8750ce27682f40890fb997defe96ddaef263311882363690f5",
+      "seed": 42,
+      "status": "passed",
+      "cases": [
+        {
+          "id": "reach-shelter",
+          "frames": 69,
+          "checks": [
+            {
+              "type": "input-response",
+              "status": "passed"
+            },
+            {
+              "type": "collect-after-input",
+              "status": "passed",
+              "neutralCollected": false
+            },
+            {
+              "type": "countdown-expirations",
+              "status": "passed"
+            },
+            {
+              "type": "outcome",
+              "status": "passed"
+            },
+            {
+              "type": "score",
+              "status": "passed"
+            },
+            {
+              "type": "restart",
+              "status": "passed"
+            }
+          ]
+        },
+        {
+          "id": "wait-for-storm",
+          "frames": 361,
+          "checks": [
+            {
+              "type": "countdown-expirations",
+              "status": "passed"
+            },
+            {
+              "type": "outcome",
+              "status": "passed"
+            },
+            {
+              "type": "score",
+              "status": "passed"
+            }
+          ]
+        }
+      ]
+    },
+    "reloaded": {
+      "revision": 13,
+      "settledMs": 1842,
+      "onlyTimerChanged": true
+    },
+    "editedPlay": {
+      "renderer": "webgl",
+      "shutterBlockedBeforeKey": true,
+      "keyPickupMs": 84,
+      "armedHud": {
+        "text": "Storm clock\n6s",
+        "accessibleName": "Storm clock, 6 seconds remaining",
+        "box": {
+          "x": 1138,
+          "y": 224,
+          "width": 115,
+          "height": 33.5
+        }
+      },
+      "clock": {
+        "fromFirstObservedKeyToLossMs": 11026,
+        "samples": 137,
+        "medianFrameMs": 61.2,
+        "p95FrameMs": 135.5
+      },
+      "hudSequence": [
+        6,
+        5,
+        4,
+        3,
+        2,
+        1
+      ],
+      "lossMs": 11125,
+      "lossText": "✧\nTry another adventure\n\nFinal score: 1\n\nOne more adventure",
+      "restartAfterTimeout": true,
+      "winMsAfterRouteStart": 1005,
+      "winScore": 2,
+      "restartAfterWin": true
+    },
+    "cleared": {
+      "restartWhileActive": true,
+      "editHidesPausedCountdown": true,
+      "resumingEditRestoresCountdown": true,
+      "activeReload": true
+    },
+    "export": {
+      "revision": 13,
+      "bytes": 1492084,
+      "downloadMs": 454,
+      "seconds": 6
+    },
+    "offlineReadyMs": 2776,
+    "offline": {
+      "renderer": "webgl",
+      "shutterBlockedBeforeKey": true,
+      "keyPickupMs": 461,
+      "armedHud": {
+        "text": "Storm clock\n6s",
+        "accessibleName": "Storm clock, 6 seconds remaining",
+        "box": {
+          "x": 1140.46875,
+          "y": 140,
+          "width": 114.53125,
+          "height": 33.5
+        }
+      },
+      "winMsAfterRouteStart": 1295,
+      "winScore": 2,
+      "restartAfterWin": true
+    },
+    "canvas2dReadyMs": 503,
+    "canvas2d": {
+      "renderer": "software",
+      "shutterBlockedBeforeKey": true,
+      "keyPickupMs": 200,
+      "armedHud": {
+        "text": "Storm clock\n6s",
+        "accessibleName": "Storm clock, 6 seconds remaining",
+        "box": {
+          "x": 250.46875,
+          "y": 140,
+          "width": 114.53125,
+          "height": 33.5
+        }
+      },
+      "winMsAfterRouteStart": 1971,
+      "winScore": 2,
+      "restartAfterWin": true
+    },
+    "multiple": {
+      "count": 12,
+      "individualLabels": true,
+      "keyboardScroll": true,
+      "didNotMovePlayer": true,
+      "listHeight": {
+        "visible": 246,
+        "total": 446
+      }
+    }
+  },
+  "passed": true,
+  "liveProviderCalls": 0,
+  "pageErrors": [],
+  "external": []
+}

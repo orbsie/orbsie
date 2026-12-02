@@ -1,0 +1,5 @@
+{
+  "source": "bda1c31",
+  "fixture": "animated-platformer",
+  "result": "The editor route missed the spring on the candidate. Camera-relative controls are held pending fix and an exact rerun."
+}

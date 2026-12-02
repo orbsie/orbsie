@@ -1,0 +1,27 @@
+{
+  "resolutions": 1,
+  "materialLoads": 1,
+  "errors": [],
+  "entries": [
+    {
+      "slot": "whole",
+      "result": {
+        "xyMaxError": 2.7093020382729094E-8,
+        "uvEdits": 36,
+        "colorEdits": 90,
+        "keptMesh": true,
+        "restoredLegacy": true
+      }
+    },
+    {
+      "slot": "slot",
+      "result": {
+        "xyMaxError": 2.7093020382729094E-8,
+        "uvEdits": 36,
+        "colorEdits": 90,
+        "keptMesh": true,
+        "restoredLegacy": true
+      }
+    }
+  ]
+}

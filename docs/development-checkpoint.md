@@ -1,5 +1,45 @@
 # Development checkpoint
 
+## Preserve the rejection reason when retrying creation
+
+Released `d4e85cd` on `dpl_21f7gVuQEKWnr4FqpN6fNSqyN2XM`. If the bounded
+format repair fails, the editor now keeps the validated protocol reason
+for an explicit retry. The retry tells DeepSeek which response format was
+required. It uses the same call budget. Interrupted reviews show the
+category returned by the server and keep the saved scene available.
+Canvas2D honors planar texture projection for whole recipes and named
+material slots, including projection-only edits.
+
+All 259 focused tests, the production build, TypeScript, standalone source
+rebuild, the keyframed ferry journey, and production smoke passed. The rebuilt standalone
+player is 2,238,378 bytes. Browser texture verification measured the
+expected UV projection and confirmed one material load and restoration of
+legacy coordinates when the projection was removed.
+[Texture check](evidence/authoring-retry-recovery-20261201/planar-texture.json),
+[ferry check](evidence/authoring-retry-recovery-20261201/animated-traversal.json),
+[production check](evidence/authoring-retry-recovery-20261201/production.json).
+
+The repeat scene-error report has no matching request ID yet. The latest
+retained production stream after the previous release included a commit.
+Replaying it with the catalog asset Orbsie served saved revision 21 and
+rendered nine ready objects in WebGL and Canvas2D. This confirms that
+stream succeeded and leaves the reported failure uncorrelated.
+[Replay results](evidence/authoring-retry-recovery-20261201/production-stream-replay.json).
+
+The default editor camera change is held. It changed the heading used
+by the keyboard, and the keyframed ferry route missed the spring in the
+first integration candidate. The narrower released build passed that
+route through both editor renderers and the independent ZIP.
+
+The Storm Shutter Depot journey verified a timer edit from three seconds
+to six, reload, a keyboard win and timeout, and an independent touch win.
+Commit `20c0970` is a separate candidate that displays the timer in
+editor Play and the ZIP. The visible countdown, restart, active reload,
+and twelve simultaneous timers passed in Chromium. Clock behavior under
+slow rendering still requires separate work.
+[Baseline](evidence/authoring-retry-recovery-20261201/storm-shutter.json),
+[countdown candidate](evidence/authoring-retry-recovery-20261201/storm-countdown-candidate.json).
+
 ## Recover DeepSeek progress records emitted at the JSON root
 
 Released `88e7c9e` on `dpl_GTtiUcvxToVQ6xGkW8A5CbWekk9L`. Two retained
@@ -39,8 +79,12 @@ reported a background hit and returned to −600 m using the same travel
 distance. The Android harness now verifies one trusted pointer through
 each swipe and captures the distant screenshot before returning home.
 [Return-leg reproduction](evidence/android-gesture-fixture-20261201/gesture-hit-area.json).
-The full four-cycle Android emulator run is still under verification.
-Physical-device coverage remains open.
+The Android 15 emulator passed all four travel and reentry cycles with
+160 ready entities using direct Canvas2D. The same revision stayed loaded
+with no observed replay. Home reentry heap fell by 120,908 bytes between
+cycles two and four. Across 358 frame intervals, the median was 33.3 ms and
+the 95th percentile was 100 ms. Physical-device coverage remains open.
+[Emulator report](evidence/authoring-retry-recovery-20261201/android-travel.json).
 
 ## Give the small landing props recognizable silhouettes
 

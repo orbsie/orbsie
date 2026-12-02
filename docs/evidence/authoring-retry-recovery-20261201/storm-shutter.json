@@ -1,0 +1,210 @@
+{
+  "source": "88e7c9e (HEAD 6690d68 docs)",
+  "prompts": [
+    "Make a tiny Storm Shutter Depot grid game. Put a brass key one step east of the start, a solid storm shutter one step west, and a blue shelter one more step west. The shutter blocks movement before I collect the key. Picking up the key opens the shutter, awards one point, and starts a three-second storm timer. Reach the shelter before it expires to win one more point, or lose if the storm arrives first. Restart should restore the key and closed shutter.",
+    "Change only the storm timer from three seconds to six seconds. Keep the key, shutter, shelter, points, win and loss rules, and restart behavior the same."
+  ],
+  "checks": {
+    "initialWorker": {
+      "version": 1,
+      "projectId": "849cd96e-185b-43b4-bded-973a68780d75",
+      "revision": 11,
+      "digest": "9fda24f9935a4cc6f6f96e7963d37f5d3655f0d68ccfd29d703f81723c92cbbe",
+      "seed": 42,
+      "status": "passed",
+      "cases": [
+        {
+          "id": "reach-shelter",
+          "frames": 69,
+          "checks": [
+            {
+              "type": "input-response",
+              "status": "passed"
+            },
+            {
+              "type": "collect-after-input",
+              "status": "passed",
+              "neutralCollected": false
+            },
+            {
+              "type": "countdown-expirations",
+              "status": "passed"
+            },
+            {
+              "type": "outcome",
+              "status": "passed"
+            },
+            {
+              "type": "score",
+              "status": "passed"
+            },
+            {
+              "type": "restart",
+              "status": "passed"
+            }
+          ]
+        },
+        {
+          "id": "wait-for-storm",
+          "frames": 181,
+          "checks": [
+            {
+              "type": "countdown-expirations",
+              "status": "passed"
+            },
+            {
+              "type": "outcome",
+              "status": "passed"
+            },
+            {
+              "type": "score",
+              "status": "passed"
+            }
+          ]
+        }
+      ]
+    },
+    "initialPlay": {
+      "renderer": "webgl",
+      "shutterBlockedBeforeKey": true,
+      "keyPickupMs": 178,
+      "armedHud": {
+        "hud": "◆\n1\nScore",
+        "timerNodes": 0
+      },
+      "clock": {
+        "fromFirstObservedKeyToLossMs": 6281,
+        "samples": 82,
+        "medianFrameMs": 57,
+        "p95FrameMs": 163.9
+      },
+      "lossMs": 6395,
+      "lossText": "✧\nTry another adventure\n\nFinal score: 1\n\nOne more adventure",
+      "restartAfterTimeout": true,
+      "winMsAfterRouteStart": 1009,
+      "winScore": 2,
+      "restartAfterWin": true
+    },
+    "editedWorker": {
+      "version": 1,
+      "projectId": "849cd96e-185b-43b4-bded-973a68780d75",
+      "revision": 13,
+      "digest": "6ab55ef975527c379ae8328313dd7c7be96c838ecd1b29862c569fb7df9510f7",
+      "seed": 42,
+      "status": "passed",
+      "cases": [
+        {
+          "id": "reach-shelter",
+          "frames": 69,
+          "checks": [
+            {
+              "type": "input-response",
+              "status": "passed"
+            },
+            {
+              "type": "collect-after-input",
+              "status": "passed",
+              "neutralCollected": false
+            },
+            {
+              "type": "countdown-expirations",
+              "status": "passed"
+            },
+            {
+              "type": "outcome",
+              "status": "passed"
+            },
+            {
+              "type": "score",
+              "status": "passed"
+            },
+            {
+              "type": "restart",
+              "status": "passed"
+            }
+          ]
+        },
+        {
+          "id": "wait-for-storm",
+          "frames": 361,
+          "checks": [
+            {
+              "type": "countdown-expirations",
+              "status": "passed"
+            },
+            {
+              "type": "outcome",
+              "status": "passed"
+            },
+            {
+              "type": "score",
+              "status": "passed"
+            }
+          ]
+        }
+      ]
+    },
+    "reloaded": {
+      "revision": 13,
+      "settledMs": 1888,
+      "onlyTimerChanged": true
+    },
+    "editedPlay": {
+      "renderer": "webgl",
+      "shutterBlockedBeforeKey": true,
+      "keyPickupMs": 72,
+      "armedHud": {
+        "hud": "◆\n1\nScore",
+        "timerNodes": 0
+      },
+      "clock": {
+        "fromFirstObservedKeyToLossMs": 10319,
+        "samples": 163,
+        "medianFrameMs": 57.7,
+        "p95FrameMs": 133.1
+      },
+      "lossMs": 10441,
+      "lossText": "✧\nTry another adventure\n\nFinal score: 1\n\nOne more adventure",
+      "restartAfterTimeout": true,
+      "winMsAfterRouteStart": 1008,
+      "winScore": 2,
+      "restartAfterWin": true
+    },
+    "export": {
+      "revision": 13,
+      "bytes": 1488856,
+      "downloadMs": 622,
+      "seconds": 6
+    },
+    "offlineReadyMs": 3306,
+    "offline": {
+      "renderer": "webgl",
+      "shutterBlockedBeforeKey": true,
+      "keyPickupMs": 458,
+      "armedHud": {
+        "hud": "Collect the brass key, then head west through the shutter to the blue shelter before the storm arrives.\n\nScore: 1",
+        "timerNodes": 0
+      },
+      "winMsAfterRouteStart": 1016,
+      "winScore": 2,
+      "restartAfterWin": true
+    },
+    "canvas2dReadyMs": 452,
+    "canvas2d": {
+      "renderer": "software",
+      "shutterBlockedBeforeKey": true,
+      "keyPickupMs": 2311,
+      "armedHud": {
+        "hud": "Collect the brass key, then head west through the shutter to the blue shelter before the storm arrives.\n\nScore: 1",
+        "timerNodes": 0
+      },
+      "winMsAfterRouteStart": 2028,
+      "winScore": 2,
+      "restartAfterWin": true
+    }
+  },
+  "passed": true,
+  "liveProviderCalls": 0,
+  "pageErrors": [],
+  "external": []
+}
