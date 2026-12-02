@@ -1,5 +1,21 @@
 # Development checkpoint
 
+## Give the small landing props recognizable silhouettes
+
+Released `e6f7683` on `dpl_3t6yWaRGy2TrVWWrYTZ2ENf5aon2`. Repeating
+vegetation, reef life, rocks, minerals, and small accessories use shaped
+volumes and theme colors. Peak landmark triangles across the ten globes
+fell from 69,600 to 54,550, excluding the globe terrain and shadow pass.
+The portraits use the same revised meshes.
+
+The production build, standalone source rebuild, 53 focused tests, and
+30 desktop, emulated phone, and compatibility browser cases passed.
+Production smoke, six production browser cases, and byte checks of all
+20 portraits also passed.
+[Gallery](evidence/landing-props-20261201/gallery.webp),
+[comparison](evidence/landing-props-20261201/comparison.webp),
+and [browser results](evidence/landing-props-20261201/browser.json).
+
 ## Start Play at the outpost and restore the editor overview
 
 Released `43e0d33` on `dpl_9WZwcFoi4GAu6Tcj4uEp3aGJVnCy`. The build,

@@ -1,0 +1,99 @@
+{
+  "scope": "Fresh Chromium documents with deterministic test randomness",
+  "webgl": [
+    {
+      "index": 0,
+      "id": "fern-archipelago",
+      "sha256": "a79cd7385a61e7f13cb0f917a4bda817a6a1eeb0832c68455f84bf87a0ec612d",
+      "visuals": [
+        {
+          "path": "/landing-art/v3/fern-archipelago-surface.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v3/fern-archipelago-normal.webp",
+          "status": 200
+        }
+      ]
+    },
+    {
+      "index": 3,
+      "id": "desert-canyons",
+      "sha256": "1f861777c40fd3ac481177fa6ee95dd5934427072dfba79e40975771fbf03174",
+      "visuals": [
+        {
+          "path": "/landing-art/v3/desert-canyons-surface.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v3/desert-canyons-normal.webp",
+          "status": 200
+        }
+      ]
+    }
+  ],
+  "mobile": [
+    {
+      "index": 0,
+      "id": "fern-archipelago",
+      "sha256": "4c1dff9c344d2745cbcc4031e45c080436c73c67c55fa87479bc8e53c1f2ea36",
+      "visuals": [
+        {
+          "path": "/landing-art/v3/fern-archipelago-surface.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v3/fern-archipelago-normal.webp",
+          "status": 200
+        }
+      ]
+    },
+    {
+      "index": 3,
+      "id": "desert-canyons",
+      "sha256": "629221af95cdfa4bb5c72eb2d5b6ca5a2792a58ef06147b2bcdd016a846f5fa2",
+      "visuals": [
+        {
+          "path": "/landing-art/v3/desert-canyons-normal.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v3/desert-canyons-surface.webp",
+          "status": 200
+        }
+      ]
+    }
+  ],
+  "software": [
+    {
+      "index": 0,
+      "id": "fern-archipelago",
+      "sha256": "5ad240e382184d8b1f68b0b693b276d8445c55980e54aea1efc02bdd1f986a63",
+      "visuals": [
+        {
+          "path": "/landing-art/v9/fern-archipelago-portrait-1024.webp",
+          "status": 200
+        }
+      ]
+    },
+    {
+      "index": 3,
+      "id": "desert-canyons",
+      "sha256": "30be40ddff910710d709c1db62fbfa6bd09b283b269bb5ea26b22a211b1e7af6",
+      "visuals": [
+        {
+          "path": "/landing-art/v9/desert-canyons-portrait-1024.webp",
+          "status": 200
+        }
+      ]
+    }
+  ],
+  "reload": {
+    "first": "fern-archipelago",
+    "second": "deep-sea-currents"
+  },
+  "modelRequests": 0,
+  "source": "https://orbsie.com",
+  "requestedGpu": "swiftshader",
+  "passed": true
+}
