@@ -19,10 +19,14 @@ const syntheticSafeAreaInsets = {
   portrait: { top: 47, right: 0, bottom: 34, left: 0 },
   landscape: { top: 0, right: 0, bottom: 21, left: 44 },
 };
-const clockNames = ["one", "two", "three", "four", "five", "six"];
+const countdownFixtures = {
+  "/countdowns": ["one", "two", "three", "four", "five", "six"],
+  "/countdown-single": ["EmergencyVentilationBatteryReset"],
+};
 
-function countdownCampaign(project) {
+function countdownCampaign(project, fixturePath) {
   const { game } = project;
+  const clockNames = countdownFixtures[fixturePath];
   const rules = game.rules.map((rule) =>
     rule.id === "right-score"
       ? {
@@ -40,13 +44,13 @@ function countdownCampaign(project) {
   );
   return {
     ...project,
-    id: `${project.id}-countdown`,
+    id: `${project.id}-${fixturePath.slice(1)}`,
     game: {
       ...game,
       rules: [
         ...rules,
-        ...clockNames.map((name) => ({
-          id: `${name}-expired`,
+        ...clockNames.map((name, index) => ({
+          id: `clock-${index}-expired`,
           trigger: { type: "countdown", name },
           actions: [{ type: "add_score", amount: 1 }],
         })),
@@ -298,9 +302,18 @@ function assertSafeAreaShift(base, safe, expected, label) {
   assert(Math.abs(base.controls.bottom - safe.controls.bottom - bottom) < 1.5);
 }
 
-async function verifyCountdownTouch(page, cdp, origin, viewport, insets) {
+async function verifyCountdownTouch(
+  page,
+  cdp,
+  origin,
+  viewport,
+  insets,
+  fixturePath = "/countdowns",
+) {
+  const clockNames = countdownFixtures[fixturePath];
+  const singleTimer = clockNames.length === 1;
   await page.setViewportSize(viewport);
-  await page.goto(`${origin}/countdowns/`);
+  await page.goto(`${origin}${fixturePath}/`);
   const main = page.locator('main[data-ready="true"]');
   await expect(main).toBeVisible();
   await main.evaluate((node, safeArea) => {
@@ -324,6 +337,26 @@ async function verifyCountdownTouch(page, cdp, origin, viewport, insets) {
   const list = page.getByRole("list", { name: "Countdowns" });
   const timers = list.getByRole("timer");
   await expect(timers).toHaveCount(clockNames.length);
+  const finalLine = () =>
+    timers
+      .last()
+      .locator("span")
+      .evaluate((label) => {
+        const text = document.createRange();
+        text.selectNodeContents(label);
+        const lines = [...text.getClientRects()];
+        const bottom = label
+          .closest("[role=list]")
+          .getBoundingClientRect().bottom;
+        return {
+          lines: lines.length,
+          clipped: lines.at(-1).bottom > bottom + 1,
+        };
+      });
+  if (singleTimer) {
+    assert.equal(await list.getAttribute("tabindex"), null);
+    assert.deepEqual(await finalLine(), { lines: 2, clipped: true });
+  }
   const box = await list.boundingBox();
   const controls = await page.locator(".controls").boundingBox();
   assert(box && controls && box.height > 0, "Countdowns lack a touch area.");
@@ -375,6 +408,8 @@ async function verifyCountdownTouch(page, cdp, origin, viewport, insets) {
       }),
     )
     .toBe(true);
+  if (singleTimer)
+    await expect.poll(finalLine).toEqual({ lines: 2, clipped: false });
 
   await expect.poll(async () => (await read()).player.velocityY).toBe(0);
   const [, floor] = (await read()).player.position;
@@ -388,7 +423,16 @@ async function verifyCountdownTouch(page, cdp, origin, viewport, insets) {
   await page.getByRole("button", { name: /Restart/ }).tap();
   await expect(list).toHaveCount(0);
   await expect(page.locator(".score")).toHaveText("Score: 0");
-  return { viewport, insets, firstSwipeScroll, lastTimerReachable: true };
+  return {
+    viewport,
+    insets,
+    firstSwipeScroll,
+    lastTimerReachable: true,
+    ...(singleTimer && {
+      wrappedLabel: clockNames[0],
+      finalLineReachable: true,
+    }),
+  };
 }
 
 async function runMode(browser, origin, mode, report, projectSha256) {
@@ -419,19 +463,22 @@ async function runMode(browser, origin, mode, report, projectSha256) {
     externalRequests.push(url.origin || url.protocol);
     await route.abort("blockedbyclient");
   });
-  await context.addInitScript(() => {
-    if (location.pathname !== "/countdowns/") return;
+  const countdownPages = Object.keys(countdownFixtures).map(
+    (path) => `${path}/`,
+  );
+  await context.addInitScript((paths) => {
+    if (!paths.includes(location.pathname)) return;
     window.__ORBSIE_GAMEPLAY_READ_REQUESTED__ = true;
     const getContext = HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext = function (kind, ...args) {
       if (["webgl", "webgl2", "experimental-webgl"].includes(kind)) return null;
       return getContext.call(this, kind, ...args);
     };
-  });
+  }, countdownPages);
   const page = await context.newPage();
   page.on("pageerror", (error) => {
     if (
-      new URL(page.url()).pathname === "/countdowns/" &&
+      countdownPages.includes(new URL(page.url()).pathname) &&
       error.message === "THREE.WebGLRenderer: Error creating WebGL context."
     )
       return;
@@ -515,6 +562,17 @@ async function runMode(browser, origin, mode, report, projectSha256) {
       mode.countdownViewport,
       safeInsets,
     );
+    const wrappedCountdown =
+      mode.name === "landscape-touch"
+        ? await verifyCountdownTouch(
+            page,
+            cdp,
+            origin,
+            { width: 568, height: 320 },
+            { top: 12, right: 10, bottom: 16, left: 8 },
+            "/countdown-single",
+          )
+        : undefined;
     assert.deepEqual(generationRequests, []);
     assert.deepEqual(externalRequests, []);
     assert.deepEqual(pageErrors, []);
@@ -524,6 +582,7 @@ async function runMode(browser, origin, mode, report, projectSha256) {
       projectSha256,
       scenarios: scenarioReports,
       countdowns,
+      wrappedCountdown,
       generationRequests: generationRequests.length,
       externalRequests: externalRequests.length,
       pageErrors: pageErrors.length,
@@ -534,18 +593,25 @@ async function runMode(browser, origin, mode, report, projectSha256) {
 }
 
 const { files, project, projectSha256 } = await makeStaticFiles();
-const countdownProject = Buffer.from(
-  JSON.stringify(countdownCampaign(project)),
+const countdownProjects = new Map(
+  Object.keys(countdownFixtures).map((path) => [
+    path,
+    Buffer.from(JSON.stringify(countdownCampaign(project, path))),
+  ]),
 );
 await mkdir(evidenceDir, { recursive: true });
 const server = createServer((request, response) => {
   const requestedPath = decodeURIComponent(
     new URL(request.url ?? "/", "http://fixture").pathname,
   );
-  const fixturePath = requestedPath.replace(/^\/countdowns(?=\/)/, "");
+  const variant = requestedPath.match(/^\/[^/]+(?=\/)/)?.[0];
+  const countdownProject = countdownProjects.get(variant);
+  const fixturePath = countdownProject
+    ? requestedPath.slice(variant.length)
+    : requestedPath;
   const path = fixturePath === "/" ? "/index.html" : fixturePath;
   const bytes =
-    requestedPath === "/countdowns/project.json"
+    countdownProject && fixturePath === "/project.json"
       ? countdownProject
       : files.get(path);
   if (!bytes || !["GET", "HEAD"].includes(request.method ?? "GET")) {

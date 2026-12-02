@@ -238,6 +238,9 @@ main.touch-layout .player-scoreboard {
 main.touch-layout .player-scoreboard:has(> [role="list"]) {
   align-self: stretch;
 }
+main.touch-layout .player-scoreboard > [role="list"] {
+  pointer-events: auto;
+}
 main.touch-layout .player-scoreboard > :not([role="list"]) {
   flex-shrink: 0;
 }
