@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { gameCampaignManifestSchema } from "../game-campaign";
-import { gameModuleIdSchema } from "../game-modules";
+import { gameCampaignManifestSchema } from "./game-campaign";
+import { gameModuleIdSchema } from "./game-modules";
 
 export type BuildScope = "scene" | "campaign" | "assets";
 

@@ -1,6 +1,10 @@
 import { z } from "zod";
 import { gameCampaignManifestSchema } from "./game-campaign";
 import {
+  campaignPlanSchema,
+  toCampaignManifest,
+} from "./campaign-authoring-plan";
+import {
   applyArtDirectionPatch,
   artDirectionPatchSchema,
   artDirectionSchema,
@@ -500,11 +504,15 @@ const campaignNodeRefSchema = z.strictObject({
 });
 const campaignDataSchema = z.strictObject({
   manifest: gameCampaignManifestSchema,
+  plan: campaignPlanSchema.optional(),
+  status: z.enum(["building", "partial", "verified"]).optional(),
+  entryVerification: gameVerificationPlanSchema.optional(),
   levels: z
     .array(
       z.strictObject({
         id: campaignNodeRefSchema.shape.levelId,
         revision: z.number().int().nonnegative(),
+        verification: gameVerificationPlanSchema.optional(),
         scene: worldSceneSchema
           .extend({ game: gameProgramSchema })
           .overwrite(restoreLinkedGeometry)
@@ -549,6 +557,22 @@ export const projectSchema = z
     const campaign = project.campaign;
     if (!campaign) return;
     const { manifest, levels, sharedModels } = campaign;
+    if (campaign.plan) {
+      try {
+        if (
+          JSON.stringify(toCampaignManifest(campaign.plan)) !==
+          JSON.stringify(manifest)
+        )
+          throw Error("Campaign route differs from its plan.");
+      } catch {
+        context.addIssue({
+          code: "custom",
+          path: ["campaign", "plan"],
+          message: "The campaign plan must match its saved route.",
+        });
+      }
+    }
+
     const declared = new Set(manifest.levels.map(({ id }) => id));
     const stageEntities = new Map<string, Entity[]>([
       [manifest.startLevelId, project.entities],

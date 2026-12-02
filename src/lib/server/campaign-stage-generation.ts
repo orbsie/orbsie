@@ -6,7 +6,7 @@ import {
   campaignPlanSchema,
   compileCampaignPlan,
   type CampaignPlan,
-} from "./campaign-authoring-plan";
+} from "../campaign-authoring-plan";
 import { deepSeekOutputLimit } from "./deepseek-generation";
 import { generateCommands } from "./generation";
 import { materializeInitialAuthoringGeometry } from "./initial-authoring-geometry";

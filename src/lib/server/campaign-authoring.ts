@@ -6,7 +6,7 @@ import {
   type CampaignFollowUpScope,
   type CampaignLevelPlan,
   type CampaignPlan,
-} from "./campaign-authoring-plan";
+} from "../campaign-authoring-plan";
 import { EXTENDED_AUTHORING_RUN_REVIEW_SLOTS } from "./authoring-run-limits";
 
 export {
@@ -15,13 +15,13 @@ export {
   compileCampaignPlan,
   previewCampaignFollowUp,
   toCampaignManifest,
-} from "./campaign-authoring-plan";
+} from "../campaign-authoring-plan";
 export type {
   BuildScope,
   CampaignFollowUpScope,
   CampaignLevelPlan,
   CampaignPlan,
-} from "./campaign-authoring-plan";
+} from "../campaign-authoring-plan";
 
 export const CAMPAIGN_CALL_LIMIT = 1 + EXTENDED_AUTHORING_RUN_REVIEW_SLOTS;
 export const CAMPAIGN_TIME_LIMIT_MS = 15 * 60_000;
