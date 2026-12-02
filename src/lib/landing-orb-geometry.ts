@@ -61,7 +61,7 @@ export function landingOrbGeometry(
 export { orbMiniatureGeometry as orbLandmarkGeometry };
 
 export function compactOrbLandmark(landmark: OrbLandmark) {
-  return Math.max(...landmark.scale) < 0.095;
+  return !landmark.showcase && Math.max(...landmark.scale) < 0.095;
 }
 
 export function orbLandmarkRoughness(shape: OrbMiniatureShape) {

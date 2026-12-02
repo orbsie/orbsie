@@ -87,6 +87,45 @@ describe("landing Orb art", () => {
   });
 
   it.each(LANDING_ORB_THEMES)(
+    "gives $name two distinct showcase models within the landing geometry budget",
+    (theme) => {
+      const art = landingOrbArt(theme);
+      assert(art);
+      const showcases = art.landmarks.filter((landmark) => landmark.showcase);
+      expect(showcases[0]).toBe(art.landmarks[0]);
+      expect(new Set(showcases.map(({ shape }) => shape)).size).toBe(2);
+
+      let detailTriangles = 0;
+      for (const { shape } of showcases) {
+        const regular = orbLandmarkGeometry(shape);
+        const detailed = orbLandmarkGeometry(shape, false, true);
+        try {
+          const count = detailed.getAttribute("position").count;
+          const triangles = (detailed.index?.count ?? count) / 3;
+          expect(triangles, shape).toBeGreaterThan(
+            (regular.index?.count ?? regular.getAttribute("position").count) /
+              3,
+          );
+          expect(detailed.getAttribute("normal").count).toBe(count);
+          expect(detailed.getAttribute("color").count).toBe(count);
+          detailed.computeBoundingBox();
+          const { min, max } = detailed.boundingBox!;
+          expect(
+            [...min.toArray(), ...max.toArray()].every(Number.isFinite),
+          ).toBe(true);
+          expect(max.y, shape).toBeLessThan(1.65);
+          expect(min.y, shape).toBeGreaterThan(-0.3);
+          detailTriangles += triangles;
+        } finally {
+          regular.dispose();
+          detailed.dispose();
+        }
+      }
+      expect(detailTriangles).toBeLessThanOrEqual(48_000);
+    },
+  );
+
+  it.each(LANDING_ORB_THEMES)(
     "ships the full-resolution $name maps and compatibility portraits",
     async ({ id }) => {
       const base = landingOrbVisualBase(id);

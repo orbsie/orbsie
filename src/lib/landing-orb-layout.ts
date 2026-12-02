@@ -13,6 +13,7 @@ type MainModel = readonly [
   height: number,
   yaw: number,
   lift?: number,
+  tilt?: number,
 ];
 type District = readonly [
   x: number,
@@ -76,10 +77,10 @@ const layouts: Record<string, Layout> = {
   "deep-sea-currents": {
     count: 195,
     main: [
-      [-0.27, 0.45, "pressure-dome", 0.229, 0.24, 0.05, 0.029],
+      [-0.27, 0.45, "pressure-dome", 0.229, 0.24, Math.PI + 0.05, 0.029, 0.47],
       [0.32, 0.58, "manta", 0.21, 0.17, -0.37, 0.18],
       [0.53, 0.31, "coral-fan", 0.165, 0.23, -0.55, 0.016],
-      [0.6, -0.15, "pressure-dome", 0.12, 0.16, -0.18, 0.018],
+      [0.6, -0.15, "pressure-dome", 0.12, 0.16, Math.PI - 0.18, 0.018, 0.55],
     ],
     districts: [
       [0.34, 0.38, 0.24, 0.19, 0.05, reefs],
@@ -112,7 +113,7 @@ const layouts: Record<string, Layout> = {
   "desert-canyons": {
     count: 175,
     main: [
-      [0.21, 0.48, "sand-monument", 0.245, 0.29, -0.12, 0.022],
+      [0.21, 0.48, "sand-monument", 0.245, 0.29, -0.12, 0.022, -0.74],
       [-0.29, 0.56, "dune-ruin", 0.148, 0.21, 0.18],
       [-0.42, 0.12, "palm", 0.132, 0.22, 0.25],
       [0.53, 0.22, "sand-monument", 0.087, 0.15, 0.47],
@@ -226,10 +227,10 @@ const layouts: Record<string, Layout> = {
   "crystal-geode": {
     count: 420,
     main: [
-      [0.2, 0.42, "crystal-grotto", 0.27, 0.33, -0.2, 0.023],
+      [0.2, 0.42, "crystal-grotto", 0.27, 0.33, Math.PI - 0.2, 0.023, 0.69],
       [-0.37, 0.56, "crystal-cluster", 0.191, 0.28, 0.26],
       [0.59, 0.28, "crystal-cluster", 0.139, 0.21, -0.28],
-      [-0.36, -0.3, "crystal-grotto", 0.119, 0.19, 0.2],
+      [-0.36, -0.3, "crystal-grotto", 0.119, 0.19, Math.PI + 0.2, 0.01, 0.89],
       [0.32, -0.47, "crystal-cluster", 0.15, 0.22, 0.2],
     ],
     districts: [
@@ -249,16 +250,23 @@ const tints = ["#ffffff", "#eef7f0", "#eeded3", "#d9e7f7", "#fcf2df"];
 export function layoutOrbMiniatures(themeId: string, seed: number) {
   const layout = layouts[themeId];
   if (!layout) return [];
+  const showcaseShapes = new Set(
+    [...new Set(layout.main.map(([, , shape]) => shape))].slice(0, 2),
+  );
   const landmarks: OrbLandmark[] = layout.main.map(
-    ([x, y, shape, size, height, turn, lift]) =>
-      orbLandmark(x, y, shape, [size, height, size], "#ffffff", {
+    ([x, y, shape, size, height, turn, lift, tilt = -0.46], index) => {
+      const width = size * (index === 0 ? 1.23 : 1);
+      const modelHeight = height * (index === 0 ? 1.16 : 1);
+      return orbLandmark(x, y, shape, [width, modelHeight, width], "#ffffff", {
         lift,
         turn,
-        tilt: -0.46,
+        tilt,
+        ...(showcaseShapes.has(shape) ? { showcase: true } : {}),
         ...(shape === "manta" || shape === "ring-satellite"
           ? { drift: true }
           : {}),
-      }),
+      });
+    },
   );
 
   const remaining = layout.count - landmarks.length;

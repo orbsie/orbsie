@@ -86,13 +86,13 @@ window.renderLandingOrb = async ({id, portraitsOnly}) => {
   scene.add(sphere);
   const batches = new Map();
   for (const landmark of art.landmarks) {
-    const key = [landmark.shape, Boolean(landmark.light)].join(":");
+    const key = [landmark.shape, Boolean(landmark.showcase), Boolean(landmark.light)].join(":");
     if (!batches.has(key)) batches.set(key, []);
     batches.get(key).push(landmark);
   }
   for (const landmarks of batches.values()) {
     const first = landmarks[0];
-    const geometry = orbLandmarkGeometry(first.shape);
+    const geometry = orbLandmarkGeometry(first.shape, false, first.showcase);
     const material = first.light
       ? new THREE.MeshBasicMaterial({ vertexColors: true })
       : new THREE.MeshStandardMaterial({
@@ -188,7 +188,7 @@ try {
   const [output, ...requested] = args.filter(
     (value) => value !== "--portraits-only",
   );
-  const folder = resolve(output ?? "public/landing-art/v4");
+  const folder = resolve(output ?? "public/landing-art/v5");
   await mkdir(folder, { recursive: true });
   const page = await browser.newPage();
   await page.goto(`http://127.0.0.1:${server.address().port}`);

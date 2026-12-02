@@ -34,9 +34,10 @@ function LandmarkBatch({
   );
   const first = landmarks[0];
   const compact = compactOrbLandmark(first);
+  const showcase = first.showcase;
   const geometry = useMemo(
-    () => orbLandmarkGeometry(first.shape, compact),
-    [first.shape, compact],
+    () => orbLandmarkGeometry(first.shape, compact, showcase),
+    [first.shape, compact, showcase],
   );
   const transforms = useMemo(
     () =>
@@ -108,7 +109,7 @@ export function LandingOrbLandmarks({
     for (const landmark of art.landmarks) {
       const compact = compactOrbLandmark(landmark);
       if (compact && !fineDetailReady) continue;
-      const key = `${landmark.shape}-${compact}-${Boolean(landmark.light)}-${Boolean(landmark.drift)}`;
+      const key = `${landmark.shape}-${compact}-${Boolean(landmark.showcase)}-${Boolean(landmark.light)}-${Boolean(landmark.drift)}`;
       const group = result.get(key);
       if (group) group.push(landmark);
       else result.set(key, [landmark]);

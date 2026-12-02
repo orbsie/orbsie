@@ -1,112 +1,30 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import type { OrbMiniatureShape, OrbVector } from "./landing-orb-art-types";
+import type { OrbMiniatureShape } from "./landing-orb-art-types";
+import {
+  bands,
+  branch,
+  facet,
+  lathe,
+  oval,
+  pipe,
+  plate,
+  point,
+  ring,
+  type Geometry,
+  type Piece,
+} from "./landing-orb-model-parts";
+import { modelConfectionModels } from "./landing-orb-model-confection";
+import { modelReefModels } from "./landing-orb-model-reef";
+import { modelSpacecraftModels } from "./landing-orb-model-spacecraft";
+import { modelTerrainModels } from "./landing-orb-model-terrain";
 
-type Geometry = THREE.BufferGeometry;
-type Piece = {
-  geometry: Geometry;
-  color: string;
-  position?: OrbVector;
-  scale?: OrbVector;
-  rotation?: OrbVector;
+const showcaseModels: Partial<Record<OrbMiniatureShape, () => Piece[]>> = {
+  ...modelConfectionModels,
+  ...modelReefModels,
+  ...modelSpacecraftModels,
+  ...modelTerrainModels,
 };
-const up = new THREE.Vector3(0, 1, 0);
-const point = (position: OrbVector) => new THREE.Vector3(...position);
-const bands = (count: number) =>
-  Array.from({ length: count }, (_, index) => (index / count) * Math.PI * 2);
-const oval = (
-  position: OrbVector,
-  scale: OrbVector,
-  color: string,
-  detail = 10,
-): Piece => ({
-  geometry: new THREE.SphereGeometry(1, detail, 5),
-  position,
-  scale,
-  color,
-});
-const facet = (
-  position: OrbVector,
-  scale: OrbVector,
-  color: string,
-  rotation?: OrbVector,
-): Piece => ({
-  geometry: new THREE.IcosahedronGeometry(1),
-  position,
-  scale,
-  rotation,
-  color,
-});
-const plate = (
-  position: OrbVector,
-  scale: OrbVector,
-  color: string,
-  rotation?: OrbVector,
-): Piece => ({
-  geometry: new THREE.BoxGeometry(1, 1, 1),
-  position,
-  scale,
-  rotation,
-  color,
-});
-const lathe = (
-  points: readonly (readonly [number, number])[],
-  color: string,
-  position?: OrbVector,
-  segments = 14,
-  rotation?: OrbVector,
-): Piece => ({
-  geometry: new THREE.LatheGeometry(
-    points.map(([r, y]) => new THREE.Vector2(r, y)),
-    segments,
-  ),
-  position,
-  rotation,
-  color,
-});
-const ring = (
-  position: OrbVector,
-  radius: number,
-  tube: number,
-  color: string,
-  rotation: OrbVector = [-Math.PI / 2, 0, 0],
-): Piece => ({
-  geometry: new THREE.TorusGeometry(radius, tube, 5, 20),
-  position,
-  rotation,
-  color,
-});
-const pipe = (
-  coords: OrbVector[],
-  radius: number,
-  color: string,
-  count = 10,
-): Piece => ({
-  geometry: new THREE.TubeGeometry(
-    new THREE.CatmullRomCurve3(coords.map(point)),
-    count,
-    radius,
-    5,
-    false,
-  ),
-  color,
-});
-function branch(
-  start: OrbVector,
-  end: OrbVector,
-  base: number,
-  tip: number,
-  color: string,
-): Piece {
-  const a = point(start);
-  const b = point(end);
-  const direction = b.clone().sub(a);
-  const geometry = new THREE.CylinderGeometry(tip, base, direction.length(), 6);
-  geometry.applyQuaternion(
-    new THREE.Quaternion().setFromUnitVectors(up, direction.normalize()),
-  );
-  return { geometry, color, position: a.add(b).multiplyScalar(0.5).toArray() };
-}
 
 function miniature(pieces: Piece[]) {
   const parts = pieces.map(({ geometry, color, position, rotation, scale }) => {
@@ -122,10 +40,13 @@ function miniature(pieces: Piece[]) {
     for (let index = 0; index < count; index += 1)
       rgb.toArray(colors, index * 3);
     geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
-    if (!geometry.index) return geometry;
-    const flat = geometry.toNonIndexed();
-    geometry.dispose();
-    return flat;
+    if (!geometry.index) {
+      const IndexArray = count <= 65_536 ? Uint16Array : Uint32Array;
+      const indices = new IndexArray(count);
+      for (let index = 0; index < count; index++) indices[index] = index;
+      geometry.setIndex(new THREE.BufferAttribute(indices, 1));
+    }
+    return geometry;
   });
   const result = mergeGeometries(parts);
   for (const part of parts) part.dispose();
@@ -805,7 +726,11 @@ const models = {
 export function orbMiniatureGeometry(
   shape: OrbMiniatureShape,
   compact = false,
+  showcase = false,
 ): Geometry {
+  const detailedModel =
+    showcase && !compact ? showcaseModels[shape] : undefined;
+  if (detailedModel) return miniature(detailedModel());
   const pieces = models[shape]();
   if (!compact) return miniature(pieces);
 
