@@ -237,7 +237,7 @@ try {
   assert.deepEqual(find(after, "block").position, move[1].position);
   await page.reload();
   await savedDecal("ring");
-  const resume = page.getByRole("button", { name: "Resume", exact: true });
+  const resume = page.getByRole("button", { name: "Continue your saved world" });
   const frame = page.getByRole("button", { name: "Frame content" });
   await expect(resume.or(frame)).toBeVisible();
   if (await resume.isVisible()) await resume.click();
