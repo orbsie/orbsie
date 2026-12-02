@@ -76,6 +76,10 @@ const server = createServer((request, response) => {
 });
 await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
 const origin = `http://127.0.0.1:${server.address().port}`;
+function headingFromCamera({ forward }) {
+  return (Math.atan2(-forward[0], -forward[2]) * 180) / Math.PI;
+}
+
 let browser;
 try {
   browser = await chromium.launch({
@@ -136,6 +140,10 @@ try {
           "Reset north. Current heading 180 degrees.",
         );
       }
+      const editHeading = defaultHeading || resetNorth ? 0 : 180;
+      await expect
+        .poll(async () => headingFromCamera(await readCamera()))
+        .toBeCloseTo(editHeading, 7);
       editCamera = await readCamera();
       await page.getByRole("button", { name: "Play", exact: true }).click();
     }
@@ -143,13 +151,10 @@ try {
     await expect
       .poll(async () => (await read())?.renderer, { timeout: 15000 })
       .toBe(renderer);
+    await expect
+      .poll(async () => headingFromCamera(await readCamera()))
+      .toBeCloseTo(cameraHeading, 7);
     const camera = await readCamera();
-    const measuredHeading =
-      (Math.atan2(-camera.forward[0], -camera.forward[2]) * 180) / Math.PI;
-    assert(
-      Math.abs(measuredHeading - cameraHeading) < 1e-7,
-      JSON.stringify(camera),
-    );
     const flatLength = Math.hypot(camera.forward[0], camera.forward[2]);
     const forward = [
       camera.forward[0] / flatLength,
