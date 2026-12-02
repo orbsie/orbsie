@@ -6,7 +6,7 @@ import {
   type ThreeEvent,
 } from "@react-three/fiber";
 import { ContactShadows, Stars } from "@react-three/drei";
-import { Minus, Plus, Scan } from "lucide-react";
+import { Focus, Minus, Plus, Scan } from "lucide-react";
 import {
   useEffect,
   useLayoutEffect,
@@ -112,6 +112,7 @@ import {
 } from "@/lib/render-origin";
 import {
   committedWorldNavigationBounds,
+  selectedWorldNavigationBounds,
   worldNavigationBoundsByEntity,
   type WorldNavigationEntityBounds,
 } from "@/lib/world-navigation-bounds";
@@ -3554,12 +3555,14 @@ function WorldNavigationControls({
   enabled,
   onCommand,
   onFrame,
+  onFrameSelected,
 }: {
   state: WorldNavigationProjectState["navigation"];
   notice: string;
   enabled: boolean;
   onCommand: (command: WorldNavigationCommand) => void;
   onFrame: () => void;
+  onFrameSelected?: () => void;
 }) {
   const headingDegrees = Math.round((state.heading * 180) / Math.PI) % 360;
   const headingLabel = `${String(headingDegrees).padStart(3, "0")}°`;
@@ -3618,6 +3621,19 @@ function WorldNavigationControls({
         <Scan size={16} aria-hidden="true" />
         <span>Frame</span>
       </button>
+      {onFrameSelected && (
+        <button
+          type="button"
+          className="world-navigation-frame-selected"
+          aria-label="Frame selected object"
+          title="Frame selected object"
+          disabled={!enabled}
+          onClick={onFrameSelected}
+        >
+          <Focus size={16} aria-hidden="true" />
+          <span>Frame selected</span>
+        </button>
+      )}
       <span
         className="world-navigation-notice"
         role="status"
@@ -3692,6 +3708,7 @@ export default function World({
   const phase = useOrb((state) => state.phase);
   const building = useOrb((state) => state.building);
   const playing = useOrb((state) => state.playing);
+  const selected = useOrb((state) => state.selected);
   const error = useOrb((state) => state.error);
   const generationRecovery = useOrb((state) => state.generationRecovery);
   const pendingInitialFrameRef = useRef<InitialProjectFrameAttempt | null>(
@@ -3755,9 +3772,15 @@ export default function World({
   );
   const [navigationNotice, setNavigationNotice] = useState("");
   const [navigationReady, setNavigationReady] = useState(false);
+  const selectedFrame = useMemo(() => {
+    if (phase !== "editing" || playing || !selected) return undefined;
+    const bounds = selectedWorldNavigationBounds(project, selected);
+    return bounds && { project, id: selected, bounds };
+  }, [phase, playing, project, selected]);
   const frameAnchorRef = useRef<HTMLDivElement>(null);
   const lastFrameRef = useRef<{
     projectId: string;
+    selectedId?: string;
     viewport: EditorFrameViewport;
   } | null>(null);
   const previousRendererRetryToken = useRef(rendererRetryToken);
@@ -3794,6 +3817,12 @@ export default function World({
     projectId,
     rendererRetryToken,
   ]);
+  const frameableSelectedId = selectedFrame?.id;
+  useLayoutEffect(() => {
+    const lastSelectedId = lastFrameRef.current?.selectedId;
+    if (lastSelectedId && lastSelectedId !== frameableSelectedId)
+      lastFrameRef.current = null;
+  }, [frameableSelectedId]);
   useEffect(() => () => clearNavigationGestures(), [clearNavigationGestures]);
   const dispatchNavigation = useCallback(
     (command: WorldNavigationCommand, userInitiated = true) => {
@@ -3827,14 +3856,20 @@ export default function World({
     },
     [initialNavigationDistance, projectId],
   );
-  const frameCommittedContent = useCallback(
+  const frameContent = useCallback(
     ({
       userInitiated = false,
       bounds,
+      selection,
       refit = false,
     }: {
       userInitiated?: boolean;
       bounds?: readonly WorldNavigationBounds[];
+      selection?: {
+        project: Project;
+        id: string;
+        bounds: WorldNavigationBounds;
+      };
       refit?: boolean;
     }) => {
       const current = useOrb.getState();
@@ -3846,6 +3881,11 @@ export default function World({
         return;
       const lastFrame = lastFrameRef.current;
       if (refit && lastFrame?.projectId !== projectId) return;
+      // An activation from an older render must never frame a replacement
+      // project or an object whose ID has since been reused.
+      if (selection && current.project !== selection.project) return;
+      const selectedId = refit ? lastFrame?.selectedId : selection?.id;
+      if (selectedId && current.selected !== selectedId) return;
       if (userInitiated) pendingInitialFrameRef.current = null;
       const host = frameAnchorRef.current?.parentElement;
       const viewport = host && measureEditorFrameViewport(host);
@@ -3862,18 +3902,29 @@ export default function World({
         sameEditorFrameViewport(lastFrame.viewport, viewport)
       )
         return;
+      const selectedBounds = selectedId
+        ? (selection?.bounds ??
+          selectedWorldNavigationBounds(current.project, selectedId))
+        : undefined;
+      if (selectedId && !selectedBounds) return;
       const applied = dispatchNavigation(
         {
           type: "frame_content",
-          committedEntityBounds:
-            bounds ?? committedWorldNavigationBounds(current.project),
+          committedEntityBounds: selectedBounds
+            ? [selectedBounds]
+            : (bounds ?? committedWorldNavigationBounds(current.project)),
           verticalFovRadians: (43 * Math.PI) / 180,
           ...viewport,
         },
         userInitiated,
       );
+      if (!applied && selectedId)
+        setNavigationNotice(
+          "The selected object cannot fit in this view at the supported zoom.",
+        );
       // A failed refit still consumed this layout. Try again when it changes.
-      if (applied || refit) lastFrameRef.current = { projectId, viewport };
+      if (applied || refit)
+        lastFrameRef.current = { projectId, selectedId, viewport };
     },
     [dispatchNavigation, projectId],
   );
@@ -3882,9 +3933,9 @@ export default function World({
     const host = frameAnchorRef.current?.parentElement;
     if (!host) return;
     return observeEditorFrameViewport(host, () =>
-      frameCommittedContent({ refit: true }),
+      frameContent({ refit: true }),
     );
-  }, [frameCommittedContent, phase, playing]);
+  }, [frameContent, phase, playing]);
   useEffect(() => {
     const previous = previousInitialFrameLifecycleRef.current;
     const current: InitialProjectFrameLifecycle = {
@@ -3926,13 +3977,13 @@ export default function World({
       if (settlement === "discard") pendingInitialFrameRef.current = null;
       else if (settlement === "frame") {
         pendingInitialFrameRef.current = null;
-        frameCommittedContent({ bounds: committedBounds });
+        frameContent({ bounds: committedBounds });
       }
     }
     previousInitialFrameLifecycleRef.current = current;
   }, [
     building,
-    frameCommittedContent,
+    frameContent,
     error,
     generationRecovery,
     phase,
@@ -4138,7 +4189,16 @@ export default function World({
           notice={navigationNotice}
           enabled={navigationReady}
           onCommand={dispatchNavigation}
-          onFrame={() => frameCommittedContent({ userInitiated: true })}
+          onFrame={() => frameContent({ userInitiated: true })}
+          onFrameSelected={
+            selectedFrame
+              ? () =>
+                  frameContent({
+                    userInitiated: true,
+                    selection: selectedFrame,
+                  })
+              : undefined
+          }
         />
       )}
       {renderer}

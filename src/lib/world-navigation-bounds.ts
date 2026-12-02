@@ -2,7 +2,11 @@ import type { Entity, Project } from "./protocol";
 import { requirePlaybackAsset } from "./asset-playback-catalog";
 import { entityGeometry } from "./geometry";
 import { resolveRuntimeScene } from "./scene-runtime";
-import { transformBounds, type LocalBounds } from "./scene-transform";
+import {
+  transformBounds,
+  type LocalBounds,
+  type ResolvedScene,
+} from "./scene-transform";
 import type { WorldNavigationBounds } from "./world-navigation";
 
 export type WorldNavigationEntityBounds = ReadonlyMap<
@@ -73,6 +77,21 @@ function movingWorldBounds(
   return { min, max };
 }
 
+function entityWorldNavigationBounds(
+  scene: ResolvedScene,
+  entity: Entity,
+): WorldNavigationBounds | undefined {
+  const worldMatrix = scene.entities.get(entity.id)?.worldMatrix;
+  if (!worldMatrix) return undefined;
+  try {
+    const local = localEntityBounds(entity);
+    return local && transformBounds(worldMatrix, local);
+  } catch {
+    // Geometry without usable bounds cannot be framed or culled.
+    return undefined;
+  }
+}
+
 /**
  * Resolve drawable bounds for every entity stage. Entries with unknown or
  * invalid bounds are kept in the map with `undefined` so visibility callers
@@ -88,21 +107,14 @@ export function worldNavigationBoundsByEntity(
   try {
     const scene = resolveRuntimeScene(project);
     for (const entity of project.entities) {
-      const worldMatrix = scene.entities.get(entity.id)?.worldMatrix;
-      if (!worldMatrix) continue;
-      try {
-        const local = localEntityBounds(entity);
-        if (!local) continue;
-        const world = transformBounds(worldMatrix, local);
-        boundsByEntity.set(
-          entity.id,
-          options.includeMotion === false
-            ? world
-            : movingWorldBounds(entity, world),
-        );
-      } catch {
-        // Keep unknown geometry conservatively drawable.
-      }
+      const world = entityWorldNavigationBounds(scene, entity);
+      if (!world) continue;
+      boundsByEntity.set(
+        entity.id,
+        options.includeMotion === false
+          ? world
+          : movingWorldBounds(entity, world),
+      );
     }
   } catch {
     // Invalid graph data leaves every entity conservatively visible.
@@ -119,18 +131,32 @@ export function committedWorldNavigationBounds(
     const bounds: WorldNavigationBounds[] = [];
     for (const entity of project.entities) {
       if (entity.stage !== "ready") continue;
-      const worldMatrix = scene.entities.get(entity.id)?.worldMatrix;
-      if (!worldMatrix) continue;
-      try {
-        const local = localEntityBounds(entity);
-        if (local) bounds.push(transformBounds(worldMatrix, local));
-      } catch {
-        // Ignore invalid geometry for framing; this preserves the prior
-        // ready-only frame-content behavior.
-      }
+      const world = entityWorldNavigationBounds(scene, entity);
+      if (world) bounds.push(world);
     }
     return bounds;
   } catch {
     return [];
+  }
+}
+
+/** Fit one committed object, including its full bounded editor motion. */
+export function selectedWorldNavigationBounds(
+  project: Project,
+  selectedId: string | undefined,
+): WorldNavigationBounds | undefined {
+  if (!selectedId) return undefined;
+  const entity = project.entities.find(({ id }) => id === selectedId);
+  if (entity?.stage !== "ready") return undefined;
+  try {
+    const world = entityWorldNavigationBounds(
+      resolveRuntimeScene(project),
+      entity,
+    );
+    if (!world) return undefined;
+    const moving = movingWorldBounds(entity, world);
+    return normalizedBounds(moving.min, moving.max);
+  } catch {
+    return undefined;
   }
 }
