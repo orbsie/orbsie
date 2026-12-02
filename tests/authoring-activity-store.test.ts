@@ -184,6 +184,96 @@ async function waitForPreparation() {
 }
 
 describe("store authoring activity", () => {
+  it("ends the initial wait only after a complete, accepted planning note", async () => {
+    let stream!: ReadableStreamDefaultController<Uint8Array>;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        async () =>
+          new Response(
+            new ReadableStream<Uint8Array>({
+              start(controller) {
+                stream = controller;
+              },
+            }),
+          ),
+      ),
+    );
+    const encoder = new TextEncoder();
+    const run = useOrb.getState().run("Build a lantern", connection);
+    await vi.advanceTimersByTimeAsync(0);
+    const initial = useOrb.getState();
+    expect(initial.initialAuthoringWait?.runId).toBe(
+      initial.authoringActivity[0]?.runId,
+    );
+
+    stream.enqueue(encoder.encode('{"type":"authoring_note","version":1,'));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(useOrb.getState().initialAuthoringWait).toBe(
+      initial.initialAuthoringWait,
+    );
+
+    stream.enqueue(encoder.encode('"message":"<discard>"}\n'));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(useOrb.getState().initialAuthoringWait).toBe(
+      initial.initialAuthoringWait,
+    );
+    expect(useOrb.getState().authoringActivity).toEqual(
+      initial.authoringActivity,
+    );
+
+    stream.enqueue(
+      encoder.encode(
+        '{"type":"authoring_note","version":1,"message":"A frame and a shade."}\n',
+      ),
+    );
+    await vi.advanceTimersByTimeAsync(0);
+    expect(useOrb.getState().initialAuthoringWait).toBeUndefined();
+    expect(useOrb.getState().authoringActivity.at(-1)?.message).toBe(
+      "A frame and a shade.",
+    );
+    stream.close();
+    await run;
+  });
+
+  it("clears the wait on project switch and keeps stale records out of the next run", async () => {
+    const first = deferred<Response>();
+    const second = deferred<Response>();
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockReturnValueOnce(first.promise)
+        .mockReturnValueOnce(second.promise),
+    );
+    const firstRun = useOrb.getState().run("Build a lantern", connection);
+    await vi.advanceTimersByTimeAsync(0);
+    const firstWait = useOrb.getState().initialAuthoringWait;
+    expect(firstWait).toBeDefined();
+
+    await useOrb.getState().load(blankProject());
+    expect(useOrb.getState().initialAuthoringWait).toBeUndefined();
+    const secondRun = useOrb
+      .getState()
+      .run("Build another lantern", connection);
+    await vi.advanceTimersByTimeAsync(0);
+    const secondWait = useOrb.getState().initialAuthoringWait;
+    expect(secondWait?.runId).not.toBe(firstWait?.runId);
+
+    first.resolve(response(commandsForLantern()));
+    await firstRun;
+    expect(useOrb.getState().initialAuthoringWait).toBe(secondWait);
+    expect(useOrb.getState().authoringActivity.map(({ kind }) => kind)).toEqual(
+      ["waiting"],
+    );
+
+    useOrb.getState().stop();
+    expect(useOrb.getState().initialAuthoringWait).toBeUndefined();
+    second.resolve(response(commandsForLantern()));
+    await secondRun;
+    expect(useOrb.getState().authoringActivity.at(-1)?.kind).toBe("cancelled");
+  });
+
   it("streams a planning update during geometry work and applies parallel parts in order", async () => {
     const first = deferred<typeof browserMetadata>();
     const second = deferred<typeof browserMetadata>();
@@ -534,6 +624,8 @@ describe("store authoring activity", () => {
     await vi.advanceTimersByTimeAsync(0);
 
     append(reserve);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(useOrb.getState().initialAuthoringWait).toBeUndefined();
     await vi.advanceTimersByTimeAsync(1_999);
     expect(useOrb.getState().authoringActivity.map(({ kind }) => kind)).toEqual(
       ["waiting"],
@@ -948,6 +1040,7 @@ describe("store authoring activity", () => {
     );
 
     await useOrb.getState().run("Build a lantern", connection);
+    expect(useOrb.getState().initialAuthoringWait).toBeUndefined();
     const diagnostic = readGenerationDiagnostics().find(
       (entry) => entry.kind === "generation",
     );

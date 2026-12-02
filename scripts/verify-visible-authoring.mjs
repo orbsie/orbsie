@@ -31,7 +31,7 @@ const report = {
   planPilot,
   reducedMotion,
   streamDelaysMs: [160, 160, 160],
-  cancellationStreamDelayMs: 5_000,
+  postUpdateHoldMs: 4_250,
   workerDelayMs: grounded ? 2200 : 260,
   requests: [],
   checks: {},
@@ -53,6 +53,8 @@ let sendGeometry;
 let sendCommit;
 let sendReservation;
 let sendFirstUpdate;
+let firstUpdateWrittenAt;
+let releaseCancellation;
 const firstUpdateGate = new Promise((resolve) => {
   sendFirstUpdate = resolve;
 });
@@ -64,6 +66,9 @@ const geometryGate = new Promise((resolve) => {
 });
 const commitGate = new Promise((resolve) => {
   sendCommit = resolve;
+});
+const cancellationGate = new Promise((resolve) => {
+  releaseCancellation = resolve;
 });
 const streamFor = (body) => {
   if (body.project?.entities?.length) {
@@ -148,19 +153,23 @@ try {
       "Cache-Control": "no-store",
       "Access-Control-Allow-Origin": "*",
     });
-    const delays = body.project?.entities?.length
-      ? commands.map(() => report.cancellationStreamDelayMs)
-      : report.streamDelaysMs;
-    if (!body.project?.entities?.length) await firstUpdateGate;
+    response.flushHeaders();
+    // Headers and whitespace alone carry no activity.
+    response.write("\n");
+    const followUp = !!body.project?.entities?.length;
+    await (followUp ? cancellationGate : firstUpdateGate);
     for (const [index, command] of commands.entries()) {
-      if (!body.project?.entities?.length) {
+      if (!followUp) {
         if (planPilot && command.type === "reserve_entity")
           await reservationGate;
         if (grounded && command.type === "set_geometry") await geometryGate;
         if (grounded && command.type === "commit_revision") await commitGate;
       }
-      await new Promise((resolve) => setTimeout(resolve, delays[index] ?? 160));
+      await new Promise((resolve) =>
+        setTimeout(resolve, report.streamDelaysMs[index] ?? 160),
+      );
       if (response.destroyed) return;
+      if (!followUp && index === 0) firstUpdateWrittenAt = performance.now();
       response.write(`${JSON.stringify(command)}\n`);
     }
     response.end();
@@ -278,22 +287,49 @@ try {
   await page
     .getByPlaceholder("What experience to build?")
     .fill("Build a lantern");
+  const desktopStartedAt = performance.now();
   await page.getByRole("button", { name: "Create", exact: true }).click();
 
   const latest = page.locator(".authoring-activity-latest");
   const latestText = latest.locator("p");
+  const status = page.getByRole("status", { name: "Latest creation update" });
   await expect(latestText).toHaveText("Waiting for a response…");
   report.checks.waitingBeforeEntity = true;
-  const waitTime = latest.locator(".authoring-wait-time");
-  await expect(waitTime).toHaveText(/Waiting for the next update · [4-7]s/, {
+  const firstRunId = await latest.getAttribute("data-run-id");
+  const waitTime = page.locator(".authoring-wait-time");
+  await expect(waitTime).toHaveCount(0);
+  const earlyStatus = await status.ariaSnapshot();
+  await expect(waitTime).toHaveText(/^[4-7]s elapsed$/, {
     timeout: 7000,
   });
-  await expect(waitTime).toHaveText(/Waiting for the next update · (8|9|10)s/, {
+  const firstWait = {
+    label: await waitTime.textContent(),
+    observedMs: Math.round(performance.now() - desktopStartedAt),
+  };
+  await expect(waitTime).toHaveText(/^(8|9|10)s elapsed$/, {
     timeout: 7000,
   });
+  report.checks.desktopFirstWait = {
+    firstRunId,
+    firstWait,
+    secondWait: {
+      label: await waitTime.textContent(),
+      observedMs: Math.round(performance.now() - desktopStartedAt),
+    },
+  };
+  assert.match(earlyStatus, /Waiting for a response…/);
+  assert.equal(await status.ariaSnapshot(), earlyStatus);
+  assert.equal(await status.locator(".authoring-wait-time").count(), 0);
+  report.checks.waitChangesOutsideLiveRegion = true;
   await expect(page.locator(".authoring-activity-message")).toHaveCount(1);
   report.checks.quietStreamUpdatesWithoutExtraMessages = true;
+  await page.screenshot({ path: `${output}/desktop-first-wait.png` });
   sendFirstUpdate();
+  await expect(waitTime).toHaveCount(0);
+  assert(Number.isFinite(firstUpdateWrittenAt));
+  report.checks.waitClearedAfterRecordMs = Math.round(
+    performance.now() - firstUpdateWrittenAt,
+  );
   if (planPilot) {
     await expect(latestText).toHaveText(
       "First on the plan: Shape the lantern case",
@@ -314,7 +350,13 @@ try {
       .filter({ hasText: constructionMessage }),
   ).toHaveCount(1, { timeout: 25000 });
   report.checks.namedConstruction = true;
-  if (grounded) sendGeometry();
+  if (grounded) {
+    // Hold the actual next record past the old timer's restart threshold.
+    await page.waitForTimeout(report.postUpdateHoldMs);
+    await expect(waitTime).toHaveCount(0);
+    report.checks.noWaitAfterConcreteActivity = true;
+    sendGeometry();
+  }
   await expect(latestText).toHaveText("Preparing Lantern geometry…", {
     timeout: 15000,
   });
@@ -343,7 +385,7 @@ try {
   report.checks.flatSiblingMessages = true;
   assert.equal(
     await page
-      .locator('.authoring-activity-message[aria-live="polite"]')
+      .locator('.authoring-activity-message [aria-live="polite"]')
       .count(),
     1,
   );
@@ -460,16 +502,46 @@ try {
   };
   await page.screenshot({ path: `${output}/narrow-phone-complete.png` });
 
+  await page.setViewportSize({ width: 320, height: 568 });
   await page.locator("#prompt").fill("Warm the lantern");
+  const narrowStartedAt = performance.now();
   await page.getByRole("button", { name: "Change this", exact: true }).click();
   await expect(latestText).toHaveText("Waiting for a response…");
-  await expect(waitTime).toBeVisible();
+  await expect(waitTime).toHaveCount(0);
+  const secondRunId = await latest.getAttribute("data-run-id");
+  assert.notEqual(secondRunId, firstRunId);
+  await expect(waitTime).toHaveText(/^[4-7]s elapsed$/, { timeout: 7_000 });
+  const narrowWait = await waitTime.evaluate((element) => {
+    const rect = element.getBoundingClientRect();
+    const chat = element.closest(".chat-messages");
+    const clip = chat.getBoundingClientRect();
+    return {
+      label: element.textContent,
+      inChat:
+        rect.left >= clip.left &&
+        rect.right <= clip.right &&
+        rect.top >= clip.top &&
+        rect.bottom <= clip.bottom,
+      noHorizontalOverflow: chat.scrollWidth <= chat.clientWidth,
+    };
+  });
+  assert.equal(narrowWait.inChat, true);
+  assert.equal(narrowWait.noHorizontalOverflow, true);
+  report.checks.narrowFirstWait = {
+    secondRunId,
+    ...narrowWait,
+    observedMs: Math.round(performance.now() - narrowStartedAt),
+  };
+  await page.screenshot({ path: `${output}/narrow-phone-first-wait.png` });
   await expect(
     page.getByRole("button", { name: "Stop", exact: true }),
   ).toBeVisible();
+  const stoppedAt = performance.now();
   await page.getByRole("button", { name: "Stop", exact: true }).click();
   await expect(latestText).toHaveText("Stopped. Finished objects are safe.");
   await expect(waitTime).toHaveCount(0);
+  report.checks.waitClearedOnStopMs = Math.round(performance.now() - stoppedAt);
+  releaseCancellation();
   report.checks.cancelled = true;
   report.passed = true;
   await writeFile(`${output}/report.json`, JSON.stringify(report, null, 2));
@@ -486,6 +558,7 @@ try {
   sendReservation();
   sendGeometry();
   sendCommit();
+  releaseCancellation();
   await browser?.close().catch(() => undefined);
   await new Promise((resolve) =>
     fixtureServer?.close(() => resolve(undefined)),

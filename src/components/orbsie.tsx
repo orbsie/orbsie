@@ -80,6 +80,7 @@ import {
 } from "@/lib/player-input";
 import { playerSpaceControl } from "@/lib/player-controls";
 import { createGameCountdownHud } from "@/lib/game-countdown-hud";
+import { AuthoringWaitTime } from "./authoring-wait-time";
 import { GameCountdownHud } from "./game-countdown-hud";
 import {
   recoveredGenerationInput,
@@ -279,24 +280,6 @@ function sameSnapshot(left: unknown, right: unknown) {
   return (
     JSON.stringify(canonicalizeSnapshot(left)) ===
     JSON.stringify(canonicalizeSnapshot(right))
-  );
-}
-
-const AUTHORING_WAIT_REFRESH_MS = 4_000;
-
-function AuthoringWaitTime({ since }: { since: number }) {
-  const [seconds, setSeconds] = useState(0);
-  useEffect(() => {
-    const update = () => setSeconds(Math.floor((Date.now() - since) / 1_000));
-    const timer = window.setInterval(update, AUTHORING_WAIT_REFRESH_MS);
-    return () => window.clearInterval(timer);
-  }, [since]);
-  if (seconds < AUTHORING_WAIT_REFRESH_MS / 1_000) return null;
-
-  return (
-    <span className="authoring-wait-time" aria-hidden="true">
-      Waiting for the next update · {seconds}s
-    </span>
   );
 }
 
@@ -2034,25 +2017,32 @@ export default function Orbsie() {
     latest: boolean,
   ) => {
     const entity = activitySelectionTarget(activity, s, rendererAvailability);
+    const wait = s.initialAuthoringWait;
     return (
       <Fragment key={activity.id}>
         <div
           className={`message assistant authoring-activity-message${latest ? " authoring-activity-latest" : ""}${entity ? " has-entity-action" : ""} is-${activity.kind}`}
-          role={latest ? "status" : undefined}
-          aria-live={latest ? "polite" : undefined}
-          aria-atomic={latest ? "true" : undefined}
-          aria-label={latest ? "Latest creation update" : undefined}
           data-project-id={activity.projectId}
           data-run-id={activity.runId}
         >
           <span className="assistant-icon" aria-hidden="true">
             {latest && s.building ? <span className="pulse-orb" /> : "✧"}
           </span>
-          <div>
-            <p>{activity.message}</p>
-            {latest && s.building && !terminalActivity.includes(activity) && (
-              <AuthoringWaitTime since={activity.at} />
-            )}
+          <div className="authoring-activity-copy">
+            <div
+              role={latest ? "status" : undefined}
+              aria-live={latest ? "polite" : undefined}
+              aria-atomic={latest ? "true" : undefined}
+              aria-label={latest ? "Latest creation update" : undefined}
+            >
+              <p>{activity.message}</p>
+            </div>
+            {latest &&
+              activity.kind === "waiting" &&
+              s.building &&
+              wait?.runId === activity.runId && (
+                <AuthoringWaitTime since={wait.startedAt} />
+              )}
           </div>
         </div>
         {entity && (

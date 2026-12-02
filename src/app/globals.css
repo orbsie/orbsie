@@ -647,6 +647,12 @@ p {
   font-size: 15px;
   line-height: 1.25;
 }
+.authoring-activity-copy {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 8px;
+  min-width: 0;
+}
 .authoring-activity-message p {
   margin: 0;
 }
@@ -665,9 +671,8 @@ p {
   font-size: 11px;
 }
 .authoring-wait-time {
-  display: block;
-  margin-top: 3px;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .authoring-activity-message.is-completed {
   color: #427052;

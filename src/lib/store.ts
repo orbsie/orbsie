@@ -1009,6 +1009,7 @@ interface State {
   generationRecovery?: GenerationRecovery;
   modelingFeedback?: ModelingFeedback;
   authoringActivity: AuthoringActivity[];
+  initialAuthoringWait?: { runId: string; startedAt: number };
   reviewAvailableRevision?: number;
   reviewContinuation?: ReviewContinuation;
   interruptedReviewContinuation?: InterruptedReviewContinuation;
@@ -2776,6 +2777,11 @@ export const useOrb = create<State>((setState, getState) => ({
       initialRevision: project.revision,
     });
     let activityThrottle: ReturnType<typeof createAuthoringActivityThrottle>;
+    // A validated update ends the wait before its chat message is published.
+    const endInitialWait = () => {
+      if (getState().initialAuthoringWait?.runId === runId)
+        setState({ initialAuthoringWait: undefined });
+    };
     const publishActivity = (
       kind: AuthoringActivityKind,
       message: string,
@@ -2872,6 +2878,7 @@ export const useOrb = create<State>((setState, getState) => ({
       clear() {
         authoringDraws?.clear();
         activityThrottle.clear();
+        endInitialWait();
       },
     };
     void removePersistedInterruptedReviewContinuation(project.id);
@@ -2888,6 +2895,7 @@ export const useOrb = create<State>((setState, getState) => ({
       notice: "",
       saved: false,
       authoringActivity: [],
+      initialAuthoringWait: { runId, startedAt: performance.now() },
     });
     publishActivity("waiting", "Waiting for a response…", project.revision);
     let cursor: Cursor = {
@@ -3088,12 +3096,14 @@ export const useOrb = create<State>((setState, getState) => ({
       ) {
         const entityId = modelCommand.id;
         const entity = s.project.entities.find(({ id }) => id === entityId);
-        if (!preparation)
+        if (!preparation) {
+          endInitialWait();
           publishActivity(
             "preparing",
             `Preparing ${authoringEntityLabel(entity?.label)} geometry…`,
             s.project.revision,
           );
+        }
         const job = modelCommand.geometry.job;
         if (!("backend" in job))
           throw Error(
@@ -3157,6 +3167,7 @@ export const useOrb = create<State>((setState, getState) => ({
         noteSceneCommandRejection(error, input);
         throw error;
       }
+      endInitialWait();
       if (!previewOnly && journal && durableRun) {
         try {
           if (!journalCurrent()) return false;
@@ -4044,6 +4055,7 @@ export const useOrb = create<State>((setState, getState) => ({
             )
               throw Error("The build returned an invalid repair budget.");
             extendedReviewCalls = repaired.data.remainingReviewCalls;
+            endInitialWait();
             publishActivity(
               "waiting",
               "Fixing a build issue and keeping finished objects…",
@@ -4063,6 +4075,7 @@ export const useOrb = create<State>((setState, getState) => ({
               project.entities.map(({ id }) => id),
             );
             buildPlan.current = plan;
+            endInitialWait();
             publishActivity(
               "waiting",
               `First on the plan: ${authoringEntityLabel(plan.steps[0].summary)}`,
@@ -4116,6 +4129,7 @@ export const useOrb = create<State>((setState, getState) => ({
               !displayedNotes.has(note.data.message)
             ) {
               displayedNotes.add(note.data.message);
+              endInitialWait();
               publishActivity("planning", note.data.message);
             }
             return true;
@@ -4129,6 +4143,7 @@ export const useOrb = create<State>((setState, getState) => ({
             return consumeRecord(record);
           }
           const prior = staged?.work;
+          endInitialWait();
           publishActivity(
             "preparing",
             `Preparing ${authoringEntityLabel(target.entity.label)} geometry…`,
