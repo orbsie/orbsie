@@ -303,6 +303,10 @@ function sameSnapshot(left: unknown, right: unknown) {
   );
 }
 
+function serializedProjectToken(project: Project) {
+  return computeProjectSnapshotToken(JSON.parse(JSON.stringify(project)));
+}
+
 function ObjectFinder({
   entities,
   groups,
@@ -1122,16 +1126,51 @@ export default function Orbsie() {
     publication != null && publicationPending(publication);
   const publicationInProgress =
     publicationNeedsPolling && !publication?.retryable;
-  const currentRelease =
+  const releaseCandidate =
+    !s.building &&
     publication?.state === "READY" &&
     publication.release?.revision === s.project.revision
       ? publication.release
       : undefined;
+  const servedSnapshotToken = releaseCandidate?.snapshotToken;
+  const [releaseCheck, setReleaseCheck] = useState<{
+    project: Project;
+    servedSnapshotToken: string;
+    matches: boolean;
+  } | null>(null);
+  const checkedRelease =
+    releaseCheck?.project === s.project &&
+    releaseCheck.servedSnapshotToken === servedSnapshotToken
+      ? releaseCheck
+      : null;
+  const checkingRelease = Boolean(servedSnapshotToken && !checkedRelease);
+  const currentRelease = checkedRelease?.matches ? releaseCandidate : undefined;
+  useEffect(() => {
+    if (modal !== "share" || !servedSnapshotToken) return;
+    const project = s.project;
+    let active = true;
+    void (async () => {
+      let matches = false;
+      try {
+        const publicSnapshot = { ...committed(project), messages: [] };
+        matches =
+          (await serializedProjectToken(publicSnapshot)) ===
+          servedSnapshotToken;
+      } catch {
+        // Keep the existing release link and let the creator publish this draft.
+      }
+      if (active) setReleaseCheck({ project, servedSnapshotToken, matches });
+    })();
+    return () => {
+      active = false;
+    };
+  }, [modal, s.project, servedSnapshotToken]);
   let publishLabel = "Publish Orb";
   if (publication?.state === "READY") publishLabel = "Publish updated Orb";
   else if (publication) publishLabel = "Retry publication";
   if (!user) publishLabel = "Sign in to publish";
-  else if (!publicationChecked) publishLabel = "Checking publication…";
+  else if (!publicationChecked || checkingRelease)
+    publishLabel = "Checking publication…";
   else if (publicationPhase === "saving")
     publishLabel = "Saving to your account…";
   else if (publicationPhase === "publishing") publishLabel = "Publishing…";
@@ -3863,7 +3902,11 @@ export default function Orbsie() {
     originalProject: Project,
     accountId: string,
     isCurrent: () => boolean,
-    options: { signal?: AbortSignal; accountSaveStarted?: () => void } = {},
+    options: {
+      signal?: AbortSignal;
+      accountSaveStarted?: () => void;
+      reuseExactSave?: boolean;
+    } = {},
   ) => {
     const { signal } = options;
     let saveProject = originalProject;
@@ -3889,6 +3932,35 @@ export default function Orbsie() {
     } catch {
       // The fetched snapshot and local history can still prove ancestry.
     }
+    const recordVerifiedSave = async (
+      snapshot: Project,
+      snapshotToken: string,
+      expectedPreviousToken?: string,
+    ) => {
+      const receipt = { revision: snapshot.revision, snapshotToken };
+      // A successful PUT establishes ancestry even if its editor moved on.
+      // Retain a receipt from a subsequent save if it has already won.
+      await persistCloudSaveAcknowledgement(
+        snapshot,
+        accountId,
+        receipt,
+        () => {
+          const previous = readCloudSaveAcknowledgement(
+            window.localStorage,
+            accountId,
+            projectId,
+          );
+          return (
+            !previous ||
+            previous.snapshotToken === snapshotToken ||
+            previous.snapshotToken === expectedPreviousToken
+          );
+        },
+      );
+      assertCurrentSnapshot();
+      setCloudBaseline({ projectId, value: receipt });
+      setConflict(null);
+    };
     const cloudReadResponse = await fetch(
       `/api/projects?id=${encodeURIComponent(projectId)}`,
       {
@@ -3922,8 +3994,31 @@ export default function Orbsie() {
       const remote = data.project as CloudProject;
       await resolveEditorCatalogForProjects([remote.snapshot], signal);
       assertCurrentSnapshot();
-      const currentState = useOrb.getState();
       const localSnapshot = committed(originalProject);
+      if (
+        options.reuseExactSave &&
+        remote.id === projectId &&
+        remote.revision === localSnapshot.revision &&
+        /^[a-f0-9]{64}$/.test(remote.snapshotToken) &&
+        remote.snapshotToken ===
+          (await serializedProjectToken(localSnapshot)) &&
+        remote.snapshotToken ===
+          (await computeProjectSnapshotToken(remote.snapshot))
+      ) {
+        assertCurrentSnapshot();
+        await recordVerifiedSave(
+          localSnapshot,
+          remote.snapshotToken,
+          storedAcknowledgement?.snapshotToken,
+        );
+        return {
+          project: localSnapshot,
+          snapshotToken: remote.snapshotToken,
+          archivePending: false,
+        };
+      }
+      assertCurrentSnapshot();
+      const currentState = useOrb.getState();
       const historyResult = await currentState.readHistoryFor(localSnapshot);
       assertCurrentSnapshot();
       const prepared = await prepareCloudSaveContinuation({
@@ -3982,9 +4077,7 @@ export default function Orbsie() {
       throw Error(cloudSaveSnapshotChanged);
     assertCurrentSnapshot();
     const savedSnapshot = committed(saveProject);
-    const snapshotToken = await computeProjectSnapshotToken(
-      JSON.parse(JSON.stringify(savedSnapshot)),
-    );
+    const snapshotToken = await serializedProjectToken(savedSnapshot);
     assertCurrentSnapshot();
     options.accountSaveStarted?.();
     const saveResponse = await fetch("/api/projects", {
@@ -4020,29 +4113,11 @@ export default function Orbsie() {
       throw Error(
         "The cloud save completed, but its acknowledgement could not be verified. Reload the account copy before publishing.",
       );
-    const receipt = { revision: savedSnapshot.revision, snapshotToken };
-    // The PUT may commit while the editor moves on. Record its proof under
-    // the original account and project before checking whether to publish.
-    await persistCloudSaveAcknowledgement(
+    await recordVerifiedSave(
       savedSnapshot,
-      accountId,
-      receipt,
-      () => {
-        const previous = readCloudSaveAcknowledgement(
-          window.localStorage,
-          accountId,
-          projectId,
-        );
-        return (
-          !previous ||
-          previous.snapshotToken === snapshotToken ||
-          previous.snapshotToken === baseline?.snapshotToken
-        );
-      },
+      snapshotToken,
+      baseline?.snapshotToken,
     );
-    assertCurrentSnapshot();
-    setCloudBaseline({ projectId, value: receipt });
-    setConflict(null);
     return {
       project: savedSnapshot,
       snapshotToken,
@@ -4086,6 +4161,8 @@ export default function Orbsie() {
       state.building ||
       publicationRequest.current ||
       !publicationChecked ||
+      checkingRelease ||
+      currentRelease ||
       publicationInProgress
     )
       return;
@@ -5776,7 +5853,9 @@ export default function Orbsie() {
                           s.building ||
                           publishing ||
                           publicationInProgress ||
-                          Boolean(user && !publicationChecked)
+                          Boolean(
+                            user && (!publicationChecked || checkingRelease),
+                          )
                         }
                         onClick={() =>
                           user ? void publish() : setModal("account")
