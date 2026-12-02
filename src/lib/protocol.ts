@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { gameCampaignManifestSchema } from "./game-campaign";
 import {
   applyArtDirectionPatch,
   artDirectionPatchSchema,
@@ -338,6 +339,191 @@ export const groupSchema = z.object({
   anchors: sceneAnchorsSchema.optional(),
 });
 export type Group = z.infer<typeof groupSchema>;
+const worldSceneFields = {
+  entities: z.array(entitySchema).max(MAX_SCENE_ENTITIES),
+  groups: z.array(groupSchema).max(MAX_SCENE_GROUPS).optional(),
+  levelLayouts: z.array(levelLayoutSpecSchema).max(MAX_SCENE_GROUPS).optional(),
+  environment: z.object({
+    sky: color,
+    ground: color,
+    water: color,
+    artDirection: artDirectionSchema.optional(),
+  }),
+  game: gameProgramSchema.optional(),
+};
+const worldSceneSchema = z.object(worldSceneFields);
+type WorldScene = z.infer<typeof worldSceneSchema>;
+
+function restoreLinkedGeometry<T extends WorldScene>(project: T): T {
+  if (
+    !project.entities.some(
+      (entity) =>
+        entity.geometrySourceId !== undefined && !("geometry" in entity),
+    )
+  )
+    return project;
+  const entitiesById = new Map(project.entities.map((e) => [e.id, e]));
+  return {
+    ...project,
+    entities: project.entities.map((entity) => {
+      if (entity.geometrySourceId === undefined || "geometry" in entity)
+        return entity;
+      const source = entitiesById.get(entity.geometrySourceId);
+      if (
+        source?.geometry !== undefined &&
+        source.geometrySourceId === undefined &&
+        canDuplicateEntity(source)
+      )
+        return { ...entity, geometry: source.geometry };
+      return entity;
+    }),
+  };
+}
+
+function validateWorldScene(project: WorldScene, context: z.RefinementCtx) {
+  if (project.levelLayouts?.length) {
+    const groupIds = new Set(project.groups?.map(({ id }) => id));
+    const seenLayouts = new Set<string>();
+    project.levelLayouts.forEach(({ id }, index) => {
+      if (seenLayouts.has(id) || !groupIds.has(levelRootGroupId(id)))
+        context.addIssue({
+          code: "custom",
+          path: ["levelLayouts", index, "id"],
+          message: "Each saved level needs its own existing root group.",
+        });
+      seenLayouts.add(id);
+    });
+  }
+  let scene: ResolvedScene;
+  try {
+    scene = resolveSceneTransforms({
+      groups: project.groups,
+      entities: project.entities,
+    });
+  } catch (error) {
+    context.addIssue({
+      code: "custom",
+      path: ["groups"],
+      message:
+        error instanceof Error ? error.message : "Invalid scene hierarchy.",
+    });
+    return;
+  }
+  const entitiesById = new Map(project.entities.map((e) => [e.id, e]));
+  for (const [index, entity] of project.entities.entries()) {
+    if (
+      entity.geometry?.kind === "ramp" &&
+      !rampSupportSurface(scene.entities.get(entity.id)!.worldMatrix)
+    )
+      context.addIssue({
+        code: "custom",
+        path: ["entities", index, "geometry"],
+        message:
+          "A ramp must have nonzero dimensions and an upward-facing slope.",
+      });
+    if (entity.geometrySourceId !== undefined) {
+      const source = entitiesById.get(entity.geometrySourceId);
+      if (
+        !source ||
+        source.geometrySourceId !== undefined ||
+        !canDuplicateEntity(source) ||
+        !canDuplicateEntity(entity)
+      )
+        context.addIssue({
+          code: "custom",
+          path: ["entities", index, "geometrySourceId"],
+          message: "Linked objects require an independent, ready source.",
+        });
+      // Zod has normalized both recipes to the same field order. An opaque
+      // browser operation leaves both recipes absent in the server shadow.
+      else if (
+        entity.color !== source.color ||
+        (entity.geometry !== source.geometry &&
+          JSON.stringify(entity.geometry) !== JSON.stringify(source.geometry))
+      )
+        context.addIssue({
+          code: "custom",
+          path: ["entities", index, "geometry"],
+          message: "Linked geometry and color must match their source.",
+        });
+      if (
+        entity.assetPolicy === "new-only" &&
+        entity.geometry?.kind === "asset"
+      )
+        context.addIssue({
+          code: "custom",
+          path: ["entities", index, "geometry"],
+          message: "A new-only object cannot use a catalog asset.",
+        });
+    }
+    if (entity.surface && entity.geometry?.kind === "asset")
+      context.addIssue({
+        code: "custom",
+        path: ["entities", index, "surface"],
+        message: "Surface materials require original geometry.",
+      });
+    if (entity.surfaceSlots) {
+      const slots = geometryMaterialSlotIds(entity.geometry);
+      const assigned = new Set<string>();
+      for (const [assignment, { slot }] of entity.surfaceSlots.entries()) {
+        if (!slots.has(slot) || assigned.has(slot))
+          context.addIssue({
+            code: "custom",
+            path: ["entities", index, "surfaceSlots", assignment, "slot"],
+            message: "Assign each surface to one existing material node.",
+          });
+        assigned.add(slot);
+      }
+    }
+  }
+  if (!project.game) return;
+  try {
+    validateGameProgramReferences(
+      project.game,
+      project.entities
+        .filter((entity) => entity.stage === "ready")
+        .map((entity) => entity.id),
+    );
+  } catch (error) {
+    context.addIssue({
+      code: "custom",
+      path: ["game"],
+      message:
+        error instanceof Error ? error.message : "Invalid game references.",
+    });
+  }
+}
+
+const campaignNodeRefSchema = z.strictObject({
+  levelId: z.string().regex(/^[A-Za-z][A-Za-z0-9_-]{0,31}$/),
+  entityId: sceneNodeIdSchema,
+});
+const campaignDataSchema = z.strictObject({
+  manifest: gameCampaignManifestSchema,
+  levels: z
+    .array(
+      z.strictObject({
+        id: campaignNodeRefSchema.shape.levelId,
+        revision: z.number().int().nonnegative(),
+        scene: worldSceneSchema
+          .extend({ game: gameProgramSchema })
+          .overwrite(restoreLinkedGeometry)
+          .superRefine(validateWorldScene),
+      }),
+    )
+    .max(5),
+  sharedModels: z
+    .array(
+      z.strictObject({
+        id: sceneNodeIdSchema,
+        source: campaignNodeRefSchema,
+        instances: z.array(campaignNodeRefSchema).min(1).max(32),
+      }),
+    )
+    .max(16)
+    .optional(),
+});
+
 export const projectSchema = z
   .object({
     version: z.literal(1),
@@ -345,19 +531,8 @@ export const projectSchema = z
     title: z.string().max(100),
     seed: z.number().int(),
     revision: z.number().int().min(0),
-    entities: z.array(entitySchema).max(MAX_SCENE_ENTITIES),
-    groups: z.array(groupSchema).max(MAX_SCENE_GROUPS).optional(),
-    levelLayouts: z
-      .array(levelLayoutSpecSchema)
-      .max(MAX_SCENE_GROUPS)
-      .optional(),
-    environment: z.object({
-      sky: color,
-      ground: color,
-      water: color,
-      artDirection: artDirectionSchema.optional(),
-    }),
-    game: gameProgramSchema.optional(),
+    ...worldSceneFields,
+    campaign: campaignDataSchema.optional(),
     messages: z
       .array(
         z.object({
@@ -368,143 +543,81 @@ export const projectSchema = z
       )
       .max(500),
   })
-  .overwrite((project) => {
-    if (
-      !project.entities.some(
-        (entity) =>
-          entity.geometrySourceId !== undefined && !("geometry" in entity),
-      )
-    )
-      return project;
-    const entitiesById = new Map(project.entities.map((e) => [e.id, e]));
-    return {
-      ...project,
-      entities: project.entities.map((entity) => {
-        if (entity.geometrySourceId === undefined || "geometry" in entity)
-          return entity;
-        const source = entitiesById.get(entity.geometrySourceId);
-        if (
-          source?.geometry !== undefined &&
-          source.geometrySourceId === undefined &&
-          canDuplicateEntity(source)
-        )
-          return { ...entity, geometry: source.geometry };
-        return entity;
-      }),
-    };
-  })
+  .overwrite(restoreLinkedGeometry)
+  .superRefine(validateWorldScene)
   .superRefine((project, context) => {
-    if (project.levelLayouts?.length) {
-      const groupIds = new Set(project.groups?.map(({ id }) => id));
-      const seenLayouts = new Set<string>();
-      project.levelLayouts.forEach(({ id }, index) => {
-        if (seenLayouts.has(id) || !groupIds.has(levelRootGroupId(id)))
-          context.addIssue({
-            code: "custom",
-            path: ["levelLayouts", index, "id"],
-            message: "Each saved level needs its own existing root group.",
-          });
-        seenLayouts.add(id);
-      });
+    const campaign = project.campaign;
+    if (!campaign) return;
+    const { manifest, levels, sharedModels } = campaign;
+    const declared = new Set(manifest.levels.map(({ id }) => id));
+    const stageEntities = new Map<string, Entity[]>([
+      [manifest.startLevelId, project.entities],
+    ]);
+    for (const [index, level] of levels.entries()) {
+      if (stageEntities.has(level.id) || !declared.has(level.id)) {
+        context.addIssue({
+          code: "custom",
+          path: ["campaign", "levels", index, "id"],
+          message: "Each saved level needs a distinct declared level ID.",
+        });
+      } else {
+        stageEntities.set(level.id, level.scene.entities);
+      }
     }
-    let scene: ResolvedScene;
-    try {
-      scene = resolveSceneTransforms({
-        groups: project.groups,
-        entities: project.entities,
-      });
-    } catch (error) {
-      context.addIssue({
-        code: "custom",
-        path: ["groups"],
-        message:
-          error instanceof Error ? error.message : "Invalid scene hierarchy.",
-      });
-      return;
-    }
-    const entitiesById = new Map(project.entities.map((e) => [e.id, e]));
-    for (const [index, entity] of project.entities.entries()) {
+    const sourceIds = new Set<string>();
+    const instanceIds = new Set<string>();
+    const modelIds = new Set<string>();
+    const nodeKey = ({
+      levelId,
+      entityId,
+    }: z.infer<typeof campaignNodeRefSchema>) => `${levelId}/${entityId}`;
+    const findEntity = ({
+      levelId,
+      entityId,
+    }: z.infer<typeof campaignNodeRefSchema>) =>
+      stageEntities.get(levelId)?.find(({ id }) => id === entityId);
+    for (const [index, model] of (sharedModels ?? []).entries()) {
+      const source = findEntity(model.source);
       if (
-        entity.geometry?.kind === "ramp" &&
-        !rampSupportSurface(scene.entities.get(entity.id)!.worldMatrix)
-      )
+        modelIds.has(model.id) ||
+        source?.stage !== "ready" ||
+        source.geometrySourceId ||
+        !source.geometry
+      ) {
         context.addIssue({
           code: "custom",
-          path: ["entities", index, "geometry"],
+          path: ["campaign", "sharedModels", index],
           message:
-            "A ramp must have nonzero dimensions and an upward-facing slope.",
+            "A shared model needs a unique ID and a ready independent source.",
         });
-      if (entity.geometrySourceId !== undefined) {
-        const source = entitiesById.get(entity.geometrySourceId);
-        if (
-          !source ||
-          source.geometrySourceId !== undefined ||
-          !canDuplicateEntity(source) ||
-          !canDuplicateEntity(entity)
-        )
-          context.addIssue({
-            code: "custom",
-            path: ["entities", index, "geometrySourceId"],
-            message: "Linked objects require an independent, ready source.",
-          });
-        // Zod has normalized both recipes to the same field order. An opaque
-        // browser operation leaves both recipes absent in the server shadow.
-        else if (
-          entity.color !== source.color ||
-          (entity.geometry !== source.geometry &&
-            JSON.stringify(entity.geometry) !== JSON.stringify(source.geometry))
-        )
-          context.addIssue({
-            code: "custom",
-            path: ["entities", index, "geometry"],
-            message: "Linked geometry and color must match their source.",
-          });
-        if (
-          entity.assetPolicy === "new-only" &&
-          entity.geometry?.kind === "asset"
-        )
-          context.addIssue({
-            code: "custom",
-            path: ["entities", index, "geometry"],
-            message: "A new-only object cannot use a catalog asset.",
-          });
       }
-      if (entity.surface && entity.geometry?.kind === "asset")
-        context.addIssue({
-          code: "custom",
-          path: ["entities", index, "surface"],
-          message: "Surface materials require original geometry.",
-        });
-      if (entity.surfaceSlots) {
-        const slots = geometryMaterialSlotIds(entity.geometry);
-        const assigned = new Set<string>();
-        for (const [assignment, { slot }] of entity.surfaceSlots.entries()) {
-          if (!slots.has(slot) || assigned.has(slot))
-            context.addIssue({
-              code: "custom",
-              path: ["entities", index, "surfaceSlots", assignment, "slot"],
-              message: "Assign each surface to one existing material node.",
-            });
-          assigned.add(slot);
-        }
+      modelIds.add(model.id);
+      sourceIds.add(nodeKey(model.source));
+      for (const reference of model.instances) {
+        const key = nodeKey(reference);
+        const instance = findEntity(reference);
+        if (
+          instanceIds.has(key) ||
+          instance?.stage !== "ready" ||
+          instance.geometrySourceId ||
+          (source?.geometry?.kind === "asset" &&
+            instance.assetPolicy === "new-only")
+        )
+          context.addIssue({
+            code: "custom",
+            path: ["campaign", "sharedModels", index, "instances"],
+            message:
+              "A shared model instance needs one ready destination with a compatible asset policy.",
+          });
+        instanceIds.add(key);
       }
     }
-    if (!project.game) return;
-    try {
-      validateGameProgramReferences(
-        project.game,
-        project.entities
-          .filter((entity) => entity.stage === "ready")
-          .map((entity) => entity.id),
-      );
-    } catch (error) {
+    if ([...sourceIds].some((id) => instanceIds.has(id)))
       context.addIssue({
         code: "custom",
-        path: ["game"],
-        message:
-          error instanceof Error ? error.message : "Invalid game references.",
+        path: ["campaign", "sharedModels"],
+        message: "A shared model source cannot also be an instance.",
       });
-    }
   });
 export type Project = z.infer<typeof projectSchema>;
 

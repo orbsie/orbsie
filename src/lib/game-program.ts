@@ -700,17 +700,29 @@ function copyDictionary<T>(
   return Object.assign(createDictionary<T>(), source);
 }
 
+/** Trusted entry values validated by the campaign runtime for this program. */
+export type GameProgramEntry = Pick<GameProgramState, "score" | "modules">;
+
+function entryModules(program: GameProgram, entry?: GameProgramEntry) {
+  const modules = createGameModuleStates(program.modules);
+  if (modules && entry?.modules) Object.assign(modules, entry.modules);
+  return modules;
+}
+
 /** Create an isolated runtime state; program edits do not mutate this state. */
-export function createGameProgramState(program: GameProgram): GameProgramState {
+export function createGameProgramState(
+  program: GameProgram,
+  entry?: GameProgramEntry,
+): GameProgramState {
   const parsed = parseProgram(program);
-  const modules = createGameModuleStates(parsed.modules);
+  const modules = entryModules(parsed, entry);
   const variables = createDictionary<number>();
   for (const variable of parsed.variables)
     variables[variable.name] = variable.initial;
   return {
     variables,
     ...(modules && { modules }),
-    score: 0,
+    score: entry?.score ?? 0,
     status: "playing",
     elapsed: 0,
     resetCount: 0,
@@ -826,6 +838,7 @@ export function stepGameProgram(
   state: GameProgramState,
   event: GameProgramEvent,
   countdownFrame?: GameProgramCountdownFrame,
+  entry?: GameProgramEntry,
 ): GameProgramState {
   const parsed = parseProgram(program);
   const parsedEvent = gameProgramEventSchema.parse(event);
@@ -924,9 +937,9 @@ export function stepGameProgram(
     for (const variable of parsed.variables)
       initialVariables[variable.name] = variable.initial;
     variables = initialVariables;
-    modules = createGameModuleStates(parsed.modules);
+    modules = entryModules(parsed, entry);
     checkpointRespawn = undefined;
-    score = 0;
+    score = entry?.score ?? 0;
     status = "playing";
     lossCountdownName = undefined;
     elapsed = 0;

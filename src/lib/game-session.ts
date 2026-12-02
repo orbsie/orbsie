@@ -13,6 +13,7 @@ import {
   type GameObjectContactEvent,
   type GameProgram,
   type GameProgramCountdownFrame,
+  type GameProgramEntry,
   type GameProgramEvent,
   type GameProgramState,
 } from "./game-program";
@@ -84,6 +85,7 @@ export class GameSession {
   private restartToken: number | undefined;
   private hasSynced = false;
   private currentState: GameProgramState | undefined;
+  private entry: GameProgramEntry | undefined;
   private currentError: Error | undefined;
   private stopped = false;
   private started = false;
@@ -141,8 +143,9 @@ export class GameSession {
     projectId: string,
     program: GameProgram | undefined,
     reset = 0,
+    entry?: GameProgramEntry,
   ): "rules-changed" | undefined {
-    const restartChanged = this.restartToken !== reset;
+    const restartChanged = this.restartToken !== reset || this.entry !== entry;
     const projectChanged = this.projectId !== projectId;
     if (
       this.hasSynced &&
@@ -169,6 +172,7 @@ export class GameSession {
     this.projectId = projectId;
     this.sourceProgram = program;
     this.restartToken = reset;
+    this.entry = entry;
     this.program = parsedProgram;
     if (programChanged) {
       this.collisionTargetIds = new Set(
@@ -207,7 +211,7 @@ export class GameSession {
     this.objectSamples = undefined;
     this.objectEvents = NO_OBJECT_CONTACTS;
     this.currentState = parsedProgram
-      ? createGameProgramState(parsedProgram)
+      ? createGameProgramState(parsedProgram, this.entry)
       : undefined;
     if (!firstSync && !restartChanged && !projectChanged && programChanged)
       return "rules-changed";
@@ -489,6 +493,7 @@ export class GameSession {
         previous,
         event,
         countdownFrame,
+        this.entry,
       );
       this.currentState = next;
       if (next.resetCount !== previous.resetCount) this.handleEngineReset();
