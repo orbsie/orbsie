@@ -10,6 +10,7 @@ import {
   plate,
   point,
   ring,
+  withOrbFinishes,
   type Piece,
 } from "./landing-orb-model-parts";
 
@@ -2761,6 +2762,8 @@ export const modelTerrainModels = {
   "wood-cottage": woodCottage,
   "sand-monument": sandMonument,
   "dune-ruin": duneRuin,
-  "lava-forge": lavaForge,
+  "lava-forge": withOrbFinishes(lavaForge, {
+    metal: [fireCopper, furnaceIron],
+  }),
   "basalt-cluster": basaltCluster,
 } satisfies Partial<Record<OrbMiniatureShape, () => Piece[]>>;

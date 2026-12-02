@@ -1,11 +1,18 @@
 import { describe, expect, it } from "vitest";
 import assert from "node:assert/strict";
 import sharp from "sharp";
-import { Euler, Matrix4, Quaternion, Vector3 } from "three";
+import {
+  Euler,
+  Matrix4,
+  MeshStandardMaterial,
+  Quaternion,
+  Vector3,
+} from "three";
 import { landingOrbArt, sculptedOrbSurface } from "../src/lib/landing-orb-art";
 import {
   compactOrbLandmark,
   orbLandmarkGeometry,
+  orbLandmarkMaterial,
   orbLandmarkMatrix,
 } from "../src/lib/landing-orb-geometry";
 import { LANDING_ORB_THEMES } from "../src/lib/landing-orb-themes";
@@ -83,7 +90,10 @@ describe("landing Orb art", () => {
       expect(landmarks.length).toBeGreaterThanOrEqual(4);
       expect(landmarks.length).toBeLessThanOrEqual(6);
       for (const landmark of landmarks) {
-        expect(Math.max(...landmark.scale)).toBeLessThan(0.26);
+        expect(Math.max(landmark.scale[0], landmark.scale[2])).toBeLessThan(
+          0.18,
+        );
+        expect(landmark.scale[1]).toBeLessThan(0.245);
         if (theme.id === "ringed-gas-giant" || landmark.shape === "manta") {
           expect(landmark.lift).toBeGreaterThan(0.06);
         } else if (landmark.shape !== "root-bridge") {
@@ -114,6 +124,31 @@ describe("landing Orb art", () => {
         ).radius;
         expect(ground).toBeGreaterThan(1.04);
         expect(radius).toBeCloseTo(ground, 2);
+      }
+    }
+  });
+
+  it("sets the fern cottage on land at all four footing points", () => {
+    const theme = LANDING_ORB_THEMES.find(
+      ({ id }) => id === "fern-archipelago",
+    )!;
+    const art = landingOrbArt(theme)!;
+    const cottage = art.landmarks.find(
+      ({ shape, showcase }) => shape === "wood-cottage" && showcase,
+    )!;
+    const matrix = orbLandmarkMatrix(cottage, theme, art);
+    for (const x of [-0.64, 0.64]) {
+      for (const z of [-0.64, 0.64]) {
+        const footing = new Vector3(x, 0, z).applyMatrix4(matrix);
+        const radius = footing.length() / 3;
+        const ground = sculptedOrbSurface(
+          theme,
+          art,
+          ...footing.normalize().toArray(),
+        ).radius;
+        expect(ground).toBeGreaterThan(1.04);
+        expect(radius - ground).toBeLessThan(0.005);
+        expect(radius - ground).toBeGreaterThan(-0.02);
       }
     }
   });
@@ -215,6 +250,37 @@ describe("landing Orb art", () => {
       expect(detailTriangles).toBeLessThanOrEqual(48_000);
     },
   );
+
+  it("renders the lunar lander's hull, glass and metal as complete disjoint batches", () => {
+    const theme = LANDING_ORB_THEMES.find(({ id }) => id === "lunar-impact")!;
+    const lander = landingOrbArt(theme)!.landmarks[0];
+    const geometry = orbLandmarkGeometry(lander.shape, false, true);
+    const material = orbLandmarkMaterial(geometry, lander);
+    assert(Array.isArray(material));
+    try {
+      let covered = 0;
+      const finishes = geometry.groups.map(
+        ({ start, count, materialIndex }) => {
+          expect(start).toBe(covered);
+          expect(count).toBeGreaterThan(0);
+          expect(count % 3).toBe(0);
+          covered += count;
+          const finish = material[materialIndex!];
+          assert(finish instanceof MeshStandardMaterial);
+          return { roughness: finish.roughness, metalness: finish.metalness };
+        },
+      );
+      expect(covered).toBe(geometry.index!.count);
+      expect(finishes).toEqual([
+        { roughness: 0.5, metalness: 0 },
+        { roughness: 0.25, metalness: 0.02 },
+        { roughness: 0.41, metalness: 0.32 },
+      ]);
+    } finally {
+      geometry.dispose();
+      for (const finish of material) finish.dispose();
+    }
+  });
 
   it.each(LANDING_ORB_THEMES)(
     "ships the full-resolution $name maps and compatibility portraits",

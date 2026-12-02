@@ -2,13 +2,28 @@ import * as THREE from "three";
 import type { OrbVector } from "./landing-orb-art-types";
 
 export type Geometry = THREE.BufferGeometry;
+export const ORB_MODEL_FINISHES = ["matte", "glaze", "metal"] as const;
+type Finish = (typeof ORB_MODEL_FINISHES)[number];
 export type Piece = {
   geometry: Geometry;
   color: string;
+  finish?: Finish;
   position?: OrbVector;
   scale?: OrbVector;
   rotation?: OrbVector;
 };
+export function withOrbFinishes(
+  model: () => Piece[],
+  palette: { glaze?: readonly string[]; metal?: readonly string[] },
+) {
+  return () =>
+    model().map((piece) => {
+      if (palette.glaze?.includes(piece.color)) piece.finish = "glaze";
+      if (palette.metal?.includes(piece.color)) piece.finish = "metal";
+      return piece;
+    });
+}
+
 const up = new THREE.Vector3(0, 1, 0);
 export const point = (position: OrbVector) => new THREE.Vector3(...position);
 export const bands = (count: number) =>

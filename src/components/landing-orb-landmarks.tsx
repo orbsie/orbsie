@@ -4,8 +4,8 @@ import * as THREE from "three";
 import {
   compactOrbLandmark,
   orbLandmarkGeometry,
+  orbLandmarkMaterial,
   orbLandmarkMatrix,
-  orbLandmarkRoughness,
 } from "@/lib/landing-orb-geometry";
 import type { OrbArt, OrbLandmark } from "@/lib/landing-orb-art-types";
 import type { LandingOrbTheme } from "@/lib/landing-orb-themes";
@@ -22,9 +22,6 @@ function LandmarkBatch({
   inverse: THREE.Quaternion;
 }) {
   const batch = useRef<THREE.InstancedMesh>(null);
-  const material = useRef<THREE.MeshStandardMaterial | THREE.MeshBasicMaterial>(
-    null,
-  );
   const preference = useMemo(
     () =>
       typeof window === "undefined"
@@ -38,6 +35,10 @@ function LandmarkBatch({
   const geometry = useMemo(
     () => orbLandmarkGeometry(first.shape, compact, showcase),
     [first.shape, compact, showcase],
+  );
+  const material = useMemo(
+    () => orbLandmarkMaterial(geometry, first),
+    [geometry, first],
   );
   const transforms = useMemo(
     () =>
@@ -59,11 +60,18 @@ function LandmarkBatch({
     mesh.computeBoundingSphere();
   }, [transforms]);
   useLayoutEffect(() => () => geometry.dispose(), [geometry]);
+  useLayoutEffect(
+    () => () => {
+      for (const entry of Array.isArray(material) ? material : [material])
+        entry.dispose();
+    },
+    [material],
+  );
   useFrame(({ clock }) => {
-    if (!first.drift || !batch.current || !material.current) return;
+    if (!first.drift || !batch.current) return;
     const time = preference?.matches ? 0 : clock.elapsedTime;
-    if (first.light) {
-      material.current.opacity = 0.82 + Math.sin(time * 1.6) * 0.13;
+    if (first.light && !Array.isArray(material)) {
+      material.opacity = 0.82 + Math.sin(time * 1.6) * 0.13;
     } else {
       batch.current.rotation.y = Math.sin(time * 0.42) * 0.045;
     }
@@ -71,24 +79,10 @@ function LandmarkBatch({
   return (
     <instancedMesh
       ref={batch}
-      args={[geometry, undefined, transforms.length]}
+      args={[geometry, material, transforms.length]}
       castShadow={Boolean(first.castsShadow)}
       receiveShadow={Boolean(first.castsShadow)}
-    >
-      {first.light ? (
-        <meshBasicMaterial
-          ref={material as React.RefObject<THREE.MeshBasicMaterial>}
-          transparent={Boolean(first.drift)}
-          vertexColors
-        />
-      ) : (
-        <meshStandardMaterial
-          ref={material as React.RefObject<THREE.MeshStandardMaterial>}
-          roughness={orbLandmarkRoughness(first.shape)}
-          vertexColors
-        />
-      )}
-    </instancedMesh>
+    />
   );
 }
 

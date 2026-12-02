@@ -11,6 +11,7 @@ import {
   plate,
   point,
   ring,
+  ORB_MODEL_FINISHES,
   type Geometry,
   type Piece,
 } from "./landing-orb-model-parts";
@@ -27,29 +28,57 @@ const showcaseModels: Partial<Record<OrbMiniatureShape, () => Piece[]>> = {
   ...modelTerrainModels,
 };
 
-function miniature(pieces: Piece[]) {
-  const parts = pieces.map(({ geometry, color, position, rotation, scale }) => {
-    if (scale) geometry.scale(...scale);
-    if (rotation)
-      geometry.applyQuaternion(
-        new THREE.Quaternion().setFromEuler(new THREE.Euler(...rotation)),
-      );
-    if (position) geometry.translate(...position);
-    const rgb = new THREE.Color(color);
-    const count = geometry.getAttribute("position").count;
-    const colors = new Float32Array(count * 3);
-    for (let index = 0; index < count; index += 1)
-      rgb.toArray(colors, index * 3);
-    geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
-    if (!geometry.index) {
-      const IndexArray = count <= 65_536 ? Uint16Array : Uint32Array;
-      const indices = new IndexArray(count);
-      for (let index = 0; index < count; index++) indices[index] = index;
-      geometry.setIndex(new THREE.BufferAttribute(indices, 1));
-    }
-    return geometry;
-  });
+function miniature(pieces: Piece[], shadeBase = false) {
+  const ordered = pieces
+    .map((piece) => ({
+      ...piece,
+      materialIndex: ORB_MODEL_FINISHES.indexOf(piece.finish ?? "matte"),
+    }))
+    .sort((a, b) => a.materialIndex - b.materialIndex);
+  const parts = ordered.map(
+    ({ geometry, color, position, rotation, scale, materialIndex }) => {
+      if (scale) geometry.scale(...scale);
+      if (rotation)
+        geometry.applyQuaternion(
+          new THREE.Quaternion().setFromEuler(new THREE.Euler(...rotation)),
+        );
+      if (position) geometry.translate(...position);
+      const rgb = new THREE.Color(color);
+      const vertices = geometry.getAttribute("position");
+      const count = vertices.count;
+      const colors = new Float32Array(count * 3);
+      for (let index = 0; index < count; index += 1) {
+        const shade =
+          shadeBase && materialIndex === 0
+            ? 0.79 +
+              0.21 *
+                THREE.MathUtils.smoothstep(vertices.getY(index), -0.04, 0.6)
+            : 1;
+        colors[index * 3] = rgb.r * shade;
+        colors[index * 3 + 1] = rgb.g * shade;
+        colors[index * 3 + 2] = rgb.b * shade;
+      }
+      geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+      if (!geometry.index) {
+        const IndexArray = count <= 65_536 ? Uint16Array : Uint32Array;
+        const indices = new IndexArray(count);
+        for (let index = 0; index < count; index++) indices[index] = index;
+        geometry.setIndex(new THREE.BufferAttribute(indices, 1));
+      }
+      return geometry;
+    },
+  );
   const result = mergeGeometries(parts);
+  if (result && ordered.some(({ materialIndex }) => materialIndex !== 0)) {
+    let offset = 0;
+    for (const [index, { materialIndex }] of ordered.entries()) {
+      const count = parts[index].index!.count;
+      const group = result.groups.at(-1);
+      if (group?.materialIndex === materialIndex) group.count += count;
+      else result.addGroup(offset, count, materialIndex);
+      offset += count;
+    }
+  }
   for (const part of parts) part.dispose();
   if (!result) throw Error("Invalid landing miniature geometry.");
   return result;
@@ -731,7 +760,11 @@ export function orbMiniatureGeometry(
 ): Geometry {
   const detailedModel =
     showcase && !compact ? showcaseModels[shape] : undefined;
-  if (detailedModel) return miniature(detailedModel());
+  if (detailedModel) {
+    const floats =
+      shape === "manta" || shape === "ring-satellite" || shape === "balloon";
+    return miniature(detailedModel(), !floats);
+  }
   const compactModel = compact ? orbCompactModels[shape] : undefined;
   if (compactModel) return miniature(compactModel());
   const pieces = models[shape]();

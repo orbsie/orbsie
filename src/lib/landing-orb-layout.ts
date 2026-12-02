@@ -53,7 +53,7 @@ const layouts: Record<string, Layout> = {
     main: [
       // The arch spans the channel, so its ends rest above the waterline.
       [-0.04, 0.28, "root-bridge", 0.225, 0.28, 0.3, 0, 0.025],
-      [-0.295, 0.755, "wood-cottage", 0.151, 0.184, 0.14],
+      [-0.18, 0.75, "wood-cottage", 0.151, 0.184, 0.38],
       [-0.49, 0.28, "wood-cottage", 0.099, 0.15, -0.25],
       [0.62, 0.13, "root-bridge", 0.108, 0.15, 0.56],
       [0.35, -0.51, "wood-cottage", 0.088, 0.14, 0.14],
@@ -78,8 +78,8 @@ const layouts: Record<string, Layout> = {
   "deep-sea-currents": {
     count: 195,
     main: [
-      [-0.27, 0.45, "pressure-dome", 0.229, 0.24, Math.PI + 0.22, 0.32],
-      [0.26, 0.53, "manta", 0.238, 0.19, -0.4, 0.14, 0.15],
+      [-0.29, 0.53, "pressure-dome", 0.229, 0.24, Math.PI + 0.22, 0.08],
+      [0.29, 0.59, "manta", 0.238, 0.19, -0.55, -0.29, 0.103],
       [0.53, 0.31, "coral-fan", 0.165, 0.23, -0.55],
       [0.6, -0.15, "pressure-dome", 0.12, 0.16, Math.PI - 0.18, 0.32],
     ],
@@ -114,7 +114,7 @@ const layouts: Record<string, Layout> = {
   "desert-canyons": {
     count: 175,
     main: [
-      [0.21, 0.48, "sand-monument", 0.245, 0.29, 0.3, -0.52],
+      [0.23, 0.52, "sand-monument", 0.245, 0.29, 0.49, -0.28],
       [-0.29, 0.56, "dune-ruin", 0.148, 0.21, 0.18],
       [-0.42, 0.12, "palm", 0.132, 0.22, 0.25],
       [0.53, 0.22, "sand-monument", 0.087, 0.15, 0.47],
@@ -132,7 +132,7 @@ const layouts: Record<string, Layout> = {
   "molten-cracks": {
     count: 195,
     main: [
-      [-0.16, 0.45, "lava-forge", 0.27, 0.285, -0.38],
+      [-0.2, 0.54, "lava-forge", 0.27, 0.285, -0.38],
       [0.305, 0.54, "basalt-cluster", 0.185, 0.255, -0.38],
       [0.48, -0.24, "lava-forge", 0.124, 0.18, 0.4],
       [-0.43, -0.25, "ember-vent", 0.156, 0.21, -0.23],
@@ -149,7 +149,7 @@ const layouts: Record<string, Layout> = {
   "lunar-impact": {
     count: 320,
     main: [
-      [0.167, 0.47, "lunar-lander", 0.255, 0.31, -0.19],
+      [0.18, 0.54, "lunar-lander", 0.255, 0.31, -0.42],
       [-0.35, 0.55, "habitat", 0.198, 0.227, 0.2],
       [0.51, 0.35, "dish", 0.142, 0.21, 0.15],
       [-0.38, -0.36, "lunar-lander", 0.124, 0.16, -0.25],
@@ -174,7 +174,7 @@ const layouts: Record<string, Layout> = {
   "neon-circuitry": {
     count: 595,
     main: [
-      [0.2, 0.48, "neon-core", 0.26, 0.28, 0.15],
+      [0.22, 0.52, "neon-core", 0.26, 0.28, 0.15],
       [-0.37, 0.36, "neon-core", 0.147, 0.19, -0.2],
       [-0.31, 0.67, "relay", 0.156, 0.21, 0.22],
       [-0.5, -0.21, "neon-core", 0.122, 0.17, 0.35],
@@ -194,7 +194,7 @@ const layouts: Record<string, Layout> = {
   "candy-strata": {
     count: 355,
     main: [
-      [0.04, 0.49, "cupcake", 0.3, 0.313, 0.09],
+      [0.04, 0.54, "cupcake", 0.3, 0.313, 0.09],
       [-0.39, 0.57, "peppermint", 0.203, 0.275, -0.23],
       [0.47, 0.51, "cupcake", 0.147, 0.213, 0.35],
       [0.43, 0.21, "peppermint", 0.143, 0.208, 0.08],
@@ -212,8 +212,8 @@ const layouts: Record<string, Layout> = {
   "ringed-gas-giant": {
     count: 90,
     main: [
-      [-0.13, 0.71, "ring-satellite", 0.25, 0.25, 0.22, -0.14, 0.075],
-      [0.35, 0.4, "balloon", 0.183, 0.229, -0.12, -0.14, 0.07],
+      [-0.18, 0.75, "ring-satellite", 0.25, 0.25, 0.22, -0.25, 0.085],
+      [0.35, 0.54, "balloon", 0.183, 0.229, -0.12, -0.19, 0.075],
       [-0.47, 0.48, "cloud-buoy", 0.178, 0.2, 0.14, -0.14, 0.09],
       [0.45, -0.3, "ring-satellite", 0.125, 0.17, -0.42, -0.14, 0.065],
     ],
@@ -228,7 +228,7 @@ const layouts: Record<string, Layout> = {
   "crystal-geode": {
     count: 420,
     main: [
-      [0.2, 0.42, "crystal-grotto", 0.27, 0.33, Math.PI - 0.2, 0.54],
+      [0.23, 0.51, "crystal-grotto", 0.27, 0.33, Math.PI - 0.36, 0.34],
       [-0.37, 0.56, "crystal-cluster", 0.191, 0.28, 0.26],
       [0.59, 0.28, "crystal-cluster", 0.139, 0.21, -0.28],
       [-0.36, -0.3, "crystal-grotto", 0.119, 0.19, Math.PI + 0.2, 0.56],
@@ -255,12 +255,14 @@ export function layoutOrbMiniatures(themeId: string, seed: number) {
     [...new Set(layout.main.map(([, , shape]) => shape))].slice(0, 2),
   );
   const landmarks: OrbLandmark[] = layout.main.map(
-    ([x, y, shape, size, height, turn, tilt = -0.14, lift = -0.009], index) => {
+    ([x, y, shape, size, height, turn, tilt = -0.09, lift = -0.014], index) => {
       const showcase = showcaseShapes.delete(shape);
-      const scale = index === 0 ? 0.78 : showcase ? 0.75 : 0.82;
-      const width = size * scale;
-      const modelHeight = height * scale;
-      return orbLandmark(x, y, shape, [width, modelHeight, width], "#ffffff", {
+      const width = size * (showcase ? 0.59 : 0.65);
+      const modelHeight = height * (showcase ? 0.71 : 0.69);
+      // Preserve the bridge's bank-to-bank length while slimming its deck.
+      const length =
+        index === 0 && shape === "root-bridge" ? size * 0.78 : width;
+      return orbLandmark(x, y, shape, [length, modelHeight, width], "#ffffff", {
         lift,
         turn,
         tilt,

@@ -10,7 +10,7 @@ const result = await build({
 import * as THREE from "three";
 import { LANDING_ORB_THEMES } from "./src/lib/landing-orb-themes";
 import { landingOrbArt } from "./src/lib/landing-orb-art";
-import { landingOrbGeometry, orbLandmarkGeometry, orbLandmarkMatrix, orbLandmarkRoughness } from "./src/lib/landing-orb-geometry";
+import { compactOrbLandmark, landingOrbGeometry, orbLandmarkGeometry, orbLandmarkMaterial, orbLandmarkMatrix } from "./src/lib/landing-orb-geometry";
 import { LANDING_ORB_PORTRAIT_DIRECTORY, ORB_DAYLIGHT, ORB_MAP_WIDTH, ORB_MAP_HEIGHT, ORB_PORTRAIT_HALF_EXTENT, ORB_PORTRAIT_PREVIEW_SIZE, ORB_PORTRAIT_FULL_SIZE, landingOrbVisualBase } from "./src/lib/landing-orb-visuals";
 
 function maps(theme, art) {
@@ -96,19 +96,14 @@ window.renderLandingOrb = async ({id, portraitsOnly}) => {
   scene.add(sphere);
   const batches = new Map();
   for (const landmark of art.landmarks) {
-    const key = [landmark.shape, Boolean(landmark.showcase), Boolean(landmark.light), Boolean(landmark.castsShadow)].join(":");
+    const key = [landmark.shape, compactOrbLandmark(landmark), Boolean(landmark.showcase), Boolean(landmark.light), Boolean(landmark.castsShadow)].join(":");
     if (!batches.has(key)) batches.set(key, []);
     batches.get(key).push(landmark);
   }
   for (const landmarks of batches.values()) {
     const first = landmarks[0];
-    const geometry = orbLandmarkGeometry(first.shape, false, first.showcase);
-    const material = first.light
-      ? new THREE.MeshBasicMaterial({ vertexColors: true })
-      : new THREE.MeshStandardMaterial({
-          roughness: orbLandmarkRoughness(first.shape),
-          vertexColors: true,
-        });
+    const geometry = orbLandmarkGeometry(first.shape, compactOrbLandmark(first), first.showcase);
+    const material = orbLandmarkMaterial(geometry, first);
     const batch = new THREE.InstancedMesh(geometry, material, landmarks.length);
     batch.castShadow = batch.receiveShadow = Boolean(first.castsShadow);
     for (const [index, landmark] of landmarks.entries()) {
@@ -145,7 +140,7 @@ window.renderLandingOrb = async ({id, portraitsOnly}) => {
   };
   for (const mesh of scene.children) if (mesh.isMesh) {
     mesh.geometry.dispose();
-    mesh.material.dispose();
+    for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) material.dispose();
   }
   map.dispose();
   normalMap.dispose();

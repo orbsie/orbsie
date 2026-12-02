@@ -5,11 +5,13 @@ import type {
   OrbLandmark,
   OrbMiniatureShape,
 } from "./landing-orb-art-types";
+import { ORB_MODEL_FINISHES } from "./landing-orb-model-parts";
 import { orbMiniatureGeometry } from "./landing-orb-miniatures";
 import type { LandingOrbTheme } from "./landing-orb-themes";
 
 const up = new THREE.Vector3(0, 1, 0);
 const right = new THREE.Vector3(1, 0, 0);
+const forward = new THREE.Vector3(0, 0, 1);
 
 export function landingOrbGeometry(
   theme: LandingOrbTheme,
@@ -80,8 +82,29 @@ const landmarkRoughness: Partial<Record<OrbMiniatureShape, number>> = {
   "basalt-cluster": 0.82,
 };
 
-export function orbLandmarkRoughness(shape: OrbMiniatureShape) {
-  return landmarkRoughness[shape] ?? 0.67;
+export function orbLandmarkMaterial(
+  geometry: THREE.BufferGeometry,
+  landmark: OrbLandmark,
+) {
+  if (landmark.light) {
+    return new THREE.MeshBasicMaterial({
+      vertexColors: true,
+      transparent: Boolean(landmark.drift),
+    });
+  }
+  const matte = new THREE.MeshStandardMaterial({
+    roughness: landmarkRoughness[landmark.shape] ?? 0.72,
+    vertexColors: true,
+  });
+  if (!geometry.groups.length) return matte;
+  return ORB_MODEL_FINISHES.map((finish) => {
+    if (finish === "matte") return matte;
+    return new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      roughness: finish === "glaze" ? 0.25 : 0.41,
+      metalness: finish === "metal" ? 0.32 : 0.02,
+    });
+  });
 }
 
 export function orbLandmarkMatrix(
@@ -98,9 +121,36 @@ export function orbLandmarkMatrix(
       3 * (sculptedOrbSurface(theme, art, ...direction).radius + lift),
     );
   const worldScale = new THREE.Vector3(...scale).multiplyScalar(3);
-  const rotation = new THREE.Quaternion()
-    .setFromUnitVectors(up, normal)
-    .multiply(new THREE.Quaternion().setFromAxisAngle(up, turn));
+  const rotation = new THREE.Quaternion().setFromUnitVectors(up, normal);
+  if (landmark.castsShadow && lift < 0) {
+    // Follow the slope at the size of the base, damping terrain detail that
+    // would otherwise tip a small building around on one rock.
+    const span = Math.max(0.035, Math.min(scale[0], scale[2]) * 0.45);
+    const tangentX = right.clone().applyQuaternion(rotation);
+    const tangentZ = forward.clone().applyQuaternion(rotation);
+    const sample = (tangent: THREE.Vector3, distance: number) => {
+      const sampleDirection = normal
+        .clone()
+        .addScaledVector(tangent, distance)
+        .normalize();
+      return sculptedOrbSurface(theme, art, ...sampleDirection.toArray())
+        .radius;
+    };
+    const slope = tangentX
+      .multiplyScalar(
+        (sample(tangentX, -span) - sample(tangentX, span)) / (2 * span),
+      )
+      .addScaledVector(
+        tangentZ,
+        (sample(tangentZ, -span) - sample(tangentZ, span)) / (2 * span),
+      )
+      .clampLength(0, 0.14);
+    const surfaceUp = normal.clone().add(slope).normalize();
+    rotation.premultiply(
+      new THREE.Quaternion().setFromUnitVectors(normal, surfaceUp),
+    );
+  }
+  rotation.multiply(new THREE.Quaternion().setFromAxisAngle(up, turn));
   if (tilt)
     rotation.multiply(new THREE.Quaternion().setFromAxisAngle(right, tilt));
   if (inverse) {

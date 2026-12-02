@@ -10,6 +10,7 @@ import {
   plate,
   point,
   ring,
+  withOrbFinishes,
   type Piece,
 } from "./landing-orb-model-parts";
 
@@ -52,7 +53,7 @@ function lens(
     height,
     depth,
   );
-  return faceAlong({ geometry, position, color }, direction);
+  return faceAlong({ geometry, position, color, finish: "glaze" }, direction);
 }
 
 function housing(
@@ -122,6 +123,7 @@ function shellPanel(
     geometry: new THREE.SphereGeometry(radius, 7, 5, phi, width, theta, height),
     position: center,
     color,
+    finish: "glaze",
   };
 }
 
@@ -1742,11 +1744,15 @@ function crystalCluster(): Piece[] {
   ];
 }
 
+const crystalFinishes = {
+  glaze: [...amethyst, ...quartz, ...celestite, ...rose],
+};
+
 export const modelReefModels = {
   "pressure-dome": pressureDome,
   manta,
   "ice-observatory": iceObservatory,
   "frost-spires": frostSpires,
-  "crystal-grotto": crystalGrotto,
-  "crystal-cluster": crystalCluster,
+  "crystal-grotto": withOrbFinishes(crystalGrotto, crystalFinishes),
+  "crystal-cluster": withOrbFinishes(crystalCluster, crystalFinishes),
 } satisfies Partial<Record<OrbMiniatureShape, () => Piece[]>>;

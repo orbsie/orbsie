@@ -9,6 +9,7 @@ import {
   pipe,
   plate,
   ring,
+  withOrbFinishes,
   type Piece,
 } from "./landing-orb-model-parts";
 
@@ -1544,9 +1545,18 @@ function signalRelay(): Piece[] {
   return pieces;
 }
 
+const lunarFinishes = {
+  glaze: [lunar.glass, lunar.solar, lunar.cell],
+  metal: [lunar.alloy, lunar.gold, lunar.foil],
+};
+const neonFinishes = {
+  glaze: [neon.glass, neon.aqua],
+  metal: [neon.alloy, neon.rim],
+};
+
 export const modelSpacecraftModels = {
-  "lunar-lander": lunarLander,
-  habitat: moonHabitat,
-  "neon-core": neonCore,
-  relay: signalRelay,
+  "lunar-lander": withOrbFinishes(lunarLander, lunarFinishes),
+  habitat: withOrbFinishes(moonHabitat, lunarFinishes),
+  "neon-core": withOrbFinishes(neonCore, neonFinishes),
+  relay: withOrbFinishes(signalRelay, neonFinishes),
 } satisfies Partial<Record<OrbMiniatureShape, () => Piece[]>>;
