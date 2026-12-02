@@ -22,6 +22,7 @@ import {
   type WorldNavigationVec3,
 } from "../src/lib/world-navigation";
 import { committedWorldNavigationBounds } from "../src/lib/world-navigation-bounds";
+import { editorFrameViewport } from "../src/lib/editor-frame-viewport";
 import {
   selectWorldTerrainChunks,
   worldTerrainChunkKeyAt,
@@ -709,6 +710,127 @@ describe("shared world navigation", () => {
     ).toBeGreaterThanOrEqual(radius * 1.1 - 1e-8);
     expect(portrait.heading).toBeCloseTo(initial.heading);
     expect(landscape.heading).toBeCloseTo(initial.heading);
+  });
+
+  it.each([
+    {
+      name: "desktop left composer",
+      canvas: { left: 0, right: 1280, top: 0, bottom: 820 },
+      overlays: [{ left: 20, right: 362, top: 88, bottom: 798 }],
+      safeArea: { left: 362, right: 1280, top: 0, bottom: 820 },
+      heading: 0,
+    },
+    {
+      name: "phone composer and navigation",
+      canvas: { left: 0, right: 390, top: 0, bottom: 844 },
+      overlays: [
+        { left: 10, right: 380, top: 471, bottom: 834 },
+        { left: 290, right: 380, top: 180, bottom: 386 },
+      ],
+      safeArea: { left: 0, right: 290, top: 0, bottom: 471 },
+      heading: Math.PI / 5,
+    },
+  ])(
+    "projects the content inside the $name safe area",
+    ({ canvas, overlays, safeArea, heading }) => {
+      const viewport = editorFrameViewport(canvas, canvas, overlays)!;
+      const committedEntityBounds: WorldNavigationBounds[] = [-0.7, 0.7].map(
+        (x) => ({ min: [x - 0.4, 0.1, -0.4], max: [x + 0.4, 0.9, 0.4] }),
+      );
+      const framed = applyWorldNavigationCommand(
+        createWorldNavigationState({ heading }),
+        {
+          type: "frame_content",
+          committedEntityBounds,
+          ...viewport,
+          verticalFovRadians: portraitProjection.verticalFovRadians,
+        },
+      );
+      const pose = worldNavigationCameraPose(framed);
+      const camera = new PerspectiveCamera(43, viewport.viewportAspect);
+      camera.position.set(...pose.position);
+      camera.lookAt(...pose.target);
+      camera.updateMatrixWorld();
+      const projectToCanvas = (x: number, y: number, z: number) => {
+        const point = new Vector3(x, y, z).project(camera);
+        return {
+          x: canvas.left + ((point.x + 1) / 2) * (canvas.right - canvas.left),
+          y: canvas.top + ((1 - point.y) / 2) * (canvas.bottom - canvas.top),
+        };
+      };
+
+      expect(framed.heading).toBeCloseTo(heading);
+      const center = projectToCanvas(0, 0.5, 0);
+      expect(center.x).toBeCloseTo((safeArea.left + safeArea.right) / 2);
+      expect(center.y).toBeCloseTo((safeArea.top + safeArea.bottom) / 2);
+      for (const { min, max } of committedEntityBounds)
+        for (const x of [min[0], max[0]])
+          for (const y of [min[1], max[1]])
+            for (const z of [min[2], max[2]]) {
+              const point = projectToCanvas(x, y, z);
+              expect(point.x).toBeGreaterThan(safeArea.left);
+              expect(point.x).toBeLessThan(safeArea.right);
+              expect(point.y).toBeGreaterThan(safeArea.top);
+              expect(point.y).toBeLessThan(safeArea.bottom);
+            }
+    },
+  );
+
+  it("keeps framing centered for symmetric insets and the legacy fit for a clear canvas", () => {
+    const canvas = { left: 120, right: 920, top: 80, bottom: 880 };
+    const initial = createWorldNavigationState({
+      heading: 2,
+      target: [5, 4, 3],
+    });
+    const command = {
+      type: "frame_content",
+      committedEntityBounds: [{ min: [-1, 2, -3], max: [3, 6, 1] }],
+      viewportAspect: 1,
+      verticalFovRadians: portraitProjection.verticalFovRadians,
+    } as const;
+    const clearViewport = editorFrameViewport(canvas, canvas, []);
+    expect(
+      applyWorldNavigationCommand(initial, { ...command, ...clearViewport }),
+    ).toEqual(applyWorldNavigationCommand(initial, command));
+    const visible = { left: 220, right: 820, top: 180, bottom: 780 };
+    const insetViewport = editorFrameViewport(canvas, visible, []);
+    const inset = applyWorldNavigationCommand(initial, {
+      ...command,
+      ...insetViewport,
+    });
+    const effectiveFov =
+      2 * Math.atan(Math.tan(command.verticalFovRadians / 2) * 0.75);
+    expect(inset.target).toEqual([1, 4, -1]);
+    expect(inset.distance).toBeCloseTo(
+      applyWorldNavigationCommand(initial, {
+        ...command,
+        verticalFovRadians: effectiveFov,
+      }).distance,
+    );
+    expect(editorFrameViewport(canvas, visible, [canvas])).toBeNull();
+  });
+
+  it("rejects a collapsed frame or content beyond the zoom range", () => {
+    const initial = createWorldNavigationState({ target: [1, 2, 3] });
+    const limit = WORLD_NAVIGATION_LIMITS.maxTargetCoordinate;
+    const command = {
+      type: "frame_content",
+      committedEntityBounds: [{ min: [-limit, -1, -1], max: [limit, 1, 1] }],
+      ...portraitProjection,
+    } as const;
+    expect(() =>
+      applyWorldNavigationCommand(initial, {
+        ...command,
+        frameViewport: { left: -1, right: 1, bottom: 0, top: 0 },
+      }),
+    ).toThrow(/rectangle/i);
+    expect(() =>
+      applyWorldNavigationCommand(initial, {
+        ...command,
+        frameViewport: { left: -0.01, right: 0.01, bottom: -1, top: 1 },
+      }),
+    ).toThrow(/distance limit/i);
+    expect(initial.target).toEqual([1, 2, 3]);
   });
 
   it("rejects invalid viewport aspect and vertical FOV for frame content", () => {

@@ -7,6 +7,14 @@ export type WorldNavigationViewportSize = Readonly<{
   height: number;
 }>;
 
+/** Unobscured rectangle in the full canvas's normalized device coordinates. */
+export type WorldNavigationFrameViewport = Readonly<{
+  left: number;
+  right: number;
+  bottom: number;
+  top: number;
+}>;
+
 /** World-space axis-aligned bounds for one committed entity. */
 export type WorldNavigationBounds = Readonly<{
   min: WorldNavigationVec3;
@@ -60,6 +68,7 @@ export type WorldNavigationCommand =
       viewportAspect: number;
       /** Vertical field of view in radians. */
       verticalFovRadians: number;
+      frameViewport?: WorldNavigationFrameViewport;
     }>;
 
 export const WORLD_NAVIGATION_LIMITS = Object.freeze({
@@ -75,6 +84,7 @@ const WORLD_NAVIGATION_MIN_FAR_PLANE = 250;
 export const WORLD_NAVIGATION_DEFAULT_DISTANCE = 24;
 export const WORLD_NAVIGATION_PLAY_MIN_DISTANCE = 12;
 const FRAME_MARGIN = 1.1;
+const FULL_FRAME_VIEWPORT = { left: -1, right: 1, bottom: -1, top: 1 };
 
 /** Keep the play camera's horizontal framing at least as wide as a square view. */
 export function worldNavigationPlayMinimumDistance(
@@ -300,6 +310,8 @@ function frameContent(
   entityBounds: readonly WorldNavigationBounds[],
   viewportAspect: number,
   verticalFovRadians: number,
+  heading: number,
+  { left, right, bottom, top } = FULL_FRAME_VIEWPORT,
 ): Pick<WorldNavigationState, "target" | "distance"> {
   if (!Number.isFinite(viewportAspect) || viewportAspect <= 0)
     throw new RangeError("Viewport aspect must be finite and positive.");
@@ -310,6 +322,18 @@ function frameContent(
   )
     throw new RangeError(
       "Vertical field of view must be finite and between 0 and π.",
+    );
+  if (
+    ![left, right, bottom, top].every(Number.isFinite) ||
+    left < -1 ||
+    right > 1 ||
+    bottom < -1 ||
+    top > 1 ||
+    left >= right ||
+    bottom >= top
+  )
+    throw new RangeError(
+      "Frame viewport must be a usable rectangle in the canvas.",
     );
   const bounds = Array.isArray(entityBounds)
     ? unionBounds(entityBounds)
@@ -328,15 +352,27 @@ function frameContent(
   const halfY = (bounds.max[1] - bounds.min[1]) / 2;
   const halfZ = (bounds.max[2] - bounds.min[2]) / 2;
   const radius = Math.hypot(halfX, halfY, halfZ);
-  const verticalHalfAngle = verticalFovRadians / 2;
-  const horizontalHalfAngle = Math.atan(
-    Math.tan(verticalHalfAngle) * viewportAspect,
-  );
-  const narrowHalfAngle = Math.min(verticalHalfAngle, horizontalHalfAngle);
+  const verticalTangent = Math.tan(verticalFovRadians / 2);
+  const horizontalTangent = verticalTangent * viewportAspect;
+  const halfWidth = ((right - left) / 2) * horizontalTangent;
+  const halfHeight = ((top - bottom) / 2) * verticalTangent;
+  // Each side plane must clear the padded bounding sphere. Its unit normal
+  // divides the center-to-edge span by hypot(1, edge slope).
   const requiredDistance =
     radius === 0
       ? WORLD_NAVIGATION_LIMITS.minDistance
-      : (radius * FRAME_MARGIN) / Math.sin(narrowHalfAngle);
+      : radius *
+        FRAME_MARGIN *
+        Math.max(
+          Math.hypot(
+            1,
+            Math.max(Math.abs(left), Math.abs(right)) * horizontalTangent,
+          ) / halfWidth,
+          Math.hypot(
+            1,
+            Math.max(Math.abs(bottom), Math.abs(top)) * verticalTangent,
+          ) / halfHeight,
+        );
   if (
     !Number.isFinite(requiredDistance) ||
     requiredDistance > WORLD_NAVIGATION_LIMITS.maxDistance
@@ -344,10 +380,29 @@ function frameContent(
     throw new RangeError(
       "Content cannot be framed within the navigation distance limit for this viewport.",
     );
-  return {
-    target: boundedTarget(target),
-    distance: boundedDistance(requiredDistance),
-  };
+  const distance = boundedDistance(requiredDistance);
+  // Move the pose parallel to the image plane so the bounds center projects
+  // at the center of the safe rectangle. Pitch, bearing, and projection stay fixed.
+  const shiftRight = -((left + right) / 2) * horizontalTangent * distance;
+  const shiftUp = -((bottom + top) / 2) * verticalTangent * distance;
+  const sinHeading = Math.sin(heading);
+  const cosHeading = Math.cos(heading);
+  const outward =
+    -shiftUp * Math.sin(WORLD_NAVIGATION_CAMERA_ELEVATION_RADIANS);
+  const shiftedTarget: WorldNavigationVec3 = [
+    target[0] + shiftRight * cosHeading + outward * sinHeading,
+    target[1] + shiftUp * Math.cos(WORLD_NAVIGATION_CAMERA_ELEVATION_RADIANS),
+    target[2] - shiftRight * sinHeading + outward * cosHeading,
+  ];
+  if (
+    !shiftedTarget.every(
+      (axis) => Math.abs(axis) <= WORLD_NAVIGATION_LIMITS.maxTargetCoordinate,
+    )
+  )
+    throw new RangeError(
+      "Content cannot be framed within the navigation target limits.",
+    );
+  return { target: shiftedTarget, distance };
 }
 
 function requireFinitePair(value: WorldNavigationVec2, label: string) {
@@ -466,6 +521,8 @@ export function applyWorldNavigationCommand(
           command.committedEntityBounds,
           command.viewportAspect,
           command.verticalFovRadians,
+          current.heading,
+          command.frameViewport,
         ),
       };
   }

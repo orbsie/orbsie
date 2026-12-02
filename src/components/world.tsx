@@ -93,6 +93,7 @@ import {
   type WorldNavigationBounds,
   WORLD_NAVIGATION_DEFAULT_DISTANCE,
 } from "@/lib/world-navigation";
+import { measureEditorFrameViewport } from "@/lib/editor-frame-viewport";
 import {
   initialProjectFrameSettlement,
   isExistingProjectFrameOpen,
@@ -3716,6 +3717,8 @@ export default function World({
   );
   const [navigationNotice, setNavigationNotice] = useState("");
   const [navigationReady, setNavigationReady] = useState(false);
+  const frameAnchorRef = useRef<HTMLDivElement>(null);
+  const resizeFrameProjectIdRef = useRef<string | null>(null);
   const previousRendererRetryToken = useRef(rendererRetryToken);
   useLayoutEffect(() => {
     const rendererAttemptChanged =
@@ -3754,6 +3757,8 @@ export default function World({
       const pendingInitialFrame = pendingInitialFrameRef.current;
       if (userInitiated && pendingInitialFrame?.projectId === projectId)
         pendingInitialFrame.userNavigated = true;
+      if (userInitiated && command.type !== "frame_content")
+        resizeFrameProjectIdRef.current = null;
       const current = worldNavigationProjectStateWithInitialDistance(
         projectId,
         navigationProjectRef.current,
@@ -3770,26 +3775,72 @@ export default function World({
       } catch {
         setNavigationNotice(
           command.type === "frame_content"
-            ? "World content is too large to fit in the supported zoom range."
+            ? "World content cannot fit in this view at the supported zoom."
             : "Navigation could not be applied.",
         );
       }
     },
     [initialNavigationDistance, projectId],
   );
-  const frameNavigation = useCallback(() => {
-    const currentProject = useOrb.getState().project;
-    const viewportAspect =
-      typeof window === "undefined"
-        ? 1
-        : window.innerWidth / Math.max(1, window.innerHeight);
-    dispatchNavigation({
-      type: "frame_content",
-      committedEntityBounds: committedWorldNavigationBounds(currentProject),
-      viewportAspect,
-      verticalFovRadians: (43 * Math.PI) / 180,
-    });
-  }, [dispatchNavigation]);
+  const frameCommittedContent = useCallback(
+    (userInitiated: boolean, bounds?: readonly WorldNavigationBounds[]) => {
+      const current = useOrb.getState();
+      if (
+        current.project.id !== projectId ||
+        current.phase !== "editing" ||
+        current.playing
+      )
+        return;
+      if (userInitiated) pendingInitialFrameRef.current = null;
+      resizeFrameProjectIdRef.current = projectId;
+      const host = frameAnchorRef.current?.parentElement;
+      const viewport = host && measureEditorFrameViewport(host);
+      if (!viewport) {
+        setNavigationNotice(
+          "There is no visible canvas space to frame content.",
+        );
+        return;
+      }
+      dispatchNavigation(
+        {
+          type: "frame_content",
+          committedEntityBounds:
+            bounds ?? committedWorldNavigationBounds(current.project),
+          verticalFovRadians: (43 * Math.PI) / 180,
+          ...viewport,
+        },
+        userInitiated,
+      );
+    },
+    [dispatchNavigation, projectId],
+  );
+  useEffect(() => {
+    const host = frameAnchorRef.current?.parentElement;
+    if (!host) return;
+    let request = 0;
+    const onResize = () => {
+      if (resizeFrameProjectIdRef.current !== projectId || request) return;
+      request = requestAnimationFrame(() => {
+        request = 0;
+        if (resizeFrameProjectIdRef.current === projectId)
+          frameCommittedContent(false);
+      });
+    };
+    const viewport = window.visualViewport;
+    const observer =
+      typeof ResizeObserver === "undefined"
+        ? undefined
+        : new ResizeObserver(onResize);
+    observer?.observe(host);
+    window.addEventListener("resize", onResize);
+    viewport?.addEventListener("resize", onResize);
+    return () => {
+      cancelAnimationFrame(request);
+      observer?.disconnect();
+      window.removeEventListener("resize", onResize);
+      viewport?.removeEventListener("resize", onResize);
+    };
+  }, [frameCommittedContent, projectId]);
   useEffect(() => {
     const previous = previousInitialFrameLifecycleRef.current;
     const current: InitialProjectFrameLifecycle = {
@@ -3810,7 +3861,8 @@ export default function World({
       };
 
     const pending = pendingInitialFrameRef.current;
-    if (pending) {
+    // The composer is still moving during descent.
+    if (pending && phase !== "descending") {
       const hasRecovery = generationRecovery?.projectId === projectId;
       const canReadCommittedBounds =
         !building && !playing && !pending.userNavigated && phase !== "landing";
@@ -3830,25 +3882,13 @@ export default function World({
       if (settlement === "discard") pendingInitialFrameRef.current = null;
       else if (settlement === "frame") {
         pendingInitialFrameRef.current = null;
-        const viewportAspect =
-          typeof window === "undefined"
-            ? 1
-            : window.innerWidth / Math.max(1, window.innerHeight);
-        dispatchNavigation(
-          {
-            type: "frame_content",
-            committedEntityBounds: committedBounds,
-            viewportAspect,
-            verticalFovRadians: (43 * Math.PI) / 180,
-          },
-          false,
-        );
+        frameCommittedContent(false, committedBounds);
       }
     }
     previousInitialFrameLifecycleRef.current = current;
   }, [
     building,
-    dispatchNavigation,
+    frameCommittedContent,
     error,
     generationRecovery,
     phase,
@@ -4042,6 +4082,7 @@ export default function World({
       )}
       <div
         className="orb-daybreak"
+        ref={frameAnchorRef}
         aria-hidden="true"
         style={{
           backgroundImage: `radial-gradient(ellipse at 36% 23%, #fffdf3a8, transparent 49%), linear-gradient(152deg, ${(landingOrbArt(landingTheme)?.sky ?? ["#a3c5d3", "#cde4e2", "#f5e8cf"]).join(", ")})`,
@@ -4053,7 +4094,7 @@ export default function World({
           notice={navigationNotice}
           enabled={navigationReady}
           onCommand={dispatchNavigation}
-          onFrame={frameNavigation}
+          onFrame={() => frameCommittedContent(true)}
         />
       )}
       {renderer}

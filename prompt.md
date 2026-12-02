@@ -10,8 +10,8 @@
 - Commit and push coherent reviewed changes frequently throughout implementation.
 
 - Keep Apache 2.0.
-- Use GPT-6 Astra with low reasoning and regular/standard processing for the lead. Disable Fast mode. Delegated workers use GPT-6.2 Sol with low reasoning and regular processing. Use DeepSeek only for live model-backed validation.
-- Astra owns planning, integration, and quality with at most one Sol worker at a time. Keep delegated tasks bounded and push reviewed work frequently. Use the owner's Google Cloud project `orbsie` for private object storage and Neon PostgreSQL for relational data.
+- Use GPT-6 Astra with low reasoning for the lead and GPT-6.2 Sol with high reasoning for delegated Codex work. Use regular processing with Fast mode off. The current team size and roles are defined in the execution plan below.
+- Use the owner's Google Cloud project `orbsie` for private object storage and Neon PostgreSQL for relational data.
 - Present Quality, Balanced, and Budget creation modes with provider-verified model recommendations. The chat model trigger opens these three choices directly in an anchored dropdown, without a settings dialog or confirmation. Keep connection management separate and put the full compatible model catalog under Advanced. Preserve drafts and support keyboard and mobile touch selection.
 - Center the prompt over the globe, remove Island/Garden selectors, use the exact placeholder "What experience to build?", and support microphone dictation.
 - All live model-backed tests must use DeepSeek only. This test-only authorization does not change development agent roles or the models available to end users. Verify the selected model ID before the run and fail if it is unavailable. Deterministic unit and browser fixture checks make no model calls.
