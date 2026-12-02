@@ -67,7 +67,9 @@ const manifold = await Manifold({
   locateFile: () => join(root, "public/modeling/manifold.wasm"),
 });
 manifold.setup();
-const normalizedRecipe = app.browserModelRecipeSchema.parse(recipe);
+const normalizedRecipe = app.browserModelRecipeSchema.parse(
+  JSON.parse(JSON.stringify(recipe)),
+);
 const mesh = app.evaluateManifoldBrowserModelRecipe(normalizedRecipe, manifold);
 const glb = app.bakeBrowserModelGLB(mesh, { color: "#ffffff" });
 const metadata = await app.describeGeneratedModel(glb, {
@@ -296,6 +298,7 @@ async function contextFor(origin, renderer, layer, stats, fixture) {
           }
         } catch (error) {
           stats.routeErrors.push(String(error));
+          console.error("Campaign fixture route: " + error);
           return route.abort();
         }
       }
@@ -634,6 +637,7 @@ function makeStats(layer, renderer, origin) {
     unexpectedApiRequests: [],
     routeErrors: [],
     pageErrors: [],
+    expectedFallbackErrors: [],
   };
   results.push(stats);
   return stats;
@@ -651,7 +655,14 @@ async function editorJourney(renderer, failedStage = false) {
     fixture,
   );
   const page = await context.newPage();
-  page.on("pageerror", (error) => stats.pageErrors.push(error.message));
+  page.on("pageerror", ({ message }) => {
+    const rejectedWebGl =
+      message === "THREE.WebGLRenderer: Error creating WebGL context.";
+    (renderer === "software" && rejectedWebGl
+      ? stats.expectedFallbackErrors
+      : stats.pageErrors
+    ).push(message);
+  });
   try {
     const started = await connectAndCreate(page, fixture);
     const first = await entry(page, renderer, "kiln", 0, 0);
@@ -690,10 +701,18 @@ async function editorJourney(renderer, failedStage = false) {
       const saved = (await storageSnapshot(page, keyDigest)).project;
       assert.deepEqual(saved.campaign.manifest.finishLevelIds, ["cavern"]);
       assert.equal(saved.campaign.levels.length, 0);
-      assert.equal(
-        stats.campaign.filter(({ stage }) => stage === "repair").length,
-        2,
+      assert.deepEqual(
+        stats.campaign.filter(({ stage }) => stage === "repair"),
+        [
+          {
+            action: "generate",
+            stage: "repair",
+            levelIndex: 1,
+            repairAttempt: 1,
+          },
+        ],
       );
+      assert(!stats.campaign.some(({ action }) => action === "finish"));
       await openPlayer(page, "editor", editor.origin, true);
       await expect(exactText(page, labels.kiln + " complete")).toBeVisible({
         timeout,
@@ -773,7 +792,14 @@ async function archiveJourney(archive, renderer) {
   stats.instances = verifySharedModel(project);
   const context = await contextFor(origin, renderer, "archive", stats);
   const page = await context.newPage();
-  page.on("pageerror", (error) => stats.pageErrors.push(error.message));
+  page.on("pageerror", ({ message }) => {
+    const rejectedWebGl =
+      message === "THREE.WebGLRenderer: Error creating WebGL context.";
+    (renderer === "software" && rejectedWebGl
+      ? stats.expectedFallbackErrors
+      : stats.pageErrors
+    ).push(message);
+  });
   try {
     const started = performance.now();
     await openPlayer(page, "archive", origin);
