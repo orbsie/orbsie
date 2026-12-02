@@ -34,6 +34,7 @@ import {
   commandSchema,
   blankProject,
   type Command,
+  type Group,
   type Envelope,
 } from "../src/lib/protocol";
 import { fixtureEntities } from "../src/lib/fixtures";
@@ -240,106 +241,123 @@ it("does not apply an operation before its durable acknowledgement", async () =>
   expect(metrics.sceneUpdates[0].drawnAt).toBeNull();
 });
 
-it("overlaps two independently reserved jobs in separate chunks while journaling the stream in order", async () => {
-  const relay = streamedGeneration();
-  const left = deferred<typeof browserMetadata>();
-  const right = deferred<typeof browserMetadata>();
-  const top = deferred<typeof browserMetadata>();
-  const jobs = { left, right, top };
-  const output = {
-    left: browserMetadata,
-    right: { ...browserMetadata, sha256: "b".repeat(64) },
-    top: { ...browserMetadata, sha256: "c".repeat(64) },
-  };
-  mocks.browserBuild.mockImplementation(
-    ({ output }: { output: keyof typeof jobs }) => jobs[output].promise,
-  );
-
-  const run = useOrb
-    .getState()
-    .run("Build three independent pieces", connection, journal);
-  await relay.ready();
-  const deadline = { timeout: 500 };
-  try {
-    relay.send(reservation("left", "#114488"), geometryFor("left"));
-    await vi.waitFor(
-      () => expect(mocks.browserBuild).toHaveBeenCalledTimes(1),
-      deadline,
-    );
-    relay.send(reservation("right", "#882211"), geometryFor("right"));
-    await vi.waitFor(
-      () => expect(mocks.browserBuild).toHaveBeenCalledTimes(2),
-      deadline,
-    );
-    expect(
-      mocks.browserBuild.mock.calls.map(([recipe, options]) => [
-        recipe.output,
-        options.color,
-        options.allowParallel,
-      ]),
-    ).toEqual([
-      ["left", "#114488", true],
-      ["right", "#882211", true],
-    ]);
-
-    relay.send(
-      reservation("top", "#229944"),
-      geometryFor("top"),
-      commitGeometry,
-    );
-    relay.close();
-    await nextStreamTurn();
-    expect(mocks.browserBuild).toHaveBeenCalledTimes(2);
-    right.resolve(output.right);
-    await Promise.resolve();
-    expect(mocks.browserBuild).toHaveBeenCalledTimes(2);
-    expect(journalCommands()).toEqual(["reserve:left"]);
-    expect(mocks.upload).not.toHaveBeenCalled();
-
-    left.resolve(output.left);
-    await vi.waitFor(
-      () => expect(mocks.browserBuild).toHaveBeenCalledTimes(3),
-      deadline,
-    );
-    expect(journalCommands()).toEqual([
-      "reserve:left",
-      "geometry:left",
-      "reserve:right",
-      "geometry:right",
-      "reserve:top",
-    ]);
-    top.resolve(output.top);
-    await run;
-
-    expect(journalCommands()).toEqual([
-      "reserve:left",
-      "geometry:left",
-      "reserve:right",
-      "geometry:right",
-      "reserve:top",
-      "geometry:top",
-      "commit_revision",
-    ]);
-    expect(
-      mocks.append.mock.calls.map(([envelope]) => envelope.sequence),
-    ).toEqual([1, 2, 3, 4, 5, 6, 7]);
-    const final = useOrb.getState().project;
-    for (const [id, model] of Object.entries(output)) {
-      expect(
-        final.entities.find((entity) => entity.id === id)?.geometry,
-      ).toMatchObject({ model });
+it.each([false, true])(
+  "overlaps independent jobs and preserves journaling order (grouped: %s)",
+  async (grouped) => {
+    const group: Group = {
+      id: "assembly",
+      label: "Assembly",
+      position: [2, 1, 0],
+      scale: [1, 1, 1],
+    };
+    if (grouped) {
+      const store = useOrb.getState();
+      expect(await store.load({ ...store.project, groups: [group] })).toBe(
+        true,
+      );
     }
-    expect(mocks.upload).toHaveBeenCalledTimes(3);
-    expect(durable.state).toBe("complete");
-    expect(useOrb.getState().saved).toBe(true);
-  } finally {
-    left.resolve(output.left);
-    right.resolve(output.right);
-    top.resolve(output.top);
-    relay.close();
-    await run;
-  }
-});
+    const reserve = (id: string, color: string) => {
+      const command = reservation(id, color);
+      return grouped
+        ? { ...command, entity: { ...command.entity, parentId: group.id } }
+        : command;
+    };
+    const relay = streamedGeneration();
+    const left = deferred<typeof browserMetadata>();
+    const right = deferred<typeof browserMetadata>();
+    const top = deferred<typeof browserMetadata>();
+    const jobs = { left, right, top };
+    const output = {
+      left: browserMetadata,
+      right: { ...browserMetadata, sha256: "b".repeat(64) },
+      top: { ...browserMetadata, sha256: "c".repeat(64) },
+    };
+    mocks.browserBuild.mockImplementation(
+      ({ output }: { output: keyof typeof jobs }) => jobs[output].promise,
+    );
+
+    const run = useOrb
+      .getState()
+      .run("Build three independent pieces", connection, journal);
+    await relay.ready();
+    const deadline = { timeout: 500 };
+    try {
+      relay.send(reserve("left", "#114488"), geometryFor("left"));
+      await vi.waitFor(
+        () => expect(mocks.browserBuild).toHaveBeenCalledTimes(1),
+        deadline,
+      );
+      relay.send(reserve("right", "#882211"), geometryFor("right"));
+      await vi.waitFor(
+        () => expect(mocks.browserBuild).toHaveBeenCalledTimes(2),
+        deadline,
+      );
+      expect(
+        mocks.browserBuild.mock.calls.map(([recipe, options]) => [
+          recipe.output,
+          options.color,
+          options.allowParallel,
+        ]),
+      ).toEqual([
+        ["left", "#114488", true],
+        ["right", "#882211", true],
+      ]);
+
+      relay.send(reserve("top", "#229944"), geometryFor("top"), commitGeometry);
+      relay.close();
+      await nextStreamTurn();
+      expect(mocks.browserBuild).toHaveBeenCalledTimes(2);
+      right.resolve(output.right);
+      await Promise.resolve();
+      expect(mocks.browserBuild).toHaveBeenCalledTimes(2);
+      expect(journalCommands()).toEqual(["reserve:left"]);
+      expect(mocks.upload).not.toHaveBeenCalled();
+
+      left.resolve(output.left);
+      await vi.waitFor(
+        () => expect(mocks.browserBuild).toHaveBeenCalledTimes(3),
+        deadline,
+      );
+      expect(journalCommands()).toEqual([
+        "reserve:left",
+        "geometry:left",
+        "reserve:right",
+        "geometry:right",
+        "reserve:top",
+      ]);
+      top.resolve(output.top);
+      await run;
+
+      expect(journalCommands()).toEqual([
+        "reserve:left",
+        "geometry:left",
+        "reserve:right",
+        "geometry:right",
+        "reserve:top",
+        "geometry:top",
+        "commit_revision",
+      ]);
+      expect(
+        mocks.append.mock.calls.map(([envelope]) => envelope.sequence),
+      ).toEqual([1, 2, 3, 4, 5, 6, 7]);
+      const final = useOrb.getState().project;
+      for (const [id, model] of Object.entries(output)) {
+        expect(
+          final.entities.find((entity) => entity.id === id)?.geometry,
+        ).toMatchObject({ model });
+      }
+      expect(mocks.upload).toHaveBeenCalledTimes(3);
+      expect(durable.state).toBe("complete");
+      expect(useOrb.getState().saved).toBe(true);
+    } finally {
+      left.resolve(output.left);
+      right.resolve(output.right);
+      top.resolve(output.top);
+      relay.close();
+      await run;
+    }
+  },
+);
 
 it.each(["material change", "same-object geometry"])(
   "uses a %s as a barrier while another object is preparing",

@@ -562,7 +562,8 @@ function parallelReservationTarget(
     const { entity } = command;
     if (
       entity.geometry ||
-      entity.parentId ||
+      (entity.parentId &&
+        !project.groups?.some(({ id }) => id === entity.parentId)) ||
       entity.geometrySourceId ||
       project.entities.length >= MAX_SCENE_ENTITIES ||
       project.entities.some(({ id }) => id === entity.id) ||
