@@ -1,5 +1,8 @@
 import { createHash } from "node:crypto";
+import Module from "manifold-3d";
 import { describe, expect, it } from "vitest";
+import { parseBrowserModelRecipe } from "../src/lib/browser-modeling";
+import { evaluateManifoldBrowserModelRecipe } from "../src/lib/browser-modeling-manifold";
 import {
   BlenderModelingAbortError,
   runBlenderModelingJob,
@@ -311,7 +314,7 @@ describe("local Blender modeling runner", () => {
     ).rejects.toBeInstanceOf(BlenderModelingAbortError);
   });
 
-  it("builds every supported shape and preserves the baked GLB when saving a project", async () => {
+  it("builds the legacy shapes and preserves the baked GLB when saving a project", async () => {
     const progress: ModelingProgress[] = [];
     const result = await runBlenderModelingJob(allShapes, {
       onProgress: (event) => progress.push(event),
@@ -488,6 +491,151 @@ describe("local Blender modeling runner", () => {
           : [center[0], 0, center[2]];
       expect(dot(normal, expected)).toBeGreaterThan(0.001);
     }
+  }, 30_000);
+
+  it.each([
+    {
+      id: "annular-sector",
+      sweepDegrees: 90,
+      profile: [
+        [1, 2],
+        [3, 2],
+        [3, 5],
+        [1, 5],
+      ] as [number, number][],
+    },
+    {
+      id: "concave-axis-sector",
+      sweepDegrees: 270,
+      profile: [
+        [0, 4],
+        [2, 4],
+        [2, 2],
+        [1, 2],
+        [1, 1],
+        [3, 1],
+        [3, 0],
+        [0, 0],
+        [0, 2],
+      ] as [number, number][],
+    },
+  ])(
+    "exports $id with capped topology and browser-compatible coordinates",
+    async ({ id, profile, sweepDegrees }) => {
+      const segments = 32;
+      const result = await runBlenderModelingJob(
+        {
+          version: 1,
+          parts: [
+            {
+              id,
+              shape: "revolve",
+              color: "#c08040",
+              profile,
+              sweepDegrees,
+              segments,
+            },
+          ],
+        },
+        { includeBlend: true },
+      );
+      expect(result.blend?.bytes.byteLength).toBeGreaterThan(0);
+      expect(result.materialStats[0].parts).toEqual([id]);
+      expect(result.objects[0]).toMatchObject({ id, shape: "revolve" });
+
+      const wasm = await Module();
+      wasm.setup();
+      const browser = evaluateManifoldBrowserModelRecipe(
+        parseBrowserModelRecipe({
+          version: 1,
+          revision: 0,
+          output: id,
+          nodes: [{ id, kind: "revolve", profile, sweepDegrees, segments }],
+        }),
+        wasm,
+      );
+      for (const bound of ["min", "max"] as const)
+        result.bounds[bound].forEach((coordinate, index) => {
+          expect(coordinate).toBeCloseTo(browser.bounds[bound][index], 5);
+        });
+
+      const angle = (sweepDegrees * Math.PI) / 180;
+      const endpoints = [0, angle].map(
+        (theta) => [Math.cos(theta), 0, -Math.sin(theta)] as Vec3,
+      );
+      const planeNormals = [0, angle].map(
+        (theta) => [Math.sin(theta), 0, Math.cos(theta)] as Vec3,
+      );
+      const capTriangles = [0, 0];
+      const directedEdges = new Set<string>();
+      let volume = 0;
+      const triangles = glbTriangles(result.glb);
+      for (const triangle of triangles) {
+        const [a, b, c] = triangle;
+        const normal = cross(subtract(b, a), subtract(c, a));
+        expect(dot(normal, normal)).toBeGreaterThan(0);
+        for (let index = 0; index < 3; index++)
+          directedEdges.add(`${triangle[index]}:${triangle[(index + 1) % 3]}`);
+        planeNormals.forEach((planeNormal, index) => {
+          if (
+            triangle.every(
+              (point) =>
+                Math.abs(dot(point, planeNormal)) < 1e-7 &&
+                dot(point, endpoints[index]) >= 0,
+            )
+          ) {
+            capTriangles[index]++;
+            expect(
+              dot(normal, planeNormal) * (index === 0 ? 1 : -1),
+            ).toBeGreaterThan(0);
+          }
+        });
+        volume += dot(a, cross(b, c)) / 6;
+      }
+      expect(capTriangles).toEqual([profile.length - 2, profile.length - 2]);
+      expect(directedEdges.size).toBe(3 * triangles.length);
+      for (const edge of directedEdges) {
+        const [from, to] = edge.split(":");
+        expect(directedEdges.has(`${to}:${from}`)).toBe(true);
+      }
+
+      let browserVolume = 0;
+      const { vertices, indices } = browser;
+      const vertex = (index: number) =>
+        Array.from(vertices.subarray(index * 3, index * 3 + 3)) as Vec3;
+      for (let index = 0; index < indices.length; index += 3) {
+        const a = vertex(indices[index]);
+        const b = vertex(indices[index + 1]);
+        const c = vertex(indices[index + 2]);
+        browserVolume += dot(a, cross(b, c)) / 6;
+      }
+      expect(volume).toBeGreaterThan(0);
+      expect(volume).toBeCloseTo(browserVolume, 5);
+    },
+    30_000,
+  );
+
+  it("rejects a partial revolve that collapses at Blender mesh precision", async () => {
+    await expect(
+      runBlenderModelingJob({
+        version: 1,
+        parts: [
+          {
+            id: "collapsed",
+            shape: "revolve",
+            color: "#ffffff",
+            sweepDegrees: Number.MIN_VALUE,
+            profile: [
+              [1, 0],
+              [2, 0],
+              [2, 1],
+            ],
+          },
+        ],
+      }),
+    ).rejects.toThrow(
+      "Revolve sweep or profile collapses at Blender mesh precision",
+    );
   }, 30_000);
 
   it("kills the isolated job when cancellation arrives during startup", async () => {

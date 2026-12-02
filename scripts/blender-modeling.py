@@ -79,6 +79,64 @@ def material_for(part, cache):
     return cache[key][1]
 
 
+def mesh_from_source(part, vertices, faces):
+    mesh = bpy.data.meshes.new("orbsie_" + part["shape"] + "_" + part["id"])
+    mesh.from_pydata([source_vector(point) for point in vertices], [], faces)
+    mesh.update()
+    obj = bpy.data.objects.new(part["id"], mesh)
+    bpy.context.collection.objects.link(obj)
+    bpy.context.view_layer.objects.active = obj
+    obj.select_set(True)
+    return obj
+
+
+def partial_revolve(part):
+    profile = part["profile"]
+    twice_area = sum(
+        radius * next_height - next_radius * height
+        for (radius, height), (next_radius, next_height) in zip(
+            profile, profile[1:] + profile[:1]
+        )
+    )
+    if twice_area < 0:
+        profile = profile[::-1]
+
+    vertices = []
+    rings = []
+    segments = part["segments"]
+    sweep = math.radians(part["sweepDegrees"])
+    for segment in range(segments + 1):
+        angle = sweep * segment / segments
+        cosine = math.cos(angle)
+        sine = math.sin(angle)
+        ring = []
+        for index, (radius, height) in enumerate(profile):
+            # All angular rings share the same vertex for each pole.
+            if radius == 0 and rings:
+                ring.append(rings[0][index])
+            else:
+                ring.append(len(vertices))
+                # Match browser Y-up revolve: +X toward -Z.
+                vertices.append((radius * cosine, height, -radius * sine))
+        rings.append(ring)
+
+    faces = [rings[0], rings[-1][::-1]]
+    for start, end in zip(rings, rings[1:]):
+        for index in range(len(profile)):
+            following = (index + 1) % len(profile)
+            # At the axis a quad reduces to a triangle or an omitted edge.
+            face = list(
+                dict.fromkeys((start[index], end[index], end[following], start[following]))
+            )
+            if len(face) >= 3:
+                faces.append(face)
+    obj = mesh_from_source(part, vertices, faces)
+    obj.data.calc_loop_triangles()
+    if any(triangle.area <= 0 for triangle in obj.data.loop_triangles):
+        raise ValueError("Revolve sweep or profile collapses at Blender mesh precision")
+    return obj
+
+
 def mesh_object(part):
     shape = part["shape"]
     segments = part["segments"]
@@ -111,16 +169,8 @@ def mesh_object(part):
             minor_radius=0.3,
         )
     elif shape == "mesh":
-        vertices = [source_vector(point) for point in part["vertices"]]
         faces = [list(face) for face in part["faces"]]
-        mesh = bpy.data.meshes.new("orbsie_mesh_" + part["id"])
-        mesh.from_pydata(vertices, [], faces)
-        mesh.update()
-        obj = bpy.data.objects.new(part["id"], mesh)
-        bpy.context.collection.objects.link(obj)
-        bpy.context.view_layer.objects.active = obj
-        obj.select_set(True)
-        return obj
+        return mesh_from_source(part, part["vertices"], faces)
     elif shape == "extrude":
         profile = part["profile"]
         depth = part["depth"]
@@ -134,14 +184,7 @@ def mesh_object(part):
             faces.append(
                 [index, next_index, count + next_index, count + index]
             )
-        mesh = bpy.data.meshes.new("orbsie_extrude_" + part["id"])
-        mesh.from_pydata([source_vector(point) for point in source_vertices], [], faces)
-        mesh.update()
-        obj = bpy.data.objects.new(part["id"], mesh)
-        bpy.context.collection.objects.link(obj)
-        bpy.context.view_layer.objects.active = obj
-        obj.select_set(True)
-        return obj
+        return mesh_from_source(part, source_vertices, faces)
     elif shape == "lathe":
         profile = part["profile"]
         count = len(profile)
@@ -176,14 +219,9 @@ def mesh_object(part):
                     )
                 )
             )
-        mesh = bpy.data.meshes.new("orbsie_lathe_" + part["id"])
-        mesh.from_pydata([source_vector(point) for point in source_vertices], [], faces)
-        mesh.update()
-        obj = bpy.data.objects.new(part["id"], mesh)
-        bpy.context.collection.objects.link(obj)
-        bpy.context.view_layer.objects.active = obj
-        obj.select_set(True)
-        return obj
+        return mesh_from_source(part, source_vertices, faces)
+    elif shape == "revolve":
+        return partial_revolve(part)
     else:
         raise ValueError("Unsupported modeling shape")
 

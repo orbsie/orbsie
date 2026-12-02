@@ -1,8 +1,10 @@
 import { z } from "zod";
+import { polygonProfileIssue } from "./browser-polygon-profile";
 
 const coordinate = z.number().finite().min(-100).max(100);
 const point = z.tuple([coordinate, coordinate, coordinate]);
 const profilePoint = z.tuple([coordinate, coordinate]);
+const MAX_PROFILE_POINTS = 128;
 const positiveScale = z.number().finite().min(0.001).max(20);
 const finishFactor = z.number().finite().min(0).max(1);
 
@@ -19,6 +21,7 @@ export const modelingPartSchema = z
       "mesh",
       "extrude",
       "lathe",
+      "revolve",
     ]),
     position: point.default([0, 0, 0]),
     rotation: point.default([0, 0, 0]),
@@ -34,8 +37,9 @@ export const modelingPartSchema = z
       .min(1)
       .max(8192)
       .optional(),
-    profile: z.array(profilePoint).min(3).max(128).optional(),
+    profile: z.array(profilePoint).min(3).max(MAX_PROFILE_POINTS).optional(),
     depth: z.number().finite().min(0.001).max(20).optional(),
+    sweepDegrees: z.number().finite().gt(0).lt(360).optional(),
     segments: z.number().int().min(3).max(64).default(16),
     bevel: z.number().finite().min(0).max(0.5).default(0),
     subdivision: z.number().int().min(0).max(2).default(0),
@@ -57,7 +61,11 @@ export const modelingPartSchema = z
         issue("Mesh faces must reference distinct existing vertices.");
     } else if (part.vertices || part.faces)
       issue("Only mesh parts may supply vertices and faces.");
-    if (part.shape === "extrude" || part.shape === "lathe") {
+    if (
+      part.shape === "extrude" ||
+      part.shape === "lathe" ||
+      part.shape === "revolve"
+    ) {
       if (!part.profile) issue("Profile shapes require profile points.");
       if (part.shape === "extrude" && part.depth === undefined)
         issue("Extrusions require depth.");
@@ -70,6 +78,23 @@ export const modelingPartSchema = z
         issue("Lathe radii must be nonnegative.");
     } else if (part.profile || part.depth !== undefined)
       issue("Only profile shapes may supply a profile or depth.");
+    if (part.shape === "revolve") {
+      if (part.sweepDegrees === undefined)
+        issue("Revolve parts require a partial sweep in degrees.");
+      if (part.depth !== undefined)
+        issue("Revolve profiles define height; depth is only for extrusions.");
+      if (part.profile?.some(([radius]) => radius < 0))
+        issue("Revolve radii must be nonnegative.");
+      else if (part.profile && part.profile.length <= MAX_PROFILE_POINTS) {
+        // Zod can run this refinement after reporting an oversized array.
+        const profileIssue = polygonProfileIssue(
+          part.profile,
+          "Revolve profile",
+        );
+        if (profileIssue) issue(profileIssue);
+      }
+    } else if (part.sweepDegrees !== undefined)
+      issue("Only revolve parts may supply sweep degrees.");
   });
 
 export const modelingJobSchema = z
@@ -99,6 +124,7 @@ export const modelingJobSchema = z
       });
     const estimatedTriangles = job.parts.reduce((sum, part) => {
       const segments = part.segments;
+      const profileSize = part.profile?.length ?? 0;
       const base =
         part.shape === "mesh"
           ? (part.faces ?? []).reduce(
@@ -106,14 +132,16 @@ export const modelingJobSchema = z
               0,
             )
           : part.shape === "lathe"
-            ? 2 * Math.max(0, (part.profile?.length ?? 0) - 1) * segments
-            : part.shape === "extrude"
-              ? 4 * (part.profile?.length ?? 0)
-              : part.shape === "sphere" || part.shape === "torus"
-                ? 2 * segments * segments
-                : part.shape === "box"
-                  ? 12
-                  : 4 * segments;
+            ? 2 * Math.max(0, profileSize - 1) * segments
+            : part.shape === "revolve"
+              ? 2 * profileSize * segments + 2 * Math.max(0, profileSize - 2)
+              : part.shape === "extrude"
+                ? 4 * profileSize
+                : part.shape === "sphere" || part.shape === "torus"
+                  ? 2 * segments * segments
+                  : part.shape === "box"
+                    ? 12
+                    : 4 * segments;
       return sum + base * 4 ** part.subdivision * (part.bevel ? 6 : 1);
     }, 0);
     if (estimatedTriangles > 100000)

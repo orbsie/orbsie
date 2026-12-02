@@ -37,10 +37,42 @@ Example `/tmp/crystal-job.json`:
 ```
 
 The typed data-only schema is `src/lib/modeling.ts`. It permits bounded
-procedural primitives, mesh vertices/faces, extrusions, and lathes. The raw
-input file is limited to 512 KiB. The existing executor performs schema
-validation, resource isolation, runtime resolution, GLB validation, and
-cancellation; this CLI does not duplicate that sandbox.
+procedural primitives, mesh vertices/faces, extrusions, lathes, and partial
+revolves. The raw input file is limited to 512 KiB. The existing executor
+performs schema validation, resource isolation, runtime resolution, GLB
+validation, and cancellation; this CLI does not duplicate that sandbox.
+
+A partial revolve sweeps a simple, closed radius/height polygon around Y,
+from +X toward −Z. Both ends of the sweep are capped. Supply 3 to 128 distinct
+`[radius, height]` points in either winding, with the closing edge implicit.
+Radii range from 0 to 100 and heights from −100 to 100. A radius of zero
+places that vertex on the axis. `sweepDegrees` must be greater than 0 and
+less than 360. `segments` divides the sweep into 3 to 64 equal steps and
+defaults to 16. The legacy `lathe` continues to rotate an open profile
+through a full turn.
+
+Example `/tmp/sector-job.json`:
+
+```json
+{
+  "version": 1,
+  "parts": [
+    {
+      "id": "annular-sector",
+      "shape": "revolve",
+      "profile": [
+        [1, 2],
+        [3, 2],
+        [3, 5],
+        [1, 5]
+      ],
+      "sweepDegrees": 90,
+      "segments": 32,
+      "color": "#c08040"
+    }
+  ]
+}
+```
 
 The standard output contains two files.
 

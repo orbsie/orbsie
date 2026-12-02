@@ -32,6 +32,7 @@ it("accepts novel mesh data and profile modeling with bounded defaults", () => {
   expect(job.parts[0].roughness).toBeUndefined();
   expect(job.parts[0].metalness).toBeUndefined();
   expect(job.parts[1].segments).toBe(16);
+  expect(job.parts[1]).not.toHaveProperty("sweepDegrees");
 });
 it.each(["roughness", "metalness"])(
   "accepts optional %s only as a finite number from 0 to 1",
@@ -135,4 +136,115 @@ it("rejects lathe depth because its profile supplies height", () => {
       ],
     }).success,
   ).toBe(false);
+});
+
+const partialRevolve = {
+  id: "sector",
+  shape: "revolve",
+  color: "#c08040",
+  sweepDegrees: 90,
+  profile: [
+    [1, 2],
+    [3, 2],
+    [3, 5],
+    [1, 5],
+  ],
+};
+
+function regularProfile(pointCount: number) {
+  return Array.from({ length: pointCount }, (_, index) => {
+    const angle = (2 * Math.PI * index) / pointCount;
+    return [2 + Math.cos(angle), Math.sin(angle)];
+  });
+}
+
+it("accepts a bounded partial revolve with either polygon winding", () => {
+  for (const profile of [
+    partialRevolve.profile,
+    partialRevolve.profile.toReversed(),
+  ]) {
+    const job = modelingJobSchema.parse({
+      version: 1,
+      parts: [{ ...partialRevolve, profile }],
+    });
+    expect(job.parts[0]).toMatchObject({
+      profile,
+      segments: 16,
+      sweepDegrees: 90,
+    });
+  }
+});
+
+it("requires a partial sweep on a simple nonnegative radial polygon", () => {
+  for (const changes of [
+    ...[undefined, -1, 0, 360, 361, Infinity, "90"].map((sweepDegrees) => ({
+      sweepDegrees,
+    })),
+    { profile: undefined },
+    {
+      profile: [
+        [-1, 0],
+        [2, 0],
+        [1, 2],
+      ],
+    },
+    {
+      profile: [
+        [1, 0],
+        [2, 0],
+        [3, 0],
+      ],
+    },
+    {
+      profile: [
+        [1, 0],
+        [3, 2],
+        [1, 2],
+        [2, 0],
+      ],
+    },
+    { profile: [...partialRevolve.profile, partialRevolve.profile[0]] },
+    {
+      profile: [
+        [1, 0],
+        [101, 0],
+        [2, 1],
+      ],
+    },
+    { profile: regularProfile(129) },
+    { segments: 2 },
+    { segments: 65 },
+    { depth: 1 },
+    { shape: "lathe" },
+    { shape: "extrude", depth: 1 },
+    { shape: "box", profile: undefined },
+  ]) {
+    expect(
+      modelingJobSchema.safeParse({
+        version: 1,
+        parts: [{ ...partialRevolve, ...changes }],
+      }).success,
+    ).toBe(false);
+  }
+});
+
+it("counts partial revolve side walls and caps against the construction budget", () => {
+  const dense = {
+    ...partialRevolve,
+    profile: regularProfile(18),
+    segments: 57,
+    subdivision: 2,
+  };
+  const result = modelingJobSchema.safeParse({
+    version: 1,
+    parts: Array.from({ length: 3 }, (_, index) => ({
+      ...dense,
+      id: `sector-${index}`,
+    })),
+  });
+  expect(result.error?.issues).toEqual([
+    expect.objectContaining({
+      message: expect.stringContaining("estimated construction budget"),
+    }),
+  ]);
 });
