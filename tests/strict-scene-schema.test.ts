@@ -36,6 +36,7 @@ function reserveWire(parentId: unknown = absent()) {
       rotation: absent(),
       parentId,
       color: "#88aa55",
+      materialRole: absent(),
       behavior: absent(),
       assetPolicy: absent(),
       stage: "seed",
@@ -233,13 +234,41 @@ describe("strict scene wire schema", () => {
     expect(encoded).not.toContain('"default"');
     expect(encoded).not.toContain('"$schema"');
     expect(encoded).not.toContain('"allOf"');
-    // Include expanded recipes, grid verification, and the projection wrapper.
-    expect(encoded.length).toBeLessThan(67_000);
+    // Include expanded recipes, grid verification, art direction and wire wrappers.
+    expect(encoded.length).toBeLessThan(78_000);
     expect(encoded.length).toBeGreaterThan(23_992);
 
     const stats = auditSchema(schema);
     expect(stats.properties).toBeLessThan(5_000);
     expect(stats.maxDepth).toBeLessThanOrEqual(10);
+  });
+
+  it("decodes a scoped art direction patch with explicit clears", () => {
+    const patch = {
+      palette: { primary: "#c56242", neutral: null },
+      camera: null,
+    };
+    expect(
+      decodeStrictSceneCommand({
+        type: "set_environment",
+        sky: absent(),
+        ground: absent(),
+        water: absent(),
+        artDirection: present({
+          palette: present({
+            primary: present(patch.palette.primary),
+            secondary: absent(),
+            accent: absent(),
+            neutral: present(null),
+            hazard: absent(),
+            goal: absent(),
+          }),
+          lighting: absent(),
+          camera: present(null),
+          feedback: absent(),
+        }),
+      }),
+    ).toEqual({ type: "set_environment", artDirection: patch });
   });
 
   it("strictly decodes omitted, absent, and supplied mirror origins", () => {

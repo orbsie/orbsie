@@ -89,7 +89,6 @@ import {
   worldNavigationFarPlane,
   worldNavigationFollowState,
   worldNavigationLandingLookTarget,
-  worldNavigationProjectState,
   type WorldNavigationProjectState,
   type WorldNavigationCommand,
   type WorldNavigationVec3,
@@ -158,7 +157,13 @@ import {
 } from "@/lib/landing-orb-themes";
 import { landingOrbArt } from "@/lib/landing-orb-art";
 import { LandingOrbLandmarks } from "./landing-orb-landmarks";
-import { getWorldLighting } from "@/lib/world-lighting";
+import { getWorldLighting, worldFogRange } from "@/lib/world-lighting";
+import {
+  authoredCameraComposition,
+  MATERIAL_ROLE_BLEND,
+  paletteColorForEntity,
+  type CameraComposition,
+} from "@/lib/art-direction";
 import { GENERATED_SURFACE_ATTRIBUTE } from "@/lib/generated-materials";
 import {
   isTextEntryTarget,
@@ -543,6 +548,7 @@ function disposeFormationResource(resource: FormationResource): void {
 
 function Formation({
   entity,
+  paletteColor,
   visible,
   gameplayVisibility,
   catalogReflectionIntensity,
@@ -557,6 +563,7 @@ function Formation({
   consumeNavigationClick,
 }: {
   entity: Entity;
+  paletteColor?: string;
   visible: boolean;
   gameplayVisibility: GameplayRenderVisibility;
   catalogReflectionIntensity: number;
@@ -602,7 +609,9 @@ function Formation({
         shader.fragmentShader;
       shader.fragmentShader = shader.fragmentShader.replace(
         "#include <color_fragment>",
-        "#include <color_fragment>\nif(uGameTintEnabled > 0.5) diffuseColor.rgb = uGameTint;",
+        `#include <color_fragment>
+if (uGameTintEnabled > 1.5) diffuseColor.rgb = mix(diffuseColor.rgb, uGameTint, ${MATERIAL_ROLE_BLEND});
+else if (uGameTintEnabled > 0.5) diffuseColor.rgb = uGameTint;`,
       );
       shader.fragmentShader = shader.fragmentShader.replace(
         "#include <metalnessmap_fragment>",
@@ -620,7 +629,7 @@ function Formation({
         `vOrbsieSurface = ${GENERATED_SURFACE_ATTRIBUTE};\nvec3 transformed=mix(aFrom,position,smoothstep(0.0,1.0,uFormation));`,
       );
     };
-    m.customProgramCacheKey = () => "orbsie-formation-v4";
+    m.customProgramCacheKey = () => "orbsie-formation-v5";
     return m;
   }, []);
   const gameplayCulled = useRef(false);
@@ -1089,7 +1098,7 @@ function Formation({
         "#include <clipping_planes_fragment>\nif (distance(gl_PointCoord, vec2(0.5)) > 0.5) discard;",
       );
     };
-    points.customProgramCacheKey = () => "orbsie-formation-particles-v1";
+    points.customProgramCacheKey = () => "orbsie-formation-particles-v2";
     return points;
   }, [material]);
   useEffect(() => () => particleMaterial.dispose(), [particleMaterial]);
@@ -1154,8 +1163,9 @@ function Formation({
     const override = playing
       ? session.state?.entityOverrides[entity.id]
       : undefined;
-    gameTintEnabled.current.value = override?.color ? 1 : 0;
-    if (override?.color) gameTint.value.set(override.color);
+    const tint = override?.color ?? paletteColor;
+    gameTintEnabled.current.value = override?.color ? 1 : paletteColor ? 2 : 0;
+    if (tint) gameTint.value.set(tint);
     const snapshot = useOrb.getState().project;
     const hierarchical = usesRuntimeSceneMatrices(snapshot);
     group.current.matrixAutoUpdate = !hierarchical;
@@ -1380,6 +1390,7 @@ function Formation({
 
 function FormationProxy({
   entity,
+  paletteColor,
   expectedWorkspaceRenderFrame,
   recipeIdentity,
   visualBounds,
@@ -1393,6 +1404,7 @@ function FormationProxy({
   consumeNavigationClick,
 }: {
   entity: Entity;
+  paletteColor?: string;
   expectedWorkspaceRenderFrame: WorkspaceRenderFrameRef;
   recipeIdentity: string;
   visualBounds: FormationProxyVisualBounds;
@@ -1426,9 +1438,10 @@ function FormationProxy({
   const visibleRef = useRef(visible);
   const navigationHitData = useMemo(() => ({ orbsieNavigationHit: true }), []);
   const fallbackColor =
-    entity.geometry?.kind === "asset"
+    paletteColor ??
+    (entity.geometry?.kind === "asset"
       ? (entity.geometry.tint ?? entity.color)
-      : entity.color;
+      : entity.color);
   const baseNode = resolvedScene.entities.get(entity.id);
   const proxyPose = useMemo(
     () => ({
@@ -2322,6 +2335,7 @@ export function visibleWebGLNavigationEntityIds(
           navigation.distance,
           aspect,
           navigation.target[1],
+          navigation.elevation,
         ),
     );
   } catch {
@@ -2385,8 +2399,13 @@ function Scene({
     playing = useOrb((s) => s.playing),
     selectedId = useOrb((s) => s.selected);
   const lighting = useMemo(
-    () => getWorldLighting(environment.sky, environment.ground),
-    [environment.sky, environment.ground],
+    () =>
+      getWorldLighting(
+        environment.sky,
+        environment.ground,
+        environment.artDirection?.lighting,
+      ),
+    [environment.sky, environment.ground, environment.artDirection?.lighting],
   );
   const { camera, size, gl, scene } = useThree();
   const [initialPlayerPosition] = useState(() =>
@@ -2413,6 +2432,7 @@ function Scene({
       return selectWorldTerrainChunks({
         focus: navigation.target,
         distance: navigation.distance,
+        elevation: navigation.elevation,
         aspect: terrainAspect,
       });
     } catch (error) {
@@ -2421,6 +2441,7 @@ function Scene({
     }
   }, [
     navigation.distance,
+    navigation.elevation,
     navigation.target[0],
     navigation.target[1],
     navigation.target[2],
@@ -2434,6 +2455,7 @@ function Scene({
           navigation.distance,
           terrainAspect,
           navigation.target[1],
+          navigation.elevation,
         )
       );
     } catch (error) {
@@ -3192,6 +3214,7 @@ function Scene({
         terrainCell.z,
         conservativeHeightBucket,
         activeNavigation.distance,
+        activeNavigation.elevation,
         terrainAspect,
       ].join(":");
       if (followTerrainSelectionKey.current !== selectionKey) {
@@ -3205,6 +3228,7 @@ function Scene({
                 activeNavigation.target[2],
               ],
               distance: activeNavigation.distance,
+              elevation: activeNavigation.elevation,
               aspect: terrainAspect,
             }),
           );
@@ -3226,6 +3250,10 @@ function Scene({
         navigationReadyNotified.current = true;
         onNavigationReady?.();
       }
+      if (scene.fog instanceof THREE.Fog)
+        [scene.fog.near, scene.fog.far] = worldFogRange(
+          activeNavigation.distance,
+        );
       const worldPose = worldNavigationCameraPose(activeNavigation);
       let nextRenderOrigin = selectRenderOrigin(
         activeNavigation.target,
@@ -3250,6 +3278,7 @@ function Scene({
               activeNavigation.distance,
               terrainAspect,
               activeNavigation.target[1],
+              activeNavigation.elevation,
             );
         } catch {
           activeTerrainFarPlane = worldNavigationFarPlane(activeNavigation);
@@ -3330,6 +3359,12 @@ function Scene({
   const shadowExtent = landing ? ORB_DAYLIGHT.shadowExtent : 12;
   return (
     <>
+      {phase === "editing" && lighting.fogColor && (
+        <fog
+          attach="fog"
+          args={[lighting.fogColor, ...worldFogRange(navigation.distance)]}
+        />
+      )}
       {phase !== "editing" && (
         <Stars
           radius={80}
@@ -3417,6 +3452,10 @@ function Scene({
             />
           </group>
           {entities.map((e) => {
+            const paletteColor = paletteColorForEntity(
+              environment.artDirection,
+              e,
+            );
             const recipeIdentity = recipeByEntity.get(e.id) ?? "";
             const visualBounds = proxyBoundsByEntity.get(e.id);
             if (
@@ -3428,6 +3467,7 @@ function Scene({
                 <FormationProxy
                   key={`${projectId}/${e.id}`}
                   entity={e}
+                  paletteColor={paletteColor}
                   expectedWorkspaceRenderFrame={expectedWorkspaceRenderFrame}
                   recipeIdentity={recipeIdentity}
                   visualBounds={visualBounds}
@@ -3446,6 +3486,7 @@ function Scene({
               <Formation
                 key={`${projectId}/${e.id}`}
                 entity={e}
+                paletteColor={paletteColor}
                 expectedWorkspaceRenderFrame={expectedWorkspaceRenderFrame}
                 visible={visibleEntityIds?.has(e.id) ?? true}
                 gameplayVisibility={gameplayVisibility}
@@ -3465,7 +3506,11 @@ function Scene({
             session={session}
             countdownHud={countdownHud}
             followPositionRef={playerPositionRef}
-            movementHeading={STANDALONE_MOVEMENT_HEADING ?? navigation.heading}
+            movementHeading={
+              environment.artDirection?.camera
+                ? navigation.heading
+                : (STANDALONE_MOVEMENT_HEADING ?? navigation.heading)
+            }
             displayedGameplayRecipes={displayedGameplayRecipes}
             recipeByEntity={recipeByEntity}
             onReady={onReady}
@@ -3695,19 +3740,34 @@ function WorldNavigationControls({
 type EditorNavigationProjectState = WorldNavigationProjectState & {
   overviewDistance: boolean;
   headingChosen: boolean;
+  userNavigated: boolean;
+  authoredCamera?: CameraComposition;
 };
 
-function worldNavigationProjectStateWithInitialDistance(
+function worldNavigationForProject(
   projectId: string,
   previous: EditorNavigationProjectState | undefined,
   initialDistance: number | undefined,
+  authoredCamera: CameraComposition | undefined,
 ): EditorNavigationProjectState {
-  if (previous?.projectId === projectId) return previous;
+  const current = previous?.projectId === projectId ? previous : undefined;
+  if (
+    current &&
+    (current.userNavigated || current.authoredCamera === authoredCamera)
+  )
+    return current;
+  const composition = authoredCameraComposition(authoredCamera);
   return {
-    ...worldNavigationProjectState(projectId),
-    navigation: createWorldNavigationState({ distance: initialDistance }),
-    overviewDistance: false,
+    projectId,
+    navigation: createWorldNavigationState({
+      distance: initialDistance,
+      target: current?.navigation.target,
+      ...composition,
+    }),
+    overviewDistance: current?.overviewDistance ?? false,
     headingChosen: false,
+    userNavigated: false,
+    authoredCamera,
   };
 }
 
@@ -3739,8 +3799,17 @@ export default function World({
   );
   const project = useOrb((state) => state.project);
   const lighting = useMemo(
-    () => getWorldLighting(project.environment.sky, project.environment.ground),
-    [project.environment.sky, project.environment.ground],
+    () =>
+      getWorldLighting(
+        project.environment.sky,
+        project.environment.ground,
+        project.environment.artDirection?.lighting,
+      ),
+    [
+      project.environment.sky,
+      project.environment.ground,
+      project.environment.artDirection?.lighting,
+    ],
   );
   // Both the editor canvas and standalone player mount on the client. Resolve
   // the theme before the first draw so the globe never flashes a default skin.
@@ -3767,6 +3836,11 @@ export default function World({
     }
   }, [landingTheme]);
   const projectId = project.id;
+  const artDirection = project.environment.artDirection;
+  const authoredCamera = artDirection?.camera;
+  const authoredAppearance = Boolean(
+    authoredCamera || artDirection?.lighting || artDirection?.palette,
+  );
   const phase = useOrb((state) => state.phase);
   const building = useOrb((state) => state.building);
   const playing = useOrb((state) => state.playing);
@@ -3774,7 +3848,12 @@ export default function World({
   const error = useOrb((state) => state.error);
   const generationRecovery = useOrb((state) => state.generationRecovery);
   const pendingInitialFrameRef = useRef<InitialProjectFrameAttempt | null>(
-    null,
+    authoredCamera &&
+      phase === "editing" &&
+      !playing &&
+      project.entities.length > 0
+      ? { projectId, userNavigated: false }
+      : null,
   );
   const previousInitialFrameLifecycleRef = useRef<InitialProjectFrameLifecycle>(
     {
@@ -3813,28 +3892,36 @@ export default function World({
     [navigationGestureController],
   );
   const [navigationProject, setNavigationProject] = useState(() =>
-    worldNavigationProjectStateWithInitialDistance(
+    worldNavigationForProject(
       projectId,
       undefined,
       initialNavigationDistance,
+      authoredCamera,
     ),
   );
   const navigationProjectRef = useRef(navigationProject);
   navigationProjectRef.current = navigationProject;
-  const navigation =
-    navigationProject.projectId === projectId
-      ? navigationProject.navigation
-      : createWorldNavigationState({ distance: initialNavigationDistance });
+  const navigation = worldNavigationForProject(
+    projectId,
+    navigationProject,
+    initialNavigationDistance,
+    authoredCamera,
+  ).navigation;
   // Whole-scene framing serves the editor. Play uses the same starting scale
   // as the independent player while the saved editor view stays available.
   const playFromOverview =
     playing &&
     navigationProject.projectId === projectId &&
-    navigationProject.overviewDistance;
+    navigationProject.overviewDistance &&
+    (!authoredCamera || !navigationProject.userNavigated);
+  const playStartDistance =
+    authoredCameraComposition(authoredCamera)?.distance ??
+    WORLD_NAVIGATION_PLAY_MIN_DISTANCE;
   // Start continuous Play at the heading used by authored traversal checks.
   // A deliberate editor heading and the saved Edit pose take precedence.
   const playWithDefaultHeading =
     playing &&
+    !authoredCamera &&
     !project.game?.controller &&
     STANDALONE_MOVEMENT_HEADING === undefined &&
     !(
@@ -3847,21 +3934,24 @@ export default function World({
         ? {
             ...navigation,
             distance: playFromOverview
-              ? WORLD_NAVIGATION_PLAY_MIN_DISTANCE
+              ? playStartDistance
               : navigation.distance,
             heading: playWithDefaultHeading
               ? DEFAULT_MOVEMENT_HEADING
               : navigation.heading,
           }
         : navigation,
-    [navigation, playFromOverview, playWithDefaultHeading],
+    [navigation, playFromOverview, playStartDistance, playWithDefaultHeading],
   );
   const getNavigation = useCallback(
     () =>
-      navigationProjectRef.current.projectId === projectId
-        ? navigationProjectRef.current.navigation
-        : createWorldNavigationState({ distance: initialNavigationDistance }),
-    [initialNavigationDistance, projectId],
+      worldNavigationForProject(
+        projectId,
+        navigationProjectRef.current,
+        initialNavigationDistance,
+        authoredCamera,
+      ).navigation,
+    [authoredCamera, initialNavigationDistance, projectId],
   );
   const [navigationNotice, setNavigationNotice] = useState("");
   const [navigationReady, setNavigationReady] = useState(false);
@@ -3894,15 +3984,17 @@ export default function World({
       setNavigationNotice("");
     }
     setNavigationProject((previous) => {
-      const next = worldNavigationProjectStateWithInitialDistance(
+      const next = worldNavigationForProject(
         projectId,
         previous,
         initialNavigationDistance,
+        authoredCamera,
       );
       navigationProjectRef.current = next;
       return next;
     });
   }, [
+    authoredCamera,
     clearNavigationGestures,
     initialNavigationDistance,
     phase,
@@ -3928,19 +4020,27 @@ export default function World({
         pendingInitialFrame.userNavigated = true;
       if (userInitiated && command.type !== "frame_content")
         lastFrameRef.current = null;
-      const current = worldNavigationProjectStateWithInitialDistance(
+      const current = worldNavigationForProject(
         projectId,
         navigationProjectRef.current,
         initialNavigationDistance,
+        authoredCamera,
       );
       try {
+        const composition = authoredCameraComposition(authoredCamera);
         const navigation = applyWorldNavigationCommand(
           current.navigation,
-          command,
+          command.type === "frame_content" &&
+            !userInitiated &&
+            composition &&
+            !current.userNavigated
+            ? { ...command, minimumDistance: composition.distance }
+            : command,
         );
         const next = {
           ...current,
           navigation,
+          userNavigated: current.userNavigated || userInitiated,
           headingChosen:
             current.headingChosen ||
             (userInitiated &&
@@ -3968,7 +4068,7 @@ export default function World({
         return false;
       }
     },
-    [initialNavigationDistance, projectId],
+    [authoredCamera, initialNavigationDistance, projectId],
   );
   const frameContent = useCallback(
     ({
@@ -4063,7 +4163,8 @@ export default function World({
       pendingInitialFrameRef.current = null;
     if (
       isInitialProjectFrameBuildStart(previous, current) ||
-      isExistingProjectFrameOpen(previous, current)
+      isExistingProjectFrameOpen(previous, current) ||
+      (authoredCamera && previous.phase === "landing" && phase === "editing")
     )
       pendingInitialFrameRef.current = {
         projectId,
@@ -4097,6 +4198,7 @@ export default function World({
     }
     previousInitialFrameLifecycleRef.current = current;
   }, [
+    authoredCamera,
     building,
     frameContent,
     error,
@@ -4312,6 +4414,7 @@ export default function World({
           className="orb-workspace-sky"
           aria-hidden="true"
           data-world-lighting={lighting.night ? "night" : "daylight"}
+          data-world-art-direction={authoredAppearance ? "" : undefined}
           style={{
             backgroundImage: `linear-gradient(155deg, ${lighting.skyTop}, ${lighting.horizon})`,
           }}

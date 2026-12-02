@@ -22,6 +22,7 @@ import {
   resolveSurfaceMaterialSpans,
 } from "./surface-material-uv";
 import { entityGeometry } from "./geometry";
+import { MATERIAL_ROLE_BLEND, paletteColorForEntity } from "./art-direction";
 import { gameProgramSchema } from "./game-program";
 import { GeneratedGeometryLoader } from "./generated-geometry";
 import {
@@ -157,12 +158,27 @@ function generatedExportMaterials(
   return materials;
 }
 
-function overwriteVertexColor(geometry: THREE.BufferGeometry, color: string) {
+function tintVertexColors(
+  geometry: THREE.BufferGeometry,
+  color: string,
+  strength = 1,
+) {
   const colors = geometry.getAttribute("color");
   if (!colors) return;
   const tint = new THREE.Color(color);
   for (let index = 0; index < colors.count; index++)
-    colors.setXYZ(index, tint.r, tint.g, tint.b);
+    colors.setXYZ(
+      index,
+      strength === 1
+        ? tint.r
+        : THREE.MathUtils.lerp(colors.getX(index), tint.r, strength),
+      strength === 1
+        ? tint.g
+        : THREE.MathUtils.lerp(colors.getY(index), tint.g, strength),
+      strength === 1
+        ? tint.b
+        : THREE.MathUtils.lerp(colors.getZ(index), tint.b, strength),
+    );
   colors.needsUpdate = true;
 }
 
@@ -286,7 +302,7 @@ async function loadAppearance(
     let material: THREE.MeshStandardMaterial | undefined;
     try {
       geometry = loaded.geometry.clone();
-      if (recipe.tint) overwriteVertexColor(geometry, recipe.tint);
+      if (recipe.tint) tintVertexColors(geometry, recipe.tint);
       else if (loaded.baseColorTexture)
         textures.push(createAssetDataTexture(loaded.baseColorTexture));
       material = new THREE.MeshStandardMaterial({
@@ -323,7 +339,7 @@ async function loadAppearance(
     let material: ExportMaterials | undefined;
     try {
       geometry = loaded.geometry.clone();
-      if (recipe.tint) overwriteVertexColor(geometry, recipe.tint);
+      if (recipe.tint) tintVertexColors(geometry, recipe.tint);
       let mapsBytes = 0;
       const textures = new Map<string | undefined, ExportSurface>();
       const spans = resolveSurfaceMaterialSpans(
@@ -470,6 +486,12 @@ async function withModelScene<T>(
       if (!geometry || !material)
         throw new Error("The selected object has no exportable geometry.");
       stripRendererFormationAttributes(geometry);
+      const paletteColor = paletteColorForEntity(
+        project.environment.artDirection,
+        entity,
+      );
+      if (paletteColor)
+        tintVertexColors(geometry, paletteColor, MATERIAL_ROLE_BLEND);
       const position = geometry.getAttribute("position");
       if (!position || position.count <= 0)
         throw new Error("The selected object has no vertices to export.");

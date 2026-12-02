@@ -1,4 +1,10 @@
 import { z } from "zod";
+import {
+  applyArtDirectionPatch,
+  artDirectionPatchSchema,
+  artDirectionSchema,
+  materialRoleSchema,
+} from "./art-direction";
 import { authoringPlaytestInputSchema } from "./authoring-playtest-input";
 import { gameVerificationPlanSchema } from "./game-verification-plan";
 import {
@@ -283,6 +289,7 @@ export const entitySchema = z.object({
   rotation: vector.optional(),
   parentId: sceneParentIdSchema.optional(),
   color: color.default("#6ead60"),
+  materialRole: materialRoleSchema.optional(),
   surface: surfaceAssignmentSchema.optional(),
   surfaceSlots: z
     .array(surfaceSlotAssignmentSchema)
@@ -331,7 +338,12 @@ export const projectSchema = z
     revision: z.number().int().min(0),
     entities: z.array(entitySchema).max(MAX_SCENE_ENTITIES),
     groups: z.array(groupSchema).max(MAX_SCENE_GROUPS).optional(),
-    environment: z.object({ sky: color, ground: color, water: color }),
+    environment: z.object({
+      sky: color,
+      ground: color,
+      water: color,
+      artDirection: artDirectionSchema.optional(),
+    }),
     game: gameProgramSchema.optional(),
     messages: z
       .array(
@@ -492,12 +504,19 @@ const patchGameModuleCommandSchema = z.strictObject({
   type: z.literal("patch_game_module"),
   ...gameModuleEditSchema.shape,
 });
-const setMaterialCommandSchema = z.object({
-  type: z.literal("set_material"),
-  id: z.string(),
-  color,
-  assetPolicy: assetRequestPolicySchema.optional(),
-});
+const setMaterialCommandSchema = z
+  .object({
+    type: z.literal("set_material"),
+    id: z.string(),
+    color: color.optional(),
+    materialRole: materialRoleSchema.nullish(),
+    assetPolicy: assetRequestPolicySchema.optional(),
+  })
+  .refine(
+    ({ color, materialRole }) =>
+      color !== undefined || materialRole !== undefined,
+    "Provide a material color or palette role.",
+  );
 const setSurfaceCommandSchema = z.strictObject({
   type: z.literal("set_surface"),
   id: z.string().regex(/^[\w-]{1,80}$/),
@@ -591,6 +610,7 @@ const setEnvironmentCommandSchema = z.object({
   sky: color.optional(),
   ground: color.optional(),
   water: color.optional(),
+  artDirection: artDirectionPatchSchema.nullish(),
 });
 const commitRevisionCommandSchema = z.object({
   type: z.literal("commit_revision"),
@@ -1245,10 +1265,15 @@ export function applyOperation(
       throw Error("A group with children cannot be removed.");
     groups = groups!.filter((group) => group.id !== c.id);
   } else if (c.type === "set_environment") {
+    const artDirection = applyArtDirectionPatch(
+      environment.artDirection,
+      c.artDirection,
+    );
     environment = {
       sky: c.sky ?? environment.sky,
       ground: c.ground ?? environment.ground,
       water: c.water ?? environment.water,
+      ...(artDirection && { artDirection }),
     };
   } else if (c.type === "set_game") {
     if (c.game) {
@@ -1454,21 +1479,28 @@ export function applyOperation(
           "A catalog object must be replaced before it is marked new-only.",
         );
       if (c.type === "set_material") {
-        assertGeometryEditable(existing);
-        const geometry = existing.geometry && {
-          ...existing.geometry,
-          tint: c.color,
-        };
-        entities = entities.map((entity) =>
-          entity === existing || entity.geometrySourceId === c.id
-            ? {
-                ...entity,
-                color: c.color,
-                geometry,
-                ...(entity === existing && { assetPolicy }),
-              }
-            : entity,
-        );
+        const nextColor = c.color;
+        if (nextColor !== undefined) assertGeometryEditable(existing);
+        const geometry =
+          existing.geometry && nextColor !== undefined
+            ? { ...existing.geometry, tint: nextColor }
+            : existing.geometry;
+        entities = entities.map((entity) => {
+          const appearance =
+            nextColor === undefined ? {} : { color: nextColor, geometry };
+          if (entity === existing) {
+            const { materialRole: _previousRole, ...others } = entity;
+            return {
+              ...others,
+              ...appearance,
+              assetPolicy,
+              ...(c.materialRole && { materialRole: c.materialRole }),
+            };
+          }
+          return nextColor !== undefined && entity.geometrySourceId === c.id
+            ? { ...entity, ...appearance }
+            : entity;
+        });
       } else {
         entities = entities.map((entity) =>
           entity !== existing

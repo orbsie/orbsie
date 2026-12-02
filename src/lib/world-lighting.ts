@@ -1,3 +1,5 @@
+import type { ArtDirection } from "./art-direction";
+
 type Rgb = readonly [number, number, number];
 
 export type WorldLightingProfile = {
@@ -13,6 +15,9 @@ export type WorldLightingProfile = {
   catalogReflectionIntensity: number;
   shadowRadius: number;
   softwareExposure: number;
+  softwareKeyTint?: Rgb;
+  fogColor?: string;
+  softwareFogColor?: Rgb;
 };
 
 const DEFAULT_SKY = "#dceee9";
@@ -56,6 +61,10 @@ function linearChannel(channel: number): number {
   return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
 }
 
+function toLinearRgb([red, green, blue]: Rgb): Rgb {
+  return [linearChannel(red), linearChannel(green), linearChannel(blue)];
+}
+
 function relativeLuminance([red, green, blue]: Rgb): number {
   return (
     0.2126 * linearChannel(red) +
@@ -72,6 +81,7 @@ function lerp(from: number, to: number, amount: number): number {
 export function getWorldLighting(
   sky: string,
   ground: string,
+  authored?: ArtDirection["lighting"],
 ): WorldLightingProfile {
   const skyColor = parseHexColor(sky, DEFAULT_SKY);
   const groundColor = parseHexColor(ground, DEFAULT_GROUND);
@@ -96,20 +106,57 @@ export function getWorldLighting(
   );
   const horizonTarget = mixColor(groundColor, keyColor, 0.22);
 
+  const ambient = lerp(0.88, 1.18, daylight);
+  const keyIntensity = lerp(1.65, 2.14, daylight);
+  const aggregateExposure =
+    (authored?.ambient ?? ambient) * 0.65 +
+    (authored?.keyIntensity ?? keyIntensity) * 0.35;
+  const defaultExposure = ambient * 0.65 + keyIntensity * 0.35;
+  const softwareKeyTint =
+    authored?.keyColor &&
+    toLinearRgb(
+      mixColor(
+        [255, 255, 255],
+        parseHexColor(authored.keyColor, DEFAULT_SKY),
+        0.27,
+      ),
+    );
+
   return {
     night: luminance < NIGHT_LUMINANCE_THRESHOLD,
     skyTop: toHexColor(skyColor),
-    horizon: toHexColor(
-      mixColor(skyColor, horizonTarget, lerp(0.08, 0.25, daylight)),
-    ),
-    ambient: lerp(0.88, 1.18, daylight),
+    horizon:
+      authored?.horizon ??
+      toHexColor(mixColor(skyColor, horizonTarget, lerp(0.08, 0.25, daylight))),
+    ambient: authored?.ambient ?? ambient,
     hemisphereSky: toHexColor(hemisphereSky),
     hemisphereGround: toHexColor(hemisphereGround),
     hemisphereIntensity: lerp(0.95, 1.24, daylight),
-    keyColor: toHexColor(keyColor),
-    keyIntensity: lerp(1.65, 2.14, daylight),
+    keyColor: authored?.keyColor ?? toHexColor(keyColor),
+    keyIntensity: authored?.keyIntensity ?? keyIntensity,
     catalogReflectionIntensity: lerp(0.15, 1.04, daylight),
     shadowRadius: lerp(2.2, 3.4, daylight),
-    softwareExposure: lerp(0.78, 0.94, daylight),
+    softwareExposure:
+      lerp(0.78, 0.94, daylight) *
+      Math.max(0.54, Math.min(1.3, aggregateExposure / defaultExposure)),
+    ...(softwareKeyTint && { softwareKeyTint }),
+    ...(authored?.horizon && {
+      fogColor: authored.horizon,
+      softwareFogColor: toLinearRgb(
+        parseHexColor(authored.horizon, DEFAULT_SKY),
+      ),
+    }),
   };
+}
+
+/** Fog follows the camera scale and keeps the immediate play space clear. */
+export function worldFogRange(distance: number): [near: number, far: number] {
+  return [distance * 1.3, distance * 3.5];
+}
+
+export function worldFogAmount(
+  depth: number,
+  [near, far]: readonly [number, number],
+): number {
+  return smoothStep(near, far, depth);
 }

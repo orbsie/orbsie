@@ -449,6 +449,7 @@ const strictReservation = {
     rotation: { present: false },
     parentId: { present: false },
     color: "#88aa55",
+    materialRole: { present: false },
     behavior: { present: false },
     assetPolicy: { present: false },
     stage: "seed" as const,

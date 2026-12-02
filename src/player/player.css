@@ -30,6 +30,18 @@ main:has([data-world-lighting="night"]) header,
 main:has([data-world-lighting="night"]) footer {
   color: #f1f5ed;
 }
+main:has([data-world-art-direction]) header > :is(a, span),
+main:has([data-world-art-direction]) footer {
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: #faffee;
+  color: #31594c;
+}
+main:has([data-world-art-direction]) footer {
+  width: fit-content;
+  max-width: 100%;
+  margin-inline: auto;
+}
 .gameplay-region:focus-visible {
   outline: 3px solid #a184cc;
   outline-offset: -3px;

@@ -293,6 +293,9 @@ function canonicalEntity(
       : { geometrySourceId: entity.geometrySourceId }),
     ...(entity.anchors?.length ? { anchors: entity.anchors } : {}),
     color: entity.color,
+    ...(entity.materialRole === undefined
+      ? {}
+      : { materialRole: entity.materialRole }),
     ...(entity.surface ? { surface: entity.surface } : {}),
     ...(entity.surfaceSlots ? { surfaceSlots: entity.surfaceSlots } : {}),
     ...(canonicalGeometry === undefined || entity.geometrySourceId !== undefined
@@ -451,6 +454,7 @@ export function updateSceneProvenance(
     } else for (const id of affected) provenance.delete(id);
     return;
   }
+  if (command.color === undefined) return;
   for (const id of affected) {
     const current = provenance.get(id);
     if (current)

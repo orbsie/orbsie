@@ -25,8 +25,14 @@ import { landingOrbArt, sculptedOrbSurface } from "@/lib/landing-orb-art";
 import type { OrbLandmark } from "@/lib/landing-orb-art-types";
 import {
   getWorldLighting,
+  worldFogAmount,
+  worldFogRange,
   type WorldLightingProfile,
 } from "@/lib/world-lighting";
+import {
+  MATERIAL_ROLE_BLEND,
+  paletteColorForEntity,
+} from "@/lib/art-direction";
 import { useAssetGeometry } from "@/lib/use-asset-geometry";
 import { useGeneratedGeometry } from "@/lib/use-generated-geometry";
 import { useEntitySurfaceMaterials } from "@/lib/use-surface-material";
@@ -106,6 +112,7 @@ import {
   smoothTransition,
 } from "@/lib/parcel-transition";
 import {
+  WORLD_NAVIGATION_CAMERA_ELEVATION_RADIANS,
   worldNavigationCameraPose,
   worldNavigationFarPlane,
   worldNavigationFollowState,
@@ -1100,6 +1107,11 @@ export function softwareGeometryVisibleInFrustum(
   }
 }
 
+type SoftwareFog = {
+  color: readonly [number, number, number];
+  range: ReturnType<typeof worldFogRange>;
+};
+
 function drawEntity(
   entry: SoftwareGeometryEntry,
   entity: Entity,
@@ -1113,6 +1125,9 @@ function drawEntity(
   faces: SoftwareFace[],
   markers: SoftwareMarker[],
   exposure: number,
+  keyTint: WorldLightingProfile["softwareKeyTint"],
+  fog?: SoftwareFog,
+  paletteColor?: string,
   colorOverride?: string,
 ) {
   if (collected && entity.behavior?.type === "collect") return;
@@ -1127,6 +1142,8 @@ function drawEntity(
   const c = new THREE.Vector3();
   const tint = colorOverride ?? entry.tint;
   const override = tint === undefined ? undefined : new THREE.Color(tint);
+  const palette =
+    !colorOverride && paletteColor ? new THREE.Color(paletteColor) : undefined;
   for (let triangle = 0; triangle < triangles; triangle++) {
     const ia = index?.getX(triangle * 3) ?? triangle * 3;
     const ib = index?.getX(triangle * 3 + 1) ?? triangle * 3 + 1;
@@ -1143,6 +1160,14 @@ function drawEntity(
       (ca[2] + cb[2] + cc[2]) / 3,
     ];
     if (override) rgb = [override.r, override.g, override.b];
+    if (palette)
+      rgb = [
+        THREE.MathUtils.lerp(rgb[0], palette.r, MATERIAL_ROLE_BLEND),
+        THREE.MathUtils.lerp(rgb[1], palette.g, MATERIAL_ROLE_BLEND),
+        THREE.MathUtils.lerp(rgb[2], palette.b, MATERIAL_ROLE_BLEND),
+      ];
+    if (keyTint)
+      rgb = [rgb[0] * keyTint[0], rgb[1] * keyTint[1], rgb[2] * keyTint[2]];
     const clipped = projectSoftwareTriangle(
       [
         a.clone().applyMatrix4(matrix),
@@ -1153,17 +1178,28 @@ function drawEntity(
       width,
       height,
     );
-    if (clipped)
+    if (clipped) {
+      const fogAmount = fog ? worldFogAmount(-clipped.depth, fog.range) : 0;
+      const lit: [number, number, number] = [
+        rgb[0] * exposure,
+        rgb[1] * exposure,
+        rgb[2] * exposure,
+      ];
       faces.push({
         entityId: entity.id,
         points: clipped.points,
-        color: cssColor([
-          rgb[0] * exposure,
-          rgb[1] * exposure,
-          rgb[2] * exposure,
-        ]),
+        color: cssColor(
+          fog && fogAmount > 0
+            ? [
+                THREE.MathUtils.lerp(lit[0], fog.color[0], fogAmount),
+                THREE.MathUtils.lerp(lit[1], fog.color[1], fogAmount),
+                THREE.MathUtils.lerp(lit[2], fog.color[2], fogAmount),
+              ]
+            : lit,
+        ),
         depth: clipped.depth,
       });
+    }
   }
   const center = projectPoint(
     new THREE.Vector3(0, 0.65, 0),
@@ -1304,6 +1340,7 @@ export function terrainChunksForView(
       baseCell.z,
       heightBucket,
       navigation.distance,
+      navigation.elevation,
       aspect,
     ].join(":");
   } catch {
@@ -1316,6 +1353,7 @@ export function terrainChunksForView(
     cache.chunks = selectWorldTerrainChunks({
       focus: terrainFocus,
       distance: navigation.distance,
+      elevation: navigation.elevation,
       aspect,
     });
   } catch {
@@ -1328,16 +1366,16 @@ export function terrainChunksForView(
 
 function drawWorkspaceGround(
   ctx: CanvasRenderingContext2D,
-  project: Project,
   navigation: WorldNavigationState,
   camera: THREE.PerspectiveCamera,
   width: number,
   height: number,
   cache: TerrainChunkSelectionCache,
+  fill: string | CanvasGradient,
 ) {
   const chunks = terrainChunksForView(cache, navigation, width / height);
   if (!chunks.length) return;
-  ctx.fillStyle = project.environment.ground;
+  ctx.fillStyle = fill;
   for (const chunk of chunks) {
     const polygon = projectSoftwareTerrainChunk(chunk, camera, width, height);
     if (!polygon) continue;
@@ -1350,6 +1388,41 @@ function drawWorkspaceGround(
     // introduce visible seams.
     ctx.fill();
   }
+}
+
+function softwareGroundFill(
+  ctx: CanvasRenderingContext2D,
+  ground: string,
+  height: number,
+  camera: THREE.PerspectiveCamera,
+  navigation: WorldNavigationState,
+  fog: SoftwareFog | undefined,
+): string | CanvasGradient {
+  if (!fog) return ground;
+  const color = new THREE.Color(ground);
+  const gradient = ctx.createLinearGradient(0, 0, 0, height);
+  const elevation =
+    navigation.elevation ?? WORLD_NAVIGATION_CAMERA_ELEVATION_RADIANS;
+  const verticalTangent = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  // On a horizontal plane, the camera-space depth is constant across each row.
+  for (let row = 0; row <= 8; row++) {
+    const fraction = row / 8;
+    const rayY =
+      -Math.sin(elevation) +
+      (1 - fraction * 2) * verticalTangent * Math.cos(elevation);
+    const depth =
+      rayY < 0 ? camera.position.y / -rayY : Number.POSITIVE_INFINITY;
+    const amount = worldFogAmount(depth, fog.range);
+    gradient.addColorStop(
+      fraction,
+      cssColor([
+        THREE.MathUtils.lerp(color.r, fog.color[0], amount),
+        THREE.MathUtils.lerp(color.g, fog.color[1], amount),
+        THREE.MathUtils.lerp(color.b, fog.color[2], amount),
+      ]),
+    );
+  }
+  return gradient;
 }
 
 type SoftwareSceneDrawResult = Readonly<{
@@ -1780,9 +1853,25 @@ function drawScene(
     lighting = getWorldLighting(
       project.environment.sky,
       project.environment.ground,
+      project.environment.artDirection?.lighting,
     );
     lightingCache.set(project.environment, lighting);
   }
+  const fog =
+    lighting.softwareFogColor && settledWorkspace
+      ? {
+          color: lighting.softwareFogColor,
+          range: worldFogRange(navigation.distance),
+        }
+      : undefined;
+  const groundFill = softwareGroundFill(
+    ctx,
+    project.environment.ground,
+    height,
+    camera,
+    navigation,
+    groundVisible ? fog : undefined,
+  );
   if (landingProgress !== undefined) {
     drawLandingSpace(
       ctx,
@@ -1803,7 +1892,7 @@ function drawScene(
       landingTheme,
     );
   } else {
-    if (groundVisible) ctx.fillStyle = project.environment.ground;
+    if (groundVisible) ctx.fillStyle = groundFill;
     else {
       const gradient = ctx.createRadialGradient(
         width * 0.48,
@@ -1839,12 +1928,12 @@ function drawScene(
   if (groundVisible)
     drawWorkspaceGround(
       ctx,
-      project,
       navigation,
       camera,
       width,
       height,
       terrainCache,
+      groundFill,
     );
   picks.length = 0;
   const faces: SoftwareFace[] = [];
@@ -1969,6 +2058,9 @@ function drawScene(
     }
     if (entry) {
       if (playing) reviewVisibleEntityIds.add(entity.id);
+      const gameplayMarker =
+        entity.behavior?.type === "collect" ||
+        entity.behavior?.type === "portal";
       const collectColor = playing
         ? session.state?.entityOverrides[entity.id]?.color
         : undefined;
@@ -1984,10 +2076,10 @@ function drawScene(
         picks,
         faces,
         markers,
-        entity.behavior?.type === "collect" ||
-          entity.behavior?.type === "portal"
-          ? 1
-          : lighting.softwareExposure,
+        gameplayMarker ? 1 : lighting.softwareExposure,
+        gameplayMarker ? undefined : lighting.softwareKeyTint,
+        fog,
+        paletteColorForEntity(project.environment.artDirection, entity),
         collectColor,
       );
     }
@@ -2860,7 +2952,9 @@ export default function SoftwareWorld({
                   (action) => inputRef.current.isHeld(action),
                   pressed,
                   controller,
-                  STANDALONE_MOVEMENT_HEADING ?? savedNavigation.heading,
+                  projectNow.environment.artDirection?.camera
+                    ? savedNavigation.heading
+                    : (STANDALONE_MOVEMENT_HEADING ?? savedNavigation.heading),
                 ),
                 playable,
                 collected,
@@ -3014,6 +3108,7 @@ export default function SoftwareWorld({
                 activeNavigation.distance,
                 aspect,
                 activeNavigation.target[1],
+                activeNavigation.elevation,
               );
           } catch {
             // Keep the navigation far plane if the viewport cannot be used by

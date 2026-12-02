@@ -2125,6 +2125,22 @@ kbd {
 .is-workspace:has([data-world-lighting="night"]) .back-button {
   color: #f2f5ed;
 }
+.is-workspace:has([data-world-art-direction]) .workspace-heading h2,
+.is-workspace:has([data-world-art-direction]) .back-button,
+.is-workspace:has([data-world-art-direction]) .topbar .icon-button {
+  background: var(--paper);
+  color: var(--ink);
+}
+.is-workspace:has([data-world-art-direction]) .workspace-heading h2 {
+  width: fit-content;
+  max-width: 100%;
+  padding: 3px 8px;
+  border-radius: 8px;
+}
+.is-workspace:has([data-world-art-direction]) .back-button {
+  padding: 4px 7px;
+  border-radius: 8px;
+}
 .is-landing .cosmic-backdrop {
   opacity: 1;
   transition-duration: 1s;

@@ -14,8 +14,9 @@ export type WorldTerrainFocus = readonly [x: number, y: number, z: number];
 export type WorldTerrainView = Readonly<{
   /** World-space camera/player focus; terrain selection uses X/Z and height. */
   focus: WorldTerrainFocus;
-  /** Camera distance along the shared 30-degree camera pose. */
+  /** Camera distance along the current shared camera pose. */
   distance: number;
+  elevation?: number;
   /** Viewport width divided by height. */
   aspect: number;
 }>;
@@ -113,11 +114,11 @@ export function worldTerrainGroundViewRadius(
   distance: number,
   aspect: number,
   focusHeight = 0,
+  elevation = WORLD_NAVIGATION_CAMERA_ELEVATION_RADIANS,
 ): number {
   assertView(distance, aspect);
   if (!finiteWorldCoordinate(focusHeight))
     throw new RangeError("Terrain focus height must be finite and in range.");
-  const elevation = WORLD_NAVIGATION_CAMERA_ELEVATION_RADIANS;
   const sinElevation = Math.sin(elevation);
   const cosElevation = Math.cos(elevation);
   const cameraHeight = focusHeight + distance * sinElevation;
@@ -162,6 +163,7 @@ export function selectWorldTerrainChunks(
     view.distance,
     view.aspect,
     view.focus[1],
+    view.elevation,
   );
   let lod = 0;
   let size = worldTerrainChunkSize(lod);

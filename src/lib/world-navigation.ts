@@ -30,6 +30,7 @@ export type WorldNavigationState = Readonly<{
   target: WorldNavigationVec3;
   heading: number;
   distance: number;
+  elevation?: number;
 }>;
 
 export type WorldNavigationCameraPose = Readonly<{
@@ -69,6 +70,7 @@ export type WorldNavigationCommand =
       /** Vertical field of view in radians. */
       verticalFovRadians: number;
       frameViewport?: WorldNavigationFrameViewport;
+      minimumDistance?: number;
     }>;
 
 export const WORLD_NAVIGATION_LIMITS = Object.freeze({
@@ -78,7 +80,7 @@ export const WORLD_NAVIGATION_LIMITS = Object.freeze({
 });
 
 const TWO_PI = Math.PI * 2;
-/** Fixed shared camera elevation used by both renderer adapters. */
+/** Default camera elevation used by both renderer adapters. */
 export const WORLD_NAVIGATION_CAMERA_ELEVATION_RADIANS = Math.PI / 6;
 const WORLD_NAVIGATION_MIN_FAR_PLANE = 250;
 export const WORLD_NAVIGATION_DEFAULT_DISTANCE = 24;
@@ -160,6 +162,7 @@ function boundedDistance(distance: number): number {
 export function createWorldNavigationState(
   initial: Partial<WorldNavigationState> = {},
 ): WorldNavigationState {
+  const elevation = initial.elevation;
   return {
     target: boundedTarget(initial.target ?? [0, 0, 0]),
     heading: Number.isFinite(initial.heading)
@@ -168,6 +171,10 @@ export function createWorldNavigationState(
     distance: boundedDistance(
       initial.distance ?? WORLD_NAVIGATION_DEFAULT_DISTANCE,
     ),
+    ...(elevation !== undefined &&
+      Number.isFinite(elevation) && {
+        elevation: clamp(elevation, (24 * Math.PI) / 180, Math.PI / 4),
+      }),
   };
 }
 
@@ -188,14 +195,13 @@ export function worldNavigationCameraPose(
   state: WorldNavigationState,
 ): WorldNavigationCameraPose {
   const navigation = createWorldNavigationState(state);
-  const horizontalDistance =
-    navigation.distance * Math.cos(WORLD_NAVIGATION_CAMERA_ELEVATION_RADIANS);
+  const elevation =
+    navigation.elevation ?? WORLD_NAVIGATION_CAMERA_ELEVATION_RADIANS;
+  const horizontalDistance = navigation.distance * Math.cos(elevation);
   return {
     position: [
       navigation.target[0] + Math.sin(navigation.heading) * horizontalDistance,
-      navigation.target[1] +
-        navigation.distance *
-          Math.sin(WORLD_NAVIGATION_CAMERA_ELEVATION_RADIANS),
+      navigation.target[1] + navigation.distance * Math.sin(elevation),
       navigation.target[2] + Math.cos(navigation.heading) * horizontalDistance,
     ],
     target: navigation.target,
@@ -311,7 +317,9 @@ function frameContent(
   viewportAspect: number,
   verticalFovRadians: number,
   heading: number,
+  elevation: number,
   { left, right, bottom, top } = FULL_FRAME_VIEWPORT,
+  minimumDistance: number = WORLD_NAVIGATION_LIMITS.minDistance,
 ): Pick<WorldNavigationState, "target" | "distance"> {
   if (!Number.isFinite(viewportAspect) || viewportAspect <= 0)
     throw new RangeError("Viewport aspect must be finite and positive.");
@@ -380,18 +388,17 @@ function frameContent(
     throw new RangeError(
       "Content cannot be framed within the navigation distance limit for this viewport.",
     );
-  const distance = boundedDistance(requiredDistance);
+  const distance = boundedDistance(Math.max(requiredDistance, minimumDistance));
   // Move the pose parallel to the image plane so the bounds center projects
   // at the center of the safe rectangle. Pitch, bearing, and projection stay fixed.
   const shiftRight = -((left + right) / 2) * horizontalTangent * distance;
   const shiftUp = -((bottom + top) / 2) * verticalTangent * distance;
   const sinHeading = Math.sin(heading);
   const cosHeading = Math.cos(heading);
-  const outward =
-    -shiftUp * Math.sin(WORLD_NAVIGATION_CAMERA_ELEVATION_RADIANS);
+  const outward = -shiftUp * Math.sin(elevation);
   const shiftedTarget: WorldNavigationVec3 = [
     target[0] + shiftRight * cosHeading + outward * sinHeading,
-    target[1] + shiftUp * Math.cos(WORLD_NAVIGATION_CAMERA_ELEVATION_RADIANS),
+    target[1] + shiftUp * Math.cos(elevation),
     target[2] - shiftRight * sinHeading + outward * cosHeading,
   ];
   if (
@@ -415,13 +422,17 @@ function requireFinitePair(value: WorldNavigationVec2, label: string) {
 }
 
 function targetPlaneOffset(
-  { distance, heading }: WorldNavigationState,
+  {
+    distance,
+    heading,
+    elevation = WORLD_NAVIGATION_CAMERA_ELEVATION_RADIANS,
+  }: WorldNavigationState,
   midpoint: WorldNavigationVec2,
   horizontalTangent: number,
   verticalTangent: number,
 ): WorldNavigationVec2 | undefined {
-  const sinElevation = Math.sin(WORLD_NAVIGATION_CAMERA_ELEVATION_RADIANS);
-  const cosElevation = Math.cos(WORLD_NAVIGATION_CAMERA_ELEVATION_RADIANS);
+  const sinElevation = Math.sin(elevation);
+  const cosElevation = Math.cos(elevation);
   const x = clamp(midpoint[0], -1, 1) * horizontalTangent;
   const y = clamp(midpoint[1], -1, 1) * verticalTangent;
   const downwardAngle = sinElevation - y * cosElevation;
@@ -522,7 +533,9 @@ export function applyWorldNavigationCommand(
           command.viewportAspect,
           command.verticalFovRadians,
           current.heading,
+          current.elevation ?? WORLD_NAVIGATION_CAMERA_ELEVATION_RADIANS,
           command.frameViewport,
+          command.minimumDistance,
         ),
       };
   }
