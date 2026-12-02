@@ -559,3 +559,13 @@ export async function createSceneBinding(
     projection,
   };
 }
+
+/** Resume reuses the saved playback snapshot, including generated model bounds. */
+export async function createCampaignResumeDigest(project: Project) {
+  const binding = await createSceneBinding(project);
+  return digestProjection({
+    domain: "orbsie-campaign-resume-v1",
+    sceneDigest: binding.digest,
+    snapshot: projectSchema.parse(project),
+  });
+}

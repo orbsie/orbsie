@@ -21,6 +21,7 @@ vi.mock("../src/lib/server/auth", async (importOriginal) => ({
 
 import {
   abandonCampaignInference,
+  CAMPAIGN_RESUME_FINGERPRINT_PREFIX,
   CAMPAIGN_RUN_CALL_LIMIT,
   cancelCampaignRunBudget,
   claimCampaignInference,
@@ -56,6 +57,10 @@ function generate(levelIndex = 0) {
 
 function repair(levelIndex: number, repairAttempt: 1 | 2) {
   return { stage: "repair", levelIndex, repairAttempt } as const;
+}
+
+function resumeFingerprint(digit: string) {
+  return CAMPAIGN_RESUME_FINGERPRINT_PREFIX + digit.repeat(62);
 }
 
 async function startedRun() {
@@ -409,6 +414,133 @@ describe("campaign inference budget in PostgreSQL", () => {
       await expect(
         claimCampaignInference({ ...active, ...repair(0, 1) }),
       ).rejects.toMatchObject({ code: "closed" });
+    },
+  );
+
+  run(
+    "admits one explicit resume after Stop and fences old claims and repeated intents",
+    async () => {
+      const initial = await startedRun();
+      const firstResume = {
+        ...initial,
+        requestFingerprint: resumeFingerprint("2"),
+      };
+      const secondResume = {
+        ...initial,
+        requestFingerprint: resumeFingerprint("3"),
+      };
+      await expect(startCampaignRunBudget(firstResume)).rejects.toMatchObject({
+        code: "run-conflict",
+      });
+
+      const stoppedClaim = await claimCampaignInference({
+        ...initial,
+        ...generate(),
+      });
+      await cancelCampaignRunBudget(initial);
+      const admissions = await Promise.all(
+        Array.from({ length: 6 }, () => startCampaignRunBudget(firstResume)),
+      );
+      expect(new Set(admissions.map(({ runId }) => runId)).size).toBe(1);
+      const [admission] = admissions;
+      expect(admission).toMatchObject({
+        remainingCalls: CAMPAIGN_RUN_CALL_LIMIT,
+      });
+      expect(admission.runId).not.toBe(initial.runId);
+      const resumed = { ...firstResume, ...admission };
+
+      const activeClaim = await claimCampaignInference({
+        ...resumed,
+        ...generate(1),
+      });
+      await expect(startCampaignRunBudget(secondResume)).rejects.toMatchObject({
+        code: "run-conflict",
+      });
+      await expect(
+        completeCampaignInference({ ...initial, ...stoppedClaim }),
+      ).rejects.toMatchObject({ code: "closed" });
+      await expect(
+        abandonCampaignInference({ ...initial, ...stoppedClaim }),
+      ).resolves.toMatchObject({ remainingCalls: 9 });
+      await expect(startCampaignRunBudget(firstResume)).resolves.toMatchObject({
+        runId: resumed.runId,
+        remainingCalls: 9,
+      });
+
+      await cancelCampaignRunBudget(resumed);
+      await expect(startCampaignRunBudget(firstResume)).rejects.toMatchObject({
+        code: "closed",
+      });
+      const retried = await startCampaignRunBudget(secondResume);
+      expect(retried.runId).not.toBe(resumed.runId);
+      await expect(
+        completeCampaignInference({ ...resumed, ...activeClaim }),
+      ).rejects.toMatchObject({ code: "closed" });
+      await expect(
+        claimCampaignInference({ ...secondResume, ...retried, ...generate(1) }),
+      ).resolves.toMatchObject({ callOrdinal: 1, remainingCalls: 9 });
+    },
+  );
+
+  run(
+    "requires settled inference for every missing level in an admitted resume",
+    async () => {
+      const input = {
+        ...binding(),
+        requestFingerprint: resumeFingerprint("4"),
+      };
+      const active = { ...input, ...(await startCampaignRunBudget(input)) };
+      await expect(finishCampaignRunBudget(active)).rejects.toMatchObject({
+        code: "invalid-input",
+      });
+      await expect(
+        finishCampaignRunBudget({
+          ...active,
+          followUp: true,
+          resumeLevelIndices: [1],
+        }),
+      ).rejects.toMatchObject({ code: "invalid-input" });
+      const stageOne = await claimCampaignInference({
+        ...active,
+        ...generate(1),
+      });
+      await expect(
+        finishCampaignRunBudget({ ...active, resumeLevelIndices: [1, 2] }),
+      ).rejects.toMatchObject({ code: "in-flight" });
+      await completeCampaignInference({ ...active, ...stageOne });
+      await expect(
+        finishCampaignRunBudget({ ...active, resumeLevelIndices: [1, 2] }),
+      ).rejects.toMatchObject({ code: "stage-conflict" });
+      const stageTwo = await claimCampaignInference({
+        ...active,
+        ...generate(2),
+      });
+      await completeCampaignInference({ ...active, ...stageTwo });
+      await expect(
+        finishCampaignRunBudget({ ...active, resumeLevelIndices: [1, 2] }),
+      ).resolves.toMatchObject({ remainingCalls: 8 });
+
+      const anotherInput = {
+        ...binding(),
+        requestFingerprint: resumeFingerprint("5"),
+      };
+      const oneMissing = {
+        ...anotherInput,
+        ...(await startCampaignRunBudget(anotherInput)),
+      };
+      const stage = await claimCampaignInference({
+        ...oneMissing,
+        ...generate(2),
+      });
+      await completeCampaignInference({ ...oneMissing, ...stage });
+      await expect(
+        finishCampaignRunBudget({ ...oneMissing, resumeLevelIndices: [2] }),
+      ).resolves.toMatchObject({ remainingCalls: 9 });
+
+      const normal = await startedRun();
+      await expect(
+        finishCampaignRunBudget({ ...normal, resumeLevelIndices: [2] }),
+      ).rejects.toMatchObject({ code: "invalid-input" });
     },
   );
 

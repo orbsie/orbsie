@@ -7,6 +7,7 @@ import { DEEPSEEK_REQUEST_DEADLINE_MS } from "./deepseek-generation";
 import { trialIdentity, withDatabaseTransaction } from "./trial";
 
 export const CAMPAIGN_RUN_CALL_LIMIT = 1 + EXTENDED_AUTHORING_RUN_REVIEW_SLOTS;
+export const CAMPAIGN_RESUME_FINGERPRINT_PREFIX = "a1";
 // Let the provider invocation time out before another stage can take its place.
 const CLAIM_LEASE_MS = DEEPSEEK_REQUEST_DEADLINE_MS + 10_000;
 const TRANSACTION_OPTIONS = {
@@ -229,6 +230,9 @@ export async function startCampaignRunBudget(
   input: CampaignRunBinding & { signal?: AbortSignal },
 ) {
   validateBinding(input);
+  const resume = input.requestFingerprint.startsWith(
+    CAMPAIGN_RESUME_FINGERPRINT_PREFIX,
+  );
   return withDatabaseTransaction(
     async (client) => {
       // Serialize starts across all models and base revisions for this project.
@@ -263,11 +267,14 @@ export async function startCampaignRunBudget(
         return budget(existing.rows[0]);
       }
 
+      // An explicit resume can follow Stop. The same intent stays closed,
+      // and an active allowance always blocks a second run.
       const occupied = await client.query(
         `SELECT 1 FROM orbsie_campaign_runs
        WHERE identity_hash=$1 AND project_id=$2 AND status <> 'finished'
+         AND ($3::boolean = false OR status = 'active')
          AND expires_at > clock_timestamp() LIMIT 1`,
-        [input.identityHash, input.projectId],
+        [input.identityHash, input.projectId, resume],
       );
       if (occupied.rowCount)
         throw new CampaignRunBudgetError(
@@ -420,13 +427,28 @@ export function abandonCampaignInference(input: CampaignClaimInput) {
 
 /** The caller has verified the required stages and confirmed terminal success. */
 export async function finishCampaignRunBudget(
-  input: CampaignRunInput & { followUp?: boolean },
+  input: CampaignRunInput & {
+    followUp?: boolean;
+    resumeLevelIndices?: readonly number[];
+  },
 ) {
   validateRun(input);
   return withDatabaseTransaction(async (client) => {
     const row = await lockedRun(client, input);
     if (row.status === "finished") return budget(row);
     assertActive(row);
+    const resume = row.request_fingerprint.startsWith(
+      CAMPAIGN_RESUME_FINGERPRINT_PREFIX,
+    );
+    const required = input.resumeLevelIndices;
+    if (
+      (resume && (input.followUp || !required?.length)) ||
+      (!resume && required !== undefined)
+    )
+      throw new CampaignRunBudgetError(
+        "invalid-input",
+        "The campaign completion does not match its admitted purpose.",
+      );
     const progress = await client.query<{
       level_index: number;
       status: ClaimStatus;
@@ -444,7 +466,11 @@ export async function finishCampaignRunBudget(
         .filter((claim) => claim.status === "completed")
         .map((claim) => claim.level_index),
     );
-    if (completedLevels.size < (input.followUp ? 1 : 2))
+    if (
+      required
+        ? required.some((levelIndex) => !completedLevels.has(levelIndex))
+        : completedLevels.size < (input.followUp ? 1 : 2)
+    )
       throw new CampaignRunBudgetError(
         "stage-conflict",
         "Campaign needs all required provider stages to be settled.",

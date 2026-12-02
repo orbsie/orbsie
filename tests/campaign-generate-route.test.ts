@@ -17,9 +17,13 @@ import {
   editCampaignFromPrompt,
 } from "../src/lib/campaign-client";
 import { campaignLevelProject } from "../src/lib/campaign-world";
+import { gameProgramSchema } from "../src/lib/game-program";
 import type { GameVerificationPlan } from "../src/lib/game-verification-plan";
 import { blankProject, projectSchema, type Project } from "../src/lib/protocol";
-import { createSceneBinding } from "../src/lib/scene-binding";
+import {
+  createCampaignResumeDigest,
+  createSceneBinding,
+} from "../src/lib/scene-binding";
 import {
   abandonCampaignInference,
   CAMPAIGN_RUN_CALL_LIMIT,
@@ -55,6 +59,8 @@ const key = "synthetic-provider-key";
 const prompt = "Build a two-stage lantern delivery game.";
 const runId = "11111111-1111-4111-8111-111111111111";
 const claimToken = "22222222-2222-4222-8222-222222222222";
+const resumeIntent = "33333333-3333-4333-8333-333333333333";
+const retryIntent = "44444444-4444-4444-8444-444444444444";
 const expiresAt = new Date(Date.now() + 60_000);
 const base = { ...blankProject(), revision: 4 };
 const plan: CampaignPlan = {
@@ -157,14 +163,19 @@ function post(body: object, cookie?: string, signal?: AbortSignal) {
   );
 }
 
-async function start() {
-  const response = await post({
+function startRequest(project = base, intent?: string) {
+  return {
     action: "start",
     model,
     key,
     prompt: `  ${prompt}  `,
-    project: base,
-  });
+    project,
+    resume: intent,
+  };
+}
+
+async function start(project = base, intent?: string) {
+  const response = await post(startRequest(project, intent));
   expect(response.status).toBe(200);
   const setCookie = response.headers.get("set-cookie");
   if (!setCookie) throw Error("Missing campaign visitor cookie.");
@@ -713,6 +724,335 @@ function savedCampaign(includeTower = true, towerEntryScore = 2): Project {
     },
   });
 }
+
+function partialCampaign(status: "partial" | "building" = "partial") {
+  const project = savedCampaign(false);
+  project.campaign!.status = status;
+  return project;
+}
+
+function resumedScene(handle: object, baseProject = partialCampaign()) {
+  return {
+    action: "generate",
+    handle,
+    key,
+    project: {
+      ...base,
+      revision: baseProject.revision,
+      title: "Lantern Tower",
+    },
+    baseProject,
+    prompt,
+    plan: baseProject.campaign!.plan,
+    coordinate: { stage: "generate", levelIndex: 1 },
+  };
+}
+
+const threeLevelPlan: CampaignPlan = {
+  ...plan,
+  levels: [
+    ...plan.levels,
+    {
+      id: "bell",
+      label: "Last Bell",
+      controller: "continuous",
+      entry: "Start inside the bell tower.",
+      objectives: [{ id: "ring", description: "Ring the final bell." }],
+      dependsOn: ["tower"],
+      sharedAssetIds: [],
+    },
+  ],
+  transitions: [
+    ...plan.transitions,
+    { id: "upper-stair", fromLevelId: "tower", toLevelId: "bell" },
+  ],
+  finishLevelIds: ["bell"],
+};
+
+function routeWithSharedModel() {
+  const prefix = savedCampaign();
+  const [tower] = prefix.campaign!.levels;
+  const bell = playableStage("last-bell", 5, 4);
+  const prop = (id: string) => ({ ...prefix.entities[0], id, label: id });
+  const source = { levelId: "quay", entityId: "source-prop" };
+  const alternative = { levelId: "quay", entityId: "spare-prop" };
+  const towerInstance = { levelId: "tower", entityId: "tower-prop" };
+  const bellInstance = { levelId: "bell", entityId: "bell-prop" };
+  prefix.entities.push(prop(source.entityId), prop(alternative.entityId));
+  tower.scene.entities.push(prop(towerInstance.entityId));
+  const campaign = {
+    ...prefix.campaign!,
+    plan: threeLevelPlan,
+    manifest: toCampaignManifest(threeLevelPlan),
+    status: "partial" as const,
+    sharedModels: [{ id: "ferry", source, instances: [towerInstance] }],
+  };
+  const saved = projectSchema.parse({ ...prefix, campaign });
+  return {
+    saved,
+    alternative,
+    completed: projectSchema.parse({
+      ...saved,
+      revision: saved.revision + 1,
+      campaign: {
+        ...campaign,
+        levels: [
+          tower,
+          {
+            id: "bell",
+            revision: saved.revision + 1,
+            verification: bell.verification,
+            scene: {
+              ...bell.scene,
+              entities: [...bell.scene.entities, prop(bellInstance.entityId)],
+            },
+          },
+        ],
+        sharedModels: [
+          { id: "ferry", source, instances: [towerInstance, bellInstance] },
+        ],
+      },
+    }),
+  };
+}
+
+it.each(["partial", "building"] as const)(
+  "admits a saved %s prefix and binds one stable fingerprint per intent",
+  async (status) => {
+    const saved = partialCampaign(status);
+    const { handle, cookie } = await start(saved, resumeIntent);
+    const digest = await createCampaignResumeDigest(saved);
+    expect(handle).toMatchObject({
+      baseDigest: digest,
+      baseRevision: saved.revision,
+      requestFingerprint: expect.stringMatching(/^a1[0-9a-f]{62}$/),
+    });
+    const replay = await post(
+      startRequest(saved, resumeIntent.toUpperCase()),
+      cookie,
+    );
+    expect(await replay.json()).toMatchObject({ handle });
+    const retry = await post(startRequest(saved, retryIntent), cookie);
+    expect((await retry.json()).handle.requestFingerprint).not.toEqual(
+      handle.requestFingerprint,
+    );
+    const changedPrompt = await post(
+      {
+        ...startRequest(saved, resumeIntent),
+        prompt: "Build a lantern game with a lighthouse.",
+      },
+      cookie,
+    );
+    expect((await changedPrompt.json()).handle.requestFingerprint).not.toEqual(
+      handle.requestFingerprint,
+    );
+    expect(claim).not.toHaveBeenCalled();
+    expect(inference).not.toHaveBeenCalled();
+  },
+);
+
+it("declines invalid, complete, verified, and discontinuous resume bases before ledger admission", async () => {
+  const saved = partialCampaign();
+  const verified = partialCampaign();
+  verified.campaign!.status = "verified";
+  const missingEntry = partialCampaign();
+  delete missingEntry.campaign!.entryVerification;
+  const complete = savedCampaign();
+  complete.campaign!.status = "partial";
+  const { completed } = routeWithSharedModel();
+  const gap = projectSchema.parse({
+    ...completed,
+    campaign: {
+      ...completed.campaign!,
+      levels: completed.campaign!.levels.slice(1),
+      sharedModels: undefined,
+    },
+  });
+  const noNestedProof = routeWithSharedModel().saved;
+  delete noNestedProof.campaign!.levels[0].verification;
+  for (const project of [
+    base,
+    verified,
+    missingEntry,
+    complete,
+    gap,
+    noNestedProof,
+  ]) {
+    expect((await post(startRequest(project, resumeIntent))).status).toBe(422);
+  }
+  expect((await post(startRequest(saved, "retry"))).status).toBe(400);
+  expect(
+    (await post({ ...startRequest(saved, resumeIntent), scope: "level:quay" }))
+      .status,
+  ).toBe(400);
+  expect(startRun).not.toHaveBeenCalled();
+  expect(inference).not.toHaveBeenCalled();
+});
+
+it("charges a resume generation only for a missing level under the pinned plan and base", async () => {
+  const saved = partialCampaign();
+  const { handle, authority, cookie } = await start(saved, resumeIntent);
+  const request = resumedScene(handle, saved);
+  for (const override of [
+    { capturePlan: true },
+    { scope: { kind: "level", id: "tower" } },
+    { selected: "lantern" },
+    { project: saved },
+    { baseProject: undefined },
+    { baseProject: { ...saved, revision: saved.revision + 1 } },
+    {
+      baseProject: {
+        ...saved,
+        environment: { ...saved.environment, sky: "#ffaaaa" },
+      },
+    },
+    { plan: threeLevelPlan },
+    { plan: undefined },
+    { coordinate: { stage: "generate", levelIndex: 0 } },
+    { coordinate: { stage: "generate", levelIndex: 2 } },
+  ]) {
+    expect(
+      (await post({ ...request, ...override }, cookie)).status,
+    ).toBeGreaterThanOrEqual(400);
+  }
+  expect(claim).not.toHaveBeenCalled();
+  expect(inference).not.toHaveBeenCalled();
+
+  inference.mockResolvedValueOnce(
+    providerResponse([
+      { type: "set_environment", sky: "#aaccff" },
+      { type: "commit_revision", message: "The tower is ready." },
+    ]),
+  );
+  const response = await post(request, cookie);
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({ project: { id: saved.id } });
+  expect(claim).toHaveBeenCalledExactlyOnceWith({
+    ...authority,
+    ...request.coordinate,
+    signal: expect.any(AbortSignal),
+  });
+  expect(inference).toHaveBeenCalledOnce();
+  expect(complete).toHaveBeenCalledExactlyOnceWith({
+    ...authority,
+    claimToken,
+  });
+});
+
+it("pins saved generated geometry needed for proof playback before claiming inference", async () => {
+  const saved = partialCampaign();
+  saved.entities.push({
+    ...saved.entities[0],
+    id: "saved-platform",
+    geometry: {
+      kind: "generated",
+      collision: "platform",
+      detail: "refined",
+      job: {
+        backend: "browser-manifold",
+        recipe: {
+          version: 1,
+          revision: 0,
+          output: "body",
+          nodes: [{ id: "body", kind: "box", size: [1, 1, 1] }],
+        },
+      },
+      model: {
+        version: 1,
+        sha256: "a".repeat(64),
+        bytes: 1024,
+        source: "browser-manifold",
+        kernelVersion: "test",
+        bounds: { min: [-1, -1, -1], max: [1, 1, 1] },
+        createdAt: "2026-09-13T00:00:00.000Z",
+      },
+    },
+  });
+  const { handle, cookie } = await start(saved, resumeIntent);
+  const changed = structuredClone(saved);
+  const geometry = changed.entities[1].geometry;
+  if (geometry?.kind !== "generated" || !geometry.model)
+    throw Error("Expected a saved generated platform.");
+  geometry.model.bounds.max[1] = 2;
+  expect((await createSceneBinding(changed)).digest).toBe(
+    (await createSceneBinding(saved)).digest,
+  );
+  const response = await post(
+    { ...resumedScene(handle, saved), baseProject: changed },
+    cookie,
+  );
+  expect(response.status).toBe(409);
+  expect(claim).not.toHaveBeenCalled();
+  expect(inference).not.toHaveBeenCalled();
+});
+
+it("only finishes a verified continuation and preserves every saved stage, proof, and shared binding", async () => {
+  const { saved, alternative, completed } = routeWithSharedModel();
+  const { handle, authority, cookie } = await start(saved, resumeIntent);
+  const finish = (project = completed, extra = {}) =>
+    post(
+      { action: "finish", handle, project, baseProject: saved, ...extra },
+      cookie,
+    );
+  expect((await finish(completed, { followUp: true })).status).toBe(409);
+  expect((await finish(completed, { baseProject: undefined })).status).toBe(
+    409,
+  );
+  for (const alter of [
+    (candidate: Project) => {
+      candidate.environment.sky = "#ffaacc";
+    },
+    (candidate: Project) => {
+      candidate.campaign!.entryVerification!.cases[0].id = "alternate";
+    },
+    (candidate: Project) => {
+      candidate.campaign!.levels[0].revision += 1;
+    },
+    (candidate: Project) => {
+      candidate.campaign!.levels[0].verification!.cases[0].id = "alternate";
+    },
+    (candidate: Project) => {
+      candidate.campaign!.plan!.levels[0].entry = "Use a new entry plan.";
+    },
+    (candidate: Project) => {
+      candidate.campaign!.sharedModels![0].source = alternative;
+    },
+    (candidate: Project) => {
+      candidate.campaign!.sharedModels![0].instances.shift();
+    },
+    (candidate: Project) => {
+      candidate.campaign!.sharedModels![0].instances.push(alternative);
+    },
+  ]) {
+    const candidate = structuredClone(completed);
+    alter(candidate);
+    expect((await finish(candidate)).status).toBe(409);
+  }
+  const incomplete = await finish(saved);
+  expect(await incomplete.json()).toMatchObject({
+    status: "partial",
+    witness: expect.any(String),
+  });
+  const unplayable = structuredClone(completed);
+  unplayable.campaign!.levels[1].scene.game = gameProgramSchema.parse(
+    playableStage("last-bell", 3, 4).scene.game,
+  );
+  expect(await (await finish(unplayable)).json()).toMatchObject({
+    status: "partial",
+    witness: expect.any(String),
+  });
+  expect(finishRun).not.toHaveBeenCalled();
+
+  const verified = await finish(completed);
+  expect(verified.status).toBe(200);
+  expect(await verified.json()).toEqual({ status: "verified" });
+  expect(finishRun).toHaveBeenCalledExactlyOnceWith({
+    ...authority,
+    followUp: false,
+    resumeLevelIndices: [2],
+  });
+  expect(inference).not.toHaveBeenCalled();
+});
 
 it("requires the starting proof and the complete played route before finishing", async () => {
   const { handle, authority, cookie } = await start();

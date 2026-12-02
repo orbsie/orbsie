@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
 import {
   CATALOG_PLAYBACK_STREAM_HEADER,
@@ -10,10 +11,14 @@ import {
   compileCampaignPlan,
   parseCampaignScopeReference,
 } from "@/lib/campaign-authoring-plan";
+import { campaignResumePrefix } from "@/lib/campaign-resume";
 import { verifyCampaignRoute } from "@/lib/campaign-verification";
 import { campaignLevelProject } from "@/lib/campaign-world";
-import { projectSchema } from "@/lib/protocol";
-import { createSceneBinding } from "@/lib/scene-binding";
+import { projectSchema, type Project } from "@/lib/protocol";
+import {
+  createCampaignResumeDigest,
+  createSceneBinding,
+} from "@/lib/scene-binding";
 import {
   apiError,
   boundedJSON,
@@ -23,6 +28,7 @@ import {
 import {
   abandonCampaignInference,
   CampaignRunBudgetError,
+  CAMPAIGN_RESUME_FINGERPRINT_PREFIX,
   cancelCampaignRunBudget,
   claimCampaignInference,
   completeCampaignInference,
@@ -53,18 +59,21 @@ const ledgerHandle = z.object({
   baseDigest: digest,
   requestFingerprint: digest,
 });
-const start = z.object({
-  action: z.literal("start"),
-  model: modelId,
-  key: z.string().min(10).max(1024),
-  prompt: userPrompt,
-  project: projectSchema,
-  scope: z
-    .string()
-    .max(93)
-    .refine((value) => Boolean(parseCampaignScopeReference(value)))
-    .optional(),
-});
+const start = z
+  .object({
+    action: z.literal("start"),
+    model: modelId,
+    key: z.string().min(10).max(1024),
+    prompt: userPrompt,
+    project: projectSchema,
+    scope: z
+      .string()
+      .max(93)
+      .refine((value) => Boolean(parseCampaignScopeReference(value)))
+      .optional(),
+    resume: z.uuidv4().optional(),
+  })
+  .refine(({ scope, resume }) => !(scope && resume));
 const scene = z.object({
   action: z.literal("generate"),
   handle: ledgerHandle,
@@ -96,6 +105,7 @@ const finish = z.object({
   handle: ledgerHandle,
   project: projectSchema,
   followUp: z.boolean().default(false),
+  baseProject: projectSchema.optional(),
 });
 const cancel = z.object({ action: z.literal("cancel"), handle: ledgerHandle });
 const requestSchema = z.discriminatedUnion("action", [
@@ -104,6 +114,91 @@ const requestSchema = z.discriminatedUnion("action", [
   finish,
   cancel,
 ]);
+
+async function requireResumeBase(
+  base: Project | undefined,
+  binding: CampaignRunBinding,
+) {
+  if (
+    base?.id === binding.projectId &&
+    base.revision === binding.baseRevision
+  ) {
+    const prefix = campaignResumePrefix(base);
+    if (
+      prefix &&
+      (await createCampaignResumeDigest(base)) === binding.baseDigest
+    )
+      return { ...prefix, base };
+  }
+  throw new HttpError(
+    409,
+    "The saved campaign changed before it could resume.",
+  );
+}
+
+function campaignEntry(project: Project) {
+  const {
+    campaign: _campaign,
+    messages: _messages,
+    revision: _revision,
+    ...entry
+  } = project;
+  return entry;
+}
+
+function preservesResumePrefix(
+  base: Project,
+  current: Project,
+  missing: readonly string[],
+) {
+  const saved = base.campaign;
+  const campaign = current.campaign;
+  if (
+    !saved ||
+    !campaign ||
+    !isDeepStrictEqual(campaign.plan, saved.plan) ||
+    !isDeepStrictEqual(campaign.manifest, saved.manifest) ||
+    !isDeepStrictEqual(campaign.entryVerification, saved.entryVerification) ||
+    !isDeepStrictEqual(campaignEntry(current), campaignEntry(base)) ||
+    !isDeepStrictEqual(
+      campaign.levels.slice(0, saved.levels.length),
+      saved.levels,
+    )
+  )
+    return false;
+
+  const suffix = campaign.levels.slice(saved.levels.length);
+  if (suffix.some(({ id }, index) => id !== missing[index])) return false;
+
+  const models = new Map(
+    (campaign.sharedModels ?? []).map((model) => [model.id, model]),
+  );
+  const savedModels = new Map(
+    (saved.sharedModels ?? []).map((model) => [model.id, model]),
+  );
+  for (const [id, model] of savedModels) {
+    const next = models.get(id);
+    if (
+      !next ||
+      !isDeepStrictEqual(next.source, model.source) ||
+      !isDeepStrictEqual(
+        next.instances.slice(0, model.instances.length),
+        model.instances,
+      )
+    )
+      return false;
+  }
+  for (const [id, { instances }] of models) {
+    const savedCount = savedModels.get(id)?.instances.length ?? 0;
+    if (
+      instances
+        .slice(savedCount)
+        .some(({ levelId }) => !missing.includes(levelId))
+    )
+      return false;
+  }
+  return true;
+}
 
 export async function POST(request: Request) {
   let trialCookie: string | undefined;
@@ -130,18 +225,27 @@ export async function POST(request: Request) {
     const identity = await resolveCampaignRunIdentity(request);
     trialCookie = identity.trialCookie;
     if (data.action === "start") {
+      if (data.resume && !campaignResumePrefix(data.project))
+        throw new HttpError(
+          422,
+          "Resume needs a saved playable campaign with levels still to build.",
+        );
       await requireGenerationModel("openrouter", data.model, request.signal);
-      const initial = await createSceneBinding(data.project);
+      const baseDigest = data.resume
+        ? await createCampaignResumeDigest(data.project)
+        : (await createSceneBinding(data.project)).digest;
       const binding: CampaignRunBinding = {
         identityHash: identity.identityHash,
         projectId: data.project.id,
         model: data.model,
         baseRevision: data.project.revision,
-        baseDigest: initial.digest,
-        requestFingerprint: (scopePrefix(data.scope) + hash(data.prompt)).slice(
-          0,
-          64,
-        ),
+        baseDigest,
+        requestFingerprint: data.resume
+          ? (
+              CAMPAIGN_RESUME_FINGERPRINT_PREFIX +
+              hash(JSON.stringify([data.resume.toLowerCase(), data.prompt]))
+            ).slice(0, 64)
+          : (scopePrefix(data.scope) + hash(data.prompt)).slice(0, 64),
       };
       const budget = await startCampaignRunBudget({
         ...binding,
@@ -156,7 +260,10 @@ export async function POST(request: Request) {
     }
     const binding = { identityHash: identity.identityHash, ...data.handle };
     const followUp = binding.requestFingerprint.startsWith("e1");
-    if (!followUp && !binding.requestFingerprint.startsWith("c1"))
+    const resume = binding.requestFingerprint.startsWith(
+      CAMPAIGN_RESUME_FINGERPRINT_PREFIX,
+    );
+    if (!followUp && !resume && !binding.requestFingerprint.startsWith("c1"))
       throw new HttpError(
         409,
         "The campaign request does not match its admitted run.",
@@ -179,22 +286,45 @@ export async function POST(request: Request) {
           409,
           "The campaign purpose changed during the run.",
         );
+      const resumed = resume
+        ? await requireResumeBase(data.baseProject, binding)
+        : undefined;
+      let resumeLevelIndices: number[] | undefined;
+      if (resumed) {
+        const missing = resumed.plan.levels.slice(resumed.nextIndex);
+        if (
+          !preservesResumePrefix(
+            resumed.base,
+            data.project,
+            missing.map(({ id }) => id),
+          )
+        )
+          throw new HttpError(
+            409,
+            "Resume must preserve the saved levels and campaign plan.",
+          );
+        resumeLevelIndices = missing.map(
+          (_, offset) => resumed.nextIndex + offset,
+        );
+      }
       const campaign = data.project.campaign;
       if (!campaign?.plan || !campaign.entryVerification)
         throw new HttpError(
           422,
           "The campaign needs a verified starting level.",
         );
-      const stages = campaign.plan.levels.flatMap(({ id }) => {
-        const project = campaignLevelProject(data.project, id);
-        const verification =
-          id === campaign.manifest.startLevelId
-            ? campaign.entryVerification
-            : campaign.levels.find((level) => level.id === id)?.verification;
-        return project && verification
-          ? [{ levelId: id, project, verification }]
-          : [];
-      });
+      const stages = (resumed?.plan ?? campaign.plan).levels.flatMap(
+        ({ id }) => {
+          const project = campaignLevelProject(data.project, id);
+          const verification =
+            id === campaign.manifest.startLevelId
+              ? campaign.entryVerification
+              : campaign.levels.find((level) => level.id === id)?.verification;
+          return project && verification
+            ? [{ levelId: id, project, verification }]
+            : [];
+        },
+      );
       const verified = await verifyCampaignRoute(
         campaign.manifest,
         stages,
@@ -202,10 +332,15 @@ export async function POST(request: Request) {
       );
       if (!verified.passed)
         return respond({ status: "partial", witness: verified.witness });
-      await finishCampaignRunBudget({ ...binding, followUp });
+      await finishCampaignRunBudget({
+        ...binding,
+        followUp,
+        ...(resumeLevelIndices && { resumeLevelIndices }),
+      });
       return respond({ status: "verified" });
     }
-    const plan = data.plan && compileCampaignPlan(data.plan);
+    const plan =
+      data.plan && (resume ? data.plan : compileCampaignPlan(data.plan));
     const { levelIndex, stage } = data.coordinate;
     const firstLevel = levelIndex === 0 && stage === "generate";
     if (data.capturePlan && !firstLevel)
@@ -214,7 +349,23 @@ export async function POST(request: Request) {
         "Only the first build can return a campaign plan.",
       );
 
-    if (followUp) {
+    if (resume) {
+      const prefix = await requireResumeBase(data.baseProject, binding);
+      if (
+        data.capturePlan ||
+        data.scope ||
+        data.selected ||
+        data.project.campaign ||
+        data.project.seed !== prefix.base.seed ||
+        levelIndex < prefix.nextIndex ||
+        !prefix.plan.levels[levelIndex] ||
+        !isDeepStrictEqual(plan, prefix.plan)
+      )
+        throw new HttpError(
+          409,
+          "Resume can build only the missing levels in the saved campaign plan.",
+        );
+    } else if (followUp) {
       const scope = data.scope && `${data.scope.kind}:${data.scope.id}`;
       const base = data.baseProject;
       if (
