@@ -80,6 +80,149 @@ const concaveSection = {
   ],
 } as const;
 
+describe("editable sweep roll", () => {
+  it("advertises signed per-knot degrees and rejects mismatched counts", () => {
+    const schema = JSON.stringify(
+      modelCommandJSONSchemaForCapabilities(false, true, true, "shared"),
+    );
+    expect(schema).toContain('"rollDegrees"');
+    expect(schema).toContain(
+      "One signed right-hand angle in degrees per path knot",
+    );
+    expect(schema).toContain('"examples":[[0,30,90]]');
+    for (const rollDegrees of [
+      [0, 30],
+      [0, 30, 90, 120],
+    ]) {
+      const result = browserModelRecipeSchema.safeParse({
+        version: 1,
+        revision: 0,
+        output: bentSweep.id,
+        nodes: [{ ...bentSweep, rollDegrees }],
+      });
+      expect(result.error?.issues).toEqual([
+        expect.objectContaining({ path: ["nodes", 0, "rollDegrees"] }),
+      ]);
+    }
+  });
+
+  it("reopens a one-node roll patch with the same other nodes and a valid manifold", async () => {
+    const sweep = {
+      ...bentSweep,
+      path: [
+        [0, 0, 0],
+        [0, 0.8, 0.1],
+        [0.55, 1.3, 0.3],
+      ],
+      profiles: [
+        [0.4, 0.2],
+        [0.32, 0.2],
+        [0.18, 0.12],
+      ],
+      interpolation: { kind: "catmull-rom", samplesPerSpan: 6 },
+      section: { kind: "ellipse", segments: 16 },
+      widthDirection: [1, 0, 0],
+      rollDegrees: [0, 15, 45],
+    } as const;
+    const otherNodes = [
+      { id: "knob", kind: "box", size: [0.4, 0.3, 0.2] },
+      {
+        id: "placed-knob",
+        kind: "transform",
+        input: "knob",
+        position: [2, 0, 0],
+        rotation: [0, 0, 0],
+        scale: [1, 1, 1],
+      },
+      { id: "handle", kind: "compose", inputs: [sweep.id, "placed-knob"] },
+    ];
+    const recipe = parseBrowserModelRecipe({
+      version: 1,
+      revision: 0,
+      output: "handle",
+      nodes: [sweep, ...otherNodes],
+    });
+    const project = projectSchema.parse({
+      ...blankProject(),
+      entities: [
+        {
+          id: "model-1",
+          label: "Rolled handle",
+          position: [0, 0, 0],
+          color: "#439aa1",
+          stage: "ready",
+          geometry: {
+            kind: "generated",
+            collision: "none",
+            detail: "refined",
+            job: { backend: "browser-manifold", recipe },
+          },
+        },
+      ],
+    });
+    const rollEdit = { ...sweep, rollDegrees: [0, -30, 45] };
+    const command = parseModelCommandForProcessing(
+      {
+        type: "patch_model_recipe",
+        id: "model-1",
+        expectedRevision: 0,
+        replacements: [rollEdit],
+      },
+      false,
+      true,
+      project,
+    );
+    const { project: edited } = applyModelOperation(
+      project,
+      {
+        version: 1,
+        projectId: project.id,
+        runId: "run-1",
+        operationId: "op-1",
+        sequence: 1,
+        baseRevision: project.revision,
+        command,
+      },
+      { runId: "run-1", sequence: 0, seen: new Set() },
+    );
+    const reopened = projectSchema.parse(JSON.parse(JSON.stringify(edited)));
+    const geometry = reopened.entities[0].geometry;
+    if (geometry?.kind !== "generated" || !("recipe" in geometry.job))
+      throw new Error("Expected the saved rolled sweep recipe.");
+    const updated = geometry.job.recipe;
+    expect(updated).toStrictEqual({
+      ...recipe,
+      revision: 1,
+      nodes: [rollEdit, ...otherNodes],
+    });
+
+    const wasm = await Module();
+    wasm.setup();
+    const kernel = manifoldKernel(wasm);
+    const initial = evaluateBrowserModelRecipe(recipe, kernel);
+    const revised = evaluateBrowserModelRecipe(updated, kernel);
+    expect(revised.vertices).not.toEqual(initial.vertices);
+    expect(revised.statistics).toEqual(initial.statistics);
+    const solid = kernel.mesh(revised.vertices, revised.indices);
+    try {
+      expect(solid.status()).toBe("NoError");
+      expect(solid.volume()).toBeGreaterThan(0);
+    } finally {
+      solid.delete();
+    }
+    const baked = bakeBrowserModelGLB(revised, { color: "#439aa1" });
+    expect(generatedGLBBounds(baked)).toEqual({
+      min: revised.bounds.min.map(Math.fround),
+      max: revised.bounds.max.map(Math.fround),
+    });
+    expect(
+      bakeBrowserModelGLB(evaluateBrowserModelRecipe(updated, kernel), {
+        color: "#439aa1",
+      }),
+    ).toEqual(baked);
+  });
+});
+
 describe("editable polygon sweep sections", () => {
   it("advertises the polygon section in the model tool schema", () => {
     const schema = JSON.stringify(

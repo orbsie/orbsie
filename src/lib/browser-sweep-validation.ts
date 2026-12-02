@@ -13,6 +13,7 @@ import {
 
 export const MAX_BROWSER_SWEEP_PATH_POINTS = 63;
 export const MAX_BROWSER_SWEEP_POLYGON_POINTS = 24;
+export const MAX_BROWSER_SWEEP_ROLL_DEGREES = 360;
 
 type Vec3 = readonly [number, number, number];
 type MutableVec3 = [number, number, number];
@@ -22,6 +23,8 @@ type Profile = readonly [number, number];
 export interface BrowserSweepOptions {
   /** Positive width axis before projection onto the plane of the initial ring. */
   readonly widthDirection?: Vec3;
+  /** Right-handed roll from the transported axes, one angle per path knot. */
+  readonly rollDegrees?: readonly number[];
   readonly interpolation?: {
     readonly kind: "catmull-rom";
     readonly samplesPerSpan: number;
@@ -84,9 +87,11 @@ function sampleSweep(
   knots: readonly Vec3[],
   knotProfiles: readonly Profile[],
   samplesPerSpan: number,
+  knotRolls: readonly number[] | undefined,
 ) {
   const path: Vec3[] = [];
   const profiles: Profile[] = [];
+  const rolls: number[] | undefined = knotRolls && [];
   for (let span = 0; span < knots.length - 1; span += 1) {
     const p1 = knots[span];
     const p2 = knots[span + 1];
@@ -99,7 +104,10 @@ function sampleSweep(
     path.push(p1);
     const [width, depth] = knotProfiles[span];
     const [nextWidth, nextDepth] = knotProfiles[span + 1];
+    const roll = knotRolls?.[span] ?? 0;
+    const nextRoll = knotRolls?.[span + 1] ?? 0;
     profiles.push(knotProfiles[span]);
+    rolls?.push(roll);
     for (let sample = 1; sample < samplesPerSpan; sample += 1) {
       const fraction = sample / samplesPerSpan;
       const t = fraction * t2;
@@ -114,11 +122,13 @@ function sampleSweep(
         width + fraction * (nextWidth - width),
         depth + fraction * (nextDepth - depth),
       ]);
+      rolls?.push(roll + fraction * (nextRoll - roll));
     }
   }
   path.push(knots[knots.length - 1]);
   profiles.push(knotProfiles[knotProfiles.length - 1]);
-  return { path, profiles };
+  rolls?.push(knotRolls?.at(-1) ?? 0);
+  return { path, profiles, rolls };
 }
 
 function validatePathPoints(path: readonly Vec3[]): void {
@@ -291,10 +301,23 @@ export function browserSweepPolygonIssue(points: unknown): string | undefined {
   return polygonProfileIssue(points, "Sweep polygon");
 }
 
-function validateOptions(options: BrowserSweepOptions): void {
+function validateOptions(
+  options: BrowserSweepOptions,
+  knotCount: number,
+): void {
   if (!options || typeof options !== "object" || Array.isArray(options))
     invalid();
-  const { interpolation, section } = options;
+  const { interpolation, rollDegrees, section } = options;
+  if (rollDegrees !== undefined) {
+    if (!Array.isArray(rollDegrees) || rollDegrees.length !== knotCount)
+      invalid();
+    for (const roll of rollDegrees)
+      if (
+        !Number.isFinite(roll) ||
+        Math.abs(roll) > MAX_BROWSER_SWEEP_ROLL_DEGREES
+      )
+        invalid();
+  }
   if (
     interpolation !== undefined &&
     (interpolation?.kind !== "catmull-rom" ||
@@ -390,7 +413,7 @@ export function validateBrowserSweep(
     profilesInput.length !== pathInput.length
   )
     invalid();
-  validateOptions(options);
+  validateOptions(options, pathInput.length);
   const widthDirection = normalizeWidthDirection(options.widthDirection);
   const rings = browserSweepRingCount(pathInput.length, options);
   const counts = browserSweepMeshCounts(pathInput.length, options);
@@ -425,11 +448,16 @@ export function validateBrowserSweep(
     return [Math.fround(profile[0]), Math.fround(profile[1])];
   });
 
-  const { interpolation, section } = options;
+  const { interpolation, rollDegrees, section } = options;
   const knotTangents = getSegmentTangents(knots);
-  const { path, profiles } = interpolation
-    ? sampleSweep(knots, knotProfiles, interpolation.samplesPerSpan)
-    : { path: knots, profiles: knotProfiles };
+  const { path, profiles, rolls } = interpolation
+    ? sampleSweep(
+        knots,
+        knotProfiles,
+        interpolation.samplesPerSpan,
+        rollDegrees,
+      )
+    : { path: knots, profiles: knotProfiles, rolls: rollDegrees };
   if (interpolation) validatePathPoints(path);
   const segmentTangents = interpolation
     ? getSegmentTangents(path)
@@ -490,15 +518,28 @@ export function validateBrowserSweep(
     pathIndex * perimeter.length + index;
   for (let pathIndex = 0; pathIndex < path.length; pathIndex += 1) {
     const [width, depth] = profiles[pathIndex];
+    let normal = normals[pathIndex];
+    let binormal = binormals[pathIndex];
+    // Keep the transported frame independent of roll so each angle is absolute.
+    const roll = (rolls?.[pathIndex] ?? 0) % 360;
+    if (roll !== 0) {
+      const angle = (roll * Math.PI) / 180;
+      const sin = Math.sin(angle);
+      const cos = Math.cos(angle);
+      const [nx, ny, nz] = normal;
+      const [bx, by, bz] = binormal;
+      normal = [nx * cos + bx * sin, ny * cos + by * sin, nz * cos + bz * sin];
+      binormal = [
+        bx * cos - nx * sin,
+        by * cos - ny * sin,
+        bz * cos - nz * sin,
+      ];
+    }
     for (let index = 0; index < perimeter.length; index += 1) {
       const [normalScale, binormalScale] = perimeter[index];
       const point = addScaled(
-        addScaled(
-          path[pathIndex],
-          normals[pathIndex],
-          (normalScale * width) / 2,
-        ),
-        binormals[pathIndex],
+        addScaled(path[pathIndex], normal, (normalScale * width) / 2),
+        binormal,
         (binormalScale * depth) / 2,
       );
       if (

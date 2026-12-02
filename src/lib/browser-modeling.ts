@@ -17,6 +17,7 @@ import {
 import {
   MAX_BROWSER_SWEEP_PATH_POINTS,
   MAX_BROWSER_SWEEP_POLYGON_POINTS,
+  MAX_BROWSER_SWEEP_ROLL_DEGREES,
   browserSweepMeshCounts,
   browserSweepPolygonIssue,
   browserSweepRingCount,
@@ -226,6 +227,22 @@ const sweepNodeSchema = z
       .array(z.tuple([dimension, dimension]))
       .min(2)
       .max(MAX_BROWSER_SWEEP_PATH_POINTS),
+    rollDegrees: z
+      .array(
+        z
+          .number()
+          .finite()
+          .min(-MAX_BROWSER_SWEEP_ROLL_DEGREES)
+          .max(MAX_BROWSER_SWEEP_ROLL_DEGREES),
+      )
+      .min(2)
+      .max(MAX_BROWSER_SWEEP_PATH_POINTS)
+      .meta({
+        description:
+          "One signed right-hand angle in degrees per path knot, measured around its tangent from the transported section axes. Catmull–Rom samples interpolate these angles linearly without wrapping.",
+        examples: [[0, 30, 90]],
+      })
+      .optional(),
     interpolation: z
       .strictObject({
         kind: z.literal("catmull-rom"),
@@ -600,6 +617,16 @@ export const browserModelRecipeSchema =
             graphIssue(
               "Sweep path and profiles must contain the same number of sections.",
               ["nodes", index, "profiles"],
+            ),
+          );
+        if (
+          node.rollDegrees !== undefined &&
+          node.rollDegrees.length !== node.path.length
+        )
+          context.addIssue(
+            graphIssue(
+              "Sweep rollDegrees must contain one angle per path knot.",
+              ["nodes", index, "rollDegrees"],
             ),
           );
         if (
@@ -1045,6 +1072,7 @@ export const browserModelRecipeLimits = Object.freeze({
   maxTubeSegments: MAX_BROWSER_TUBE_SEGMENTS,
   maxSweepPathPoints: MAX_BROWSER_SWEEP_PATH_POINTS,
   maxSweepPolygonPoints: MAX_BROWSER_SWEEP_POLYGON_POINTS,
+  maxSweepRollDegrees: MAX_BROWSER_SWEEP_ROLL_DEGREES,
   maxLoftSections: MAX_BROWSER_LOFT_SECTIONS,
   maxLoftProfilePoints: MAX_BROWSER_LOFT_PROFILE_POINTS,
   maxComposeInputs: MAX_COMPOSE_INPUTS,

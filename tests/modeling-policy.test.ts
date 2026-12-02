@@ -88,6 +88,7 @@ describe("browser modeling policy", () => {
     const instructions = modelingInstructions(false, true);
     expect(instructions.startsWith(browserModelingInstructions)).toBe(true);
     expect(instructions).toContain("editableModelingBlocks");
+    expect(instructions).toContain("rollDegrees:[0,30,90]");
     expect(instructions).toContain("assemblyInspection");
   });
 

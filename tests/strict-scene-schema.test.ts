@@ -477,6 +477,7 @@ describe("strict scene wire schema", () => {
                   [0.1, 0.12],
                   [0.12, 0.08],
                 ],
+                rollDegrees: present([0, -35]),
                 interpolation: present({
                   kind: "catmull-rom",
                   samplesPerSpan: 4,
@@ -510,6 +511,7 @@ describe("strict scene wire schema", () => {
                   [0.1, 0.12],
                   [0.12, 0.08],
                 ],
+                rollDegrees: [0, -35],
                 interpolation: { kind: "catmull-rom", samplesPerSpan: 4 },
                 section: {
                   kind: "rounded-rectangle",

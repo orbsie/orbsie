@@ -340,6 +340,107 @@ describe("browser sweep profiles", () => {
     );
   });
 
+  it("rolls an asymmetric section around each polyline tangent, including both caps", () => {
+    const path = [
+      [0, 0, 0],
+      [0, 0, 3],
+      [0, 0, 6],
+    ] as const;
+    const profiles = [
+      [0.8, 0.4],
+      [0.6, 0.2],
+      [0.4, 0.1],
+    ] as const;
+    const rollDegrees = [-25, 12.5, 75];
+    const section = { kind: "ellipse", segments: 8 } as const;
+    const base = { section, widthDirection: [0, 2, 4] } as const;
+    const mesh = validateBrowserSweep(path, profiles, { ...base, rollDegrees });
+    rollDegrees.forEach((degrees, ring) => {
+      const radians = (degrees * Math.PI) / 180;
+      const sin = Math.sin(radians);
+      const cos = Math.cos(radians);
+      const [width, depth] = profiles[ring];
+      const points = ringVertices(mesh.vertices, ring, 8);
+      const [wx, wy, wz] = points[0];
+      const [dx, dy, dz] = points[2];
+      expect(wx).toBeCloseTo((-width / 2) * sin, 6);
+      expect(wy).toBeCloseTo((width / 2) * cos, 6);
+      expect(dx).toBeCloseTo((-depth / 2) * cos, 6);
+      expect(dy).toBeCloseTo((-depth / 2) * sin, 6);
+      expect(wz).toBe(path[ring][2]);
+      expect(dz).toBe(path[ring][2]);
+    });
+    expect(mesh.triangles).toHaveLength((2 * 3 * 8 - 4) * 3);
+    expect(
+      validateBrowserSweep(path, profiles, { ...base, rollDegrees: [0, 0, 0] }),
+    ).toEqual(validateBrowserSweep(path, profiles, base));
+  });
+
+  it("keeps the signed winding of a full turn across Catmull–Rom spans", () => {
+    const path = [
+      [0, 0, 0],
+      [0, 0, 2],
+      [0, 0, 7],
+    ] as const;
+    const profiles = path.map(() => [0.4, 0.16] as const);
+    const options = {
+      interpolation: { kind: "catmull-rom", samplesPerSpan: 4 },
+      rollDegrees: [-30, 120, 330],
+      section: { kind: "ellipse", segments: 8 },
+    } as const;
+    const mesh = validateBrowserSweep(path, profiles, options);
+    const expectedAngles = [-30, 7.5, 45, 82.5, 120, 172.5, 225, 277.5, 330];
+    const axes = expectedAngles.map((degrees, ring) => {
+      const points = ringVertices(mesh.vertices, ring, 8);
+      const [x, y, z] = points[0];
+      expect(x).toBeCloseTo(0.2 * Math.cos((degrees * Math.PI) / 180), 6);
+      expect(y).toBeCloseTo(0.2 * Math.sin((degrees * Math.PI) / 180), 6);
+      if (ring % 4 === 0) expect(z).toBe(path[ring / 4][2]);
+      return [x, y];
+    });
+    const winding = axes.slice(1).reduce((sum, [x, y], index) => {
+      const [px, py] = axes[index];
+      return sum + Math.atan2(px * y - py * x, px * x + py * y);
+    }, 0);
+    expect(winding).toBeCloseTo(2 * Math.PI, 6);
+    expect(browserSweepMeshCounts(path.length, options)).toEqual({
+      vertices: 72,
+      triangles: 140,
+    });
+    expect(validateBrowserSweep(path, profiles, options)).toEqual(mesh);
+  });
+
+  it("rejects a half-turn that intersects itself without intermediate sections", () => {
+    expect(() =>
+      validateBrowserSweep(straightPath, straightProfiles, {
+        rollDegrees: [0, 180],
+      }),
+    ).toThrow(BROWSER_MESH_INVALID_ERROR);
+  });
+
+  it.each(
+    [
+      [],
+      [10],
+      [0, 10, 20],
+      [0, 360.01],
+      [-360.01, 0],
+      [0, Infinity],
+      [Number.NaN, 0],
+      [0, ,],
+      [0, "30"],
+      null,
+    ].map((rollDegrees) => ({ rollDegrees })),
+  )("rejects invalid roll options $rollDegrees", (options) => {
+    expect(() =>
+      validateBrowserSweep(
+        straightPath,
+        straightProfiles,
+        options as BrowserSweepOptions,
+      ),
+    ).toThrow(BROWSER_MESH_INVALID_ERROR);
+  });
+
   it("rejects zero, non-finite, and nearly parallel width directions at different magnitudes", () => {
     const directions = [
       [0, 0, 0],
@@ -370,6 +471,7 @@ describe("browser sweep profiles", () => {
     expect(browserSweepRingCount(32, { interpolation })).toBe(63);
     const path = Array.from({ length: 9 }, (_, x) => [x, 0, 0] as const);
     const profiles = path.map(() => [1, 1] as const);
+    const rolls = path.map(() => 15);
     Object.defineProperty(path, 0, {
       get() {
         throw new Error(
@@ -377,9 +479,11 @@ describe("browser sweep profiles", () => {
         );
       },
     });
-    expect(() => validateBrowserSweep(path, profiles, options)).toThrow(
-      BROWSER_MESH_INVALID_ERROR,
-    );
+    for (const rollDegrees of [undefined, rolls]) {
+      expect(() =>
+        validateBrowserSweep(path, profiles, { ...options, rollDegrees }),
+      ).toThrow(BROWSER_MESH_INVALID_ERROR);
+    }
   });
 
   it.each([

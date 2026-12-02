@@ -759,6 +759,7 @@ export function evaluateBrowserModelRecipe(
         try {
           generated = validateBrowserSweep(node.path, node.profiles, {
             interpolation: node.interpolation,
+            rollDegrees: node.rollDegrees,
             section: node.section,
             widthDirection: node.widthDirection,
           });
