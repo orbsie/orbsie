@@ -308,6 +308,7 @@ export function bakeSoftwareSurfaceSpanColors(
               repeatMeters:
                 surface.repeatMeters ??
                 findSurfaceMaterial(surface.id)!.repeatMeters,
+              projection: surface.projection,
             },
           ]
         : [],
@@ -401,6 +402,7 @@ function SoftwareEntity({
     (wholeSurface
       ? findSurfaceMaterial(wholeSurface.id)?.repeatMeters
       : undefined);
+  const projection = wholeSurface?.projection;
   const error = loaded?.error ?? surfaceError;
   useEffect(() => {
     onAssetError(entity.id, error);
@@ -431,6 +433,7 @@ function SoftwareEntity({
       const textured = prepareSurfaceMaterialGeometry(
         entry.geometry,
         repeatMeters,
+        projection,
       );
       const sample = createAssetDataTexture(wholeMaps.base);
       try {
@@ -480,6 +483,7 @@ function SoftwareEntity({
     loadedSurfaceMaps,
     wholeMaps,
     repeatMeters,
+    projection,
   ]);
   useEffect(() => {
     return () => {

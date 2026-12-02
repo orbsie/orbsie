@@ -183,6 +183,49 @@ describe("decoded surface material spans", () => {
     expect(authored.getAttribute("color").getY(0)).toBe(0);
   });
 
+  it("samples a named XY assignment and its box fallback using their own UVs", () => {
+    const geometry = mesh();
+    const triangle = [0.5, 0, 0.25, 0.5, 1, 0.25, 0.5, 0, 0.75];
+    geometry.setAttribute(
+      "position",
+      new THREE.Float32BufferAttribute(
+        [...triangle, ...triangle, ...triangle],
+        3,
+      ),
+    );
+    const spans = resolveSurfaceMaterialSpans(
+      geometry,
+      [{ slot: "shell", surface: { ...wood, projection: "xy" } }],
+      wood,
+    )!;
+    const { base, surface } = texture([255, 0, 0]);
+    const stripedMap = {
+      base: {
+        ...base,
+        width: 2,
+        pixels: new Uint8Array([255, 0, 0, 255, 0, 0, 255, 255]),
+      },
+      surface,
+      byteLength: 8,
+    };
+    bakeSoftwareSurfaceSpanColors(
+      geometry,
+      spans,
+      new Map([[wood.id, stripedMap]]),
+    );
+    const { uv, color } = geometry.attributes;
+    const xyUvs = [0.25, 0, 0.25, 0.5, 0.25, 0];
+    const boxUvs = [-0.125, 0, -0.125, 0.5, -0.375, 0];
+    expect([...uv.array]).toEqual([...xyUvs, ...boxUvs, ...xyUvs]);
+    const redTriangle = [1, 0, 0, 1, 0, 0, 1, 0, 0];
+    const blueTriangle = [0, 0, 1, 0, 0, 1, 0, 0, 1];
+    expect([...color.array]).toEqual([
+      ...redTriangle,
+      ...blueTriangle,
+      ...redTriangle,
+    ]);
+  });
+
   it("keeps a software draw pending while the displayed finish is stale", () => {
     const entity = entitySchema.parse({
       id: "panel",
@@ -205,6 +248,17 @@ describe("decoded surface material spans", () => {
     expect(
       softwareGeometryMatchesEntity(
         { ...entity, surfaceSlots: [{ slot: "shell", surface: metal }] },
+        displayed,
+      ),
+    ).toBe(false);
+    expect(
+      softwareGeometryMatchesEntity(
+        {
+          ...entity,
+          surfaceSlots: [
+            { slot: "shell", surface: { ...wood, projection: "xy" } },
+          ],
+        },
         displayed,
       ),
     ).toBe(false);
