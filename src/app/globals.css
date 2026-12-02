@@ -520,7 +520,7 @@ p {
   position: absolute;
   z-index: 3;
   left: 390px;
-  right: 345px;
+  right: 390px;
   top: 91px;
 }
 .back-button {
@@ -819,6 +819,9 @@ p {
   opacity: 0.62;
 }
 @media (pointer: coarse) {
+  .workspace-heading {
+    right: 430px;
+  }
   .editor-camera-controls > button {
     width: 44px;
     height: 44px;
@@ -1544,6 +1547,21 @@ kbd {
     display: none;
   }
 }
+@media (min-width: 651px) and (max-width: 750px) {
+  .play-toolbar {
+    --toolbar-gap: 1px;
+    right: 16px;
+  }
+  .play-toolbar > button {
+    padding-inline: 6px;
+  }
+}
+@media (min-width: 651px) and (max-width: 750px) and (pointer: coarse) {
+  .play-toolbar > button {
+    font-size: 0;
+    gap: 0;
+  }
+}
 @media (max-width: 650px) {
   .app {
     min-height: 600px;
@@ -1863,7 +1881,7 @@ kbd {
   .workspace-heading {
     left: 16px;
     top: 52px;
-    right: 335px;
+    right: calc(max(16px, env(safe-area-inset-right)) + 330px);
     min-width: 0;
   }
   .workspace-heading h2 {
@@ -2726,22 +2744,22 @@ kbd {
 
 @media (orientation: landscape) and (max-height: 600px) and (pointer: coarse) {
   .is-workspace:not(.is-public) .graphics-error.is-advisory {
-    top: 96px;
+    top: 106px;
     right: auto;
     left: 104px;
     width: min(360px, calc(50% - 65px));
-    max-height: calc(100dvh - 292px);
+    max-height: calc(100dvh - 296px);
     overflow: auto;
     transform: none;
     padding: 8px 10px;
   }
   .is-workspace:not(.is-public) .toast {
-    top: 96px;
+    top: 106px;
     right: 12px;
     bottom: auto;
     left: auto;
     width: min(360px, calc(50% - 65px));
-    max-height: calc(100dvh - 292px);
+    max-height: calc(100dvh - 296px);
     overflow: auto;
     transform: none;
     font-size: 10px;
