@@ -113,7 +113,7 @@ const layouts: Record<string, Layout> = {
   "desert-canyons": {
     count: 175,
     main: [
-      [0.21, 0.48, "sand-monument", 0.245, 0.29, -0.12, 0.022, -0.74],
+      [0.21, 0.48, "sand-monument", 0.245, 0.29, -0.12, 0.022, -0.94],
       [-0.29, 0.56, "dune-ruin", 0.148, 0.21, 0.18],
       [-0.42, 0.12, "palm", 0.132, 0.22, 0.25],
       [0.53, 0.22, "sand-monument", 0.087, 0.15, 0.47],
@@ -211,7 +211,7 @@ const layouts: Record<string, Layout> = {
   "ringed-gas-giant": {
     count: 90,
     main: [
-      [-0.08, 0.51, "ring-satellite", 0.25, 0.25, 0.22, 0.05],
+      [-0.13, 0.71, "ring-satellite", 0.25, 0.25, 0.22, 0.075],
       [0.43, 0.36, "balloon", 0.17, 0.22, -0.12, 0.07],
       [-0.47, 0.48, "cloud-buoy", 0.178, 0.2, 0.14, 0.09],
       [0.45, -0.3, "ring-satellite", 0.125, 0.17, -0.42, 0.065],
