@@ -611,6 +611,13 @@ export function decodeStrictSceneCommand(
       entity: { ...wire.entity, materialRole: { present: false } },
     };
   }
+  if (
+    isRecord(wire) &&
+    wire.type === "set_environment" &&
+    !hasOwn(wire, "artDirection")
+  ) {
+    wire = { ...wire, artDirection: { present: false } };
+  }
   if (isRecord(wire) && wire.type === "set_material") {
     wire = {
       ...wire,
