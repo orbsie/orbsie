@@ -2427,6 +2427,9 @@ kbd {
 .is-landing .dictation-button {
   color: var(--green);
 }
+.is-landing .dictation-button:focus-visible {
+  outline-color: var(--green);
+}
 .dictation-button.is-listening,
 .is-landing .dictation-button.is-listening {
   color: #fcece3;
