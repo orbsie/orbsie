@@ -1,5 +1,36 @@
 # Development checkpoint
 
+## Resume missing campaign levels, including after a mid-build reload
+
+Released `bbd50ab3` on `dpl_JCPRWzR7jeeBz2uQhXikPK6a3vBa`.
+Build remaining levels replays the exact saved campaign before admission
+and builds only missing levels. The saved plan, earlier scenes, shared
+models, and player checkpoints retain their identity. The action works
+in Edit and at an unfinished Play intermission. Stop leaves the verified
+levels playable. Each explicit attempt uses at most ten model calls in
+fifteen minutes.
+
+In a Chromium run with a real scratch PostgreSQL ledger, an intentionally
+dropped unload cancellation left the old Tide Station claim active
+through reload. Reload made no inference request. On the explicit resume,
+the old claim was abandoned and its late result was rejected before the
+new run received exactly one Tide Station claim. The saved Freight Yard
+scene kept its four points and Copper Seal. The editor and independent
+ZIP restored Tide Marker and finished with 15. If the tab never received
+the original run receipt or could not store it, the old allowance may
+hold until expiry. The editor identifies that conflict.
+
+Chrome also passed explicit Stop and retry and a 360 px Canvas2D layout
+with the graphics advice clear of campaign progress. The physics
+publication artifact rebuilt with this release passed signed-out WebGL
+and Canvas2D playback. All 318 focused tests, including PostgreSQL,
+the optimized build, source rebuild, and production smoke passed.
+Generation and publication acceptance used simulated provider responses.
+[Active reload and ledger](evidence/campaign-resume-20261202/active-reload.json),
+[narrow layout and Stop](evidence/campaign-resume-20261202/campaign-browser.json),
+[published physics replay](evidence/campaign-resume-20261202/published-physics.json),
+[production](evidence/campaign-resume-20261202/production.json).
+
 ## Restore dedicated publishing and include Rapier where needed
 
 Released `62eb1a57` on `dpl_EyYdLGpj6J8mBiVEu3PPi2jrM4pZ`.

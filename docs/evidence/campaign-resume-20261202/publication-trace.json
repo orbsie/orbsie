@@ -1,0 +1,22 @@
+{
+  "passed": true,
+  "old": [
+    "asset-standalone-worker.js",
+    "generated-geometry-worker.js",
+    "runtime.css",
+    "runtime.js"
+  ],
+  "current": [
+    "asset-standalone-worker.js",
+    "generated-geometry-worker.js",
+    "rigid-body-LICENSE.txt",
+    "rigid-body.js",
+    "runtime.css",
+    "runtime.js"
+  ],
+  "added": [
+    "rigid-body-LICENSE.txt",
+    "rigid-body.js"
+  ],
+  "removed": []
+}

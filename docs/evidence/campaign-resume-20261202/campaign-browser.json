@@ -1,0 +1,822 @@
+{
+  "expected": {
+    "baseline": "A failed second level leaves the first playable and restores its named checkpoint. Finishing the first level leaves a playable draft with no action to build the second.",
+    "candidate": "After two reloads, an explicit action admits a fresh campaign run from the same saved partial revision. It generates solely the missing level from the saved plan, finishes against the same base, and preserves the completed level and saved gameplay.",
+    "stop": "Stopping in intermission cancels the admitted run with no finish request. It retains the same saved project and gameplay for an explicit retry.",
+    "compatibility": "At 360 pixels, the graphics notice leaves the campaign status and its 44-pixel action visible.",
+    "export": "The downloaded campaign plays independently with all application API and external network requests blocked. Both levels work, the second checkpoint restores, and delivery reaches score 15."
+  },
+  "releaseCommit": "bbd50ab38a3ccdeacb555541fce2aad330b360a9",
+  "runs": [
+    {
+      "fixtureId": "signalhouse-dispatch-v1",
+      "prompt": "Build Signalhouse Dispatch, a two-level keyboard game. Start in Freight Yard. Pick up a Copper Seal for four points, then save at the Yard Marker and use the Signal Lift to enter Tide Station. The lift must require the copper seal and the yard checkpoint. In Tide Station, save at the Tide Marker, then deliver the seal to the Dispatch Vault for eleven more points. Carry my seal and score between levels. Restore the named checkpoint when I reload. Make the Freight Yard playable as soon as it is ready and give me a ZIP I can play offline.",
+      "model": "deepseek/signalhouse-fixture",
+      "revision": "a0191130",
+      "origin": "http://127.0.0.1:3272",
+      "renderer": "software",
+      "viewport": {
+        "width": 360,
+        "height": 840
+      },
+      "mode": "editor",
+      "stopFirst": false,
+      "liveModelCalls": 0,
+      "timingMs": {
+        "firstPlayable": 757,
+        "partial": 1833,
+        "resumedBuild": 434
+      },
+      "requests": [
+        {
+          "phase": "start",
+          "runId": "34042372-f351-44f5-9f38-98db3fb6971f",
+          "projectId": "0d3f4404-4630-4180-9ef9-78546038d4fd",
+          "baseRevision": 0,
+          "baseDigest": "5d29db01685f980372f6fb5706e2c1f4857f79cf6c854724900f30599cb4f0cb",
+          "resumed": false,
+          "requestFingerprintPrefix": "c1",
+          "promptSource": "original"
+        },
+        {
+          "phase": "generate",
+          "runId": "34042372-f351-44f5-9f38-98db3fb6971f",
+          "resumed": false,
+          "levelIndex": 0,
+          "stage": "generate",
+          "projectId": "0d3f4404-4630-4180-9ef9-78546038d4fd",
+          "revision": 0,
+          "capturePlan": true
+        },
+        {
+          "phase": "generate",
+          "runId": "34042372-f351-44f5-9f38-98db3fb6971f",
+          "resumed": false,
+          "levelIndex": 1,
+          "stage": "generate",
+          "projectId": "0d3f4404-4630-4180-9ef9-78546038d4fd",
+          "revision": 1,
+          "planHash": "b3363617eb640fc3e5ed2ab3309885983ff0bc31958b6009fee132813515e3a2",
+          "capturePlan": false,
+          "simulatedFailure": true
+        },
+        {
+          "phase": "generate",
+          "runId": "34042372-f351-44f5-9f38-98db3fb6971f",
+          "resumed": false,
+          "levelIndex": 1,
+          "stage": "repair",
+          "projectId": "0d3f4404-4630-4180-9ef9-78546038d4fd",
+          "revision": 1,
+          "planHash": "b3363617eb640fc3e5ed2ab3309885983ff0bc31958b6009fee132813515e3a2",
+          "capturePlan": false,
+          "simulatedFailure": true
+        },
+        {
+          "phase": "cancel",
+          "runId": "34042372-f351-44f5-9f38-98db3fb6971f",
+          "resumed": false,
+          "capturePlan": false
+        },
+        {
+          "phase": "start",
+          "runId": "0b962730-fe4b-4c31-a775-3e2d8120d134",
+          "projectId": "0d3f4404-4630-4180-9ef9-78546038d4fd",
+          "baseRevision": 2,
+          "baseDigest": "e6e366d60064d9dc2be0ef59447f66fd67bd1fc47d964647611a0dbc9cd02d5e",
+          "resumed": true,
+          "resumeId": "e37e7d20-b4b8-493f-9265-6bc49085efb2",
+          "requestFingerprintPrefix": "a1",
+          "promptSource": "original"
+        },
+        {
+          "phase": "generate",
+          "runId": "0b962730-fe4b-4c31-a775-3e2d8120d134",
+          "resumed": true,
+          "levelIndex": 1,
+          "stage": "generate",
+          "projectId": "0d3f4404-4630-4180-9ef9-78546038d4fd",
+          "revision": 2,
+          "baseRevision": 2,
+          "baseProjectHash": "9f314fe756b9540f5f1786c7e7df98215a585d9c0a7309d5b9c0a86ffb3c68d8",
+          "planHash": "b3363617eb640fc3e5ed2ab3309885983ff0bc31958b6009fee132813515e3a2",
+          "capturePlan": false
+        },
+        {
+          "phase": "finish",
+          "runId": "0b962730-fe4b-4c31-a775-3e2d8120d134",
+          "resumed": true,
+          "projectId": "0d3f4404-4630-4180-9ef9-78546038d4fd",
+          "revision": 4,
+          "baseRevision": 2,
+          "baseProjectHash": "9f314fe756b9540f5f1786c7e7df98215a585d9c0a7309d5b9c0a86ffb3c68d8",
+          "capturePlan": false,
+          "followUp": false
+        }
+      ],
+      "externalRequests": [],
+      "unexpectedAPI": [],
+      "errors": [],
+      "artifactId": "0d3f4404-4630-4180-9ef9-78546038d4fd",
+      "firstStage": {
+        "locked": {
+          "artifactId": "0d3f4404-4630-4180-9ef9-78546038d4fd:level:yard",
+          "renderer": "software",
+          "score": 0,
+          "copperSeal": 0,
+          "position": [
+            0,
+            0.45,
+            -2
+          ],
+          "outcome": "playing",
+          "checkpoint": null
+        },
+        "pickup": {
+          "artifactId": "0d3f4404-4630-4180-9ef9-78546038d4fd:level:yard",
+          "renderer": "software",
+          "score": 4,
+          "copperSeal": 1,
+          "position": [
+            -2,
+            0.45,
+            0
+          ],
+          "outcome": "playing",
+          "checkpoint": null
+        },
+        "marker": {
+          "artifactId": "0d3f4404-4630-4180-9ef9-78546038d4fd:level:yard",
+          "renderer": "software",
+          "score": 4,
+          "copperSeal": 1,
+          "position": [
+            -2,
+            0.45,
+            -2
+          ],
+          "outcome": "playing",
+          "checkpoint": "yard-marker"
+        }
+      },
+      "partial": {
+        "revision": 2,
+        "originalPlanHash": "b3363617eb640fc3e5ed2ab3309885983ff0bc31958b6009fee132813515e3a2",
+        "baseProjectHash": "9f314fe756b9540f5f1786c7e7df98215a585d9c0a7309d5b9c0a86ffb3c68d8",
+        "firstSceneHash": "bd9873d575a583f54e557c12fd5633419d5861b01dd348065a55f44216974bd7",
+        "status": "partial",
+        "savedCheckpoint": {
+          "moduleId": "marker",
+          "checkpointId": "yard-marker"
+        },
+        "checkpointScore": 4,
+        "checkpointCopperSeal": 1
+      },
+      "firstStageAfterReload": {
+        "artifactId": "0d3f4404-4630-4180-9ef9-78546038d4fd:level:yard",
+        "renderer": "software",
+        "score": 4,
+        "copperSeal": 1,
+        "position": [
+          -2,
+          0.45,
+          -2
+        ],
+        "outcome": "playing",
+        "checkpoint": "yard-marker"
+      },
+      "compatibilityLayout": {
+        "statusBounds": {
+          "x": 151.40625,
+          "y": 194,
+          "width": 181.59375,
+          "height": 46.171875
+        },
+        "adviceBounds": {
+          "x": 12,
+          "y": 186,
+          "width": 121.390625,
+          "height": 87.5625
+        },
+        "overlapPixels": 0
+      },
+      "resume": {
+        "surface": "editor",
+        "keyboardFocused": true,
+        "explicitConnectionNotice": true,
+        "reconnectWithoutAutomaticallyBuilding": true,
+        "actionBounds": {
+          "x": 151.40625,
+          "y": 248.171875,
+          "width": 181.59375,
+          "height": 44
+        },
+        "requestsAfterTwoReloadsBeforeAction": 0,
+        "intermission": {
+          "artifactId": "0d3f4404-4630-4180-9ef9-78546038d4fd",
+          "runId": "dfae61f8-714e-4ba4-8561-8a725e5a4554",
+          "pendingLevelId": "tide",
+          "score": 4,
+          "copperSeal": 1
+        }
+      },
+      "verifiedRoute": {
+        "allStagesPassed": true,
+        "finishLevel": "tide",
+        "score": 15
+      },
+      "completion": {
+        "revision": 4,
+        "status": "verified",
+        "savedIntermissionUnchanged": true,
+        "earlierSceneUnchanged": true
+      },
+      "editorTide": {
+        "entry": {
+          "artifactId": "0d3f4404-4630-4180-9ef9-78546038d4fd:level:tide",
+          "renderer": "software",
+          "score": 4,
+          "copperSeal": 1,
+          "position": [
+            -4,
+            0.45,
+            4
+          ],
+          "outcome": "playing",
+          "checkpoint": null
+        },
+        "markerBeforeReload": {
+          "artifactId": "0d3f4404-4630-4180-9ef9-78546038d4fd:level:tide",
+          "renderer": "software",
+          "score": 4,
+          "copperSeal": 1,
+          "position": [
+            -4,
+            0.45,
+            2
+          ],
+          "outcome": "playing",
+          "checkpoint": "tide-marker"
+        },
+        "markerAfterReload": {
+          "artifactId": "0d3f4404-4630-4180-9ef9-78546038d4fd:level:tide",
+          "renderer": "software",
+          "score": 4,
+          "copperSeal": 1,
+          "position": [
+            -4,
+            0.45,
+            2
+          ],
+          "outcome": "playing",
+          "checkpoint": "tide-marker"
+        },
+        "finish": {
+          "artifactId": "0d3f4404-4630-4180-9ef9-78546038d4fd:level:tide",
+          "renderer": "software",
+          "score": 15,
+          "copperSeal": 0,
+          "position": [
+            -4,
+            0.45,
+            0
+          ],
+          "outcome": "won",
+          "checkpoint": "tide-marker"
+        },
+        "reloadMs": 394
+      },
+      "archive": {
+        "filename": "orbsie-0d3f4404.zip",
+        "sha256": "f69790b4acdd53b83457d3aaf44d4af8c6d09967b6c1d21a091c013532184c3d",
+        "bytes": 1708339,
+        "status": "verified",
+        "revision": 4
+      },
+      "offlineYard": {
+        "locked": {
+          "artifactId": "0d3f4404-4630-4180-9ef9-78546038d4fd:level:yard",
+          "renderer": "software",
+          "score": 0,
+          "copperSeal": 0,
+          "position": [
+            0,
+            0.45,
+            -2
+          ],
+          "outcome": "playing",
+          "checkpoint": null
+        },
+        "pickup": {
+          "artifactId": "0d3f4404-4630-4180-9ef9-78546038d4fd:level:yard",
+          "renderer": "software",
+          "score": 4,
+          "copperSeal": 1,
+          "position": [
+            -2,
+            0.45,
+            0
+          ],
+          "outcome": "playing",
+          "checkpoint": null
+        },
+        "marker": {
+          "artifactId": "0d3f4404-4630-4180-9ef9-78546038d4fd:level:yard",
+          "renderer": "software",
+          "score": 4,
+          "copperSeal": 1,
+          "position": [
+            -2,
+            0.45,
+            -2
+          ],
+          "outcome": "playing",
+          "checkpoint": "yard-marker"
+        }
+      },
+      "offlineTide": {
+        "entry": {
+          "artifactId": "0d3f4404-4630-4180-9ef9-78546038d4fd:level:tide",
+          "renderer": "software",
+          "score": 4,
+          "copperSeal": 1,
+          "position": [
+            -4,
+            0.45,
+            4
+          ],
+          "outcome": "playing",
+          "checkpoint": null
+        },
+        "markerBeforeReload": {
+          "artifactId": "0d3f4404-4630-4180-9ef9-78546038d4fd:level:tide",
+          "renderer": "software",
+          "score": 4,
+          "copperSeal": 1,
+          "position": [
+            -4,
+            0.45,
+            2
+          ],
+          "outcome": "playing",
+          "checkpoint": "tide-marker"
+        },
+        "markerAfterReload": {
+          "artifactId": "0d3f4404-4630-4180-9ef9-78546038d4fd:level:tide",
+          "renderer": "software",
+          "score": 4,
+          "copperSeal": 1,
+          "position": [
+            -4,
+            0.45,
+            2
+          ],
+          "outcome": "playing",
+          "checkpoint": "tide-marker"
+        },
+        "finish": {
+          "artifactId": "0d3f4404-4630-4180-9ef9-78546038d4fd:level:tide",
+          "renderer": "software",
+          "score": 15,
+          "copperSeal": 0,
+          "position": [
+            -4,
+            0.45,
+            0
+          ],
+          "outcome": "won",
+          "checkpoint": "tide-marker"
+        },
+        "reloadMs": 594
+      },
+      "passed": true,
+      "report": "final-editor-narrow/signalhouse-browser.json",
+      "screenshots": [
+        "final-editor-narrow/01-yard-marker-while-tide-builds.png",
+        "final-editor-narrow/02-paused-at-yard-intermission.png",
+        "final-editor-narrow/03-partial-campaign-in-editor-after-reload.png",
+        "final-editor-narrow/04-explicit-resume-action.png",
+        "final-editor-narrow/05-resume-build-in-progress.png",
+        "final-editor-narrow/06-tide-ready-from-saved-intermission.png",
+        "final-editor-narrow/07-editor-finish.png",
+        "final-editor-narrow/08-offline-finish.png"
+      ]
+    },
+    {
+      "fixtureId": "signalhouse-dispatch-v1",
+      "prompt": "Build Signalhouse Dispatch, a two-level keyboard game. Start in Freight Yard. Pick up a Copper Seal for four points, then save at the Yard Marker and use the Signal Lift to enter Tide Station. The lift must require the copper seal and the yard checkpoint. In Tide Station, save at the Tide Marker, then deliver the seal to the Dispatch Vault for eleven more points. Carry my seal and score between levels. Restore the named checkpoint when I reload. Make the Freight Yard playable as soon as it is ready and give me a ZIP I can play offline.",
+      "model": "deepseek/signalhouse-fixture",
+      "revision": "a0191130",
+      "origin": "http://127.0.0.1:3272",
+      "renderer": "webgl",
+      "viewport": {
+        "width": 1200,
+        "height": 840
+      },
+      "mode": "intermission",
+      "stopFirst": true,
+      "liveModelCalls": 0,
+      "timingMs": {
+        "firstPlayable": 3240,
+        "partial": 7593,
+        "stoppedBuild": 2200,
+        "resumedBuild": 1016
+      },
+      "requests": [
+        {
+          "phase": "start",
+          "runId": "381c2de0-d08d-4311-bfa2-6e41c1fc77de",
+          "projectId": "bb04b58b-2f2d-4983-ac6d-762e85b9e30a",
+          "baseRevision": 0,
+          "baseDigest": "416f1f1961063ce06f1192b7bf3cd5ece7a8652482452f2696c7d361e19ef273",
+          "resumed": false,
+          "requestFingerprintPrefix": "c1",
+          "promptSource": "original"
+        },
+        {
+          "phase": "generate",
+          "runId": "381c2de0-d08d-4311-bfa2-6e41c1fc77de",
+          "resumed": false,
+          "levelIndex": 0,
+          "stage": "generate",
+          "projectId": "bb04b58b-2f2d-4983-ac6d-762e85b9e30a",
+          "revision": 0,
+          "capturePlan": true
+        },
+        {
+          "phase": "generate",
+          "runId": "381c2de0-d08d-4311-bfa2-6e41c1fc77de",
+          "resumed": false,
+          "levelIndex": 1,
+          "stage": "generate",
+          "projectId": "bb04b58b-2f2d-4983-ac6d-762e85b9e30a",
+          "revision": 1,
+          "planHash": "b3363617eb640fc3e5ed2ab3309885983ff0bc31958b6009fee132813515e3a2",
+          "capturePlan": false,
+          "simulatedFailure": true
+        },
+        {
+          "phase": "generate",
+          "runId": "381c2de0-d08d-4311-bfa2-6e41c1fc77de",
+          "resumed": false,
+          "levelIndex": 1,
+          "stage": "repair",
+          "projectId": "bb04b58b-2f2d-4983-ac6d-762e85b9e30a",
+          "revision": 1,
+          "planHash": "b3363617eb640fc3e5ed2ab3309885983ff0bc31958b6009fee132813515e3a2",
+          "capturePlan": false,
+          "simulatedFailure": true
+        },
+        {
+          "phase": "cancel",
+          "runId": "381c2de0-d08d-4311-bfa2-6e41c1fc77de",
+          "resumed": false,
+          "capturePlan": false
+        },
+        {
+          "phase": "start",
+          "runId": "08c10790-7756-44ba-bb13-79d633ae6e8e",
+          "projectId": "bb04b58b-2f2d-4983-ac6d-762e85b9e30a",
+          "baseRevision": 2,
+          "baseDigest": "0d9f53727eb0fc6edb99a857c00b546f86e8d819785b64345bf4335def842afa",
+          "resumed": true,
+          "resumeId": "52479b45-8c3c-4589-a5d9-a8b9d0fc2742",
+          "requestFingerprintPrefix": "a1",
+          "promptSource": "original"
+        },
+        {
+          "phase": "generate",
+          "runId": "08c10790-7756-44ba-bb13-79d633ae6e8e",
+          "resumed": true,
+          "levelIndex": 1,
+          "stage": "generate",
+          "projectId": "bb04b58b-2f2d-4983-ac6d-762e85b9e30a",
+          "revision": 2,
+          "baseRevision": 2,
+          "baseProjectHash": "24fc30ba59b6a3bfdd5b24200bbe05390d2f30cb4c0cc92fcc3b4928a1db24b2",
+          "planHash": "b3363617eb640fc3e5ed2ab3309885983ff0bc31958b6009fee132813515e3a2",
+          "capturePlan": false
+        },
+        {
+          "phase": "cancel",
+          "runId": "08c10790-7756-44ba-bb13-79d633ae6e8e",
+          "resumed": true,
+          "capturePlan": false
+        },
+        {
+          "phase": "start",
+          "runId": "4e48f34e-b3ae-4512-92e0-9d5e4d43e9c9",
+          "projectId": "bb04b58b-2f2d-4983-ac6d-762e85b9e30a",
+          "baseRevision": 2,
+          "baseDigest": "0d9f53727eb0fc6edb99a857c00b546f86e8d819785b64345bf4335def842afa",
+          "resumed": true,
+          "resumeId": "26c2b414-ad0f-4913-9a76-0a00ec84d56e",
+          "requestFingerprintPrefix": "a1",
+          "promptSource": "original"
+        },
+        {
+          "phase": "generate",
+          "runId": "4e48f34e-b3ae-4512-92e0-9d5e4d43e9c9",
+          "resumed": true,
+          "levelIndex": 1,
+          "stage": "generate",
+          "projectId": "bb04b58b-2f2d-4983-ac6d-762e85b9e30a",
+          "revision": 2,
+          "baseRevision": 2,
+          "baseProjectHash": "24fc30ba59b6a3bfdd5b24200bbe05390d2f30cb4c0cc92fcc3b4928a1db24b2",
+          "planHash": "b3363617eb640fc3e5ed2ab3309885983ff0bc31958b6009fee132813515e3a2",
+          "capturePlan": false
+        },
+        {
+          "phase": "finish",
+          "runId": "4e48f34e-b3ae-4512-92e0-9d5e4d43e9c9",
+          "resumed": true,
+          "projectId": "bb04b58b-2f2d-4983-ac6d-762e85b9e30a",
+          "revision": 4,
+          "baseRevision": 2,
+          "baseProjectHash": "24fc30ba59b6a3bfdd5b24200bbe05390d2f30cb4c0cc92fcc3b4928a1db24b2",
+          "capturePlan": false,
+          "followUp": false
+        }
+      ],
+      "externalRequests": [],
+      "unexpectedAPI": [],
+      "errors": [],
+      "artifactId": "bb04b58b-2f2d-4983-ac6d-762e85b9e30a",
+      "firstStage": {
+        "locked": {
+          "artifactId": "bb04b58b-2f2d-4983-ac6d-762e85b9e30a:level:yard",
+          "renderer": "webgl",
+          "score": 0,
+          "copperSeal": 0,
+          "position": [
+            0,
+            0.45,
+            -2
+          ],
+          "outcome": "playing",
+          "checkpoint": null
+        },
+        "pickup": {
+          "artifactId": "bb04b58b-2f2d-4983-ac6d-762e85b9e30a:level:yard",
+          "renderer": "webgl",
+          "score": 4,
+          "copperSeal": 1,
+          "position": [
+            -2,
+            0.45,
+            0
+          ],
+          "outcome": "playing",
+          "checkpoint": null
+        },
+        "marker": {
+          "artifactId": "bb04b58b-2f2d-4983-ac6d-762e85b9e30a:level:yard",
+          "renderer": "webgl",
+          "score": 4,
+          "copperSeal": 1,
+          "position": [
+            -2,
+            0.45,
+            -2
+          ],
+          "outcome": "playing",
+          "checkpoint": "yard-marker"
+        }
+      },
+      "partial": {
+        "revision": 2,
+        "originalPlanHash": "b3363617eb640fc3e5ed2ab3309885983ff0bc31958b6009fee132813515e3a2",
+        "baseProjectHash": "24fc30ba59b6a3bfdd5b24200bbe05390d2f30cb4c0cc92fcc3b4928a1db24b2",
+        "firstSceneHash": "bd9873d575a583f54e557c12fd5633419d5861b01dd348065a55f44216974bd7",
+        "status": "partial",
+        "savedCheckpoint": {
+          "moduleId": "marker",
+          "checkpointId": "yard-marker"
+        },
+        "checkpointScore": 4,
+        "checkpointCopperSeal": 1
+      },
+      "firstStageAfterReload": {
+        "artifactId": "bb04b58b-2f2d-4983-ac6d-762e85b9e30a:level:yard",
+        "renderer": "webgl",
+        "score": 4,
+        "copperSeal": 1,
+        "position": [
+          -2,
+          0.45,
+          -2
+        ],
+        "outcome": "playing",
+        "checkpoint": "yard-marker"
+      },
+      "resume": {
+        "surface": "intermission",
+        "keyboardFocused": true,
+        "explicitConnectionNotice": true,
+        "reconnectWithoutAutomaticallyBuilding": true,
+        "actionBounds": {
+          "x": 681.5,
+          "y": 415.890625,
+          "width": 157,
+          "height": 44
+        },
+        "requestsAfterTwoReloadsBeforeAction": 0,
+        "intermission": {
+          "artifactId": "bb04b58b-2f2d-4983-ac6d-762e85b9e30a",
+          "runId": "d4af130f-127f-4591-83e0-ae954a2e2e95",
+          "pendingLevelId": "tide",
+          "score": 4,
+          "copperSeal": 1
+        }
+      },
+      "stopped": {
+        "revision": 2,
+        "saveUnchanged": true,
+        "cancelled": true
+      },
+      "verifiedRoute": {
+        "allStagesPassed": true,
+        "finishLevel": "tide",
+        "score": 15
+      },
+      "completion": {
+        "revision": 4,
+        "status": "verified",
+        "savedIntermissionUnchanged": true,
+        "earlierSceneUnchanged": true
+      },
+      "editorTide": {
+        "entry": {
+          "artifactId": "bb04b58b-2f2d-4983-ac6d-762e85b9e30a:level:tide",
+          "renderer": "webgl",
+          "score": 4,
+          "copperSeal": 1,
+          "position": [
+            -4,
+            0.45,
+            4
+          ],
+          "outcome": "playing",
+          "checkpoint": null
+        },
+        "markerBeforeReload": {
+          "artifactId": "bb04b58b-2f2d-4983-ac6d-762e85b9e30a:level:tide",
+          "renderer": "webgl",
+          "score": 4,
+          "copperSeal": 1,
+          "position": [
+            -4,
+            0.45,
+            2
+          ],
+          "outcome": "playing",
+          "checkpoint": "tide-marker"
+        },
+        "markerAfterReload": {
+          "artifactId": "bb04b58b-2f2d-4983-ac6d-762e85b9e30a:level:tide",
+          "renderer": "webgl",
+          "score": 4,
+          "copperSeal": 1,
+          "position": [
+            -4,
+            0.45,
+            2
+          ],
+          "outcome": "playing",
+          "checkpoint": "tide-marker"
+        },
+        "finish": {
+          "artifactId": "bb04b58b-2f2d-4983-ac6d-762e85b9e30a:level:tide",
+          "renderer": "webgl",
+          "score": 15,
+          "copperSeal": 0,
+          "position": [
+            -4,
+            0.45,
+            0
+          ],
+          "outcome": "won",
+          "checkpoint": "tide-marker"
+        },
+        "reloadMs": 1156
+      },
+      "archive": {
+        "filename": "orbsie-bb04b58b.zip",
+        "sha256": "10060c2e456de1304db2c67a3e76c00734e7649ef6a7b01ba53347aa46a912ab",
+        "bytes": 1708340,
+        "status": "verified",
+        "revision": 4
+      },
+      "offlineYard": {
+        "locked": {
+          "artifactId": "bb04b58b-2f2d-4983-ac6d-762e85b9e30a:level:yard",
+          "renderer": "webgl",
+          "score": 0,
+          "copperSeal": 0,
+          "position": [
+            0,
+            0.45,
+            -2
+          ],
+          "outcome": "playing",
+          "checkpoint": null
+        },
+        "pickup": {
+          "artifactId": "bb04b58b-2f2d-4983-ac6d-762e85b9e30a:level:yard",
+          "renderer": "webgl",
+          "score": 4,
+          "copperSeal": 1,
+          "position": [
+            -2,
+            0.45,
+            0
+          ],
+          "outcome": "playing",
+          "checkpoint": null
+        },
+        "marker": {
+          "artifactId": "bb04b58b-2f2d-4983-ac6d-762e85b9e30a:level:yard",
+          "renderer": "webgl",
+          "score": 4,
+          "copperSeal": 1,
+          "position": [
+            -2,
+            0.45,
+            -2
+          ],
+          "outcome": "playing",
+          "checkpoint": "yard-marker"
+        }
+      },
+      "offlineTide": {
+        "entry": {
+          "artifactId": "bb04b58b-2f2d-4983-ac6d-762e85b9e30a:level:tide",
+          "renderer": "webgl",
+          "score": 4,
+          "copperSeal": 1,
+          "position": [
+            -4,
+            0.45,
+            4
+          ],
+          "outcome": "playing",
+          "checkpoint": null
+        },
+        "markerBeforeReload": {
+          "artifactId": "bb04b58b-2f2d-4983-ac6d-762e85b9e30a:level:tide",
+          "renderer": "webgl",
+          "score": 4,
+          "copperSeal": 1,
+          "position": [
+            -4,
+            0.45,
+            2
+          ],
+          "outcome": "playing",
+          "checkpoint": "tide-marker"
+        },
+        "markerAfterReload": {
+          "artifactId": "bb04b58b-2f2d-4983-ac6d-762e85b9e30a:level:tide",
+          "renderer": "webgl",
+          "score": 4,
+          "copperSeal": 1,
+          "position": [
+            -4,
+            0.45,
+            2
+          ],
+          "outcome": "playing",
+          "checkpoint": "tide-marker"
+        },
+        "finish": {
+          "artifactId": "bb04b58b-2f2d-4983-ac6d-762e85b9e30a:level:tide",
+          "renderer": "webgl",
+          "score": 15,
+          "copperSeal": 0,
+          "position": [
+            -4,
+            0.45,
+            0
+          ],
+          "outcome": "won",
+          "checkpoint": "tide-marker"
+        },
+        "reloadMs": 4748
+      },
+      "passed": true,
+      "report": "final-stop/signalhouse-browser.json",
+      "screenshots": [
+        "final-stop/01-yard-marker-while-tide-builds.png",
+        "final-stop/02-paused-at-yard-intermission.png",
+        "final-stop/03-partial-campaign-in-editor-after-reload.png",
+        "final-stop/04-explicit-resume-action.png",
+        "final-stop/05-resume-build-in-progress.png",
+        "final-stop/05-stopped-build.png",
+        "final-stop/06-tide-ready-from-saved-intermission.png",
+        "final-stop/07-editor-finish.png",
+        "final-stop/08-offline-finish.png"
+      ]
+    }
+  ]
+}
