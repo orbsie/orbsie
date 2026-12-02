@@ -21,6 +21,7 @@ await database.query(await readFile("scripts/trial-schema.sql", "utf8"));
 await database.query(
   await readFile("scripts/authoring-run-schema.sql", "utf8"),
 );
+await database.query(await readFile("scripts/campaign-run-schema.sql", "utf8"));
 await database.query(await readFile("scripts/waitlist-schema.sql", "utf8"));
 await database.query(await readFile("scripts/generation-schema.sql", "utf8"));
 await database.query(
