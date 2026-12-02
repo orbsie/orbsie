@@ -165,3 +165,46 @@ deliberate clearance, a procedural environment reused at multiple scales, and
 an animated game asset with materials and collision. Each fixture must accept a
 follow-up edit on one part, preserve the surrounding scene, reopen correctly,
 and stay within the existing model-call and runtime budgets.
+
+
+## Richer models and on-demand physics
+
+This implementation covers the seven improvements reviewed by the product team.
+Advance each capability through normal scene generation, one follow-up edit,
+save and reload, and the relevant browser and export path before calling it
+complete. Keep verified work visible during the next stage.
+
+1. **Editable assemblies.** Give the author typed reusable components, stable part
+   IDs, dimension parameters, and named attachment sockets. Verify an assembly
+   can be inserted, resized at one socket, and exported with distinct parts.
+2. **Geometry operations.** Cover variable-profile and rolled sweeps, lofts,
+   selective bevels, shells, patterned cuts, and bounded arrays. Verify actual
+   surfaces and topology after a scoped edit, with clear limits in the tool
+   schema.
+3. **Parallel construction.** Run independent geometry preparations concurrently
+   across a bounded dependency window. Keep final operations in their authored
+   order and wait for an attachment or a material dependency when it changes
+   the result. Exercise cancellation and a failure between successful parts.
+4. **Caching and progressive detail.** Reuse initialized workers and unchanged
+   geometry. Render the coarse usable shape, then replace its visual detail
+   without changing collision underneath a player. Measure first playable time,
+   cold and warm construction, frame time, and memory on the same devices.
+5. **Sparse follow-up edits.** Resolve a named part or node and patch that part's
+   source revision. Verify that its mesh changes and unrelated geometry,
+   transforms, and materials retain their identities through reload.
+6. **Measured repair.** Bind silhouette, dimensions, grounding, gap, overlap,
+   and fit evidence to the displayed revision. Use bounded local repairs and
+   rerun the failed check before accepting. Retain the previous verified version
+   if the test cannot be established.
+7. **Fine visual detail.** Use editable material regions, trim, decals, and
+   instanced details. Keep meaningful silhouette changes in geometry. Verify
+   visible materials and detail density through both renderers and the ZIP.
+
+Rapier is available by default in authoring. Scenes with rigid bodies, sensors,
+or joints load a pinned deterministic backend on demand. The existing controller
+remains the standard for games that use scripted movement and triggers. Start
+with a two-stage puzzle where a player action moves a body through a hinge and
+across a sensor. Verify the same result and restart in editor WebGL, Canvas2D,
+the fixed-step verifier, and the offline ZIP. Include only the physics assets
+required by the downloaded project. Measure cold startup and phone frame time
+while checking that older projects keep their established playback behavior.
