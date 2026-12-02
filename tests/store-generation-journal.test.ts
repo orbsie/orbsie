@@ -84,7 +84,7 @@ const browserJob = {
   },
 };
 function accept(envelope: Envelope) {
-  durable = {
+  durable = generationRunSchema.parse({
     ...durable,
     sequence: envelope.sequence,
     state: envelope.command.type === "commit_revision" ? "complete" : "running",
@@ -93,7 +93,7 @@ function accept(envelope: Envelope) {
       sequence: durable.sequence,
       seen: new Set(),
     }).project,
-  };
+  });
   return durable;
 }
 function deferred<T>() {
@@ -104,6 +104,75 @@ function deferred<T>() {
     reject = no;
   });
   return { promise, resolve, reject };
+}
+function streamedGeneration() {
+  let stream!: ReadableStreamDefaultController<Uint8Array>;
+  const encoder = new TextEncoder();
+  const fetcher = vi.fn<typeof fetch>(
+    async () =>
+      new Response(
+        new ReadableStream<Uint8Array>({
+          start(controller) {
+            stream = controller;
+          },
+        }),
+      ),
+  );
+  vi.stubGlobal("fetch", fetcher);
+  return {
+    async ready() {
+      await vi.waitFor(() => expect(fetcher).toHaveBeenCalledOnce());
+    },
+    send(...records: unknown[]) {
+      for (const record of records)
+        stream.enqueue(encoder.encode(JSON.stringify(record) + "\n"));
+    },
+    close() {
+      try {
+        stream.close();
+      } catch {}
+    },
+  };
+}
+const commitGeometry = {
+  type: "commit_revision",
+  message: "The assembly is ready.",
+};
+function reservation(id: string, color: string) {
+  return {
+    type: "reserve_entity",
+    entity: { id, label: id, position: [0, 0, 0], color },
+  };
+}
+function geometryFor(id: string, output = id) {
+  return {
+    type: "set_geometry",
+    id,
+    geometry: {
+      kind: "generated",
+      detail: "refined",
+      job: {
+        ...browserJob,
+        recipe: {
+          ...browserJob.recipe,
+          output,
+          nodes: [{ ...browserJob.recipe.nodes[0], id: output }],
+        },
+      },
+    },
+  };
+}
+function journalCommands() {
+  return mocks.append.mock.calls.map(([envelope]) => {
+    const { command } = envelope as Envelope;
+    if (command.type === "reserve_entity")
+      return `reserve:${command.entity.id}`;
+    if (command.type === "set_geometry") return `geometry:${command.id}`;
+    return command.type;
+  });
+}
+function nextStreamTurn() {
+  return new Promise<void>((resolve) => setImmediate(resolve));
 }
 function relay(command: Command) {
   const fetcher = vi.fn<typeof fetch>(
@@ -169,6 +238,281 @@ it("does not apply an operation before its durable acknowledgement", async () =>
     useOrb.getState().project.entities[0].id,
   );
   expect(metrics.sceneUpdates[0].drawnAt).toBeNull();
+});
+
+it("overlaps two independently reserved jobs in separate chunks while journaling the stream in order", async () => {
+  const relay = streamedGeneration();
+  const left = deferred<typeof browserMetadata>();
+  const right = deferred<typeof browserMetadata>();
+  const top = deferred<typeof browserMetadata>();
+  const jobs = { left, right, top };
+  const output = {
+    left: browserMetadata,
+    right: { ...browserMetadata, sha256: "b".repeat(64) },
+    top: { ...browserMetadata, sha256: "c".repeat(64) },
+  };
+  mocks.browserBuild.mockImplementation(
+    ({ output }: { output: keyof typeof jobs }) => jobs[output].promise,
+  );
+
+  const run = useOrb
+    .getState()
+    .run("Build three independent pieces", connection, journal);
+  await relay.ready();
+  const deadline = { timeout: 500 };
+  try {
+    relay.send(reservation("left", "#114488"), geometryFor("left"));
+    await vi.waitFor(
+      () => expect(mocks.browserBuild).toHaveBeenCalledTimes(1),
+      deadline,
+    );
+    relay.send(reservation("right", "#882211"), geometryFor("right"));
+    await vi.waitFor(
+      () => expect(mocks.browserBuild).toHaveBeenCalledTimes(2),
+      deadline,
+    );
+    expect(
+      mocks.browserBuild.mock.calls.map(([recipe, options]) => [
+        recipe.output,
+        options.color,
+        options.allowParallel,
+      ]),
+    ).toEqual([
+      ["left", "#114488", true],
+      ["right", "#882211", true],
+    ]);
+
+    relay.send(
+      reservation("top", "#229944"),
+      geometryFor("top"),
+      commitGeometry,
+    );
+    relay.close();
+    await nextStreamTurn();
+    expect(mocks.browserBuild).toHaveBeenCalledTimes(2);
+    right.resolve(output.right);
+    await Promise.resolve();
+    expect(mocks.browserBuild).toHaveBeenCalledTimes(2);
+    expect(journalCommands()).toEqual(["reserve:left"]);
+    expect(mocks.upload).not.toHaveBeenCalled();
+
+    left.resolve(output.left);
+    await vi.waitFor(
+      () => expect(mocks.browserBuild).toHaveBeenCalledTimes(3),
+      deadline,
+    );
+    expect(journalCommands()).toEqual([
+      "reserve:left",
+      "geometry:left",
+      "reserve:right",
+      "geometry:right",
+      "reserve:top",
+    ]);
+    top.resolve(output.top);
+    await run;
+
+    expect(journalCommands()).toEqual([
+      "reserve:left",
+      "geometry:left",
+      "reserve:right",
+      "geometry:right",
+      "reserve:top",
+      "geometry:top",
+      "commit_revision",
+    ]);
+    expect(
+      mocks.append.mock.calls.map(([envelope]) => envelope.sequence),
+    ).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    const final = useOrb.getState().project;
+    for (const [id, model] of Object.entries(output)) {
+      expect(
+        final.entities.find((entity) => entity.id === id)?.geometry,
+      ).toMatchObject({ model });
+    }
+    expect(mocks.upload).toHaveBeenCalledTimes(3);
+    expect(durable.state).toBe("complete");
+    expect(useOrb.getState().saved).toBe(true);
+  } finally {
+    left.resolve(output.left);
+    right.resolve(output.right);
+    top.resolve(output.top);
+    relay.close();
+    await run;
+  }
+});
+
+it.each(["material change", "same-object geometry"])(
+  "uses a %s as a barrier while another object is preparing",
+  async (barrier) => {
+    const relay = streamedGeneration();
+    const first = deferred<typeof browserMetadata>();
+    mocks.browserBuild
+      .mockResolvedValue(browserMetadata)
+      .mockReturnValueOnce(first.promise);
+    const run = useOrb
+      .getState()
+      .run("Build the independent pieces", connection, journal);
+    await relay.ready();
+    try {
+      relay.send(reservation("left", "#114488"), geometryFor("left"));
+      await vi.waitFor(() => expect(mocks.browserBuild).toHaveBeenCalledOnce());
+      if (barrier === "material change") {
+        relay.send(reservation("right", "#882211"), {
+          type: "set_material",
+          id: "right",
+          color: "#191919",
+        });
+      } else {
+        relay.send(
+          geometryFor("left", "replacement"),
+          reservation("right", "#882211"),
+        );
+      }
+      relay.send(geometryFor("right"), commitGeometry);
+      relay.close();
+      await nextStreamTurn();
+      expect(mocks.browserBuild).toHaveBeenCalledOnce();
+      expect(journalCommands()).toEqual(["reserve:left"]);
+      first.resolve(browserMetadata);
+      await run;
+      const built = mocks.browserBuild.mock.calls.map(([recipe, options]) => [
+        recipe.output,
+        options.color,
+      ]);
+      if (barrier === "material change") {
+        expect(built).toEqual([
+          ["left", "#114488"],
+          ["right", "#191919"],
+        ]);
+        expect(journalCommands()).toEqual([
+          "reserve:left",
+          "geometry:left",
+          "reserve:right",
+          "set_material",
+          "geometry:right",
+          "commit_revision",
+        ]);
+      } else {
+        expect(built).toEqual([
+          ["left", "#114488"],
+          ["replacement", "#114488"],
+          ["right", "#882211"],
+        ]);
+        expect(journalCommands()).toEqual([
+          "reserve:left",
+          "geometry:left",
+          "geometry:left",
+          "reserve:right",
+          "geometry:right",
+          "commit_revision",
+        ]);
+      }
+    } finally {
+      first.resolve(browserMetadata);
+      relay.close();
+      await run;
+    }
+  },
+);
+
+it.each([
+  "stop",
+  "account change",
+  "world change",
+  "early failure",
+  "later failure",
+])(
+  "keeps the saved scene safe after %s with two preparations in flight",
+  async (ending) => {
+    const relay = streamedGeneration();
+    const baseline = structuredClone(useOrb.getState().project);
+    const left = deferred<typeof browserMetadata>();
+    const right = deferred<typeof browserMetadata>();
+    mocks.browserBuild
+      .mockReturnValueOnce(left.promise)
+      .mockReturnValueOnce(right.promise);
+    const run = useOrb
+      .getState()
+      .run("Build the independent pieces", connection, journal);
+    await relay.ready();
+    try {
+      relay.send(reservation("left", "#114488"), geometryFor("left"));
+      await vi.waitFor(() => expect(mocks.browserBuild).toHaveBeenCalledOnce());
+      relay.send(reservation("right", "#882211"), geometryFor("right"));
+      await vi.waitFor(() =>
+        expect(mocks.browserBuild).toHaveBeenCalledTimes(2),
+      );
+      const next = { ...baseline, id: "another-world", title: "Another world" };
+      if (ending === "stop") useOrb.getState().stop();
+      if (ending === "account change") current = false;
+      if (ending === "world change") await useOrb.getState().load(next);
+      if (ending === "early failure")
+        left.reject(Error("The first mesh failed to build."));
+      else if (ending === "later failure")
+        right.reject(Error("The second mesh failed to build."));
+      if (ending !== "early failure") left.resolve(browserMetadata);
+      if (ending !== "later failure" && ending !== "early failure")
+        right.resolve(browserMetadata);
+      await run;
+
+      expect(useOrb.getState().project).toEqual(
+        ending === "world change" ? next : baseline,
+      );
+      expect(
+        mocks.browserBuild.mock.calls.map(
+          ([, options]) => options.signal.aborted,
+        ),
+      ).toEqual([true, true]);
+      expect(mocks.cancel).toHaveBeenCalled();
+      if (ending === "later failure") {
+        expect(journalCommands()).toEqual([
+          "reserve:left",
+          "geometry:left",
+          "reserve:right",
+        ]);
+        expect(mocks.upload).toHaveBeenCalledOnce();
+      } else {
+        expect(journalCommands()).toEqual(["reserve:left"]);
+        expect(mocks.upload).not.toHaveBeenCalled();
+      }
+    } finally {
+      left.resolve(browserMetadata);
+      right.resolve(browserMetadata);
+      relay.close();
+      await run;
+    }
+  },
+);
+
+it("rolls back the provisional reservation if an obsolete account sends another chunk", async () => {
+  const relay = streamedGeneration();
+  const baseline = structuredClone(useOrb.getState().project);
+  const mesh = deferred<typeof browserMetadata>();
+  mocks.browserBuild.mockReturnValueOnce(mesh.promise);
+  const run = useOrb
+    .getState()
+    .run("Build the independent pieces", connection, journal);
+  const finished = vi.fn();
+  void run.then(finished);
+  await relay.ready();
+  try {
+    relay.send(reservation("left", "#114488"), geometryFor("left"));
+    await vi.waitFor(() => expect(mocks.browserBuild).toHaveBeenCalledOnce());
+    current = false;
+    relay.send(reservation("right", "#882211"));
+    await vi.waitFor(() => expect(finished).toHaveBeenCalledOnce());
+    expect(useOrb.getState().project).toEqual(baseline);
+    expect(mocks.browserBuild.mock.calls[0][1].signal.aborted).toBe(true);
+    expect(journalCommands()).toEqual(["reserve:left"]);
+    expect(mocks.upload).not.toHaveBeenCalled();
+    expect(readGenerationDiagnostics()[0]).toMatchObject({
+      terminal: { reason: "stale-run" },
+    });
+  } finally {
+    mesh.resolve(browserMetadata);
+    relay.close();
+    await run;
+  }
 });
 it("keeps a lost-ACK checkpoint recoverable without applying or resending the operation", async () => {
   mocks.append.mockImplementationOnce(async (envelope: Envelope) => {

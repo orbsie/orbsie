@@ -301,7 +301,7 @@ describe("store authoring activity", () => {
       stream.enqueue(new TextEncoder().encode(JSON.stringify(command) + "\n"));
     const run = useOrb
       .getState()
-      .run("Make two separately editable models.", connection);
+      .run("Build a lantern and shade in one scene.", connection);
     await vi.advanceTimersByTimeAsync(0);
     add(reserve);
     add({

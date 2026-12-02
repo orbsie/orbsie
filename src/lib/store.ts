@@ -26,7 +26,11 @@ import {
 } from "./browser-procedural";
 import { evaluateBrowserProceduralInWorker } from "./browser-procedural-queue";
 import type { BrowserModelRecipe } from "./browser-modeling";
-import { deriveAssetPolicy, enforceAssetPolicy } from "./asset-policy";
+import {
+  deriveAssetPolicy,
+  enforceAssetPolicy,
+  type AssetPolicyContext,
+} from "./asset-policy";
 import {
   EditorCatalogLookupError,
   applyGenerationCatalogRecord,
@@ -83,9 +87,11 @@ import {
   parseModelCommandForProcessing,
   type Project,
   type Command,
+  type Entity,
   type ModelCommand,
   type Cursor,
 } from "./protocol";
+import { MAX_SCENE_ENTITIES } from "./scene-transform";
 import {
   beginExperience,
   finishExperience,
@@ -533,7 +539,48 @@ async function bakeAuthoringGeometry(
 
 type PendingAuthoringGeometry = ReturnType<typeof bakeAuthoringGeometry>;
 
-function independentGeometryTarget(record: unknown, project: Project) {
+function parallelReservationTarget(
+  record: unknown,
+  project: Project,
+  assetPolicy: AssetPolicyContext,
+): Entity | undefined {
+  if (
+    !record ||
+    typeof record !== "object" ||
+    !("type" in record) ||
+    record.type !== "reserve_entity"
+  )
+    return;
+  try {
+    const command = enforceAssetPolicy(
+      project,
+      parseModelCommandForProcessing(record, false, true),
+      assetPolicy,
+    );
+    if (command.type !== "reserve_entity") return;
+    // Only an independent seed can be used before its ordered reservation.
+    const { entity } = command;
+    if (
+      entity.geometry ||
+      entity.parentId ||
+      entity.geometrySourceId ||
+      project.entities.length >= MAX_SCENE_ENTITIES ||
+      project.entities.some(({ id }) => id === entity.id) ||
+      project.groups?.some(({ id }) => id === entity.id)
+    )
+      return;
+    return entity;
+  } catch {
+    // The ordered command path decides how to report a rejected update.
+  }
+}
+
+function parallelGeometryTarget(
+  record: unknown,
+  project: Project,
+  assetPolicy: AssetPolicyContext,
+  reservation?: Entity,
+) {
   if (
     !record ||
     typeof record !== "object" ||
@@ -555,8 +602,24 @@ function independentGeometryTarget(record: unknown, project: Project) {
       command.geometry.job.backend !== "browser-manifold"
     )
       return;
-    const entity = project.entities.find(({ id }) => id === command.id);
-    if (entity) return { entity, geometry: command.geometry };
+    const existing = project.entities.find(({ id }) => id === command.id);
+    const entity =
+      existing ?? (reservation?.id === command.id ? reservation : undefined);
+    if (
+      !entity ||
+      entity.geometrySourceId ||
+      project.entities.some(
+        ({ geometrySourceId }) => geometrySourceId === entity.id,
+      )
+    )
+      return;
+    const scene = existing
+      ? project
+      : { entities: [...project.entities, entity] };
+    // An early validation must not record a replacement for a later commit.
+    enforceAssetPolicy(scene, command, { ...assetPolicy });
+    assertModelingCommand(command, false, true);
+    return { entity, geometry: command.geometry };
   } catch {
     // The ordered command path decides how to report a rejected update.
   }
@@ -3333,7 +3396,7 @@ export const useOrb = create<State>((setState, getState) => ({
           command = commandSchema.parse({ ...modelCommand, geometry });
         } catch (error) {
           applyFailure = true;
-          if (!signal.aborted && active === controller) {
+          if (journalCurrent()) {
             const feedback = modelingFeedbackForFailure({
               projectId: project.id,
               entityId,
@@ -3355,8 +3418,7 @@ export const useOrb = create<State>((setState, getState) => ({
           }
           throw error;
         }
-        if (signal.aborted || active !== controller || !writerCurrent())
-          return false;
+        if (!journalCurrent() || !writerCurrent()) return false;
         s = getState();
       } else command = commandSchema.parse(modelCommand);
       diagnostic.noteCommand(command.type);
@@ -3387,7 +3449,11 @@ export const useOrb = create<State>((setState, getState) => ({
           if (
             command.type === "set_geometry" &&
             command.geometry.kind === "generated" &&
-            !(await uploadCloudGeneratedModels(result.project, journalCurrent))
+            (!(await uploadCloudGeneratedModels(
+              result.project,
+              journalCurrent,
+            )) ||
+              !journalCurrent())
           )
             return false;
           const acknowledged = await appendCloudGenerationOperation(
@@ -4354,18 +4420,55 @@ export const useOrb = create<State>((setState, getState) => ({
             throw error;
           }
         };
-        // At most two adjacent direct recipes can bake at the same time.
-        // Other commands and a second edit of the same object are barriers.
-        // Only the original stream order can change the scene or its journal.
-        let staged: { entityId: string; work: Promise<boolean> } | undefined;
+        // Read ahead across one independent reservation. Mesh preparation can
+        // overlap, while application and durable acknowledgements stay ordered.
+        let staged:
+          | { entityId: string; work: Promise<boolean>; reservation?: Entity }
+          | undefined;
         const displayedNotes = new Set<string>();
+        let readCancelled = false;
+        const cancelRead = () => {
+          readCancelled = true;
+          void reader.cancel().catch(() => undefined);
+        };
+        const streamCurrent = () => {
+          if (
+            active === controller &&
+            !signal.aborted &&
+            getState().project.id === project.id &&
+            !journalCurrent()
+          )
+            throw Error("The generation journal changed.");
+          return currentAt();
+        };
+        const applyInOrder = (
+          record: unknown,
+          prior?: Promise<boolean>,
+          preparation?: PendingAuthoringGeometry,
+        ) => {
+          const work = (async () => {
+            if (prior && !(await prior)) return false;
+            return streamCurrent() && consumeRecord(record, preparation);
+          })();
+          // Wake a pending stream read if an ordered update fails before the
+          // provider sends another chunk. flushGeometry reports the original error.
+          void work.then((applied) => {
+            if (!applied) cancelRead();
+          }, cancelRead);
+          return work;
+        };
         const flushGeometry = async () => {
           const work = staged?.work;
           staged = undefined;
-          return work ? await work : currentAt();
+          const applied = work ? await work : true;
+          return streamCurrent() && applied;
         };
         const dispatchRecord = async (record: unknown) => {
-          if (!currentAt()) return false;
+          if (readCancelled) {
+            await flushGeometry();
+            return false;
+          }
+          if (!streamCurrent()) return false;
           if (
             connection.provider !== "chatgpt-hosted" &&
             applyGenerationCatalogRecord(record)
@@ -4386,10 +4489,30 @@ export const useOrb = create<State>((setState, getState) => ({
             }
             return true;
           }
-          const target =
-            browserModeling && currentAt()
-              ? independentGeometryTarget(record, getState().project)
-              : undefined;
+          const scene = getState().project;
+          if (staged && !staged.reservation) {
+            const reservation = parallelReservationTarget(
+              record,
+              scene,
+              assetPolicy,
+            );
+            if (reservation) {
+              staged = {
+                ...staged,
+                reservation,
+                work: applyInOrder(record, staged.work),
+              };
+              return true;
+            }
+          }
+          const target = browserModeling
+            ? parallelGeometryTarget(
+                record,
+                scene,
+                assetPolicy,
+                staged?.reservation,
+              )
+            : undefined;
           if (!target || staged?.entityId === target.entity.id) {
             if (!(await flushGeometry())) return false;
             return consumeRecord(record);
@@ -4408,11 +4531,7 @@ export const useOrb = create<State>((setState, getState) => ({
           );
           // A later command can fail to bake before the earlier one completes.
           void preparation.catch(() => undefined);
-          const work = (async () => {
-            if (prior && !(await prior)) return false;
-            return consumeRecord(record, preparation);
-          })();
-          void work.catch(() => undefined);
+          const work = applyInOrder(record, prior, preparation);
           staged = { entityId: target.entity.id, work };
           return prior ? flushGeometry() : true;
         };
@@ -4427,6 +4546,10 @@ export const useOrb = create<State>((setState, getState) => ({
             }
             const { done, value } = next;
             if (done) {
+              if (readCancelled) {
+                await flushGeometry();
+                return;
+              }
               streamEnded = true;
               pending += decoder.decode();
               break;
@@ -4500,7 +4623,7 @@ export const useOrb = create<State>((setState, getState) => ({
         } catch (error) {
           // Settle any already-started application before the failure path
           // restores the last saved scene.
-          await staged?.work.catch(() => undefined);
+          if (journalCurrent()) await staged?.work.catch(() => undefined);
           await reader.cancel().catch(() => undefined);
           throw error;
         }
@@ -4753,8 +4876,7 @@ export const useOrb = create<State>((setState, getState) => ({
         );
       }
     } catch (error) {
-      const stale =
-        active !== controller || getState().project.id !== project.id;
+      const stale = !journalCurrent() || getState().project.id !== project.id;
       const correctionRejected =
         reviewStarted &&
         error instanceof Error &&
@@ -4806,7 +4928,11 @@ export const useOrb = create<State>((setState, getState) => ({
           sceneFailure,
         });
       }
-      if (active === controller && !signal.aborted) {
+      if (
+        active === controller &&
+        !signal.aborted &&
+        getState().project.id === project.id
+      ) {
         finishRunExperience("error");
         if (!reviewStarted)
           publishActivity("failed", "This request could not be completed.");
@@ -4912,13 +5038,15 @@ export const useOrb = create<State>((setState, getState) => ({
                 "Scene saved, but review could not finish. Your world is safe.")
               : buildRecovery
                 ? "Build paused at a checkpoint saved on this device. Continue building when you’re ready."
-                : catalogMissing
-                  ? "A catalog model could not be loaded. Your last working scene is safe."
-                  : generationFailureCopy(
-                      failureReason ?? "parser-failure",
-                      sceneFailure?.application?.reason,
-                      sceneFailure,
-                    ),
+                : stale
+                  ? "Generation stopped after the account changed. Your last working scene is safe."
+                  : catalogMissing
+                    ? "A catalog model could not be loaded. Your last working scene is safe."
+                    : generationFailureCopy(
+                        failureReason ?? "parser-failure",
+                        sceneFailure?.application?.reason,
+                        sceneFailure,
+                      ),
         });
         if (reviewStarted)
           publishActivity(
