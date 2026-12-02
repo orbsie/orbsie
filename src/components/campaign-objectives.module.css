@@ -112,4 +112,28 @@
       7rem
     );
   }
+
+  /* Above the expanded conversation, use the gap beside the Play toolbar. */
+  .editor[data-chat-open] {
+    --objectives-right: calc(max(16px, var(--play-right, 0px)) + 186px);
+    position: fixed;
+    top: 52px;
+    right: var(--objectives-right);
+    width: max-content;
+  }
+
+  .editor[data-chat-open] .body {
+    position: absolute;
+    top: 0;
+    right: calc(100% + 8px);
+    width: min(
+      18rem,
+      calc(
+        100vw - var(--objectives-right) - 245px - env(safe-area-inset-left, 0px)
+      )
+    );
+    max-height: 52px;
+    margin-top: 0;
+    padding-block: 6px;
+  }
 }
