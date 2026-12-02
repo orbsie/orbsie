@@ -8,6 +8,7 @@ import {
 } from "./campaign-world";
 import { ZodError } from "zod";
 import { classifyBuildScope } from "./campaign-authoring-plan";
+import { campaignResumePrefix } from "./campaign-resume";
 import {
   BACKGROUND_REVIEW_ACTIVE_CODE,
   BACKGROUND_REVIEW_READY_CODE,
@@ -1162,6 +1163,7 @@ interface State {
   playing: boolean;
   campaignPlayback?: CampaignPlaybackView;
   campaignEditSelection?: CampaignEditSelection;
+  campaignResumeRun?: string;
   building: boolean;
   selected?: string;
   history: Project[];
@@ -1929,9 +1931,14 @@ export const useOrb = create<State>((setState, getState) => ({
         baseline.revision !== current.project.revision)
     )
       return;
+    const stoppedResumeRun = current.building
+      ? current.campaignResumeRun
+      : undefined;
     const message = keepVersion
       ? "Version kept. You can ask for another change."
-      : "Stopped. Finished objects are safe.";
+      : stoppedResumeRun
+        ? "Stopped. Your verified levels are playable."
+        : "Stopped. Finished objects are safe.";
     const kind = keepVersion ? "completed" : "cancelled";
     if (keepVersion && run && run.controller === active && baseline)
       run.keepVersion(baseline);
@@ -1994,7 +2001,23 @@ export const useOrb = create<State>((setState, getState) => ({
           ? "editing"
           : (recovery?.phase ?? s.phase),
       building: false,
+      campaignResumeRun: undefined,
       project: committedWorld,
+      ...(stoppedCampaign && { saved: false }),
+      ...(stoppedResumeRun && {
+        authoringActivity: [
+          ...s.authoringActivity,
+          {
+            id: crypto.randomUUID(),
+            runId: stoppedResumeRun,
+            projectId: committedWorld.id,
+            revision: committedWorld.revision,
+            kind: "cancelled" as const,
+            message,
+            at: Date.now(),
+          },
+        ].slice(-24),
+      }),
       ...(recovery
         ? {
             selected: recoverySelected,
@@ -2024,11 +2047,11 @@ export const useOrb = create<State>((setState, getState) => ({
       interruptedReviewContinuation: undefined,
     });
     if (
+      stoppedCampaign ||
       committedWorld.entities.length > 0 ||
       committedWorld.messages.length > 0
     )
       void getState().save();
-    if (stoppedCampaign) void getState().save();
   },
   undo() {
     const s = getState();
@@ -2877,7 +2900,18 @@ export const useOrb = create<State>((setState, getState) => ({
     generationFeedback,
     requestSelection,
   ) {
-    if (!activateWriter(getState().project.id)) {
+    const stateBeforeRun = getState();
+    const resumingCampaign = connection.campaignResume === true;
+    if (
+      resumingCampaign &&
+      (!stateBeforeRun.saved ||
+        stateBeforeRun.building ||
+        stateBeforeRun.readOnly ||
+        stateBeforeRun.phase === "landing" ||
+        !campaignResumePrefix(stateBeforeRun.project))
+    )
+      return;
+    if (!activateWriter(stateBeforeRun.project.id)) {
       setState({
         readOnly: true,
         error:
@@ -2885,7 +2919,6 @@ export const useOrb = create<State>((setState, getState) => ({
       });
       return;
     }
-    const stateBeforeRun = getState();
     if (stateBeforeRun.interruptedReviewContinuation?.backgroundConfirmation)
       void stopExtendedRun(
         stateBeforeRun.interruptedReviewContinuation.priorRunId,
@@ -2910,8 +2943,9 @@ export const useOrb = create<State>((setState, getState) => ({
     const controller = new AbortController();
     active = controller;
     const { signal } = controller;
-    const before =
-      stateBeforeRun.phase === "landing"
+    const before = resumingCampaign
+      ? stateBeforeRun.project
+      : stateBeforeRun.phase === "landing"
         ? blankProject()
         : committed(stateBeforeRun.project, baseline);
     const priorBuildHistory = stateBeforeRun.draftHistory[before.id];
@@ -2939,20 +2973,24 @@ export const useOrb = create<State>((setState, getState) => ({
     const reviewEnabled =
       (connection as GenerationConnection & { authoringReview?: boolean })
         .authoringReview === true;
-    const project = {
-      ...before,
-      title: initial ? draftTitleFromPrompt(prompt) : before.title,
-      messages: [
-        ...before.messages,
-        {
-          role: "user" as const,
-          text: prompt,
-          ...(selected && !campaignPlan ? { entityId: selected } : {}),
-        },
-      ],
-    };
+    const project = resumingCampaign
+      ? before
+      : {
+          ...before,
+          title: initial ? draftTitleFromPrompt(prompt) : before.title,
+          messages: [
+            ...before.messages,
+            {
+              role: "user" as const,
+              text: prompt,
+              ...(selected && !campaignPlan ? { entityId: selected } : {}),
+            },
+          ],
+        };
     const campaignRequested =
-      campaignPlan || classifyBuildScope(prompt) === "campaign";
+      resumingCampaign ||
+      campaignPlan ||
+      classifyBuildScope(prompt) === "campaign";
     if (campaignRequested) {
       if (
         connection.provider !== "openrouter" ||
@@ -3039,29 +3077,38 @@ export const useOrb = create<State>((setState, getState) => ({
       };
       setState({
         project,
-        phase: initial ? "descending" : "editing",
+        phase: initial && !resumingCampaign ? "descending" : "editing",
         building: true,
+        campaignResumeRun: resumingCampaign ? runId : undefined,
         error: "",
         notice: "",
-        saved: false,
-        selected: stateBeforeRun.playing
-          ? undefined
-          : activeCampaignEditView(stateBeforeRun)?.sharedSourceId,
+        generationErrorCode: undefined,
+        saved: resumingCampaign,
+        ...(resumingCampaign
+          ? {}
+          : {
+              selected: stateBeforeRun.playing
+                ? undefined
+                : activeCampaignEditView(stateBeforeRun)?.sharedSourceId,
+            }),
         generationRecovery: undefined,
         authoringActivity: [],
-        ...(initial && {
-          playing: false,
-          won: false,
-          lost: false,
-          score: [],
-          gameScore: 0,
-        }),
+        ...(initial &&
+          !resumingCampaign && {
+            playing: false,
+            won: false,
+            lost: false,
+            score: [],
+            gameScore: 0,
+          }),
       });
       notify(
         "planning",
-        campaignPlan
-          ? "Preparing the selected level or shared model."
-          : "Planning the levels, objectives, and shared models.",
+        resumingCampaign
+          ? "Checking saved levels…"
+          : campaignPlan
+            ? "Preparing the selected level or shared model."
+            : "Planning the levels, objectives, and shared models.",
       );
       try {
         const client = await import("./campaign-client");
@@ -3074,6 +3121,7 @@ export const useOrb = create<State>((setState, getState) => ({
           commit,
           stageCommitted: (event: { label: string }) => {
             notify("applied", `${event.label} is verified and playable.`);
+            if (resumingCampaign) return;
             const campaign = getState().project.campaign;
             const next = campaign?.manifest.levels.find(
               ({ id }) =>
@@ -3083,17 +3131,23 @@ export const useOrb = create<State>((setState, getState) => ({
             if (next) notify("constructing", `Building ${next.label}.`);
           },
         };
-        const result = campaignPlan
-          ? await client.editCampaignFromPrompt({
+        const result = resumingCampaign
+          ? await client.resumeCampaignFromProject({
               ...input,
-              scope: connection.campaignScope ?? {
-                kind: "level",
-                id: campaignPlan.startLevelId,
-              },
-              selectedEntity: selected,
-              expectedRevision: project.revision,
+              stageRequested: ({ label }) =>
+                notify("constructing", `Building ${label}`),
             })
-          : await client.createCampaignFromPrompt(input);
+          : campaignPlan
+            ? await client.editCampaignFromPrompt({
+                ...input,
+                scope: connection.campaignScope ?? {
+                  kind: "level",
+                  id: campaignPlan.startLevelId,
+                },
+                selectedEntity: selected,
+                expectedRevision: project.revision,
+              })
+            : await client.createCampaignFromPrompt(input);
         if (!current()) return;
         const latest = getState().project;
         const succeeded =
@@ -3101,11 +3155,24 @@ export const useOrb = create<State>((setState, getState) => ({
         if (succeeded)
           notify(
             "completed",
-            campaignPlan
+            campaignPlan && !resumingCampaign
               ? "The campaign edit passed verification."
               : "The full campaign passed verification.",
           );
-        else if (result.status === "partial")
+        else if (resumingCampaign && "failure" in result) {
+          const reason = result.failure?.reason;
+          const detail =
+            reason === "admission"
+              ? "The remaining levels could not start. Check your OpenRouter connection and try again."
+              : reason === "budget" || reason === "deadline"
+                ? "This build ran out of time or model calls."
+                : reason === "inference"
+                  ? "The model request ended before the next level was ready."
+                  : "The remaining levels could not be verified.";
+          const message = `${detail} Your verified levels are playable.`;
+          notify("failed", message);
+          setState({ error: message });
+        } else if (result.status === "partial")
           notify(
             "applied",
             "Campaign partial. Your verified levels are playable.",
@@ -3123,13 +3190,24 @@ export const useOrb = create<State>((setState, getState) => ({
           return { projectId: latest.id, revision: latest.revision };
         }
       } catch {
-        if (current())
-          setState({
-            error:
-              "The campaign build was interrupted. Your last saved levels are safe.",
-          });
+        if (current()) {
+          const message =
+            "The campaign build was interrupted. Your last saved levels are safe.";
+          if (resumingCampaign) notify("failed", message);
+          setState({ error: message });
+        }
       } finally {
-        if (current()) setState({ building: false, phase: "editing" });
+        if (
+          current() ||
+          (resumingCampaign &&
+            active === controller &&
+            getState().project.id === project.id)
+        )
+          setState({
+            building: false,
+            phase: "editing",
+            campaignResumeRun: undefined,
+          });
         if (active === controller) active = undefined;
       }
       return;

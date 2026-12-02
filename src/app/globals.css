@@ -869,6 +869,14 @@ p {
   max-width: min(15rem, 56vw);
   pointer-events: none;
 }
+.campaign-build-progress .campaign-build-action {
+  min-height: 44px;
+  margin-top: 6px;
+  pointer-events: auto;
+}
+.game-hud.campaign-build-progress .campaign-build-action {
+  padding-inline: 10px;
+}
 .win-card .campaign-build-progress {
   margin: 0 0 16px;
 }

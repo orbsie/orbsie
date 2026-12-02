@@ -90,6 +90,7 @@ import {
   classifyBuildScope,
   type CampaignFollowUpScope,
 } from "@/lib/campaign-authoring-plan";
+import { campaignResumePrefix } from "@/lib/campaign-resume";
 import { createGameCountdownHud } from "@/lib/game-countdown-hud";
 import { AuthoringWaitTime } from "./authoring-wait-time";
 import { GameplayFeedback } from "./gameplay-feedback";
@@ -485,6 +486,8 @@ function CampaignBuildProgress({
   detail,
   startedAt,
   inHud,
+  onResume,
+  onStop,
 }: {
   ready: number;
   total: number;
@@ -492,6 +495,8 @@ function CampaignBuildProgress({
   detail?: string;
   startedAt?: number;
   inHud?: boolean;
+  onResume?: () => void;
+  onStop?: () => void;
 }) {
   return (
     <div
@@ -514,6 +519,25 @@ function CampaignBuildProgress({
           key={startedAt}
           since={startedAt - performance.timeOrigin}
         />
+      )}
+      {onResume && (
+        <button
+          type="button"
+          className="primary campaign-build-action"
+          onClick={onResume}
+        >
+          Build remaining levels
+        </button>
+      )}
+      {onStop && (
+        <button
+          type="button"
+          className="stop-build-button campaign-build-action"
+          onClick={onStop}
+        >
+          <Square size={13} />
+          Stop building
+        </button>
       )}
     </div>
   );
@@ -2060,14 +2084,36 @@ export default function Orbsie() {
   const latestActivity = s.authoringActivity.at(-1);
   const latestActivityId = latestActivity?.id;
   const buildingCampaign = campaignDefinition?.status === "building";
+  const resumingCampaign =
+    s.building &&
+    s.campaignResumeRun !== undefined &&
+    s.campaignResumeRun === latestActivity?.runId;
+  const canResumeCampaign = useMemo(
+    () =>
+      !publicView &&
+      s.saved &&
+      !s.building &&
+      !s.readOnly &&
+      rendererAvailability === "ready" &&
+      Boolean(campaignResumePrefix(s.project)),
+    [
+      publicView,
+      rendererAvailability,
+      s.building,
+      s.project,
+      s.readOnly,
+      s.saved,
+    ],
+  );
   const partialCampaign =
-    campaignDefinition?.status === "partial" ||
-    (buildingCampaign && !s.building);
+    !resumingCampaign &&
+    (campaignDefinition?.status === "partial" ||
+      (buildingCampaign && !s.building));
   const nextUnbuiltLevel = campaignDefinition?.plan?.levels.find(
     ({ id }) => !readyCampaignLevels.some((level) => level.id === id),
   );
   const buildingLevel =
-    buildingCampaign &&
+    (buildingCampaign || resumingCampaign) &&
     s.building &&
     nextUnbuiltLevel &&
     latestActivity?.kind === "constructing" &&
@@ -2075,21 +2121,32 @@ export default function Orbsie() {
     latestActivity.revision === s.project.revision
       ? { label: nextUnbuiltLevel.label, activity: latestActivity }
       : undefined;
+  const resumePlanning =
+    resumingCampaign && latestActivity.kind === "planning"
+      ? latestActivity
+      : undefined;
   const pendingLevelLabel =
     (intermission && !nextLevel?.ready ? nextLevel?.label : undefined) ??
     nextUnbuiltLevel?.label;
   const campaignBuild =
-    campaignDefinition && (buildingCampaign || partialCampaign)
+    campaignDefinition &&
+    campaignDefinition.status !== "verified" &&
+    (buildingCampaign || partialCampaign || resumingCampaign)
       ? {
           ready: readyCampaignLevels.length,
           total: campaignDefinition.manifest.levels.length,
           partial: partialCampaign,
           detail: buildingLevel
             ? `Building ${buildingLevel.label}`
-            : partialCampaign && pendingLevelLabel
-              ? `${pendingLevelLabel} is unavailable.`
-              : undefined,
-          startedAt: buildingLevel?.activity.at,
+            : (resumePlanning?.message ??
+              (partialCampaign && pendingLevelLabel
+                ? `${pendingLevelLabel} is unavailable.`
+                : resumingCampaign &&
+                    !nextUnbuiltLevel &&
+                    latestActivity.kind === "applied"
+                  ? "Verifying the complete campaign…"
+                  : undefined)),
+          startedAt: buildingLevel?.activity.at ?? resumePlanning?.at,
         }
       : undefined;
   const failedAttempt = s.failedAuthoringAttempt;
@@ -2180,7 +2237,8 @@ export default function Orbsie() {
     activity: AuthoringActivity,
     latest: boolean,
   ) => {
-    if (activity === buildingLevel?.activity) return null;
+    if (activity === buildingLevel?.activity || activity === resumePlanning)
+      return null;
     const entity = activitySelectionTarget(activity, s, rendererAvailability);
     const wait = s.initialAuthoringWait;
     return (
@@ -2850,9 +2908,17 @@ export default function Orbsie() {
   };
   const submit = async (
     text = prompt,
-    selectedOverride?: string | null,
-    retrying = false,
-    queued?: FollowUp,
+    {
+      selectedOverride,
+      retrying = false,
+      queued,
+      campaignResume = false,
+    }: {
+      selectedOverride?: string | null;
+      retrying?: boolean;
+      queued?: FollowUp;
+      campaignResume?: boolean;
+    } = {},
   ) => {
     const current = useOrb.getState();
     if (submission.current.checking || current.building || current.readOnly)
@@ -2865,12 +2931,22 @@ export default function Orbsie() {
       followUpRef.current.status !== "paused"
     )
       return;
-    if (!queued) dictation.cancel();
+    if (
+      campaignResume &&
+      (publicView ||
+        current.phase === "landing" ||
+        !current.saved ||
+        !campaignResumePrefix(current.project))
+    )
+      return;
+    if (!queued && !campaignResume) dictation.cancel();
     const instruction = text.trim();
     if (!instruction) return;
-    const requestScope =
-      queued?.campaignScope ?? activeCampaignEditView(current)?.scope;
+    const requestScope = campaignResume
+      ? undefined
+      : (queued?.campaignScope ?? activeCampaignEditView(current)?.scope);
     const wantsCampaign =
+      campaignResume ||
       Boolean(current.project.campaign?.plan) ||
       classifyBuildScope(instruction) === "campaign";
     if (
@@ -2899,6 +2975,11 @@ export default function Orbsie() {
       queued?.status === "ready"
         ? { ...queued, status: "sending" as const }
         : undefined;
+    const composerChanged = () =>
+      !retrying &&
+      !sending &&
+      !campaignResume &&
+      textarea.current?.value !== text;
     if (sending) setFollowUp(sending);
     let saved: Awaited<ReturnType<typeof current.run>> = undefined;
     try {
@@ -2921,7 +3002,7 @@ export default function Orbsie() {
         if (
           rendererAvailabilityRef.current !== "ready" ||
           !originalWorld() ||
-          (!retrying && !sending && textarea.current?.value !== text) ||
+          composerChanged() ||
           connectionVersion.current !== selectedConnectionVersion
         )
           return;
@@ -3023,7 +3104,8 @@ export default function Orbsie() {
           sequence !== submission.current.sequence ||
           connectionVersion.current !== selectedConnectionVersion ||
           rendererAvailabilityRef.current !== "ready" ||
-          (!retrying && !sending && textarea.current?.value !== text)
+          composerChanged() ||
+          (campaignResume && useOrb.getState().project !== requestProject)
         )
           return;
         setCloudBaseline(
@@ -3042,13 +3124,14 @@ export default function Orbsie() {
         selectCampaignEditScope(requestScope, { selected: selectedId ?? null });
       submittedPrompt.current = instruction;
       if (sending) setFollowUp(null);
-      else setPrompt("");
+      else if (!campaignResume) setPrompt("");
       const journal = createGenerationJournal(
         originProjectId,
         accountVersion,
         baselineOverride,
       );
-      if (!sending) useOrb.getState().set({ selected: selectedId });
+      if (!sending && !campaignResume)
+        useOrb.getState().set({ selected: selectedId });
       const retryFeedback =
         retrying && current.generationRecovery?.projectId === originProjectId
           ? current.generationRecovery.feedback
@@ -3057,7 +3140,9 @@ export default function Orbsie() {
         .getState()
         .run(
           instruction,
-          selectedConnection,
+          campaignResume
+            ? { ...selectedConnection, campaignResume }
+            : selectedConnection,
           journal,
           retryFeedback,
           sending ? (selectedId ?? null) : undefined,
@@ -3067,6 +3152,7 @@ export default function Orbsie() {
       saved = await generation;
       const failedRecovery = useOrb.getState().generationRecovery;
       if (
+        !campaignResume &&
         failedRecovery?.projectId === originProjectId &&
         failedRecovery.projectId === useOrb.getState().project.id &&
         generationWorld() &&
@@ -3089,7 +3175,7 @@ export default function Orbsie() {
           effort: undefined,
           key: "",
         });
-        if (!textarea.current?.value) setPrompt(instruction);
+        if (!campaignResume && !textarea.current?.value) setPrompt(instruction);
         setModal("settings");
       }
       if (
@@ -3113,7 +3199,7 @@ export default function Orbsie() {
             { signedIn: Boolean(user) },
           ),
         );
-        if (!textarea.current?.value) setPrompt(instruction);
+        if (!campaignResume && !textarea.current?.value) setPrompt(instruction);
         setModal("settings");
       }
       const quotaExceeded =
@@ -3168,6 +3254,20 @@ export default function Orbsie() {
       }
     }
   };
+  const resumeCampaign = () => {
+    const { project } = useOrb.getState();
+    const originalPrompt = project.messages
+      .find(
+        ({ role, text }) =>
+          role === "user" && classifyBuildScope(text) === "campaign",
+      )
+      ?.text.trim()
+      .slice(0, 4000);
+    void submit(
+      originalPrompt ?? `Continue the saved campaign for ${project.title}.`,
+      { campaignResume: true },
+    );
+  };
   const sendReadyFollowUp = useEffectEvent((entry: FollowUp) => {
     if (followUpRef.current !== entry) return;
     if (
@@ -3180,7 +3280,10 @@ export default function Orbsie() {
       setFollowUp({ ...entry, status: "paused" });
       return;
     }
-    void submit(entry.text, entry.selected, false, entry);
+    void submit(entry.text, {
+      selectedOverride: entry.selected,
+      queued: entry,
+    });
   });
   useEffect(() => {
     if (followUp?.status === "ready") sendReadyFollowUp(followUp);
@@ -3313,7 +3416,10 @@ export default function Orbsie() {
         : undefined;
     current.set({ selected: selectedId, error: "", notice: "" });
     setPrompt(recovery.prompt);
-    void submit(recovery.prompt, selectedId ?? null, true);
+    void submit(recovery.prompt, {
+      selectedOverride: selectedId ?? null,
+      retrying: true,
+    });
   };
   const draftReviewContinuation = () => {
     const current = useOrb.getState();
@@ -4736,7 +4842,11 @@ export default function Orbsie() {
           )}
           {!s.playing && campaignBuild && (
             <div className="game-hud-stack">
-              <CampaignBuildProgress {...campaignBuild} inHud />
+              <CampaignBuildProgress
+                {...campaignBuild}
+                inHud
+                onResume={canResumeCampaign ? resumeCampaign : undefined}
+              />
             </div>
           )}
           {s.playing && (
@@ -4864,7 +4974,19 @@ export default function Orbsie() {
                   : "You found every crystal and made it home."}
               </p>
               {intermission && campaignBuild && (
-                <CampaignBuildProgress {...campaignBuild} />
+                <CampaignBuildProgress
+                  {...campaignBuild}
+                  onResume={
+                    canResumeCampaign && nextLevel && !nextLevel.ready
+                      ? resumeCampaign
+                      : undefined
+                  }
+                  onStop={
+                    resumingCampaign && nextLevel && !nextLevel.ready
+                      ? () => s.stop()
+                      : undefined
+                  }
+                />
               )}
               {intermission && nextLevel?.ready && (
                 <button className="primary" onClick={continueCampaign}>

@@ -25,6 +25,7 @@ export type GenerationConnection = {
   durableBackgroundReview?: boolean;
   restoreFinishedReviewOnly?: boolean;
   campaignScope?: CampaignFollowUpScope;
+  campaignResume?: boolean;
 };
 
 export function isGenerationReady(connection: GenerationConnection): boolean {
