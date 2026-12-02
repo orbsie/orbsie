@@ -1,0 +1,592 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  createCampaignFromPrompt,
+  editCampaignFromPrompt,
+  type CampaignClientInput,
+} from "../src/lib/campaign-client";
+import { compileCampaignPlan } from "../src/lib/campaign-authoring-plan";
+import { campaignLevelProject } from "../src/lib/campaign-world";
+import type { GeneratedModelMetadata } from "../src/lib/generated-models";
+import { blankProject, projectSchema, type Project } from "../src/lib/protocol";
+
+const models = vi.hoisted(() => ({ read: vi.fn(), build: vi.fn() }));
+vi.mock("../src/lib/generated-models", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../src/lib/generated-models")>()),
+  readGeneratedModel: models.read,
+}));
+vi.mock("../src/lib/browser-modeling-connection", () => ({
+  buildBrowserModel: models.build,
+}));
+
+const plan = compileCampaignPlan({
+  version: 1,
+  startLevelId: "dock",
+  levels: ["dock", "mill"].map((id, index) => ({
+    id,
+    label: index ? "Windmill" : "Dock",
+    controller: "grid",
+    entry: "Start at the entry sign.",
+    objectives: [{ id: "exit", description: "Deliver the pass to the exit." }],
+    dependsOn: index ? ["dock"] : [],
+    sharedAssetIds: ["sign"],
+  })),
+  transitions: [{ id: "ferry", fromLevelId: "dock", toLevelId: "mill" }],
+  finishLevelIds: ["mill"],
+  carry: { score: false, moduleIds: ["bag"] },
+  sharedAssets: [
+    {
+      id: "sign",
+      label: "Carved sign",
+      description: "Editable original entry sign",
+      priority: "hero",
+      source: "editable",
+    },
+  ],
+});
+
+const recipe = {
+  version: 1,
+  revision: 0,
+  output: "body",
+  nodes: [{ id: "body", kind: "box", size: [1, 1, 1] }],
+};
+const metadata: GeneratedModelMetadata = {
+  version: 1,
+  sha256: "a".repeat(64),
+  source: "browser-manifold",
+  bytes: 512,
+  kernelVersion: "3.3.2",
+  bounds: { min: [-0.5, -0.5, -0.5], max: [0.5, 0.5, 0.5] },
+  createdAt: "2026-12-01T00:00:00.000Z",
+};
+
+function shape(
+  id: string,
+  x: number,
+  behavior: "collect" | "portal" | "static",
+) {
+  return {
+    id,
+    label: id.toUpperCase(),
+    stage: "ready",
+    position: [x, 0.42, 0],
+    scale: [0.48, 0.48, 0.48],
+    color: "#70ac7c",
+    geometry: { kind: "rock", detail: "refined" },
+    behavior: { type: behavior },
+  };
+}
+
+function stage(draft: Project, levelIndex: number, needed = 1) {
+  const isFirst = levelIndex === 0;
+  const sign = draft.entities.find(({ id }) => id === "sign");
+  const entities = [
+    {
+      ...shape("sign", 10, "static"),
+      ...(sign
+        ? {
+            ...sign,
+            scale: [1.4, 1.4, 1.4],
+            position: [10, 0.42, 0],
+          }
+        : {
+            geometry: {
+              kind: "generated",
+              detail: "refined",
+              job: { backend: "browser-manifold", recipe },
+              model: metadata,
+            },
+          }),
+    },
+    ...(isFirst ? [shape("pass", 1.5, "collect")] : []),
+    shape("exit", isFirst ? 3 : 1.5, "portal"),
+  ];
+  const project = projectSchema.parse({
+    ...draft,
+    revision: draft.revision + 7,
+    entities,
+    game: {
+      spawn: [0, 0.42, 0],
+      controller: {
+        type: "grid",
+        cellSize: 1.5,
+        stepSeconds: 0.2,
+        repeat: "hold",
+      },
+      variables: [],
+      modules: [
+        {
+          type: "inventory",
+          id: "bag",
+          version: 1,
+          items: [{ id: "pass", initial: 0, capacity: 3 }],
+        },
+      ],
+      rules: [
+        ...(isFirst
+          ? [
+              {
+                id: "collectPass",
+                trigger: { type: "collect", entityId: "pass" },
+                actions: [
+                  {
+                    type: "inventory_change",
+                    moduleId: "bag",
+                    itemId: "pass",
+                    amount: 1,
+                  },
+                ],
+              },
+            ]
+          : []),
+        {
+          id: "finish",
+          trigger: { type: "collision", entityId: "exit" },
+          conditions: [
+            {
+              operand: { type: "inventory", moduleId: "bag", itemId: "pass" },
+              comparison: "gte",
+              value: needed,
+            },
+          ],
+          actions: [{ type: "win" }],
+        },
+      ],
+    },
+  });
+  return {
+    project,
+    verification: {
+      version: 1,
+      cases: [
+        {
+          id: "finish",
+          gridRoute: { targets: isFirst ? ["pass", "exit"] : ["exit"] },
+          checks: [
+            { type: "input-response" },
+            ...(isFirst
+              ? [{ type: "collect-after-input", entityId: "pass" }]
+              : []),
+            { type: "outcome", outcome: "won" },
+            { type: "restart" },
+          ],
+        },
+      ],
+    },
+    bakeColors: isFirst ? { sign: "#ffffff" } : {},
+  };
+}
+
+type StageRequest = {
+  action: "generate";
+  project: Project;
+  prompt: string;
+  coordinate: { stage: string; levelIndex: number; repairAttempt?: number };
+  capturePlan?: boolean;
+  selected?: string;
+  baseProject?: Project;
+  scope?: { kind: string; id: string };
+};
+type Request =
+  | StageRequest
+  | { action: "start"; project: Project; scope?: string }
+  | { action: "finish"; project: Project; followUp: boolean }
+  | { action: "cancel" };
+
+function fixture() {
+  let head = { ...blankProject(), id: "dock-world", revision: 10 };
+  const events: string[] = [];
+  const controller = new AbortController();
+  const connection = { model: "deepseek/test-model", key: "fixture-api-key" };
+  const getProject = () => head;
+  const commit = vi.fn<CampaignClientInput["commit"]>((request) => {
+    request.signal.throwIfAborted();
+    expect(head.revision).toBe(request.expectedRevision);
+    expect(request.project.revision).toBe(request.expectedRevision + 1);
+    head = request.project;
+    events.push(`save:${head.campaign?.status}`);
+    return true;
+  });
+  const stageCommitted = vi.fn<
+    NonNullable<CampaignClientInput["stageCommitted"]>
+  >((event) => {
+    expect(head.revision).toBe(event.revision);
+    events.push(`shown:${event.levelId}`);
+  });
+  const requests: Request[] = [];
+  let calls = 10;
+  let finish: () => unknown = () => ({ status: "verified" });
+  let generate: (body: StageRequest) => unknown = (body) => ({
+    ...stage(body.project, body.coordinate.levelIndex),
+    ...(body.capturePlan && { plan }),
+  });
+  const contact = vi.fn(async (url: string, options: RequestInit) => {
+    expect(url).toBe("/api/generate/campaign");
+    expect(options.credentials).toBe("same-origin");
+    const body: Request = JSON.parse(String(options.body));
+    requests.push(body);
+    events.push(
+      body.action === "generate"
+        ? `${body.coordinate.stage}:${body.coordinate.levelIndex}`
+        : body.action,
+    );
+    switch (body.action) {
+      case "start":
+        return Response.json({
+          handle: {
+            runId: "5772f34c-0b1f-44cd-a46d-0f0186d22329",
+            projectId: body.project.id,
+            model: connection.model,
+            baseRevision: body.project.revision,
+            baseDigest: "a".repeat(64),
+            requestFingerprint: "b".repeat(64),
+          },
+          expiresAt: "2026-12-02T00:00:00.000Z",
+          remainingCalls: calls,
+        });
+      case "generate":
+        return Response.json(await generate(body));
+      case "finish":
+        return Response.json(finish());
+      case "cancel":
+        return Response.json({ status: "cancelled" });
+    }
+  });
+  vi.stubGlobal("fetch", contact);
+  const input = (): CampaignClientInput => ({
+    project: head,
+    prompt: "Make a two-level dock and windmill game that carries a pass.",
+    connection,
+    signal: controller.signal,
+    getProject,
+    commit,
+    stageCommitted,
+  });
+  return {
+    input,
+    events,
+    requests,
+    controller,
+    getProject,
+    commit,
+    stageCommitted,
+    setGenerate: (next: typeof generate) => {
+      generate = next;
+    },
+    setFinish: (next: typeof finish) => {
+      finish = next;
+    },
+    setCalls: (max: number) => {
+      calls = max;
+    },
+    advanceHead: () => {
+      head = { ...head, revision: head.revision + 100 };
+    },
+  };
+}
+
+beforeEach(() => {
+  const local = new Map<string, GeneratedModelMetadata>();
+  models.read.mockReset().mockImplementation(async (hash: string) => {
+    const stored = local.get(hash);
+    if (!stored) throw new Error("Missing model.");
+    return { metadata: stored };
+  });
+  models.build.mockReset().mockImplementation(async () => {
+    local.set(metadata.sha256, metadata);
+    return metadata;
+  });
+});
+afterEach(() => vi.unstubAllGlobals());
+
+describe("campaign browser authoring", () => {
+  it("builds one stage per claim, persists the source mesh, and carries the earned pass", async () => {
+    const run = fixture();
+    const result = await createCampaignFromPrompt(run.input());
+    expect(result).toMatchObject({
+      status: "complete",
+      calls: 2,
+      revision: 13,
+    });
+    expect(run.events).toEqual([
+      "start",
+      "generate:0",
+      "save:building",
+      "shown:dock",
+      "generate:1",
+      "save:building",
+      "shown:mill",
+      "finish",
+      "save:verified",
+    ]);
+    const later = run.requests[2];
+    expect(later).toMatchObject({
+      coordinate: { stage: "generate", levelIndex: 1 },
+      project: {
+        entities: [
+          { id: "sign", geometry: { model: { sha256: metadata.sha256 } } },
+        ],
+      },
+    });
+    expect((later as StageRequest).prompt).toContain('"pass":1');
+    expect(models.build).toHaveBeenCalledExactlyOnceWith(recipe, {
+      color: "#ffffff",
+      signal: expect.any(AbortSignal),
+    });
+    const head = run.getProject();
+    expect(head.campaign?.sharedModels).toEqual([
+      {
+        id: "sign",
+        source: { levelId: "dock", entityId: "sign" },
+        instances: [{ levelId: "mill", entityId: "sign" }],
+      },
+    ]);
+    expect(head.campaign?.levels[0].scene.entities[0].geometry).toBeUndefined();
+    expect(campaignLevelProject(head, "mill")?.entities[0]).toMatchObject({
+      id: "sign",
+      scale: [1.4, 1.4, 1.4],
+      geometry: head.entities[0].geometry,
+    });
+  });
+
+  it("leaves verified stages playable after a later gate rejects the earned carry", async () => {
+    const run = fixture();
+    run.setGenerate((body) => ({
+      ...stage(
+        body.project,
+        body.coordinate.levelIndex,
+        body.capturePlan ? 1 : 2,
+      ),
+      ...(body.capturePlan && { plan }),
+    }));
+    const result = await createCampaignFromPrompt(run.input());
+    expect(result).toMatchObject({
+      status: "partial",
+      calls: 3,
+      revision: 12,
+      failure: {
+        reason: "verification",
+        verification: { phase: "level", levelId: "mill" },
+      },
+    });
+    expect(run.events).toEqual([
+      "start",
+      "generate:0",
+      "save:building",
+      "shown:dock",
+      "generate:1",
+      "repair:1",
+      "save:partial",
+      "cancel",
+    ]);
+    expect(
+      run.requests.find(
+        (request) =>
+          request.action === "generate" &&
+          request.coordinate.stage === "repair",
+      ),
+    ).toMatchObject({
+      coordinate: { stage: "repair", levelIndex: 1, repairAttempt: 1 },
+    });
+    expect(run.getProject().campaign).toMatchObject({
+      status: "partial",
+      entryVerification: expect.any(Object),
+      levels: [],
+    });
+  });
+
+  it("keeps an ending partial when the server declines its final proof", async () => {
+    const run = fixture();
+    run.setFinish(() => ({
+      status: "partial",
+      witness: "The declared exit did not restore.",
+    }));
+    await expect(createCampaignFromPrompt(run.input())).resolves.toMatchObject({
+      status: "partial",
+      calls: 2,
+      revision: 13,
+      failure: {
+        reason: "verification",
+        verification: { witness: "The declared exit did not restore." },
+      },
+    });
+    expect(run.events.slice(-3)).toEqual(["finish", "save:partial", "cancel"]);
+    expect(run.getProject().campaign?.levels).toHaveLength(1);
+  });
+
+  it("ignores malformed stages, rejects a mismatched model bake, and cancels the allowance", async () => {
+    const run = fixture();
+    run.setGenerate((body) =>
+      body.capturePlan
+        ? { ...stage(body.project, 0), plan }
+        : { project: { id: "foreign" } },
+    );
+    models.build.mockResolvedValue({ ...metadata, sha256: "b".repeat(64) });
+    await expect(createCampaignFromPrompt(run.input())).resolves.toMatchObject({
+      status: "failed",
+      calls: 2,
+      revision: 10,
+      failure: { reason: "verification" },
+    });
+    expect(run.events).toEqual(["start", "generate:0", "repair:0", "cancel"]);
+    expect(run.commit).not.toHaveBeenCalled();
+  });
+
+  it("never publishes or saves an obsolete candidate after an intervening revision", async () => {
+    const run = fixture();
+    run.setGenerate((body) => {
+      run.advanceHead();
+      return { ...stage(body.project, 0), plan };
+    });
+    await expect(createCampaignFromPrompt(run.input())).resolves.toMatchObject({
+      status: "stale",
+      calls: 1,
+    });
+    expect(run.events).toEqual(["start", "generate:0", "cancel"]);
+    expect(run.commit).not.toHaveBeenCalled();
+    expect(run.stageCommitted).not.toHaveBeenCalled();
+  });
+
+  it("cancels after the first usable stage without making or announcing a late commit", async () => {
+    const run = fixture();
+    run.stageCommitted.mockImplementation(() => run.controller.abort());
+    await expect(createCampaignFromPrompt(run.input())).resolves.toMatchObject({
+      status: "cancelled",
+      calls: 1,
+    });
+    expect(run.events).toEqual([
+      "start",
+      "generate:0",
+      "save:building",
+      "cancel",
+    ]);
+    expect(run.commit).toHaveBeenCalledTimes(1);
+  });
+
+  it("edits only the scoped level after a complete route proof", async () => {
+    const run = fixture();
+    await createCampaignFromPrompt(run.input());
+    const prior = run.getProject();
+    run.setGenerate((body) => ({
+      ...stage(body.project, 1),
+      project: {
+        ...body.project,
+        revision: body.project.revision + 1,
+        environment: { ...body.project.environment, sky: "#1d3557" },
+      },
+    }));
+    const result = await editCampaignFromPrompt({
+      ...run.input(),
+      scope: { kind: "level", id: "mill" },
+    });
+    expect(result).toMatchObject({
+      status: "committed",
+      calls: 1,
+      affectedLevelIds: ["mill"],
+    });
+    expect(run.requests.at(-2)).toMatchObject({
+      action: "generate",
+      scope: { kind: "level", id: "mill" },
+      baseProject: { id: prior.id, revision: prior.revision },
+    });
+    const head = run.getProject();
+    expect(head.entities).toBe(prior.entities);
+    expect(head.game).toBe(prior.game);
+    expect(head.campaign?.levels[0].scene.environment.sky).toBe("#1d3557");
+    expect(run.events.slice(-4)).toEqual([
+      "start",
+      "generate:1",
+      "finish",
+      "save:verified",
+    ]);
+    expect(run.requests.at(-3)).toMatchObject({
+      action: "start",
+      scope: "level:mill",
+    });
+  });
+
+  it("projects a revised source mesh into every instance and ignores unrelated edits", async () => {
+    const run = fixture();
+    await createCampaignFromPrompt(run.input());
+    const prior = run.getProject();
+    const oldDestination = prior.campaign?.levels[0];
+    run.setGenerate(({ project }) => ({
+      project: {
+        ...project,
+        revision: project.revision + 1,
+        environment: { ...project.environment, sky: "#1d3557" },
+        entities: project.entities.map((entity) =>
+          entity.id === "sign"
+            ? {
+                ...entity,
+                position: [30, 1, 5],
+                geometry: { kind: "crystal", detail: "refined" },
+              }
+            : { ...entity, color: "#ff0000" },
+        ),
+      },
+    }));
+    await expect(
+      editCampaignFromPrompt({
+        ...run.input(),
+        scope: { kind: "shared-asset", id: "sign" },
+      }),
+    ).resolves.toMatchObject({
+      status: "committed",
+      affectedLevelIds: ["dock", "mill"],
+    });
+    const head = run.getProject();
+    expect(head.environment).toBe(prior.environment);
+    expect(head.entities[1]).toBe(prior.entities[1]);
+    expect(head.entities[0]).toMatchObject({
+      position: prior.entities[0].position,
+      geometry: { kind: "crystal" },
+    });
+    expect(head.campaign?.levels[0]).toBe(oldDestination);
+    expect(campaignLevelProject(head, "mill")?.entities[0]).toMatchObject({
+      scale: [1.4, 1.4, 1.4],
+      geometry: { kind: "crystal" },
+    });
+    expect(run.requests.at(-2)).toMatchObject({
+      selected: "sign",
+      coordinate: { levelIndex: 0 },
+    });
+  });
+
+  it("rejects scoped edits that break the chained route without changing the saved project", async () => {
+    const run = fixture();
+    await createCampaignFromPrompt(run.input());
+    const prior = run.getProject();
+    run.setGenerate((body) => stage(body.project, 1, 2));
+    await expect(
+      editCampaignFromPrompt({
+        ...run.input(),
+        scope: { kind: "level", id: "mill" },
+      }),
+    ).resolves.toMatchObject({
+      status: "failed",
+      reason: "verification",
+      calls: 1,
+    });
+    expect(run.getProject()).toBe(prior);
+    expect(run.events.slice(-3)).toEqual(["start", "generate:1", "cancel"]);
+  });
+
+  it("honors narrower claim allowances without sending a second generation request", async () => {
+    const run = fixture();
+    run.setCalls(1);
+    await expect(createCampaignFromPrompt(run.input())).resolves.toMatchObject({
+      status: "partial",
+      calls: 1,
+      failure: { reason: "budget" },
+    });
+    expect(run.events).toEqual([
+      "start",
+      "generate:0",
+      "save:building",
+      "shown:dock",
+      "save:partial",
+      "cancel",
+    ]);
+  });
+});

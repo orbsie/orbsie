@@ -1,0 +1,1072 @@
+import { z } from "zod";
+import { buildBrowserModel } from "./browser-modeling-connection";
+import {
+  campaignPlanSchema,
+  compileCampaignPlan,
+  previewCampaignFollowUp,
+  toCampaignManifest,
+  type CampaignFollowUpScope,
+  type CampaignLevelPlan,
+  type CampaignPlan,
+} from "./campaign-authoring-plan";
+import {
+  verifyCampaignLevel,
+  verifyCampaignRoute,
+  type CampaignPlayableStage,
+} from "./campaign-verification";
+import { campaignLevelProject } from "./campaign-world";
+import {
+  advanceGameCampaignRun,
+  createGameCampaignRun,
+  restoreGameCampaignRun,
+  snapshotGameCampaignRun,
+} from "./game-campaign";
+import type { GameProgramState } from "./game-program";
+import { gameVerificationPlanSchema } from "./game-verification-plan";
+import {
+  readGeneratedModel,
+  sameGeneratedProvenance,
+} from "./generated-models";
+import { color, projectSchema, type Entity, type Project } from "./protocol";
+import {
+  CAMPAIGN_CALL_LIMIT,
+  CAMPAIGN_TIME_LIMIT_MS,
+  runCampaignAuthoring,
+  runCampaignFollowUp,
+  type CampaignAuthoringResult,
+  type CampaignStageEvent,
+} from "./server/campaign-authoring";
+
+type CommitRequest = {
+  project: Project;
+  expectedRevision: number;
+  operationId: string;
+  signal: AbortSignal;
+};
+
+export type CampaignClientInput = {
+  project: Project;
+  prompt: string;
+  connection: { model: string; key: string };
+  signal: AbortSignal;
+  getProject: () => Project;
+  commit: (request: CommitRequest) => boolean | Promise<boolean>;
+  stageCommitted?: (event: CampaignStageEvent) => void | Promise<void>;
+};
+
+type Campaign = NonNullable<Project["campaign"]>;
+type CampaignScene = Campaign["levels"][number]["scene"];
+type SharedModel = NonNullable<Campaign["sharedModels"]>[number];
+type Candidate = {
+  project?: Project;
+  verification?: CampaignPlayableStage["verification"];
+  bakeColors?: Record<string, string>;
+  failure?: string;
+  stage?: CampaignPlayableStage;
+  outcome?: GameProgramState;
+};
+type Coordinate =
+  | { stage: "generate"; levelIndex: number }
+  | { stage: "repair"; levelIndex: number; repairAttempt: 1 | 2 };
+
+const handleSchema = z.strictObject({
+  runId: z.uuid(),
+  projectId: z.string().min(1).max(80),
+  model: z.string().min(10).max(150).startsWith("deepseek/"),
+  baseRevision: z.number().int().nonnegative(),
+  baseDigest: z.string().regex(/^[0-9a-f]{64}$/),
+  requestFingerprint: z.string().regex(/^[0-9a-f]{64}$/),
+});
+type Handle = z.infer<typeof handleSchema>;
+
+const startResponse = z.strictObject({
+  handle: handleSchema,
+  expiresAt: z.iso.datetime(),
+  remainingCalls: z.number().int().min(0).max(CAMPAIGN_CALL_LIMIT),
+});
+const stageResponse = z.union([
+  z.strictObject({
+    plan: campaignPlanSchema.optional(),
+    project: projectSchema,
+    verification: gameVerificationPlanSchema.optional(),
+    bakeColors: z.record(z.string().regex(/^[\w-]{1,80}$/), color).optional(),
+  }),
+  z.strictObject({
+    plan: campaignPlanSchema.optional(),
+    failure: z.string().trim().min(1).max(1000),
+  }),
+]);
+const finishResponse = z.discriminatedUnion("status", [
+  z.strictObject({ status: z.literal("verified") }),
+  z.strictObject({
+    status: z.literal("partial"),
+    witness: z.string().min(1).max(12000),
+  }),
+]);
+
+const sharedAssetInstructions =
+  "Use each declared shared asset's exact ID as its ready entity ID. Reuse any seeded shared entity by that ID, with its geometry preserved. Set its level-specific position, scale, material or surface as needed. Use a separate unique entity for a distinct geometry variant. An editable asset needs original geometry.";
+
+async function campaignPost(body: object, signal: AbortSignal) {
+  signal.throwIfAborted();
+  const response = await fetch("/api/generate/campaign", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "same-origin",
+    redirect: "error",
+    cache: "no-store",
+    body: JSON.stringify(body),
+    signal,
+  });
+  signal.throwIfAborted();
+  if (!response.ok)
+    throw new Error("The campaign request could not be completed.");
+  const json: unknown = await response.json();
+  signal.throwIfAborted();
+  return json;
+}
+
+async function startCampaign(
+  input: CampaignClientInput,
+  signal: AbortSignal,
+  scope?: CampaignFollowUpScope,
+) {
+  const started = startResponse.parse(
+    await campaignPost(
+      {
+        action: "start",
+        ...input.connection,
+        project: input.project,
+        prompt: input.prompt,
+        ...(scope && { scope: `${scope.kind}:${scope.id}` }),
+      },
+      signal,
+    ),
+  );
+  const { handle } = started;
+  if (
+    handle.projectId !== input.project.id ||
+    handle.baseRevision !== input.project.revision ||
+    handle.model !== input.connection.model
+  )
+    throw new Error("The campaign allowance did not match this project.");
+  return started;
+}
+
+async function requestStage(
+  handle: Handle,
+  key: string,
+  draft: Project,
+  prompt: string,
+  coordinate: Coordinate,
+  signal: AbortSignal,
+  {
+    plan,
+    capturePlan,
+    selected,
+    followUp,
+  }: {
+    plan?: CampaignPlan;
+    capturePlan?: boolean;
+    selected?: string;
+    followUp?: { baseProject: Project; scope: CampaignFollowUpScope };
+  } = {},
+): Promise<{ plan?: CampaignPlan; candidate: Candidate }> {
+  const response = stageResponse.safeParse(
+    await campaignPost(
+      {
+        action: "generate",
+        handle,
+        key,
+        project: draft,
+        prompt: `${prompt}\n\n${sharedAssetInstructions}`,
+        coordinate,
+        plan,
+        capturePlan,
+        selected,
+        ...followUp,
+      },
+      signal,
+    ),
+  );
+  const invalid: Candidate = {
+    failure: "Return the complete playable stage and its verification.",
+  };
+  if (!response.success) return { candidate: invalid };
+  const { plan: receivedPlan, ...candidate } = response.data;
+  if (
+    ("project" in candidate &&
+      (candidate.project.id !== draft.id ||
+        candidate.project.seed !== draft.seed ||
+        candidate.project.revision <= draft.revision ||
+        candidate.project.campaign !== undefined)) ||
+    (receivedPlan && !capturePlan)
+  )
+    return { candidate: invalid };
+  return { plan: receivedPlan, candidate };
+}
+
+function campaignHead(input: CampaignClientInput, revision: number) {
+  const current = input.getProject();
+  return current.id === input.project.id && current.revision === revision
+    ? current
+    : undefined;
+}
+
+async function commitProject(
+  input: CampaignClientInput,
+  request: CommitRequest,
+) {
+  if (!campaignHead(input, request.expectedRevision))
+    return { status: "stale" } as const;
+  projectSchema.parse(request.project);
+  request.signal.throwIfAborted();
+  return (await input.commit(request))
+    ? ({ status: "committed", revision: request.project.revision } as const)
+    : ({ status: "stale" } as const);
+}
+
+async function cancelCampaign(handle: Handle) {
+  await campaignPost(
+    { action: "cancel", handle },
+    AbortSignal.timeout(5000),
+  ).catch(() => undefined);
+}
+
+async function finishCampaign(
+  handle: Handle,
+  project: Project,
+  signal: AbortSignal,
+  followUp = false,
+) {
+  return finishResponse.parse(
+    await campaignPost({ action: "finish", handle, project, followUp }, signal),
+  );
+}
+
+function sceneFields(
+  project: Project & { game: NonNullable<Project["game"]> },
+): CampaignScene {
+  return {
+    entities: project.entities,
+    groups: project.groups,
+    levelLayouts: project.levelLayouts,
+    environment: project.environment,
+    game: project.game,
+  };
+}
+
+function readLevelEntities(project: Project, levelId: string) {
+  return levelId === project.campaign?.manifest.startLevelId
+    ? project.entities
+    : project.campaign?.levels.find(({ id }) => id === levelId)?.scene.entities;
+}
+
+function sharedSource(
+  head: Project,
+  plan: CampaignPlan,
+  levelId: string,
+  entityId: string,
+) {
+  for (const prior of plan.levels) {
+    if (prior.id === levelId) break;
+    if (!prior.sharedAssetIds.includes(entityId)) continue;
+    const entity = readLevelEntities(head, prior.id)?.find(
+      ({ id }) => id === entityId,
+    );
+    if (entity?.geometry) return entity;
+  }
+}
+
+function draftLevel(
+  head: Project,
+  plan: CampaignPlan,
+  level: CampaignLevelPlan,
+): Project {
+  return {
+    version: head.version,
+    id: head.id,
+    title: level.label,
+    seed: head.seed,
+    revision: head.revision,
+    entities: level.sharedAssetIds.flatMap((id) => {
+      const source = sharedSource(head, plan, level.id, id);
+      if (!source) return [];
+      return [
+        {
+          id,
+          label: source.label,
+          geometry: source.geometry,
+          materialRole: source.materialRole,
+          surface: source.surface,
+          surfaceSlots: source.surfaceSlots,
+          assetPolicy: source.assetPolicy,
+          position: [0, 0, 0],
+          scale: [1, 1, 1],
+          color: source.color,
+          stage: "ready",
+        },
+      ];
+    }),
+    environment: head.environment,
+    messages: [],
+  };
+}
+
+function stageFromProject(
+  project: Project,
+  levelId: string,
+): CampaignPlayableStage | undefined {
+  const campaign = project.campaign;
+  const verification =
+    levelId === campaign?.manifest.startLevelId
+      ? campaign.entryVerification
+      : campaign?.levels.find(({ id }) => id === levelId)?.verification;
+  const scene = campaignLevelProject(project, levelId);
+  if (verification && scene) return { levelId, project: scene, verification };
+}
+
+function playableStages(project: Project, plan: CampaignPlan) {
+  return plan.levels.flatMap(({ id }) => {
+    const stage = stageFromProject(project, id);
+    return stage ? [stage] : [];
+  });
+}
+
+function sameMesh(left: Entity["geometry"], right: Entity["geometry"]) {
+  if (!left || !right) return false;
+  if (left.kind === "generated" && right.kind === "generated")
+    return (
+      left.model?.sha256 === right.model?.sha256 &&
+      JSON.stringify(left.job) === JSON.stringify(right.job)
+    );
+  const mesh = (geometry: NonNullable<Entity["geometry"]>) => {
+    const { tint: _tint, ...shape } = geometry;
+    return shape;
+  };
+  return JSON.stringify(mesh(left)) === JSON.stringify(mesh(right));
+}
+
+function stageProblem(
+  head: Project,
+  stage: CampaignPlayableStage,
+  plan: CampaignPlan,
+  level: CampaignLevelPlan,
+) {
+  const { project } = stage;
+  if (
+    !project.game ||
+    (project.game.controller?.type ?? "continuous") !== level.controller
+  )
+    return `Use the planned ${level.controller} controller and verify its controls.`;
+
+  for (const moduleId of plan.carry.moduleIds) {
+    const current = project.game.modules?.find(({ id }) => id === moduleId);
+    const previous = stageFromProject(
+      head,
+      plan.startLevelId,
+    )?.project.game?.modules?.find(({ id }) => id === moduleId);
+    if (
+      !current ||
+      current.type === "checkpoints" ||
+      (previous && current.type !== previous.type)
+    )
+      return `Use the same carried gameplay module ${moduleId} in this level.`;
+  }
+  for (const assetId of level.sharedAssetIds) {
+    const asset = plan.sharedAssets.find(({ id }) => id === assetId);
+    const entity = project.entities.find(({ id }) => id === assetId);
+    const source = sharedSource(head, plan, level.id, assetId);
+    if (
+      !entity?.geometry ||
+      entity.stage !== "ready" ||
+      entity.geometry.detail === "coarse" ||
+      entity.geometrySourceId ||
+      (asset?.source === "editable" && entity.geometry.kind === "asset")
+    )
+      return `Use a ready independent object with the exact ID ${assetId} for the shared asset.`;
+    if (source && !sameMesh(entity.geometry, source.geometry))
+      return `Keep the seeded geometry for shared asset ${assetId}. Place or recolor that instance, or use a distinct ID for a new mesh.`;
+  }
+}
+
+function attachStage(
+  head: Project,
+  plan: CampaignPlan,
+  stage: CampaignPlayableStage,
+  status: "building" | "verified",
+): Project {
+  if (!stage.project.game) throw new Error("A campaign level needs a game.");
+  const scene = sceneFields({ ...stage.project, game: stage.project.game });
+  const revision = head.revision + 1;
+  const first = stage.levelId === plan.startLevelId;
+  const nested = {
+    id: stage.levelId,
+    revision,
+    verification: stage.verification,
+    scene,
+  };
+  const levels = head.campaign?.levels ?? [];
+  const project: Project = {
+    ...head,
+    ...(first && scene),
+    revision,
+    campaign: {
+      manifest: toCampaignManifest(plan),
+      plan,
+      status,
+      entryVerification: first
+        ? stage.verification
+        : head.campaign?.entryVerification,
+      levels: first
+        ? levels
+        : levels.some(({ id }) => id === stage.levelId)
+          ? levels.map((level) => (level.id === stage.levelId ? nested : level))
+          : [...levels, nested],
+    },
+  };
+
+  const sharedModels = plan.sharedAssets.flatMap(({ id }) => {
+    const sources = plan.levels.flatMap((level) =>
+      level.sharedAssetIds.includes(id) &&
+      readLevelEntities(project, level.id)?.some((entity) => entity.id === id)
+        ? [{ levelId: level.id, entityId: id }]
+        : [],
+    );
+    const [source, ...instances] = sources;
+    return source && instances.length ? [{ id, source, instances }] : [];
+  });
+  if (sharedModels.length) project.campaign!.sharedModels = sharedModels;
+  return project;
+}
+
+function compactStageGeometry(
+  stage: CampaignPlayableStage,
+  head: Project,
+  plan: CampaignPlan,
+): CampaignPlayableStage {
+  const level = plan.levels.find(({ id }) => id === stage.levelId);
+  if (!level?.sharedAssetIds.length) return stage;
+  const entities = stage.project.entities.map((entity) => {
+    if (!level.sharedAssetIds.includes(entity.id)) return entity;
+    const source = sharedSource(head, plan, stage.levelId, entity.id);
+    if (!source?.geometry || !entity.geometry || entity.surfaceSlots?.length)
+      return entity;
+    if (
+      stage.project.entities.some(
+        ({ geometrySourceId }) => geometrySourceId === entity.id,
+      )
+    )
+      return entity;
+    const { geometry, ...instance } = entity;
+    if (
+      geometry.tint !== source.geometry.tint ||
+      (geometry.kind === "generated" &&
+        source.geometry.kind === "generated" &&
+        geometry.collision !== source.geometry.collision)
+    )
+      return entity;
+    return instance;
+  });
+  return { ...stage, project: { ...stage.project, entities } };
+}
+
+async function persistStageGeometry(
+  stage: CampaignPlayableStage,
+  bakeColors: Candidate["bakeColors"],
+  signal: AbortSignal,
+) {
+  const checked = new Set<string>();
+  for (const entity of stage.project.entities) {
+    signal.throwIfAborted();
+    const { geometry } = entity;
+    if (geometry?.kind !== "generated") continue;
+    const expected = geometry.model;
+    if (!expected)
+      throw new Error("A level model is missing verified geometry.");
+    if (checked.has(expected.sha256)) continue;
+    const existing = await readGeneratedModel(expected.sha256).catch(
+      () => undefined,
+    );
+    if (existing && sameGeneratedProvenance(existing.metadata, expected)) {
+      checked.add(expected.sha256);
+      continue;
+    }
+    if (!("backend" in geometry.job))
+      throw new Error("A level model is missing from this device.");
+    const rebuilt = await buildBrowserModel(geometry.job.recipe, {
+      color: bakeColors?.[entity.id] ?? entity.color,
+      signal,
+    });
+    signal.throwIfAborted();
+    if (!sameGeneratedProvenance(rebuilt, expected))
+      throw new Error(
+        "A rebuilt level model did not match its verified geometry.",
+      );
+    checked.add(expected.sha256);
+  }
+}
+
+function buildEntryRun(
+  plan: CampaignPlan,
+  precedingOutcomes: readonly { levelId: string; outcome?: GameProgramState }[],
+) {
+  const manifest = toCampaignManifest(plan);
+  let run = createGameCampaignRun(manifest, "verification-run");
+  for (const { levelId, outcome } of precedingOutcomes) {
+    if (run.status !== "playing" || run.levelId !== levelId || !outcome) return;
+    const advanced = advanceGameCampaignRun(
+      manifest,
+      run,
+      { runId: run.runId, levelId, attempt: run.attempt, result: outcome },
+      () => true,
+    );
+    if (advanced === run) return;
+    const restored = restoreGameCampaignRun(
+      manifest,
+      snapshotGameCampaignRun(advanced),
+    );
+    if (!restored) return;
+    run = restored;
+  }
+  return run;
+}
+
+async function verifyProjectRoute(
+  project: Project,
+  plan: CampaignPlan,
+  signal: AbortSignal,
+) {
+  const stages = playableStages(project, plan);
+  if (stages.length !== plan.levels.length)
+    return {
+      passed: false as const,
+      witness: "Verify every playable stage before completing the campaign.",
+    };
+  const invalid = stages.find(
+    (stage) => !projectSchema.safeParse(stage.project).success,
+  );
+  if (invalid)
+    return {
+      passed: false as const,
+      levelId: invalid.levelId,
+      witness: "Keep shared model material slots compatible with each level.",
+    };
+  return verifyCampaignRoute(toCampaignManifest(plan), stages, signal);
+}
+
+function initialFailure(
+  project: Project,
+  started: number,
+  reason: "admission" | "cancelled" | "stale",
+): CampaignAuthoringResult<Candidate> {
+  return {
+    status: reason === "admission" ? "failed" : reason,
+    stages: [],
+    revision: project.revision,
+    calls: 0,
+    elapsedMs: Math.round(performance.now() - started),
+    failure: { reason },
+  };
+}
+
+export async function createCampaignFromPrompt(
+  input: CampaignClientInput,
+): Promise<CampaignAuthoringResult<Candidate>> {
+  const started = performance.now();
+  if (input.signal.aborted)
+    return initialFailure(input.project, started, "cancelled");
+  if (!campaignHead(input, input.project.revision))
+    return initialFailure(input.project, started, "stale");
+  if (input.project.campaign)
+    return initialFailure(input.project, started, "admission");
+
+  const budget = await startCampaign(
+    input,
+    AbortSignal.any([
+      input.signal,
+      AbortSignal.timeout(CAMPAIGN_TIME_LIMIT_MS),
+    ]),
+  ).catch(() => undefined);
+  if (!budget)
+    return initialFailure(
+      input.project,
+      started,
+      input.signal.aborted ? "cancelled" : "admission",
+    );
+
+  const { handle, remainingCalls } = budget;
+  const repairs = new Map<string, number>();
+  const outcomes = new Map<string, GameProgramState>();
+  let finished = false;
+  let terminalWitness: string | undefined;
+  try {
+    const result = await runCampaignAuthoring<Candidate>({
+      runId: handle.runId,
+      initialRevision: handle.baseRevision,
+      prompt: input.prompt,
+      signal: input.signal,
+      maxCalls: remainingCalls,
+      deadlineMs: Math.max(
+        0,
+        CAMPAIGN_TIME_LIMIT_MS - Math.ceil(performance.now() - started),
+      ),
+      admitInference: async ({ expectedRevision }) =>
+        campaignHead(input, expectedRevision) ? "admitted" : "stale",
+      infer: async (request) => {
+        const { expectedRevision, signal } = request;
+        const head = campaignHead(input, expectedRevision);
+        if (!head) throw new Error("The campaign changed.");
+        if (request.kind === "initial")
+          return requestStage(
+            handle,
+            input.connection.key,
+            head,
+            request.prompt,
+            { stage: "generate", levelIndex: 0 },
+            signal,
+            { capturePlan: true },
+          );
+
+        const { plan, level } = request;
+        const levelIndex = plan.levels.indexOf(level);
+        const preceding = plan.levels.slice(0, levelIndex).map(({ id }) => ({
+          levelId: id,
+          outcome: outcomes.get(id),
+        }));
+        const entry = buildEntryRun(plan, preceding);
+        const prompt = entry
+          ? `${request.prompt}\nVERIFIED ENTRY STATE: ${JSON.stringify({ score: entry.score, modules: entry.modules })}`
+          : request.prompt;
+        let coordinate: Coordinate = { stage: "generate", levelIndex };
+        let draft = draftLevel(head, plan, level);
+        if (request.kind === "repair") {
+          const count = (repairs.get(level.id) ?? 0) + 1;
+          if (count !== 1 && count !== 2)
+            throw new Error("The stage repair allowance was used.");
+          repairs.set(level.id, count);
+          coordinate = { stage: "repair", levelIndex, repairAttempt: count };
+          draft =
+            request.candidate.stage?.project ??
+            request.candidate.project ??
+            (levelIndex === 0 ? input.project : draft);
+          draft = { ...draft, id: head.id, revision: expectedRevision };
+        }
+        return requestStage(
+          handle,
+          input.connection.key,
+          draft,
+          prompt,
+          coordinate,
+          signal,
+          { plan },
+        );
+      },
+      verifyLevel: async ({
+        candidate,
+        level,
+        plan,
+        previousStages,
+        expectedRevision,
+        signal,
+      }) => {
+        if (!candidate.project || !candidate.verification)
+          return {
+            passed: false,
+            witness:
+              candidate.failure ??
+              "Provide a complete verification trace for this level.",
+          };
+        const head = campaignHead(input, expectedRevision);
+        if (!head)
+          return {
+            passed: false,
+            witness: "The campaign changed while this stage was building.",
+          };
+        const stage = {
+          levelId: level.id,
+          project: candidate.project,
+          verification: candidate.verification,
+        };
+        const problem = stageProblem(head, stage, plan, level);
+        if (problem) return { passed: false, witness: problem };
+        const entry = buildEntryRun(
+          plan,
+          previousStages.map((previous) => ({
+            levelId: previous.levelId,
+            outcome: previous.candidate.outcome,
+          })),
+        );
+        if (!entry)
+          return {
+            passed: false,
+            witness:
+              "The previous stages must reach this level with saved progress.",
+          };
+        try {
+          await persistStageGeometry(stage, candidate.bakeColors, signal);
+        } catch (error) {
+          signal.throwIfAborted();
+          return {
+            passed: false,
+            witness:
+              error instanceof Error
+                ? error.message
+                : "The browser could not build the level geometry.",
+          };
+        }
+        const prepared = compactStageGeometry(stage, head, plan);
+        const proposed = attachStage(head, plan, prepared, "building");
+        const resolved = stageFromProject(proposed, level.id);
+        if (
+          !resolved ||
+          !projectSchema.safeParse(proposed).success ||
+          !projectSchema.safeParse(resolved.project).success
+        )
+          return {
+            passed: false,
+            witness:
+              "Use compatible shared geometry and valid scene references.",
+          };
+        const checked = await verifyCampaignLevel(
+          resolved,
+          toCampaignManifest(plan),
+          entry,
+          signal,
+        );
+        if (checked.passed) {
+          candidate.stage = prepared;
+          candidate.outcome = checked.outcome;
+        }
+        return checked;
+      },
+      verifyCampaign: async ({ plan, stages, expectedRevision, signal }) => {
+        let head = campaignHead(input, expectedRevision);
+        if (!head)
+          return {
+            passed: false,
+            witness: "The campaign changed before final verification.",
+          };
+        for (const { levelId, candidate } of stages) {
+          if (!candidate.stage)
+            return {
+              passed: false,
+              witness: "Build and verify the missing level.",
+              levelId,
+            };
+          head = attachStage(head, plan, candidate.stage, "building");
+        }
+        return verifyProjectRoute(head, plan, signal);
+      },
+      commitLevel: async ({
+        expectedRevision,
+        signal,
+        operationId,
+        plan,
+        level,
+        candidate,
+      }) => {
+        const head = campaignHead(input, expectedRevision);
+        if (!head || !candidate.stage || !candidate.outcome)
+          return { status: "stale" };
+        const project = attachStage(head, plan, candidate.stage, "building");
+        const receipt = await commitProject(input, {
+          project,
+          expectedRevision,
+          signal,
+          operationId,
+        });
+        if (receipt.status === "committed")
+          outcomes.set(level.id, candidate.outcome);
+        return receipt;
+      },
+      publishStage: (event, signal) => {
+        signal.throwIfAborted();
+        if (campaignHead(input, event.revision))
+          return input.stageCommitted?.(event);
+      },
+      commitCompletion: async ({ expectedRevision, signal, operationId }) => {
+        const head = campaignHead(input, expectedRevision);
+        if (!head?.campaign) return { status: "stale" };
+        const project: Project = {
+          ...head,
+          revision: head.revision + 1,
+          campaign: { ...head.campaign, status: "verified" },
+        };
+        const final = await finishCampaign(handle, project, signal);
+        if (final.status === "partial") {
+          terminalWitness = final.witness;
+          throw new Error("The campaign route failed final verification.");
+        }
+        finished = true;
+        return commitProject(input, {
+          project,
+          expectedRevision,
+          signal,
+          operationId,
+        });
+      },
+    });
+
+    const head = campaignHead(input, result.revision);
+    if (
+      result.status === "partial" &&
+      head?.campaign?.status === "building" &&
+      !input.signal.aborted
+    ) {
+      const project: Project = {
+        ...head,
+        revision: head.revision + 1,
+        campaign: { ...head.campaign, status: "partial" },
+      };
+      const receipt = await commitProject(input, {
+        project,
+        expectedRevision: head.revision,
+        signal: input.signal,
+        operationId: `${handle.runId}:partial`,
+      }).catch(() => undefined);
+      if (receipt?.status === "committed") result.revision = receipt.revision;
+      if (terminalWitness)
+        result.failure = {
+          reason: "verification",
+          verification: { phase: "campaign", witness: terminalWitness },
+        };
+    }
+    return result;
+  } finally {
+    if (!finished) await cancelCampaign(handle);
+  }
+}
+
+function mergeSharedAsset(
+  original: CampaignPlayableStage,
+  replacement: CampaignPlayableStage,
+  modelId: string,
+): CampaignPlayableStage | undefined {
+  const old = original.project.entities.find(({ id }) => id === modelId);
+  const next = replacement.project.entities.find(({ id }) => id === modelId);
+  if (!old || next?.stage !== "ready" || !next.geometry) return;
+  const entity: Entity = {
+    ...old,
+    color: next.color,
+    materialRole: next.materialRole,
+    surface: next.surface,
+    surfaceSlots: next.surfaceSlots,
+    geometry: next.geometry,
+  };
+  const entities = original.project.entities.map((item) =>
+    item === old ? entity : item,
+  );
+  return { ...original, project: { ...original.project, entities } };
+}
+
+export async function editCampaignFromPrompt(
+  input: CampaignClientInput & {
+    scope: CampaignFollowUpScope;
+    expectedRevision?: number;
+  },
+) {
+  const started = performance.now();
+  const { scope } = input;
+  const expectedRevision = input.expectedRevision ?? input.project.revision;
+  if (input.signal.aborted) return { status: "cancelled", calls: 0 } as const;
+  const head = campaignHead(input, expectedRevision);
+  if (!head || head.revision !== input.project.revision)
+    return { status: "stale", calls: 0 } as const;
+  if (!head.campaign?.plan)
+    return { status: "unknown-target", calls: 0 } as const;
+  const plan = compileCampaignPlan(head.campaign.plan);
+  const preview = previewCampaignFollowUp(
+    plan,
+    scope,
+    expectedRevision,
+    head.revision,
+  );
+  if (preview.status !== "ready")
+    return { status: preview.status, calls: 0 } as const;
+
+  const shared =
+    scope.kind === "shared-asset"
+      ? head.campaign.sharedModels?.find(({ id }) => id === scope.id)
+      : undefined;
+  const sourceId = shared?.source.levelId ?? preview.affectedLevelIds[0];
+  const target = plan.levels.find(({ id }) => id === sourceId);
+  const original = stageFromProject(head, sourceId);
+  if (!target || !original)
+    return { status: "unknown-target", calls: 0 } as const;
+  if (playableStages(head, plan).length !== plan.levels.length)
+    return {
+      status: "failed",
+      reason: "verification",
+      witness:
+        "Every level needs a verified route before applying a campaign edit.",
+      calls: 0,
+    } as const;
+
+  const operationSignal = AbortSignal.any([
+    input.signal,
+    AbortSignal.timeout(CAMPAIGN_TIME_LIMIT_MS),
+  ]);
+  const budget = await startCampaign(input, operationSignal, scope).catch(
+    () => undefined,
+  );
+  if (!budget)
+    return input.signal.aborted
+      ? ({ status: "cancelled", calls: 0 } as const)
+      : ({ status: "failed", reason: "admission", calls: 0 } as const);
+
+  let finished = false;
+  let prepared: Project | undefined;
+  let terminalWitness: string | undefined;
+  try {
+    const result = await runCampaignFollowUp<Candidate>({
+      runId: budget.handle.runId,
+      plan,
+      expectedRevision,
+      currentRevision: head.revision,
+      scope,
+      prompt: input.prompt,
+      signal: input.signal,
+      deadlineMs: Math.max(
+        0,
+        CAMPAIGN_TIME_LIMIT_MS - Math.ceil(performance.now() - started),
+      ),
+      admitInference: async () =>
+        !campaignHead(input, expectedRevision)
+          ? "stale"
+          : budget.remainingCalls > 0
+            ? "admitted"
+            : "denied",
+      infer: async ({ prompt, signal }) => {
+        const draft = {
+          ...original.project,
+          id: head.id,
+          revision: expectedRevision,
+        };
+        const instruction =
+          scope.kind === "shared-asset"
+            ? "Modify the selected source mesh and its base appearance. Preserve its placement and game behavior. Other levels keep their local positioning and surface overrides."
+            : "Only this level may change. Keep the approved controller, shared asset bindings and carried gameplay modules.";
+        const { candidate } = await requestStage(
+          budget.handle,
+          input.connection.key,
+          draft,
+          `${prompt}\n${instruction}`,
+          { stage: "generate", levelIndex: plan.levels.indexOf(target) },
+          signal,
+          {
+            plan,
+            selected: scope.kind === "shared-asset" ? scope.id : undefined,
+            followUp: { baseProject: input.project, scope },
+          },
+        );
+        return candidate;
+      },
+      verify: async ({ candidate, signal }) => {
+        if (
+          !candidate.project ||
+          (!candidate.verification && scope.kind === "level")
+        )
+          return {
+            passed: false,
+            witness:
+              candidate.failure ??
+              "Provide the revised level and its verification.",
+          };
+
+        const current = campaignHead(input, expectedRevision);
+        if (!current)
+          return {
+            passed: false,
+            witness: "The campaign changed during the edit.",
+          };
+        const replacement = {
+          ...original,
+          project: candidate.project,
+          verification: candidate.verification ?? original.verification,
+        };
+        const stage =
+          scope.kind === "shared-asset"
+            ? mergeSharedAsset(original, replacement, scope.id)
+            : replacement;
+        if (!stage)
+          return {
+            passed: false,
+            witness:
+              "Keep the selected shared asset as a ready editable source.",
+          };
+
+        const problem = stageProblem(current, stage, plan, target);
+        if (problem) return { passed: false, witness: problem };
+        if (scope.kind === "level") {
+          const changedSource = current.campaign?.sharedModels?.some(
+            (model) => {
+              if (model.source.levelId !== stage.levelId) return false;
+              const geometry = stage.project.entities.find(
+                ({ id }) => id === model.source.entityId,
+              )?.geometry;
+              const previous = original.project.entities.find(
+                ({ id }) => id === model.source.entityId,
+              )?.geometry;
+              return !sameMesh(geometry, previous);
+            },
+          );
+          if (changedSource)
+            return {
+              passed: false,
+              witness:
+                "Select the shared asset to edit its geometry across levels.",
+            };
+        }
+
+        await persistStageGeometry(stage, candidate.bakeColors, signal);
+        const proposed = attachStage(
+          current,
+          plan,
+          compactStageGeometry(stage, current, plan),
+          "verified",
+        );
+        if (!projectSchema.safeParse(proposed).success)
+          return {
+            passed: false,
+            witness: "Keep shared asset links and scene references valid.",
+          };
+        const checked = await verifyProjectRoute(proposed, plan, signal);
+        if (checked.passed) prepared = proposed;
+        return checked;
+      },
+      commit: async ({ expectedRevision, signal, operationId }) => {
+        if (!prepared || !campaignHead(input, expectedRevision))
+          return { status: "stale" };
+        const proposal = prepared;
+        const final = await finishCampaign(
+          budget.handle,
+          proposal,
+          signal,
+          true,
+        );
+        if (final.status === "partial") {
+          terminalWitness = final.witness;
+          throw new Error("The edited campaign failed final verification.");
+        }
+        finished = true;
+        return commitProject(input, {
+          project: proposal,
+          expectedRevision,
+          signal,
+          operationId,
+        });
+      },
+    });
+    return terminalWitness
+      ? ({
+          status: "failed",
+          reason: "verification",
+          witness: terminalWitness,
+          calls: result.calls,
+        } as const)
+      : result;
+  } finally {
+    if (!finished) await cancelCampaign(budget.handle);
+  }
+}
