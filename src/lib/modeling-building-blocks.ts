@@ -119,7 +119,7 @@ export const modelingBuildingBlocks = {
     },
   },
   instancesAndPatterns: {
-    edit: "The row repeats one rib at a center-to-center pitch of 0.5 m. The explicit transforms stagger two copies of the row. Leave a positive surface gap between every copy.",
+    edit: "The row repeats one rib at a center-to-center pitch of 0.5 m. The explicit transforms stagger two copies of the row. Leave a positive surface gap between every copy. For repeated holes or slots, subtract an array of separated cutters from the stock. Extend the cutters past both faces for through-cuts. Change the cutter profile, count, or spacing without replacing the rest of the recipe.",
     recipe: {
       version: 1,
       revision: 0,
@@ -141,6 +141,43 @@ export const modelingBuildingBlocks = {
             { position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] },
             { position: [0.25, 0, 0.6], rotation: [0, 0, 0], scale: [1, 1, 1] },
           ],
+        },
+      ],
+    } satisfies BrowserModelRecipe,
+    cutRecipe: {
+      version: 1,
+      revision: 0,
+      output: "perforated-stock",
+      nodes: [
+        { id: "stock", kind: "box", size: [2.6, 0.2, 0.65] },
+        {
+          id: "cutter",
+          kind: "cylinder",
+          axis: "y",
+          radius: 0.09,
+          depth: 0.3,
+          segments: 24,
+        },
+        {
+          id: "first-cut",
+          kind: "transform",
+          input: "cutter",
+          position: [-0.5, 0, 0],
+          rotation: [0, 0, 0],
+          scale: [1, 1, 1],
+        },
+        {
+          id: "cut-pattern",
+          kind: "linear-array",
+          input: "first-cut",
+          count: 3,
+          offset: [0.5, 0, 0],
+        },
+        {
+          id: "perforated-stock",
+          kind: "boolean",
+          operation: "subtract",
+          operands: ["stock", "cut-pattern"],
         },
       ],
     } satisfies BrowserModelRecipe,

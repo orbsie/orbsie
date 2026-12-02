@@ -55,6 +55,7 @@ describe("editable modeling building blocks", () => {
     sleeve.recipe,
     pin.recipe,
     blocks.instancesAndPatterns.recipe,
+    blocks.instancesAndPatterns.cutRecipe,
     blocks.surfaceAssignments.recipe,
   ])("bakes $output to a valid GLB from its serialized source", (recipe) => {
     const mesh = evaluate(JSON.parse(JSON.stringify(recipe)));
@@ -74,6 +75,31 @@ describe("editable modeling building blocks", () => {
     } finally {
       pattern.delete();
       shell.delete();
+    }
+  });
+
+  it("adds a through-hole with a count-only edit and preserves the stock bounds", () => {
+    const recipe = blocks.instancesAndPatterns.cutRecipe;
+    const original = solid(recipe);
+    const revised = solid({
+      ...recipe,
+      revision: recipe.revision + 1,
+      nodes: recipe.nodes.map((node) =>
+        node.kind === "linear-array" ? { ...node, count: 4 } : node,
+      ),
+    });
+    const holeVolume =
+      (24 / 2) * 0.09 ** 2 * Math.sin((2 * Math.PI) / 24) * 0.2;
+    try {
+      expect(original.volume()).toBeCloseTo(
+        2.6 * 0.2 * 0.65 - 3 * holeVolume,
+        6,
+      );
+      expect(original.volume() - revised.volume()).toBeCloseTo(holeVolume, 6);
+      expect(revised.boundingBox()).toEqual(original.boundingBox());
+    } finally {
+      revised.delete();
+      original.delete();
     }
   });
 
