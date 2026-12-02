@@ -547,25 +547,30 @@ export default function Orbsie() {
   const activeCampaignScope = editView?.scope;
   const selectCampaignEditScope = (
     scope: CampaignFollowUpScope,
-    selected?: string | null,
+    {
+      selected,
+      leavePlay = false,
+    }: { selected?: string | null; leavePlay?: boolean } = {},
   ) => {
     const current = useOrb.getState();
     if (
       current.project.id !== s.project.id ||
-      current.playing ||
+      (current.playing && !leavePlay) ||
       current.building ||
       current.readOnly
     )
-      return;
+      return false;
     const view = campaignEditView(current.project, scope);
-    if (!view) return;
+    if (!view) return false;
     const selection = { projectId: current.project.id, scope };
     rememberCampaignEditSelection(selection);
     current.set({
+      ...(leavePlay && { playing: false }),
       campaignEditSelection: selection,
       selected:
         selected === undefined ? view.sharedSourceId : (selected ?? undefined),
     });
+    return true;
   };
   const campaignPreview =
     campaignDefinition?.plan && activeCampaignScope
@@ -3029,7 +3034,7 @@ export default function Orbsie() {
         (requestScope.kind !== activeScope?.kind ||
           requestScope.id !== activeScope.id)
       )
-        selectCampaignEditScope(requestScope, selectedId ?? null);
+        selectCampaignEditScope(requestScope, { selected: selectedId ?? null });
       submittedPrompt.current = instruction;
       if (sending) setFollowUp(null);
       else setPrompt("");
@@ -3233,8 +3238,14 @@ export default function Orbsie() {
     const target = (view?.project ?? current.project).entities.find(
       ({ id, stage }) => id === entry.selected && stage === "ready",
     );
-    if (entry.campaignScope && view)
-      selectCampaignEditScope(entry.campaignScope, target?.id ?? null);
+    if (
+      entry.campaignScope &&
+      !selectCampaignEditScope(entry.campaignScope, {
+        selected: target?.id ?? null,
+        leavePlay: true,
+      })
+    )
+      return;
     current.set({
       selected: target?.id,
       ...(entry.selected && !target
@@ -4371,13 +4382,15 @@ export default function Orbsie() {
               <div className="selection-chip">
                 <Leaf size={13} />
                 {selected.label}
-                <button
-                  type="button"
-                  aria-label="Clear selected object"
-                  onClick={() => s.set({ selected: undefined })}
-                >
-                  <X size={13} />
-                </button>
+                {!editView?.sharedSourceId && (
+                  <button
+                    type="button"
+                    aria-label="Clear selected object"
+                    onClick={() => s.set({ selected: undefined })}
+                  >
+                    <X size={13} />
+                  </button>
+                )}
               </div>
             )}
             {visibleFollowUp && (

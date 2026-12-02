@@ -1489,20 +1489,19 @@ export const useOrb = create<State>((setState, getState) => ({
         ...patch,
         campaignPlayback: undefined,
       };
+    const state = getState();
     if (
-      patch.selected !== undefined &&
-      !(patch.playing ?? getState().playing)
+      !(patch.playing ?? state.playing) &&
+      ("selected" in patch ||
+        "campaignEditSelection" in patch ||
+        "project" in patch ||
+        patch.playing === false)
     ) {
-      const state = getState();
       const source = activeCampaignEditView({
         ...state,
         ...patch,
       })?.sharedSourceId;
-      if (source && patch.selected !== source)
-        patch = {
-          ...patch,
-          selected: state.selected === source ? source : undefined,
-        };
+      if (source) patch = { ...patch, selected: source };
     }
     setState(patch);
   },
@@ -2035,11 +2034,14 @@ export const useOrb = create<State>((setState, getState) => ({
     const s = getState();
     if (s.readOnly || s.building || !s.history.length) return;
     void removePersistedInterruptedReviewContinuation(s.project.id);
+    const project = { ...s.history.at(-1)!, revision: s.project.revision + 1 };
     setState({
-      project: { ...s.history.at(-1)!, revision: s.project.revision + 1 },
+      project,
       future: [s.project, ...s.future].slice(0, HISTORY_LIMIT),
       history: s.history.slice(0, -1),
-      selected: undefined,
+      selected: s.playing
+        ? undefined
+        : activeCampaignEditView({ ...s, project })?.sharedSourceId,
       generationRecovery: undefined,
       reviewContinuation: undefined,
       interruptedReviewContinuation: undefined,
@@ -2051,10 +2053,15 @@ export const useOrb = create<State>((setState, getState) => ({
     const s = getState();
     if (s.readOnly || s.building || !s.future.length) return;
     void removePersistedInterruptedReviewContinuation(s.project.id);
+    const project = { ...s.future[0], revision: s.project.revision + 1 };
     setState({
-      project: { ...s.future[0], revision: s.project.revision + 1 },
+      project,
       history: [...s.history, s.project].slice(-HISTORY_LIMIT),
       future: s.future.slice(1),
+      ...(!s.playing &&
+        s.campaignEditSelection?.scope.kind === "shared-asset" && {
+          selected: activeCampaignEditView({ ...s, project })?.sharedSourceId,
+        }),
       generationRecovery: undefined,
       reviewContinuation: undefined,
       interruptedReviewContinuation: undefined,
@@ -3037,7 +3044,9 @@ export const useOrb = create<State>((setState, getState) => ({
         error: "",
         notice: "",
         saved: false,
-        selected: undefined,
+        selected: stateBeforeRun.playing
+          ? undefined
+          : activeCampaignEditView(stateBeforeRun)?.sharedSourceId,
         generationRecovery: undefined,
         authoringActivity: [],
         ...(initial && {
