@@ -15,7 +15,11 @@ export function campaignResumePrefix(project: Project) {
   try {
     const plan = compileCampaignPlan(campaign.plan);
     const nextIndex = campaign.levels.length + 1;
-    if (nextIndex >= plan.levels.length) return;
+    if (
+      nextIndex >= plan.levels.length ||
+      campaign.levels.some(({ revision }) => revision > project.revision)
+    )
+      return;
 
     const prefix = plan.levels.slice(0, nextIndex);
     if (
