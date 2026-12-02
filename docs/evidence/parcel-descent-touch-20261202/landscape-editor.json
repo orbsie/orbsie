@@ -1,0 +1,108 @@
+{
+  "passed": true,
+  "generationRequests": [
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:3305/api/generate"
+    }
+  ],
+  "externalRequests": [],
+  "pageErrors": [],
+  "scenarios": [
+    {
+      "name": "phone-landscape",
+      "canvasCount": 1,
+      "scrollWidth": 568,
+      "viewportWidth": 568
+    }
+  ],
+  "composerMotion": [
+    {
+      "name": "phone-landscape",
+      "create": {
+        "origin": {
+          "elapsed": 0,
+          "x": 16,
+          "y": 141,
+          "width": 536,
+          "height": 127,
+          "moving": false
+        },
+        "sampleCount": 29,
+        "first": {
+          "elapsed": 0,
+          "x": 16,
+          "y": 141,
+          "width": 536,
+          "height": 127,
+          "moving": true
+        },
+        "last": {
+          "elapsed": 1539,
+          "x": 220,
+          "y": 130,
+          "width": 248,
+          "height": 180,
+          "moving": false
+        },
+        "sameDOM": true
+      },
+      "back": {
+        "origin": {
+          "elapsed": 0,
+          "x": 220,
+          "y": 268,
+          "width": 248,
+          "height": 180,
+          "moving": false
+        },
+        "sampleCount": 56,
+        "first": {
+          "elapsed": 0,
+          "x": 220,
+          "y": 140,
+          "width": 248,
+          "height": 180,
+          "moving": true
+        },
+        "last": {
+          "elapsed": 1113,
+          "x": 16,
+          "y": 141,
+          "width": 536,
+          "height": 127,
+          "moving": false
+        },
+        "sameDOM": true
+      },
+      "resume": {
+        "origin": {
+          "elapsed": 0,
+          "x": 16,
+          "y": 141,
+          "width": 536,
+          "height": 127,
+          "moving": false
+        },
+        "sampleCount": 44,
+        "first": {
+          "elapsed": 0,
+          "x": 16,
+          "y": 141,
+          "width": 536,
+          "height": 127,
+          "moving": true
+        },
+        "last": {
+          "elapsed": 1066,
+          "x": 220,
+          "y": 130,
+          "width": 248,
+          "height": 180,
+          "moving": false
+        },
+        "sameDOM": true
+      }
+    }
+  ]
+}

@@ -1,5 +1,33 @@
 # Development checkpoint
 
+## Keep the world and composer continuous through descent
+
+Released `81c124b7` on `dpl_Ed3DY2Gr4fofveW7851nH5QRs2cY`.
+The globe fades into streamed terrain while seeds appear in place and the
+same composer moves into the workspace. Chromium desktop and emulated
+phone retests kept the composer and its controls onscreen, entered Play
+before commit, and saved only the selected Platform recolor. Reduced
+motion went directly to the workspace. Returning from a collapsed
+landscape sheet briefly expands it to keep the landing controls reachable.
+Trusted touch also scrolled a single wrapped timer in the new player.
+
+The seven richer-modeling features remain live. A brass lantern fixture
+stayed playable during geometry preparation. A follow-up changed three
+studs to five and preserved the other nodes, game, and exact reload and
+export geometry. The Rapier fixture moved the hinged gate, crossed the
+sensor, scored eight, and reset to zero in the editor and offline player
+using WebGL and Canvas2D. The scripted game requested no Rapier files
+and its ZIP omitted the engine. All 125 focused tests, the optimized
+build, portable source rebuild, and production smoke passed. The served
+runtime and Rapier files matched the tested build. These were fixture
+and emulated-phone runs. Physical devices and new model runs remain open.
+
+[Descent](evidence/parcel-descent-touch-20261202/descent.json),
+[standalone touch](evidence/parcel-descent-touch-20261202/player-touch.json),
+[staged modeling](evidence/parcel-descent-touch-20261202/staged-model-recheck.json),
+[Rapier](evidence/parcel-descent-touch-20261202/physics-recheck.json),
+and [production](evidence/parcel-descent-touch-20261202/production.json).
+
 ## Keep standalone countdowns touch-scrollable
 
 Released `faada4ec` on `dpl_ASMXns2gaDkhy68YnCTU4Yz1Tzk3`.

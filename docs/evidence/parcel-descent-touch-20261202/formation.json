@@ -1,0 +1,51 @@
+{
+  "passed": true,
+  "samples": [
+    {
+      "particleCount": 2048,
+      "maxParticleError": 5.960464477539063E-8,
+      "family": "tree",
+      "particleBridge": true,
+      "maxPositionError": 5.817413351039136E-8,
+      "maxColorError": 2.2172927938157727E-8
+    },
+    {
+      "particleCount": 2048,
+      "maxParticleError": 4.482269266858907E-8,
+      "family": "platform",
+      "particleBridge": true,
+      "maxPositionError": 2.9563903880536202E-8,
+      "maxColorError": 2.6226043781107933E-8
+    },
+    {
+      "particleCount": 2048,
+      "maxParticleError": 5.960464477539063E-8,
+      "family": "arch",
+      "particleBridge": true,
+      "maxPositionError": 5.960464477539063E-8,
+      "maxColorError": 7.1525573519526375E-9
+    }
+  ],
+  "realtime": {
+    "frames": 48,
+    "elapsedMs": 914.0999999940395,
+    "remainedSolid": null
+  },
+  "updateDrawLatency": {
+    "scope": "Six procedural entity revisions in the shared renderer; main-camera draw, not pixel visibility or normal-device certification",
+    "samples": [
+      12.799999982118607,
+      12.900000005960464,
+      12.900000005960464,
+      10.799999982118607,
+      10.699999988079071,
+      10.699999988079071
+    ],
+    "maximumMs": 12.900000005960464,
+    "targetMs": 100,
+    "withinTarget": true
+  },
+  "providerCalls": 0,
+  "errors": [],
+  "externalRequests": []
+}

@@ -1,0 +1,37 @@
+{
+  "scope": "Chromium on one RTX 8000 workstation, phone-size viewport and routed fixture. rAF timestamp differences are sampled during the first 3.8 seconds including capture work. This does not certify a physical phone or isolate GPU frame cost.",
+  "runs": [
+    {
+      "passed": true,
+      "source": "c6733977401ebf5ec30928bacdbee80cabbdbf03",
+      "renderer": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA Quadro RTX 8000 (0x00001E30)), NVIDIA)",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "sampleCount": 224,
+      "medianMs": 17,
+      "p95Ms": 18,
+      "p99Ms": 32,
+      "minimumComposerX": -175,
+      "sameCanvas": true,
+      "sameComposer": true
+    },
+    {
+      "passed": true,
+      "source": "81c124b72074a0be1ec7180e52fc9a3a8b6e8ac4",
+      "renderer": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA Quadro RTX 8000 (0x00001E30)), NVIDIA)",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "sampleCount": 225,
+      "medianMs": 17,
+      "p95Ms": 20,
+      "p99Ms": 34,
+      "minimumComposerX": 10,
+      "sameCanvas": true,
+      "sameComposer": true
+    }
+  ]
+}

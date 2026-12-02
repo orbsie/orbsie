@@ -1,0 +1,141 @@
+{
+  "source": "81c124b72074a0be1ec7180e52fc9a3a8b6e8ac4",
+  "passed": true,
+  "fixtureId": "brassgate-roll-marked-pad",
+  "liveCalls": 0,
+  "errors": [],
+  "cases": [
+    {
+      "title": "editor-rigid-software",
+      "renderer": "software",
+      "engineRequests": [
+        {
+          "path": "/player/rigid-body.js",
+          "phase": "generate"
+        },
+        {
+          "path": "/player/rigid-body.js",
+          "phase": "play"
+        },
+        {
+          "path": "/player/rigid-body.js",
+          "phase": "export"
+        },
+        {
+          "path": "/player/rigid-body-LICENSE.txt",
+          "phase": "export"
+        }
+      ],
+      "archive": {
+        "filename": "orbsie-85f21489.zip",
+        "bytes": 3577512,
+        "sha256": "e235f16e1693ca748b7ae99449bde8e522523da5795c28b4bd384e789d84aac7",
+        "physicsBytes": 4809227,
+        "physicsSHA256": "65825e02b378e9a22ec83519b05077d609fea63b43f45139c78fc46f8d97ce99",
+        "licenseBytes": 11343
+      },
+      "minimumDoorTravelMeters": 1.3632776397774944,
+      "score": 8,
+      "restartScore": 0,
+      "pageErrors": [
+        "THREE.WebGLRenderer: Error creating WebGL context."
+      ],
+      "externalRequests": []
+    },
+    {
+      "title": "offline-rigid-software",
+      "renderer": "software",
+      "engineRequests": [
+        {
+          "path": "/rigid-body.js",
+          "phase": "play"
+        }
+      ],
+      "archive": null,
+      "minimumDoorTravelMeters": 1.3632776397774944,
+      "score": 8,
+      "restartScore": 0,
+      "pageErrors": [
+        "THREE.WebGLRenderer: Error creating WebGL context."
+      ],
+      "externalRequests": []
+    },
+    {
+      "title": "editor-rigid-webgl",
+      "renderer": "webgl",
+      "engineRequests": [
+        {
+          "path": "/player/rigid-body.js",
+          "phase": "generate"
+        },
+        {
+          "path": "/player/rigid-body.js",
+          "phase": "play"
+        },
+        {
+          "path": "/player/rigid-body.js",
+          "phase": "export"
+        },
+        {
+          "path": "/player/rigid-body-LICENSE.txt",
+          "phase": "export"
+        }
+      ],
+      "archive": {
+        "filename": "orbsie-bf620b59.zip",
+        "bytes": 3577511,
+        "sha256": "f1efe96f92216028f7ffaab41212f48808268da055277dbbad68a5caa8e04967",
+        "physicsBytes": 4809227,
+        "physicsSHA256": "65825e02b378e9a22ec83519b05077d609fea63b43f45139c78fc46f8d97ce99",
+        "licenseBytes": 11343
+      },
+      "minimumDoorTravelMeters": 1.3632776397774944,
+      "score": 8,
+      "restartScore": 0,
+      "pageErrors": [],
+      "externalRequests": []
+    },
+    {
+      "title": "offline-rigid-webgl",
+      "renderer": "webgl",
+      "engineRequests": [
+        {
+          "path": "/rigid-body.js",
+          "phase": "play"
+        }
+      ],
+      "archive": null,
+      "minimumDoorTravelMeters": 1.363277596165441,
+      "score": 8,
+      "restartScore": 0,
+      "pageErrors": [],
+      "externalRequests": []
+    },
+    {
+      "title": "editor-legacy-webgl",
+      "renderer": "webgl",
+      "engineRequests": [],
+      "archive": {
+        "filename": "orbsie-75d53925.zip",
+        "bytes": 1716286,
+        "sha256": "24e3a5d5010dbadb1bb04b463e5562b868f47719d95e24b5656b663f5633b5ae"
+      },
+      "minimumDoorTravelMeters": null,
+      "score": 2,
+      "restartScore": null,
+      "pageErrors": [],
+      "externalRequests": []
+    },
+    {
+      "title": "offline-legacy-webgl",
+      "renderer": "webgl",
+      "engineRequests": [],
+      "archive": null,
+      "minimumDoorTravelMeters": null,
+      "score": 2,
+      "restartScore": null,
+      "pageErrors": [],
+      "externalRequests": []
+    }
+  ]
+}

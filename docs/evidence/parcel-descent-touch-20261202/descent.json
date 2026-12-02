@@ -1,0 +1,827 @@
+{
+  "baseline": {
+    "phone": {
+      "appCommit": "c6733977401ebf5ec30928bacdbee80cabbdbf03",
+      "theme": "fern-archipelago",
+      "mode": "phone",
+      "fixturePassed": true,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "click": {
+        "x": 16,
+        "y": 611.6875,
+        "width": 358,
+        "height": 127
+      },
+      "lastLanding": {
+        "elapsedMs": 29,
+        "x": 16,
+        "y": 612,
+        "width": 358,
+        "height": 127,
+        "transform": "matrix(1, 0, 0, 1, -179, -63.5)",
+        "translate": "none",
+        "transitionProperty": "all",
+        "transitionDuration": "0s",
+        "ready": false,
+        "sameCanvas": true,
+        "sameComposer": true,
+        "samePrompt": true,
+        "workspace": false
+      },
+      "firstWorkspace": {
+        "elapsedMs": 384,
+        "x": -175,
+        "y": 290,
+        "width": 370,
+        "height": 363,
+        "transform": "matrix(1, 0, 0, 1, -185, -181.453)",
+        "translate": "none",
+        "transitionProperty": "transform",
+        "transitionDuration": "0.3s",
+        "ready": false,
+        "sameCanvas": true,
+        "sameComposer": true,
+        "samePrompt": true,
+        "workspace": true
+      },
+      "firstNavigation": {
+        "elapsedMs": 3721,
+        "x": 10,
+        "y": 471,
+        "width": 370,
+        "height": 363,
+        "transform": "none",
+        "translate": "none",
+        "transitionProperty": "transform",
+        "transitionDuration": "0.3s",
+        "ready": true,
+        "sameCanvas": true,
+        "sameComposer": true,
+        "samePrompt": true,
+        "workspace": true
+      },
+      "settledComposer": {
+        "elapsedMs": 1488,
+        "x": 10,
+        "y": 471,
+        "width": 370,
+        "height": 363,
+        "transform": "none",
+        "translate": "none",
+        "transitionProperty": "transform",
+        "transitionDuration": "0.3s",
+        "ready": false,
+        "sameCanvas": true,
+        "sameComposer": true,
+        "samePrompt": true,
+        "workspace": true
+      },
+      "betweenBounds": [],
+      "clipped": [
+        {
+          "elapsedMs": 384,
+          "x": -175,
+          "y": 290,
+          "width": 370,
+          "height": 363
+        },
+        {
+          "elapsedMs": 494,
+          "x": -175,
+          "y": 290,
+          "width": 370,
+          "height": 363
+        },
+        {
+          "elapsedMs": 499,
+          "x": -111,
+          "y": 352,
+          "width": 370,
+          "height": 363
+        },
+        {
+          "elapsedMs": 508,
+          "x": -88,
+          "y": 375,
+          "width": 370,
+          "height": 363
+        },
+        {
+          "elapsedMs": 608,
+          "x": -10,
+          "y": 452,
+          "width": 370,
+          "height": 363
+        }
+      ],
+      "sameDOMThroughSamples": true,
+      "pageErrors": [],
+      "externalRequests": []
+    },
+    "desktop": {
+      "appCommit": "c6733977401ebf5ec30928bacdbee80cabbdbf03",
+      "theme": "ringed-gas-giant",
+      "mode": "desktop",
+      "fixturePassed": true,
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "click": {
+        "x": 390,
+        "y": 477.5,
+        "width": 500,
+        "height": 133
+      },
+      "lastLanding": {
+        "elapsedMs": 10,
+        "x": 390,
+        "y": 478,
+        "width": 500,
+        "height": 133,
+        "transform": "matrix(1, 0, 0, 1, -250, -66.5)",
+        "translate": "none",
+        "transitionProperty": "all",
+        "transitionDuration": "0s",
+        "ready": false,
+        "sameCanvas": true,
+        "sameComposer": true,
+        "samePrompt": true,
+        "workspace": false
+      },
+      "firstWorkspace": {
+        "elapsedMs": 500,
+        "x": 20,
+        "y": 88,
+        "width": 342,
+        "height": 690,
+        "transform": "none",
+        "translate": "none",
+        "transitionProperty": "all",
+        "transitionDuration": "0s",
+        "ready": false,
+        "sameCanvas": true,
+        "sameComposer": true,
+        "samePrompt": true,
+        "workspace": true
+      },
+      "firstNavigation": {
+        "elapsedMs": 3683,
+        "x": 20,
+        "y": 88,
+        "width": 342,
+        "height": 690,
+        "transform": "none",
+        "translate": "none",
+        "transitionProperty": "all",
+        "transitionDuration": "0s",
+        "ready": true,
+        "sameCanvas": true,
+        "sameComposer": true,
+        "samePrompt": true,
+        "workspace": true
+      },
+      "settledComposer": {
+        "elapsedMs": 1559,
+        "x": 20,
+        "y": 88,
+        "width": 342,
+        "height": 690,
+        "transform": "none",
+        "translate": "none",
+        "transitionProperty": "all",
+        "transitionDuration": "0s",
+        "ready": false,
+        "sameCanvas": true,
+        "sameComposer": true,
+        "samePrompt": true,
+        "workspace": true
+      },
+      "betweenBounds": [],
+      "clipped": [],
+      "sameDOMThroughSamples": true,
+      "pageErrors": [],
+      "externalRequests": []
+    }
+  },
+  "candidate": {
+    "phone": {
+      "appCommit": "81c124b72074a0be1ec7180e52fc9a3a8b6e8ac4",
+      "theme": "desert-canyons",
+      "mode": "phone",
+      "fixturePassed": true,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "click": {
+        "x": 16,
+        "y": 611.6875,
+        "width": 358,
+        "height": 127
+      },
+      "lastLanding": {
+        "elapsedMs": 15,
+        "x": 16,
+        "y": 612,
+        "width": 358,
+        "height": 127,
+        "transform": "matrix(1, 0, 0, 1, -179, -63.5)",
+        "translate": "none",
+        "transitionProperty": "all",
+        "transitionDuration": "0s",
+        "ready": false,
+        "sameCanvas": true,
+        "sameComposer": true,
+        "samePrompt": true,
+        "workspace": false
+      },
+      "firstWorkspace": {
+        "elapsedMs": 267,
+        "x": 16,
+        "y": 609,
+        "width": 358,
+        "height": 131,
+        "transform": "none",
+        "translate": "5.90629px -93.8364px",
+        "transitionProperty": "none",
+        "transitionDuration": "0s",
+        "ready": false,
+        "sameCanvas": true,
+        "sameComposer": true,
+        "samePrompt": true,
+        "workspace": true
+      },
+      "firstNavigation": {
+        "elapsedMs": 3682,
+        "x": 10,
+        "y": 471,
+        "width": 370,
+        "height": 363,
+        "transform": "none",
+        "translate": "none",
+        "transitionProperty": "transform",
+        "transitionDuration": "0.3s",
+        "ready": true,
+        "sameCanvas": true,
+        "sameComposer": true,
+        "samePrompt": true,
+        "workspace": true
+      },
+      "settledComposer": {
+        "elapsedMs": 1545,
+        "x": 10,
+        "y": 471,
+        "width": 370,
+        "height": 363,
+        "transform": "none",
+        "translate": "none",
+        "transitionProperty": "transform",
+        "transitionDuration": "0.3s",
+        "ready": false,
+        "sameCanvas": true,
+        "sameComposer": true,
+        "samePrompt": true,
+        "workspace": true
+      },
+      "betweenBounds": [
+        {
+          "elapsedMs": 280,
+          "x": 15,
+          "y": 579,
+          "width": 361,
+          "height": 181
+        },
+        {
+          "elapsedMs": 296,
+          "x": 14,
+          "y": 576,
+          "width": 361,
+          "height": 187
+        },
+        {
+          "elapsedMs": 313,
+          "x": 14,
+          "y": 572,
+          "width": 361,
+          "height": 194
+        },
+        {
+          "elapsedMs": 330,
+          "x": 14,
+          "y": 568,
+          "width": 362,
+          "height": 200
+        },
+        {
+          "elapsedMs": 377,
+          "x": 14,
+          "y": 557,
+          "width": 363,
+          "height": 219
+        },
+        {
+          "elapsedMs": 390,
+          "x": 14,
+          "y": 554,
+          "width": 363,
+          "height": 224
+        },
+        {
+          "elapsedMs": 431,
+          "x": 13,
+          "y": 544,
+          "width": 364,
+          "height": 241
+        },
+        {
+          "elapsedMs": 447,
+          "x": 13,
+          "y": 540,
+          "width": 364,
+          "height": 248
+        },
+        {
+          "elapsedMs": 475,
+          "x": 13,
+          "y": 533,
+          "width": 365,
+          "height": 259
+        },
+        {
+          "elapsedMs": 515,
+          "x": 12,
+          "y": 523,
+          "width": 366,
+          "height": 276
+        },
+        {
+          "elapsedMs": 557,
+          "x": 12,
+          "y": 513,
+          "width": 366,
+          "height": 292
+        },
+        {
+          "elapsedMs": 633,
+          "x": 11,
+          "y": 497,
+          "width": 368,
+          "height": 320
+        },
+        {
+          "elapsedMs": 661,
+          "x": 11,
+          "y": 492,
+          "width": 368,
+          "height": 329
+        },
+        {
+          "elapsedMs": 748,
+          "x": 10,
+          "y": 478,
+          "width": 369,
+          "height": 351
+        }
+      ],
+      "clipped": [],
+      "sameDOMThroughSamples": true,
+      "pageErrors": [],
+      "externalRequests": []
+    },
+    "desktop": {
+      "appCommit": "81c124b72074a0be1ec7180e52fc9a3a8b6e8ac4",
+      "theme": "fern-archipelago",
+      "mode": "desktop",
+      "fixturePassed": true,
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "click": {
+        "x": 390,
+        "y": 477.5,
+        "width": 500,
+        "height": 133
+      },
+      "lastLanding": {
+        "elapsedMs": 23,
+        "x": 390,
+        "y": 478,
+        "width": 500,
+        "height": 133,
+        "transform": "matrix(1, 0, 0, 1, -250, -66.5)",
+        "translate": "none",
+        "transitionProperty": "all",
+        "transitionDuration": "0s",
+        "ready": false,
+        "sameCanvas": true,
+        "sameComposer": true,
+        "samePrompt": true,
+        "workspace": false
+      },
+      "firstWorkspace": {
+        "elapsedMs": 329,
+        "x": 382,
+        "y": 469,
+        "width": 496,
+        "height": 146,
+        "transform": "none",
+        "translate": "361.548px 380.603px",
+        "transitionProperty": "none",
+        "transitionDuration": "0s",
+        "ready": false,
+        "sameCanvas": true,
+        "sameComposer": true,
+        "samePrompt": true,
+        "workspace": true
+      },
+      "firstNavigation": {
+        "elapsedMs": 3714,
+        "x": 20,
+        "y": 88,
+        "width": 342,
+        "height": 690,
+        "transform": "none",
+        "translate": "none",
+        "transitionProperty": "all",
+        "transitionDuration": "0s",
+        "ready": true,
+        "sameCanvas": true,
+        "sameComposer": true,
+        "samePrompt": true,
+        "workspace": true
+      },
+      "settledComposer": {
+        "elapsedMs": 1423,
+        "x": 20,
+        "y": 88,
+        "width": 342,
+        "height": 690,
+        "transform": "none",
+        "translate": "none",
+        "transitionProperty": "all",
+        "transitionDuration": "0s",
+        "ready": false,
+        "sameCanvas": true,
+        "sameComposer": true,
+        "samePrompt": true,
+        "workspace": true
+      },
+      "betweenBounds": [
+        {
+          "elapsedMs": 329,
+          "x": 382,
+          "y": 469,
+          "width": 496,
+          "height": 146
+        },
+        {
+          "elapsedMs": 348,
+          "x": 270,
+          "y": 351,
+          "width": 449,
+          "height": 314
+        },
+        {
+          "elapsedMs": 364,
+          "x": 259,
+          "y": 340,
+          "width": 444,
+          "height": 330
+        },
+        {
+          "elapsedMs": 388,
+          "x": 244,
+          "y": 324,
+          "width": 438,
+          "height": 352
+        },
+        {
+          "elapsedMs": 398,
+          "x": 238,
+          "y": 318,
+          "width": 435,
+          "height": 362
+        },
+        {
+          "elapsedMs": 444,
+          "x": 208,
+          "y": 285,
+          "width": 422,
+          "height": 408
+        },
+        {
+          "elapsedMs": 468,
+          "x": 192,
+          "y": 270,
+          "width": 416,
+          "height": 430
+        },
+        {
+          "elapsedMs": 481,
+          "x": 184,
+          "y": 261,
+          "width": 412,
+          "height": 443
+        },
+        {
+          "elapsedMs": 523,
+          "x": 157,
+          "y": 232,
+          "width": 400,
+          "height": 484
+        },
+        {
+          "elapsedMs": 584,
+          "x": 120,
+          "y": 193,
+          "width": 385,
+          "height": 540
+        },
+        {
+          "elapsedMs": 643,
+          "x": 87,
+          "y": 158,
+          "width": 370,
+          "height": 590
+        },
+        {
+          "elapsedMs": 752,
+          "x": 40,
+          "y": 110,
+          "width": 351,
+          "height": 659
+        }
+      ],
+      "clipped": [],
+      "sameDOMThroughSamples": true,
+      "pageErrors": [],
+      "externalRequests": []
+    },
+    "reducedMotion": {
+      "appCommit": "81c124b72074a0be1ec7180e52fc9a3a8b6e8ac4",
+      "theme": "crystal-geode",
+      "mode": "phone-reduced",
+      "fixturePassed": true,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "click": {
+        "x": 16,
+        "y": 611.6875,
+        "width": 358,
+        "height": 127
+      },
+      "lastLanding": {
+        "elapsedMs": 13,
+        "x": 16,
+        "y": 612,
+        "width": 358,
+        "height": 127,
+        "transform": "matrix(1, 0, 0, 1, -179, -63.5)",
+        "translate": "none",
+        "transitionProperty": "none",
+        "transitionDuration": "0s",
+        "ready": false,
+        "sameCanvas": true,
+        "sameComposer": true,
+        "samePrompt": true,
+        "workspace": false
+      },
+      "firstWorkspace": {
+        "elapsedMs": 61,
+        "x": 10,
+        "y": 471,
+        "width": 370,
+        "height": 363,
+        "transform": "none",
+        "translate": "none",
+        "transitionProperty": "none",
+        "transitionDuration": "0s",
+        "ready": true,
+        "sameCanvas": true,
+        "sameComposer": true,
+        "samePrompt": true,
+        "workspace": true
+      },
+      "firstNavigation": {
+        "elapsedMs": 61,
+        "x": 10,
+        "y": 471,
+        "width": 370,
+        "height": 363,
+        "transform": "none",
+        "translate": "none",
+        "transitionProperty": "none",
+        "transitionDuration": "0s",
+        "ready": true,
+        "sameCanvas": true,
+        "sameComposer": true,
+        "samePrompt": true,
+        "workspace": true
+      },
+      "settledComposer": {
+        "elapsedMs": 1412,
+        "x": 10,
+        "y": 471,
+        "width": 370,
+        "height": 363,
+        "transform": "none",
+        "translate": "none",
+        "transitionProperty": "none",
+        "transitionDuration": "0s",
+        "ready": true,
+        "sameCanvas": true,
+        "sameComposer": true,
+        "samePrompt": true,
+        "workspace": true
+      },
+      "betweenBounds": [],
+      "clipped": [],
+      "sameDOMThroughSamples": true,
+      "pageErrors": [],
+      "externalRequests": []
+    }
+  },
+  "terrainFixture": {
+    "source": "Deterministic candy-strata Chromium native WebGL canvas captures",
+    "opaqueMask": "A >= 250",
+    "greenTerrainMask": "G > R + 12, G > B + 28, A >= 200",
+    "pinkSurfaceMask": "R > G + 23, R > B + 12, A >= 200",
+    "views": {
+      "desktop": {
+        "before": {
+          "0.45": {
+            "opaqueCanvasPercent": 44.61,
+            "greenCanvasPercent": 0.09,
+            "pinkCanvasPercent": 35.03
+          },
+          "0.66": {
+            "opaqueCanvasPercent": 54.18,
+            "greenCanvasPercent": 0.08,
+            "pinkCanvasPercent": 49.29
+          },
+          "0.75": {
+            "opaqueCanvasPercent": 55.27,
+            "greenCanvasPercent": 0.06,
+            "pinkCanvasPercent": 50.91
+          },
+          "0.84": {
+            "opaqueCanvasPercent": 53.87,
+            "greenCanvasPercent": 0.03,
+            "pinkCanvasPercent": 48.26
+          },
+          "0.92": {
+            "opaqueCanvasPercent": 51.19,
+            "greenCanvasPercent": 5.36,
+            "pinkCanvasPercent": 32.98
+          },
+          "0.98": {
+            "opaqueCanvasPercent": 24.4,
+            "greenCanvasPercent": 22.82,
+            "pinkCanvasPercent": 0.11
+          },
+          "1": {
+            "opaqueCanvasPercent": 100.0,
+            "greenCanvasPercent": 98.75,
+            "pinkCanvasPercent": 0.0
+          },
+          "landing": {
+            "centerCropPercentileLuma5": 43.51,
+            "centerCropPercentileLuma95": 195.8
+          }
+        },
+        "after": {
+          "0.45": {
+            "opaqueCanvasPercent": 44.53,
+            "greenCanvasPercent": 0.0,
+            "pinkCanvasPercent": 42.49
+          },
+          "0.66": {
+            "opaqueCanvasPercent": 0.37,
+            "greenCanvasPercent": 0.0,
+            "pinkCanvasPercent": 1.33
+          },
+          "0.75": {
+            "opaqueCanvasPercent": 0.43,
+            "greenCanvasPercent": 0.0,
+            "pinkCanvasPercent": 0.0
+          },
+          "0.84": {
+            "opaqueCanvasPercent": 0.47,
+            "greenCanvasPercent": 78.43,
+            "pinkCanvasPercent": 0.0
+          },
+          "0.92": {
+            "opaqueCanvasPercent": 86.57,
+            "greenCanvasPercent": 99.27,
+            "pinkCanvasPercent": 0.0
+          },
+          "0.98": {
+            "opaqueCanvasPercent": 100.0,
+            "greenCanvasPercent": 99.44,
+            "pinkCanvasPercent": 0.1
+          },
+          "1": {
+            "opaqueCanvasPercent": 100.0,
+            "greenCanvasPercent": 98.75,
+            "pinkCanvasPercent": 0.0
+          },
+          "landing": {
+            "centerCropPercentileLuma5": 43.51,
+            "centerCropPercentileLuma95": 195.73
+          }
+        }
+      },
+      "phone": {
+        "before": {
+          "0.45": {
+            "opaqueCanvasPercent": 73.61,
+            "greenCanvasPercent": 0.09,
+            "pinkCanvasPercent": 63.41
+          },
+          "0.66": {
+            "opaqueCanvasPercent": 74.03,
+            "greenCanvasPercent": 0.23,
+            "pinkCanvasPercent": 68.93
+          },
+          "0.75": {
+            "opaqueCanvasPercent": 72.13,
+            "greenCanvasPercent": 0.16,
+            "pinkCanvasPercent": 69.02
+          },
+          "0.84": {
+            "opaqueCanvasPercent": 68.96,
+            "greenCanvasPercent": 0.08,
+            "pinkCanvasPercent": 66.0
+          },
+          "0.92": {
+            "opaqueCanvasPercent": 65.95,
+            "greenCanvasPercent": 6.93,
+            "pinkCanvasPercent": 53.69
+          },
+          "0.98": {
+            "opaqueCanvasPercent": 49.06,
+            "greenCanvasPercent": 45.67,
+            "pinkCanvasPercent": 0.39
+          },
+          "1": {
+            "opaqueCanvasPercent": 100.0,
+            "greenCanvasPercent": 96.33,
+            "pinkCanvasPercent": 0.26
+          },
+          "landing": {
+            "centerCropPercentileLuma5": 39.8,
+            "centerCropPercentileLuma95": 193.49
+          }
+        },
+        "after": {
+          "0.45": {
+            "opaqueCanvasPercent": 73.61,
+            "greenCanvasPercent": 0.0,
+            "pinkCanvasPercent": 71.17
+          },
+          "0.66": {
+            "opaqueCanvasPercent": 1.12,
+            "greenCanvasPercent": 0.0,
+            "pinkCanvasPercent": 1.38
+          },
+          "0.75": {
+            "opaqueCanvasPercent": 1.38,
+            "greenCanvasPercent": 0.0,
+            "pinkCanvasPercent": 0.0
+          },
+          "0.84": {
+            "opaqueCanvasPercent": 1.6,
+            "greenCanvasPercent": 77.69,
+            "pinkCanvasPercent": 0.0
+          },
+          "0.92": {
+            "opaqueCanvasPercent": 87.31,
+            "greenCanvasPercent": 97.49,
+            "pinkCanvasPercent": 0.0
+          },
+          "0.98": {
+            "opaqueCanvasPercent": 100.0,
+            "greenCanvasPercent": 95.61,
+            "pinkCanvasPercent": 0.0
+          },
+          "1": {
+            "opaqueCanvasPercent": 100.0,
+            "greenCanvasPercent": 95.68,
+            "pinkCanvasPercent": 0.03
+          },
+          "landing": {
+            "centerCropPercentileLuma5": 39.79,
+            "centerCropPercentileLuma95": 193.5
+          }
+        }
+      }
+    }
+  }
+}
