@@ -632,13 +632,15 @@ export class GameSession {
   }
 
   /** Runtime transform and appearance used by presentation and player contacts. */
-  entityOverride(entityId: string): GameProgramEntityOverride | undefined {
+  entityOverride = (
+    entityId: string,
+  ): GameProgramEntityOverride | undefined => {
     const ruleOverride = this.currentState?.entityOverrides[entityId];
     const physicsOverride = this.physics?.override(entityId);
     return physicsOverride
       ? { ...ruleOverride, ...physicsOverride }
       : ruleOverride;
-  }
+  };
 
   /** Apply program overrides for rendering and suppress legacy move motion. */
   effectiveEntity(entity: Entity): Entity | null {

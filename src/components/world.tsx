@@ -1159,7 +1159,7 @@ else if (uGameTintEnabled > 0.5) diffuseColor.rgb = uGameTint;`,
         entity,
         clock.elapsedTime,
         override,
-        playing ? session.state?.entityOverrides : undefined,
+        playing ? session.entityOverride : undefined,
       );
       if (!playing && entity.geometry?.kind === "crystal")
         pose.elements[13] +=

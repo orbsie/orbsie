@@ -57,7 +57,7 @@ export function runtimeEntityMatrix(
   entity: SceneEntity,
   time: number,
   override?: GameProgramTransform,
-  entityOverrides?: Readonly<Record<string, GameProgramTransform>>,
+  resolveOverride?: (id: string) => GameProgramTransform | undefined,
 ): Matrix4 {
   const node = scene.entities.get(entity.id);
   if (!node) throw Error("The runtime object is missing from its scene.");
@@ -67,7 +67,7 @@ export function runtimeEntityMatrix(
       scene,
       target,
       time,
-      entityOverrides?.[target.id],
+      resolveOverride?.(target.id),
     ).multiply(node.localMatrix);
   let matrix = node.worldMatrix;
   if (override?.rotation || override?.scale) {

@@ -1024,7 +1024,7 @@ export function softwareEntityMatrix(
       entity,
       time,
       override,
-      playing ? session.state?.entityOverrides : undefined,
+      playing ? session.entityOverride : undefined,
     );
   const effective = playing
     ? (session.effectiveEntity(entity) ?? entity)

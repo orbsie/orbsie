@@ -102,18 +102,20 @@ function assertDisjointUnion(options: unknown[], path: string[]): void {
 }
 
 function presenceWrapper(value: JSONSchema): JSONSchema {
+  // The boolean literal already constrains the type. These tags repeat across
+  // every optional field, so avoid repeating an equivalent type annotation.
   return {
     anyOf: [
       {
         type: "object",
-        properties: { present: { type: "boolean", const: false } },
+        properties: { present: { const: false } },
         required: ["present"],
         additionalProperties: false,
       },
       {
         type: "object",
         properties: {
-          present: { type: "boolean", const: true },
+          present: { const: true },
           value,
         },
         required: ["present", "value"],
@@ -176,6 +178,9 @@ function projectSchema(schema: JSONSchema, path: string[] = []): JSONSchema {
     if (
       key === "$schema" ||
       key === "default" ||
+      key === "description" ||
+      key === "examples" ||
+      key === "title" ||
       key === "oneOf" ||
       key === "prefixItems" ||
       key === "items" ||

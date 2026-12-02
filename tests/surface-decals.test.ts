@@ -114,9 +114,9 @@ describe("surface decals", () => {
     const project = apply(stamp);
     const [, decal] = project.entities;
     const scene = resolveRuntimeScene(project);
-    const pose = runtimeEntityMatrix(scene, decal, 0, undefined, {
-      panel: { position: [10, 20, 30] },
-    });
+    const pose = runtimeEntityMatrix(scene, decal, 0, undefined, (id) =>
+      id === "panel" ? { position: [10, 20, 30] } : undefined,
+    );
     expect(pose.elements.slice(12, 15)).toEqual([10.5, 20, 30.5]);
     expect(worldContactBoundsForEntity(decal, pose)).toBeUndefined();
     const session = new GameSession();

@@ -16,6 +16,10 @@ import {
   type Project,
 } from "../src/lib/protocol";
 import {
+  resolveRuntimeScene,
+  runtimeEntityMatrix,
+} from "../src/lib/scene-runtime";
+import {
   physicsDoorGame,
   physicsDoorProject,
 } from "./fixtures/game-session-physics";
@@ -298,4 +302,76 @@ describe("authored rigid-body gameplay", () => {
     expect(session.error).toBeUndefined();
     session.dispose();
   });
+});
+
+it("keeps a decal attached as Rapier moves and rotates its host", async () => {
+  const initial = installPhysics(physicsDoorProject());
+  const project = applyOperation(
+    initial,
+    {
+      version: 1,
+      projectId: initial.id,
+      runId: "decals",
+      operationId: "door-stamp",
+      sequence: 1,
+      baseRevision: initial.revision,
+      command: {
+        type: "set_surface_decal",
+        id: "door-mark",
+        label: "Door mark",
+        targetId: "door",
+        position: [0.38, 0.22, 0.12],
+        normal: [0, 0, 1],
+        width: 0.22,
+        height: 0.18,
+        shape: "ellipse",
+        color: "#e6aa55",
+      },
+    },
+    { runId: "decals", sequence: 0, seen: new Set() },
+  ).project;
+  const scene = resolveRuntimeScene(project);
+  const mark = project.entities.find(({ id }) => id === "door-mark")!;
+  const door = project.entities.find(({ id }) => id === "door")!;
+  const session = new GameSession();
+  try {
+    session.sync(project.id, project.game);
+    expect(await session.preparePhysics()).toBe(true);
+    const initialPose = runtimeEntityMatrix(
+      scene,
+      mark,
+      0,
+      undefined,
+      session.entityOverride,
+    );
+    session.queueClick("launch-pad");
+    session.queueInput("up");
+    for (let tick = 1; tick <= 26; tick++) {
+      session.advance(dt);
+      session.advanceWorld(project, player, dt, tick * dt);
+    }
+    const pose = runtimeEntityMatrix(
+      scene,
+      mark,
+      dt * 26,
+      undefined,
+      session.entityOverride,
+    );
+    const expected = runtimeEntityMatrix(
+      scene,
+      door,
+      dt * 26,
+      session.entityOverride(door.id),
+    ).multiply(scene.entities.get(mark.id)!.localMatrix);
+    expect(pose.elements).toEqual(expected.elements);
+    expect(
+      Math.hypot(
+        ...pose.elements
+          .slice(12, 15)
+          .map((value, index) => value - initialPose.elements[index + 12]),
+      ),
+    ).toBeGreaterThan(0.25);
+  } finally {
+    session.dispose();
+  }
 });
