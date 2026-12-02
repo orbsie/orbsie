@@ -474,6 +474,47 @@ function ObjectFinder({
   );
 }
 
+function CampaignBuildProgress({
+  ready,
+  total,
+  partial,
+  detail,
+  startedAt,
+  inHud,
+}: {
+  ready: number;
+  total: number;
+  partial: boolean;
+  detail?: string;
+  startedAt?: number;
+  inHud?: boolean;
+}) {
+  return (
+    <div
+      className={`campaign-build-progress${inHud ? " game-hud" : ""}`}
+      data-campaign-build-progress
+    >
+      <div
+        role="status"
+        aria-atomic="true"
+        aria-label="Campaign build progress"
+      >
+        <span>
+          {partial && "Partial campaign · "}
+          {ready} of {total} levels playable
+        </span>
+        {detail && <span>{detail}</span>}
+      </div>
+      {startedAt !== undefined && (
+        <AuthoringWaitTime
+          key={startedAt}
+          since={startedAt - performance.timeOrigin}
+        />
+      )}
+    </div>
+  );
+}
+
 export default function Orbsie() {
   const s = useOrb();
   const [countdownHud] = useState(createGameCountdownHud);
@@ -491,6 +532,12 @@ export default function Orbsie() {
     scope: CampaignFollowUpScope;
   }>();
   const campaignDefinition = s.project.campaign;
+  const readyCampaignLevels =
+    campaignDefinition?.manifest.levels.filter(({ id }) =>
+      id === campaignDefinition.manifest.startLevelId
+        ? Boolean(s.project.game)
+        : campaignDefinition.levels.some((level) => level.id === id),
+    ) ?? [];
   const activeCampaignScope =
     campaignScope?.projectId === s.project.id
       ? campaignScope.scope
@@ -1978,6 +2025,39 @@ export default function Orbsie() {
   };
   const latestActivity = s.authoringActivity.at(-1);
   const latestActivityId = latestActivity?.id;
+  const buildingCampaign = campaignDefinition?.status === "building";
+  const partialCampaign =
+    campaignDefinition?.status === "partial" ||
+    (buildingCampaign && !s.building);
+  const nextUnbuiltLevel = campaignDefinition?.plan?.levels.find(
+    ({ id }) => !readyCampaignLevels.some((level) => level.id === id),
+  );
+  const buildingLevel =
+    buildingCampaign &&
+    s.building &&
+    nextUnbuiltLevel &&
+    latestActivity?.kind === "constructing" &&
+    latestActivity.projectId === s.project.id &&
+    latestActivity.revision === s.project.revision
+      ? { label: nextUnbuiltLevel.label, activity: latestActivity }
+      : undefined;
+  const pendingLevelLabel =
+    (intermission && !nextLevel?.ready ? nextLevel?.label : undefined) ??
+    nextUnbuiltLevel?.label;
+  const campaignBuild =
+    campaignDefinition && (buildingCampaign || partialCampaign)
+      ? {
+          ready: readyCampaignLevels.length,
+          total: campaignDefinition.manifest.levels.length,
+          partial: partialCampaign,
+          detail: buildingLevel
+            ? `Building ${buildingLevel.label}`
+            : partialCampaign && pendingLevelLabel
+              ? `${pendingLevelLabel} is unavailable.`
+              : undefined,
+          startedAt: buildingLevel?.activity.at,
+        }
+      : undefined;
   const failedAttempt = s.failedAuthoringAttempt;
   const rolledBackPrompt =
     latestActivity?.kind === "failed" &&
@@ -2066,6 +2146,7 @@ export default function Orbsie() {
     activity: AuthoringActivity,
     latest: boolean,
   ) => {
+    if (activity === buildingLevel?.activity) return null;
     const entity = activitySelectionTarget(activity, s, rendererAvailability);
     const wait = s.initialAuthoringWait;
     return (
@@ -4304,19 +4385,11 @@ export default function Orbsie() {
                       });
                   }}
                 >
-                  {campaignDefinition.manifest.levels
-                    .filter(
-                      ({ id }) =>
-                        id === campaignDefinition.manifest.startLevelId ||
-                        campaignDefinition.levels.some(
-                          (level) => level.id === id,
-                        ),
-                    )
-                    .map(({ id, label }) => (
-                      <option key={id} value={`level:${id}`}>
-                        {label}
-                      </option>
-                    ))}
+                  {readyCampaignLevels.map(({ id, label }) => (
+                    <option key={id} value={`level:${id}`}>
+                      {label}
+                    </option>
+                  ))}
                   {(campaignDefinition.sharedModels ?? []).map(({ id }) => (
                     <option key={id} value={`shared-asset:${id}`}>
                       {campaignDefinition.plan?.sharedAssets.find(
@@ -4339,14 +4412,6 @@ export default function Orbsie() {
                       .
                     </small>
                   )}
-                {(campaignDefinition.status === "partial" ||
-                  (!s.building &&
-                    campaignDefinition.status === "building")) && (
-                  <small>
-                    Partial campaign · {1 + campaignDefinition.levels.length} of{" "}
-                    {campaignDefinition.manifest.levels.length} levels playable
-                  </small>
-                )}
               </div>
             )}
             <label className="sr-only" htmlFor="prompt">
@@ -4591,10 +4656,18 @@ export default function Orbsie() {
                   : "Click an object to make it your own."}
             </div>
           )}
+          {!s.playing && campaignBuild && (
+            <div className="game-hud-stack">
+              <CampaignBuildProgress {...campaignBuild} inHud />
+            </div>
+          )}
           {s.playing && (
             <>
-              <div className="game-hud-stack">
-                {campaignProgress && (
+              <div
+                className="game-hud-stack"
+                hidden={intermission && !nextLevel?.ready}
+              >
+                {campaignProgress && !intermission && (
                   <span
                     className="game-hud"
                     data-campaign-level
@@ -4638,6 +4711,9 @@ export default function Orbsie() {
                   <button className="game-hud" onClick={continueCampaign}>
                     Continue to {nextLevel.label}
                   </button>
+                )}
+                {campaignBuild && !intermission && (
+                  <CampaignBuildProgress {...campaignBuild} inHud />
                 )}
               </div>
               <div className="keyboard-hint">
@@ -4709,15 +4785,20 @@ export default function Orbsie() {
                   ? `Final score: ${s.gameScore}`
                   : "You found every crystal and made it home."}
               </p>
+              {intermission && campaignBuild && (
+                <CampaignBuildProgress {...campaignBuild} />
+              )}
+              {intermission && nextLevel?.ready && (
+                <button className="primary" onClick={continueCampaign}>
+                  Continue to {nextLevel.label}
+                </button>
+              )}
               {intermission &&
                 nextLevel &&
-                (nextLevel.ready ? (
-                  <button className="primary" onClick={continueCampaign}>
-                    Continue to {nextLevel.label}
-                  </button>
-                ) : (
+                !nextLevel.ready &&
+                !campaignBuild?.detail && (
                   <p role="status">{nextLevel.label} is pending.</p>
-                ))}
+                )}
               {(!intermission || !nextLevel?.ready) && (
                 <button className="primary" onClick={reset}>
                   <RotateCcw size={15} />

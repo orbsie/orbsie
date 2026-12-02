@@ -1,0 +1,350 @@
+{
+  "passed": true,
+  "fixtureId": "cinderline-relay-v1",
+  "prompt": "Build Cinderline Relay, a two-level keyboard game. In a dry clay kiln under an amber sky, pick up a red ceramic impeller worth four points to unlock the freight lift. The lift takes me to a blue, waterlit tidal pump cavern. Put a larger brushed-steel version of the same three-blade impeller beside the pump, using the same editable mesh. After the lift, let me reach a service checkpoint. Keep my ceramic impeller and score when I reload there. Installing the impeller in the pump uses one item and gives six points. End the campaign at ten points, and make the downloaded game playable to the same ending offline.",
+  "proof": {
+    "finalScore": 10,
+    "sha256": "b28f0711bbe2b376388be166cc31565c86ea70b3ea34146559be3212b685a1f9",
+    "vertices": 82
+  },
+  "liveModelCalls": 0,
+  "wallMs": 43450,
+  "results": [
+    {
+      "layer": "editor",
+      "renderer": "webgl",
+      "origin": "http://localhost:3258",
+      "states": {
+        "start": {
+          "activeLevel": "kiln",
+          "position": [
+            0,
+            0.45,
+            0
+          ],
+          "checkpoint": null,
+          "score": 0,
+          "itemCount": 0,
+          "outcome": "playing"
+        },
+        "lockedLift": {
+          "activeLevel": "kiln",
+          "position": [
+            1.6,
+            0.45,
+            0
+          ],
+          "checkpoint": null,
+          "score": 0,
+          "itemCount": 0,
+          "outcome": "playing"
+        },
+        "pickup": {
+          "activeLevel": "kiln",
+          "position": [
+            0,
+            0.45,
+            1.6
+          ],
+          "checkpoint": null,
+          "score": 4,
+          "itemCount": 1,
+          "outcome": "playing"
+        },
+        "cavernEntry": {
+          "activeLevel": "cavern",
+          "position": [
+            -3.2,
+            0.45,
+            -1.6
+          ],
+          "checkpoint": null,
+          "score": 4,
+          "itemCount": 1,
+          "outcome": "playing"
+        },
+        "checkpoint": {
+          "activeLevel": "cavern",
+          "position": [
+            -1.6,
+            0.45,
+            -1.6
+          ],
+          "checkpoint": "service-checkpoint",
+          "score": 4,
+          "itemCount": 1,
+          "outcome": "playing"
+        },
+        "resumed": {
+          "activeLevel": "cavern",
+          "position": [
+            -1.6,
+            0.45,
+            -1.6
+          ],
+          "checkpoint": "service-checkpoint",
+          "score": 4,
+          "itemCount": 1,
+          "outcome": "playing"
+        },
+        "finished": {
+          "activeLevel": "cavern",
+          "position": [
+            0,
+            0.45,
+            -1.6
+          ],
+          "checkpoint": "service-checkpoint",
+          "score": 10,
+          "itemCount": 0,
+          "outcome": "won"
+        },
+        "restart": {
+          "activeLevel": "kiln",
+          "position": [
+            0,
+            0.45,
+            0
+          ],
+          "checkpoint": null,
+          "score": 0,
+          "itemCount": 0,
+          "outcome": "playing"
+        },
+        "lockedAfterRestart": {
+          "activeLevel": "kiln",
+          "position": [
+            1.6,
+            0.45,
+            0
+          ],
+          "checkpoint": null,
+          "score": 0,
+          "itemCount": 0,
+          "outcome": "playing"
+        }
+      },
+      "timings": {
+        "firstPlayablePaintMs": 1742,
+        "liftToCavernPaintMs": 7914,
+        "continueToCavernPaintMs": 243,
+        "checkpointResumeMs": 1038
+      },
+      "campaign": [
+        {
+          "action": "start"
+        },
+        {
+          "action": "generate",
+          "stage": "generate",
+          "levelIndex": 0
+        },
+        {
+          "action": "generate",
+          "stage": "generate",
+          "levelIndex": 1
+        },
+        {
+          "action": "finish"
+        }
+      ],
+      "externalRequests": [],
+      "apiRequests": [
+        "/api/trial",
+        "/api/config",
+        "/api/trial",
+        "/api/config",
+        "/api/models",
+        "/api/generate/campaign",
+        "/api/generate/campaign",
+        "/api/generate/campaign",
+        "/api/generate/campaign",
+        "/api/trial",
+        "/api/config",
+        "/api/trial",
+        "/api/config"
+      ],
+      "unexpectedApiRequests": [],
+      "routeErrors": [],
+      "pageErrors": [],
+      "expectedFallbackErrors": [],
+      "partialCase": false,
+      "runId": "6de5dd26-84a6-4ab8-9115-960ec0710ab2",
+      "buildProgress": {
+        "heldMs": 8047,
+        "elapsedSamples": [
+          "4s elapsed",
+          "8s elapsed"
+        ],
+        "statusUnchangedDuringTimer": true,
+        "ready": "1 of 2 levels playable",
+        "currentBuild": "Building Tidal Pump Cavern"
+      },
+      "projectId": "d2c0478d-2331-4b64-a547-c6f7fea7c648",
+      "instances": [
+        {
+          "id": "impeller",
+          "scale": [
+            1,
+            1,
+            1
+          ],
+          "color": "#b33b29",
+          "surface": "burnt-clay-hexagons",
+          "mesh": "b28f0711bbe2b376388be166cc31565c86ea70b3ea34146559be3212b685a1f9"
+        },
+        {
+          "id": "impeller",
+          "scale": [
+            1.5,
+            1.5,
+            1.5
+          ],
+          "color": "#a9bbc3",
+          "surface": "brushed-nickel-sheet",
+          "mesh": "b28f0711bbe2b376388be166cc31565c86ea70b3ea34146559be3212b685a1f9"
+        }
+      ],
+      "composer": {
+        "verified": {
+          "reachesShowObjects": true,
+          "hitTarget": "Show objects",
+          "qualityRight": 148,
+          "toggleLeft": 163,
+          "viewport": [
+            1200,
+            820
+          ]
+        }
+      }
+    },
+    {
+      "layer": "editor",
+      "renderer": "webgl",
+      "origin": "http://localhost:3258",
+      "states": {
+        "start": {
+          "activeLevel": "kiln",
+          "position": [
+            0,
+            0.45,
+            0
+          ],
+          "checkpoint": null,
+          "score": 0,
+          "itemCount": 0,
+          "outcome": "playing"
+        },
+        "lockedLift": {
+          "activeLevel": "kiln",
+          "position": [
+            1.6,
+            0.45,
+            0
+          ],
+          "checkpoint": null,
+          "score": 0,
+          "itemCount": 0,
+          "outcome": "playing"
+        },
+        "pickup": {
+          "activeLevel": "kiln",
+          "position": [
+            0,
+            0.45,
+            1.6
+          ],
+          "checkpoint": null,
+          "score": 4,
+          "itemCount": 1,
+          "outcome": "playing"
+        },
+        "partialReplay": {
+          "activeLevel": "kiln",
+          "position": [
+            0,
+            0.45,
+            0
+          ],
+          "checkpoint": null,
+          "score": 0,
+          "itemCount": 0,
+          "outcome": "playing"
+        }
+      },
+      "timings": {
+        "firstPlayablePaintMs": 877
+      },
+      "campaign": [
+        {
+          "action": "start"
+        },
+        {
+          "action": "generate",
+          "stage": "generate",
+          "levelIndex": 0
+        },
+        {
+          "action": "generate",
+          "stage": "generate",
+          "levelIndex": 1
+        },
+        {
+          "action": "generate",
+          "stage": "repair",
+          "levelIndex": 1,
+          "repairAttempt": 1
+        },
+        {
+          "action": "cancel"
+        }
+      ],
+      "externalRequests": [],
+      "apiRequests": [
+        "/api/trial",
+        "/api/config",
+        "/api/trial",
+        "/api/config",
+        "/api/models",
+        "/api/generate/campaign",
+        "/api/generate/campaign",
+        "/api/generate/campaign",
+        "/api/generate/campaign",
+        "/api/generate/campaign",
+        "/api/trial",
+        "/api/config",
+        "/api/trial",
+        "/api/config"
+      ],
+      "unexpectedApiRequests": [],
+      "routeErrors": [],
+      "pageErrors": [],
+      "expectedFallbackErrors": [],
+      "partialCase": true,
+      "runId": "d6303799-b438-418b-acc0-63b4a5c3bb5c",
+      "buildProgress": {
+        "heldMs": 8024,
+        "elapsedSamples": [
+          "4s elapsed",
+          "8s elapsed"
+        ],
+        "statusUnchangedDuringTimer": true,
+        "ready": "1 of 2 levels playable",
+        "currentBuild": "Building Tidal Pump Cavern"
+      },
+      "composer": {
+        "partial": {
+          "reachesShowObjects": true,
+          "hitTarget": "Show objects",
+          "qualityRight": 140,
+          "toggleLeft": 155,
+          "viewport": [
+            360,
+            740
+          ]
+        }
+      }
+    }
+  ],
+  "errors": []
+}

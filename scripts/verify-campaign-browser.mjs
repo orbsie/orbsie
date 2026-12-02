@@ -31,8 +31,8 @@ const labels = Object.fromEntries(
   plan.levels.map(({ id, label }) => [id, label]),
 );
 const timeout = 15_000;
-const output =
-  process.argv[2] === "--fixture-only" ? undefined : process.argv[2];
+const progressOnly = process.argv.includes("--progress-only");
+const output = process.argv.slice(2).find((arg) => !arg.startsWith("--"));
 const results = [];
 const errors = [];
 
@@ -110,7 +110,7 @@ async function proveFixture() {
 }
 
 const proof = await proveFixture();
-if (process.argv[2] === "--fixture-only") {
+if (process.argv.includes("--fixture-only")) {
   console.log(JSON.stringify({ fixtureId, proof }));
   process.exit(0);
 }
@@ -238,9 +238,13 @@ function fixtureRoutes(stats, failedStage) {
   };
 }
 
-async function contextFor(origin, renderer, layer, stats, fixture) {
+async function contextFor(origin, renderer, layer, stats, fixture, phone) {
   const context = await browser.newContext({
-    viewport: { width: 1180, height: 820 },
+    viewport: phone
+      ? { width: 360, height: 740 }
+      : { width: 1200, height: 820 },
+    isMobile: phone,
+    hasTouch: phone,
     reducedMotion: "reduce",
     serviceWorkers: "block",
   });
@@ -332,9 +336,6 @@ async function connectAndCreate(page, fixture) {
   const started = performance.now();
   await page.getByRole("button", { name: "Create", exact: true }).click();
   await expect.poll(fixture.isCavernPending, { timeout }).toBe(true);
-  await page
-    .getByRole("button", { name: "Play", exact: true })
-    .click({ timeout });
   return started;
 }
 
@@ -342,6 +343,82 @@ const activeLevel = (page) => page.locator("[data-campaign-level]");
 const exactText = (page, text) => page.getByText(text, { exact: true });
 const button = (page, name) => page.getByRole("button", { name, exact: true });
 const game = (page) => page.evaluate(() => window.__ORBSIE_GAMEPLAY_READ__?.());
+
+async function campaignBuildProgress(page, partial = false) {
+  const progress = page.locator("[data-campaign-build-progress]");
+  const status = progress.getByRole("status", {
+    name: "Campaign build progress",
+  });
+  await expect(progress).toHaveCount(1);
+  await expect(progress).toBeVisible({ timeout });
+  await expect(status.locator("span").nth(0)).toHaveText(
+    (partial ? "Partial campaign · " : "") + "1 of 2 levels playable",
+  );
+  await expect(status.locator("span").nth(1)).toHaveText(
+    partial ? `${labels.cavern} is unavailable.` : `Building ${labels.cavern}`,
+  );
+  await expect(status.locator(".authoring-wait-time")).toHaveCount(0);
+  const bounds = await progress.evaluate((element) => {
+    const { left, right, top, bottom } = element.getBoundingClientRect();
+    return {
+      left,
+      right,
+      top,
+      bottom,
+      width: innerWidth,
+      height: innerHeight,
+      overflowing: element.scrollWidth > element.clientWidth,
+    };
+  });
+  assert(
+    bounds.left >= 0 &&
+      bounds.right <= bounds.width &&
+      bounds.top >= 0 &&
+      bounds.bottom <= bounds.height &&
+      !bounds.overflowing,
+    `Campaign progress fits in its viewport: ${JSON.stringify(bounds)}`,
+  );
+  return progress;
+}
+
+async function checkConnectedComposer(page, stats, phone, state) {
+  const sheet = page.locator(".sheet-handle");
+  if (phone && (await sheet.getAttribute("aria-expanded")) === "false") {
+    await sheet.tap();
+  }
+  const toggle = button(page, "Show objects");
+  const quality = page.locator(".quality-selector-trigger");
+  await expect(quality).toContainText("OpenRouter");
+  const hit = await toggle.evaluate((element) => {
+    const { left, right, top, bottom } = element.getBoundingClientRect();
+    const target = document.elementFromPoint(
+      (left + right) / 2,
+      (top + bottom) / 2,
+    );
+    const quality = document.querySelector(".quality-selector-trigger");
+    return {
+      reachesShowObjects: element.contains(target),
+      hitTarget:
+        target?.closest("button")?.getAttribute("aria-label") ??
+        target?.closest("button")?.textContent,
+      qualityRight: Math.round(quality.getBoundingClientRect().right),
+      toggleLeft: Math.round(left),
+      viewport: [innerWidth, innerHeight],
+    };
+  });
+  stats.composer ??= {};
+  stats.composer[state] = hit;
+  assert(
+    hit.reachesShowObjects && hit.qualityRight <= hit.toggleLeft,
+    `The connected composer keeps Show objects clickable: ${JSON.stringify(hit)}`,
+  );
+  await (phone ? toggle.tap() : toggle.click());
+  await expect(
+    page.getByRole("searchbox", { name: "Search objects" }),
+  ).toBeVisible();
+  await (phone ? toggle.tap() : toggle.click());
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+}
 
 function packCount(state) {
   return state?.modules?.pack?.items.impeller;
@@ -643,7 +720,7 @@ function makeStats(layer, renderer, origin) {
   return stats;
 }
 
-async function editorJourney(renderer, failedStage = false) {
+async function editorJourney(renderer, failedStage = false, phone = false) {
   const stats = makeStats("editor", renderer, editor.origin);
   stats.partialCase = failedStage;
   const fixture = fixtureRoutes(stats, failedStage);
@@ -653,6 +730,7 @@ async function editorJourney(renderer, failedStage = false) {
     "editor",
     stats,
     fixture,
+    phone,
   );
   const page = await context.newPage();
   page.on("pageerror", ({ message }) => {
@@ -665,22 +743,54 @@ async function editorJourney(renderer, failedStage = false) {
   });
   try {
     const started = await connectAndCreate(page, fixture);
+    const heldStarted = performance.now();
+    await campaignBuildProgress(page);
+    const scope = page.getByLabel("Edit scope");
+    await expect(scope).toBeDisabled();
+    await expect(scope.locator('option[value^="level:"]')).toHaveText([
+      labels.kiln,
+    ]);
+    await expect(exactText(page, `Building ${labels.cavern}`)).toHaveCount(1);
+    await button(page, "Play").click({ timeout });
     const first = await entry(page, renderer, "kiln", 0, 0);
     stats.timings.firstPlayablePaintMs = Math.round(
       performance.now() - started,
     );
     record(stats, "start", first);
+    await campaignBuildProgress(page);
     const exit = await kiln(page, stats);
     assert(
       fixture.isCavernPending(),
       "The first stage completed while stage two was held.",
     );
-    await expect(exactText(page, labels.cavern + " is pending.")).toBeVisible({
-      timeout,
-    });
+    const progress = await campaignBuildProgress(page);
     await expect(button(page, "Replay " + labels.kiln)).toBeVisible({
       timeout,
     });
+    await expect(button(page, "Restart game")).toHaveCount(0);
+    if (progressOnly) {
+      const status = progress.getByRole("status");
+      const statusMarkup = await status.innerHTML();
+      const elapsed = progress.locator(".authoring-wait-time");
+      const elapsedSamples = [];
+      for (const seconds of [4, 8]) {
+        await expect(elapsed).toHaveText(`${seconds}s elapsed`, { timeout });
+        await expect(elapsed).toHaveAttribute("aria-hidden", "true");
+        elapsedSamples.push(await elapsed.textContent());
+        assert.equal(await status.innerHTML(), statusMarkup);
+      }
+      await expect
+        .poll(() => performance.now() - heldStarted, { timeout: 4_000 })
+        .toBeGreaterThan(8_000);
+      assert(fixture.isCavernPending());
+      stats.buildProgress = {
+        heldMs: Math.round(performance.now() - heldStarted),
+        elapsedSamples,
+        statusUnchangedDuringTimer: true,
+        ready: await status.locator("span").nth(0).textContent(),
+        currentBuild: await status.locator("span").nth(1).textContent(),
+      };
+    }
     if (output)
       await page.screenshot({
         path: join(
@@ -713,16 +823,25 @@ async function editorJourney(renderer, failedStage = false) {
         ],
       );
       assert(!stats.campaign.some(({ action }) => action === "finish"));
+      await campaignBuildProgress(page, true);
+      await expect(progress.locator(".authoring-wait-time")).toHaveCount(0);
+      if (progressOnly) {
+        await button(page, "Edit").click();
+        await checkConnectedComposer(page, stats, phone, "partial");
+        await expect(scope).toBeEnabled();
+        await expect(scope.locator('option[value^="level:"]')).toHaveText([
+          labels.kiln,
+        ]);
+      }
       await openPlayer(page, "editor", editor.origin, true);
       await expect(exactText(page, labels.kiln + " complete")).toBeVisible({
         timeout,
       });
       await button(page, "Replay " + labels.kiln).click();
       record(stats, "partialReplay", await entry(page, renderer, "kiln", 0, 0));
+      await campaignBuildProgress(page, true);
       await kiln(page, stats);
-      await expect(exactText(page, labels.cavern + " is pending.")).toBeVisible(
-        { timeout },
-      );
+      await campaignBuildProgress(page, true);
       return;
     }
     await expect
@@ -736,12 +855,23 @@ async function editorJourney(renderer, failedStage = false) {
     stats.projectId = saved.project.id;
     stats.instances = verifySharedModel(saved.project);
     assert.equal(saved.sensitive, false);
+    await expect(progress).toHaveCount(0);
+    if (progressOnly) {
+      await button(page, "Edit").click();
+      await checkConnectedComposer(page, stats, phone, "verified");
+      await expect(scope.locator('option[value^="level:"]')).toHaveText([
+        labels.kiln,
+        labels.cavern,
+      ]);
+      await button(page, "Play").click();
+      await expect(button(page, "Restart game")).toBeVisible();
+    }
     await cavern(page, stats, exit);
     assert.deepEqual(
       stats.campaign.map(({ action }) => action),
       ["start", "generate", "generate", "finish"],
     );
-    return await download(page, stats);
+    if (!progressOnly) return await download(page, stats);
   } catch (error) {
     const last = await game(page).catch(() => undefined);
     if (last) record(stats, "lastFrame", last);
@@ -835,16 +965,23 @@ async function attempt(label, run) {
 
 const started = performance.now();
 try {
-  for (const renderer of ["webgl", "software"]) {
-    const archive = await attempt("editor " + renderer, () =>
-      editorJourney(renderer),
+  if (progressOnly) {
+    await attempt("editor desktop", () => editorJourney("webgl"));
+    await attempt("editor phone partial", () =>
+      editorJourney("webgl", true, true),
     );
-    if (archive)
-      await attempt("archive " + renderer, () =>
-        archiveJourney(archive, renderer),
+  } else {
+    for (const renderer of ["webgl", "software"]) {
+      const archive = await attempt("editor " + renderer, () =>
+        editorJourney(renderer),
       );
+      if (archive)
+        await attempt("archive " + renderer, () =>
+          archiveJourney(archive, renderer),
+        );
+    }
+    await attempt("partial editor", () => editorJourney("webgl", true));
   }
-  await attempt("partial editor", () => editorJourney("webgl", true));
   for (const stats of results) {
     const { externalRequests, unexpectedApiRequests, routeErrors, pageErrors } =
       stats;
