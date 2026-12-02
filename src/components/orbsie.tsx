@@ -79,6 +79,8 @@ import {
   endPlayerPointerInput,
 } from "@/lib/player-input";
 import { playerSpaceControl } from "@/lib/player-controls";
+import { renderedProject } from "@/lib/campaign-world";
+import { useCampaignPlayback } from "@/lib/use-campaign-playback";
 import { createGameCountdownHud } from "@/lib/game-countdown-hud";
 import { AuthoringWaitTime } from "./authoring-wait-time";
 import { GameplayFeedback } from "./gameplay-feedback";
@@ -472,7 +474,13 @@ export default function Orbsie() {
   const [countdownHud] = useState(createGameCountdownHud);
   const [cameraControlsHost, setCameraControlsHost] =
     useState<HTMLDivElement | null>(null);
-  const spaceControl = playerSpaceControl(s.project);
+  const playProject = renderedProject(s);
+  const campaign = useCampaignPlayback(s.project, s.playing, "editor");
+  const campaignProgress = campaign.progress;
+  const intermission = campaignProgress?.status === "intermission";
+  const campaignComplete = campaignProgress?.status === "completed";
+  const nextLevel = campaignProgress?.nextLevel;
+  const spaceControl = playerSpaceControl(playProject);
   const [prompt, setPrompt] = useState("");
   const [followUp, setFollowUpState] = useState<FollowUp | null>(null);
   const followUpRef = useRef<FollowUp | null>(null);
@@ -1879,10 +1887,10 @@ export default function Orbsie() {
   }, []);
   const landing = s.phase === "landing";
   const selected = s.project.entities.find((e) => e.id === s.selected);
-  const total = s.project.entities.filter(
+  const total = playProject.entities.filter(
     (e) => e.stage === "ready" && e.behavior?.type === "collect",
   ).length;
-  const collected = s.project.entities.filter(
+  const collected = playProject.entities.filter(
     (e) =>
       e.stage === "ready" &&
       e.behavior?.type === "collect" &&
@@ -3272,6 +3280,10 @@ export default function Orbsie() {
   };
   const reset = () => {
     countdownHud.update();
+    if (campaign.restart()) {
+      focusGameplayRegion();
+      return;
+    }
     s.set({
       score: [],
       gameScore: 0,
@@ -3279,6 +3291,11 @@ export default function Orbsie() {
       lost: false,
       reset: s.reset + 1,
     });
+    focusGameplayRegion();
+  };
+  const continueCampaign = () => {
+    if (!campaign.continueLevel()) return;
+    countdownHud.update();
     focusGameplayRegion();
   };
   const download = async () => {
@@ -3770,7 +3787,7 @@ export default function Orbsie() {
           onError={handleRendererError}
         />
         <GameplayFeedback
-          settings={s.project.environment.artDirection?.feedback}
+          settings={playProject.environment.artDirection?.feedback}
         />
       </div>
       {(rendererAvailability === "unavailable" ||
@@ -3898,7 +3915,7 @@ export default function Orbsie() {
             <button
               className={s.playing ? "active" : ""}
               onClick={() => {
-                s.set({ playing: true, selected: undefined });
+                campaign.play();
                 setSheet(false);
                 focusGameplayRegion();
               }}
@@ -4452,21 +4469,36 @@ export default function Orbsie() {
       )}
       {!landing && (
         <>
-          <div className="scene-caption">
-            <Sun size={15} />
-            {s.phase === "descending"
-              ? "Finding a place for your imagination…"
-              : s.playing
-                ? "Your world. Your little adventure."
-                : "Click an object to make it your own."}
-          </div>
+          {(!s.playing || !campaignProgress) && (
+            <div className="scene-caption">
+              <Sun size={15} />
+              {s.phase === "descending"
+                ? "Finding a place for your imagination…"
+                : s.playing
+                  ? "Your world. Your little adventure."
+                  : "Click an object to make it your own."}
+            </div>
+          )}
           {s.playing && (
             <>
               <div className="game-hud-stack">
+                {campaignProgress && (
+                  <span
+                    className="game-hud"
+                    data-campaign-level
+                    style={{
+                      pointerEvents: "none",
+                      maxWidth: "min(15rem, 52vw)",
+                      overflowWrap: "anywhere",
+                    }}
+                  >
+                    {campaignProgress.label}
+                  </span>
+                )}
                 <div className="game-hud">
                   <span className="crystal-symbol">◆</span>
                   <strong>
-                    {s.project.game ? (
+                    {playProject.game ? (
                       s.gameScore
                     ) : (
                       <>
@@ -4475,7 +4507,7 @@ export default function Orbsie() {
                     )}
                   </strong>
                   <span>
-                    {s.project.game
+                    {playProject.game
                       ? "Score"
                       : total
                         ? "Crystals collected"
@@ -4490,12 +4522,17 @@ export default function Orbsie() {
                   </button>
                 </div>
                 <GameCountdownHud store={countdownHud} />
+                {campaignProgress?.status === "replay" && nextLevel?.ready && (
+                  <button className="game-hud" onClick={continueCampaign}>
+                    Continue to {nextLevel.label}
+                  </button>
+                )}
               </div>
               <div className="keyboard-hint">
                 <kbd>W</kbd>
                 <kbd>A</kbd>
                 <kbd>S</kbd>
-                <kbd>D</kbd> {s.project.game?.controller ? "Step" : "Move"}
+                <kbd>D</kbd> {playProject.game?.controller ? "Step" : "Move"}
                 {spaceControl && (
                   <>
                     {" "}
@@ -4534,25 +4571,53 @@ export default function Orbsie() {
               </div>
             </>
           )}
-          {(s.won || s.lost) && (
+          {(intermission ||
+            campaignComplete ||
+            s.lost ||
+            (s.won && !campaignProgress)) && (
             <div className="win-card">
               <span>✧</span>
-              <h2>{s.lost ? "Try another adventure" : "Adventure complete"}</h2>
+              <h2>
+                {intermission
+                  ? `${campaignProgress.label} complete`
+                  : campaignComplete
+                    ? "Campaign complete"
+                    : s.lost
+                      ? "Try another adventure"
+                      : "Adventure complete"}
+              </h2>
               {s.lost && (
                 <GameCountdownLossReason
                   store={countdownHud}
-                  program={s.project.game}
+                  program={playProject.game}
                 />
               )}
               <p>
-                {s.project.game
+                {playProject.game
                   ? `Final score: ${s.gameScore}`
                   : "You found every crystal and made it home."}
               </p>
-              <button className="primary" onClick={reset}>
-                <RotateCcw size={15} />
-                One more adventure
-              </button>
+              {intermission &&
+                nextLevel &&
+                (nextLevel.ready ? (
+                  <button className="primary" onClick={continueCampaign}>
+                    Continue to {nextLevel.label}
+                  </button>
+                ) : (
+                  <p role="status">{nextLevel.label} is pending.</p>
+                ))}
+              {(!intermission || !nextLevel?.ready) && (
+                <button className="primary" onClick={reset}>
+                  <RotateCcw size={15} />
+                  {intermission
+                    ? `Replay ${campaignProgress.label}`
+                    : campaignComplete
+                      ? "Play campaign again"
+                      : campaignProgress
+                        ? "Restart level"
+                        : "One more adventure"}
+                </button>
+              )}
             </div>
           )}
         </>

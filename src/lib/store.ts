@@ -1,4 +1,6 @@
 "use client";
+
+import type { CampaignPlaybackView } from "./campaign-world";
 import { ZodError } from "zod";
 import {
   BACKGROUND_REVIEW_ACTIVE_CODE,
@@ -994,6 +996,7 @@ interface State {
   project: Project;
   phase: Phase;
   playing: boolean;
+  campaignPlayback?: CampaignPlaybackView;
   building: boolean;
   selected?: string;
   history: Project[];
@@ -1309,6 +1312,17 @@ export const useOrb = create<State>((setState, getState) => ({
         modelingFeedback: undefined,
         reviewContinuation: undefined,
         interruptedReviewContinuation: undefined,
+      };
+    if (
+      getState().campaignPlayback &&
+      (patch.playing === false ||
+        (patch.project && patch.project.id !== getState().project.id))
+    )
+      patch = {
+        won: false,
+        lost: false,
+        ...patch,
+        campaignPlayback: undefined,
       };
     setState(patch);
   },
@@ -1679,6 +1693,7 @@ export const useOrb = create<State>((setState, getState) => ({
       saved,
       phase: "editing",
       playing: play,
+      campaignPlayback: undefined,
       building: false,
       score: [],
       won: false,

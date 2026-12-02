@@ -72,6 +72,7 @@ import {
   type PlayerInputDetail,
 } from "@/lib/player-input";
 import { GameSession, GAME_RULES_RESTART_NOTICE } from "@/lib/game-session";
+import { activeCampaignView, renderedProject } from "@/lib/campaign-world";
 import type { GameCountdownHudStore } from "@/lib/game-countdown-hud";
 import {
   resolveRuntimeScene,
@@ -2228,7 +2229,7 @@ export default function SoftwareWorld({
   const drawnProxyByEntityRef = useRef(
     new Map<string, SoftwareProxyDrawRecord>(),
   );
-  const project = useOrb((state) => state.project);
+  const project = useOrb(renderedProject);
   const recipeIdentityByEntity = useMemo(
     () =>
       new Map(
@@ -2862,7 +2863,8 @@ export default function SoftwareWorld({
         last = now;
         const current = useOrb.getState();
         const savedNavigation = navigationRef.current;
-        const projectNow = current.project;
+        const projectNow = renderedProject(current);
+        const campaign = activeCampaignView(current);
         const currentPhase = current.phase;
         const mobile = (canvas.clientWidth || 1) < 700;
         if (previousViewportMobile.current !== mobile) {
@@ -2881,6 +2883,7 @@ export default function SoftwareWorld({
           projectNow.id,
           projectNow.game,
           current.reset,
+          campaign?.entry,
         );
         if (current.playing && rulesChanged)
           current.set({
@@ -2897,17 +2900,18 @@ export default function SoftwareWorld({
             useOrb.getState().set({ score: session.acceptedCollections });
             return true;
           }
-          playerRef.current = playerStartForProject(useOrb.getState().project);
-          useOrb.getState().set({
-            score: [],
-            gameScore: 0,
-            won: false,
-            lost: false,
-          });
+          playerRef.current = playerStartForProject(projectNow);
+          if (!campaign?.paused)
+            current.set({
+              score: [],
+              gameScore: session.state?.score ?? 0,
+              won: false,
+              lost: false,
+            });
           return true;
         };
         resetAvatar(rulesChanged === "rules-changed");
-        if (current.playing && !document.hidden) {
+        if (current.playing && !campaign?.paused && !document.hidden) {
           const pressed = inputRef.current.consumePressed();
           for (const action of pressed) session.queueInput(action);
           session.advanceFrame(delta, performance.now());
@@ -2988,6 +2992,7 @@ export default function SoftwareWorld({
               next.lost !== lost
             )
               next.set({ gameScore: session.state.score, won, lost });
+            if (won && !session.error) campaign?.onWin(session.state);
           } else if (result.won && !next.won) next.set({ won: true });
           if (gameplayObservationRequested()) {
             const observedEntities = playable.map((entity) => {
@@ -3010,8 +3015,8 @@ export default function SoftwareWorld({
             const latest = useOrb.getState();
             publishGameplayObservation({
               renderer: "software",
-              projectId: latest.project.id,
-              revision: latest.project.revision,
+              projectId: projectNow.id,
+              revision: projectNow.revision,
               simulationDeltaMs: delta * 1000,
               playing: latest.playing,
               player: playerRef.current,
@@ -3037,7 +3042,9 @@ export default function SoftwareWorld({
           }
         } else inputRef.current.clear();
         countdownHudRef.current?.update(
-          current.playing && !session.error ? session.state : undefined,
+          current.playing && !campaign?.paused && !session.error
+            ? session.state
+            : undefined,
         );
         if (current.playing) {
           const focusCell = playbackFormationResidencyFocusCell(
@@ -3125,7 +3132,7 @@ export default function SoftwareWorld({
         if (target === 1 && transition.settled) {
           const latest = useOrb.getState();
           if (
-            latest.project.id === projectNow.id &&
+            renderedProject(latest).id === projectNow.id &&
             latest.phase === "descending"
           )
             latest.set({ phase: "editing" });
@@ -3308,7 +3315,7 @@ export default function SoftwareWorld({
       if (
         next.playing !== previous.playing ||
         next.reset !== previous.reset ||
-        next.project.id !== previous.project.id
+        renderedProject(next).id !== renderedProject(previous).id
       )
         blur();
     });
@@ -3620,7 +3627,7 @@ export default function SoftwareWorld({
         )
         .map((entity) => (
           <SoftwareEntity
-            key={entity.id}
+            key={`${project.id}/${entity.id}`}
             entity={entity}
             onChange={geometryChange}
             onAssetError={onAssetError}

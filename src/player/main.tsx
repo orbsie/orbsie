@@ -16,6 +16,8 @@ import {
   MAX_GENERATED_MODEL_BYTES,
 } from "../lib/generated-models";
 import { playerControlsHelp, playerSpaceControl } from "../lib/player-controls";
+import { renderedProject } from "../lib/campaign-world";
+import { useCampaignPlayback } from "../lib/use-campaign-playback";
 import { WORLD_NAVIGATION_PLAY_MIN_DISTANCE } from "../lib/world-navigation";
 import { GraphicsGuidance } from "../components/graphics-guidance";
 import {
@@ -163,7 +165,13 @@ async function loadStandaloneProject(signal: AbortSignal) {
 function PlayerApp() {
   const s = useOrb();
   const [countdownHud] = useState(createGameCountdownHud);
-  const spaceControl = playerSpaceControl(s.project);
+  const playProject = renderedProject(s);
+  const campaign = useCampaignPlayback(s.project, s.playing, "player");
+  const campaignProgress = campaign.progress;
+  const intermission = campaignProgress?.status === "intermission";
+  const campaignComplete = campaignProgress?.status === "completed";
+  const nextLevel = campaignProgress?.nextLevel;
+  const spaceControl = playerSpaceControl(playProject);
   const [error, setError] = useState("");
   const [graphicsError, setGraphicsError] = useState("");
   const [graphicsHelpVisible, setGraphicsHelpVisible] = useState(false);
@@ -178,6 +186,10 @@ function PlayerApp() {
     gameplayRegion.current?.focus({ preventScroll: true });
   const resetGame = () => {
     countdownHud.update();
+    if (campaign.restart()) {
+      focusGameplayRegion();
+      return;
+    }
     s.set({
       score: [],
       gameScore: 0,
@@ -185,6 +197,11 @@ function PlayerApp() {
       lost: false,
       reset: s.reset + 1,
     });
+    focusGameplayRegion();
+  };
+  const continueCampaign = () => {
+    if (!campaign.continueLevel()) return;
+    countdownHud.update();
     focusGameplayRegion();
   };
   const ready = rendererReady && sceneReady;
@@ -198,15 +215,19 @@ function PlayerApp() {
     setSceneReady(false);
     setRendererRetryToken((token) => token + 1);
   };
-  const collectibles = s.project.entities.filter(
+  const collectibles = playProject.entities.filter(
     (e) => e.stage === "ready" && e.behavior?.type === "collect",
   );
   useEffect(() => {
     const controller = new AbortController();
     loadStandaloneProject(controller.signal)
-      .then((project) => {
-        if (controller.signal.aborted) return;
-        s.load(project, true);
+      .then(async (project) => {
+        const opened = await s.load(
+          project,
+          true,
+          () => !controller.signal.aborted,
+        );
+        if (!opened || controller.signal.aborted) return;
         s.set({ readOnly: true });
         setLoaded(true);
       })
@@ -271,7 +292,7 @@ function PlayerApp() {
         )}
       </div>
       <GameplayFeedback
-        settings={s.project.environment.artDirection?.feedback}
+        settings={playProject.environment.artDirection?.feedback}
       />
       <header>
         <a href="https://orbsie.com">◉ orbsie</a>
@@ -297,12 +318,19 @@ function PlayerApp() {
       )}
       {showHud && (
         <div className="player-hud">
-          {s.project.game?.instructions && (
-            <p className="player-instructions">{s.project.game.instructions}</p>
+          {playProject.game?.instructions && (
+            <p className="player-instructions">
+              {playProject.game.instructions}
+            </p>
           )}
           <div className="player-scoreboard">
+            {campaignProgress && (
+              <span className="player-instructions" data-campaign-level>
+                {campaignProgress.label}
+              </span>
+            )}
             <div className="score">
-              {s.project.game ? (
+              {playProject.game ? (
                 `Score: ${s.gameScore}`
               ) : (
                 <>
@@ -312,10 +340,18 @@ function PlayerApp() {
               )}
             </div>
             <GameCountdownHud store={countdownHud} />
+            {campaignProgress?.status === "replay" && nextLevel?.ready && (
+              <button
+                style={{ pointerEvents: "auto" }}
+                onClick={continueCampaign}
+              >
+                Continue to {nextLevel.label}
+              </button>
+            )}
           </div>
         </div>
       )}
-      <footer>{playerControlsHelp(s.project, touchDevice)}</footer>
+      <footer>{playerControlsHelp(playProject, touchDevice)}</footer>
       <div className="controls">
         {["w", "a", "s", "d", " "]
           .filter((key) => key !== " " || spaceControl)
@@ -337,21 +373,51 @@ function PlayerApp() {
             </button>
           ))}
       </div>
-      {(s.won || s.lost) && (
+      {(intermission ||
+        campaignComplete ||
+        s.lost ||
+        (s.won && !campaignProgress)) && (
         <div className="win">
-          <h1>{s.lost ? "Try another adventure" : "Adventure complete"}</h1>
+          <h1>
+            {intermission
+              ? `${campaignProgress.label} complete`
+              : campaignComplete
+                ? "Campaign complete"
+                : s.lost
+                  ? "Try another adventure"
+                  : "Adventure complete"}
+          </h1>
           {s.lost && (
             <GameCountdownLossReason
               store={countdownHud}
-              program={s.project.game}
+              program={playProject.game}
             />
           )}
           <p>
-            {s.project.game
+            {playProject.game
               ? `Final score: ${s.gameScore}`
               : "You found every crystal and made it home."}
           </p>
-          <button onClick={resetGame}>Play again</button>
+          {intermission &&
+            nextLevel &&
+            (nextLevel.ready ? (
+              <button onClick={continueCampaign}>
+                Continue to {nextLevel.label}
+              </button>
+            ) : (
+              <p role="status">{nextLevel.label} is pending.</p>
+            ))}
+          {(!intermission || !nextLevel?.ready) && (
+            <button onClick={resetGame}>
+              {intermission
+                ? `Replay ${campaignProgress.label}`
+                : campaignComplete
+                  ? "Play campaign again"
+                  : campaignProgress
+                    ? "Restart level"
+                    : "Play again"}
+            </button>
+          )}
         </div>
       )}
     </main>

@@ -79,6 +79,7 @@ export type CampaignPlaybackView = {
   ownerProjectId: string;
   project: Project;
   attempt: number;
+  paused?: boolean;
   entry?: GameProgramEntry;
   onWin: (state: GameProgramState) => void;
 };

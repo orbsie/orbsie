@@ -49,6 +49,7 @@ import {
 } from "@/lib/scene-review-capture";
 import type { Entity, Project } from "@/lib/protocol";
 import { GameSession, GAME_RULES_RESTART_NOTICE } from "@/lib/game-session";
+import { activeCampaignView, renderedProject } from "@/lib/campaign-world";
 import type { GameCountdownHudStore } from "@/lib/game-countdown-hud";
 import {
   DEFAULT_MOVEMENT_HEADING,
@@ -645,7 +646,7 @@ else if (uGameTintEnabled > 0.5) diffuseColor.rgb = uGameTint;`,
     [],
   );
   const authoringBoundsScratch = useMemo(() => new THREE.Box3(), []);
-  const projectId = useOrb((s) => s.project.id);
+  const projectId = useOrb((s) => renderedProject(s).id);
   const mainCamera = useThree((state) => state.camera);
   const phase = useOrb((state) => state.phase);
   const selected = useOrb((s) => s.selected === entity.id);
@@ -1166,7 +1167,7 @@ else if (uGameTintEnabled > 0.5) diffuseColor.rgb = uGameTint;`,
     const tint = override?.color ?? paletteColor;
     gameTintEnabled.current.value = override?.color ? 1 : paletteColor ? 2 : 0;
     if (tint) gameTint.value.set(tint);
-    const snapshot = useOrb.getState().project;
+    const snapshot = renderedProject(useOrb.getState());
     const hierarchical = usesRuntimeSceneMatrices(snapshot);
     group.current.matrixAutoUpdate = !hierarchical;
     if (hierarchical) {
@@ -1684,7 +1685,7 @@ function Player({
   const generation = useRef(-1);
   const ref = useRef<THREE.Group>(null);
   const [initialPlayerState] = useState<PlayerState>(() => ({
-    position: playerSpawnForProject(useOrb.getState().project),
+    position: playerSpawnForProject(renderedProject(useOrb.getState())),
     velocityY: 0,
   }));
   const state = useRef<PlayerState>(initialPlayerState);
@@ -1696,7 +1697,7 @@ function Player({
   const onInputLatencyRef = useRef(onInputLatency);
   onInputLatencyRef.current = onInputLatency;
   const playing = useOrb((s) => s.playing);
-  const projectId = useOrb((s) => s.project.id);
+  const projectId = useOrb((s) => renderedProject(s).id);
   const hasEnteredPlay = useRef(playing);
   const enteredPlayProjectId = useRef(projectId);
   useEffect(() => {
@@ -1707,7 +1708,7 @@ function Player({
     if (!playing || hasEnteredPlay.current) return;
     hasEnteredPlay.current = true;
     state.current = {
-      position: playerSpawnForProject(useOrb.getState().project),
+      position: playerSpawnForProject(renderedProject(useOrb.getState())),
       velocityY: 0,
     };
     followPositionRef.current = state.current.position;
@@ -1750,7 +1751,7 @@ function Player({
       if (
         next.playing !== previous.playing ||
         next.reset !== previous.reset ||
-        next.project.id !== previous.project.id
+        renderedProject(next).id !== renderedProject(previous).id
       )
         blur();
     });
@@ -1804,8 +1805,15 @@ function Player({
     if (!ref.current) return;
     ref.current.visible = playing;
     const s = useOrb.getState();
+    const project = renderedProject(s);
+    const campaign = activeCampaignView(s);
     const input = inputs.current;
-    const restartReason = session.sync(s.project.id, s.project.game, s.reset);
+    const restartReason = session.sync(
+      project.id,
+      project.game,
+      s.reset,
+      campaign?.entry,
+    );
     if (playing && restartReason === "rules-changed")
       s.set({
         notice: GAME_RULES_RESTART_NOTICE,
@@ -1817,17 +1825,23 @@ function Player({
       const checkpoint = session.checkpointSpawn;
       if (clearInput && !checkpoint) input.clear();
       state.current = {
-        position: checkpoint ?? playerSpawnForProject(s.project),
+        position: checkpoint ?? playerSpawnForProject(project),
         velocityY: 0,
       };
       followPositionRef.current = state.current.position;
       if (checkpoint) s.set({ score: session.acceptedCollections });
-      else s.set({ score: [], gameScore: 0, won: false, lost: false });
+      else if (!campaign?.paused)
+        s.set({
+          score: [],
+          gameScore: session.state?.score ?? 0,
+          won: false,
+          lost: false,
+        });
       return true;
     };
     resetAvatar(restartReason === "rules-changed");
     followPositionRef.current = state.current.position;
-    if (!s.playing || document.hidden) {
+    if (!s.playing || campaign?.paused || document.hidden) {
       inputs.current.clear();
       countdownHud?.update();
       return;
@@ -1842,7 +1856,7 @@ function Player({
     const continuePhysics =
       !didResetBeforeWorld &&
       session.advanceWorld(
-        s.project,
+        project,
         state.current.position,
         dt,
         clock.elapsedTime,
@@ -1850,19 +1864,19 @@ function Player({
       );
     const didReset = resetAvatar(true) || didResetBeforeWorld;
     const stepPhysics = continuePhysics && !didReset;
-    const controller = s.project.game?.controller;
+    const controller = project.game?.controller;
     const moveInput = playerGameplayInput(
       (action) => input.isHeld(action),
       didReset ? [] : pressed,
       controller,
       movementHeading,
     );
-    const hierarchyScene = usesRuntimeSceneMatrices(s.project)
-      ? resolveRuntimeScene(s.project)
+    const hierarchyScene = usesRuntimeSceneMatrices(project)
+      ? resolveRuntimeScene(project)
       : undefined;
     const worldMatrices = hierarchyScene
       ? new Map(
-          s.project.entities.map((entity) => [
+          project.entities.map((entity) => [
             entity.id,
             runtimeEntityMatrix(
               hierarchyScene,
@@ -1878,7 +1892,7 @@ function Player({
       ? stepGameplay(
           state.current,
           moveInput,
-          s.project.entities
+          project.entities
             .map((entity) =>
               gameplayEntityFromDisplayedRecipe(
                 entity,
@@ -1926,12 +1940,13 @@ function Player({
         current.lost !== lost
       )
         s.set({ gameScore: session.state.score, won, lost });
+      if (won && !session.error) campaign?.onWin(session.state);
       if (session.error && current.error !== session.error.message)
         s.set({ error: session.error.message });
     } else if (result.won && !s.won) s.set({ won: true });
     countdownHud?.update(session.error ? undefined : session.state);
     if (gameplayObservationRequested()) {
-      const observedEntities = s.project.entities.flatMap((entity) => {
+      const observedEntities = project.entities.flatMap((entity) => {
         const effective = session.effectiveEntity(entity);
         if (!effective) return [];
         const matrix = worldMatrices?.get(entity.id);
@@ -1955,8 +1970,8 @@ function Player({
       const latest = useOrb.getState();
       publishGameplayObservation({
         renderer: "webgl",
-        projectId: latest.project.id,
-        revision: latest.project.revision,
+        projectId: project.id,
+        revision: project.revision,
         simulationDeltaMs: dt * 1000,
         playing: latest.playing,
         player: state.current,
@@ -2386,7 +2401,7 @@ function Scene({
   landingTheme: LandingOrbTheme;
 }) {
   const session = useMemo(() => new GameSession(), []);
-  const project = useOrb((s) => s.project);
+  const project = useOrb(renderedProject);
   const projectId = project.id;
   const phase = useOrb((s) => s.phase),
     revision = project.revision,
@@ -3291,10 +3306,13 @@ function Scene({
     }
     if (target === 1 && snapshot.settled) {
       const current = useOrb.getState();
-      if (current.project.id === projectId && current.phase === "descending")
+      if (
+        renderedProject(current).id === projectId &&
+        current.phase === "descending"
+      )
         current.set({ phase: "editing" });
     }
-    const currentProject = useOrb.getState().project;
+    const currentProject = renderedProject(useOrb.getState());
     const paintedFrame = reviewFrameRef.current;
     if (
       (paintedFrame?.projectId !== currentProject.id ||
@@ -3793,7 +3811,7 @@ export default function World({
     () => () => countdownHud?.update(),
     [countdownHud, rendererRetryToken],
   );
-  const project = useOrb((state) => state.project);
+  const project = useOrb(renderedProject);
   const lighting = useMemo(
     () =>
       getWorldLighting(
