@@ -1,5 +1,27 @@
 # Development checkpoint
 
+## Compose gameplay mechanics and save art direction
+
+Released `1b25754` on `dpl_FCKMCeU7AtEh1v7Jbo5zTW4Pz5is`. New game modules
+support inventory, health, checkpoints, and phases. A revision-checked
+module edit preserves other rules and modules. Checkpoint respawn keeps
+score and inventory. Saved palettes, lighting, camera presets, and
+gameplay cues travel with the project. The shared runtime supports
+walkable ramp geometry and preserves the first input when entering Play.
+
+Chromium verified gates, health-based loss, checkpoint recovery, restart,
+and winning routes in two games. A checkpoint move by 1.6 m survived
+reload and offline play. Each restyle used one environment update. The
+exact release ran four editor and four offline art/game checks in WebGL
+and Canvas2D with zero external requests and no live model calls.
+[Art and input](evidence/modular-games-art-direction-20261201/art-direction.json),
+[offline games](evidence/modular-games-art-direction-20261201/offline-games.json),
+[production smoke](evidence/modular-games-art-direction-20261201/production.json).
+
+The [multi-level campaign plan](one-prompt-platform-plan.md#multi-level-and-multi-asset-games)
+starts with a verified two-level game, a shared editable asset, and a
+save/resume route. Connected zones in one scene are a separate capability.
+
 ## Recover scene edits that stop after progress notes
 
 Released `79655fe` on `dpl_HxgkWZBC7nvxZfHWwXtajnWtgNnE`. An OpenRouter

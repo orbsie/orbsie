@@ -1,0 +1,33 @@
+{
+  "cases": [
+    {
+      "name": "lockworks",
+      "observations": [
+        "Both authored phase gates remained functional",
+        "Patched checkpoint preserves phase and score and reduces health",
+        "Second vent contact loses at zero health",
+        "Restart restores initial module state",
+        "Two-checkpoint route wins with four points"
+      ],
+      "readyMs": 770,
+      "playedMs": 8006,
+      "external": [],
+      "errors": [],
+      "passed": true
+    },
+    {
+      "name": "canyon",
+      "observations": [
+        "East shortcut sinkhole loses and allows restart",
+        "Independent named inventory items and summit condition survive offline",
+        "Ten-point summit win, cue color, and replay verified in the ZIP player"
+      ],
+      "readyMs": 605,
+      "playedMs": 6685,
+      "external": [],
+      "errors": [],
+      "passed": true
+    }
+  ],
+  "liveModelCalls": 0
+}

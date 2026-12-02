@@ -1,0 +1,67 @@
+{
+  "editor": [
+    {
+      "renderer": "webgl",
+      "variant": "terracotta",
+      "score": 7,
+      "differenceAfterEdit": 0.02026641414141414,
+      "revision": 3,
+      "editSurvivedReload": true
+    },
+    {
+      "renderer": "webgl",
+      "variant": "tide",
+      "score": 7,
+      "revision": 1,
+      "editSurvivedReload": false,
+      "stylesDifferInFractionOfPixels": 0.803510101010101
+    },
+    {
+      "renderer": "software",
+      "variant": "terracotta",
+      "score": 7,
+      "differenceAfterEdit": 0.020916666666666667,
+      "revision": 3,
+      "editSurvivedReload": true
+    },
+    {
+      "renderer": "software",
+      "variant": "tide",
+      "score": 7,
+      "revision": 1,
+      "editSurvivedReload": false,
+      "stylesDifferInFractionOfPixels": 0.7091666666666666
+    }
+  ],
+  "offline": [
+    {
+      "renderer": "webgl",
+      "variant": "terracotta",
+      "score": 7
+    },
+    {
+      "renderer": "webgl",
+      "variant": "tide",
+      "score": 7,
+      "stylesDifferInFractionOfPixels": 0.9837537878787879
+    },
+    {
+      "renderer": "software",
+      "variant": "terracotta",
+      "score": 7
+    },
+    {
+      "renderer": "software",
+      "variant": "tide",
+      "score": 7,
+      "stylesDifferInFractionOfPixels": 0.965086887835703
+    }
+  ],
+  "fixtures": [
+    "terracotta",
+    "tide"
+  ],
+  "mockedEdits": 2,
+  "externalRequests": 0,
+  "passed": true
+}

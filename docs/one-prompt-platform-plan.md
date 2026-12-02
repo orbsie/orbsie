@@ -148,6 +148,33 @@ Start with a feature-flagged progress slice. Have `src/lib/store.ts` project acc
 
 Pilot the single-stream plan record next. If complete plan validation holds up first content, start with a smaller core plan and allow dependency-safe elaboration within the same stream. If complex connected requests repeatedly exceed context, time or geometry limits after optimization, offer a separately budgeted deeper build with explicit scope and a durable queue. Require measurable improvement in successful core requirements per dollar and per minute before enabling extra calls. Use browser local work for the standard path. Consider an explicit import path for unsupported mesh capabilities, additional verified blocks for mechanics, or resumable background coordination only after the initial lane has production evidence and the owner approves that scope. Intermediate checkpoints and typed playtest results come before raising complexity limits.
 
+## Multi-level and multi-asset games
+
+This proposal uses the existing Extended build allowance of ten OpenRouter DeepSeek calls and fifteen minutes. Gemini 4 Neon xhigh reviewed the current game modules, art direction, scene protocol, and verifier to identify the first implementation slice.
+
+### Choose the smallest structure that fits the request
+
+Keep quick edits and one-setting games on the current path. A request for several distinct environments, separately saved stages, controller changes, or cross-stage progression can opt into a campaign. One continuous map with a courtyard, ramp, and tower needs connected zones, one simulation, and one editor scene. An explicit request for many assets can use a shared asset plan within that scene. Route using structural requirements from the prompt, so the same planning works for exploration, puzzles, and action.
+
+Have the first build call propose the level IDs, entries and exits, progression gates, carried state, shared assets, and measurable objectives, then build the first playable level. Use the gameplay modules for inventory, health, checkpoints, and phases. Give each level its own controller, environment, entities, and rules. Add stable transition IDs, an explicit campaign completion event, and an active-level game session. Load existing projects as single-level games with their existing saves and controls.
+
+### Play and edit while the game is being built
+
+Commit each level independently. Unlock the first level after the runtime verifies its controls and objective and the editor paints it. Later work can add levels and bake independent meshes while the player carries on. Show concrete states such as the observatory becoming playable or a return route being checked. A player who reaches an unfinished exit gets a saved intermission and can replay the verified level.
+
+Persist the active level, checkpoint, unlocked levels, score, and campaign-scoped module state. Restore compatible state after a reload, and restart an affected level explicitly when an edit changes its mechanics. Scope follow-up prompts to a selected level or shared asset, with a revision check and a preview of which instances will update. Keep global palette and material roles coherent. Store editable shared meshes once, with per-level material, scale, and surface variants. Fork a recipe when a variant changes the geometry. Give hero assets priority and reuse eligible catalog assets for supporting details.
+
+### Deliver a two-level pilot first
+
+1. Build a two-level campaign from a fixture, with one shared editable asset, a carried item, a gated exit, save and resume, and standalone export. Verify the two-level runtime before changing model routing.
+2. Teach DeepSeek to emit the campaign contract and the first complete level in the same call. Let the next authorized call build the second level while the first is playable. Track time to first usable play, level and campaign pass rates, and model calls across all attempts.
+3. Add revision-scoped edits and cross-level mesh instances. Verify that a level-only edit preserves unrelated levels, active progress, and shared instance behavior.
+4. Pilot three or more levels. Parallelize independent geometry bakes first, then independent level authoring under the shared budget. Merge validated checkpoints in dependency order and reserve budget to repair the most important failure.
+
+Check graph reachability and references, then verify actual controls, gates, loss, restart, and exits in each level. Chain those traces to test carried state, save and resume, a blocked negative route, and campaign completion. Replay them in the downloaded game without network requests. Use bounded repair based on the specific failed verification. When a later level fails, keep the verified part playable and mark the campaign partial. An unfinished ending must retain its original completion requirement.
+
+For acceptance, use an original three-stage cloud-lighthouse climb carrying an ember, a multi-floor museum heist carrying a keycard, and a two-act greenhouse courier tracking delivery and health. Use a small one-scene lantern puzzle to guard the fast path. Measure first-level playable p90 against a 90-second pilot target. Require save/resume and offline parity on every passing fixture, no active-level resets from unrelated commits, and adherence to the existing run budget. Compare live completion, latency, and cost with the current path before broad rollout.
+
 ### Useful source entry points
 
 - Authoring and validation in `src/lib/protocol.ts`, `src/lib/store.ts`, `src/app/api/generate/route.ts`, `src/lib/server/scene-command-envelope.ts`, `src/lib/server/generation.ts`, `src/lib/authoring-activity.ts`, `src/lib/experience-metrics.ts`.
