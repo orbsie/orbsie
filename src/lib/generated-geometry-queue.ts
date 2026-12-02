@@ -27,10 +27,11 @@ type Job = {
   resolve: (g: PreparedGeneratedGeometry) => void;
   reject: (e: unknown) => void;
   cancel: () => void;
+  stop?: () => void;
 };
 const queue: Job[] = [];
-let active: Job | undefined;
-let stopActive: (() => void) | undefined;
+let activeDecode: Job | undefined;
+let activeDetail: Job | undefined;
 function aborted() {
   return new GeneratedGeometryError(
     "aborted",
@@ -67,25 +68,29 @@ function restoreWorkerGeometry(data: WorkerGeometry): THREE.BufferGeometry {
 }
 
 function pump() {
-  if (active || !queue.length) return;
+  if (activeDecode || !queue.length) return;
   const job = queue.shift()!;
-  active = job;
+  activeDecode = job;
   let worker: Worker | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let resolveRenderLOD:
     ((detail: GeneratedRenderLOD | undefined) => void) | undefined;
-  const finish = (error?: unknown) => {
-    if (active !== job) return;
+  const finish = (error?: unknown, detail?: GeneratedRenderLOD) => {
+    if (!job.stop) return;
+    job.stop = undefined;
     worker?.terminate();
     clearTimeout(timer);
     job.signal.removeEventListener("abort", job.cancel);
-    active = undefined;
-    stopActive = undefined;
-    if (resolveRenderLOD) resolveRenderLOD(undefined);
-    else if (error) job.reject(error);
+    if (activeDetail === job) {
+      activeDetail = undefined;
+      resolveRenderLOD?.(detail);
+    } else {
+      activeDecode = undefined;
+      if (error) job.reject(error);
+    }
     pump();
   };
-  stopActive = () => finish(aborted());
+  job.stop = () => finish(aborted());
   try {
     if (typeof Worker === "undefined")
       throw Error("Web Workers are unavailable in this browser.");
@@ -111,13 +116,13 @@ function pump() {
         ),
       );
     worker.onmessage = ({ data }) => {
-      if (active !== job) return;
-      if (data.error)
-        return finish(new GeneratedGeometryError(data.code, data.error));
+      if (!job.stop) return;
       try {
+        if (data?.error)
+          return finish(new GeneratedGeometryError(data.code, data.error));
         if (resolveRenderLOD) {
           if (
-            data.type === "render-lod" &&
+            data?.type === "render-lod" &&
             data.geometry &&
             [
               data.maxDisplacement,
@@ -130,7 +135,7 @@ function pump() {
                 metric >= 0,
             )
           )
-            resolveRenderLOD({
+            return finish(undefined, {
               geometry: restoreWorkerGeometry(data.geometry),
               maxDisplacement: data.maxDisplacement,
               silhouetteDifference: data.silhouetteDifference,
@@ -139,19 +144,22 @@ function pump() {
           return finish();
         }
         const geometry = restoreWorkerGeometry(data);
-        if (data.detailPending && job.includeRenderLOD) {
-          const renderLOD = new Promise<GeneratedRenderLOD | undefined>(
-            (resolve) => {
-              resolveRenderLOD = resolve;
-            },
-          );
-          clearTimeout(timer);
-          timer = setTimeout(() => finish(), 1500);
-          job.resolve({ geometry, renderLOD });
-        } else {
+        if (!data.detailPending || !job.includeRenderLOD || activeDetail) {
           job.resolve({ geometry });
-          finish();
+          return finish();
         }
+        const renderLOD = new Promise<GeneratedRenderLOD | undefined>(
+          (resolve) => {
+            resolveRenderLOD = resolve;
+          },
+        );
+        // Keep one optional continuation and immediately admit the next exact decode.
+        activeDecode = undefined;
+        activeDetail = job;
+        clearTimeout(timer);
+        timer = setTimeout(() => finish(), 1500);
+        job.resolve({ geometry, renderLOD });
+        pump();
       } catch (error) {
         finish(error);
       }
@@ -226,13 +234,11 @@ export async function prepareGeneratedGeometry(
       resolve,
       reject,
       cancel: () => {
-        if (active === job) stopActive?.();
-        else {
-          const index = queue.indexOf(job);
-          if (index >= 0) queue.splice(index, 1);
-          signal.removeEventListener("abort", job.cancel);
-          reject(aborted());
-        }
+        if (job.stop) return job.stop();
+        const index = queue.indexOf(job);
+        if (index >= 0) queue.splice(index, 1);
+        signal.removeEventListener("abort", job.cancel);
+        reject(aborted());
       },
     };
     signal.addEventListener("abort", job.cancel, { once: true });
