@@ -1,8 +1,21 @@
 # Development checkpoint
 
+## Keep framed content clear of editor controls
+
+Production serves `35aa870` on `dpl_HbYL2bGQRqDBnPrZzALXeSUpLGMT`.
+Production smoke, 69 focused tests, and standalone source rebuild passed.
+Both automatic and manual framing fit the committed bounds in the visible area
+of the canvas after measuring editor overlays. Resizing refits the last framed
+scene until the user navigates. The same camera logic is shared by WebGL and
+Canvas2D. All eight browser checks passed at desktop and phone viewport sizes.
+
+The pilot improved from five to six passing creation journeys. The before and
+after timings, follow-up result, and current coverage are recorded in
+[Six-agent delivery pilot](swarm-delivery-pilot.md).
+
 ## Six-agent pilot and saved authoring recovery
 
-Production serves `fae9813` on `dpl_2KKckR34aJLggv9iRMEN99hKAG5p`.
+Released `fae9813` on `dpl_2KKckR34aJLggv9iRMEN99hKAG5p`.
 Production smoke, 231 focused tests, and the standalone source rebuild passed.
 The policy in `7fe8f6c` enables the project manager, product manager, and four
 engineering lanes. The first pilot ran the product manager in this session
@@ -25,8 +38,8 @@ fifteen-minute limit.
 
 Fixture-backed Chromium baseline evidence is in
 `/tmp/orbsie-pm-baseline.awU1Lv/baseline.md`. The six-case runner is
-`scripts/verify-goal-benchmarks.mjs`. The initial evidence identified hidden
-content after framing on desktop and mobile, which is the next editor fix.
+`scripts/verify-goal-benchmarks.mjs`. Its initial evidence identified hidden
+content after framing on desktop and mobile, addressed in `35aa870`.
 
 ## Animate entities with transform keyframes
 

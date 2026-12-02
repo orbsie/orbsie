@@ -43,6 +43,11 @@ context. Browser concurrency and catalog differences limit comparisons.
 - Benchmark maintenance. The runner covers six cases. Updated allowance and
   review assertions and a matching local auth origin let all cases exercise
   their actual browser paths.
+- Scene framing. `35aa870` also shipped the fix reproduced by the product
+  manager on both viewport sizes. Screenshots passed for the first settled
+  pose and for Frame content after zooming, in WebGL and Canvas2D. The
+  [framing report](</tmp/orbsie-pm-framing.nrFSpk/framing-report.md>) includes
+  the measured object and overlay bounds for the eight checks.
 
 Run `node scripts/verify-goal-benchmarks.mjs <evidence-directory>` to repeat
 the cases against a local production build. Set `TEST_URL` and start the server
