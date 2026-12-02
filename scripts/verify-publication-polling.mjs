@@ -24,6 +24,10 @@ const firstProject = {
   environment: { sky: "#dceee9", ground: "#91b977", water: "#59bdbb" },
   messages: [],
 };
+const future = ["#7faa64", "#67985e", "#5d8757"].map((ground) => ({
+  ...firstProject,
+  environment: { ...firstProject.environment, ground },
+}));
 const secondProject = {
   ...firstProject,
   id: secondProjectId,
@@ -56,9 +60,11 @@ const page = await context.newPage();
 const unexpectedApi = [];
 const publicationGets = [];
 const publicationPosts = [];
+const publishedRevisions = [];
 const cloudSaves = [];
 const inferenceRequests = [];
-let releaseFirstSave;
+let holdCloudSave = true;
+let releaseCloudSave;
 let invalidNextSaveReceipt = false;
 let publicationByProject = new Map([[firstProjectId, null]]);
 let shareClosed = false;
@@ -107,11 +113,6 @@ await context.route("**/api/**", async (route) => {
     expect(request.headers()[ORBSIE_ACCOUNT_HEADER]).toBe(accountId);
     const save = request.postDataJSON();
     cloudSaves.push(save);
-    if (cloudSaves.length === 1) {
-      await new Promise((resolve) => {
-        releaseFirstSave = resolve;
-      });
-    }
     const previous = cloudProjects.get(save.project.id);
     expect(save.baseRevision).toBe(previous?.revision ?? null);
     expect(save.baseSnapshotToken).toBe(previous?.snapshotToken ?? null);
@@ -124,6 +125,12 @@ await context.route("**/api/**", async (route) => {
         : cloud.snapshotToken,
     };
     invalidNextSaveReceipt = false;
+    if (holdCloudSave) {
+      holdCloudSave = false;
+      await new Promise((resolve) => {
+        releaseCloudSave = resolve;
+      });
+    }
   } else if (path === "/api/publish" && method === "POST") {
     expect(request.headers()[ORBSIE_ACCOUNT_HEADER]).toBe(accountId);
     const { projectId, revision, snapshotToken } = request.postDataJSON();
@@ -131,6 +138,7 @@ await context.route("**/api/**", async (route) => {
     expect(revision).toBe(cloud?.revision);
     expect(snapshotToken).toBe(cloud?.snapshotToken);
     publicationPosts.push(projectId);
+    publishedRevisions.push(revision);
     publicationByProject.set(projectId, {
       state: "QUEUED",
       servedRevision: firstRevision - 1,
@@ -189,6 +197,7 @@ const report = {
   checks: [],
   publicationGets,
   publicationPosts,
+  publishedRevisions,
   cloudSaves,
   unexpectedApi,
   inferenceRequests,
@@ -197,7 +206,7 @@ const report = {
 try {
   await page.goto(base);
   await page.evaluate(
-    (project) =>
+    ({ project, future }) =>
       new Promise((resolve, reject) => {
         const request = indexedDB.open("keyval-store", 1);
         request.onupgradeneeded = () => {
@@ -209,7 +218,7 @@ try {
           const record = {
             project,
             history: [],
-            future: [],
+            future,
             savedAt: Date.now(),
           };
           const transaction = db.transaction("keyval", "readwrite");
@@ -224,7 +233,7 @@ try {
           transaction.onerror = () => reject(transaction.error);
         };
       }),
-    firstProject,
+    { project: firstProject, future },
   );
   await page.reload();
   await page.getByRole("button", { name: "Continue your saved world" }).click();
@@ -248,7 +257,7 @@ try {
     baseSnapshotToken: null,
   });
   expect(publicationPosts).toEqual([]);
-  releaseFirstSave();
+  releaseCloudSave();
   await expect(page.getByText(/Publication: queued/)).toBeVisible();
   expect(publicationPosts).toEqual([firstProjectId]);
   report.checks.push(
@@ -260,6 +269,7 @@ try {
   publicationByProject.set(firstProjectId, {
     state: "READY",
     servedRevision,
+    servedSnapshotToken: projectSnapshotToken(firstProject),
     url: `/o/${firstProjectId}`,
     deploymentUrl: "https://fixture-deployment.example.test/ready",
   });
@@ -306,10 +316,37 @@ try {
   report.checks.push("reopened Share with served revision and stable link");
   await page.screenshot({ path: `${evidenceDir}/ready-share.png` });
 
+  const publishUpdate = page.getByRole("button", {
+    name: "Publish updated Orb",
+    exact: true,
+  });
+  const checking = page.getByRole("button", {
+    name: "Checking publication…",
+    exact: true,
+  });
+  await expect(checking).not.toBeVisible();
+  await expect(publishUpdate).not.toBeVisible();
   await page.getByRole("button", { name: "Close dialog" }).click();
   publicationByProject.set(firstProjectId, {
+    ...publicationByProject.get(firstProjectId),
+    servedSnapshotToken: projectSnapshotToken(future[0]),
+  });
+  await page.getByRole("button", { name: "Share Orb", exact: true }).click();
+  await expect(publishUpdate).toBeEnabled();
+  await expect(publishedLink).toBeVisible();
+  await page.getByRole("button", { name: /Copy a play link/ }).click();
+  const copiedLink = await page.getByLabel("Play URL").inputValue();
+  expect(copiedLink).not.toBe(publicLink.href);
+  report.checks.push(
+    "an older same-revision snapshot stayed linked without hiding Publish or taking over Copy",
+  );
+
+  await page.getByRole("button", { name: "Close dialog" }).click();
+  const redo = page.getByRole("button", { name: "Redo last change" });
+  await redo.click();
+  publicationByProject.set(firstProjectId, {
     state: "ERROR",
-    servedRevision: firstRevision - 1,
+    servedRevision: firstRevision,
     error: "Fixture replacement failed",
   });
   await page.getByRole("button", { name: "Share Orb", exact: true }).click();
@@ -328,9 +365,61 @@ try {
   await expect(retry).toBeEnabled();
   await expect(publishedLink).toBeVisible();
   expect(cloudSaves).toHaveLength(2);
-  expect(publicationPosts).toEqual([firstProjectId]);
+  expect(publishedRevisions).toEqual([firstRevision]);
   report.checks.push(
     "rejected a wrong token for the same revision and retained the served release",
+  );
+
+  // The save itself reached the account even though its acknowledgement was
+  // invalid. A fresh GET can prove exact equality without repeating the PUT.
+  await retry.click();
+  await expect(page.getByText(/Publication: queued/)).toBeVisible();
+  expect(cloudSaves).toHaveLength(2);
+  expect(publishedRevisions).toEqual([firstRevision, firstRevision + 1]);
+  report.checks.push(
+    "reused a GET-verified exact cloud snapshot without a second PUT",
+  );
+
+  await page.getByRole("button", { name: "Close dialog" }).click();
+  const intermediateRelease = cloudProjects.get(firstProjectId);
+  publicationByProject.set(firstProjectId, {
+    state: "READY",
+    servedRevision: intermediateRelease.revision,
+    servedSnapshotToken: intermediateRelease.snapshotToken,
+    url: `/o/${firstProjectId}`,
+  });
+  await redo.click();
+  await page.getByRole("button", { name: "Share Orb", exact: true }).click();
+  await expect(publishUpdate).toBeEnabled();
+  releaseCloudSave = undefined;
+  holdCloudSave = true;
+  await publishUpdate.click();
+  await expect.poll(() => typeof releaseCloudSave).toBe("function");
+  const savedWhileClosing = cloudProjects.get(firstProjectId);
+  expect(savedWhileClosing.revision).toBe(firstRevision + 2);
+  await page.getByRole("button", { name: "Close dialog" }).click();
+  await redo.click();
+  await page.getByRole("button", { name: "Share Orb", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Saving to your account…", exact: true }),
+  ).toBeDisabled();
+  releaseCloudSave();
+  await expect(publishUpdate).toBeEnabled();
+  expect(publishedRevisions).toEqual([firstRevision, firstRevision + 1]);
+  await publishUpdate.click();
+  await expect(page.getByText(/Publication: queued/)).toBeVisible();
+  expect(cloudSaves.at(-1)).toEqual({
+    project: { ...future[2], revision: firstRevision + 3 },
+    baseRevision: savedWhileClosing.revision,
+    baseSnapshotToken: savedWhileClosing.snapshotToken,
+  });
+  expect(publishedRevisions).toEqual([
+    firstRevision,
+    firstRevision + 1,
+    firstRevision + 3,
+  ]);
+  report.checks.push(
+    "retained a delayed PUT receipt after dismissal and published only the newer draft on explicit retry",
   );
 
   // Hold a status response while switching projects. The stale first-world
@@ -385,7 +474,7 @@ try {
     .click();
   await page
     .getByRole("button", {
-      name: /Publication polling world.*Revision 7 · Cloud/,
+      name: /Publication polling world.*Revision 10 · Cloud/,
     })
     .click();
   await expect(page.locator(".workspace-heading h2")).toHaveText(
@@ -444,7 +533,7 @@ try {
     `${evidenceDir}/report.json`,
     JSON.stringify(report, null, 2),
   );
-  releaseFirstSave?.();
+  releaseCloudSave?.();
   await context.close();
   await browser.close();
 }

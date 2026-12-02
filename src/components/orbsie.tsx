@@ -2382,6 +2382,19 @@ export default function Orbsie() {
   const refreshCloud = async (accountId = user?.id) => {
     if (!accountId) return;
     const isCurrent = captureCloudRequest();
+    const projectAtStart = useOrb.getState().project;
+    const storedToken = () => {
+      try {
+        return readCloudSaveAcknowledgement(
+          window.localStorage,
+          accountId,
+          projectAtStart.id,
+        )?.snapshotToken;
+      } catch {
+        return undefined;
+      }
+    };
+    const tokenAtStart = storedToken();
     try {
       const response = await fetch("/api/projects", {
         credentials: "same-origin",
@@ -2391,16 +2404,24 @@ export default function Orbsie() {
       });
       if (!response.ok) return;
       const data = await response.json();
-      if (!isCurrent()) return;
-      setCloudProjects(data.projects ?? []);
-      const currentProject = useOrb.getState().project;
       const current = data.projects?.find(
-        (project: CloudProject) => project.id === currentProject.id,
+        (project: CloudProject) => project.id === projectAtStart.id,
       );
+      const isCurrentVersion = () => {
+        if (!isCurrent() || useOrb.getState().project !== projectAtStart)
+          return false;
+        const token = storedToken();
+        return (
+          token === tokenAtStart ||
+          (token !== undefined && token === current?.snapshotToken)
+        );
+      };
+      if (!isCurrentVersion()) return;
+      setCloudProjects(data.projects ?? []);
       if (
         current &&
-        sameSnapshot(current.snapshot, committed(currentProject)) &&
-        current.revision === currentProject.revision &&
+        sameSnapshot(current.snapshot, committed(projectAtStart)) &&
+        current.revision === projectAtStart.revision &&
         typeof current.snapshotToken === "string"
       ) {
         await rememberCloudBaseline(
@@ -2408,9 +2429,9 @@ export default function Orbsie() {
           accountId,
           current.revision,
           current.snapshotToken,
-          isCurrent,
+          isCurrentVersion,
         );
-      } else if (isCurrent()) setCloudBaseline(null);
+      } else setCloudBaseline(null);
     } catch {
       // Account listing is advisory; Save verifies its base just in time.
     }
