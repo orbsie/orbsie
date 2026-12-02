@@ -1,8 +1,31 @@
 # Development checkpoint
 
+## Sculpt richer models across all ten landing globes
+
+Production serves `f0e2efe` on `dpl_ALWMQjjLeJqL3pi92hKDuh2A3zHv`.
+Twenty original model designs appear across 42 landmark placements. Each theme
+has two showcase designs, including a paneled ocean station and curved manta,
+an open crystal geode, a trussed lander, a carved sandstone arch, and a
+segmented orbiting station. The main models use larger framing and indexed,
+instanced geometry. The twenty regenerated 1024 px and 2048 px compatibility
+portraits share the same designs and placement. All deployed portraits matched
+the release files byte for byte.
+
+The 75 focused tests, standalone source rebuild, production build, and smoke
+check passed. Chromium passed 30 desktop, phone-sized, and Canvas2D views and
+20 phone touch checks. Two reduced-motion globe-to-parcel fixture builds
+passed. The two final composition changes passed six additional browser views
+and 35 targeted tests. The six-agent team delivered this release with four
+isolated model worktrees and a separate product review.
+
+Interleaved RTX 8000 Chromium samples across four themes put steady p95 frame
+time at 16.7 ms on both versions. The median first observed globe frame moved
+from 624 to 690 ms on desktop and 678 to 740 ms at a phone-sized viewport.
+The timing samples were local and mobile coverage used emulation.
+
 ## Keep framed content clear of editor controls
 
-Production serves `35aa870` on `dpl_HbYL2bGQRqDBnPrZzALXeSUpLGMT`.
+Released `35aa870` on `dpl_HbYL2bGQRqDBnPrZzALXeSUpLGMT`.
 Production smoke, 69 focused tests, and standalone source rebuild passed.
 Both automatic and manual framing fit the committed bounds in the visible area
 of the canvas after measuring editor overlays. Resizing refits the last framed
