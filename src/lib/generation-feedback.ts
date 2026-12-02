@@ -81,6 +81,8 @@ export function generationFailureCopy(
     case "clean-eof-without-commit":
       return "The model stopped before finishing this scene update. Your last working scene is safe.";
     case "parser-failure":
+      if (sceneFailure?.protocolSubreason === "structured-root-record")
+        return "The model sent a progress or scene record in the wrong format. Your last working scene is safe.";
       if (sceneFailure?.protocolSubreason === "model-geometry-rejected")
         return "The generated geometry could not be built. Your last working scene is safe.";
       if (applicationReason === "missing-game-entity")

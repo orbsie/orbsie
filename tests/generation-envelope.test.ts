@@ -2857,4 +2857,78 @@ describe("structured generation envelopes", () => {
     );
     expect(prompt).toContain("JUMP_SPEED 6 and gravity 15 (ideal rise 1.2");
   });
+
+  it.each([
+    ['{"type":"authoring_note","version', "INVALID_SCENE_PROTOCOL"],
+    [JSON.stringify({ commands: [reservation] }), "INVALID_SCENE_PROTOCOL"],
+    [
+      JSON.stringify({ commands: [{ type: "set_transform", id: 123 }] }),
+      "INVALID_SCENE_UPDATE",
+    ],
+  ])(
+    "keeps a failed root-format repair from committing (%s)",
+    async (repair, code) => {
+      const fetcher = vi
+        .fn()
+        .mockResolvedValueOnce(responseFor('{"type":"authoring_note","version'))
+        .mockResolvedValueOnce(responseFor(repair));
+      vi.stubGlobal("fetch", fetcher);
+      const claim = vi.fn(async () => true);
+      const onComplete = vi.fn();
+      const onFailure = vi.fn();
+      const records = await recordsOf(
+        await generateCommands({
+          ...generationOptions("json-object"),
+          model: OPENROUTER_FREE_MODEL,
+          authoringNotes: true,
+          claimGenerationContinuation: claim,
+          lifecycle: { onComplete, onFailure },
+        }),
+      );
+      expect(records.at(-1)).toMatchObject({ code });
+      expect(records.some(({ type }) => type === "commit_revision")).toBe(
+        false,
+      );
+      expect(claim).toHaveBeenCalledOnce();
+      expect(fetcher).toHaveBeenCalledTimes(2);
+      expect(onComplete).not.toHaveBeenCalled();
+      expect(onFailure).toHaveBeenCalledOnce();
+      const retry = JSON.parse(String(fetcher.mock.calls[1]?.[1]?.body));
+      expect(JSON.parse(retry.messages.at(-1).content)).toMatchObject({
+        reason: "invalid-envelope",
+        validationFailure: {
+          code: "INVALID_SCENE_PROTOCOL",
+          operation: 0,
+          protocolSubreason: "structured-root-record",
+        },
+      });
+    },
+  );
+
+  it.each([
+    { format: "json-object", content: '{"type":123}' },
+    { format: "json-object", content: '{"type":"authoring_' },
+    {
+      format: "json-schema-strict",
+      content: '{"type":"authoring_note","version',
+    },
+  ] as const)(
+    "does not repair malformed or strict envelope input ($format, $content)",
+    async ({ format, content }) => {
+      const fetcher = vi.fn(async () => responseFor(content));
+      vi.stubGlobal("fetch", fetcher);
+      const claim = vi.fn(async () => true);
+      const records = await recordsOf(
+        await generateCommands({
+          ...generationOptions(format),
+          model: OPENROUTER_FREE_MODEL,
+          authoringNotes: true,
+          claimGenerationContinuation: claim,
+        }),
+      );
+      expect(records.at(-1)).toMatchObject({ code: "INVALID_SCENE_JSON" });
+      expect(claim).not.toHaveBeenCalled();
+      expect(fetcher).toHaveBeenCalledOnce();
+    },
+  );
 });

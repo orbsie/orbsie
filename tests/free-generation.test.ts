@@ -129,6 +129,101 @@ it.each(["stop", "length"])(
   },
 );
 
+it.each([
+  { first: 2, second: 18, budget: true },
+  { first: 1, second: 15, budget: true },
+  { first: 2, second: 18, budget: false },
+])(
+  "repairs a root progress record split at $first/$second with continuation budget $budget",
+  async ({ first, second, budget }) => {
+    const badRoot = '{"type":"authoring_note","version';
+    const prefix = [
+      badRoot.slice(0, first),
+      badRoot.slice(first, second),
+      badRoot.slice(second),
+    ];
+    vi.stubEnv("FREE_GENERATION_PROVIDER", "openrouter");
+    vi.stubEnv("OPENROUTER_API_KEY_FREE", "synthetic-openrouter-key");
+    vi.stubEnv(
+      "ORBSIE_GENERATION_FORMAT_OVERRIDES",
+      JSON.stringify({
+        [`openrouter:${OPENROUTER_FREE_MODEL}`]: "json-object",
+      }),
+    );
+    quota.claimContinuation.mockResolvedValueOnce(budget);
+    const seed = {
+      type: "reserve_entity",
+      entity: {
+        id: "frame",
+        label: "Frame",
+        position: [0, 0, 0],
+        scale: [1, 1, 1],
+        color: "#886644",
+        stage: "seed",
+      },
+    };
+    const geometry = {
+      type: "set_geometry",
+      id: "frame",
+      geometry: { kind: "platform", detail: "refined" },
+    };
+    const commit = { type: "commit_revision", message: "Ready" };
+    const frame = (content: string) =>
+      `data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\n`;
+    const finish =
+      'data: {"choices":[{"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n';
+    const wrapped = JSON.stringify({ commands: [seed, geometry, commit] });
+    const upstream = vi
+      .fn(async (_url: string, _options?: RequestInit) => {
+        return new Response(frame(wrapped) + finish);
+      })
+      .mockResolvedValueOnce(
+        new Response(
+          [...prefix, ':1,"message":"I’ll build the frame first."}']
+            .map(frame)
+            .join("") + finish,
+        ),
+      );
+    vi.stubGlobal("fetch", upstream);
+    const input = request({ prompt: "Build a small frame" });
+    input.headers.set("X-Orbsie-Authoring-Notes", "1");
+
+    const response = await POST(input);
+    const records = (await response.text())
+      .trim()
+      .split("\n")
+      .map((line) => JSON.parse(line));
+
+    expect(quota.claim).toHaveBeenCalledOnce();
+    expect(quota.claimContinuation).toHaveBeenCalledOnce();
+    expect(upstream).toHaveBeenCalledTimes(budget ? 2 : 1);
+    for (const [, options] of upstream.mock.calls)
+      expect(JSON.parse(String(options?.body))).toMatchObject({
+        model: OPENROUTER_FREE_MODEL,
+        response_format: { type: "json_object" },
+      });
+    if (budget) {
+      expect(records.filter(({ type }) => type !== "authoring_note")).toEqual([
+        seed,
+        geometry,
+        commit,
+      ]);
+    } else {
+      expect(records.at(-1)).toMatchObject({
+        failure: "parser-failure",
+        code: "INVALID_SCENE_PROTOCOL",
+        diagnostic: {
+          operation: 0,
+          protocolSubreason: "structured-root-record",
+        },
+      });
+      expect(records.some(({ type }) => type === "commit_revision")).toBe(
+        false,
+      );
+    }
+  },
+);
+
 it("retries a connected OpenRouter DeepSeek cutoff without charging free prompts", async () => {
   const commit = { type: "commit_revision", message: "Ready" };
   const upstream = vi

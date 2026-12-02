@@ -20,10 +20,19 @@ export type SceneCommandEnvelopeDecoderOptions = SceneCommandEnvelopeLimits & {
   onCommand?: (rawJSON: string) => void;
 };
 
+export type SceneCommandEnvelopeErrorReason =
+  "invalid-envelope" | "root-command-key";
+
 export class SceneCommandEnvelopeError extends Error {
-  constructor(message: string) {
+  readonly reason: SceneCommandEnvelopeErrorReason;
+
+  constructor(
+    message: string,
+    reason: SceneCommandEnvelopeErrorReason = "invalid-envelope",
+  ) {
     super(message);
     this.name = "SceneCommandEnvelopeError";
+    this.reason = reason;
   }
 }
 
@@ -31,6 +40,8 @@ type Phase =
   | "root-start"
   | "root-key"
   | "root-colon"
+  | "root-type-colon"
+  | "root-type-value"
   | "array-start"
   | "array-value"
   | "array-entry"
@@ -39,9 +50,11 @@ type Phase =
   | "root-end"
   | "complete";
 
-type StringContext = "root-key" | "command";
+type StringContext = "root-key" | "root-type-value" | "command";
 
 type Container = "object" | "array";
+
+const MAX_ROOT_TYPE_VALUE_CHARS = 128;
 
 const JSON_WHITESPACE = new Set([" ", "\t", "\r", "\n"]);
 const JSON_ESCAPES = new Set(['"', "\\", "/", "b", "f", "n", "r", "t"]);
@@ -148,9 +161,12 @@ export class SceneCommandEnvelopeDecoder {
       );
   }
 
-  private fail(message: string): never {
+  private fail(
+    message: string,
+    reason: SceneCommandEnvelopeErrorReason = "invalid-envelope",
+  ): never {
     this.failed = true;
-    throw new SceneCommandEnvelopeError(message);
+    throw new SceneCommandEnvelopeError(message, reason);
   }
 
   private appendText(text: string, bytes: number) {
@@ -229,6 +245,27 @@ export class SceneCommandEnvelopeDecoder {
           );
         this.position++;
         this.phase = "array-start";
+        continue;
+      }
+      if (this.phase === "root-type-colon") {
+        if (JSON_WHITESPACE.has(character)) {
+          this.position++;
+          continue;
+        }
+        if (character !== ":")
+          this.fail("The scene command envelope root key must be commands.");
+        this.position++;
+        this.phase = "root-type-value";
+        continue;
+      }
+      if (this.phase === "root-type-value") {
+        if (JSON_WHITESPACE.has(character)) {
+          this.position++;
+          continue;
+        }
+        if (character !== '"')
+          this.fail("The scene command envelope root key must be commands.");
+        this.startString("root-type-value");
         continue;
       }
       if (this.phase === "array-start") {
@@ -341,6 +378,11 @@ export class SceneCommandEnvelopeDecoder {
   }
 
   private processStringCharacter() {
+    if (
+      this.stringContext === "root-type-value" &&
+      this.position - this.stringStartPosition > MAX_ROOT_TYPE_VALUE_CHARS + 1
+    )
+      this.fail("The scene command envelope root key must be commands.");
     const character = this.text[this.position]!;
     if (this.unicodeEscapeDigits > 0) {
       if (!isHexDigit(character))
@@ -379,9 +421,23 @@ export class SceneCommandEnvelopeDecoder {
       this.stringStartPosition = -1;
       this.position++;
       if (context === "root-key") {
-        if (value !== "commands")
-          this.fail("The scene command envelope root key must be commands.");
-        this.phase = "root-colon";
+        if (value === "commands") {
+          this.phase = "root-colon";
+          return;
+        }
+        if (value === "type") {
+          this.phase = "root-type-colon";
+          return;
+        }
+        this.fail("The scene command envelope root key must be commands.");
+      }
+      if (context === "root-type-value") {
+        this.fail(
+          "The scene command envelope root key must be commands.",
+          typeof value === "string" && value.length > 0
+            ? "root-command-key"
+            : "invalid-envelope",
+        );
       }
       return;
     }

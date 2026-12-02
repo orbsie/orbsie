@@ -45,6 +45,7 @@ export const sceneProtocolSubreasons = [
   "provider-incomplete",
   "no-supported-commands",
   "missing-commit",
+  "structured-root-record",
   "unclassified",
 ] as const;
 export type SceneProtocolSubreason = (typeof sceneProtocolSubreasons)[number];
