@@ -1,5 +1,43 @@
 # Development checkpoint
 
+## Keep catalog-backed scenes saving through a metadata outage
+
+Released `62491a0c` on `dpl_E66MoWuwLHBb9USkTWX7a37bVVHW`.
+The generation stream now sends validated catalog playback metadata
+before the first use of each asset. New editors can apply the command
+without a second metadata request. Older editors retain their existing
+response format and lookup path.
+
+The captured Solar Willow response ended normally and reached revision
+31. Chromium saved it and reached the review request with both catalog
+descriptors available. Blocking the metadata endpoint reproduced an
+apply failure on the previous build. The same scene with inline metadata
+saved revision 31 without a lookup. The blocked lookup was simulated.
+The original client failure and review outcome are unconfirmed. All 168
+focused tests, the optimized build, source rebuild, and production smoke
+passed. [Replay evidence](evidence/campaign-and-catalog-20261201/catalog-replay.json),
+[production smoke](evidence/campaign-and-catalog-20261201/catalog-production.json).
+
+## Stage multi-level games and make room in the editor conversation
+
+Released `ed1bc0fa` on `dpl_91Ngcin2ziv76b3nizXyePArcL9V`.
+Separate stages can publish as they pass their gameplay checks. A
+campaign retains its ready stages when a later one fails. Named save
+points carry score, inventory, and game state across reload. Stages can
+share editable asset geometry with distinct materials and scale, and
+follow-ups can target a level or a shared asset. The campaign ledger
+bounds build and repair calls to ten in fifteen minutes.
+
+A two-level fixture verified early play, an item-gated exit, reload,
+material variants, and the final score in the editor and downloaded
+players. A later-stage failure kept the first stage playable. Tests used
+replayed responses with zero live inference. The conversation header is
+gone. Object search remains reachable by keyboard and touch through
+the composer. Production smoke, source rebuild, and the three-size
+object finder fixture passed.
+[Browser evidence](evidence/campaign-and-catalog-20261201/campaign-browser.json),
+[production smoke](evidence/campaign-and-catalog-20261201/campaign-production.json).
+
 ## Preserve selection and recover accepted plans that stop early
 
 Released `1e8c510d` on `dpl_2JfTCoBkNeEi63mn8mpLZa6Ltkr7`.

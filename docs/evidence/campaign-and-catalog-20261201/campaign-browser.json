@@ -1,0 +1,43 @@
+{
+  "passed": true,
+  "fixtureId": "cinderline-relay-v1",
+  "proof": {
+    "finalScore": 10,
+    "sha256": "b28f0711bbe2b376388be166cc31565c86ea70b3ea34146559be3212b685a1f9",
+    "vertices": 82
+  },
+  "wallMs": 28549,
+  "liveModelCalls": 0,
+  "cases": [
+    {
+      "renderer": "webgl",
+      "partial": false,
+      "externalRequests": [],
+      "pageErrors": []
+    },
+    {
+      "renderer": "webgl",
+      "partial": false,
+      "externalRequests": [],
+      "pageErrors": []
+    },
+    {
+      "renderer": "software",
+      "partial": false,
+      "externalRequests": [],
+      "pageErrors": []
+    },
+    {
+      "renderer": "software",
+      "partial": false,
+      "externalRequests": [],
+      "pageErrors": []
+    },
+    {
+      "renderer": "webgl",
+      "partial": true,
+      "externalRequests": [],
+      "pageErrors": []
+    }
+  ]
+}

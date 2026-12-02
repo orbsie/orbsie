@@ -1,0 +1,14 @@
+{
+  "catalogBlocked": true,
+  "before": {
+    "lookupCount": 1,
+    "catalogError": true
+  },
+  "after": {
+    "lookupCount": 0,
+    "savedRevision": 31,
+    "reachedReview": true
+  },
+  "reviewResponseSimulated": true,
+  "liveModelCalls": 0
+}
