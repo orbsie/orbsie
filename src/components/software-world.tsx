@@ -508,7 +508,7 @@ type PickedEntity = {
   x: number;
   y: number;
   radius: number;
-  decal?: boolean;
+  decalTargetId?: string;
 };
 type SoftwareMarker = {
   entity: Entity;
@@ -1283,7 +1283,10 @@ function drawEntity(
       x: hitPoint.x,
       y: hitPoint.y,
       radius: 32,
-      decal,
+      decalTargetId:
+        entity.geometry?.kind === "decal"
+          ? entity.geometry.targetId
+          : undefined,
     });
   if (selected || entity.behavior?.type === "portal") {
     const markerPoint = projectPoint(
@@ -3569,16 +3572,23 @@ export default function SoftwareWorld({
       const x = event.clientX - rect.left;
       const y = event.clientY - rect.top;
       const current = useOrb.getState();
-      const hit = [...picksRef.current]
-        .reverse()
-        .find(
-          (candidate) =>
-            !(current.playing && candidate.decal) &&
-            Math.hypot(candidate.x - x, candidate.y - y) < candidate.radius,
-        );
-      if (!hit) return;
-      if (current.playing) session.queueClick(hit.id);
-      else current.set({ selected: hit.id });
+      const picks = [...picksRef.current].reverse();
+      const includesPoint = (candidate: PickedEntity) =>
+        Math.hypot(candidate.x - x, candidate.y - y) < candidate.radius;
+      const hit = picks.find(
+        (candidate) =>
+          !(current.playing && candidate.decalTargetId) &&
+          includesPoint(candidate),
+      );
+      if (current.playing) {
+        // A mark can sit above the receiver's center-based hit area.
+        const target =
+          hit?.id ??
+          picks.find(
+            (candidate) => candidate.decalTargetId && includesPoint(candidate),
+          )?.decalTargetId;
+        if (target) session.queueClick(target);
+      } else if (hit) current.set({ selected: hit.id });
     };
     const cancel = (event: PointerEvent) =>
       pointerStarts.delete(event.pointerId);
