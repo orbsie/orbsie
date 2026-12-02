@@ -3,6 +3,7 @@ import {
   runAuthoringPlaytest,
   runGameVerification,
 } from "../src/lib/authoring-playtest";
+import { gameProgramActionSchema } from "../src/lib/game-program";
 import {
   missingGameVerificationCoverage,
   type GameVerificationPlan,
@@ -67,7 +68,7 @@ it("requires a jump-route proof to exercise jumping and observes a launch only f
   expect(air.cases[0]?.checks).toEqual([{ type: "jump", status: "failed" }]);
 });
 
-function gatedGridGame(openGate: boolean) {
+function gatedGridGame(openGate: boolean, liftedGate = false) {
   const { group, entities } = buildGridLayout({
     type: "build_grid_layout",
     id: "lab",
@@ -102,6 +103,7 @@ function gatedGridGame(openGate: boolean) {
         shape: "box",
         behavior: "solid",
         height: 1.2,
+        ...(liftedGate ? { elevation: 0.45, footprint: 0.16 } : {}),
       },
       {
         key: "E",
@@ -237,6 +239,104 @@ it.each([
         },
       },
     ]);
+  },
+);
+
+it.each([
+  {
+    name: "rotating gate",
+    channel: "rotation",
+    start: [0, 0, 0],
+    end: [Math.PI / 2, 0, 0],
+  },
+  {
+    name: "shrinking gate",
+    channel: "scale",
+    start: [1.5, 1, 1.5],
+    end: [1.5, 0.1, 1.5],
+  },
+  {
+    name: "decorative spin",
+    channel: "rotation",
+    start: [0, 0, 0],
+    end: [0, Math.PI, 0],
+    decorative: true,
+  },
+])(
+  "verifies required passage with a keyframed $name",
+  async ({ channel, start, end, decorative }) => {
+    const project = gatedGridGame(false, true);
+    if (!project.game) throw Error("Expected the gated game.");
+    const pickup = project.game.rules[0];
+    pickup.actions.push(
+      gameProgramActionSchema.parse({
+        type: "animate_transform",
+        entityId: "lab-r1-c3",
+        channel,
+        keyframes: [
+          { seconds: 0, value: start },
+          { seconds: 0.15, value: end },
+        ],
+      }),
+    );
+    // Touching the relocated exit can win while the spinning gate still
+    // blocks its original cell.
+    if (decorative)
+      pickup.actions.push({
+        type: "set_position",
+        entityId: "lab-r1-c4",
+        position: [1.5, 0.42, 0],
+      });
+
+    const signal = AbortSignal.timeout(4000);
+    const trace = await runAuthoringPlaytest(
+      project,
+      {
+        expected: "won",
+        collect: ["lab-r1-c2"],
+        segments: [{ held: ["right"], frames: 90 }],
+      },
+      signal,
+    );
+    expect(trace).toMatchObject({ status: "passed", outcome: "won" });
+
+    const result = await runGameVerification(
+      project,
+      {
+        version: 1,
+        cases: [
+          {
+            id: "animated-gate",
+            gridRoute: { targets: ["lab-r1-c2", "lab-r1-c4"] },
+            checks: [
+              {
+                type: "grid-blocker",
+                entityId: "lab-r1-c3",
+                fromId: "lab-r1-c2",
+                targetId: "lab-r1-c4",
+              },
+            ],
+          },
+        ],
+      },
+      signal,
+    );
+    const status = decorative ? "failed" : "passed";
+    expect(result.status).toBe(status);
+    expect(result.cases[0]).toMatchObject({
+      route: { status: "passed", completed: 2, total: 2 },
+      checks: [
+        {
+          type: "grid-blocker",
+          status,
+          blocker: {
+            status: "passed",
+            reason: "blocks-target",
+            reachedAfterChange: !decorative,
+          },
+        },
+      ],
+    });
   },
 );
 

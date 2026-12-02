@@ -165,21 +165,29 @@ function responseWithTrailingDataLine(content: string, data: string) {
   );
 }
 
-function responseWithTrailingDataLineError(content: string, data: string) {
+function responseWithReadError(
+  chunks: (string | Uint8Array)[],
+  afterError?: () => void,
+) {
   const encoder = new TextEncoder();
-  const chunks = [
-    encoder.encode(sseEvent(content)),
-    encoder.encode(`data: ${data}`),
-  ];
   let nextChunk = 0;
   return new Response(
-    new ReadableStream({
-      pull(controller) {
-        const chunk = chunks[nextChunk++];
-        if (chunk) controller.enqueue(chunk);
-        else controller.error(new Error("provider stream interrupted"));
+    new ReadableStream(
+      {
+        pull(controller) {
+          const chunk = chunks[nextChunk++];
+          if (chunk === undefined) {
+            controller.error(new Error("provider stream interrupted"));
+            afterError?.();
+            return;
+          }
+          controller.enqueue(
+            typeof chunk === "string" ? encoder.encode(chunk) : chunk,
+          );
+        },
       },
-    }),
+      { highWaterMark: 0 },
+    ),
   );
 }
 
@@ -1852,7 +1860,7 @@ describe("structured generation envelopes", () => {
       choices: [{ delta: {}, finish_reason: "stop" }],
     });
     const fetcher = vi.fn(async () =>
-      responseWithTrailingDataLineError(envelope, terminalEvent),
+      responseWithReadError([sseEvent(envelope), `data: ${terminalEvent}`]),
     );
     vi.stubGlobal("fetch", fetcher);
 
@@ -1866,6 +1874,193 @@ describe("structured generation envelopes", () => {
     });
     expect(records.some((record) => record.type === "commit_revision")).toBe(
       false,
+    );
+  });
+
+  it("commits a ready scene when the reader errors after a complete stop event", async () => {
+    const geometry = {
+      type: "set_geometry",
+      id: reservation.entity.id,
+      geometry: { kind: "tree", detail: "refined" },
+    };
+    const commands = [reservation, geometry, commit];
+    const fetcher = vi.fn(async () =>
+      responseWithReadError([
+        sseEvent(JSON.stringify({ commands })),
+        sseEvent(undefined, "stop"),
+      ]),
+    );
+    const claim = vi.fn(async () => true);
+    const onComplete = vi.fn();
+    vi.stubGlobal("fetch", fetcher);
+
+    const records = await recordsOf(
+      await generateCommands({
+        ...generationOptions("json-object"),
+        model: OPENROUTER_FREE_MODEL,
+        claimGenerationContinuation: claim,
+        lifecycle: { onComplete },
+      }),
+    );
+    expect(records).toEqual(commands);
+    expect(onComplete).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        project: expect.objectContaining({
+          revision: commands.length,
+          entities: [expect.objectContaining({ stage: "ready" })],
+        }),
+      }),
+    );
+    expect(fetcher).toHaveBeenCalledOnce();
+    expect(claim).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    {
+      name: "an undelimited stop data line",
+      tail: [sseEvent(undefined, "stop").slice(0, -1)],
+    },
+    {
+      name: "a refusal followed by stop",
+      tail: [sseEvent(undefined, "refusal"), sseEvent(undefined, "stop")],
+    },
+    {
+      name: "undelimited trailer data",
+      tail: [sseEvent(undefined, "stop"), "data: [DO"],
+    },
+    {
+      name: "a trailer data line without its delimiter",
+      tail: [sseEvent(undefined, "stop"), 'data: {"choices":[]}\n'],
+    },
+    {
+      name: "framed trailing garbage",
+      tail: [sseEvent(undefined, "stop"), "garbage\n\n"],
+    },
+    {
+      name: "an incomplete UTF-8 trailer",
+      tail: [sseEvent(undefined, "stop"), Uint8Array.of(0xe2)],
+    },
+  ])("rejects a reader failure after $name", async ({ tail }) => {
+    const content = sseEvent(
+      JSON.stringify({ commands: [reservation, commit] }),
+    );
+    const fetcher = vi.fn(async () =>
+      responseWithReadError([content, ...tail]),
+    );
+    vi.stubGlobal("fetch", fetcher);
+
+    const records = await recordsOf(
+      await generateCommands(generationOptions("json-object")),
+    );
+    expect(records).toEqual([
+      reservation,
+      expect.objectContaining({ failure: "stream-error" }),
+    ]);
+    expect(fetcher).toHaveBeenCalledOnce();
+  });
+
+  it.each(["", "}"])(
+    "rejects a framed stop before the envelope closes (suffix %j)",
+    async (suffix) => {
+      const content = JSON.stringify({ commands: [reservation, commit] }).slice(
+        0,
+        -1,
+      );
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () =>
+          responseWithReadError([
+            sseEvent(content),
+            sseEvent(undefined, "stop"),
+            ...(suffix ? [sseEvent(suffix)] : []),
+          ]),
+        ),
+      );
+
+      const records = await recordsOf(
+        await generateCommands(generationOptions("json-object")),
+      );
+      expect(records).toEqual([
+        reservation,
+        expect.objectContaining({
+          failure: suffix ? "stream-error" : "parser-failure",
+        }),
+      ]);
+    },
+  );
+
+  it.each([
+    {
+      name: "decoding",
+      prefix: JSON.stringify({ commands: [reservation, commit] }),
+      suffix: "trailing",
+      code: "INVALID_SCENE_JSON",
+    },
+    {
+      name: "scene application",
+      prefix: `{"commands":[${JSON.stringify(reservation)},`,
+      suffix: `{"type":"set_transform","id":"missing","position":[1,0,0]},${JSON.stringify(commit)}]}`,
+      code: "INVALID_SCENE_PROTOCOL",
+    },
+  ])(
+    "preserves a $name failure after a framed stop",
+    async ({ prefix, suffix, code }) => {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () =>
+          responseWithReadError([
+            sseEvent(prefix),
+            sseEvent(undefined, "stop"),
+            sseEvent(suffix),
+          ]),
+        ),
+      );
+
+      const records = await recordsOf(
+        await generateCommands(generationOptions("json-object")),
+      );
+      expect(records).toEqual([
+        reservation,
+        expect.objectContaining({
+          failure: "parser-failure",
+          code,
+        }),
+      ]);
+    },
+  );
+
+  it("does not commit when cancellation coincides with a reader error after stop", async () => {
+    const abort = new AbortController();
+    const cancellation = new Error("Generation cancelled.");
+    const onComplete = vi.fn();
+    const onFailure = vi.fn();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        responseWithReadError(
+          [
+            sseEvent(JSON.stringify({ commands: [reservation, commit] })),
+            sseEvent(undefined, "stop"),
+          ],
+          () => abort.abort(cancellation),
+        ),
+      ),
+    );
+
+    const records = await recordsOf(
+      await generateCommands({
+        ...generationOptions("json-object"),
+        signal: abort.signal,
+        lifecycle: { onComplete, onFailure },
+      }),
+    );
+    expect(records).toEqual([
+      reservation,
+      expect.objectContaining({ failure: "stream-error" }),
+    ]);
+    expect(onComplete).not.toHaveBeenCalled();
+    expect(onFailure).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ error: cancellation }),
     );
   });
 

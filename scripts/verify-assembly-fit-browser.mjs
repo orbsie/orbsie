@@ -114,7 +114,7 @@ try {
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(origin);
   await expect(
-    page.getByRole("button", { name: "25 free prompts", exact: true }),
+    page.getByRole("button", { name: "Free · 100% left", exact: true }),
   ).toBeVisible({ timeout: 20_000 });
   await expect(
     page.locator('[data-renderer-availability="ready"]'),

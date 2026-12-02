@@ -2,6 +2,7 @@ import { modelingSceneSnapshot } from "./modeling-agent-context";
 import { z } from "zod";
 import {
   applyModelOperation,
+  projectSchema,
   type Cursor,
   type ModelCommand,
   type Project,
@@ -39,6 +40,10 @@ import {
 } from "../review-image";
 import { observeDirectGroundJump } from "../scene-playability";
 import { observeCustomPartContact } from "./custom-part-contact-observation";
+import {
+  customPartShapeInspectionInstructions,
+  inspectCustomPartShapes,
+} from "./custom-part-shape-inspection";
 import { inspectSceneAssemblies } from "../assembly-inspection";
 import { assemblyFitInstructions } from "../assembly-fit";
 import { objectReviewEvidenceInstructions } from "../object-review-evidence";
@@ -47,6 +52,7 @@ import { shortlistSurfaceMaterials } from "../surface-materials";
 import { openrouterProviderRouting } from "../model-modes";
 import type { ModelCapabilities } from "../model-capabilities";
 import type { createChatGPTGeneration } from "./chatgpt-generation";
+import { CHATGPT_GENERATION_INSTRUCTION_MAX_BYTES } from "./chatgpt-generation-policy";
 import {
   resolveGenerationOutputFormat,
   type GenerationOutputFormat,
@@ -237,11 +243,14 @@ function reviewScope(
   return reviewImage ? "visual+structural" : "structural-only";
 }
 
-function reviewContent(
+type ReviewContent = { baseline: string; measured?: string };
+
+async function reviewContent(
   input: SceneReviewExecutionInput,
   scope: SceneReviewScope,
-) {
-  return JSON.stringify({
+  binding: SceneBinding,
+): Promise<ReviewContent> {
+  const content = {
     request: input.prompt,
     project: modelingSceneSnapshot(input.project),
     directGroundJumpObservation: observeDirectGroundJump(input.project),
@@ -262,7 +271,27 @@ function reviewContent(
       : false,
     scope,
     feedback: input.feedback,
-  });
+  };
+  const baseline = JSON.stringify(content);
+  if (bytes(baseline) > MAX_REVIEW_INPUT_BYTES)
+    throw safeError("invalid-input", "The scene review request is too large.");
+  const shapeInspection = await inspectCustomPartShapes(
+    input.project,
+    input.signal,
+    input.selected,
+  );
+  ensureActive(input.signal);
+  if (!shapeInspection) return { baseline };
+  const customPartShapeInspection = {
+    projectId: binding.projectId,
+    revision: binding.revision,
+    sceneDigest: binding.digest,
+    ...shapeInspection,
+  };
+  const measured = JSON.stringify({ ...content, customPartShapeInspection });
+  return bytes(measured) <= MAX_REVIEW_INPUT_BYTES
+    ? { baseline, measured }
+    : { baseline };
 }
 
 function reviewOutputJSONSchema(
@@ -398,6 +427,10 @@ function providerMessages(
   ];
 }
 
+function shapeReviewInstruction(instruction: string) {
+  return `${instruction}\n${customPartShapeInspectionInstructions}`;
+}
+
 function cancelResponseBody(response: Response) {
   try {
     void Promise.resolve(response.body?.cancel()).catch(() => undefined);
@@ -501,7 +534,7 @@ async function readBoundedBody(
 async function reviewFromProvider(
   input: SceneReviewExecutionInput,
   instruction: string,
-  reviewData: string,
+  reviewData: ReviewContent,
   image: SceneReviewImage | undefined,
 ) {
   const apiProvider = input.provider === "gateway" ? "gateway" : "openrouter";
@@ -521,16 +554,29 @@ async function reviewFromProvider(
     apiProvider === "openrouter" && (format || deepSeekLimit)
       ? { ...(baseRouting ?? {}), require_parameters: true }
       : baseRouting;
+  const enrichedInstruction = shapeReviewInstruction(instruction);
+  const measured =
+    bytes(enrichedInstruction) <= MAX_REVIEW_INPUT_BYTES
+      ? reviewData.measured
+      : undefined;
   const body = {
     model: input.model,
     stream: false,
     ...(effort ? { reasoning: { effort } } : {}),
     max_tokens: input.maxTokens ?? deepSeekLimit ?? DEFAULT_REVIEW_MAX_TOKENS,
-    messages: providerMessages(instruction, reviewData, image),
+    messages: providerMessages(
+      measured ? enrichedInstruction : instruction,
+      measured ?? reviewData.baseline,
+      image,
+    ),
     ...(format ? { response_format: format } : {}),
     ...(routing ? { provider: routing } : {}),
   };
-  const serialized = JSON.stringify(body);
+  let serialized = JSON.stringify(body);
+  if (measured && bytes(serialized) > MAX_REVIEW_PROVIDER_BODY_BYTES) {
+    body.messages = providerMessages(instruction, reviewData.baseline, image);
+    serialized = JSON.stringify(body);
+  }
   if (bytes(serialized) > MAX_REVIEW_PROVIDER_BODY_BYTES)
     throw safeError("invalid-input", "The scene review request is too large.");
   const trace = reviewTrace(input);
@@ -646,17 +692,29 @@ function incompleteReviewAtOutputLimit() {
 async function reviewFromHosted(
   input: SceneReviewExecutionInput,
   instruction: string,
-  reviewData: string,
+  content: ReviewContent,
   image: SceneReviewImage | undefined,
 ) {
   let output = "";
   let outputBytes = 0;
   const trace = reviewTrace(input);
+  const measured = content.measured;
+  const enrichedInstruction = shapeReviewInstruction(instruction);
+  const fitsHostedInput =
+    measured !== undefined &&
+    bytes(enrichedInstruction) <= CHATGPT_GENERATION_INSTRUCTION_MAX_BYTES &&
+    (!image ||
+      bytes(
+        JSON.stringify([
+          { type: "text", text: measured },
+          { type: "image", url: image.image },
+        ]),
+      ) <= MAX_REVIEW_INPUT_BYTES);
   const providerInput = {
     model: input.model,
     effort: input.effort!,
-    instructions: instruction,
-    input: reviewData,
+    instructions: fitsHostedInput ? enrichedInstruction : instruction,
+    input: fitsHostedInput ? measured : content.baseline,
     ...(image ? { reviewImage: image } : {}),
   };
   const requestCapture = recordAuthoringTrace(
@@ -899,14 +957,12 @@ export async function executeSceneReview(
       "The selected model does not support image review.",
     );
   const scope = reviewScope(reviewImage);
-  const assetPolicy = deriveAssetPolicy(
-    input.prompt,
-    input.selected,
-    input.project,
-  );
   let provenance: SceneProvenanceMap;
   let reviewedBinding: SceneBinding;
   try {
+    // Own the same validated scene for binding, observation, and correction.
+    // The caller's scene may change while hashing or awaiting a provider.
+    input = { ...input, project: projectSchema.parse(input.project) };
     provenance = initialSceneProvenance(input.project);
     reviewedBinding = await createSceneBinding(input.project, provenance);
   } catch {
@@ -916,11 +972,15 @@ export async function executeSceneReview(
     );
   }
   ensureActive(input.signal);
+  const assetPolicy = deriveAssetPolicy(
+    input.prompt,
+    input.selected,
+    input.project,
+  );
   const outputFormat = outputFormatFor(input) ?? "ndjson";
   const instruction = reviewPrompt(input, scope, assetPolicy, outputFormat);
-  const reviewData = reviewContent(input, scope);
-  if (bytes(reviewData) > MAX_REVIEW_INPUT_BYTES)
-    throw safeError("invalid-input", "The scene review request is too large.");
+  const content = await reviewContent(input, scope, reviewedBinding);
+  ensureActive(input.signal);
   const trace = reviewTrace(input);
   const inputCapture = recordAuthoringTrace(
     { ...trace, stage: "scene-input", format: "json" },
@@ -941,13 +1001,13 @@ export async function executeSceneReview(
   );
   const [completion] = await Promise.all([
     input.provider === "chatgpt"
-      ? reviewFromHosted(input, instruction, reviewData, reviewImage).then(
+      ? reviewFromHosted(input, instruction, content, reviewImage).then(
           (content) => ({
             content,
             reachedOutputLimit: false,
           }),
         )
-      : reviewFromProvider(input, instruction, reviewData, reviewImage),
+      : reviewFromProvider(input, instruction, content, reviewImage),
     inputCapture,
   ]);
   ensureActive(input.signal);

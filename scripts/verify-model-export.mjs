@@ -358,7 +358,7 @@ try {
   });
   await page.goto(origin);
   await expect(
-    page.getByRole("button", { name: "10 free prompts", exact: true }),
+    page.getByRole("button", { name: "Free · 100% left", exact: true }),
   ).toBeVisible({
     timeout: 20_000,
   });

@@ -52,6 +52,37 @@ describe("object mesh inspection", () => {
     expect(filled?.silhouette.front).toBe("ffffffffffffffff");
   });
 
+  it("resolves a narrow opening and adds a separate three-quarter silhouette", () => {
+    const positions = new Float32Array([
+      -4, -4, 0, 4, -4, 0, 4, 4, 0, -4, 4, 0, -0.4, -0.4, 0, 0.4, -0.4, 0, 0.4,
+      0.4, 0, -0.4, 0.4, 0,
+    ]);
+    const indices = new Uint32Array([
+      0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5, 2, 3, 7, 2, 7, 6, 3, 0, 4, 3, 4, 7,
+    ]);
+    expect(inspectObjectMesh(positions, indices)?.silhouette.front).toBe(
+      "ffffffffffffffff",
+    );
+    const detailed = inspectObjectMesh(positions, indices, true)!.silhouette;
+    expect(Object.keys(detailed)).toEqual([
+      "front",
+      "right",
+      "top",
+      "threeQuarter",
+    ]);
+    for (const view of Object.values(detailed)) {
+      expect(view).toMatch(/^(?:[.#]{16}\n){15}[.#]{16}$/);
+    }
+    expect(detailed.front.split("\n").slice(6, 10)).toEqual([
+      "################",
+      "#######..#######",
+      "#######..#######",
+      "################",
+    ]);
+    expect(detailed.threeQuarter).toMatch(/#.*#/);
+    expect(detailed.threeQuarter).not.toBe(detailed.front);
+  });
+
   it("preserves aspect ratio and uses the scene-review camera directions", () => {
     const strip = new Float32Array([0, 0, 0, 4, 0, 0, 0, 1, 0, 4, 1, 0]);
     const indices = new Uint32Array([0, 1, 2, 2, 1, 3]);

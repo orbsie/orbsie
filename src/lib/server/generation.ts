@@ -1135,12 +1135,10 @@ export async function generateCommands({
         const choice = Array.isArray(record.choices)
           ? objectRecord(record.choices[0])
           : undefined;
-        if (choice) {
-          const reason = choice.finish_reason;
-          if (reason === "refusal") refusalSeen = true;
-          if (reason !== undefined && reason !== null)
-            finishReason = normalizeFinishReason(reason);
-        }
+        const reason = choice?.finish_reason;
+        if (reason === "refusal") refusalSeen = true;
+        if (reason !== undefined && reason !== null)
+          finishReason = normalizeFinishReason(reason);
         if (record.error)
           throw new ProviderStreamError(record.error, finishReason);
         const deltaRecord = objectRecord(choice?.delta);
@@ -1169,17 +1167,20 @@ export async function generateCommands({
         )
           enqueueAuthoringNote("Planning the scene…");
         const delta = deltaRecord?.content;
-        if (typeof delta !== "string") return;
-        if (structuredOutput) {
-          await readEnvelope(() => envelopeDecoder!.push(delta));
-        } else {
-          records += delta;
-          const complete = records.split("\n");
-          records = complete.pop()!;
-          if (records.length > MAX_SCENE_COMMAND_CHARS)
-            throw Error("Scene command exceeded the size limit.");
-          for (const record of complete) await emit(record);
+        if (typeof delta === "string") {
+          if (structuredOutput) {
+            await readEnvelope(() => envelopeDecoder!.push(delta));
+          } else {
+            records += delta;
+            const complete = records.split("\n");
+            records = complete.pop()!;
+            if (records.length > MAX_SCENE_COMMAND_CHARS)
+              throw Error("Scene command exceeded the size limit.");
+            for (const record of complete) await emit(record);
+          }
         }
+        if (reason === "stop") return "stop";
+        if (typeof delta === "string" && delta.trim()) return "content";
       };
       async function readProviderRound(
         body: ReadableStream<Uint8Array>,
@@ -1194,10 +1195,30 @@ export async function generateCommands({
         };
         streamSignal.addEventListener("abort", cancelReader, { once: true });
         let buffer = "";
+        let eventLine: "empty" | "stop" | "data" | "unrecognized" = "empty";
+        let delimitedStop = false;
         try {
           streamSignal.throwIfAborted();
           while (true) {
-            const { done, value } = await reader.read();
+            let next: ReadableStreamReadResult<Uint8Array>;
+            try {
+              next = await reader.read();
+            } catch (error) {
+              // Only a read failure after a framed stop can reach the normal
+              // envelope and commit validation without a clean provider EOF.
+              if (
+                !structuredOutput ||
+                !delimitedStop ||
+                finishReason !== "stop" ||
+                refusalSeen ||
+                streamSignal.aborted ||
+                eventLine !== "empty" ||
+                (buffer + decoder.decode()).trim()
+              )
+                throw error;
+              return finishReason;
+            }
+            const { done, value } = next;
             if (done) {
               providerEof = !streamSignal.aborted;
               break;
@@ -1210,7 +1231,25 @@ export async function generateCommands({
             buffer = lines.pop()!;
             if (buffer.length > MAX_PROVIDER_EVENT_CHARS)
               throw Error("Provider event exceeded the size limit.");
-            for (const line of lines) await processProviderLine(line);
+            for (const line of lines) {
+              const kind = await processProviderLine(line);
+              // The line parser also accepts a final data line at clean EOF.
+              // A broken read requires a blank SSE delimiter on the wire.
+              if (line === "" || line === "\r") {
+                if (eventLine === "stop")
+                  delimitedStop = Boolean(pendingCommit);
+                if (eventLine === "unrecognized") delimitedStop = false;
+                eventLine = "empty";
+              } else if (line.trim()) {
+                if (kind === "content") delimitedStop = false;
+                eventLine =
+                  eventLine !== "empty" || !line.startsWith("data:")
+                    ? "unrecognized"
+                    : kind === "stop"
+                      ? "stop"
+                      : "data";
+              }
+            }
           }
           streamSignal.throwIfAborted();
           buffer += decoder.decode();
@@ -1511,9 +1550,9 @@ export async function generateCommands({
             message: "Missing scene commit.",
             protocolSubreason: "missing-commit",
           });
+        streamSignal.throwIfAborted();
         pendingCommit = undefined;
         if (deepSeekCorePass) {
-          streamSignal.throwIfAborted();
           const surfaces = completeGenerationSurfaces({
             baseline: project,
             draft: working,

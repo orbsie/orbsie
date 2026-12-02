@@ -78,6 +78,11 @@ import {
 } from "@/lib/cloud-generation-journal";
 import { uploadCloudGeneratedModels } from "@/lib/cloud-generated-models";
 import {
+  readFollowUpDraft,
+  writeFollowUpDraft,
+  type FollowUpDraft,
+} from "@/lib/follow-up-draft";
+import {
   createCloudSaveAcknowledgement,
   prepareCloudSaveContinuation,
   readCloudSaveAcknowledgement,
@@ -228,18 +233,14 @@ type CloudProject = {
 };
 type CloudBaseline = { revision: number; snapshotToken: string };
 type AccountUser = { id: string; name: string };
-type FollowUp = {
-  projectId: string;
+type FollowUp = FollowUpDraft & {
   after: number;
-  text: string;
-  selected: string | null;
-  targetLabel?: string;
   connectionVersion: number;
   accountVersion: number;
 } & (
-  | { status: "waiting" | "paused" }
-  | { status: "ready" | "sending"; revision: number }
-);
+    | { status: "waiting" | "paused" }
+    | { status: "ready" | "sending"; revision: number }
+  );
 
 function parseAccountUser(value: unknown): AccountUser | null {
   if (!value || typeof value !== "object") return null;
@@ -294,6 +295,15 @@ export default function Orbsie() {
   const [followUp, setFollowUpState] = useState<FollowUp | null>(null);
   const followUpRef = useRef<FollowUp | null>(null);
   const setFollowUp = useCallback((entry: FollowUp | null) => {
+    writeFollowUpDraft(
+      entry && {
+        projectId: entry.projectId,
+        accountId: entry.accountId,
+        text: entry.text,
+        selected: entry.selected,
+        targetLabel: entry.targetLabel,
+      },
+    );
     followUpRef.current = entry;
     setFollowUpState(entry);
   }, []);
@@ -2154,8 +2164,39 @@ export default function Orbsie() {
     dictation.cancel();
   }, [modal, s.phase, s.selected, s.playing, dictation.cancel]);
   const submission = useRef({ checking: false, sequence: 0 });
+  const followUpAccountId = user?.id ?? null;
   const visibleFollowUp =
-    !landing && followUp?.projectId === s.project.id ? followUp : null;
+    !landing &&
+    followUp?.projectId === s.project.id &&
+    followUp.accountId === followUpAccountId
+      ? followUp
+      : null;
+  useEffect(() => {
+    const current = followUpRef.current;
+    if (current && current.accountId !== followUpAccountId) setFollowUp(null);
+    if (landing || !s.saved || s.readOnly || s.building || followUpRef.current)
+      return;
+    const draft = readFollowUpDraft({
+      projectId: s.project.id,
+      accountId: followUpAccountId,
+    });
+    if (draft)
+      setFollowUp({
+        ...draft,
+        status: "paused",
+        after: submission.current.sequence,
+        connectionVersion: connectionVersion.current,
+        accountVersion: accountGeneration.current,
+      });
+  }, [
+    followUpAccountId,
+    landing,
+    s.building,
+    s.project.id,
+    s.readOnly,
+    s.saved,
+    setFollowUp,
+  ]);
   useEffect(
     () =>
       useOrb.subscribe((state) => {
@@ -2678,6 +2719,7 @@ export default function Orbsie() {
     setFollowUp({
       status: "waiting",
       projectId: current.project.id,
+      accountId: followUpAccountId,
       after: submission.current.sequence,
       text,
       selected: target?.id ?? null,
@@ -2810,6 +2852,7 @@ export default function Orbsie() {
       current.building ||
       current.readOnly ||
       !current.saved ||
+      continuation.expiresAt <= Date.now() ||
       current.project.id !== continuation.projectId ||
       current.project.revision !== continuation.revision ||
       rendererAvailabilityRef.current !== "ready"
@@ -2907,6 +2950,23 @@ export default function Orbsie() {
       if (submission.current.sequence === sequence)
         submission.current.checking = false;
     }
+  };
+  const resumesExtendedBuild =
+    interruptedReviewContinuation?.reviewProfile === "extended";
+  const interruptedReviewResumeLabel = resumesExtendedBuild
+    ? "Resume build"
+    : "Resume review";
+  const interruptedReviewResumeButton = {
+    "aria-label": resumesExtendedBuild
+      ? "Resume the extended build"
+      : "Resume the saved scene review",
+    disabled:
+      s.building ||
+      submission.current.checking ||
+      s.readOnly ||
+      !s.saved ||
+      rendererAvailability !== "ready",
+    onClick: () => void resumeInterruptedReview(),
   };
   const reset = () => {
     s.set({
@@ -3668,27 +3728,10 @@ export default function Orbsie() {
                   <div className="review-continuation">
                     <button
                       type="button"
-                      aria-label={
-                        interruptedReviewContinuation.reviewProfile ===
-                        "extended"
-                          ? "Resume the extended build"
-                          : "Resume the saved scene review"
-                      }
                       data-testid="interrupted-review-resume"
-                      disabled={
-                        s.building ||
-                        submission.current.checking ||
-                        s.readOnly ||
-                        !s.saved ||
-                        rendererAvailability !== "ready"
-                      }
-                      onClick={() => void resumeInterruptedReview()}
+                      {...interruptedReviewResumeButton}
                     >
-                      {interruptedReviewContinuation.reviewProfile ===
-                      "extended"
-                        ? "Resume build"
-                        : "Resume review"}{" "}
-                      <ArrowUpRight size={12} />
+                      {interruptedReviewResumeLabel} <ArrowUpRight size={12} />
                     </button>
                     <p className="review-continuation-cost">
                       {interruptedReviewContinuation.reviewProfile ===
@@ -4184,7 +4227,15 @@ export default function Orbsie() {
           <span className="toast-copy">{s.error || s.notice}</span>
           {(s.error || generationRecovery?.localBuildCheckpoint) && (
             <div className="toast-actions">
-              {generationRecovery && (
+              {s.error && interruptedReviewContinuation ? (
+                <button
+                  type="button"
+                  className="toast-action retry"
+                  {...interruptedReviewResumeButton}
+                >
+                  {interruptedReviewResumeLabel}
+                </button>
+              ) : generationRecovery ? (
                 <>
                   <button
                     type="button"
@@ -4206,7 +4257,7 @@ export default function Orbsie() {
                     </button>
                   )}
                 </>
-              )}
+              ) : null}
               {s.error && (
                 <button
                   type="button"
@@ -4621,6 +4672,7 @@ export default function Orbsie() {
                       void (async () => {
                         setBusy(true);
                         try {
+                          setFollowUp(null);
                           await s.resetLocalData();
                           location.reload();
                         } finally {
@@ -5151,6 +5203,7 @@ export default function Orbsie() {
                       void (async () => {
                         setBusy(true);
                         try {
+                          setFollowUp(null);
                           await s.resetLocalData();
                           location.reload();
                         } finally {

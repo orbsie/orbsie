@@ -5,9 +5,14 @@ export type ObjectMeshSummary = {
   silhouette: { front: string; right: string; top: string };
 };
 
-const MAX_VERTICES = 75_000;
-const MAX_CORNERS = 75_000;
-const GRID_SIZE = 8;
+type DetailedObjectMeshSummary = Omit<ObjectMeshSummary, "silhouette"> & {
+  silhouette: ObjectMeshSummary["silhouette"] & { threeQuarter: string };
+};
+
+const MAX_BAKED_MESH_ELEMENTS = 75_000;
+// At most 32 lathe parts × 31 profile spans × 14 segments × 6 corners,
+// plus fewer than 10,000 corners for any built-in base mesh.
+const MAX_DETAILED_MESH_ELEMENTS = 100_000;
 type Projection = readonly [
   uAxis: number,
   vAxis: number,
@@ -39,21 +44,36 @@ function edge(
   return (bx - ax) * (y - ay) - (by - ay) * (x - ax);
 }
 
+function formatSilhouette(rows: Uint16Array, gridSize: 8 | 16) {
+  if (gridSize === 16)
+    return Array.from(rows, (row) =>
+      row
+        .toString(2)
+        .padStart(16, "0")
+        .replaceAll("0", ".")
+        .replaceAll("1", "#"),
+    ).join("\n");
+  return Array.from(rows, (row) => row.toString(16).padStart(2, "0")).join("");
+}
+
 function projectSilhouette(
   positions: Float32Array,
   indices: Uint32Array | undefined,
   dimensions: ObjectMeshSummary["dimensionsMeters"],
   min: number[],
   [uAxis, vAxis, uSign, vSign]: Projection,
+  gridSize: 8 | 16,
 ): string {
-  const rows = new Uint8Array(GRID_SIZE);
+  const rows = new Uint16Array(gridSize);
   const span = Math.max(dimensions[uAxis], dimensions[vAxis]);
-  if (span === 0) return "0000000000000000";
+  if (span === 0) return formatSilhouette(rows, gridSize);
 
-  const scale = GRID_SIZE / span;
+  const scale = gridSize / span;
   const uCenter = min[uAxis] + dimensions[uAxis] / 2;
   const vCenter = min[vAxis] + dimensions[vAxis] / 2;
-  const halfGrid = GRID_SIZE / 2;
+  const halfGrid = gridSize / 2;
+  const leftmostBit = 1 << (gridSize - 1);
+  const fullRow = 2 * leftmostBit - 1;
   const cornerCount = indices?.length ?? positions.length / 3;
   for (let corner = 0; corner < cornerCount; corner += 3) {
     const a = (indices ? indices[corner] : corner) * 3;
@@ -70,18 +90,18 @@ function projectSilhouette(
 
     const firstColumn = Math.max(0, Math.ceil(Math.min(ax, bx, cx) - 0.5));
     const lastColumn = Math.min(
-      GRID_SIZE - 1,
+      gridSize - 1,
       Math.floor(Math.max(ax, bx, cx) - 0.5),
     );
     const firstRow = Math.max(0, Math.ceil(Math.min(ay, by, cy) - 0.5));
     const lastRow = Math.min(
-      GRID_SIZE - 1,
+      gridSize - 1,
       Math.floor(Math.max(ay, by, cy) - 0.5),
     );
     for (let row = firstRow; row <= lastRow; row += 1) {
-      if (rows[row] === 0xff) continue;
+      if (rows[row] === fullRow) continue;
       for (let column = firstColumn; column <= lastColumn; column += 1) {
-        const mask = 0x80 >> column;
+        const mask = leftmostBit >> column;
         if (rows[row] & mask) continue;
         const x = column + 0.5;
         const y = row + 0.5;
@@ -96,31 +116,83 @@ function projectSilhouette(
       }
     }
   }
-  return Array.from(rows, (row) => row.toString(16).padStart(2, "0")).join("");
+  return formatSilhouette(rows, gridSize);
 }
 
+function threeQuarterSilhouette(
+  positions: Float32Array,
+  indices: Uint32Array | undefined,
+  referenced: Uint8Array,
+) {
+  // Project onto the screen axes of the review camera at [1, 0.76, 1].
+  const elevation = 0.76;
+  const norm = Math.hypot(1, elevation, 1);
+  const projected = new Float32Array(positions.length);
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (let vertex = 0; vertex < referenced.length; vertex++) {
+    if (!referenced[vertex]) continue;
+    const start = vertex * 3;
+    const x = positions[start];
+    const y = positions[start + 1];
+    const z = positions[start + 2];
+    projected[start] = (x - z) * Math.SQRT1_2;
+    projected[start + 1] =
+      (y * Math.SQRT2 - (x + z) * elevation * Math.SQRT1_2) / norm;
+    const u = projected[start];
+    const v = projected[start + 1];
+    minX = Math.min(minX, u);
+    minY = Math.min(minY, v);
+    maxX = Math.max(maxX, u);
+    maxY = Math.max(maxY, v);
+  }
+  return projectSilhouette(
+    projected,
+    indices,
+    [maxX - minX, maxY - minY, 0],
+    [minX, minY, 0],
+    FRONT,
+    16,
+  );
+}
+
+export function inspectObjectMesh(
+  positions: Float32Array,
+  indices?: Uint32Array,
+): ObjectMeshSummary | undefined;
+export function inspectObjectMesh(
+  positions: Float32Array,
+  indices: Uint32Array | undefined,
+  detailed: true,
+): DetailedObjectMeshSummary | undefined;
 /**
  * Inspect packed model-space XYZ positions and optional triangle indices.
- * Accepts up to 75,000 vertices and triangle corners each. Unreferenced
- * vertices must be finite and contribute neither bounds nor connectivity.
+ * Accepts up to 75,000 vertices and triangle corners each (100,000 in
+ * detailed mode). Unreferenced vertices must be finite and contribute
+ * neither bounds nor connectivity.
  * Connectivity includes triangles touching at a position, rounded into
  * cells one ten-millionth of the largest dimension (Float32 precision).
  * Silhouettes sample cell centers in aspect-preserving square view bounds.
  * Edge-on triangles add no occupancy. Each hex byte is one row, top first,
- * with the leftmost cell in its high bit.
+ * with the leftmost cell in its high bit. Detailed inspection uses 16×16
+ * text grids and adds the three-quarter projection.
  */
 export function inspectObjectMesh(
   positions: Float32Array,
   indices?: Uint32Array,
-): ObjectMeshSummary | undefined {
+  detailed = false,
+): ObjectMeshSummary | DetailedObjectMeshSummary | undefined {
   const vertexCount = positions.length / 3;
   const cornerCount = indices?.length ?? vertexCount;
+  const limit = detailed ? MAX_DETAILED_MESH_ELEMENTS : MAX_BAKED_MESH_ELEMENTS;
   if (
     positions.length % 3 !== 0 ||
-    vertexCount > MAX_VERTICES ||
+    vertexCount > limit ||
     cornerCount < 3 ||
     cornerCount % 3 !== 0 ||
-    cornerCount > MAX_CORNERS
+    cornerCount > limit
   ) {
     return undefined;
   }
@@ -185,6 +257,7 @@ export function inspectObjectMesh(
     }
   }
 
+  const gridSize = detailed ? 16 : 8;
   return {
     dimensionsMeters,
     triangleCount: cornerCount / 3,
@@ -196,6 +269,7 @@ export function inspectObjectMesh(
         dimensionsMeters,
         min,
         FRONT,
+        gridSize,
       ),
       right: projectSilhouette(
         positions,
@@ -203,8 +277,25 @@ export function inspectObjectMesh(
         dimensionsMeters,
         min,
         RIGHT,
+        gridSize,
       ),
-      top: projectSilhouette(positions, indices, dimensionsMeters, min, TOP),
+      top: projectSilhouette(
+        positions,
+        indices,
+        dimensionsMeters,
+        min,
+        TOP,
+        gridSize,
+      ),
+      ...(detailed
+        ? {
+            threeQuarter: threeQuarterSilhouette(
+              positions,
+              indices,
+              referenced,
+            ),
+          }
+        : {}),
     },
   };
 }

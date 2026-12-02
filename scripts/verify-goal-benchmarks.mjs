@@ -33,6 +33,18 @@ const cases = [
     },
   },
   { name: "world-edit", file: "verify-queued-follow-up.mjs" },
+  { name: "assembly", file: "verify-assembly-fit-browser.mjs" },
+  {
+    name: "animated-platformer",
+    file: "verify-game-traversal-browser.mjs",
+    args: ["--keyframes"],
+  },
+  {
+    name: "independent-export",
+    file: "verify-model-export.mjs",
+    args: [join(output, "export")],
+    env: { ORBSIE_VERIFY_ARCHIVE: "1", ORBSIE_VERIFY_MATERIAL_SLOTS: "1" },
+  },
 ];
 const startedAt = new Date().toISOString();
 const results = [];
@@ -60,6 +72,6 @@ for (const { name, file, args = [], env = {} } of cases) {
 const passed = results.every(({ status }) => status === "passed");
 await writeFile(
   join(output, "benchmarks.json"),
-  `${JSON.stringify({ startedAt, passed, results }, null, 2)}\n`,
+  `${JSON.stringify({ startedAt, evidenceType: "browser-fixtures", passed, results }, null, 2)}\n`,
 );
 process.exitCode = passed ? 0 : 1;

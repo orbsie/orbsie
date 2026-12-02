@@ -1,7 +1,10 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { Entity } from "./protocol";
-export function entityGeometry(entity: Entity): THREE.BufferGeometry {
+export function entityGeometry(
+  entity: Entity,
+  customPartVertexCounts?: number[],
+): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
   const tint =
     entity.geometry?.kind !== "asset" && entity.geometry?.kind !== "generated"
@@ -153,26 +156,29 @@ export function entityGeometry(entity: Entity): THREE.BufferGeometry {
     for (const part of entity.geometry.parts ?? []) {
       if (part.shape === "segment") {
         segment(part.from, part.to, part.radius, part.color);
-        continue;
+      } else {
+        const g =
+          part.shape === "lathe"
+            ? new THREE.LatheGeometry(
+                part.profile.map(
+                  ([radius, height]) => new THREE.Vector2(radius, height),
+                ),
+                segments,
+              )
+            : part.shape === "box"
+              ? new THREE.BoxGeometry(1, 1, 1, 2, 2, 2)
+              : part.shape === "cone"
+                ? new THREE.ConeGeometry(1, 1, segments)
+                : part.shape === "cylinder"
+                  ? new THREE.CylinderGeometry(1, 1, 1, segments)
+                  : part.shape === "torus"
+                    ? new THREE.TorusGeometry(0.7, 0.25, 8, segments)
+                    : new THREE.SphereGeometry(1, segments, segments);
+        add(g, part.position, part.scale, part.color, part.rotation);
       }
-      const g =
-        part.shape === "lathe"
-          ? new THREE.LatheGeometry(
-              part.profile.map(
-                ([radius, height]) => new THREE.Vector2(radius, height),
-              ),
-              segments,
-            )
-          : part.shape === "box"
-            ? new THREE.BoxGeometry(1, 1, 1, 2, 2, 2)
-            : part.shape === "cone"
-              ? new THREE.ConeGeometry(1, 1, segments)
-              : part.shape === "cylinder"
-                ? new THREE.CylinderGeometry(1, 1, 1, segments)
-                : part.shape === "torus"
-                  ? new THREE.TorusGeometry(0.7, 0.25, 8, segments)
-                  : new THREE.SphereGeometry(1, segments, segments);
-      add(g, part.position, part.scale, part.color, part.rotation);
+      customPartVertexCounts?.push(
+        parts.at(-1)!.getAttribute("position").count,
+      );
     }
   }
   if (!parts.length) sphere([0, 0.5, 0], [0.5, 0.5, 0.5]);

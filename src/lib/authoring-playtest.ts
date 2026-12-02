@@ -21,8 +21,10 @@ import { GameSession, type GameSessionInput } from "./game-session";
 import { gameObjectPairKey } from "./game-program";
 import { playerGameplayInput } from "./player-input";
 import {
+  blockedGridStep,
   isGameplayPlatform,
   playerSpawnForProject,
+  solidCollisionBounds,
   stepGameplay,
   type GameplayStep,
   type PlayerInput,
@@ -78,7 +80,8 @@ type VerificationCheckResult = {
 type BlockerTrack = {
   check: Extract<GameVerificationCheck, { type: "grid-blocker" }>;
   measurement?: ReturnType<typeof measureGridBlocker>;
-  closedPosition?: Readonly<Entity["position"]>;
+  closedBounds?: ReturnType<typeof solidCollisionBounds>;
+  crossedClosedBlocker: boolean;
   reachedAfterChange: boolean;
 };
 
@@ -459,7 +462,11 @@ export async function runGameVerification(
     const blockerChecks = new Map<number, BlockerTrack>();
     scenario.checks.forEach((check, index) => {
       if (check.type === "grid-blocker")
-        blockerChecks.set(index, { check, reachedAfterChange: false });
+        blockerChecks.set(index, {
+          check,
+          crossedClosedBlocker: false,
+          reachedAfterChange: false,
+        });
     });
     const blockers = [...blockerChecks.values()];
     const needsNeutralBlockers = blockers.some(({ check }) => !check.fromId);
@@ -508,13 +515,21 @@ export async function runGameVerification(
         },
       });
       blockerMeasurementTime += performance.now() - started;
+      if (track.measurement.status !== "passed") return;
       const entity = project.entities.find(
         ({ id }) => id === track.check.entityId,
       );
-      track.closedPosition =
-        session.state?.entityOverrides[track.check.entityId]?.position ??
-        scene?.entities.get(track.check.entityId)?.worldPosition ??
-        entity?.position;
+      const effective = entity && session.effectiveEntity(entity);
+      if (entity && effective)
+        track.closedBounds = solidCollisionBounds(
+          effective,
+          runtimeEntityMatrix(
+            scene ?? resolveRuntimeScene(project),
+            entity,
+            time,
+            session.state?.entityOverrides[entity.id],
+          ),
+        );
     };
     const routeInput = "gridRoute" in scenario ? scenario.gridRoute : undefined;
     const routeWitness = routeInput
@@ -567,8 +582,12 @@ export async function runGameVerification(
       for (const { witness } of traversals) witness.reset();
       routeWitness?.reset();
       for (const track of blockers) {
+        track.crossedClosedBlocker = false;
         track.reachedAfterChange = false;
-        if (track.check.fromId) track.measurement = undefined;
+        if (track.check.fromId) {
+          track.measurement = undefined;
+          track.closedBounds = undefined;
+        }
       }
     };
     const needsJumpWitness = scenario.checks.some(
@@ -624,30 +643,30 @@ export async function runGameVerification(
             for (const { witness } of traversals) witness.observe(sample);
             if (routeWitness && touches?.size)
               routeWitness.observe({ ...sample, touched: step.contacts });
+            const [startX, height, startZ] = previous.position;
+            const [endX, , endZ] = step.position;
+            const moved = step.grid && (startX !== endX || startZ !== endZ);
             for (const track of blockers) {
-              const { entityId, targetId, fromId } = track.check;
-              if (!track.measurement && fromId && touches?.has(fromId))
+              const { targetId, fromId } = track.check;
+              if (!track.measurement && fromId && touches?.has(fromId)) {
                 measureBlocker(
                   track,
                   candidateSession,
                   step,
                   frames * STEP_SECONDS,
                 );
-              if (
-                !track.reachedAfterChange &&
-                track.measurement?.status === "passed" &&
-                touches?.has(targetId)
-              ) {
-                const override =
-                  candidateSession.state?.entityOverrides[entityId];
-                track.reachedAfterChange =
-                  override?.visible === false ||
-                  Boolean(
-                    override?.position &&
-                    track.closedPosition &&
-                    !sameState(override.position, track.closedPosition),
-                  );
+                continue;
               }
+              if (!track.closedBounds || track.reachedAfterChange) continue;
+              // Runtime accepted this move with the effective pose. Check
+              // whether the same step would have hit the blocker when closed.
+              if (moved && !track.crossedClosedBlocker)
+                track.crossedClosedBlocker =
+                  blockedGridStep(startX, startZ, endX, endZ, height, [
+                    track.closedBounds,
+                  ]).length > 0;
+              if (track.crossedClosedBlocker && touches?.has(targetId))
+                track.reachedAfterChange = true;
             }
           },
         }

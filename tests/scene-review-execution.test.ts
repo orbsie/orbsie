@@ -4,14 +4,17 @@ import { resolve } from "node:path";
 import { crc32 } from "node:zlib";
 import { evaluateBrowserProceduralSource } from "../src/lib/browser-procedural-evaluator";
 import { hashBrowserProceduralSource } from "../src/lib/browser-procedural";
+import * as geometryModule from "../src/lib/geometry";
 import {
   applyOperation,
   blankProject,
+  partSchema,
   type Entity,
   type Project,
 } from "../src/lib/protocol";
 import type { ModelCapabilities } from "../src/lib/model-capabilities";
 import { createSceneBinding } from "../src/lib/scene-binding";
+import { inspectCustomPartShapes } from "../src/lib/server/custom-part-shape-inspection";
 import {
   executeSceneReview,
   SceneReviewExecutionError,
@@ -21,6 +24,32 @@ import {
 
 const png =
   "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+
+function largeReviewImage(project: Project) {
+  const basePng = Buffer.from(png.split(",")[1], "base64");
+  const comment = Buffer.concat([
+    Buffer.from("Comment\0"),
+    Buffer.alloc(90 * 1024, 120),
+  ]);
+  const chunk = Buffer.alloc(comment.length + 12);
+  chunk.writeUInt32BE(comment.length);
+  chunk.write("tEXt", 4);
+  comment.copy(chunk, 8);
+  chunk.writeUInt32BE(crc32(chunk.subarray(4, -4)), chunk.length - 4);
+  const encoded = Buffer.concat([
+    basePng.subarray(0, -12),
+    chunk,
+    basePng.subarray(-12),
+  ]).toString("base64");
+  return {
+    projectId: project.id,
+    revision: project.revision,
+    renderer: "software",
+    width: 1,
+    height: 1,
+    image: "data:image/png;base64," + encoded,
+  } as const;
+}
 
 const savedRevision29 = JSON.parse(
   readFileSync(
@@ -92,6 +121,28 @@ function providerResponse(content: unknown, finish_reason: unknown = "stop") {
   );
 }
 
+function customEntity(
+  id: string,
+  parts: Array<ReturnType<typeof partSchema.parse>>,
+): Entity {
+  return {
+    id,
+    label: id,
+    position: [0, 0, 0],
+    scale: [1, 1, 1],
+    color: "#da5c18",
+    stage: "ready",
+    geometry: { kind: "custom", detail: "refined", parts },
+  };
+}
+
+const boxPart = partSchema.parse({
+  shape: "box",
+  position: [0, 0, 0],
+  scale: [1, 2, 3],
+  color: "#da5c18",
+});
+
 function expectCode(
   promise: Promise<unknown>,
   code: SceneReviewExecutionError["code"],
@@ -129,6 +180,9 @@ describe("executeSceneReview", () => {
       max_tokens: 393_216,
       reasoning: { effort: "xhigh" },
     });
+    expect(fetcher.mock.calls[0][1]?.body).not.toContain(
+      "customPartShapeInspection",
+    );
   });
   beforeEach(() => {
     vi.restoreAllMocks();
@@ -420,6 +474,271 @@ describe("executeSceneReview", () => {
     );
   });
 
+  it("remeasures the edited contour and preserves unrelated parts in a text-only review", async () => {
+    const project = { ...blankProject(), revision: 9 };
+    const body = partSchema.parse({
+      shape: "sphere",
+      position: [0, 0.6, 0],
+      scale: [0.3, 0.6, 0.27],
+      color: "#ecb577",
+    });
+    const ribbon = partSchema.parse({
+      shape: "box",
+      position: [0.95, 1.15, 0.08],
+      scale: [1.45, 0.35, 0.05],
+      rotation: [0, 0, 0.23],
+      color: "#d54f3d",
+    });
+    const initial = {
+      id: "ribbon-study",
+      label: "Ribbon study",
+      position: [12, 5, 4],
+      rotation: [0, 0.4, 0],
+      scale: [1.3, 1, 0.8],
+      color: "#ecb577",
+      stage: "ready",
+      geometry: { kind: "custom", detail: "refined", parts: [body, ribbon] },
+    } satisfies Entity;
+    project.entities = [initial];
+    const shaped = {
+      ...ribbon,
+      shape: "lathe",
+      scale: [0.55, 0.64, 0.04],
+      rotation: [0, 0, 1.36],
+      profile: [
+        [0, -1],
+        [0.2, -0.7],
+        [0.44, -0.3],
+        [0.48, 0.1],
+        [0.3, 0.52],
+        [0, 1],
+      ],
+    } as const;
+    const outcome = reviewFor(project, {
+      verdict: "revise",
+      summary: "Curve the ribbon tip.",
+      issues: [
+        {
+          summary: "Part 1 has a blunt rectangular outline.",
+          entityIds: [initial.id],
+        },
+      ],
+      corrections: [
+        {
+          type: "set_geometry",
+          id: initial.id,
+          geometry: { ...initial.geometry, parts: [body, shaped] },
+        },
+      ],
+    });
+    const fetcher = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(providerResponse(outcome));
+    const readInspection = (index: number) => {
+      const { messages } = JSON.parse(
+        String(fetcher.mock.calls[index][1]?.body),
+      );
+      expect(messages[0].content).toContain(
+        "Preserve intentionally flat and architectural surfaces.",
+      );
+      return JSON.parse(
+        messages[1].content.slice("REVIEW CONTENT JSON: ".length),
+      ).customPartShapeInspection;
+    };
+    const prompt =
+      "Create an organic study with an orange ribbon tapering to a rounded tip.";
+    const corrected = await executeSceneReview(
+      inputFor(project, { prompt, selected: initial.id }),
+    );
+    const first = readInspection(0);
+    expect(first).toMatchObject({
+      projectId: project.id,
+      revision: project.revision,
+      sceneDigest: corrected.reviewedBinding.digest,
+      basis: "procedural-model-local",
+      resolution: 16,
+      candidateCount: 1,
+    });
+    expect(corrected.project.entities[0].geometry).toMatchObject({
+      parts: [body, shaped],
+    });
+    expect(corrected.project.entities[0].position).toEqual(initial.position);
+    expect(first.objects[0].parts[1]).toMatchObject({ index: 1, shape: "box" });
+    expect(
+      first.objects[0].parts[1].largestCoplanarAreaPercent,
+    ).toBeGreaterThan(35);
+
+    fetcher.mockResolvedValueOnce(
+      providerResponse(reviewFor(corrected.project)),
+    );
+    const verified = await executeSceneReview(
+      inputFor(corrected.project, { prompt, phase: "final-review" }),
+    );
+    const second = readInspection(1);
+    expect(second.revision).toBeGreaterThan(first.revision);
+    expect(second.sceneDigest).toBe(verified.reviewedBinding.digest);
+    expect(second.sceneDigest).not.toBe(first.sceneDigest);
+    expect(second.objects[0].parts[0]).toEqual(first.objects[0].parts[0]);
+    expect(second.objects[0].parts[1]).toMatchObject({
+      index: 1,
+      shape: "lathe",
+    });
+    expect(second.objects[0].parts[1].largestCoplanarAreaPercent).toBeLessThan(
+      first.objects[0].parts[1].largestCoplanarAreaPercent,
+    );
+    expect(second.objects[0].silhouette.front).not.toBe(
+      first.objects[0].silhouette.front,
+    );
+    expect(second.objects[0].silhouette.threeQuarter).not.toBe(
+      first.objects[0].silhouette.threeQuarter,
+    );
+  });
+
+  it("prioritizes the selected object and measures attachments after the built-in mesh", async () => {
+    const project = blankProject();
+    project.entities = ["first", "second", "third", "selected"].map(
+      (id): Entity => ({
+        id,
+        label: `Platform ${id}`,
+        position: [8, 7, 6],
+        scale: [1, 1, 1],
+        color: "#da5c18",
+        stage: "ready",
+        geometry: {
+          kind: "platform",
+          detail: "refined",
+          parts: [
+            {
+              shape: "segment",
+              from: [2, 2, 0],
+              to: [2, 3, 0],
+              radius: 0.1,
+              color: "#f9bbc1",
+            },
+          ],
+        },
+      }),
+    );
+    const evidence = await inspectCustomPartShapes(
+      project,
+      new AbortController().signal,
+      "selected",
+    );
+    expect(evidence?.candidateCount).toBe(4);
+    expect(evidence?.objects.map(({ entityId }) => entityId)).toEqual([
+      "selected",
+      "first",
+      "second",
+    ]);
+    const attachment = evidence!.objects[0].parts[0];
+    expect(attachment).toMatchObject({ index: 0, shape: "segment" });
+    expect(attachment.min[0]).toBeGreaterThan(1.8);
+    expect(attachment.min[1]).toBeCloseTo(2);
+    expect(attachment.max[1]).toBeCloseTo(3);
+  });
+
+  it("measures a valid recipe at the renderer's maximum part and profile counts", async () => {
+    const project = blankProject();
+    const lathe = partSchema.parse({
+      shape: "lathe",
+      position: [0, 0, 0],
+      scale: [1, 1, 1],
+      color: "#da5c18",
+      profile: Array.from({ length: 32 }, (_, index) => [1, index / 31]),
+    });
+    project.entities = [
+      {
+        ...customEntity("dense", []),
+        geometry: {
+          kind: "flower",
+          detail: "refined",
+          parts: Array(32).fill(lathe),
+        },
+      },
+    ];
+    const evidence = await inspectCustomPartShapes(
+      project,
+      new AbortController().signal,
+    );
+    expect(evidence?.objects[0].parts).toHaveLength(32);
+    expect(evidence?.objects[0].triangleCount).toBeGreaterThan(25_000);
+  });
+
+  it("counts both windings of a flattened part on the same plane", async () => {
+    const project = blankProject();
+    project.entities = [
+      customEntity("flat", [
+        partSchema.parse({
+          ...boxPart,
+          scale: [1, 2, 0],
+          rotation: [0.2, 0.7, 0.3],
+        }),
+      ]),
+    ];
+    const evidence = await inspectCustomPartShapes(
+      project,
+      new AbortController().signal,
+    );
+    expect(evidence?.objects[0].parts[0].largestCoplanarAreaPercent).toBe(100);
+  });
+
+  it("uses the same scene snapshot for the digest and measurements", async () => {
+    const project = blankProject();
+    project.entities = [customEntity("shape", [boxPart])];
+    const expectedBinding = await createSceneBinding(project);
+    const fetcher = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(providerResponse(reviewFor(project)));
+    const pending = executeSceneReview(inputFor(project));
+    project.entities[0] = customEntity("shape", [
+      partSchema.parse({ ...boxPart, scale: [5, 6, 7] }),
+    ]);
+    const result = await pending;
+    const { messages } = JSON.parse(String(fetcher.mock.calls[0][1]?.body));
+    const content = JSON.parse(
+      messages[1].content.slice("REVIEW CONTENT JSON: ".length),
+    );
+    expect(result.reviewedBinding.digest).toBe(expectedBinding.digest);
+    expect(content.customPartShapeInspection.sceneDigest).toBe(
+      expectedBinding.digest,
+    );
+    expect(
+      content.customPartShapeInspection.objects[0].dimensionsMeters,
+    ).toEqual([1, 2, 3]);
+    expect(result.project.entities[0].geometry).toMatchObject({
+      parts: [boxPart],
+    });
+  });
+
+  it("stops further mesh builds and provider work when inspection is canceled", async () => {
+    const project = blankProject();
+    project.entities = ["first", "second"].map((id) =>
+      customEntity(id, [boxPart]),
+    );
+    const controller = new AbortController();
+    const fetcher = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(providerResponse(reviewFor(project)));
+    const buildGeometry = geometryModule.entityGeometry;
+    const inspectGeometry = vi
+      .spyOn(geometryModule, "entityGeometry")
+      .mockImplementation((entity, counts) => {
+        if (counts && entity.id === "first")
+          setImmediate(() => controller.abort());
+        return buildGeometry(entity, counts);
+      });
+    await expectCode(
+      executeSceneReview(inputFor(project, { signal: controller.signal })),
+      "aborted",
+    );
+    expect(
+      inspectGeometry.mock.calls
+        .filter(([, counts]) => counts)
+        .map(([entity]) => entity.id),
+    ).toEqual(["first"]);
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
   it("uses the strict schema when advertised and includes a validated image", async () => {
     const project = blankProject();
     const review = {
@@ -657,6 +976,58 @@ describe("executeSceneReview", () => {
       reviewImage: expect.objectContaining({ image: png }),
     });
     expect(result.review.verdict).toBe("accept");
+  });
+
+  it("omits contour data and instructions when hosted image input fills the wire budget", async () => {
+    const project = blankProject();
+    project.entities = [customEntity("shape", [boxPart])];
+    const reviewImage = largeReviewImage(project);
+    const generate = vi.fn(
+      async (
+        request: Parameters<HostedSceneReviewGenerator["generate"]>[0],
+      ) => {
+        request.onText(
+          JSON.stringify(reviewFor(project, { scope: "visual+structural" })),
+        );
+      },
+    );
+    const input = inputFor(project, {
+      provider: "chatgpt",
+      key: undefined,
+      hostedGenerator: { generate } as unknown as HostedSceneReviewGenerator,
+      reviewImage,
+      capabilities: capabilities({
+        imageInput: { supported: true, source: "catalog" },
+      }),
+    });
+    await executeSceneReview(input);
+    const measured = JSON.parse(generate.mock.calls[0][0].input);
+    expect(measured.customPartShapeInspection).toBeDefined();
+    const { customPartShapeInspection, ...baseline } = measured;
+    const hostedBytes = (content: object) =>
+      Buffer.byteLength(
+        JSON.stringify([
+          { type: "text", text: JSON.stringify(content) },
+          { type: "image", url: reviewImage.image },
+        ]),
+      );
+    const limit = 256 * 1024;
+    const spaces = limit - hostedBytes({ ...baseline, feedback: "" }) - 100;
+    // Each newline occupies three bytes after the two layers of JSON escaping.
+    const feedback = "\n".repeat(Math.floor(spaces / 3));
+    expect(hostedBytes({ ...baseline, feedback })).toBeLessThan(limit);
+    expect(
+      hostedBytes({ ...baseline, feedback, customPartShapeInspection }),
+    ).toBeGreaterThan(limit);
+    expect(
+      Buffer.byteLength(JSON.stringify({ ...measured, feedback })),
+    ).toBeLessThan(limit);
+
+    await executeSceneReview({ ...input, feedback });
+    const sent = generate.mock.calls[1][0];
+    expect(JSON.parse(sent.input)).toEqual({ ...baseline, feedback });
+    expect(sent.instructions).not.toContain("customPartShapeInspection");
+    expect(sent.reviewImage).toEqual(reviewImage);
   });
 
   it("rejects an API-only token cap on hosted execution", async () => {
@@ -1286,21 +1657,6 @@ describe("executeSceneReview", () => {
 
   it("admits a bounded visual review with a large encoded image and strict modeling schema", async () => {
     const project = blankProject();
-    const basePng = Buffer.from(png.split(",")[1], "base64");
-    const comment = Buffer.concat([
-      Buffer.from("Comment\0"),
-      Buffer.alloc(90 * 1024, 120),
-    ]);
-    const chunk = Buffer.alloc(comment.length + 12);
-    chunk.writeUInt32BE(comment.length);
-    chunk.write("tEXt", 4);
-    comment.copy(chunk, 8);
-    chunk.writeUInt32BE(crc32(chunk.subarray(4, -4)), chunk.length - 4);
-    const encoded = Buffer.concat([
-      basePng.subarray(0, -12),
-      chunk,
-      basePng.subarray(-12),
-    ]).toString("base64");
     const fetcher = vi
       .spyOn(globalThis, "fetch")
       .mockResolvedValueOnce(
@@ -1313,20 +1669,69 @@ describe("executeSceneReview", () => {
         capabilities: capabilities({
           imageInput: { supported: true, source: "catalog" },
         }),
-        reviewImage: {
-          projectId: project.id,
-          revision: project.revision,
-          renderer: "software",
-          width: 1,
-          height: 1,
-          image: "data:image/png;base64," + encoded,
-        },
+        reviewImage: largeReviewImage(project),
       }),
     );
     expect(result.review.scope).toBe("visual+structural");
     expect(
       Buffer.byteLength(String(fetcher.mock.calls[0]?.[1]?.body)),
     ).toBeGreaterThan(256 * 1024);
+  });
+
+  it("preserves a provider review at the content limit by omitting optional contour data", async () => {
+    const project = blankProject();
+    const lathe = partSchema.parse({
+      ...boxPart,
+      shape: "lathe",
+      profile: Array.from({ length: 32 }, (_, i) => [
+        0.123456789012345 + i / 100,
+        i / 31,
+      ]),
+    });
+    project.entities = [
+      customEntity("shape", [boxPart]),
+      ...Array.from({ length: 4 }, (_, index): Entity => ({
+        ...customEntity(`draft-${index}`, Array(32).fill(lathe)),
+        stage: "coarse",
+      })),
+    ];
+    const fetcher = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async () => providerResponse(reviewFor(project)));
+    const readRequest = (call: number) => {
+      const { messages } = JSON.parse(
+        String(fetcher.mock.calls[call][1]?.body),
+      );
+      return {
+        instructions: messages[0].content,
+        content: JSON.parse(
+          messages[1].content.slice("REVIEW CONTENT JSON: ".length),
+        ),
+      };
+    };
+    await executeSceneReview(inputFor(project));
+    const { customPartShapeInspection, ...baseline } = readRequest(0).content;
+    expect(customPartShapeInspection).toBeDefined();
+    const limit = 256 * 1024;
+    const room =
+      limit -
+      Buffer.byteLength(JSON.stringify({ ...baseline, feedback: "" })) -
+      100;
+    const feedback = "\n".repeat(Math.floor(room / 2));
+    expect(Buffer.byteLength(feedback)).toBeLessThanOrEqual(64 * 1024);
+    expect(
+      Buffer.byteLength(JSON.stringify({ ...baseline, feedback })),
+    ).toBeLessThan(limit);
+    expect(
+      Buffer.byteLength(
+        JSON.stringify({ ...baseline, feedback, customPartShapeInspection }),
+      ),
+    ).toBeGreaterThan(limit);
+
+    await executeSceneReview(inputFor(project, { feedback }));
+    const sent = readRequest(1);
+    expect(sent.content).toEqual({ ...baseline, feedback });
+    expect(sent.instructions).not.toContain("customPartShapeInspection");
   });
 
   it("rejects pre-aborted and late provider replies", async () => {

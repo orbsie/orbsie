@@ -15,6 +15,7 @@ const stopped = "Change the lantern again.";
 const failing = "Polish the lantern edges next.";
 const removeQueued = "Keep the current lantern design.";
 const removeBody = "Remove the lantern body.";
+const interruptedByReload = "Polish the lantern while keeping its handle.";
 const box = (id, label, x) => [
   {
     type: "reserve_entity",
@@ -114,7 +115,11 @@ async function withEditor(mobile, action) {
               commands.map((entry) => JSON.stringify(entry)).join("\n") + "\n",
           })
           .catch((error) => {
-            if (request.prompt !== stopped) throw error;
+            if (
+              request.prompt !== stopped &&
+              request.prompt !== interruptedByReload
+            )
+              throw error;
           });
       }
       return route.continue();
@@ -321,6 +326,64 @@ try {
       ).toBeVisible();
       assert.equal(requests.length, 2);
       cases.push("mobile queue and deleted target");
+    },
+  );
+  await withEditor(
+    false,
+    async ({
+      page,
+      prompt,
+      requests,
+      select,
+      card,
+      send,
+      hold,
+      editPaused,
+    }) => {
+      const release = hold(interruptedByReload, [
+        commit("The interrupted edit is complete."),
+      ]);
+      await select("Lantern body");
+      await send(interruptedByReload);
+      await expect.poll(() => requests.length).toBe(2);
+      await prompt.fill(queued);
+      await prompt.press("Enter");
+      await expect(card).toContainText(`Lantern body · ${queued}`);
+      const session = new URL(page.url()).searchParams.get("session");
+      assert(session);
+      await page.reload();
+      release();
+      await expect(
+        page.getByText("The lantern is ready.", { exact: true }),
+      ).toBeVisible();
+      await expect(card).toContainText("Follow-up paused");
+      await expect(card).toContainText(`Lantern body · ${queued}`);
+      assert.equal(new URL(page.url()).searchParams.get("session"), session);
+      assert.equal(requests.length, 2);
+      if (screenshots)
+        await page.screenshot({ path: join(screenshots, "after-reload.png") });
+      await editPaused();
+      await expect(page.locator(".selection-chip")).toContainText(
+        "Lantern body",
+      );
+      await page
+        .getByRole("button", { name: "Change this", exact: true })
+        .click();
+      await expect.poll(() => requests.length).toBe(3);
+      assert.equal(requests[2].selected, "body");
+      assert.equal(requests[2].project.revision, requests[1].project.revision);
+      await expect(
+        page.getByText("The selected part is turquoise.", { exact: true }),
+      ).toBeVisible();
+      await page.reload();
+      await expect(
+        page.getByText("The selected part is turquoise.", { exact: true }),
+      ).toBeVisible();
+      await expect(card).toHaveCount(0);
+      assert.equal(requests.length, 3);
+      cases.push(
+        "reload restores the queued prompt and target as a paused draft",
+      );
     },
   );
   assert.deepEqual(errors, []);

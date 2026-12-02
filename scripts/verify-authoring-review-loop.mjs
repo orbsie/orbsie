@@ -124,7 +124,10 @@ function assertObjectInspection({ body }, expectedWidth) {
   );
   assert.equal(inspection.projectId, project.id);
   assert.equal(inspection.revision, project.revision);
-  assert.equal(inspection.revision, structuralObservations.renderedRevision);
+  if (body.reviewImage)
+    assert.equal(inspection.revision, structuralObservations.renderedRevision);
+  else
+    assert.equal(structuralObservations.objectInspectionSource, "baked-mesh");
   assert.equal(inspection.basis, "baked-model-local");
   assert.equal(inspection.candidateCount, 1);
   assert.equal(inspection.objects.length, 1);
@@ -759,12 +762,14 @@ async function runRenderer(
     assert.equal(body.project.id, requests[0].body.project.id);
     if (rejectCandidate) {
       assert.equal(body.reviewImage, undefined);
+      assert.equal(body.structuralObservations.renderer, undefined);
+      assert.equal(body.structuralObservations.renderedRevision, undefined);
     } else {
       assert.equal(body.reviewImage.projectId, body.project.id);
       assert.equal(body.reviewImage.revision, body.project.revision);
+      assert.equal(body.structuralObservations.renderer, renderer);
     }
     assert.equal(body.structuralObservations.revision, body.project.revision);
-    assert.equal(body.structuralObservations.renderer, renderer);
     const reviewOrdinal = requests.filter(
       (request) => request.kind === "review",
     ).length;
@@ -905,8 +910,23 @@ async function runRenderer(
       );
       const continuation = page.getByTestId("interrupted-review-continuation");
       const resume = page.getByTestId("interrupted-review-resume");
+      const toast = page.locator(".toast.error");
+      const toastResume = toast.getByRole("button", {
+        name: "Resume the saved scene review",
+        exact: true,
+      });
       await expect(continuation).toBeVisible();
       await expect(resume).toBeVisible();
+      await expect(toast).toContainText(
+        "Scene saved, but review could not finish.",
+      );
+      await expect(toastResume).toBeVisible();
+      await expect(toastResume).toHaveText("Resume review");
+      await expect(toastResume).toBeEnabled();
+      await expect(resume).toBeEnabled();
+      await expect(
+        toast.getByRole("button", { name: /Try again|Continue building/ }),
+      ).toHaveCount(0);
       await expect(page.locator(".review-continuation-cost")).toHaveText(
         "Uses your free allowance.",
       );
@@ -916,7 +936,8 @@ async function runRenderer(
       await page.setViewportSize({ width: 390, height: 844 });
       await expect(continuation).toBeVisible();
       await expect(resume).toBeVisible();
-      for (const control of [resume, continuation]) {
+      await expect(toastResume).toBeVisible();
+      for (const control of [resume, continuation, toastResume]) {
         const bounds = await control.boundingBox();
         assert(bounds);
         assert(bounds.x >= 0);
@@ -939,6 +960,7 @@ async function runRenderer(
         );
         await page.getByRole("button", { name: "Undo last change" }).click();
         await expect(continuation).toHaveCount(0);
+        await expect(toastResume).toHaveCount(0);
         assert.equal(requests.length, 2);
         return {
           renderer,
@@ -979,12 +1001,11 @@ async function runRenderer(
       await expect(
         page.getByRole("button", { name: "Play", exact: true }),
       ).toHaveClass(/active/);
-      await resume.click();
       if (interruptedReviewMode === "resume-start-retry") {
-        await expect(page.locator(".toast.error")).toContainText(
-          "review start response was lost",
-          { timeout: 15_000 },
-        );
+        await toastResume.click();
+        await expect(toast).toContainText("review start response was lost", {
+          timeout: 15_000,
+        });
         assert.equal(
           requests.filter((request) => request.kind === "initial").length,
           1,
@@ -993,8 +1014,8 @@ async function runRenderer(
           requests.filter((request) => request.kind === "review-start").length,
           1,
         );
-        await resume.click();
-      }
+        await toastResume.click();
+      } else await resume.click();
       await expect(page.locator(".authoring-activity-latest p")).toHaveText(
         "Scene verified. Changes are applied.",
         { timeout: 15_000 },
@@ -1048,6 +1069,7 @@ async function runRenderer(
       ).toHaveClass(/active/);
       await expect(resume).toHaveCount(0);
       await expect(continuation).toHaveCount(0);
+      await expect(toastResume).toHaveCount(0);
       assert.deepEqual(unexpectedRequests, []);
       const rendererErrorCount =
         renderer === "software"

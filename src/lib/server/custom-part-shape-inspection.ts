@@ -1,0 +1,149 @@
+import { setImmediate as yieldToEventLoop } from "node:timers/promises";
+import { Box3, Vector3, type BufferGeometry } from "three";
+import { entityGeometry } from "../geometry";
+import { inspectObjectMesh } from "../object-mesh-inspection";
+import type { Project } from "../protocol";
+
+const MAX_INSPECTED_ENTITIES = 3;
+const PLANE_PRECISION = 1_000;
+const METERS_PRECISION = 10_000;
+
+function roundMeters(meters: number) {
+  return Math.round(meters * METERS_PRECISION) / METERS_PRECISION;
+}
+
+/** Share of triangle area in the largest approximately coplanar set. */
+function largestCoplanarAreaPercent(vertices: Float32Array, bounds: Box3) {
+  const { x, y, z } = bounds.min;
+  const span = Math.max(...bounds.getSize(new Vector3()).toArray());
+  const areaByPlane = new Map<string, number>();
+  let totalArea = 0;
+  let largestArea = 0;
+  for (let i = 0; i < vertices.length; i += 9) {
+    const ax = vertices[i + 3] - vertices[i];
+    const ay = vertices[i + 4] - vertices[i + 1];
+    const az = vertices[i + 5] - vertices[i + 2];
+    const bx = vertices[i + 6] - vertices[i];
+    const by = vertices[i + 7] - vertices[i + 1];
+    const bz = vertices[i + 8] - vertices[i + 2];
+    const nx = ay * bz - az * by;
+    const ny = az * bx - ax * bz;
+    const nz = ax * by - ay * bx;
+    const area = Math.hypot(nx, ny, nz);
+    if (area === 0) continue;
+    // Choose one normal orientation for each plane, regardless of winding.
+    const epsilon = area / PLANE_PRECISION;
+    const direction =
+      Math.abs(nx) >= epsilon ? nx : Math.abs(ny) >= epsilon ? ny : nz;
+    const normalScale = (Math.sign(direction) * PLANE_PRECISION) / area;
+    const offset =
+      ((nx * (vertices[i] - x) +
+        ny * (vertices[i + 1] - y) +
+        nz * (vertices[i + 2] - z)) *
+        normalScale) /
+      span;
+    const plane = `${Math.round(nx * normalScale)},${Math.round(ny * normalScale)},${Math.round(nz * normalScale)},${Math.round(offset)}`;
+    const grouped = (areaByPlane.get(plane) ?? 0) + area;
+    areaByPlane.set(plane, grouped);
+    totalArea += area;
+    largestArea = Math.max(largestArea, grouped);
+  }
+  return totalArea > 0
+    ? Math.round((100 * largestArea) / totalArea)
+    : undefined;
+}
+
+/** Rebuild procedural render meshes from a validated project snapshot. */
+export async function inspectCustomPartShapes(
+  project: Project,
+  signal: AbortSignal,
+  selected?: string,
+) {
+  if (signal.aborted) return undefined;
+  const candidates = project.entities.flatMap((entity) => {
+    const geometry = entity.geometry;
+    return entity.stage === "ready" &&
+      geometry &&
+      geometry.kind !== "asset" &&
+      geometry.kind !== "generated" &&
+      geometry.parts?.length
+      ? [{ entity, parts: geometry.parts, kind: geometry.kind }]
+      : [];
+  });
+  candidates.sort(
+    (a, b) =>
+      Number(b.entity.id === selected) - Number(a.entity.id === selected) ||
+      Number(b.kind === "custom") - Number(a.kind === "custom") ||
+      b.parts.length - a.parts.length,
+  );
+  function inspect({ entity, kind, parts }: (typeof candidates)[number]) {
+    let mesh: BufferGeometry | undefined;
+    try {
+      const counts: number[] = [];
+      mesh = entityGeometry(entity, counts);
+      const positions = mesh.getAttribute("position").array;
+      if (
+        mesh.getIndex() ||
+        !(positions instanceof Float32Array) ||
+        counts.length !== parts.length
+      )
+        return undefined;
+      const summary = inspectObjectMesh(positions, undefined, true);
+      if (!summary) return undefined;
+
+      // Built-in geometry is first in the merged buffer. Custom parts follow in
+      // authored order, so inspection indexes address the original parts list.
+      let vertex =
+        positions.length / 3 - counts.reduce((sum, count) => sum + count, 0);
+      const partObservations = parts.map(({ shape }, index) => {
+        const coordinates = positions.subarray(
+          vertex * 3,
+          (vertex + counts[index]) * 3,
+        );
+        vertex += counts[index];
+        const bounds = new Box3().setFromArray(coordinates);
+        return {
+          index,
+          shape,
+          min: bounds.min.toArray().map(roundMeters),
+          max: bounds.max.toArray().map(roundMeters),
+          largestCoplanarAreaPercent: largestCoplanarAreaPercent(
+            coordinates,
+            bounds,
+          ),
+        };
+      });
+      return {
+        entityId: entity.id,
+        kind,
+        ...summary,
+        dimensionsMeters: summary.dimensionsMeters.map(roundMeters),
+        parts: partObservations,
+      };
+    } catch {
+      // Optional inspection must never prevent review of the authored scene.
+      return undefined;
+    } finally {
+      mesh?.dispose();
+    }
+  }
+  const objects = [];
+  for (const candidate of candidates.slice(0, MAX_INSPECTED_ENTITIES)) {
+    const observation = inspect(candidate);
+    if (observation) objects.push(observation);
+    // Let pending cancellation reach this signal before another mesh build
+    // or a provider request. Each synchronous batch is one schema-bound mesh.
+    await yieldToEventLoop();
+    if (signal.aborted) return undefined;
+  }
+  if (!objects.length) return undefined;
+  return {
+    basis: "procedural-model-local",
+    resolution: 16,
+    candidateCount: candidates.length,
+    objects,
+  } as const;
+}
+
+export const customPartShapeInspectionInstructions =
+  "customPartShapeInspection is measured from exactly this revision's procedural render meshes. Each of four views (front +Z, right +X, top +Y, three-quarter) is a top-first 16×16 silhouette grid with # for occupied and . for empty. Each view fits the complete object while preserving its aspect. Part indices are zero-based in geometry.parts. Bounds include each part's scale and rotation in object-local meters, before entity and group transforms. largestCoplanarAreaPercent is the approximate share of a part's triangle area on its largest plane. Mesh components count welded triangle islands; intersecting volumes may remain separate islands. Use contour cells and indexed measurements to locate coarse shapes, such as a wide rectangle where the request calls for an organic, tapered, or flowing form. Preserve intentionally flat and architectural surfaces. A high planar share alone does not prove a defect, and omitted objects are unmeasured. For a confirmed shape defect, use set_geometry with the same entity ID and preserve unrelated entries in parts. Verify the changed contour before accepting a repair.";
