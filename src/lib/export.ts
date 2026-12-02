@@ -26,6 +26,12 @@ import {
   surfaceMaterialPath,
 } from "./surface-materials";
 import { fetchSurfaceMaterial } from "./surface-material-loader";
+
+const MAX_PLAY_LINK_CHARACTERS = 50_000;
+const MAX_PLAY_LINK_JSON_BYTES = 1_000_000;
+const OVERSIZED_PLAY_LINK_MESSAGE =
+  "This world is too large for a play link. Download it or publish it to share.";
+
 export function encodeWorld(project: Project) {
   if (
     projectPlaybackEntities(project).some(
@@ -35,20 +41,37 @@ export function encodeWorld(project: Project) {
     throw Error(
       "Generated models are stored on this device and cannot travel in a quick share link. Download your world to share its complete files, or use publication when generated-model publishing is available.",
     );
-  const p = { ...committed(project), messages: [] };
-  return btoa(String.fromCharCode(...compressSync(strToU8(JSON.stringify(p)))))
+  const json = strToU8(JSON.stringify({ ...committed(project), messages: [] }));
+  if (json.length > MAX_PLAY_LINK_JSON_BYTES)
+    throw Error(OVERSIZED_PLAY_LINK_MESSAGE);
+  const bytes = compressSync(json);
+  // Unpadded base64 needs four characters for every three bytes.
+  if (Math.ceil((bytes.length * 4) / 3) > MAX_PLAY_LINK_CHARACTERS)
+    throw Error(OVERSIZED_PLAY_LINK_MESSAGE);
+  return btoa(String.fromCharCode(...bytes))
     .replaceAll("+", "-")
     .replaceAll("/", "_")
     .replaceAll("=", "");
 }
 function decodeWorldJSON(encoded: string): unknown {
-  if (encoded.length > 50000) throw Error("World link is too large.");
+  if (encoded.length > MAX_PLAY_LINK_CHARACTERS)
+    throw Error("World link is too large.");
   const bytes = Uint8Array.from(
     atob(encoded.replaceAll("-", "+").replaceAll("_", "/")),
     (c) => c.charCodeAt(0),
   );
-  const result = decompressSync(bytes, { out: new Uint8Array(1000000) });
-  if (result.length > 1000000) throw Error("World is too large.");
+  // fflate can truncate to the output buffer size. Leave one byte to detect overflow.
+  const out = new Uint8Array(MAX_PLAY_LINK_JSON_BYTES + 1);
+  let result: Uint8Array;
+  try {
+    result = decompressSync(bytes, { out });
+  } catch (error) {
+    // A stored DEFLATE block that extends past the buffer throws instead.
+    if (error instanceof RangeError) throw Error("World is too large.");
+    throw error;
+  }
+  if (result.length > MAX_PLAY_LINK_JSON_BYTES)
+    throw Error("World is too large.");
   return JSON.parse(strFromU8(result));
 }
 export function decodeWorld(encoded: string) {
