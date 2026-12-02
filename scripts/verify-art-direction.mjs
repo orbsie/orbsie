@@ -353,6 +353,15 @@ try {
         await page.locator(".software-world canvas").count(),
         renderer === "software" ? 1 : 0,
       );
+      await expect(page.locator(".workspace-heading h2")).toHaveCSS(
+        "background-color",
+        "rgb(251, 252, 245)",
+      );
+      if (renderer === "software")
+        await expect(page.locator(".software-world-status")).toHaveCSS(
+          "background-color",
+          "rgb(251, 252, 245)",
+        );
       const before = await screenshot(page, `editor-${renderer}-${variant}`);
       let differenceAfterEdit;
       const expectedEnvironment = structuredClone(project.environment);

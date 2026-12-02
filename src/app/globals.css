@@ -2127,7 +2127,8 @@ kbd {
 }
 .is-workspace:has([data-world-art-direction]) .workspace-heading h2,
 .is-workspace:has([data-world-art-direction]) .back-button,
-.is-workspace:has([data-world-art-direction]) .topbar .icon-button {
+.is-workspace:has([data-world-art-direction]) .topbar .icon-button,
+.is-workspace:has([data-world-art-direction]) .software-world-status {
   background: var(--paper);
   color: var(--ink);
 }
@@ -2137,7 +2138,8 @@ kbd {
   padding: 3px 8px;
   border-radius: 8px;
 }
-.is-workspace:has([data-world-art-direction]) .back-button {
+.is-workspace:has([data-world-art-direction]) .back-button,
+.is-workspace:has([data-world-art-direction]) .software-world-status {
   padding: 4px 7px;
   border-radius: 8px;
 }
