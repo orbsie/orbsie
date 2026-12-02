@@ -88,7 +88,6 @@ import {
 import { useCampaignPlayback } from "@/lib/use-campaign-playback";
 import {
   classifyBuildScope,
-  previewCampaignFollowUp,
   type CampaignFollowUpScope,
 } from "@/lib/campaign-authoring-plan";
 import { createGameCountdownHud } from "@/lib/game-countdown-hud";
@@ -572,13 +571,10 @@ export default function Orbsie() {
     });
     return true;
   };
-  const campaignPreview =
-    campaignDefinition?.plan && activeCampaignScope
-      ? previewCampaignFollowUp(
-          campaignDefinition.plan,
-          activeCampaignScope,
-          s.project.revision,
-          s.project.revision,
+  const sharedEditModel =
+    activeCampaignScope?.kind === "shared-asset"
+      ? campaignDefinition?.sharedModels?.find(
+          ({ id }) => id === activeCampaignScope.id,
         )
       : undefined;
   const [prompt, setPrompt] = useState("");
@@ -4472,25 +4468,28 @@ export default function Orbsie() {
                     </option>
                   ))}
                 </select>
-                {activeCampaignScope.kind === "shared-asset" &&
-                  campaignPreview?.status === "ready" && (
-                    <small>
-                      Source in{" "}
-                      {
-                        campaignDefinition.manifest.levels.find(
-                          ({ id }) => id === editView?.levelId,
-                        )?.label
-                      }
-                      . Updates{" "}
-                      {campaignDefinition.manifest.levels
-                        .filter(({ id }) =>
-                          campaignPreview.affectedLevelIds.includes(id),
-                        )
-                        .map(({ label }) => label)
-                        .join(", ")}
-                      .
-                    </small>
-                  )}
+                {sharedEditModel && (
+                  <small>
+                    Source in{" "}
+                    {
+                      campaignDefinition.manifest.levels.find(
+                        ({ id }) => id === sharedEditModel.source.levelId,
+                      )?.label
+                    }
+                    . Updates{" "}
+                    {campaignDefinition.manifest.levels
+                      .filter(
+                        ({ id }) =>
+                          id === sharedEditModel.source.levelId ||
+                          sharedEditModel.instances.some(
+                            ({ levelId }) => levelId === id,
+                          ),
+                      )
+                      .map(({ label }) => label)
+                      .join(", ")}
+                    .
+                  </small>
+                )}
               </div>
             )}
             <label className="sr-only" htmlFor="prompt">
