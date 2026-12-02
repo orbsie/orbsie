@@ -1,0 +1,26 @@
+{
+  "entities": {
+    "equal": true,
+    "candidateSha256": "ae0181480cc73024b2678744d2bf85c190aab36bf1d8f0dadfca5423b1169c80"
+  },
+  "groups": {
+    "equal": true,
+    "candidateSha256": "c5f9efcc389f05a89dc1402d4afbb4846aec4c26d56abd794440b9cfa50e245b"
+  },
+  "game": {
+    "equal": true,
+    "candidateSha256": "037d55fef98f73da16950653e2a7679a5d63f8fc2cabe789a3b62e9e1c6a438f"
+  },
+  "environment": {
+    "equal": true,
+    "candidateSha256": "8fabd3c7055c429cfe59e28196374048241fefd376732428c8891f225a833d27"
+  },
+  "revision": {
+    "equal": true,
+    "candidateSha256": "3fdba35f04dc8c462986c992bcf875546257113072a909c162f7e470e581e278"
+  },
+  "messages": {
+    "equal": true,
+    "candidateSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+  }
+}

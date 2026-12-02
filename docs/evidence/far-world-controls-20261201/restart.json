@@ -1,0 +1,13 @@
+{
+  "cases": [
+    "editor webgl grid runtime reset",
+    "editor webgl grid manual restart",
+    "editor software free runtime reset",
+    "editor software free manual restart",
+    "independent webgl free runtime reset",
+    "independent webgl free manual restart",
+    "independent software grid runtime reset",
+    "independent software grid manual restart"
+  ],
+  "providerCalls": 0
+}

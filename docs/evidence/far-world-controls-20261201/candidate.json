@@ -1,0 +1,290 @@
+{
+  "source": "059bf3c plus typed measurement fixture",
+  "origin": "http://127.0.0.1:3227",
+  "prompts": [
+    "Build an editable alpine weather outpost 1.6 kilometers east of the starting parcel. Keep one orange trailhead marker at the original parcel. Group a magenta telemetry mast with a blue dish, a cobalt solar rack and a pale equipment shed at the outpost. Start walking at the outpost.",
+    "Give only the selected Telemetry Mast a wider luminous cyan dish. Keep its magenta stem, its placement, and the equipment shed, solar rack and trailhead marker unchanged."
+  ],
+  "providerCalls": 0,
+  "external": [],
+  "unexpected": [],
+  "pageErrors": [],
+  "requests": [
+    {
+      "prompt": "Build an editable alpine weather outpost 1.6 kilometers east of the starting parcel. Keep one orange trailhead marker at the original parcel. Group a magenta telemetry mast with a blue dish, a cobalt solar rack and a pale equipment shed at the outpost. Start walking at the outpost.",
+      "projectId": "c9a8f0b3-e0a8-419b-9c8d-17e164cd75e8",
+      "inputRevision": 0,
+      "trace": "d1d4ce0a-988c-413a-ae7f-55db9d99694d",
+      "activityId": "4b418135-9da5-49c8-b45b-9eb85bc95438",
+      "visibleReplyMs": 823,
+      "committedRenderMs": 896,
+      "savedRevision": 11
+    },
+    {
+      "prompt": "Give only the selected Telemetry Mast a wider luminous cyan dish. Keep its magenta stem, its placement, and the equipment shed, solar rack and trailhead marker unchanged.",
+      "projectId": "c9a8f0b3-e0a8-419b-9c8d-17e164cd75e8",
+      "inputRevision": 11,
+      "selected": "telemetry-mast",
+      "trace": "8356afc7-a988-4f7f-a170-b7e0c932e0ce",
+      "activityId": "36c18748-e814-410a-ae16-3649cf11bf39",
+      "visibleReplyMs": 225,
+      "committedRenderMs": 241,
+      "savedRevision": 13
+    }
+  ],
+  "checks": {
+    "automatic": {
+      "zoom": "Zoom in, currently 0.8%",
+      "raster": {
+        "magenta": {
+          "pixels": 0
+        },
+        "cyan": {
+          "pixels": 0
+        },
+        "orange": {
+          "pixels": 0
+        }
+      }
+    },
+    "selected": {
+      "zoom": "Zoom in, currently 0.8%",
+      "raster": {
+        "magenta": {
+          "pixels": 0
+        },
+        "cyan": {
+          "pixels": 0
+        },
+        "orange": {
+          "pixels": 0
+        }
+      },
+      "focusActionPresent": true
+    },
+    "frameSelection": {
+      "elapsedMs": 2013,
+      "zoom": "Zoom in, currently 180%",
+      "raster": {
+        "magenta": {
+          "pixels": 39751,
+          "bounds": [
+            698,
+            328,
+            843,
+            715
+          ],
+          "width": 146,
+          "height": 388,
+          "centroid": [
+            764.04,
+            540.13
+          ]
+        },
+        "cyan": {
+          "pixels": 481,
+          "bounds": [
+            660,
+            218,
+            1174,
+            632
+          ],
+          "width": 515,
+          "height": 415,
+          "centroid": [
+            1010.95,
+            477.06
+          ]
+        },
+        "orange": {
+          "pixels": 0
+        }
+      }
+    },
+    "manualFrame": {
+      "zoom": "Zoom in, currently 0.8%",
+      "notice": "",
+      "raster": {
+        "magenta": {
+          "pixels": 0
+        },
+        "cyan": {
+          "pixels": 0
+        },
+        "orange": {
+          "pixels": 0
+        }
+      }
+    },
+    "navigation": {
+      "zoomAfterButtons": "Zoom in, currently 1.0%",
+      "beforePan": {
+        "magenta": {
+          "pixels": 0
+        },
+        "cyan": {
+          "pixels": 1,
+          "bounds": [
+            1163,
+            508,
+            1163,
+            508
+          ],
+          "width": 1,
+          "height": 1,
+          "centroid": [
+            1163,
+            508
+          ]
+        },
+        "orange": {
+          "pixels": 0
+        }
+      },
+      "afterPan": {
+        "magenta": {
+          "pixels": 0
+        },
+        "cyan": {
+          "pixels": 0
+        },
+        "orange": {
+          "pixels": 0
+        }
+      }
+    },
+    "edit": {
+      "fromRevision": 11,
+      "toRevision": 13,
+      "selected": "telemetry-mast",
+      "mastWorldPosition": [
+        1597.7,
+        0,
+        -24
+      ],
+      "untouchedOtherObjects": 3,
+      "cameraZoom": "Zoom in, currently 0.8%",
+      "raster": {
+        "magenta": {
+          "pixels": 0
+        },
+        "cyan": {
+          "pixels": 0
+        },
+        "orange": {
+          "pixels": 0
+        }
+      }
+    },
+    "reload": {
+      "sceneReadyAndFramedMs": 2919,
+      "revision": 13,
+      "zoom": "Zoom in, currently 0.8%",
+      "raster": {
+        "magenta": {
+          "pixels": 1,
+          "bounds": [
+            1057,
+            490,
+            1057,
+            490
+          ],
+          "width": 1,
+          "height": 1,
+          "centroid": [
+            1057,
+            490
+          ]
+        },
+        "cyan": {
+          "pixels": 0
+        },
+        "orange": {
+          "pixels": 0
+        }
+      }
+    },
+    "editorPlay": {
+      "spawn": [
+        1600,
+        0.42,
+        -15
+      ],
+      "usesPrePlayOverviewZoom": "Zoom in, currently 0.8%",
+      "raster": {
+        "magenta": {
+          "pixels": 1,
+          "bounds": [
+            639,
+            417,
+            639,
+            417
+          ],
+          "width": 1,
+          "height": 1,
+          "centroid": [
+            639,
+            417
+          ]
+        },
+        "cyan": {
+          "pixels": 0
+        },
+        "orange": {
+          "pixels": 0
+        }
+      },
+      "mastInspectable": false
+    },
+    "export": {
+      "elapsedMs": 1064,
+      "bytes": 1480117,
+      "revision": 13
+    },
+    "offline": {
+      "renderer": "webgl",
+      "editedDishVisibleFromSpawn": false,
+      "readyMs": 5151,
+      "visiblyAtOutpostMs": 7347,
+      "firstMovementMs": 266,
+      "spawn": [
+        1600,
+        0.42,
+        -15
+      ],
+      "afterMove": [
+        1600.2808264198047,
+        0.42,
+        -15.153416172353346
+      ],
+      "raster": {
+        "magenta": {
+          "pixels": 4468,
+          "bounds": [
+            471,
+            155,
+            558,
+            208
+          ],
+          "width": 88,
+          "height": 54,
+          "centroid": [
+            514.9,
+            180.4
+          ]
+        },
+        "cyan": {
+          "pixels": 0
+        },
+        "orange": {
+          "pixels": 0
+        }
+      },
+      "restartReturnsToOutpost": true
+    }
+  },
+  "stage": "complete",
+  "projectId": "c9a8f0b3-e0a8-419b-9c8d-17e164cd75e8",
+  "session": "lunar-islet-ubxsmkqwzvnkyoh85uxyt1w4x4",
+  "passed": true
+}

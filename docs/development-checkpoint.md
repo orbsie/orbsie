@@ -1,5 +1,40 @@
 # Development checkpoint
 
+## Frame distant objects, map textures, and clear input on restart
+
+Released `028a61d` on `dpl_Fi1urqMaE84QWN4ZXeaPCgaHesoN`. All 113 integrated
+focused tests, six [benchmark journeys](evidence/far-world-controls-20261201/benchmarks.json),
+the standalone source rebuild, and production smoke passed. The deployed
+offline player is 2,229,384 bytes.
+
+- Frame selected made the weather mast 1.6 km from the trailhead visible
+  at 180% zoom. Frame content still restores 0.8%. The selected dish edit
+  settled in 241 ms, survived reload, and matched the baseline ZIP fields.
+  The ZIP accepted keyboard movement and restart at the far outpost.
+  [Before](evidence/far-world-controls-20261201/baseline.json),
+  [after](evidence/far-world-controls-20261201/candidate.json),
+  and [framed mast](evidence/far-world-controls-20261201/selected-mast.png).
+- A named mesh-local plane removed the shared-vertex seam on the oak lens.
+  Whole-mesh and per-slot planar UVs matched WebGL and GLB export. Existing
+  assignments retain their box projection. Canvas2D still approximates the
+  material color. [UV checks](evidence/far-world-controls-20261201/planar-uv.json).
+- Manual and rule-driven restart now clear held keys and pending taps in
+  WebGL and Canvas2D, including the independent player.
+  [Restart checks](evidence/far-world-controls-20261201/restart.json).
+- Node geometry validation can wait up to 250 ms for a busy worker, within
+  its original deadline. The queue accepts at most two waiting validations
+  and clears on cancellation.
+- After recognizing the current shader family, the 160-object SwiftShader
+  fixture reported 48 residents, 112 proxies, and stable geometry, texture,
+  and program counts through six reentries. Median interval was 16.7 ms and
+  p95 was 50 ms. The first Android emulator attempt reached the starting
+  scene and stopped after the first travel increment. Physical-device
+  verification remains open.
+  [Desktop report](evidence/growing-world-runtime/160-entity-swiftshader-2026-12-02T02-57-52-005Z/report.json)
+  and [Android attempt](evidence/android-growing-world-runtime/160-entity-2026-12-02T02-56-58-809Z/report.json).
+
+No live provider calls ran. The Play camera entry change is a separate candidate.
+
 ## Set smaller, more three-dimensional models into the landing globes
 
 Released `a8aaf54` on `dpl_GrRmY4sJUDdtZpaY3xcvH4TWujYs`.

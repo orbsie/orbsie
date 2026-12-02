@@ -1,0 +1,62 @@
+{
+  "whole": {
+    "mesh": "9cb68b50cb64171aeee7b8831b89a932b70d1fe87928ec38f77ef5995c7e9147",
+    "initial": {
+      "uvHash": 1321792517,
+      "uvLength": 1728,
+      "samples": {
+        "whole": {
+          "vertices": 864,
+          "maxSharedVertexUvJump": 4.035630415490434
+        }
+      }
+    },
+    "planar": {
+      "uvHash": 96288197,
+      "uvLength": 1728,
+      "samples": {
+        "whole": {
+          "vertices": 864,
+          "maxSharedVertexUvJump": 0
+        }
+      }
+    },
+    "reload": true,
+    "errors": [],
+    "externalBlocked": []
+  },
+  "slots": {
+    "mesh": "bc1e0c281a523ad84eb7e092e5b10be2ee0af8b8ba7ccf74f6d54eff1a9f7777",
+    "initial": {
+      "uvHash": 3889136669,
+      "uvLength": 1800,
+      "samples": {
+        "orbsie:material:front": {
+          "vertices": 864,
+          "maxSharedVertexUvJump": 4.035630415490434
+        },
+        "orbsie:material:trim": {
+          "vertices": 36,
+          "maxSharedVertexUvJump": 0
+        }
+      }
+    },
+    "planar": {
+      "uvHash": 935051525,
+      "uvLength": 1800,
+      "samples": {
+        "orbsie:material:front": {
+          "vertices": 864,
+          "maxSharedVertexUvJump": 0
+        },
+        "orbsie:material:trim": {
+          "vertices": 36,
+          "maxSharedVertexUvJump": 0
+        }
+      }
+    },
+    "reload": true,
+    "errors": [],
+    "externalBlocked": []
+  }
+}
