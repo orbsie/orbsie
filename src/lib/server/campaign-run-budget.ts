@@ -419,7 +419,9 @@ export function abandonCampaignInference(input: CampaignClaimInput) {
 }
 
 /** The caller has verified the required stages and confirmed terminal success. */
-export async function finishCampaignRunBudget(input: CampaignRunInput) {
+export async function finishCampaignRunBudget(
+  input: CampaignRunInput & { followUp?: boolean },
+) {
   validateRun(input);
   return withDatabaseTransaction(async (client) => {
     const row = await lockedRun(client, input);
@@ -442,10 +444,10 @@ export async function finishCampaignRunBudget(input: CampaignRunInput) {
         .filter((claim) => claim.status === "completed")
         .map((claim) => claim.level_index),
     );
-    if (completedLevels.size < 2)
+    if (completedLevels.size < (input.followUp ? 1 : 2))
       throw new CampaignRunBudgetError(
         "stage-conflict",
-        "Campaign needs at least two completed levels.",
+        "Campaign needs all required provider stages to be settled.",
       );
     const finished = await client.query(
       `UPDATE orbsie_campaign_runs SET status='finished'
