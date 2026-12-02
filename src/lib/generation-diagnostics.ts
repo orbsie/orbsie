@@ -52,6 +52,7 @@ export type SceneProtocolSubreason = (typeof sceneProtocolSubreasons)[number];
 const knownSceneProtocolSubreasons = new Set<string>(sceneProtocolSubreasons);
 const sceneCommandTypes = [
   "set_game",
+  "patch_game_module",
   "set_grid_spawn",
   "build_grid_layout",
   "reserve_entity",
@@ -95,6 +96,11 @@ export const generationDiagnosticPathKeys = [
   "type",
   "version",
   "revision",
+  "modules",
+  "moduleId",
+  "itemId",
+  "checkpointId",
+  "phaseId",
   "output",
   "nodes",
   "id",

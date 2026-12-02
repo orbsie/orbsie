@@ -81,6 +81,7 @@ import {
 import { playerSpaceControl } from "@/lib/player-controls";
 import { createGameCountdownHud } from "@/lib/game-countdown-hud";
 import { AuthoringWaitTime } from "./authoring-wait-time";
+import { GameplayFeedback } from "./gameplay-feedback";
 import {
   GameCountdownHud,
   GameCountdownLossReason,
@@ -3767,6 +3768,9 @@ export default function Orbsie() {
           onRendererReady={handleRendererReady}
           onRendererFallback={handleRendererFallback}
           onError={handleRendererError}
+        />
+        <GameplayFeedback
+          settings={s.project.environment.artDirection?.feedback}
         />
       </div>
       {(rendererAvailability === "unavailable" ||

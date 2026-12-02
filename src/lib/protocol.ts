@@ -14,6 +14,9 @@ import {
 } from "./surface-materials";
 import { MAX_BROWSER_MODEL_MATERIAL_SLOTS } from "./browser-modeling-materials";
 import {
+  editGameModule,
+  GameModuleEditError,
+  gameModuleEditSchema,
   gameProgramSchema,
   collectGameProgramEntityIds,
   GAME_PROGRAM_LIMITS,
@@ -462,6 +465,10 @@ const setGameCommandSchema = z.object({
   type: z.literal("set_game"),
   game: gameProgramSchema.nullable(),
 });
+const patchGameModuleCommandSchema = z.strictObject({
+  type: z.literal("patch_game_module"),
+  ...gameModuleEditSchema.shape,
+});
 const setMaterialCommandSchema = z.object({
   type: z.literal("set_material"),
   id: z.string(),
@@ -587,6 +594,7 @@ function setGeometryCommandSchema<T extends z.ZodType>(
 }
 export const commandSchema = z.discriminatedUnion("type", [
   setGameCommandSchema,
+  patchGameModuleCommandSchema,
   setGridSpawnCommandSchema,
   buildGridLayoutCommandSchema(),
   reserveEntityCommandSchema(entitySchema),
@@ -665,6 +673,7 @@ export function modelCommandSchemaForCapabilities(
   const setGeometry = setGeometryCommandSchema(geometry, true);
   return z.discriminatedUnion("type", [
     setGameCommandSchema,
+    patchGameModuleCommandSchema,
     setGridSpawnCommandSchema,
     buildGridLayoutCommandSchema(),
     reserveEntity,
@@ -1239,6 +1248,29 @@ export function applyOperation(
         );
     }
     game = c.game ?? undefined;
+  } else if (c.type === "patch_game_module") {
+    if (!game)
+      throw new SceneApplicationError("Build the game's modules first.", {
+        reason: "missing-game-module",
+      });
+    const { moduleId, expectedRevision, module } = c;
+    try {
+      game = editGameModule(game, { moduleId, expectedRevision, module });
+    } catch (error) {
+      if (!(error instanceof GameModuleEditError)) throw error;
+      const reason =
+        error.reason === "stale"
+          ? "stale-game-module"
+          : error.reason === "missing"
+            ? "missing-game-module"
+            : "invalid-game-module";
+      throw new SceneApplicationError(
+        "The game module edit could not be applied.",
+        {
+          reason,
+        },
+      );
+    }
   } else if (c.type === "set_grid_spawn") {
     // The resolver requires an existing game with grid controls.
     const spawn = resolveGridSpawn(project, c);

@@ -92,6 +92,12 @@ export function generationFailureCopy(
         return "The model added game rules that refer to missing objects. Your last working scene is safe.";
       if (applicationReason === "unready-game-entity")
         return "The model added game rules before their objects were ready. Your last working scene is safe.";
+      if (applicationReason === "missing-game-module")
+        return "The model tried to update a missing game module. Your last working scene is safe.";
+      if (applicationReason === "stale-game-module")
+        return "Your game module changed before this edit arrived. Your last working scene is safe.";
+      if (applicationReason === "invalid-game-module")
+        return "The model changed the identity or type of a game module. Your last working scene is safe.";
       if (applicationReason === "grid-spawn-controller-required")
         return "The model set a starting cell before adding grid controls. Your last working scene is safe.";
       if (applicationReason === "missing-grid-spawn-group")
@@ -234,6 +240,12 @@ export function generationFeedbackInstruction(
   )
     ? " Use one printable character per tile, define each nonempty cell symbol once, and keep rows within 24 cells."
     : "";
+  const moduleInstruction =
+    applicationReason === "missing-game-module" ||
+    applicationReason === "stale-game-module" ||
+    applicationReason === "invalid-game-module"
+      ? " Read the current game modules. Match the existing module ID, type, version, and expected revision."
+      : "";
   const orderingInstruction =
     applicationReason === "missing-game-entity" ||
     applicationReason === "unready-game-entity"
@@ -252,7 +264,7 @@ export function generationFeedbackInstruction(
                 applicationReason === "grid-spawn-out-of-range"
               ? " Build the layout and set grid gameplay before set_grid_spawn. Name the existing layout group and select a zero-based open row and column within the world bounds."
               : "";
-  return `A previous explicit attempt for this same project failed local scene validation (${code}${protocolDetail}, finish ${finishReason ?? "unknown"}; ${issueText}). Correct the reported structure using the current project and instruction, preserve valid unrelated work, and finish with a commit_revision.${formatInstruction}${orderingInstruction}${gridInstruction}${retryInstruction}`;
+  return `A previous explicit attempt for this same project failed local scene validation (${code}${protocolDetail}, finish ${finishReason ?? "unknown"}; ${issueText}). Correct the reported structure using the current project and instruction, preserve valid unrelated work, and finish with a commit_revision.${formatInstruction}${orderingInstruction}${gridInstruction}${moduleInstruction}${retryInstruction}`;
 }
 
 export function generationFeedbackMatchesProject(

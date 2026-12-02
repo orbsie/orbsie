@@ -3200,7 +3200,11 @@ export const useOrb = create<State>((setState, getState) => ({
           throw error;
         }
       }
-      if (command.type === "set_game" || command.type === "set_grid_spawn")
+      if (
+        command.type === "set_game" ||
+        command.type === "patch_game_module" ||
+        command.type === "set_grid_spawn"
+      )
         authoredRules = true;
       if (command.type === "commit_revision") {
         committedPlaytest = command.playtest ?? committedPlaytest;
@@ -3401,7 +3405,10 @@ export const useOrb = create<State>((setState, getState) => ({
           result.project.revision,
           updatedEntity,
         );
-      else if (command.type === "set_game")
+      else if (
+        command.type === "set_game" ||
+        command.type === "patch_game_module"
+      )
         publishActivity(
           "applied",
           authoringDraws

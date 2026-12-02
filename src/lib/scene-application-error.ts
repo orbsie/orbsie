@@ -12,6 +12,9 @@ export const sceneApplicationReasons = [
   "stale-model-recipe",
   "ineligible-model-recipe",
   "invalid-model-recipe-patch",
+  "missing-game-module",
+  "stale-game-module",
+  "invalid-game-module",
 ] as const;
 
 export type SceneApplicationReason = (typeof sceneApplicationReasons)[number];
