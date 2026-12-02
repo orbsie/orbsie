@@ -1,5 +1,22 @@
 # Development checkpoint
 
+## Recover scene edits that stop after progress notes
+
+Released `79655fe` on `dpl_HxgkWZBC7nvxZfHWwXtajnWtgNnE`. An OpenRouter
+DeepSeek edit ended with `stop` after four valid progress notes and no
+scene commands. The recovery guard required an earlier command. The saved
+revision remained intact. A notes-only stop now requests the scene change
+once using the existing continuation allowance and still requires a valid
+model-issued commit. The build prompt and explicit retry both tell the
+model to prioritize scene commands. Diagnostics identify notes-only
+responses and whether recovery could start.
+
+The reproduced response shape, successful repair, repeated notes-only
+response, and denied repair passed in a fixture. All 234 focused tests,
+the optimized build, standalone source rebuild, and
+[production smoke](evidence/notes-only-recovery-20261201/production.json)
+passed. Verification used no live inference against the user's scene.
+
 ## Put camera actions in the Edit and Play toolbar
 
 Released `be83384` on `dpl_E3cfDL7t9f3H5pvp351NLE2aqQkF`. The editor's
