@@ -21,6 +21,7 @@ vi.mock("idb-keyval", () => ({
 
 import { blankProject, type Command, type Project } from "../src/lib/protocol";
 import { fixtureEntities } from "../src/lib/fixtures";
+import { generationFeedbackInstruction } from "../src/lib/generation-feedback";
 
 let orb: typeof import("../src/lib/store").useOrb;
 
@@ -459,6 +460,117 @@ it("retains safe server diagnostics for an explicit retry without automatic call
   expect(JSON.stringify(retryPayload)).not.toContain("secret-node");
   expect(orb.getState().generationRecovery).toBeUndefined();
 });
+
+it.each([
+  {
+    name: "scene application",
+    rejected: {
+      type: "set_game",
+      game: {
+        rules: [
+          {
+            id: "gate-rule",
+            trigger: { type: "click", entityId: "private-missing-gate" },
+            actions: [{ type: "win" }],
+          },
+        ],
+      },
+    },
+    copy: "The model added game rules that refer to missing objects.",
+    feedback: {
+      code: "INVALID_SCENE_PROTOCOL",
+      issues: [],
+      protocolSubreason: "command-apply-rejected",
+      applicationReason: "missing-game-entity",
+    },
+    correction: "Reference only IDs of ready objects.",
+  },
+  {
+    name: "command schema",
+    rejected: {
+      type: "set_material",
+      id: "tree-0",
+      color: "private-invalid-color",
+    },
+    copy: "The model returned a scene change that could not be applied.",
+    feedback: {
+      code: "INVALID_SCENE_UPDATE",
+      issues: [{ code: "invalid_format", path: ["color"] }],
+    },
+    correction: "invalid_format at color",
+  },
+])(
+  "retains editor $name feedback for an explicit retry from the saved scene",
+  async ({ rejected, copy, feedback, correction }) => {
+    const project = readyProject({ revision: 7 });
+    await orb.getState().load(project);
+    await orb.getState().save();
+    orb.getState().set({ selected: "tree-0" });
+    const prompt = "Make the tree pink and add a finish trigger";
+    const commit = { type: "commit_revision", message: "Done." };
+    const update = { type: "set_material", id: "tree-0", color: "#ff66aa" };
+    const readyRules = {
+      type: "set_game",
+      game: {
+        rules: [
+          {
+            id: "gate-rule",
+            trigger: { type: "click", entityId: "tree-0" },
+            actions: [{ type: "win" }],
+          },
+        ],
+      },
+    };
+    const relay = (...commands: unknown[]) =>
+      new Response(
+        commands.map((command) => JSON.stringify(command) + "\n").join(""),
+      );
+    const fetcher = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(relay(update, rejected, commit))
+      .mockResolvedValueOnce(relay(update, readyRules, commit));
+    vi.stubGlobal("fetch", fetcher);
+
+    await orb.getState().run(prompt);
+
+    const failed = orb.getState();
+    const recovery = failed.generationRecovery!;
+    expect(fetcher).toHaveBeenCalledOnce();
+    expect(failed.error).toBe(`${copy} Your last working scene is safe.`);
+    expect(failed.project).toEqual(project);
+    expect(db.values.get("orbsie-draft")?.project).toEqual(project);
+    expect(recovery).toMatchObject({
+      checkpoint: project,
+      prompt,
+      selected: "tree-0",
+    });
+
+    await failed.run(recovery.prompt, undefined, undefined, recovery.feedback);
+
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    const firstPayload = JSON.parse(String(fetcher.mock.calls[0][1]?.body));
+    const retryPayload = JSON.parse(String(fetcher.mock.calls[1][1]?.body));
+    expect(retryPayload).toEqual({
+      ...firstPayload,
+      generationFeedback: {
+        version: 1,
+        projectId: project.id,
+        finishReason: null,
+        ...feedback,
+      },
+    });
+    expect(
+      generationFeedbackInstruction(retryPayload.generationFeedback),
+    ).toContain(correction);
+    expect(JSON.stringify(retryPayload)).not.toContain("private-");
+    const { project: saved, generationRecovery } = orb.getState();
+    expect(saved.revision).toBe(10);
+    expect(saved.entities[0]?.color).toBe(update.color);
+    expect(saved.game).toMatchObject(readyRules.game);
+    expect(db.values.get("orbsie-draft")?.project).toEqual(saved);
+    expect(generationRecovery).toBeUndefined();
+  },
+);
 
 it("does not reuse failure feedback for a new prompt or a switched project", async () => {
   const project = readyProject();

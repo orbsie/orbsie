@@ -3012,8 +3012,30 @@ export const useOrb = create<State>((setState, getState) => ({
     let reviewContinuationRevision: number | undefined;
     const writerCurrent = () =>
       !getState().readOnly && activateWriter(project.id);
+    const noteSceneCommandRejection = (error: unknown, input: unknown) => {
+      if (
+        reviewStarted ||
+        !(error instanceof SceneApplicationError || error instanceof ZodError)
+      )
+        return;
+      const details = generationDiagnostic(error, cursor.sequence + 1);
+      if (!details) return;
+      const rejection = {
+        error: "Scene rejected.",
+        ...details,
+        diagnostic: {
+          ...details.diagnostic,
+          commandType:
+            input && typeof input === "object" && "type" in input
+              ? input.type
+              : undefined,
+        },
+      };
+      sceneFailure = sceneFailureDetailsForRecord(rejection);
+      failureFeedback = generationFeedbackForFailure(project.id, rejection);
+    };
     const apply = async (
-      input: ModelCommand,
+      input: unknown,
       previewOnly = false,
       preparation?: PendingAuthoringGeometry,
       operationSignal = signal,
@@ -3050,6 +3072,7 @@ export const useOrb = create<State>((setState, getState) => ({
         assertModelingCommand(modelCommand, false, browserModeling);
       } catch (error) {
         if (!(error instanceof EditorCatalogLookupError)) applyFailure = true;
+        noteSceneCommandRejection(error, input);
         throw error;
       }
       let command: Command;
@@ -3131,6 +3154,7 @@ export const useOrb = create<State>((setState, getState) => ({
         // example, a setter targeting an object that no longer exists). Keep
         // that semantic validation failure distinct from a broken stream.
         applyFailure = true;
+        noteSceneCommandRejection(error, input);
         throw error;
       }
       if (!previewOnly && journal && durableRun) {
@@ -4061,20 +4085,8 @@ export const useOrb = create<State>((setState, getState) => ({
             throw Error((record as Record<string, unknown>).error as string);
           diagnostic.phase("apply");
           try {
-            return await apply(record as ModelCommand, false, preparation);
+            return await apply(record, false, preparation);
           } catch (error) {
-            if (!journalFailure && error instanceof SceneApplicationError) {
-              const details = generationDiagnostic(error, cursor.sequence + 1);
-              sceneFailure = sceneFailureDetailsForRecord({
-                error: "Scene rejected.",
-                ...details,
-                diagnostic: {
-                  ...details?.diagnostic,
-                  commandType: (record as ModelCommand).type,
-                },
-              });
-              applyFailure = true;
-            }
             if (!journalFailure)
               applyFailure =
                 applyFailure ||

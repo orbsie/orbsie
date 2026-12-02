@@ -37,7 +37,10 @@ import {
   type Envelope,
 } from "../src/lib/protocol";
 import { fixtureEntities } from "../src/lib/fixtures";
-import type { GenerationRun } from "../src/lib/generation-journal";
+import {
+  generationRunSchema,
+  type GenerationRun,
+} from "../src/lib/generation-journal";
 let durable: GenerationRun;
 let current: boolean;
 const journal: GenerationJournalConnection = {
@@ -187,6 +190,25 @@ it("keeps a lost-ACK checkpoint recoverable without applying or resending the op
       failureCode: "host-unavailable",
     },
   });
+});
+it("keeps malformed cloud acknowledgements out of scene correction feedback", async () => {
+  const checkpoint = structuredClone(useOrb.getState().project);
+  mocks.append.mockImplementationOnce(async (envelope: Envelope) =>
+    generationRunSchema.parse({ ...accept(envelope), sequence: "invalid" }),
+  );
+  const fetcher = relay(change());
+
+  await useOrb.getState().run("Recolor", connection, journal);
+
+  expect(fetcher).toHaveBeenCalledOnce();
+  expect(useOrb.getState().generationRecovery).toEqual({
+    projectId: checkpoint.id,
+    prompt: "Recolor",
+    checkpoint,
+  });
+  expect(useOrb.getState().error).toBe(
+    "The scene completion could not be recorded. Your last working scene is safe.",
+  );
 });
 it.each(["cancel", "account change"])(
   "suppresses local application after %s during an acknowledgement",
