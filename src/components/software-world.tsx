@@ -60,6 +60,7 @@ import {
 } from "@/lib/gameplay-observation";
 import {
   PlayerInputTracker,
+  STANDALONE_MOVEMENT_HEADING,
   actionForPlayerKey,
   playerGameplayInput,
   type PlayerInputDetail,
@@ -2763,6 +2764,7 @@ export default function SoftwareWorld({
         const delta = Math.min(0.04, frameDelta);
         last = now;
         const current = useOrb.getState();
+        const savedNavigation = navigationRef.current;
         const projectNow = current.project;
         const currentPhase = current.phase;
         const mobile = (canvas.clientWidth || 1) < 700;
@@ -2845,6 +2847,7 @@ export default function SoftwareWorld({
                   (action) => inputRef.current.isHeld(action),
                   pressed,
                   controller,
+                  STANDALONE_MOVEMENT_HEADING ?? savedNavigation.heading,
                 ),
                 playable,
                 collected,
@@ -2934,7 +2937,6 @@ export default function SoftwareWorld({
             setPlaybackResidencyCell(focusCell.key);
           }
         }
-        const savedNavigation = navigationRef.current;
         const activeNavigation = current.playing
           ? worldNavigationFollowState(
               savedNavigation,

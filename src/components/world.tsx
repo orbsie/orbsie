@@ -50,6 +50,7 @@ import type { Entity, Project } from "@/lib/protocol";
 import { GameSession, GAME_RULES_RESTART_NOTICE } from "@/lib/game-session";
 import {
   PlayerInputTracker,
+  STANDALONE_MOVEMENT_HEADING,
   playerGameplayInput,
   type PlayerInputDetail,
   type PlayerInputLatencySnapshot,
@@ -1646,6 +1647,7 @@ function FormationProxy({
 function Player({
   session,
   followPositionRef,
+  movementHeading,
   displayedGameplayRecipes,
   recipeByEntity,
   onReady,
@@ -1653,6 +1655,7 @@ function Player({
 }: {
   session: GameSession;
   followPositionRef: { current: WorldNavigationVec3 };
+  movementHeading: number;
   displayedGameplayRecipes: DisplayedGameplayRecipeRegistry;
   recipeByEntity: ReadonlyMap<string, string>;
   onReady?: () => void;
@@ -1819,6 +1822,7 @@ function Player({
       (action) => input.isHeld(action),
       didReset ? [] : pressed,
       controller,
+      movementHeading,
     );
     const hierarchyScene = usesRuntimeSceneMatrices(s.project)
       ? resolveRuntimeScene(s.project)
@@ -3431,6 +3435,7 @@ function Scene({
           <Player
             session={session}
             followPositionRef={playerPositionRef}
+            movementHeading={STANDALONE_MOVEMENT_HEADING ?? navigation.heading}
             displayedGameplayRecipes={displayedGameplayRecipes}
             recipeByEntity={recipeByEntity}
             onReady={onReady}

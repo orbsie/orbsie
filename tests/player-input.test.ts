@@ -5,6 +5,37 @@ import {
   playerGameplayInput,
 } from "../src/lib/player-input";
 
+describe("continuous player movement", () => {
+  it("uses the play camera heading for keyboard and pointer movement", () => {
+    const input = new PlayerInputTracker();
+    input.setKeyboard("ArrowRight", true);
+    input.setPointer(1, "w", true);
+
+    const movement = playerGameplayInput(
+      (action) => input.isHeld(action),
+      input.consumePressed(),
+      undefined,
+      Math.PI / 2,
+    );
+
+    expect(movement.x).toBeCloseTo(-Math.SQRT1_2);
+    expect(movement.z).toBeCloseTo(-Math.SQRT1_2);
+    expect(Math.hypot(movement.x, movement.z)).toBeCloseTo(1);
+  });
+
+  it("uses the fixed movement heading when no camera heading is supplied", () => {
+    const movement = playerGameplayInput(
+      (action) => action === "right",
+      ["jump"],
+      undefined,
+    );
+
+    expect(movement.x).toBeCloseTo(Math.cos(0.5));
+    expect(movement.z).toBeCloseTo(-Math.sin(0.5));
+    expect(movement.jump).toBe(true);
+  });
+});
+
 describe("player input lifecycle", () => {
   it("preserves a released grid tap and cancels simultaneous opposed directions", () => {
     const grid = {
@@ -24,6 +55,7 @@ describe("player input lifecycle", () => {
         (action) => action === "left" || action === "right" || action === "up",
         ["left", "right", "up"],
         grid,
+        Math.PI,
       ),
     ).toEqual({ x: 0, z: -1, jump: false, pressed: ["up"] });
   });

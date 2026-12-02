@@ -2,15 +2,21 @@ import type { GameSessionInput } from "./game-session";
 import type { GridPlayerController } from "./game-program";
 import type { PlayerInput } from "./gameplay";
 
-const WORLD_VIEW_YAW = 0.5;
-const COS_YAW = Math.cos(WORLD_VIEW_YAW);
-const SIN_YAW = Math.sin(WORLD_VIEW_YAW);
+declare const ORBSIE_STANDALONE_PLAYER: boolean | undefined;
+const DEFAULT_MOVEMENT_HEADING = 0.5;
 
-/** Resolve input the same way for live rendering and fixed-frame playtests. */
+/** Exported games retain the fixed movement basis used by their playtests. */
+export const STANDALONE_MOVEMENT_HEADING =
+  typeof ORBSIE_STANDALONE_PLAYER !== "undefined" && ORBSIE_STANDALONE_PLAYER
+    ? DEFAULT_MOVEMENT_HEADING
+    : undefined;
+
+/** Live callers can orient continuous movement to the play camera. */
 export function playerGameplayInput(
   isHeld: (action: GameSessionInput) => boolean,
   pressed: readonly GameSessionInput[],
   controller: GridPlayerController | undefined,
+  heading = DEFAULT_MOVEMENT_HEADING,
 ): PlayerInput {
   const right = isHeld("right");
   const left = isHeld("left");
@@ -32,9 +38,11 @@ export function playerGameplayInput(
     return { x, z, jump: false, pressed: edges };
   }
   const magnitude = Math.hypot(x, z) || 1;
+  const cosHeading = Math.cos(heading);
+  const sinHeading = Math.sin(heading);
   return {
-    x: (x * COS_YAW + z * SIN_YAW) / magnitude,
-    z: (z * COS_YAW - x * SIN_YAW) / magnitude,
+    x: (x * cosHeading + z * sinHeading) / magnitude,
+    z: (z * cosHeading - x * sinHeading) / magnitude,
     jump: isHeld("jump") || pressed.includes("jump"),
   };
 }
