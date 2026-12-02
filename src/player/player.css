@@ -273,10 +273,14 @@ main.touch-layout footer {
   padding: 10px 14px;
 }
 .graphics-player-error:has(.is-advisory) {
+  --graphics-advisory-bottom: calc(48px + var(--player-safe-bottom));
   top: auto;
-  bottom: calc(48px + var(--player-safe-bottom));
+  bottom: var(--graphics-advisory-bottom);
   transform: translateX(-50%);
   width: min(360px, calc(100% - 32px));
+  max-height: calc(
+    100dvh - var(--graphics-advisory-bottom) - 12px - var(--player-safe-top)
+  );
   min-width: 0;
   padding: 10px 14px;
 }
@@ -298,8 +302,7 @@ main.touch-layout footer {
   }
 }
 main.touch-layout .graphics-player-error:has(.is-advisory) {
-  top: auto;
-  bottom: calc(118px + var(--player-safe-bottom));
+  --graphics-advisory-bottom: calc(118px + var(--player-safe-bottom));
 }
 .software-world {
   position: absolute;
@@ -378,9 +381,8 @@ main.touch-layout .graphics-player-error:has(.is-advisory) {
   main.touch-layout footer {
     display: none;
   }
-  .graphics-player-error:has(.is-advisory) {
-    top: auto;
-    bottom: calc(86px + var(--player-safe-bottom));
+  main.touch-layout .graphics-player-error:has(.is-advisory) {
+    --graphics-advisory-bottom: calc(86px + var(--player-safe-bottom));
   }
   .world-navigation-controls {
     top: auto;
