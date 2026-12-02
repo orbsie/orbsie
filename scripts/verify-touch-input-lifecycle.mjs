@@ -403,7 +403,12 @@ async function assertToastLayout(page, result, mode) {
           prompt: boxFor(document.querySelector("#prompt")),
           submit: hitFor(buttonByText("Change this")),
           actions: Object.fromEntries(
-            ["Try again", "Use last working", "Dismiss message"]
+            [
+              "Try again",
+              "Use last working",
+              "Download diagnostics",
+              "Dismiss message",
+            ]
               .map((name) => [name, hitFor(buttonByText(name))])
               .filter(([, value]) => value),
           ),
@@ -425,6 +430,15 @@ async function assertToastLayout(page, result, mode) {
   } = layoutState.boxes;
   const right = touch?.["Move d"];
   const jump = touch?.Jump;
+  result[mode] = {
+    toast: toastBox,
+    composer: composerBox,
+    layout: layoutState,
+    appClass: layoutState.appClass,
+    controls: { all: touch, right, jump },
+    actions,
+    viewport: layoutState.viewport,
+  };
   if (!toastBox || !touch || !right || !jump || !restart || !prompt || !submit)
     throw Error(`Toast or touch controls are not measurable in ${mode}.`);
   const expected = (value, label) =>
@@ -546,7 +560,19 @@ async function assertToastLayout(page, result, mode) {
       );
     if (!expected(submit, "Change this"))
       throw Error(`Submit control is not hit-testable in ${mode}.`);
+    if (requiredTouch.some((label) => overlaps(submit.box, touch[label].box)))
+      throw Error(`Submit overlaps a touch control in ${mode}.`);
   }
+  if (
+    mode.startsWith("recovery") &&
+    [
+      "Try again",
+      "Use last working",
+      "Download diagnostics",
+      "Dismiss message",
+    ].some((label) => !actions[label])
+  )
+    throw Error(`Recovery actions are missing in ${mode}.`);
   for (const [label, value] of Object.entries(actions))
     if (!insideViewport(value.box))
       throw Error(
@@ -561,15 +587,26 @@ async function assertToastLayout(page, result, mode) {
       throw Error(
         `Toast action ${label} is not hit-testable in ${mode}: ${JSON.stringify(value)}`,
       );
-  result[mode] = {
-    toast: toastBox,
-    composer: composerBox,
-    layout: layoutState,
-    appClass: layoutState.appClass,
-    controls: { all: touch, right, jump },
-    actions,
-    viewport: layoutState.viewport,
-  };
+}
+
+async function assertLandscapePlayTouches(page, result, mode) {
+  await assertToastLayout(page, result, mode);
+  const { layout } = result[mode];
+  const score = page.locator(".game-hud strong");
+  await expect(score).toHaveText("0");
+  for (const [label, expectedScore] of [
+    ["Move d", "7"],
+    ["Jump", "18"],
+  ]) {
+    const { x, y } = layout.boxes.touch[label].point;
+    await page.touchscreen.tap(x, y);
+    await expect(score).toHaveText(expectedScore);
+  }
+  const { x, y } = layout.boxes.restart.point;
+  await page.touchscreen.tap(x, y);
+  await expect(score).toHaveText("0");
+  await expect(page.locator(".toast.error")).toBeVisible();
+  result[mode].touchScores = [7, 18, 0];
 }
 
 async function touchPoint(page, label, pointerId) {
@@ -880,7 +917,11 @@ try {
   ).toBeVisible();
   await assertToastLayout(editor, report.toastLayout, "recoveryOpen");
   await editor.setViewportSize({ width: 844, height: 390 });
-  await assertToastLayout(editor, report.toastLayout, "recoveryLandscapeOpen");
+  await assertLandscapePlayTouches(
+    editor,
+    report.toastLayout,
+    "recoveryLandscapeOpen",
+  );
   await editor.screenshot({
     path: join(output, "toast-layout-landscape-open.png"),
     fullPage: true,
@@ -890,7 +931,7 @@ try {
   await editor.locator(".sheet-handle").click();
   await assertToastLayout(editor, report.toastLayout, "recoveryClosed");
   await editor.setViewportSize({ width: 844, height: 390 });
-  await assertToastLayout(
+  await assertLandscapePlayTouches(
     editor,
     report.toastLayout,
     "recoveryLandscapeClosed",
@@ -901,13 +942,13 @@ try {
   });
   report.evidence.push("toast-layout.png");
   await editor.setViewportSize({ width: 667, height: 375 });
-  await assertToastLayout(
+  await assertLandscapePlayTouches(
     editor,
     report.toastLayout,
     "recoverySmallLandscapeClosed",
   );
   await editor.locator(".sheet-handle").click();
-  await assertToastLayout(
+  await assertLandscapePlayTouches(
     editor,
     report.toastLayout,
     "recoverySmallLandscapeOpen",
@@ -917,7 +958,57 @@ try {
     fullPage: true,
   });
   report.evidence.push("toast-layout-small-landscape-open.png");
+  editorRoutes.failNextGeneration();
+  const requestsBeforeRetry = report.fixtureGenerationRequests;
+  await editor.getByRole("button", { name: "Try again", exact: true }).tap();
+  await expect
+    .poll(() => report.fixtureGenerationRequests)
+    .toBe(requestsBeforeRetry + 1);
+  await expect(editor.locator(".toast.error")).toBeVisible();
+  report.toastLayout.recoverySmallLandscapeOpen.retryByTouch = true;
+
   await editor.locator(".sheet-handle").click();
+  await editor.setViewportSize({ width: 568, height: 320 });
+  const safeArea = await editorContext.newCDPSession(editor);
+  const insets = { left: 20, right: 34, top: 0, bottom: 12 };
+  await safeArea.send("Emulation.setSafeAreaInsetsOverride", { insets });
+  for (const mode of [
+    "recoveryShortLandscapeClosed",
+    "recoveryShortLandscapeOpen",
+  ]) {
+    if (mode.endsWith("Open")) await editor.locator(".sheet-handle").tap();
+    await assertLandscapePlayTouches(editor, report.toastLayout, mode);
+    const result = report.toastLayout[mode];
+    for (const box of [
+      result.toast,
+      ...Object.values(result.controls.all).map(({ box }) => box),
+    ]) {
+      if (
+        box.x < insets.left ||
+        box.x + box.width > 568 - insets.right ||
+        box.y + box.height > 320 - insets.bottom
+      )
+        throw Error(
+          `Recovery or touch controls cross the safe area in ${mode}.`,
+        );
+    }
+    result.safeAreaInsets = insets;
+  }
+  await editor.screenshot({
+    path: join(output, "toast-layout-short-landscape-open.png"),
+    fullPage: true,
+  });
+  report.evidence.push("toast-layout-short-landscape-open.png");
+  await editor
+    .getByRole("button", { name: "Use last working", exact: true })
+    .tap();
+  await expect(editor.locator(".toast")).toHaveText(
+    "Last working world restored.",
+  );
+  report.toastLayout.recoveryShortLandscapeOpen.restoreByTouch = true;
+  await editor.locator(".sheet-handle").tap();
+  await safeArea.send("Emulation.setSafeAreaInsetsOverride", { insets: {} });
+  await safeArea.detach();
   await editor.setViewportSize({ width: 390, height: 844 });
   await editor.getByRole("button", { name: "Dismiss message" }).click();
   await editor.screenshot({

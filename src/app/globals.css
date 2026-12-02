@@ -2821,6 +2821,107 @@ kbd {
   }
 }
 
+@media (orientation: landscape) and (max-height: 600px) and (pointer: coarse) {
+  .is-workspace:not(.is-public):has(> .touch-controls) {
+    --play-left: calc(12px + env(safe-area-inset-left, 0px));
+    --play-right: calc(12px + env(safe-area-inset-right, 0px));
+    --play-bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+    --play-controls-bottom: calc(var(--play-bottom) + 6px);
+    --play-chat-left: calc(var(--play-left) + 208px);
+    --play-chat-height: min(180px, calc(100dvh - var(--play-bottom) - 164px));
+    --play-notice-top: 104px;
+
+    /* The chat sits between the movement and jump controls in both sheet states. */
+    > .touch-controls {
+      inset: auto var(--play-right) var(--play-controls-bottom) var(--play-left);
+    }
+    > .chat-panel:not([data-keyboard-open]) {
+      left: var(--play-chat-left);
+      right: calc(var(--play-right) + 56px);
+      bottom: var(--play-bottom);
+      height: var(--play-chat-height);
+
+      @media (max-width: 650px) {
+        .prompt-form {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) minmax(64px, 33%);
+          align-items: center;
+          gap: 4px 6px;
+        }
+        .prompt-form > :not(textarea, .composer-bottom) {
+          grid-column: 1 / -1;
+        }
+        .composer-bottom {
+          display: contents;
+        }
+        .composer-bottom > :first-child {
+          grid-column: 2;
+        }
+        .mode-button {
+          min-width: 0;
+          overflow-wrap: anywhere;
+        }
+        .composer-actions {
+          grid-column: 1 / -1;
+          flex-wrap: wrap;
+          justify-content: flex-end;
+          gap: 4px;
+        }
+      }
+    }
+    > .game-hud-stack {
+      right: max(16px, var(--play-right));
+    }
+
+    /* Keep recovery on the left above movement and graphics advice beside it. */
+    > .toast {
+      top: var(--play-notice-top);
+      left: var(--play-left);
+      right: auto;
+      width: 196px;
+      max-height: calc(
+        100dvh - var(--play-notice-top) - var(--play-controls-bottom) - 52px
+      );
+      padding: 8px 10px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-rows: minmax(0, auto) auto;
+      gap: 6px;
+      align-items: start;
+    }
+    > .toast > .toast-copy {
+      grid-area: 1 / 1;
+      max-height: 100%;
+      overflow: auto;
+      overflow-wrap: anywhere;
+    }
+    > .toast > .toast-actions {
+      grid-area: 2 / 1 / 3 / -1;
+    }
+    > .toast > button:last-child {
+      grid-area: 1 / 2;
+      align-self: start;
+      min-width: 28px;
+      min-height: 28px;
+    }
+    > .graphics-error.is-advisory {
+      top: var(--play-notice-top);
+      left: var(--play-chat-left);
+      width: min(
+        360px,
+        calc(100% - var(--play-chat-left) - var(--play-right) - 148px)
+      );
+      max-height: calc(
+        100dvh - var(--play-chat-height) - var(--play-bottom) -
+          var(--play-notice-top) - 8px
+      );
+    }
+    > .graphics-error.is-advisory summary {
+      font-size: 10px;
+    }
+  }
+}
+
 @media (pointer: coarse) {
   .app .composer-shell .prompt-form textarea {
     /* Keep input focus from triggering page zoom on mobile Safari. */
