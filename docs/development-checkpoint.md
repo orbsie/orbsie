@@ -1,5 +1,24 @@
 # Development checkpoint
 
+## Repair the growing-world touch fixture
+
+Commits `a8c35df` and `e506ae4` correct test infrastructure. The initial
+Android run stopped at −450 m after one 150 m move. The direct SoftwareWorld
+fixture recreated its gesture callbacks after each pan update, so the
+renderer reattached listeners and reset the active swipe. Desktop Chromium
+reproduced the same stop with trusted touch. Stable callbacks delivered all
+eight pan commands and reached +600 m.
+[Callback reproduction](evidence/android-gesture-fixture-20261201/gesture-reset.json).
+
+The return leg began over a projected object. The real renderer reported
+an object hit and kept +600 m. A quarter-height start on empty canvas
+reported a background hit and returned to −600 m using the same travel
+distance. The Android harness now verifies one trusted pointer through
+each swipe and captures the distant screenshot before returning home.
+[Return-leg reproduction](evidence/android-gesture-fixture-20261201/gesture-hit-area.json).
+The full four-cycle Android emulator run is still under verification.
+Physical-device coverage remains open.
+
 ## Give the small landing props recognizable silhouettes
 
 Released `e6f7683` on `dpl_3t6yWaRGy2TrVWWrYTZ2ENf5aon2`. Repeating

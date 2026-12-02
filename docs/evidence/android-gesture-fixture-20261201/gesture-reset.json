@@ -1,0 +1,523 @@
+{
+  "baseline": {
+    "plan": {
+      "start": {
+        "x": 396,
+        "y": 393
+      },
+      "end": {
+        "x": 156.5547304809425,
+        "y": 393
+      },
+      "expectedNavigation": {
+        "target": [
+          600,
+          0,
+          0
+        ],
+        "heading": 0,
+        "distance": 5000
+      }
+    },
+    "target": [
+      -449.9999730746764,
+      0,
+      0
+    ],
+    "events": [
+      {
+        "t": 317,
+        "name": "pointermove",
+        "trusted": true,
+        "pointerId": 1,
+        "x": 0,
+        "y": 0,
+        "pointerType": "mouse",
+        "target": "DIV"
+      },
+      {
+        "t": 492.40000000596046,
+        "name": "controller-reset",
+        "stack": [
+          "    at http://127.0.0.1:32869/fixture.js:143863:33",
+          "    at commitHookEffectListMount (http://127.0.0.1:32869/fixture.js:7148:28)",
+          "    at commitPassiveMountOnFiber (http://127.0.0.1:32869/fixture.js:8303:27)"
+        ]
+      },
+      {
+        "t": 699.2000000178814,
+        "name": "pointerdown",
+        "trusted": true,
+        "pointerId": 2,
+        "x": 396,
+        "y": 393,
+        "pointerType": "touch",
+        "target": "CANVAS"
+      },
+      {
+        "t": 699.7000000178814,
+        "name": "touchstart",
+        "trusted": true,
+        "target": "CANVAS"
+      },
+      {
+        "t": 745.2000000178814,
+        "name": "pointermove",
+        "trusted": true,
+        "pointerId": 2,
+        "x": 366.0693359375,
+        "y": 393,
+        "pointerType": "touch",
+        "target": "CANVAS"
+      },
+      {
+        "t": 745.9000000059605,
+        "name": "command",
+        "command": {
+          "type": "pan",
+          "delta": [
+            150.00002692532362,
+            0
+          ]
+        }
+      },
+      {
+        "t": 746.1000000238419,
+        "name": "touchmove",
+        "trusted": true,
+        "target": "CANVAS"
+      },
+      {
+        "t": 751.2000000178814,
+        "name": "controller-reset",
+        "stack": [
+          "    at clearNavigationGestures (http://127.0.0.1:32869/fixture.js:147889:49)",
+          "    at resetGestureState (http://127.0.0.1:32869/fixture.js:143881:7)",
+          "    at http://127.0.0.1:32869/fixture.js:144057:7"
+        ]
+      },
+      {
+        "t": 751.8000000119209,
+        "name": "controller-reset",
+        "stack": [
+          "    at http://127.0.0.1:32869/fixture.js:143863:33",
+          "    at commitHookEffectListMount (http://127.0.0.1:32869/fixture.js:7148:28)",
+          "    at commitPassiveMountOnFiber (http://127.0.0.1:32869/fixture.js:8303:27)"
+        ]
+      },
+      {
+        "t": 841.3000000119209,
+        "name": "pointermove",
+        "trusted": true,
+        "pointerId": 2,
+        "x": 336.138671875,
+        "y": 393,
+        "pointerType": "touch",
+        "target": "CANVAS"
+      },
+      {
+        "t": 841.8000000119209,
+        "name": "touchmove",
+        "trusted": true,
+        "target": "CANVAS"
+      },
+      {
+        "t": 895.2000000178814,
+        "name": "pointermove",
+        "trusted": true,
+        "pointerId": 2,
+        "x": 306.2080383300781,
+        "y": 393,
+        "pointerType": "touch",
+        "target": "CANVAS"
+      },
+      {
+        "t": 895.4000000059605,
+        "name": "touchmove",
+        "trusted": true,
+        "target": "CANVAS"
+      },
+      {
+        "t": 945.9000000059605,
+        "name": "pointermove",
+        "trusted": true,
+        "pointerId": 2,
+        "x": 276.2773742675781,
+        "y": 393,
+        "pointerType": "touch",
+        "target": "CANVAS"
+      },
+      {
+        "t": 946.5,
+        "name": "touchmove",
+        "trusted": true,
+        "target": "CANVAS"
+      },
+      {
+        "t": 1011.9000000059605,
+        "name": "pointermove",
+        "trusted": true,
+        "pointerId": 2,
+        "x": 246.34671020507812,
+        "y": 393,
+        "pointerType": "touch",
+        "target": "CANVAS"
+      },
+      {
+        "t": 1012.2000000178814,
+        "name": "touchmove",
+        "trusted": true,
+        "target": "CANVAS"
+      },
+      {
+        "t": 1078.6000000238419,
+        "name": "pointermove",
+        "trusted": true,
+        "pointerId": 2,
+        "x": 216.41604614257812,
+        "y": 393,
+        "pointerType": "touch",
+        "target": "CANVAS"
+      },
+      {
+        "t": 1078.800000011921,
+        "name": "touchmove",
+        "trusted": true,
+        "target": "CANVAS"
+      },
+      {
+        "t": 1131.9000000059605,
+        "name": "pointermove",
+        "trusted": true,
+        "pointerId": 2,
+        "x": 186.48538208007812,
+        "y": 393,
+        "pointerType": "touch",
+        "target": "CANVAS"
+      },
+      {
+        "t": 1132.7000000178814,
+        "name": "touchmove",
+        "trusted": true,
+        "target": "CANVAS"
+      },
+      {
+        "t": 1178.5,
+        "name": "pointermove",
+        "trusted": true,
+        "pointerId": 2,
+        "x": 156.5547332763672,
+        "y": 393,
+        "pointerType": "touch",
+        "target": "CANVAS"
+      },
+      {
+        "t": 1178.800000011921,
+        "name": "touchmove",
+        "trusted": true,
+        "target": "CANVAS"
+      },
+      {
+        "t": 1255.7000000178814,
+        "name": "pointerup",
+        "trusted": true,
+        "pointerId": 2,
+        "x": 156.5547332763672,
+        "y": 393,
+        "pointerType": "touch",
+        "target": "CANVAS"
+      },
+      {
+        "t": 1276.2000000178814,
+        "name": "touchend",
+        "trusted": true,
+        "target": "CANVAS"
+      }
+    ]
+  },
+  "fixed": {
+    "plan": {
+      "start": {
+        "x": 396,
+        "y": 393
+      },
+      "end": {
+        "x": 156.5547304809425,
+        "y": 393
+      },
+      "expectedNavigation": {
+        "target": [
+          600,
+          0,
+          0
+        ],
+        "heading": 0,
+        "distance": 5000
+      }
+    },
+    "target": [
+      599.9999859904951,
+      0,
+      0
+    ],
+    "events": [
+      {
+        "t": 414.59999999403954,
+        "name": "controller-reset",
+        "stack": [
+          "    at http://127.0.0.1:32869/fixture-fixed.js:143863:33",
+          "    at commitHookEffectListMount (http://127.0.0.1:32869/fixture-fixed.js:7148:28)",
+          "    at commitPassiveMountOnFiber (http://127.0.0.1:32869/fixture-fixed.js:8303:27)"
+        ]
+      },
+      {
+        "t": 550.3999999761581,
+        "name": "pointerdown",
+        "trusted": true,
+        "pointerId": 2,
+        "x": 396,
+        "y": 393,
+        "pointerType": "touch",
+        "target": "CANVAS"
+      },
+      {
+        "t": 550.6999999880791,
+        "name": "touchstart",
+        "trusted": true,
+        "target": "CANVAS"
+      },
+      {
+        "t": 597.5999999940395,
+        "name": "pointermove",
+        "trusted": true,
+        "pointerId": 2,
+        "x": 366.0693359375,
+        "y": 393,
+        "pointerType": "touch",
+        "target": "CANVAS"
+      },
+      {
+        "t": 597.7999999821186,
+        "name": "command",
+        "command": {
+          "type": "pan",
+          "delta": [
+            150.00002692532362,
+            0
+          ]
+        }
+      },
+      {
+        "t": 598.0999999940395,
+        "name": "touchmove",
+        "trusted": true,
+        "target": "CANVAS"
+      },
+      {
+        "t": 666.0999999940395,
+        "name": "pointermove",
+        "trusted": true,
+        "pointerId": 2,
+        "x": 336.138671875,
+        "y": 393,
+        "pointerType": "touch",
+        "target": "CANVAS"
+      },
+      {
+        "t": 666.5,
+        "name": "command",
+        "command": {
+          "type": "pan",
+          "delta": [
+            150.00002692532362,
+            0
+          ]
+        }
+      },
+      {
+        "t": 667.1999999880791,
+        "name": "touchmove",
+        "trusted": true,
+        "target": "CANVAS"
+      },
+      {
+        "t": 732.8999999761581,
+        "name": "pointermove",
+        "trusted": true,
+        "pointerId": 2,
+        "x": 306.2080383300781,
+        "y": 393,
+        "pointerType": "touch",
+        "target": "CANVAS"
+      },
+      {
+        "t": 733,
+        "name": "command",
+        "command": {
+          "type": "pan",
+          "delta": [
+            149.99987398392778,
+            0
+          ]
+        }
+      },
+      {
+        "t": 733.3999999761581,
+        "name": "touchmove",
+        "trusted": true,
+        "target": "CANVAS"
+      },
+      {
+        "t": 797.2999999821186,
+        "name": "pointermove",
+        "trusted": true,
+        "pointerId": 2,
+        "x": 276.2773742675781,
+        "y": 393,
+        "pointerType": "touch",
+        "target": "CANVAS"
+      },
+      {
+        "t": 797.3999999761581,
+        "name": "command",
+        "command": {
+          "type": "pan",
+          "delta": [
+            150.00002692532362,
+            0
+          ]
+        }
+      },
+      {
+        "t": 797.5999999940395,
+        "name": "touchmove",
+        "trusted": true,
+        "target": "CANVAS"
+      },
+      {
+        "t": 863.8999999761581,
+        "name": "pointermove",
+        "trusted": true,
+        "pointerId": 2,
+        "x": 246.34671020507812,
+        "y": 393,
+        "pointerType": "touch",
+        "target": "CANVAS"
+      },
+      {
+        "t": 864,
+        "name": "command",
+        "command": {
+          "type": "pan",
+          "delta": [
+            150.00002692532362,
+            0
+          ]
+        }
+      },
+      {
+        "t": 864.1999999880791,
+        "name": "touchmove",
+        "trusted": true,
+        "target": "CANVAS"
+      },
+      {
+        "t": 913.7999999821186,
+        "name": "pointermove",
+        "trusted": true,
+        "pointerId": 2,
+        "x": 216.41604614257812,
+        "y": 393,
+        "pointerType": "touch",
+        "target": "CANVAS"
+      },
+      {
+        "t": 913.8999999761581,
+        "name": "command",
+        "command": {
+          "type": "pan",
+          "delta": [
+            150.00002692532362,
+            0
+          ]
+        }
+      },
+      {
+        "t": 914,
+        "name": "touchmove",
+        "trusted": true,
+        "target": "CANVAS"
+      },
+      {
+        "t": 964.5999999940395,
+        "name": "pointermove",
+        "trusted": true,
+        "pointerId": 2,
+        "x": 186.48538208007812,
+        "y": 393,
+        "pointerType": "touch",
+        "target": "CANVAS"
+      },
+      {
+        "t": 965,
+        "name": "command",
+        "command": {
+          "type": "pan",
+          "delta": [
+            150.00002692532362,
+            0
+          ]
+        }
+      },
+      {
+        "t": 965.7999999821186,
+        "name": "touchmove",
+        "trusted": true,
+        "target": "CANVAS"
+      },
+      {
+        "t": 1030.5,
+        "name": "pointermove",
+        "trusted": true,
+        "pointerId": 2,
+        "x": 156.5547332763672,
+        "y": 393,
+        "pointerType": "touch",
+        "target": "CANVAS"
+      },
+      {
+        "t": 1030.699999988079,
+        "name": "command",
+        "command": {
+          "type": "pan",
+          "delta": [
+            149.99995045462572,
+            0
+          ]
+        }
+      },
+      {
+        "t": 1030.8999999761581,
+        "name": "touchmove",
+        "trusted": true,
+        "target": "CANVAS"
+      },
+      {
+        "t": 1067.199999988079,
+        "name": "pointerup",
+        "trusted": true,
+        "pointerId": 2,
+        "x": 156.5547332763672,
+        "y": 393,
+        "pointerType": "touch",
+        "target": "CANVAS"
+      },
+      {
+        "t": 1067.7999999821186,
+        "name": "touchend",
+        "trusted": true,
+        "target": "CANVAS"
+      }
+    ]
+  }
+}

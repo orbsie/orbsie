@@ -1,0 +1,142 @@
+{
+  "baseline": [
+    {
+      "plan": {
+        "start": {
+          "x": 396,
+          "y": 393
+        },
+        "end": {
+          "x": 156.5547304809425,
+          "y": 393
+        },
+        "expectedNavigation": {
+          "target": [
+            600,
+            0,
+            0
+          ],
+          "heading": 0,
+          "distance": 5000
+        }
+      },
+      "target": [
+        599.9999859904951,
+        0,
+        0
+      ],
+      "pointerDown": {
+        "pointerId": 2,
+        "pointerType": "touch",
+        "x": 396,
+        "y": 393,
+        "button": "primary",
+        "objectHit": false
+      }
+    },
+    {
+      "plan": {
+        "start": {
+          "x": 16,
+          "y": 393
+        },
+        "end": {
+          "x": 255.44526672363278,
+          "y": 393
+        },
+        "expectedNavigation": {
+          "target": [
+            -600,
+            0,
+            0
+          ],
+          "heading": 0,
+          "distance": 5000
+        }
+      },
+      "target": [
+        599.9999859904951,
+        0,
+        0
+      ],
+      "pointerDown": {
+        "pointerId": 3,
+        "pointerType": "touch",
+        "x": 16,
+        "y": 393,
+        "button": "primary",
+        "objectHit": true
+      }
+    }
+  ],
+  "fixed": [
+    {
+      "plan": {
+        "start": {
+          "x": 396,
+          "y": 196.5
+        },
+        "end": {
+          "x": 156.5547304809425,
+          "y": 196.5
+        },
+        "expectedNavigation": {
+          "target": [
+            600,
+            0,
+            0
+          ],
+          "heading": 0,
+          "distance": 5000
+        }
+      },
+      "target": [
+        599.9999859904951,
+        0,
+        0
+      ],
+      "pointerDown": {
+        "pointerId": 2,
+        "pointerType": "touch",
+        "x": 396,
+        "y": 196.5,
+        "button": "primary",
+        "objectHit": false
+      }
+    },
+    {
+      "plan": {
+        "start": {
+          "x": 16,
+          "y": 196.5
+        },
+        "end": {
+          "x": 255.44526672363278,
+          "y": 196.5
+        },
+        "expectedNavigation": {
+          "target": [
+            -600,
+            0,
+            0
+          ],
+          "heading": 0,
+          "distance": 5000
+        }
+      },
+      "target": [
+        -600.0000000000001,
+        0,
+        0
+      ],
+      "pointerDown": {
+        "pointerId": 3,
+        "pointerType": "touch",
+        "x": 16,
+        "y": 196.5,
+        "button": "primary",
+        "objectHit": false
+      }
+    }
+  ]
+}
