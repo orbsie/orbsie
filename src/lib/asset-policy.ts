@@ -298,6 +298,7 @@ export function enforceAssetPolicy(
   if (
     command.type === "set_environment" ||
     command.type === "set_game" ||
+    command.type === "patch_game_module" ||
     command.type === "set_grid_spawn"
   )
     return command;

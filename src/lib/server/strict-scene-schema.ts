@@ -600,6 +600,26 @@ export function decodeStrictSceneCommand(
       surface: { ...wire.surface, projection: { present: false } },
     };
   }
+  if (
+    isRecord(wire) &&
+    wire.type === "reserve_entity" &&
+    isRecord(wire.entity) &&
+    !hasOwn(wire.entity, "materialRole")
+  ) {
+    wire = {
+      ...wire,
+      entity: { ...wire.entity, materialRole: { present: false } },
+    };
+  }
+  if (isRecord(wire) && wire.type === "set_material") {
+    wire = {
+      ...wire,
+      ...(typeof wire.color === "string" && {
+        color: { present: true, value: wire.color },
+      }),
+      ...(!hasOwn(wire, "materialRole") && { materialRole: { present: false } }),
+    };
+  }
   if (isRecord(wire) && wire.type === "set_game" && isRecord(wire.game)) {
     const game = wire.game;
     wire = {
