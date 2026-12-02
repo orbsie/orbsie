@@ -1,12 +1,13 @@
 # Development model and bounded execution policy
 
-- Astra low/regular owns architecture, task contracts, shared interfaces, acceptance criteria, review of every finished diff, integration, and final verification. Review code and evidence without repeating the worker's investigation unless a concrete evidence gap requires it.
-- GPT-6.2 Sol with low reasoning and regular processing implements one cohesive, bounded task at a time. Keep small work in that task. Allow at most one worker and never let a worker delegate.
-- Before delegation, inspect the relevant source and send only task-specific context: intended behavior, file ownership, constraints, and acceptance evidence. Launch with `fork_turns="none"`; do not copy the full conversation. The worker reports changed files, targeted checks and results, assumptions, and unresolved risks in a concise final.
+- The project manager leads the six-agent Orbsie team and owns architecture, tickets, shared interfaces, acceptance, integration, and deployment. Review each diff against its reproduction steps and acceptance checks.
+- One product manager collects browser evidence for object, world, and game journeys. Use a fixed benchmark set and fresh prompts at release milestones. Report the prompt, artifact or request ID, expected and observed behavior, timing when measured, and user impact.
+- Up to four GPT-6.2 Sol engineering agents implement one independent ticket each on separate Git worktrees. Default lanes cover generation and recovery, geometry and materials, gameplay and export, and editor and progress. Reassign an idle engineer to the next independent ticket.
+- Inspect relevant source before dispatch. Give each agent a bounded task, owned files, dependencies, and required acceptance evidence. Launch in fresh contexts and keep delegation with the lead. Where the host exposes fewer subagent slots, use separate local Codex worktree sessions with the same assignments.
 - Use completion notifications to drive coordination. Astra does useful independent work while the worker runs and does not spin status-only polls or automatic continuation chatter. If explicit tool waiting is necessary, use at most 60 seconds per blocking call and do not start a new turn just to recheck unchanged state.
 - Batch fixes and run targeted validation for each change. Reserve full E2E and live model calls for meaningful integration or release milestones; do not repeat green checks unless a relevant change, failure, or new risk justifies them.
 - Resume from `docs/development-checkpoint.md` and verify its source against the worktree. Update that compact checkpoint at task handoff; do not copy the conversation into it.
-- Use regular/standard processing (`service_tier = "default"`) for development agents, with Fast mode off. Use DeepSeek only for live model-backed validation. Preserve credential-specific output and spending limits.
+- Use regular processing (`service_tier = "default"`) for development agents, with Fast mode off. Use DeepSeek through the existing OpenRouter connection for authorized live validation. Preserve credential-specific output and spending limits.
 - Follow the development execution and quality plan in `prompt.md`. Repository policy cannot disable host-level automatic goal continuation, change subscription accounting, or guarantee a 2x saving; those are external settings and billing behavior.
 
 ## Local Blender access
