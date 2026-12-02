@@ -2828,6 +2828,7 @@ kbd {
   }
   .app .composer-shell[data-keyboard-open] {
     position: fixed;
+    z-index: 9;
     top: auto;
     bottom: calc(100% - var(--composer-visual-bottom) + 6px);
     max-height: calc(var(--composer-visual-height) - 12px);
@@ -2853,6 +2854,33 @@ kbd {
   }
   .composer-shell[data-keyboard-open] .composer-bottom {
     margin-top: 4px;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 600px) and (pointer: coarse) {
+  .is-landing .landing-composer[data-keyboard-open] {
+    padding: 2px;
+  }
+  .app .composer-shell[data-keyboard-open] .prompt-form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 4px 8px;
+    padding-block: 4px;
+  }
+  .composer-shell[data-keyboard-open]
+    .prompt-form
+    > :not(textarea, .composer-bottom) {
+    grid-column: 1 / -1;
+  }
+  .composer-shell[data-keyboard-open] .prompt-form > textarea {
+    grid-area: 1 / 1;
+    height: 40px;
+  }
+  .composer-shell[data-keyboard-open] .composer-bottom {
+    grid-area: 1 / 2;
+    gap: 8px;
+    margin-top: 0;
   }
 }
 

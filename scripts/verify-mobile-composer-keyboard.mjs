@@ -45,6 +45,7 @@ async function geometry(page) {
         width: rect.width,
       };
     };
+    const send = box(".create-button");
     return {
       innerHeight,
       scale: visualViewport.scale,
@@ -52,7 +53,15 @@ async function geometry(page) {
       visualBottom: visualViewport.offsetTop + visualViewport.height,
       panel: box(".composer-shell"),
       prompt: box("#prompt"),
-      send: box(".create-button"),
+      send,
+      sendHittable: Boolean(
+        document
+          .elementFromPoint(
+            send.x + send.width / 2,
+            (send.top + send.bottom) / 2,
+          )
+          ?.closest(".create-button"),
+      ),
       canvas: box(".scene canvas"),
     };
   });
@@ -129,7 +138,8 @@ try {
       const prompt = page.locator("#prompt");
       const landscape = viewport.width > viewport.height;
       const keyboard = {
-        height: landscape ? 122 : 318,
+        // Android Chrome with Gboard left 71 CSS pixels in landscape.
+        height: landscape ? 71 : 318,
         offsetTop: 0,
       };
       for (const [index, instruction] of prompts.entries()) {
@@ -160,6 +170,7 @@ try {
                 return (
                   current.visualBottom - current.panel.bottom === 6 &&
                   current.panel.top >= current.visualTop &&
+                  current.sendHittable &&
                   [current.prompt, current.send].every(
                     (box) =>
                       box.top >= current.panel.top &&
@@ -174,17 +185,19 @@ try {
             )
             .toBe(true);
         };
+        let fitsAboveKeyboard = false;
         try {
           await checkKeyboard();
           await setVisualViewport(page, {
             ...keyboard,
-            offsetTop: 38,
+            offsetTop: landscape ? (index ? 157 : 132) : 38,
             event: "scroll",
           });
           await checkKeyboard();
           const active = await geometry(page);
           assert.equal(active.innerHeight, normal.innerHeight);
           assert.deepEqual(active.canvas, normal.canvas);
+          fitsAboveKeyboard = true;
           console.log(`${name} keyboard geometry`, active);
         } catch (error) {
           failures.push(name);
@@ -200,9 +213,12 @@ try {
           await expect
             .poll(async () => (await geometry(page)).panel)
             .toEqual(normal.panel);
-          await setVisualViewport(page, keyboard);
+          if (fitsAboveKeyboard) {
+            await setVisualViewport(page, keyboard);
+            await checkKeyboard();
+          }
         }
-        if (index && landscape) await prompt.press("Enter");
+        if (index && !landscape) await prompt.press("Enter");
         else await page.locator(".create-button").tap();
         await setVisualViewport(page, null);
         await expect(
