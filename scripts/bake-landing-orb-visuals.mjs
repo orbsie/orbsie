@@ -11,7 +11,7 @@ import * as THREE from "three";
 import { LANDING_ORB_THEMES } from "./src/lib/landing-orb-themes";
 import { landingOrbArt } from "./src/lib/landing-orb-art";
 import { landingOrbGeometry, orbLandmarkGeometry, orbLandmarkMatrix, orbLandmarkRoughness } from "./src/lib/landing-orb-geometry";
-import { ORB_MAP_WIDTH, ORB_MAP_HEIGHT, ORB_PORTRAIT_HALF_EXTENT, ORB_PORTRAIT_PREVIEW_SIZE, ORB_PORTRAIT_FULL_SIZE, landingOrbVisualBase } from "./src/lib/landing-orb-visuals";
+import { LANDING_ORB_PORTRAIT_DIRECTORY, ORB_MAP_WIDTH, ORB_MAP_HEIGHT, ORB_PORTRAIT_HALF_EXTENT, ORB_PORTRAIT_PREVIEW_SIZE, ORB_PORTRAIT_FULL_SIZE, landingOrbVisualBase } from "./src/lib/landing-orb-visuals";
 
 function maps(theme, art) {
   const width = ORB_MAP_WIDTH, height = ORB_MAP_HEIGHT;
@@ -53,6 +53,7 @@ function maps(theme, art) {
 }
 
 window.landingOrbIds = LANDING_ORB_THEMES.map(({ id }) => id);
+window.landingOrbPortraitDirectory = LANDING_ORB_PORTRAIT_DIRECTORY;
 window.renderLandingOrb = async ({id, portraitsOnly}) => {
   const theme = LANDING_ORB_THEMES.find((entry) => entry.id === id);
   const art = theme && landingOrbArt(theme);
@@ -188,11 +189,14 @@ try {
   const [output, ...requested] = args.filter(
     (value) => value !== "--portraits-only",
   );
-  const folder = resolve(output ?? "public/landing-art/v5");
-  await mkdir(folder, { recursive: true });
   const page = await browser.newPage();
   await page.goto(`http://127.0.0.1:${server.address().port}`);
-  const ids = await page.evaluate(() => window.landingOrbIds);
+  const { ids, directory } = await page.evaluate(() => ({
+    ids: window.landingOrbIds,
+    directory: window.landingOrbPortraitDirectory,
+  }));
+  const folder = resolve(output ?? `public${directory}`);
+  await mkdir(folder, { recursive: true });
   if (requested.some((id) => !ids.includes(id)))
     throw Error("An unknown landing theme was selected.");
   for (const id of requested.length ? requested : ids) {

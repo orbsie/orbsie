@@ -2,7 +2,10 @@ import { describe, expect, it } from "vitest";
 import assert from "node:assert/strict";
 import sharp from "sharp";
 import { landingOrbArt, sculptedOrbSurface } from "../src/lib/landing-orb-art";
-import { orbLandmarkGeometry } from "../src/lib/landing-orb-geometry";
+import {
+  compactOrbLandmark,
+  orbLandmarkGeometry,
+} from "../src/lib/landing-orb-geometry";
 import { LANDING_ORB_THEMES } from "../src/lib/landing-orb-themes";
 import {
   landingOrbPortraitBase,
@@ -48,11 +51,14 @@ describe("landing Orb art", () => {
 
   it("uses full 3D geometry with per-part colors and bounded instance work", () => {
     const costByShape = new Map<string, number>();
+    const liveCostByShape = new Map<string, number>();
     for (const theme of LANDING_ORB_THEMES) {
       const art = landingOrbArt(theme);
       assert(art);
       let triangles = 0;
-      for (const { shape } of art.landmarks) {
+      let liveTriangles = 0;
+      for (const landmark of art.landmarks) {
+        const { shape, showcase } = landmark;
         let cost = costByShape.get(shape);
         if (cost === undefined) {
           const geometry = orbLandmarkGeometry(shape);
@@ -81,8 +87,23 @@ describe("landing Orb art", () => {
           costByShape.set(shape, cost);
         }
         triangles += cost;
+        const compact = compactOrbLandmark(landmark);
+        if (!compact && !showcase) {
+          liveTriangles += cost;
+          continue;
+        }
+        const key = `${shape}/${compact}/${Boolean(showcase)}`;
+        let liveCost = liveCostByShape.get(key);
+        if (liveCost === undefined) {
+          const geometry = orbLandmarkGeometry(shape, compact, showcase);
+          liveCost = geometry.index!.count / 3;
+          geometry.dispose();
+          liveCostByShape.set(key, liveCost);
+        }
+        liveTriangles += liveCost;
       }
       expect(triangles, theme.name).toBeLessThan(160_000);
+      expect(liveTriangles, theme.name).toBeLessThanOrEqual(80_000);
     }
   });
 
@@ -92,6 +113,7 @@ describe("landing Orb art", () => {
       const art = landingOrbArt(theme);
       assert(art);
       const showcases = art.landmarks.filter((landmark) => landmark.showcase);
+      expect(showcases).toHaveLength(2);
       expect(showcases[0]).toBe(art.landmarks[0]);
       expect(new Set(showcases.map(({ shape }) => shape)).size).toBe(2);
 

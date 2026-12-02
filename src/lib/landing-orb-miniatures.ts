@@ -18,6 +18,7 @@ import { modelConfectionModels } from "./landing-orb-model-confection";
 import { modelReefModels } from "./landing-orb-model-reef";
 import { modelSpacecraftModels } from "./landing-orb-model-spacecraft";
 import { modelTerrainModels } from "./landing-orb-model-terrain";
+import { orbCompactModels } from "./landing-orb-model-props";
 
 const showcaseModels: Partial<Record<OrbMiniatureShape, () => Piece[]>> = {
   ...modelConfectionModels,
@@ -731,6 +732,8 @@ export function orbMiniatureGeometry(
   const detailedModel =
     showcase && !compact ? showcaseModels[shape] : undefined;
   if (detailedModel) return miniature(detailedModel());
+  const compactModel = compact ? orbCompactModels[shape] : undefined;
+  if (compactModel) return miniature(compactModel());
   const pieces = models[shape]();
   if (!compact) return miniature(pieces);
 

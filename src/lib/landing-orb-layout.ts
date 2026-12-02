@@ -51,8 +51,8 @@ const layouts: Record<string, Layout> = {
   "fern-archipelago": {
     count: 705,
     main: [
-      [0.27, 0.49, "root-bridge", 0.235, 0.28, -0.19],
-      [-0.18, 0.78, "wood-cottage", 0.115, 0.16, 0.14],
+      [0.24, 0.49, "root-bridge", 0.235, 0.28, -0.19],
+      [-0.25, 0.74, "wood-cottage", 0.151, 0.184, 0.14],
       [-0.49, 0.28, "wood-cottage", 0.099, 0.15, -0.25],
       [0.62, 0.13, "root-bridge", 0.108, 0.15, 0.56],
       [0.35, -0.51, "wood-cottage", 0.088, 0.14, 0.14],
@@ -78,7 +78,7 @@ const layouts: Record<string, Layout> = {
     count: 195,
     main: [
       [-0.27, 0.45, "pressure-dome", 0.229, 0.24, Math.PI + 0.05, 0.029, 0.47],
-      [0.32, 0.58, "manta", 0.21, 0.17, -0.37, 0.18],
+      [0.26, 0.53, "manta", 0.238, 0.19, -0.4, 0.15, 0.14],
       [0.53, 0.31, "coral-fan", 0.165, 0.23, -0.55, 0.016],
       [0.6, -0.15, "pressure-dome", 0.12, 0.16, Math.PI - 0.18, 0.018, 0.55],
     ],
@@ -96,7 +96,7 @@ const layouts: Record<string, Layout> = {
     count: 240,
     main: [
       [-0.17, 0.49, "ice-observatory", 0.239, 0.27, 0.2, 0.021],
-      [0.39, 0.4, "frost-spires", 0.2, 0.31, 0.32],
+      [0.34, 0.43, "frost-spires", 0.21, 0.34, 0.32],
       [0.48, -0.15, "ice-observatory", 0.134, 0.16, 0.45],
       [-0.48, 0.35, "dish", 0.12, 0.2, -0.44],
       [-0.25, -0.51, "frost-spires", 0.13, 0.23, 0.2],
@@ -132,7 +132,7 @@ const layouts: Record<string, Layout> = {
     count: 195,
     main: [
       [-0.16, 0.45, "lava-forge", 0.27, 0.285, -0.38, 0.018],
-      [0.42, 0.45, "basalt-cluster", 0.19, 0.25, -0.38],
+      [0.39, 0.46, "basalt-cluster", 0.21, 0.28, -0.38],
       [0.48, -0.24, "lava-forge", 0.124, 0.18, 0.4],
       [-0.43, -0.25, "ember-vent", 0.156, 0.21, -0.23],
     ],
@@ -149,7 +149,7 @@ const layouts: Record<string, Layout> = {
     count: 320,
     main: [
       [0.24, 0.47, "lunar-lander", 0.255, 0.31, -0.19, 0.022],
-      [-0.32, 0.54, "habitat", 0.187, 0.22, 0.2, 0.022],
+      [-0.35, 0.55, "habitat", 0.198, 0.227, 0.2, 0.022],
       [0.51, 0.35, "dish", 0.142, 0.21, 0.15],
       [-0.38, -0.36, "lunar-lander", 0.124, 0.16, -0.25],
       [0.45, -0.41, "habitat", 0.126, 0.16, -0.25],
@@ -174,11 +174,11 @@ const layouts: Record<string, Layout> = {
     count: 595,
     main: [
       [0.2, 0.48, "neon-core", 0.26, 0.28, 0.15, 0.026],
-      [-0.33, 0.54, "neon-core", 0.147, 0.19, -0.2, 0.021],
-      [0.55, 0.22, "relay", 0.144, 0.22, 0.28],
+      [-0.37, 0.36, "neon-core", 0.147, 0.19, -0.2, 0.021],
+      [-0.31, 0.67, "relay", 0.156, 0.21, 0.22],
       [-0.5, -0.21, "neon-core", 0.122, 0.17, 0.35],
       [0.37, -0.51, "neon-core", 0.13, 0.19, 0.08],
-      [-0.03, 0.76, "relay", 0.106, 0.15, 0.08],
+      [0.5, 0.25, "relay", 0.106, 0.15, 0.08],
     ],
     districts: [
       [-0.57, 0.4, 0.25, 0.22, 0.053, electronic],
@@ -194,9 +194,9 @@ const layouts: Record<string, Layout> = {
     count: 355,
     main: [
       [0.07, 0.49, "cupcake", 0.3, 0.313, 0.09, 0.018],
-      [-0.42, 0.45, "peppermint", 0.19, 0.26, -0.23, 0.037],
+      [-0.36, 0.54, "peppermint", 0.203, 0.275, -0.23, 0.037],
       [0.43, 0.48, "cupcake", 0.147, 0.213, 0.35],
-      [0.52, 0.18, "peppermint", 0.168, 0.23, 0.08, 0.03],
+      [0.43, 0.21, "peppermint", 0.143, 0.208, 0.08, 0.03],
       [-0.38, -0.5, "cupcake", 0.15, 0.21, -0.15],
     ],
     districts: [
@@ -212,7 +212,7 @@ const layouts: Record<string, Layout> = {
     count: 90,
     main: [
       [-0.13, 0.71, "ring-satellite", 0.25, 0.25, 0.22, 0.075],
-      [0.43, 0.36, "balloon", 0.17, 0.22, -0.12, 0.07],
+      [0.35, 0.4, "balloon", 0.183, 0.229, -0.12, 0.07],
       [-0.47, 0.48, "cloud-buoy", 0.178, 0.2, 0.14, 0.09],
       [0.45, -0.3, "ring-satellite", 0.125, 0.17, -0.42, 0.065],
     ],
@@ -261,7 +261,9 @@ export function layoutOrbMiniatures(themeId: string, seed: number) {
         lift,
         turn,
         tilt,
-        ...(showcaseShapes.has(shape) ? { showcase: true } : {}),
+        // Keep the complete models on the two main sites. Their repeats
+        // read as the same type of object at a smaller scale.
+        ...(showcaseShapes.delete(shape) ? { showcase: true } : {}),
         ...(shape === "manta" || shape === "ring-satellite"
           ? { drift: true }
           : {}),

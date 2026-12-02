@@ -5,7 +5,7 @@ import { LANDING_ORB_THEMES } from "./landing-orb-themes";
 const detailedThemes = new Set<string>(LANDING_ORB_THEMES.map(({ id }) => id));
 
 export const LANDING_ORB_VISUAL_DIRECTORY = "/landing-art/v3";
-export const LANDING_ORB_PORTRAIT_DIRECTORY = "/landing-art/v5";
+export const LANDING_ORB_PORTRAIT_DIRECTORY = "/landing-art/v6";
 export const ORB_MAP_WIDTH = 2048;
 export const ORB_MAP_HEIGHT = 1024;
 export const ORB_PORTRAIT_PREVIEW_SIZE = 1024;

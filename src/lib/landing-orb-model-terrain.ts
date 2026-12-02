@@ -9,6 +9,7 @@ import {
   pipe,
   plate,
   point,
+  ring,
   type Piece,
 } from "./landing-orb-model-parts";
 
@@ -68,7 +69,7 @@ function knotwood(
   segments: number,
 ): Piece {
   const path = new THREE.CatmullRomCurve3(points.map(point));
-  const sides = 9;
+  const sides = 7;
   const geometry = new THREE.TubeGeometry(path, segments, 1, sides);
   const positions = geometry.getAttribute("position");
   const vertex = new THREE.Vector3();
@@ -158,6 +159,74 @@ function pathLantern(x: number, y: number, z: number): Piece[] {
   ];
 }
 
+function leafSpray(origin: OrbVector, reach: number, yaw: number): Piece[] {
+  const [x, y, z] = origin;
+  const at = (u: number, v: number): OrbVector => [
+    x + Math.cos(yaw) * u,
+    y + v,
+    z - Math.sin(yaw) * u,
+  ];
+  // A folded leaf has two ridges so both faces remain visible edge-on.
+  const leaf = new THREE.BufferGeometry();
+  const outline: OrbVector[] = [
+    [0, 0, 0],
+    [0.38, -0.23, 0],
+    [1, 0, 0],
+    [0.59, 0.24, 0],
+    [0.22, 0.19, 0],
+  ];
+  const vertices: OrbVector[] = [
+    ...outline,
+    [0.48, 0, 0.087],
+    [0.48, 0, -0.04],
+  ];
+  leaf.setAttribute(
+    "position",
+    new THREE.Float32BufferAttribute(vertices.flat(), 3),
+  );
+  leaf.setAttribute(
+    "uv",
+    new THREE.Float32BufferAttribute(
+      vertices.flatMap(([u, v]) => [u, v + 0.5]),
+      2,
+    ),
+  );
+  leaf.setIndex(
+    outline.flatMap((_, i) => {
+      const next = (i + 1) % outline.length;
+      return [5, i, next, 6, next, i];
+    }),
+  );
+  leaf.computeVertexNormals();
+
+  const pieces = [
+    pipe(
+      [origin, at(reach * 0.48, reach * 0.35), at(reach, reach * 0.22)],
+      0.012,
+      moss[0],
+      5,
+    ),
+  ];
+
+  for (const [i, along] of [0.18, 0.39, 0.59, 0.75].entries()) {
+    const length = reach * (0.57 - i * 0.075);
+    for (const side of [-1, 1]) {
+      pieces.push({
+        geometry: leaf.clone(),
+        scale: [length, length, length],
+        color: moss[(i + (side + 1) / 2) % moss.length],
+        position: at(
+          reach * along,
+          reach * (0.2 + 0.12 * Math.sin(along * Math.PI)),
+        ),
+        rotation: [side * 0.63, yaw + side * 0.87, 0.3 + side * 0.19],
+      });
+    }
+  }
+  leaf.dispose();
+  return pieces;
+}
+
 function rootBridge(): Piece[] {
   const deckY = (x: number) => 0.69 - 0.57 * x * x;
   const postXs = [-0.85, -0.56, -0.19, 0.19, 0.56, 0.85];
@@ -184,7 +253,7 @@ function rootBridge(): Piece[] {
         ],
         [0.065, 0.128, 0.055],
         bark,
-        24,
+        18,
       ),
       knotwood(
         [
@@ -198,7 +267,7 @@ function rootBridge(): Piece[] {
         ],
         [0.031, 0.052, 0.019],
         woodGrain,
-        21,
+        15,
       ),
       knotwood(
         [
@@ -212,9 +281,29 @@ function rootBridge(): Piece[] {
         ],
         [0.035, 0.066, 0.027],
         darkWood,
-        19,
+        13,
       ),
     );
+
+    // The lower roots alternate across the stringers, leaving open space below the span.
+    for (const x of [-0.56, -0.04, 0.48]) {
+      pieces.push(
+        knotwood(
+          [
+            [x - 0.13, deckY(x - 0.13) - 0.09, side * 0.29],
+            [
+              x + side * 0.055,
+              deckY(x) - (side > 0 ? 0.29 : 0.23),
+              side * 0.087,
+            ],
+            [x + 0.24, deckY(x + 0.24) - 0.11, -side * 0.305],
+          ],
+          [0.025, 0.061, 0.03],
+          side > 0 ? "#875c3c" : darkWood,
+          8,
+        ),
+      );
+    }
 
     const railZ = side * 0.31;
     for (const [i, x] of postXs.entries()) {
@@ -229,12 +318,20 @@ function rootBridge(): Piece[] {
           darkWood,
         ),
         facet([x, top, railZ], [0.033, 0.024, 0.034], "#bc925b"),
-        ...[0.072, 0.169].map((height): Piece => ({
-          geometry: new THREE.TorusGeometry(0.026, 0.008, 4, 8),
-          position: [x, deckY(x) + height, railZ],
+        plate([x, bottom + 0.043, railZ], [0.084, 0.08, 0.084], "#855636"),
+        branch(
+          [x, bottom + 0.046, railZ],
+          [x, bottom + 0.046, railZ + side * 0.057],
+          0.019,
+          0.015,
+          "#d9ad73",
+        ),
+        {
+          geometry: new THREE.TorusGeometry(0.026, 0.008, 4, 6),
+          position: [x, deckY(x) + 0.171, railZ],
           rotation: [Math.PI / 2, 0, 0],
           color: "#ab8050",
-        })),
+        },
       );
 
       const next = postXs[i + 1];
@@ -257,7 +354,7 @@ function rootBridge(): Piece[] {
             ],
             0.014,
             color,
-            5,
+            4,
           ),
         );
       }
@@ -288,7 +385,7 @@ function rootBridge(): Piece[] {
           ],
           [0.048, 0.104, 0.028],
           "#805335",
-          13,
+          9,
         ),
         knotwood(
           [
@@ -299,7 +396,7 @@ function rootBridge(): Piece[] {
           ],
           [0.052, 0.058, 0.011],
           darkWood,
-          11,
+          8,
         ),
         knotwood(
           [
@@ -309,7 +406,7 @@ function rootBridge(): Piece[] {
           ],
           [0.045, 0.057, 0.016],
           "#99653f",
-          9,
+          6,
         ),
         oval([knotX, 0.425, side * 0.377], [0.122, 0.091, 0.072], "#986340", 9),
         pipe(
@@ -324,7 +421,7 @@ function rootBridge(): Piece[] {
           ],
           0.013,
           darkWood,
-          16,
+          12,
         ),
         ...pathLantern(end * 0.85, deckY(0.85) + 0.215, railZ),
       );
@@ -334,7 +431,7 @@ function rootBridge(): Piece[] {
         const clumpZ = side * (0.52 - (i % 2) * 0.11);
         const y = 0.12 + (i % 3) * 0.024;
         pieces.push(
-          oval([clumpX, y, clumpZ], [0.096, 0.046, 0.082], moss[i % 3], 6),
+          facet([clumpX, y, clumpZ], [0.096, 0.046, 0.082], moss[i % 3]),
           facet(
             [clumpX + 0.015, y + 0.05, clumpZ + side * 0.038],
             [0.044, 0.069, 0.022],
@@ -344,6 +441,93 @@ function rootBridge(): Piece[] {
         );
       }
     }
+  }
+
+  for (const end of [-1, 1]) {
+    const onBank = (x: number, y: number, z: number): OrbVector => [
+      end * x,
+      y,
+      end * z,
+    ];
+    pieces.push(
+      knotwood(
+        [
+          onBank(1.12, 0.01, 0.57),
+          onBank(0.91, 0.2, 0.49),
+          onBank(1.01, 0.55, 0.53),
+          onBank(0.87, 0.95, 0.52),
+          onBank(0.55, 1.22, 0.43),
+          onBank(0.27, 1.25, 0.36),
+        ],
+        [0.132, 0.103, 0.016],
+        bark,
+        16,
+      ),
+      knotwood(
+        [
+          onBank(0.96, 0.27, 0.51),
+          onBank(0.92, 0.58, 0.59),
+          onBank(0.99, 0.87, 0.59),
+          onBank(1.14, 1.12, 0.51),
+        ],
+        [0.069, 0.063, 0.014],
+        woodGrain,
+        10,
+      ),
+      knotwood(
+        [
+          onBank(0.83, 1.01, 0.51),
+          onBank(0.68, 0.96, 0.68),
+          onBank(0.47, 1.04, 0.73),
+        ],
+        [0.048, 0.034, 0.011],
+        "#89613d",
+        7,
+      ),
+      ...leafSpray(onBank(0.63, 1.19, 0.44), 0.42, end > 0 ? 2.7 : -0.44),
+      ...leafSpray(onBank(0.48, 1.235, 0.39), 0.33, end > 0 ? 1.94 : -1.2),
+      ...leafSpray(onBank(1.035, 0.99, 0.54), 0.26, end > 0 ? 0.34 : -2.8),
+      ...leafSpray(onBank(0.66, 0.16, -0.47), 0.35, end > 0 ? 3.42 : 0.28),
+      ...pathLantern(...onBank(0.59, 0.87, 0.66)),
+      branch(
+        onBank(0.59, 1.01, 0.66),
+        onBank(0.59, 0.992, 0.66),
+        0.01,
+        0.01,
+        darkWood,
+      ),
+    );
+
+    for (const [i, y] of [0.174, 0.116, 0.052].entries()) {
+      pieces.push(
+        plate(
+          onBank(0.968 + i * 0.12, y - 0.033, 0),
+          [0.143, 0.079 + i * 0.018, 0.665 - i * 0.027],
+          darkWood,
+        ),
+        plate(
+          onBank(0.968 + i * 0.12, y + 0.014, 0),
+          [0.146, 0.028, 0.718 - i * 0.027],
+          i % 2 ? "#bc8957" : "#dfb27b",
+        ),
+      );
+    }
+    // A seat and a raised landing rail frame each approach without closing it off.
+    for (const x of [0.895, 1.157]) {
+      pieces.push(
+        plate(onBank(x, 0.17, -0.41), [0.07, 0.273, 0.076], darkWood),
+        plate(onBank(x, 0.284, -0.576), [0.046, 0.286, 0.043], bark),
+      );
+    }
+    pieces.push(
+      plate(onBank(1.026, 0.314, -0.403), [0.339, 0.051, 0.09], "#ce9d67", [
+        0,
+        0,
+        -end * 0.18,
+      ]),
+      plate(onBank(1.025, 0.245, -0.502), [0.329, 0.037, 0.17], "#b37a4b"),
+      plate(onBank(1.026, 0.36, -0.576), [0.324, 0.072, 0.034], "#ba8659"),
+    );
   }
 
   const decking = ["#d0a678", "#bf8756", "#ae744a", "#d9ae7a", "#c99b69"];
@@ -409,6 +593,123 @@ function cottageWindow(x: number, y: number, z: number, face: number): Piece[] {
     ),
     plate([x, y - 0.095, z + face * 0.029], [0.253, 0.032, 0.127], "#af7849"),
   ];
+}
+
+function cottageWing(
+  origin: OrbVector,
+  halfWidth: number,
+  halfDepth: number,
+  wall: number,
+  rise: number,
+  color: string,
+): Piece[] {
+  const [x, y, z] = origin;
+  const eave = halfWidth + 0.069;
+  const roof = wall + rise;
+  const pieces = [
+    molding(
+      [
+        [-halfWidth, 0],
+        [halfWidth, 0],
+        [halfWidth, wall],
+        [0, roof],
+        [-halfWidth, wall],
+      ],
+      halfDepth * 2,
+      color,
+      origin,
+      0.014,
+    ),
+    molding(
+      [
+        [-eave, wall - 0.036],
+        [0, roof + 0.064],
+        [eave, wall - 0.036],
+        [eave - 0.032, wall - 0.075],
+        [0, roof - 0.012],
+        [-eave + 0.032, wall - 0.075],
+      ],
+      2 * halfDepth + 0.145,
+      roofTiles[0],
+      origin,
+      0.008,
+    ),
+    plate(
+      [x, y + roof + 0.059, z],
+      [0.071, 0.045, 2 * halfDepth + 0.169],
+      "#839469",
+    ),
+    plate(
+      [x, y + 0.015, z],
+      [2 * halfWidth + 0.08, 0.06, 2 * halfDepth + 0.09],
+      cottageTimber,
+    ),
+  ];
+  for (const side of [-1, 1]) {
+    for (const [i, t] of [0.28, 0.54, 0.81].entries()) {
+      pieces.push(
+        plate(
+          [x + eave * t * side, y + roof + 0.081 - t * (rise + 0.1), z],
+          [0.064, 0.031, 2 * halfDepth + 0.154],
+          roofTiles[i + 1],
+          [0, 0, -side * Math.atan2(rise + 0.1, eave)],
+        ),
+      );
+    }
+    for (const face of [-1, 1]) {
+      const front = z + face * (halfDepth + 0.03);
+      pieces.push(
+        trimBetween(
+          [x + side * eave, y + wall - 0.046, front + face * 0.044],
+          [x, y + roof + 0.043, front + face * 0.044],
+          0.055,
+          0.04,
+          "#ba865a",
+        ),
+        plate(
+          [x + side * (halfWidth - 0.023), y + wall / 2, front],
+          [0.048, wall, 0.044],
+          cottageTimber,
+        ),
+        trimBetween(
+          [x + side * (halfWidth - 0.045), y + wall - 0.016, front],
+          [x + side * 0.069, y + wall - 0.091, front],
+          0.029,
+          0.025,
+          "#996441",
+        ),
+      );
+    }
+  }
+  pieces.push(
+    ...cottageWindow(x - halfWidth * 0.48, y + 0.15, z + halfDepth + 0.019, 1),
+    ...cottageWindow(x, y + wall * 0.54, z - halfDepth - 0.019, -1),
+    molding(
+      cottageDoor,
+      0.046,
+      cottageTimber,
+      [x + halfWidth * 0.45, y + 0.029, z + halfDepth + 0.021],
+      0.009,
+    ),
+    molding(
+      cottageDoor.map(([u, v]) => [u * 0.78, v * 0.86]),
+      0.013,
+      "#477363",
+      [x + halfWidth * 0.45, y + 0.03, z + halfDepth + 0.052],
+      0.005,
+    ),
+    plate(
+      [x + halfWidth * 0.45, y + 0.166, z + halfDepth + 0.066],
+      [0.016, 0.19, 0.016],
+      "#94a17a",
+    ),
+    ...pathLantern(
+      x + halfWidth * 0.85,
+      y + wall * 0.69,
+      z + halfDepth + 0.062,
+    ),
+  );
+  return pieces;
 }
 
 function woodCottage(): Piece[] {
@@ -477,7 +778,7 @@ function woodCottage(): Piece[] {
             edge ? 0.097 : 0.142,
             roofTiles[(row * 3 + tile * 2 + (side + 1)) % roofTiles.length],
             [(side * (outerX + innerX)) / 2, (outerY + innerY) / 2 + 0.007, z],
-            0.005,
+            tile === 0 || tile === 6 ? 0.005 : 0,
             [0, 0, angle],
           ),
         );
@@ -609,6 +910,178 @@ function woodCottage(): Piece[] {
       ),
     ),
   );
+
+  for (const piece of pieces) {
+    const [x, y, z] = piece.position ?? [0, 0, 0];
+    piece.position = [x, y + 0.15, z];
+  }
+
+  pieces.push(
+    molding(
+      [
+        [-0.6, -0.046],
+        [0.57, -0.046],
+        [0.655, 0.028],
+        [0.49, 0.14],
+        [-0.51, 0.14],
+        [-0.65, 0.056],
+      ],
+      0.955,
+      "#7e7865",
+      [0, 0, 0],
+      0.019,
+    ),
+    plate([0, 0.156, 0], [1.051, 0.061, 0.944], "#ab9474"),
+    ...cottageWing(
+      [-0.765, 0.147, 0.161],
+      0.306,
+      0.318,
+      0.333,
+      0.235,
+      "#e8ac6b",
+    ),
+    ...cottageWing(
+      [0.784, 0.346, -0.183],
+      0.273,
+      0.282,
+      0.358,
+      0.315,
+      "#e7bc7d",
+    ),
+    plate(
+      [-0.756, 0.074, 0.221],
+      [0.75, 0.144, 0.837],
+      "#77765f",
+      [0, -0.055, 0],
+    ),
+    plate([-0.762, 0.142, 0.317], [0.78, 0.068, 0.805], "#b79b73"),
+    plate([0.79, 0.122, -0.12], [0.711, 0.215, 0.77], "#817a62", [0, 0.09, 0]),
+    plate([0.828, 0.333, 0.003], [0.755, 0.072, 0.833], "#ac7b51"),
+    plate([0.84, 0.284, 0.362], [0.769, 0.09, 0.101], cottageTimber),
+    ...leafSpray([-1.045, 0.15, 0.547], 0.219, -0.71),
+    ...leafSpray([0.355, 0.157, -0.54], 0.259, 0.51),
+  );
+
+  for (const face of [-1, 1]) {
+    const z = face * 0.5;
+    pieces.push(
+      molding(
+        cottageDoor,
+        0.044,
+        cottageTimber,
+        [0, 0.741, z - face * 0.055],
+        0.011,
+      ),
+      molding(
+        cottageDoor.map(([u, v]) => [u * 0.77, v * 0.85]),
+        0.017,
+        "#456654",
+        [0, 0.743, z - face * 0.021],
+        0.004,
+      ),
+      plate([0, 0.886, z - face * 0.006], [0.119, 0.087, 0.012], "#f6c887"),
+      plate([0, 0.887, z + face * 0.003], [0.014, 0.101, 0.015], cottageTimber),
+      plate([0, 0.713, z + face * 0.116], [0.269, 0.057, 0.267], "#ae7d4e"),
+      plate([0, 0.842, z + face * 0.239], [0.27, 0.047, 0.048], cottageTimber),
+      ...[-0.073, 0, 0.073].map((x) =>
+        plate([x, 0.784, z + face * 0.239], [0.029, 0.142, 0.031], "#95623d"),
+      ),
+    );
+    for (const [i, y] of [0.142, 0.093, 0.044].entries()) {
+      pieces.push(
+        plate(
+          [0, y - 0.018, z + face * (0.108 + i * 0.078)],
+          [0.359 + i * 0.028, 0.077, 0.158],
+          i % 2 ? "#a4876a" : "#b39d7d",
+        ),
+      );
+    }
+    for (const side of [-1, 1]) {
+      pieces.push(
+        plate([side * 0.48, 0.716, z], [0.11, 0.09, 0.117], "#a8794e"),
+        plate(
+          [side * 0.306, 0.712, z + face * 0.116],
+          [0.376, 0.057, 0.267],
+          "#ae7d4e",
+        ),
+        plate(
+          [side * 0.307, 0.842, z + face * 0.239],
+          [0.372, 0.047, 0.048],
+          cottageTimber,
+        ),
+        trimBetween(
+          [side * 0.405, 0.576, z],
+          [side * 0.405, 0.698, z + face * 0.22],
+          0.053,
+          0.04,
+          cottageTimber,
+        ),
+        ...[0.158, 0.255, 0.352, 0.452].map((x) =>
+          plate(
+            [side * x, 0.784, z + face * 0.239],
+            [0.029, 0.142, 0.031],
+            "#95623d",
+          ),
+        ),
+      );
+    }
+  }
+
+  for (const x of [0.535, 1.144]) {
+    pieces.push(
+      plate([x, 0.169, 0.367], [0.078, 0.275, 0.083], cottageTimber),
+      trimBetween(
+        [x, 0.082, 0.105],
+        [x, 0.305, 0.379],
+        0.055,
+        0.054,
+        "#916044",
+      ),
+      plate([x, 0.437, 0.36], [0.043, 0.183, 0.047], cottageTimber),
+    );
+  }
+  for (let i = 0; i < 4; i++) {
+    const z = 0.418 + i * 0.099;
+    pieces.push(
+      plate(
+        [0.904, 0.31 - i * 0.078, z],
+        [0.319, 0.047, 0.126],
+        i % 2 ? "#a87a51" : "#cc9a64",
+      ),
+    );
+  }
+  for (const x of [0.772, 1.033]) {
+    pieces.push(
+      trimBetween(
+        [x, 0.29, 0.409],
+        [x, 0.055, 0.768],
+        0.044,
+        0.042,
+        cottageTimber,
+      ),
+      trimBetween([x, 0.513, 0.37], [x, 0.235, 0.752], 0.038, 0.037, "#b78654"),
+      plate([x, 0.129, 0.752], [0.045, 0.224, 0.05], cottageTimber),
+    );
+  }
+  pieces.push(
+    plate([0.633, 0.512, 0.359], [0.238, 0.042, 0.042], cottageTimber),
+    plate([0.596, 0.422, 0.341], [0.139, 0.085, 0.153], "#a56943"),
+    ...leafSpray([0.586, 0.472, 0.342], 0.165, 1.02),
+    knotwood(
+      [
+        [-1.01, 0.012, -0.423],
+        [-0.947, 0.39, -0.416],
+        [-0.992, 0.731, -0.49],
+        [-0.881, 1.035, -0.438],
+      ],
+      [0.092, 0.068, 0.014],
+      bark,
+      15,
+    ),
+    ...leafSpray([-0.991, 0.767, -0.489], 0.332, -1.26),
+    ...leafSpray([-0.919, 0.914, -0.458], 0.33, 0.85),
+    ...leafSpray([-0.891, 1.014, -0.448], 0.27, -2.89),
+  );
   return pieces;
 }
 
@@ -617,6 +1090,121 @@ const stoneShadow = "#aa6e4d";
 const carvedStone = "#ffd1a0";
 const glazedTeal = "#3c9d97";
 const paleTeal = "#86d6bf";
+
+function stoneLayer(
+  origin: OrbVector,
+  size: OrbVector,
+  color: string,
+  yaw: number,
+  seed: number,
+): Piece {
+  const [width, height, depth] = size;
+  const shear = Math.sin(seed * 2.8) * 0.12;
+  return molding(
+    [
+      [-0.47 * width, -0.23 * height],
+      [(-0.36 + shear) * width, -0.5 * height],
+      [0.34 * width, -0.48 * height],
+      [0.5 * width, -0.13 * height],
+      [0.43 * width, 0.27 * height],
+      [(0.22 + shear) * width, 0.46 * height],
+      [-0.11 * width, 0.38 * height],
+      [-0.34 * width, 0.5 * height],
+      [-0.5 * width, 0.08 * height],
+    ],
+    depth,
+    color,
+    origin,
+    Math.min(0.024, height * 0.13),
+    [0, yaw, Math.sin(seed * 3.2) * 0.045],
+  );
+}
+
+function rockGate(
+  origin: OrbVector,
+  opening: readonly [halfWidth: number, spring: number, rise: number],
+  wall: number,
+  depth: number,
+  color: string,
+): Piece[] {
+  const [x, y, z] = origin;
+  const [width, spring, rise] = opening;
+  const outer = width + wall;
+  const top = spring + rise;
+  const throat: Profile = [
+    [-width, 0],
+    [-width, spring],
+    [-width * 0.79, spring + rise * 0.66],
+    [-width * 0.41, spring + rise * 0.92],
+    [0, top],
+    [width * 0.44, spring + rise * 0.89],
+    [width * 0.81, spring + rise * 0.59],
+    [width, spring],
+    [width, 0],
+  ];
+  const pieces = [
+    molding(
+      [
+        ...throat,
+        [outer, 0],
+        [outer * 0.94, top * 0.82],
+        [outer * 0.77, top + wall * 0.63],
+        [outer * 0.13, top + wall],
+        [-outer * 0.54, top + wall * 0.82],
+        [-outer * 0.89, top + wall * 0.46],
+        [-outer, top * 0.38],
+        [-outer, 0],
+      ],
+      depth,
+      color,
+      origin,
+      0.011,
+    ),
+  ];
+
+  for (const face of [-1, 1]) {
+    const front = z + face * (depth / 2 + 0.018);
+    for (const side of [-1, 1]) {
+      pieces.push(
+        molding(
+          [
+            [0, 0],
+            [0.05, 0],
+            [0.056, spring + 0.021],
+            [0.018, spring + 0.027],
+            [0, spring],
+          ],
+          0.055,
+          carvedStone,
+          [x + side * width, y, front],
+          0.005,
+          [0, side < 0 ? Math.PI : 0, 0],
+        ),
+        plate(
+          [x + side * (width + 0.029), y + 0.025, front],
+          [0.095, 0.05, 0.096],
+          stoneShadow,
+        ),
+      );
+    }
+    for (let i = 0; i < 5; i++) {
+      const trim = archWedge(
+        (i * Math.PI) / 5 + 0.02,
+        ((i + 1) * Math.PI) / 5 - 0.02,
+        spring,
+        [width * 0.98, rise * 0.96],
+        [width + 0.045, rise + 0.047],
+        0.046,
+        i === 2 ? carvedStone : sandstone[(i + 1) % sandstone.length],
+        front,
+        0.004,
+      );
+      trim.position = [x, y, front];
+      pieces.push(trim);
+    }
+  }
+  return pieces;
+}
 
 function archWedge(
   from: number,
@@ -886,6 +1474,144 @@ function sandMonument(): Piece[] {
       ),
     );
   }
+
+  for (const side of [-1, 1]) {
+    const x = side * 0.947;
+    pieces.push(
+      stoneLayer(
+        [side * 0.949, 0.043, -0.012],
+        [0.63, 0.149, 1.142],
+        "#bd8a62",
+        side * 0.07,
+        2,
+      ),
+      stoneLayer(
+        [side * 0.98, 0.115, -0.028],
+        [0.568, 0.078, 0.954],
+        "#e5b483",
+        side * -0.052,
+        3,
+      ),
+      ...rockGate(
+        [x, 0.134, -0.016],
+        [0.139, 0.225 + (side + 1) * 0.053, 0.139],
+        0.14,
+        0.646,
+        "#b77f58",
+      ),
+      stoneLayer(
+        [side * 0.978, side > 0 ? 0.724 : 0.603, -0.056],
+        [0.527, 0.145, 0.739],
+        "#dfaa77",
+        side * -0.085,
+        4,
+      ),
+      stoneLayer(
+        [side * 0.951, side > 0 ? 0.833 : 0.714, -0.076],
+        [0.436, 0.174, 0.625],
+        "#c7875e",
+        side * 0.09,
+        5,
+      ),
+      stoneLayer(
+        [side * 0.915, side > 0 ? 0.94 : 0.826, -0.108],
+        [0.356, 0.102, 0.542],
+        "#f1c28d",
+        side * -0.13,
+        8,
+      ),
+    );
+    for (const face of [-1, 1]) {
+      for (let i = 0; i < 3; i++) {
+        const y = 0.2 + i * 0.128;
+        pieces.push(
+          stoneLayer(
+            [side * (1.171 - i * 0.018), y, face * (0.126 + i * 0.037)],
+            [0.221 - i * 0.026, 0.149, 0.486 - i * 0.025],
+            sandstone[(i + 1) % sandstone.length],
+            side * face * 0.126,
+            i + 6,
+          ),
+        );
+      }
+      pieces.push(
+        plate([x, 0.105, face * 0.485], [0.354, 0.047, 0.199], "#e9b988"),
+        plate([x, 0.061, face * 0.579], [0.395, 0.052, 0.17], sandstone[0]),
+      );
+    }
+  }
+
+  // Ribs and the raised central walk give the main arch a continuous interior.
+  for (const z of [-0.221, 0, 0.221]) {
+    for (let i = 0; i < 7; i++) {
+      pieces.push(
+        archWedge(
+          (i * Math.PI) / 7 + 0.011,
+          ((i + 1) * Math.PI) / 7 - 0.011,
+          spring,
+          [0.35, 0.379],
+          [0.386, 0.414],
+          0.047,
+          "#c58e68",
+          z,
+          0.006,
+        ),
+      );
+    }
+    for (const side of [-1, 1]) {
+      pieces.push(
+        plate([side * 0.36, 0.337, z], [0.045, 0.398, 0.051], "#c58e68"),
+      );
+    }
+  }
+  pieces.push(
+    molding(
+      [
+        [-0.46, 0],
+        [0.46, 0],
+        [0.341, 0.137],
+        [-0.339, 0.137],
+      ],
+      0.557,
+      "#d3956d",
+      [0, 1.075, 0],
+      0.014,
+    ),
+    plate([0, 1.219, 0], [0.74, 0.045, 0.598], carvedStone),
+    ...rockGate([0, 1.237, 0], [0.106, 0.087, 0.075], 0.08, 0.351, "#cb9168"),
+    plate([0, 1.479, 0], [0.397, 0.054, 0.418], "#f4c697"),
+    stoneLayer([0, 1.531, 0], [0.308, 0.078, 0.333], "#e7b982", 0.02, 1),
+  );
+  for (const face of [-1, 1]) {
+    for (const [i, y] of [0.102, 0.054].entries()) {
+      pieces.push(
+        plate(
+          [0, y, face * (0.651 + i * 0.091)],
+          [0.766 + i * 0.084, 0.049, 0.165],
+          i === 0 ? carvedStone : sandstone[1],
+        ),
+      );
+    }
+    for (const side of [-1, 1]) {
+      pieces.push(
+        plate(
+          [side * 0.326, 0.196, face * 0.619],
+          [0.085, 0.093, 0.25],
+          "#b47c58",
+        ),
+        plate(
+          [side * 0.326, 0.248, face * 0.619],
+          [0.106, 0.032, 0.267],
+          carvedStone,
+        ),
+        plate(
+          [side * 0.284, 1.247, face * 0.279],
+          [0.104, 0.074, 0.056],
+          glazedTeal,
+        ),
+      );
+    }
+  }
   return pieces;
 }
 
@@ -1046,7 +1772,159 @@ function duneRuin(): Piece[] {
       0.01,
       [0.27, -0.59, -0.53],
     ),
+    stoneLayer(
+      [-0.716, 0.035, -0.074],
+      [1.069, 0.152, 1.313],
+      "#b28769",
+      -0.12,
+      11,
+    ),
+    stoneLayer(
+      [0.691, 0.043, 0.123],
+      [1.133, 0.136, 1.082],
+      "#d6a377",
+      0.11,
+      12,
+    ),
+    ...rockGate(
+      [0.873, 0.143, 0.049],
+      [0.163, 0.306, 0.173],
+      0.172,
+      0.712,
+      "#bf8865",
+    ),
+    stoneLayer(
+      [0.856, 0.773, 0.015],
+      [0.676, 0.138, 0.765],
+      "#edb982",
+      -0.055,
+      8,
+    ),
+    stoneLayer(
+      [1.002, 0.873, -0.054],
+      [0.44, 0.158, 0.632],
+      "#bc805a",
+      0.13,
+      3,
+    ),
+    stoneLayer(
+      [1.015, 0.983, -0.116],
+      [0.337, 0.131, 0.477],
+      "#dda26f",
+      -0.137,
+      10,
+    ),
+    stoneLayer([0.949, 1.074, -0.178], [0.196, 0.1, 0.328], "#f2c194", 0.05, 4),
   );
+
+  // The original broken arch opens into the court between the remaining walls.
+  for (const [i, y] of [
+    0.135, 0.244, 0.369, 0.483, 0.598, 0.709, 0.804,
+  ].entries()) {
+    pieces.push(
+      stoneLayer(
+        [-0.94 + i * 0.029, y, -0.159 - i * 0.029],
+        [0.651 - i * 0.036, 0.147, 0.92 - i * 0.081],
+        ["#ae7959", "#d29b70", "#e0af80", "#cb8d62"][i % 4],
+        -0.11 + i * 0.031,
+        i + 2,
+      ),
+    );
+  }
+  pieces.push(
+    stoneLayer(
+      [-0.817, 0.905, -0.302],
+      [0.457, 0.142, 0.49],
+      "#edb984",
+      -0.16,
+      14,
+    ),
+    stoneLayer(
+      [-0.777, 1.015, -0.347],
+      [0.368, 0.125, 0.416],
+      "#c48a66",
+      -0.09,
+      15,
+    ),
+    stoneLayer(
+      [-0.77, 1.123, -0.411],
+      [0.269, 0.112, 0.279],
+      "#e5ad7d",
+      0.1,
+      16,
+    ),
+    stoneLayer(
+      [-0.666, 1.197, -0.421],
+      [0.187, 0.085, 0.262],
+      "#ebbd8d",
+      0.18,
+      14,
+    ),
+    stoneLayer(
+      [0.052, 0.072, -0.469],
+      [0.648, 0.145, 0.372],
+      "#ba8664",
+      0.04,
+      17,
+    ),
+    stoneLayer(
+      [0.095, 0.168, -0.474],
+      [0.534, 0.103, 0.305],
+      "#d29e73",
+      -0.034,
+      19,
+    ),
+    plate(
+      [0.159, 0.108, 0.166],
+      [0.495, 0.048, 0.532],
+      "#e9bb89",
+      [0, -0.11, 0],
+    ),
+    plate([0.16, 0.141, 0.175], [0.371, 0.025, 0.112], stoneShadow),
+  );
+
+  for (const face of [-1, 1]) {
+    for (let step = 0; step < 3; step++) {
+      pieces.push(
+        stoneLayer(
+          [0.874, 0.127 - step * 0.042, 0.05 + face * (0.392 + step * 0.092)],
+          [0.397 + step * 0.066, 0.061, 0.193],
+          sandstone[(step + 2) % sandstone.length],
+          face * step * 0.022,
+          step * 4 + face,
+        ),
+      );
+    }
+    for (const [i, x] of [-0.447, -0.238, 0.014, 0.293].entries()) {
+      pieces.push(
+        plate(
+          [x, 0.092 - i * 0.006, face * (0.499 + Math.sin(i) * 0.056)],
+          [0.214 - i * 0.015, 0.053, 0.154],
+          sandstone[i],
+          [0, face * (i - 1) * 0.104, i * 0.043],
+        ),
+      );
+    }
+  }
+  for (const x of [-0.29, -0.015, 0.257, 0.494]) {
+    const height = x < 0 ? 0.141 : 0.227;
+    pieces.push(
+      stoneLayer(
+        [x, height, -0.503],
+        [0.195, 0.18, 0.196],
+        "#c2855d",
+        x * 0.49,
+        x * 13,
+      ),
+      stoneLayer(
+        [x, height + 0.085, -0.496],
+        [0.196, 0.069, 0.198],
+        "#e5b181",
+        x * 0.34,
+        x * 9,
+      ),
+    );
+  }
   return pieces;
 }
 
@@ -1070,21 +1948,21 @@ function basaltPillar(
   );
   // All strata use the same rings at their boundaries, including the fault band.
   const rings = [
-    [0, 0.89],
-    [0.115, 1.04],
-    [0.345, 0.961],
-    [0.421, 0.992],
-    [0.711, 0.8],
-    [0.879, 0.834],
-    [1, 0.622],
+    [0, 0.97],
+    [0.115, 1.06],
+    [0.345, 1],
+    [0.386, 0.98],
+    [0.711, 0.938],
+    [0.879, 0.91],
+    [1, 0.77 + 0.095 * Math.sin(seed * 1.7)],
   ].map(([level, width], row): OrbVector[] => {
     return angles.map((angle, side) => {
       const wave = Math.sin(side * 2.41 + seed * 4.2);
       const shear = Math.sin(side * 1.7 + row * 2.43 + seed);
-      const r = radius * width * (1 + 0.11 * wave + 0.058 * shear);
+      const r = radius * width * (1 + 0.086 * wave + 0.044 * shear);
       return [
         lean[0] * level + r * Math.cos(angle + row * 0.018),
-        height * (level + (row === 0 ? 0 : 0.032 * wave + 0.024 * shear)),
+        height * (level + (row === 0 ? 0 : 0.036 * wave + 0.019 * shear)),
         lean[1] * level + r * Math.sin(angle + row * 0.018),
       ];
     });
@@ -1121,9 +1999,9 @@ function basaltPillar(
 
   const last = rings[rings.length - 1];
   const top: OrbVector = [
-    lean[0] + radius * 0.14,
-    height * 0.961,
-    lean[1] - radius * 0.13,
+    lean[0] + radius * 0.16,
+    height * 0.975,
+    lean[1] - radius * 0.14,
   ];
   const capUvs = (angle: number): [number, number] => [
     0.5 + Math.cos(angle) * 0.5,
@@ -1152,6 +2030,102 @@ function basaltPillar(
 const furnaceIron = "#553a36";
 const fireCopper = "#bd7857";
 const gildedEdge = "#f0ac6e";
+const castIron = "#473940";
+
+function exhaustStack(
+  origin: OrbVector,
+  height: number,
+  radius: number,
+): Piece[] {
+  const [x, y, z] = origin;
+  const top = y + height;
+  return [
+    lathe(
+      [
+        [radius * 1.42, 0],
+        [radius * 1.52, 0.103],
+        [radius * 1.15, 0.172],
+        [radius * 0.72, height - 0.16],
+        [radius * 0.87, height - 0.075],
+      ],
+      castIron,
+      origin,
+      10,
+    ),
+    lathe(
+      [
+        [radius * 0.76, height - 0.13],
+        [radius * 1.24, height - 0.08],
+        [radius * 1.26, height - 0.021],
+        [radius * 1.13, height],
+        [radius * 0.74, height],
+        [radius * 0.57, height - 0.066],
+        [0, height - 0.083],
+      ],
+      fireCopper,
+      origin,
+      10,
+    ),
+    lathe(
+      [
+        [radius * 0.56, 0],
+        [0, -0.014],
+      ],
+      "#2e242b",
+      [x, top - 0.072, z],
+      10,
+    ),
+    ...[0.2, 0.56].map((t) => {
+      const r = radius * (1.25 - 0.48 * t);
+      return lathe(
+        [
+          [r, 0],
+          [r * 1.063, 0.019],
+          [r * 1.063, 0.046],
+          [r * 0.97, 0.062],
+        ],
+        fireCopper,
+        [x, y + height * t, z],
+        10,
+      );
+    }),
+  ];
+}
+
+function forgeFlywheel(x: number, y: number, z: number): Piece[] {
+  return [
+    ring([x, y, z], 0.283, 0.049, fireCopper, [0, 0, 0]),
+    ring([x, y, z - 0.036], 0.288, 0.024, gildedEdge, [0, 0, 0]),
+    branch([x, y, z - 0.084], [x, y, z + 0.215], 0.075, 0.056, castIron),
+    branch([x, y, z - 0.091], [x, y, z - 0.035], 0.052, 0.088, gildedEdge),
+    ...bands(8).flatMap((angle) => {
+      const rim: OrbVector = [
+        x + Math.cos(angle) * 0.268,
+        y + Math.sin(angle) * 0.268,
+        z + 0.009,
+      ];
+      const pin: OrbVector = [
+        x + Math.cos(angle) * 0.316,
+        y + Math.sin(angle) * 0.316,
+        z - 0.002,
+      ];
+      return [
+        trimBetween(
+          [
+            x + Math.cos(angle - 0.35) * 0.054,
+            y + Math.sin(angle - 0.35) * 0.054,
+            z,
+          ],
+          rim,
+          0.043,
+          0.053,
+          "#8b5952",
+        ),
+        plate(pin, [0.067, 0.056, 0.086], castIron, [0, 0, angle]),
+      ];
+    }),
+  ];
+}
 
 function forgePort(yaw: number, size: number, distance: number): Piece[] {
   const y = 0.517;
@@ -1218,8 +2192,8 @@ function lavaForge(): Piece[] {
       [
         [0.005, -0.055],
         [0.742, -0.055],
-        [0.875, 0.013],
-        [0.822, 0.113],
+        [0.822, 0.013],
+        [0.788, 0.113],
         [0.658, 0.241],
         [0.568, 0.275],
         [0.458, 0.174],
@@ -1343,7 +2317,7 @@ function lavaForge(): Piece[] {
         fireCopper,
       ),
       facet(collar, [0.058, 0.041, 0.058], gildedEdge),
-      facet([dx * 0.834, 0.035, dz * 0.834], [0.14, 0.072, 0.11], "#76504d", [
+      facet([dx * 0.747, 0.035, dz * 0.747], [0.14, 0.072, 0.11], "#76504d", [
         0,
         a,
         0.13,
@@ -1444,110 +2418,338 @@ function lavaForge(): Piece[] {
       fireCopper,
       10,
     ),
+    ...exhaustStack([-0.579, 0.197, 0.331], 1.359, 0.144),
+    ...exhaustStack([-0.335, 0.285, 0.505], 1.044, 0.098),
+    plate(
+      [-0.495, 0.593, 0.393],
+      [0.373, 0.073, 0.213],
+      castIron,
+      [0, -0.53, 0],
+    ),
+    plate(
+      [-0.493, 0.985, 0.41],
+      [0.384, 0.057, 0.178],
+      fireCopper,
+      [0, -0.6, 0],
+    ),
+    pipe(
+      [
+        [-0.417, 0.389, 0.099],
+        [-0.585, 0.445, 0.093],
+        [-0.653, 0.61, 0.16],
+        [-0.642, 0.741, 0.268],
+        [-0.579, 0.769, 0.324],
+      ],
+      0.049,
+      fireCopper,
+      13,
+    ),
+    pipe(
+      [
+        [-0.234, 0.642, 0.254],
+        [-0.297, 0.723, 0.359],
+        [-0.333, 0.744, 0.517],
+      ],
+      0.038,
+      "#97624f",
+      10,
+    ),
+    stoneLayer(
+      [0.787, 0.073, 0.145],
+      [0.858, 0.178, 0.846],
+      "#735153",
+      -0.09,
+      3,
+    ),
+    plate([0.78, 0.177, 0.077], [0.767, 0.073, 0.759], castIron),
+    plate([0.792, 0.223, 0.075], [0.735, 0.03, 0.724], "#88635c"),
+    ...forgeFlywheel(0.786, 0.754, -0.225),
+    lathe(
+      [
+        [0, 0.224],
+        [0.163, 0.224],
+        [0.176, 0.275],
+        [0.145, 0.336],
+        [0.141, 0.673],
+        [0.154, 0.733],
+        [0.126, 0.806],
+        [0.068, 0.875],
+        [0.005, 0.878],
+      ],
+      "#89605a",
+      [0.829, 0, 0.342],
+      12,
+    ),
+    lathe(
+      [
+        [0.144, 0],
+        [0.167, 0.008],
+        [0.164, 0.06],
+        [0.143, 0.072],
+      ],
+      fireCopper,
+      [0.829, 0.633, 0.342],
+      12,
+    ),
+    branch(
+      [0.829, 0.827, 0.341],
+      [0.829, 0.969, 0.341],
+      0.068,
+      0.044,
+      castIron,
+    ),
+    ring([0.829, 0.965, 0.341], 0.101, 0.018, gildedEdge),
+    trimBetween(
+      [0.732, 0.963, 0.341],
+      [0.926, 0.963, 0.341],
+      0.025,
+      0.029,
+      gildedEdge,
+    ),
+    pipe(
+      [
+        [0.811, 0.754, -0.015],
+        [0.818, 0.752, 0.135],
+        [0.829, 0.749, 0.227],
+      ],
+      0.056,
+      fireCopper,
+      5,
+    ),
+    pipe(
+      [
+        [0.821, 0.419, 0.311],
+        [0.693, 0.413, 0.385],
+        [0.536, 0.501, 0.415],
+        [0.386, 0.53, 0.366],
+      ],
+      0.044,
+      "#bd7857",
+      9,
+    ),
+  );
+
+  for (const z of [-0.32, -0.062]) {
+    pieces.push(
+      trimBetween([0.535, 0.239, z], [0.753, 0.746, z], 0.065, 0.067, castIron),
+      trimBetween([1.052, 0.239, z], [0.802, 0.746, z], 0.065, 0.067, castIron),
+      plate([0.79, 0.414, z], [0.386, 0.071, 0.071], "#8c5c52"),
+      plate([0.779, 0.748, z], [0.165, 0.106, 0.067], "#6c4e4d"),
+      ...[0.561, 1.023].map((x) =>
+        plate([x, 0.248, z], [0.143, 0.042, 0.12], fireCopper),
+      ),
+    );
+  }
+
+  // The front tap drips into a sloped refractory trough and a casting bed.
+  const taps: OrbVector[] = [
+    [0, 0.431, -0.491],
+    [0.026, 0.354, -0.59],
+    [0.173, 0.286, -0.65],
+    [0.358, 0.23, -0.662],
+  ];
+  for (let i = 0; i < taps.length - 1; i++) {
+    const a = taps[i];
+    const b = taps[i + 1];
+    pieces.push(
+      trimBetween(a, b, 0.145, 0.112, castIron),
+      trimBetween(
+        [a[0], a[1] + 0.018, a[2] - 0.033],
+        [b[0], b[1] + 0.018, b[2] - 0.033],
+        0.078,
+        0.052,
+        "#f77b39",
+      ),
+    );
+    for (const side of [-1, 1]) {
+      pieces.push(
+        trimBetween(
+          [a[0], a[1] + 0.038, a[2] + side * 0.069],
+          [b[0], b[1] + 0.038, b[2] + side * 0.069],
+          0.049,
+          0.035,
+          fireCopper,
+        ),
+      );
+    }
+  }
+  pieces.push(
+    plate([0.467, 0.128, -0.654], [0.454, 0.16, 0.349], "#524046"),
+    molding(
+      [
+        [-0.173, -0.042],
+        [0.164, -0.042],
+        [0.203, -0.014],
+        [0.178, 0.043],
+        [-0.166, 0.043],
+        [-0.206, 0.006],
+      ],
+      0.32,
+      "#9f6553",
+      [0.461, 0.208, -0.653],
+      0.01,
+    ),
+    plate([0.466, 0.251, -0.658], [0.293, 0.015, 0.206], "#d34e30"),
+    plate([0.473, 0.261, -0.666], [0.223, 0.01, 0.138], "#ffad56"),
+    ...[0.334, 0.588].flatMap((x) =>
+      [-0.755, -0.555].map((z) =>
+        facet([x, 0.248, z], [0.029, 0.027, 0.032], gildedEdge),
+      ),
+    ),
   );
   return pieces;
 }
 
 function basaltCluster(): Piece[] {
+  // The two banks expose hexagonal columns and a winding cut down to the melt.
   const pieces: Piece[] = [
-    facet(
-      [-0.164, 0.017, 0.051],
-      [0.609, 0.119, 0.482],
-      "#725459",
-      [0, 0.25, 0.04],
-    ),
-    facet(
-      [0.307, 0.014, -0.015],
-      [0.502, 0.107, 0.505],
-      "#815c54",
-      [0, -0.42, 0.09],
-    ),
-    ...basaltPillar(
-      [-0.156, -0.045, 0.034],
-      0.268,
-      1.232,
-      [-0.074, -0.026],
+    stoneLayer(
+      [-0.663, 0.006, 0.029],
+      [1.12, 0.184, 1.311],
+      "#634d58",
+      0.08,
       7,
-      basalt,
     ),
-    ...basaltPillar(
-      [0.166, -0.048, 0.172],
-      0.231,
-      1.071,
-      [0.121, 0.019],
+    stoneLayer(
+      [-0.721, 0.072, -0.107],
+      [1.002, 0.147, 0.998],
+      "#866258",
+      -0.073,
       3,
-      cooledBasalt,
     ),
-    ...basaltPillar(
-      [-0.382, -0.036, 0.155],
-      0.181,
-      0.785,
-      [-0.126, 0.025],
-      5,
-      scorchedBasalt,
+    stoneLayer(
+      [0.68, 0.011, -0.036],
+      [1.111, 0.173, 1.357],
+      "#644b52",
+      -0.08,
+      12,
     ),
-    ...basaltPillar(
-      [0.424, -0.027, 0.094],
-      0.183,
-      0.751,
-      [0.126, -0.016],
-      2,
-      basalt,
+    stoneLayer(
+      [0.723, 0.118, -0.076],
+      [0.936, 0.165, 1.121],
+      "#795650",
+      0.055,
+      9,
     ),
-    ...basaltPillar(
-      [0.346, -0.048, -0.237],
-      0.157,
-      0.548,
-      [0.075, -0.081],
-      4,
-      scorchedBasalt,
+    molding(
+      [
+        [-0.23, -0.73],
+        [0.186, -0.73],
+        [0.255, -0.37],
+        [0.111, -0.022],
+        [0.191, 0.261],
+        [0.06, 0.468],
+        [0.144, 0.739],
+        [-0.137, 0.739],
+        [-0.221, 0.489],
+        [-0.126, 0.23],
+        [-0.235, -0.042],
+        [-0.094, -0.372],
+      ],
+      0.033,
+      "#372b37",
+      [0, -0.044, 0],
+      0.007,
+      [-Math.PI / 2, 0, 0],
     ),
-    ...basaltPillar(
-      [-0.302, -0.033, -0.245],
-      0.192,
-      0.649,
-      [-0.06, -0.084],
-      0,
-      cooledBasalt,
+    molding(
+      [
+        [-0.102, -0.73],
+        [0.05, -0.73],
+        [0.191, -0.379],
+        [0.021, -0.031],
+        [0.103, 0.239],
+        [-0.045, 0.483],
+        [0.028, 0.73],
+        [-0.088, 0.73],
+        [-0.174, 0.478],
+        [-0.052, 0.218],
+        [-0.165, -0.037],
+        [-0.005, -0.377],
+      ],
+      0.014,
+      "#ef633b",
+      [0, -0.02, 0],
+      0.004,
+      [-Math.PI / 2, 0, 0],
     ),
-    ...basaltPillar(
-      [0.027, -0.039, -0.306],
-      0.204,
-      0.718,
-      [0.062, -0.055],
-      8,
-      scorchedBasalt,
-    ),
-    ...basaltPillar(
-      [0.109, -0.034, -0.512],
-      0.134,
-      0.38,
-      [0.034, -0.076],
-      10,
-      basalt,
-    ),
-    ...basaltPillar(
-      [-0.438, -0.036, 0.387],
-      0.124,
-      0.43,
-      [-0.108, 0.045],
-      11,
-      cooledBasalt,
+    molding(
+      [
+        [-0.024, -0.681],
+        [0.073, -0.438],
+        [0.126, -0.384],
+        [0.057, -0.227],
+        [-0.071, -0.019],
+        [0.001, 0.126],
+        [-0.014, 0.223],
+        [-0.051, 0.102],
+        [-0.119, -0.031],
+        [-0.029, -0.224],
+        [0.069, -0.394],
+        [-0.018, -0.563],
+      ],
+      0.009,
+      "#ffb861",
+      [0, -0.007, 0],
+      0.003,
+      [-Math.PI / 2, 0, 0],
     ),
   ];
-  for (const [i, a] of bands(9).entries()) {
-    const x = Math.cos(a) * (0.6 + (i % 3) * 0.08);
-    const z = Math.sin(a) * (0.47 + (i % 4) * 0.064);
+  const pillars = [
+    [[-0.48, -0.043, -0.158], 0.247, 1.46, [-0.133, 0.012], 7, basalt],
+    [[-0.553, -0.048, 0.197], 0.22, 1.083, [-0.153, 0.069], 3, cooledBasalt],
+    [[-0.852, 0.013, 0.043], 0.181, 0.823, [-0.085, -0.04], 5, scorchedBasalt],
+    [[-0.41, -0.044, -0.512], 0.18, 0.947, [-0.04, -0.067], 4, cooledBasalt],
+    [[-0.852, 0.004, -0.317], 0.17, 0.597, [-0.16, -0.037], 11, basalt],
+    [[-0.363, -0.023, 0.446], 0.2, 0.687, [-0.09, 0.104], 10, scorchedBasalt],
+    [[-0.669, -0.034, 0.49], 0.147, 0.422, [-0.121, 0.064], 9, cooledBasalt],
+    [[-0.321, -0.022, 0.638], 0.138, 0.302, [-0.073, 0.001], 15, basalt],
+    [[-0.979, 0.015, 0.383], 0.195, 0.274, [-0.095, 0.097], 17, basalt],
+    [[0.486, -0.025, -0.327], 0.232, 1.118, [0.082, 0.011], 2, basalt],
+    [[0.701, -0.024, -0.075], 0.216, 1.33, [0.193, -0.08], 14, cooledBasalt],
+    [[0.837, 0.012, 0.237], 0.205, 0.802, [0.134, 0.046], 6, scorchedBasalt],
+    [[0.402, -0.039, 0.232], 0.191, 0.731, [-0.036, 0.139], 8, basalt],
+    [[0.839, -0.021, -0.442], 0.193, 0.67, [0.142, -0.056], 12, cooledBasalt],
+    [[0.673, -0.02, 0.51], 0.191, 0.537, [0.097, 0.064], 13, cooledBasalt],
+    [
+      [0.285, -0.031, -0.543],
+      0.153,
+      0.494,
+      [0.034, -0.056],
+      16,
+      scorchedBasalt,
+    ],
+    [[0.232, -0.016, 0.64], 0.124, 0.246, [0.094, 0.01], 18, basalt],
+    [[1.007, 0.015, 0.23], 0.158, 0.337, [0.161, 0.07], 19, basalt],
+  ] as const;
+  for (const [origin, radius, height, lean, seed, colors] of pillars) {
+    pieces.push(...basaltPillar(origin, radius, height, lean, seed, colors));
+  }
+  const fallenColumn = basaltPillar(
+    [-0.463, 0.697, -0.256],
+    0.147,
+    0.853,
+    [0.081, 0.061],
+    5,
+    scorchedBasalt,
+  );
+  for (const piece of fallenColumn) {
+    piece.rotation = [0.06, -0.12, -1.39];
+  }
+  pieces.push(...fallenColumn);
+  for (const [i, angle] of bands(10).entries()) {
+    const x = Math.cos(angle) * (0.88 + (i % 3) * 0.063);
+    const z = Math.sin(angle) * (0.59 + (i % 3) * 0.04);
     pieces.push(
       facet(
-        [x, 0.042, z],
+        [x, 0.047 + (i % 3) * 0.013, z],
         [
-          0.126 + (i % 3) * 0.028,
-          0.091 + (i % 2) * 0.031,
-          0.073 + (i % 4) * 0.016,
+          0.134 + (i % 2) * 0.046,
+          0.089 + (i % 3) * 0.031,
+          0.092 + (i % 4) * 0.014,
         ],
         [basalt[0], basalt[2], cooledBasalt[3]][i % 3],
-        [0.14 * Math.cos(i), -a, 0.34 * Math.sin(i)],
+        [0.14 * Math.cos(i), -angle, 0.34 * Math.sin(i)],
       ),
     );
   }

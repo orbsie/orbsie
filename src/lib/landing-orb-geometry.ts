@@ -64,8 +64,24 @@ export function compactOrbLandmark(landmark: OrbLandmark) {
   return !landmark.showcase && Math.max(...landmark.scale) < 0.095;
 }
 
+const landmarkRoughness: Partial<Record<OrbMiniatureShape, number>> = {
+  manta: 0.43,
+  "pressure-dome": 0.48,
+  "ice-observatory": 0.48,
+  "lunar-lander": 0.5,
+  "neon-core": 0.46,
+  relay: 0.5,
+  "ring-satellite": 0.46,
+  "crystal-grotto": 0.37,
+  "crystal-cluster": 0.37,
+  "frost-spires": 0.37,
+  "sand-monument": 0.83,
+  "dune-ruin": 0.83,
+  "basalt-cluster": 0.82,
+};
+
 export function orbLandmarkRoughness(shape: OrbMiniatureShape) {
-  return shape.startsWith("crystal") || shape === "frost-spires" ? 0.37 : 0.67;
+  return landmarkRoughness[shape] ?? 0.67;
 }
 
 export function orbLandmarkMatrix(
