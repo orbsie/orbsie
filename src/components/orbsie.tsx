@@ -107,6 +107,7 @@ import {
   settleCloudGenerationRecovery,
   startCloudGenerationRun,
 } from "@/lib/cloud-generation-journal";
+import { ORBSIE_ACCOUNT_HEADER } from "@/lib/account-request";
 import { uploadCloudGeneratedModels } from "@/lib/cloud-generated-models";
 import {
   readFollowUpDraft,
@@ -114,6 +115,7 @@ import {
   type FollowUpDraft,
 } from "@/lib/follow-up-draft";
 import {
+  computeProjectSnapshotToken,
   createCloudSaveAcknowledgement,
   prepareCloudSaveContinuation,
   readCloudSaveAcknowledgement,
@@ -250,6 +252,8 @@ const tokenPrice = (value: number | null | undefined) =>
     ? "—"
     : `$${value.toLocaleString("en-US", { maximumFractionDigits: 6 })}`;
 const publicationStatusError = "Publication status could not be loaded.";
+const cloudSaveSnapshotChanged =
+  "The world changed while saving to your account. Try again with the current revision.";
 type CloudProject = {
   snapshotToken: string;
   id: string;
@@ -1094,7 +1098,22 @@ export default function Orbsie() {
   const [conflict, setConflict] = useState<CloudProject | null>(null);
   const [publicationRecord, setPublicationRecord] =
     useState<ProjectValue<Publication | null> | null>(null);
-  const [publishing, setPublishing] = useState(false);
+  const [publicationPhase, setPublicationPhase] = useState<
+    "saving" | "publishing" | null
+  >(null);
+  const [publicationError, setPublicationError] = useState("");
+  const publicationRequest = useRef<{
+    controller: AbortController;
+    submitted: boolean;
+  } | null>(null);
+  const cancelPublication = useCallback(() => {
+    const request = publicationRequest.current;
+    if (!request) return;
+    publicationRequest.current = null;
+    request.controller.abort();
+    setPublicationPhase(null);
+  }, []);
+  const publishing = publicationPhase !== null;
   const publicationRequestVersion = useRef(0);
   const publication = scopedValue(publicationRecord, s.project.id);
   const publicationChecked = publicationRecord?.projectId === s.project.id;
@@ -1112,7 +1131,9 @@ export default function Orbsie() {
   else if (publication) publishLabel = "Retry publication";
   if (!user) publishLabel = "Sign in to publish";
   else if (!publicationChecked) publishLabel = "Checking publication…";
-  else if (publishing) publishLabel = "Publishing…";
+  else if (publicationPhase === "saving")
+    publishLabel = "Saving to your account…";
+  else if (publicationPhase === "publishing") publishLabel = "Publishing…";
   else if (publicationInProgress) publishLabel = "Publication in progress";
   const rememberPublication = useCallback(
     (projectId: string, value: Publication | null) => {
@@ -1372,7 +1393,8 @@ export default function Orbsie() {
     setCloudProjects([]);
     setConflict(null);
     setPublicationRecord(null);
-    setPublishing(false);
+    cancelPublication();
+    setPublicationError("");
     setShareLink(null);
     setModalError("");
   };
@@ -1967,14 +1989,15 @@ export default function Orbsie() {
         if (projectScope.current.select(state.project.id)) {
           setCloudBaseline(null);
           setPublicationRecord(null);
-          setPublishing(false);
+          cancelPublication();
+          setPublicationError("");
           setConflict(null);
           setShareLink(null);
           setModalError("");
           setBusy(false);
         }
       }),
-    [],
+    [cancelPublication],
   );
   const [objectList, setObjectList] = useState(false);
   const objectListToggle = useRef<HTMLButtonElement>(null);
@@ -2317,6 +2340,7 @@ export default function Orbsie() {
         credentials: "same-origin",
         cache: "no-store",
         redirect: "error",
+        headers: { [ORBSIE_ACCOUNT_HEADER]: accountId },
       });
       if (!response.ok) return;
       const data = await response.json();
@@ -2602,6 +2626,17 @@ export default function Orbsie() {
       setModalNotice("");
     }
   }, [modal]);
+  useLayoutEffect(() => {
+    if (modal !== "share" && publicationRequest.current?.submitted === false)
+      cancelPublication();
+  }, [cancelPublication, modal]);
+  useEffect(() => {
+    window.addEventListener("pagehide", cancelPublication);
+    return () => {
+      window.removeEventListener("pagehide", cancelPublication);
+      cancelPublication();
+    };
+  }, [cancelPublication]);
   useEffect(() => () => importRequest.current?.abort(), []);
   useEffect(() => {
     if (modal !== "settings" || connection.provider === "chatgpt-hosted")
@@ -3814,190 +3849,260 @@ export default function Orbsie() {
       if (isCurrent()) setBusy(false);
     }
   };
-  const cloudSave = async () => {
-    const isCurrent = captureCloudRequest();
-    const accountId = user?.id;
-    const accountVersion = accountGeneration.current;
-    const originalProject = useOrb.getState().project;
+  const saveCloudProject = async (
+    originalProject: Project,
+    accountId: string,
+    isCurrent: () => boolean,
+    signal?: AbortSignal,
+  ) => {
     let saveProject = originalProject;
     const projectId = originalProject.id;
-    const remainsSameProject = (expected: Project) =>
+    const remainsSameSnapshot = () =>
       isCurrent() &&
-      accountVersion === accountGeneration.current &&
-      useOrb.getState().project.id === expected.id &&
-      sameSnapshot(committed(useOrb.getState().project), committed(expected));
+      sameSnapshot(
+        committed(useOrb.getState().project),
+        committed(saveProject),
+      );
+    const assertCurrentSnapshot = () => {
+      if (!remainsSameSnapshot()) throw Error(cloudSaveSnapshotChanged);
+    };
+    let baseline: CloudBaseline | null = null;
+    let storedAcknowledgement: ReturnType<typeof readCloudSaveAcknowledgement> =
+      null;
+    try {
+      storedAcknowledgement = readCloudSaveAcknowledgement(
+        window.localStorage,
+        accountId,
+        projectId,
+      );
+    } catch {
+      // The fetched snapshot and local history can still prove ancestry.
+    }
+    const cloudReadResponse = await fetch(
+      `/api/projects?id=${encodeURIComponent(projectId)}`,
+      {
+        credentials: "same-origin",
+        cache: "no-store",
+        redirect: "error",
+        headers: { [ORBSIE_ACCOUNT_HEADER]: accountId },
+        signal,
+      },
+    );
+    assertCurrentSnapshot();
+    if (cloudReadResponse.status === 404) {
+      if (scopedValue(cloudBaseline, projectId) || storedAcknowledgement) {
+        setCloudBaseline(null);
+        throw Error(
+          "The previously saved cloud copy is no longer available. Your local draft remains on this device; export it before continuing.",
+        );
+      }
+    } else {
+      const data = (await cloudReadResponse.json().catch(() => null)) as {
+        project?: unknown;
+        error?: unknown;
+      } | null;
+      assertCurrentSnapshot();
+      if (!cloudReadResponse.ok || !data?.project)
+        throw Error(
+          typeof data?.error === "string"
+            ? data.error
+            : "Could not read the saved cloud copy. Your local draft remains on this device.",
+        );
+      const remote = data.project as CloudProject;
+      await resolveEditorCatalogForProjects([remote.snapshot], signal);
+      assertCurrentSnapshot();
+      const currentState = useOrb.getState();
+      const localSnapshot = committed(originalProject);
+      const historyResult = await currentState.readHistoryFor(localSnapshot);
+      assertCurrentSnapshot();
+      const prepared = await prepareCloudSaveContinuation({
+        accountId,
+        project: localSnapshot,
+        history: historyResult?.history ?? currentState.history,
+        acknowledgement: storedAcknowledgement,
+        remote,
+      });
+      assertCurrentSnapshot();
+      if (prepared.status === "blocked") {
+        const safeRemoteSnapshot = projectSchema.safeParse(remote.snapshot);
+        if (
+          prepared.reason !== "invalid-cloud-snapshot" &&
+          prepared.reason !== "remote-project-mismatch" &&
+          safeRemoteSnapshot.success
+        )
+          setConflict(remote);
+        setCloudBaseline(null);
+        throw Error(
+          prepared.reason === "cloud-version-changed" ||
+            prepared.reason === "local-revision-behind"
+            ? "The cloud copy changed since this device's saved checkpoint. Your local draft remains on this device; open the cloud copy or export your draft before continuing."
+            : prepared.reason === "transcript-order-unproven"
+              ? "The local and cloud conversation histories cannot be safely joined. Your local draft remains on this device; open the cloud copy or export your draft before continuing."
+              : prepared.reason === "invalid-cloud-snapshot" ||
+                  prepared.reason === "remote-project-mismatch"
+                ? "The cloud checkpoint could not be verified. Your local draft remains on this device; export it before continuing."
+                : "The local draft has no verified cloud ancestor. Your local draft remains on this device; open the cloud copy or export your draft before continuing.",
+        );
+      }
+      baseline = prepared.baseline;
+      saveProject = prepared.project;
+      if (prepared.messagesMerged) {
+        useOrb.getState().set({ project: saveProject, error: "" });
+        await useOrb.getState().save();
+        assertCurrentSnapshot();
+        const persistedState = useOrb.getState();
+        if (
+          persistedState.readOnly ||
+          !persistedState.saved ||
+          persistedState.error
+        )
+          throw Error(
+            "The merged account conversation could not be saved on this device. Your local draft remains open; retry after resolving local storage access.",
+          );
+      }
+    }
+    assertCurrentSnapshot();
+    if (
+      !(await uploadCloudGeneratedModels(saveProject, remainsSameSnapshot, {
+        accountId,
+        signal,
+      }))
+    )
+      throw Error(cloudSaveSnapshotChanged);
+    assertCurrentSnapshot();
+    const savedSnapshot = committed(saveProject);
+    const snapshotToken = await computeProjectSnapshotToken(
+      JSON.parse(JSON.stringify(savedSnapshot)),
+    );
+    assertCurrentSnapshot();
+    const saveResponse = await fetch("/api/projects", {
+      method: "PUT",
+      credentials: "same-origin",
+      redirect: "error",
+      headers: {
+        "Content-Type": "application/json",
+        [ORBSIE_ACCOUNT_HEADER]: accountId,
+      },
+      signal,
+      body: JSON.stringify({
+        project: saveProject,
+        baseRevision: baseline?.revision ?? null,
+        baseSnapshotToken: baseline?.snapshotToken ?? null,
+      }),
+    });
+    const data = await saveResponse.json().catch(() => null);
+    assertCurrentSnapshot();
+    if (!saveResponse.ok) {
+      if (saveResponse.status === 409 && data?.conflict)
+        setConflict(data.conflict);
+      throw Error(
+        typeof data?.error === "string" ? data.error : "Cloud save failed.",
+      );
+    }
+    if (
+      data?.revision !== savedSnapshot.revision ||
+      data?.snapshotToken !== snapshotToken
+    )
+      throw Error(
+        "The cloud save completed, but its acknowledgement could not be verified. Reload the account copy before publishing.",
+      );
+    await rememberCloudBaseline(
+      savedSnapshot,
+      accountId,
+      savedSnapshot.revision,
+      snapshotToken,
+      isCurrent,
+    );
+    assertCurrentSnapshot();
+    setConflict(null);
+    return {
+      project: savedSnapshot,
+      snapshotToken,
+      archivePending: data.archivePending === true,
+    };
+  };
+  const cloudSave = async () => {
+    if (!user || busy || publishing) return;
+    const isCurrent = captureCloudRequest();
     setBusy(true);
     try {
-      if (!accountId) throw Error("Sign in before saving to your account.");
-      let baseline: CloudBaseline | null = null;
-      let storedAcknowledgement: ReturnType<
-        typeof readCloudSaveAcknowledgement
-      > = null;
-      try {
-        storedAcknowledgement = readCloudSaveAcknowledgement(
-          window.localStorage,
-          accountId,
-          projectId,
-        );
-      } catch {
-        // A denied browser-storage read simply removes the receipt-based path;
-        // the fetched snapshot and active local history still get checked.
-      }
-      const cloudReadResponse = await fetch(
-        `/api/projects?id=${encodeURIComponent(projectId)}`,
-        {
-          credentials: "same-origin",
-          cache: "no-store",
-          redirect: "error",
-        },
-      );
-      if (!remainsSameProject(originalProject)) return;
-      let continuationError =
-        "Could not verify the cloud checkpoint. Your local draft remains on this device; export it or open the account copy before continuing.";
-      if (cloudReadResponse.status === 404) {
-        if (cloudVersion || storedAcknowledgement) {
-          setCloudBaseline(null);
-          throw Error(
-            "The previously saved cloud copy is no longer available. Your local draft remains on this device; export it before continuing.",
-          );
-        }
-      } else {
-        const data = (await cloudReadResponse.json().catch(() => null)) as {
-          project?: unknown;
-          error?: unknown;
-        } | null;
-        if (!remainsSameProject(originalProject)) return;
-        if (!cloudReadResponse.ok || !data?.project)
-          throw Error(
-            typeof data?.error === "string"
-              ? data.error
-              : "Could not read the saved cloud copy. Your local draft remains on this device.",
-          );
-        const remote = data.project as CloudProject;
-        await resolveEditorCatalogForProjects([remote.snapshot]);
-        if (!remainsSameProject(originalProject)) return;
-        const currentState = useOrb.getState();
-        const historyResult = await currentState.readHistoryFor(
-          committed(originalProject),
-        );
-        if (!remainsSameProject(originalProject)) return;
-        const history = historyResult?.history ?? currentState.history;
-        const prepared = await prepareCloudSaveContinuation({
-          accountId,
-          project: committed(originalProject),
-          history,
-          acknowledgement: storedAcknowledgement,
-          remote,
-        });
-        if (!remainsSameProject(originalProject)) return;
-        if (prepared.status === "blocked") {
-          const safeRemoteSnapshot = projectSchema.safeParse(remote.snapshot);
-          if (
-            safeRemoteSnapshot.success &&
-            remote.id === projectId &&
-            Number.isInteger(remote.revision) &&
-            typeof remote.snapshotToken === "string"
-          )
-            setConflict(remote);
-          setCloudBaseline(null);
-          continuationError =
-            prepared.reason === "cloud-version-changed"
-              ? "The cloud copy changed since this device's saved checkpoint. Your local draft remains on this device; open the cloud copy or export your draft before continuing."
-              : prepared.reason === "transcript-order-unproven"
-                ? "The local and cloud conversation histories cannot be safely joined. Your local draft remains on this device; open the cloud copy or export your draft before continuing."
-                : "The local draft has no verified cloud ancestor. Your local draft remains on this device; open the cloud copy or export your draft before continuing.";
-          throw Error(continuationError);
-        }
-        baseline = prepared.baseline;
-        saveProject = prepared.project;
-        if (prepared.messagesMerged) {
-          const latestState = useOrb.getState();
-          latestState.set({ project: saveProject, error: "" });
-          await useOrb.getState().save();
-          if (!remainsSameProject(saveProject)) return;
-          const persistedState = useOrb.getState();
-          if (
-            persistedState.readOnly ||
-            !persistedState.saved ||
-            persistedState.error
-          )
-            throw Error(
-              "The merged account conversation could not be saved on this device. Your local draft remains open; retry after resolving local storage access.",
-            );
-          saveProject = useOrb.getState().project;
-        }
-      }
-      if (!remainsSameProject(saveProject)) return;
-      if (
-        !(await uploadCloudGeneratedModels(saveProject, () =>
-          remainsSameProject(saveProject),
-        ))
-      )
-        return;
-      const saveResponse = await fetch("/api/projects", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          project: saveProject,
-          baseRevision: baseline?.revision ?? null,
-          baseSnapshotToken: baseline?.snapshotToken ?? null,
-        }),
-      });
-      const data = await saveResponse.json().catch(() => ({}));
-      if (!remainsSameProject(saveProject)) return;
-      if (saveResponse.status === 409 && data.conflict) {
-        setConflict(data.conflict);
-        throw Error(data.error);
-      }
-      if (!saveResponse.ok) throw Error(data.error);
-      if (
-        !Number.isSafeInteger(data.revision) ||
-        data.revision !== saveProject.revision ||
-        typeof data.snapshotToken !== "string" ||
-        !/^[a-f0-9]{64}$/.test(data.snapshotToken)
-      )
-        throw Error(
-          "The cloud save completed, but its acknowledgement could not be verified. Reload the account copy before publishing.",
-        );
-      await rememberCloudBaseline(
-        saveProject,
-        accountId,
-        data.revision,
-        data.snapshotToken,
+      const { archivePending, project } = await saveCloudProject(
+        useOrb.getState().project,
+        user.id,
         isCurrent,
       );
-      setConflict(null);
-      await refreshCloud(accountId);
-      if (!remainsSameProject(saveProject)) return;
-      s.set({
-        notice: data.archivePending
-          ? "Saved to your account. The backup archive will be retried later."
-          : "Saved to your account.",
-      });
-    } catch (e) {
-      if (isCurrent() && accountId)
-        s.set({ error: e instanceof Error ? e.message : "Cloud save failed." });
+      await refreshCloud(user.id);
+      if (
+        isCurrent() &&
+        sameSnapshot(committed(useOrb.getState().project), project)
+      )
+        s.set({
+          notice: archivePending
+            ? "Saved to your account. The backup archive will be retried later."
+            : "Saved to your account.",
+        });
+    } catch (error) {
+      if (isCurrent())
+        s.set({
+          error: error instanceof Error ? error.message : "Cloud save failed.",
+        });
     } finally {
       if (isCurrent()) setBusy(false);
     }
   };
   const publish = async () => {
-    if (busy || publishing || !publicationChecked || publicationInProgress)
+    const state = useOrb.getState();
+    if (
+      !user ||
+      busy ||
+      state.building ||
+      publicationRequest.current ||
+      !publicationChecked ||
+      publicationInProgress
+    )
       return;
-    const { id: projectId, revision } = s.project;
-    const isCurrent = captureCloudRequest();
+    const controller = new AbortController();
+    const request = { controller, submitted: false };
+    publicationRequest.current = request;
+    const inScope = captureCloudRequest();
+    const isCurrent = () => inScope() && !controller.signal.aborted;
     publicationRequestVersion.current++;
-    setPublishing(true);
+    setPublicationPhase("saving");
+    setPublicationError("");
     setModalError("");
     try {
+      const project = committed(state.project);
+      const thumbnail = capturePublicationThumbnail();
+      const isCurrentDraft = () => isCurrent() && !useOrb.getState().building;
+      const saved = await saveCloudProject(
+        project,
+        user.id,
+        isCurrentDraft,
+        controller.signal,
+      );
+      if (!isCurrent()) return;
+      if (
+        !isCurrentDraft() ||
+        !sameSnapshot(committed(useOrb.getState().project), saved.project)
+      )
+        throw Error(cloudSaveSnapshotChanged);
+      const { id: projectId, revision } = saved.project;
+      request.submitted = true;
+      setPublicationPhase("publishing");
       const response = await fetch("/api/publish", {
         method: "POST",
+        credentials: "same-origin",
         redirect: "error",
-        headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
+        headers: {
+          "Content-Type": "application/json",
+          [ORBSIE_ACCOUNT_HEADER]: user.id,
+        },
         body: JSON.stringify({
           projectId,
           revision,
-          thumbnail: capturePublicationThumbnail(),
+          snapshotToken: saved.snapshotToken,
+          thumbnail,
         }),
       });
       const data = await readPublication(response, isCurrent, {
@@ -4006,11 +4111,17 @@ export default function Orbsie() {
         method: "POST",
       });
       if (data) rememberPublication(projectId, data);
-    } catch (e) {
+      if (isCurrent()) void refreshCloud(user.id);
+    } catch (error) {
       if (isCurrent())
-        setModalError(e instanceof Error ? e.message : "Publishing failed.");
+        setPublicationError(
+          error instanceof Error ? error.message : "Publishing failed.",
+        );
     } finally {
-      if (isCurrent()) setPublishing(false);
+      if (publicationRequest.current === request) {
+        publicationRequest.current = null;
+        setPublicationPhase(null);
+      }
     }
   };
   const adminReset = async () => {
@@ -5631,8 +5742,10 @@ export default function Orbsie() {
                     {!currentRelease ? (
                       <button
                         className="primary full"
+                        aria-live="polite"
                         disabled={
                           busy ||
+                          s.building ||
                           publishing ||
                           publicationInProgress ||
                           Boolean(user && !publicationChecked)
@@ -5644,6 +5757,11 @@ export default function Orbsie() {
                         {publishLabel}
                       </button>
                     ) : null}
+                    {publicationError && (
+                      <div className="setup-note" role="alert">
+                        {publicationError}
+                      </div>
+                    )}
                   </>
                 )}
               </div>
@@ -5782,7 +5900,7 @@ export default function Orbsie() {
                 <>
                   <button
                     className="primary full"
-                    disabled={busy}
+                    disabled={busy || publishing}
                     onClick={cloudSave}
                   >
                     Save current world to cloud
