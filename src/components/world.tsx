@@ -6,7 +6,7 @@ import {
   useThree,
   type ThreeEvent,
 } from "@react-three/fiber";
-import { ContactShadows, Stars } from "@react-three/drei";
+import { Stars } from "@react-three/drei";
 import { Focus, Minus, Plus, Scan } from "lucide-react";
 import {
   useEffect,
@@ -199,6 +199,7 @@ import {
   parcelFrame,
   patchBlend,
   parcelTransitionController,
+  smoothTransition,
   type ParcelFrame,
 } from "@/lib/parcel-transition";
 import { landingOrbGeometry } from "@/lib/landing-orb-geometry";
@@ -297,6 +298,23 @@ function useOrbSurfaceMaps(base: string | undefined) {
   return ready?.base === base ? ready : undefined;
 }
 
+function setSurfaceOpacity(material: THREE.Material, opacity: number) {
+  const blending = opacity < 1;
+  if (material.transparent !== blending) {
+    material.transparent = blending;
+    material.depthWrite = !blending;
+    material.needsUpdate = true;
+  }
+  material.opacity = opacity;
+}
+
+const PLANET_RINGS = [
+  [3.4, 3.53, "#ebcacc", 0.73],
+  [3.68, 4.03, "#bfadcf", 0.61],
+  [4.13, 4.32, "#ffe5ae", 0.81],
+  [4.43, 4.63, "#c7badb", 0.58],
+] as const;
+
 function Planet({
   progress,
   frame,
@@ -309,6 +327,17 @@ function Planet({
   theme: LandingOrbTheme;
 }) {
   const group = useRef<THREE.Group>(null);
+  const surface = useRef<THREE.MeshStandardMaterial>(null);
+  const rings = useRef<THREE.Group>(null);
+  const detailOpacity = useRef(1);
+  const atmosphere = useRef<THREE.ShaderMaterial>(null);
+  const atmosphereUniforms = useMemo(
+    () => ({
+      glowColor: { value: new THREE.Color(theme.atmosphere) },
+      visibility: { value: 1 },
+    }),
+    [theme.atmosphere],
+  );
   const art = landingOrbArt(theme);
   const visualBase = landingOrbVisualBase(theme.id);
   const maps = useOrbSurfaceMaps(visualBase);
@@ -338,21 +367,39 @@ function Planet({
   );
   useEffect(() => () => geometry.dispose(), [geometry]);
   useFrame(() => {
-    if (group.current) {
-      const p = progress.current;
-      spinQuaternion.setFromAxisAngle(spinAxis, frame.spinPhase + spin.current);
-      group.current.quaternion.copy(alignment).multiply(spinQuaternion);
-      group.current.visible = p < 0.98;
-      const s = globeScale(p);
-      group.current.scale.setScalar(s);
-      group.current.position.y = globeOffsetY(p);
+    if (!group.current) return;
+    const p = progress.current;
+    const opacity = 1 - smoothTransition(p, 0.46, 0.84);
+    group.current.visible = opacity > 0;
+    if (!group.current.visible) return;
+
+    // Let the smaller silhouettes recede while the planet still hides its
+    // back face. The globe then fades through its existing atmospheric rim.
+    detailOpacity.current = 1 - smoothTransition(p, 0.24, 0.49);
+    if (rings.current) rings.current.visible = detailOpacity.current > 0;
+    if (rings.current?.visible) {
+      for (let index = 0; index < PLANET_RINGS.length; index++) {
+        const ring = rings.current.children[index] as THREE.Mesh<
+          THREE.RingGeometry,
+          THREE.MeshBasicMaterial
+        >;
+        ring.material.opacity = PLANET_RINGS[index][3] * detailOpacity.current;
+      }
     }
-  });
+    if (surface.current) setSurfaceOpacity(surface.current, opacity);
+    if (atmosphere.current)
+      atmosphere.current.uniforms.visibility.value = opacity;
+    spinQuaternion.setFromAxisAngle(spinAxis, frame.spinPhase + spin.current);
+    group.current.quaternion.copy(alignment).multiply(spinQuaternion);
+    group.current.scale.setScalar(globeScale(p));
+    group.current.position.y = globeOffsetY(p);
+  }, -0.25);
   return (
     <group ref={group}>
-      <mesh geometry={geometry} receiveShadow>
+      <mesh geometry={geometry} receiveShadow renderOrder={-3}>
         <meshStandardMaterial
           key={maps?.base ?? "vertex-colors"}
+          ref={surface}
           vertexColors={!maps}
           map={maps?.surface ?? null}
           normalMap={maps?.normal ?? null}
@@ -361,15 +408,16 @@ function Planet({
           metalness={art?.metalness ?? 0.04}
         />
       </mesh>
-      <mesh scale={1.035}>
+      <mesh scale={1.035} renderOrder={-4}>
         <sphereGeometry args={[3, 64, 48]} />
         <shaderMaterial
           transparent
           depthWrite={false}
           side={THREE.BackSide}
-          uniforms={{ glowColor: { value: new THREE.Color(theme.atmosphere) } }}
+          ref={atmosphere}
+          uniforms={atmosphereUniforms}
           vertexShader={`varying vec3 vN;varying vec3 vV;void main(){vec4 p=modelViewMatrix*vec4(position,1.);vN=normalize(normalMatrix*normal);vV=normalize(-p.xyz);gl_Position=projectionMatrix*p;}`}
-          fragmentShader={`uniform vec3 glowColor;varying vec3 vN;varying vec3 vV;void main(){float rim=pow(1.-abs(dot(vN,vV)),3.);gl_FragColor=vec4(glowColor,rim*.52);}`}
+          fragmentShader={`uniform vec3 glowColor;uniform float visibility;varying vec3 vN;varying vec3 vV;void main(){float rim=pow(1.-abs(dot(vN,vV)),3.);gl_FragColor=vec4(glowColor,rim*.52*visibility);}`}
         />
       </mesh>
       {art && (
@@ -377,19 +425,13 @@ function Planet({
           art={art}
           theme={theme}
           inverse={inversePortrait}
+          opacity={detailOpacity}
         />
       )}
       {theme.hasRings && (
         <group quaternion={inversePortrait}>
-          <group rotation={[1.16, -0.08, -0.3]}>
-            {(
-              [
-                [3.4, 3.53, "#ebcacc", 0.73],
-                [3.68, 4.03, "#bfadcf", 0.61],
-                [4.13, 4.32, "#ffe5ae", 0.81],
-                [4.43, 4.63, "#c7badb", 0.58],
-              ] as const
-            ).map(([inner, outer, color, opacity]) => (
+          <group ref={rings} rotation={[1.16, -0.08, -0.3]}>
+            {PLANET_RINGS.map(([inner, outer, color, opacity]) => (
               <mesh key={inner}>
                 <ringGeometry args={[inner, outer, 100]} />
                 <meshBasicMaterial
@@ -2098,38 +2140,6 @@ function Player({
     </group>
   );
 }
-function Pebbles() {
-  const mesh = useRef<THREE.InstancedMesh>(null);
-  useLayoutEffect(() => {
-    if (!mesh.current) return;
-    const transform = new THREE.Object3D();
-    const color = new THREE.Color();
-    for (let i = 0; i < 45; i++) {
-      const radius = 7.2 + (i % 3) * 0.3;
-      const scale = 0.1 + (i % 4) * 0.08;
-      transform.position.set(
-        Math.cos(i * 2.4) * radius,
-        0.02,
-        Math.sin(i * 2.4) * radius,
-      );
-      transform.scale.set(scale, scale * 0.5, scale);
-      transform.updateMatrix();
-      mesh.current.setMatrixAt(i, transform.matrix);
-      mesh.current.setColorAt(i, color.set(i % 3 ? "#d8d7b0" : "#cad7a6"));
-    }
-    mesh.current.instanceMatrix.needsUpdate = true;
-    if (mesh.current.instanceColor)
-      mesh.current.instanceColor.needsUpdate = true;
-    mesh.current.computeBoundingSphere();
-  }, []);
-  return (
-    <instancedMesh ref={mesh} args={[undefined, undefined, 45]}>
-      <sphereGeometry args={[1, 6, 4]} />
-      <meshStandardMaterial />
-    </instancedMesh>
-  );
-}
-
 const WORLD_TERRAIN_GRID_SEGMENTS = 16;
 
 function createWorldTerrainChunkGeometry(
@@ -2188,10 +2198,10 @@ function createWorldTerrainChunkGeometry(
 
 function WorldTerrainChunk({
   chunk,
-  color,
+  material,
 }: {
   chunk: WorldTerrainChunkKey;
-  color: string;
+  material: THREE.MeshStandardMaterial;
 }) {
   const size = worldTerrainChunkSize(chunk.lod);
   // Stable keyed chunks keep overlapping geometry. Geometry passed as a mesh
@@ -2204,11 +2214,72 @@ function WorldTerrainChunk({
   return (
     <mesh
       geometry={geometry}
+      material={material}
       position={[chunk.x * size, 0, chunk.z * size]}
       receiveShadow
-    >
-      <meshStandardMaterial color={color} vertexColors roughness={1} />
-    </mesh>
+    />
+  );
+}
+
+function WorkspaceTerrain({
+  chunks,
+  color,
+  progress,
+}: {
+  chunks: readonly WorldTerrainChunkKey[];
+  color: string;
+  progress: React.RefObject<number>;
+}) {
+  const group = useRef<THREE.Group>(null);
+  const { material, haze } = useMemo(() => {
+    const material = new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 1,
+    });
+    // Fade the distant plane into the sky while the camera approaches its
+    // editing pose. The opaque terrain shader needs no extra fragment math.
+    const haze = { value: 0 };
+    material.onBeforeCompile = (shader) => {
+      shader.uniforms.uTerrainHaze = haze;
+      shader.fragmentShader = shader.fragmentShader
+        .replace(
+          "#include <common>",
+          "#include <common>\nuniform float uTerrainHaze;",
+        )
+        .replace(
+          "#include <opaque_fragment>",
+          `#ifndef OPAQUE
+          diffuseColor.a *= 1.0 - uTerrainHaze * smoothstep(24.0, 80.0, length(vViewPosition));
+          #endif
+          #include <opaque_fragment>`,
+        );
+    };
+    return { material, haze };
+  }, []);
+  useLayoutEffect(() => {
+    material.color.set(color);
+  }, [material, color]);
+  useEffect(() => () => material.dispose(), [material]);
+  useFrame(() => {
+    if (!group.current) return;
+    const p = progress.current;
+    const opacity = smoothTransition(p, 0.5, 0.94);
+    group.current.visible = opacity > 0;
+    if (!group.current.visible) return;
+    haze.value = 1 - smoothTransition(p, 0.78, 0.94);
+    setSurfaceOpacity(material, opacity);
+  }, -0.25);
+
+  return (
+    <group ref={group} visible={false} renderOrder={-2}>
+      {chunks.map((chunk) => (
+        <WorldTerrainChunk
+          key={`${chunk.lod}:${chunk.x}:${chunk.z}`}
+          chunk={chunk}
+          material={material}
+        />
+      ))}
+    </group>
   );
 }
 
@@ -2881,8 +2952,6 @@ function Scene({
   const expectedWorkspaceRenderFrame = useRef<number | undefined>(undefined);
   const workspaceWorldFrame = useRef<THREE.Group>(null);
   const renderOrigin = useRef<RenderOriginVec3>(ZERO_RENDER_ORIGIN);
-  const transitionSurface = useRef<THREE.Group>(null);
-  const defaultGround = useRef<THREE.Group>(null);
   const initialized = useRef(false);
   const frame = useMemo(() => parcelFrame(projectId), [projectId]);
   const alignment = useMemo(
@@ -3219,9 +3288,6 @@ function Scene({
       renderOrigin.current = ZERO_RENDER_ORIGIN;
       applyWebGLRenderOrigin(workspaceWorldFrame.current, renderOrigin.current);
     }
-    if (transitionSurface.current)
-      transitionSurface.current.visible = !workspaceSettled;
-    if (defaultGround.current) defaultGround.current.visible = workspaceSettled;
     progress.current = snapshot.progress;
     spin.current = snapshot.spin;
     const t = progress.current;
@@ -3473,35 +3539,13 @@ function Scene({
       {/* One parent translation offsets world-space entities and terrain exactly once. */}
       <group ref={workspaceWorldFrame}>
         <group ref={island} visible={false}>
-          <group ref={transitionSurface}>
-            <mesh position={[0, -0.65, 0]} receiveShadow>
-              <cylinderGeometry args={[8.6, 7.5, 1.2, 80]} />
-              <meshStandardMaterial color="#dfd3a6" roughness={1} />
-            </mesh>
-            <mesh position={[0, -0.07, 0]} receiveShadow>
-              <cylinderGeometry args={[8.55, 8.6, 0.12, 80]} />
-              <meshStandardMaterial color={environment.ground} roughness={1} />
-            </mesh>
-            <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.75, 0]}>
-              <circleGeometry args={[40, 80]} />
-              <meshStandardMaterial
-                color={environment.water}
-                roughness={0.6}
-                transparent
-                opacity={0.38}
-              />
-            </mesh>
-            <Pebbles />
-            <ContactShadows
-              position={[0, -0.77, 0]}
-              opacity={0.17}
-              scale={28}
-              blur={2.5}
-              far={10}
-              resolution={256}
-              frames={1}
-            />
-          </group>
+          {/* The same terrain grounds the forming objects while the tangent
+              frame levels out. Its full-size flat chunks carry into editing. */}
+          <WorkspaceTerrain
+            chunks={followTerrainChunks ?? terrainChunks}
+            color={environment.ground}
+            progress={progress}
+          />
           {entities.map((e) => {
             const paletteColor = paletteColorForEntity(
               environment.artDirection,
@@ -3567,15 +3611,6 @@ function Scene({
             onReady={onReady}
             onInputLatency={onInputLatency}
           />
-        </group>
-        <group ref={defaultGround} visible={false}>
-          {(followTerrainChunks ?? terrainChunks).map((chunk) => (
-            <WorldTerrainChunk
-              key={`${chunk.lod}:${chunk.x}:${chunk.z}`}
-              chunk={chunk}
-              color={environment.ground}
-            />
-          ))}
         </group>
       </group>
     </>

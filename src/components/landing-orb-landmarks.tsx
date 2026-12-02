@@ -15,11 +15,13 @@ function LandmarkBatch({
   theme,
   art,
   inverse,
+  opacity,
 }: {
   landmarks: OrbLandmark[];
   theme: LandingOrbTheme;
   art: OrbArt;
   inverse: THREE.Quaternion;
+  opacity: React.RefObject<number>;
 }) {
   const batch = useRef<THREE.InstancedMesh>(null);
   const preference = useMemo(
@@ -39,6 +41,10 @@ function LandmarkBatch({
   const material = useMemo(
     () => orbLandmarkMaterial(geometry, first),
     [geometry, first],
+  );
+  const materials = useMemo(
+    () => (Array.isArray(material) ? material : [material]),
+    [material],
   );
   const transforms = useMemo(
     () =>
@@ -62,18 +68,32 @@ function LandmarkBatch({
   useLayoutEffect(() => () => geometry.dispose(), [geometry]);
   useLayoutEffect(
     () => () => {
-      for (const entry of Array.isArray(material) ? material : [material])
-        entry.dispose();
+      for (const entry of materials) entry.dispose();
     },
-    [material],
+    [materials],
   );
   useFrame(({ clock }) => {
-    if (!first.drift || !batch.current) return;
+    if (!batch.current) return;
+    const fade = opacity.current;
+    batch.current.visible = fade > 0;
+    if (!batch.current.visible) return;
+    // A fading landmark should not leave a solid silhouette in the shadow map.
+    batch.current.castShadow = Boolean(first.castsShadow) && fade === 1;
+
     const time = preference?.matches ? 0 : clock.elapsedTime;
-    if (first.light && !Array.isArray(material)) {
-      material.opacity = 0.82 + Math.sin(time * 1.6) * 0.13;
-    } else {
+    const driftingLight = Boolean(first.drift && first.light);
+    if (first.drift && !driftingLight)
       batch.current.rotation.y = Math.sin(time * 0.42) * 0.045;
+    const transparent = fade < 1 || driftingLight;
+    const alpha =
+      fade * (driftingLight ? 0.82 + Math.sin(time * 1.6) * 0.13 : 1);
+    for (const entry of materials) {
+      if (entry.transparent !== transparent) {
+        entry.transparent = transparent;
+        entry.needsUpdate = true;
+      }
+      entry.depthWrite = fade === 1;
+      entry.opacity = alpha;
     }
   });
   return (
@@ -90,10 +110,12 @@ export function LandingOrbLandmarks({
   art,
   theme,
   inverse,
+  opacity,
 }: {
   art: OrbArt;
   theme: LandingOrbTheme;
   inverse: THREE.Quaternion;
+  opacity: React.RefObject<number>;
 }) {
   const [fineDetailReady, setFineDetailReady] = useState(false);
   useEffect(() => {
@@ -121,6 +143,7 @@ export function LandingOrbLandmarks({
       art={art}
       theme={theme}
       inverse={inverse}
+      opacity={opacity}
       landmarks={landmarks}
     />
   ));
