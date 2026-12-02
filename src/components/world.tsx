@@ -91,6 +91,7 @@ import {
   type WorldNavigationVec3,
   type WorldNavigationBounds,
   WORLD_NAVIGATION_DEFAULT_DISTANCE,
+  WORLD_NAVIGATION_PLAY_MIN_DISTANCE,
 } from "@/lib/world-navigation";
 import {
   measureEditorFrameViewport,
@@ -3645,16 +3646,20 @@ function WorldNavigationControls({
   );
 }
 
+type EditorNavigationProjectState = WorldNavigationProjectState & {
+  overviewDistance: boolean;
+};
+
 function worldNavigationProjectStateWithInitialDistance(
   projectId: string,
-  previous: WorldNavigationProjectState | undefined,
+  previous: EditorNavigationProjectState | undefined,
   initialDistance: number | undefined,
-): WorldNavigationProjectState {
-  const next = worldNavigationProjectState(projectId, previous);
-  if (next === previous || initialDistance === undefined) return next;
+): EditorNavigationProjectState {
+  if (previous?.projectId === projectId) return previous;
   return {
-    ...next,
+    ...worldNavigationProjectState(projectId),
     navigation: createWorldNavigationState({ distance: initialDistance }),
+    overviewDistance: false,
   };
 }
 
@@ -3763,6 +3768,19 @@ export default function World({
     navigationProject.projectId === projectId
       ? navigationProject.navigation
       : createWorldNavigationState({ distance: initialNavigationDistance });
+  // Whole-scene framing serves the editor. Play uses the same starting scale
+  // as the independent player while the saved editor view stays available.
+  const playFromOverview =
+    playing &&
+    navigationProject.projectId === projectId &&
+    navigationProject.overviewDistance;
+  const rendererNavigation = useMemo(
+    () =>
+      playFromOverview
+        ? { ...navigation, distance: WORLD_NAVIGATION_PLAY_MIN_DISTANCE }
+        : navigation,
+    [navigation, playFromOverview],
+  );
   const getNavigation = useCallback(
     () =>
       navigationProjectRef.current.projectId === projectId
@@ -3825,7 +3843,11 @@ export default function World({
   }, [frameableSelectedId]);
   useEffect(() => () => clearNavigationGestures(), [clearNavigationGestures]);
   const dispatchNavigation = useCallback(
-    (command: WorldNavigationCommand, userInitiated = true) => {
+    (
+      command: WorldNavigationCommand,
+      userInitiated = true,
+      framesSelection = false,
+    ) => {
       const pendingInitialFrame = pendingInitialFrameRef.current;
       if (userInitiated && pendingInitialFrame?.projectId === projectId)
         pendingInitialFrame.userNavigated = true;
@@ -3837,9 +3859,21 @@ export default function World({
         initialNavigationDistance,
       );
       try {
+        const navigation = applyWorldNavigationCommand(
+          current.navigation,
+          command,
+        );
         const next = {
           ...current,
-          navigation: applyWorldNavigationCommand(current.navigation, command),
+          navigation,
+          overviewDistance:
+            command.type === "frame_content"
+              ? !framesSelection
+              : current.overviewDistance &&
+                !(
+                  userInitiated &&
+                  navigation.distance !== current.navigation.distance
+                ),
         };
         navigationProjectRef.current = next;
         setNavigationProject(next);
@@ -3917,6 +3951,7 @@ export default function World({
           ...viewport,
         },
         userInitiated,
+        Boolean(selectedId),
       );
       if (!applied && selectedId)
         setNavigationNotice(
@@ -4085,7 +4120,7 @@ export default function World({
       renderer = (
         <Boundary key={`software-${attempt}`} onError={notifySoftwareFailure}>
           <SoftwareWorld
-            navigation={navigation}
+            navigation={rendererNavigation}
             getNavigation={getNavigation}
             navigationGestureController={navigationGestureController}
             navigationEnabled={navigationGesturesEnabled}
@@ -4145,7 +4180,7 @@ export default function World({
             onChange={setRenderDpr}
           />
           <Scene
-            navigation={navigation}
+            navigation={rendererNavigation}
             onReady={notifySceneReady}
             onInputLatency={onInputLatency}
             onNavigationReady={notifyNavigationReady}
