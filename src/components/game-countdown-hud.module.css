@@ -1,7 +1,7 @@
 .countdowns {
   display: grid;
   gap: 4px;
-  max-inline-size: min(14rem, 42vw);
+  max-inline-size: var(--game-countdown-max-width, min(14rem, 42vw));
   max-block-size: min(30dvh, 18rem);
   margin: 0;
   padding: 0;

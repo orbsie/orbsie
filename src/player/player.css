@@ -15,6 +15,7 @@ main {
   --player-safe-right: env(safe-area-inset-right, 0px);
   --player-safe-bottom: env(safe-area-inset-bottom, 0px);
   --player-safe-left: env(safe-area-inset-left, 0px);
+  --game-countdown-max-width: min(14rem, 42vw);
 }
 .canvas {
   position: absolute;
@@ -278,6 +279,20 @@ main.touch-layout footer {
   width: min(360px, calc(100% - 32px));
   min-width: 0;
   padding: 10px 14px;
+}
+@media (orientation: landscape) and (max-height: 600px) {
+  /* Keep the advisory clear of the score and its touch-scrollable countdowns. */
+  .graphics-player-error:has(.is-advisory) {
+    left: calc(25px + var(--player-safe-left));
+    transform: none;
+    width: min(
+      360px,
+      calc(
+        100% - 60px - max(8rem, var(--game-countdown-max-width)) -
+          var(--player-safe-left) - var(--player-safe-right)
+      )
+    );
+  }
 }
 main.touch-layout .graphics-player-error:has(.is-advisory) {
   top: auto;
