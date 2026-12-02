@@ -51,8 +51,8 @@ const layouts: Record<string, Layout> = {
   "fern-archipelago": {
     count: 705,
     main: [
-      [0.24, 0.49, "root-bridge", 0.235, 0.28, -0.19],
-      [-0.25, 0.74, "wood-cottage", 0.151, 0.184, 0.14],
+      [0.128, 0.465, "root-bridge", 0.225, 0.28, -0.19],
+      [-0.295, 0.755, "wood-cottage", 0.151, 0.184, 0.14],
       [-0.49, 0.28, "wood-cottage", 0.099, 0.15, -0.25],
       [0.62, 0.13, "root-bridge", 0.108, 0.15, 0.56],
       [0.35, -0.51, "wood-cottage", 0.088, 0.14, 0.14],
@@ -132,7 +132,7 @@ const layouts: Record<string, Layout> = {
     count: 195,
     main: [
       [-0.16, 0.45, "lava-forge", 0.27, 0.285, -0.38, 0.018],
-      [0.39, 0.46, "basalt-cluster", 0.21, 0.28, -0.38],
+      [0.305, 0.54, "basalt-cluster", 0.185, 0.255, -0.38],
       [0.48, -0.24, "lava-forge", 0.124, 0.18, 0.4],
       [-0.43, -0.25, "ember-vent", 0.156, 0.21, -0.23],
     ],
@@ -148,7 +148,7 @@ const layouts: Record<string, Layout> = {
   "lunar-impact": {
     count: 320,
     main: [
-      [0.24, 0.47, "lunar-lander", 0.255, 0.31, -0.19, 0.022],
+      [0.167, 0.47, "lunar-lander", 0.255, 0.31, -0.19, 0.022],
       [-0.35, 0.55, "habitat", 0.198, 0.227, 0.2, 0.022],
       [0.51, 0.35, "dish", 0.142, 0.21, 0.15],
       [-0.38, -0.36, "lunar-lander", 0.124, 0.16, -0.25],

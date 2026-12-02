@@ -98,14 +98,15 @@ export function orbLandmarkMatrix(
       3 * (sculptedOrbSurface(theme, art, ...direction).radius + lift),
     );
   const worldScale = new THREE.Vector3(...scale).multiplyScalar(3);
-  if (inverse) {
-    normal.applyQuaternion(inverse);
-    position.applyQuaternion(inverse);
-  }
   const rotation = new THREE.Quaternion()
     .setFromUnitVectors(up, normal)
     .multiply(new THREE.Quaternion().setFromAxisAngle(up, turn));
   if (tilt)
     rotation.multiply(new THREE.Quaternion().setFromAxisAngle(right, tilt));
+  if (inverse) {
+    // Move the authored tangent frame into the spinning globe's local space.
+    position.applyQuaternion(inverse);
+    rotation.premultiply(inverse);
+  }
   return new THREE.Matrix4().compose(position, rotation, worldScale);
 }

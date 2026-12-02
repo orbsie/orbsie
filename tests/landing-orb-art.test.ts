@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import assert from "node:assert/strict";
 import sharp from "sharp";
+import { Euler, Matrix4, Quaternion } from "three";
 import { landingOrbArt, sculptedOrbSurface } from "../src/lib/landing-orb-art";
 import {
   compactOrbLandmark,
   orbLandmarkGeometry,
+  orbLandmarkMatrix,
 } from "../src/lib/landing-orb-geometry";
 import { LANDING_ORB_THEMES } from "../src/lib/landing-orb-themes";
 import {
@@ -26,6 +28,31 @@ const previousModelCounts: Record<string, number> = {
 };
 
 describe("landing Orb art", () => {
+  it("keeps authored landmark facing consistent across project globe frames", () => {
+    const theme = LANDING_ORB_THEMES.find(({ id }) => id === "crystal-geode")!;
+    const art = landingOrbArt(theme)!;
+    const landmark = art.landmarks[0];
+    const expected = orbLandmarkMatrix(landmark, theme, art);
+    for (const angles of [
+      [0.3, 0.8, -0.4],
+      [-0.7, 1.9, 0.5],
+    ] as const) {
+      const globeRotation = new Quaternion().setFromEuler(new Euler(...angles));
+      const local = orbLandmarkMatrix(
+        landmark,
+        theme,
+        art,
+        globeRotation.clone().invert(),
+      );
+      const rendered = new Matrix4()
+        .makeRotationFromQuaternion(globeRotation)
+        .multiply(local);
+      rendered.elements.forEach((value, index) => {
+        expect(value).toBeCloseTo(expected.elements[index], 12);
+      });
+    }
+  });
+
   it("ships five times as many 3D models and a distinct centerpiece on every globe", () => {
     const centerpieces = new Set();
     for (const theme of LANDING_ORB_THEMES) {
