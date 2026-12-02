@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { BufferGeometry } from "three";
+import type { GeneratedRenderLOD } from "./generated-render-lod";
 import {
   GeneratedGeometryLoader,
   type GeneratedBytesResolver,
@@ -9,7 +10,7 @@ import {
 
 // Retain a bounded shared cache across scene revisions. Each scene receives
 // its own clone before adding mutable formation attributes or material tint.
-const loaderOptions = { maxCacheEntries: 10 } as const;
+const loaderOptions = { maxCacheEntries: 10, includeRenderLOD: true } as const;
 let loader = new GeneratedGeometryLoader(loaderOptions);
 let started = false;
 const readyGenerated = new Map<string, number>();
@@ -37,20 +38,36 @@ export function useGeneratedGeometry(hash: string | undefined) {
   const [result, setResult] = useState<{
     id: string;
     geometry?: BufferGeometry;
+    renderLOD?: GeneratedRenderLOD;
     error?: string;
   }>();
   useEffect(() => {
     if (!hash) return;
     const controller = new AbortController();
     let owned: BufferGeometry | undefined;
+    let ownedReduced: BufferGeometry | undefined;
     started = true;
     void loader.load(hash, { signal: controller.signal }).then(
-      (loaded) => {
+      async (loaded) => {
         try {
           if (controller.signal.aborted) return;
           owned = loaded.geometry.clone();
           readyGenerated.set(hash, (readyGenerated.get(hash) ?? 0) + 1);
           setResult({ id: hash, geometry: owned });
+          const detail = await loaded.renderLOD;
+          if (controller.signal.aborted || !detail) return;
+          ownedReduced = detail.geometry.clone();
+          ownedReduced.setAttribute(
+            "aFrom",
+            ownedReduced.getAttribute("position"),
+          );
+          const colors = ownedReduced.getAttribute("color");
+          if (colors) ownedReduced.setAttribute("aFromColor", colors);
+          setResult({
+            id: hash,
+            geometry: owned,
+            renderLOD: { ...detail, geometry: ownedReduced },
+          });
         } finally {
           loaded.release();
         }
@@ -68,6 +85,7 @@ export function useGeneratedGeometry(hash: string | undefined) {
         else readyGenerated.delete(hash);
       }
       owned?.dispose();
+      ownedReduced?.dispose();
     };
   }, [hash]);
   return result?.id === hash ? result : undefined;

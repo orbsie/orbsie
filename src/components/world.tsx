@@ -70,6 +70,7 @@ import {
   type CatalogSurfaceTextures,
 } from "@/lib/asset-texture";
 import { useGeneratedGeometry } from "@/lib/use-generated-geometry";
+import { shouldUseGeneratedRenderLOD } from "@/lib/generated-render-lod";
 import { useEntitySurfaceMaterials } from "@/lib/use-surface-material";
 import { findSurfaceMaterial } from "@/lib/surface-materials";
 import {
@@ -1102,7 +1103,7 @@ else if (uGameTintEnabled > 0.5) diffuseColor.rgb = uGameTint;`,
   }, [material]);
   useEffect(() => () => particleMaterial.dispose(), [particleMaterial]);
   useEffect(() => () => material.dispose(), [material]);
-  useFrame(({ clock }, dt) => {
+  useFrame(({ clock, camera, size }, dt) => {
     progress.current.value = Math.min(
       1,
       progress.current.value + dt / (reduced() ? 0.02 : 0.9),
@@ -1197,6 +1198,37 @@ else if (uGameTintEnabled > 0.5) diffuseColor.rgb = uGameTint;`,
       mesh.current.rotation.y += dt * 0.6;
     if (particles.current && mesh.current)
       particles.current.rotation.copy(mesh.current.rotation);
+    if (mesh.current) {
+      const detail = generated?.renderLOD;
+      let visual = geometry;
+      if (
+        detail &&
+        visible &&
+        complete &&
+        !selected &&
+        commitsAppearance &&
+        resourceMatchesRecipe &&
+        entity.stage === "ready" &&
+        assetRecipe?.kind === "generated" &&
+        !assetRecipe.tint &&
+        !entity.surface &&
+        !entity.surfaceSlots?.length
+      ) {
+        mesh.current.updateWorldMatrix(true, false);
+        if (
+          shouldUseGeneratedRenderLOD(
+            geometry,
+            detail,
+            mesh.current.matrixWorld,
+            camera as THREE.PerspectiveCamera,
+            size.height,
+            mesh.current.geometry === detail.geometry,
+          )
+        )
+          visual = detail.geometry;
+      }
+      if (mesh.current.geometry !== visual) mesh.current.geometry = visual;
+    }
     if (
       playing &&
       group.current.visible &&
@@ -1348,12 +1380,20 @@ else if (uGameTintEnabled > 0.5) diffuseColor.rgb = uGameTint;`,
             group.current?.visible &&
             mesh.current?.visible &&
             (!playing || session.effectiveEntity(entity))
-          )
-            THREE.Mesh.prototype.raycast.call(
-              mesh.current,
-              raycaster,
-              intersections,
-            );
+          ) {
+            const current = mesh.current;
+            const visual = current.geometry;
+            current.geometry = geometry;
+            try {
+              THREE.Mesh.prototype.raycast.call(
+                current,
+                raycaster,
+                intersections,
+              );
+            } finally {
+              current.geometry = visual;
+            }
+          }
         }}
         castShadow
         receiveShadow

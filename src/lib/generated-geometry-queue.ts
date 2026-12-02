@@ -1,14 +1,30 @@
 import * as THREE from "three";
 import { GeneratedGeometryError } from "./generated-geometry-error";
+import type { GeneratedRenderLOD } from "./generated-render-lod";
 // Static worker is bundled by build-player for both Next and standalone playback.
 const MAX_QUEUED = 8;
+type PreparedGeneratedGeometry = {
+  geometry: THREE.BufferGeometry;
+  renderLOD?: Promise<GeneratedRenderLOD | undefined>;
+};
+type WorkerGeometry = {
+  attributes: Record<
+    string,
+    { array: Float32Array; itemSize: number; normalized: boolean }
+  >;
+  box: { min: THREE.Vector3; max: THREE.Vector3 };
+  sphere: { center: THREE.Vector3; radius: number };
+  userData: Record<string, unknown>;
+};
+
 type Job = {
   bytes?: Uint8Array;
   hash: string;
   maxVertices: number;
   maxGeometryBytes: number;
   signal: AbortSignal;
-  resolve: (g: THREE.BufferGeometry) => void;
+  includeRenderLOD: boolean;
+  resolve: (g: PreparedGeneratedGeometry) => void;
   reject: (e: unknown) => void;
   cancel: () => void;
 };
@@ -21,24 +37,52 @@ function aborted() {
     "Generated geometry loading was cancelled.",
   );
 }
+
+function restoreWorkerGeometry(data: WorkerGeometry): THREE.BufferGeometry {
+  const geometry = new THREE.BufferGeometry();
+  try {
+    for (const [name, attribute] of Object.entries(data.attributes))
+      geometry.setAttribute(
+        name,
+        new THREE.BufferAttribute(
+          attribute.array,
+          attribute.itemSize,
+          attribute.normalized,
+        ),
+      );
+    geometry.boundingBox = new THREE.Box3(
+      new THREE.Vector3().copy(data.box.min),
+      new THREE.Vector3().copy(data.box.max),
+    );
+    geometry.boundingSphere = new THREE.Sphere(
+      new THREE.Vector3().copy(data.sphere.center),
+      data.sphere.radius,
+    );
+    geometry.userData = data.userData;
+    return geometry;
+  } catch (error) {
+    geometry.dispose();
+    throw error;
+  }
+}
+
 function pump() {
   if (active || !queue.length) return;
   const job = queue.shift()!;
   active = job;
   let worker: Worker | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const finish = (error?: unknown, geometry?: THREE.BufferGeometry) => {
-    if (active !== job) {
-      geometry?.dispose();
-      return;
-    }
+  let resolveRenderLOD:
+    ((detail: GeneratedRenderLOD | undefined) => void) | undefined;
+  const finish = (error?: unknown) => {
+    if (active !== job) return;
     worker?.terminate();
     clearTimeout(timer);
     job.signal.removeEventListener("abort", job.cancel);
     active = undefined;
     stopActive = undefined;
-    if (error) job.reject(error);
-    else job.resolve(geometry!);
+    if (resolveRenderLOD) resolveRenderLOD(undefined);
+    else if (error) job.reject(error);
     pump();
   };
   stopActive = () => finish(aborted());
@@ -67,31 +111,48 @@ function pump() {
         ),
       );
     worker.onmessage = ({ data }) => {
+      if (active !== job) return;
       if (data.error)
         return finish(new GeneratedGeometryError(data.code, data.error));
-      let geometry: THREE.BufferGeometry | undefined;
       try {
-        geometry = new THREE.BufferGeometry();
-        for (const [name, a] of Object.entries(data.attributes) as [
-          string,
-          { array: Float32Array; itemSize: number; normalized: boolean },
-        ][])
-          geometry.setAttribute(
-            name,
-            new THREE.BufferAttribute(a.array, a.itemSize, a.normalized),
+        if (resolveRenderLOD) {
+          if (
+            data.type === "render-lod" &&
+            data.geometry &&
+            [
+              data.maxDisplacement,
+              data.silhouetteDifference,
+              data.boundsDrift,
+            ].every(
+              (metric) =>
+                typeof metric === "number" &&
+                Number.isFinite(metric) &&
+                metric >= 0,
+            )
+          )
+            resolveRenderLOD({
+              geometry: restoreWorkerGeometry(data.geometry),
+              maxDisplacement: data.maxDisplacement,
+              silhouetteDifference: data.silhouetteDifference,
+              boundsDrift: data.boundsDrift,
+            });
+          return finish();
+        }
+        const geometry = restoreWorkerGeometry(data);
+        if (data.detailPending && job.includeRenderLOD) {
+          const renderLOD = new Promise<GeneratedRenderLOD | undefined>(
+            (resolve) => {
+              resolveRenderLOD = resolve;
+            },
           );
-        geometry.boundingBox = new THREE.Box3(
-          new THREE.Vector3().copy(data.box.min),
-          new THREE.Vector3().copy(data.box.max),
-        );
-        geometry.boundingSphere = new THREE.Sphere(
-          new THREE.Vector3().copy(data.sphere.center),
-          data.sphere.radius,
-        );
-        geometry.userData = data.userData;
-        finish(undefined, geometry);
+          clearTimeout(timer);
+          timer = setTimeout(() => finish(), 1500);
+          job.resolve({ geometry, renderLOD });
+        } else {
+          job.resolve({ geometry });
+          finish();
+        }
       } catch (error) {
-        geometry?.dispose();
         finish(error);
       }
     };
@@ -111,6 +172,7 @@ function pump() {
         hash: job.hash,
         maxVertices: job.maxVertices,
         maxGeometryBytes: job.maxGeometryBytes,
+        includeRenderLOD: job.includeRenderLOD,
       },
       job.bytes ? [job.bytes.buffer as ArrayBuffer] : [],
     );
@@ -131,14 +193,22 @@ export async function prepareGeneratedGeometry(
   maxVertices: number,
   maxGeometryBytes: number,
   signal: AbortSignal,
-): Promise<THREE.BufferGeometry> {
+  includeRenderLOD = false,
+): Promise<PreparedGeneratedGeometry> {
   if (signal.aborted) throw aborted();
   if (typeof window === "undefined") {
     // Explicit non-browser test/server path. Browser failures never fall back here.
     if (!bytes) throw Error("Node geometry decoding requires explicit bytes.");
     const { decodeGeneratedGeometry } =
       await import("./generated-geometry-core");
-    return decodeGeneratedGeometry(bytes, hash, maxVertices, maxGeometryBytes);
+    return {
+      geometry: await decodeGeneratedGeometry(
+        bytes,
+        hash,
+        maxVertices,
+        maxGeometryBytes,
+      ),
+    };
   }
   if (queue.length >= MAX_QUEUED)
     throw new GeneratedGeometryError(
@@ -152,6 +222,7 @@ export async function prepareGeneratedGeometry(
       maxVertices,
       maxGeometryBytes,
       signal,
+      includeRenderLOD,
       resolve,
       reject,
       cancel: () => {

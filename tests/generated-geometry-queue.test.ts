@@ -19,7 +19,7 @@ function setup() {
   vi.stubGlobal("window", {});
   vi.stubGlobal("Worker", FakeWorker);
 }
-function start(controller = new AbortController()) {
+function start(controller = new AbortController(), includeRenderLOD = false) {
   return {
     controller,
     promise: prepareGeneratedGeometry(
@@ -28,6 +28,7 @@ function start(controller = new AbortController()) {
       100000,
       1000000,
       controller.signal,
+      includeRenderLOD,
     ),
   };
 }
@@ -76,10 +77,77 @@ it("wraps worker-transferred attributes without recomputing their bounds", async
       userData: { sourceTransformsPreserved: true },
     },
   });
-  const geometry = await job.promise;
+  const { geometry } = await job.promise;
   expect(geometry.getAttribute("position").array).toBe(positions);
   expect(geometry.boundingBox?.max.toArray()).toEqual([1, 1, 0]);
   geometry.dispose();
+});
+
+it("delivers the exact mesh before the optional worker detail", async () => {
+  setup();
+  const job = start(undefined, true);
+  const worker = FakeWorker.instances[0];
+  const raw = {
+    attributes: {
+      position: {
+        array: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]),
+        itemSize: 3,
+        normalized: false,
+      },
+    },
+    box: { min: { x: 0, y: 0, z: 0 }, max: { x: 1, y: 1, z: 0 } },
+    sphere: { center: { x: 0.5, y: 0.5, z: 0 }, radius: 1 },
+    userData: {},
+  };
+  worker.onmessage?.({ data: { ...raw, detailPending: true } });
+  const { geometry, renderLOD } = await job.promise;
+  expect(geometry.getAttribute("position").array).toBe(
+    raw.attributes.position.array,
+  );
+  expect(worker.terminate).not.toHaveBeenCalled();
+  worker.onmessage?.({
+    data: {
+      type: "render-lod",
+      geometry: raw,
+      maxDisplacement: 0.02,
+      boundsDrift: 0,
+      silhouetteDifference: 0.01,
+    },
+  });
+  const variant = await renderLOD;
+  expect(variant?.maxDisplacement).toBe(0.02);
+  expect(worker.terminate).toHaveBeenCalledOnce();
+  variant?.geometry.dispose();
+  geometry.dispose();
+});
+
+it("keeps the exact mesh when optional detail stalls and resumes the queue", async () => {
+  setup();
+  vi.useFakeTimers();
+  try {
+    const first = start(undefined, true);
+    const second = start();
+    FakeWorker.instances[0].onmessage?.({
+      data: {
+        attributes: {},
+        box: { min: { x: 0, y: 0, z: 0 }, max: { x: 1, y: 1, z: 0 } },
+        sphere: { center: { x: 0.5, y: 0.5, z: 0 }, radius: 1 },
+        userData: {},
+        detailPending: true,
+      },
+    });
+    const { geometry, renderLOD } = await first.promise;
+    await vi.advanceTimersByTimeAsync(1500);
+    await expect(renderLOD).resolves.toBeUndefined();
+    expect(FakeWorker.instances[0].terminate).toHaveBeenCalledOnce();
+    expect(FakeWorker.instances).toHaveLength(2);
+    const failure = expect(second.promise).rejects.toThrow();
+    second.controller.abort();
+    await failure;
+    geometry.dispose();
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 it("terminates a stalled worker at the deadline and releases the queue", async () => {

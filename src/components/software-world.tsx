@@ -36,6 +36,10 @@ import {
 } from "@/lib/art-direction";
 import { useAssetGeometry } from "@/lib/use-asset-geometry";
 import { useGeneratedGeometry } from "@/lib/use-generated-geometry";
+import {
+  shouldUseGeneratedRenderLOD,
+  type GeneratedRenderLOD,
+} from "@/lib/generated-render-lod";
 import { useEntitySurfaceMaterials } from "@/lib/use-surface-material";
 import {
   prepareAssignedSurfaceMaterialSpans,
@@ -145,6 +149,8 @@ import {
 export type SoftwareGeometryEntry = SoftwareDisplayedGeometry & {
   geometry: THREE.BufferGeometry;
   tint?: string;
+  renderLOD?: GeneratedRenderLOD;
+  renderingReduced?: boolean;
 };
 
 type SoftwareWorldFixtureDiagnostics = typeof globalThis & {
@@ -371,7 +377,7 @@ function SoftwareEntity({
   ) => boolean;
   onAssetError: (id: string, error: string | undefined) => void;
 }) {
-  const ownedGeometry = useRef<THREE.BufferGeometry | undefined>(undefined);
+  const ownedEntry = useRef<SoftwareGeometryEntry | undefined>(undefined);
   const recipe =
     entity.geometry?.kind === "asset" || entity.geometry?.kind === "generated"
       ? entity.geometry
@@ -458,7 +464,7 @@ function SoftwareEntity({
       entry = { ...entry, tint: undefined };
     }
     const accepted = onChange(entity.id, entry);
-    if (accepted) ownedGeometry.current = entry.geometry;
+    if (accepted) ownedEntry.current = entry;
     return () => {
       // Removal is owned by the component-unmount effect below. On a recipe
       // change this entry must remain available until the replacement effect
@@ -466,8 +472,7 @@ function SoftwareEntity({
       // mesh and collision shape.
       if (!entry.ready && accepted) {
         onChange(entity.id, undefined, entry.geometry);
-        if (ownedGeometry.current === entry.geometry)
-          ownedGeometry.current = undefined;
+        if (ownedEntry.current === entry) ownedEntry.current = undefined;
       }
     };
   }, [
@@ -490,10 +495,18 @@ function SoftwareEntity({
     uvTransform,
   ]);
   useEffect(() => {
+    const entry = ownedEntry.current;
+    if (!entry || entry.sourceRecipe !== entity.geometry) return;
+    entry.renderLOD =
+      !entity.surface && !entity.surfaceSlots?.length
+        ? generated?.renderLOD
+        : undefined;
+  });
+  useEffect(() => {
     return () => {
-      const geometry = ownedGeometry.current;
+      const geometry = ownedEntry.current?.geometry;
       if (geometry) onChange(entity.id, undefined, geometry);
-      ownedGeometry.current = undefined;
+      ownedEntry.current = undefined;
     };
   }, [entity.id, onChange]);
   return null;
@@ -1123,7 +1136,24 @@ function drawEntity(
   colorOverride?: string,
 ) {
   if (collected && entity.behavior?.type === "collect") return;
-  const geometry = entry.geometry;
+  const detail = entry.renderLOD;
+  entry.renderingReduced = Boolean(
+    detail &&
+    entry.ready &&
+    entry.sourceRecipe === entity.geometry &&
+    entity.stage === "ready" &&
+    !selected &&
+    shouldUseGeneratedRenderLOD(
+      entry.geometry,
+      detail,
+      matrix,
+      camera,
+      height,
+      entry.renderingReduced,
+    ),
+  );
+  const geometry =
+    entry.renderingReduced && detail ? detail.geometry : entry.geometry;
   const position = geometry.getAttribute("position");
   if (!position) return;
   const colors = geometry.getAttribute("color");

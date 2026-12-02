@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { GeneratedGeometryError } from "./generated-geometry-error";
 export { GeneratedGeometryError } from "./generated-geometry-error";
 import { prepareGeneratedGeometry } from "./generated-geometry-queue";
+import type { GeneratedRenderLOD } from "./generated-render-lod";
 
 import {
   MAX_GENERATED_MODEL_BYTES,
@@ -30,6 +31,8 @@ export interface GeneratedGeometryLoaderOptions {
   readonly maxVertices?: number;
   /** Optional trusted hash-to-bytes resolver for standalone exports. */
   readonly resolveBytes?: GeneratedBytesResolver;
+  /** Derive an optional display-only variant after the exact mesh is ready. */
+  readonly includeRenderLOD?: boolean;
 }
 
 export interface GeneratedGeometryLoadOptions {
@@ -39,6 +42,7 @@ export interface GeneratedGeometryLoadOptions {
 export interface LoadedGeneratedGeometry {
   readonly hash: string;
   readonly geometry: THREE.BufferGeometry;
+  readonly renderLOD?: Promise<GeneratedRenderLOD | undefined>;
   /** Estimated attribute memory retained by this geometry. */
   readonly byteLength: number;
   /** Release this caller's ownership; safe to call more than once. */
@@ -57,7 +61,9 @@ export interface GeneratedGeometryCacheStats {
 interface GeometryEntry {
   readonly hash: string;
   readonly geometry: THREE.BufferGeometry;
-  readonly byteLength: number;
+  byteLength: number;
+  renderLOD?: Promise<GeneratedRenderLOD | undefined>;
+  reducedGeometry?: THREE.BufferGeometry;
   cached: boolean;
   refs: number;
   released: boolean;
@@ -123,6 +129,7 @@ export class GeneratedGeometryLoader {
   readonly #maxGeometryBytes: number;
   readonly #maxVertices: number;
   readonly #resolveBytes: GeneratedBytesResolver | undefined;
+  readonly #includeRenderLOD: boolean;
   readonly #cache = new Map<string, GeometryEntry>();
   readonly #pending = new Map<string, PendingEntry>();
   readonly #ephemeral = new Set<GeometryEntry>();
@@ -131,6 +138,7 @@ export class GeneratedGeometryLoader {
   #disposed = false;
 
   constructor(options: GeneratedGeometryLoaderOptions = {}) {
+    this.#includeRenderLOD = options.includeRenderLOD === true;
     this.#maxCacheEntries = positiveBound(
       options.maxCacheEntries ?? DEFAULT_MAX_CACHE_ENTRIES,
       "maxCacheEntries",
@@ -241,12 +249,14 @@ export class GeneratedGeometryLoader {
     for (const entry of this.#cache.values()) {
       entry.released = true;
       entry.geometry.dispose();
+      entry.reducedGeometry?.dispose();
     }
     this.#cache.clear();
     this.#cacheBytes = 0;
     for (const entry of this.#ephemeral) {
       entry.released = true;
       entry.geometry.dispose();
+      entry.reducedGeometry?.dispose();
     }
     this.#ephemeral.clear();
     this.#activeLeases = 0;
@@ -255,6 +265,7 @@ export class GeneratedGeometryLoader {
   #start(pending: PendingEntry): Promise<GeometryEntry> {
     const promise = (async () => {
       let geometry: THREE.BufferGeometry | undefined;
+      let renderLOD: Promise<GeneratedRenderLOD | undefined> | undefined;
       let transferred = false;
       try {
         let raw: ArrayBuffer | Uint8Array | undefined;
@@ -292,13 +303,14 @@ export class GeneratedGeometryLoader {
             "too-large",
             `Generated model exceeds the ${MAX_GENERATED_MODEL_BYTES} byte limit.`,
           );
-        geometry = await prepareGeneratedGeometry(
+        ({ geometry, renderLOD } = await prepareGeneratedGeometry(
           bytes,
           pending.hash,
           this.#maxVertices,
           this.#maxGeometryBytes,
           pending.controller.signal,
-        );
+          this.#includeRenderLOD,
+        ));
         throwIfAborted(pending.controller.signal);
         const entry: GeometryEntry = {
           hash: pending.hash,
@@ -311,6 +323,29 @@ export class GeneratedGeometryLoader {
           refs: 0,
           released: false,
         };
+        if (renderLOD)
+          entry.renderLOD = renderLOD.then((detail) => {
+            if (!detail) return;
+            const bytes = Object.values(detail.geometry.attributes).reduce(
+              (sum, attribute) => sum + attribute.array.byteLength,
+              0,
+            );
+            if (
+              entry.released ||
+              entry.byteLength + bytes > this.#maxGeometryBytes ||
+              entry.byteLength + bytes > this.#maxCacheBytes
+            ) {
+              detail.geometry.dispose();
+              return;
+            }
+            entry.reducedGeometry = detail.geometry;
+            entry.byteLength += bytes;
+            if (entry.cached) {
+              this.#cacheBytes += bytes;
+              this.#trimCache();
+            }
+            if (!entry.released) return detail;
+          });
         if (entry.byteLength <= this.#maxCacheBytes) {
           entry.cached = true;
           this.#cache.set(entry.hash, entry);
@@ -328,7 +363,10 @@ export class GeneratedGeometryLoader {
         if (this.#pending.get(pending.hash) === pending)
           this.#pending.delete(pending.hash);
 
-        if (!transferred) geometry?.dispose();
+        if (!transferred) {
+          geometry?.dispose();
+          void renderLOD?.then((detail) => detail?.geometry.dispose());
+        }
       }
     })();
     pending.promise = promise;
@@ -353,12 +391,14 @@ export class GeneratedGeometryLoader {
         entry.released = true;
         this.#ephemeral.delete(entry);
         entry.geometry.dispose();
+        entry.reducedGeometry?.dispose();
       }
       this.#trimCache();
     };
     return {
       hash: entry.hash,
       geometry: entry.geometry,
+      renderLOD: entry.renderLOD,
       byteLength: entry.byteLength,
       release,
       dispose: release,
@@ -383,6 +423,7 @@ export class GeneratedGeometryLoader {
       this.#cacheBytes -= entry.byteLength;
       entry.released = true;
       entry.geometry.dispose();
+      entry.reducedGeometry?.dispose();
     }
   }
 }
