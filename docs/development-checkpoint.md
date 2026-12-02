@@ -1,5 +1,23 @@
 # Development checkpoint
 
+## Preserve selection and recover accepted plans that stop early
+
+Released `1e8c510d` on `dpl_2JfTCoBkNeEi63mn8mpLZa6Ltkr7`.
+A secondary click or rotation now keeps the selection in WebGL. The old
+release could clear it when the context menu fired before movement.
+The four Chromium editor checks covered primary selection and camera
+gestures in both renderers. A valid DeepSeek plan followed by a clean
+stop now uses one eligible continuation with the compiled plan and
+requires actual scene changes plus a commit. All 280 generation tests
+passed against fixture streams.
+
+The isolated native modeling job now saves editable transform keyframes
+in Blender and emits a frame-one GLB. Blender 5.0.1 reopened and verified
+nine curves on one part, and a targeted final-key edit preserved the
+other part. The static GLB matched its previous bytes. All 105 modeling
+tests passed. Production smoke and source rebuild passed.
+[Production evidence](evidence/plan-stop-input-native-motion-20261201/production.json).
+
 ## Compose and revise connected level zones
 
 Released `0d2030e` on `dpl_9nmaTyXdxrFCp95zpkWuPzAwZQSz`. The agent can

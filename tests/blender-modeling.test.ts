@@ -140,6 +140,7 @@ type GlbDocument = {
   }[];
   scene?: number;
   scenes: { nodes: number[] }[];
+  animations?: unknown[];
 };
 type Vec3 = [number, number, number];
 type Matrix4 = number[];
@@ -297,6 +298,69 @@ function dot(a: Vec3, b: Vec3) {
 }
 
 describe("local Blender modeling runner", () => {
+  it("reopens editable transform curves and bakes only the frame-one pose to GLB", async () => {
+    const arm = {
+      id: "signal-arm",
+      shape: "box",
+      color: "#ff8844",
+      position: [1, 2, 3],
+      rotation: [0.1, 0.2, -0.3],
+      scale: [1, 0.5, 1.5],
+      bevel: 0.05,
+    };
+    const pedestal = {
+      id: "pedestal",
+      shape: "box",
+      color: "#3333ff",
+      position: [-3, 0, 1],
+      rotation: [0.12, -0.1, 0.02],
+      scale: [1.2, 1.7, 0.8],
+    };
+    const firstPose = {
+      position: [1.5, 2, 3],
+      rotation: [0.3, -0.2, 0.14],
+    };
+    const keyframes = [
+      { frame: 1, ...firstPose },
+      { frame: 13, scale: [1, 2, 1.5] },
+      { frame: 25, position: [2, 3, -4], rotation: [0.2, 6.4, 0.5] },
+    ];
+    const input = { version: 1, parts: [{ ...arm, keyframes }, pedestal] };
+    const snapshot = await runBlenderModelingJob({
+      version: 1,
+      parts: [{ ...arm, ...firstPose }, pedestal],
+    });
+    // The isolated Blender job inspects the reopened .blend for its real curves,
+    // including the implicit initial scale, preserved full turns and static part.
+    const editable = await runBlenderModelingJob(input, { includeBlend: true });
+    const baked = await runBlenderModelingJob(input);
+    expect(Buffer.from(editable.blend!.bytes.subarray(0, 7)).toString()).toBe(
+      "BLENDER",
+    );
+    // Blender's bevel UV rounding can vary across runs. Check the frame-one
+    // geometry, transforms and materials.
+    const snapshotDocument = readGlbDocument(snapshot.glb);
+    const snapshotTriangles = glbTriangles(snapshot.glb);
+    for (const result of [editable, baked]) {
+      expect(readGlbDocument(result.glb)).toEqual(snapshotDocument);
+      expect(glbTriangles(result.glb)).toEqual(snapshotTriangles);
+    }
+    expect(baked.blend).toBeUndefined();
+    expect(snapshot.animation).toBeUndefined();
+    expect(editable.animation).toEqual({
+      framesPerSecond: 24,
+      firstFrame: 1,
+      lastFrame: 25,
+      glbFrame: 1,
+      parts: [{ id: "signal-arm", keyframes: [1, 13, 25] }],
+    });
+    expect(baked.animation).toEqual(editable.animation);
+    expect(readGlbDocument(editable.glb).animations ?? []).toEqual([]);
+    expect(editable.bounds).toEqual(snapshot.bounds);
+    expect(editable.objects).toEqual(snapshot.objects);
+    expect(editable.materialStats).toEqual(snapshot.materialStats);
+  }, 30_000);
+
   it("rejects invalid typed jobs before starting Blender", async () => {
     await expect(
       runBlenderModelingJob({

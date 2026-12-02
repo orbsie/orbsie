@@ -225,6 +225,20 @@ try {
       const measure = (id = "beacon") =>
         page.evaluate((id) => window.frameFixture.measure(id), id);
       const readState = () => page.evaluate(() => window.frameFixture.state());
+      const assertCanvasTargets = async (points) =>
+        assert.equal(
+          await page.evaluate(
+            (points) =>
+              points.every(
+                ({ x, y }) =>
+                  document.elementFromPoint(x, y) ===
+                  document.querySelector(".scene canvas"),
+              ),
+            points,
+          ),
+          true,
+          "All gesture points reach the canvas",
+        );
       const settleCamera = () =>
         page.evaluate(async () => {
           for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
@@ -263,8 +277,44 @@ try {
       }
       const initialState = await readState();
       if (!touch) {
-        await gesture("right", 460, 220, 495, 220);
+        const x = 460;
+        const y = 220;
+        await assertCanvasTargets([
+          { x, y },
+          { x: x + 35, y },
+        ]);
+        await select("origin");
+        await expect(frameSelected).toBeEnabled();
+        await page.mouse.click(x, y, { button: "right" });
+        assert.equal(
+          (await readState()).selected,
+          "origin",
+          `${renderer} right click keeps selection`,
+        );
+
+        await page.mouse.move(x, y);
+        await page.mouse.down({ button: "right" });
+        assert.equal(
+          (await readState()).selected,
+          "origin",
+          `${renderer} keeps selection before rotation starts`,
+        );
+        await page.mouse.move(x + 35, y, { steps: 6 });
+        await page.mouse.up({ button: "right" });
         await expect(controls).not.toHaveAttribute("data-heading", "0");
+        assert.equal(
+          (await readState()).selected,
+          "origin",
+          `${renderer} secondary rotation keeps selection`,
+        );
+
+        await page.mouse.click(x, y);
+        assert.equal(
+          (await readState()).selected,
+          renderer === "webgl" ? undefined : "origin",
+          `${renderer} keeps its primary background click behavior`,
+        );
+        await select(undefined);
       }
       if (touch) await frame.tap();
       else await frame.click();
@@ -307,6 +357,60 @@ try {
       });
 
       if (touch) {
+        const x = 160;
+        const y = 220;
+        const cdp = await context.newCDPSession(page);
+        const dispatchTouch = (type, touchPoints) =>
+          cdp.send("Input.dispatchTouchEvent", { type, touchPoints });
+        const pinchPoints = (offset) => [
+          { id: 1, x: x - offset, y },
+          { id: 2, x: x + offset, y },
+        ];
+        const oldZoom = await zoom.getAttribute("aria-label");
+        await assertCanvasTargets([...pinchPoints(38), ...pinchPoints(60)]);
+        await dispatchTouch("touchStart", pinchPoints(38));
+        await dispatchTouch("touchMove", pinchPoints(48));
+        await dispatchTouch("touchMove", pinchPoints(60));
+        await dispatchTouch("touchEnd", []);
+        await expect(zoom).not.toHaveAccessibleName(oldZoom);
+        assert.equal(
+          (await readState()).selected,
+          "beacon",
+          `${renderer} pinch keeps selection`,
+        );
+
+        await settleCamera();
+        const beforePan = await measure();
+        const panPoints = [48, 68, 84].map((x) => ({ id: 3, x, y }));
+        await assertCanvasTargets(panPoints);
+        await dispatchTouch("touchStart", [panPoints[0]]);
+        for (const point of panPoints.slice(1))
+          await dispatchTouch("touchMove", [point]);
+        await dispatchTouch("touchEnd", []);
+        await expect
+          .poll(async () => (await measure()).position)
+          .not.toEqual(beforePan.position);
+        assert.equal(
+          (await readState()).selected,
+          "beacon",
+          `${renderer} touch pan keeps selection`,
+        );
+        await cdp.detach();
+
+        await frameSelected.tap();
+        await expect
+          .poll(async () => (await measure()).width)
+          .toBeCloseTo(fitted.width, 0);
+        await settleCamera();
+        const tapTarget = await measure("neighbor");
+        await select(undefined);
+        await assertCanvasTargets([tapTarget]);
+        await page.touchscreen.tap(tapTarget.x, tapTarget.y);
+        await expect
+          .poll(async () => (await readState()).selected)
+          .toBe("neighbor");
+        await select("beacon");
+
         const assertHitTargets = async () => {
           for (const control of await page
             .locator(".editor-camera-controls > button")

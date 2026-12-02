@@ -12,6 +12,7 @@ import sys
 from struct import pack
 
 import bpy
+from bpy_extras import anim_utils
 from mathutils import Euler, Matrix, Vector
 
 
@@ -25,6 +26,7 @@ COORDINATE = Matrix(
 )
 DEFAULT_ROUGHNESS = 0.48
 DEFAULT_METALNESS = 0.0
+ROTATION_MODE = "XZY"
 
 
 def progress(stage, value, message):
@@ -47,6 +49,68 @@ def source_matrix(part):
 def source_from_blender(point):
     """Convert a Blender Z-up world point to Orbsie's Y-up coordinates."""
     return [float(point.x), float(point.z), float(-point.y)]
+
+
+def source_scale(scale):
+    return (float(scale[0]), float(scale[2]), float(scale[1]))
+
+
+TRANSFORM_CHANNELS = {
+    "position": ("location", source_vector),
+    "rotation": ("rotation_euler", source_vector),
+    "scale": ("scale", source_scale),
+}
+
+
+def transform_keys(part, first_frame):
+    for field, (data_path, convert) in TRANSFORM_CHANNELS.items():
+        base = convert(part[field])
+        keys = [
+            (key["frame"], convert(key[field]))
+            for key in part["keyframes"]
+            if field in key
+        ]
+        if keys and keys[0][0] != first_frame:
+            keys.insert(0, (first_frame, base))
+        yield data_path, base, keys
+
+
+def transform_curves(obj):
+    data = obj.animation_data
+    if data is None or data.action is None:
+        return ()
+    if hasattr(anim_utils, "action_get_channelbag_for_slot"):
+        bag = anim_utils.action_get_channelbag_for_slot(data.action, data.action_slot)
+        return bag.fcurves if bag is not None else ()
+    # Blender 4.0 predates slotted actions.
+    return data.action.fcurves
+
+
+def animate_transform(obj, part, first_frame):
+    # The basis conversion maps source X, Y, Z to Blender X, Z, -Y.
+    # Reorder the Euler axes instead of decomposing each keyed rotation,
+    # so rotations accumulate across authored full turns.
+    obj.rotation_mode = ROTATION_MODE
+    for data_path, base, keys in transform_keys(part, first_frame):
+        setattr(obj, data_path, base)
+        for frame, value in keys:
+            setattr(obj, data_path, value)
+            if not obj.keyframe_insert(
+                data_path=data_path, frame=frame, group="Transform"
+            ):
+                raise RuntimeError("Could not insert Blender transform keyframe")
+    obj.animation_data.action.name = part["id"] + " Transform"
+    for curve in transform_curves(obj):
+        curve.extrapolation = "CONSTANT"
+        for key in curve.keyframe_points:
+            key.interpolation = "LINEAR"
+        curve.update()
+
+
+def snapshot_pose(part, frame):
+    keys = part.get("keyframes")
+    # The only baked pose is the first frame, where unkeyed channels use base values.
+    return {**part, **keys[0]} if keys and keys[0]["frame"] == frame else part
 
 
 def color_from_hex(value):
@@ -260,7 +324,7 @@ def bounds_for(objects):
     }
 
 
-def build_scene(parts, *, bake):
+def build_scene(parts, animation, *, bake):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     materials = {}
     objects = []
@@ -273,7 +337,12 @@ def build_scene(parts, *, bake):
         obj.data.materials.append(material_for(part, materials))
         obj["orbsie_part_id"] = part["id"]
         obj["orbsie_shape"] = part["shape"]
-        obj.matrix_world = source_matrix(part)
+        if not part.get("keyframes"):
+            obj.matrix_world = source_matrix(part)
+        elif bake:
+            obj.matrix_world = source_matrix(snapshot_pose(part, animation["glbFrame"]))
+        else:
+            animate_transform(obj, part, animation["firstFrame"])
         objects.append(obj)
         if bake:
             progress(
@@ -286,15 +355,69 @@ def build_scene(parts, *, bake):
     for obj in objects:
         obj.select_set(True)
     bpy.context.view_layer.objects.active = objects[0]
+    if animation and not bake:
+        scene = bpy.context.scene
+        scene.render.fps = animation["framesPerSecond"]
+        scene.render.fps_base = 1.0
+        scene.frame_start = animation["firstFrame"]
+        scene.frame_end = animation["lastFrame"]
+        scene.frame_set(scene.frame_start)
     return objects, materials
 
 
-def verify_saved_project(path, parts, material_stats):
+def verify_saved_animation(scene, objects, parts, animation):
+    first_frame = animation["firstFrame"]
+    if (
+        scene.frame_start != first_frame
+        or scene.frame_current != first_frame
+        or scene.frame_end != animation["lastFrame"]
+        or scene.render.fps != animation["framesPerSecond"]
+        or scene.render.fps_base != 1.0
+    ):
+        raise RuntimeError("Saved Blender project has an unexpected animation timeline")
+    for part in parts:
+        obj = objects.get(part["id"])
+        if obj is None:
+            raise RuntimeError("Saved Blender project is missing an animation job part")
+        if not part.get("keyframes"):
+            if obj.animation_data is not None:
+                raise RuntimeError("Saved Blender project animated a static part")
+            continue
+        expected_keys = {
+            (path, axis): [(frame, pack("f", value[axis])) for frame, value in keys]
+            for path, _, keys in transform_keys(part, first_frame)
+            if keys
+            for axis in range(3)
+        }
+        curves = transform_curves(obj)
+        if obj.rotation_mode != ROTATION_MODE or len(curves) != len(expected_keys):
+            raise RuntimeError("Saved Blender project is missing editable transform curves")
+        for curve in curves:
+            actual = [(key.co.x, pack("f", key.co.y)) for key in curve.keyframe_points]
+            if (
+                actual != expected_keys.pop((curve.data_path, curve.array_index), None)
+                or curve.extrapolation != "CONSTANT"
+                or any(key.interpolation != "LINEAR" for key in curve.keyframe_points)
+            ):
+                raise RuntimeError("Saved Blender project has unexpected transform keys")
+        pose = source_matrix(snapshot_pose(part, first_frame))
+        if any(
+            not math.isclose(actual, expected, rel_tol=1e-5, abs_tol=1e-5)
+            for actual_row, expected_row in zip(obj.matrix_world, pose)
+            for actual, expected in zip(actual_row, expected_row)
+        ):
+            raise RuntimeError("Saved Blender project has an unexpected first-frame pose")
+
+
+def verify_saved_project(path, parts, material_stats, animation):
     # Reopen only the project generated in this job, with script loading disabled.
     opened = bpy.ops.wm.open_mainfile(filepath=path, load_ui=False, use_scripts=False)
     if "FINISHED" not in opened:
         raise RuntimeError("Could not reopen the editable Blender project")
-    objects = {obj.get("orbsie_part_id"): obj for obj in bpy.context.scene.objects}
+    scene = bpy.context.scene
+    objects = {obj.get("orbsie_part_id"): obj for obj in scene.objects}
+    if animation:
+        verify_saved_animation(scene, objects, parts, animation)
     for part in parts:
         if part["shape"] != "loft":
             continue
@@ -346,7 +469,8 @@ def main(include_blend):
         raise ValueError("Invalid modeling job")
 
     parts = job["parts"]
-    objects, materials = build_scene(parts, bake=True)
+    animation = job.get("animation")
+    objects, materials = build_scene(parts, animation, bake=True)
     progress("exporting", 0.9, "Exporting validated GLB")
     output_path = os.path.abspath("/work/model.glb")
     bpy.ops.export_scene.gltf(
@@ -387,7 +511,7 @@ def main(include_blend):
     if include_blend:
         progress("exporting", 0.95, "Saving editable Blender project")
         # Start a fresh scene from the same inputs and keep the modifier stacks live.
-        build_scene(parts, bake=False)
+        build_scene(parts, animation, bake=False)
         blend_path = "/work/model.blend"
         saved = bpy.ops.wm.save_as_mainfile(
             filepath=blend_path,
@@ -398,7 +522,7 @@ def main(include_blend):
         if "FINISHED" not in saved:
             raise RuntimeError("Could not save the editable Blender project")
         progress("exporting", 0.98, "Verifying saved Blender project")
-        verify_saved_project(blend_path, parts, material_stats)
+        verify_saved_project(blend_path, parts, material_stats, animation)
     with open("/work/result.json", "w", encoding="utf-8") as handle:
         json.dump(
             {

@@ -13,6 +13,8 @@ import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  MODELING_FIRST_FRAME,
+  MODELING_FRAMES_PER_SECOND,
   modelingJobSchema,
   type ModelingJob,
   type ModelingPart,
@@ -72,10 +74,19 @@ export type ModelingObjectStat = {
   triangles: number;
 };
 
+type ModelingAnimation = {
+  framesPerSecond: number;
+  firstFrame: number;
+  lastFrame: number;
+  glbFrame: number;
+  parts: { id: string; keyframes: number[] }[];
+};
+
 export type BlenderModelingResult = {
   glb: Uint8Array;
   sha256: string;
   blend?: { bytes: Uint8Array; sha256: string };
+  animation?: ModelingAnimation;
   bounds: ModelingBounds;
   materialStats: ModelingMaterialStat[];
   objects: ModelingObjectStat[];
@@ -453,7 +464,7 @@ function isOptionalFinishFactor(value: unknown): value is number | undefined {
 function validatedResult(
   value: unknown,
   job: ModelingJob,
-): Omit<BlenderModelingResult, "glb" | "sha256" | "blend"> {
+): Omit<BlenderModelingResult, "glb" | "sha256" | "blend" | "animation"> {
   if (!value || typeof value !== "object")
     throw new Error("Blender returned no modeling metadata.");
   const result = value as {
@@ -588,6 +599,20 @@ function prepareBlenderPart(part: ModelingPart) {
   return { ...properties, vertices, faces };
 }
 
+function describeAnimation(job: ModelingJob): ModelingAnimation | undefined {
+  const parts = job.parts.flatMap(({ id, keyframes }) =>
+    keyframes ? [{ id, keyframes: keyframes.map(({ frame }) => frame) }] : [],
+  );
+  if (!parts.length) return;
+  return {
+    framesPerSecond: MODELING_FRAMES_PER_SECOND,
+    firstFrame: MODELING_FIRST_FRAME,
+    lastFrame: Math.max(...parts.map(({ keyframes }) => keyframes.at(-1)!)),
+    glbFrame: MODELING_FIRST_FRAME,
+    parts,
+  };
+}
+
 export async function runBlenderModelingJob(
   input: unknown,
   options: BlenderModelingOptions = {},
@@ -601,11 +626,17 @@ export async function runBlenderModelingJob(
   const inputData = Buffer.from(JSON.stringify(job));
   if (inputData.byteLength > INPUT_BYTES)
     throw new Error("The modeling job exceeds the input size limit.");
-  const jobData = job.parts.some((part) => part.shape === "loft")
-    ? Buffer.from(
-        JSON.stringify({ ...job, parts: job.parts.map(prepareBlenderPart) }),
-      )
-    : inputData;
+  const animation = describeAnimation(job);
+  const jobData =
+    animation || job.parts.some((part) => part.shape === "loft")
+      ? Buffer.from(
+          JSON.stringify({
+            ...job,
+            animation,
+            parts: job.parts.map(prepareBlenderPart),
+          }),
+        )
+      : inputData;
   if (jobData.byteLength > INPUT_BYTES)
     throw new Error("The modeling job exceeds its prepared input size limit.");
   const runtime = resolveBlenderRuntime();
@@ -670,7 +701,13 @@ export async function runBlenderModelingJob(
         ? "Validated GLB and Blender project ready"
         : "Validated GLB ready",
     });
-    return { ...metadata, glb, sha256: digest, ...(blend ? { blend } : {}) };
+    return {
+      ...metadata,
+      glb,
+      sha256: digest,
+      ...(blend && { blend }),
+      ...(animation && { animation }),
+    };
   } finally {
     rmSync(workdir, { recursive: true, force: true });
   }

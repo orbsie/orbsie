@@ -4370,8 +4370,9 @@ export default function World({
             notifyRendererReady("webgl");
           }}
           onPointerMissed={(event) => {
-            if (consumeNavigationClick(pointerIdFromEvent(event as Event)))
-              return;
+            // R3F also reports context menus and double-clicks as misses.
+            if (event.type !== "click" || event.button !== 0) return;
+            if (consumeNavigationClick(pointerIdFromEvent(event))) return;
             if (!useOrb.getState().playing)
               useOrb.getState().set({ selected: undefined });
           }}

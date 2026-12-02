@@ -1632,7 +1632,7 @@ export async function generateCommands({
           : rejectedSceneUpdate
             ? "scene-update-continuation"
             : actionlessStop
-              ? (`${actionlessStop}-continuation` as const)
+              ? `${actionlessStop}-continuation` as const
               : missingFinalCommand
                 ? "commit-continuation"
                 : undefined;
