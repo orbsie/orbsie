@@ -2,9 +2,11 @@
 
 ## Edit polygon sweeps and export transform animation
 
-Production serves `80d3423` on `dpl_EWsqDSaCKpUAKDWUZtLv9s64bTXP`.
-All six fixture-backed browser benchmarks, 275 focused tests, TypeScript,
-standalone source rebuild, production build, and smoke checks passed.
+Production serves `68c4005` on `dpl_2HvELifjExhbwXYNcFmnd2NbCfi3`.
+Feature release `80d3423` passed all six fixture-backed browser benchmarks,
+275 focused tests, TypeScript, standalone source rebuild, production build,
+and smoke checks. The follow-up passed the finder checks in Chromium and
+Firefox, including clearing the query when Play collapses the phone sheet.
 
 - The whole scene or selected object can export explicit transform tracks as
   editable GLB clips. The exporter preserves nested transforms and samples
