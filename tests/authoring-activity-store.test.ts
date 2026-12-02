@@ -851,6 +851,17 @@ describe("store authoring activity", () => {
     });
     expect(useOrb.getState().project).toEqual(before);
     expect(mocks.db.get("orbsie-draft")).toMatchObject({ project: before });
+    const failed = useOrb.getState();
+    expect(failed.failedAuthoringAttempt).toMatchObject({
+      runId: failed.authoringActivity.at(-1)?.runId,
+      recovery: {
+        projectId: before.id,
+        prompt: "Edit the selected object",
+      },
+    });
+    expect(failed.failedAuthoringAttempt?.recovery).toBe(
+      failed.generationRecovery,
+    );
     expect(
       useOrb
         .getState()

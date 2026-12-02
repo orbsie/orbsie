@@ -1937,9 +1937,17 @@ export default function Orbsie() {
         : {}),
     });
   };
-  const latestActivityId = s.authoringActivity.at(-1)?.id;
+  const latestActivity = s.authoringActivity.at(-1);
+  const latestActivityId = latestActivity?.id;
+  const failedAttempt = s.failedAuthoringAttempt;
+  const rolledBackPrompt =
+    latestActivity?.kind === "failed" &&
+    failedAttempt?.runId === latestActivity.runId &&
+    failedAttempt.recovery.checkpoint === s.project
+      ? failedAttempt.recovery
+      : undefined;
   const lastUserMessageIndex =
-    s.authoringActivity.length > 0
+    latestActivity && !rolledBackPrompt
       ? s.project.messages.reduce(
           (last, message, index) => (message.role === "user" ? index : last),
           -1,
@@ -4001,6 +4009,15 @@ export default function Orbsie() {
                 }}
               >
                 {messagesBeforeActivity.map(renderProjectMessage)}
+                {rolledBackPrompt &&
+                  renderProjectMessage(
+                    {
+                      role: "user",
+                      text: rolledBackPrompt.prompt,
+                      entityId: rolledBackPrompt.selected,
+                    },
+                    messagesBeforeActivity.length,
+                  )}
                 {nonterminalActivity.map((activity, index) =>
                   renderAuthoringActivity(
                     activity,

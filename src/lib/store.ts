@@ -1010,6 +1010,7 @@ interface State {
   modelingFeedback?: ModelingFeedback;
   authoringActivity: AuthoringActivity[];
   initialAuthoringWait?: { runId: string; startedAt: number };
+  failedAuthoringAttempt?: { runId: string; recovery: GenerationRecovery };
   reviewAvailableRevision?: number;
   reviewContinuation?: ReviewContinuation;
   interruptedReviewContinuation?: InterruptedReviewContinuation;
@@ -1620,6 +1621,7 @@ export const useOrb = create<State>((setState, getState) => ({
       generationRecovery: undefined,
       modelingFeedback: undefined,
       authoringActivity: [],
+      failedAuthoringAttempt: undefined,
       reviewContinuation: undefined,
       interruptedReviewContinuation: undefined,
       building: false,
@@ -1689,6 +1691,7 @@ export const useOrb = create<State>((setState, getState) => ({
       generationRecovery: buildRecovery,
       modelingFeedback: undefined,
       authoringActivity: [],
+      failedAuthoringAttempt: undefined,
       reviewContinuation: undefined,
       interruptedReviewContinuation,
       readOnly: !writer,
@@ -2896,6 +2899,7 @@ export const useOrb = create<State>((setState, getState) => ({
       saved: false,
       authoringActivity: [],
       initialAuthoringWait: { runId, startedAt: performance.now() },
+      failedAuthoringAttempt: undefined,
     });
     publishActivity("waiting", "Waiting for a response…", project.revision);
     let cursor: Cursor = {
@@ -4609,6 +4613,17 @@ export const useOrb = create<State>((setState, getState) => ({
             ? (interruptedReviewContinuation.reviewProfile ?? "standard")
             : undefined,
         );
+        const recovery =
+          reviewStarted ||
+          interruptedReviewContinuation?.reviewProfile === "extended"
+            ? undefined
+            : (buildRecovery ?? {
+                projectId: project.id,
+                prompt,
+                ...(recoverySelected ? { selected: recoverySelected } : {}),
+                checkpoint,
+                ...(failureFeedback ? { feedback: failureFeedback } : {}),
+              });
         setState({
           phase:
             initial && restoreUi.phase === "landing"
@@ -4635,17 +4650,11 @@ export const useOrb = create<State>((setState, getState) => ({
             buildRecovery && buildHistory
               ? buildHistory.future
               : restoreUi.future,
-          generationRecovery:
-            reviewStarted ||
-            interruptedReviewContinuation?.reviewProfile === "extended"
-              ? undefined
-              : (buildRecovery ?? {
-                  projectId: project.id,
-                  prompt,
-                  ...(recoverySelected ? { selected: recoverySelected } : {}),
-                  checkpoint,
-                  ...(failureFeedback ? { feedback: failureFeedback } : {}),
-                }),
+          generationRecovery: recovery,
+          failedAuthoringAttempt:
+            checkpoint === before && recovery && !buildRecovery
+              ? { runId, recovery }
+              : undefined,
           interruptedReviewContinuation,
           error: correctionRejected
             ? REVIEW_CORRECTION_GEOMETRY_ERROR
