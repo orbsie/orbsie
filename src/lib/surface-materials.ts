@@ -54,12 +54,20 @@ let materialsById = scopedPlayback
       surfaceMaterials.map((material) => [material.id, material]),
     );
 
+const surfaceProjectionSchema = z.enum(["box", "xy", "xz", "yz"]);
+export type SurfaceProjection = z.infer<typeof surfaceProjectionSchema>;
+
 export const surfaceAssignmentSchema = z.strictObject({
   id: surfaceMaterialIdSchema.refine(
     (id) => materialsById.has(id),
     "Unknown surface material.",
   ),
+  // One texture repeat per this distance in mesh-local meters. Entity and
+  // parent transforms carry the texture with the mesh.
   repeatMeters: repeatMeters.optional(),
+  // Box uses each triangle's dominant plane. Named planes map their two
+  // positive axes to U and V from the local origin, regardless of winding.
+  projection: surfaceProjectionSchema.optional(),
 });
 
 export type SurfaceAssignment = z.infer<typeof surfaceAssignmentSchema>;

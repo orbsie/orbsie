@@ -462,6 +462,7 @@ function formationSlotMaterials(
               repeatMeters:
                 surface.repeatMeters ??
                 findSurfaceMaterial(surface.id)!.repeatMeters,
+              projection: surface.projection,
             },
           ]
         : [],
@@ -661,6 +662,7 @@ function Formation({
     assetRecipe?.kind === "generated" ? entity.surfaceSlots : undefined,
   );
   const wholeMaps = wholeSurface && loadedSurfaceMaps?.get(wholeSurface.id);
+  const projection = wholeSurface?.projection;
   const repeatMeters =
     wholeSurface?.repeatMeters ??
     (wholeSurface
@@ -733,7 +735,7 @@ function Formation({
         : entityGeometry(entity);
     }
     if (wholeMaps && repeatMeters) {
-      source = prepareSurfaceMaterialGeometry(source, repeatMeters);
+      source = prepareSurfaceMaterialGeometry(source, repeatMeters, projection);
       sourceTexture = createAssetDataTexture(wholeMaps.base);
       sourceSurface = createCatalogSurface(wholeMaps.surface);
     }
@@ -818,6 +820,7 @@ function Formation({
     wholeMaps,
     material,
     repeatMeters,
+    projection,
   ]);
   const appearance = resource.appearance;
   const particleGeometry = resource.particleGeometry;

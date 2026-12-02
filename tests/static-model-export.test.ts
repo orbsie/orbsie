@@ -9,6 +9,7 @@ import {
   vi,
 } from "vitest";
 import * as THREE from "three";
+import { readFile } from "node:fs/promises";
 import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
 import { assetManifest } from "../src/lib/asset-catalog";
 import {
@@ -35,6 +36,10 @@ import {
 } from "../src/lib/static-model-export";
 import { canExportAnimatedModel } from "../src/lib/static-model-export-eligibility";
 import { catalogProvenanceForIds } from "../src/lib/server/catalog-provenance";
+import {
+  findSurfaceMaterial,
+  surfaceMaterialPath,
+} from "../src/lib/surface-materials";
 
 const loaderMocks = vi.hoisted(() => ({
   asset: vi.fn(),
@@ -297,6 +302,121 @@ describe("GLB model export", () => {
       expect(material).toMatchObject({ roughness: 0.8, metalness: 0.25 });
     });
     expect(release).toHaveBeenCalledOnce();
+    geometry.dispose();
+  });
+
+  it("bakes independent local UVs for same-color spans that share one texture", async () => {
+    const finish = findSurfaceMaterial("white-oak-grain")!;
+    const path = `/${surfaceMaterialPath(finish)}`;
+    const fetchProvenance = globalThis.fetch;
+    const fetchMaps = vi.fn(
+      async () => new Response(await readFile(`public${path}`)),
+    );
+    vi.stubGlobal("fetch", (url: RequestInfo | URL, init?: RequestInit) =>
+      url === path ? fetchMaps() : fetchProvenance(url, init),
+    );
+    const geometry = new THREE.BufferGeometry();
+    const triangle = [1, 2, 4, 5, 2, 4, 1, 6, 8];
+    geometry.setAttribute(
+      "position",
+      new THREE.Float32BufferAttribute(
+        [...triangle, ...triangle, ...triangle],
+        3,
+      ),
+    );
+    geometry.setAttribute(
+      "color",
+      new THREE.Float32BufferAttribute(new Float32Array(27).fill(0.25), 3),
+    );
+    geometry.computeVertexNormals();
+    geometry.userData.orbsieMaterialSpans = [
+      { start: 0, name: `${BROWSER_MATERIAL_NAME_PREFIX}front` },
+      { start: 3, name: `${BROWSER_MATERIAL_NAME_PREFIX}trim` },
+      { start: 6 },
+    ].map((span) => ({ ...span, count: 3, roughness: 0.5, metalness: 0 }));
+    const release = vi.fn();
+    loaderMocks.generated.mockResolvedValue({
+      geometry,
+      release,
+      byteLength: 100,
+    });
+    const item = entity(
+      "shell",
+      "Curved shell",
+      {
+        kind: "generated",
+        detail: "refined",
+        collision: "none",
+        job: {} as never,
+        model: {
+          version: 1,
+          sha256: "a".repeat(64),
+          bytes: 100,
+          bounds: { min: [1, 2, 4], max: [5, 6, 8] },
+          createdAt: "2026-12-01T00:00:00.000Z",
+          source: "browser-manifold",
+          kernelVersion: "3.3.2",
+        },
+      },
+      {
+        position: [9, 10, 11],
+        rotation: [0, Math.PI / 3, 0],
+        scale: [3, 2, 4],
+        surface: { id: finish.id, repeatMeters: 4, projection: "yz" },
+        surfaceSlots: [
+          {
+            slot: "front",
+            surface: { id: finish.id, repeatMeters: 2, projection: "xy" },
+          },
+          {
+            slot: "trim",
+            surface: { id: finish.id, repeatMeters: 4, projection: "xz" },
+          },
+        ],
+      },
+    );
+    const front = [0.5, 1, 2.5, 1, 0.5, 3];
+    const trim = [0.25, 1, 1.25, 1, 0.25, 2];
+    const fallback = [0.5, 1, 0.5, 1, 1.5, 2];
+    await withStaticModelScene(projectWith([item]), undefined, (scene) => {
+      const mesh = scene.getObjectByName(item.label) as THREE.Mesh<
+        THREE.BufferGeometry,
+        THREE.MeshStandardMaterial[]
+      >;
+      expect([...mesh.geometry.getAttribute("uv").array]).toEqual([
+        ...front,
+        ...trim,
+        ...fallback,
+      ]);
+      expect(
+        mesh.geometry.groups.map(({ start, count }) => [start, count]),
+      ).toEqual([
+        [0, 3],
+        [3, 3],
+        [6, 3],
+      ]);
+      expect(mesh.material[0].map).toBeTruthy();
+      expect(
+        mesh.material.every(({ map }) => map === mesh.material[0].map),
+      ).toBe(true);
+      expect(mesh.position.toArray()).toEqual(item.position);
+      expect(mesh.scale.toArray()).toEqual(item.scale);
+    });
+    await withStaticModelScene(
+      projectWith([{ ...item, surfaceSlots: undefined }]),
+      undefined,
+      (scene) => {
+        const mesh = scene.getObjectByName(item.label) as THREE.Mesh;
+        expect([...mesh.geometry.getAttribute("uv").array]).toEqual([
+          ...fallback,
+          ...fallback,
+          ...fallback,
+        ]);
+      },
+    );
+    expect(fetchMaps).toHaveBeenCalledOnce();
+    expect(release).toHaveBeenCalledTimes(2);
+    expect(geometry.hasAttribute("uv")).toBe(false);
     geometry.dispose();
   });
 

@@ -5,12 +5,15 @@ import {
   generatedMaterialSpans,
   type GeneratedMaterialSpan,
 } from "./generated-materials";
-import type { SurfaceAssignment } from "./surface-materials";
+import type { SurfaceAssignment, SurfaceProjection } from "./surface-materials";
+
+const planarAxes = { xy: [0, 1], xz: [0, 2], yz: [1, 2] } as const;
 
 type SpanProjection = {
   readonly start: number;
   readonly count: number;
   readonly repeatMeters: number;
+  readonly projection?: SurfaceProjection;
 };
 
 export type SurfaceMaterialSpan = GeneratedMaterialSpan & {
@@ -43,8 +46,16 @@ export function resolveSurfaceMaterialSpans(
 function projectTriangles(
   position: ReturnType<BufferGeometry["getAttribute"]>,
   uv: Float32Array,
-  { start, count, repeatMeters }: SpanProjection,
+  { start, count, repeatMeters, projection = "box" }: SpanProjection,
 ) {
+  if (projection !== "box") {
+    const [u, v] = planarAxes[projection];
+    for (let vertex = start; vertex < start + count; vertex++) {
+      uv[2 * vertex] = position.getComponent(vertex, u) / repeatMeters;
+      uv[2 * vertex + 1] = position.getComponent(vertex, v) / repeatMeters;
+    }
+    return;
+  }
   for (let i = start; i < start + count; i += 3) {
     const ax = position.getX(i + 1) - position.getX(i);
     const ay = position.getY(i + 1) - position.getY(i);
@@ -115,10 +126,11 @@ export function prepareSurfaceMaterialSpanGeometry(
   return owned;
 }
 
-/** Take ownership of a cloned geometry and project each triangle's dominant plane. */
+/** Take ownership of a cloned geometry and prepare its catalog UVs. */
 export function prepareSurfaceMaterialGeometry(
   owned: BufferGeometry,
   repeatMeters: number,
+  projection?: SurfaceProjection,
 ): BufferGeometry {
   const geometry = owned.index ? owned.toNonIndexed() : owned;
   if (geometry !== owned) {
@@ -132,6 +144,7 @@ export function prepareSurfaceMaterialGeometry(
     start: 0,
     count: position.count,
     repeatMeters,
+    projection,
   });
   geometry.setAttribute("uv", new BufferAttribute(uv, 2));
   geometry.setAttribute("color", new BufferAttribute(colors, 3));

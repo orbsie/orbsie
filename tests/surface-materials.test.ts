@@ -164,7 +164,11 @@ describe("original texture materials", () => {
       geometry: { kind: "platform", detail: "refined" },
     });
     const original = project.entities[0];
-    const surface = { id: "white-oak-grain", repeatMeters: 0.6 };
+    const surface = {
+      id: "white-oak-grain",
+      repeatMeters: 0.6,
+      projection: "xy",
+    } as const;
     apply({ type: "set_surface", id: "table", surface });
     const persisted = projectSchema.parse(JSON.parse(JSON.stringify(project)));
     expect(persisted.entities[0]).toEqual({ ...original, surface });
@@ -268,7 +272,7 @@ describe("original texture materials", () => {
       type: "set_surface",
       id: "table",
       slot: "board",
-      surface: { id: "white-oak-grain", repeatMeters: 0.7 },
+      surface: { id: "white-oak-grain", repeatMeters: 0.7, projection: "xz" },
     } as const;
     const envelope = {
       version: 1,
