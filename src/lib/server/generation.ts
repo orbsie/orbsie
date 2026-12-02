@@ -5,6 +5,7 @@ import {
   sceneCopyInstructions,
 } from "../modeling-policy";
 import { deriveAssetPolicy, enforceAssetPolicy } from "../asset-policy";
+import { compileParametricAssembly } from "../parametric-assembly";
 import {
   AUTHORING_NOTE_LIMIT,
   authoringNoteSchema,
@@ -276,13 +277,18 @@ export function systemPromptForCapabilities(
     recipePatches && browserModeling
       ? "For a scoped edit to a ready browser-manifold model with a direct recipe, prefer patch_model_recipe with the scene entity id, expectedRevision equal to the current recipe revision, and replacements containing one to eight complete definitions of existing recipe nodes. Preserve each node id. The edit keeps the other nodes, output, transforms, collision and tint. Use a full set_geometry for additions or removals of graph nodes or if the saved job has a procedural authoring source."
       : "";
+  const assemblyInstruction =
+    browserModeling &&
+    (outputFormat === "ndjson" || outputFormat === "json-object")
+      ? 'ASSEMBLIES: When a reusable frame, shaft fit, or railing helps, emit {type:"build_parametric_assembly",assembly:{version:1,id:"stable-group-id",template:"opening-frame",position:[0,0,0],parameters:{openingWidth:2,openingHeight:3,memberWidth:0.18,depth:0.24}}} as an additional command form. The other templates are "shaft-and-sleeve" with shaftRadius,shaftLength,sleeveLength,wallThickness,radialClearance,insertionDepth, and "curved-railing" with radius,sweepDegrees,height,railRadius,postRadius,sections. All dimensions are in meters except sweepDegrees. Use a fresh group id within 48 characters. The compiler creates editable parts, stable IDs and named sockets. Use ordinary scoped edit commands to revise existing parts.'
+      : "";
   const schemaInstruction =
     outputFormat === "json-schema-strict"
       ? "Each command in the commands array must match the strict wire schema supplied in response_format. Preserve every optional field with its presence wrapper and use itemN objects for heterogeneous tuples; the server restores canonical project commands before applying them."
       : outputFormat === "json-schema"
         ? "Each command in the commands array must match the command schema supplied in response_format."
         : `Match this command schema. Resolve each $ref using the definitions in its $defs section. Emit command data only: ${JSON.stringify(modelCommandJSONSchemaForCapabilities(localModeling, browserModeling, recipePatches, "shared", surfaceSlotEditing))}`;
-  return `${baseSystemPrompt} ${outputFormatInstruction(outputFormat)} ${modelingFeedbackInstruction} ${catalogCompositionInstruction} ${surfaceMaterialInstruction} ${surfaceSlotEditing ? surfaceSlotInstruction : ""} ${modelingInstructionsForOutputFormat(localModeling, browserModeling, outputFormat)} ${editableRecipeInstruction} ${schemaInstruction}`;
+  return `${baseSystemPrompt} ${outputFormatInstruction(outputFormat)} ${modelingFeedbackInstruction} ${catalogCompositionInstruction} ${surfaceMaterialInstruction} ${surfaceSlotEditing ? surfaceSlotInstruction : ""} ${modelingInstructionsForOutputFormat(localModeling, browserModeling, outputFormat)} ${editableRecipeInstruction} ${assemblyInstruction} ${schemaInstruction}`;
 }
 
 function responseFormatFor(
@@ -1031,6 +1037,55 @@ export async function generateCommands({
           objectRecord(input)?.type,
         );
         const candidate = objectRecord(input);
+        if (candidate?.type === "build_parametric_assembly") {
+          let commands: ModelCommand[];
+          try {
+            if (
+              !browserModeling ||
+              (outputFormat !== "ndjson" && outputFormat !== "json-object") ||
+              pendingCommit ||
+              Object.keys(candidate).length !== 2 ||
+              !("assembly" in candidate)
+            )
+              throw Error("Unsupported assembly record.");
+            ({ commands } = compileParametricAssembly(candidate.assembly));
+            if (count - 1 + commands.length > MAX_SCENE_RECORDS)
+              throw Error("The assembly exceeds the remaining scene budget.");
+            // Validate the whole structural expansion before streaming any child.
+            let draft = working;
+            let draftCursor = cursor;
+            for (const command of commands) {
+              const applied = applyModelOperation(
+                draft,
+                {
+                  version: 1,
+                  projectId: draft.id,
+                  runId: draftCursor.runId,
+                  operationId: crypto.randomUUID(),
+                  sequence: draftCursor.sequence + 1,
+                  baseRevision: draft.revision,
+                  command,
+                },
+                draftCursor,
+              );
+              draft = applied.project;
+              draftCursor = applied.cursor;
+            }
+          } catch (error) {
+            capturePrivateGenerationRejection({
+              subreason: "parametric-assembly",
+              text: line,
+              error,
+            });
+            throw new SceneProtocolError(finishReason, {
+              message: "The editable assembly could not be placed.",
+              protocolSubreason: "command-apply-rejected",
+            });
+          }
+          count -= 1;
+          for (const command of commands) await emit(JSON.stringify(command));
+          return;
+        }
         if (candidate?.type === "authoring_campaign_plan") {
           try {
             if (
