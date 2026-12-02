@@ -6,7 +6,7 @@ import { mkdtemp, mkdir, readFile, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import assert from "node:assert/strict";
-const directory = "docs/evidence/formation-continuity";
+const directory = process.argv[2] ?? "docs/evidence/formation-continuity";
 const temporary = await mkdtemp(join(tmpdir(), "orbsie-formation-test-"));
 let server, browser, context, page;
 const report = {
@@ -72,14 +72,26 @@ try {
   await page.goto(origin);
   await expect
     .poll(
-      () => page.evaluate(() => window.formationFixture?.ready() ?? false),
+      async () => {
+        report.renderer = await page.evaluate(
+          () => window.formationFixture?.renderer() ?? null,
+        );
+        return page.evaluate(() => window.formationFixture?.ready() ?? false);
+      },
       { timeout: 30000 },
     )
     .toBeTruthy();
-  await page.waitForTimeout(1500);
+  await page.evaluate(() => window.formationFixture.prime());
+  await expect
+    .poll(() => page.evaluate(() => window.formationFixture.updated()), {
+      timeout: 15000,
+    })
+    .toBe(true);
   await page.evaluate(() => window.formationFixture.begin());
   await expect
-    .poll(() => page.evaluate(() => window.formationFixture.updated()))
+    .poll(() => page.evaluate(() => window.formationFixture.updated()), {
+      timeout: 15000,
+    })
     .toBe(true);
   report.samples = await page.evaluate(() => window.formationFixture.verify());
   await page.screenshot({ path: `${directory}/rebased-start.png` });
@@ -99,42 +111,57 @@ try {
   const realtime = await page.evaluate(() =>
     window.formationFixture.realtime(),
   );
+  const settled = realtime.at(-1);
+  report.realtime = {
+    frames: realtime.length,
+    elapsedMs: settled?.time,
+    samples: realtime,
+  };
   assert.ok(
     realtime.some((sample) => sample.particles > 0 && !sample.complete),
     "No real-time point phase observed",
   );
-  assert.ok(
-    realtime.every(
-      (sample) => sample.complete || sample.particles === sample.bridges,
-    ),
-    "Point phase lost a bridge",
-  );
-  assert.ok(
-    realtime.every(
-      (sample) => sample.complete || sample.solids + sample.particles === 3,
-    ),
-    "Formation visibility overlap or gap",
-  );
-  const settled = realtime.at(-1);
+  for (const frame of realtime) {
+    assert.equal(frame.entities.length, 3);
+    for (const sample of frame.entities) {
+      const expectsPoints = sample.bridge && sample.progress < 1;
+      assert.equal(
+        sample.points,
+        expectsPoints,
+        `${sample.id} point draw at ${sample.progress}`,
+      );
+      assert.equal(
+        sample.solid,
+        !expectsPoints,
+        `${sample.id} solid draw at ${sample.progress}`,
+      );
+    }
+  }
+  assert.equal(settled.complete, true);
   assert.equal(settled.particles, 0);
   assert.equal(settled.solids, 3);
-  report.realtime = {
-    frames: realtime.length,
-    elapsedMs: settled.time,
-    samples: realtime,
-  };
   const recolor = await page.evaluate(() =>
     window.formationFixture.realtime("#00aaaa"),
   );
-  assert.ok(
-    recolor.every((sample) => sample.particles === 0 && sample.solids === 3),
-    "Recolor replaced solid geometry with points",
-  );
   report.recolor = {
     frames: recolor.length,
-    elapsedMs: recolor.at(-1).time,
-    remainedSolid: true,
+    elapsedMs: recolor.at(-1)?.time,
+    samples: recolor,
   };
+  assert.ok(
+    recolor.some((frame) => !frame.complete),
+    "No in-progress recolor observed",
+  );
+  assert.equal(recolor.at(-1)?.complete, true);
+  assert.ok(
+    recolor.every((frame) =>
+      frame.entities.every(
+        (sample) => !sample.bridge && !sample.points && sample.solid,
+      ),
+    ),
+    "Recolor replaced a solid draw with points",
+  );
+  report.recolor.remainedSolid = true;
   report.preparation = await page.evaluate(() =>
     window.formationFixture.benchmark(),
   );
@@ -142,6 +169,10 @@ try {
     window.formationFixture.metrics(),
   );
   assert.equal(report.experience.sceneUpdates.length, 6);
+  assert.deepEqual(
+    report.experience.sceneUpdates.map(({ entityId }) => entityId),
+    ["tree", "platform", "arch", "tree", "platform", "arch"],
+  );
   const updateLatencies = report.experience.sceneUpdates.map((sample) => {
     assert.ok(Number.isFinite(sample.latencyMs) && sample.latencyMs >= 0);
     assert.equal(sample.drawnAt - sample.acceptedAt, sample.latencyMs);

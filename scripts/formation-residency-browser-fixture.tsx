@@ -129,6 +129,9 @@ const fixtureProject = {
   entities,
 };
 const entityById = new Map(entities.map((entity) => [entity.id, entity]));
+const entityIdByColor = new Map(
+  entities.map((entity) => [entity.color, entity.id]),
+);
 const worldBounds = worldNavigationBoundsByEntity(fixtureProject);
 const softwareBounds = softwareProxyBoundsByEntity(fixtureProject);
 const recipes = new Map(
@@ -138,15 +141,21 @@ const recipes = new Map(
 const paintProbe = {
   frames: 0,
   currentProxyRadii: [] as number[],
+  currentProxyIds: [] as string[],
+  width: 0,
+  height: 0,
   reset() {
     this.frames = 0;
     this.currentProxyRadii = [];
+    this.currentProxyIds = [];
   },
   snapshot() {
     return {
       frames: this.frames,
       proxyArcCount: this.currentProxyRadii.length,
       proxyArcRadii: [...this.currentProxyRadii],
+      proxyIds: [...this.currentProxyIds].sort(),
+      canvas: { width: this.width, height: this.height },
     };
   },
 };
@@ -155,23 +164,44 @@ const contextPrototype = window.CanvasRenderingContext2D?.prototype;
 if (contextPrototype) {
   const clearRect = contextPrototype.clearRect;
   const arc = contextPrototype.arc;
+  const stroke = contextPrototype.stroke;
+  let lastArcRadius: number | undefined;
   contextPrototype.clearRect = function (
     ...args: Parameters<typeof clearRect>
   ) {
     if ((this as CanvasRenderingContext2D).canvas.closest(".software-world")) {
       paintProbe.frames += 1;
       paintProbe.currentProxyRadii = [];
+      paintProbe.currentProxyIds = [];
+      paintProbe.width = this.canvas.width;
+      paintProbe.height = this.canvas.height;
+      lastArcRadius = undefined;
     }
     return clearRect.apply(this, args);
   };
   contextPrototype.arc = function (...args: Parameters<typeof arc>) {
-    if (
-      (this as CanvasRenderingContext2D).canvas.closest(".software-world") &&
-      args[2] >= 5.5 &&
-      args[2] <= 22.5
-    )
-      paintProbe.currentProxyRadii.push(args[2]);
+    if (this.canvas.closest(".software-world")) lastArcRadius = args[2];
     return arc.apply(this, args);
+  };
+  contextPrototype.stroke = function (path?: Path2D) {
+    if (lastArcRadius !== undefined && this.canvas.closest(".software-world")) {
+      // Proxy markers are circles filled with the fixture entity's own color
+      // and outlined, unlike selection rings or the orbital background.
+      const id =
+        typeof this.fillStyle === "string"
+          ? entityIdByColor.get(this.fillStyle)
+          : undefined;
+      if (
+        id &&
+        this.strokeStyle === "rgba(255, 255, 245, 0.9)" &&
+        this.lineWidth === 1.5
+      ) {
+        paintProbe.currentProxyIds.push(id);
+        paintProbe.currentProxyRadii.push(lastArcRadius);
+      }
+      lastArcRadius = undefined;
+    }
+    return Reflect.apply(stroke, this, path === undefined ? [] : [path]);
   };
 }
 
@@ -256,20 +286,69 @@ function mapScenePosition(position: THREE.Vector3) {
   return best <= 0.02 ? nearest?.id : undefined;
 }
 
-function readWebGLScene() {
+function webglRoot() {
   const canvas = document.querySelector("canvas");
-  const root = canvas ? _roots.get(canvas) : undefined;
+  return canvas ? _roots.get(canvas)?.store.getState() : undefined;
+}
+
+type FormationMesh = THREE.Mesh<
+  THREE.BufferGeometry,
+  THREE.Material | THREE.Material[]
+>;
+type FormationPoints = THREE.Points<THREE.BufferGeometry, THREE.Material>;
+
+function navigationGroups(scene: THREE.Scene) {
+  const groups: {
+    id: string | undefined;
+    solids: FormationMesh[];
+    points: FormationPoints[];
+    hasSelectionRing: boolean;
+  }[] = [];
+  scene.traverse((group) => {
+    if (group.userData.orbsieNavigationHit !== true) return;
+    const solids: FormationMesh[] = [];
+    const points: FormationPoints[] = [];
+    let hasSelectionRing = false;
+    for (const child of group.children) {
+      const mesh = child as FormationMesh;
+      const particles = child as FormationPoints;
+      if (mesh.isMesh && mesh.geometry.type === "RingGeometry")
+        hasSelectionRing = true;
+      const geometry = mesh.geometry;
+      if (
+        !geometry?.hasAttribute("aFrom") ||
+        !geometry.hasAttribute("aFromColor")
+      )
+        continue;
+      if (mesh.isMesh) solids.push(mesh);
+      if (particles.isPoints) points.push(particles);
+    }
+    groups.push({
+      id: mapScenePosition(group.position),
+      solids,
+      points,
+      hasSelectionRing,
+    });
+  });
+  return groups;
+}
+
+function readWebGLScene() {
+  const state = webglRoot();
   const renderer = (window as any).__formationResidencyRenderer;
-  if (!canvas || !root)
+  if (!state)
     return {
       available: false,
       renderer: renderer ?? "software-fallback-or-not-ready",
       projectEntityCount: useOrb.getState().project.entities.length,
     };
-  const state = root.store.getState();
+  const canvas = state.gl.domElement;
   const fullIds = new Set<string>();
   const proxyIds = new Set<string>();
   const selectedFullIds = new Set<string>();
+  const hydratedIds = new Set<string>();
+  const solidProgramKeys = new Set<string>();
+  const particleProgramKeys = new Set<string>();
   let formationMeshCount = 0;
   let particleMeshCount = 0;
   let visibleFormationMeshCount = 0;
@@ -277,41 +356,32 @@ function readWebGLScene() {
   let fullGroupCount = 0;
   let proxyGroupCount = 0;
   let selectedFullRingCount = 0;
-  state.scene.traverse((object: any) => {
-    if (!object.isGroup || object.userData.orbsieNavigationHit !== true) return;
-    let hasFormation = false;
-    let hasSelectionRing = false;
-    object.traverse((child: any) => {
-      if (child.isMesh && child.geometry?.type === "RingGeometry")
-        hasSelectionRing = true;
-      if (
-        child.isMesh &&
-        (Array.isArray(child.material)
-          ? child.material
-          : [child.material]
-        ).some((material: THREE.Material | undefined) =>
-          /^orbsie-formation-v\d+$/.test(
-            material?.customProgramCacheKey?.() ?? "",
-          ),
-        )
-      ) {
-        hasFormation = true;
-        formationMeshCount += 1;
-        if (child.visible) visibleFormationMeshCount += 1;
-      }
-      if (
-        child.isPoints &&
-        child.material?.customProgramCacheKey?.() ===
-          "orbsie-formation-particles-v1"
-      ) {
-        particleMeshCount += 1;
-        if (child.visible) activeParticleTransitionCount += 1;
-      }
-    });
-    const id = mapScenePosition(object.position);
-    if (hasFormation) {
+  for (const { id, solids, points, hasSelectionRing } of navigationGroups(
+    state.scene,
+  )) {
+    for (const solid of solids) {
+      formationMeshCount++;
+      if (solid.visible) visibleFormationMeshCount++;
+      for (const material of Array.isArray(solid.material)
+        ? solid.material
+        : [solid.material])
+        solidProgramKeys.add(material.customProgramCacheKey());
+    }
+    for (const particles of points) {
+      particleMeshCount++;
+      if (particles.visible) activeParticleTransitionCount++;
+      particleProgramKeys.add(particles.material.customProgramCacheKey());
+    }
+    if (solids.length > 0) {
       fullGroupCount += 1;
       if (id) fullIds.add(id);
+      if (
+        id &&
+        solids.every(
+          (solid) => solid.geometry.userData.particleBridge === false,
+        )
+      )
+        hydratedIds.add(id);
       if (hasSelectionRing) {
         selectedFullRingCount += 1;
         if (id) selectedFullIds.add(id);
@@ -320,7 +390,7 @@ function readWebGLScene() {
       proxyGroupCount += 1;
       if (id) proxyIds.add(id);
     }
-  });
+  }
   const context = state.gl.getContext();
   const extension = context.getExtension("WEBGL_debug_renderer_info");
   const debugRenderer = extension
@@ -335,6 +405,7 @@ function readWebGLScene() {
     selectedId: useOrb.getState().selected,
     fullFormationCount: fullGroupCount,
     fullIds: [...fullIds].sort(),
+    hydratedIds: [...hydratedIds].sort(),
     selectedFullIds: [...selectedFullIds].sort(),
     selectedFullRingCount,
     proxyGroupCount,
@@ -343,6 +414,8 @@ function readWebGLScene() {
     particleMeshCount,
     visibleFormationMeshCount,
     activeParticleTransitionCount,
+    solidProgramKeys: [...solidProgramKeys].sort(),
+    particleProgramKeys: [...particleProgramKeys].sort(),
     resources: {
       geometries: state.gl.info.memory.geometries,
       textures: state.gl.info.memory.textures,
@@ -354,6 +427,10 @@ function readWebGLScene() {
 
 function installWebGLFixture() {
   let predictedNavigation = createWorldNavigationState();
+  let tracked: {
+    id: string;
+    resources: { disposed: boolean; stop: () => void }[];
+  }[] = [];
   const fixture = {
     ready() {
       const sample = readWebGLScene();
@@ -368,6 +445,49 @@ function installWebGLFixture() {
       );
     },
     renderer: readWebGLScene,
+    watchResidentResources() {
+      for (const group of tracked)
+        for (const resource of group.resources) resource.stop();
+      tracked = [];
+      for (const { id, solids, points } of navigationGroups(
+        webglRoot()!.scene,
+      )) {
+        if (!id || solids.length === 0) continue;
+        const owned = new Set(
+          [...solids, ...points].flatMap(({ geometry, material }) => [
+            geometry,
+            ...[material].flat(),
+          ]),
+        );
+        const resources = [...owned].map((resource) => {
+          const entry = {
+            disposed: false,
+            stop: () => resource.removeEventListener("dispose", onDispose),
+          };
+          const onDispose = () => {
+            entry.disposed = true;
+          };
+          resource.addEventListener("dispose", onDispose);
+          return entry;
+        });
+        tracked.push({ id, resources });
+      }
+    },
+    finishResourceWatch() {
+      const sample = readWebGLScene();
+      const evicted = tracked
+        .filter(({ id }) => !sample.fullIds?.includes(id))
+        .map(({ id, resources }) => ({
+          id,
+          trackedResources: resources.length,
+          disposedResources: resources.filter((resource) => resource.disposed)
+            .length,
+        }));
+      for (const group of tracked)
+        for (const resource of group.resources) resource.stop();
+      tracked = [];
+      return evicted;
+    },
     expectedAt(targetX: number, selectedId: string) {
       return expectedResidency(
         targetX,

@@ -6,7 +6,8 @@ import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-const evidenceDirectory = "docs/evidence/formation-residency-browser";
+const evidenceDirectory =
+  process.argv[2] ?? "docs/evidence/formation-residency-browser";
 const temporaryDirectory = await import("node:fs/promises").then(
   ({ mkdtemp }) => mkdtemp(join(tmpdir(), "orbsie-formation-residency-")),
 );
@@ -25,7 +26,7 @@ const report = {
   ],
   limitations: [
     "The WebGL context runs under Chromium SwiftShader, so it does not measure native GPU performance.",
-    "The software canvas keeps resident/proxy IDs private; its live proxy count is inferred from the renderer's proxy marker arcs, while exact selection reasons come from the shared selectors.",
+    "Canvas2D proxy IDs are inferred from painted marker outlines and unique fixture entity colors. Exact selection reasons come from the shared selectors.",
   ],
 };
 
@@ -60,7 +61,10 @@ async function waitForFixture(page, mode) {
   await page.waitForFunction(
     (expectedMode) => {
       const fixture = window.formationResidencyFixture;
-      if (!fixture || window.__formationResidencyBootError) return false;
+      if (window.__formationResidencyBootError)
+        throw Error(window.__formationResidencyBootError);
+      if (!fixture || window.__formationResidencyRenderer !== expectedMode)
+        return false;
       return fixture.ready();
     },
     mode,
@@ -78,6 +82,116 @@ async function panWithMouse(page, plan) {
   await page.mouse.down();
   await page.mouse.move(plan.end.x, plan.end.y, { steps: 5 });
   await page.mouse.up();
+}
+
+async function waitForWebGLResidency(page, cluster, selectedId, viewport) {
+  return page
+    .waitForFunction(
+      ({ cluster, selectedId, viewport }) => {
+        const sample = window.formationResidencyFixture.renderer();
+        return (
+          sample.fullFormationCount === 48 &&
+          sample.visibleFormationMeshCount === 48 &&
+          sample.activeParticleTransitionCount === 0 &&
+          (!cluster ||
+            sample.fullIds.every(
+              (id) => id === selectedId || id.startsWith(`${cluster}-visible-`),
+            )) &&
+          (!selectedId || sample.selectedFullIds.includes(selectedId)) &&
+          (!viewport ||
+            (sample.canvas.width === viewport.width &&
+              sample.canvas.height === viewport.height)) &&
+          sample
+        );
+      },
+      { cluster, selectedId, viewport },
+      { timeout: 30000 },
+    )
+    .then((sample) => sample.jsonValue());
+}
+
+function assertWebGLResidency(sample) {
+  assert.equal(sample.projectEntityCount, 120);
+  assert.equal(sample.fullFormationCount, 48);
+  assert.equal(sample.fullIds.length, 48);
+  assert.equal(sample.proxyGroupCount, 72);
+  assert.equal(sample.proxyIds.length, 72);
+  assert.equal(new Set([...sample.fullIds, ...sample.proxyIds]).size, 120);
+  assert.equal(sample.formationMeshCount, 48);
+  assert.equal(sample.particleMeshCount, 48);
+  assert.equal(sample.visibleFormationMeshCount, 48);
+  assert.equal(sample.activeParticleTransitionCount, 0);
+}
+
+async function travelWebGL(page, cluster, targetX, selectedId) {
+  await page.getByRole("button", { name: "Frame content" }).click();
+  const frame = await page.evaluate(() =>
+    window.formationResidencyFixture.afterFrameContent(),
+  );
+  const plan = await page.evaluate(
+    (target) => window.formationResidencyFixture.panPlanTo(target),
+    targetX,
+  );
+  await panWithMouse(page, plan);
+  const zoomInSteps = await page.evaluate(() =>
+    window.formationResidencyFixture.zoomInSteps(100),
+  );
+  await zoomIn(page, zoomInSteps);
+  const renderer = await waitForWebGLResidency(page, cluster, selectedId);
+  const selector = await page.evaluate(
+    ({ targetX, selectedId }) =>
+      window.formationResidencyFixture.expectedAt(targetX, selectedId),
+    { targetX, selectedId },
+  );
+  return {
+    target: plan.expectedNavigation.target,
+    frameDistance: frame.distance,
+    zoomInSteps,
+    selectedId,
+    selector,
+    renderer,
+  };
+}
+
+function assertEviction(before, after, evicted) {
+  const expected = before.fullIds.filter((id) => !after.fullIds.includes(id));
+  assert.ok(
+    expected.length > 0,
+    "Navigation did not evict any earlier residents",
+  );
+  assert.deepEqual(evicted.map(({ id }) => id).sort(), expected);
+  for (const resource of evicted) {
+    assert.equal(
+      resource.trackedResources,
+      4,
+      `${resource.id} solid and particle geometry and material`,
+    );
+    assert.equal(
+      resource.disposedResources,
+      resource.trackedResources,
+      `${resource.id} resources survived eviction`,
+    );
+  }
+}
+
+async function waitForSoftwareProxies(page, cluster, viewport) {
+  return page
+    .waitForFunction(
+      ({ cluster, viewport }) => {
+        const paint = window.formationResidencyFixture.paint();
+        return (
+          paint.proxyArcCount === 3 &&
+          paint.proxyIds.every((id) => id.startsWith(`${cluster}-visible-`)) &&
+          (!viewport ||
+            (paint.canvas.width === viewport.width &&
+              paint.canvas.height === viewport.height)) &&
+          paint
+        );
+      },
+      { cluster, viewport },
+      { timeout: 30000 },
+    )
+    .then((paint) => paint.jsonValue());
 }
 
 function assertSelectorExpectation(sample, selectedId, visiblePrefix) {
@@ -152,6 +266,7 @@ canvas{display:block;width:100%;height:100%}
   });
   await webglPage.waitForFunction(
     () => ["webgl", "software"].includes(window.__formationResidencyRenderer),
+    undefined,
     { timeout: 60000 },
   );
   report.webgl = {
@@ -171,123 +286,78 @@ canvas{display:block;width:100%;height:100%}
       window.formationResidencyFixture.afterFrameContent(),
     );
     report.webgl.framedDistance = framed.distance;
-    const capReached = await webglPage
-      .waitForFunction(
-        () =>
-          window.formationResidencyFixture.renderer().fullFormationCount === 48,
-        { timeout: 15000 },
-      )
-      .then(() => true)
-      .catch(() => false);
-    const initial = await webglPage.evaluate(() =>
-      window.formationResidencyFixture.renderer(),
+    report.webgl.initial = await waitForWebGLResidency(webglPage);
+    assertWebGLResidency(report.webgl.initial);
+    report.webgl.residencyStatus = "capped-at-48";
+
+    const selectedId = "home-visible-00";
+    await webglPage.evaluate(
+      (id) => window.formationResidencyFixture.select(id),
+      selectedId,
     );
-    report.webgl.initial = initial;
-    report.webgl.residencyStatus = capReached
-      ? "capped-at-48"
-      : "did-not-reach-48-during-observation";
+    const home = await travelWebGL(webglPage, "home", -600, selectedId);
+    report.webgl.home = home;
+    await webglPage.evaluate(() =>
+      window.formationResidencyFixture.watchResidentResources(),
+    );
+    const distant = await travelWebGL(webglPage, "distant", 600, selectedId);
+    report.webgl.distant = distant;
+    distant.evicted = await webglPage.evaluate(() =>
+      window.formationResidencyFixture.finishResourceWatch(),
+    );
+    assertEviction(home.renderer, distant.renderer, distant.evicted);
+    await webglPage.screenshot({
+      path: `${evidenceDirectory}/webgl-distant-desktop.png`,
+      animations: "disabled",
+    });
 
-    if (!capReached) {
-      report.webgl.initial = await webglPage.evaluate(() =>
-        window.formationResidencyFixture.renderer(),
-      );
-      await webglPage.screenshot({
-        path: `${evidenceDirectory}/webgl-attempt-desktop.png`,
-        animations: "disabled",
-      });
-    } else {
-      assert.equal(initial.projectEntityCount, 120);
-      assert.equal(initial.fullFormationCount, 48);
-      assert.ok(initial.formationMeshCount >= 48);
-      assert.ok(initial.particleMeshCount >= 48);
-
-      await webglPage.evaluate(() =>
-        window.formationResidencyFixture.select("home-visible-00"),
-      );
-      const distantPlan = await webglPage.evaluate(() =>
-        window.formationResidencyFixture.panPlanTo(600),
-      );
-      await panWithMouse(webglPage, distantPlan);
-      const distantZoomSteps = await webglPage.evaluate(() =>
-        window.formationResidencyFixture.zoomInSteps(100),
-      );
-      await zoomIn(webglPage, distantZoomSteps);
-      const distantExpected = await webglPage.evaluate(() =>
-        window.formationResidencyFixture.expectedAt(600, "home-visible-00"),
-      );
-      assertSelectorExpectation(distantExpected, "home-visible-00", "distant");
-      await webglPage.waitForFunction(
-        () => {
-          const sample = window.formationResidencyFixture.renderer();
-          return (
-            sample.fullFormationCount === 48 &&
-            sample.selectedFullRingCount === 1
-          );
-        },
-        { timeout: 30000 },
-      );
-      const distant = await webglPage.evaluate(() =>
-        window.formationResidencyFixture.renderer(),
-      );
-      assert.equal(distant.fullFormationCount, 48);
-      assert.equal(distant.selectedFullRingCount, 1);
-      report.webgl.distant = {
-        target: distantPlan.expectedNavigation.target,
-        selectedId: distant.selectedId,
-        selector: distantExpected,
-        renderer: distant,
-        zoomInSteps: distantZoomSteps,
-      };
-      await webglPage.screenshot({
-        path: `${evidenceDirectory}/webgl-distant-desktop.png`,
-        animations: "disabled",
-      });
-
-      await webglPage.getByRole("button", { name: "Frame content" }).click();
-      const returnFrame = await webglPage.evaluate(() =>
-        window.formationResidencyFixture.afterFrameContent(),
-      );
-      const homePlan = await webglPage.evaluate(() =>
-        window.formationResidencyFixture.panPlanTo(-600),
-      );
-      await panWithMouse(webglPage, homePlan);
-      const homeZoomSteps = await webglPage.evaluate(() =>
-        window.formationResidencyFixture.zoomInSteps(100),
-      );
-      await zoomIn(webglPage, homeZoomSteps);
-      const homeExpected = await webglPage.evaluate(() =>
-        window.formationResidencyFixture.expectedAt(-600, "home-visible-00"),
-      );
-      assertSelectorExpectation(homeExpected, "home-visible-00", "home");
-      await webglPage.waitForFunction(
-        () => {
-          const sample = window.formationResidencyFixture.renderer();
-          return (
-            sample.fullFormationCount === 48 &&
-            sample.selectedFullRingCount === 1
-          );
-        },
-        { timeout: 30000 },
-      );
-      await webglPage.setViewportSize({ width: 390, height: 844 });
-      await webglPage.waitForTimeout(350);
-      const reentry = await webglPage.evaluate(() =>
-        window.formationResidencyFixture.renderer(),
-      );
-      report.webgl.reentry = {
-        target: homePlan.expectedNavigation.target,
-        frameDistance: returnFrame.distance,
-        selector: homeExpected,
-        renderer: reentry,
-        screenshotViewport: { width: 390, height: 844 },
-      };
-      assert.equal(reentry.fullFormationCount, 48);
-      assert.equal(reentry.selectedFullRingCount, 1);
-      await webglPage.screenshot({
-        path: `${evidenceDirectory}/webgl-home-mobile-390x844.png`,
-        animations: "disabled",
-      });
+    await webglPage.evaluate(() =>
+      window.formationResidencyFixture.watchResidentResources(),
+    );
+    const reentry = await travelWebGL(webglPage, "home", -600, selectedId);
+    report.webgl.reentry = reentry;
+    reentry.screenshotViewport = { width: 390, height: 844 };
+    await webglPage.setViewportSize(reentry.screenshotViewport);
+    reentry.renderer = await waitForWebGLResidency(
+      webglPage,
+      "home",
+      selectedId,
+      reentry.screenshotViewport,
+    );
+    reentry.evicted = await webglPage.evaluate(() =>
+      window.formationResidencyFixture.finishResourceWatch(),
+    );
+    assertEviction(distant.renderer, reentry.renderer, reentry.evicted);
+    reentry.returnedIds = reentry.renderer.fullIds.filter(
+      (id) =>
+        home.renderer.fullIds.includes(id) &&
+        !distant.renderer.fullIds.includes(id),
+    );
+    assert.ok(
+      reentry.returnedIds.length > 0,
+      "No previously evicted home formations returned",
+    );
+    assert.ok(
+      reentry.returnedIds.every((id) =>
+        reentry.renderer.hydratedIds.includes(id),
+      ),
+      "A returning formation replayed its point phase",
+    );
+    for (const [view, cluster] of [
+      [home, "home"],
+      [distant, "distant"],
+      [reentry, "home"],
+    ]) {
+      assertWebGLResidency(view.renderer);
+      assertSelectorExpectation(view.selector, selectedId, cluster);
+      assert.equal(view.renderer.selectedId, selectedId);
+      assert.deepEqual(view.renderer.selectedFullIds, [selectedId]);
+      assert.equal(view.renderer.selectedFullRingCount, 1);
     }
+    await webglPage.screenshot({
+      path: `${evidenceDirectory}/webgl-home-mobile-390x844.png`,
+      animations: "disabled",
+    });
     report.webgl.available = true;
   } else {
     report.webgl.available = false;
@@ -317,10 +387,7 @@ canvas{display:block;width:100%;height:100%}
   await softwarePage.evaluate(() =>
     window.formationResidencyFixture.select("distant-visible-00"),
   );
-  await softwarePage.waitForFunction(
-    () => window.formationResidencyFixture.paint().proxyArcCount > 0,
-    { timeout: 90000 },
-  );
+  const softwareHomePaint = await waitForSoftwareProxies(softwarePage, "home");
   const softwareHomeExpected = await softwarePage.evaluate(() =>
     window.formationResidencyFixture.expectedAt(-600, "distant-visible-00"),
   );
@@ -332,9 +399,7 @@ canvas{display:block;width:100%;height:100%}
       target: -600,
       selectedId: "distant-visible-00",
       selector: softwareHomeExpected,
-      painted: await softwarePage.evaluate(() =>
-        window.formationResidencyFixture.paint(),
-      ),
+      painted: softwareHomePaint,
       review: await softwarePage.evaluate(() =>
         window.formationResidencyFixture.renderer(),
       ),
@@ -346,9 +411,9 @@ canvas{display:block;width:100%;height:100%}
     window.formationResidencyFixture.focus(600);
     window.formationResidencyFixture.select("home-visible-00");
   });
-  await softwarePage.waitForFunction(
-    () => window.formationResidencyFixture.paint().proxyArcCount > 0,
-    { timeout: 30000 },
+  const softwareDistantPaint = await waitForSoftwareProxies(
+    softwarePage,
+    "distant",
   );
   const softwareDistantExpected = await softwarePage.evaluate(() =>
     window.formationResidencyFixture.expectedAt(600, "home-visible-00"),
@@ -358,10 +423,6 @@ canvas{display:block;width:100%;height:100%}
     "home-visible-00",
     "distant",
   );
-  const softwareDistantPaint = await softwarePage.evaluate(() =>
-    window.formationResidencyFixture.paint(),
-  );
-  assert.equal(softwareDistantPaint.proxyArcCount, 3);
   report.software.distant = {
     target: 600,
     selectedId: "home-visible-00",
@@ -381,15 +442,15 @@ canvas{display:block;width:100%;height:100%}
     window.formationResidencyFixture.focus(-600);
     window.formationResidencyFixture.select("distant-visible-00");
   });
-  await softwarePage.waitForFunction(
-    () => window.formationResidencyFixture.paint().proxyArcCount > 0,
-    { timeout: 30000 },
+  const mobileViewport = { width: 390, height: 844 };
+  await softwarePage.setViewportSize(mobileViewport);
+  const reentryPaint = await waitForSoftwareProxies(
+    softwarePage,
+    "home",
+    mobileViewport,
   );
-  await softwarePage.setViewportSize({ width: 390, height: 844 });
-  await softwarePage.waitForTimeout(300);
   const softwareReentry = await softwarePage.evaluate(() => ({
     navigation: window.formationResidencyFixture.navigation(),
-    paint: window.formationResidencyFixture.paint(),
     review: window.formationResidencyFixture.renderer(),
     expected: window.formationResidencyFixture.expectedAt(
       -600,
@@ -401,10 +462,10 @@ canvas{display:block;width:100%;height:100%}
     "distant-visible-00",
     "home",
   );
-  assert.equal(softwareReentry.paint.proxyArcCount, 3);
   report.software.reentry = {
     ...softwareReentry,
-    screenshotViewport: { width: 390, height: 844 },
+    paint: reentryPaint,
+    screenshotViewport: mobileViewport,
   };
   await softwarePage.screenshot({
     path: `${evidenceDirectory}/software-home-mobile-390x844.png`,
@@ -434,6 +495,18 @@ canvas{display:block;width:100%;height:100%}
 } catch (error) {
   report.error = error instanceof Error ? error.message : String(error);
   report.stack = error instanceof Error ? error.stack : undefined;
+  report.lastRendererStates = await Promise.all(
+    pages.map((page) =>
+      page
+        .evaluate(() => ({
+          renderer: window.__formationResidencyRenderer,
+          bootError: window.__formationResidencyBootError,
+          scene: window.formationResidencyFixture?.renderer(),
+          paint: window.formationResidencyFixture?.paint?.(),
+        }))
+        .catch(() => null),
+    ),
+  );
   process.exitCode = 1;
 } finally {
   for (const context of contexts.reverse())
