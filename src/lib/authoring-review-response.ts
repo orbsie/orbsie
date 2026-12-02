@@ -8,10 +8,73 @@ import {
   type SceneReviewPhase,
   type SceneReviewScope,
 } from "./scene-review";
-import { EXTENDED_AUTHORING_RUN_REVIEW_SLOTS } from "./server/authoring-run-limits";
+import {
+  EXTENDED_AUTHORING_RUN_REVIEW_SLOTS,
+  type AuthoringReviewProfile,
+} from "./server/authoring-run-limits";
+import { validatedAuthoringReviewFailureKind } from "./server/authoring-review-observability";
 
 export const REVIEW_CORRECTION_GEOMETRY_ERROR =
   "The review proposed geometry that could not be built. Your saved scene is safe.";
+
+export const REVIEW_FAILURE_KIND_HEADER = "X-Orbsie-Review-Failure-Kind";
+
+export class AuthoringReviewRequestError extends Error {
+  readonly kind: ReturnType<typeof validatedAuthoringReviewFailureKind>;
+
+  constructor(header: string | null, legacyError: unknown) {
+    const kind = validatedAuthoringReviewFailureKind(header);
+    super(
+      kind === "correction-geometry" ||
+        legacyError === REVIEW_CORRECTION_GEOMETRY_ERROR
+        ? REVIEW_CORRECTION_GEOMETRY_ERROR
+        : "The scene review could not be completed.",
+    );
+    this.kind = kind;
+  }
+}
+
+export function savedAuthoringReviewFailureCopy(
+  error: unknown,
+  retryProfile?: AuthoringReviewProfile,
+): string | undefined {
+  if (!(error instanceof AuthoringReviewRequestError)) return;
+  let reason: string;
+  switch (error.kind) {
+    case "provider-rejected":
+      reason = "The review service rejected the request.";
+      break;
+    case "provider-response":
+      reason = "The review service failed to return a usable result.";
+      break;
+    case "semantic-validation":
+      reason = "The review could not be validated.";
+      break;
+    case "invalid-input":
+      reason = "The review request could not be validated.";
+      break;
+    case "review-image-validation":
+    case "unsupported-image":
+      reason = "The review could not use the scene image.";
+      break;
+    case "generation-format-config":
+      reason = "The review format for this model is unavailable.";
+      break;
+    case "aborted":
+    case "route-aborted":
+      reason = "The review was interrupted.";
+      break;
+    default:
+      return;
+  }
+  const retry =
+    retryProfile === "extended"
+      ? " Choose Resume build to try again."
+      : retryProfile === "standard"
+        ? " Choose Resume review to try again."
+        : "";
+  return `Scene saved. ${reason}${retry}`;
+}
 
 export const authoringRepairNoticeSchema = z.strictObject({
   type: z.literal("authoring_repair"),

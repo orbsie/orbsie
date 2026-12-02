@@ -117,7 +117,7 @@ function safeOutcome(
     : undefined;
 }
 
-function safeFailureKind(
+export function validatedAuthoringReviewFailureKind(
   value: unknown,
 ): AuthoringReviewDiagnosticFailureKind | undefined {
   return (authoringReviewDiagnosticFailureKinds as readonly unknown[]).includes(
@@ -147,7 +147,7 @@ export function createAuthoringReviewDiagnostic(input: {
   if (!requestId || !phase || !scope || !state || !outcome) return undefined;
   const failureKind =
     state === "terminal" && (outcome === "failed" || outcome === "cancelled")
-      ? safeFailureKind(input.failureKind)
+      ? validatedAuthoringReviewFailureKind(input.failureKind)
       : undefined;
   const responseFailure =
     failureKind === "provider-response" &&

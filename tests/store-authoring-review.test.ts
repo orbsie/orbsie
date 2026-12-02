@@ -1673,6 +1673,9 @@ describe("store browser authoring review loop", () => {
     ).toBeGreaterThan(originalExpiry);
     expect(useOrb.getState().saved).toBe(true);
     expect(useOrb.getState().project.revision).toBe(revision);
+    expect(useOrb.getState().error).toBe(
+      "Scene saved, but review could not finish. Your world is safe.",
+    );
     const savedContinuation = mocks.db.get(
       `orbsie-review-continuation:${useOrb.getState().project.id}`,
     ) as { continuation: Record<string, unknown> };
@@ -1685,6 +1688,69 @@ describe("store browser authoring review loop", () => {
       ReturnType<typeof blankProject>
     >;
     expect(savedLibrary[useOrb.getState().project.id]?.revision).toBe(revision);
+  });
+
+  it("explains admitted review failures in the build and on resume", async () => {
+    const resumedRunId = "44444444-4444-4444-8444-444444444444";
+    const rawDetail = "private provider diagnostic";
+    const fetcher = vi.fn<typeof fetch>(async (url, init) => {
+      const body = JSON.parse(String(init?.body));
+      if (url === "/api/generate") return streamResponse(body.project);
+      if (url === "/api/generate/review/start")
+        return Response.json({
+          runId: resumedRunId,
+          reviewImageSupported: true,
+        });
+      return Response.json(
+        { error: rawDetail },
+        body.runId === resumedRunId
+          ? {
+              status: 400,
+              headers: {
+                "X-Orbsie-Review-Failure-Kind": "semantic-validation",
+              },
+            }
+          : {
+              status: 502,
+              headers: { "X-Orbsie-Review-Failure-Kind": "provider-response" },
+            },
+      );
+    });
+    vi.stubGlobal("fetch", fetcher);
+
+    await useOrb.getState().run("Recolor the tree", connection);
+
+    const initial = useOrb.getState();
+    const checkpoint = structuredClone(initial.project);
+    expect(initial.interruptedReviewContinuation).toMatchObject({
+      priorRunId: authoringRunId,
+      revision: checkpoint.revision,
+    });
+    expect(initial.saved).toBe(true);
+
+    await useOrb.getState().resumeInterruptedReview(connection);
+
+    const resumed = useOrb.getState();
+    expect(fetcher).toHaveBeenCalledTimes(4);
+    expect([initial.error, resumed.error]).toEqual([
+      "Scene saved. The review service failed to return a usable result. Choose Resume review to try again.",
+      "Scene saved. The review could not be validated. Choose Resume review to try again.",
+    ]);
+    expect(initial.authoringActivity.at(-1)?.message).toBe(initial.error);
+    expect(
+      initial.authoringActivity.filter(({ kind }) => kind === "failed"),
+    ).toHaveLength(1);
+    expect(resumed.authoringActivity.at(-1)?.message).toBe(resumed.error);
+    expect(JSON.stringify(resumed.authoringActivity)).not.toContain(rawDetail);
+    expect(resumed.interruptedReviewContinuation).toMatchObject({
+      priorRunId: resumedRunId,
+      revision: checkpoint.revision,
+    });
+    expect(resumed.saved).toBe(true);
+    expect(resumed.project).toEqual(checkpoint);
+    expect(mocks.db.get("orbsie-library")).toMatchObject({
+      [checkpoint.id]: checkpoint,
+    });
   });
 
   it("starts a journal correction segment for a resumed review finding", async () => {

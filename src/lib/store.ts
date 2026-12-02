@@ -40,9 +40,12 @@ import {
 } from "./authoring-review-connection";
 import {
   authoringRepairNoticeSchema,
+  AuthoringReviewRequestError,
   parseAuthoringReviewResponse,
   parseExtendedReviewReplay,
   REVIEW_CORRECTION_GEOMETRY_ERROR,
+  REVIEW_FAILURE_KIND_HEADER,
+  savedAuthoringReviewFailureCopy,
   type ArchivedAuthoringReviewPass,
 } from "./authoring-review-response";
 import { SceneReviewCaptureError } from "./scene-review-capture";
@@ -2221,19 +2224,12 @@ export const useOrb = create<State>((setState, getState) => ({
         signal.throwIfAborted();
         if (!currentAt(project.revision))
           throw Error("The scene review is stale.");
-        if (
-          !response.ok &&
-          response.headers.get("X-Orbsie-Review-Failure-Kind")
-        )
-          refreshPriorRunId = true;
+        const failureKind = response.headers.get(REVIEW_FAILURE_KIND_HEADER);
+        if (!response.ok && failureKind) refreshPriorRunId = true;
         const body = await response.json().catch(() => ({}));
         signal.throwIfAborted();
         if (!response.ok)
-          throw Error(
-            typeof body?.error === "string"
-              ? body.error
-              : "The scene review could not be completed.",
-          );
+          throw new AuthoringReviewRequestError(failureKind, body?.error);
         refreshPriorRunId = true;
         await resolveEditorCatalogForCommands(body?.corrections, signal);
         if (!currentAt(project.revision))
@@ -2542,9 +2538,15 @@ export const useOrb = create<State>((setState, getState) => ({
                   reviewImageSupported,
                 }
               : recoveryRecord;
+      const reviewFailureCopy = savedAuthoringReviewFailureCopy(
+        error,
+        savedCheckpointCurrent && refreshed
+          ? (refreshed.reviewProfile ?? "standard")
+          : undefined,
+      );
       publishRecoveryActivity(
         "failed",
-        "Scene saved, but review could not finish.",
+        reviewFailureCopy ?? "Scene saved, but review could not finish.",
         latestSavedProject.revision,
       );
       setState({
@@ -2579,7 +2581,8 @@ export const useOrb = create<State>((setState, getState) => ({
                             REVIEW_CORRECTION_GEOMETRY_ERROR,
                           ].includes(error.message)
                         ? error.message
-                        : "Scene saved, but review could not finish. Your world is safe.",
+                        : (reviewFailureCopy ??
+                          "Scene saved, but review could not finish. Your world is safe."),
         notice: "",
       });
       await persistInterruptedReviewContinuation(
@@ -3615,10 +3618,9 @@ export const useOrb = create<State>((setState, getState) => ({
           backgroundReviewStatus = "ready";
       }
       if (!response.ok)
-        throw Error(
-          typeof body?.error === "string"
-            ? body.error
-            : "The scene review could not be completed.",
+        throw new AuthoringReviewRequestError(
+          response.headers.get(REVIEW_FAILURE_KIND_HEADER),
+          body?.error,
         );
       await resolveEditorCatalogForCommands(body?.corrections, reviewSignal);
       reviewSignal.throwIfAborted();
@@ -4527,7 +4529,8 @@ export const useOrb = create<State>((setState, getState) => ({
       }
       if (active === controller && !signal.aborted) {
         finishRunExperience("error");
-        publishActivity("failed", "This request could not be completed.");
+        if (!reviewStarted)
+          publishActivity("failed", "This request could not be completed.");
         const checkpoint = baseline ?? before;
         const buildHistory = getState().draftHistory[checkpoint.id];
         const buildRecovery = localBuildRecovery(buildHistory, checkpoint);
@@ -4572,6 +4575,13 @@ export const useOrb = create<State>((setState, getState) => ({
           checkpoint.entities.some((entity) => entity.id === restoreUi.selected)
             ? restoreUi.selected
             : undefined;
+        const reviewFailureCopy = savedAuthoringReviewFailureCopy(
+          error,
+          interruptedReviewContinuation &&
+            interruptedReviewContinuation.expiresAt > Date.now()
+            ? (interruptedReviewContinuation.reviewProfile ?? "standard")
+            : undefined,
+        );
         setState({
           phase:
             initial && restoreUi.phase === "landing"
@@ -4614,7 +4624,8 @@ export const useOrb = create<State>((setState, getState) => ({
             ? REVIEW_CORRECTION_GEOMETRY_ERROR
             : reviewStarted ||
                 interruptedReviewContinuation?.reviewProfile === "extended"
-              ? "Scene saved, but review could not finish. Your world is safe."
+              ? (reviewFailureCopy ??
+                "Scene saved, but review could not finish. Your world is safe.")
               : buildRecovery
                 ? "Build paused at a checkpoint saved on this device. Continue building when you’re ready."
                 : catalogMissing
@@ -4630,7 +4641,8 @@ export const useOrb = create<State>((setState, getState) => ({
             "failed",
             correctionRejected
               ? REVIEW_CORRECTION_GEOMETRY_ERROR
-              : "Scene saved, but review could not finish.",
+              : (reviewFailureCopy ??
+                  "Scene saved, but review could not finish."),
             checkpoint.revision,
           );
         if (
