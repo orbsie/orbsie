@@ -1,5 +1,27 @@
 # Development checkpoint
 
+## Put camera actions in the Edit and Play toolbar
+
+Released `be83384` on `dpl_E3cfDL7t9f3H5pvp351NLE2aqQkF`. The editor's
+three camera buttons show plus, minus, and frame icons while in Edit.
+Accessible names identify each action. The frame action uses the selected
+object when applicable and the full scene otherwise. The camera state
+stays with the renderer while the controls sit in the editor toolbar.
+
+WebGL and Canvas2D fixtures verified zoom, whole and selected framing,
+keyboard use, and direct touch at 320 × 568 and 568 × 320. The measured
+short-landscape notices cleared the toolbar and chat, with both dismiss
+buttons reachable across four emulated touch layouts. The 56 focused tests,
+optimized build, standalone source rebuild, and production smoke passed.
+[Portrait](evidence/editor-camera-toolbar-20261201/portrait.png),
+[landscape](evidence/editor-camera-toolbar-20261201/landscape.png),
+[overlay checks](evidence/editor-camera-toolbar-20261201/mobile-overlays.json),
+[production](evidence/editor-camera-toolbar-20261201/production.json).
+
+The prior and current WebGL editor both clear selection on secondary
+pointer-down before rotation begins. The Canvas2D path preserves it. This
+gesture behavior is a separate reproducible issue.
+
 ## Show the first-update wait and keep failed edits with their prompt
 
 Released `dc19ae9` on `dpl_2P2nKE1937pLto4e7X1zorKdhJ5R`. The elapsed
