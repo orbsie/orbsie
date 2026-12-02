@@ -16,6 +16,8 @@ import type {
   GameRigidBodySession,
 } from "./game-rigid-body";
 
+import { createVerificationRigidBodySession } from "./game-rigid-body-loader";
+
 type GameRigidBodyRuntime = Pick<
   GameRigidBodySession,
   "frame" | "step" | "checkpoint" | "restore" | "dispose"
@@ -25,10 +27,8 @@ export type GameRigidBodyFactory = (
   scene: GameRigidBodyScene,
 ) => Promise<GameRigidBodyRuntime>;
 
-export const loadGameRigidBody: GameRigidBodyFactory = async (scene) => {
-  const { GameRigidBodySession } = await import("./game-rigid-body");
-  return GameRigidBodySession.create(scene);
-};
+export const loadGameRigidBody: GameRigidBodyFactory =
+  createVerificationRigidBodySession;
 
 const STEP_EPSILON = 1e-10;
 const { maxImpulseComponent } = GAME_RIGID_BODY_LIMITS;

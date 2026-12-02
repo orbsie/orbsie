@@ -624,7 +624,9 @@ export function decodeStrictSceneCommand(
       ...(typeof wire.color === "string" && {
         color: { present: true, value: wire.color },
       }),
-      ...(!hasOwn(wire, "materialRole") && { materialRole: { present: false } }),
+      ...(!hasOwn(wire, "materialRole") && {
+        materialRole: { present: false },
+      }),
     };
   }
   if (isRecord(wire) && wire.type === "set_game" && isRecord(wire.game)) {
@@ -634,6 +636,7 @@ export function decodeStrictSceneCommand(
       game: {
         ...game,
         ...(!hasOwn(game, "controller") && { controller: { present: false } }),
+        ...(!hasOwn(game, "physics") && { physics: { present: false } }),
         ...(!hasOwn(game, "modules") && { modules: { present: false } }),
         ...(!hasOwn(game, "instructions") && {
           instructions: { present: false },

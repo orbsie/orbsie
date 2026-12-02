@@ -35,28 +35,23 @@ export async function createBrowserRigidBodySession(
   return GameRigidBodySession.create(scene);
 }
 
-/** Use the same pinned engine for a browser worker or a trusted server replay. */
-export async function createVerificationRigidBodySession(scene: unknown) {
-  if (
-    (typeof ORBSIE_BROWSER_VERIFICATION_WORKER !== "undefined" &&
-      ORBSIE_BROWSER_VERIFICATION_WORKER) ||
-    (typeof ORBSIE_STANDALONE_PLAYER !== "undefined" &&
-      ORBSIE_STANDALONE_PLAYER) ||
-    typeof globalThis.location !== "undefined"
-  )
-    return createBrowserRigidBodySession(scene);
-  const { GameRigidBodySession } = await import("./game-rigid-body");
-  return GameRigidBodySession.create(scene);
-}
+/** Browser bundles resolve only the portable module branch at build time. */
+export const createVerificationRigidBodySession =
+  (typeof ORBSIE_STANDALONE_PLAYER !== "undefined" &&
+    ORBSIE_STANDALONE_PLAYER) ||
+  (typeof ORBSIE_BROWSER_VERIFICATION_WORKER !== "undefined" &&
+    ORBSIE_BROWSER_VERIFICATION_WORKER)
+    ? createBrowserRigidBodySession
+    : async (scene: unknown) => {
+        if (typeof globalThis.location !== "undefined")
+          return createBrowserRigidBodySession(scene);
+        const { GameRigidBodySession } = await import("./game-rigid-body");
+        return GameRigidBodySession.create(scene);
+      };
 
-type PhysicsGame = { physics?: unknown };
 export function projectNeedsRigidBodies(project: Project): boolean {
-  const usesEngine = (game: Project["game"]) =>
-    Boolean(game && (game as PhysicsGame).physics);
-  return (
-    usesEngine(project.game) ||
-    Boolean(
-      project.campaign?.levels.some(({ scene }) => usesEngine(scene.game)),
-    )
+  return Boolean(
+    project.game?.physics ||
+    project.campaign?.levels.some(({ scene }) => scene.game?.physics),
   );
 }
