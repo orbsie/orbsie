@@ -1,0 +1,289 @@
+{
+  "source": "isolated Play camera candidate :3231",
+  "origin": "http://127.0.0.1:3231",
+  "requestedRenderer": "webgl",
+  "prompts": [
+    "Build an editable alpine weather outpost 1.6 kilometers east of the starting parcel. Keep one orange trailhead marker at the original parcel. Group a magenta telemetry mast with a blue dish, a cobalt solar rack and a pale equipment shed at the outpost. Start walking at the outpost.",
+    "Give only the selected Telemetry Mast a wider luminous cyan dish. Keep its magenta stem, its placement, and the equipment shed, solar rack and trailhead marker unchanged."
+  ],
+  "providerCalls": 0,
+  "external": [],
+  "unexpected": [],
+  "pageErrors": [],
+  "requests": [
+    {
+      "prompt": "Build an editable alpine weather outpost 1.6 kilometers east of the starting parcel. Keep one orange trailhead marker at the original parcel. Group a magenta telemetry mast with a blue dish, a cobalt solar rack and a pale equipment shed at the outpost. Start walking at the outpost.",
+      "projectId": "f6d218ba-1fdc-4ada-b997-161b36ce44ad",
+      "inputRevision": 0,
+      "trace": "a4d85621-23f4-4491-9a95-cb0b8638a8b3",
+      "activityId": "571da717-7ac0-43be-8c91-2024aed6843f",
+      "visibleReplyMs": 1269,
+      "committedRenderMs": 1860,
+      "savedRevision": 11
+    },
+    {
+      "prompt": "Give only the selected Telemetry Mast a wider luminous cyan dish. Keep its magenta stem, its placement, and the equipment shed, solar rack and trailhead marker unchanged.",
+      "projectId": "f6d218ba-1fdc-4ada-b997-161b36ce44ad",
+      "inputRevision": 11,
+      "selected": "telemetry-mast",
+      "trace": "87ee4738-43ba-4e4b-8337-36939fd2832f",
+      "activityId": "efbad7f6-9c5f-4d56-8465-51e11a83dba9",
+      "visibleReplyMs": 369,
+      "committedRenderMs": 510,
+      "savedRevision": 13
+    }
+  ],
+  "checks": {
+    "automatic": {
+      "zoom": "Zoom in, currently 0.8%",
+      "raster": {
+        "magenta": {
+          "pixels": 0
+        },
+        "cyan": {
+          "pixels": 0
+        },
+        "orange": {
+          "pixels": 0
+        },
+        "blueViolet": {
+          "pixels": 3,
+          "bounds": [
+            1057,
+            489,
+            1058,
+            490
+          ],
+          "width": 2,
+          "height": 2,
+          "centroid": [
+            1057.33,
+            489.67
+          ]
+        }
+      }
+    },
+    "selected": {
+      "zoom": "Zoom in, currently 0.8%",
+      "raster": {
+        "magenta": {
+          "pixels": 0
+        },
+        "cyan": {
+          "pixels": 0
+        },
+        "orange": {
+          "pixels": 0
+        },
+        "blueViolet": {
+          "pixels": 0
+        }
+      }
+    },
+    "edit": {
+      "fromRevision": 11,
+      "toRevision": 13,
+      "selected": "telemetry-mast",
+      "mastWorldPosition": [
+        1597.7,
+        0,
+        -24
+      ],
+      "untouchedOtherObjects": 3,
+      "cameraZoom": "Zoom in, currently 0.8%",
+      "raster": {
+        "magenta": {
+          "pixels": 0
+        },
+        "cyan": {
+          "pixels": 0
+        },
+        "orange": {
+          "pixels": 0
+        },
+        "blueViolet": {
+          "pixels": 0
+        }
+      }
+    },
+    "reload": {
+      "sceneReadyAndFramedMs": 4264,
+      "revision": 13,
+      "zoom": "Zoom in, currently 0.8%",
+      "raster": {
+        "magenta": {
+          "pixels": 1,
+          "bounds": [
+            1057,
+            490,
+            1057,
+            490
+          ],
+          "width": 1,
+          "height": 1,
+          "centroid": [
+            1057,
+            490
+          ]
+        },
+        "cyan": {
+          "pixels": 0
+        },
+        "orange": {
+          "pixels": 0
+        },
+        "blueViolet": {
+          "pixels": 2,
+          "bounds": [
+            1057,
+            489,
+            1057,
+            490
+          ],
+          "width": 1,
+          "height": 2,
+          "centroid": [
+            1057,
+            489.5
+          ]
+        }
+      }
+    },
+    "editorPlay": {
+      "renderer": "webgl",
+      "spawn": [
+        1600,
+        0.42,
+        -15
+      ],
+      "prePlayOverviewZoom": "Zoom in, currently 0.8%",
+      "inspectableMs": 1158,
+      "raster": {
+        "magenta": {
+          "pixels": 4472,
+          "bounds": [
+            471,
+            155,
+            559,
+            208
+          ],
+          "width": 89,
+          "height": 54,
+          "centroid": [
+            515.13,
+            180.38
+          ]
+        },
+        "cyan": {
+          "pixels": 0
+        },
+        "orange": {
+          "pixels": 0
+        },
+        "blueViolet": {
+          "pixels": 5060,
+          "bounds": [
+            471,
+            155,
+            774,
+            208
+          ],
+          "width": 304,
+          "height": 54,
+          "centroid": [
+            543.61,
+            179.69
+          ]
+        }
+      }
+    },
+    "editRestored": {
+      "elapsedMs": 3736,
+      "before": {
+        "magenta": {
+          "pixels": 1,
+          "bounds": [
+            1057,
+            490,
+            1057,
+            490
+          ],
+          "width": 1,
+          "height": 1,
+          "centroid": [
+            1057,
+            490
+          ]
+        },
+        "cyan": {
+          "pixels": 0
+        },
+        "orange": {
+          "pixels": 0
+        },
+        "blueViolet": {
+          "pixels": 2,
+          "bounds": [
+            1057,
+            489,
+            1057,
+            490
+          ],
+          "width": 1,
+          "height": 2,
+          "centroid": [
+            1057,
+            489.5
+          ]
+        }
+      },
+      "after": {
+        "magenta": {
+          "pixels": 0
+        },
+        "cyan": {
+          "pixels": 0
+        },
+        "orange": {
+          "pixels": 0
+        },
+        "blueViolet": {
+          "pixels": 0
+        }
+      },
+      "zoom": "Zoom in, currently 0.8%",
+      "revision": 13,
+      "withoutFrameClick": true,
+      "beforeView": {
+        "position": [
+          454.5900598594824,
+          1631.0426928918964,
+          2409.2427336146875
+        ],
+        "forward": [
+          0,
+          -0.49999999999999994,
+          -0.8660254037844387
+        ]
+      },
+      "afterView": {
+        "position": [
+          454.5900598594824,
+          1631.0426928918964,
+          2409.2427336146875
+        ],
+        "forward": [
+          0,
+          -0.49999999999999994,
+          -0.8660254037844387
+        ]
+      },
+      "cameraPositionDeltaMeters": 0,
+      "cameraForwardDelta": 0
+    }
+  },
+  "stage": "complete",
+  "projectId": "f6d218ba-1fdc-4ada-b997-161b36ce44ad",
+  "session": "golden-moon-uem1naxrgc38wcxaccitus06gd",
+  "passed": true
+}

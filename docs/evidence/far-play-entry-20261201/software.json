@@ -1,0 +1,493 @@
+{
+  "source": "isolated Play camera candidate :3231",
+  "origin": "http://127.0.0.1:3231",
+  "requestedRenderer": "software",
+  "prompts": [
+    "Build an editable alpine weather outpost 1.6 kilometers east of the starting parcel. Keep one orange trailhead marker at the original parcel. Group a magenta telemetry mast with a blue dish, a cobalt solar rack and a pale equipment shed at the outpost. Start walking at the outpost.",
+    "Give only the selected Telemetry Mast a wider luminous cyan dish. Keep its magenta stem, its placement, and the equipment shed, solar rack and trailhead marker unchanged."
+  ],
+  "providerCalls": 0,
+  "external": [],
+  "unexpected": [],
+  "pageErrors": [],
+  "requests": [
+    {
+      "prompt": "Build an editable alpine weather outpost 1.6 kilometers east of the starting parcel. Keep one orange trailhead marker at the original parcel. Group a magenta telemetry mast with a blue dish, a cobalt solar rack and a pale equipment shed at the outpost. Start walking at the outpost.",
+      "projectId": "bacd184d-c699-483f-8afb-24b3f7691f41",
+      "inputRevision": 0,
+      "trace": "b05b8add-d58d-4389-b23f-de1428832a57",
+      "activityId": "23dd8ea5-6e43-49f4-acd2-b7810ed7f0f0",
+      "visibleReplyMs": 2204,
+      "committedRenderMs": 2733,
+      "savedRevision": 11
+    },
+    {
+      "prompt": "Give only the selected Telemetry Mast a wider luminous cyan dish. Keep its magenta stem, its placement, and the equipment shed, solar rack and trailhead marker unchanged.",
+      "projectId": "bacd184d-c699-483f-8afb-24b3f7691f41",
+      "inputRevision": 11,
+      "selected": "telemetry-mast",
+      "trace": "5c1f3a81-64e6-4733-b677-22d6d790bcd6",
+      "activityId": "db4a043e-a05a-4968-88d3-42bd4a7b2613",
+      "visibleReplyMs": 456,
+      "committedRenderMs": 972,
+      "savedRevision": 13
+    }
+  ],
+  "checks": {
+    "automatic": {
+      "zoom": "Zoom in, currently 0.8%",
+      "raster": {
+        "magenta": {
+          "pixels": 2,
+          "bounds": [
+            1056,
+            490,
+            1057,
+            491
+          ],
+          "width": 2,
+          "height": 2,
+          "centroid": [
+            1056.5,
+            490.5
+          ]
+        },
+        "cyan": {
+          "pixels": 0
+        },
+        "orange": {
+          "pixels": 1,
+          "bounds": [
+            472,
+            495,
+            472,
+            495
+          ],
+          "width": 1,
+          "height": 1,
+          "centroid": [
+            472,
+            495
+          ]
+        },
+        "blueViolet": {
+          "pixels": 7,
+          "bounds": [
+            1056,
+            489,
+            1059,
+            491
+          ],
+          "width": 4,
+          "height": 3,
+          "centroid": [
+            1057.71,
+            490.29
+          ]
+        }
+      }
+    },
+    "selected": {
+      "zoom": "Zoom in, currently 0.8%",
+      "raster": {
+        "magenta": {
+          "pixels": 2,
+          "bounds": [
+            1056,
+            490,
+            1057,
+            491
+          ],
+          "width": 2,
+          "height": 2,
+          "centroid": [
+            1056.5,
+            490.5
+          ]
+        },
+        "cyan": {
+          "pixels": 0
+        },
+        "orange": {
+          "pixels": 1,
+          "bounds": [
+            472,
+            495,
+            472,
+            495
+          ],
+          "width": 1,
+          "height": 1,
+          "centroid": [
+            472,
+            495
+          ]
+        },
+        "blueViolet": {
+          "pixels": 7,
+          "bounds": [
+            1056,
+            489,
+            1059,
+            491
+          ],
+          "width": 4,
+          "height": 3,
+          "centroid": [
+            1057.71,
+            490.29
+          ]
+        }
+      }
+    },
+    "edit": {
+      "fromRevision": 11,
+      "toRevision": 13,
+      "selected": "telemetry-mast",
+      "mastWorldPosition": [
+        1597.7,
+        0,
+        -24
+      ],
+      "untouchedOtherObjects": 3,
+      "cameraZoom": "Zoom in, currently 0.8%",
+      "raster": {
+        "magenta": {
+          "pixels": 1,
+          "bounds": [
+            1056,
+            491,
+            1056,
+            491
+          ],
+          "width": 1,
+          "height": 1,
+          "centroid": [
+            1056,
+            491
+          ]
+        },
+        "cyan": {
+          "pixels": 4,
+          "bounds": [
+            1056,
+            489,
+            1058,
+            490
+          ],
+          "width": 3,
+          "height": 2,
+          "centroid": [
+            1057,
+            489.25
+          ]
+        },
+        "orange": {
+          "pixels": 1,
+          "bounds": [
+            472,
+            495,
+            472,
+            495
+          ],
+          "width": 1,
+          "height": 1,
+          "centroid": [
+            472,
+            495
+          ]
+        },
+        "blueViolet": {
+          "pixels": 7,
+          "bounds": [
+            1056,
+            489,
+            1059,
+            491
+          ],
+          "width": 4,
+          "height": 3,
+          "centroid": [
+            1057.71,
+            490.29
+          ]
+        }
+      }
+    },
+    "reload": {
+      "sceneReadyAndFramedMs": 22847,
+      "revision": 13,
+      "zoom": "Zoom in, currently 0.8%",
+      "raster": {
+        "magenta": {
+          "pixels": 1,
+          "bounds": [
+            1056,
+            491,
+            1056,
+            491
+          ],
+          "width": 1,
+          "height": 1,
+          "centroid": [
+            1056,
+            491
+          ]
+        },
+        "cyan": {
+          "pixels": 4,
+          "bounds": [
+            1056,
+            489,
+            1058,
+            490
+          ],
+          "width": 3,
+          "height": 2,
+          "centroid": [
+            1057,
+            489.25
+          ]
+        },
+        "orange": {
+          "pixels": 2,
+          "bounds": [
+            472,
+            495,
+            473,
+            495
+          ],
+          "width": 2,
+          "height": 1,
+          "centroid": [
+            472.5,
+            495
+          ]
+        },
+        "blueViolet": {
+          "pixels": 7,
+          "bounds": [
+            1056,
+            489,
+            1059,
+            491
+          ],
+          "width": 4,
+          "height": 3,
+          "centroid": [
+            1057.71,
+            490.29
+          ]
+        }
+      }
+    },
+    "editorPlay": {
+      "renderer": "software",
+      "spawn": [
+        1600,
+        0.42,
+        -15
+      ],
+      "prePlayOverviewZoom": "Zoom in, currently 0.8%",
+      "inspectableMs": 654,
+      "raster": {
+        "magenta": {
+          "pixels": 4555,
+          "bounds": [
+            470,
+            155,
+            559,
+            209
+          ],
+          "width": 90,
+          "height": 55,
+          "centroid": [
+            514.96,
+            180.77
+          ]
+        },
+        "cyan": {
+          "pixels": 0
+        },
+        "orange": {
+          "pixels": 0
+        },
+        "blueViolet": {
+          "pixels": 5128,
+          "bounds": [
+            470,
+            155,
+            774,
+            209
+          ],
+          "width": 305,
+          "height": 55,
+          "centroid": [
+            543.05,
+            180.06
+          ]
+        }
+      }
+    },
+    "editRestored": {
+      "elapsedMs": 28083,
+      "before": {
+        "magenta": {
+          "pixels": 1,
+          "bounds": [
+            1056,
+            491,
+            1056,
+            491
+          ],
+          "width": 1,
+          "height": 1,
+          "centroid": [
+            1056,
+            491
+          ]
+        },
+        "cyan": {
+          "pixels": 4,
+          "bounds": [
+            1056,
+            489,
+            1058,
+            490
+          ],
+          "width": 3,
+          "height": 2,
+          "centroid": [
+            1057,
+            489.25
+          ]
+        },
+        "orange": {
+          "pixels": 2,
+          "bounds": [
+            472,
+            495,
+            473,
+            495
+          ],
+          "width": 2,
+          "height": 1,
+          "centroid": [
+            472.5,
+            495
+          ]
+        },
+        "blueViolet": {
+          "pixels": 7,
+          "bounds": [
+            1056,
+            489,
+            1059,
+            491
+          ],
+          "width": 4,
+          "height": 3,
+          "centroid": [
+            1057.71,
+            490.29
+          ]
+        }
+      },
+      "after": {
+        "magenta": {
+          "pixels": 1,
+          "bounds": [
+            1056,
+            491,
+            1056,
+            491
+          ],
+          "width": 1,
+          "height": 1,
+          "centroid": [
+            1056,
+            491
+          ]
+        },
+        "cyan": {
+          "pixels": 4,
+          "bounds": [
+            1056,
+            489,
+            1058,
+            490
+          ],
+          "width": 3,
+          "height": 2,
+          "centroid": [
+            1057,
+            489.25
+          ]
+        },
+        "orange": {
+          "pixels": 2,
+          "bounds": [
+            472,
+            495,
+            473,
+            495
+          ],
+          "width": 2,
+          "height": 1,
+          "centroid": [
+            472.5,
+            495
+          ]
+        },
+        "blueViolet": {
+          "pixels": 7,
+          "bounds": [
+            1056,
+            489,
+            1059,
+            491
+          ],
+          "width": 4,
+          "height": 3,
+          "centroid": [
+            1057.71,
+            490.29
+          ]
+        }
+      },
+      "zoom": "Zoom in, currently 0.8%",
+      "revision": 13,
+      "withoutFrameClick": true,
+      "beforeView": {
+        "position": [
+          454.5900598594824,
+          1631.0426928918964,
+          2409.2427336146875
+        ],
+        "forward": [
+          0,
+          -0.49999999999999994,
+          -0.8660254037844387
+        ]
+      },
+      "afterView": {
+        "position": [
+          454.5900598594824,
+          1631.0426928918964,
+          2409.2427336146875
+        ],
+        "forward": [
+          0,
+          -0.49999999999999994,
+          -0.8660254037844387
+        ]
+      },
+      "cameraPositionDeltaMeters": 0,
+      "cameraForwardDelta": 0
+    }
+  },
+  "stage": "complete",
+  "projectId": "bacd184d-c699-483f-8afb-24b3f7691f41",
+  "session": "coral-wren-ub24kg843pw73673jbrxian5tt",
+  "passed": true
+}

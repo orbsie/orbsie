@@ -1,5 +1,33 @@
 # Development checkpoint
 
+## Start Play at the outpost and restore the editor overview
+
+Released `43e0d33` on `dpl_9WZwcFoi4GAu6Tcj4uEp3aGJVnCy`. The build,
+standalone source rebuild, 49 focused tests, and production smoke passed.
+The deployed offline player is 2,229,646 bytes.
+
+The former follow camera reused the whole-world framing distance. The
+synthetic regression measured 2,419.6 m from spawn before the change and
+12 m after it, matching the independent player's starting scale. Play now
+uses player-scale framing when the editor distance came from framing the
+entire scene. Explicit editor zoom and heading still work. Returning to
+Edit restores the previous editor pose.
+
+The exact 1.6 km outpost kept its spawn and revision. The baseline editor
+Play produced one saturated mast pixel. The candidate produced 4,472 in
+WebGL and 4,555 in Canvas2D. Returning via Edit restored 0.8% zoom and
+the same rendered camera position and forward vector in both. The tall
+dish starts above the viewport, as in the independent ZIP. The runs used
+fixtures and Chromium, with zero live model calls.
+[WebGL](evidence/far-play-entry-20261201/webgl.json),
+[Canvas2D](evidence/far-play-entry-20261201/software.json),
+and [outpost screenshot](evidence/far-play-entry-20261201/play.png).
+
+OpenAI now documents a hosted-partner Sign in with ChatGPT path. Orbsie
+still needs hosted plan-usage approval, a registered HTTPS callback,
+approved runtime and token custody, and a live entitlement check.
+[Provider evidence and draft intake](chatgpt-subscription-oauth-feasibility-20260922.md).
+
 ## Frame distant objects, map textures, and clear input on restart
 
 Released `028a61d` on `dpl_Fi1urqMaE84QWN4ZXeaPCgaHesoN`. All 113 integrated

@@ -1,0 +1,89 @@
+{
+  "measureOnly": false,
+  "standalone": {
+    "distanceToSpawn": 12,
+    "mastPixels": 5700,
+    "position": [
+      1600,
+      6.419999999999999,
+      -4.607695154586736
+    ]
+  },
+  "editorOverview": {
+    "zoomLabel": "Zoom in, currently 1.0%",
+    "position": [
+      797.468999993801,
+      1210.8337916019145,
+      2089.7208497075435
+    ],
+    "distanceToSpawn": 2557.148296064332
+  },
+  "editorPlayFromOverview": {
+    "distanceToSpawn": 12,
+    "mastPixels": 5700,
+    "position": [
+      1600,
+      6.419999999999999,
+      -4.607695154586736
+    ]
+  },
+  "editorAfterReturn": {
+    "zoomLabel": "Zoom in, currently 1.0%",
+    "position": [
+      797.468999993801,
+      1210.8337916019145,
+      2089.7208497075435
+    ]
+  },
+  "editorRotatedOverview": {
+    "zoomLabel": "Zoom in, currently 1.0%",
+    "compassLabel": "Reset north. Current heading 54 degrees.",
+    "forward": [
+      -0.7006292692220369,
+      -0.49999999999999983,
+      -0.5090369604551274
+    ]
+  },
+  "editorPlayAfterRotate": {
+    "distanceToSpawn": 12.000000000000016,
+    "forward": [
+      -0.7006292692220378,
+      -0.49999999999999917,
+      -0.5090369604551266
+    ]
+  },
+  "editorReturnAfterRotate": {
+    "zoomLabel": "Zoom in, currently 1.0%",
+    "compassLabel": "Reset north. Current heading 54 degrees."
+  },
+  "editorUserZoomed": {
+    "zoomLabel": "Zoom in, currently 1.2%",
+    "position": [
+      2153.653862218597,
+      968.8754332730738,
+      979.6259782434053
+    ]
+  },
+  "editorPlayAfterUserZoom": {
+    "distanceToSpawn": 1935.666866630727
+  },
+  "editorReturnAfterUserZoom": {
+    "zoomLabel": "Zoom in, currently 1.2%",
+    "position": [
+      2153.653862218597,
+      968.8754332730738,
+      979.6259782434053
+    ]
+  },
+  "editorManualFrame": {
+    "zoomLabel": "Zoom in, currently 1.0%"
+  },
+  "editorPlayAfterManualFrame": {
+    "distanceToSpawn": 12.000000000000016,
+    "mastPixels": 8921
+  },
+  "editorReturnAfterManualFrame": {
+    "zoomLabel": "Zoom in, currently 1.0%"
+  },
+  "errors": []
+}
