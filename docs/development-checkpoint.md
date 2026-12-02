@@ -1,5 +1,33 @@
 # Development checkpoint
 
+## Six-agent pilot and saved authoring recovery
+
+Production serves `fae9813` on `dpl_2KKckR34aJLggv9iRMEN99hKAG5p`.
+Production smoke, 231 focused tests, and the standalone source rebuild passed.
+The policy in `7fe8f6c` enables the project manager, product manager, and four
+engineering lanes. The first pilot ran the product manager in this session
+and engineering in four independent local Codex worktrees.
+
+A same-tab reload restores the queued prompt and its target as a paused
+draft scoped to the saved project and account. The browser recorded no
+generation request until the user accepted the restored edit. The error
+toast also offers the eligible existing resume action for a saved review.
+
+Text-only review now measures four 16×16 silhouettes, part bounds, and
+coplanar surface shares from the renderer's custom-part meshes. It binds the
+evidence to the exact reviewed snapshot and measures the repaired version.
+A fixture changed an organic contour while retaining untouched parts.
+Structured scene streams preserve a validated commit after a framed stop
+followed by a read failure. Grid passage verification now checks actual
+crossing of the closed gate's bounds and subsequent target contact, including
+for rotating and shrinking gates. Extended runs have a ten-call and
+fifteen-minute limit.
+
+Fixture-backed Chromium baseline evidence is in
+`/tmp/orbsie-pm-baseline.awU1Lv/baseline.md`. The six-case runner is
+`scripts/verify-goal-benchmarks.mjs`. The initial evidence identified hidden
+content after framing on desktop and mobile, which is the next editor fix.
+
 ## Animate entities with transform keyframes
 
 Production serves `88d3d45` on `dpl_3mWY1cneen4bKfpR1C8QrirjzRxQ`.
@@ -18,10 +46,6 @@ Chromium fixture verified the ferry's position, rotation, and scale tracks,
 player carrying, jump, bounce, score, win, and restart in WebGL, Canvas2D,
 and the offline ZIP player. The original path also passed. The fixture now
 declares jumping explicitly, and its teleport variation fails ride proof.
-
-The object review archive currently binds mesh and silhouette inspection to
-hashed generated assets. Built-in custom-part scenes need equivalent shape
-evidence before text-only shape refinement can compare their contours.
 
 ## Archive authoring requests and enrich the ten landing globes
 
