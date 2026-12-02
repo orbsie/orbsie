@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { createHash, randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { strFromU8, unzipSync } from "fflate";
+import { catalogVersionSchema } from "../../src/lib/catalog-release-format.mjs";
 
 const PROJECT_FILE = "project.json";
 const USED_ASSETS_FILE = "assets/catalog/used-assets.json";
@@ -328,33 +329,60 @@ export async function verifyFreeArtifactPublicFiles(
   const manifestByFile = new Map(
     manifest.files.map((entry) => [entry.file, entry]),
   );
+  if (manifestByFile.size !== manifest.files.length)
+    throw new Error(
+      "The public publication manifest contains duplicate files.",
+    );
+  const getVerifiedFile = async (file) => {
+    const entry = manifestByFile.get(file);
+    if (!entry)
+      throw new Error(`The public publication manifest omits ${file}.`);
+    const bytes = await getBytes(file);
+    const sha256 = digest(bytes);
+    if (bytes.byteLength !== entry.bytes || sha256 !== entry.sha256)
+      throw new Error(
+        `The public publication bytes failed integrity for ${file}.`,
+      );
+    return { bytes, sha256 };
+  };
   const checked = [];
+  let catalogVersions;
   for (const expected of artifact.expectedFiles) {
-    const entry = manifestByFile.get(expected.file);
-    if (
-      !entry ||
-      entry.bytes !== expected.bytes ||
-      entry.sha256 !== expected.sha256
-    )
+    const { bytes, sha256 } = await getVerifiedFile(expected.file);
+    if (expected.kind === "catalog-provenance") {
+      // Publication rebuilds the provenance envelope from the deployed catalog.
+      const { catalogVersion: archived, ...source } = JSON.parse(
+        strFromU8(expected.data),
+      );
+      const { catalogVersion: published, ...served } = JSON.parse(
+        strFromU8(bytes),
+      );
+      assert(
+        catalogVersionSchema.safeParse(published).success,
+        "The public catalog version is invalid.",
+      );
+      assert.deepEqual(
+        served,
+        source,
+        "Public catalog provenance records differ",
+      );
+      catalogVersions = { archived, published };
+    } else if (
+      bytes.byteLength !== expected.bytes ||
+      sha256 !== expected.sha256
+    ) {
       throw new Error(
         `The public publication manifest mismatches ${expected.file}.`,
       );
-    const bytes = await getBytes(expected.file, `public ${expected.file}`);
-    if (
-      bytes.byteLength !== expected.bytes ||
-      digest(bytes) !== expected.sha256
-    )
-      throw new Error(
-        `The public publication bytes failed integrity for ${expected.file}.`,
-      );
+    }
     checked.push({
       file: expected.file,
       kind: expected.kind,
       bytes: bytes.byteLength,
-      sha256: digest(bytes),
+      sha256,
     });
   }
-  const projectBytes = await getBytes(PROJECT_FILE, PROJECT_FILE);
+  const { bytes: projectBytes } = await getVerifiedFile(PROJECT_FILE);
   let project;
   try {
     project = JSON.parse(new TextDecoder().decode(projectBytes));
@@ -370,6 +398,7 @@ export async function verifyFreeArtifactPublicFiles(
     projectId: manifest.projectId,
     revision: manifest.revision,
     files: checked,
+    ...(catalogVersions && { catalogVersions }),
   };
 }
 

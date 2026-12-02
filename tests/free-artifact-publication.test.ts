@@ -146,108 +146,140 @@ it("uploads each unique generated model before the cloud project save", async ()
   ).toEqual(Buffer.from(artifact.generatedModels[0].glb));
 });
 
-it("verifies public mixed-artifact bytes and the cloned publishable snapshot", async () => {
-  const artifact = await loadFreeArtifact(ZIP, {
-    projectId: "pub-free-public-fixture",
-  });
-  const projectBytes = new TextEncoder().encode(
-    JSON.stringify(artifact.expectedProject),
-  );
-  const expected = new Map(
-    artifact.expectedFiles.map((file) => [file.file, file.data]),
-  );
-  expected.set("project.json", projectBytes);
-  const manifest = {
-    version: 4,
-    projectId: artifact.expectedProject.id,
-    revision: artifact.expectedProject.revision,
-    files: [
-      {
-        file: "project.json",
-        bytes: projectBytes.byteLength,
-        sha256: sha256(projectBytes),
-      },
-      ...artifact.expectedFiles.map(({ file, bytes, sha256: hash }) => ({
+it.each([
+  "original",
+  "new-version",
+  "invalid-version",
+  "changed-license",
+] as const)(
+  "checks public mixed-artifact provenance with %s catalog metadata",
+  async (scenario) => {
+    const artifact = await loadFreeArtifact(ZIP, {
+      projectId: "pub-free-public-fixture",
+    });
+    const projectBytes = new TextEncoder().encode(
+      JSON.stringify(artifact.expectedProject),
+    );
+    const served = new Map(
+      artifact.expectedFiles.map((file) => [file.file, file.data]),
+    );
+    served.set("project.json", projectBytes);
+    const provenanceFile = "assets/catalog/used-assets.json";
+    const provenance = JSON.parse(
+      new TextDecoder().decode(served.get(provenanceFile)),
+    );
+    const archivedVersion = provenance.catalogVersion;
+    if (scenario !== "original") {
+      provenance.catalogVersion =
+        scenario === "invalid-version" ? "  " : "new-catalog-release";
+      if (scenario === "changed-license")
+        provenance.sources[0].license.textSha256 = "0".repeat(64);
+      served.set(
+        provenanceFile,
+        new TextEncoder().encode(JSON.stringify(provenance)),
+      );
+    }
+    const manifest = {
+      version: 4,
+      projectId: artifact.expectedProject.id,
+      revision: artifact.expectedProject.revision,
+      files: [...served].map(([file, bytes]) => ({
         file,
-        bytes,
-        sha256: hash,
+        bytes: bytes.byteLength,
+        sha256: sha256(bytes),
       })),
-    ],
-  };
-  const transport = {
-    publicGetBytes: async (url: string) => {
-      const file =
-        new URL(url).pathname.split("/").pop() === "publication-manifest.json"
-          ? "publication-manifest.json"
-          : new URL(url).pathname.replace(/^\//, "");
-      if (file === "publication-manifest.json")
-        return {
-          status: 200,
-          bytes: new TextEncoder().encode(JSON.stringify(manifest)),
-        };
-      return { status: 200, bytes: expected.get(file) };
-    },
-  };
-  const report = await verifyFreeArtifactPublicFiles(
-    transport,
-    "https://deployment.example",
-    artifact,
-  );
-  expect(report.projectId).toBe(artifact.expectedProject.id);
-  expect(report.files).toHaveLength(artifact.expectedFiles.length);
-});
-
-it("rejects a tampered public referenced model before accepting the release", async () => {
-  const artifact = await loadFreeArtifact(ZIP, {
-    projectId: "pub-free-tampered-fixture",
-  });
-  const expected = new Map(
-    artifact.expectedFiles.map((file) => [file.file, file.data]),
-  );
-  const model = artifact.expectedFiles.find(
-    (file) => file.kind === "generated-glb",
-  );
-  expect(model).toBeDefined();
-  const tampered = new Uint8Array(model!.data);
-  tampered[0] ^= 1;
-  expected.set(model!.file, tampered);
-  const projectBytes = new TextEncoder().encode(
-    JSON.stringify(artifact.expectedProject),
-  );
-  expected.set("project.json", projectBytes);
-  const manifest = {
-    version: 4,
-    projectId: artifact.expectedProject.id,
-    revision: 1,
-    files: [
-      {
-        file: "project.json",
-        bytes: projectBytes.byteLength,
-        sha256: sha256(projectBytes),
+    };
+    const transport = {
+      publicGetBytes: async (url: string) => {
+        const file =
+          new URL(url).pathname.split("/").pop() === "publication-manifest.json"
+            ? "publication-manifest.json"
+            : new URL(url).pathname.replace(/^\//, "");
+        if (file === "publication-manifest.json")
+          return {
+            status: 200,
+            bytes: new TextEncoder().encode(JSON.stringify(manifest)),
+          };
+        return { status: 200, bytes: served.get(file) };
       },
-      ...artifact.expectedFiles.map(({ file, bytes, sha256: hash }) => ({
-        file,
-        bytes,
-        sha256: hash,
-      })),
-    ],
-  };
-  const transport = {
-    publicGetBytes: async (url: string) => {
-      const file = new URL(url).pathname.replace(/^\//, "");
-      if (file === "publication-manifest.json")
-        return {
-          status: 200,
-          bytes: new TextEncoder().encode(JSON.stringify(manifest)),
-        };
-      return { status: 200, bytes: expected.get(file) };
-    },
-  };
-  await expect(
-    verifyFreeArtifactPublicFiles(
+    };
+    const verification = verifyFreeArtifactPublicFiles(
       transport,
       "https://deployment.example",
       artifact,
-    ),
-  ).rejects.toThrow("integrity");
-});
+    );
+    if (scenario === "invalid-version") {
+      await expect(verification).rejects.toThrow("catalog version is invalid");
+      return;
+    }
+    if (scenario === "changed-license") {
+      await expect(verification).rejects.toThrow("provenance records differ");
+      return;
+    }
+    const report = await verification;
+    expect(report.projectId).toBe(artifact.expectedProject.id);
+    expect(report.files).toHaveLength(artifact.expectedFiles.length);
+    expect(report.catalogVersions).toEqual({
+      archived: archivedVersion,
+      published: provenance.catalogVersion,
+    });
+  },
+);
+
+it.each([false, true])(
+  "rejects a tampered public model when the manifest covers the tampered bytes: %s",
+  async (rehash) => {
+    const artifact = await loadFreeArtifact(ZIP, {
+      projectId: "pub-free-tampered-fixture",
+    });
+    const expected = new Map(
+      artifact.expectedFiles.map((file) => [file.file, file.data]),
+    );
+    const model = artifact.expectedFiles.find(
+      (file) => file.kind === "generated-glb",
+    );
+    expect(model).toBeDefined();
+    const tampered = new Uint8Array(model!.data);
+    tampered[0] ^= 1;
+    expected.set(model!.file, tampered);
+    const projectBytes = new TextEncoder().encode(
+      JSON.stringify(artifact.expectedProject),
+    );
+    expected.set("project.json", projectBytes);
+    const manifest = {
+      version: 4,
+      projectId: artifact.expectedProject.id,
+      revision: 1,
+      files: [
+        {
+          file: "project.json",
+          bytes: projectBytes.byteLength,
+          sha256: sha256(projectBytes),
+        },
+        ...artifact.expectedFiles.map(({ file, bytes, sha256: hash }) => ({
+          file,
+          bytes,
+          sha256: file === model!.file && rehash ? sha256(tampered) : hash,
+        })),
+      ],
+    };
+    const transport = {
+      publicGetBytes: async (url: string) => {
+        const file = new URL(url).pathname.replace(/^\//, "");
+        if (file === "publication-manifest.json")
+          return {
+            status: 200,
+            bytes: new TextEncoder().encode(JSON.stringify(manifest)),
+          };
+        return { status: 200, bytes: expected.get(file) };
+      },
+    };
+    await expect(
+      verifyFreeArtifactPublicFiles(
+        transport,
+        "https://deployment.example",
+        artifact,
+      ),
+    ).rejects.toThrow(rehash ? "manifest mismatches" : "integrity");
+  },
+);
