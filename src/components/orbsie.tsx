@@ -2372,6 +2372,66 @@ export default function Orbsie() {
     return parcelTransitionController.attachUi(composer.current);
   }, [landing, publicView, s.phase]);
   useEffect(() => {
+    const panel = composer.current;
+    const field = textarea.current;
+    const viewport = window.visualViewport;
+    if (publicView || !panel || !field || !viewport) return;
+
+    const touch = window.matchMedia("(pointer: coarse)");
+    let frame = 0;
+    const clear = () => {
+      panel.removeAttribute("data-keyboard-open");
+      panel.style.removeProperty("--composer-visual-bottom");
+      panel.style.removeProperty("--composer-visual-height");
+    };
+    const update = () => {
+      frame = 0;
+      const active = document.activeElement;
+      const editing =
+        active === field ||
+        (panel.hasAttribute("data-keyboard-open") && panel.contains(active));
+      // The layout viewport stays full-height on mobile browsers that resize
+      // only their visible area for the keyboard. Ignore pinch zoom and small
+      // changes from browser chrome.
+      if (
+        !editing ||
+        !touch.matches ||
+        viewport.scale !== 1 ||
+        window.innerHeight - viewport.height < 100
+      ) {
+        clear();
+        return;
+      }
+      panel.style.setProperty(
+        "--composer-visual-bottom",
+        `${Math.floor(viewport.offsetTop + viewport.height)}px`,
+      );
+      panel.style.setProperty(
+        "--composer-visual-height",
+        `${Math.floor(viewport.height)}px`,
+      );
+      panel.setAttribute("data-keyboard-open", "");
+    };
+    const schedule = () => {
+      if (!frame) frame = window.requestAnimationFrame(update);
+    };
+    panel.addEventListener("focusin", schedule);
+    panel.addEventListener("focusout", schedule);
+    viewport.addEventListener("resize", schedule);
+    viewport.addEventListener("scroll", schedule);
+    touch.addEventListener("change", schedule);
+    schedule();
+    return () => {
+      window.cancelAnimationFrame(frame);
+      panel.removeEventListener("focusin", schedule);
+      panel.removeEventListener("focusout", schedule);
+      viewport.removeEventListener("resize", schedule);
+      viewport.removeEventListener("scroll", schedule);
+      touch.removeEventListener("change", schedule);
+      clear();
+    };
+  }, [publicView]);
+  useEffect(() => {
     const refresh = () => {
       parcelTransitionController.refreshUi();
       if (chatFollowsLatest.current) scrollChatToLatest();
@@ -3229,7 +3289,11 @@ export default function Orbsie() {
         selectCampaignEditScope(requestScope, { selected: selectedId ?? null });
       submittedPrompt.current = instruction;
       if (sending) setFollowUp(null);
-      else if (!campaignResume) setPrompt("");
+      else if (!campaignResume) {
+        if (composer.current?.hasAttribute("data-keyboard-open"))
+          textarea.current?.blur();
+        setPrompt("");
+      }
       const journal = createGenerationJournal(
         originProjectId,
         accountVersion,
@@ -3426,6 +3490,8 @@ export default function Orbsie() {
       accountVersion: accountGeneration.current,
     });
     dictation.cancel();
+    if (composer.current?.hasAttribute("data-keyboard-open"))
+      textarea.current?.blur();
     setPrompt("");
   };
   const editFollowUp = () => {

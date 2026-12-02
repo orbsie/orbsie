@@ -2820,3 +2820,46 @@ kbd {
     max-height: calc(100dvh - 176px);
   }
 }
+
+@media (pointer: coarse) {
+  .app .composer-shell .prompt-form textarea {
+    /* Keep input focus from triggering page zoom on mobile Safari. */
+    font-size: 16px;
+  }
+  .app .composer-shell[data-keyboard-open] {
+    position: fixed;
+    top: auto;
+    bottom: calc(100% - var(--composer-visual-bottom) + 6px);
+    max-height: calc(var(--composer-visual-height) - 12px);
+    min-height: 0;
+    overflow: auto;
+    transition: none;
+  }
+  .is-landing .landing-composer[data-keyboard-open] {
+    transform: translateX(-50%);
+  }
+  .app .chat-panel[data-keyboard-open] {
+    transform: none;
+  }
+  .chat-panel[data-keyboard-open] .chat-messages {
+    min-height: 0;
+    padding-block: 0;
+  }
+  .chat-panel[data-keyboard-open] :is(.sheet-handle, .panel-foot) {
+    display: none;
+  }
+  .app .composer-shell[data-keyboard-open] .prompt-form {
+    padding: 6px 5px;
+  }
+  .composer-shell[data-keyboard-open] .composer-bottom {
+    margin-top: 4px;
+  }
+}
+
+@media (max-width: 650px) and (orientation: landscape) and (pointer: coarse) {
+  .app .chat-panel[data-keyboard-open] {
+    left: 10px;
+    right: 10px;
+    width: auto;
+  }
+}
