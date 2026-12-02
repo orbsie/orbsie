@@ -5214,7 +5214,10 @@ export default function Orbsie() {
                 </div>
                 <GameCountdownHud store={countdownHud} />
                 {campaignProgress?.status === "replay" && nextLevel?.ready && (
-                  <button className="game-hud" onClick={continueCampaign}>
+                  <button
+                    className="game-hud campaign-next-action"
+                    onClick={continueCampaign}
+                  >
                     Continue to {nextLevel.label}
                   </button>
                 )}

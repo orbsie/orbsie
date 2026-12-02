@@ -870,6 +870,11 @@ p {
   max-width: var(--campaign-progress-hud-width);
   pointer-events: none;
 }
+.game-hud.campaign-next-action {
+  max-width: var(--campaign-progress-hud-width);
+  min-height: 44px;
+  overflow-wrap: anywhere;
+}
 .campaign-build-progress .campaign-build-action {
   min-height: 44px;
   margin-top: 6px;
