@@ -77,6 +77,14 @@ type Candidate = {
   stage?: CampaignPlayableStage;
   outcome?: GameProgramState;
 };
+type CampaignBuildMode = "create" | "resume";
+type CampaignBuildResult = Omit<
+  CampaignAuthoringResult<Candidate>,
+  "failure"
+> & {
+  failure?:
+    CampaignAuthoringResult<Candidate>["failure"] | { reason: "active-run" };
+};
 type SavedPrefix = {
   plan: CampaignPlan;
   stages: CampaignVerifiedStage<Candidate>[];
@@ -100,6 +108,20 @@ const startResponse = z.strictObject({
   expiresAt: z.iso.datetime(),
   remainingCalls: z.number().int().min(0).max(CAMPAIGN_CALL_LIMIT),
 });
+const buildFingerprint: Record<CampaignBuildMode, string> = {
+  create: "c1",
+  resume: "a1",
+};
+const savedRunSchema = z
+  .strictObject({
+    handle: handleSchema,
+    expiresAt: startResponse.shape.expiresAt,
+    purpose: z.enum(["create", "resume"]),
+  })
+  .refine(({ handle, purpose }) =>
+    handle.requestFingerprint.startsWith(buildFingerprint[purpose]),
+  );
+const activeBuilds = new Set<string>();
 const bound = z.tuple([z.number(), z.number(), z.number()]);
 const stageCatalogPlayback = z.strictObject({
   schemaVersion: z.literal("orbsie.asset-catalog/v1"),
@@ -150,7 +172,17 @@ const finishResponse = z.discriminatedUnion("status", [
 const sharedAssetInstructions =
   "Use each declared shared asset's exact ID as its ready entity ID. Reuse any seeded shared entity by that ID, with its geometry preserved. Set its level-specific position, scale, material or surface as needed. Use a separate unique entity for a distinct geometry variant. Shared assets marked editable require a procedural or generated mesh.";
 
-async function campaignPost(body: object, signal: AbortSignal) {
+class CampaignRequestError extends Error {
+  constructor(readonly status: number) {
+    super("The campaign request could not be completed.");
+  }
+}
+
+async function campaignFetch(
+  body: object,
+  signal: AbortSignal,
+  keepalive = false,
+) {
   signal.throwIfAborted();
   const response = await fetch("/api/generate/campaign", {
     method: "POST",
@@ -163,10 +195,15 @@ async function campaignPost(body: object, signal: AbortSignal) {
     cache: "no-store",
     body: JSON.stringify(body),
     signal,
+    keepalive,
   });
   signal.throwIfAborted();
-  if (!response.ok)
-    throw new Error("The campaign request could not be completed.");
+  return response;
+}
+
+async function campaignPost(body: object, signal: AbortSignal) {
+  const response = await campaignFetch(body, signal);
+  if (!response.ok) throw new CampaignRequestError(response.status);
   const json: unknown = await response.json();
   signal.throwIfAborted();
   return json;
@@ -302,11 +339,106 @@ async function commitProject(
     : ({ status: "stale" } as const);
 }
 
-async function cancelCampaign(handle: Handle) {
-  await campaignPost(
-    { action: "cancel", handle },
-    AbortSignal.timeout(5000),
-  ).catch(() => undefined);
+function savedRunKey(projectId: string) {
+  return `orbsie.campaign.active.v1.${projectId}`;
+}
+
+function readSavedRun(projectId: string) {
+  try {
+    const value = savedRunSchema.safeParse(
+      JSON.parse(
+        window.sessionStorage.getItem(savedRunKey(projectId)) ?? "null",
+      ),
+    );
+    if (value.success && value.data.handle.projectId === projectId)
+      return value.data;
+  } catch {
+    // Session storage can be unavailable, including during server-side rendering.
+  }
+}
+
+function forgetSavedRun(handle: Handle) {
+  try {
+    if (readSavedRun(handle.projectId)?.handle.runId === handle.runId)
+      window.sessionStorage.removeItem(savedRunKey(handle.projectId));
+  } catch {
+    // A terminal response remains valid if the tab cannot update storage.
+  }
+}
+
+async function cancelCampaign(handle: Handle, signal?: AbortSignal) {
+  try {
+    const timeout = AbortSignal.timeout(5000);
+    const response = await campaignFetch(
+      { action: "cancel", handle },
+      signal ? AbortSignal.any([signal, timeout]) : timeout,
+      true,
+    );
+    const receipt: unknown = await response.json();
+    const cancelled = z
+      .object({ status: z.literal("cancelled") })
+      .safeParse(receipt).success;
+    const terminal = z
+      .object({
+        error: z.enum([
+          "Campaign run has already ended.",
+          "Campaign run was not found.",
+          "Campaign run has expired.",
+        ]),
+      })
+      .safeParse(receipt).success;
+    if ((response.ok && cancelled) || (response.status === 409 && terminal)) {
+      forgetSavedRun(handle);
+      return true;
+    }
+  } catch {
+    // Leave the handle available to fence on the next explicit resume.
+  }
+  return false;
+}
+
+function watchCampaignRun(
+  { handle, expiresAt }: z.infer<typeof startResponse>,
+  purpose: CampaignBuildMode,
+  finished: () => boolean,
+) {
+  const record = savedRunSchema.safeParse({ handle, expiresAt, purpose });
+  const page =
+    typeof window !== "undefined" &&
+    record.success &&
+    Date.parse(expiresAt) > Date.now()
+      ? window
+      : undefined;
+  if (page) {
+    try {
+      page.sessionStorage.setItem(
+        savedRunKey(handle.projectId),
+        JSON.stringify(record.data),
+      );
+    } catch {
+      // The pagehide cancellation still runs when session storage is unavailable.
+    }
+  }
+  let pagehideCancellation: Promise<boolean> | undefined;
+  const onPagehide = () => {
+    if (!finished()) pagehideCancellation = cancelCampaign(handle);
+  };
+  page?.addEventListener?.("pagehide", onPagehide, { once: true });
+  return async () => {
+    page?.removeEventListener?.("pagehide", onPagehide);
+    if (finished()) forgetSavedRun(handle);
+    else await (pagehideCancellation ?? cancelCampaign(handle));
+  };
+}
+
+async function fenceSavedRun(project: Project, signal: AbortSignal) {
+  const saved = readSavedRun(project.id);
+  if (!saved || saved.handle.baseRevision > project.revision) return true;
+  if (Date.parse(saved.expiresAt) <= Date.now()) {
+    forgetSavedRun(saved.handle);
+    return true;
+  }
+  return cancelCampaign(saved.handle, signal);
 }
 
 async function finishCampaign(
@@ -777,9 +909,15 @@ async function verifyProjectRoute(
 function initialFailure(
   project: Project,
   started: number,
-  reason: "admission" | "cancelled" | "deadline" | "stale" | "verification",
+  reason:
+    | "active-run"
+    | "admission"
+    | "cancelled"
+    | "deadline"
+    | "stale"
+    | "verification",
   verification?: CampaignVerificationFailure,
-): CampaignAuthoringResult<Candidate> {
+): CampaignBuildResult {
   return {
     status: reason === "cancelled" || reason === "stale" ? reason : "failed",
     stages: [],
@@ -855,17 +993,17 @@ async function replaySavedPrefix(
 }
 
 export function createCampaignFromPrompt(input: CampaignClientInput) {
-  return buildCampaign(input);
+  return runCampaignBuild(input, "create");
 }
 
 export function resumeCampaignFromProject(input: CampaignClientInput) {
-  return buildCampaign(input, "resume");
+  return runCampaignBuild(input, "resume");
 }
 
-async function buildCampaign(
+async function runCampaignBuild(
   input: CampaignClientInput,
-  mode: "create" | "resume" = "create",
-): Promise<CampaignAuthoringResult<Candidate>> {
+  mode: CampaignBuildMode,
+): Promise<CampaignBuildResult> {
   const started = performance.now();
   if (input.signal.aborted)
     return initialFailure(input.project, started, "cancelled");
@@ -873,7 +1011,21 @@ async function buildCampaign(
     return initialFailure(input.project, started, "stale");
   if (mode === "create" && input.project.campaign)
     return initialFailure(input.project, started, "admission");
+  if (activeBuilds.has(input.project.id))
+    return initialFailure(input.project, started, "active-run");
+  activeBuilds.add(input.project.id);
+  try {
+    return await buildCampaign(input, mode, started);
+  } finally {
+    activeBuilds.delete(input.project.id);
+  }
+}
 
+async function buildCampaign(
+  input: CampaignClientInput,
+  mode: CampaignBuildMode,
+  started: number,
+): Promise<CampaignBuildResult> {
   const remainingTime = () =>
     Math.max(
       0,
@@ -910,18 +1062,31 @@ async function buildCampaign(
         replayed.failure,
       );
     saved = replayed;
+    const fenced = await fenceSavedRun(input.project, operationSignal);
+    const interrupted = preflightFailure();
+    if (interrupted || !fenced)
+      return initialFailure(
+        input.project,
+        started,
+        interrupted ?? "active-run",
+      );
   }
 
   const baseProject = saved && input.project;
-  const budget = await startCampaign(input, operationSignal, {
-    resume: saved && crypto.randomUUID(),
-  }).catch(() => undefined);
-  if (!budget)
+  let budget;
+  try {
+    budget = await startCampaign(input, operationSignal, {
+      resume: saved && crypto.randomUUID(),
+    });
+  } catch (error) {
+    const conflict =
+      saved && error instanceof CampaignRequestError && error.status === 409;
     return initialFailure(
       input.project,
       started,
-      preflightFailure() ?? "admission",
+      preflightFailure() ?? (conflict ? "active-run" : "admission"),
     );
+  }
 
   const { handle, remainingCalls } = budget;
   const repairs = new Map<string, number>();
@@ -931,6 +1096,7 @@ async function buildCampaign(
     ),
   );
   let finished = false;
+  const finishWatching = watchCampaignRun(budget, mode, () => finished);
   let terminalWitness: string | undefined;
   try {
     const result = await runCampaignAuthoring<Candidate>({
@@ -1175,7 +1341,7 @@ async function buildCampaign(
     }
     return result;
   } finally {
-    if (!finished) await cancelCampaign(handle);
+    await finishWatching();
   }
 }
 

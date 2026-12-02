@@ -3162,13 +3162,15 @@ export const useOrb = create<State>((setState, getState) => ({
         else if (resumingCampaign && "failure" in result) {
           const reason = result.failure?.reason;
           const detail =
-            reason === "admission"
-              ? "The remaining levels could not start. Check your OpenRouter connection and try again."
-              : reason === "budget" || reason === "deadline"
-                ? "This build ran out of time or model calls."
-                : reason === "inference"
-                  ? "The model request ended before the next level was ready."
-                  : "The remaining levels could not be verified.";
+            reason === "active-run"
+              ? "A previous campaign build may still be active. Stop it in its original tab or wait a few minutes, then select Build remaining levels again."
+              : reason === "admission"
+                ? "The remaining levels could not start. Check your OpenRouter connection and try again."
+                : reason === "budget" || reason === "deadline"
+                  ? "This build ran out of time or model calls."
+                  : reason === "inference"
+                    ? "The model request ended before the next level was ready."
+                    : "The remaining levels could not be verified.";
           const message = `${detail} Your verified levels are playable.`;
           notify("failed", message);
           setState({ error: message });

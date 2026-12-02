@@ -230,16 +230,57 @@ type StageRequest = {
   scope?: { kind: string; id: string };
   plan?: CampaignPlan;
 };
+type CampaignHandle = {
+  runId: string;
+  projectId: string;
+  model: string;
+  baseRevision: number;
+  baseDigest: string;
+  requestFingerprint: string;
+};
+type StartRequest = {
+  action: "start";
+  project: Project;
+  scope?: string;
+  resume?: string;
+};
+type CancelRequest = { action: "cancel"; handle: CampaignHandle };
 type Request =
   | StageRequest
-  | { action: "start"; project: Project; scope?: string; resume?: string }
+  | StartRequest
   | {
       action: "finish";
       project: Project;
       followUp: boolean;
       baseProject?: Project;
     }
-  | { action: "cancel" };
+  | CancelRequest;
+
+function fixtureHandle(project: Project, prefix: string): CampaignHandle {
+  return {
+    runId: crypto.randomUUID(),
+    projectId: project.id,
+    model: "deepseek/test-model",
+    baseRevision: project.revision,
+    baseDigest: "a".repeat(64),
+    requestFingerprint: prefix + "b".repeat(62),
+  };
+}
+
+const activeRunKey = "orbsie.campaign.active.v1.dock-world";
+
+function campaignTab() {
+  const values = new Map<string, string>();
+  const page = Object.assign(new EventTarget(), {
+    sessionStorage: {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => values.set(key, value),
+      removeItem: (key: string) => values.delete(key),
+    },
+  });
+  vi.stubGlobal("window", page);
+  return { page, values };
+}
 
 function fixture() {
   let head = { ...blankProject(), id: "dock-world", revision: 10 };
@@ -263,6 +304,9 @@ function fixture() {
   });
   const requests: Request[] = [];
   let calls = 10;
+  let start: (body: StartRequest) => Response | undefined = () => undefined;
+  let cancel: (body: CancelRequest, options: RequestInit) => Response = () =>
+    Response.json({ status: "cancelled" });
   let finish: () => unknown = () => ({ status: "verified" });
   let generate: (body: StageRequest) => unknown = (body) => ({
     ...stage(body.project, body.coordinate.levelIndex),
@@ -280,24 +324,23 @@ function fixture() {
     );
     switch (body.action) {
       case "start":
-        return Response.json({
-          handle: {
-            runId: "5772f34c-0b1f-44cd-a46d-0f0186d22329",
-            projectId: body.project.id,
-            model: connection.model,
-            baseRevision: body.project.revision,
-            baseDigest: "a".repeat(64),
-            requestFingerprint: "b".repeat(64),
-          },
-          expiresAt: "2026-12-02T00:00:00.000Z",
-          remainingCalls: calls,
-        });
+        return (
+          start(body) ??
+          Response.json({
+            handle: fixtureHandle(
+              body.project,
+              body.resume ? "a1" : body.scope ? "e1" : "c1",
+            ),
+            expiresAt: new Date(Date.now() + 60_000).toISOString(),
+            remainingCalls: calls,
+          })
+        );
       case "generate":
         return Response.json(await generate(body));
       case "finish":
         return Response.json(finish());
       case "cancel":
-        return Response.json({ status: "cancelled" });
+        return cancel(body, options);
     }
   });
   vi.stubGlobal("fetch", contact);
@@ -318,6 +361,12 @@ function fixture() {
     getProject,
     commit,
     stageCommitted,
+    setStart: (next: typeof start) => {
+      start = next;
+    },
+    setCancel: (next: typeof cancel) => {
+      cancel = next;
+    },
     setGenerate: (next: typeof generate) => {
       generate = next;
     },
@@ -442,6 +491,47 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("saved campaign continuation", () => {
+  it("fences a previous admission left active by a reload before requesting a new allowance", async () => {
+    const run = await savedPrefix();
+    const prior = run.getProject();
+    const { values } = campaignTab();
+    const handle = fixtureHandle(
+      { ...prior, revision: prior.revision - 2 },
+      "c1",
+    );
+    values.set(
+      activeRunKey,
+      JSON.stringify({
+        handle,
+        purpose: "create",
+        expiresAt: new Date(Date.now() + 60_000).toISOString(),
+      }),
+    );
+    let oldRunIsActive = true;
+    run.setStart(() =>
+      oldRunIsActive
+        ? Response.json(
+            { error: "This project already has a campaign build allowance." },
+            { status: 409 },
+          )
+        : undefined,
+    );
+    run.setCancel((request) => {
+      expect(request.handle).toEqual(handle);
+      oldRunIsActive = false;
+      return Response.json({ status: "cancelled" });
+    });
+
+    await expect(resumeCampaignFromProject(run.input())).resolves.toMatchObject(
+      { status: "complete", calls: 2 },
+    );
+    expect(run.events.slice(0, 3)).toEqual(["cancel", "start", "generate:2"]);
+    expect(values.has(activeRunKey)).toBe(false);
+    expect(run.getProject().campaign?.levels[0]).toBe(
+      prior.campaign?.levels[0],
+    );
+  });
+
   it("replays score and inventory, adds only missing levels, and preserves an aliased binding", async () => {
     const run = await savedPrefix();
     const prior = withExplicitSharedBinding(run.getProject(), true);
