@@ -82,6 +82,8 @@ export function generationFailureCopy(
 ) {
   switch (reason) {
     case "clean-eof-without-commit":
+      if (sceneFailure?.protocolSubreason === "notes-only")
+        return "The model sent progress updates but stopped before changing the scene. Your last working scene is safe.";
       return "The model stopped before finishing this scene update. Your last working scene is safe.";
     case "parser-failure":
       if (sceneFailure?.protocolSubreason === "structured-root-record")
@@ -225,6 +227,10 @@ export function generationFeedbackInstruction(
         ? ' Return one JSON object with only the "commands" array at its root. Put every authoring record and scene command inside the "commands" array in authoring order.'
         : " Write one complete authoring record or scene command per line in authoring order, without an enclosing object or array."
       : "";
+  const notesInstruction =
+    protocolSubreason === "notes-only"
+      ? " Start with the first scene command, skip optional progress notes, and finish the edit."
+      : "";
   const retryInstruction =
     options.smallerCorePassOnLength && finishReason === "length"
       ? " For this retry, produce a smaller complete core pass: keep only essential requested objects and commands, omit optional details and decoration, preserve enough output for commit_revision, and emit the commit as soon as the core is complete."
@@ -252,7 +258,7 @@ export function generationFeedbackInstruction(
                 applicationReason === "grid-spawn-out-of-range"
               ? " Build the layout and set grid gameplay before set_grid_spawn. Name the existing layout group and select a zero-based open row and column within the world bounds."
               : "";
-  return `A previous explicit attempt for this same project failed local scene validation (${code}${protocolDetail}, finish ${finishReason ?? "unknown"}; ${issueText}). Correct the reported structure using the current project and instruction, preserve valid unrelated work, and finish with a commit_revision.${formatInstruction}${orderingInstruction}${gridInstruction}${retryInstruction}`;
+  return `A previous explicit attempt for this same project failed local scene validation (${code}${protocolDetail}, finish ${finishReason ?? "unknown"}; ${issueText}). Correct the reported structure using the current project and instruction, preserve valid unrelated work, and finish with a commit_revision.${formatInstruction}${orderingInstruction}${gridInstruction}${notesInstruction}${retryInstruction}`;
 }
 
 export function generationFeedbackMatchesProject(

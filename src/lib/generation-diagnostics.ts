@@ -44,6 +44,7 @@ export const sceneProtocolSubreasons = [
   "catalog-tool-budget-unavailable",
   "provider-incomplete",
   "no-supported-commands",
+  "notes-only",
   "missing-commit",
   "structured-root-record",
   "unclassified",
