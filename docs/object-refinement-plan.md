@@ -157,7 +157,10 @@ isolated files, approved assets, and explicit CPU, memory, and duration limits.
 Track parity per capability as **editable**, **bakeable**, or **unavailable**
 for the browser, Blender, and export. Use the same scene fixtures on both
 backends and compare measured geometry and rendered views within documented
-tolerances. The first release should prove a curved multi-part object with
+tolerances. The [offline Blender runner](agent-blender-runtime.md#per-part-transform-keyframes)
+supports editable per-part transform curves in `.blend` and a static first
+pose in GLB. Orbsie gameplay motion has its own runtime behavior and export
+path. The first release should prove a curved multi-part object with
 deliberate clearance, a procedural environment reused at multiple scales, and
 an animated game asset with materials and collision. Each fixture must accept a
 follow-up edit on one part, preserve the surrounding scene, reopen correctly,

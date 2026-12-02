@@ -11,7 +11,38 @@ const point = z.tuple([coordinate, coordinate, coordinate]);
 const profilePoint = z.tuple([coordinate, coordinate]);
 const MAX_PROFILE_POINTS = 128;
 const positiveScale = z.number().finite().min(0.001).max(20);
+const scale = z.tuple([positiveScale, positiveScale, positiveScale]);
 const finishFactor = z.number().finite().min(0).max(1);
+export const MODELING_FRAMES_PER_SECOND = 24;
+export const MODELING_FIRST_FRAME = 1;
+const MAX_MODELING_FRAME = 601;
+const MAX_PART_KEYFRAMES = 64;
+const MAX_JOB_KEYFRAMES = 256;
+const transformKeyframes = z
+  .array(
+    z
+      .strictObject({
+        frame: z
+          .number()
+          .int()
+          .min(MODELING_FIRST_FRAME)
+          .max(MAX_MODELING_FRAME),
+        position: point.optional(),
+        rotation: point.optional(),
+        scale: scale.optional(),
+      })
+      .refine(
+        (key) => key.position || key.rotation || key.scale,
+        "Each keyframe requires a position, rotation, or scale.",
+      ),
+  )
+  .min(1)
+  .max(MAX_PART_KEYFRAMES)
+  .refine(
+    (keys) =>
+      keys.every((key, index) => !index || keys[index - 1].frame < key.frame),
+    "Keyframes must have strictly increasing frame numbers.",
+  );
 const loftSections = z
   .array(
     z.strictObject({
@@ -44,9 +75,8 @@ export const modelingPartSchema = z
     ]),
     position: point.default([0, 0, 0]),
     rotation: point.default([0, 0, 0]),
-    scale: z
-      .tuple([positiveScale, positiveScale, positiveScale])
-      .default([1, 1, 1]),
+    scale: scale.default([1, 1, 1]),
+    keyframes: transformKeyframes.optional(),
     color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
     roughness: finishFactor.optional(),
     metalness: finishFactor.optional(),
@@ -164,6 +194,16 @@ export const modelingJobSchema = z
       context.addIssue({
         code: "custom",
         message: "The modeling job exceeds its mesh input budget.",
+      });
+    const keyframes = job.parts.reduce(
+      (sum, part) => sum + (part.keyframes?.length ?? 0),
+      0,
+    );
+    if (keyframes > MAX_JOB_KEYFRAMES)
+      context.addIssue({
+        code: "custom",
+        path: ["parts"],
+        message: "The modeling job exceeds its 256-keyframe budget.",
       });
     const estimatedTriangles = job.parts.reduce((sum, part) => {
       const modifierMultiplier = 4 ** part.subdivision * (part.bevel ? 6 : 1);

@@ -31,8 +31,79 @@ it("accepts novel mesh data and profile modeling with bounded defaults", () => {
   expect(job.parts[0].scale).toEqual([1, 1, 1]);
   expect(job.parts[0].roughness).toBeUndefined();
   expect(job.parts[0].metalness).toBeUndefined();
+  expect(job.parts[0]).not.toHaveProperty("keyframes");
   expect(job.parts[1].segments).toBe(16);
   expect(job.parts[1]).not.toHaveProperty("sweepDegrees");
+});
+
+it("accepts sparse transform keys in author order without replacing base transforms", () => {
+  const part = {
+    ...mesh,
+    position: [5, 0, -2],
+    keyframes: [
+      { frame: 1, position: [0, 2, 0], scale: [1, 0.001, 20] },
+      { frame: 13, rotation: [0, 2 * Math.PI, 0] },
+      { frame: 601, position: [0, 50, -100] },
+    ],
+  };
+  expect(
+    modelingJobSchema.parse({ version: 1, parts: [part] }).parts[0],
+  ).toMatchObject({
+    position: part.position,
+    rotation: [0, 0, 0],
+    scale: [1, 1, 1],
+    keyframes: part.keyframes,
+  });
+});
+
+it("rejects invalid transform keys, ordering, and excess keys per part", () => {
+  const key = { frame: 1, position: [0, 1, 2] };
+  for (const keyframes of [
+    [],
+    [key, key],
+    [{ ...key, frame: 2 }, key],
+    [{ frame: 1 }],
+    [{ ...key, frame: 0 }],
+    [{ ...key, frame: 1.5 }],
+    [{ ...key, frame: 602 }],
+    [{ ...key, frame: "1" }],
+    [{ ...key, position: [0, 0, Infinity] }],
+    [{ ...key, rotation: [0, 0, 101] }],
+    [{ ...key, scale: [0, 1, 1] }],
+    [{ ...key, python: "print('run')" }],
+    Array.from({ length: 65 }, (_, i) => ({ ...key, frame: i + 1 })),
+  ]) {
+    expect(
+      modelingJobSchema.safeParse({
+        version: 1,
+        parts: [{ ...mesh, keyframes }],
+      }).success,
+    ).toBe(false);
+  }
+});
+
+it("enforces the shared budget of 256 authored keys across parts", () => {
+  const parts = Array.from({ length: 4 }, (_, i) => ({
+    ...mesh,
+    id: `part-${i}`,
+    keyframes: Array.from({ length: 64 }, (_, j) => ({
+      frame: j + 1,
+      position: [j, 0, 0],
+    })),
+  }));
+  expect(modelingJobSchema.safeParse({ version: 1, parts }).success).toBe(true);
+  const result = modelingJobSchema.safeParse({
+    version: 1,
+    parts: [
+      ...parts,
+      { ...mesh, keyframes: [{ frame: 1, position: [0, 0, 0] }] },
+    ],
+  });
+  expect(result.error?.issues).toEqual([
+    expect.objectContaining({
+      message: expect.stringContaining("256-keyframe budget"),
+    }),
+  ]);
 });
 it.each(["roughness", "metalness"])(
   "accepts optional %s only as a finite number from 0 to 1",

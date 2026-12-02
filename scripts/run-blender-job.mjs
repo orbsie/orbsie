@@ -33,6 +33,7 @@ function usage() {
 Runs one bounded typed modeling job through the existing isolated Blender
 executor and writes model.glb plus metadata.json into a new directory.
 Use --blend to also save the editable Blender project as model.blend.
+Keyframed jobs export the first pose in GLB and editable curves with --blend.
 
 The input is limited to 512 KiB. The output directory must not exist.
 No network, inference, Python input, or repository checkout is used by the
@@ -132,6 +133,7 @@ function metadataFor(result) {
     materials: result.materialStats,
     objects: result.objects,
     blenderVersion: result.blenderVersion,
+    ...(result.animation && { animation: result.animation }),
     ...(result.blend && {
       blend: {
         file: BLEND_FILENAME,
