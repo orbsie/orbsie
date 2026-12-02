@@ -220,6 +220,27 @@ footer {
   right: 10%;
   text-align: center;
 }
+main.touch-layout {
+  --player-control-size: 45px;
+  --player-controls-bottom: calc(30px + var(--player-safe-bottom));
+}
+/* Give the countdowns the space above the movement and action buttons. */
+main.touch-layout .player-hud:has(.player-scoreboard > [role="list"]) {
+  bottom: calc(
+    var(--player-controls-bottom) + var(--player-control-size) + 8px
+  );
+}
+main.touch-layout .player-scoreboard {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+main.touch-layout .player-scoreboard:has(> [role="list"]) {
+  align-self: stretch;
+}
+main.touch-layout .player-scoreboard > :not([role="list"]) {
+  flex-shrink: 0;
+}
 main.touch-layout header {
   left: calc(15px + var(--player-safe-left));
   right: calc(15px + var(--player-safe-right));
@@ -230,15 +251,17 @@ main.touch-layout header span {
 main.touch-layout .controls {
   display: flex;
   position: absolute;
-  bottom: calc(30px + var(--player-safe-bottom));
+  bottom: var(--player-controls-bottom);
   left: calc(20px + var(--player-safe-left));
   right: calc(20px + var(--player-safe-right));
   gap: 6px;
+  pointer-events: none;
 }
 main.touch-layout .controls button {
-  width: 45px;
-  height: 45px;
+  width: var(--player-control-size);
+  height: var(--player-control-size);
   padding: 0;
+  pointer-events: auto;
   touch-action: none;
   -webkit-user-select: none;
   user-select: none;
@@ -341,17 +364,6 @@ main.touch-layout {
     .player-hud
     > .player-instructions {
     align-self: flex-start;
-  }
-  main.touch-layout:has(.graphics-player-error .is-advisory)
-    .player-scoreboard {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-  }
-  main.touch-layout:has(.graphics-player-error .is-advisory)
-    .player-scoreboard
-    > :not([role="list"]) {
-    flex-shrink: 0;
   }
   main.touch-layout:has(.player-hud) .graphics-player-error:has(.is-advisory) {
     position: relative;
