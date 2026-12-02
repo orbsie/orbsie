@@ -1,8 +1,31 @@
 # Development checkpoint
 
+## Rebuild the ten landing globes as detailed dioramas
+
+Production serves `6cc6605` on `dpl_En6vBcer7a3omegUKGKKumkbzi3r`.
+Each globe has two redesigned showcase models. The new details include
+terraced forest buildings, a docked submersible and service crane, a lunar
+sampling drill, and layered minerals inside the open geode. Repeating props
+use lightweight silhouettes. The densest globe draws 69,600 landmark triangles.
+
+The landing renderer applies globe rotation to each model's complete authored
+orientation. The geode opening stays visible across project seeds, and the
+larger bridge, lander, and basalt cluster fit the phone composition. The
+1024 px and 2048 px compatibility portraits were regenerated from the same
+models. Production returned all twenty portraits byte for byte.
+
+All 95 focused tests, 30 Chromium desktop and emulated phone visual checks,
+nine transition scenarios, standalone source rebuild, production build, and
+production smoke passed. The transition checks included reduced motion. Two
+native RTX 8000 samples reached 16.7–16.8 ms p95 frame intervals at both
+viewport sizes. The browser checks used fixtures without live model calls.
+
+See the [ten-globe gallery](evidence/landing-orb-dioramas-20261201/gallery.webp).
+The browser and release reports are in `/tmp/orbsie-orb-studios-tpy3SW`.
+
 ## Edit polygon sweeps and export transform animation
 
-Production serves `68c4005` on `dpl_2HvELifjExhbwXYNcFmnd2NbCfi3`.
+Released `68c4005` on `dpl_2HvELifjExhbwXYNcFmnd2NbCfi3`.
 Feature release `80d3423` passed all six fixture-backed browser benchmarks,
 275 focused tests, TypeScript, standalone source rebuild, production build,
 and smoke checks. The follow-up passed the finder checks in Chromium and
