@@ -1,3 +1,4 @@
+import { projectPlaybackEntities } from "../campaign-world";
 import {
   sameGeneratedProvenance,
   generatedModelMetadataSchema,
@@ -13,7 +14,7 @@ export async function requireCloudGeneratedModels(
   project: Project,
 ) {
   const wanted = new Map<string, GeneratedModelMetadata>();
-  for (const entity of project.entities) {
+  for (const entity of projectPlaybackEntities(project)) {
     if (entity.geometry?.kind !== "generated") continue;
     if (!entity.geometry.model)
       throw new HttpError(

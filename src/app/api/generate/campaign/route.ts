@@ -206,6 +206,12 @@ export async function POST(request: Request) {
     const plan = data.plan && compileCampaignPlan(data.plan);
     const { levelIndex, stage } = data.coordinate;
     const firstLevel = levelIndex === 0 && stage === "generate";
+    if (data.capturePlan && !firstLevel)
+      throw new HttpError(
+        400,
+        "Only the first build can return a campaign plan.",
+      );
+
     if (followUp) {
       const scope = data.scope && `${data.scope.kind}:${data.scope.id}`;
       const base = data.baseProject;

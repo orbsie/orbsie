@@ -1,3 +1,4 @@
+import { projectPlaybackEntities } from "../../../lib/campaign-world";
 import { ensureCatalogRelease } from "@/lib/server/catalog-release";
 import { bundleGeneratedAssets } from "../../../lib/generated-bundle";
 import { requireCloudGeneratedModels } from "../../../lib/server/generated-registry";
@@ -174,7 +175,8 @@ export async function POST(request: Request) {
     );
     const html =
       '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Orbsie world</title><link rel="stylesheet" href="runtime.css"></head><body><div id="root"></div><script type="module" src="runtime.js"></script></body></html>';
-    const materials = referencedSurfaceMaterials(snapshot.entities);
+    const entities = projectPlaybackEntities(snapshot);
+    const materials = referencedSurfaceMaterials(entities);
     const files: PublicationFile[] = [
       { file: "index.html", data: html },
       {
@@ -215,7 +217,7 @@ export async function POST(request: Request) {
       ),
     });
     const generatedFiles = await bundleGeneratedAssets(
-      snapshot,
+      { entities },
       async (hash) => {
         const metadata = generatedModels.get(hash);
         if (!metadata)

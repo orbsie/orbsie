@@ -4006,31 +4006,6 @@ export default function Orbsie() {
                 <span />
                 <ChevronDown size={15} />
               </button>
-              <div className="chat-header">
-                <span className="little-spark">
-                  <Sparkles size={17} />
-                </span>
-                <div>
-                  <strong>Your world</strong>
-                  <span>Your creative companion</span>
-                </div>
-                <button
-                  ref={objectListToggle}
-                  className="icon-button object-list-toggle"
-                  aria-label="Show objects"
-                  aria-expanded={objectList}
-                  aria-controls={objectList ? "object-finder" : undefined}
-                  onClick={() => {
-                    if (objectList) closeObjectList();
-                    else {
-                      setSheet(true);
-                      setObjectList(true);
-                    }
-                  }}
-                >
-                  <Leaf size={17} />
-                </button>
-              </div>
               {objectList && (
                 <ObjectFinder
                   key={`${s.project.id}:${sheet}`}
@@ -4456,6 +4431,26 @@ export default function Orbsie() {
                 </button>
               )}
               <div className="composer-actions">
+                {!landing && (
+                  <button
+                    type="button"
+                    ref={objectListToggle}
+                    className="dictation-button object-list-toggle"
+                    aria-label="Show objects"
+                    title="Find an object"
+                    aria-expanded={objectList}
+                    aria-controls={objectList ? "object-finder" : undefined}
+                    onClick={() => {
+                      if (objectList) closeObjectList();
+                      else {
+                        setSheet(true);
+                        setObjectList(true);
+                      }
+                    }}
+                  >
+                    <Box size={17} />
+                  </button>
+                )}
                 {dictation.listening && (
                   <span className="dictation-status" role="status">
                     Listening…

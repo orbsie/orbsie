@@ -1,3 +1,4 @@
+import { projectPlaybackEntities } from "../campaign-world";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import {
@@ -201,6 +202,25 @@ function parsePublicationJSON(bytes: Uint8Array, label: string): unknown {
 
 function containsGeneratedGeometry(value: unknown) {
   if (!value || typeof value !== "object") return false;
+  const campaign = (value as { campaign?: unknown }).campaign;
+  if (campaign && typeof campaign === "object") {
+    const levels = (campaign as { levels?: unknown }).levels;
+    if (
+      Array.isArray(levels) &&
+      levels.length <= 5 &&
+      levels.some(
+        (level) =>
+          level &&
+          typeof level === "object" &&
+          entitiesHaveGeneratedGeometry((level as { scene?: unknown }).scene),
+      )
+    )
+      return true;
+  }
+  return entitiesHaveGeneratedGeometry(value);
+}
+function entitiesHaveGeneratedGeometry(value: unknown) {
+  if (!value || typeof value !== "object") return false;
   const entities = (value as { entities?: unknown }).entities;
   return (
     Array.isArray(entities) &&
@@ -240,7 +260,7 @@ function generatedProjectReferences(project: unknown) {
       "The generated project snapshot is incomplete or invalid.",
     );
   const references = new Map<string, GeneratedModelMetadata>();
-  for (const entity of parsed.data.entities) {
+  for (const entity of projectPlaybackEntities(parsed.data)) {
     if (entity.geometry?.kind !== "generated") continue;
     if (!entity.geometry.model)
       throw new PublicationVerificationError(
@@ -398,7 +418,9 @@ function verifySurfaceReferences(
     throw new PublicationVerificationError(
       "The publication surface assignments are invalid.",
     );
-  const expected = referencedSurfaceMaterials(parsed.data.entities);
+  const expected = referencedSurfaceMaterials(
+    projectPlaybackEntities(parsed.data),
+  );
   if (requireIndex && expected.length && surfaceMaterialIndex === undefined)
     throw new PublicationVerificationError(
       "The publication is missing its surface material index.",
@@ -754,7 +776,10 @@ async function mapWithConcurrency<T, R>(
 
 function referencedCatalogAssets(project: unknown): CatalogAsset[] {
   if (!project || typeof project !== "object") return [];
-  const entities = (project as { entities?: unknown }).entities;
+  const parsed = projectSchema.safeParse(project);
+  const entities = parsed.success
+    ? projectPlaybackEntities(parsed.data)
+    : (project as { entities?: unknown }).entities;
   if (!Array.isArray(entities)) return [];
   const assets = new Map<string, CatalogAsset>();
   for (const entity of entities) {

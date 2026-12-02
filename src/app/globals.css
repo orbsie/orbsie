@@ -550,36 +550,7 @@ p {
   /* Position and width are interpolated by the shared parcel controller. */
   will-change: transform, width;
 }
-.chat-header {
-  display: flex;
-  align-items: center;
-  padding: 21px 17px;
-  gap: 11px;
-  border-bottom: 1px solid var(--border);
-}
-.little-spark {
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  background: #e7edda;
-  border-radius: 12px;
-  color: #779062;
-}
-.chat-header > div {
-  flex: 1;
-}
-.chat-header strong {
-  font-size: 12px;
-  font-weight: 600;
-  display: block;
-}
-.chat-header > div > span {
-  font-size: 9px;
-  color: #8d9986;
-  display: block;
-  margin-top: 5px;
-}
+
 .chat-messages {
   overflow: auto;
   padding: 22px 16px;
@@ -1728,20 +1699,7 @@ kbd {
     background: #b7c5aa;
     border-radius: 4px;
   }
-  .chat-header {
-    padding: 21px 15px 10px;
-    gap: 8px;
-  }
-  .chat-header .little-spark {
-    width: 25px;
-    height: 25px;
-  }
-  .chat-header > div > span {
-    display: none;
-  }
-  .chat-header strong {
-    font-size: 11px;
-  }
+
   .chat-messages {
     padding: 12px;
   }
@@ -1991,20 +1949,7 @@ kbd {
     background: #b7c5aa;
     border-radius: 4px;
   }
-  .chat-header {
-    padding: 21px 15px 10px;
-    gap: 8px;
-  }
-  .chat-header .little-spark {
-    width: 25px;
-    height: 25px;
-  }
-  .chat-header > div > span {
-    display: none;
-  }
-  .chat-header strong {
-    font-size: 11px;
-  }
+
   .chat-messages {
     padding: 12px;
   }
@@ -2275,9 +2220,7 @@ kbd {
 .is-workspace .scene-caption {
   display: none;
 }
-.is-workspace .chat-header > div > span {
-  display: none;
-}
+
 .is-workspace .suggested-edits {
   display: none;
 }

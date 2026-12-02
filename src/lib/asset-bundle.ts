@@ -1,3 +1,4 @@
+import { projectPlaybackEntities } from "./campaign-world";
 import {
   packCatalogAssets,
   referencedCatalogIds,
@@ -17,7 +18,7 @@ export async function bundleCatalogAssets(
   read?: (path: string) => Promise<Uint8Array>,
   maxBytes = PUBLICATION_MAX_TOTAL_BYTES,
 ): Promise<Record<string, Uint8Array>> {
-  const ids = referencedCatalogIds(project.entities);
+  const ids = referencedCatalogIds(projectPlaybackEntities(project));
   if (!ids.length) return {};
   const provenance = catalogProvenanceForIds(ids);
   function checkSize(bytes: number) {

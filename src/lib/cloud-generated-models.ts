@@ -1,3 +1,4 @@
+import { projectPlaybackEntities } from "./campaign-world";
 import {
   generatedModelMetadataSchema,
   readGeneratedModel,
@@ -8,7 +9,7 @@ import {
 import type { Project } from "./protocol";
 function references(project: Project) {
   const models = new Map<string, GeneratedModelMetadata>();
-  for (const entity of project.entities) {
+  for (const entity of projectPlaybackEntities(project)) {
     if (entity.geometry?.kind !== "generated") continue;
     if (!entity.geometry.model)
       throw Error("Finish building your models before saving to your account.");
