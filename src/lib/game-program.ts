@@ -457,6 +457,7 @@ export type GameProgramState = {
   variables: Readonly<Record<string, number>>;
   score: number;
   status: GameProgramStatus;
+  lossCountdownName?: string;
   elapsed: number;
   resetCount: number;
   entityOverrides: Readonly<Record<string, GameProgramEntityOverride>>;
@@ -731,6 +732,7 @@ export function stepGameProgram(
   let variables: Record<string, number> | undefined;
   let score = state.score;
   let status = state.status;
+  let lossCountdownName = state.lossCountdownName;
   let elapsed = state.elapsed;
   let resetCount = state.resetCount ?? 0;
   let entityOverrides: Record<string, GameProgramEntityOverride> | undefined;
@@ -821,6 +823,7 @@ export function stepGameProgram(
     variables = initialVariables;
     score = 0;
     status = "playing";
+    lossCountdownName = undefined;
     elapsed = 0;
     resetCount = Math.min(Number.MAX_SAFE_INTEGER, resetCount + 1);
     entityOverrides = createDictionary<GameProgramEntityOverride>();
@@ -863,7 +866,10 @@ export function stepGameProgram(
     changed = true;
   };
 
-  const applyAction = (action: GameProgramAction) => {
+  const applyAction = (
+    action: GameProgramAction,
+    expiredCountdown?: string,
+  ) => {
     if (halted && action.type !== "reset") return;
     if (status !== "playing" && action.type !== "reset") return;
     actionCount += 1;
@@ -891,6 +897,7 @@ export function stepGameProgram(
       case "lose":
         if (status !== "lost") {
           status = "lost";
+          lossCountdownName = expiredCountdown;
           changed = true;
         }
         break;
@@ -968,10 +975,10 @@ export function stepGameProgram(
         break;
     }
   };
-  const applyRule = (rule: GameProgramRule) => {
+  const applyRule = (rule: GameProgramRule, expiredCountdown?: string) => {
     if (halted || !conditionsPass(rule)) return;
     for (const action of rule.actions) {
-      applyAction(action);
+      applyAction(action, expiredCountdown);
       if (halted) break;
     }
   };
@@ -1123,7 +1130,7 @@ export function stepGameProgram(
             rule.trigger.name !== due.name
           )
             continue;
-          applyRule(rule);
+          applyRule(rule, due.name);
         }
       }
     }
@@ -1146,6 +1153,7 @@ export function stepGameProgram(
     variables: variables ?? state.variables,
     score,
     status,
+    ...(lossCountdownName === undefined ? {} : { lossCountdownName }),
     elapsed,
     resetCount,
     entityOverrides: entityOverrides ?? state.entityOverrides,

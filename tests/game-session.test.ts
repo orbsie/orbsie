@@ -45,6 +45,7 @@ describe("GameSession", () => {
       expect(value.state?.countdowns?.storm).toBeUndefined();
       expect(value.state?.countdownExpirations?.storm).toBe(1);
       expect(value.state?.status).toBe("lost");
+      expect(value.state?.lossCountdownName).toBe("storm");
       expect(value.state?.elapsed).toBeCloseTo(expiresAtFrame * 0.04);
     },
   );
@@ -102,22 +103,120 @@ describe("GameSession", () => {
     expect(value.state?.countdownExpirations?.storm).toBe(1);
   });
 
-  it("runs legacy timers before delivering countdown expirations in the same frame", () => {
+  it.each(["win", "lose"] as const)(
+    "runs a legacy %s before delivering a due countdown",
+    (outcome) => {
+      const program = stormProgram(0.1);
+      program.rules.push({
+        id: "legacy-outcome",
+        trigger: { type: "timer", seconds: 0.08, repeat: false },
+        conditions: [],
+        actions: [{ type: outcome }],
+      });
+      const value = session(program);
+      value.advanceFrame(0, 0);
+      value.emitCollections(["key"]);
+      value.advanceFrame(0.04, 58);
+      value.advanceFrame(0.04, 116);
+      expect(value.state?.status).toBe(outcome === "win" ? "won" : "lost");
+      expect(value.state?.countdowns).toBeUndefined();
+      expect(value.state?.countdownExpirations).toBeUndefined();
+      expect(value.state?.lossCountdownName).toBeUndefined();
+    },
+  );
+
+  it("attributes the loss to the first countdown whose ordered rules produce it", () => {
     const program = stormProgram(0.1);
-    program.rules.push({
-      id: "legacy-win",
-      trigger: { type: "timer", seconds: 0.08, repeat: false },
-      conditions: [],
-      actions: [{ type: "win" }],
+    const [collectKey, stormLoss] = program.rules;
+    collectKey.actions.push(
+      { type: "start_countdown", name: "alarm", seconds: 0.05 },
+      { type: "start_countdown", name: "tornado", seconds: 0.1 },
+    );
+    stormLoss.conditions.push({
+      operand: { type: "score" },
+      comparison: "eq",
+      value: 2,
     });
+    program.rules = [
+      collectKey,
+      {
+        id: "alarm",
+        trigger: { type: "countdown", name: "alarm" },
+        conditions: [],
+        actions: [{ type: "add_score", amount: 1 }],
+      },
+      {
+        id: "storm-score",
+        trigger: stormLoss.trigger,
+        conditions: [],
+        actions: [{ type: "add_score", amount: 1 }],
+      },
+      {
+        ...stormLoss,
+        id: "tornado",
+        trigger: { type: "countdown", name: "tornado" },
+      },
+      stormLoss,
+    ];
+    const value = session(program);
+    value.advanceFrame(0, 0);
+    value.emitCollections(["key"]);
+    value.advanceFrame(0.04, 120);
+
+    expect(value.state).toMatchObject({
+      status: "lost",
+      score: 2,
+      countdownExpirations: { alarm: 1, storm: 1 },
+      lossCountdownName: "storm",
+    });
+    expect(value.state?.countdownExpirations?.tornado).toBeUndefined();
+    value.advanceFrame(0.04, 160);
+    expect(value.state?.lossCountdownName).toBe("storm");
+
+    value.sync("new-project", program);
+    expect(value.state?.status).toBe("playing");
+    expect(value.state?.lossCountdownName).toBeUndefined();
+  });
+
+  it.each([false, true])(
+    "keeps a click loss independent of an observed harmless expiry (same frame: %s)",
+    (sameFrame) => {
+      const program = stormProgram(0.05);
+      program.rules[1].conditions.push({
+        operand: { type: "score" },
+        comparison: "eq",
+        value: 1,
+      });
+      program.rules.push({
+        id: "hazard",
+        trigger: { type: "click", entityId: "hazard" },
+        conditions: [],
+        actions: [{ type: "lose" }],
+      });
+      const value = session(program);
+      value.advanceFrame(0, 0);
+      value.emitCollections(["key"]);
+      if (!sameFrame) value.advanceFrame(0.04, 58);
+      value.queueClick("hazard");
+      value.advanceFrame(0.04, 116);
+
+      expect(value.state?.status).toBe("lost");
+      expect(value.state?.countdownExpirations?.storm).toBe(1);
+      expect(value.state?.lossCountdownName).toBeUndefined();
+    },
+  );
+
+  it("clears a countdown loss when its own actions reset the game", () => {
+    const program = stormProgram(0.05);
+    program.rules[1].actions.push({ type: "reset" });
     const value = session(program);
     value.advanceFrame(0, 0);
     value.emitCollections(["key"]);
     value.advanceFrame(0.04, 58);
-    value.advanceFrame(0.04, 116);
-    expect(value.state?.status).toBe("won");
-    expect(value.state?.countdowns).toBeUndefined();
-    expect(value.state?.countdownExpirations).toBeUndefined();
+
+    expect(value.state?.status).toBe("playing");
+    expect(value.state?.resetCount).toBe(1);
+    expect(value.state?.lossCountdownName).toBeUndefined();
   });
 
   it("starts once, emits input edges, and clamps each tick to 0.04 seconds", () => {

@@ -44,13 +44,13 @@ describe("game countdown HUD", () => {
     const session = new GameSession();
     session.sync("depot", stormGame(3));
     hud.update(session.advance(0));
-    expect(hud.getState()).toEqual([]);
+    expect(hud.getState().active).toEqual([]);
     const changed = vi.fn();
     hud.subscribe(changed);
 
     hud.update(session.emitCollections(["brass-key"]));
     const armed = hud.getState();
-    expect(armed).toEqual([
+    expect(armed.active).toEqual([
       { name: "storm-clock", seconds: 3 },
       { name: "backup_clock", seconds: 1 },
     ]);
@@ -61,14 +61,25 @@ describe("game countdown HUD", () => {
     expect(changed).toHaveBeenCalledTimes(1);
 
     hud.update(session.advance(0.04));
-    expect(hud.getState()).toEqual([{ name: "storm-clock", seconds: 2 }]);
+    expect(hud.getState().active).toEqual([
+      { name: "storm-clock", seconds: 2 },
+    ]);
     expect(session.state?.status).toBe("playing");
 
     for (let frame = 0; frame < 50; frame += 1)
       hud.update(session.advance(0.04));
-    expect(hud.getState()).toEqual([]);
+    expect(hud.getState()).toEqual({
+      active: [],
+      lossCountdownName: "storm-clock",
+    });
     expect(session.state?.status).toBe("lost");
     expect(changed).toHaveBeenCalledTimes(4);
+
+    hud.update(session.advance(0.04));
+    expect(changed).toHaveBeenCalledTimes(4);
+    session.sync("depot", stormGame(3), 1);
+    hud.update(session.advance(0));
+    expect(hud.getState().lossCountdownName).toBeUndefined();
   });
 
   it("clears on cancel, Edit, a new game revision, winning and restarting", () => {
@@ -79,27 +90,33 @@ describe("game countdown HUD", () => {
     hud.update(session.emitCollections(["brass-key"]));
 
     hud.update(session.advance(0, ["jump"]));
-    expect(hud.getState()).toEqual([{ name: "storm-clock", seconds: 3 }]);
+    expect(hud.getState().active).toEqual([
+      { name: "storm-clock", seconds: 3 },
+    ]);
     hud.update();
-    expect(hud.getState()).toEqual([]);
+    expect(hud.getState().active).toEqual([]);
 
     const edited = stormGame(6);
     expect(session.sync("depot", edited)).toBe("rules-changed");
     hud.update(session.advance(0));
-    expect(hud.getState()).toEqual([]);
+    expect(hud.getState().active).toEqual([]);
     hud.update(session.emitCollections(["brass-key"]));
-    expect(hud.getState()[0]).toEqual({ name: "storm-clock", seconds: 6 });
+    expect(hud.getState().active[0]).toEqual({
+      name: "storm-clock",
+      seconds: 6,
+    });
 
     hud.update(session.emitContacts(["blue-shelter"]));
     expect(session.state?.countdowns?.["storm-clock"]).toBe(6);
-    expect(hud.getState()).toEqual([]);
+    expect(hud.getState().active).toEqual([]);
+    expect(hud.getState().lossCountdownName).toBeUndefined();
 
     session.sync("depot", edited, 1);
     session.advance(0);
     hud.update(session.emitCollections(["brass-key"]));
-    expect(hud.getState()).toHaveLength(2);
+    expect(hud.getState().active).toHaveLength(2);
     session.sync("depot", edited, 2);
     hud.update(session.advance(0));
-    expect(hud.getState()).toEqual([]);
+    expect(hud.getState().active).toEqual([]);
   });
 });

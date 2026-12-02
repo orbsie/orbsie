@@ -18,7 +18,10 @@ import {
 import { playerControlsHelp, playerSpaceControl } from "../lib/player-controls";
 import { WORLD_NAVIGATION_PLAY_MIN_DISTANCE } from "../lib/world-navigation";
 import { GraphicsGuidance } from "../components/graphics-guidance";
-import { GameCountdownHud } from "../components/game-countdown-hud";
+import {
+  GameCountdownHud,
+  GameCountdownLossReason,
+} from "../components/game-countdown-hud";
 import { createGameCountdownHud } from "../lib/game-countdown-hud";
 import { installWorldPlaybackAssets } from "../lib/asset-playback-catalog";
 import {
@@ -319,6 +322,12 @@ function PlayerApp() {
       {(s.won || s.lost) && (
         <div className="win">
           <h1>{s.lost ? "Try another adventure" : "Adventure complete"}</h1>
+          {s.lost && (
+            <GameCountdownLossReason
+              store={countdownHud}
+              program={s.project.game}
+            />
+          )}
           <p>
             {s.project.game
               ? `Final score: ${s.gameScore}`

@@ -81,7 +81,10 @@ import {
 import { playerSpaceControl } from "@/lib/player-controls";
 import { createGameCountdownHud } from "@/lib/game-countdown-hud";
 import { AuthoringWaitTime } from "./authoring-wait-time";
-import { GameCountdownHud } from "./game-countdown-hud";
+import {
+  GameCountdownHud,
+  GameCountdownLossReason,
+} from "./game-countdown-hud";
 import {
   recoveredGenerationInput,
   recoveredGenerationProject,
@@ -4510,6 +4513,12 @@ export default function Orbsie() {
             <div className="win-card">
               <span>✧</span>
               <h2>{s.lost ? "Try another adventure" : "Adventure complete"}</h2>
+              {s.lost && (
+                <GameCountdownLossReason
+                  store={countdownHud}
+                  program={s.project.game}
+                />
+              )}
               <p>
                 {s.project.game
                   ? `Final score: ${s.gameScore}`

@@ -1,5 +1,6 @@
 import { useStore } from "zustand";
 import type { GameCountdownHudStore } from "@/lib/game-countdown-hud";
+import type { GameProgram } from "@/lib/game-program";
 import styles from "./game-countdown-hud.module.css";
 
 function countdownLabel(name: string) {
@@ -11,7 +12,7 @@ function countdownLabel(name: string) {
 }
 
 export function GameCountdownHud({ store }: { store: GameCountdownHudStore }) {
-  const countdowns = useStore(store);
+  const countdowns = useStore(store, (state) => state.active);
   if (!countdowns.length) return null;
   const labels = countdowns.map(({ name }) => countdownLabel(name));
   return (
@@ -43,5 +44,31 @@ export function GameCountdownHud({ store }: { store: GameCountdownHudStore }) {
         );
       })}
     </ul>
+  );
+}
+
+export function GameCountdownLossReason({
+  store,
+  program,
+}: {
+  store: GameCountdownHudStore;
+  program?: GameProgram;
+}) {
+  const name = useStore(store, (state) => state.lossCountdownName);
+  if (!name) return null;
+
+  const label = countdownLabel(name);
+  const ambiguousLabel = program?.rules.some(
+    ({ trigger }) =>
+      trigger.type === "countdown" &&
+      trigger.name !== name &&
+      countdownLabel(trigger.name) === label,
+  );
+  return (
+    <p>
+      <strong className={styles.lossReason}>
+        {ambiguousLabel ? name : label} expired.
+      </strong>
+    </p>
   );
 }

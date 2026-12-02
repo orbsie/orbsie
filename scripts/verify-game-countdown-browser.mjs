@@ -168,12 +168,14 @@ async function contextFor(software = false) {
 async function verifyPlay(page, renderer, editor) {
   const read = () => page.evaluate(() => window.__ORBSIE_GAMEPLAY_READ__?.());
   const currentStatus = async () => (await read())?.status;
+  const timeoutReason = page.getByText("Leak expired.", { exact: true });
   await expect.poll(async () => (await read())?.renderer).toBe(renderer);
   await expect.poll(currentStatus).toBe("playing");
   await page.keyboard.press("Space", { delay: 55 });
   await expect.poll(async () => (await read())?.gameScore).toBe(1);
   await page.keyboard.press("ArrowRight", { delay: 55 });
   await expect(page.getByText("Final score: 4", { exact: true })).toBeVisible();
+  await expect(timeoutReason).toHaveCount(0);
   assert.equal(await currentStatus(), "won");
 
   const restart = page.getByRole("button", {
@@ -187,10 +189,12 @@ async function verifyPlay(page, renderer, editor) {
   assert.equal(await currentStatus(), "playing");
   await page.keyboard.press("Space", { delay: 55 });
   await expect(page.getByText("Final score: 1", { exact: true })).toBeVisible();
+  await expect(timeoutReason).toBeVisible();
   assert.equal(await currentStatus(), "lost");
   await restart.click();
   await expect.poll(currentStatus).toBe("playing");
   await expect.poll(async () => (await read())?.gameScore).toBe(0);
+  await expect(timeoutReason).toHaveCount(0);
 }
 
 async function editor(software) {
