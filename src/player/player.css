@@ -280,6 +280,9 @@ main.touch-layout footer {
   min-width: 0;
   padding: 10px 14px;
 }
+.graphics-player-error:has(.is-advisory details[open]) {
+  z-index: 2;
+}
 @media (orientation: landscape) and (max-height: 600px) {
   /* Keep the advisory clear of the score and its touch-scrollable countdowns. */
   .graphics-player-error:has(.is-advisory) {
