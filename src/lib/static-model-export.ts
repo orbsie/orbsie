@@ -22,8 +22,8 @@ import {
   type LoadedSurfaceMaps,
 } from "./surface-material-loader";
 import {
+  prepareAssignedSurfaceMaterialGeometry,
   prepareAssignedSurfaceMaterialSpans,
-  prepareSurfaceMaterialGeometry,
   resolveSurfaceMaterialSpans,
 } from "./surface-material-uv";
 import { entityGeometry } from "./geometry";
@@ -43,6 +43,7 @@ import type { Entity, Project } from "./protocol";
 import {
   canExportAnimatedModel,
   canExportStaticModel,
+  selectedModelEntities,
 } from "./static-model-export-eligibility";
 
 export {
@@ -111,11 +112,7 @@ async function loadExportSurface(
     }
     variants.textures.set(key, appearance);
   }
-  return {
-    appearance,
-    mapsBytes,
-    repeatMeters: assignment.repeatMeters ?? surface.repeatMeters,
-  };
+  return { appearance, mapsBytes };
 }
 
 function geometryBytes(geometry: THREE.BufferGeometry): number {
@@ -294,16 +291,14 @@ async function loadAppearance(
     let material: THREE.MeshStandardMaterial | undefined;
     try {
       geometry = loaded?.geometry.clone() ?? entityGeometry(entity);
-      const { appearance, mapsBytes, repeatMeters } = await loadExportSurface(
+      const { appearance, mapsBytes } = await loadExportSurface(
         entity.surface,
         loaders,
         signal,
       );
-      geometry = prepareSurfaceMaterialGeometry(
+      geometry = prepareAssignedSurfaceMaterialGeometry(
         geometry,
-        repeatMeters,
-        entity.surface.projection,
-        entity.surface.uvTransform,
+        entity.surface,
       );
       geometry.clearGroups();
       material = new THREE.MeshStandardMaterial({ map: appearance.base });
@@ -387,16 +382,14 @@ async function loadAppearance(
         geometry = prepareAssignedSurfaceMaterialSpans(geometry, spans);
       }
       if (!spans && entity.surface) {
-        const {
-          appearance,
-          repeatMeters,
-          mapsBytes: loadedBytes,
-        } = await loadExportSurface(entity.surface, loaders, signal);
-        geometry = prepareSurfaceMaterialGeometry(
+        const { appearance, mapsBytes: loadedBytes } = await loadExportSurface(
+          entity.surface,
+          loaders,
+          signal,
+        );
+        geometry = prepareAssignedSurfaceMaterialGeometry(
           geometry,
-          repeatMeters,
-          entity.surface.projection,
-          entity.surface.uvTransform,
+          entity.surface,
         );
         geometry.clearGroups();
         material = new THREE.MeshStandardMaterial({ map: appearance.base });
@@ -450,10 +443,7 @@ async function withModelScene<T>(
       "Finish every selected object before exporting a static model.",
     );
 
-  const entities =
-    entityId === undefined
-      ? project.entities
-      : project.entities.filter((entity) => entity.id === entityId);
+  const entities = selectedModelEntities(project, entityId);
   const { provenance } = await readCatalogProvenance(
     referencedCatalogIds(entities),
     { signal },
@@ -486,13 +476,16 @@ async function withModelScene<T>(
   try {
     for (const entity of entities) {
       signal?.throwIfAborted();
-      const parent = insertSelectedHierarchy(
-        project,
-        entity,
-        resolved,
-        scene,
-        groupNodes,
-      );
+      const parent =
+        entity.geometry?.kind === "decal"
+          ? scene
+          : insertSelectedHierarchy(
+              project,
+              entity,
+              resolved,
+              scene,
+              groupNodes,
+            );
       const node = resolved.entities.get(entity.id);
       if (!node)
         throw new Error("The selected object is missing from the scene.");
@@ -536,6 +529,32 @@ async function withModelScene<T>(
       setLocalTransform(mesh, entity, node.localMatrix);
       parent.add(mesh);
       meshes.set(entity.id, mesh);
+    }
+    for (const entity of entities) {
+      if (entity.geometry?.kind !== "decal") continue;
+      const { targetId } = entity.geometry;
+      let mount: THREE.Object3D | undefined = meshes.get(targetId);
+      if (!mount) {
+        // A decal-only selection retains its authored placement without
+        // exporting the target's mesh or baking the hierarchy into its UVs.
+        const target = project.entities.find(({ id }) => id === targetId)!;
+        const parent = insertSelectedHierarchy(
+          project,
+          target,
+          resolved,
+          scene,
+          groupNodes,
+        );
+        mount = new THREE.Group();
+        mount.name = target.label;
+        setLocalTransform(
+          mount,
+          target,
+          resolved.entities.get(targetId)!.localMatrix,
+        );
+        parent.add(mount);
+      }
+      mount.add(meshes.get(entity.id)!);
     }
 
     if (!entities.length)

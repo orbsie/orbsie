@@ -3600,6 +3600,7 @@ export const useOrb = create<State>((setState, getState) => ({
                 command.type === "set_label" ||
                 command.type === "set_material" ||
                 command.type === "set_surface" ||
+                command.type === "set_surface_decal" ||
                 command.type === "set_transform" ||
                 command.type === "set_behavior"
               ? command.id
@@ -3644,7 +3645,15 @@ export const useOrb = create<State>((setState, getState) => ({
         authoringDraws?.forget(entity.id);
         authoringDraws?.expect(entity, result.project.revision, "edit");
       }
-      if (command.type === "remove_entity") authoringDraws?.forget(command.id);
+      if (command.type === "remove_entity") {
+        authoringDraws?.forget(command.id);
+        for (const entity of s.project.entities)
+          if (
+            entity.geometry?.kind === "decal" &&
+            entity.geometry.targetId === command.id
+          )
+            authoringDraws?.forget(entity.id);
+      }
       if (updatedId && authoringDraws) {
         authoringDraws.forget(updatedId);
         if (
@@ -3655,7 +3664,8 @@ export const useOrb = create<State>((setState, getState) => ({
             command.type === "set_transform" ||
             command.type === "align_anchors" ||
             command.type === "set_material" ||
-            command.type === "set_surface")
+            command.type === "set_surface" ||
+            command.type === "set_surface_decal")
         )
           authoringDraws.expect(
             updatedEntity,

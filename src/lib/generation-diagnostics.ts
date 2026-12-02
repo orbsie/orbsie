@@ -71,6 +71,7 @@ const sceneCommandTypes = [
   "patch_model_recipe",
   "set_material",
   "set_surface",
+  "set_surface_decal",
   "set_label",
   "set_transform",
   "create_group",

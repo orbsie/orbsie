@@ -72,10 +72,9 @@ import {
 import { useGeneratedGeometry } from "@/lib/use-generated-geometry";
 import { shouldUseGeneratedRenderLOD } from "@/lib/generated-render-lod";
 import { useEntitySurfaceMaterials } from "@/lib/use-surface-material";
-import { findSurfaceMaterial } from "@/lib/surface-materials";
 import {
+  prepareAssignedSurfaceMaterialGeometry,
   prepareAssignedSurfaceMaterialSpans,
-  prepareSurfaceMaterialGeometry,
   type SurfaceMaterialSpan,
 } from "@/lib/surface-material-uv";
 import {
@@ -669,13 +668,6 @@ else if (uGameTintEnabled > 0.5) diffuseColor.rgb = uGameTint;`,
     assetRecipe?.kind === "generated" ? entity.surfaceSlots : undefined,
   );
   const wholeMaps = wholeSurface && loadedSurfaceMaps?.get(wholeSurface.id);
-  const projection = wholeSurface?.projection;
-  const uvTransform = wholeSurface?.uvTransform;
-  const repeatMeters =
-    wholeSurface?.repeatMeters ??
-    (wholeSurface
-      ? findSurfaceMaterial(wholeSurface.id)?.repeatMeters
-      : undefined);
   const asset = assetRecipe?.kind === "generated" ? generated : catalog;
   const assetTexture =
     assetRecipe?.kind === "asset" ? catalog?.texture : undefined;
@@ -742,15 +734,11 @@ else if (uGameTintEnabled > 0.5) diffuseColor.rgb = uGameTint;`,
         ? entityGeometry({ ...entity, geometry: undefined })
         : entityGeometry(entity);
     }
-    if (wholeMaps && repeatMeters) {
-      source = prepareSurfaceMaterialGeometry(
-        source,
-        repeatMeters,
-        projection,
-        uvTransform,
-      );
-      sourceTexture = createAssetDataTexture(wholeMaps.base);
-      sourceSurface = createCatalogSurface(wholeMaps.surface);
+    if (wholeMaps && wholeSurface) {
+      source = prepareAssignedSurfaceMaterialGeometry(source, wholeSurface);
+      const loaded = surfaceMapsForAssignment(wholeMaps, wholeSurface);
+      sourceTexture = createAssetDataTexture(loaded.base);
+      sourceSurface = createCatalogSurface(loaded.surface);
     }
     if (assetRecipe?.tint && asset?.geometry) {
       const tint = new THREE.Color(assetRecipe.tint);
@@ -832,9 +820,7 @@ else if (uGameTintEnabled > 0.5) diffuseColor.rgb = uGameTint;`,
     loadedSurfaceMaps,
     wholeMaps,
     material,
-    repeatMeters,
-    projection,
-    uvTransform,
+    wholeSurface,
   ]);
   const appearance = resource.appearance;
   const particleGeometry = resource.particleGeometry;
@@ -1173,6 +1159,7 @@ else if (uGameTintEnabled > 0.5) diffuseColor.rgb = uGameTint;`,
         entity,
         clock.elapsedTime,
         override,
+        playing ? session.state?.entityOverrides : undefined,
       );
       if (!playing && entity.geometry?.kind === "crystal")
         pose.elements[13] +=
@@ -1395,7 +1382,7 @@ else if (uGameTintEnabled > 0.5) diffuseColor.rgb = uGameTint;`,
             }
           }
         }}
-        castShadow
+        castShadow={entity.geometry?.kind !== "decal"}
         receiveShadow
         onPointerOver={() => {
           document.body.style.cursor = "pointer";

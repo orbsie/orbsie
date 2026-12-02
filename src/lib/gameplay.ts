@@ -375,7 +375,8 @@ export function registerContactBounds(
 
 function committedContactBounds(entity: Entity): ContactBounds | undefined {
   const recipe = entity.geometry;
-  if (entity.stage !== "ready" || !recipe) return undefined;
+  if (entity.stage !== "ready" || !recipe || recipe.kind === "decal")
+    return undefined;
   let bounds = contactBounds.get(recipe);
   if (bounds) return bounds;
 

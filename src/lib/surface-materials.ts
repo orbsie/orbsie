@@ -67,7 +67,7 @@ const surfaceUvTransformSchema = z.strictObject({
 export type SurfaceUvTransform = z.infer<typeof surfaceUvTransformSchema>;
 
 const atlasCoordinate = z.number().min(0).max(1);
-const surfaceAtlasRegionSchema = z
+export const surfaceAtlasRegionSchema = z
   .strictObject({
     u0: atlasCoordinate,
     v0: atlasCoordinate,

@@ -26,8 +26,17 @@ export interface SceneNodeTransform {
 
 /** Groups have group-only parents. */
 export type SceneGroup = SceneNodeTransform;
-/** Entities may be parented to a group, but never directly to an entity. */
-export type SceneEntity = SceneNodeTransform;
+/** A surface decal is attached to a target even when the target has a group. */
+export interface SceneEntity extends SceneNodeTransform {
+  readonly geometry?: { readonly kind: string; readonly targetId?: string };
+  readonly stage?: "seed" | "coarse" | "ready";
+  readonly behavior?: {
+    readonly type: string;
+    readonly axis?: "x" | "y" | "z";
+    readonly speed?: number;
+    readonly amplitude?: number;
+  };
+}
 
 export interface SceneGraphInput {
   readonly groups?: readonly SceneGroup[];
@@ -68,6 +77,7 @@ export interface ResolvedScene {
   readonly groups: ReadonlyMap<string, ResolvedSceneNode>;
   readonly entities: ReadonlyMap<string, ResolvedSceneNode>;
   readonly nodes: ReadonlyMap<string, ResolvedSceneNode>;
+  readonly decalTargets: ReadonlyMap<string, SceneEntity>;
   get(id: string): ResolvedSceneNode | undefined;
 }
 
@@ -233,6 +243,7 @@ export function resolveSceneTransforms(input: SceneGraphInput): ResolvedScene {
     fail(`Scene exceeds the ${MAX_SCENE_ENTITIES}-entity limit.`);
 
   const groupById = new Map<string, SceneGroup>();
+  const entityById = new Map<string, SceneEntity>();
   const allIds = new Set<string>();
   for (const group of groups) {
     validateNode(group, "group");
@@ -244,6 +255,7 @@ export function resolveSceneTransforms(input: SceneGraphInput): ResolvedScene {
     validateNode(entity, "entity");
     if (allIds.has(entity.id)) fail(`Duplicate scene ID: ${entity.id}.`);
     allIds.add(entity.id);
+    entityById.set(entity.id, entity);
   }
 
   for (const group of groups) {
@@ -304,7 +316,16 @@ export function resolveSceneTransforms(input: SceneGraphInput): ResolvedScene {
   for (const group of groups) resolveGroup(group);
 
   const resolvedEntities = new Map<string, ResolvedSceneNode>();
+  const decalTargets = new Map<string, SceneEntity>();
   for (const entity of entities) {
+    if (entity.geometry?.kind === "decal") {
+      const targetId = entity.geometry.targetId;
+      const target = targetId && entityById.get(targetId);
+      if (!target || target.geometry?.kind === "decal" || entity.parentId)
+        fail(`Decal ${entity.id} must attach to one existing object.`);
+      decalTargets.set(entity.id, target);
+      continue;
+    }
     const local = composeLocalMatrix(entity);
     const parentWorld =
       entity.parentId === undefined || entity.parentId === null
@@ -316,6 +337,13 @@ export function resolveSceneTransforms(input: SceneGraphInput): ResolvedScene {
       buildResolvedNode(entity, "entity", local, world),
     );
   }
+  for (const [id, targetEntity] of decalTargets) {
+    const entity = entityById.get(id)!;
+    const target = resolvedEntities.get(targetEntity.id)!;
+    const local = composeLocalMatrix(entity);
+    const world = target.worldMatrix.clone().multiply(local);
+    resolvedEntities.set(id, buildResolvedNode(entity, "entity", local, world));
+  }
 
   const nodes = new Map<string, ResolvedSceneNode>();
   for (const [id, node] of resolvedGroups) nodes.set(id, node);
@@ -324,6 +352,7 @@ export function resolveSceneTransforms(input: SceneGraphInput): ResolvedScene {
     groups: resolvedGroups,
     entities: resolvedEntities,
     nodes,
+    decalTargets,
     get: (id: string) => nodes.get(id),
   };
 }
@@ -388,18 +417,23 @@ export function computeAnchorAlignedLocalPosition(
   const target = scene.get(targetId);
   if (!source || !target) fail("Anchor alignment needs two existing nodes.");
   if (source === target) fail("A node cannot align an anchor to itself.");
-  for (let ancestorId = target.parentId; ancestorId !== null;) {
+  const targetAttachment = scene.decalTargets.get(targetId);
+  for (
+    let ancestorId = targetAttachment?.id ?? target.parentId;
+    ancestorId !== null;
+  ) {
     if (ancestorId === sourceId)
       fail("A moving group cannot align an anchor to one of its descendants.");
-    ancestorId = scene.groups.get(ancestorId)!.parentId;
+    ancestorId = scene.get(ancestorId)!.parentId;
   }
 
   validateVec3(sourcePosition, "Source anchor position");
   validateVec3(targetPosition, "Target anchor position");
-  const parentWorld =
-    source.parentId === null
-      ? new Matrix4()
-      : scene.groups.get(source.parentId)!.worldMatrix;
+  const sourceParentId =
+    scene.decalTargets.get(sourceId)?.id ?? source.parentId;
+  const parentWorld = sourceParentId
+    ? scene.get(sourceParentId)!.worldMatrix
+    : new Matrix4();
   for (const matrix of [source.worldMatrix, target.worldMatrix, parentWorld]) {
     const determinant = matrix.determinant();
     if (!Number.isFinite(determinant) || determinant === 0)

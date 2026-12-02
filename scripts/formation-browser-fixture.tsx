@@ -261,15 +261,19 @@ let oldGeometries: unknown[];
   async realtime(tint?: string) {
     const prior = meshes().map((mesh) => mesh.geometry);
     const project = useOrb.getState().project;
-    const updatedEntities: Entity[] = project.entities.map((entity) => ({
-      ...entity,
-      ...(tint ? { color: tint } : {}),
-      geometry: {
-        ...entity.geometry!,
-        detail: "coarse",
-        ...(tint ? { tint } : {}),
-      },
-    }));
+    const updatedEntities: Entity[] = project.entities.map((entity) =>
+      entity.geometry && entity.geometry.kind !== "decal"
+        ? {
+            ...entity,
+            ...(tint ? { color: tint } : {}),
+            geometry: {
+              ...entity.geometry,
+              detail: "coarse",
+              ...(tint ? { tint } : {}),
+            },
+          }
+        : entity,
+    );
     for (const entity of updatedEntities)
       noteSceneUpdate(project.id, entity, experienceToken);
     useOrb.setState({

@@ -5,6 +5,7 @@ import {
   composeTransformMatrix,
   resolveSceneTransforms,
   type ResolvedScene,
+  type SceneEntity,
   type SceneGraphInput,
   type Vec3,
 } from "./scene-transform";
@@ -22,7 +23,10 @@ export function usesRuntimeSceneMatrices(
   const enabled =
     !!snapshot.groups?.length ||
     snapshot.entities.some(
-      (entity) => !!entity.parentId || entity.rotation !== undefined,
+      (entity) =>
+        !!entity.parentId ||
+        entity.rotation !== undefined ||
+        entity.geometry?.kind === "decal",
     ) ||
     snapshot.game?.rules.some((rule) =>
       rule.actions.some(
@@ -43,20 +47,6 @@ export function resolveRuntimeScene(snapshot: SceneGraphInput): ResolvedScene {
   return scene;
 }
 
-type MovingEntity = {
-  id: string;
-  position: Vec3;
-  scale: Vec3;
-  rotation?: Vec3;
-  stage: "seed" | "coarse" | "ready";
-  behavior?: {
-    type: string;
-    axis?: "x" | "y" | "z";
-    speed?: number;
-    amplitude?: number;
-  };
-};
-
 /** Legacy motion axes and game path positions are scene/root-space values.
  * Local rotation and scale inherit their group transform, including shear.
  * A position override suppresses legacy sinusoidal movement.
@@ -64,12 +54,21 @@ type MovingEntity = {
  */
 export function runtimeEntityMatrix(
   scene: ResolvedScene,
-  entity: MovingEntity,
+  entity: SceneEntity,
   time: number,
   override?: GameProgramTransform,
+  entityOverrides?: Readonly<Record<string, GameProgramTransform>>,
 ): Matrix4 {
   const node = scene.entities.get(entity.id);
   if (!node) throw Error("The runtime object is missing from its scene.");
+  const target = scene.decalTargets.get(entity.id);
+  if (target)
+    return runtimeEntityMatrix(
+      scene,
+      target,
+      time,
+      entityOverrides?.[target.id],
+    ).multiply(node.localMatrix);
   let matrix = node.worldMatrix;
   if (override?.rotation || override?.scale) {
     matrix = composeTransformMatrix({

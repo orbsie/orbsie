@@ -250,6 +250,19 @@ export function enforceAssetPolicy(
   command: ModelCommand,
   context: AssetPolicyContext,
 ): ModelCommand {
+  if (command.type === "set_surface_decal") {
+    if (
+      context.requestAssetPolicy === "new-only" &&
+      context.scope === "selected" &&
+      command.id !== context.selectedEntityId &&
+      command.targetId !== context.selectedEntityId
+    )
+      throw new AssetPolicyError(
+        "scope-violation",
+        "Place the decal on the selected object.",
+      );
+    return command;
+  }
   if (
     command.type === "build_grid_layout" ||
     command.type === "build_level_layout"

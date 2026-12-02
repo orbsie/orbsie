@@ -33,6 +33,11 @@ import {
   surfaceSlotAssignmentSchema,
   surfaceSlotIdSchema,
 } from "./surface-materials";
+import {
+  setSurfaceDecalCommandSchema,
+  surfaceDecalGeometrySchema,
+  surfaceDecalRotation,
+} from "./surface-decals";
 import { MAX_BROWSER_MODEL_MATERIAL_SLOTS } from "./browser-modeling-materials";
 import {
   editGameModule,
@@ -249,6 +254,7 @@ export const geometrySchema = z.union([
   rampGeometrySchema,
   assetGeometrySchema,
   generatedGeometrySchema,
+  surfaceDecalGeometrySchema,
 ]);
 export type AssetGeometryRecipe = z.infer<typeof assetGeometrySchema>;
 export type ProceduralGeometryRecipe = z.infer<typeof proceduralGeometrySchema>;
@@ -311,7 +317,7 @@ export const entitySchema = z.object({
   parentId: sceneParentIdSchema.optional(),
   color: color.default("#6ead60"),
   materialRole: materialRoleSchema.optional(),
-  surface: surfaceAssignmentSchema.optional(),
+  surface: namedSurfaceAssignmentSchema.optional(),
   surfaceSlots: z
     .array(surfaceSlotAssignmentSchema)
     .min(1)
@@ -474,6 +480,26 @@ function validateWorldScene(project: WorldScene, context: z.RefinementCtx) {
         path: ["entities", index, "surface"],
         message: "Surface materials require original geometry.",
       });
+    if (
+      entity.surface?.atlas &&
+      (entity.geometry?.kind !== "decal" || entity.surface.projection !== "xy")
+    )
+      context.addIssue({
+        code: "custom",
+        path: ["entities", index, "surface", "atlas"],
+        message: "An object-wide atlas region is only supported on a decal.",
+      });
+    if (
+      entity.geometry?.kind === "decal" &&
+      (entity.geometrySourceId !== undefined ||
+        entity.behavior !== undefined ||
+        entity.stage !== "ready")
+    )
+      context.addIssue({
+        code: "custom",
+        path: ["entities", index, "geometry"],
+        message: "A decal must be a ready, independent visual object.",
+      });
     if (entity.surfaceSlots) {
       const slots = geometryMaterialSlotIds(entity.geometry);
       const assigned = new Set<string>();
@@ -493,7 +519,10 @@ function validateWorldScene(project: WorldScene, context: z.RefinementCtx) {
     validateGameProgramReferences(
       project.game,
       project.entities
-        .filter((entity) => entity.stage === "ready")
+        .filter(
+          (entity) =>
+            entity.stage === "ready" && entity.geometry?.kind !== "decal",
+        )
         .map((entity) => entity.id),
     );
     if (project.game.physics)
@@ -833,6 +862,7 @@ export const commandSchema = z.discriminatedUnion("type", [
   setGeometryCommandSchema(geometrySchema),
   setMaterialCommandSchema,
   setSurfaceCommandSchema,
+  setSurfaceDecalCommandSchema,
   setLabelCommandSchema,
   setTransformCommandSchema,
   duplicateEntityCommandSchema,
@@ -920,6 +950,7 @@ export function modelCommandSchemaForCapabilities(
     setGeometry,
     setMaterialCommandSchema,
     surfaceSlotEditing ? setSurfaceCommandSchema : setWholeSurfaceCommandSchema,
+    setSurfaceDecalCommandSchema,
     setLabelCommandSchema,
     modelSetTransformCommandSchema,
     duplicateEntityCommandSchema,
@@ -1467,6 +1498,48 @@ export function applyOperation(
         levelLayoutIssue: error.code,
       });
     }
+  } else if (c.type === "set_surface_decal") {
+    const target = entities.find(({ id }) => id === c.targetId);
+    const previous = entities.find(({ id }) => id === c.id);
+    if (
+      !target ||
+      target.geometry?.kind === "decal" ||
+      target.stage !== "ready" ||
+      target.geometry?.detail === "coarse"
+    )
+      throw Error("Place the decal on an existing, ready object.");
+    if (
+      (previous && previous.geometry?.kind !== "decal") ||
+      groups?.some(({ id }) => id === c.id)
+    )
+      throw Error("That decal ID is already used by another object.");
+    if (!previous && entities.length >= MAX_SCENE_ENTITIES)
+      throw new SceneApplicationError(
+        `This world reached its ${MAX_SCENE_ENTITIES}-object limit.`,
+        { reason: "entity-limit" },
+      );
+    const decal: Entity = {
+      ...previous,
+      id: c.id,
+      label: c.label,
+      position: c.position,
+      rotation: surfaceDecalRotation(c.normal, c.rollDegrees),
+      scale: [1, 1, 1],
+      color: c.color,
+      surface: c.surface && { ...c.surface, projection: "xy" },
+      geometry: {
+        kind: "decal",
+        detail: "refined",
+        targetId: c.targetId,
+        shape: c.shape,
+        width: c.width,
+        height: c.height,
+      },
+      stage: "ready",
+    };
+    entities = previous
+      ? entities.map((entity) => (entity === previous ? decal : entity))
+      : [...entities, decal];
   } else if (c.type === "create_group") {
     if (
       entities.some((e) => e.id === c.group.id) ||
@@ -1604,6 +1677,8 @@ export function applyOperation(
     const existingEntity = entities.find((entity) => entity.id === c.id);
     if (!existingGroup && !existingEntity)
       throw Error("That scene object no longer exists.");
+    if (existingEntity?.geometry?.kind === "decal")
+      throw Error("Use set_surface_decal to change a decal's target.");
 
     const candidateGroups = existingGroup
       ? groups!.map((group) =>
@@ -1710,10 +1785,17 @@ export function applyOperation(
     } else if (c.type === "remove_entity") {
       if (entities.some((entity) => entity.geometrySourceId === c.id))
         throw Error("An object with linked copies cannot be removed.");
-      entities = entities.filter((e) => e.id !== c.id);
+      entities = entities.filter(
+        (entity) =>
+          entity.id !== c.id &&
+          (entity.geometry?.kind !== "decal" ||
+            entity.geometry.targetId !== c.id),
+      );
     } else if (c.type === "make_instance_unique") {
       entities = makeInstanceUnique(entities, existing);
     } else if (c.type === "set_geometry") {
+      if (c.geometry.kind === "decal" || existing.geometry?.kind === "decal")
+        throw Error("Use set_surface_decal to edit a decal's geometry.");
       if (
         c.geometry.detail !== "refined" &&
         game &&

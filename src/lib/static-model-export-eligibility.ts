@@ -40,10 +40,22 @@ function isCompleteEntity(entity: Entity): boolean {
     case "flower":
     case "rock":
     case "custom":
+    case "decal":
       return true;
     default:
       return false;
   }
+}
+
+export function selectedModelEntities(project: Project, entityId?: string) {
+  return entityId === undefined
+    ? project.entities
+    : project.entities.filter(
+        (entity) =>
+          entity?.id === entityId ||
+          (entity?.geometry?.kind === "decal" &&
+            entity.geometry.targetId === entityId),
+      );
 }
 
 /**
@@ -57,14 +69,12 @@ export function canExportStaticModel(
   if (!project || !Array.isArray(project.entities) || !project.entities.length)
     return false;
 
-  const selected =
-    entityId === undefined
-      ? project.entities
-      : project.entities.filter((entity) => entity?.id === entityId);
+  const selected = selectedModelEntities(project, entityId);
   if (!selected.length) return false;
   if (
     entityId !== undefined &&
-    (typeof entityId !== "string" || selected.length !== 1)
+    (typeof entityId !== "string" ||
+      !selected.some((entity) => entity?.id === entityId))
   )
     return false;
 

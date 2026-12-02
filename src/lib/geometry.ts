@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { Entity } from "./protocol";
+import { SURFACE_DECAL_LIFT } from "./surface-decals";
 import { RAMP_VERTICES, RAMP_TRIANGLES } from "./walkable-ramp";
 export function entityGeometry(
   entity: Entity,
@@ -122,6 +123,17 @@ export function entityGeometry(
       add(ramp);
       break;
     }
+    case "decal": {
+      const { shape, width, height } = entity.geometry;
+      const geometry =
+        shape === "rectangle"
+          ? new THREE.PlaneGeometry(1, 1, 8, 8)
+          : shape === "ellipse"
+            ? new THREE.CircleGeometry(0.5, 32)
+            : new THREE.RingGeometry(0.29, 0.5, 32, 4);
+      add(geometry, [0, 0, SURFACE_DECAL_LIFT], [width, height, 1]);
+      break;
+    }
     case "arch":
       for (const x of [-0.8, 0.8]) {
         cylinder([x, 1, 0], [0.24, 2, 0.25]);
@@ -166,7 +178,8 @@ export function entityGeometry(
     entity.geometry &&
     entity.geometry.kind !== "asset" &&
     entity.geometry.kind !== "generated" &&
-    entity.geometry.kind !== "ramp"
+    entity.geometry.kind !== "ramp" &&
+    entity.geometry.kind !== "decal"
   ) {
     for (const part of entity.geometry.parts ?? []) {
       if (part.shape === "segment") {

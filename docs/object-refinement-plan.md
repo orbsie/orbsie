@@ -232,11 +232,39 @@ material maps share the verified source images. The atlas sampler uses only
 the base mip level to avoid sampling adjacent atlas regions. Tiled bindings
 retain mipmap filtering. Canvas2D uses its existing per-triangle base color
 approximation. A thin modeled band or panel can show a cropped finish
-through this assignment. Independently placed flat decals remain future work.
+through this assignment.
 
 Run the local browser fixture with `ORBSIE_SURFACE_ATLAS=1` and
 `TEST_URL` set to the editor origin.
 
 ```sh
 node scripts/verify-surface-material-browser.mjs NEW_EVIDENCE_DIRECTORY
+```
+
+## Editable flat decals
+
+`set_surface_decal` creates or updates an independently selectable mark on a
+ready object. The stable decal ID survives shape, size, material, and placement
+edits. Give `targetId`, a target-local `position` on the face, a nonzero outward
+`normal`, and `width` and `height` in target-local meters. Optional
+`rollDegrees` rotates the shape in the surface plane. Place the full footprint
+on a single flat face. Decals use a three-millimeter target-local lift and
+follow the target's authored transform and its ancestor groups.
+
+Rectangle, ellipse, and ring geometry provide cutout silhouettes. A ring
+exposes the underlying surface in its center. A mark uses a plain color or a
+verified catalog material with optional atlas bounds and UV transforms. Decals
+are visual geometry and carry no gameplay collision. They follow the target's
+gameplay motion and visibility. Removing a target also removes its decals.
+
+The editable project and offline world retain the attachment, material, and
+placement. GLB exports the decal as a thin mesh under its target's transform.
+Selecting the target for export includes its decals. The flat projection
+supports manually placed marks on planar faces. Curved-surface wrapping,
+arbitrary image imports, and soft alpha edges remain future work.
+
+Run the local browser fixture with `TEST_URL` set to the editor origin.
+
+```sh
+node scripts/verify-surface-decal-browser.mjs NEW_EVIDENCE_DIRECTORY
 ```

@@ -4,6 +4,7 @@ import type {
   Project,
   ProceduralGeometryRecipe,
 } from "./protocol";
+type FixtureEntity = Entity & { geometry: ProceduralGeometryRecipe };
 const e = (
   id: string,
   label: string,
@@ -12,7 +13,7 @@ const e = (
   color: string,
   scale: Entity["scale"] = [1, 1, 1],
   behavior: Entity["behavior"] = { type: "static" },
-): Entity => ({
+): FixtureEntity => ({
   id,
   label,
   position,
@@ -22,7 +23,7 @@ const e = (
   behavior,
   stage: "ready",
 });
-export function fixtureEntities(garden = false): Entity[] {
+export function fixtureEntities(garden = false): FixtureEntity[] {
   if (garden)
     return [
       e("pond", "Lily pond", "pond", [0, 0.06, 0], "#72cdd0", [1.8, 1, 1.4]),

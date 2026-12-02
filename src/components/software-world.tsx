@@ -16,6 +16,7 @@ import {
   reportAuthoringDraw,
 } from "@/lib/authoring-progress";
 import { entityGeometry } from "@/lib/geometry";
+import { SURFACE_DECAL_LIFT } from "@/lib/surface-decals";
 import {
   DEFAULT_LANDING_ORB_THEME,
   landingOrbSurfaceColor,
@@ -42,11 +43,10 @@ import {
 } from "@/lib/generated-render-lod";
 import { useEntitySurfaceMaterials } from "@/lib/use-surface-material";
 import {
+  prepareAssignedSurfaceMaterialGeometry,
   prepareAssignedSurfaceMaterialSpans,
-  prepareSurfaceMaterialGeometry,
   type SurfaceMaterialSpan,
 } from "@/lib/surface-material-uv";
-import { findSurfaceMaterial } from "@/lib/surface-materials";
 import {
   surfaceMapsForAssignment,
   type LoadedSurfaceMaps,
@@ -404,13 +404,6 @@ function SoftwareEntity({
     recipe?.kind === "generated" ? entity.surfaceSlots : undefined,
   );
   const wholeMaps = wholeSurface && loadedSurfaceMaps?.get(wholeSurface.id);
-  const repeatMeters =
-    wholeSurface?.repeatMeters ??
-    (wholeSurface
-      ? findSurfaceMaterial(wholeSurface.id)?.repeatMeters
-      : undefined);
-  const projection = wholeSurface?.projection;
-  const uvTransform = wholeSurface?.uvTransform;
   const error = loaded?.error ?? surfaceError;
   useEffect(() => {
     onAssetError(entity.id, error);
@@ -437,14 +430,13 @@ function SoftwareEntity({
       : makeEntityGeometry(entity);
     if (pendingSurface) {
       entry = { ...entry, ready: false };
-    } else if (entry.ready && wholeMaps && repeatMeters) {
-      const textured = prepareSurfaceMaterialGeometry(
+    } else if (entry.ready && wholeMaps && wholeSurface) {
+      const textured = prepareAssignedSurfaceMaterialGeometry(
         entry.geometry,
-        repeatMeters,
-        projection,
-        uvTransform,
+        wholeSurface,
       );
-      const sample = createAssetDataTexture(wholeMaps.base);
+      const maps = surfaceMapsForAssignment(wholeMaps, wholeSurface);
+      const sample = createAssetDataTexture(maps.base);
       try {
         entry = {
           ...entry,
@@ -490,9 +482,7 @@ function SoftwareEntity({
     slotSpans,
     loadedSurfaceMaps,
     wholeMaps,
-    repeatMeters,
-    projection,
-    uvTransform,
+    wholeSurface,
   ]);
   useEffect(() => {
     const entry = ownedEntry.current;
@@ -525,6 +515,33 @@ type SoftwareFace = {
   color: string;
   depth: number;
 };
+
+type SoftwareDecalPlane = { id: string; plane: THREE.Plane };
+type SoftwareDecalReceivers = {
+  planes: ReadonlyMap<string, readonly SoftwareDecalPlane[]>;
+  depths: Map<string, number>;
+};
+
+function softwareDecalReceivers(
+  entities: readonly Entity[],
+): SoftwareDecalReceivers {
+  const planes = new Map<string, SoftwareDecalPlane[]>();
+  for (const entity of entities) {
+    if (entity.geometry?.kind !== "decal") continue;
+    const normal = new THREE.Vector3(0, 0, 1).applyEuler(
+      new THREE.Euler(...(entity.rotation ?? [0, 0, 0])),
+    );
+    const plane = new THREE.Plane().setFromNormalAndCoplanarPoint(
+      normal,
+      new THREE.Vector3(...entity.position),
+    );
+    const { targetId } = entity.geometry;
+    const targetPlanes = planes.get(targetId) ?? [];
+    targetPlanes.push({ id: entity.id, plane });
+    planes.set(targetId, targetPlanes);
+  }
+  return { planes, depths: new Map() };
+}
 
 type SoftwareVisibilityCache = {
   project?: Project;
@@ -1007,6 +1024,7 @@ export function softwareEntityMatrix(
       entity,
       time,
       override,
+      playing ? session.state?.entityOverrides : undefined,
     );
   const effective = playing
     ? (session.effectiveEntity(entity) ?? entity)
@@ -1129,6 +1147,7 @@ function drawEntity(
   pick: PickedEntity[],
   faces: SoftwareFace[],
   markers: SoftwareMarker[],
+  receivers: SoftwareDecalReceivers,
   exposure: number,
   keyTint: WorldLightingProfile["softwareKeyTint"],
   fog?: SoftwareFog,
@@ -1136,6 +1155,16 @@ function drawEntity(
   colorOverride?: string,
 ) {
   if (collected && entity.behavior?.type === "collect") return;
+  const decal = entity.geometry?.kind === "decal";
+  if (decal) {
+    const normal = new THREE.Vector3(0, 0, 1).applyNormalMatrix(
+      new THREE.Matrix3().getNormalMatrix(matrix),
+    );
+    const toViewer = camera
+      .getWorldPosition(new THREE.Vector3())
+      .sub(new THREE.Vector3().setFromMatrixPosition(matrix));
+    if (normal.dot(toViewer) <= 0) return;
+  }
   const detail = entry.renderLOD;
   entry.renderingReduced = Boolean(
     detail &&
@@ -1166,6 +1195,7 @@ function drawEntity(
   const override = tint === undefined ? undefined : new THREE.Color(tint);
   const palette =
     !colorOverride && paletteColor ? new THREE.Color(paletteColor) : undefined;
+  const receiverPlanes = receivers.planes.get(entity.id);
   for (let triangle = 0; triangle < triangles; triangle++) {
     const ia = index?.getX(triangle * 3) ?? triangle * 3;
     const ib = index?.getX(triangle * 3 + 1) ?? triangle * 3 + 1;
@@ -1201,6 +1231,16 @@ function drawEntity(
       height,
     );
     if (clipped) {
+      for (const { id, plane } of receiverPlanes ?? []) {
+        if (
+          Math.abs(plane.distanceToPoint(a)) < SURFACE_DECAL_LIFT / 2 &&
+          Math.abs(plane.distanceToPoint(b)) < SURFACE_DECAL_LIFT / 2 &&
+          Math.abs(plane.distanceToPoint(c)) < SURFACE_DECAL_LIFT / 2
+        ) {
+          const { depths } = receivers;
+          depths.set(id, Math.max(depths.get(id) ?? -Infinity, clipped.depth));
+        }
+      }
       const fogAmount = fog ? worldFogAmount(-clipped.depth, fog.range) : 0;
       const lit: [number, number, number] = [
         rgb[0] * exposure,
@@ -1223,9 +1263,9 @@ function drawEntity(
       });
     }
   }
-  const geometryCenter = softwareGeometryBounds(geometry)?.getCenter(a);
+  const geometryCenter = softwareGeometryBounds(entry.geometry)?.getCenter(a);
   const hitPoint = projectPoint(
-    geometryCenter ?? a.set(0, 0.65, 0),
+    geometryCenter ?? a.set(0, decal ? 0 : 0.65, 0),
     matrix,
     camera,
     width,
@@ -1235,7 +1275,7 @@ function drawEntity(
     pick.push({ id: entity.id, x: hitPoint.x, y: hitPoint.y, radius: 32 });
   if (selected || entity.behavior?.type === "portal") {
     const markerPoint = projectPoint(
-      a.set(0, 0.65, 0),
+      a.set(0, decal ? 0 : 0.65, 0),
       matrix,
       camera,
       width,
@@ -1969,6 +2009,7 @@ function drawScene(
   picks.length = 0;
   const faces: SoftwareFace[] = [];
   const markers: SoftwareMarker[] = [];
+  const decalReceivers = softwareDecalReceivers(project.entities);
   const playing = useOrb.getState().playing;
   const visibleEntityIds =
     settledWorkspace && !playing
@@ -2107,6 +2148,7 @@ function drawScene(
         picks,
         faces,
         markers,
+        decalReceivers,
         gameplayMarker ? 1 : lighting.softwareExposure,
         gameplayMarker ? undefined : lighting.softwareKeyTint,
         fog,
@@ -2115,6 +2157,14 @@ function drawScene(
       );
     }
   }
+  // Painter ordering uses a triangle's mean depth. A smaller coplanar decal
+  // triangle can otherwise sort behind its own receiver at oblique angles.
+  if (decalReceivers.depths.size)
+    for (const face of faces) {
+      const receiverDepth = decalReceivers.depths.get(face.entityId);
+      if (receiverDepth !== undefined)
+        face.depth = Math.max(face.depth, receiverDepth + 0.0001);
+    }
   faces.sort((left, right) => left.depth - right.depth);
   for (const face of faces) {
     ctx.beginPath();

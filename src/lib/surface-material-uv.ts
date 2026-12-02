@@ -8,7 +8,6 @@ import {
 import {
   findSurfaceMaterial,
   type NamedSurfaceAssignment,
-  type SurfaceAssignment,
   type SurfaceAtlasRegion,
   type SurfaceProjection,
   type SurfaceUvTransform,
@@ -38,7 +37,7 @@ export function resolveSurfaceMaterialSpans(
   geometry: BufferGeometry,
   slots:
     readonly { slot: string; surface: NamedSurfaceAssignment }[] | undefined,
-  fallback: SurfaceAssignment | undefined,
+  fallback: NamedSurfaceAssignment | undefined,
 ): readonly SurfaceMaterialSpan[] | undefined {
   if (!slots?.length) return;
   const spans = generatedMaterialSpans(geometry);
@@ -260,6 +259,7 @@ export function prepareSurfaceMaterialGeometry(
   repeatMeters: number,
   projection?: SurfaceProjection,
   uvTransform?: SurfaceUvTransform,
+  region?: { readonly region: SurfaceAtlasRegion; readonly size: number },
 ): BufferGeometry {
   const geometry = owned.index ? owned.toNonIndexed() : owned;
   if (geometry !== owned) {
@@ -269,15 +269,26 @@ export function prepareSurfaceMaterialGeometry(
   const position = geometry.getAttribute("position");
   const uv = new Float32Array(position.count * 2);
   const colors = new Float32Array(position.count * 3).fill(1);
-  const span = {
+  const span: SpanProjection = {
     start: 0,
     count: position.count,
-    repeatMeters,
+    repeatMeters: region ? 1 : repeatMeters,
     projection,
     uvTransform,
+    atlas: region && { ...region, slot: "" },
   };
   projectTriangles(position, uv, span);
-  remapUv(uv, span);
+  let bounds: UvBounds | undefined;
+  if (region) {
+    bounds = {
+      minU: Infinity,
+      minV: Infinity,
+      maxU: -Infinity,
+      maxV: -Infinity,
+    };
+    expandUvBounds(bounds, uv, 0, position.count);
+  }
+  remapUv(uv, span, bounds);
   geometry.setAttribute("uv", new BufferAttribute(uv, 2));
   geometry.setAttribute("color", new BufferAttribute(colors, 3));
   geometry.setAttribute(
@@ -286,4 +297,19 @@ export function prepareSurfaceMaterialGeometry(
   );
   geometry.deleteAttribute(GENERATED_SURFACE_ATTRIBUTE);
   return geometry;
+}
+
+export function prepareAssignedSurfaceMaterialGeometry(
+  owned: BufferGeometry,
+  assignment: NamedSurfaceAssignment,
+) {
+  const material = findSurfaceMaterial(assignment.id);
+  if (!material) throw Error("A surface material is unavailable.");
+  return prepareSurfaceMaterialGeometry(
+    owned,
+    assignment.repeatMeters ?? material.repeatMeters,
+    assignment.projection,
+    assignment.uvTransform,
+    assignment.atlas && { region: assignment.atlas, size: material.size },
+  );
 }

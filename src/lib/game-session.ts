@@ -644,6 +644,13 @@ export class GameSession {
   effectiveEntity(entity: Entity): Entity | null {
     const override = this.entityOverride(entity.id);
     if (override?.visible === false) return null;
+    if (
+      entity.geometry?.kind === "decal" &&
+      (this.currentState?.entityOverrides[entity.geometry.targetId]?.visible ===
+        false ||
+        this.collectionIds.has(entity.geometry.targetId))
+    )
+      return null;
     if (!override) return entity;
     const hasPositionOverride = override.position !== undefined;
     return {

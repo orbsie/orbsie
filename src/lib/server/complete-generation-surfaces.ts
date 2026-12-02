@@ -235,6 +235,7 @@ export function completeGenerationSurfaces({
     const edit = requestedEdits.get(id);
     if (
       entity.stage !== "ready" ||
+      geometry?.kind === "decal" ||
       explicitSurfaces.has(id) ||
       protectedGameplay.has(id) ||
       behavior?.type === "collect" ||
