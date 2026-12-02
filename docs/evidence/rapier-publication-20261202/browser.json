@@ -1,0 +1,88 @@
+{
+  "sourceCommit": "62eb1a570013e93816e8e2aeaa2398ca6cbab442",
+  "transport": "Mocked route POST plus signed-out loopback browser",
+  "passed": true,
+  "liveCalls": 0,
+  "artifact": {
+    "revision": 2,
+    "engineSha256": "65825e02b378e9a22ec83519b05077d609fea63b43f45139c78fc46f8d97ce99",
+    "licenseSha256": "4c05555705e3efde601fb1252ae48f1d63992af8a8fb8947745b7fa834e8f519",
+    "runtimeSha256": "6cf36de020ff5cad38c55c95055fa388078b2c8518338f65c84fee8e12d85375"
+  },
+  "cases": [
+    {
+      "renderer": "webgl",
+      "title": "offline-rigid-webgl",
+      "clickedCanvas": {
+        "x": 785,
+        "y": 440,
+        "pixelCount": 6650
+      },
+      "scoreTransitions": [
+        0,
+        5,
+        8
+      ],
+      "minimumDoorTravelMeters": 1.363277596165441,
+      "won": {
+        "score": 8,
+        "status": "won"
+      },
+      "restarted": {
+        "score": 0,
+        "status": "playing"
+      },
+      "engineRequests": [
+        {
+          "path": "/rigid-body.js",
+          "phase": "play"
+        }
+      ],
+      "engineResponses": [
+        {
+          "path": "/rigid-body.js",
+          "code": 200
+        }
+      ],
+      "apiRequests": [],
+      "externalRequests": []
+    },
+    {
+      "renderer": "software",
+      "title": "offline-rigid-software",
+      "clickedCanvas": {
+        "x": 785,
+        "y": 440,
+        "pixelCount": 6653
+      },
+      "scoreTransitions": [
+        0,
+        5,
+        8
+      ],
+      "minimumDoorTravelMeters": 1.3632776397774944,
+      "won": {
+        "score": 8,
+        "status": "won"
+      },
+      "restarted": {
+        "score": 0,
+        "status": "playing"
+      },
+      "engineRequests": [
+        {
+          "path": "/rigid-body.js",
+          "phase": "play"
+        }
+      ],
+      "engineResponses": [
+        {
+          "path": "/rigid-body.js",
+          "code": 200
+        }
+      ],
+      "apiRequests": [],
+      "externalRequests": []
+    }
+  ]
+}
