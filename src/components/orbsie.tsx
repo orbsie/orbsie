@@ -1104,6 +1104,7 @@ export default function Orbsie() {
   const [publicationError, setPublicationError] = useState("");
   const publicationRequest = useRef<{
     controller: AbortController;
+    savingInCloud: boolean;
     submitted: boolean;
   } | null>(null);
   const cancelPublication = useCallback(() => {
@@ -1182,6 +1183,28 @@ export default function Orbsie() {
     const generation = accountGeneration.current;
     return () => inProject() && generation === accountGeneration.current;
   };
+  const persistCloudSaveAcknowledgement = async (
+    project: Project,
+    accountId: string,
+    { revision, snapshotToken }: CloudBaseline,
+    shouldPersist: () => boolean,
+  ) => {
+    try {
+      await resolveEditorCatalogForProjects([project]);
+      if (!shouldPersist()) return;
+      const acknowledgement = await createCloudSaveAcknowledgement(
+        project,
+        accountId,
+        revision,
+        snapshotToken,
+      );
+      if (shouldPersist())
+        writeCloudSaveAcknowledgement(window.localStorage, acknowledgement);
+    } catch {
+      // When storage or hashing is unavailable, local history can still prove
+      // ancestry for a first cloud save.
+    }
+  };
   const rememberCloudBaseline = async (
     project: Project,
     accountId: string,
@@ -1192,22 +1215,7 @@ export default function Orbsie() {
     const value = { revision, snapshotToken };
     if (!isCurrent()) return false;
     setCloudBaseline({ projectId: project.id, value });
-    try {
-      await resolveEditorCatalogForProjects([project]);
-      if (!isCurrent()) return false;
-      const acknowledgement = await createCloudSaveAcknowledgement(
-        project,
-        accountId,
-        revision,
-        snapshotToken,
-      );
-      if (!isCurrent()) return false;
-      writeCloudSaveAcknowledgement(window.localStorage, acknowledgement);
-    } catch {
-      // The in-memory baseline remains usable for this session. If browser
-      // storage or hashing is unavailable, a later reload must prove ancestry
-      // from its own evidence or keep the local draft in conflict.
-    }
+    await persistCloudSaveAcknowledgement(project, accountId, value, isCurrent);
     return isCurrent();
   };
   const resolveCloudJournalBaseline = async (
@@ -2627,8 +2635,10 @@ export default function Orbsie() {
     }
   }, [modal]);
   useLayoutEffect(() => {
-    if (modal !== "share" && publicationRequest.current?.submitted === false)
-      cancelPublication();
+    const request = publicationRequest.current;
+    if (modal === "share" || !request || request.submitted) return;
+    if (request.savingInCloud) request.controller.abort();
+    else cancelPublication();
   }, [cancelPublication, modal]);
   useEffect(() => {
     window.addEventListener("pagehide", cancelPublication);
@@ -3853,8 +3863,9 @@ export default function Orbsie() {
     originalProject: Project,
     accountId: string,
     isCurrent: () => boolean,
-    signal?: AbortSignal,
+    options: { signal?: AbortSignal; accountSaveStarted?: () => void } = {},
   ) => {
+    const { signal } = options;
     let saveProject = originalProject;
     const projectId = originalProject.id;
     const remainsSameSnapshot = () =>
@@ -3975,6 +3986,7 @@ export default function Orbsie() {
       JSON.parse(JSON.stringify(savedSnapshot)),
     );
     assertCurrentSnapshot();
+    options.accountSaveStarted?.();
     const saveResponse = await fetch("/api/projects", {
       method: "PUT",
       credentials: "same-origin",
@@ -3983,7 +3995,6 @@ export default function Orbsie() {
         "Content-Type": "application/json",
         [ORBSIE_ACCOUNT_HEADER]: accountId,
       },
-      signal,
       body: JSON.stringify({
         project: saveProject,
         baseRevision: baseline?.revision ?? null,
@@ -3991,9 +4002,12 @@ export default function Orbsie() {
       }),
     });
     const data = await saveResponse.json().catch(() => null);
-    assertCurrentSnapshot();
     if (!saveResponse.ok) {
-      if (saveResponse.status === 409 && data?.conflict)
+      if (
+        remainsSameSnapshot() &&
+        saveResponse.status === 409 &&
+        data?.conflict
+      )
         setConflict(data.conflict);
       throw Error(
         typeof data?.error === "string" ? data.error : "Cloud save failed.",
@@ -4006,14 +4020,28 @@ export default function Orbsie() {
       throw Error(
         "The cloud save completed, but its acknowledgement could not be verified. Reload the account copy before publishing.",
       );
-    await rememberCloudBaseline(
+    const receipt = { revision: savedSnapshot.revision, snapshotToken };
+    // The PUT may commit while the editor moves on. Record its proof under
+    // the original account and project before checking whether to publish.
+    await persistCloudSaveAcknowledgement(
       savedSnapshot,
       accountId,
-      savedSnapshot.revision,
-      snapshotToken,
-      isCurrent,
+      receipt,
+      () => {
+        const previous = readCloudSaveAcknowledgement(
+          window.localStorage,
+          accountId,
+          projectId,
+        );
+        return (
+          !previous ||
+          previous.snapshotToken === snapshotToken ||
+          previous.snapshotToken === baseline?.snapshotToken
+        );
+      },
     );
     assertCurrentSnapshot();
+    setCloudBaseline({ projectId, value: receipt });
     setConflict(null);
     return {
       project: savedSnapshot,
@@ -4062,7 +4090,7 @@ export default function Orbsie() {
     )
       return;
     const controller = new AbortController();
-    const request = { controller, submitted: false };
+    const request = { controller, savingInCloud: false, submitted: false };
     publicationRequest.current = request;
     const inScope = captureCloudRequest();
     const isCurrent = () => inScope() && !controller.signal.aborted;
@@ -4074,12 +4102,12 @@ export default function Orbsie() {
       const project = committed(state.project);
       const thumbnail = capturePublicationThumbnail();
       const isCurrentDraft = () => isCurrent() && !useOrb.getState().building;
-      const saved = await saveCloudProject(
-        project,
-        user.id,
-        isCurrentDraft,
-        controller.signal,
-      );
+      const saved = await saveCloudProject(project, user.id, isCurrentDraft, {
+        signal: controller.signal,
+        accountSaveStarted: () => {
+          request.savingInCloud = true;
+        },
+      });
       if (!isCurrent()) return;
       if (
         !isCurrentDraft() ||
