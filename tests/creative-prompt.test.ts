@@ -52,6 +52,9 @@ describe("creative and playable authoring prompt", () => {
       "countdowns",
       "traversalChecks",
       "gamePlaytest",
+      "attachments",
+      "copies",
+      "transformAnimation",
     ]);
 
     const prompt = systemPromptForCapabilities();
@@ -60,6 +63,17 @@ describe("creative and playable authoring prompt", () => {
     );
     expect(positions.every((position) => position >= 0)).toBe(true);
     expect(positions).toEqual([...positions].sort((a, b) => a - b));
+  });
+
+  it("asks for portable player instructions and keeps them current through edits", () => {
+    const prompt = systemPromptForCapabilities();
+    expect(prompt).toContain("Write a short game.instructions");
+    expect(prompt).toContain(
+      "including the goal and any required order or action",
+    );
+    expect(prompt).toContain(
+      "Keep these instructions current when mechanics change",
+    );
   });
 
   it("preserves identity for edits while allowing requested removal", () => {

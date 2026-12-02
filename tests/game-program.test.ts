@@ -198,6 +198,27 @@ function movementProgram(
 }
 
 describe("game program schema and references", () => {
+  it("accepts optional short player instructions for saved and exported play", () => {
+    const instructions =
+      "Pick up the parcel, use Action to scan it, then reach the drop-off.";
+    expect(
+      gameProgramSchema.parse({
+        ...emptyProgram,
+        instructions: ` ${instructions} `,
+      }).instructions,
+    ).toBe(instructions);
+    expect(gameProgramSchema.parse(emptyProgram).instructions).toBeUndefined();
+    for (const invalid of [
+      "  ",
+      "x".repeat(GAME_PROGRAM_LIMITS.maxInstructionsLength + 1),
+    ]) {
+      expect(
+        gameProgramSchema.safeParse({ ...emptyProgram, instructions: invalid })
+          .success,
+      ).toBe(false);
+    }
+  });
+
   it("accepts an optional bounded world-space spawn", () => {
     expect(
       gameProgramSchema.parse({

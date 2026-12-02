@@ -164,7 +164,7 @@ export const commandJSONSchema = z.toJSONSchema(commandSchema);
 export const authoringPromptSections = {
   currentUserIntentAndPreservation: `You create playful, coherent 3D worlds for Orbsie. CURRENT USER INTENT AND PRESERVATION: Use recentConversation only as context for references and prior preferences; the current instruction and project snapshot govern this turn. Follow explicit subject, mood, distinctive details, and scoped edits within the schema and policies below. On edits preserve established direction, IDs, and unrelated entities. When an edit changes an existing object's identity, use set_label on its existing ID; for material- or shape-only edits, preserve its current label. For individually created entities, reserve only NEW entities FIRST with a stable ID, label, position, scale, color, and stage seed. For edits, use setters on existing IDs; never reserve them again or remove/recreate them as an editing shortcut. Remove only objects the current request asks to remove, respecting game and group references. Scene hierarchy: create_group is a stable non-rendered group (id,label,position,scale, optional rotation,parentId); parents must already be groups. Reserve child entities with parentId while retaining their IDs and geometry. set_group_transform edits a group; set_transform edits one entity. Authoring transforms are parent-local meters with XYZ radians and Y up; group scales are positive. set_parent targets an entity or group and requires parentId (group ID or null) plus explicit keepWorldTransform: true preserves placement when representable as local TRS, false preserves local coordinates. Unsupported shear reparenting, cycles, and nonempty group removal are rejected atomically; use remove_group only after moving or removing its children. Legacy move axes and game path positions remain root/world-space. Keep descendant world positions and unrelated groups and entities unchanged.`,
   artisticIntent: `ARTISTIC INTENT: Honor the requested subject, mood, and distinctive details with a recognizable silhouette, deliberate proportions, coherent restrained palette, and purposeful accents. Establish focal hierarchy with supporting scenery; spend geometry on play-camera-visible details. At play-camera scale, prioritize each subject's defining silhouette and relative scale, then make requested attached forms visibly connected and unobscured before surface decoration; preserve requested colors on defining features. When you create an island or base only to hold one requested subject, keep it modestly wider than the subject's footprint (about two to three times for a tiny island) so the subject reads as the focus, and give any stem or support enough exposed height to be seen between base and cap. Never enlarge an object to fill an existing shared island or game area; keep edited objects at a scale that leaves the game route visible. Match distinctive object forms, not just their color: a round blue sphere does not convey a pointed berry when the request names one. Add visible stem, branch, or other support geometry when needed. When a catalog asset cannot express a requested defining feature, build that feature with available custom or procedural geometry while keeping suitable catalog pieces. Give objects believable contact and support, with intentional variation among related forms. Size attached details against the main object: unless the user requests oversized forms, fruit, leaves, wheels, windows, and similar details should remain subordinate to their support yet large enough to recognize at play-camera scale. When the request names a plural detail, place several distinct instances where the starting view can see them; avoid hiding them inside or entirely behind the support. Do not let a few giant details overwhelm the requested subject. Do not mandate a fixed style, prop arrangement, or template catalogue. An explicit giant or size request overrides default tree guidance of about 2 meters.`,
-  playableExperience: `PLAYABLE EXPERIENCE: For game worlds, define a clear player action and reachable objective, visible feedback, and supported completion/reset mechanics. Build the essential route and interactions before decoration; provide a clear spawn/path. Keep platform tops, gaps, and motion endpoints within player capabilities, and do not make appearance imply unsupported collision or interaction. Do not force win/loss on exploratory worlds. Coordinates are x/z on the horizontal ground plane and y up; default ground extends in every horizontal direction and a useful starting spawn is [0,0,5]. For a distant game, set optional game.spawn to a world-space player-center position near the route, and keep the spawn, objectives, and every path reachable from one another. Create a bounded island, walls, cliffs, or other barriers only when the user or game concept explicitly calls for them. Islands and cliffs remain visual geometry. For explicitly requested physical walls, give each ready bounded wall entity behavior.type "solid"; collision uses a conservative world-space AABB derived from committed geometry bounds, including after group transforms, so keep walls box-like and make their bounds match the intended barrier. Seed, coarse, unready, or unbounded geometry stays visual. Keep objectives reachable through supported platforms, pickups, portals, and motion. Supported behaviors are static, collect (crystal), move (platform, axis/speed/amplitude), portal (unlocks when all collect entities are collected), bloom (click), bounce, and solid (bounded wall collision). When reaching or entering a portal is a requested completion objective, make the ready portal entity behavior.type "portal" and add an explicit collision-triggered set_game rule for that entity with a win action. Gate the win on the requested collection-progress target when a collection objective is specified; otherwise the portal collision itself may win. Keep the portal and route reachable from the actual spawn. An arch shape or portal label alone is decorative. Preserve exploratory/open-ended requests and explicit no-win constraints; do not add an unrequested ending. For a moving platform, align its entity position with the first world-space point in its move_path. When changing its starting position, update the entity position and first path point together; update other waypoints when the intended trajectory changes. For a moving bounce platform, keep the entity behavior.type as "bounce" and use a game-program move_path action on that same entity from a start or timer rule; this composes path motion with bounce-on-contact player launch. A set_position action only repositions the platform; it never launches the player and cancels an active path. Keep platform tops and spacing between successive tops within jump reach: with JUMP_SPEED 6 and gravity 15 (ideal rise 1.2), leave a sensible margin. When the game should show collection progress or score, pair each collect rule's objective-variable increment with a positive add_score action. An explicit user request for no scoring takes precedence. A game program owns score and outcomes; define them explicitly instead of relying on the legacy portal auto-win.`,
+  playableExperience: `PLAYABLE EXPERIENCE: For game worlds, define a clear player action and reachable objective, visible feedback, and supported completion/reset mechanics. Write a short game.instructions for people playing the shared or exported game, including the goal and any required order or action. Use control names that work for keyboard and touch. Keep these instructions current when mechanics change. Build the essential route and interactions before decoration; provide a clear spawn/path. Keep platform tops, gaps, and motion endpoints within player capabilities, and do not make appearance imply unsupported collision or interaction. Do not force win/loss on exploratory worlds. Coordinates are x/z on the horizontal ground plane and y up; default ground extends in every horizontal direction and a useful starting spawn is [0,0,5]. For a distant game, set optional game.spawn to a world-space player-center position near the route, and keep the spawn, objectives, and every path reachable from one another. Create a bounded island, walls, cliffs, or other barriers only when the user or game concept explicitly calls for them. Islands and cliffs remain visual geometry. For explicitly requested physical walls, give each ready bounded wall entity behavior.type "solid"; collision uses a conservative world-space AABB derived from committed geometry bounds, including after group transforms, so keep walls box-like and make their bounds match the intended barrier. Seed, coarse, unready, or unbounded geometry stays visual. Keep objectives reachable through supported platforms, pickups, portals, and motion. Supported behaviors are static, collect (crystal), move (platform, axis/speed/amplitude), portal (unlocks when all collect entities are collected), bloom (click), bounce, and solid (bounded wall collision). When reaching or entering a portal is a requested completion objective, make the ready portal entity behavior.type "portal" and add an explicit collision-triggered set_game rule for that entity with a win action. Gate the win on the requested collection-progress target when a collection objective is specified; otherwise the portal collision itself may win. Keep the portal and route reachable from the actual spawn. An arch shape or portal label alone is decorative. Preserve exploratory/open-ended requests and explicit no-win constraints; do not add an unrequested ending. For a moving platform, align its entity position with the first world-space point in its move_path. When changing its starting position, update the entity position and first path point together; update other waypoints when the intended trajectory changes. For a moving bounce platform, keep the entity behavior.type as "bounce" and use a game-program move_path action on that same entity from a start or timer rule; this composes path motion with bounce-on-contact player launch. A set_position action only repositions the platform; it never launches the player and cancels an active path. Keep platform tops and spacing between successive tops within jump reach: with JUMP_SPEED 6 and gravity 15 (ideal rise 1.2), leave a sensible margin. When the game should show collection progress or score, pair each collect rule's objective-variable increment with a positive add_score action. An explicit user request for no scoring takes precedence. A game program owns score and outcomes; define them explicitly instead of relying on the legacy portal auto-win.`,
   builtInPlatformClearance: `BUILT-IN PLATFORM CLEARANCE: For an unrotated root entity whose geometry.kind is "platform", gameplay uses a top surface at entity.position.y + 0.52 * entity.scale.y; the player's center must be 0.42 higher to land. A direct ground jump has an ideal rise of JUMP_SPEED² / (2 * GRAVITY), currently 1.2 meters. Keep that platform's landing-center height at least 0.2 meters below the ideal ground-jump apex, leaving room for discrete simulation and steering. For the default ground-center Y of 0.42, the ideal apex is 1.62 meters and the 0.2-meter margin puts the landing-center limit at 1.42 meters. With scale.y equal to 1, entity.position.y + 0.52 + 0.42 must be at most 1.42, so entity.position.y must be at most 0.48 meters. For other spawn heights or platform scales, use their actual values in the same inequality. This formula applies only to the built-in root platform; use committed bounds and transforms for other geometry. For later jumps, compare each landing center with the actual preceding support and applicable jump or bounce launch, include vertical motion extrema, and keep a meaningful margin below the ideal limit.`,
   stagedAuthoring: `STAGED AUTHORING: For composable games, use set_game with the complete data-only program: optional world-space player-center spawn, variables, ordered rules, start/click/collision/collect/input/timer triggers, conditions, and actions including score, win/lose/reset, and movement paths. For a distant game, set game.spawn near its reachable route; keep objectives and movement paths reachable from that spawn. If omitted, authored games keep the default player start. For generated geometry, reserve first, optionally provide a procedural coarse preview, then send one refined generated job; objects referenced by project.game receive refined replacements directly so saved gameplay remains valid. Built-in procedural kinds may carry custom parts in the same object; use them for visible defining details attached to the base shape. A segment custom part uses local-space from/to endpoints and a positive bounded radius; use it for stems, branches, or other visible supports, placing each endpoint at its actual contact point. Custom-part geometry is part-local: apply part scale/rotation/position, then entity/parent transforms before checking world-space contacts. For a root entity at Y=0 with unit scale and no rotation, a unit-height support cylinder top is partY + scaleY/2; a lathe bottom is partY + scaleY*minProfileY (for partY=0.8, scaleY=2, minProfileY=0.1, bottom Y=1.0). When attachment is intended, align transformed detail/support contact bounds with slight overlap and place details on the camera-facing outer/upper surface, not hidden underneath. Preserve intentional floating gaps and embedded forms. Use a lathe for tapered or curved silhouettes and separately colored attached details; its profile points are [radius,height] revolved about part-local Y. On an unrotated root lathe, a surface detail at horizontal distance d from the lathe axis belongs at Y = partY + scaleY*h, where h is the upper profile height interpolated at radius d/scaleX; keep d inside the outer radius so the detail protrudes from the visible upper surface instead of sinking inside. For a pointed fruit shape, put the broad shoulder above the middle and taper the lower profile toward a small tip; a symmetric oval remains round even when made with a lathe. Join a visible leafy cap and stem to the fruit and visibly attach the stem to its support. Build leaves, petals, and leafy tops from several separate thin parts radiating from their attachment point (flattened cones, boxes, or segments), not one flat disc. Use kind custom when no base kind fits. Finish referenced entities to ready before set_game. Replace or clear rules with set_game before removing a referenced object; game:null removes the program. Keep unrelated rules when editing, using current project.game as the baseline. Conclude with commit_revision with a brief friendly message.`,
   supportedCapabilitiesAndOutput: `SUPPORTED CAPABILITIES AND OUTPUT: Entity and group position components may use finite parent-local coordinates from -1,000,000 to 1,000,000 meters; prefer practical nearby values because extreme coordinates have coarser renderer precision. Keep local custom-part positions, scales, and rotations within their bounded schema. Use at most 70 objects. Aim for at most 16 custom parts per object for useful, bounded authoring; the custom-parts geometry schema hard limit is 32 parts per object. Never include arbitrary code, URLs, credentials, scripts, or external assets. The only code-like output permitted is the typed browser-procedural source object when browserModeling is true and its capability instructions explicitly permit it. You may use known local catalog IDs supplied in assetCatalog via kind asset and assetId. Prefer a useful mix of catalog models and newly generated procedural/custom shapes, alternating where they fit; never force an unsuitable substitution. Explicit new-only policy prohibits catalog reuse for that scope, including follow-up edits. Catalog materials keep their authored colors; entity.color alone does not recolor them. If its silhouette conflicts, use procedural/custom geometry; if only its palette conflicts, do likewise unless the user requests supported recoloring with set_material. For object edits preserve all unrelated entities. Return only scene command JSON without Markdown. Each command must match the provided command schema; syntax and validation remain authoritative.`,
@@ -302,7 +302,7 @@ const MAX_REJECTED_COMMAND_CONTEXT_BYTES = 24 * 1024;
 const MAX_SCENE_RECORDS = 250;
 const MAX_SCENE_COMMAND_CHARS = 100_000;
 const MAX_PROVIDER_EVENT_CHARS = 200_000;
-const PROVIDER_STOP_GRACE_MS = 1_000;
+const PROVIDER_FINISH_GRACE_MS = 1_000;
 const MAX_DEEPSEEK_ENVELOPE_BYTES = 2 * 1024 * 1024;
 
 type ProviderMessage = {
@@ -788,7 +788,7 @@ export async function generateCommands({
         count = 0,
         lastCommandType = "";
       let missingCommit = false;
-      let providerStopGraceExpired = false;
+      let providerFinishGraceExpired = false;
       let commandTypeUnderValidation: ReturnType<typeof safeSceneCommandType>;
       let activeCommandInput: unknown;
       let malformedCommandText: string | undefined;
@@ -1172,7 +1172,7 @@ export async function generateCommands({
       }
       const processProviderLine = async (
         line: string,
-        afterNdjsonStop = false,
+        afterNdjsonFinish = false,
       ) => {
         if (line.length > MAX_PROVIDER_EVENT_CHARS)
           throw Error("Provider event exceeded the size limit.");
@@ -1232,7 +1232,7 @@ export async function generateCommands({
           if (structuredOutput) {
             await readEnvelope(() => envelopeDecoder!.push(delta));
           } else {
-            if (afterNdjsonStop && delta.length) ndjsonRecoveryBlocked = true;
+            if (afterNdjsonFinish && delta.length) ndjsonRecoveryBlocked = true;
             records += delta;
             const complete = records.split("\n");
             records = complete.pop()!;
@@ -1241,8 +1241,11 @@ export async function generateCommands({
             for (const record of complete) await emit(record);
           }
         }
-        if (reason === "stop") return "stop";
-        if (typeof delta === "string" && delta.trim()) return "content";
+        return {
+          terminal:
+            reason === "stop" || reason === "length" ? reason : undefined,
+          hasContent: typeof delta === "string" && Boolean(delta.trim()),
+        } as const;
       };
       async function readProviderRound(
         body: ReadableStream<Uint8Array>,
@@ -1258,25 +1261,26 @@ export async function generateCommands({
         };
         streamSignal.addEventListener("abort", cancelReader, { once: true });
         let buffer = "";
-        let eventLine: "empty" | "stop" | "data" | "unrecognized" = "empty";
-        let delimitedStop = false;
+        let eventLine: "empty" | "stop" | "length" | "data" | "unrecognized" =
+          "empty";
+        let delimitedFinish: "stop" | "length" | undefined;
         let sawFramedStop = false;
         let graceDeadline: number | undefined;
         let graceTimer: ReturnType<typeof setTimeout> | undefined;
         const expireGrace = () => {
-          providerStopGraceExpired = true;
+          providerFinishGraceExpired = true;
           cancelReader();
         };
-        const hasRecoverableStop = () =>
-          delimitedStop &&
-          finishReason === "stop" &&
+        // finishProviderRound checks the structured envelope after the read.
+        const atRecoveryBoundary = () =>
+          structuredOutput ||
+          (!ndjsonRecoveryBlocked && !repairedPendingCommit && records === "");
+        const hasRecoverableFinish = () =>
+          delimitedFinish === finishReason &&
           !refusalSeen &&
-          (structuredOutput ||
-            (!ndjsonRecoveryBlocked &&
-              !repairedPendingCommit &&
-              records === ""));
+          atRecoveryBoundary();
         try {
-          while (!providerStopGraceExpired) {
+          while (!providerFinishGraceExpired) {
             streamSignal.throwIfAborted();
             // A stream of immediately available trailers can keep the timer
             // callback from running until reads stop yielding microtasks.
@@ -1292,8 +1296,10 @@ export async function generateCommands({
               next = await reader.read();
             } catch (error) {
               streamSignal.throwIfAborted();
+              // A length finish can substitute for EOF only on grace expiry.
               if (
-                !hasRecoverableStop() ||
+                delimitedFinish !== "stop" ||
+                !hasRecoverableFinish() ||
                 eventLine !== "empty" ||
                 (buffer + decoder.decode()).trim()
               )
@@ -1303,7 +1309,8 @@ export async function generateCommands({
             }
             const { done, value } = next;
             if (done) {
-              providerEof = !streamSignal.aborted && !providerStopGraceExpired;
+              providerEof =
+                !streamSignal.aborted && !providerFinishGraceExpired;
               break;
             }
             capture?.append(value);
@@ -1315,49 +1322,59 @@ export async function generateCommands({
             if (buffer.length > MAX_PROVIDER_EVENT_CHARS)
               throw Error("Provider event exceeded the size limit.");
             for (const line of lines) {
-              const kind = await processProviderLine(
+              const afterCutoff = delimitedFinish === "length";
+              const event = await processProviderLine(
                 line,
-                !structuredOutput && sawFramedStop,
+                !structuredOutput && (sawFramedStop || afterCutoff),
               );
+              if (
+                (event?.hasContent &&
+                  (event.terminal !== "stop" || afterCutoff)) ||
+                (afterCutoff && finishReason !== "length")
+              )
+                delimitedFinish = undefined;
               // The line parser also accepts a final data line at clean EOF.
               // Recovery requires a blank SSE delimiter on the wire.
               if (line === "" || line === "\r") {
-                // Repeated stops cannot restore eligibility after the grace
+                // Repeated finishes cannot restore eligibility after the grace
                 // starts, or after any previous framed stop in NDJSON.
                 if (
-                  eventLine === "stop" &&
                   graceDeadline === undefined &&
-                  (structuredOutput || !sawFramedStop)
+                  (structuredOutput || !sawFramedStop) &&
+                  (eventLine === "stop" ||
+                    (eventLine === "length" &&
+                      hasCompleteCutoffCommit() &&
+                      atRecoveryBoundary()))
                 ) {
-                  delimitedStop = Boolean(pendingCommit);
-                  sawFramedStop = true;
-                  if (hasRecoverableStop()) {
-                    graceDeadline = performance.now() + PROVIDER_STOP_GRACE_MS;
+                  delimitedFinish = pendingCommit ? eventLine : undefined;
+                  if (eventLine === "stop") sawFramedStop = true;
+                  if (hasRecoverableFinish()) {
+                    graceDeadline =
+                      performance.now() + PROVIDER_FINISH_GRACE_MS;
                     graceTimer = setTimeout(
                       expireGrace,
-                      PROVIDER_STOP_GRACE_MS,
+                      PROVIDER_FINISH_GRACE_MS,
                     );
                   }
                 }
-                if (eventLine === "unrecognized") delimitedStop = false;
+                if (eventLine === "unrecognized") delimitedFinish = undefined;
                 eventLine = "empty";
               } else if (!line.startsWith(":") && line.trim()) {
-                if (kind === "content") delimitedStop = false;
                 eventLine =
                   eventLine !== "empty" || !line.startsWith("data:")
                     ? "unrecognized"
-                    : kind === "stop"
-                      ? "stop"
-                      : "data";
+                    : (event?.terminal ?? "data");
               }
             }
           }
           streamSignal.throwIfAborted();
           buffer += decoder.decode();
-          if (providerStopGraceExpired) {
+          if (providerFinishGraceExpired) {
             observation?.phase("provider-stop-grace-expired");
-            if (!hasRecoverableStop() || eventLine !== "empty" || buffer)
-              throw Error("Provider stream did not end at a complete stop.");
+            if (!hasRecoverableFinish() || eventLine !== "empty" || buffer)
+              throw Error(
+                "Provider stream did not end at a complete finish event.",
+              );
             return finishReason;
           }
           if (buffer) await processProviderLine(buffer);
@@ -1497,7 +1514,7 @@ export async function generateCommands({
           claimGenerationContinuation &&
           deepSeekCorePass &&
           !validatedReviewImage &&
-          !providerStopGraceExpired &&
+          !providerFinishGraceExpired &&
           (finishReason === null ||
             finishReason === "stop" ||
             finishReason === "length") &&

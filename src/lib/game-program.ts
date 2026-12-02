@@ -11,6 +11,7 @@ import { z } from "zod";
  */
 
 export const GAME_PROGRAM_LIMITS = Object.freeze({
+  maxInstructionsLength: 240,
   maxVariables: 32,
   maxRules: 64,
   maxConditionsPerRule: 8,
@@ -266,6 +267,12 @@ export type GridPlayerController = z.infer<typeof gridPlayerControllerSchema>;
 
 export const gameProgramSchema = z
   .object({
+    instructions: z
+      .string()
+      .trim()
+      .min(1)
+      .max(GAME_PROGRAM_LIMITS.maxInstructionsLength)
+      .optional(),
     spawn: position.optional(),
     controller: gridPlayerControllerSchema.optional(),
     variables: z

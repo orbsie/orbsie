@@ -853,6 +853,18 @@ export function evaluateBrowserModelRecipe(
         const inputObject = evaluateNode(node.input);
         assertCopyBudget(inputObject, 1, node.id);
         object = own(inputObject.mirror(node.normal), node.id);
+        if (node.origin) {
+          const [nx, ny, nz] = node.normal;
+          const [ox, oy, oz] = node.origin;
+          // Shifting the mirror plane adds twice the projection of its origin onto the normal.
+          const offset =
+            (2 * (ox * nx + oy * ny + oz * nz)) / (nx * nx + ny * ny + nz * nz);
+          if (offset !== 0)
+            object = own(
+              object.translate([offset * nx, offset * ny, offset * nz]),
+              node.id,
+            );
+        }
         assertSolid(object, node.id);
         assertModelBounds(object, node.id);
         break;

@@ -290,6 +290,7 @@ const mirrorNodeSchema = z
       ([x, y, z]) => x * x + y * y + z * z > 1e-12,
       "Mirror normal must be nonzero.",
     ),
+    origin: vector3.optional(),
   })
   .strict();
 

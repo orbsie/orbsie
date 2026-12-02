@@ -1908,6 +1908,159 @@ describe("structured generation envelopes", () => {
   });
 
   const stop = sseEvent(undefined, "stop");
+  const cutoff = sseEvent(undefined, "length");
+  it.each(["ndjson", "json-object"] as const)(
+    "commits a complete DeepSeek %s scene after a framed cutoff on a held-open stream",
+    async (format) => {
+      vi.useFakeTimers();
+      const abort = new AbortController();
+      const content =
+        format === "ndjson"
+          ? ndjsonCommit
+          : JSON.stringify({ commands: [reservation, commit] });
+      const upstream = controlledProviderResponse(
+        sseEvent(content),
+        cutoff.slice(0, -1),
+      );
+      const fetcher = vi.fn(async () => upstream.response);
+      vi.stubGlobal("fetch", fetcher);
+      let finishCancel!: () => void;
+      upstream.cancel.mockReturnValue(
+        new Promise<void>((resolve) => {
+          finishCancel = resolve;
+        }),
+      );
+      const claim = vi.fn(async () => true);
+      const onComplete = vi.fn();
+      const onFailure = vi.fn();
+      const sink = vi.fn();
+      const completed = vi.fn();
+      const output = recordsOf(
+        await generateCommands({
+          ...generationOptions(format),
+          model: OPENROUTER_FREE_MODEL,
+          signal: abort.signal,
+          claimGenerationContinuation: claim,
+          lifecycle: { onComplete, onFailure },
+          observability: createGenerationObservation({
+            layer: "provider",
+            requestId: crypto.randomUUID(),
+            sink,
+          }),
+        }),
+      ).then(completed);
+      try {
+        await vi.advanceTimersByTimeAsync(1_000);
+        expect(vi.getTimerCount()).toBe(0);
+        expect(upstream.cancel).not.toHaveBeenCalled();
+        upstream.enqueue("\n");
+        await vi.advanceTimersByTimeAsync(0);
+        expect(vi.getTimerCount()).toBe(1);
+        await vi.advanceTimersByTimeAsync(600);
+        upstream.enqueue(cutoff);
+        upstream.enqueue(
+          'data: {"choices":[],"usage":{"prompt_tokens":11,"completion_tokens":7}}\n\n',
+        );
+        await vi.advanceTimersByTimeAsync(399);
+        expect(completed).not.toHaveBeenCalled();
+        expect(upstream.cancel).not.toHaveBeenCalled();
+        await vi.advanceTimersByTimeAsync(1);
+        expect(upstream.cancel).toHaveBeenCalledOnce();
+        await output;
+        expect(completed).toHaveBeenCalledExactlyOnceWith([
+          reservation,
+          commit,
+        ]);
+        expect(onComplete).toHaveBeenCalledOnce();
+        expect(onFailure).not.toHaveBeenCalled();
+        expect(claim).not.toHaveBeenCalled();
+        expect(fetcher).toHaveBeenCalledOnce();
+        expect(vi.getTimerCount()).toBe(0);
+        expect(sink).toHaveBeenCalledWith(
+          expect.objectContaining({ phase: "provider-stop-grace-expired" }),
+        );
+        expect(sink).toHaveBeenCalledWith(
+          expect.objectContaining({ phase: "commit-after-output-limit" }),
+        );
+        expect(sink).toHaveBeenLastCalledWith(
+          expect.objectContaining({
+            terminalReason: "completed",
+            finishReason: "length",
+            providerTokenUsage: [
+              { round: 1, promptTokens: 11, completionTokens: 7 },
+            ],
+          }),
+        );
+      } finally {
+        abort.abort();
+        finishCancel();
+        await output;
+      }
+    },
+  );
+
+  it.each([
+    {
+      name: "an unclosed envelope",
+      incomplete: true,
+      code: "TRUNCATED_SCENE_STREAM",
+    },
+    {
+      name: "late envelope content on a repeated cutoff",
+      incomplete: true,
+      trailer: sseEvent("}", "length"),
+    },
+    {
+      name: "a later refusal",
+      trailer: 'data: {"choices":[{"delta":{"refusal":"Declined"}}]}\n\n',
+    },
+    { name: "an unframed trailer", trailer: "data: [DO" },
+  ])("withholds a held-open cutoff commit with $name", async (testCase) => {
+    vi.useFakeTimers();
+    const abort = new AbortController();
+    const envelope = JSON.stringify({ commands: [reservation, commit] });
+    const upstream = controlledProviderResponse(
+      sseEvent(testCase.incomplete ? envelope.slice(0, -1) : envelope),
+      cutoff,
+      testCase.trailer ?? "",
+    );
+    const fetcher = vi.fn(async () => upstream.response);
+    vi.stubGlobal("fetch", fetcher);
+    const claim = vi.fn(async () => true);
+    const onComplete = vi.fn();
+    const onFailure = vi.fn();
+    const output = recordsOf(
+      await generateCommands({
+        ...generationOptions("json-object"),
+        model: OPENROUTER_FREE_MODEL,
+        signal: abort.signal,
+        claimGenerationContinuation: claim,
+        lifecycle: { onComplete, onFailure },
+      }),
+    );
+    try {
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(upstream.cancel).toHaveBeenCalledOnce();
+      expect(await output).toEqual([
+        reservation,
+        expect.objectContaining({
+          failure: "output-limit",
+          ...(testCase.code && {
+            code: testCase.code,
+            diagnostic: expect.objectContaining({ finishReason: "length" }),
+          }),
+        }),
+      ]);
+      expect(onFailure).toHaveBeenCalledOnce();
+      expect(onComplete).not.toHaveBeenCalled();
+      expect(claim).not.toHaveBeenCalled();
+      expect(fetcher).toHaveBeenCalledOnce();
+    } finally {
+      abort.abort();
+      await output;
+    }
+  });
+
   it.each(["json-object", "ndjson"] as const)(
     "commits a %s scene within one second of a framed stop on a held-open stream",
     async (format) => {
@@ -2115,11 +2268,37 @@ describe("structured generation envelopes", () => {
   );
 
   it.each([
-    { content: ndjsonCommit, finish: stop.slice(0, -1) },
-    { content: ndjsonCommit.slice(0, -1), finish: stop },
+    {
+      name: "an incomplete SSE stop",
+      content: ndjsonCommit,
+      finish: stop.slice(0, -1),
+    },
+    {
+      name: "incomplete NDJSON before stop",
+      content: ndjsonCommit.slice(0, -1),
+      finish: stop,
+    },
+    {
+      name: "incomplete NDJSON before a DeepSeek cutoff",
+      content: ndjsonCommit.slice(0, -1),
+      finish: cutoff,
+      deepSeek: true,
+    },
+    {
+      name: "a repaired NDJSON commit before a DeepSeek cutoff",
+      content:
+        JSON.stringify(reservation) + "\n" + commitMissingCasesCloser + "\n",
+      finish: cutoff,
+      deepSeek: true,
+    },
+    {
+      name: "a complete cutoff from a model outside the DeepSeek core path",
+      content: ndjsonCommit,
+      finish: cutoff,
+    },
   ])(
-    "does not arm a grace for incomplete NDJSON or stop framing",
-    async ({ content, finish }) => {
+    "does not arm a grace for $name",
+    async ({ content, finish, deepSeek }) => {
       vi.useFakeTimers();
       const abort = new AbortController();
       const upstream = controlledProviderResponse(sseEvent(content), finish);
@@ -2130,6 +2309,7 @@ describe("structured generation envelopes", () => {
       const output = recordsOf(
         await generateCommands({
           ...generationOptions("ndjson"),
+          ...(deepSeek && { model: OPENROUTER_FREE_MODEL }),
           signal: abort.signal,
         }),
       );
@@ -2144,47 +2324,70 @@ describe("structured generation envelopes", () => {
       }
       expect(await output).toEqual([
         reservation,
-        expect.objectContaining({ failure: "stream-error" }),
+        expect.objectContaining({
+          failure: finish === cutoff ? "output-limit" : "stream-error",
+        }),
       ]);
     },
   );
 
-  it("honors caller abort when grace expiry cancels the reader", async () => {
-    vi.useFakeTimers();
-    const abort = new AbortController();
-    const reason = new Error("Caller cancelled.");
-    const upstream = controlledProviderResponse(sseEvent(ndjsonCommit), stop);
-    upstream.cancel.mockImplementation(() => abort.abort(reason));
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => upstream.response),
-    );
-    const onComplete = vi.fn();
-    const onFailure = vi.fn();
-    const output = recordsOf(
-      await generateCommands({
-        ...generationOptions("ndjson"),
-        signal: abort.signal,
-        lifecycle: { onComplete, onFailure },
-      }),
-    );
-    try {
-      await vi.advanceTimersByTimeAsync(1_000);
-      expect(upstream.cancel).toHaveBeenCalledOnce();
-    } finally {
-      abort.abort(reason);
-      await output;
-    }
-    expect(await output).toEqual([
-      reservation,
-      expect.objectContaining({ failure: "stream-error" }),
-    ]);
-    expect(onComplete).not.toHaveBeenCalled();
-    expect(onFailure).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ error: reason }),
-    );
-    expect(vi.getTimerCount()).toBe(0);
-  });
+  it.each(["stop", "length"])(
+    "honors caller abort when %s grace expiry cancels the reader",
+    async (finishReason) => {
+      vi.useFakeTimers();
+      const abort = new AbortController();
+      const reason = new Error("Caller cancelled.");
+      const upstream = controlledProviderResponse(
+        sseEvent(ndjsonCommit),
+        sseEvent(undefined, finishReason),
+      );
+      upstream.cancel.mockImplementation(() => abort.abort(reason));
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () => upstream.response),
+      );
+      const onComplete = vi.fn();
+      const onFailure = vi.fn();
+      const sink = vi.fn();
+      const output = recordsOf(
+        await generateCommands({
+          ...generationOptions("ndjson"),
+          ...(finishReason === "length" && { model: OPENROUTER_FREE_MODEL }),
+          signal: abort.signal,
+          lifecycle: { onComplete, onFailure },
+          observability: createGenerationObservation({
+            layer: "provider",
+            requestId: crypto.randomUUID(),
+            sink,
+          }),
+        }),
+      );
+      try {
+        await vi.advanceTimersByTimeAsync(1_000);
+        expect(upstream.cancel).toHaveBeenCalledOnce();
+      } finally {
+        abort.abort(reason);
+        await output;
+      }
+      expect(await output).toEqual([
+        reservation,
+        expect.objectContaining({
+          failure: finishReason === "length" ? "output-limit" : "stream-error",
+        }),
+      ]);
+      expect(onComplete).not.toHaveBeenCalled();
+      expect(onFailure).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ error: reason }),
+      );
+      expect(sink).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          terminalReason: "client-abort",
+          finishReason,
+        }),
+      );
+      expect(vi.getTimerCount()).toBe(0);
+    },
+  );
 
   it.each(["json-object", "ndjson"] as const)(
     "commits a ready %s scene when the reader errors after a complete stop event",
@@ -2397,7 +2600,12 @@ describe("structured generation envelopes", () => {
       name: "an incomplete UTF-8 trailer",
       tail: [sseEvent(undefined, "stop"), Uint8Array.of(0xe2)],
     },
-  ])("rejects a reader failure after $name", async ({ tail }) => {
+    {
+      name: "a framed DeepSeek cutoff",
+      tail: [cutoff],
+      deepSeek: true,
+    },
+  ])("rejects a reader failure after $name", async ({ tail, deepSeek }) => {
     const content = sseEvent(
       JSON.stringify({ commands: [reservation, commit] }),
     );
@@ -2405,14 +2613,26 @@ describe("structured generation envelopes", () => {
       responseWithReadError([content, ...tail]),
     );
     vi.stubGlobal("fetch", fetcher);
+    const onFailure = vi.fn();
 
     const records = await recordsOf(
-      await generateCommands(generationOptions("json-object")),
+      await generateCommands({
+        ...generationOptions("json-object"),
+        ...(deepSeek && { model: OPENROUTER_FREE_MODEL }),
+        lifecycle: { onFailure },
+      }),
     );
     expect(records).toEqual([
       reservation,
-      expect.objectContaining({ failure: "stream-error" }),
+      expect.objectContaining({
+        failure: deepSeek ? "output-limit" : "stream-error",
+      }),
     ]);
+    expect(onFailure).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        error: new Error("provider stream interrupted"),
+      }),
+    );
     expect(fetcher).toHaveBeenCalledOnce();
   });
 

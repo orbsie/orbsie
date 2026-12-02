@@ -166,6 +166,7 @@ function PlayerApp() {
     focusGameplayRegion();
   };
   const ready = rendererReady && sceneReady;
+  const showHud = ready && !error && (softwareRenderer || !graphicsError);
   const retryRenderer = () => {
     if (!graphicsError) return;
     setGraphicsError("");
@@ -268,23 +269,23 @@ function PlayerApp() {
           <div className="message">{error || "Opening your little world…"}</div>
         )
       )}
-      <div
-        className="score"
-        hidden={
-          !ready ||
-          Boolean(error) ||
-          (!softwareRenderer && Boolean(graphicsError))
-        }
-      >
-        {s.project.game ? (
-          `Score: ${s.gameScore}`
-        ) : (
-          <>
-            ◆ {collectibles.filter((e) => s.score.includes(e.id)).length} /{" "}
-            {collectibles.length}
-          </>
-        )}
-      </div>
+      {showHud && (
+        <div className="player-hud">
+          {s.project.game?.instructions && (
+            <p className="player-instructions">{s.project.game.instructions}</p>
+          )}
+          <div className="score">
+            {s.project.game ? (
+              `Score: ${s.gameScore}`
+            ) : (
+              <>
+                ◆ {collectibles.filter((e) => s.score.includes(e.id)).length} /{" "}
+                {collectibles.length}
+              </>
+            )}
+          </div>
+        </div>
+      )}
       <footer>{playerControlsHelp(s.project, touchDevice)}</footer>
       <div className="controls">
         {["w", "a", "s", "d", " "]

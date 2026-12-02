@@ -534,13 +534,15 @@ function validatorForCapabilities(
   return validator;
 }
 
-function withAbsentRevolveSweep(node: unknown) {
+function withAbsentRecipeNodeOptionals(node: unknown) {
   if (
     isRecord(node) &&
     node.kind === "revolve" &&
     !hasOwn(node, "sweepDegrees")
   )
     return { ...node, sweepDegrees: { present: false } };
+  if (isRecord(node) && node.kind === "mirror" && !hasOwn(node, "origin"))
+    return { ...node, origin: { present: false } };
   return node;
 }
 
@@ -587,13 +589,19 @@ export function decodeStrictSceneCommand(
             : {}),
         }
       : input;
-  if (
-    isRecord(wire) &&
-    wire.type === "set_game" &&
-    isRecord(wire.game) &&
-    !hasOwn(wire.game, "controller")
-  )
-    wire = { ...wire, game: { ...wire.game, controller: { present: false } } };
+  if (isRecord(wire) && wire.type === "set_game" && isRecord(wire.game)) {
+    const game = wire.game;
+    wire = {
+      ...wire,
+      game: {
+        ...game,
+        ...(!hasOwn(game, "controller") && { controller: { present: false } }),
+        ...(!hasOwn(game, "instructions") && {
+          instructions: { present: false },
+        }),
+      },
+    };
+  }
   if (
     isRecord(wire) &&
     wire.type === "set_geometry" &&
@@ -615,7 +623,7 @@ export function decodeStrictSceneCommand(
               ...job,
               recipe: {
                 ...job.recipe,
-                nodes: job.recipe.nodes.map(withAbsentRevolveSweep),
+                nodes: job.recipe.nodes.map(withAbsentRecipeNodeOptionals),
               },
             },
           },
@@ -629,7 +637,7 @@ export function decodeStrictSceneCommand(
   )
     wire = {
       ...wire,
-      replacements: wire.replacements.map(withAbsentRevolveSweep),
+      replacements: wire.replacements.map(withAbsentRecipeNodeOptionals),
     };
   if (
     isRecord(wire) &&

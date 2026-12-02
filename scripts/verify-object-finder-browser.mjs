@@ -60,6 +60,13 @@ const { outputFiles } = await build({
           const entity = project.entities.find(({ id }) => id === selected);
           return entity ? [entity.id, entity.parentId ?? null] : null;
         },
+        setObjectOrder(ids) {
+          const { project } = useOrb.getState();
+          const entities = ids
+            ? ids.map((id) => original.entities.find((entity) => entity.id === id))
+            : original.entities;
+          useOrb.setState({ project: { ...project, entities } });
+        },
         switchWhileActivating(row) {
           open(other);
           row.click();
@@ -186,6 +193,15 @@ try {
     await expect(firstGate).toBeVisible();
     await input.fill("terrace gate");
     await expect(rows).toHaveCount(2);
+    await input.press("Home");
+    await input.press("ArrowRight");
+    assert.deepEqual(
+      await input.evaluate((element) => [
+        element.selectionStart,
+        element.selectionEnd,
+      ]),
+      [1, 1],
+    );
     await input.press("End");
     await input.pressSequentially(" nor");
     await expect(rows).toHaveCount(1);
@@ -204,6 +220,29 @@ try {
     );
     await input.press("Enter");
     assert.equal(await selection(), null);
+    for (const init of [
+      { key: "ArrowDown", isComposing: true },
+      { key: "Escape", isComposing: true },
+      { key: "Escape", keyCode: 229 },
+    ]) {
+      assert.ok(
+        await input.evaluate(
+          (element, init) =>
+            element.dispatchEvent(
+              new KeyboardEvent("keydown", {
+                ...init,
+                bubbles: true,
+                cancelable: true,
+              }),
+            ),
+          init,
+        ),
+        `The finder leaves IME ${JSON.stringify(init)} available`,
+      );
+    }
+    await page.keyboard.press("Shift+ArrowDown");
+    await expect(input).toHaveValue("  sToNe gAtE  ");
+    await expect(input).toBeFocused();
 
     if (evidence)
       await page.screenshot({ path: join(evidence, `${width}x${height}.png`) });
@@ -235,6 +274,25 @@ try {
       await expect(input).toBeFocused();
     }
 
+    await page.keyboard.press("ArrowDown");
+    await expect(firstGate).toBeFocused();
+    assert.equal(
+      await firstGate.evaluate((row) => getComputedStyle(row).outlineWidth),
+      "3px",
+    );
+    await page.keyboard.press("ArrowUp");
+    await expect(firstGate).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect(secondGate).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect(secondGate).toBeFocused();
+    await page.keyboard.press("ArrowUp");
+    await expect(firstGate).toBeFocused();
+    assert.equal(await selection(), null);
+    await page.keyboard.press("Shift+Tab");
+    await expect(clear).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    await expect(input).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(clear).toBeFocused();
     await page.keyboard.press("Tab");
@@ -261,6 +319,8 @@ try {
     await input.fill("missing");
     await expect(rows).toHaveCount(0);
     await expect(status).toHaveText("No matching objects");
+    await page.keyboard.press("ArrowDown");
+    await expect(input).toBeFocused();
     assert.deepEqual(await selection(), ["ridge-gate-01", "terrace-n01"]);
     await (mobile ? clear.tap() : clear.click());
     await expect(input).toBeFocused();
@@ -284,18 +344,61 @@ try {
     );
     await input.press("Escape");
     await expect(rows).toHaveCount(39);
-    await rows.last().scrollIntoViewIfNeeded();
+    await rows.nth(36).focus();
+    await page.keyboard.press("ArrowDown");
+    await expect(secondGate).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect(rows.last()).toBeFocused();
+    await expect(rows.last()).toBeInViewport({ ratio: 0.98 });
     await expect(rows.last()).toHaveAccessibleName("Hill Beacon seed");
+    await page.keyboard.press("Escape");
+    await expect(toggle).toBeFocused();
+    await toggle.press("Enter");
     await input.fill("beacon-003");
     await expect(rows).toHaveCount(1);
     await expect(rows.first()).toHaveAccessibleName("Hill Beacon seed");
-    await input.press("Escape");
+    await page.keyboard.press("ArrowDown");
+    await expect(rows.first()).toBeFocused();
+    await page.keyboard.press("Escape");
     await expect(input).toHaveValue("");
     await expect(input).toBeFocused();
     await input.press("Escape");
     await expect(toggle).toBeFocused();
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
     await expect(rows).toHaveCount(0);
+
+    await toggle.press("Enter");
+    await input.fill("stone gate");
+    await page.keyboard.press("ArrowDown");
+    await expect(firstGate).toBeFocused();
+    await page.evaluate(() =>
+      window.finderFixture.setObjectOrder(["ridge-gate-02", "ridge-gate-01"]),
+    );
+    await expect(rows.first()).toHaveAccessibleName(
+      "Stone Gate, in Courtyard, South Terrace, ready",
+    );
+    await expect(firstGate).toBeFocused();
+    await page.keyboard.press("ArrowUp");
+    await expect(secondGate).toBeFocused();
+    await page.evaluate(() =>
+      window.finderFixture.setObjectOrder(["ridge-gate-01"]),
+    );
+    await expect(rows).toHaveCount(1);
+    await expect(input).toBeFocused();
+    await expect(input).toHaveValue("stone gate");
+    await expect(firstGate).toHaveAttribute("aria-current", "true");
+    await page.evaluate(() => window.finderFixture.setObjectOrder());
+    await expect(rows).toHaveCount(2);
+    await expect(input).toBeFocused();
+    await input.fill("ridge-gate-02");
+    await expect(rows).toHaveCount(1);
+    await page.keyboard.press("ArrowDown");
+    await expect(secondGate).toBeFocused();
+    assert.deepEqual(await selection(), ["ridge-gate-01", "terrace-n01"]);
+    await page.keyboard.press("Enter");
+    await expect(toggle).toBeFocused();
+    await expect(rows).toHaveCount(0);
+    assert.deepEqual(await selection(), ["ridge-gate-02", "terrace-s02"]);
 
     await toggle.press("Enter");
     await input.fill("gate-02");
@@ -323,12 +426,10 @@ try {
     await page.evaluate(() => window.finderFixture.reopenOriginal());
     await expect(input).toHaveValue("");
     await expect(rows).toHaveCount(39);
-    if (mobile) {
-      await input.fill("ridge-gate-02");
-      await secondGate.tap();
-      await expect(rows).toHaveCount(0);
-      assert.deepEqual(await selection(), ["ridge-gate-02", "terrace-s02"]);
-    }
+    await input.fill("ridge-gate-02");
+    await (mobile ? secondGate.tap() : secondGate.click());
+    await expect(rows).toHaveCount(0);
+    assert.deepEqual(await selection(), ["ridge-gate-02", "terrace-s02"]);
     if (mobile && width < height) {
       const handle = page.locator(".sheet-handle");
       await toggle.tap();

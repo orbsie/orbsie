@@ -324,6 +324,142 @@ it("clicks a reached lever, replans through the opened gate and clicks the final
   });
 });
 
+const beaconId = "signal-beacon";
+
+function liftedGridBeacon(lowers: boolean) {
+  return projectSchema.parse({
+    ...blankProject(),
+    entities: [
+      {
+        id: beaconId,
+        label: "Signal beacon",
+        position: [3, 3, 0],
+        scale: [0.5, 0.5, 0.5],
+        color: "#66ddcc",
+        stage: "ready",
+        geometry: { kind: "crystal", detail: "refined" },
+      },
+    ],
+    game: {
+      spawn: [0, 0.42, 0],
+      controller: {
+        type: "grid",
+        cellSize: 1.5,
+        stepSeconds: 1,
+        repeat: "press",
+      },
+      rules: [
+        {
+          id: "beacon-scheduled-change",
+          trigger: { type: "timer", seconds: 0.24 },
+          actions: lowers
+            ? [
+                {
+                  type: "set_position",
+                  entityId: beaconId,
+                  position: [3, 0.42, 0],
+                },
+              ]
+            : [{ type: "set_color", entityId: beaconId, color: "#ff0000" }],
+        },
+        {
+          id: "beacon-contact",
+          trigger: { type: "collision", entityId: beaconId },
+          actions: [{ type: "add_score", amount: 1 }],
+        },
+        {
+          id: "activate-beacon",
+          trigger: { type: "click", entityId: beaconId },
+          conditions: [
+            { operand: { type: "score" }, comparison: "eq", value: 1 },
+          ],
+          actions: [{ type: "win" }],
+        },
+      ],
+    },
+  });
+}
+
+const beaconVerification: GameVerificationPlan = {
+  version: 1,
+  cases: [
+    {
+      id: "beacon-lift",
+      gridRoute: { targets: [beaconId], clickTargets: [beaconId] },
+      checks: [
+        { type: "input-response" },
+        { type: "score", comparison: "eq", value: 1 },
+        { type: "outcome", outcome: "won" },
+        { type: "restart" },
+      ],
+    },
+  ],
+};
+
+it("replans after a clipped search when a timer lowers a beacon to the grid", async () => {
+  const project = liftedGridBeacon(true);
+  const manual = await runAuthoringPlaytest(
+    project,
+    {
+      expected: "won",
+      segments: [
+        { frames: 15, held: [] },
+        { frames: 1, held: ["right"] },
+        { frames: 60, held: [] },
+        { frames: 1, held: ["right"] },
+        { frames: 1, held: [], click: beaconId },
+      ],
+    },
+    AbortSignal.timeout(4000),
+  );
+  expect(manual).toMatchObject({
+    status: "passed",
+    frames: 78,
+    outcome: "won",
+  });
+
+  const result = await runGameVerification(
+    project,
+    beaconVerification,
+    AbortSignal.timeout(4000),
+  );
+  expect(result).toMatchObject({
+    status: "passed",
+    cases: [
+      {
+        frames: 78,
+        route: { status: "passed", completed: 1, total: 1 },
+        checks: beaconVerification.cases[0].checks.map(({ type }) => ({
+          type,
+          status: "passed",
+        })),
+      },
+    ],
+  });
+});
+
+it("keeps a permanently raised beacon unverified after a clipped search", async () => {
+  const queued = vi.spyOn(GameSession.prototype, "queueClick");
+  const result = await runGameVerification(
+    liftedGridBeacon(false),
+    beaconVerification,
+    AbortSignal.timeout(4000),
+  );
+  expect(result).toMatchObject({
+    status: "inconclusive",
+    cases: [
+      {
+        frames: 1,
+        route: { status: "budget", completed: 0, total: 1 },
+        checks: expect.arrayContaining([
+          { type: "outcome", status: "inconclusive" },
+        ]),
+      },
+    ],
+  });
+  expect(queued).not.toHaveBeenCalled();
+});
+
 it("supports a click waypoint followed by a touch-only waypoint", async () => {
   const project = clickableGridGate();
   project.game!.rules[2].trigger = { type: "collision", entityId: exitId };

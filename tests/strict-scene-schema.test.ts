@@ -72,6 +72,26 @@ function auditSchema(schema: unknown) {
 }
 
 describe("strict scene wire schema", () => {
+  it.each([undefined, "Pick up the parcel, scan it, then reach the drop-off."])(
+    "decodes a strict game with instructions %j",
+    (instructions) => {
+      const game = { variables: [], rules: [] };
+      expect(
+        decodeStrictSceneCommand({
+          type: "set_game",
+          game: {
+            ...game,
+            spawn: absent(),
+            ...(instructions && { instructions: present(instructions) }),
+          },
+        }),
+      ).toEqual({
+        type: "set_game",
+        game: { ...game, ...(instructions && { instructions }) },
+      });
+    },
+  );
+
   it.each([{ clickTargets: undefined }, { clickTargets: ["key"] }])(
     "decodes a strict grid route with click targets $clickTargets",
     ({ clickTargets }) => {
@@ -171,6 +191,87 @@ describe("strict scene wire schema", () => {
     const stats = auditSchema(schema);
     expect(stats.properties).toBeLessThan(5_000);
     expect(stats.maxDepth).toBeLessThanOrEqual(10);
+  });
+
+  it("strictly decodes omitted, absent, and supplied mirror origins", () => {
+    const source = { id: "part", kind: "box", size: [1, 2, 3] };
+    const mirror = {
+      id: "copy",
+      kind: "mirror",
+      input: source.id,
+      normal: [2, 2, 2],
+    };
+    const command = (node: Record<string, unknown>) => ({
+      type: "set_geometry",
+      id: "shape",
+      geometry: {
+        kind: "generated",
+        collision: "none",
+        detail: "refined",
+        job: {
+          backend: "browser-manifold",
+          recipe: {
+            version: 1,
+            revision: 0,
+            output: mirror.id,
+            nodes: [source, node],
+          },
+        },
+        tint: absent(),
+      },
+      assetPolicy: absent(),
+    });
+    const patch = (node: Record<string, unknown>) => ({
+      type: "patch_model_recipe",
+      id: "shape",
+      expectedRevision: 0,
+      replacements: [node],
+    });
+    const origin = [2, 3, 1];
+    for (const [wire, canonical] of [
+      [mirror, mirror],
+      [{ ...mirror, origin: absent() }, mirror],
+      [
+        { ...mirror, origin: present(origin) },
+        { ...mirror, origin },
+      ],
+    ]) {
+      const decoded = decodeStrictSceneCommand(command(wire), false, true);
+      const {
+        geometry: { tint: _tint, ...geometry },
+        assetPolicy: _assetPolicy,
+        ...canonicalCommand
+      } = command(canonical);
+      expect(decoded).toEqual({ ...canonicalCommand, geometry });
+      expect(parseModelCommandForProcessing(decoded, false, true)).toEqual(
+        decoded,
+      );
+      expect(decodeStrictSceneCommand(patch(wire), false, true, true)).toEqual(
+        patch(canonical),
+      );
+    }
+    for (const invalid of [
+      origin,
+      present(null),
+      present([1, 2]),
+      present([1, 2, 101]),
+    ]) {
+      expect(() =>
+        decodeStrictSceneCommand(
+          command({ ...mirror, origin: invalid }),
+          false,
+          true,
+        ),
+      ).toThrow();
+      expect(() =>
+        decodeStrictSceneCommand(
+          patch({ ...mirror, origin: invalid }),
+          false,
+          true,
+          true,
+        ),
+      ).toThrow();
+    }
   });
 
   it("round-trips omitted and supplied transforms without changing omission semantics", () => {

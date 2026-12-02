@@ -318,11 +318,25 @@ function ObjectFinder({
   const [query, setQuery] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
+  const focusedRow = useRef<HTMLButtonElement | null>(null);
   const rows = useMemo(
     () => createObjectFinderRows(entities, groups),
     [entities, groups],
   );
-  const results = filterObjectFinderRows(rows, query);
+  const results = useMemo(
+    () => filterObjectFinderRows(rows, query),
+    [rows, query],
+  );
+  useLayoutEffect(() => {
+    const row = focusedRow.current;
+    if (!row || row.ownerDocument.activeElement !== row.ownerDocument.body)
+      return;
+
+    // A world update can move or remove the focused button.
+    focusedRow.current = null;
+    (list.current?.contains(row) ? row : input.current)?.focus();
+  }, [results]);
+
   const updateQuery = (value: string) => {
     setQuery(value);
     if (list.current) list.current.scrollTop = 0;
@@ -338,10 +352,45 @@ function ObjectFinder({
       className="object-finder"
       aria-label="Objects"
       onKeyDown={(event) => {
-        if (event.key !== "Escape" || event.nativeEvent.isComposing) return;
+        const { key, target, nativeEvent } = event;
+        // Some browsers report the final IME keydown with keyCode 229.
+        if (
+          event.defaultPrevented ||
+          nativeEvent.isComposing ||
+          nativeEvent.keyCode === 229
+        )
+          return;
+        if (key === "Escape") {
+          event.preventDefault();
+          if (query) clearQuery();
+          else onClose();
+          return;
+        }
+        if (key !== "ArrowDown" && key !== "ArrowUp") return;
+        if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
+          return;
+
+        if (target === input.current) {
+          const first = list.current?.firstElementChild;
+          if (key === "ArrowDown" && first instanceof HTMLButtonElement) {
+            event.preventDefault();
+            first.focus();
+          }
+          return;
+        }
+        if (
+          !(target instanceof HTMLButtonElement) ||
+          target.parentElement !== list.current
+        )
+          return;
+
         event.preventDefault();
-        if (query) clearQuery();
-        else onClose();
+        event.stopPropagation();
+        const next =
+          key === "ArrowDown"
+            ? target.nextElementSibling
+            : target.previousElementSibling;
+        if (next instanceof HTMLButtonElement) next.focus();
       }}
     >
       <label htmlFor="object-search">Search objects</label>
@@ -377,7 +426,34 @@ function ObjectFinder({
             ? "No objects yet"
             : ""}
       </p>
-      <div className="object-list" ref={list} tabIndex={-1}>
+      <div
+        className="object-list"
+        ref={list}
+        tabIndex={-1}
+        onFocus={(event) => {
+          if (event.target instanceof HTMLButtonElement) {
+            focusedRow.current = event.target;
+          }
+        }}
+        onBlur={(event) => {
+          const row = event.target;
+          if (!(row instanceof HTMLButtonElement) || focusedRow.current !== row)
+            return;
+          if (event.relatedTarget) {
+            focusedRow.current = null;
+            return;
+          }
+          // Let the layout effect recover focus if the blur came from a DOM change.
+          queueMicrotask(() => {
+            if (
+              focusedRow.current === row &&
+              row.ownerDocument.activeElement !== row
+            ) {
+              focusedRow.current = null;
+            }
+          });
+        }}
+      >
         {results.map(({ entity, groupPath }) => (
           <button
             key={entity.id}

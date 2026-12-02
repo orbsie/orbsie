@@ -252,7 +252,7 @@ export function createGridRoutePlayback({
       if (result.status !== "found") {
         if (frames === 1) [blockingEntityId] = geometry.blockersAtPlayer();
         issue = blockingEntityId ? "spawn-blocked" : result.status;
-        if (issue !== "not-found") return;
+        if (issue === "spawn-blocked") return;
       } else {
         if (!result.directions.length) yield { frames: 1, held: [] };
         for (const direction of result.directions) {
@@ -293,6 +293,8 @@ export function createGridRoutePlayback({
       }
 
       if (changedDuringReplay || routeChanged()) continue;
+      // A clipped search can miss a route that opens later. Waiting still
+      // requires a pending route change and enough time for another step.
       const clocks = routeClocks(
         game.rules,
         (action) =>
