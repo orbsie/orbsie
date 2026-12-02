@@ -515,7 +515,8 @@ function SoftwareFixtureHost() {
           Math.max(1, rect.height);
         const dx = (current.target[0] - targetX) / metersPerPixel;
         const startX = dx < 0 ? rect.width - 16 : 16;
-        const startY = rect.height / 2;
+        // Start above the ground-level objects and their touch hit areas.
+        const startY = rect.height / 4;
         const endX = startX + dx;
         if (endX < 4 || endX > rect.width - 4)
           throw Error(
