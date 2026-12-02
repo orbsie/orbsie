@@ -1,9 +1,10 @@
+import type { AuthoringPlaytestInput } from "./authoring-playtest-input";
 import type {
   GameProgram,
   GameProgramAction,
   GameProgramState,
 } from "./game-program";
-import type { GameSession, GameSessionInput } from "./game-session";
+import type { GameSession } from "./game-session";
 import type { GridVerificationRoute } from "./game-verification-plan";
 import type { PlayerState } from "./gameplay";
 import { createGridNavigationGeometry } from "./grid-navigation-geometry";
@@ -18,7 +19,7 @@ export type GridRouteIssue =
   | "controller-unavailable"
   | "replay-incomplete";
 
-type RouteSegment = { frames: number; held: GameSessionInput[]; click?: never };
+type RouteSegment = AuthoringPlaytestInput["segments"][number];
 const SEARCH_BUDGET_MS = 160;
 
 function routePoseChanged(
@@ -105,7 +106,12 @@ export function createGridRoutePlayback({
   project: Project;
   route: GridVerificationRoute;
   session: GameSession;
-  progress: () => { player: PlayerState; frames: number; completed: number };
+  progress: () => {
+    player: PlayerState;
+    frames: number;
+    completed: number;
+    pendingClick?: string;
+  };
   stepSeconds: number;
   frameBudget: number;
   shouldContinue: () => boolean;
@@ -129,6 +135,8 @@ export function createGridRoutePlayback({
     yield { frames: 1, held: [] };
     const releaseFrames = Math.ceil(controller.stepSeconds / stepSeconds);
     const stepFrames = releaseFrames + 1;
+    const clickTargets = new Set(route.clickTargets);
+    let clickGeneration: number | undefined;
     const solidIds = project.entities
       .filter(({ behavior }) => behavior?.type === "solid")
       .map(({ id }) => id);
@@ -155,6 +163,14 @@ export function createGridRoutePlayback({
     }
     while (progress().completed < route.targets.length) {
       const { player, frames, completed } = progress();
+      // A reset invalidates the route after any click has already been sent.
+      if (
+        clickGeneration !== undefined &&
+        clickGeneration !== session.resetGeneration
+      ) {
+        issue = "replay-incomplete";
+        return;
+      }
       if (!withinBudget(frames)) {
         issue = "budget";
         return;
@@ -171,11 +187,11 @@ export function createGridRoutePlayback({
         issue = "controller-unavailable";
         return;
       }
-      const reachesTarget = geometry.touchesTarget(targetId);
+      const touchesTarget = geometry.touchesTarget(targetId);
       const searchState = session.state;
       const generation = session.resetGeneration;
       const entityIds = new Set(
-        reachesTarget ? [...solidIds, targetId] : [targetId],
+        touchesTarget ? [...solidIds, targetId] : [targetId],
       );
       const target = project.entities.find(({ id }) => id === targetId);
       const behavior = target?.behavior;
@@ -194,7 +210,7 @@ export function createGridRoutePlayback({
           (current.frames !== frames && legacyMotion(session.state))
         );
       };
-      if (!reachesTarget) {
+      if (!touchesTarget) {
         issue = "target-unavailable";
         if (
           !target?.geometry ||
@@ -225,7 +241,11 @@ export function createGridRoutePlayback({
           searchTime + performance.now() - searchStart < SEARCH_BUDGET_MS &&
           shouldContinue(),
         canStep: geometry.canStep(),
-        reachesTarget,
+        reachesTarget: clickTargets.has(targetId)
+          ? (from, to) =>
+              (from[0] !== to[0] || from[1] !== to[1]) &&
+              touchesTarget(from, to)
+          : touchesTarget,
       });
       searchTime += performance.now() - searchStart;
       let changedDuringReplay = false;
@@ -240,7 +260,27 @@ export function createGridRoutePlayback({
           yield { frames: 1, held: [direction] };
           const [nextX, , nextZ] = progress().player.position;
           changedDuringReplay ||= routeChanged();
-          yield { frames: releaseFrames, held: [] };
+          const reachedOnPress = progress().pendingClick === targetId;
+          if (!reachedOnPress) yield { frames: releaseFrames, held: [] };
+          if (
+            session.resetGeneration === generation &&
+            session.state?.status === "playing" &&
+            progress().pendingClick === targetId
+          ) {
+            if (progress().frames >= routeFrames || !shouldContinue()) {
+              issue = "budget";
+              return;
+            }
+            clickGeneration = generation;
+            // Use a neutral release frame when the press reached the target.
+            yield { frames: 1, held: [], click: targetId };
+            if (session.resetGeneration !== generation) {
+              issue = "replay-incomplete";
+              return;
+            }
+            if (reachedOnPress && releaseFrames > 1)
+              yield { frames: releaseFrames - 1, held: [] };
+          }
           if (
             (x === nextX && z === nextZ) ||
             session.resetGeneration !== generation ||

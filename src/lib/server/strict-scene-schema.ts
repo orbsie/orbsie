@@ -534,6 +534,29 @@ function validatorForCapabilities(
   return validator;
 }
 
+function withAbsentRevolveSweep(node: unknown) {
+  if (
+    isRecord(node) &&
+    node.kind === "revolve" &&
+    !hasOwn(node, "sweepDegrees")
+  )
+    return { ...node, sweepDegrees: { present: false } };
+  return node;
+}
+
+function withAbsentGridClicks(scenario: unknown) {
+  if (
+    isRecord(scenario) &&
+    isRecord(scenario.gridRoute) &&
+    !hasOwn(scenario.gridRoute, "clickTargets")
+  )
+    return {
+      ...scenario,
+      gridRoute: { ...scenario.gridRoute, clickTargets: { present: false } },
+    };
+  return scenario;
+}
+
 /** Validate the strict wire command, then restore canonical omission/tuple semantics. */
 export function decodeStrictSceneCommand(
   input: unknown,
@@ -571,6 +594,65 @@ export function decodeStrictSceneCommand(
     !hasOwn(wire.game, "controller")
   )
     wire = { ...wire, game: { ...wire.game, controller: { present: false } } };
+  if (
+    isRecord(wire) &&
+    wire.type === "set_geometry" &&
+    isRecord(wire.geometry)
+  ) {
+    const geometry = wire.geometry;
+    if (geometry.kind === "generated" && isRecord(geometry.job)) {
+      const job = geometry.job;
+      if (
+        job.backend === "browser-manifold" &&
+        isRecord(job.recipe) &&
+        Array.isArray(job.recipe.nodes)
+      )
+        wire = {
+          ...wire,
+          geometry: {
+            ...geometry,
+            job: {
+              ...job,
+              recipe: {
+                ...job.recipe,
+                nodes: job.recipe.nodes.map(withAbsentRevolveSweep),
+              },
+            },
+          },
+        };
+    }
+  }
+  if (
+    isRecord(wire) &&
+    wire.type === "patch_model_recipe" &&
+    Array.isArray(wire.replacements)
+  )
+    wire = {
+      ...wire,
+      replacements: wire.replacements.map(withAbsentRevolveSweep),
+    };
+  if (
+    isRecord(wire) &&
+    wire.type === "commit_revision" &&
+    isRecord(wire.verification)
+  ) {
+    const verification = wire.verification;
+    if (
+      verification.present === true &&
+      isRecord(verification.value) &&
+      Array.isArray(verification.value.cases)
+    )
+      wire = {
+        ...wire,
+        verification: {
+          ...verification,
+          value: {
+            ...verification.value,
+            cases: verification.value.cases.map(withAbsentGridClicks),
+          },
+        },
+      };
+  }
   const parsed = validatorForCapabilities(
     localModeling,
     browserModeling,

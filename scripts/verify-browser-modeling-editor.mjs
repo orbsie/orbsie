@@ -12,7 +12,10 @@ const output = process.argv[2];
 if (!output) throw Error("Provide a new evidence directory.");
 await mkdir(output, { recursive: false });
 const extrusion = process.env.ORBSIE_MODELING_SHAPE === "extrusion";
-const revolution = process.env.ORBSIE_MODELING_SHAPE === "revolution";
+const revolutionSector =
+  process.env.ORBSIE_MODELING_SHAPE === "revolution-sector";
+const revolution =
+  revolutionSector || process.env.ORBSIE_MODELING_SHAPE === "revolution";
 const mesh = process.env.ORBSIE_MODELING_SHAPE === "mesh";
 const tube = process.env.ORBSIE_MODELING_SHAPE === "tube";
 const deformation = process.env.ORBSIE_MODELING_SHAPE === "deformation";
@@ -27,6 +30,7 @@ const rejectedEdit =
   composition ||
   pathArray ||
   radialArray ||
+  revolutionSector ||
   procedural ||
   deformation ||
   variation;
@@ -45,7 +49,9 @@ const label = radialArray
             : mesh
               ? "Browser pyramid"
               : revolution
-                ? "Browser vase"
+                ? revolutionSector
+                  ? "Browser curved display wall"
+                  : "Browser vase"
                 : extrusion
                   ? "Browser prism"
                   : "Browser arch";
@@ -226,14 +232,15 @@ const recipe = (revision, radius) => {
             id: "vase",
             kind: "revolve",
             profile: [
-              [0, -1],
-              [0.5, -1],
-              [radius, -0.4],
-              [radius, 0.3],
-              [0.6, 1],
-              [0, 1],
+              [revolutionSector ? 0.72 : 0, -1],
+              [revolutionSector ? 0.91 : 0.5, -1],
+              [revolutionSector ? 1.25 : radius, -0.4],
+              [revolutionSector ? 1.25 : radius, 0.3],
+              [revolutionSector ? 0.92 : 0.6, 1],
+              [revolutionSector ? 0.72 : 0, 1],
             ],
             segments: 32,
+            ...(revolutionSector && { sweepDegrees: radius }),
           },
         ],
       }
@@ -302,7 +309,9 @@ const report = {
               : mesh
                 ? "mesh"
                 : revolution
-                  ? "revolution"
+                  ? revolutionSector
+                    ? "revolution-sector"
+                    : "revolution"
                   : extrusion
                     ? "extrusion"
                     : "arch",
@@ -347,21 +356,13 @@ try {
     assert.equal(request.browserModeling, true);
     const initial = report.requests === 1;
     const invalidMeshEdit = rejectedEdit && report.requests === 3;
+    let dimension = initial ? (variation ? 0.3 : 1.25) : variation ? 0.45 : 1.6;
+    if (radialArray) dimension = invalidMeshEdit ? 2 : initial ? 150 : 240;
+    if (revolutionSector)
+      dimension = invalidMeshEdit ? 361 : initial ? 90 : 210;
     const nextGeometry = geometry(
       initial ? 0 : invalidMeshEdit ? 2 : 1,
-      radialArray
-        ? invalidMeshEdit
-          ? 2
-          : initial
-            ? 150
-            : 240
-        : initial
-          ? variation
-            ? 0.3
-            : 1.25
-          : variation
-            ? 0.45
-            : 1.6,
+      dimension,
     );
     if (invalidMeshEdit && deformation)
       nextGeometry.job.recipe.nodes.find(
@@ -424,7 +425,7 @@ try {
             },
           ]
         : []),
-      (pathArray || radialArray) && !initial
+      (pathArray || radialArray || revolutionSector) && !initial
         ? {
             type: "patch_model_recipe",
             id: "arch",
@@ -496,7 +497,9 @@ try {
                 : mesh
                   ? "Build an original pyramid from a custom triangle mesh"
                   : revolution
-                    ? "Build a new vase by revolving a profile"
+                    ? revolutionSector
+                      ? "Build a curved display wall with a quarter-turn cutaway"
+                      : "Build a new vase by revolving a profile"
                     : extrusion
                       ? "Build a triangular prism from an outline"
                       : "Build a new stone arch",
@@ -546,7 +549,9 @@ try {
                   : mesh
                     ? "Make the pyramid taller"
                     : revolution
-                      ? "Make the vase wider"
+                      ? revolutionSector
+                        ? "Extend the wall to 210 degrees and keep its cross section"
+                        : "Make the vase wider"
                       : extrusion
                         ? "Make the extrusion deeper"
                         : "Make the opening wider",
@@ -703,10 +708,21 @@ try {
       after.max[0] - after.min[0] > before.max[0] - before.min[0],
       "The radius edit must widen the actual mesh",
     );
-    assert(
-      Math.abs(after.max[0] - after.max[2]) < 1e-5,
-      "Revolution radial axes must be X/Z",
-    );
+    if (revolutionSector) {
+      const original = first.entities[0].geometry.job.recipe.nodes[0];
+      assert.equal(original.sweepDegrees, 90);
+      assert.deepEqual(edited.entities[0].geometry.job.recipe.nodes[0], {
+        ...original,
+        sweepDegrees: 210,
+      });
+      assert(after.min[0] < before.min[0] - 0.4);
+      report.checks.revolutionSweepEditedWithoutChangingProfile = true;
+    } else {
+      assert(
+        Math.abs(after.max[0] - after.max[2]) < 1e-5,
+        "Revolution radial axes must be X/Z",
+      );
+    }
     report.checks.yUpRevolutionBounds = true;
   }
   await page.waitForTimeout(1500); // Allow the bounded formation transition to settle for visual inspection.
@@ -740,7 +756,9 @@ try {
                     ? "Make the column copies overlap"
                     : tube
                       ? "Try an invalid reversing tube path"
-                      : "Try an invalid inverted mesh revision",
+                      : revolutionSector
+                        ? "Extend the wall beyond a full turn"
+                        : "Try an invalid inverted mesh revision",
       );
     await page
       .getByRole("button", { name: "Change this", exact: true })
@@ -763,7 +781,9 @@ try {
                   ? "invalidCompositionPreservesFinishedObject"
                   : tube
                     ? "invalidTubePreservesFinishedObject"
-                    : "invalidMeshPreservesFinishedObject"
+                    : revolutionSector
+                      ? "invalidSweepPreservesFinishedObject"
+                      : "invalidMeshPreservesFinishedObject"
     ] = true;
     await page.screenshot({ path: `${output}/invalid-edit.png` });
   }

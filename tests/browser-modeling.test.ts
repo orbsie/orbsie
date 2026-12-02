@@ -4,6 +4,7 @@ import {
   browserModelRecipeSchema,
   parseBrowserModelRecipe,
   replaceBrowserModelRecipeNode,
+  replaceBrowserModelRecipeNodes,
 } from "../src/lib/browser-modeling";
 
 const archRecipe = {
@@ -180,6 +181,71 @@ describe("browser modeling recipe contract", () => {
       kind: "revolve",
       segments: 32,
     });
+    expect(JSON.stringify(recipe)).toBe(
+      '{"version":1,"revision":0,"output":"vase","nodes":[{"id":"vase","kind":"revolve","profile":[[0,-1],[0.5,-1],[1.25,-0.4],[1.25,0.3],[0.6,1],[0,1]],"segments":32}]}',
+    );
+  });
+
+  it("patches only the revolve sweep while preserving the profile and graph IDs", () => {
+    const revolve = {
+      id: "profile",
+      kind: "revolve",
+      profile: [
+        [1, 2],
+        [3, 2],
+        [3, 5],
+        [1, 5],
+      ],
+      segments: 32,
+    };
+    const paint = {
+      id: "paint",
+      kind: "material",
+      input: "profile",
+      color: "#c08040",
+      roughness: 0.6,
+      metalness: 0.2,
+    };
+    const input = {
+      version: 1,
+      revision: 7,
+      output: "paint",
+      nodes: [revolve, paint],
+    };
+    const recipe = parseBrowserModelRecipe(input);
+    const replacement = { ...revolve, sweepDegrees: 135.5 };
+    expect(replaceBrowserModelRecipeNodes(recipe, [replacement], 7)).toEqual({
+      ...input,
+      revision: 8,
+      nodes: [replacement, paint],
+    });
+    expect(recipe).toEqual(input);
+  });
+
+  it("rejects nonfinite, nonpositive, and oversize revolve sweeps at the authored field", () => {
+    for (const sweepDegrees of [-360, -90, 0, 360.01, 450, Infinity, NaN]) {
+      const result = browserModelRecipeSchema.safeParse({
+        version: 1,
+        revision: 0,
+        output: "profile",
+        nodes: [
+          {
+            id: "profile",
+            kind: "revolve",
+            profile: [
+              [1, 2],
+              [3, 2],
+              [3, 5],
+              [1, 5],
+            ],
+            sweepDegrees,
+          },
+        ],
+      });
+      expect(result.error?.issues.map((issue) => issue.path)).toEqual([
+        ["nodes", 0, "sweepDegrees"],
+      ]);
+    }
   });
 
   it("revises a revolve profile while preserving its stable node ID", () => {

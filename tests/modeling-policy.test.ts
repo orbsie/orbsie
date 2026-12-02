@@ -53,8 +53,10 @@ function manifoldKernel(wasm: Awaited<ReturnType<typeof Module>>) {
 }
 
 describe("browser modeling policy", () => {
-  it("describes bounded full revolutions in the browser backend vocabulary", () => {
-    expect(browserModelingInstructions).toContain("revolve(profile, segments)");
+  it("describes bounded profile operations in the browser backend vocabulary", () => {
+    expect(browserModelingInstructions).toContain(
+      "revolve(profile, segments, sweepDegrees)",
+    );
     expect(browserModelingInstructions).toContain(
       "full 360-degree sweep around Y",
     );
@@ -67,7 +69,13 @@ describe("browser modeling policy", () => {
     expect(browserModelingInstructions).toContain(
       "centered from -depth/2 to +depth/2",
     );
-    expect(browserModelingInstructions).toContain("partial sweep");
+    expect(browserModelingInstructions).toContain("capped partial sweep");
+    expect(browserModelingInstructions).toContain(
+      "shell(profile, depth, wall, floor)",
+    );
+    expect(browserModelingInstructions).toContain(
+      "bevel(profile, depth, radius, segments)",
+    );
     expect(browserModelingInstructions).toContain(
       "bounded closed triangle mesh",
     );

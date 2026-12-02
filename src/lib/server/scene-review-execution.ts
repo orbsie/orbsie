@@ -82,6 +82,7 @@ const MAX_REVIEW_INPUT_BYTES = 256 * 1024;
 const MAX_REVIEW_PROVIDER_BODY_BYTES = 768 * 1024;
 const MAX_REVIEW_TEXT_BYTES = 64 * 1024;
 const DEFAULT_REVIEW_MAX_TOKENS = 4096;
+const DEEPSEEK_REVIEW_EOF_GRACE_MS = 1_000;
 
 export class SceneReviewExecutionError extends Error {
   constructor(
@@ -439,14 +440,57 @@ function cancelResponseBody(response: Response) {
   }
 }
 
+function invalidReviewEnvelope() {
+  return safeError(
+    "provider-response",
+    "The scene review response was invalid.",
+    "response-envelope",
+  );
+}
+
+function reviewObjectFramer() {
+  const decoder = new TextDecoder();
+  let nonObject = false;
+  let depth = 0;
+  let inString = false;
+  let escaped = false;
+  return (chunk: Uint8Array) => {
+    if (nonObject) return false;
+    // Track object braces outside strings in one pass and constant space.
+    // A separate strict decode and parse validate every byte, including trailers.
+    for (const character of decoder.decode(chunk, { stream: true })) {
+      if (depth === 0) {
+        if (/[ \t\r\n]/.test(character)) continue;
+        if (character !== "{") {
+          nonObject = true;
+          return false;
+        }
+        depth = 1;
+      } else if (inString) {
+        if (escaped) escaped = false;
+        else if (character === "\\") escaped = true;
+        else if (character === '"') inString = false;
+      } else if (character === '"') inString = true;
+      else if (character === "{") depth++;
+      else if (character === "}") {
+        depth--;
+        if (depth === 0) return true;
+      }
+    }
+    return false;
+  };
+}
+
 async function readBoundedBody(
   response: Response,
   signal: AbortSignal,
   capture: ReturnType<typeof createRawProviderOutput>,
   responseByteLimit: number,
+  allowEofGrace: boolean,
 ) {
   if (!response.body) {
     await capture?.finish(false);
+    ensureActive(signal);
     throw safeError(
       "provider-response",
       "The scene review response is unavailable.",
@@ -455,45 +499,42 @@ async function readBoundedBody(
   }
   const reader = response.body.getReader();
   const chunks: Uint8Array[] = [];
+  const frameObject = allowEofGrace ? reviewObjectFramer() : undefined;
   let total = 0;
-  let complete = false;
-  const cancel = () => {
-    void reader.cancel().catch(() => undefined);
-  };
-  const read = () => {
-    if (signal.aborted)
-      return Promise.reject(
-        safeError("aborted", "The scene review was canceled."),
-      );
-    const pending = reader.read();
-    pending.catch(() => undefined);
-    let abort!: () => void;
-    const aborted = new Promise<never>((_, reject) => {
-      abort = () =>
-        reject(safeError("aborted", "The scene review was canceled."));
-      signal.addEventListener("abort", abort, { once: true });
-    });
-    if (signal.aborted) abort();
-    return Promise.race([pending, aborted]).finally(() => {
-      signal.removeEventListener("abort", abort);
-    });
-  };
-  signal.addEventListener("abort", cancel, { once: true });
+  let eof = false;
+  let graceDeadline: number | undefined;
+  let graceTimer: ReturnType<typeof setTimeout> | undefined;
+  let interruptRead: (() => void) | undefined;
+  const interrupt = () => interruptRead?.();
+  signal.addEventListener("abort", interrupt, { once: true });
   try {
     for (;;) {
-      let part: ReadableStreamReadResult<Uint8Array>;
+      ensureActive(signal);
+      // Immediately available trailers can keep the timer callback from running.
+      if (graceDeadline !== undefined && performance.now() >= graceDeadline)
+        break;
+      let part: ReadableStreamReadResult<Uint8Array> | undefined;
       try {
-        part = await read();
+        const interrupted = new Promise<undefined>((resolve) => {
+          interruptRead = () => resolve(undefined);
+        });
+        part = await Promise.race([reader.read(), interrupted]);
       } catch {
-        if (signal.aborted)
-          throw safeError("aborted", "The scene review was canceled.");
+        ensureActive(signal);
         throw safeError(
           "provider-response",
           "The scene review response could not be read.",
         );
+      } finally {
+        interruptRead = undefined;
       }
-      if (part.done) break;
-      capture?.append(part.value);
+      if (part && !part.done) capture?.append(part.value);
+      ensureActive(signal);
+      if (!part) break;
+      if (part.done) {
+        eof = true;
+        break;
+      }
       total += part.value.byteLength;
       if (total > responseByteLimit)
         throw safeError(
@@ -501,18 +542,24 @@ async function readBoundedBody(
           "The scene review response is too large.",
           "response-size",
         );
+      if (part.value.byteLength === 0) continue;
       chunks.push(part.value);
+      if (graceDeadline === undefined && frameObject?.(part.value)) {
+        graceDeadline = performance.now() + DEEPSEEK_REVIEW_EOF_GRACE_MS;
+        graceTimer = setTimeout(interrupt, DEEPSEEK_REVIEW_EOF_GRACE_MS);
+      }
     }
-    complete = !signal.aborted;
   } finally {
-    signal.removeEventListener("abort", cancel);
-    if (!complete) cancel();
-    await capture?.finish(complete);
+    clearTimeout(graceTimer);
+    signal.removeEventListener("abort", interrupt);
     try {
+      if (!eof) void reader.cancel().catch(() => undefined);
       reader.releaseLock();
     } catch {
-      // The pending read will settle through the consumed promise above.
+      // Provider cancellation must never hold up the caller.
     }
+    await capture?.finish(eof);
+    ensureActive(signal);
   }
   const raw = new Uint8Array(total);
   let offset = 0;
@@ -521,13 +568,14 @@ async function readBoundedBody(
     offset += chunk.byteLength;
   }
   try {
-    return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(raw));
+    return {
+      payload: JSON.parse(
+        new TextDecoder("utf-8", { fatal: true }).decode(raw),
+      ) as unknown,
+      bodyEnd: eof ? ("eof" as const) : ("grace-expired" as const),
+    };
   } catch {
-    throw safeError(
-      "provider-response",
-      "The scene review response was invalid.",
-      "response-envelope",
-    );
+    throw invalidReviewEnvelope();
   }
 }
 
@@ -626,7 +674,7 @@ async function reviewFromProvider(
       "The scene review provider rejected the request.",
     );
   }
-  const [payload] = await Promise.all([
+  const [{ payload, bodyEnd }] = await Promise.all([
     readBoundedBody(
       response,
       input.signal,
@@ -634,51 +682,53 @@ async function reviewFromProvider(
       deepSeekLimit
         ? MAX_DEEPSEEK_REVIEW_RESPONSE_BYTES
         : MAX_REVIEW_RESPONSE_BYTES,
+      !!deepSeekLimit,
     ),
     requestCapture,
   ]);
+  ensureActive(input.signal);
+  const graceExpired = bodyEnd === "grace-expired";
   const payloadRecord = record(payload);
-  if (payloadRecord?.error)
+  const choice = payloadRecord?.choices;
+  const first = Array.isArray(choice) ? record(choice[0]) : undefined;
+  const message = record(first?.message);
+  if (
+    payloadRecord?.error ||
+    (graceExpired &&
+      (payloadRecord?.error != null ||
+        first?.error != null ||
+        message?.error != null))
+  )
     throw safeError(
       "provider-rejected",
       "The scene review provider rejected the response.",
     );
-  const choice = payloadRecord?.choices;
-  const first = Array.isArray(choice) ? record(choice[0]) : undefined;
-  if (!first)
-    throw safeError(
-      "provider-response",
-      "The scene review response was invalid.",
-      "response-envelope",
-    );
-  const finishReason = first?.finish_reason;
+  if (!first) throw invalidReviewEnvelope();
+  const finishReason = first.finish_reason;
   const reachedOutputLimit =
-    finishReason === "length" &&
-    apiProvider === "openrouter" &&
-    !!deepSeekLimit;
+    !graceExpired && finishReason === "length" && !!deepSeekLimit;
   if (finishReason !== "stop" && !reachedOutputLimit)
     throw safeError(
       "provider-response",
       "The scene review response was incomplete.",
       finishReason === "length" ? "completion-limit" : "completion-stop",
     );
-  const message = record(first?.message);
   const content = message?.content;
   if (reachedOutputLimit && (typeof content !== "string" || message?.refusal))
     throw incompleteReviewAtOutputLimit();
-  if (typeof content !== "string")
-    throw safeError(
-      "provider-response",
-      "The scene review response was invalid.",
-      "response-envelope",
-    );
+  if (typeof content !== "string" || (graceExpired && message?.refusal != null))
+    throw invalidReviewEnvelope();
   if (bytes(content) > MAX_REVIEW_TEXT_BYTES)
     throw safeError(
       "provider-response",
       "The scene review response is too large.",
       "response-size",
     );
-  return { content, reachedOutputLimit };
+  return {
+    content,
+    reachedOutputLimit,
+    providerBodyEnd: deepSeekLimit ? bodyEnd : undefined,
+  };
 }
 
 function incompleteReviewAtOutputLimit() {
@@ -1005,6 +1055,7 @@ export async function executeSceneReview(
           (content) => ({
             content,
             reachedOutputLimit: false,
+            providerBodyEnd: undefined,
           }),
         )
       : reviewFromProvider(input, instruction, content, reviewImage),
@@ -1066,8 +1117,10 @@ export async function executeSceneReview(
         digest: binding.digest,
       },
       geometryStatus: geometryCheck?.status,
+      providerBodyEnd: completion.providerBodyEnd,
     },
   );
+  ensureActive(input.signal);
   return {
     review,
     project: applied.project,

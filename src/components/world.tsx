@@ -1283,7 +1283,14 @@ function Formation({
         material={particleMaterial}
         frustumCulled={false}
         raycast={(raycaster, intersections) => {
-          if (gameplayCulled.current || !particles.current) return;
+          // Match the rendered representation when both shapes are mounted.
+          if (
+            gameplayCulled.current ||
+            !group.current?.visible ||
+            !particles.current?.visible ||
+            (playing && !session.effectiveEntity(entity))
+          )
+            return;
           THREE.Points.prototype.raycast.call(
             particles.current,
             raycaster,
@@ -1323,7 +1330,8 @@ function Formation({
         raycast={(raycaster, intersections) => {
           if (
             !gameplayCulled.current &&
-            mesh.current &&
+            group.current?.visible &&
+            mesh.current?.visible &&
             (!playing || session.effectiveEntity(entity))
           )
             THREE.Mesh.prototype.raycast.call(
@@ -1601,6 +1609,18 @@ function FormationProxy({
             notifySceneReviewCaptureChanged();
         }}
         onClick={click}
+        raycast={(raycaster, intersections) => {
+          if (
+            group.current?.visible &&
+            mesh.current?.visible &&
+            (!playing || session.effectiveEntity(entity))
+          )
+            THREE.Mesh.prototype.raycast.call(
+              mesh.current,
+              raycaster,
+              intersections,
+            );
+        }}
         onPointerOver={() => {
           document.body.style.cursor = "pointer";
         }}

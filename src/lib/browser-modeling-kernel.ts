@@ -75,7 +75,7 @@ export interface BrowserModelKernel {
     profile: [number, number][],
     depth: number,
   ): BrowserModelKernelManifold;
-  /** Construct a full Z-axis revolve from a radius/height profile. */
+  /** Construct a capped Z-axis revolve from a radius/height profile. */
   revolve(
     profile: [number, number][],
     segments: number,
@@ -693,10 +693,18 @@ export function evaluateBrowserModelRecipe(
         break;
       }
       case "revolve": {
+        const sweepDegrees = node.sweepDegrees ?? 360;
         const revolved = own(
-          kernel.revolve(normalizedProfile(node.profile), node.segments, 360),
+          kernel.revolve(
+            normalizedProfile(node.profile),
+            node.segments,
+            sweepDegrees,
+          ),
           node.id,
         );
+        // Extremely small positive sweeps can collapse numerically.
+        if (sweepDegrees < 360) assertSolid(revolved, node.id);
+        // In Y-up space, 0° lies on +X and a positive sweep turns toward -Z.
         object = own(revolved.rotate([-90, 0, 0]), node.id);
         break;
       }

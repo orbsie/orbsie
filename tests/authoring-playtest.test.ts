@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import {
   runAuthoringPlaytest,
   runGameVerification,
@@ -9,11 +9,14 @@ import {
   MAX_GRID_ROUTE_FRAMES,
   missingGameVerificationCoverage,
   type GameVerificationPlan,
+  type GridVerificationRoute,
 } from "../src/lib/game-verification-plan";
 import { buildGridLayout } from "../src/lib/grid-layout";
 import { createGridRoutePlayback } from "../src/lib/grid-route-playtest";
 import { blankProject, projectSchema } from "../src/lib/protocol";
 import { createSceneBinding } from "../src/lib/scene-binding";
+
+afterEach(() => vi.restoreAllMocks());
 
 it("requires a jump-route proof to exercise jumping and observes a launch only from a support", async () => {
   const game = { variables: [], rules: [] };
@@ -185,6 +188,391 @@ const gatedRoute: GameVerificationPlan = {
     },
   ],
 };
+
+const leverId = "lab-r1-c2";
+const gateId = "lab-r1-c3";
+const exitId = "lab-r1-c4";
+
+function clickableGridGate() {
+  const project = gatedGridGame(false);
+  delete project.entities.find(({ id }) => id === leverId)!.behavior;
+  project.game!.rules = [
+    {
+      id: "lever-reached",
+      trigger: { type: "collision", entityId: leverId },
+      conditions: [],
+      actions: [{ type: "add_score", amount: 1 }],
+    },
+    {
+      id: "open-gate",
+      trigger: { type: "click", entityId: leverId },
+      conditions: [{ operand: { type: "score" }, comparison: "eq", value: 1 }],
+      actions: [
+        { type: "set_visibility", entityId: gateId, visible: false },
+        { type: "add_score", amount: 2 },
+      ],
+    },
+    {
+      id: "activate-exit",
+      trigger: { type: "click", entityId: exitId },
+      conditions: [{ operand: { type: "score" }, comparison: "eq", value: 3 }],
+      actions: [{ type: "add_score", amount: 4 }, { type: "win" }],
+    },
+  ];
+  return project;
+}
+
+const clickRouteChecks = [
+  { type: "input-response" },
+  { type: "score", comparison: "eq", value: 7 },
+  { type: "outcome", outcome: "won" },
+  { type: "restart" },
+] satisfies GameVerificationPlan["cases"][number]["checks"];
+
+function verifyClickRoute(
+  project = clickableGridGate(),
+  route: Partial<GridVerificationRoute> = {},
+) {
+  return runGameVerification(
+    project,
+    {
+      version: 1,
+      cases: [
+        {
+          id: "click-grid-gate",
+          gridRoute: {
+            targets: [leverId, exitId],
+            clickTargets: [leverId, exitId],
+            ...route,
+          },
+          checks: clickRouteChecks,
+        },
+      ],
+    },
+    AbortSignal.timeout(4000),
+  );
+}
+
+it("wins with explicit grid movement and clicks while a movement-only route stops at the gate", async () => {
+  const project = clickableGridGate();
+  const manual = await runAuthoringPlaytest(
+    project,
+    {
+      expected: "won",
+      segments: [
+        { frames: 1, held: [] },
+        { frames: 1, held: ["right"] },
+        { frames: 12, held: [], click: leverId },
+        { frames: 14, held: ["right"] },
+        { frames: 1, held: [], click: exitId },
+      ],
+    },
+    AbortSignal.timeout(4000),
+  );
+  expect(manual).toMatchObject({
+    status: "passed",
+    outcome: "won",
+    clickEvidence: [
+      { entityId: leverId, delivery: "shared-game-session-queue" },
+      { entityId: exitId, delivery: "shared-game-session-queue" },
+    ],
+    restartVerified: true,
+  });
+  const movementOnly = await runGameVerification(
+    project,
+    {
+      version: 1,
+      cases: [
+        {
+          id: "movement-only",
+          gridRoute: { targets: [leverId, exitId] },
+          checks: clickRouteChecks,
+        },
+      ],
+    },
+    AbortSignal.timeout(4000),
+  );
+  expect(movementOnly).toMatchObject({
+    status: "inconclusive",
+    cases: [{ route: { status: "not-found", completed: 1, total: 2 } }],
+  });
+});
+
+it("clicks a reached lever, replans through the opened gate and clicks the final target", async () => {
+  const project = clickableGridGate();
+  project.game!.rules[2].actions.unshift({
+    type: "set_visibility",
+    entityId: exitId,
+    visible: false,
+  });
+  const queued = vi.spyOn(GameSession.prototype, "queueClick");
+  const result = await verifyClickRoute(project, {
+    clickTargets: [exitId, leverId],
+  });
+  expect(queued.mock.calls).toEqual([[leverId], [exitId]]);
+  expect(result).toMatchObject({
+    status: "passed",
+    cases: [
+      {
+        route: { status: "passed", completed: 2, total: 2 },
+        checks: clickRouteChecks.map(({ type }) => ({
+          type,
+          status: "passed",
+        })),
+      },
+    ],
+  });
+});
+
+it("supports a click waypoint followed by a touch-only waypoint", async () => {
+  const project = clickableGridGate();
+  project.game!.rules[2].trigger = { type: "collision", entityId: exitId };
+  const queued = vi.spyOn(GameSession.prototype, "queueClick");
+  const result = await verifyClickRoute(project, { clickTargets: [leverId] });
+  expect(queued.mock.calls).toEqual([[leverId]]);
+  expect(result).toMatchObject({
+    status: "passed",
+    cases: [{ route: { status: "passed", completed: 2, total: 2 } }],
+  });
+});
+
+it.each([
+  { clickTargets: [leverId, leverId] },
+  { clickTargets: [gateId] },
+  { clickTargets: ["missing-target"] },
+])(
+  "rejects click targets outside the unique route subset ($clickTargets)",
+  async ({ clickTargets }) => {
+    await expect(verifyClickRoute(undefined, { clickTargets })).rejects.toThrow(
+      "Click targets must be distinct grid route targets.",
+    );
+  },
+);
+
+it.each([
+  { id: "missing-target", status: "target-unavailable" },
+  { id: gateId, status: "not-found" },
+])("does not queue a click for a $status waypoint", async ({ id, status }) => {
+  const project = clickableGridGate();
+  if (id === gateId)
+    project.game!.rules.push({
+      id: "unreached-click",
+      trigger: { type: "click", entityId: id },
+      conditions: [],
+      actions: [{ type: "win" }],
+    });
+  const queued = vi.spyOn(GameSession.prototype, "queueClick");
+  const result = await verifyClickRoute(project, {
+    targets: [id],
+    clickTargets: [id],
+  });
+  expect(queued).not.toHaveBeenCalled();
+  expect(result).toMatchObject({
+    status: "inconclusive",
+    cases: [{ route: { status, completed: 0, total: 1 } }],
+  });
+});
+
+it("does not queue a click from a spawn overlap when the player cannot move", async () => {
+  const project = clickableGridGate();
+  project.game!.rules.push({
+    id: "close-spawn",
+    trigger: { type: "start" },
+    conditions: [],
+    actions: [
+      { type: "set_position", entityId: leverId, position: [0, 0.42, 0] },
+      { type: "set_position", entityId: gateId, position: [1.5, 0.6, 0] },
+    ],
+  });
+  const queued = vi.spyOn(GameSession.prototype, "queueClick");
+  const result = await verifyClickRoute(project);
+  expect(queued).not.toHaveBeenCalled();
+  expect(result).toMatchObject({
+    status: "inconclusive",
+    cases: [{ frames: 1, route: { status: "not-found", completed: 0 } }],
+  });
+});
+
+it("does not count a blocked move's collision event as reaching a click target", async () => {
+  const project = clickableGridGate();
+  project.game!.rules = [
+    {
+      id: "raise-gate-to-contact-boundary",
+      trigger: { type: "start" },
+      conditions: [],
+      // The gate just clears the player's collision height. The touch test
+      // still includes it within tolerance before the first move is planned.
+      actions: [
+        {
+          type: "set_position",
+          entityId: gateId,
+          position: [1.5, 1.440005, 0],
+        },
+      ],
+    },
+    {
+      id: "lower-gate-as-player-moves",
+      trigger: { type: "timer", seconds: 2 / 60, repeat: false },
+      conditions: [],
+      actions: [
+        { type: "set_position", entityId: gateId, position: [1.5, 0.6, 0] },
+      ],
+    },
+    {
+      id: "record-blocked-step",
+      trigger: { type: "collision", entityId: gateId },
+      conditions: [],
+      actions: [{ type: "add_score", amount: 7 }],
+    },
+    {
+      id: "click-gate",
+      trigger: { type: "click", entityId: gateId },
+      conditions: [],
+      actions: [{ type: "win" }],
+    },
+  ];
+  const queued = vi.spyOn(GameSession.prototype, "queueClick");
+  const result = await verifyClickRoute(project, {
+    targets: [gateId],
+    clickTargets: [gateId],
+  });
+  expect(queued).not.toHaveBeenCalled();
+  expect(result).toMatchObject({
+    status: "inconclusive",
+    cases: [
+      {
+        route: { status: "not-found", completed: 0, total: 1 },
+        checks: expect.arrayContaining([{ type: "score", status: "passed" }]),
+      },
+    ],
+  });
+});
+
+it("waits for route changes keyed by a click and settles after the final click", async () => {
+  const project = clickableGridGate();
+  const rules = project.game!.rules;
+  const openGate = rules[1].actions.shift()!;
+  const win = rules[2].actions.pop()!;
+  rules[1].actions.push({
+    type: "start_countdown",
+    name: "open",
+    seconds: 0.5,
+  });
+  rules[2].actions.push({
+    type: "start_countdown",
+    name: "finish",
+    seconds: 0.2,
+  });
+  rules.push(
+    {
+      id: "delayed-open",
+      trigger: { type: "countdown", name: "open" },
+      conditions: [],
+      actions: [openGate],
+    },
+    {
+      id: "delayed-win",
+      trigger: { type: "countdown", name: "finish" },
+      conditions: [],
+      actions: [win],
+    },
+  );
+  const result = await verifyClickRoute(project, { settleFrames: 15 });
+  expect(result).toMatchObject({
+    status: "passed",
+    cases: [{ route: { status: "passed", completed: 2, total: 2 } }],
+  });
+});
+
+it.each([
+  { mode: "hidden", action: { type: "set_visibility", visible: false } },
+  { mode: "relocated", action: { type: "set_position", position: [8, 1, 8] } },
+] as const)(
+  "rejects a click witness when touch rules leave the target $mode before queueing",
+  async ({ action }) => {
+    const project = clickableGridGate();
+    project.game!.rules[0].actions.push(
+      gameProgramActionSchema.parse({ ...action, entityId: leverId }),
+    );
+    const queued = vi.spyOn(GameSession.prototype, "queueClick");
+    const result = await verifyClickRoute(project);
+    expect(queued).not.toHaveBeenCalled();
+    expect(result).toMatchObject({
+      status: "inconclusive",
+      cases: [
+        { frames: 2, route: { status: "replay-incomplete", completed: 0 } },
+      ],
+    });
+  },
+);
+
+it.each([
+  { type: "set_visibility", entityId: leverId, visible: false },
+  { type: "reset" },
+  { type: "win" },
+] as const)(
+  "keeps a queued click unverified when $type intervenes in its delivery tick",
+  async (action) => {
+    const project = clickableGridGate();
+    project.game!.rules.push({
+      id: "interrupt-click",
+      trigger: { type: "timer", seconds: 0.05, repeat: false },
+      conditions: [],
+      actions: [action],
+    });
+    const queued = vi.spyOn(GameSession.prototype, "queueClick");
+    const result = await verifyClickRoute(project);
+    expect(queued.mock.calls).toEqual([[leverId]]);
+    expect(result).toMatchObject({
+      status: "inconclusive",
+      cases: [
+        { frames: 3, route: { status: "replay-incomplete", completed: 0 } },
+      ],
+    });
+  },
+);
+
+it.each(["win", "reset"] as const)(
+  "does not click the last waypoint when its touch triggers %s",
+  async (type) => {
+    const project = clickableGridGate();
+    project.game!.rules.push({
+      id: "interrupt-at-exit",
+      trigger: { type: "collision", entityId: exitId },
+      conditions: [],
+      actions: [{ type }],
+    });
+    const queued = vi.spyOn(GameSession.prototype, "queueClick");
+    const result = await verifyClickRoute(project);
+    expect(queued.mock.calls).toEqual([[leverId]]);
+    expect(result).toMatchObject({
+      status: type === "win" ? "failed" : "inconclusive",
+      cases: [
+        {
+          route: {
+            status: "replay-incomplete",
+            completed: type === "win" ? 1 : 0,
+          },
+          checks: expect.arrayContaining([
+            { type: "outcome", status: "inconclusive" },
+          ]),
+        },
+      ],
+    });
+  },
+);
+
+it("does not complete a click waypoint whose click produces no runtime change", async () => {
+  const project = clickableGridGate();
+  project.game!.rules[1].actions = [];
+  const result = await verifyClickRoute(project);
+  expect(result).toMatchObject({
+    status: "inconclusive",
+    cases: [
+      { frames: 3, route: { status: "replay-incomplete", completed: 0 } },
+    ],
+  });
+});
 
 function hiddenGridTarget(seconds: number, targetId = "lab-r1-c2") {
   const project = gatedGridGame(true);

@@ -15,6 +15,7 @@ import {
 import type { ModelCapabilities } from "../src/lib/model-capabilities";
 import { createSceneBinding } from "../src/lib/scene-binding";
 import { inspectCustomPartShapes } from "../src/lib/server/custom-part-shape-inspection";
+import * as rawProviderOutput from "../src/lib/server/raw-provider-output";
 import {
   executeSceneReview,
   SceneReviewExecutionError,
@@ -121,6 +122,55 @@ function providerResponse(content: unknown, finish_reason: unknown = "stop") {
   );
 }
 
+const deepSeekModel = "deepseek/deepseek-v4.1-flash-1017";
+
+function deepSeekReply(
+  project: Project,
+  choice: Record<string, unknown> = {},
+  payload: Record<string, unknown> = {},
+) {
+  return JSON.stringify({
+    choices: [
+      {
+        finish_reason: "stop",
+        message: {
+          content: JSON.stringify(reviewFor(project)),
+          reasoning_content: 'A { brace, a "quote", a \\ and 🛠.',
+          refusal: null,
+        },
+        ...choice,
+      },
+    ],
+    usage: { prompt_tokens: 13, completion_tokens: 21, total_tokens: 34 },
+    ...payload,
+  });
+}
+
+function openReviewBody(...chunks: (string | Uint8Array)[]) {
+  let stream!: ReadableStreamDefaultController<Uint8Array>;
+  let waiting!: () => void;
+  const heldOpen = new Promise<void>((resolve) => (waiting = resolve));
+  const cancel = vi.fn();
+  const enqueue = (chunk: string | Uint8Array) =>
+    stream.enqueue(typeof chunk === "string" ? Buffer.from(chunk) : chunk);
+  const pull = vi.fn(() => waiting());
+  const response = new Response(
+    new ReadableStream<Uint8Array>(
+      {
+        start(controller) {
+          stream = controller;
+          chunks.forEach(enqueue);
+        },
+        pull,
+        cancel,
+      },
+      { highWaterMark: 0 },
+    ),
+  );
+  const fetcher = vi.spyOn(globalThis, "fetch").mockResolvedValue(response);
+  return { cancel, enqueue, fetcher, heldOpen, pull, stream };
+}
+
 function customEntity(
   id: string,
   parts: Array<ReturnType<typeof partSchema.parse>>,
@@ -189,6 +239,7 @@ describe("executeSceneReview", () => {
   });
   afterEach(() => {
     vi.unstubAllEnvs();
+    vi.useRealTimers();
   });
 
   it("offers a requested finish and corrects only the named surface on capable editors", async () => {
@@ -1721,6 +1772,319 @@ describe("executeSceneReview", () => {
       executeSceneReview(inputFor(project)),
       "provider-response",
     );
+  });
+
+  it.each(["grace-expired", "eof"] as const)(
+    "finishes a complete OpenRouter DeepSeek stop at %s with exact captured bytes",
+    async (bodyEnd) => {
+      vi.useFakeTimers();
+      const project = blankProject();
+      const caller = new AbortController();
+      const envelope = Buffer.from("\ufeff\n" + deepSeekReply(project));
+      const escapedQuote = envelope.indexOf('\\"quote');
+      const unicode = envelope.indexOf("🛠");
+      const body = openReviewBody(
+        envelope.subarray(0, 1),
+        envelope.subarray(1, escapedQuote + 1),
+        envelope.subarray(escapedQuote + 1, unicode + 2),
+        envelope.subarray(unicode + 2, -1),
+        envelope.subarray(-1),
+      );
+      const trailer = " \r\n\t";
+      const capture = {
+        append: vi.fn<(chunk: Uint8Array) => void>(),
+        finish: vi
+          .fn<(_complete: boolean) => Promise<void>>()
+          .mockResolvedValue(undefined),
+      };
+      vi.spyOn(rawProviderOutput, "createRawProviderOutput").mockReturnValue(
+        capture,
+      );
+      const trace = vi.spyOn(rawProviderOutput, "recordAuthoringTrace");
+      const completed = vi.fn();
+      const pending = executeSceneReview(
+        inputFor(project, { model: deepSeekModel, signal: caller.signal }),
+      ).then(completed, completed);
+      try {
+        await body.heldOpen;
+        expect(vi.getTimerCount()).toBe(1);
+        await vi.advanceTimersByTimeAsync(999);
+        expect(completed).not.toHaveBeenCalled();
+        body.enqueue(trailer);
+        await vi.advanceTimersByTimeAsync(0);
+        expect(body.pull).toHaveBeenCalledTimes(2);
+        expect(vi.getTimerCount()).toBe(1);
+        if (bodyEnd === "eof") body.stream.close();
+        await vi.advanceTimersByTimeAsync(bodyEnd === "eof" ? 0 : 1);
+        expect(body.cancel).toHaveBeenCalledTimes(bodyEnd === "eof" ? 0 : 1);
+        expect(vi.getTimerCount()).toBe(0);
+        await pending;
+        expect(completed).toHaveBeenCalledWith(
+          expect.objectContaining({ review: reviewFor(project) }),
+        );
+        expect(body.fetcher).toHaveBeenCalledOnce();
+        expect(capture.finish).toHaveBeenCalledExactlyOnceWith(
+          bodyEnd === "eof",
+        );
+        expect(
+          Buffer.concat(capture.append.mock.calls.map(([chunk]) => chunk)),
+        ).toEqual(Buffer.concat([envelope, Buffer.from(trailer)]));
+        expect(trace).toHaveBeenCalledWith(
+          expect.objectContaining({ stage: "scene-output" }),
+          expect.objectContaining({ providerBodyEnd: bodyEnd }),
+        );
+      } finally {
+        caller.abort();
+        await pending;
+      }
+    },
+  );
+
+  it.each([
+    {
+      name: "partial DeepSeek object",
+      partial: true,
+      provider: "openrouter",
+      model: deepSeekModel,
+    },
+    {
+      name: "another OpenRouter model",
+      provider: "openrouter",
+      model: "openai/gpt-5.6-luna",
+    },
+    {
+      name: "DeepSeek through Gateway",
+      provider: "gateway",
+      model: deepSeekModel,
+    },
+  ] as const)("waits for EOF for $name", async (fixture) => {
+    vi.useFakeTimers();
+    const project = blankProject();
+    const caller = new AbortController();
+    const envelope = deepSeekReply(project);
+    const body = openReviewBody(
+      "partial" in fixture ? envelope.slice(0, -1) : envelope,
+    );
+    const pending = executeSceneReview(
+      inputFor(project, {
+        provider: fixture.provider,
+        model: fixture.model,
+        signal: caller.signal,
+      }),
+    );
+    const rejected = expectCode(pending, "aborted");
+    try {
+      await body.heldOpen;
+      expect(vi.getTimerCount()).toBe(0);
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(body.cancel).not.toHaveBeenCalled();
+    } finally {
+      caller.abort();
+      await rejected;
+    }
+    expect(body.cancel).toHaveBeenCalledOnce();
+    expect(body.fetcher).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    {
+      name: "a refusal alongside valid content",
+      choice: (project: Project) => ({
+        message: {
+          content: JSON.stringify(reviewFor(project)),
+          refusal: "Refused.",
+        },
+      }),
+      failure: {
+        code: "provider-response",
+        responseFailure: "response-envelope",
+      },
+    },
+    {
+      name: "a provider error alongside a stop",
+      payload: { error: { code: 502 } },
+      failure: { code: "provider-rejected" },
+    },
+    {
+      name: "a choice-level error alongside a stop",
+      choice: () => ({ error: { code: 502 } }),
+      failure: { code: "provider-rejected" },
+    },
+    {
+      name: "a complete verdict at the length cutoff",
+      choice: () => ({ finish_reason: "length" }),
+      failure: {
+        code: "provider-response",
+        responseFailure: "completion-limit",
+      },
+    },
+    {
+      name: "a filtered finish",
+      choice: () => ({ finish_reason: "content_filter" }),
+      failure: {
+        code: "provider-response",
+        responseFailure: "completion-stop",
+      },
+    },
+    {
+      name: "balanced malformed envelope JSON",
+      suffix: ",}",
+      failure: {
+        code: "provider-response",
+        responseFailure: "response-envelope",
+      },
+    },
+    {
+      name: "an incomplete UTF-8 trailer",
+      trailer: Uint8Array.of(0xe2),
+      failure: {
+        code: "provider-response",
+        responseFailure: "response-envelope",
+      },
+    },
+    {
+      name: "malformed verdict JSON",
+      choice: () => ({ message: { content: '{"verdict":' } }),
+      failure: { code: "provider-response", responseFailure: "review-json" },
+    },
+    {
+      name: "a stale verdict binding",
+      choice: (project: Project) => ({
+        message: {
+          content: JSON.stringify(reviewFor(project, { reviewedRevision: 1 })),
+        },
+      }),
+      failure: { code: "provider-response", responseFailure: "review-binding" },
+    },
+    {
+      name: "a verdict above the review text limit",
+      choice: (project: Project) => ({
+        message: {
+          content: JSON.stringify(reviewFor(project)) + " ".repeat(64 * 1024),
+        },
+      }),
+      failure: { code: "provider-response", responseFailure: "response-size" },
+    },
+  ])("rejects $name after a held-open DeepSeek response", async (fixture) => {
+    vi.useFakeTimers();
+    const project = blankProject();
+    const caller = new AbortController();
+    const envelope = deepSeekReply(
+      project,
+      fixture.choice?.(project),
+      fixture.payload,
+    );
+    const body = openReviewBody(
+      fixture.suffix ? envelope.slice(0, -1) + fixture.suffix : envelope,
+      fixture.trailer ?? "",
+    );
+    const pending = executeSceneReview(
+      inputFor(project, { model: deepSeekModel, signal: caller.signal }),
+    ).catch((error: unknown) => error);
+    try {
+      await body.heldOpen;
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(body.cancel).toHaveBeenCalledOnce();
+      expect(await pending).toMatchObject(fixture.failure);
+      expect(body.fetcher).toHaveBeenCalledOnce();
+    } finally {
+      caller.abort();
+      await pending;
+    }
+  });
+
+  it.each([false, true])(
+    "rejects a non-JSON trailer with the root and trailer in separate reads = %s",
+    async (separateReads) => {
+      vi.useFakeTimers();
+      const project = blankProject();
+      const envelope = deepSeekReply(project);
+      const garbage = " \n{}";
+      const body = openReviewBody(
+        separateReads ? envelope : envelope + garbage,
+      );
+      const pending = executeSceneReview(
+        inputFor(project, { model: deepSeekModel }),
+      );
+      const rejection = expect(pending).rejects.toMatchObject({
+        code: "provider-response",
+        responseFailure: "response-envelope",
+      });
+      await body.heldOpen;
+      if (separateReads) {
+        await vi.advanceTimersByTimeAsync(999);
+        // The outstanding read can deliver bytes even after the monotonic
+        // deadline has passed but before the timer callback runs.
+        vi.spyOn(performance, "now").mockReturnValue(1_001);
+        body.enqueue(garbage);
+      } else {
+        await vi.advanceTimersByTimeAsync(1_000);
+      }
+      await rejection;
+      expect(body.cancel).toHaveBeenCalledOnce();
+      expect(vi.getTimerCount()).toBe(0);
+    },
+  );
+
+  it("counts a whitespace trailer against the DeepSeek response byte limit", async () => {
+    vi.useFakeTimers();
+    const project = blankProject();
+    const envelope = Buffer.from(deepSeekReply(project));
+    const body = openReviewBody(envelope);
+    const pending = executeSceneReview(
+      inputFor(project, { model: deepSeekModel }),
+    );
+    const rejection = expect(pending).rejects.toMatchObject({
+      code: "provider-response",
+      responseFailure: "response-size",
+    });
+    await body.heldOpen;
+    body.enqueue(Buffer.alloc(8 * 1024 * 1024 - envelope.length + 1, " "));
+    await rejection;
+    expect(body.cancel).toHaveBeenCalledOnce();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it.each(["during grace", "at grace expiry"])(
+    "gives caller abort precedence %s",
+    async (when) => {
+      vi.useFakeTimers();
+      const project = blankProject();
+      const caller = new AbortController();
+      const body = openReviewBody(deepSeekReply(project));
+      const pending = executeSceneReview(
+        inputFor(project, { model: deepSeekModel, signal: caller.signal }),
+      );
+      const rejection = expectCode(pending, "aborted");
+      await body.heldOpen;
+      if (when === "at grace expiry") {
+        body.cancel.mockImplementation(() => caller.abort());
+        await vi.advanceTimersByTimeAsync(1_000);
+      } else {
+        await vi.advanceTimersByTimeAsync(999);
+        caller.abort();
+      }
+      await rejection;
+      expect(body.cancel).toHaveBeenCalledOnce();
+      expect(vi.getTimerCount()).toBe(0);
+    },
+  );
+
+  it("rejects a read failure after a complete DeepSeek object", async () => {
+    vi.useFakeTimers();
+    const project = blankProject();
+    const body = openReviewBody(deepSeekReply(project));
+    const pending = executeSceneReview(
+      inputFor(project, { model: deepSeekModel }),
+    );
+    const rejection = expect(pending).rejects.toMatchObject({
+      code: "provider-response",
+      message: "The scene review response could not be read.",
+    });
+    await body.heldOpen;
+    body.stream.error(new Error("test transport failure"));
+    await rejection;
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it("uses a complete DeepSeek verdict at a length cutoff and rejects partial or stale verdicts", async () => {

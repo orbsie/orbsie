@@ -81,17 +81,28 @@ const checkSchema = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("restart") }),
 ]);
 
-const gridVerificationRouteSchema = z.strictObject({
-  targets: z
-    .array(entityId)
-    .min(1)
-    .max(12)
-    .refine(
-      (targets) => new Set(targets).size === targets.length,
-      "Grid route targets must be distinct.",
-    ),
-  settleFrames: z.number().int().min(1).max(180).optional(),
-});
+const gridVerificationRouteSchema = z
+  .strictObject({
+    targets: z
+      .array(entityId)
+      .min(1)
+      .max(12)
+      .refine(
+        (targets) => new Set(targets).size === targets.length,
+        "Grid route targets must be distinct.",
+      ),
+    clickTargets: z.array(entityId).max(12).optional(),
+    settleFrames: z.number().int().min(1).max(180).optional(),
+  })
+  .refine(
+    ({ targets, clickTargets = [] }) =>
+      new Set(clickTargets).size === clickTargets.length &&
+      clickTargets.every((id) => targets.includes(id)),
+    {
+      path: ["clickTargets"],
+      message: "Click targets must be distinct grid route targets.",
+    },
+  );
 const caseSchema = z.strictObject({
   id: caseId,
   checks: z.array(checkSchema).min(1).max(8),

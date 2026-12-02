@@ -72,41 +72,89 @@ function auditSchema(schema: unknown) {
 }
 
 describe("strict scene wire schema", () => {
-  it("decodes an ordered grid route with no manual input segments", () => {
-    const checks = [
-      { type: "collect-after-input", entityId: "key" },
-      { type: "grid-blocker", entityId: "gate", targetId: "exit" },
-      { type: "outcome", outcome: "won" },
-    ];
-    const route = { targets: ["key", "exit"] };
-    expect(
-      decodeStrictSceneCommand(
-        {
-          type: "commit_revision",
-          message: "Route complete",
-          playtest: absent(),
-          verification: present({
-            version: 1,
-            cases: [
-              {
-                id: "route",
-                gridRoute: { ...route, settleFrames: absent() },
-                checks: checks.map((check) =>
-                  check.type === "grid-blocker"
-                    ? { ...check, fromId: absent() }
-                    : check,
-                ),
-              },
-            ],
-          }),
-        },
-        false,
-        true,
-      ),
-    ).toMatchObject({
-      verification: { cases: [{ id: "route", gridRoute: route, checks }] },
-    });
-  });
+  it.each([{ clickTargets: undefined }, { clickTargets: ["key"] }])(
+    "decodes a strict grid route with click targets $clickTargets",
+    ({ clickTargets }) => {
+      const checks = [
+        { type: "collect-after-input", entityId: "key" },
+        { type: "grid-blocker", entityId: "gate", targetId: "exit" },
+        { type: "outcome", outcome: "won" },
+      ];
+      const route = {
+        targets: ["key", "exit"],
+        ...(clickTargets && { clickTargets }),
+      };
+      expect(
+        decodeStrictSceneCommand(
+          {
+            type: "commit_revision",
+            message: "Route complete",
+            playtest: absent(),
+            verification: present({
+              version: 1,
+              cases: [
+                {
+                  id: "route",
+                  gridRoute: {
+                    targets: route.targets,
+                    ...(clickTargets && {
+                      clickTargets: present(clickTargets),
+                    }),
+                    settleFrames: absent(),
+                  },
+                  checks: checks.map((check) =>
+                    check.type === "grid-blocker"
+                      ? { ...check, fromId: absent() }
+                      : check,
+                  ),
+                },
+              ],
+            }),
+          },
+          false,
+          true,
+        ),
+      ).toMatchObject({
+        verification: { cases: [{ id: "route", gridRoute: route, checks }] },
+      });
+    },
+  );
+
+  it.each([undefined, 210])(
+    "decodes a strict revolve replacement with sweep %j",
+    (sweepDegrees) => {
+      const profile = [
+        [0.2, -0.5],
+        [0.4, 0.5],
+        [0.2, 1],
+      ];
+      const recipeNode = { id: "revolve", kind: "revolve", segments: 16 };
+      const wire = {
+        type: "patch_model_recipe",
+        id: "shape",
+        expectedRevision: 0,
+        replacements: [
+          {
+            ...recipeNode,
+            profile: profile.map(([item0, item1]) => ({ item0, item1 })),
+            ...(sweepDegrees !== undefined && {
+              sweepDegrees: present(sweepDegrees),
+            }),
+          },
+        ],
+      };
+      expect(decodeStrictSceneCommand(wire, false, true, true)).toEqual({
+        ...wire,
+        replacements: [
+          {
+            ...recipeNode,
+            profile,
+            ...(sweepDegrees !== undefined && { sweepDegrees }),
+          },
+        ],
+      });
+    },
+  );
 
   it("projects every optional property into a closed presence wrapper", () => {
     const schema = strictSceneCommandJSONSchemaForCapabilities(false, true);
@@ -116,8 +164,8 @@ describe("strict scene wire schema", () => {
     expect(encoded).not.toContain('"default"');
     expect(encoded).not.toContain('"$schema"');
     expect(encoded).not.toContain('"allOf"');
-    // Include the two linked-scene operations in the serialized size budget.
-    expect(encoded.length).toBeLessThan(62_000);
+    // Include expanded modeling recipes and mixed grid verification in the budget.
+    expect(encoded.length).toBeLessThan(66_000);
     expect(encoded.length).toBeGreaterThan(23_992);
 
     const stats = auditSchema(schema);

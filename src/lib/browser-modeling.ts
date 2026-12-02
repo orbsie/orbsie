@@ -150,6 +150,7 @@ const revolveNodeSchema = z
       .min(3)
       .max(64),
     segments: segments.default(32),
+    sweepDegrees: z.number().finite().gt(0).max(360).optional(),
   })
   .strict();
 

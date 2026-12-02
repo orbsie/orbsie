@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { chromium, expect, firefox } from "@playwright/test";
 import { build } from "esbuild";
 
+const longGroupName = "Windbreak".repeat(11);
 const { outputFiles } = await build({
   stdin: {
     contents: `
@@ -18,19 +19,28 @@ const { outputFiles } = await build({
         scale: [0.4, 0.4, 0.4], color: "#83a66d",
         geometry: { kind: "rock", detail: "coarse" },
       });
+      const group = (id, label, parentId) => ({
+        id, label, parentId, position: [1, 0, 1], scale: [1, 1, 1],
+      });
       const original = {
         ...blankProject(),
         id: "object-finder-garden",
         title: "Object finder garden",
         revision: 1,
         groups: [
-          { id: "garden", label: "Garden", position: [1, 0, 1], scale: [1, 1, 1] },
+          group("garden", "Garden"),
+          group("terrace-n01", "North Terrace", "garden"),
+          group("courtyard", "Courtyard"),
+          group("terrace-s02", "South Terrace", "courtyard"),
+          group("long-parent", ${JSON.stringify(longGroupName)}, "terrace-s02"),
         ],
         entities: [
-          { ...object("ridge-gate-01", "Stone Gate"), parentId: "garden" },
-          ...Array.from({ length: 36 }, (_, i) =>
-            object("stone-" + (i + 1), "Marker " + (i + 1), "ready", i)),
-          object("ridge-gate-02", "Stone Gate", "coarse", 36),
+          { ...object("ridge-gate-01", "Stone Gate"), parentId: "terrace-n01" },
+          ...Array.from({ length: 36 }, (_, i) => ({
+            ...object("stone-" + (i + 1), "Marker " + (i + 1), "ready", i),
+            parentId: i === 0 ? "long-parent" : undefined,
+          })),
+          { ...object("ridge-gate-02", "Stone Gate", "ready", 36), parentId: "terrace-s02" },
           object("beacon-003", "Hill Beacon", "seed", 37),
         ],
         messages: [{ role: "assistant", text: "The garden is ready." }],
@@ -144,11 +154,11 @@ try {
     const clear = page.getByRole("button", { name: "Clear object search" });
     const rows = page.locator(".object-list button");
     const firstGate = page.getByRole("button", {
-      name: "Stone Gate ready",
+      name: "Stone Gate, in Garden, North Terrace, ready",
       exact: true,
     });
     const secondGate = page.getByRole("button", {
-      name: "Stone Gate coarse",
+      name: "Stone Gate, in Courtyard, South Terrace, ready",
       exact: true,
     });
     const status = page.locator(".object-finder").getByRole("status");
@@ -167,11 +177,31 @@ try {
         (element) => getComputedStyle(element).outlineWidth === "3px",
       ),
     );
+    await input.fill("gArDeN NoR StO GaTe");
+    await expect(status).toHaveText("1 of 39 objects");
+    await expect(firstGate).toBeVisible();
+    await expect(secondGate).toHaveCount(0);
+    await input.fill("Garden › North Terrace › Stone Gate");
+    await expect(rows).toHaveCount(1);
+    await expect(firstGate).toBeVisible();
+    await input.fill("terrace gate");
+    await expect(rows).toHaveCount(2);
+    await input.press("End");
+    await input.pressSequentially(" nor");
+    await expect(rows).toHaveCount(1);
+    await expect(firstGate).toBeVisible();
+    await expect(input).toBeFocused();
     await input.fill("  sToNe gAtE  ");
     await expect(rows).toHaveCount(2);
     await expect(status).toHaveText("2 of 39 objects");
     await expect(firstGate).toBeVisible();
     await expect(secondGate).toBeVisible();
+    await expect(firstGate.locator(".object-finder-group-path")).toHaveText(
+      "Garden › North Terrace",
+    );
+    await expect(secondGate.locator(".object-finder-group-path")).toHaveText(
+      "Courtyard › South Terrace",
+    );
     await input.press("Enter");
     assert.equal(await selection(), null);
 
@@ -212,7 +242,7 @@ try {
     await page.keyboard.press("Enter");
     await expect(toggle).toBeFocused();
     await expect(rows).toHaveCount(0);
-    assert.deepEqual(await selection(), ["ridge-gate-01", "garden"]);
+    assert.deepEqual(await selection(), ["ridge-gate-01", "terrace-n01"]);
     await expect(
       page.getByRole("button", { name: "Clear selected object" }),
     ).toBeVisible();
@@ -223,13 +253,36 @@ try {
     await input.fill("  GATE-02 ");
     await expect(rows).toHaveCount(1);
     await expect(secondGate).toBeVisible();
-    assert.deepEqual(await selection(), ["ridge-gate-01", "garden"]);
+    await input.fill("TERRACE-S02 courtyard Stone Gate-02");
+    await expect(rows).toHaveCount(1);
+    await expect(secondGate).toBeVisible();
+    await expect(secondGate).not.toHaveAttribute("aria-current", "true");
+    assert.deepEqual(await selection(), ["ridge-gate-01", "terrace-n01"]);
     await input.fill("missing");
     await expect(rows).toHaveCount(0);
     await expect(status).toHaveText("No matching objects");
-    assert.deepEqual(await selection(), ["ridge-gate-01", "garden"]);
+    assert.deepEqual(await selection(), ["ridge-gate-01", "terrace-n01"]);
     await (mobile ? clear.tap() : clear.click());
     await expect(input).toBeFocused();
+    await expect(rows).toHaveCount(39);
+    await expect(firstGate).toHaveAttribute("aria-current", "true");
+    await input.fill("marker 1 long-parent");
+    await expect(rows).toHaveCount(1);
+    const longPath = rows.first().locator(".object-finder-group-path");
+    await expect(longPath).toHaveText(
+      `Courtyard › South Terrace › ${longGroupName}`,
+    );
+    assert.ok(
+      await longPath.evaluate((element) => {
+        const list = element.closest(".object-list");
+        return (
+          element.scrollWidth <= element.clientWidth &&
+          list.scrollWidth <= list.clientWidth
+        );
+      }),
+      "A long group name fits within the result list",
+    );
+    await input.press("Escape");
     await expect(rows).toHaveCount(39);
     await rows.last().scrollIntoViewIfNeeded();
     await expect(rows.last()).toHaveAccessibleName("Hill Beacon seed");
@@ -274,7 +327,7 @@ try {
       await input.fill("ridge-gate-02");
       await secondGate.tap();
       await expect(rows).toHaveCount(0);
-      assert.deepEqual(await selection(), ["ridge-gate-02", null]);
+      assert.deepEqual(await selection(), ["ridge-gate-02", "terrace-s02"]);
     }
     if (mobile && width < height) {
       const handle = page.locator(".sheet-handle");

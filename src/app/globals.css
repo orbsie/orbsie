@@ -916,6 +916,7 @@ kbd {
   width: 100%;
   min-height: 44px;
   justify-content: space-between;
+  column-gap: 8px;
   font-size: 12px;
   padding: 7px;
   background: transparent;
@@ -929,7 +930,17 @@ kbd {
   outline: 3px solid #7050a0;
   outline-offset: -3px;
 }
-.object-list button > span {
+.object-list .object-finder-row-text {
+  min-width: 0;
+}
+.object-list .object-finder-group-path {
+  display: block;
+  margin-top: 2px;
+  color: #526b54;
+  font-size: 11px;
+  line-height: 1.3;
+}
+.object-list .object-finder-stage {
   flex-shrink: 0;
   color: #526b54;
 }

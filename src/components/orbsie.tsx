@@ -10,6 +10,7 @@ import {
   useEffect,
   useEffectEvent,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type FormEvent,
@@ -55,6 +56,10 @@ import {
 import { CHATGPT_STALE_CONNECTION_CODE } from "@/lib/chatgpt-connection-errors";
 import { modelModesForProvider, type CatalogModel } from "@/lib/model-modes";
 import { modelRankingMetadata } from "@/lib/model-rankings";
+import {
+  createObjectFinderRows,
+  filterObjectFinderRows,
+} from "@/lib/object-finder";
 import {
   scopedValue,
   createProjectScope,
@@ -299,11 +304,13 @@ function AuthoringWaitTime({ since }: { since: number }) {
 
 function ObjectFinder({
   entities,
+  groups,
   selected,
   onSelect,
   onClose,
 }: {
   entities: Project["entities"];
+  groups: Project["groups"];
   selected: string | undefined;
   onSelect: (id: string) => void;
   onClose: () => void;
@@ -311,14 +318,11 @@ function ObjectFinder({
   const [query, setQuery] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
-  const match = query.trim().toLowerCase();
-  const results = match
-    ? entities.filter(
-        ({ label, id }) =>
-          label.toLowerCase().includes(match) ||
-          id.toLowerCase().includes(match),
-      )
-    : entities;
+  const rows = useMemo(
+    () => createObjectFinderRows(entities, groups),
+    [entities, groups],
+  );
+  const results = filterObjectFinderRows(rows, query);
   const updateQuery = (value: string) => {
     setQuery(value);
     if (list.current) list.current.scrollTop = 0;
@@ -346,7 +350,7 @@ function ObjectFinder({
           id="object-search"
           ref={input}
           type="search"
-          placeholder="Name or ID"
+          placeholder={groups?.length ? "Name, ID or group" : "Name or ID"}
           autoComplete="off"
           autoCapitalize="off"
           spellCheck={false}
@@ -365,7 +369,7 @@ function ObjectFinder({
         )}
       </div>
       <p className="object-finder-status" role="status">
-        {match
+        {query.trim()
           ? results.length
             ? `${results.length} of ${entities.length} objects`
             : "No matching objects"
@@ -374,15 +378,27 @@ function ObjectFinder({
             : ""}
       </p>
       <div className="object-list" ref={list} tabIndex={-1}>
-        {results.map((entity) => (
+        {results.map(({ entity, groupPath }) => (
           <button
             key={entity.id}
             type="button"
+            aria-label={
+              groupPath
+                ? `${entity.label}, in ${groupPath.names.join(", ")}, ${entity.stage}`
+                : undefined
+            }
             aria-current={entity.id === selected ? "true" : undefined}
             onClick={() => onSelect(entity.id)}
           >
-            {entity.label}
-            <span>{entity.stage}</span>
+            <span className="object-finder-row-text">
+              {entity.label}
+              {groupPath && (
+                <span className="object-finder-group-path">
+                  {groupPath.names.join(" › ")}
+                </span>
+              )}
+            </span>
+            <span className="object-finder-stage">{entity.stage}</span>
           </button>
         ))}
       </div>
@@ -3823,6 +3839,7 @@ export default function Orbsie() {
                 <ObjectFinder
                   key={`${s.project.id}:${sheet}`}
                   entities={s.project.entities}
+                  groups={s.project.groups}
                   selected={s.selected}
                   onSelect={selectListedObject}
                   onClose={closeObjectList}

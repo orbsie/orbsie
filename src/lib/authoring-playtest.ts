@@ -18,7 +18,7 @@ import {
 import { GameTraversalWitness } from "./game-traversal-witness";
 import { measureGridBlocker } from "./grid-blocker-check";
 import { GameSession, type GameSessionInput } from "./game-session";
-import { gameObjectPairKey } from "./game-program";
+import { gameObjectPairKey, type GameProgramState } from "./game-program";
 import { playerGameplayInput } from "./player-input";
 import {
   blockedGridStep,
@@ -540,6 +540,10 @@ export async function runGameVerification(
           })),
         )
       : undefined;
+    const routeClickTargets = new Set(routeInput?.clickTargets);
+    let pendingRouteClick: { entityId: string; poseEpoch: number } | undefined;
+    const routeCompleted = () =>
+      (routeWitness?.completed ?? 0) - Number(pendingRouteClick !== undefined);
     const traversalChecks = scenario.checks.map((check) =>
       check.type === "traverse" &&
       check.waypoints.every((waypoint) => {
@@ -581,6 +585,7 @@ export async function runGameVerification(
       previousTouches = undefined;
       for (const { witness } of traversals) witness.reset();
       routeWitness?.reset();
+      pendingRouteClick = undefined;
       for (const track of blockers) {
         track.crossedClosedBlocker = false;
         track.reachedAfterChange = false;
@@ -641,11 +646,25 @@ export async function runGameVerification(
             };
             previousTouches = touches;
             for (const { witness } of traversals) witness.observe(sample);
-            if (routeWitness && touches?.size)
-              routeWitness.observe({ ...sample, touched: step.contacts });
             const [startX, height, startZ] = previous.position;
             const [endX, , endZ] = step.position;
             const moved = step.grid && (startX !== endX || startZ !== endZ);
+            if (routeWitness && !pendingRouteClick && touches?.size) {
+              const id = routeInput?.targets[routeWitness.completed];
+              if (id && routeClickTargets.has(id)) {
+                // A denied grid step can report a blocker contact, and a
+                // neutral frame can report a spawn overlap. Clicks need a move.
+                if (moved && touches.has(id)) {
+                  routeWitness.observe({ ...sample, touched: step.contacts });
+                  pendingRouteClick = {
+                    entityId: id,
+                    poseEpoch: candidateSession.state?.poseEpochs?.[id] ?? 0,
+                  };
+                }
+              } else {
+                routeWitness.observe({ ...sample, touched: step.contacts });
+              }
+            }
             for (const track of blockers) {
               const { targetId, fromId } = track.check;
               if (!track.measurement && fromId && touches?.has(fromId)) {
@@ -702,7 +721,8 @@ export async function runGameVerification(
             progress: () => ({
               player: candidate.player,
               frames,
-              completed: routeWitness.completed,
+              completed: routeCompleted(),
+              pendingClick: pendingRouteClick?.entityId,
             }),
             stepSeconds: STEP_SECONDS,
             frameBudget: Math.min(MAX_GRID_ROUTE_FRAMES, availableRouteFrames),
@@ -719,7 +739,16 @@ export async function runGameVerification(
         : (derivedRoute?.segments ?? []);
     for (const { held, frames: count, click } of segments) {
       if (caseInconclusive) break;
+      const routeClick = derivedRoute && click ? pendingRouteClick : undefined;
+      const routeClickIsCurrent = (id: string) =>
+        !derivedRoute ||
+        (routeClick?.entityId === id &&
+          candidateSession.state?.status === "playing" &&
+          routeClick.poseEpoch ===
+            (candidateSession.state.poseEpochs?.[id] ?? 0));
       let pendingClick: Entity | undefined;
+      // Compare around delivery, before world contacts can change the state.
+      let stateAtClick: GameProgramState | undefined;
       if (click) {
         const target = project.entities.find((entity) => entity.id === click);
         if (
@@ -729,7 +758,8 @@ export async function runGameVerification(
             (rule) =>
               rule.trigger.type === "click" && rule.trigger.entityId === click,
           ) ||
-          !isReadyRenderable(candidateSession.effectiveEntity(target))
+          !isReadyRenderable(candidateSession.effectiveEntity(target)) ||
+          !routeClickIsCurrent(click)
         ) {
           caseInconclusive = true;
           break;
@@ -784,16 +814,23 @@ export async function runGameVerification(
           candidate,
           held,
           frames,
-          undefined,
+          routeClick && pendingClick
+            ? () =>
+                !clickDelivery.delivered ||
+                candidateSession.state !== stateAtClick
+            : undefined,
           pendingClick
             ? (entityId) => {
                 const clickTarget = pendingClick;
                 if (!clickTarget) return false;
                 const delivered =
                   entityId === clickTarget.id &&
+                  routeClickIsCurrent(entityId) &&
                   isReadyRenderable(
                     candidateSession.effectiveEntity(clickTarget),
                   );
+                if (routeClick && delivered)
+                  stateAtClick = candidateSession.state;
                 clickDelivery.called = true;
                 clickDelivery.delivered = delivered;
                 return delivered;
@@ -818,6 +855,7 @@ export async function runGameVerification(
             break;
           }
           pendingClick = undefined;
+          if (routeClick) pendingRouteClick = undefined;
         }
         if (baseline && !inputResponded)
           inputResponded = hasMeaningfulInputEffect(candidate, baseline);
@@ -868,10 +906,11 @@ export async function runGameVerification(
     const route: VerificationRouteResult | undefined =
       routeWitness && routeInput
         ? {
-            status: routeWitness.passed
-              ? "passed"
-              : (derivedRoute?.issue ?? "replay-incomplete"),
-            completed: routeWitness.completed,
+            status:
+              routeWitness.passed && !pendingRouteClick
+                ? "passed"
+                : (derivedRoute?.issue ?? "replay-incomplete"),
+            completed: routeCompleted(),
             total: routeInput.targets.length,
             ...(derivedRoute?.blockingEntityId && {
               blockingEntityId: derivedRoute.blockingEntityId,
@@ -887,16 +926,20 @@ export async function runGameVerification(
     const observedState = candidateSession.state;
     const observedCollections = [...candidate.collections];
     const incompleteRoute = route && route.status !== "passed";
+    const needsRouteClick = routeInput?.targets
+      .slice(route?.completed ?? 0)
+      .some((id) => routeClickTargets.has(id));
     const checkStatuses = scenario.checks.map((check, index) => {
       const state = observedState;
       let status: "passed" | "failed" | "inconclusive";
       switch (check.type) {
         case "outcome":
-          status = state
-            ? state.status === check.outcome
-              ? "passed"
-              : "failed"
-            : "inconclusive";
+          status =
+            !state || needsRouteClick
+              ? "inconclusive"
+              : state.status === check.outcome
+                ? "passed"
+                : "failed";
           break;
         case "input-response":
           status = inputResponded ? "passed" : "failed";
