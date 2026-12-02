@@ -250,8 +250,15 @@ it("omits first-pass measurements without a single ready custom-part target or o
       geometry: { kind: "rock" },
     })),
   });
+  const selectedNewOnly = projectSchema.parse({
+    ...project,
+    entities: project.entities.map((entity) =>
+      entity.id === target.id ? { ...entity, assetPolicy: "new-only" } : entity,
+    ),
+  });
   const cases = [
     [blankProject(), {}],
+    [selectedNewOnly, { prompt: "Round the Marked Dial." }],
     [oldWorld, {}],
     [project, { selected: "missing" }],
     [

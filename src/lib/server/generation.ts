@@ -611,12 +611,19 @@ export async function generateCommands({
         });
   if (validatedReviewImage && capabilities?.imageInput?.supported !== true)
     throw new UnsupportedReviewImageError();
-  const shapeTarget =
+  const assetPolicy = deriveAssetPolicy(prompt, selected, project);
+  const requestedShape =
     provider === "openrouter" &&
     model.startsWith("deepseek/") &&
     !validatedReviewImage
       ? followUpShapeTarget(project, prompt, selected)
       : undefined;
+  const shapeTarget =
+    assetPolicy.requestAssetPolicy === "new-only" &&
+    assetPolicy.scope === "selected" &&
+    assetPolicy.selectedEntityId !== requestedShape
+      ? undefined
+      : requestedShape;
   // Inspection yields between mesh work and hashing. Own that same snapshot
   // for the generation input, measurements, and streamed scene edits.
   if (shapeTarget !== undefined) project = structuredClone(project);
@@ -633,7 +640,6 @@ export async function generateCommands({
     streamSignal,
     () => ({ project: latestProject, provenance, initialReview }),
   );
-  const assetPolicy = deriveAssetPolicy(prompt, selected, project);
   const endpoint =
     provider === "openrouter"
       ? "https://openrouter.ai/api/v1/chat/completions"
