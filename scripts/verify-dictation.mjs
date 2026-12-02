@@ -515,12 +515,15 @@ try {
       listening: document.querySelector(".dictation-status") !== null,
     })),
   ).toEqual({ stopped: true, listening: false });
-  await page.evaluate(() =>
-    window.__speechFixture.sessions[0].emit(["a sunny garden", true]),
-  );
-  await expect(prompt).toHaveValue("Create a sunny garden with a", {
-    timeout: 500,
-  });
+  expect(
+    await page.evaluate(async () => {
+      window.__speechFixture.sessions[0].emit(["a sunny garden", true]);
+      await new Promise((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(resolve)),
+      );
+      return document.getElementById("prompt").value;
+    }),
+  ).toBe("Create a sunny garden with a");
   await page.evaluate(() => {
     const [session] = window.__speechFixture.sessions;
     session.emit(["a sunny garden", true], ["with a pond", true]);
