@@ -2765,3 +2765,19 @@ kbd {
     font-size: 10px;
   }
 }
+
+@media (orientation: landscape) and (max-height: 350px) and (pointer: coarse) {
+  .is-workspace:not(.is-public) .graphics-error.is-advisory,
+  .is-workspace:not(.is-public) .toast {
+    right: auto;
+    left: 12px;
+    width: 196px;
+  }
+  .is-workspace:not(.is-public) .graphics-error.is-advisory {
+    max-height: 52px;
+  }
+  .is-workspace:not(.is-public) .toast {
+    top: 164px;
+    max-height: calc(100dvh - 176px);
+  }
+}
