@@ -525,9 +525,9 @@ async function waitForChrome(forwardPort) {
         "am",
         "start",
         "-a",
-        "android.intent.action.VIEW",
-        "-d",
-        "about:blank",
+        "android.intent.action.MAIN",
+        "-c",
+        "android.intent.category.LAUNCHER",
         "-p",
         "com.android.chrome",
       );
@@ -543,6 +543,7 @@ async function waitForChrome(forwardPort) {
 function pageProbeInitScript() {
   window.__androidGrowingWorld = {
     webglContextAttempts: 0,
+    touchPointers: [],
     initStartedAt: performance.now(),
     lifecycle: [{ event: "document-start", at: performance.now() }],
   };
@@ -564,6 +565,28 @@ function pageProbeInitScript() {
       }),
     { once: true },
   );
+  for (const type of [
+    "pointerdown",
+    "pointermove",
+    "pointerup",
+    "pointercancel",
+  ]) {
+    window.addEventListener(
+      type,
+      (event) => {
+        if (event.pointerType !== "touch") return;
+        window.__androidGrowingWorld.touchPointers.push({
+          type: event.type,
+          trusted: event.isTrusted,
+          pointerId: event.pointerId,
+          x: event.clientX,
+          y: event.clientY,
+          onCanvas: event.target instanceof HTMLCanvasElement,
+        });
+      },
+      { capture: true, passive: true },
+    );
+  }
   const originalGetContext = HTMLCanvasElement.prototype.getContext;
   HTMLCanvasElement.prototype.getContext = function (kind, options) {
     if (["webgl", "webgl2", "experimental-webgl"].includes(kind)) {
@@ -665,6 +688,10 @@ function evaluateHeapGrowth(report) {
 }
 
 async function touchSwipe(page, session, plan) {
+  await page.evaluate(() => {
+    window.__androidGrowingWorld.touchPointers.length = 0;
+    window.formationResidencyFixture.resetPaint();
+  });
   const steps = 8;
   const point = (x, y) => ({ x, y, id: 1, radiusX: 5, radiusY: 5, force: 1 });
   await session.send("Input.dispatchTouchEvent", {
@@ -690,6 +717,26 @@ async function touchSwipe(page, session, plan) {
       .send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
       .catch(() => {});
   }
+  const events = await page.evaluate(
+    () => window.__androidGrowingWorld.touchPointers,
+  );
+  const down = events[0];
+  const up = events.at(-1);
+  assert.equal(down?.type, "pointerdown", "Swipe did not begin on the canvas.");
+  assert.equal(up?.type, "pointerup", "Swipe did not finish on the canvas.");
+  const moves = events.slice(1, -1);
+  assert.ok(
+    moves.length > 1 && moves.every(({ type }) => type === "pointermove"),
+    "Swipe did not deliver multiple pointer moves.",
+  );
+  assert.ok(
+    events.every(
+      ({ trusted, pointerId, onCanvas }) =>
+        trusted && pointerId === down.pointerId && onCanvas,
+    ),
+    "Swipe included input that Chrome did not deliver to the canvas as one trusted touch.",
+  );
+  return events;
 }
 
 async function waitForSoftwareState(page, targetX) {
@@ -1239,22 +1286,20 @@ try {
           (target) => window.formationResidencyFixture.panPlanTo(target),
           DISTANT_X,
         );
-        await page.evaluate(() =>
-          window.formationResidencyFixture.resetPaint(),
-        );
-        await touchSwipe(page, session, outboundPlan);
+        const outboundEvents = await touchSwipe(page, session, outboundPlan);
         const distant = await waitForSoftwareState(page, DISTANT_X);
         assertSoftwareSample(distant, DISTANT_X);
         const distantHeap = await readHeapMetrics(session, report);
+        if (cycle === 1)
+          await page.screenshot({
+            path: join(EVIDENCE_DIRECTORY, "first-distant-touch.png"),
+          });
 
         const returnPlan = await page.evaluate(
           (target) => window.formationResidencyFixture.panPlanTo(target),
           HOME_X,
         );
-        await page.evaluate(() =>
-          window.formationResidencyFixture.resetPaint(),
-        );
-        await touchSwipe(page, session, returnPlan);
+        const returnEvents = await touchSwipe(page, session, returnPlan);
         const homeReentry = await waitForSoftwareState(page, HOME_X);
         assertSoftwareSample(homeReentry, HOME_X);
         const sameProject =
@@ -1283,6 +1328,7 @@ try {
             ),
             start: outboundPlan.start,
             end: outboundPlan.end,
+            events: outboundEvents,
           },
           distant: summarizeSoftwareSample(distant),
           distantHeapBytes: distantHeap?.jsHeapUsedBytes ?? null,
@@ -1294,6 +1340,7 @@ try {
             ),
             start: returnPlan.start,
             end: returnPlan.end,
+            events: returnEvents,
           },
           homeReentry: summarizeSoftwareSample(homeReentry),
           homeHeapBytes: homeHeap?.jsHeapUsedBytes ?? null,
@@ -1309,10 +1356,6 @@ try {
             cycle,
             phase: "home-reentry",
             ...homeHeap,
-          });
-        if (cycle === 1)
-          await page.screenshot({
-            path: join(EVIDENCE_DIRECTORY, "first-distant-touch.png"),
           });
         if (cycle === CYCLE_COUNT)
           await page.screenshot({
@@ -1592,7 +1635,7 @@ try {
       `Result: **${report.status}**. ${report.scope}.\n\n` +
       `Mode: ${report.fixture.mode}. Device: ${report.device?.avd ?? AVD}, Android ${report.device?.androidRelease ?? "not reached"} (API ${report.device?.androidApi ?? "unknown"}), Chrome ${report.device?.chromeVersion ?? "not reached"}. Renderer requested: ${CONTROL_PAGE ? "none; static HTML control page" : "direct SoftwareWorld Canvas2D"}. Provider calls: 0; external requests: ${report.externalRequests.length}.\n\n` +
       `${report.comparisonAssessment ? `${report.comparisonAssessment}\n\n` : ""}` +
-      `${CONTROL_PAGE ? `The control mode permits one static HTML navigation after CDP attachment; this run attempted ${report.controlNavigationAttempts ?? 0}. The page contains no fixture bundle, script, canvas, or SoftwareWorld. ` : READINESS_ONLY ? "This is a scene-readiness-only run; it performs no travel gesture and records no rAF or heap result. The page CDP session and Performance domain are created only after fixture.ready(). " : "The JSON includes page/browser lifecycle times, local response timing, travel readiness, rAF percentiles and CDP heap metrics when reached. "}` +
+      `${CONTROL_PAGE ? `The control mode permits one static HTML navigation after CDP attachment; this run attempted ${report.controlNavigationAttempts ?? 0}. The page contains no fixture bundle, script, canvas, or SoftwareWorld. ` : READINESS_ONLY ? "This is a scene-readiness-only run; it performs no travel gesture and records no rAF or heap result. The page CDP session and Performance domain are created only after fixture.ready(). " : "The JSON includes trusted Chrome touch pointer events for each completed travel cycle, travel readiness, rAF percentiles, and CDP heap metrics when reached. "}` +
       `The JSON also includes lifecycle timing, screenshots when captured, filtered/redacted Chrome and ActivityManager lines from all AVD log buffers, Android process-exit records, and current Chrome process state. This emulator diagnostic does not establish physical-device behavior or application acceptance. Screenshots captured: ${report.screenshots.length ? report.screenshots.join(", ") : "none"}. See [report.json](./report.json).\n`,
   );
   console.log(

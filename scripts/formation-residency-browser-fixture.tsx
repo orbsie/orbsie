@@ -454,6 +454,12 @@ function installWebGLFixture() {
   (window as any).formationResidencyFixture = fixture;
 }
 
+function ignoreNavigationClick() {}
+
+function doNotConsumeNavigationClick() {
+  return false;
+}
+
 function SoftwareFixtureHost() {
   const [navigation, setNavigation] = useState(() =>
     createWorldNavigationState({
@@ -470,6 +476,11 @@ function SoftwareFixtureHost() {
     [],
   );
   const getNavigation = useCallback(() => navigationRef.current, []);
+  // Keep the renderer's pointer listeners attached across pan updates.
+  const clearNavigationGestures = useCallback(
+    () => controller.reset(),
+    [controller],
+  );
   useEffect(() => {
     (window as any).formationResidencyFixture = {
       ready() {
@@ -565,10 +576,10 @@ function SoftwareFixtureHost() {
         navigationGestureController={controller}
         navigationEnabled
         onNavigationCommand={dispatchNavigation}
-        onNavigationClickSuppression={() => {}}
-        clearNavigationGestures={() => controller.reset()}
-        clearNavigationClickFallback={() => {}}
-        consumeNavigationClick={() => false}
+        onNavigationClickSuppression={ignoreNavigationClick}
+        clearNavigationGestures={clearNavigationGestures}
+        clearNavigationClickFallback={ignoreNavigationClick}
+        consumeNavigationClick={doNotConsumeNavigationClick}
         onRendererReady={() => {
           (window as any).__formationResidencyRenderer = "software";
         }}
