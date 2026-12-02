@@ -7,6 +7,11 @@ import {
 } from "../src/lib/campaign-client";
 import { compileCampaignPlan } from "../src/lib/campaign-authoring-plan";
 import {
+  CampaignPlayback,
+  playableCampaign,
+} from "../src/lib/campaign-playback";
+import { verifyCampaignRoute } from "../src/lib/campaign-verification";
+import {
   activeCampaignEditView,
   campaignLevelProject,
   readCampaignEditSelection,
@@ -290,7 +295,45 @@ function fixture() {
     advanceHead: () => {
       head = { ...head, revision: head.revision + 100 };
     },
+    replaceHead: (project: Project) => {
+      head = project;
+    },
   };
+}
+
+function withExplicitSharedBinding(project: Project, keepPlanIds: boolean) {
+  const campaign = project.campaign!;
+  const [mill] = campaign.levels;
+  const instance = {
+    ...shape("gate-marker", 10, "static"),
+    label: "Borrowed marker",
+    scale: [0.8, 0.7, 0.8],
+    geometry: { kind: "mushroom", detail: "refined", tint: "#453369" },
+  };
+  const keepUnbound = ({ id }: { id: string }) => keepPlanIds || id !== "sign";
+  return projectSchema.parse({
+    ...project,
+    entities: [...project.entities.filter(keepUnbound), instance],
+    campaign: {
+      ...campaign,
+      levels: [
+        {
+          ...mill,
+          scene: {
+            ...mill.scene,
+            entities: mill.scene.entities.filter(keepUnbound),
+          },
+        },
+      ],
+      sharedModels: [
+        {
+          id: "sign",
+          source: { levelId: "mill", entityId: "exit" },
+          instances: [{ levelId: "dock", entityId: "gate-marker" }],
+        },
+      ],
+    },
+  });
 }
 
 beforeEach(() => {
@@ -796,6 +839,199 @@ describe("campaign browser authoring", () => {
       coordinate: { levelIndex: 0 },
     });
   });
+
+  it.each([true, false])(
+    "keeps the later shared source and its differently named instance when plan-ID objects exist: %s",
+    async (keepPlanIds) => {
+      const run = fixture();
+      await createCampaignFromPrompt(run.input());
+      const prior = withExplicitSharedBinding(run.getProject(), keepPlanIds);
+      run.replaceHead(prior);
+      if (!playableCampaign(prior))
+        throw Error("Expected a playable campaign.");
+      const playback = new CampaignPlayback(
+        prior,
+        undefined,
+        () => "binding-play",
+        () => {},
+        () => {},
+      );
+      const editing = renderedProject({ project: prior, playing: false });
+      const initial = editing.entities.find(({ id }) => id === "gate-marker");
+      expect(initial).toMatchObject({
+        geometry: { kind: "rock", tint: "#453369" },
+        scale: [0.8, 0.7, 0.8],
+      });
+      expect(
+        playback.view?.project.entities.find(({ id }) => id === "gate-marker"),
+      ).toEqual(initial);
+      expect(editing.id).toBe(prior.id);
+      expect(editing.revision).toBe(prior.revision);
+      expect(renderedProject({ project: prior, playing: false })).toBe(editing);
+
+      const currentSource = prior.campaign.levels[0].scene.entities.find(
+        ({ id }) => id === "exit",
+      )!;
+      run.setGenerate(({ project }) => ({
+        project: {
+          ...project,
+          revision: project.revision + 1,
+          environment: { ...project.environment, sky: "#1d3557" },
+          entities: project.entities.map((entity) =>
+            entity.id === "exit"
+              ? {
+                  ...entity,
+                  position: [100, 1, 100],
+                  geometry: { kind: "crystal", detail: "refined" },
+                }
+              : { ...entity, color: "#010203" },
+          ),
+        },
+      }));
+      await expect(
+        editCampaignFromPrompt({
+          ...run.input(),
+          scope: { kind: "shared-asset", id: "sign" },
+          selectedEntity: "gate-marker",
+        }),
+      ).resolves.toMatchObject({
+        status: "committed",
+        calls: 1,
+        affectedLevelIds: ["dock", "mill"],
+      });
+      const request = run.requests.at(-2);
+      expect(request).toMatchObject({
+        action: "generate",
+        selected: "exit",
+        coordinate: { levelIndex: 1 },
+        baseProject: {
+          campaign: { sharedModels: prior.campaign.sharedModels },
+        },
+      });
+      if (request?.action !== "generate")
+        throw Error("Expected a stage request.");
+      expect(request.prompt).toContain(
+        "sign: exit is the source. Edit this source mesh.",
+      );
+      expect(request.prompt).not.toContain("exact ID as its ready entity ID");
+
+      const committed = run.getProject();
+      if (!playableCampaign(committed))
+        throw Error("Expected a playable campaign.");
+      expect(committed.entities).toBe(prior.entities);
+      expect(committed.campaign.sharedModels).toBe(prior.campaign.sharedModels);
+      expect(committed.campaign.levels[0].scene.environment).toBe(
+        prior.campaign.levels[0].scene.environment,
+      );
+      const newSource = committed.campaign.levels[0].scene.entities.find(
+        ({ id }) => id === "exit",
+      );
+      expect(newSource).toMatchObject({
+        geometry: { kind: "crystal" },
+        position: currentSource.position,
+        behavior: currentSource.behavior,
+      });
+      expect(
+        committed.entities.find(({ id }) => id === "gate-marker")?.geometry
+          ?.kind,
+      ).toBe("mushroom");
+      expect(playback.updateProject(committed)).toBeUndefined();
+      expect(playback.progress).toMatchObject({
+        status: "playing",
+        label: "Dock",
+      });
+      const updated = renderedProject({ project: committed, playing: false });
+      const updatedInstance = updated.entities.find(
+        ({ id }) => id === "gate-marker",
+      );
+      expect(updatedInstance).toMatchObject({
+        geometry: { kind: "crystal", tint: "#453369" },
+        scale: initial!.scale,
+        position: initial!.position,
+      });
+      expect(
+        playback.view?.project.entities.find(({ id }) => id === "gate-marker"),
+      ).toEqual(updatedInstance);
+      expect(
+        await verifyCampaignRoute(
+          committed.campaign.manifest,
+          [
+            {
+              levelId: "dock",
+              project: campaignLevelProject(committed, "dock")!,
+              verification: committed.campaign.entryVerification!,
+            },
+            {
+              levelId: "mill",
+              project: campaignLevelProject(committed, "mill")!,
+              verification: committed.campaign.levels[0].verification!,
+            },
+          ],
+          new AbortController().signal,
+        ),
+      ).toMatchObject({ passed: true, run: { status: "completed" } });
+    },
+  );
+
+  it.each([false, true])(
+    "seeds the bound instance from its actual source and rejects instance mesh changes: %s",
+    async (replaceMesh) => {
+      const run = fixture();
+      await createCampaignFromPrompt(run.input());
+      const prior = withExplicitSharedBinding(run.getProject(), false);
+      run.replaceHead(prior);
+      run.setGenerate(({ project, prompt }) => {
+        expect(prompt).toContain(
+          "sign: gate-marker is the instance. Preserve its geometry.",
+        );
+        const instance = project.entities.find(
+          ({ id }) => id === "gate-marker",
+        )!;
+        expect(instance.geometry).toMatchObject({
+          kind: "rock",
+          tint: "#453369",
+        });
+        const modified = replaceMesh
+          ? { ...instance, geometry: { kind: "crystal", detail: "refined" } }
+          : { ...instance, position: [11, 0.42, 0] };
+        return {
+          project: {
+            ...project,
+            revision: project.revision + 1,
+            entities: project.entities.map((entity) =>
+              entity === instance ? modified : entity,
+            ),
+          },
+          verification: prior.campaign!.entryVerification,
+        };
+      });
+      const result = await editCampaignFromPrompt({
+        ...run.input(),
+        scope: { kind: "level", id: "dock" },
+        selectedEntity: "gate-marker",
+      });
+      if (replaceMesh) {
+        expect(result).toMatchObject({
+          status: "failed",
+          reason: "verification",
+          witness: expect.stringContaining("shared instance gate-marker"),
+        });
+        expect(run.getProject()).toBe(prior);
+      } else {
+        expect(result).toMatchObject({ status: "committed", calls: 1 });
+        const committed = run.getProject();
+        expect(committed.campaign?.sharedModels).toBe(
+          prior.campaign?.sharedModels,
+        );
+        expect(
+          committed.entities.find(({ id }) => id === "gate-marker"),
+        ).toMatchObject({
+          position: [11, 0.42, 0],
+          geometry: { kind: "rock", tint: "#453369" },
+        });
+      }
+    },
+  );
 
   it("rejects scoped edits that break the chained route without changing the saved project", async () => {
     const run = fixture();

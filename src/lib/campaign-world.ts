@@ -42,15 +42,9 @@ function withSharedModels(
     if (!geometry) return entity;
     const appearance = entity.geometry;
     const tint =
-      appearance && "tint" in appearance ? appearance.tint : undefined;
-    const variant =
-      "tint" in geometry
-        ? {
-            ...geometry,
-            tint:
-              tint ?? (geometry.tint !== undefined ? entity.color : undefined),
-          }
-        : geometry;
+      appearance?.tint ??
+      (geometry.tint !== undefined ? entity.color : undefined);
+    const variant = tint === geometry.tint ? geometry : { ...geometry, tint };
     if (
       variant.kind === "generated" &&
       appearance?.kind === "generated" &&
@@ -119,6 +113,34 @@ export type CampaignEditSelection = {
 
 const editorProjections = new WeakMap<Project, Map<string, Project>>();
 
+function campaignEditorProject(
+  project: Project,
+  campaign: Campaign,
+  levelId: string,
+) {
+  let levels = editorProjections.get(project);
+  if (!levels) editorProjections.set(project, (levels = new Map()));
+  const existing = levels.get(levelId);
+  if (existing) return existing;
+  let preview: Project | undefined;
+  if (levelId === campaign.manifest.startLevelId) {
+    const entities = withSharedModels(
+      project,
+      campaign,
+      levelId,
+      project.entities,
+    );
+    // Keep the opening editor identity and revision. Its model export must
+    // still use the same resolved instance geometry that Play displays.
+    preview =
+      entities === project.entities ? project : { ...project, entities };
+  } else {
+    preview = campaignLevelProject(project, levelId);
+  }
+  if (preview) levels.set(levelId, preview);
+  return preview;
+}
+
 /** Resolve a writable scope against the saved campaign, then project its view. */
 export function campaignEditView(
   project: Project,
@@ -132,16 +154,8 @@ export function campaignEditView(
       : undefined;
   const levelId = scope.kind === "level" ? scope.id : source?.levelId;
   if (!levelId) return;
-  let preview = project;
-  if (levelId !== campaign.manifest.startLevelId) {
-    let levels = editorProjections.get(project);
-    if (!levels) editorProjections.set(project, (levels = new Map()));
-    const existing = levels.get(levelId);
-    const projected = existing ?? campaignLevelProject(project, levelId);
-    if (!projected) return;
-    if (!existing) levels.set(levelId, projected);
-    preview = projected;
-  }
+  const preview = campaignEditorProject(project, campaign, levelId);
+  if (!preview) return;
   if (
     source &&
     !preview.entities.some(

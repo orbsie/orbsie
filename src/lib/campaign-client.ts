@@ -216,7 +216,7 @@ async function requestStage(
         handle,
         key,
         project: draft,
-        prompt: `${prompt}\n\n${sharedAssetInstructions}`,
+        prompt: followUp ? prompt : `${prompt}\n\n${sharedAssetInstructions}`,
         coordinate,
         plan,
         capturePlan,
@@ -324,6 +324,30 @@ function readLevelEntities(project: Project, levelId: string) {
     : project.campaign?.levels.find(({ id }) => id === levelId)?.scene.entities;
 }
 
+function boundSource(head: Project, { source }: SharedModel) {
+  return readLevelEntities(head, source.levelId)?.find(
+    ({ id }) => id === source.entityId,
+  );
+}
+
+function sharedBindingsInLevel(head: Project, levelId: string) {
+  return (head.campaign?.sharedModels ?? []).flatMap((model) => {
+    const source = boundSource(head, model);
+    return [model.source, ...model.instances].flatMap((reference) =>
+      reference.levelId === levelId
+        ? [
+            {
+              modelId: model.id,
+              entityId: reference.entityId,
+              source,
+              isSource: reference === model.source,
+            },
+          ]
+        : [],
+    );
+  });
+}
+
 function sharedSource(
   head: Project,
   plan: CampaignPlan,
@@ -409,11 +433,47 @@ function sameMesh(left: Entity["geometry"], right: Entity["geometry"]) {
   return JSON.stringify(mesh(left)) === JSON.stringify(mesh(right));
 }
 
+function readySharedGeometry(
+  entity: Entity | undefined,
+  editable: boolean,
+): entity is Entity & { geometry: NonNullable<Entity["geometry"]> } {
+  return Boolean(
+    entity?.geometry &&
+    entity.stage === "ready" &&
+    entity.geometry.detail !== "coarse" &&
+    !entity.geometrySourceId &&
+    (!editable || entity.geometry.kind !== "asset"),
+  );
+}
+
+function existingSharedModelProblem(
+  stage: CampaignPlayableStage,
+  plan: CampaignPlan,
+  scope: CampaignFollowUpScope,
+  bindings: ReturnType<typeof sharedBindingsInLevel>,
+) {
+  for (const { modelId, entityId, source, isSource } of bindings) {
+    const asset = plan.sharedAssets.find(({ id }) => id === modelId);
+    const entity = stage.project.entities.find(({ id }) => id === entityId);
+    if (!readySharedGeometry(entity, asset?.source === "editable"))
+      return `Keep object ${entityId} ready and independent for shared asset ${modelId}.`;
+    if (sameMesh(entity.geometry, source?.geometry)) continue;
+    if (!isSource)
+      return `Keep the source geometry for shared instance ${entityId}. Its position and appearance can change in this level.`;
+    if (scope.kind !== "shared-asset" || scope.id !== modelId)
+      return "Select the shared asset to edit its geometry across levels.";
+  }
+}
+
 function stageProblem(
   head: Project,
   stage: CampaignPlayableStage,
   plan: CampaignPlan,
   level: CampaignLevelPlan,
+  edit?: {
+    scope: CampaignFollowUpScope;
+    bindings: ReturnType<typeof sharedBindingsInLevel>;
+  },
 ) {
   const { project } = stage;
   if (
@@ -435,17 +495,13 @@ function stageProblem(
     )
       return `Use the same carried gameplay module ${moduleId} in this level.`;
   }
+  if (edit)
+    return existingSharedModelProblem(stage, plan, edit.scope, edit.bindings);
   for (const assetId of level.sharedAssetIds) {
     const asset = plan.sharedAssets.find(({ id }) => id === assetId);
     const entity = project.entities.find(({ id }) => id === assetId);
     const source = sharedSource(head, plan, level.id, assetId);
-    if (
-      !entity?.geometry ||
-      entity.stage !== "ready" ||
-      entity.geometry.detail === "coarse" ||
-      entity.geometrySourceId ||
-      (asset?.source === "editable" && entity.geometry.kind === "asset")
-    )
+    if (!readySharedGeometry(entity, asset?.source === "editable"))
       return `Use a ready independent object with the exact ID ${assetId} for the shared asset.`;
     if (source && !sameMesh(entity.geometry, source.geometry))
       return `Keep the seeded geometry for shared asset ${assetId}. Place or recolor that instance, or use a distinct ID for a different shape.`;
@@ -456,7 +512,7 @@ function attachStage(
   head: Project,
   plan: CampaignPlan,
   stage: CampaignPlayableStage,
-  status: "building" | "verified",
+  purpose: "creation" | "follow-up",
 ): Project {
   if (!stage.project.game) throw new Error("A campaign level needs a game.");
   const scene = sceneFields({ ...stage.project, game: stage.project.game });
@@ -476,7 +532,7 @@ function attachStage(
     campaign: {
       manifest: toCampaignManifest(plan),
       plan,
-      status,
+      status: purpose === "creation" ? "building" : "verified",
       entryVerification: first
         ? stage.verification
         : head.campaign?.entryVerification,
@@ -487,6 +543,12 @@ function attachStage(
           : [...levels, nested],
     },
   };
+
+  if (purpose === "follow-up") {
+    const bindings = head.campaign?.sharedModels;
+    if (bindings !== undefined) project.campaign!.sharedModels = bindings;
+    return project;
+  }
 
   const sharedModels = plan.sharedAssets.flatMap(({ id }) => {
     const sources = plan.levels.flatMap((level) =>
@@ -504,14 +566,10 @@ function attachStage(
 
 function compactStageGeometry(
   stage: CampaignPlayableStage,
-  head: Project,
-  plan: CampaignPlan,
+  sourceFor: (entityId: string) => Entity | undefined,
 ): CampaignPlayableStage {
-  const level = plan.levels.find(({ id }) => id === stage.levelId);
-  if (!level?.sharedAssetIds.length) return stage;
   const entities = stage.project.entities.map((entity) => {
-    if (!level.sharedAssetIds.includes(entity.id)) return entity;
-    const source = sharedSource(head, plan, stage.levelId, entity.id);
+    const source = sourceFor(entity.id);
     if (!source?.geometry || !entity.geometry || entity.surfaceSlots?.length)
       return entity;
     if (
@@ -530,6 +588,10 @@ function compactStageGeometry(
       return entity;
     return instance;
   });
+  if (
+    entities.every((entity, index) => entity === stage.project.entities[index])
+  )
+    return stage;
   return { ...stage, project: { ...stage.project, entities } };
 }
 
@@ -777,8 +839,12 @@ export async function createCampaignFromPrompt(
                 : "The browser could not build the level geometry.",
           };
         }
-        const prepared = compactStageGeometry(stage, head, plan);
-        const proposed = attachStage(head, plan, prepared, "building");
+        const prepared = compactStageGeometry(stage, (entityId) =>
+          level.sharedAssetIds.includes(entityId)
+            ? sharedSource(head, plan, level.id, entityId)
+            : undefined,
+        );
+        const proposed = attachStage(head, plan, prepared, "creation");
         const resolved = stageFromProject(proposed, level.id);
         if (
           !resolved ||
@@ -816,7 +882,7 @@ export async function createCampaignFromPrompt(
               witness: "Build and verify the missing level.",
               levelId,
             };
-          head = attachStage(head, plan, candidate.stage, "building");
+          head = attachStage(head, plan, candidate.stage, "creation");
         }
         return verifyProjectRoute(head, plan, signal);
       },
@@ -831,7 +897,7 @@ export async function createCampaignFromPrompt(
         const head = campaignHead(input, expectedRevision);
         if (!head || !candidate.stage || !candidate.outcome)
           return { status: "stale" };
-        const project = attachStage(head, plan, candidate.stage, "building");
+        const project = attachStage(head, plan, candidate.stage, "creation");
         const receipt = await commitProject(input, {
           project,
           expectedRevision,
@@ -952,17 +1018,18 @@ export async function editCampaignFromPrompt(
     scope.kind === "shared-asset"
       ? head.campaign.sharedModels?.find(({ id }) => id === scope.id)
       : undefined;
-  const sourceId = shared?.source.levelId ?? preview.affectedLevelIds[0];
+  if (scope.kind === "shared-asset" && !shared)
+    return { status: "unknown-target", calls: 0 } as const;
+  const sourceId = shared?.source.levelId ?? scope.id;
   const target = plan.levels.find(({ id }) => id === sourceId);
   const original = stageFromProject(head, sourceId);
   if (!target || !original)
     return { status: "unknown-target", calls: 0 } as const;
   const selected =
-    scope.kind === "shared-asset"
-      ? (shared?.source.entityId ?? scope.id)
-      : original.project.entities.find(
-          ({ id, stage }) => id === input.selectedEntity && stage === "ready",
-        )?.id;
+    shared?.source.entityId ??
+    original.project.entities.find(
+      ({ id, stage }) => id === input.selectedEntity && stage === "ready",
+    )?.id;
   if (playableStages(head, plan).length !== plan.levels.length)
     return {
       status: "failed",
@@ -1016,11 +1083,21 @@ export async function editCampaignFromPrompt(
           scope.kind === "shared-asset"
             ? "Modify the selected source mesh and its base appearance. Preserve its placement and game behavior. Other levels keep their local positioning and surface overrides."
             : "Only this level may change. Keep the approved controller, shared asset bindings and carried gameplay modules.";
+        const bindings = sharedBindingsInLevel(head, sourceId);
+        const bindingInstructions = bindings.length
+          ? [
+              "Keep the existing entity IDs in these saved shared asset bindings:",
+              ...bindings.map(
+                ({ modelId, entityId, isSource }) =>
+                  `${modelId}: ${entityId} is the ${isSource ? "source" : "instance"}. ${isSource && modelId === shared?.id ? "Edit this source mesh." : "Preserve its geometry."}`,
+              ),
+            ]
+          : [];
         const { candidate } = await requestStage(
           budget.handle,
           input.connection.key,
           draft,
-          `${prompt}\n${instruction}`,
+          [prompt, instruction, ...bindingInstructions].join("\n"),
           { stage: "generate", levelIndex: plan.levels.indexOf(target) },
           signal,
           {
@@ -1054,10 +1131,9 @@ export async function editCampaignFromPrompt(
           project: candidate.project,
           verification: candidate.verification ?? original.verification,
         };
-        const stage =
-          scope.kind === "shared-asset"
-            ? mergeSharedAsset(original, replacement, selected ?? scope.id)
-            : replacement;
+        const stage = shared
+          ? mergeSharedAsset(original, replacement, shared.source.entityId)
+          : replacement;
         if (!stage)
           return {
             passed: false,
@@ -1065,35 +1141,24 @@ export async function editCampaignFromPrompt(
               "Keep the selected shared asset as a ready editable source.",
           };
 
-        const problem = stageProblem(current, stage, plan, target);
+        const bindings = sharedBindingsInLevel(current, stage.levelId);
+        const problem = stageProblem(current, stage, plan, target, {
+          scope,
+          bindings,
+        });
         if (problem) return { passed: false, witness: problem };
-        if (scope.kind === "level") {
-          const changedSource = current.campaign?.sharedModels?.some(
-            (model) => {
-              if (model.source.levelId !== stage.levelId) return false;
-              const geometry = stage.project.entities.find(
-                ({ id }) => id === model.source.entityId,
-              )?.geometry;
-              const previous = original.project.entities.find(
-                ({ id }) => id === model.source.entityId,
-              )?.geometry;
-              return !sameMesh(geometry, previous);
-            },
-          );
-          if (changedSource)
-            return {
-              passed: false,
-              witness:
-                "Select the shared asset to edit its geometry across levels.",
-            };
-        }
 
         await persistStageGeometry(stage, candidate.bakeColors, signal);
+        const instances = new Map(
+          bindings.flatMap(({ isSource, entityId, source }) =>
+            !isSource && source ? [[entityId, source] as const] : [],
+          ),
+        );
         const proposed = attachStage(
           current,
           plan,
-          compactStageGeometry(stage, current, plan),
-          "verified",
+          compactStageGeometry(stage, (id) => instances.get(id)),
+          "follow-up",
         );
         if (!projectSchema.safeParse(proposed).success)
           return {
