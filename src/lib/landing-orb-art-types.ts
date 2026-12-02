@@ -48,6 +48,7 @@ export interface OrbLandmark {
   turn: number;
   tilt?: number;
   showcase?: true;
+  castsShadow?: true;
   light?: true;
   drift?: true;
 }
@@ -102,6 +103,7 @@ export function orbLandmark(
     turn?: number;
     tilt?: number;
     showcase?: true;
+    castsShadow?: true;
     light?: true;
     drift?: true;
   } = {},
@@ -115,6 +117,7 @@ export function orbLandmark(
     turn: options.turn ?? 0,
     ...(options.tilt ? { tilt: options.tilt } : {}),
     ...(options.showcase ? { showcase: true } : {}),
+    ...(options.castsShadow ? { castsShadow: true } : {}),
     ...(options.light ? { light: options.light } : {}),
     ...(options.drift ? { drift: options.drift } : {}),
   };

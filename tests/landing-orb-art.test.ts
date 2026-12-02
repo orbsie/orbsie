@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import assert from "node:assert/strict";
 import sharp from "sharp";
-import { Euler, Matrix4, Quaternion } from "three";
+import { Euler, Matrix4, Quaternion, Vector3 } from "three";
 import { landingOrbArt, sculptedOrbSurface } from "../src/lib/landing-orb-art";
 import {
   compactOrbLandmark,
@@ -74,6 +74,48 @@ describe("landing Orb art", () => {
       }
     }
     expect(centerpieces.size).toBe(10);
+  });
+
+  it("keeps the landmark footprint and shadow pass bounded on each globe", () => {
+    for (const theme of LANDING_ORB_THEMES) {
+      const art = landingOrbArt(theme)!;
+      const landmarks = art.landmarks.filter(({ castsShadow }) => castsShadow);
+      expect(landmarks.length).toBeGreaterThanOrEqual(4);
+      expect(landmarks.length).toBeLessThanOrEqual(6);
+      for (const landmark of landmarks) {
+        expect(Math.max(...landmark.scale)).toBeLessThan(0.26);
+        if (theme.id === "ringed-gas-giant" || landmark.shape === "manta") {
+          expect(landmark.lift).toBeGreaterThan(0.06);
+        } else if (landmark.shape !== "root-bridge") {
+          expect(landmark.lift).toBeLessThan(0);
+        }
+      }
+    }
+  });
+
+  it("spans the fern channel with both ends of the bridge seated on land", () => {
+    const theme = LANDING_ORB_THEMES.find(
+      ({ id }) => id === "fern-archipelago",
+    )!;
+    const art = landingOrbArt(theme)!;
+    const bridge = art.landmarks[0];
+    const matrix = orbLandmarkMatrix(bridge, theme, art);
+    expect(
+      sculptedOrbSurface(theme, art, ...bridge.direction).radius,
+    ).toBeCloseTo(1, 3);
+    for (const x of [-0.99, 0.99]) {
+      for (const z of [-0.29, 0.29]) {
+        const footing = new Vector3(x, 0, z).applyMatrix4(matrix);
+        const radius = footing.length() / 3;
+        const ground = sculptedOrbSurface(
+          theme,
+          art,
+          ...footing.normalize().toArray(),
+        ).radius;
+        expect(ground).toBeGreaterThan(1.04);
+        expect(radius).toBeCloseTo(ground, 2);
+      }
+    }
   });
 
   it("uses full 3D geometry with per-part colors and bounded instance work", () => {

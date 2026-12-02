@@ -69,7 +69,12 @@ function LandmarkBatch({
     }
   });
   return (
-    <instancedMesh ref={batch} args={[geometry, undefined, transforms.length]}>
+    <instancedMesh
+      ref={batch}
+      args={[geometry, undefined, transforms.length]}
+      castShadow={Boolean(first.castsShadow)}
+      receiveShadow={Boolean(first.castsShadow)}
+    >
       {first.light ? (
         <meshBasicMaterial
           ref={material as React.RefObject<THREE.MeshBasicMaterial>}
@@ -109,7 +114,7 @@ export function LandingOrbLandmarks({
     for (const landmark of art.landmarks) {
       const compact = compactOrbLandmark(landmark);
       if (compact && !fineDetailReady) continue;
-      const key = `${landmark.shape}-${compact}-${Boolean(landmark.showcase)}-${Boolean(landmark.light)}-${Boolean(landmark.drift)}`;
+      const key = `${landmark.shape}-${compact}-${Boolean(landmark.showcase)}-${Boolean(landmark.light)}-${Boolean(landmark.drift)}-${Boolean(landmark.castsShadow)}`;
       const group = result.get(key);
       if (group) group.push(landmark);
       else result.set(key, [landmark]);

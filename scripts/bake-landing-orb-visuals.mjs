@@ -11,7 +11,7 @@ import * as THREE from "three";
 import { LANDING_ORB_THEMES } from "./src/lib/landing-orb-themes";
 import { landingOrbArt } from "./src/lib/landing-orb-art";
 import { landingOrbGeometry, orbLandmarkGeometry, orbLandmarkMatrix, orbLandmarkRoughness } from "./src/lib/landing-orb-geometry";
-import { LANDING_ORB_PORTRAIT_DIRECTORY, ORB_MAP_WIDTH, ORB_MAP_HEIGHT, ORB_PORTRAIT_HALF_EXTENT, ORB_PORTRAIT_PREVIEW_SIZE, ORB_PORTRAIT_FULL_SIZE, landingOrbVisualBase } from "./src/lib/landing-orb-visuals";
+import { LANDING_ORB_PORTRAIT_DIRECTORY, ORB_DAYLIGHT, ORB_MAP_WIDTH, ORB_MAP_HEIGHT, ORB_PORTRAIT_HALF_EXTENT, ORB_PORTRAIT_PREVIEW_SIZE, ORB_PORTRAIT_FULL_SIZE, landingOrbVisualBase } from "./src/lib/landing-orb-visuals";
 
 function maps(theme, art) {
   const width = ORB_MAP_WIDTH, height = ORB_MAP_HEIGHT;
@@ -72,10 +72,18 @@ window.renderLandingOrb = async ({id, portraitsOnly}) => {
   normalMap.wrapS = THREE.RepeatWrapping;
 
   const scene = new THREE.Scene();
-  scene.add(new THREE.AmbientLight(0xffffff, 0.64));
-  scene.add(new THREE.HemisphereLight("#fff7e5", art.fill, 1.04));
-  const key = new THREE.DirectionalLight("#fff4de", 2.65);
-  key.position.set(-8, 14, 7);
+  scene.add(new THREE.AmbientLight(0xffffff, ORB_DAYLIGHT.ambient));
+  scene.add(new THREE.HemisphereLight(ORB_DAYLIGHT.sky, art.fill, ORB_DAYLIGHT.hemisphere));
+  const key = new THREE.DirectionalLight(ORB_DAYLIGHT.keyColor, ORB_DAYLIGHT.key);
+  key.position.set(...ORB_DAYLIGHT.keyPosition);
+  key.castShadow = true;
+  key.shadow.mapSize.set(1024, 1024);
+  key.shadow.bias = ORB_DAYLIGHT.shadowBias;
+  key.shadow.normalBias = ORB_DAYLIGHT.shadowNormalBias;
+  key.shadow.radius = ORB_DAYLIGHT.shadowRadius;
+  const extent = ORB_DAYLIGHT.shadowExtent;
+  Object.assign(key.shadow.camera, { left: -extent, right: extent, top: extent, bottom: -extent });
+  key.shadow.camera.updateProjectionMatrix();
   scene.add(key);
   const sphere = new THREE.Mesh(
     landingOrbGeometry(theme, art, true),
@@ -84,10 +92,11 @@ window.renderLandingOrb = async ({id, portraitsOnly}) => {
       roughness: art.roughness, metalness: art.metalness ?? 0.04,
     }),
   );
+  sphere.receiveShadow = true;
   scene.add(sphere);
   const batches = new Map();
   for (const landmark of art.landmarks) {
-    const key = [landmark.shape, Boolean(landmark.showcase), Boolean(landmark.light)].join(":");
+    const key = [landmark.shape, Boolean(landmark.showcase), Boolean(landmark.light), Boolean(landmark.castsShadow)].join(":");
     if (!batches.has(key)) batches.set(key, []);
     batches.get(key).push(landmark);
   }
@@ -101,6 +110,7 @@ window.renderLandingOrb = async ({id, portraitsOnly}) => {
           vertexColors: true,
         });
     const batch = new THREE.InstancedMesh(geometry, material, landmarks.length);
+    batch.castShadow = batch.receiveShadow = Boolean(first.castsShadow);
     for (const [index, landmark] of landmarks.entries()) {
       batch.setMatrixAt(index, orbLandmarkMatrix(landmark, theme, art));
       batch.setColorAt(index, new THREE.Color(landmark.color));
@@ -108,11 +118,13 @@ window.renderLandingOrb = async ({id, portraitsOnly}) => {
     scene.add(batch);
   }
 
-  const extent = ORB_PORTRAIT_HALF_EXTENT;
-  const camera = new THREE.OrthographicCamera(-extent, extent, extent, -extent, 0.1, 40);
+  const portraitExtent = ORB_PORTRAIT_HALF_EXTENT;
+  const camera = new THREE.OrthographicCamera(-portraitExtent, portraitExtent, portraitExtent, -portraitExtent, 0.1, 40);
   camera.position.set(0, 0, 14);
   camera.lookAt(0, 0, 0);
   const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.setClearColor(0x000000, 0);
   renderer.setSize(ORB_PORTRAIT_FULL_SIZE, ORB_PORTRAIT_FULL_SIZE);
@@ -137,6 +149,7 @@ window.renderLandingOrb = async ({id, portraitsOnly}) => {
   }
   map.dispose();
   normalMap.dispose();
+  key.shadow.dispose();
   renderer.dispose();
   renderer.forceContextLoss();
   return encoded;

@@ -12,8 +12,8 @@ type MainModel = readonly [
   size: number,
   height: number,
   yaw: number,
-  lift?: number,
   tilt?: number,
+  lift?: number,
 ];
 type District = readonly [
   x: number,
@@ -51,7 +51,8 @@ const layouts: Record<string, Layout> = {
   "fern-archipelago": {
     count: 705,
     main: [
-      [0.128, 0.465, "root-bridge", 0.225, 0.28, -0.19],
+      // The arch spans the channel, so its ends rest above the waterline.
+      [-0.04, 0.28, "root-bridge", 0.225, 0.28, 0.3, 0, 0.025],
       [-0.295, 0.755, "wood-cottage", 0.151, 0.184, 0.14],
       [-0.49, 0.28, "wood-cottage", 0.099, 0.15, -0.25],
       [0.62, 0.13, "root-bridge", 0.108, 0.15, 0.56],
@@ -77,10 +78,10 @@ const layouts: Record<string, Layout> = {
   "deep-sea-currents": {
     count: 195,
     main: [
-      [-0.27, 0.45, "pressure-dome", 0.229, 0.24, Math.PI + 0.05, 0.029, 0.47],
-      [0.26, 0.53, "manta", 0.238, 0.19, -0.4, 0.15, 0.14],
-      [0.53, 0.31, "coral-fan", 0.165, 0.23, -0.55, 0.016],
-      [0.6, -0.15, "pressure-dome", 0.12, 0.16, Math.PI - 0.18, 0.018, 0.55],
+      [-0.27, 0.45, "pressure-dome", 0.229, 0.24, Math.PI + 0.22, 0.32],
+      [0.26, 0.53, "manta", 0.238, 0.19, -0.4, 0.14, 0.15],
+      [0.53, 0.31, "coral-fan", 0.165, 0.23, -0.55],
+      [0.6, -0.15, "pressure-dome", 0.12, 0.16, Math.PI - 0.18, 0.32],
     ],
     districts: [
       [0.34, 0.38, 0.24, 0.19, 0.05, reefs],
@@ -95,7 +96,7 @@ const layouts: Record<string, Layout> = {
   "ice-fractures": {
     count: 240,
     main: [
-      [-0.17, 0.49, "ice-observatory", 0.239, 0.27, 0.2, 0.021],
+      [-0.17, 0.49, "ice-observatory", 0.239, 0.27, 0.2],
       [0.34, 0.43, "frost-spires", 0.21, 0.34, 0.32],
       [0.48, -0.15, "ice-observatory", 0.134, 0.16, 0.45],
       [-0.48, 0.35, "dish", 0.12, 0.2, -0.44],
@@ -113,7 +114,7 @@ const layouts: Record<string, Layout> = {
   "desert-canyons": {
     count: 175,
     main: [
-      [0.21, 0.48, "sand-monument", 0.245, 0.29, -0.12, 0.022, -0.94],
+      [0.21, 0.48, "sand-monument", 0.245, 0.29, 0.3, -0.52],
       [-0.29, 0.56, "dune-ruin", 0.148, 0.21, 0.18],
       [-0.42, 0.12, "palm", 0.132, 0.22, 0.25],
       [0.53, 0.22, "sand-monument", 0.087, 0.15, 0.47],
@@ -131,7 +132,7 @@ const layouts: Record<string, Layout> = {
   "molten-cracks": {
     count: 195,
     main: [
-      [-0.16, 0.45, "lava-forge", 0.27, 0.285, -0.38, 0.018],
+      [-0.16, 0.45, "lava-forge", 0.27, 0.285, -0.38],
       [0.305, 0.54, "basalt-cluster", 0.185, 0.255, -0.38],
       [0.48, -0.24, "lava-forge", 0.124, 0.18, 0.4],
       [-0.43, -0.25, "ember-vent", 0.156, 0.21, -0.23],
@@ -148,8 +149,8 @@ const layouts: Record<string, Layout> = {
   "lunar-impact": {
     count: 320,
     main: [
-      [0.167, 0.47, "lunar-lander", 0.255, 0.31, -0.19, 0.022],
-      [-0.35, 0.55, "habitat", 0.198, 0.227, 0.2, 0.022],
+      [0.167, 0.47, "lunar-lander", 0.255, 0.31, -0.19],
+      [-0.35, 0.55, "habitat", 0.198, 0.227, 0.2],
       [0.51, 0.35, "dish", 0.142, 0.21, 0.15],
       [-0.38, -0.36, "lunar-lander", 0.124, 0.16, -0.25],
       [0.45, -0.41, "habitat", 0.126, 0.16, -0.25],
@@ -173,8 +174,8 @@ const layouts: Record<string, Layout> = {
   "neon-circuitry": {
     count: 595,
     main: [
-      [0.2, 0.48, "neon-core", 0.26, 0.28, 0.15, 0.026],
-      [-0.37, 0.36, "neon-core", 0.147, 0.19, -0.2, 0.021],
+      [0.2, 0.48, "neon-core", 0.26, 0.28, 0.15],
+      [-0.37, 0.36, "neon-core", 0.147, 0.19, -0.2],
       [-0.31, 0.67, "relay", 0.156, 0.21, 0.22],
       [-0.5, -0.21, "neon-core", 0.122, 0.17, 0.35],
       [0.37, -0.51, "neon-core", 0.13, 0.19, 0.08],
@@ -193,10 +194,10 @@ const layouts: Record<string, Layout> = {
   "candy-strata": {
     count: 355,
     main: [
-      [0.07, 0.49, "cupcake", 0.3, 0.313, 0.09, 0.018],
-      [-0.36, 0.54, "peppermint", 0.203, 0.275, -0.23, 0.037],
-      [0.43, 0.48, "cupcake", 0.147, 0.213, 0.35],
-      [0.43, 0.21, "peppermint", 0.143, 0.208, 0.08, 0.03],
+      [0.04, 0.49, "cupcake", 0.3, 0.313, 0.09],
+      [-0.39, 0.57, "peppermint", 0.203, 0.275, -0.23],
+      [0.47, 0.51, "cupcake", 0.147, 0.213, 0.35],
+      [0.43, 0.21, "peppermint", 0.143, 0.208, 0.08],
       [-0.38, -0.5, "cupcake", 0.15, 0.21, -0.15],
     ],
     districts: [
@@ -211,10 +212,10 @@ const layouts: Record<string, Layout> = {
   "ringed-gas-giant": {
     count: 90,
     main: [
-      [-0.13, 0.71, "ring-satellite", 0.25, 0.25, 0.22, 0.075],
-      [0.35, 0.4, "balloon", 0.183, 0.229, -0.12, 0.07],
-      [-0.47, 0.48, "cloud-buoy", 0.178, 0.2, 0.14, 0.09],
-      [0.45, -0.3, "ring-satellite", 0.125, 0.17, -0.42, 0.065],
+      [-0.13, 0.71, "ring-satellite", 0.25, 0.25, 0.22, -0.14, 0.075],
+      [0.35, 0.4, "balloon", 0.183, 0.229, -0.12, -0.14, 0.07],
+      [-0.47, 0.48, "cloud-buoy", 0.178, 0.2, 0.14, -0.14, 0.09],
+      [0.45, -0.3, "ring-satellite", 0.125, 0.17, -0.42, -0.14, 0.065],
     ],
     districts: [
       [-0.55, 0.39, 0.19, 0.24, 0.083, aerostat, 0.05],
@@ -227,10 +228,10 @@ const layouts: Record<string, Layout> = {
   "crystal-geode": {
     count: 420,
     main: [
-      [0.2, 0.42, "crystal-grotto", 0.27, 0.33, Math.PI - 0.2, 0.023, 0.69],
+      [0.2, 0.42, "crystal-grotto", 0.27, 0.33, Math.PI - 0.2, 0.54],
       [-0.37, 0.56, "crystal-cluster", 0.191, 0.28, 0.26],
       [0.59, 0.28, "crystal-cluster", 0.139, 0.21, -0.28],
-      [-0.36, -0.3, "crystal-grotto", 0.119, 0.19, Math.PI + 0.2, 0.01, 0.89],
+      [-0.36, -0.3, "crystal-grotto", 0.119, 0.19, Math.PI + 0.2, 0.56],
       [0.32, -0.47, "crystal-cluster", 0.15, 0.22, 0.2],
     ],
     districts: [
@@ -254,16 +255,19 @@ export function layoutOrbMiniatures(themeId: string, seed: number) {
     [...new Set(layout.main.map(([, , shape]) => shape))].slice(0, 2),
   );
   const landmarks: OrbLandmark[] = layout.main.map(
-    ([x, y, shape, size, height, turn, lift, tilt = -0.46], index) => {
-      const width = size * (index === 0 ? 1.23 : 1);
-      const modelHeight = height * (index === 0 ? 1.16 : 1);
+    ([x, y, shape, size, height, turn, tilt = -0.14, lift = -0.009], index) => {
+      const showcase = showcaseShapes.delete(shape);
+      const scale = index === 0 ? 0.78 : showcase ? 0.75 : 0.82;
+      const width = size * scale;
+      const modelHeight = height * scale;
       return orbLandmark(x, y, shape, [width, modelHeight, width], "#ffffff", {
         lift,
         turn,
         tilt,
+        castsShadow: true,
         // Keep the complete models on the two main sites. Their repeats
         // read as the same type of object at a smaller scale.
-        ...(showcaseShapes.delete(shape) ? { showcase: true } : {}),
+        ...(showcase ? { showcase: true } : {}),
         ...(shape === "manta" || shape === "ring-satellite"
           ? { drift: true }
           : {}),

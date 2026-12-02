@@ -5,13 +5,26 @@ import { LANDING_ORB_THEMES } from "./landing-orb-themes";
 const detailedThemes = new Set<string>(LANDING_ORB_THEMES.map(({ id }) => id));
 
 export const LANDING_ORB_VISUAL_DIRECTORY = "/landing-art/v3";
-export const LANDING_ORB_PORTRAIT_DIRECTORY = "/landing-art/v6";
+export const LANDING_ORB_PORTRAIT_DIRECTORY = "/landing-art/v7";
 export const ORB_MAP_WIDTH = 2048;
 export const ORB_MAP_HEIGHT = 1024;
 export const ORB_PORTRAIT_PREVIEW_SIZE = 1024;
 export const ORB_PORTRAIT_FULL_SIZE = 2048;
 
 export const ORB_PORTRAIT_HALF_EXTENT = 3.65;
+
+export const ORB_DAYLIGHT = {
+  ambient: 0.48,
+  hemisphere: 0.84,
+  sky: "#fff7e5",
+  key: 2.8,
+  keyColor: "#fff4de",
+  keyPosition: [-8, 14, 7],
+  shadowExtent: 4.5,
+  shadowBias: -0.00012,
+  shadowNormalBias: 0.012,
+  shadowRadius: 2,
+} as const;
 
 export function landingOrbVisualBase(themeId: string) {
   if (

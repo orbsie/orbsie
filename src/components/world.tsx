@@ -185,12 +185,12 @@ import {
   type ParcelFrame,
 } from "@/lib/parcel-transition";
 import { landingOrbGeometry } from "@/lib/landing-orb-geometry";
-import { landingOrbVisualBase } from "@/lib/landing-orb-visuals";
+import { landingOrbVisualBase, ORB_DAYLIGHT } from "@/lib/landing-orb-visuals";
 import SoftwareWorld from "./software-world";
 let motionPreference: MediaQueryList | undefined;
 declare const ORBSIE_STANDALONE_PLAYER: boolean | undefined;
 const ZERO_RENDER_ORIGIN: RenderOriginVec3 = [0, 0, 0];
-export const WEBGL_LOCAL_KEY_LIGHT_POSITION = [-8, 14, 7] as const;
+export const WEBGL_LOCAL_KEY_LIGHT_POSITION = ORB_DAYLIGHT.keyPosition;
 const webGLGeometryBoundsCache = new WeakMap<
   THREE.BufferGeometry,
   THREE.Box3 | null
@@ -333,7 +333,7 @@ function Planet({
   });
   return (
     <group ref={group}>
-      <mesh geometry={geometry}>
+      <mesh geometry={geometry} receiveShadow>
         <meshStandardMaterial
           key={maps?.base ?? "vertex-colors"}
           vertexColors={!maps}
@@ -3290,6 +3290,8 @@ function Scene({
         camera,
       );
   }, -0.5);
+  const landing = phase === "landing";
+  const shadowExtent = landing ? ORB_DAYLIGHT.shadowExtent : 12;
   return (
     <>
       {phase !== "editing" && (
@@ -3303,11 +3305,17 @@ function Scene({
           speed={reduced() ? 0 : 0.16}
         />
       )}
-      <ambientLight intensity={phase === "landing" ? 0.64 : lighting.ambient} />
+      <ambientLight
+        intensity={landing ? ORB_DAYLIGHT.ambient : lighting.ambient}
+      />
       <hemisphereLight
         args={
-          phase === "landing"
-            ? ["#fff7e5", landingOrbArt(landingTheme)?.fill ?? "#c9e8e1", 1.04]
+          landing
+            ? [
+                ORB_DAYLIGHT.sky,
+                landingOrbArt(landingTheme)?.fill ?? "#c9e8e1",
+                ORB_DAYLIGHT.hemisphere,
+              ]
             : [
                 lighting.hemisphereSky,
                 lighting.hemisphereGround,
@@ -3317,16 +3325,20 @@ function Scene({
       />
       <directionalLight
         position={WEBGL_LOCAL_KEY_LIGHT_POSITION}
-        color={phase === "landing" ? "#fff4de" : lighting.keyColor}
-        intensity={phase === "landing" ? 2.65 : lighting.keyIntensity}
+        color={landing ? ORB_DAYLIGHT.keyColor : lighting.keyColor}
+        intensity={landing ? ORB_DAYLIGHT.key : lighting.keyIntensity}
         castShadow
         shadow-mapSize={[1024, 1024]}
-        shadow-camera-left={-12}
-        shadow-camera-right={12}
-        shadow-camera-top={12}
-        shadow-camera-bottom={-12}
-        shadow-normalBias={0.05}
-        shadow-radius={lighting.shadowRadius}
+        shadow-camera-left={-shadowExtent}
+        shadow-camera-right={shadowExtent}
+        shadow-camera-top={shadowExtent}
+        shadow-camera-bottom={-shadowExtent}
+        shadow-bias={landing ? ORB_DAYLIGHT.shadowBias : 0}
+        shadow-normalBias={landing ? ORB_DAYLIGHT.shadowNormalBias : 0.05}
+        shadow-radius={
+          landing ? ORB_DAYLIGHT.shadowRadius : lighting.shadowRadius
+        }
+        onUpdate={(light) => light.shadow.camera.updateProjectionMatrix()}
       />
       {phase !== "editing" && (
         <Planet

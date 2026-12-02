@@ -155,7 +155,7 @@ async function record(index, lane) {
     await page.goto(url);
     const id = await visibleTheme(page, software);
     if (verifyDetails) {
-      const base = `/landing-art/v${software ? 6 : 3}/${id}`;
+      const base = `/landing-art/v${software ? 7 : 3}/${id}`;
       await expect.poll(() => visuals.length).toBe(software ? 1 : 2);
       assert(
         visuals.every(
