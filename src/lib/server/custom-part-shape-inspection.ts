@@ -105,17 +105,12 @@ function customPartGeometry(entity: Entity | undefined) {
     return { entity, parts: geometry.parts, kind: geometry.kind };
 }
 
-/** Prefer an explicit selection, then a unique named or singleton target. */
+/** Resolve the current request before falling back to the selected object. */
 export function followUpShapeTarget(
   project: Project,
   prompt: string,
   selected?: string,
 ) {
-  if (selected !== undefined)
-    return customPartGeometry(
-      project.entities.find(({ id }) => id === selected),
-    )?.entity.id;
-
   const words = (text: string) =>
     text
       .toLowerCase()
@@ -126,24 +121,22 @@ export function followUpShapeTarget(
     /^ (?:please )?(?:add|build|create|design|generate|insert|make|model|place|sculpt) (?:me )?(?:a|an|another|new) /.test(
       request,
     );
+  if (startsCreation) return undefined;
   const named = project.entities.filter(({ id, label }) =>
     [id, label].some((value) => {
       const name = words(value);
-      if (name.length < 2 || !request.includes(` ${name} `)) return false;
-      return (
-        !startsCreation ||
-        !["a", "an", "new", "another"].some((prefix) =>
-          request.includes(` ${prefix} ${name} `),
-        )
-      );
+      return name.length >= 2 && request.includes(` ${name} `);
     }),
   );
   if (named.length > 0)
     return named.length === 1
       ? customPartGeometry(named[0])?.entity.id
       : undefined;
+  if (selected !== undefined)
+    return customPartGeometry(
+      project.entities.find(({ id }) => id === selected),
+    )?.entity.id;
   if (
-    !startsCreation &&
     project.entities.length === 1 &&
     /\b(?:it|its|this|the (?:object|shape|model))\b/.test(request)
   )

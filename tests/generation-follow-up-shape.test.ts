@@ -219,6 +219,20 @@ it("gives DeepSeek the selected shape before its first command and remeasures th
   expect(next.objects[0].partClearance.closestPositiveSeparations).toEqual([]);
 });
 
+it("measures the object named in the current prompt when another is selected", async () => {
+  const fetcher = mockProvider();
+  await new Response(
+    await request(fixture(), { prompt: "Round the Marked Dial." }),
+  ).text();
+  expect(fetcher).toHaveBeenCalledOnce();
+  const { customPartShapeInspection } = JSON.parse(
+    providerMessages(fetcher)[1].content,
+  );
+  expect(customPartShapeInspection.objects).toMatchObject([
+    { entityId: "marked-dial" },
+  ]);
+});
+
 it("omits first-pass measurements without a single ready custom-part target or on other providers", async () => {
   const project = fixture();
   project.messages = [
@@ -247,7 +261,8 @@ it("omits first-pass measurements without a single ready custom-part target or o
         prompt: "Create a new lookout called Willow Tower.",
       },
     ],
-    [project, { selected: undefined, prompt: "Create another Amber Lantern." }],
+    [project, { prompt: "Create another Amber Lantern." }],
+    [project, { prompt: "Create a new lookout called Willow Tower." }],
     [
       singleton,
       {
