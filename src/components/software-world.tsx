@@ -1193,18 +1193,27 @@ function drawEntity(
       });
     }
   }
-  const center = projectPoint(
-    new THREE.Vector3(0, 0.65, 0),
+  const geometryCenter = softwareGeometryBounds(geometry)?.getCenter(a);
+  const hitPoint = projectPoint(
+    geometryCenter ?? a.set(0, 0.65, 0),
     matrix,
     camera,
     width,
     height,
   );
-  const visibleCenter = softwarePickCenterIsVisible(center, width, height);
-  if (visibleCenter)
-    pick.push({ id: entity.id, x: center.x, y: center.y, radius: 32 });
-  if (visibleCenter && (selected || entity.behavior?.type === "portal"))
-    markers.push({ entity, point: center });
+  if (softwarePickCenterIsVisible(hitPoint, width, height))
+    pick.push({ id: entity.id, x: hitPoint.x, y: hitPoint.y, radius: 32 });
+  if (selected || entity.behavior?.type === "portal") {
+    const markerPoint = projectPoint(
+      a.set(0, 0.65, 0),
+      matrix,
+      camera,
+      width,
+      height,
+    );
+    if (softwarePickCenterIsVisible(markerPoint, width, height))
+      markers.push({ entity, point: markerPoint });
+  }
 }
 
 function softwareFaceHasVisibleArea(
