@@ -1,0 +1,20 @@
+{
+  "scope": "real Next.js routes, real scratch PostgreSQL and Better Auth, synthetic Vercel boundary",
+  "id": "brass-arch-acceptance",
+  "prompt": "Build a brass arch. Walking through it should score five and win.",
+  "revision": 9,
+  "baseline": true,
+  "firstRelease": "dpl_local_fixture_1",
+  "stale": {
+    "http": 200,
+    "state": "VERIFYING",
+    "upstreamRequests": 1
+  },
+  "externalPublications": 0,
+  "inferenceCalls": 0,
+  "currentPin": {
+    "http": 200,
+    "reusedDifferentArtifact": true,
+    "totalDeployments": 1
+  }
+}

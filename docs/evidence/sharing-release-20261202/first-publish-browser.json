@@ -1,0 +1,33 @@
+{
+  "browser": "153.0.8010.12",
+  "scope": "Chromium UI, actual Better Auth and scratch PostgreSQL, mocked inference and Vercel",
+  "id": "86091f84-b4ee-427b-a310-6aba9a39ca0f",
+  "revision": 5,
+  "prompt": "Make a little green gate game. Reach the gate to earn five points and win.",
+  "actions": [
+    {
+      "method": "GET",
+      "path": "/api/projects",
+      "elapsedMs": 2195,
+      "matchesAccount": true
+    },
+    {
+      "method": "PUT",
+      "path": "/api/projects",
+      "elapsedMs": 2222,
+      "matchesAccount": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/publish",
+      "elapsedMs": 2247,
+      "matchesAccount": true
+    }
+  ],
+  "publishReadyMs": 2522,
+  "viewerUrlStatus": 200,
+  "privateMessagesStripped": true,
+  "exactScenePublished": true,
+  "externalPublications": 0,
+  "inferenceCalls": 0
+}

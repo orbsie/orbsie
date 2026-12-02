@@ -1,0 +1,70 @@
+{
+  "source": "5ba7e4ec",
+  "verifiedFixCommit": "2cac0e026a5b95de583962b6a4fd1f5c456501ec",
+  "artifactFixture": "brassgate-roll-test-v4",
+  "chromium": "153.0.8010.12",
+  "status": "passed",
+  "unpublishedAndAbsent": "404 with no draft metadata",
+  "cases": [
+    {
+      "name": "desktop-keyboard-webgl",
+      "renderer": "webgl",
+      "viewport": {
+        "width": 1280,
+        "height": 860
+      },
+      "status": "passed",
+      "timings": {
+        "viewerDocumentMs": 126,
+        "firstPlayableMs": 684,
+        "boostToWinMs": 1002
+      },
+      "winnerScore": 8,
+      "restartScore": 0,
+      "passiveAuthoringPrefetch": "none",
+      "explicitAuthoringNavigation": "Home and the authoring entry opened after Enter",
+      "apiRequests": [],
+      "externalRequests": []
+    },
+    {
+      "name": "phone-touch-canvas2d",
+      "renderer": "software",
+      "viewport": {
+        "width": 360,
+        "height": 740
+      },
+      "status": "passed",
+      "timings": {
+        "viewerDocumentMs": 44,
+        "firstPlayableMs": 341,
+        "boostToWinMs": 665
+      },
+      "winnerScore": 8,
+      "restartScore": 0,
+      "passiveAuthoringPrefetch": "none",
+      "explicitAuthoringNavigation": null,
+      "apiRequests": [],
+      "externalRequests": []
+    },
+    {
+      "name": "phone-touch-webgl",
+      "renderer": "webgl",
+      "viewport": {
+        "width": 360,
+        "height": 740
+      },
+      "status": "passed",
+      "timings": {
+        "viewerDocumentMs": 32,
+        "firstPlayableMs": 447,
+        "boostToWinMs": 717
+      },
+      "winnerScore": 8,
+      "restartScore": 0,
+      "passiveAuthoringPrefetch": "none",
+      "explicitAuthoringNavigation": null,
+      "apiRequests": [],
+      "externalRequests": []
+    }
+  ]
+}

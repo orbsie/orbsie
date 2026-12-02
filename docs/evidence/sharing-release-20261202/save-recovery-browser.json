@@ -1,0 +1,40 @@
+{
+  "checks": [
+    "opened a local-only fixture world",
+    "saved the local draft before queuing its exact snapshot token",
+    "background polling retrieved READY after Share closed",
+    "reopened Share with served revision and stable link",
+    "an older same-revision snapshot stayed linked without hiding Publish or taking over Copy",
+    "rejected a wrong token for the same revision and retained the served release",
+    "reused a GET-verified exact cloud snapshot without a second PUT",
+    "retained a delayed PUT receipt after dismissal and published only the newer draft on explicit retry",
+    "project switch discarded delayed stale publication",
+    "background status failure did not spill into account dialog and retried",
+    "fixture run made no unexpected API or model requests"
+  ],
+  "publishedRevisions": [
+    7,
+    8,
+    10
+  ],
+  "inferenceRequests": [],
+  "unexpectedApi": [],
+  "cloudSaves": [
+    {
+      "revision": null,
+      "baseRevision": null
+    },
+    {
+      "revision": null,
+      "baseRevision": 7
+    },
+    {
+      "revision": null,
+      "baseRevision": 8
+    },
+    {
+      "revision": null,
+      "baseRevision": 9
+    }
+  ]
+}

@@ -1,5 +1,39 @@
 # Development checkpoint
 
+## Publish the exact local world and verify share links
+
+Released `ae8876f1` on `dpl_bZxuUfejZ4o9BdfjUCZWAXezZL3c`.
+Publish now saves the finished draft to the intended account, or reuses
+an existing identical save, before requesting a deployment. The verified
+receipt binds the complete account snapshot under the server's row lock.
+Account changes and conflicts stop the request. A known delayed save can
+establish ancestry without publishing the old draft. An interrupted save
+with no verifiable receipt or ancestry still requires opening the account
+copy before continuing. Existing public Orbs stay playable during a
+replacement. The editor compares the served scene with the current draft
+before treating the published link as current, including same-revision
+replacements and conversation-only edits.
+
+The scratch PostgreSQL and Better Auth run reproduced wrong-artifact reuse
+at revision 9. The new route rejected the stale token with 409 and zero
+Vercel calls, kept the older public release during a protected replacement,
+and reused one deployment for two concurrent requests for the same content.
+Chromium exercised a local-only draft through real sign-in, account save,
+and verified publication. Its served snapshot omitted private messages.
+Generation and per-Orb Vercel calls used synthetic responses.
+
+Quick links now enforce both the 50,000-character and 1,000,000-byte reader
+limits when written. A fresh signed-out browser played a compact link.
+The independent published viewer no longer prefetches the editor. Keyboard
+and emulated phone touch passed an embedded Brassgate Roll in WebGL and
+Canvas2D, including win and restart. All 130 targeted tests, the optimized
+build, source rebuild, and production smoke passed.
+[First publish](evidence/sharing-release-20261202/first-publish-browser.json),
+[PostgreSQL race](evidence/sharing-release-20261202/snapshot-publication.json),
+[final browser checks](evidence/sharing-release-20261202/editor-final-browser.json),
+[signed-out viewer](evidence/sharing-release-20261202/signedout-viewer.json),
+[production](evidence/sharing-release-20261202/production.json).
+
 ## Complete the richer-modeling and on-demand physics checks
 
 Released `d93d327c` on `dpl_9mHC2ETMPuuxu6aYCTjBvDaiNApG`.

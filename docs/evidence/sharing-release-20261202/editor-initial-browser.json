@@ -1,0 +1,417 @@
+{
+  "source": "9347ef55",
+  "scope": "Chromium, application UI, synthetic auth, generation, cloud storage, and deployment routes",
+  "cases": [
+    {
+      "mode": "success",
+      "status": "passed",
+      "project": {
+        "id": "194f63f8-4088-45de-9902-a633931ef97b",
+        "title": "Build a tiny amber crystal game. Arrow r…",
+        "revision": 4,
+        "entityIds": [
+          "crystal"
+        ]
+      },
+      "elapsedMs": null,
+      "publishMs": null,
+      "viewerMs": null,
+      "verificationMs": null,
+      "link": null,
+      "afterAction": [
+        {
+          "method": "GET",
+          "path": "/api/projects",
+          "status": 404,
+          "elapsedMs": 1087,
+          "fixtureRequestId": null
+        },
+        {
+          "method": "PUT",
+          "path": "/api/projects",
+          "status": 200,
+          "elapsedMs": 1097,
+          "fixtureRequestId": null
+        },
+        {
+          "method": "POST",
+          "path": "/api/publish",
+          "status": 200,
+          "elapsedMs": 1103,
+          "fixtureRequestId": null
+        },
+        {
+          "method": "GET",
+          "path": "/api/projects",
+          "status": 200,
+          "elapsedMs": 1109,
+          "fixtureRequestId": null
+        },
+        {
+          "method": "GET",
+          "path": "/api/publish",
+          "status": 200,
+          "elapsedMs": 1111,
+          "fixtureRequestId": null
+        },
+        {
+          "method": "GET",
+          "path": "/api/publish",
+          "status": 200,
+          "elapsedMs": 1118,
+          "fixtureRequestId": null
+        }
+      ]
+    },
+    {
+      "mode": "conflict",
+      "status": "passed",
+      "project": {
+        "id": "20ff0ee1-20b0-4d1e-b5e8-91bf5160603c",
+        "title": "Build a tiny amber crystal game. Arrow r…",
+        "revision": 4,
+        "entityIds": [
+          "crystal"
+        ]
+      },
+      "elapsedMs": null,
+      "publishMs": null,
+      "viewerMs": null,
+      "verificationMs": null,
+      "link": null,
+      "afterAction": [
+        {
+          "method": "GET",
+          "path": "/api/projects",
+          "status": 404,
+          "elapsedMs": 1029,
+          "fixtureRequestId": null
+        },
+        {
+          "method": "PUT",
+          "path": "/api/projects",
+          "status": 409,
+          "elapsedMs": 1042,
+          "fixtureRequestId": null
+        },
+        {
+          "method": "GET",
+          "path": "/api/publish",
+          "status": 404,
+          "elapsedMs": 1054,
+          "fixtureRequestId": null
+        }
+      ]
+    },
+    {
+      "mode": "get-conflict",
+      "status": "passed",
+      "project": {
+        "id": "83fef03d-eefb-48f8-a7d1-32a559893844",
+        "title": "Build a tiny amber crystal game. Arrow r…",
+        "revision": 4,
+        "entityIds": [
+          "crystal"
+        ]
+      },
+      "elapsedMs": null,
+      "publishMs": null,
+      "viewerMs": null,
+      "verificationMs": null,
+      "link": null,
+      "afterAction": [
+        {
+          "method": "GET",
+          "path": "/api/projects",
+          "status": 200,
+          "elapsedMs": 1456,
+          "fixtureRequestId": null
+        },
+        {
+          "method": "GET",
+          "path": "/api/publish",
+          "status": 404,
+          "elapsedMs": 1486,
+          "fixtureRequestId": null
+        }
+      ]
+    },
+    {
+      "mode": "mismatch",
+      "status": "passed",
+      "project": {
+        "id": "06f2eab1-3612-4866-ab5c-96307624b0ed",
+        "title": "Build a tiny amber crystal game. Arrow r…",
+        "revision": 4,
+        "entityIds": [
+          "crystal"
+        ]
+      },
+      "elapsedMs": null,
+      "publishMs": null,
+      "viewerMs": null,
+      "verificationMs": null,
+      "link": null,
+      "afterAction": [
+        {
+          "method": "GET",
+          "path": "/api/projects",
+          "status": 404,
+          "elapsedMs": 1328,
+          "fixtureRequestId": null
+        },
+        {
+          "method": "PUT",
+          "path": "/api/projects",
+          "status": 200,
+          "elapsedMs": 1345,
+          "fixtureRequestId": null
+        },
+        {
+          "method": "GET",
+          "path": "/api/publish",
+          "status": 404,
+          "elapsedMs": 1354,
+          "fixtureRequestId": null
+        }
+      ]
+    },
+    {
+      "mode": "wrong-token",
+      "status": "passed",
+      "project": {
+        "id": "0abff648-ffab-4ccc-a1dd-8d004f31d465",
+        "title": "Build a tiny amber crystal game. Arrow r…",
+        "revision": 4,
+        "entityIds": [
+          "crystal"
+        ]
+      },
+      "elapsedMs": null,
+      "publishMs": null,
+      "viewerMs": null,
+      "verificationMs": null,
+      "link": null,
+      "afterAction": [
+        {
+          "method": "GET",
+          "path": "/api/projects",
+          "status": 404,
+          "elapsedMs": 208,
+          "fixtureRequestId": null
+        },
+        {
+          "method": "PUT",
+          "path": "/api/projects",
+          "status": 200,
+          "elapsedMs": 217,
+          "fixtureRequestId": null
+        },
+        {
+          "method": "GET",
+          "path": "/api/publish",
+          "status": 404,
+          "elapsedMs": 226,
+          "fixtureRequestId": null
+        }
+      ]
+    },
+    {
+      "mode": "edit",
+      "status": "passed",
+      "project": {
+        "id": "ae85faf5-11b1-472c-872e-817e02ef679a",
+        "title": "Build a tiny amber crystal game. Arrow r…",
+        "revision": 4,
+        "entityIds": [
+          "crystal"
+        ]
+      },
+      "elapsedMs": null,
+      "publishMs": null,
+      "viewerMs": null,
+      "verificationMs": null,
+      "link": null,
+      "afterAction": [
+        {
+          "method": "GET",
+          "path": "/api/projects",
+          "status": 404,
+          "elapsedMs": 225,
+          "fixtureRequestId": null
+        },
+        {
+          "method": "PUT",
+          "path": "/api/projects",
+          "status": 200,
+          "elapsedMs": 236,
+          "fixtureRequestId": null
+        },
+        {
+          "method": "GET",
+          "path": "/api/publish",
+          "status": 404,
+          "elapsedMs": 408,
+          "fixtureRequestId": null
+        }
+      ]
+    },
+    {
+      "mode": "navigate",
+      "status": "passed",
+      "project": {
+        "id": "547eeb08-88f9-46bc-b347-4d0000658891",
+        "title": "Build a tiny amber crystal game. Arrow r…",
+        "revision": 4,
+        "entityIds": [
+          "crystal"
+        ]
+      },
+      "elapsedMs": null,
+      "publishMs": null,
+      "viewerMs": null,
+      "verificationMs": null,
+      "link": null,
+      "afterAction": [
+        {
+          "method": "GET",
+          "path": "/api/projects",
+          "status": 404,
+          "elapsedMs": 391,
+          "fixtureRequestId": null
+        },
+        {
+          "method": "PUT",
+          "path": "/api/projects",
+          "status": 200,
+          "elapsedMs": 404,
+          "fixtureRequestId": null
+        }
+      ]
+    },
+    {
+      "mode": "same-id-navigation",
+      "status": "passed",
+      "project": {
+        "id": "40495310-7a74-4820-9325-d2d3741f1e65",
+        "title": "Build a tiny amber crystal game. Arrow r…",
+        "revision": 4,
+        "entityIds": [
+          "crystal"
+        ]
+      },
+      "elapsedMs": null,
+      "publishMs": null,
+      "viewerMs": null,
+      "verificationMs": null,
+      "link": null,
+      "afterAction": [
+        {
+          "method": "GET",
+          "path": "/api/projects",
+          "status": 404,
+          "elapsedMs": 1481,
+          "fixtureRequestId": null
+        },
+        {
+          "method": "PUT",
+          "path": "/api/projects",
+          "status": 200,
+          "elapsedMs": 1492,
+          "fixtureRequestId": null
+        },
+        {
+          "method": "GET",
+          "path": "/api/publish",
+          "status": 404,
+          "elapsedMs": 1885,
+          "fixtureRequestId": null
+        }
+      ]
+    },
+    {
+      "mode": "background-edit",
+      "status": "passed",
+      "project": {
+        "id": "809a196a-0b4e-4a82-89c1-07063df903a8",
+        "title": "Build a tiny amber crystal game. Arrow r…",
+        "revision": 6,
+        "entityIds": [
+          "crystal"
+        ]
+      },
+      "elapsedMs": null,
+      "publishMs": null,
+      "viewerMs": null,
+      "verificationMs": null,
+      "link": null,
+      "afterAction": [
+        {
+          "method": "GET",
+          "path": "/api/projects",
+          "status": 404,
+          "elapsedMs": 576,
+          "fixtureRequestId": null
+        },
+        {
+          "method": "PUT",
+          "path": "/api/projects",
+          "status": 200,
+          "elapsedMs": 585,
+          "fixtureRequestId": null
+        },
+        {
+          "method": "POST",
+          "path": "/api/publish",
+          "status": 200,
+          "elapsedMs": 590,
+          "fixtureRequestId": null
+        },
+        {
+          "method": "GET",
+          "path": "/api/projects",
+          "status": 200,
+          "elapsedMs": 595,
+          "fixtureRequestId": null
+        },
+        {
+          "method": "GET",
+          "path": "/api/publish",
+          "status": 200,
+          "elapsedMs": 598,
+          "fixtureRequestId": null
+        },
+        {
+          "method": "GET",
+          "path": "/api/publish",
+          "status": 200,
+          "elapsedMs": 603,
+          "fixtureRequestId": null
+        }
+      ]
+    },
+    {
+      "mode": "compact",
+      "status": "passed",
+      "project": {
+        "id": "c61b8884-e876-4bce-8624-576bd2601a95",
+        "title": "Build a tiny amber crystal game. Arrow r…",
+        "revision": 4,
+        "entityIds": [
+          "crystal"
+        ]
+      },
+      "elapsedMs": null,
+      "publishMs": null,
+      "viewerMs": 711,
+      "verificationMs": null,
+      "link": {
+        "characters": 616,
+        "hashPrefix": "#orb=",
+        "projectId": "c61b8884-e876-4bce-8624-576bd2601a95",
+        "privateMessagesOmitted": true
+      },
+      "afterAction": []
+    }
+  ]
+}

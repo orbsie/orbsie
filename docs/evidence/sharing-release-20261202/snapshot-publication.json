@@ -1,0 +1,28 @@
+{
+  "scope": "real Next.js routes, real scratch PostgreSQL and Better Auth, synthetic Vercel boundary",
+  "id": "brass-arch-acceptance",
+  "prompt": "Build a brass arch. Walking through it should score five and win.",
+  "revision": 9,
+  "baseline": false,
+  "firstRelease": "dpl_local_fixture_1",
+  "stale": {
+    "http": 409,
+    "state": null,
+    "upstreamRequests": 0
+  },
+  "externalPublications": 0,
+  "inferenceCalls": 0,
+  "race": {
+    "oldReleaseStayedVisible": true,
+    "protectedStatus": "PROTECTED",
+    "exactRetryWouldReuse": "dpl_local_fixture_2",
+    "concurrentPins": [
+      "dpl_local_fixture_3",
+      "dpl_local_fixture_3"
+    ],
+    "verifiedTitle": "Satin Arch",
+    "verifiedColor": "#a1c8bf",
+    "privateConversationStripped": true,
+    "servedSnapshotIdentityVerified": true
+  }
+}
