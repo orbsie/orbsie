@@ -107,6 +107,21 @@ describe("generation retry feedback", () => {
     expect(instruction).not.toContain("authoring record");
   });
 
+  it("explains and corrects a response that ended with only progress notes", () => {
+    const diagnostic = { issues: [], protocolSubreason: "notes-only" as const };
+    expect(
+      generationFailureCopy("clean-eof-without-commit", undefined, diagnostic),
+    ).toContain("stopped before changing the scene");
+    const feedback = generationFeedbackForFailure("project-a", {
+      error: "Generation ended before committing this turn.",
+      code: "INVALID_SCENE_PROTOCOL",
+      diagnostic,
+    });
+    expect(generationFeedbackInstruction(feedback)).toContain(
+      "Start with the first scene command, skip optional progress notes",
+    );
+  });
+
   it("ignores an unknown protocol reason while preserving the other feedback", () => {
     const protocolSubreason = "private provider output";
     const feedback = generationFeedbackForFailure("project-a", {

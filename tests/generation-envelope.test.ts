@@ -2905,6 +2905,92 @@ describe("structured generation envelopes", () => {
     },
   );
 
+  const notesOnly = JSON.stringify({
+    commands: [
+      "I’ll start with the frame.",
+      "I’ll check the existing parts.",
+      "I’ll match the material.",
+      "I’ll preserve the layout.",
+    ].map((message) => ({ type: "authoring_note", version: 1, message })),
+  });
+
+  it("recovers a clean stop after four progress notes on a saved edit", async () => {
+    const fetcher = vi
+      .fn()
+      .mockResolvedValueOnce(responseFor(notesOnly))
+      .mockResolvedValueOnce(
+        responseFor(
+          JSON.stringify({
+            commands: [reservation, commit],
+          }),
+        ),
+      );
+    vi.stubGlobal("fetch", fetcher);
+    const options = generationOptions("json-object");
+    const claim = vi.fn(async () => ({ remainingReviewCalls: 1 }));
+    const onComplete = vi.fn();
+    const records = await recordsOf(
+      await generateCommands({
+        ...options,
+        model: OPENROUTER_FREE_MODEL,
+        project: { ...options.project, revision: 53 },
+        authoringNotes: true,
+        claimGenerationContinuation: claim,
+        lifecycle: { onComplete },
+      }),
+    );
+    expect(
+      records.filter(({ type }) => type === "authoring_note"),
+    ).toHaveLength(4);
+    expect(records).toContainEqual({
+      type: "authoring_repair",
+      version: 1,
+      remainingReviewCalls: 1,
+    });
+    expect(records.at(-1)).toEqual(commit);
+    expect(onComplete).toHaveBeenCalledOnce();
+    expect(claim).toHaveBeenCalledOnce();
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    const retry = JSON.parse(String(fetcher.mock.calls[1]?.[1]?.body));
+    expect(JSON.parse(retry.messages.at(-1).content)).toMatchObject({
+      reason: "notes-only",
+      continuation: expect.stringContaining("first scene command"),
+      project: { revision: 53 },
+    });
+  });
+
+  it.each([true, false])(
+    "keeps a notes-only draft unsaved when recovery cannot finish (admitted %s)",
+    async (admitted) => {
+      const fetcher = vi.fn(async () => responseFor(notesOnly));
+      vi.stubGlobal("fetch", fetcher);
+      const claim = vi.fn(async () => admitted);
+      const onComplete = vi.fn();
+      const onFailure = vi.fn();
+      const records = await recordsOf(
+        await generateCommands({
+          ...generationOptions("json-object"),
+          model: OPENROUTER_FREE_MODEL,
+          authoringNotes: true,
+          claimGenerationContinuation: claim,
+          lifecycle: { onComplete, onFailure },
+        }),
+      );
+      expect(records.some(({ type }) => type === "commit_revision")).toBe(
+        false,
+      );
+      expect(records.at(-1)).toMatchObject({
+        code: "INVALID_SCENE_PROTOCOL",
+        failure: "clean-eof-without-commit",
+        diagnostic: { operation: 0, protocolSubreason: "notes-only" },
+      });
+      expect(claim).toHaveBeenCalledOnce();
+      expect(fetcher).toHaveBeenCalledTimes(admitted ? 2 : 1);
+      expect(onComplete).not.toHaveBeenCalled();
+      expect(onFailure).toHaveBeenCalledOnce();
+    },
+  );
+
   it.each([
     { format: "json-object", content: '{"type":123}' },
     { format: "json-object", content: '{"type":"authoring_' },
