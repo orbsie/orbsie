@@ -1,0 +1,854 @@
+{
+  "fixtureId": "brassgate-roll-test-v3",
+  "prompt": "Build Brassgate Roll, a short 3D physics game. Place an orange ball on a flat green test floor in front of a swinging copper gate attached to a hinge post. Click a purple launch pad and then press Up to boost the ball. Award five points when the ball hits the gate, turn the gate green, add three when the ball enters the blue exit sensor, and win only when the ball leaves the sensor. Restart should put the ball and gate back at their starting positions and clear the score. Include the same game in the downloadable world.",
+  "legacyPrompt": "Build a tiny keyboard game. Press Up to move a marker and win two points.",
+  "testOrigin": "http://localhost:3259",
+  "liveCalls": 0,
+  "cases": [
+    {
+      "title": "editor-rigid-software",
+      "renderer": "software",
+      "prompt": "Build Brassgate Roll, a short 3D physics game. Place an orange ball on a flat green test floor in front of a swinging copper gate attached to a hinge post. Click a purple launch pad and then press Up to boost the ball. Award five points when the ball hits the gate, turn the gate green, add three when the ball enters the blue exit sensor, and win only when the ball leaves the sensor. Restart should put the ball and gate back at their starting positions and clear the score. Include the same game in the downloadable world.",
+      "phase": "export",
+      "engineRequests": [
+        {
+          "path": "/player/rigid-body.js",
+          "phase": "generate"
+        },
+        {
+          "path": "/player/rigid-body.js",
+          "phase": "play"
+        },
+        {
+          "path": "/player/rigid-body.js",
+          "phase": "export"
+        },
+        {
+          "path": "/player/rigid-body-LICENSE.txt",
+          "phase": "export"
+        }
+      ],
+      "engineResponses": [
+        {
+          "path": "/player/rigid-body.js",
+          "code": 200
+        },
+        {
+          "path": "/player/rigid-body.js",
+          "code": 200
+        },
+        {
+          "path": "/player/rigid-body.js",
+          "code": 200
+        },
+        {
+          "path": "/player/rigid-body-LICENSE.txt",
+          "code": 200
+        }
+      ],
+      "generated": [
+        {
+          "id": "brassgate-roll-test-v3-editor-rigid-software",
+          "projectId": "62d7f55d-6fa3-470b-b028-28e2f0ab21a0",
+          "baseRevision": 0,
+          "physics": true
+        }
+      ],
+      "externalRequests": [],
+      "apiRequests": [
+        "/api/trial",
+        "/api/config",
+        "/api/trial",
+        "/api/generate",
+        "/api/trial"
+      ],
+      "unexpectedAPI": [],
+      "pageErrors": [
+        "THREE.WebGLRenderer: Error creating WebGL context."
+      ],
+      "consoleErrors": [
+        "THREE.WebGLRenderer: THREE.WebGLRenderer: Error creating WebGL context."
+      ],
+      "verificationCopy": "Game saved. Verified controls, character movement, object contact, object separation, score, win, and restart.",
+      "projectId": "62d7f55d-6fa3-470b-b028-28e2f0ab21a0",
+      "savedRevision": 21,
+      "createToSavedMs": 1865,
+      "firstPlayStarted": 6396.215257,
+      "firstPlayable": {
+        "renderer": "software",
+        "id": "62d7f55d-6fa3-470b-b028-28e2f0ab21a0",
+        "revision": 21,
+        "score": 0,
+        "status": "playing",
+        "reset": 0,
+        "generation": 2,
+        "player": [
+          0.95,
+          0.42,
+          -2.35
+        ],
+        "ball": [
+          0.55,
+          0.35,
+          -1.4
+        ],
+        "door": [
+          -0.1,
+          0.65,
+          0
+        ]
+      },
+      "firstPlayReadyMs": 107,
+      "lastAttemptedClick": {
+        "x": 722,
+        "y": 529,
+        "pixelCount": 5140
+      },
+      "clickedCanvas": {
+        "x": 722,
+        "y": 529,
+        "pixelCount": 5140
+      },
+      "afterClick": {
+        "renderer": "software",
+        "id": "62d7f55d-6fa3-470b-b028-28e2f0ab21a0",
+        "revision": 21,
+        "score": 0,
+        "status": "playing",
+        "reset": 0,
+        "generation": 2,
+        "player": [
+          0.95,
+          0.42,
+          -2.35
+        ],
+        "ball": [
+          0.550000011920929,
+          0.34993112087249756,
+          -1.3333333730697632
+        ],
+        "door": [
+          -0.10000000149011612,
+          0.6499999761581421,
+          5.960053428566425e-8
+        ]
+      },
+      "afterUpToWinMs": 772,
+      "won": {
+        "renderer": "software",
+        "id": "62d7f55d-6fa3-470b-b028-28e2f0ab21a0",
+        "revision": 21,
+        "score": 8,
+        "status": "won",
+        "reset": 0,
+        "generation": 2,
+        "player": [
+          0.8541148922791594,
+          0.42,
+          -2.5255165123780747
+        ],
+        "ball": [
+          0.550000011920929,
+          0.34993112087249756,
+          2.6079747676849365
+        ],
+        "door": [
+          -1.029262900352478,
+          0.6500000357627869,
+          0.9974949955940247
+        ]
+      },
+      "scoreTransitions": [
+        0,
+        5,
+        8
+      ],
+      "minimumDoorTravelMeters": 1.363277596165441,
+      "restarted": {
+        "renderer": "software",
+        "id": "62d7f55d-6fa3-470b-b028-28e2f0ab21a0",
+        "revision": 21,
+        "score": 0,
+        "status": "playing",
+        "reset": 1,
+        "generation": 3,
+        "player": [
+          0.95,
+          0.42,
+          -2.35
+        ],
+        "ball": [
+          0.550000011920929,
+          0.3499722182750702,
+          -1.399999976158142
+        ],
+        "door": [
+          -0.10000000149011612,
+          0.6499999761581421,
+          5.960013638173223e-8
+        ]
+      },
+      "archiveRuntime": {
+        "runtime.js": {
+          "bytes": 2420815,
+          "rapierModule": false
+        },
+        "generated-geometry-worker.js": {
+          "bytes": 846305,
+          "rapierModule": false
+        },
+        "asset-geometry-worker.js": {
+          "bytes": 415585,
+          "rapierModule": false
+        },
+        "rigid-body.js": {
+          "bytes": 4809227,
+          "rapierModule": true
+        }
+      },
+      "archive": {
+        "filename": "orbsie-62d7f55d.zip",
+        "bytes": 3534709,
+        "sha256": "a025986a9125c5b5717e293b335e9a179e9dd5c587122b39793ffe91048e6903",
+        "physicsBytes": 4809227,
+        "physicsSHA256": "65825e02b378e9a22ec83519b05077d609fea63b43f45139c78fc46f8d97ce99",
+        "licenseBytes": 11343
+      }
+    },
+    {
+      "title": "offline-rigid-software",
+      "renderer": "software",
+      "phase": "play",
+      "engineRequests": [
+        {
+          "path": "/rigid-body.js",
+          "phase": "play"
+        }
+      ],
+      "engineResponses": [
+        {
+          "path": "/rigid-body.js",
+          "code": 200
+        }
+      ],
+      "generated": [],
+      "externalRequests": [],
+      "apiRequests": [],
+      "unexpectedAPI": [],
+      "pageErrors": [
+        "THREE.WebGLRenderer: Error creating WebGL context."
+      ],
+      "consoleErrors": [
+        "THREE.WebGLRenderer: THREE.WebGLRenderer: Error creating WebGL context."
+      ],
+      "firstPlayable": {
+        "renderer": "software",
+        "id": "62d7f55d-6fa3-470b-b028-28e2f0ab21a0",
+        "revision": 21,
+        "score": 0,
+        "status": "playing",
+        "reset": 0,
+        "generation": 0,
+        "player": [
+          0.95,
+          0.42,
+          -2.35
+        ],
+        "ball": [
+          0.55,
+          0.35,
+          -1.4
+        ],
+        "door": [
+          -0.1,
+          0.65,
+          0
+        ]
+      },
+      "lastAttemptedClick": {
+        "x": 780,
+        "y": 495,
+        "pixelCount": 4615
+      },
+      "clickedCanvas": {
+        "x": 780,
+        "y": 495,
+        "pixelCount": 4615
+      },
+      "afterClick": {
+        "renderer": "software",
+        "id": "62d7f55d-6fa3-470b-b028-28e2f0ab21a0",
+        "revision": 21,
+        "score": 0,
+        "status": "playing",
+        "reset": 0,
+        "generation": 0,
+        "player": [
+          0.95,
+          0.42,
+          -2.35
+        ],
+        "ball": [
+          0.550000011920929,
+          0.34993112087249756,
+          -1.3333333730697632
+        ],
+        "door": [
+          -0.10000000149011612,
+          0.6499999761581421,
+          5.96003921771171e-8
+        ]
+      },
+      "afterUpToWinMs": 1514,
+      "won": {
+        "renderer": "software",
+        "id": "62d7f55d-6fa3-470b-b028-28e2f0ab21a0",
+        "revision": 21,
+        "score": 8,
+        "status": "won",
+        "reset": 0,
+        "generation": 0,
+        "player": [
+          0.8861405182579203,
+          0.42,
+          -2.4668939972437975
+        ],
+        "ball": [
+          0.550000011920929,
+          0.34993112087249756,
+          2.6022579669952393
+        ],
+        "door": [
+          -1.029262900352478,
+          0.6499999165534973,
+          0.9974950551986694
+        ]
+      },
+      "scoreTransitions": [
+        0,
+        5,
+        8
+      ],
+      "minimumDoorTravelMeters": 1.3632776397774944,
+      "restarted": {
+        "renderer": "software",
+        "id": "62d7f55d-6fa3-470b-b028-28e2f0ab21a0",
+        "revision": 21,
+        "score": 0,
+        "status": "playing",
+        "reset": 1,
+        "generation": 1,
+        "player": [
+          0.95,
+          0.42,
+          -2.35
+        ],
+        "ball": [
+          0.550000011920929,
+          0.34998631477355957,
+          -1.399999976158142
+        ],
+        "door": [
+          -0.10000000149011612,
+          0.6499999761581421,
+          5.960012217087751e-8
+        ]
+      }
+    },
+    {
+      "title": "editor-rigid-webgl",
+      "renderer": "webgl",
+      "prompt": "Build Brassgate Roll, a short 3D physics game. Place an orange ball on a flat green test floor in front of a swinging copper gate attached to a hinge post. Click a purple launch pad and then press Up to boost the ball. Award five points when the ball hits the gate, turn the gate green, add three when the ball enters the blue exit sensor, and win only when the ball leaves the sensor. Restart should put the ball and gate back at their starting positions and clear the score. Include the same game in the downloadable world.",
+      "phase": "export",
+      "engineRequests": [
+        {
+          "path": "/player/rigid-body.js",
+          "phase": "generate"
+        },
+        {
+          "path": "/player/rigid-body.js",
+          "phase": "play"
+        },
+        {
+          "path": "/player/rigid-body.js",
+          "phase": "export"
+        },
+        {
+          "path": "/player/rigid-body-LICENSE.txt",
+          "phase": "export"
+        }
+      ],
+      "engineResponses": [
+        {
+          "path": "/player/rigid-body.js",
+          "code": 200
+        },
+        {
+          "path": "/player/rigid-body.js",
+          "code": 200
+        },
+        {
+          "path": "/player/rigid-body.js",
+          "code": 200
+        },
+        {
+          "path": "/player/rigid-body-LICENSE.txt",
+          "code": 200
+        }
+      ],
+      "generated": [
+        {
+          "id": "brassgate-roll-test-v3-editor-rigid-webgl",
+          "projectId": "f9830a9a-050f-4cca-b49d-81771d3c73ee",
+          "baseRevision": 0,
+          "physics": true
+        }
+      ],
+      "externalRequests": [],
+      "apiRequests": [
+        "/api/trial",
+        "/api/config",
+        "/api/trial",
+        "/api/generate",
+        "/api/trial"
+      ],
+      "unexpectedAPI": [],
+      "pageErrors": [],
+      "consoleErrors": [],
+      "verificationCopy": "Game saved. Verified controls, character movement, object contact, object separation, score, win, and restart.",
+      "projectId": "f9830a9a-050f-4cca-b49d-81771d3c73ee",
+      "savedRevision": 21,
+      "createToSavedMs": 1834,
+      "firstPlayStarted": 78399.591676,
+      "firstPlayable": {
+        "renderer": "webgl",
+        "id": "f9830a9a-050f-4cca-b49d-81771d3c73ee",
+        "revision": 21,
+        "score": 0,
+        "status": "playing",
+        "reset": 0,
+        "generation": 2,
+        "player": [
+          0.95,
+          0.42,
+          -2.35
+        ],
+        "ball": [
+          0.55,
+          0.35,
+          -1.4
+        ],
+        "door": [
+          -0.1,
+          0.65,
+          0
+        ]
+      },
+      "firstPlayReadyMs": 123,
+      "lastAttemptedClick": {
+        "x": 722,
+        "y": 525,
+        "pixelCount": 5166
+      },
+      "clickedCanvas": {
+        "x": 722,
+        "y": 525,
+        "pixelCount": 5166
+      },
+      "afterClick": {
+        "renderer": "webgl",
+        "id": "f9830a9a-050f-4cca-b49d-81771d3c73ee",
+        "revision": 21,
+        "score": 0,
+        "status": "playing",
+        "reset": 0,
+        "generation": 2,
+        "player": [
+          0.95,
+          0.42,
+          -2.35
+        ],
+        "ball": [
+          0.550000011920929,
+          0.34993112087249756,
+          -1.1333335638046265
+        ],
+        "door": [
+          -0.10000000149011612,
+          0.6499999761581421,
+          5.960053428566425e-8
+        ]
+      },
+      "afterUpToWinMs": 732,
+      "won": {
+        "renderer": "webgl",
+        "id": "f9830a9a-050f-4cca-b49d-81771d3c73ee",
+        "revision": 21,
+        "score": 8,
+        "status": "won",
+        "reset": 0,
+        "generation": 2,
+        "player": [
+          0.881154492702158,
+          0.42,
+          -2.476020855803765
+        ],
+        "ball": [
+          0.550000011920929,
+          0.34993112087249756,
+          2.6022579669952393
+        ],
+        "door": [
+          -1.029262900352478,
+          0.6499999165534973,
+          0.9974950551986694
+        ]
+      },
+      "scoreTransitions": [
+        0,
+        5,
+        8
+      ],
+      "minimumDoorTravelMeters": 1.3632776397774944,
+      "restarted": {
+        "renderer": "webgl",
+        "id": "f9830a9a-050f-4cca-b49d-81771d3c73ee",
+        "revision": 21,
+        "score": 0,
+        "status": "playing",
+        "reset": 1,
+        "generation": 3,
+        "player": [
+          0.95,
+          0.42,
+          -2.35
+        ],
+        "ball": [
+          0.550000011920929,
+          0.3499722182750702,
+          -1.399999976158142
+        ],
+        "door": [
+          -0.10000000149011612,
+          0.6499999761581421,
+          5.960013638173223e-8
+        ]
+      },
+      "archiveRuntime": {
+        "runtime.js": {
+          "bytes": 2420815,
+          "rapierModule": false
+        },
+        "generated-geometry-worker.js": {
+          "bytes": 846305,
+          "rapierModule": false
+        },
+        "asset-geometry-worker.js": {
+          "bytes": 415585,
+          "rapierModule": false
+        },
+        "rigid-body.js": {
+          "bytes": 4809227,
+          "rapierModule": true
+        }
+      },
+      "archive": {
+        "filename": "orbsie-f9830a9a.zip",
+        "bytes": 3534706,
+        "sha256": "4a38cd07fad7340670a21ba074da2bc5b0741a175ec135235e0c18ff419c97e3",
+        "physicsBytes": 4809227,
+        "physicsSHA256": "65825e02b378e9a22ec83519b05077d609fea63b43f45139c78fc46f8d97ce99",
+        "licenseBytes": 11343
+      }
+    },
+    {
+      "title": "offline-rigid-webgl",
+      "renderer": "webgl",
+      "phase": "play",
+      "engineRequests": [
+        {
+          "path": "/rigid-body.js",
+          "phase": "play"
+        }
+      ],
+      "engineResponses": [
+        {
+          "path": "/rigid-body.js",
+          "code": 200
+        }
+      ],
+      "generated": [],
+      "externalRequests": [],
+      "apiRequests": [],
+      "unexpectedAPI": [],
+      "pageErrors": [],
+      "consoleErrors": [],
+      "firstPlayable": {
+        "renderer": "webgl",
+        "id": "f9830a9a-050f-4cca-b49d-81771d3c73ee",
+        "revision": 21,
+        "score": 0,
+        "status": "playing",
+        "reset": 0,
+        "generation": 0,
+        "player": [
+          0.95,
+          0.42,
+          -2.35
+        ],
+        "ball": [
+          0.550000011920929,
+          0.34996169805526733,
+          -1.399999976158142
+        ],
+        "door": [
+          -0.10000000149011612,
+          0.6499999761581421,
+          5.960015059258694e-8
+        ]
+      },
+      "lastAttemptedClick": {
+        "x": 781,
+        "y": 493,
+        "pixelCount": 4393
+      },
+      "clickedCanvas": {
+        "x": 781,
+        "y": 493,
+        "pixelCount": 4393
+      },
+      "afterClick": {
+        "renderer": "webgl",
+        "id": "f9830a9a-050f-4cca-b49d-81771d3c73ee",
+        "revision": 21,
+        "score": 0,
+        "status": "playing",
+        "reset": 0,
+        "generation": 0,
+        "player": [
+          0.95,
+          0.42,
+          -2.35
+        ],
+        "ball": [
+          0.550000011920929,
+          0.34993112087249756,
+          -1.2000001668930054
+        ],
+        "door": [
+          -0.10000000149011612,
+          0.6499999761581421,
+          5.960053428566425e-8
+        ]
+      },
+      "afterUpToWinMs": 1409,
+      "won": {
+        "renderer": "webgl",
+        "id": "f9830a9a-050f-4cca-b49d-81771d3c73ee",
+        "revision": 21,
+        "score": 8,
+        "status": "won",
+        "reset": 0,
+        "generation": 0,
+        "player": [
+          0.95,
+          0.42,
+          -2.35
+        ],
+        "ball": [
+          0.550000011920929,
+          0.34993112087249756,
+          2.6079747676849365
+        ],
+        "door": [
+          -1.029262900352478,
+          0.6500000357627869,
+          0.9974949955940247
+        ]
+      },
+      "scoreTransitions": [
+        0,
+        5,
+        8
+      ],
+      "minimumDoorTravelMeters": 1.363277596165441,
+      "restarted": {
+        "renderer": "webgl",
+        "id": "f9830a9a-050f-4cca-b49d-81771d3c73ee",
+        "revision": 21,
+        "score": 0,
+        "status": "playing",
+        "reset": 1,
+        "generation": 1,
+        "player": [
+          0.95,
+          0.42,
+          -2.35
+        ],
+        "ball": [
+          0.550000011920929,
+          0.3499722182750702,
+          -1.399999976158142
+        ],
+        "door": [
+          -0.10000000149011612,
+          0.6499999761581421,
+          5.960013638173223e-8
+        ]
+      }
+    },
+    {
+      "title": "editor-legacy-webgl",
+      "renderer": "webgl",
+      "prompt": "Build a tiny keyboard game. Press Up to move a marker and win two points.",
+      "phase": "export",
+      "engineRequests": [],
+      "engineResponses": [],
+      "generated": [
+        {
+          "id": "brassgate-roll-test-v3-editor-legacy-webgl",
+          "projectId": "d2755cb2-5ee0-4957-979a-6dd06bf25b12",
+          "baseRevision": 0,
+          "physics": false
+        }
+      ],
+      "externalRequests": [],
+      "apiRequests": [
+        "/api/trial",
+        "/api/config",
+        "/api/trial",
+        "/api/generate",
+        "/api/trial"
+      ],
+      "unexpectedAPI": [],
+      "pageErrors": [],
+      "consoleErrors": [],
+      "verificationCopy": "Game saved. Verified controls, score, win, and restart.",
+      "projectId": "d2755cb2-5ee0-4957-979a-6dd06bf25b12",
+      "savedRevision": 21,
+      "createToSavedMs": 1779,
+      "firstPlayStarted": 96960.802911,
+      "won": {
+        "renderer": "webgl",
+        "id": "d2755cb2-5ee0-4957-979a-6dd06bf25b12",
+        "revision": 21,
+        "score": 2,
+        "status": "won",
+        "reset": 0,
+        "generation": 2,
+        "player": [
+          3.8,
+          0.42,
+          -4
+        ],
+        "ball": [
+          0.65,
+          0.35,
+          1.9
+        ],
+        "door": [
+          -0.1,
+          0.65,
+          0
+        ]
+      },
+      "archiveRuntime": {
+        "runtime.js": {
+          "bytes": 2420815,
+          "rapierModule": false
+        },
+        "generated-geometry-worker.js": {
+          "bytes": 846305,
+          "rapierModule": false
+        },
+        "asset-geometry-worker.js": {
+          "bytes": 415585,
+          "rapierModule": false
+        }
+      },
+      "archive": {
+        "filename": "orbsie-d2755cb2.zip",
+        "bytes": 1673584,
+        "sha256": "984436c542ce0db49680c83737a139158dbfaabc063932043d7b2ba4e5ed91b2"
+      }
+    },
+    {
+      "title": "offline-legacy-webgl",
+      "renderer": "webgl",
+      "phase": "play",
+      "engineRequests": [],
+      "engineResponses": [],
+      "generated": [],
+      "externalRequests": [],
+      "apiRequests": [],
+      "unexpectedAPI": [],
+      "pageErrors": [],
+      "consoleErrors": [],
+      "won": {
+        "renderer": "webgl",
+        "id": "d2755cb2-5ee0-4957-979a-6dd06bf25b12",
+        "revision": 21,
+        "score": 2,
+        "status": "won",
+        "reset": 0,
+        "generation": 0,
+        "player": [
+          3.8,
+          0.42,
+          -4
+        ],
+        "ball": [
+          0.65,
+          0.35,
+          1.9
+        ],
+        "door": [
+          -0.1,
+          0.65,
+          0
+        ]
+      }
+    }
+  ],
+  "errors": [],
+  "fixtureProof": {
+    "status": "passed",
+    "checks": [
+      [
+        {
+          "type": "input-response",
+          "status": "passed"
+        },
+        {
+          "type": "entity-moved",
+          "status": "passed"
+        },
+        {
+          "type": "object-contact",
+          "status": "passed"
+        },
+        {
+          "type": "object-contact",
+          "status": "passed"
+        },
+        {
+          "type": "object-contact",
+          "status": "passed"
+        },
+        {
+          "type": "score",
+          "status": "passed"
+        },
+        {
+          "type": "outcome",
+          "status": "passed"
+        },
+        {
+          "type": "restart",
+          "status": "passed"
+        }
+      ]
+    ]
+  },
+  "passed": true
+}

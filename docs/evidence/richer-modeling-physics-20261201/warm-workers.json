@@ -1,0 +1,28 @@
+{
+  "passed": true,
+  "exactGlbHashesMatched": true,
+  "browser": "153.0.8010.12",
+  "cases": 3,
+  "recipesPerCase": 10,
+  "cold": {
+    "workersPerTen": 10,
+    "medianMs": 73.5,
+    "p95Ms": 93.8,
+    "totalMs": [
+      757,
+      782,
+      733
+    ]
+  },
+  "warm": {
+    "workersPerTen": 1,
+    "medianMs": 3.2,
+    "p95Ms": 84.8,
+    "totalMs": [
+      117,
+      144,
+      106
+    ]
+  },
+  "liveModelCalls": 0
+}

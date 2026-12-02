@@ -1,0 +1,89 @@
+{
+  "status": "passed",
+  "checkedAt": "2026-12-02T06:53:23.125Z",
+  "sourceCommit": "de0abff3a36733d4e085c68d9dab3a725a482a05",
+  "deployment": {
+    "origin": "https://orbsie.com",
+    "id": "dpl_9Cu7MYKyDYVFtQFyqypjgi9bmUqt",
+    "environment": "production",
+    "url": "https://orbsie-9wqwt10k0-grappeggias-projects.vercel.app"
+  },
+  "checks": {
+    "root": {
+      "status": "passed",
+      "httpStatus": 200
+    },
+    "generationRunsUnauthorized": {
+      "status": "passed",
+      "httpStatus": 401
+    },
+    "playerRuntime": {
+      "status": "passed",
+      "httpStatus": 200,
+      "expectedSha256": "ff1c4bea9fe54442bf372c886a05c63533d53f00bdd953288a82a6a8ae380f10",
+      "observedSha256": "ff1c4bea9fe54442bf372c886a05c63533d53f00bdd953288a82a6a8ae380f10",
+      "bytes": 2406538
+    },
+    "browser": {
+      "status": "passed",
+      "rootHttpStatus": 200,
+      "canvasVisible": true,
+      "promptPlaceholder": "What experience to build?",
+      "pageErrors": [],
+      "nonGetRequests": [],
+      "externalRequests": []
+    },
+    "geometryWorkers": [
+      {
+        "file": "player/generated-geometry-worker.js",
+        "status": "passed",
+        "httpStatus": 200,
+        "sha256": "009a97b0e4b346f9b8094d5841de285a7d7010e3b158f86531bedcf8c84648aa",
+        "bytes": 846305
+      },
+      {
+        "file": "player/asset-geometry-worker.js",
+        "status": "passed",
+        "httpStatus": 200,
+        "sha256": "bcfce6373d98a11ff49cfaee35b8095703467b2e6808124c81869ebb870e7ec3",
+        "bytes": 452305
+      },
+      {
+        "file": "player/asset-standalone-worker.js",
+        "status": "passed",
+        "httpStatus": 200,
+        "sha256": "ed4d5b16caa1d7652dc129f49a0b07a66d55168dffdbfb934ce0036b6abf447e",
+        "bytes": 415585
+      },
+      {
+        "file": "modeling/worker.js",
+        "status": "passed",
+        "httpStatus": 200,
+        "sha256": "8ba2a4f7a1629d28bf2671b9c69c1010bbed5648fc498bdee869b0f32cfa2fd9",
+        "bytes": 534855
+      },
+      {
+        "file": "modeling/game-verification-worker.js",
+        "status": "passed",
+        "httpStatus": 200,
+        "sha256": "000992a04753b84bb0b33eafd84e5780c13cc923692e306e50350dddb7b3e99c",
+        "bytes": 690825
+      },
+      {
+        "file": "modeling/procedural-worker.js",
+        "status": "passed",
+        "httpStatus": 200,
+        "sha256": "253f3efb5e7204f6fc2f622113aa77d8a24e2fab45a11ae9050f6859af5ffd79",
+        "bytes": 506436
+      },
+      {
+        "file": "modeling/emscripten-module.wasm",
+        "status": "passed",
+        "httpStatus": 200,
+        "sha256": "105c3bed22d457e43e3d1c3c1c6959fda62a8fe06f0fc8a985303c3a2be72232",
+        "bytes": 503134
+      }
+    ]
+  },
+  "screenshot": "../detail-production/landing.png"
+}
