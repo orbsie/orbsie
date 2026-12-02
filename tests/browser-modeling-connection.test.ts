@@ -16,7 +16,7 @@ vi.mock("../src/lib/generated-models", () => ({
   saveGeneratedModel: mocks.save,
 }));
 
-import { buildBrowserModel } from "../src/lib/browser-modeling-connection";
+let buildBrowserModel: typeof import("../src/lib/browser-modeling-connection").buildBrowserModel;
 
 const recipe = {
   version: 1 as const,
@@ -50,10 +50,13 @@ const metadata = {
   createdAt: "2026-09-08T00:00:00.000Z",
 };
 
-beforeEach(() => {
+beforeEach(async () => {
   mocks.evaluate.mockReset().mockResolvedValue(evaluation);
   mocks.bake.mockReset().mockReturnValue(glb);
   mocks.save.mockReset().mockResolvedValue(metadata);
+  vi.resetModules();
+  ({ buildBrowserModel } =
+    await import("../src/lib/browser-modeling-connection"));
 });
 
 describe("browser modeling connection", () => {
@@ -119,5 +122,215 @@ describe("browser modeling connection", () => {
     await expect(building).rejects.toThrow();
     expect(mocks.bake).not.toHaveBeenCalled();
     expect(mocks.save).not.toHaveBeenCalled();
+  });
+
+  it("reuses the bake after the editable revision changes and still saves the actual bytes", async () => {
+    await buildBrowserModel(recipe, { color: "#d18e5a" });
+    await buildBrowserModel(
+      {
+        output: "box",
+        version: 1,
+        revision: 5,
+        nodes: [{ size: [2, 2, 2], kind: "box", id: "box" }],
+      },
+      { color: "#D18E5A" },
+    );
+    expect(mocks.evaluate).toHaveBeenCalledOnce();
+    expect(mocks.bake).toHaveBeenCalledOnce();
+    expect(mocks.save).toHaveBeenCalledTimes(2);
+    expect(mocks.save.mock.calls[1]).toEqual(mocks.save.mock.calls[0]);
+  });
+
+  it("rebakes new appearance colors from the existing evaluation", async () => {
+    await buildBrowserModel(recipe, { color: "#d18e5a" });
+    await buildBrowserModel(recipe, { color: "#b28e5a" });
+    await buildBrowserModel(recipe, { color: "#d18e5a" });
+    expect(mocks.evaluate).toHaveBeenCalledOnce();
+    expect(mocks.bake.mock.calls).toEqual([
+      [evaluation, { color: "#d18e5a" }],
+      [evaluation, { color: "#b28e5a" }],
+    ]);
+    expect(mocks.save).toHaveBeenCalledTimes(3);
+  });
+
+  it("evaluates changes to recipe dimensions, scale and named materials", async () => {
+    const transformed = {
+      ...recipe,
+      output: "finish",
+      nodes: [
+        ...recipe.nodes,
+        {
+          id: "scaled",
+          kind: "transform" as const,
+          input: "box",
+          position: [0, 0, 0] as [number, number, number],
+          rotation: [0, 0, 0] as [number, number, number],
+          scale: [1, 1, 1] as [number, number, number],
+        },
+        {
+          id: "finish",
+          kind: "material" as const,
+          input: "scaled",
+          color: "#444444",
+          roughness: 0.8,
+          metalness: 0.2,
+        },
+      ],
+    };
+    const options = { color: "#d18e5a" };
+    await buildBrowserModel(transformed, options);
+    await buildBrowserModel(
+      {
+        ...transformed,
+        nodes: transformed.nodes.map((node) =>
+          node.kind === "box" ? { ...node, size: [3, 2, 2] } : node,
+        ),
+      },
+      options,
+    );
+    await buildBrowserModel(
+      {
+        ...transformed,
+        nodes: transformed.nodes.map((node) =>
+          node.kind === "transform" ? { ...node, scale: [1.5, 1, 1] } : node,
+        ),
+      },
+      options,
+    );
+    await buildBrowserModel(
+      {
+        ...transformed,
+        nodes: transformed.nodes.map((node) =>
+          node.kind === "material" ? { ...node, roughness: 0.25 } : node,
+        ),
+      },
+      options,
+    );
+    expect(mocks.evaluate).toHaveBeenCalledTimes(4);
+    expect(mocks.bake).toHaveBeenCalledTimes(4);
+  });
+
+  it("validates recipes and bake color before using cached data", async () => {
+    const options = { color: "#d18e5a" };
+    await buildBrowserModel(recipe, options);
+    await expect(
+      buildBrowserModel({ ...recipe, revision: -1 }, options),
+    ).rejects.toThrow();
+    await expect(
+      buildBrowserModel(recipe, { color: "sky blue" }),
+    ).rejects.toThrow();
+    expect(mocks.evaluate).toHaveBeenCalledOnce();
+    expect(mocks.save).toHaveBeenCalledOnce();
+  });
+
+  it.each(["evaluate", "bake", "save"] as const)(
+    "does not populate either cache after a failed %s",
+    async (stage) => {
+      const error = new Error(`${stage} failed`);
+      if (stage === "bake")
+        mocks.bake.mockImplementationOnce(() => {
+          throw error;
+        });
+      else mocks[stage].mockRejectedValueOnce(error);
+      const options = { color: "#d18e5a" };
+      await expect(buildBrowserModel(recipe, options)).rejects.toThrow(error);
+      await expect(buildBrowserModel(recipe, options)).resolves.toBe(metadata);
+      expect(mocks.evaluate).toHaveBeenCalledTimes(2);
+      expect(mocks.bake).toHaveBeenCalledTimes(stage === "evaluate" ? 1 : 2);
+    },
+  );
+
+  it("does not bypass a failed provenance or storage check on a bake hit", async () => {
+    const options = { color: "#d18e5a" };
+    await buildBrowserModel(recipe, options);
+    mocks.save.mockRejectedValueOnce(new Error("Provenance conflict"));
+    await expect(buildBrowserModel(recipe, options)).rejects.toThrow(
+      /Provenance conflict/,
+    );
+    expect(mocks.evaluate).toHaveBeenCalledOnce();
+    expect(mocks.bake).toHaveBeenCalledOnce();
+    expect(mocks.save).toHaveBeenCalledTimes(2);
+  });
+
+  it("checks cancellation during storage and does not retain the aborted build", async () => {
+    const controller = new AbortController();
+    mocks.save.mockImplementationOnce(async () => {
+      controller.abort();
+      return metadata;
+    });
+    await expect(
+      buildBrowserModel(recipe, {
+        color: "#d18e5a",
+        signal: controller.signal,
+      }),
+    ).rejects.toThrow();
+    await expect(buildBrowserModel(recipe, { color: "#d18e5a" })).resolves.toBe(
+      metadata,
+    );
+    expect(mocks.evaluate).toHaveBeenCalledTimes(2);
+    expect(mocks.bake).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps parallel misses cancellable without affecting another build", async () => {
+    let finish!: (value: typeof evaluation) => void;
+    mocks.evaluate.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const controller = new AbortController();
+    const options = { color: "#d18e5a", allowParallel: true };
+    const cancelled = buildBrowserModel(recipe, {
+      ...options,
+      signal: controller.signal,
+    });
+    await vi.waitFor(() => expect(mocks.evaluate).toHaveBeenCalledOnce());
+    const other = await buildBrowserModel({ ...recipe, revision: 5 }, options);
+    const cancellation = expect(cancelled).rejects.toThrow();
+    controller.abort();
+    finish(evaluation);
+    await cancellation;
+    expect(other).toBe(metadata);
+    await buildBrowserModel({ ...recipe, revision: 6 }, options);
+    expect(mocks.evaluate).toHaveBeenCalledTimes(2);
+    expect(mocks.bake).toHaveBeenCalledOnce();
+    expect(mocks.save).toHaveBeenCalledTimes(2);
+  });
+
+  it("evicts older geometry after the entry limit", async () => {
+    const options = { color: "#d18e5a" };
+    await buildBrowserModel(recipe, options);
+    for (let index = 0; index < 24; index += 1) {
+      await buildBrowserModel(
+        { ...recipe, nodes: [{ ...recipe.nodes[0], size: [3 + index, 2, 2] }] },
+        options,
+      );
+    }
+    await buildBrowserModel(recipe, options);
+    expect(mocks.evaluate).toHaveBeenCalledTimes(26);
+    expect(mocks.bake).toHaveBeenCalledTimes(26);
+  });
+
+  it("bounds baked bytes independently of reusable evaluations", async () => {
+    mocks.bake.mockReturnValue(new Uint8Array(2 * 1024 * 1024));
+    for (const color of ["#000000", "#000001", "#000002", "#000003", "#000004"])
+      await buildBrowserModel(recipe, { color });
+    await buildBrowserModel(recipe, { color: "#000004" });
+    await buildBrowserModel(recipe, { color: "#000000" });
+    expect(mocks.evaluate).toHaveBeenCalledOnce();
+    expect(mocks.bake).toHaveBeenCalledTimes(6);
+  });
+
+  it("does not retain a worker mesh that exceeds the evaluation cache budget", async () => {
+    mocks.evaluate.mockResolvedValue({
+      ...evaluation,
+      vertices: new Float32Array(new ArrayBuffer(7 * 1024 * 1024), 0, 9),
+    });
+    await buildBrowserModel(recipe, { color: "#000000" });
+    await buildBrowserModel(recipe, { color: "#000001" });
+    await buildBrowserModel(recipe, { color: "#000000" });
+    expect(mocks.evaluate).toHaveBeenCalledTimes(2);
+    expect(mocks.bake).toHaveBeenCalledTimes(2);
   });
 });

@@ -5,6 +5,11 @@ import {
 } from "./browser-modeling";
 import { evaluateBrowserModelRecipeInWorker } from "./browser-modeling-queue";
 import { bakeBrowserModelGLB } from "./browser-modeling-glb";
+import type {
+  BrowserModelEvaluation,
+  BrowserModelMeshBounds,
+} from "./browser-modeling-kernel";
+import { browserModelWorkerPayloadBytes } from "./browser-modeling-materials";
 import { saveGeneratedModel } from "./generated-models";
 
 export interface BrowserModelBuildOptions {
@@ -12,6 +17,78 @@ export interface BrowserModelBuildOptions {
   readonly signal?: AbortSignal;
   /** Enable overlapping worker evaluation for independent model builds. */
   readonly allowParallel?: boolean;
+}
+
+const MAX_CACHE_ENTRIES = 24;
+
+class BrowserModelCache<T> {
+  private readonly entries = new Map<string, { value: T; bytes: number }>();
+  private bytes = 0;
+
+  constructor(private readonly maxBytes: number) {}
+
+  get(key: string): T | undefined {
+    const entry = this.entries.get(key);
+    if (!entry) return;
+    this.entries.delete(key);
+    this.entries.set(key, entry);
+    return entry.value;
+  }
+
+  set(key: string, value: T, bytes: number) {
+    if (bytes > this.maxBytes) return;
+    const existing = this.entries.get(key);
+    if (existing) {
+      this.entries.delete(key);
+      this.bytes -= existing.bytes;
+    }
+    this.entries.set(key, { value, bytes });
+    this.bytes += bytes;
+    while (
+      this.entries.size > MAX_CACHE_ENTRIES ||
+      this.bytes > this.maxBytes
+    ) {
+      const [oldestKey, oldest] = this.entries.entries().next().value!;
+      this.entries.delete(oldestKey);
+      this.bytes -= oldest.bytes;
+    }
+  }
+}
+
+type BakedModel = { glb: Uint8Array; bounds: BrowserModelMeshBounds };
+
+// The caches belong to this tab's module instance. Keep separate byte budgets
+// since several colors can share one evaluated mesh.
+const evaluatedModels = new BrowserModelCache<BrowserModelEvaluation>(
+  6 * 1024 * 1024,
+);
+const bakedModels = new BrowserModelCache<BakedModel>(8 * 1024 * 1024);
+
+async function modelContentKey({ version, output, nodes }: BrowserModelRecipe) {
+  // The validated recipe normalizes fields and defaults. Revision controls
+  // edit ordering and is never consumed by the kernel to produce geometry.
+  const content = JSON.stringify([
+    BROWSER_MANIFOLD_KERNEL_VERSION,
+    version,
+    output,
+    nodes,
+  ]);
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(content),
+  );
+  return Array.from(new Uint8Array(digest), (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
+}
+
+function evaluationBytes(evaluation: BrowserModelEvaluation): number {
+  const spans = evaluation.materialSpans;
+  return (
+    evaluation.vertices.buffer.byteLength +
+    evaluation.indices.buffer.byteLength +
+    (spans ? 2 * browserModelWorkerPayloadBytes(spans) + 128 * spans.length : 0)
+  );
 }
 
 /** Construct and persist a browser-manifold model behind the store boundary. */
@@ -22,18 +99,50 @@ export async function buildBrowserModel(
   const recipe = browserModelRecipeSchema.parse(input);
   const signal = options.signal;
   signal?.throwIfAborted();
-  const workerSignal = signal ?? new AbortController().signal;
-  const evaluation = await (options.allowParallel === true
-    ? evaluateBrowserModelRecipeInWorker(recipe, workerSignal, {
-        allowParallel: true,
-      })
-    : evaluateBrowserModelRecipeInWorker(recipe, workerSignal));
+  const color = options.color;
+  if (typeof color !== "string" || !/^#[0-9a-fA-F]{6}$/.test(color))
+    throw Error("Invalid browser model color.");
+
+  const modelKey = await modelContentKey(recipe);
   signal?.throwIfAborted();
-  const glb = bakeBrowserModelGLB(evaluation, { color: options.color });
+  const bakeKey = `${modelKey}:${color.toLowerCase()}`;
+  let baked = bakedModels.get(bakeKey);
+  let freshEvaluation: BrowserModelEvaluation | undefined;
+  if (!baked) {
+    let evaluation = evaluatedModels.get(modelKey);
+    if (!evaluation) {
+      // Keep in-flight work owned by its caller and populate the cache only
+      // once a completed build has been persisted.
+      const workerSignal = signal ?? new AbortController().signal;
+      freshEvaluation = await (options.allowParallel === true
+        ? evaluateBrowserModelRecipeInWorker(recipe, workerSignal, {
+            allowParallel: true,
+          })
+        : evaluateBrowserModelRecipeInWorker(recipe, workerSignal));
+      signal?.throwIfAborted();
+      evaluation = freshEvaluation;
+    }
+    baked = {
+      glb: bakeBrowserModelGLB(evaluation, { color }),
+      bounds: evaluation.bounds,
+    };
+  }
+
   signal?.throwIfAborted();
-  return saveGeneratedModel(glb, {
+  // Persist even on a hit. This restores evicted records and performs the
+  // same byte and provenance checks as a new build.
+  const metadata = await saveGeneratedModel(baked.glb, {
     source: "browser-manifold",
     kernelVersion: BROWSER_MANIFOLD_KERNEL_VERSION,
-    bounds: evaluation.bounds,
+    bounds: baked.bounds,
   });
+  signal?.throwIfAborted();
+  if (freshEvaluation)
+    evaluatedModels.set(
+      modelKey,
+      freshEvaluation,
+      evaluationBytes(freshEvaluation),
+    );
+  bakedModels.set(bakeKey, baked, baked.glb.buffer.byteLength);
+  return metadata;
 }
