@@ -1319,6 +1319,8 @@ async function installActivityHistory(page) {
       }
       const key = known.get(text);
       if (key) state[key] = true;
+      else if (text.startsWith("Scene saved. The review "))
+        state.reviewIncomplete = true;
       else state.otherActivityPresent = true;
     };
     new MutationObserver(observe).observe(document.documentElement, {
