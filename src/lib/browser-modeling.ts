@@ -113,10 +113,11 @@ const extrudeNodeSchema = z
   })
   .strict();
 
+const MAX_MODIFIER_PROFILE_POINTS = 32;
 const modifierProfile = z
   .array(z.tuple([coordinate, coordinate]))
   .min(3)
-  .max(32);
+  .max(MAX_MODIFIER_PROFILE_POINTS);
 const shellNodeSchema = z.strictObject({
   id: identifier,
   kind: z.literal("shell"),
@@ -125,14 +126,69 @@ const shellNodeSchema = z.strictObject({
   wall: dimension,
   floor: dimension,
 });
-const bevelNodeSchema = z.strictObject({
-  id: identifier,
-  kind: z.literal("bevel"),
-  profile: modifierProfile,
-  depth: dimension,
-  radius: dimension,
-  segments: z.number().int().min(1).max(6).default(1),
-});
+const bevelRimSchema = z.union([
+  z.literal("all"),
+  z
+    .array(
+      z
+        .number()
+        .int()
+        .min(0)
+        .max(MAX_MODIFIER_PROFILE_POINTS - 1),
+    )
+    .min(1)
+    .max(MAX_MODIFIER_PROFILE_POINTS),
+]);
+const bevelNodeSchema = z
+  .strictObject({
+    id: identifier,
+    kind: z.literal("bevel"),
+    profile: modifierProfile,
+    depth: dimension,
+    radius: dimension,
+    segments: z.number().int().min(1).max(6).default(1),
+    selection: z
+      .strictObject({
+        negativeZ: bevelRimSchema.optional(),
+        positiveZ: bevelRimSchema.optional(),
+      })
+      .meta({
+        description:
+          'Select at least one extrusion rim. Use "all" for the whole rim or unique zero-based profile edge indices, each joining point i to point (i+1) modulo the profile length in the supplied order. An omitted rim stays square. Omit selection to bevel both entire rims.',
+        examples: [{ positiveZ: "all" }, { negativeZ: [0, 2] }],
+      })
+      .optional(),
+  })
+  .superRefine(({ profile, selection }, context) => {
+    if (!selection) return;
+    if (selection.negativeZ === undefined && selection.positiveZ === undefined)
+      context.addIssue(
+        graphIssue("Bevel selection must include at least one rim.", [
+          "selection",
+        ]),
+      );
+    for (const rim of ["negativeZ", "positiveZ"] as const) {
+      const edges = selection[rim];
+      if (!Array.isArray(edges)) continue;
+      if (new Set(edges).size !== edges.length)
+        context.addIssue(
+          graphIssue("Bevel edge indices must be unique on each rim.", [
+            "selection",
+            rim,
+          ]),
+        );
+      for (const [index, edge] of edges.entries()) {
+        if (edge >= profile.length)
+          context.addIssue(
+            graphIssue("Bevel edge index is out of range for the profile.", [
+              "selection",
+              rim,
+              index,
+            ]),
+          );
+      }
+    }
+  });
 
 const revolveRadius = z
   .number()
@@ -772,7 +828,11 @@ export const browserModelRecipeSchema =
       if (node.kind === "bevel")
         return (
           total +
-          bevelProfileMeshCounts(node.profile.length, node.segments).vertices
+          bevelProfileMeshCounts(
+            node.profile.length,
+            node.segments,
+            node.selection,
+          ).vertices
         );
       return total;
     }, 0);
@@ -790,7 +850,11 @@ export const browserModelRecipeSchema =
       if (node.kind === "bevel")
         return (
           total +
-          bevelProfileMeshCounts(node.profile.length, node.segments).triangles
+          bevelProfileMeshCounts(
+            node.profile.length,
+            node.segments,
+            node.selection,
+          ).triangles
         );
       return total;
     }, 0);

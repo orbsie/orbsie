@@ -684,10 +684,11 @@ export function evaluateBrowserModelRecipe(
       }
       case "bevel": {
         const mesh = buildBeveledProfile(
-          normalizedProfile(node.profile),
+          node.profile,
           node.depth,
           node.radius,
           node.segments,
+          node.selection,
         );
         object = own(kernel.mesh(mesh.vertices, mesh.triangles), node.id);
         break;

@@ -548,6 +548,8 @@ function withAbsentRecipeNodeOptionals(node: unknown) {
     return { ...node, sweepDegrees: { present: false } };
   if (isRecord(node) && node.kind === "mirror" && !hasOwn(node, "origin"))
     return { ...node, origin: { present: false } };
+  if (isRecord(node) && node.kind === "bevel" && !hasOwn(node, "selection"))
+    return { ...node, selection: { present: false } };
   return node;
 }
 

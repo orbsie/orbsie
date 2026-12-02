@@ -114,7 +114,7 @@ export function polygonProfileIssue(
   return undefined;
 }
 
-function signedDoubleArea(profile: PolygonProfile): number {
+export function signedDoubleArea(profile: PolygonProfile): number {
   let area = 0;
   for (let index = 0; index < profile.length; index += 1) {
     const [x, y] = profile[index];
