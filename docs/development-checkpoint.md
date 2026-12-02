@@ -1,8 +1,51 @@
 # Development checkpoint
 
+## Edit polygon sweeps and export transform animation
+
+Production serves `80d3423` on `dpl_EWsqDSaCKpUAKDWUZtLv9s64bTXP`.
+All six fixture-backed browser benchmarks, 275 focused tests, TypeScript,
+standalone source rebuild, production build, and smoke checks passed.
+
+- The whole scene or selected object can export explicit transform tracks as
+  editable GLB clips. The exporter preserves nested transforms and samples
+  easing and multi-axis rotation within a bounded buffer. A ferry export
+  produced a 1.8 s clip. Independent playback matched five sampled poses
+  within 0.000001 per component. The static GLB matched the earlier bytes.
+  The offline game also passed ride, jump, win, and restart.
+- A sweep accepts a simple convex or concave polygon cross section with up to
+  24 normalized points. A browser fixture deepened a curved channel without
+  changing its path, bounds, material, or neighboring mesh. Reload and the
+  ZIP retained its edited recipe. The fixture settled in 1.401 s on creation
+  and 0.435 s on edit. Existing sweep fixtures retained their exact mesh bytes.
+- The provider shortlist uses current material assignments on generic selected
+  edits. It retains exact requested material priority and keeps stable slot IDs.
+- The object finder matches names and IDs. A 39-object fixture passed on desktop,
+  320×568 portrait, and 667×320 landscape. Keyboard and touch checks covered
+  hit targets, duplicate names, project switches, and unchanged selection while
+  filtering.
+
+The six-agent wave used four isolated Codex worktrees and a separate product
+review. Fresh prompts used fixture replies. Live DeepSeek and physical-device
+acceptance remain open. Browser evidence is in
+`/tmp/orbsie-pm-capability-accept.12GlnV/candidate-acceptance.md` and
+`/tmp/orbsie-capability-bench-80BTle/evidence/benchmarks.json`.
+
+## Verify material packages and preserve delivery error headers
+
+Released `50d9a18` on `dpl_2Sr1euMnbBgL265inEsxJepqRwjX`.
+The local optimized build loads verified source packages by digest. A deployed
+bundle uses object storage when the local package is absent. The rewrite keeps
+the material route's `no-store` response on errors. Production checks confirmed
+the exact Herringbone bytes and a `no-store` response for an unknown digest.
+
+The formerly failing Herringbone edit repainted correctly and survived reload,
+GLB export, offline ZIP playback, and fresh import. The two material slots and
+all six embedded GLB images remained intact. The 28 focused tests and production
+smoke passed. See `/tmp/orbsie-pm-material-final.78GJMi/material-candidate.md`.
+
 ## Recover complete streams and verify timed scenes
 
-Production serves `5f335e3` on `dpl_CA6ozciQ3sDgWXieHTMvYgG72FJD`.
+Released `5f335e3` on `dpl_CA6ozciQ3sDgWXieHTMvYgG72FJD`.
 The production build, smoke checks, standalone source rebuild, 302 focused
 tests, and all six fixture-backed Chromium journeys passed.
 
