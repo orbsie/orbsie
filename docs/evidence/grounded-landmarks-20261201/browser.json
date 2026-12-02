@@ -1,0 +1,529 @@
+{
+  "local": {
+    "scope": "Fresh Chromium documents with deterministic test randomness",
+    "webgl": [
+      {
+        "index": 0,
+        "id": "fern-archipelago",
+        "sha256": "c82c61dc8c7dfb7c421433c3dce11b8df1912bdd1600bd575a5273d1a4f55239",
+        "visuals": [
+          {
+            "path": "/landing-art/v3/fern-archipelago-surface.webp",
+            "status": 200
+          },
+          {
+            "path": "/landing-art/v3/fern-archipelago-normal.webp",
+            "status": 200
+          }
+        ]
+      },
+      {
+        "index": 1,
+        "id": "deep-sea-currents",
+        "sha256": "f0227bb4208849c5bbdd4c0f3691bff884265a143669bdd26cde42e48cd36942",
+        "visuals": [
+          {
+            "path": "/landing-art/v3/deep-sea-currents-surface.webp",
+            "status": 200
+          },
+          {
+            "path": "/landing-art/v3/deep-sea-currents-normal.webp",
+            "status": 200
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "id": "ice-fractures",
+        "sha256": "8c3d72e84d94dbafa037618cf15437462accc14226109a1a1bb9445e212a1b5b",
+        "visuals": [
+          {
+            "path": "/landing-art/v3/ice-fractures-surface.webp",
+            "status": 200
+          },
+          {
+            "path": "/landing-art/v3/ice-fractures-normal.webp",
+            "status": 200
+          }
+        ]
+      },
+      {
+        "index": 3,
+        "id": "desert-canyons",
+        "sha256": "e23cb9132900ddc2a76742a5de45d7b0d19cc6bf8b370cde19a9677e003f9b9c",
+        "visuals": [
+          {
+            "path": "/landing-art/v3/desert-canyons-surface.webp",
+            "status": 200
+          },
+          {
+            "path": "/landing-art/v3/desert-canyons-normal.webp",
+            "status": 200
+          }
+        ]
+      },
+      {
+        "index": 4,
+        "id": "molten-cracks",
+        "sha256": "bb4ca68fb238ec7d2da8c7da38e867f2ed37bc4422f9a1a280c31e60730a7898",
+        "visuals": [
+          {
+            "path": "/landing-art/v3/molten-cracks-surface.webp",
+            "status": 200
+          },
+          {
+            "path": "/landing-art/v3/molten-cracks-normal.webp",
+            "status": 200
+          }
+        ]
+      },
+      {
+        "index": 5,
+        "id": "lunar-impact",
+        "sha256": "fb9e7cdc5806759968530cd1e7065be2748bc5ebe6bfc3a62ec1cdc1639c912d",
+        "visuals": [
+          {
+            "path": "/landing-art/v3/lunar-impact-surface.webp",
+            "status": 200
+          },
+          {
+            "path": "/landing-art/v3/lunar-impact-normal.webp",
+            "status": 200
+          }
+        ]
+      },
+      {
+        "index": 6,
+        "id": "neon-circuitry",
+        "sha256": "521be9fb59e9a915d6879a62d3237f4fd90bc47aba15b3dca0321db24c5a0306",
+        "visuals": [
+          {
+            "path": "/landing-art/v3/neon-circuitry-surface.webp",
+            "status": 200
+          },
+          {
+            "path": "/landing-art/v3/neon-circuitry-normal.webp",
+            "status": 200
+          }
+        ]
+      },
+      {
+        "index": 7,
+        "id": "candy-strata",
+        "sha256": "b12414e652070565372cf718f63c6b0e6a69e56742abf183e500b63dbdbf2f9a",
+        "visuals": [
+          {
+            "path": "/landing-art/v3/candy-strata-surface.webp",
+            "status": 200
+          },
+          {
+            "path": "/landing-art/v3/candy-strata-normal.webp",
+            "status": 200
+          }
+        ]
+      },
+      {
+        "index": 8,
+        "id": "ringed-gas-giant",
+        "sha256": "f3e02bb5f105e9154cca4358ef0ab3c7cd601b7549ef4dcd26089d7dcc23006e",
+        "visuals": [
+          {
+            "path": "/landing-art/v3/ringed-gas-giant-surface.webp",
+            "status": 200
+          },
+          {
+            "path": "/landing-art/v3/ringed-gas-giant-normal.webp",
+            "status": 200
+          }
+        ]
+      },
+      {
+        "index": 9,
+        "id": "crystal-geode",
+        "sha256": "e37dfd6c9e0e25500e3743b9845cc33dd7406aa144fdd61433029a632a60f2bb",
+        "visuals": [
+          {
+            "path": "/landing-art/v3/crystal-geode-surface.webp",
+            "status": 200
+          },
+          {
+            "path": "/landing-art/v3/crystal-geode-normal.webp",
+            "status": 200
+          }
+        ]
+      }
+    ],
+    "mobile": [
+      {
+        "index": 0,
+        "id": "fern-archipelago",
+        "sha256": "427152a670e344bfc789c1a244be16373be884243d6c35582a99937fa8474e0e",
+        "visuals": [
+          {
+            "path": "/landing-art/v3/fern-archipelago-surface.webp",
+            "status": 200
+          },
+          {
+            "path": "/landing-art/v3/fern-archipelago-normal.webp",
+            "status": 200
+          }
+        ]
+      },
+      {
+        "index": 1,
+        "id": "deep-sea-currents",
+        "sha256": "0f5a5ccf09ff084782c84f7255b9c89586e4b450fd909988ca75e03fecb3bd14",
+        "visuals": [
+          {
+            "path": "/landing-art/v3/deep-sea-currents-normal.webp",
+            "status": 200
+          },
+          {
+            "path": "/landing-art/v3/deep-sea-currents-surface.webp",
+            "status": 200
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "id": "ice-fractures",
+        "sha256": "c4c48d36bb66510de25ca5e82c722eb120fbfcc86b857a08dc488c9fe0a968b8",
+        "visuals": [
+          {
+            "path": "/landing-art/v3/ice-fractures-surface.webp",
+            "status": 200
+          },
+          {
+            "path": "/landing-art/v3/ice-fractures-normal.webp",
+            "status": 200
+          }
+        ]
+      },
+      {
+        "index": 3,
+        "id": "desert-canyons",
+        "sha256": "3e406b358abc6786c19a7e01ca16e21087d2a78893819c4750e57b91f87e36f3",
+        "visuals": [
+          {
+            "path": "/landing-art/v3/desert-canyons-surface.webp",
+            "status": 200
+          },
+          {
+            "path": "/landing-art/v3/desert-canyons-normal.webp",
+            "status": 200
+          }
+        ]
+      },
+      {
+        "index": 4,
+        "id": "molten-cracks",
+        "sha256": "fb7661f16273dafbc9979fdf5eaec9fc5c0754a2036c805097195020f2b07781",
+        "visuals": [
+          {
+            "path": "/landing-art/v3/molten-cracks-surface.webp",
+            "status": 200
+          },
+          {
+            "path": "/landing-art/v3/molten-cracks-normal.webp",
+            "status": 200
+          }
+        ]
+      },
+      {
+        "index": 5,
+        "id": "lunar-impact",
+        "sha256": "b08967c1dde5a582d5527fb1dfa4bb639e921898250a42c55b111e2030348a74",
+        "visuals": [
+          {
+            "path": "/landing-art/v3/lunar-impact-surface.webp",
+            "status": 200
+          },
+          {
+            "path": "/landing-art/v3/lunar-impact-normal.webp",
+            "status": 200
+          }
+        ]
+      },
+      {
+        "index": 6,
+        "id": "neon-circuitry",
+        "sha256": "7fe6bc43aa02acb5ac37eda9d4f2f4f137d8218c4c34765d9be162644eba8727",
+        "visuals": [
+          {
+            "path": "/landing-art/v3/neon-circuitry-surface.webp",
+            "status": 200
+          },
+          {
+            "path": "/landing-art/v3/neon-circuitry-normal.webp",
+            "status": 200
+          }
+        ]
+      },
+      {
+        "index": 7,
+        "id": "candy-strata",
+        "sha256": "da569ba6db12792d7b612e86906f56b8d858dcae030ed8e06790176668a8cbaf",
+        "visuals": [
+          {
+            "path": "/landing-art/v3/candy-strata-surface.webp",
+            "status": 200
+          },
+          {
+            "path": "/landing-art/v3/candy-strata-normal.webp",
+            "status": 200
+          }
+        ]
+      },
+      {
+        "index": 8,
+        "id": "ringed-gas-giant",
+        "sha256": "08b2ae77d63d94510de2a3f6e85addd5c27e8998fba0f4d3b662491e4babf5b4",
+        "visuals": [
+          {
+            "path": "/landing-art/v3/ringed-gas-giant-surface.webp",
+            "status": 200
+          },
+          {
+            "path": "/landing-art/v3/ringed-gas-giant-normal.webp",
+            "status": 200
+          }
+        ]
+      },
+      {
+        "index": 9,
+        "id": "crystal-geode",
+        "sha256": "7795e289c892aeaadae95c183db381a54fbeb3f76e088eee14f90a60db8ca9b2",
+        "visuals": [
+          {
+            "path": "/landing-art/v3/crystal-geode-normal.webp",
+            "status": 200
+          },
+          {
+            "path": "/landing-art/v3/crystal-geode-surface.webp",
+            "status": 200
+          }
+        ]
+      }
+    ],
+    "software": [
+      {
+        "index": 0,
+        "id": "fern-archipelago",
+        "sha256": "ea350dde3dae88bd031c96ca077fdb3f3694fe70a5311b88198a590e1f0e9976",
+        "visuals": [
+          {
+            "path": "/landing-art/v8/fern-archipelago-portrait-1024.webp",
+            "status": 200
+          }
+        ]
+      },
+      {
+        "index": 1,
+        "id": "deep-sea-currents",
+        "sha256": "3c2781e77722eb5d522658f9586110cd8533efdfcb8aee23f3b6bd38966a56fa",
+        "visuals": [
+          {
+            "path": "/landing-art/v8/deep-sea-currents-portrait-1024.webp",
+            "status": 200
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "id": "ice-fractures",
+        "sha256": "10c34c0fab0057324b0c32bd6ff7a28425cb0a78020c9d2caec5e60469699404",
+        "visuals": [
+          {
+            "path": "/landing-art/v8/ice-fractures-portrait-1024.webp",
+            "status": 200
+          }
+        ]
+      },
+      {
+        "index": 3,
+        "id": "desert-canyons",
+        "sha256": "a7e652a21e995ab11adadc55808777eff91f54a968193264dfa4a5723c48cd2b",
+        "visuals": [
+          {
+            "path": "/landing-art/v8/desert-canyons-portrait-1024.webp",
+            "status": 200
+          }
+        ]
+      },
+      {
+        "index": 4,
+        "id": "molten-cracks",
+        "sha256": "70e6077d01c9dc380e304ef0846a6de3e0060d3ba78372193e59aa1c0ebd4e31",
+        "visuals": [
+          {
+            "path": "/landing-art/v8/molten-cracks-portrait-1024.webp",
+            "status": 200
+          }
+        ]
+      },
+      {
+        "index": 5,
+        "id": "lunar-impact",
+        "sha256": "8013aa7eedfbc6111a2a5447267860d562b7bf136d432ccad2f9d80a97a47881",
+        "visuals": [
+          {
+            "path": "/landing-art/v8/lunar-impact-portrait-1024.webp",
+            "status": 200
+          }
+        ]
+      },
+      {
+        "index": 6,
+        "id": "neon-circuitry",
+        "sha256": "1405d2b2b9a46b891eda74f2b4014b1f9be6d85d2799d23748a9b20b28ffe50e",
+        "visuals": [
+          {
+            "path": "/landing-art/v8/neon-circuitry-portrait-1024.webp",
+            "status": 200
+          }
+        ]
+      },
+      {
+        "index": 7,
+        "id": "candy-strata",
+        "sha256": "87018ca96a1b76842de6b24465f1cd5d2586c3ee8720c9dfbcbc03223318736a",
+        "visuals": [
+          {
+            "path": "/landing-art/v8/candy-strata-portrait-1024.webp",
+            "status": 200
+          }
+        ]
+      },
+      {
+        "index": 8,
+        "id": "ringed-gas-giant",
+        "sha256": "75fef529b2db47204b20afbc6b5cd5cd3d0d6131c07f46d700c07b0bc912a694",
+        "visuals": [
+          {
+            "path": "/landing-art/v8/ringed-gas-giant-portrait-1024.webp",
+            "status": 200
+          }
+        ]
+      },
+      {
+        "index": 9,
+        "id": "crystal-geode",
+        "sha256": "03f364e191bf8241a574315cccbf4333c25a668c2bf9eb9e430daba100739a5b",
+        "visuals": [
+          {
+            "path": "/landing-art/v8/crystal-geode-portrait-1024.webp",
+            "status": 200
+          }
+        ]
+      }
+    ],
+    "reload": {
+      "first": "fern-archipelago",
+      "second": "deep-sea-currents"
+    },
+    "modelRequests": 0,
+    "source": "http://127.0.0.1:3229",
+    "requestedGpu": "swiftshader",
+    "passed": true
+  },
+  "finalFernSource": "http://127.0.0.1:3230",
+  "live": {
+    "scope": "Fresh Chromium documents with deterministic test randomness",
+    "webgl": [
+      {
+        "index": 0,
+        "id": "fern-archipelago",
+        "sha256": "923563f5c7079b5d04e38b75a331a1b1efd128290351b3e4d0b1c42af0f1e829",
+        "visuals": [
+          {
+            "path": "/landing-art/v3/fern-archipelago-normal.webp",
+            "status": 200
+          },
+          {
+            "path": "/landing-art/v3/fern-archipelago-surface.webp",
+            "status": 200
+          }
+        ]
+      },
+      {
+        "index": 5,
+        "id": "lunar-impact",
+        "sha256": "519ecf744bcdc7d58d372313cc3843306ad1e69b4fe794b1f484674fad671d3d",
+        "visuals": [
+          {
+            "path": "/landing-art/v3/lunar-impact-surface.webp",
+            "status": 200
+          },
+          {
+            "path": "/landing-art/v3/lunar-impact-normal.webp",
+            "status": 200
+          }
+        ]
+      }
+    ],
+    "mobile": [
+      {
+        "index": 0,
+        "id": "fern-archipelago",
+        "sha256": "d893534d9a9227d118734a4458eeb244f8da9e21cf6818a3deeb2bd35c2fbe4b",
+        "visuals": [
+          {
+            "path": "/landing-art/v3/fern-archipelago-surface.webp",
+            "status": 200
+          },
+          {
+            "path": "/landing-art/v3/fern-archipelago-normal.webp",
+            "status": 200
+          }
+        ]
+      },
+      {
+        "index": 5,
+        "id": "lunar-impact",
+        "sha256": "9c652520de53f602bed6389767522273c144abb6f0006f4a256a025720eab3f7",
+        "visuals": [
+          {
+            "path": "/landing-art/v3/lunar-impact-normal.webp",
+            "status": 200
+          },
+          {
+            "path": "/landing-art/v3/lunar-impact-surface.webp",
+            "status": 200
+          }
+        ]
+      }
+    ],
+    "software": [
+      {
+        "index": 0,
+        "id": "fern-archipelago",
+        "sha256": "ea350dde3dae88bd031c96ca077fdb3f3694fe70a5311b88198a590e1f0e9976",
+        "visuals": [
+          {
+            "path": "/landing-art/v8/fern-archipelago-portrait-1024.webp",
+            "status": 200
+          }
+        ]
+      },
+      {
+        "index": 5,
+        "id": "lunar-impact",
+        "sha256": "8013aa7eedfbc6111a2a5447267860d562b7bf136d432ccad2f9d80a97a47881",
+        "visuals": [
+          {
+            "path": "/landing-art/v8/lunar-impact-portrait-1024.webp",
+            "status": 200
+          }
+        ]
+      }
+    ],
+    "reload": {
+      "first": "fern-archipelago",
+      "second": "deep-sea-currents"
+    },
+    "modelRequests": 0,
+    "source": "https://orbsie.com",
+    "requestedGpu": "swiftshader",
+    "passed": true
+  }
+}

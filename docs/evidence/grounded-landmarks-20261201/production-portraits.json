@@ -1,0 +1,102 @@
+[
+  {
+    "name": "candy-strata-portrait-1024.webp",
+    "bytes": 122674,
+    "sha256": "fe241111f9511e1e0715b1182747c15ff9c0dddb9275c1e81275a5852c5b0ffd"
+  },
+  {
+    "name": "candy-strata-portrait-2048.webp",
+    "bytes": 288218,
+    "sha256": "82457cbd43de365db97e610c0cd21b503eb06c947f0238663ecf0901caa9b3c4"
+  },
+  {
+    "name": "crystal-geode-portrait-1024.webp",
+    "bytes": 111520,
+    "sha256": "8a7ef151cca6bf3560c7973b90d7914ee56cb02b736e19fd654d364ce264022b"
+  },
+  {
+    "name": "crystal-geode-portrait-2048.webp",
+    "bytes": 270860,
+    "sha256": "00605b0e701d05deddaed5c96110752f88a99d971b22786bf3c0c9a6a2fcf491"
+  },
+  {
+    "name": "deep-sea-currents-portrait-1024.webp",
+    "bytes": 91480,
+    "sha256": "62feb228c406439133fe38e139b834f10fd9ae2a4c6e104d9bbfe232b5df30be"
+  },
+  {
+    "name": "deep-sea-currents-portrait-2048.webp",
+    "bytes": 226994,
+    "sha256": "ac496b91533b1826949d7fb954b5fedad9f130eaa316aebb0f3c22fe16c8703f"
+  },
+  {
+    "name": "desert-canyons-portrait-1024.webp",
+    "bytes": 98628,
+    "sha256": "17c6de13c83db8ebd23316b4830c1100478b95127c40b4dccdab45a3f0828f08"
+  },
+  {
+    "name": "desert-canyons-portrait-2048.webp",
+    "bytes": 232172,
+    "sha256": "004fa20e6c9d8b00df97a655c884f514ea1c8380d13b24e1cad77b90b97b5ea7"
+  },
+  {
+    "name": "fern-archipelago-portrait-1024.webp",
+    "bytes": 89912,
+    "sha256": "b3a7a596392c6fe22f488c463d0d997aa1052f73569daf986cfdc3855ebc88f3"
+  },
+  {
+    "name": "fern-archipelago-portrait-2048.webp",
+    "bytes": 225154,
+    "sha256": "8e147216733332c7ebe4e2a9e099c9aec065da9c3d72a611ff3075a8eba652bd"
+  },
+  {
+    "name": "ice-fractures-portrait-1024.webp",
+    "bytes": 96898,
+    "sha256": "763081dc37451df4d232481d861a3e7fb2a6aa983bfb7b86ee17607f784993d0"
+  },
+  {
+    "name": "ice-fractures-portrait-2048.webp",
+    "bytes": 229858,
+    "sha256": "affbd0dca424f9f4de6c8c5f2dccb085bd54e103abeff6f1badaefb9d87b6885"
+  },
+  {
+    "name": "lunar-impact-portrait-1024.webp",
+    "bytes": 123246,
+    "sha256": "66fe4dbcfc3a8db26b78ca9f5fa61f8be6eadce0634f9fc93b06b01c4f429a30"
+  },
+  {
+    "name": "lunar-impact-portrait-2048.webp",
+    "bytes": 283880,
+    "sha256": "fffc250a1d80c6f7407ea2d84605a5363618679b794dc3e1c63365a2b116d8de"
+  },
+  {
+    "name": "molten-cracks-portrait-1024.webp",
+    "bytes": 98488,
+    "sha256": "7bb7d5c2dc85a7d21e65477babcf5da9e73c4221fa72cdbb5dc5b93d62595789"
+  },
+  {
+    "name": "molten-cracks-portrait-2048.webp",
+    "bytes": 234436,
+    "sha256": "633295b30c5426b1d45fbf663fe3c5576e8029e10e3b4770b061ad088214fdfd"
+  },
+  {
+    "name": "neon-circuitry-portrait-1024.webp",
+    "bytes": 111390,
+    "sha256": "bc3ca10acff4d5b81ce0abce0fb1512497d89785e7ab3b92c116f42ec2d3b898"
+  },
+  {
+    "name": "neon-circuitry-portrait-2048.webp",
+    "bytes": 280600,
+    "sha256": "c9a50d7bbf0ebffced7a0373b285aac35cd86863313779e69dc432fd3ae6f7b7"
+  },
+  {
+    "name": "ringed-gas-giant-portrait-1024.webp",
+    "bytes": 80286,
+    "sha256": "c510c598a6c8d6fdc50b18c167ffae8d53a056dd1a012472275d8fef42eb95c7"
+  },
+  {
+    "name": "ringed-gas-giant-portrait-2048.webp",
+    "bytes": 192368,
+    "sha256": "574f4bc31dfd3610fd6fe4e6017cf90f0c6088877e45576d1dd13a96e6303f6a"
+  }
+]

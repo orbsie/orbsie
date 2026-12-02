@@ -1,5 +1,22 @@
 # Development checkpoint
 
+## Set smaller, more three-dimensional models into the landing globes
+
+Released `a8aaf54` on `dpl_GrRmY4sJUDdtZpaY3xcvH4TWujYs`.
+Across the ten globes, the prominent models are mostly 21–24% narrower.
+Tall features retain enough height to read from the opening view. The fern
+bridge keeps its bank-to-bank span with a slimmer deck. The cottage moved
+fully onto land, and ground models follow the local slope. Glass, stone,
+and metal respond differently to the lighting, which casts closer contact
+shadows. Compatibility mode uses the same models, materials, and poses.
+
+The build, standalone source rebuild, 53 focused tests, 30 visual browser
+cases, and nine transition scenarios passed. Phone browser checks used
+emulated viewports. Production smoke, six visual cases, and byte-for-byte
+verification of all 20 compatibility portraits passed.
+[Gallery](evidence/grounded-landmarks-20261201/gallery.webp) and
+[browser results](evidence/grounded-landmarks-20261201/browser.json).
+
 ## Restore publishing and preserve the previous public Orb
 
 Production serves `0a469b7` on `dpl_222gAYVZqNaGH9DuUQmpncqnFbKs`.
