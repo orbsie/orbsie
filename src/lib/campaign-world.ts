@@ -40,11 +40,14 @@ function withSharedModels(
     const geometry = geometries.get(entity.id);
     if (!geometry) return entity;
     const appearance = entity.geometry;
+    const tint =
+      appearance && "tint" in appearance ? appearance.tint : undefined;
     const variant =
-      appearance?.kind === geometry.kind && "tint" in appearance
+      "tint" in geometry
         ? {
             ...geometry,
-            ...(appearance.tint !== undefined && { tint: appearance.tint }),
+            tint:
+              tint ?? (geometry.tint !== undefined ? entity.color : undefined),
           }
         : geometry;
     if (

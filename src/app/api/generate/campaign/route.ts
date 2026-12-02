@@ -16,6 +16,7 @@ import {
 } from "@/lib/server/auth";
 import {
   abandonCampaignInference,
+  CampaignRunBudgetError,
   cancelCampaignRunBudget,
   claimCampaignInference,
   completeCampaignInference,
@@ -33,6 +34,16 @@ export const maxDuration = 300;
 const digest = z.string().regex(/^[0-9a-f]{64}$/);
 const modelId = z.string().min(10).max(150).startsWith("deepseek/");
 const userPrompt = z.string().trim().min(1).max(4000);
+const targetId = z.string().regex(/^[A-Za-z][A-Za-z0-9_-]{0,31}$/);
+const editScopeSchema = z.strictObject({
+  kind: z.enum(["level", "shared-asset"]),
+  id: targetId,
+});
+const hash = (value: string) =>
+  createHash("sha256").update(value).digest("hex");
+const scopePrefix = (scope?: string) =>
+  scope ? `e1${hash(scope).slice(0, 24)}` : "c1";
+
 const ledgerHandle = z.object({
   runId: z.uuid(),
   projectId: z.string().min(1).max(80),
@@ -47,7 +58,10 @@ const start = z.object({
   key: z.string().min(10).max(1024),
   prompt: userPrompt,
   project: projectSchema,
-  scope: z.string().max(80).optional(),
+  scope: z
+    .string()
+    .regex(/^(level|shared-asset):[A-Za-z][A-Za-z0-9_-]{0,31}$/)
+    .optional(),
 });
 const scene = z.object({
   action: z.literal("generate"),
@@ -68,6 +82,8 @@ const scene = z.object({
     }),
   ]),
   capturePlan: z.boolean().default(false),
+  baseProject: projectSchema.optional(),
+  scope: editScopeSchema.optional(),
   selected: z
     .string()
     .regex(/^[\w-]{1,80}$/)
@@ -120,9 +136,10 @@ export async function POST(request: Request) {
         model: data.model,
         baseRevision: data.project.revision,
         baseDigest: initial.digest,
-        requestFingerprint: createHash("sha256")
-          .update(JSON.stringify([data.prompt, data.scope ?? null]))
-          .digest("hex"),
+        requestFingerprint: (scopePrefix(data.scope) + hash(data.prompt)).slice(
+          0,
+          64,
+        ),
       };
       const budget = await startCampaignRunBudget({
         ...binding,
@@ -136,6 +153,12 @@ export async function POST(request: Request) {
       });
     }
     const binding = { identityHash: identity.identityHash, ...data.handle };
+    const followUp = binding.requestFingerprint.startsWith("e1");
+    if (!followUp && !binding.requestFingerprint.startsWith("c1"))
+      throw new HttpError(
+        409,
+        "The campaign request does not match its admitted run.",
+      );
     if (data.action === "cancel") {
       await cancelCampaignRunBudget(binding);
       return respond({ status: "cancelled" });
@@ -149,6 +172,11 @@ export async function POST(request: Request) {
         "The campaign changed. Return to the latest saved version.",
       );
     if (data.action === "finish") {
+      if (data.followUp !== followUp)
+        throw new HttpError(
+          409,
+          "The campaign purpose changed during the run.",
+        );
       const campaign = data.project.campaign;
       if (!campaign?.plan || !campaign.entryVerification)
         throw new HttpError(
@@ -172,28 +200,83 @@ export async function POST(request: Request) {
       );
       if (!verified.passed)
         return respond({ status: "partial", witness: verified.witness });
-      await finishCampaignRunBudget({ ...binding, followUp: data.followUp });
+      await finishCampaignRunBudget({ ...binding, followUp });
       return respond({ status: "verified" });
     }
-    if (data.plan) compileCampaignPlan(data.plan);
-    if (
-      data.capturePlan &&
-      (data.coordinate.levelIndex !== 0 || data.coordinate.stage !== "generate")
-    )
-      throw new HttpError(
-        400,
-        "Only the first level starts a new campaign plan.",
-      );
-    if (data.capturePlan) {
-      const initial = await createSceneBinding(data.project);
+    const plan = data.plan && compileCampaignPlan(data.plan);
+    const { levelIndex, stage } = data.coordinate;
+    const firstLevel = levelIndex === 0 && stage === "generate";
+    if (followUp) {
+      const scope = data.scope && `${data.scope.kind}:${data.scope.id}`;
+      const base = data.baseProject;
       if (
-        initial.revision !== binding.baseRevision ||
-        initial.digest !== binding.baseDigest
+        !scope ||
+        !base?.campaign?.plan ||
+        !data.scope ||
+        !binding.requestFingerprint.startsWith(scopePrefix(scope)) ||
+        data.capturePlan ||
+        stage !== "generate"
       )
         throw new HttpError(
           409,
-          "The starting world changed before the campaign could begin.",
+          "The edit does not match its admitted campaign scope.",
         );
+      const basis = await createSceneBinding(base);
+      const pinned = compileCampaignPlan(base.campaign.plan);
+      const shared = base.campaign.sharedModels?.find(
+        ({ id }) => id === data.scope?.id,
+      );
+      const target =
+        data.scope.kind === "level" ? data.scope.id : shared?.source.levelId;
+      const level = target && campaignLevelProject(base, target);
+      if (
+        basis.projectId !== binding.projectId ||
+        basis.revision !== binding.baseRevision ||
+        basis.digest !== binding.baseDigest ||
+        !level ||
+        pinned.levels[levelIndex]?.id !== target ||
+        (data.scope.kind === "shared-asset" &&
+          data.selected !== shared?.source.entityId)
+      )
+        throw new HttpError(
+          409,
+          "The campaign changed before this scoped edit.",
+        );
+      const expected = await createSceneBinding({
+        ...level,
+        id: base.id,
+        revision: basis.revision,
+      });
+      const actual = await createSceneBinding(data.project);
+      if (
+        actual.digest !== expected.digest ||
+        actual.revision !== expected.revision
+      )
+        throw new HttpError(
+          409,
+          "The scene does not match its saved level revision.",
+        );
+    } else {
+      if (
+        data.capturePlan !== firstLevel ||
+        (firstLevel && (data.scope || data.baseProject)) ||
+        (!firstLevel && !plan?.levels[levelIndex])
+      )
+        throw new HttpError(
+          409,
+          "This stage does not match the admitted campaign plan.",
+        );
+      if (firstLevel) {
+        const initial = await createSceneBinding(data.project);
+        if (
+          initial.revision !== binding.baseRevision ||
+          initial.digest !== binding.baseDigest
+        )
+          throw new HttpError(
+            409,
+            "The starting world changed before the campaign could begin.",
+          );
+      }
     }
     const admittedModel = await requireGenerationModel(
       "openrouter",
@@ -229,13 +312,18 @@ export async function POST(request: Request) {
         signal,
       });
       signal.throwIfAborted();
-      await completeCampaignInference(authority);
+      if ("failure" in candidate) await abandonCampaignInference(authority);
+      else await completeCampaignInference(authority);
       return respond(candidate);
     } catch (error) {
       await abandonCampaignInference(authority).catch(() => {});
       throw error;
     }
   } catch (error) {
+    if (error instanceof CampaignRunBudgetError)
+      return apiError(
+        new HttpError(error.code === "exhausted" ? 429 : 409, error.message),
+      );
     return apiError(error);
   }
 }

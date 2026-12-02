@@ -69,7 +69,9 @@ let useStore: ReturnType<typeof createStore> | undefined;
 /** The library, undo history, current draft and resume cursor advance together. */
 export function persistLocalBuildCheckpoint(
   previous: Project,
-  next: LocalBuildDraft,
+  next: Omit<LocalBuildDraft, "buildResume"> & {
+    buildResume?: LocalBuildResume;
+  },
   signal: AbortSignal,
   isCurrent: () => boolean,
 ) {

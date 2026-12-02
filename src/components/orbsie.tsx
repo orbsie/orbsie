@@ -490,17 +490,20 @@ export default function Orbsie() {
     projectId: string;
     scope: CampaignFollowUpScope;
   }>();
-  const campaign = s.project.campaign;
+  const campaignDefinition = s.project.campaign;
   const activeCampaignScope =
     campaignScope?.projectId === s.project.id
       ? campaignScope.scope
-      : campaign?.plan
-        ? { kind: "level" as const, id: campaign.manifest.startLevelId }
+      : campaignDefinition?.plan
+        ? {
+            kind: "level" as const,
+            id: campaignDefinition.manifest.startLevelId,
+          }
         : undefined;
   const campaignPreview =
-    campaign?.plan && activeCampaignScope
+    campaignDefinition?.plan && activeCampaignScope
       ? previewCampaignFollowUp(
-          campaign.plan,
+          campaignDefinition.plan,
           activeCampaignScope,
           s.project.revision,
           s.project.revision,
@@ -4310,7 +4313,7 @@ export default function Orbsie() {
                 </button>
               </div>
             )}
-            {campaign?.plan && activeCampaignScope && (
+            {campaignDefinition?.plan && activeCampaignScope && (
               <div className="campaign-edit-scope">
                 <label htmlFor="campaign-edit-scope">Edit scope</label>
                 <select
@@ -4326,20 +4329,22 @@ export default function Orbsie() {
                       });
                   }}
                 >
-                  {campaign.manifest.levels
+                  {campaignDefinition.manifest.levels
                     .filter(
                       ({ id }) =>
-                        id === campaign.manifest.startLevelId ||
-                        campaign.levels.some((level) => level.id === id),
+                        id === campaignDefinition.manifest.startLevelId ||
+                        campaignDefinition.levels.some(
+                          (level) => level.id === id,
+                        ),
                     )
                     .map(({ id, label }) => (
                       <option key={id} value={`level:${id}`}>
                         {label}
                       </option>
                     ))}
-                  {(campaign.sharedModels ?? []).map(({ id }) => (
+                  {(campaignDefinition.sharedModels ?? []).map(({ id }) => (
                     <option key={id} value={`shared-asset:${id}`}>
-                      {campaign.plan?.sharedAssets.find(
+                      {campaignDefinition.plan?.sharedAssets.find(
                         (asset) => asset.id === id,
                       )?.label ?? id}{" "}
                       (shared)
@@ -4350,7 +4355,7 @@ export default function Orbsie() {
                   campaignPreview?.status === "ready" && (
                     <small>
                       Updates{" "}
-                      {campaign.manifest.levels
+                      {campaignDefinition.manifest.levels
                         .filter(({ id }) =>
                           campaignPreview.affectedLevelIds.includes(id),
                         )
@@ -4359,11 +4364,12 @@ export default function Orbsie() {
                       .
                     </small>
                   )}
-                {(campaign.status === "partial" ||
-                  (!s.building && campaign.status === "building")) && (
+                {(campaignDefinition.status === "partial" ||
+                  (!s.building &&
+                    campaignDefinition.status === "building")) && (
                   <small>
-                    Partial campaign · {1 + campaign.levels.length} of{" "}
-                    {campaign.manifest.levels.length} levels playable
+                    Partial campaign · {1 + campaignDefinition.levels.length} of{" "}
+                    {campaignDefinition.manifest.levels.length} levels playable
                   </small>
                 )}
               </div>
