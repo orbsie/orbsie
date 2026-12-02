@@ -74,6 +74,7 @@ p {
   margin: 0;
 }
 .app {
+  --campaign-progress-hud-width: min(15rem, 56vw);
   height: 100dvh;
   min-height: 660px;
   overflow: hidden;
@@ -866,7 +867,7 @@ p {
 .game-hud.campaign-build-progress {
   display: grid;
   gap: 2px;
-  max-width: min(15rem, 56vw);
+  max-width: var(--campaign-progress-hud-width);
   pointer-events: none;
 }
 .campaign-build-progress .campaign-build-action {
@@ -2757,6 +2758,12 @@ kbd {
     width: min(240px, calc(100% - 150px));
     transform: none;
     padding: 8px 10px;
+  }
+  .is-workspace:not(.is-public):has(
+      > .game-hud-stack:not([hidden]) .campaign-build-progress
+    )
+    > .graphics-error.is-advisory {
+    width: min(240px, calc(100% - var(--campaign-progress-hud-width) - 37px));
   }
   .is-workspace:not(.is-public) .graphics-guidance.is-advisory {
     gap: 6px;
