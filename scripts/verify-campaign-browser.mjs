@@ -436,6 +436,7 @@ async function kiln(page, stats) {
   await expect(exactText(page, labels.kiln + " complete")).toBeVisible({
     timeout,
   });
+  await expect(exactText(page, "Final score: 4")).toBeVisible({ timeout });
   return exit;
 }
 
@@ -765,6 +766,11 @@ async function archiveJourney(archive, renderer) {
   );
   const origin = `http://127.0.0.1:${server.address().port}`;
   const stats = makeStats("archive", renderer, origin);
+  const project = app.projectSchema.parse(
+    JSON.parse(strFromU8(archive["project.json"])),
+  );
+  stats.projectId = project.id;
+  stats.instances = verifySharedModel(project);
   const context = await contextFor(origin, renderer, "archive", stats);
   const page = await context.newPage();
   page.on("pageerror", (error) => stats.pageErrors.push(error.message));
