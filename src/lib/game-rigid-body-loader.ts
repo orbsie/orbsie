@@ -1,4 +1,4 @@
-import type { Project } from "./protocol";
+import { RIGID_BODY_ENGINE_FILE } from "./game-rigid-body-files";
 import type { GameRigidBodySession } from "./game-rigid-body";
 
 declare const ORBSIE_STANDALONE_PLAYER: boolean | undefined;
@@ -15,7 +15,9 @@ function browserRigidBodyURL() {
   const standalone =
     typeof ORBSIE_STANDALONE_PLAYER !== "undefined" && ORBSIE_STANDALONE_PLAYER;
   return new URL(
-    standalone ? "./rigid-body.js" : "/player/rigid-body.js",
+    standalone
+      ? `./${RIGID_BODY_ENGINE_FILE}`
+      : `/player/${RIGID_BODY_ENGINE_FILE}`,
     globalThis.location.href,
   ).href;
 }
@@ -48,10 +50,3 @@ export const createVerificationRigidBodySession =
         const { GameRigidBodySession } = await import("./game-rigid-body");
         return GameRigidBodySession.create(scene);
       };
-
-export function projectNeedsRigidBodies(project: Project): boolean {
-  return Boolean(
-    project.game?.physics ||
-    project.campaign?.levels.some(({ scene }) => scene.game?.physics),
-  );
-}

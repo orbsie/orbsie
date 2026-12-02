@@ -13,6 +13,11 @@ import {
 } from "../src/lib/server/publication-artifact";
 import * as publicationArtifact from "../src/lib/server/publication-artifact";
 import { assetManifest } from "../src/lib/asset-catalog";
+import { projectSchema, type Project } from "../src/lib/protocol";
+import {
+  physicsDoorGame,
+  physicsDoorProject,
+} from "./fixtures/game-session-physics";
 
 const mock = vi.hoisted(() => ({
   query: vi.fn(),
@@ -220,6 +225,53 @@ function publishSnapshot() {
   };
 }
 
+function physicsPublishSnapshot(laterLevel = false): Project {
+  const { entities, environment } = physicsDoorProject();
+  const snapshot = { ...publishSnapshot(), title: "Hinged gate" };
+  if (!laterLevel)
+    return projectSchema.parse({
+      ...snapshot,
+      entities,
+      environment,
+      game: physicsDoorGame,
+    });
+  return projectSchema.parse({
+    ...snapshot,
+    game: {
+      instructions: "Press Up to open the gate level.",
+      rules: [
+        {
+          id: "enter-gate",
+          trigger: { type: "input", action: "up" },
+          actions: [{ type: "win" }],
+        },
+      ],
+    },
+    campaign: {
+      manifest: {
+        version: 1,
+        startLevelId: "entry",
+        levels: [
+          { id: "entry", label: "Entrance" },
+          { id: "gate", label: "Hinged Gate" },
+        ],
+        transitions: [
+          { id: "gate-route", fromLevelId: "entry", toLevelId: "gate" },
+        ],
+        finishLevelIds: ["gate"],
+        carry: { score: false, moduleIds: [] },
+      },
+      levels: [
+        {
+          id: "gate",
+          revision: 3,
+          scene: { entities, environment, game: physicsDoorGame },
+        },
+      ],
+    },
+  });
+}
+
 function shippedPublicationFiles(): PublicationFile[] {
   return [
     {
@@ -259,7 +311,7 @@ function forceLargePublicationManifest() {
   );
 }
 
-function preparePublishRoute() {
+function mockPublishRoute(snapshot: Project = publishSnapshot()) {
   const client = { query: vi.fn(), release: vi.fn() };
   mock.connect.mockResolvedValue(client);
   mock.boundedJSON.mockResolvedValue({ projectId: "orb", revision: 2 });
@@ -272,7 +324,7 @@ function preparePublishRoute() {
           publication_revision: null,
           published_revision: null,
           revision: 2,
-          snapshot: publishSnapshot(),
+          snapshot,
           vercel_project_id: "prj_test",
         }),
       ],
@@ -280,6 +332,11 @@ function preparePublishRoute() {
     .mockResolvedValueOnce({ rows: [{ count: "0" }] })
     .mockResolvedValueOnce({})
     .mockResolvedValueOnce({});
+  return client;
+}
+
+function preparePublishRoute() {
+  const client = mockPublishRoute();
   return {
     client,
     artifact: makePublicationManifest("orb", 2, shippedPublicationFiles()),
@@ -1098,6 +1155,8 @@ it("publishes mixed catalog and procedural scenes with exact asset provenance", 
   });
   expect(deploymentPayload).not.toBeNull();
   const files = deploymentPayload!.files;
+  expect(files.map(({ file }) => file)).not.toContain("rigid-body.js");
+  expect(files.map(({ file }) => file)).not.toContain("rigid-body-LICENSE.txt");
   const shippedRuntime = readFileSync("public/player/runtime.js");
   const runtime = files.find(({ file }) => file === "runtime.js")!;
   expect(Buffer.from(runtime.data, "utf8").equals(shippedRuntime)).toBe(true);
@@ -1152,8 +1211,109 @@ it("publishes mixed catalog and procedural scenes with exact asset provenance", 
   });
 });
 
+const physicsFiles = ["rigid-body.js", "rigid-body-LICENSE.txt"] as const;
+
+it.each([
+  { location: "the opening scene", laterLevel: false },
+  { location: "a later campaign level", laterLevel: true },
+])(
+  "publishes and verifies Rapier when $location declares physics",
+  async ({ laterLevel }) => {
+    mockPublishRoute(physicsPublishSnapshot(laterLevel));
+    const uploads = new Map<string, Buffer>();
+    const published = new Map<string, Buffer>();
+    let artifactDigest = "";
+    const fetchMock = vi.fn(
+      async (input: URL | RequestInfo, init?: RequestInit) => {
+        const url = new URL(String(input));
+        if (url.hostname === "physics.vercel.app") {
+          expect(init?.headers).toBeUndefined();
+          const bytes = published.get(url.pathname.slice(1));
+          return bytes
+            ? new Response(Buffer.from(bytes))
+            : new Response(null, { status: 404 });
+        }
+        expect(url.hostname).toBe("api.vercel.com");
+        if (url.pathname === "/v7/deployments")
+          return Response.json({ deployments: [], pagination: { next: null } });
+        if (url.pathname === "/v2/files") {
+          uploads.set(
+            new Headers(init?.headers).get("x-vercel-digest")!,
+            Buffer.from(init?.body as Buffer),
+          );
+          return Response.json({ urls: [] });
+        }
+        if (url.pathname === "/v13/deployments") {
+          const payload = JSON.parse(String(init?.body));
+          artifactDigest = payload.meta.artifactDigest;
+          for (const { file, sha, size, data } of payload.files) {
+            expect(data).toBeUndefined();
+            const bytes = uploads.get(sha)!;
+            expect(bytes.length).toBe(size);
+            published.set(file, bytes);
+          }
+          return Response.json({
+            id: "physics-deployment",
+            readyState: "BUILDING",
+            url: "physics.vercel.app",
+          });
+        }
+        throw new Error(`Unexpected Vercel call at ${url.pathname}`);
+      },
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const response = await publishRequest();
+    const result = await response.json();
+    expect(response.status, JSON.stringify(result)).toBe(200);
+    const manifestBytes = published.get(PUBLICATION_MANIFEST_FILE)!;
+    const manifest = JSON.parse(manifestBytes.toString("utf8"));
+    expect(manifest.version).toBe(5);
+    for (const file of physicsFiles) {
+      const shippedBytes = readFileSync(`public/player/${file}`);
+      expect(published.get(file)?.equals(shippedBytes)).toBe(true);
+      expect(manifest.files).toContainEqual({
+        file,
+        bytes: shippedBytes.length,
+        sha256: sha256(shippedBytes),
+      });
+    }
+
+    const verify = (expectedDigest = artifactDigest) =>
+      verifyPublicationArtifacts({
+        deploymentUrl: "https://physics.vercel.app",
+        projectId: "orb",
+        revision: 2,
+        expectedDigest,
+      });
+    await expect(verify()).resolves.toBeUndefined();
+
+    for (const file of physicsFiles) {
+      const original = published.get(file)!;
+      const corrupt = Buffer.from(original);
+      corrupt[0] ^= 1;
+      published.set(file, corrupt);
+      await expect(verify()).rejects.toThrow(
+        `asset ${file} is missing or corrupt`,
+      );
+      published.set(file, original);
+
+      const incomplete = JSON.stringify({
+        ...manifest,
+        files: manifest.files.filter(
+          (entry: { file: string }) => entry.file !== file,
+        ),
+      });
+      published.set(PUBLICATION_MANIFEST_FILE, Buffer.from(incomplete));
+      await expect(verify(sha256(incomplete))).rejects.toThrow(file);
+      published.set(PUBLICATION_MANIFEST_FILE, manifestBytes);
+    }
+  },
+);
+
 const fileLimits = [
-  ["runtime.js", 2304 * 1024],
+  ["runtime.js", 2560 * 1024],
+  ["rigid-body.js", 5 * 1024 * 1024],
   ["runtime.css", 2 * 1024 * 1024],
   [`models/generated/${"a".repeat(64)}.glb`, 2 * 1024 * 1024],
 ] as const;
@@ -1203,7 +1363,7 @@ it("bounds the signed-out runtime body even without Content-Length", async () =>
   const deployment = publicDeployment(shippedPublicationFiles());
   deployment.responses.set(
     "runtime.js",
-    new Response(new Uint8Array(2304 * 1024 + 1)),
+    new Response(new Uint8Array(2560 * 1024 + 1)),
   );
   installFetch(deployment);
 
