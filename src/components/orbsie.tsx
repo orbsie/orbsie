@@ -3806,7 +3806,9 @@ export default function Orbsie() {
     }
   };
   const share = async () => {
+    if (checkingRelease) return;
     setBusy(true);
+    setModalError("");
     setShareLink(null);
     try {
       const url = currentRelease?.href ?? shareWorld(s.project);
@@ -4181,6 +4183,7 @@ export default function Orbsie() {
       const isCurrentDraft = () => isCurrent() && !useOrb.getState().building;
       const saved = await saveCloudProject(project, user.id, isCurrentDraft, {
         signal: controller.signal,
+        reuseExactSave: true,
         accountSaveStarted: () => {
           request.savingInCloud = true;
         },
@@ -5715,7 +5718,11 @@ export default function Orbsie() {
                 Share this playable revision, or take your world with you as a
                 standalone game.
               </p>
-              <button className="share-option" onClick={share} disabled={busy}>
+              <button
+                className="share-option"
+                onClick={share}
+                disabled={busy || checkingRelease}
+              >
                 <Link2 />
                 <div>
                   <strong>Copy a play link</strong>
