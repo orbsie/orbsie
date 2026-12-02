@@ -82,3 +82,30 @@ export function canExportStaticModel(
 
   return true;
 }
+
+/** Animated exports additionally require an authored track in the selection. */
+export function canExportAnimatedModel(
+  project: Project,
+  entityId?: string,
+): boolean {
+  if (
+    !canExportStaticModel(project, entityId) ||
+    !Array.isArray(project.game?.rules)
+  )
+    return false;
+
+  const selectedIds = new Set(
+    entityId === undefined
+      ? project.entities.map((entity) => entity.id)
+      : [entityId],
+  );
+  return project.game.rules.some(
+    (rule) =>
+      Array.isArray(rule?.actions) &&
+      rule.actions.some(
+        (action) =>
+          action?.type === "animate_transform" &&
+          selectedIds.has(action.entityId),
+      ),
+  );
+}

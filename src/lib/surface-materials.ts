@@ -296,12 +296,38 @@ export function surfaceFinishMentions(
   return matches;
 }
 
-export function shortlistSurfaceMaterials(prompt: string, limit = 8) {
+type SelectedSurface = {
+  surface?: SurfaceAssignment;
+  surfaceSlots?: readonly SurfaceSlotAssignment[];
+};
+
+// A finish adjective or color can match an unrelated catalog design, e.g.
+// "polished" matches terrazzo even when the selected object is copper.
+const genericFinishWord =
+  /^(?:aged|black|blue|brushed|clean|coarse|dark|fine|glossy?|gold|gray|green|grey|light|matte|natural|orange|panel|pale|pink|polish(?:ed|ing)?|purple|red|rough(?:er)?|satin|shiny|silver|smooth(?:er)?|soft|warm|weathered|white|yellow)$/;
+
+export function shortlistSurfaceMaterials(
+  prompt: string,
+  limit = 8,
+  selected?: SelectedSurface,
+) {
   if (limit <= 0) return [];
   const query = prompt.toLowerCase();
   const words = surfaceWords(prompt);
   const terms = new Set(words);
   const explicitIds = new Set(query.match(/[a-z0-9]+(?:-[a-z0-9]+)+/g) ?? []);
+  const currentIds = new Set([
+    selected?.surface?.id,
+    ...(selected?.surfaceSlots?.map(({ surface }) => surface.id) ?? []),
+  ]);
+  const currentMaterials = [...currentIds].flatMap((id) => {
+    const material = id && surfaceMaterials.find((entry) => entry.id === id);
+    return material ? [material] : [];
+  });
+  const substanceTerms = currentMaterials.length
+    ? [...terms].filter((term) => !genericFinishWord.test(term))
+    : [];
+  const mentions = surfaceFinishMentions(words);
   const ranked = surfaceMaterials
     .map((material) => {
       const name = material.label.toLowerCase().split(/[\s-]+/);
@@ -315,11 +341,21 @@ export function shortlistSurfaceMaterials(prompt: string, limit = 8) {
           total + (name.includes(term) ? 4 : tags.has(term) ? 2 : 0),
         explicitIds.has(material.id) ? 100 : 0,
       );
-      return { material, score };
+      const namesSubstance = substanceTerms.some(
+        (term) =>
+          term === material.family || (name.includes(term) && tags.has(term)),
+      );
+      return { material, score, namesSubstance };
     })
     .sort((a, b) => b.score - a.score);
   const matches = ranked.filter(({ score }) => score > 0);
-  const matchesPrompt = matches.length > 0;
+  const useSelection =
+    currentMaterials.length > 0 &&
+    !mentions.length &&
+    !matches.some(
+      ({ material, namesSubstance }) =>
+        namesSubstance || explicitIds.has(material.id),
+    );
   const top: SurfaceMaterial[] = [];
   const seen = new Set<string>();
   function add(material: SurfaceMaterial, exact = false) {
@@ -328,16 +364,30 @@ export function shortlistSurfaceMaterials(prompt: string, limit = 8) {
       "pattern" in material && typeof material.pattern === "string"
         ? material.pattern
         : material.id;
-    const key = matchesPrompt ? pattern : material.family;
+    const key = useSelection || matches.length ? pattern : material.family;
     if (top.some(({ id }) => id === material.id) || (!exact && seen.has(key)))
       return;
     seen.add(key);
     top.push(material);
   }
-  const mentions = surfaceFinishMentions(words);
-  for (const { material, exact } of mentions) if (exact) add(material, true);
-  for (const { material } of mentions) add(material);
-  for (const { material } of matchesPrompt ? matches : ranked) add(material);
+  if (useSelection) {
+    for (const material of currentMaterials) add(material, true);
+    const families = new Set(currentMaterials.map(({ family }) => family));
+    const currentTags = new Set(currentMaterials.flatMap(({ tags }) => tags));
+    const options = ranked
+      .filter(({ material }) => families.has(material.family))
+      .map(({ material, score }) => ({
+        material,
+        score:
+          score + material.tags.filter((tag) => currentTags.has(tag)).length,
+      }))
+      .sort((a, b) => b.score - a.score);
+    for (const { material } of options) add(material);
+  } else {
+    for (const { material, exact } of mentions) if (exact) add(material, true);
+    for (const { material } of mentions) add(material);
+    for (const { material } of matches.length ? matches : ranked) add(material);
+  }
   return top.map(({ id, label, family, repeatMeters, color }) => ({
     id,
     label,

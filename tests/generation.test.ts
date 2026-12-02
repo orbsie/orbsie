@@ -1,8 +1,222 @@
 import { it, expect, vi, afterEach } from "vitest";
-import { generateCommands } from "../src/lib/server/generation";
-import { blankProject } from "../src/lib/protocol";
+import {
+  buildProviderMessages,
+  generateCommands,
+} from "../src/lib/server/generation";
+import { deriveAssetPolicy } from "../src/lib/asset-policy";
+import { blankProject, projectSchema, type Project } from "../src/lib/protocol";
+import { shortlistSurfaceMaterials } from "../src/lib/surface-materials";
 import { createGenerationObservation } from "../src/lib/server/generation-observability";
 afterEach(() => vi.unstubAllGlobals());
+
+const materialPart = {
+  id: "part",
+  label: "Part",
+  position: [0, 0, 0],
+  stage: "ready",
+  geometry: { kind: "rock", detail: "refined" },
+};
+
+function materialRequest(
+  project: Project,
+  prompt: string,
+  selected?: string,
+  surfaceSlotEditing = false,
+) {
+  const messages = buildProviderMessages({
+    project,
+    prompt,
+    selected,
+    localModeling: false,
+    browserModeling: surfaceSlotEditing,
+    surfaceSlotEditing,
+    assetPolicy: deriveAssetPolicy(prompt, selected, project),
+    assetCatalog: [],
+    outputFormat: "ndjson",
+  });
+  return {
+    payload: JSON.parse(String(messages[1].content)),
+    bytes: Buffer.byteLength(JSON.stringify({ messages })),
+  };
+}
+
+it.each([
+  ["hammered-copper", "metal"],
+  ["cobalt-ceramic-tile", "glaze"],
+  ["dark-walnut-planks", "wood"],
+])(
+  "keeps %s and its family discoverable for a generic selected edit",
+  async (id, family) => {
+    const current = { id, repeatMeters: 0.75 };
+    const project = projectSchema.parse({
+      ...blankProject(),
+      entities: [
+        { ...materialPart, surface: current },
+        {
+          ...materialPart,
+          id: "neighbor",
+          label: "Neighbor",
+          position: [2, 0, 0],
+          surface: { id: "natural-linen" },
+        },
+      ],
+    });
+    const before = structuredClone(project);
+    const commit = { type: "commit_revision", message: "Ready." };
+    const fetcher = vi.fn(
+      async (_url: string, _init: RequestInit) =>
+        new Response(
+          `data: ${JSON.stringify({
+            choices: [{ delta: { content: JSON.stringify(commit) + "\n" } }],
+          })}\n\ndata: [DONE]\n\n`,
+        ),
+    );
+    vi.stubGlobal("fetch", fetcher);
+    const stream = await generateCommands({
+      provider: "gateway",
+      model: "test-model",
+      key: "test-key",
+      project,
+      selected: "part",
+      prompt: "Polish this",
+      signal: new AbortController().signal,
+    });
+    expect(JSON.parse(await new Response(stream).text())).toEqual(commit);
+    expect(fetcher).toHaveBeenCalledOnce();
+    const { messages } = JSON.parse(String(fetcher.mock.calls[0][1].body));
+    const payload = JSON.parse(messages[1].content);
+    expect(payload.selectedEntityId).toBe("part");
+    expect(payload.surfaceMaterials[0]).toMatchObject({ id, family });
+    expect(payload.selectedSurface).toEqual({ surface: current });
+    expect(payload.surfaceMaterials.length).toBeGreaterThan(1);
+    expect(payload.surfaceMaterials.length).toBeLessThanOrEqual(8);
+    expect(
+      payload.surfaceMaterials.every(
+        (entry: { family: string }) => entry.family === family,
+      ),
+    ).toBe(true);
+    expect(project).toEqual(before);
+  },
+);
+
+it("keeps prompt finishes and fresh-create rankings ahead of a selected surface", () => {
+  const project = projectSchema.parse({
+    ...blankProject(),
+    entities: [
+      {
+        ...materialPart,
+        surface: { id: "hammered-copper" },
+      },
+    ],
+  });
+  for (const prompt of [
+    "Polish this, then use satin-brass and ginkgo-leaf-imprint-weathered.",
+    "Switch to white oak grain.",
+    "Give it a glossy ceramic finish.",
+    "Create a bench with a polished teak finish.",
+  ]) {
+    expect(
+      materialRequest(project, prompt, "part").payload.surfaceMaterials,
+    ).toEqual(shortlistSurfaceMaterials(prompt));
+  }
+  const prompt = "Create a bench with a polished finish.";
+  const fresh = materialRequest(project, prompt).payload;
+  expect(fresh.surfaceMaterials).toEqual(shortlistSurfaceMaterials(prompt));
+  expect(fresh).not.toHaveProperty("selectedEntityId");
+  expect(fresh).not.toHaveProperty("selectedSurface");
+  const stale = materialRequest(project, prompt, "missing").payload;
+  expect(stale.surfaceMaterials).toEqual(fresh.surfaceMaterials);
+  expect(stale).not.toHaveProperty("selectedSurface");
+});
+
+it("bounds selected slot context and prioritizes the named slot using its exact ID", () => {
+  const slots = Array.from({ length: 15 }, (_, index) => ({
+    slot: `Inset-${"r".repeat(55)}-${index}`,
+    surface: { id: "dark-walnut-planks", repeatMeters: 1.5 },
+  }));
+  const namedSlot = {
+    slot: "OuterShell",
+    surface: { id: "cobalt-ceramic-tile", repeatMeters: 0.6 },
+  };
+  slots.push(namedSlot);
+  const project = projectSchema.parse({
+    ...blankProject(),
+    entities: [
+      {
+        ...materialPart,
+        surface: { id: "hammered-copper" },
+        surfaceSlots: slots,
+        geometry: {
+          kind: "generated",
+          detail: "refined",
+          job: {
+            backend: "browser-manifold",
+            recipe: {
+              version: 1,
+              revision: 0,
+              output: "assembly",
+              nodes: [
+                { id: "base", kind: "box", size: [1, 1, 1] },
+                ...slots.map(({ slot }) => ({
+                  id: slot,
+                  kind: "material",
+                  input: "base",
+                  color: "#998888",
+                })),
+                {
+                  id: "assembly",
+                  kind: "compose",
+                  inputs: slots.map(({ slot }) => slot),
+                },
+              ],
+            },
+          },
+        },
+      },
+    ],
+  });
+  const prompt = "Polish the outer shell";
+  const targeted = materialRequest(project, prompt, "part", true);
+  expect(targeted.payload.selectedSurface).toEqual({
+    surfaceSlots: [namedSlot],
+  });
+  expect(targeted.payload.surfaceMaterials[0].id).toBe(namedSlot.surface.id);
+  expect(
+    new Set(
+      targeted.payload.surfaceMaterials.map(
+        ({ family }: { family: string }) => family,
+      ),
+    ),
+  ).toEqual(new Set(["glaze"]));
+
+  const generic = materialRequest(
+    project,
+    "Make it more polished",
+    "part",
+    true,
+  );
+  const unselected = materialRequest(
+    project,
+    "Make it more polished",
+    undefined,
+    true,
+  );
+  expect(generic.payload.selectedSurface.surfaceSlots).toHaveLength(4);
+  expect(
+    generic.payload.surfaceMaterials
+      .slice(0, 2)
+      .map(({ id }: { id: string }) => id),
+  ).toEqual(["hammered-copper", "dark-walnut-planks"]);
+  expect(generic.payload.surfaceMaterials.length).toBeLessThanOrEqual(8);
+  expect(generic.bytes - unselected.bytes).toBeLessThan(2048);
+  expect(generic.payload.project.entities[0].surfaceSlots).toEqual(slots);
+
+  const unsupported = materialRequest(project, prompt, "part").payload;
+  expect(unsupported.selectedSurface).toEqual({
+    surface: { id: "hammered-copper" },
+  });
+});
+
 it("routes OpenRouter Luna through OpenAI, Amazon Bedrock, then Azure", async () => {
   const encoder = new TextEncoder();
   const line = JSON.stringify({ type: "commit_revision", message: "Ready." });

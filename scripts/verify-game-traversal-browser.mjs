@@ -286,6 +286,33 @@ async function editor(software = false, teleport = false) {
     assert.equal(generated, 1);
     if (software) return;
     await page.getByRole("button", { name: "Share Orb", exact: true }).click();
+    if (useKeyframes) {
+      const pendingAnimation = page.waitForEvent("download");
+      await page
+        .getByRole("button", { name: /^Download animated 3D model/ })
+        .click();
+      const download = await pendingAnimation;
+      assert.match(download.suggestedFilename(), /-animated\.glb$/);
+      const bytes = await readFile(await download.path());
+      assert.equal(bytes.toString("ascii", 0, 4), "glTF");
+      assert.equal(bytes.readUInt32LE(4), 2);
+      assert.equal(bytes.readUInt32LE(8), bytes.length);
+      assert.equal(bytes.toString("ascii", 16, 20), "JSON");
+      const gltf = JSON.parse(
+        bytes.toString("utf8", 20, 20 + bytes.readUInt32LE(12)),
+      );
+      const channels = gltf.animations.flatMap(({ channels }) => channels);
+      assert.deepEqual(
+        [...new Set(channels.map(({ target }) => target.path))].sort(),
+        ["rotation", "scale", "translation"],
+      );
+      assert.ok(
+        channels.every(({ target }) =>
+          /^Ferry platform\b/i.test(gltf.nodes[target.node]?.name ?? ""),
+        ),
+      );
+      cases.push("animated GLB transform clips");
+    }
     const pending = page.waitForEvent("download");
     await page.getByRole("button", { name: /^Download your world/ }).click();
     const files = unzipSync(await readFile(await (await pending).path()));

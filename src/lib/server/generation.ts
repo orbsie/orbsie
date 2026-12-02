@@ -62,7 +62,11 @@ import { createManifoldPreflight } from "./manifold-preflight";
 import { repairTerminalCommit } from "./repair-terminal-commit";
 import { DEEPSEEK_FLASH_1017_MODEL } from "./free-provider-config";
 import { DEEPSEEK_MAX_REASONING_EFFORT } from "./deepseek-generation";
-import { shortlistSurfaceMaterials } from "../surface-materials";
+import {
+  findSurfaceMaterial,
+  shortlistSurfaceMaterials,
+  surfaceWords,
+} from "../surface-materials";
 import { completeGenerationSurfaces } from "./complete-generation-surfaces";
 import { isRecommendedModel, openrouterProviderRouting } from "../model-modes";
 import {
@@ -194,6 +198,8 @@ const surfaceMaterialInstruction =
   'SURFACE DESIGN: Give requested materials and important structural surfaces a visible finish where a supplied design fits. Express wood grain, paving, or metal with set_surface after set_geometry. A set_material color alone does not apply a texture. Pass surface:{id:"supplied-id"} and optional repeatMeters in local meters. Name new objects and material slots for their actual substance and role, such as oak tabletop or iron bracket. Apply finishes before committing. Keep intentionally plain surfaces, gameplay markers, and imported appearances legible. Use surface:null to clear a finish.';
 const surfaceSlotInstruction =
   "For a browser-manifold job with distinct parts, name each targeted region with a material node before combining it. Use a boolean union for touching or overlapping solids and compose for separated solids. Use set_surface with slot equal to that material node id, or omit slot for an object-wide fallback. Untargeted slots retain their authored appearance when no fallback is set. On appearance-only edits reuse existing entity and slot ids and keep the shape.";
+const selectedSurfaceInstruction =
+  "selectedSurface gives current assignments for selectedEntityId. Use these options for requested finish edits and prefer the current family when no material is named. Preserve untargeted assignments and geometry.";
 
 const catalogCompositionInstruction =
   "Fit catalog models using supplied unscaled local bounds, origin, units, axis, source-to-runtime scale, and entity and parent transforms. Recompute translation when geometry or scale changes to preserve support contact. In unrotated Y-up, y = supportY - minY * scaleY (minY=-0.05 at scaleY=25 gives y=1.25 on ground). With rotation or parents, use transformed bounds and express the correction in parent-local coordinates. Preserve horizontal location, unrelated content, and intentional gaps or embedding. Material edits retain geometry and transforms. For larger replacements, compare the replacement's transformed physical dimensions with the existing object's bounds; raw scale values across different catalog assets are not comparable. If a catalog asset cannot express a requested defining feature, use custom or procedural geometry for that feature while keeping suitable catalog pieces. Visibly connect attached details and vary silhouettes to fit the request.";
@@ -291,6 +297,7 @@ function responseFormatFor(
 export const systemPrompt = systemPromptForCapabilities();
 
 const MAX_PROVIDER_REQUEST_BYTES = 512 * 1024;
+const MAX_SELECTED_SURFACE_SLOTS = 4;
 const MAX_REJECTED_COMMAND_CONTEXT_BYTES = 24 * 1024;
 const MAX_SCENE_RECORDS = 250;
 const MAX_SCENE_COMMAND_CHARS = 100_000;
@@ -318,6 +325,37 @@ function providerCatalogShortlist(
   return assets;
 }
 
+function selectedSurfaceContext(
+  project: Project,
+  selected: string | undefined,
+  prompt: string,
+  surfaceSlotEditing: boolean,
+) {
+  if (!selected) return undefined;
+  const entity = project.entities.find(({ id }) => id === selected);
+  if (!entity) return undefined;
+  const { surface, surfaceSlots } = entity;
+  const slots = surfaceSlotEditing
+    ? surfaceSlots?.filter(({ surface }) => findSurfaceMaterial(surface.id))
+    : undefined;
+  if (slots?.length) {
+    const request = ` ${surfaceWords(prompt).join(" ")} `;
+    const named = slots.filter(({ slot }) => {
+      const name = surfaceWords(slot).join(" ");
+      return name && request.includes(` ${name} `);
+    });
+    if (named.length)
+      return { surfaceSlots: named.slice(0, MAX_SELECTED_SURFACE_SLOTS) };
+  }
+  const current =
+    surface && findSurfaceMaterial(surface.id) ? surface : undefined;
+  if (!current && !slots?.length) return undefined;
+  return {
+    surface: current,
+    surfaceSlots: slots?.slice(0, MAX_SELECTED_SURFACE_SLOTS),
+  };
+}
+
 /** Build the provider content while preserving the text-only wire shape. */
 export function buildProviderMessages({
   prompt,
@@ -333,7 +371,7 @@ export function buildProviderMessages({
   authoringPlan,
   authoringCheckpoints,
   authoringNotes,
-  surfaceSlotEditing,
+  surfaceSlotEditing = false,
   deepSeekCorePass,
   catalogTools,
   observability,
@@ -360,6 +398,12 @@ export function buildProviderMessages({
   reviewImage?: SceneReviewImage;
   observability?: GenerationObservation;
 }): ProviderMessage[] {
+  const selectedSurface = selectedSurfaceContext(
+    project,
+    selected,
+    prompt,
+    surfaceSlotEditing,
+  );
   const userText = JSON.stringify({
     instruction: prompt,
     recentConversation: authoringHistory(project, prompt),
@@ -367,9 +411,14 @@ export function buildProviderMessages({
     browserModeling,
     assetPolicy,
     assetCatalog,
-    surfaceMaterials: shortlistSurfaceMaterials(prompt),
+    surfaceMaterials: shortlistSurfaceMaterials(
+      prompt,
+      undefined,
+      selectedSurface,
+    ),
     ...modelingAgentContext(project, browserModeling, assemblyFit),
     selectedEntityId: selected,
+    selectedSurface,
     ...(modelingFeedback ? { modelingFeedback } : {}),
     project: modelingSceneSnapshot(project),
   });
@@ -397,6 +446,7 @@ export function buildProviderMessages({
         generationFeedbackInstruction(generationFeedback, {
           smallerCorePassOnLength: deepSeekCorePass,
         }),
+        selectedSurface ? selectedSurfaceInstruction : "",
         authoringPlan ? authoringPlanInstruction : "",
         authoringCheckpoints ? authoringCheckpointInstruction : "",
         authoringNotes ? authoringNoteInstruction : "",

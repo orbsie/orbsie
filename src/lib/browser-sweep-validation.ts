@@ -6,8 +6,13 @@ import {
   validateBrowserMesh,
 } from "./browser-mesh-validation";
 import { BrowserModelGeometryError } from "./browser-modeling-errors";
+import {
+  polygonProfileIssue,
+  triangulatePolygonProfile,
+} from "./browser-polygon-profile";
 
 export const MAX_BROWSER_SWEEP_PATH_POINTS = 63;
+export const MAX_BROWSER_SWEEP_POLYGON_POINTS = 24;
 
 type Vec3 = readonly [number, number, number];
 type MutableVec3 = [number, number, number];
@@ -27,7 +32,8 @@ export interface BrowserSweepOptions {
         readonly kind: "rounded-rectangle";
         readonly cornerFraction: number;
         readonly segmentsPerCorner: number;
-      };
+      }
+    | { readonly kind: "polygon"; readonly points: readonly Profile[] };
 }
 
 export interface BrowserSweepMesh {
@@ -238,6 +244,7 @@ function sectionArcPoint(
 
 function sectionPerimeter(section: SweepSection): readonly Profile[] {
   if (!section) return RECTANGLE_CORNERS;
+  if (section.kind === "polygon") return section.points;
   if (section.kind === "ellipse") {
     const steps = section.segments / 4;
     return Array.from({ length: section.segments }, (_, index) =>
@@ -261,6 +268,27 @@ function sectionPerimeter(section: SweepSection): readonly Profile[] {
     }
   });
   return perimeter;
+}
+
+export function browserSweepPolygonIssue(points: unknown): string | undefined {
+  if (
+    !Array.isArray(points) ||
+    points.length < 3 ||
+    points.length > MAX_BROWSER_SWEEP_POLYGON_POINTS
+  )
+    return `Sweep polygon must contain 3–${MAX_BROWSER_SWEEP_POLYGON_POINTS} points.`;
+  for (const point of points) {
+    if (
+      !Array.isArray(point) ||
+      point.length !== 2 ||
+      !Number.isFinite(point[0]) ||
+      !Number.isFinite(point[1]) ||
+      Math.abs(point[0]) > 1 ||
+      Math.abs(point[1]) > 1
+    )
+      return "Sweep polygon points must be finite [width, depth] pairs within [-1, 1].";
+  }
+  return polygonProfileIssue(points, "Sweep polygon");
 }
 
 function validateOptions(options: BrowserSweepOptions): void {
@@ -296,6 +324,9 @@ function validateOptions(options: BrowserSweepOptions): void {
         section.cornerFraction > 0.95
       )
         invalid();
+      break;
+    case "polygon":
+      if (browserSweepPolygonIssue(section.points)) invalid();
       break;
     default:
       invalid();
@@ -336,6 +367,9 @@ export function browserSweepMeshCounts(
       break;
     case "rounded-rectangle":
       ringVertices = 4 * (options.section.segmentsPerCorner + 1);
+      break;
+    case "polygon":
+      ringVertices = options.section.points.length;
       break;
   }
   return {
@@ -441,6 +475,17 @@ export function validateBrowserSweep(
   const vertices = new Float32Array(counts.vertices * 3);
   const triangles: Triangle[] = [];
   const perimeter = sectionPerimeter(section);
+  // Concave rings need interior diagonals. Preset sections keep their fan
+  // indices, and the same cap indices apply at both scaled polygon endpoints.
+  const cap =
+    section?.kind === "polygon"
+      ? triangulatePolygonProfile(perimeter)
+      : Array.from({ length: perimeter.length - 2 }, (_, index): Triangle => [
+          0,
+          index + 1,
+          index + 2,
+        ]);
+  if (!cap) invalid();
   const ringIndex = (pathIndex: number, index: number) =>
     pathIndex * perimeter.length + index;
   for (let pathIndex = 0; pathIndex < path.length; pathIndex += 1) {
@@ -474,18 +519,13 @@ export function validateBrowserSweep(
       triangles.push([a, b, c], [a, c, d]);
     }
   }
-  for (let index = 1; index < perimeter.length - 1; index += 1)
-    triangles.push([
-      ringIndex(0, 0),
-      ringIndex(0, index + 1),
-      ringIndex(0, index),
-    ]);
+  for (const [a, b, c] of cap) triangles.push([a, c, b]);
   const lastRing = path.length - 1;
-  for (let index = 1; index < perimeter.length - 1; index += 1)
+  for (const [a, b, c] of cap)
     triangles.push([
-      ringIndex(lastRing, 0),
-      ringIndex(lastRing, index),
-      ringIndex(lastRing, index + 1),
+      ringIndex(lastRing, a),
+      ringIndex(lastRing, b),
+      ringIndex(lastRing, c),
     ]);
 
   if (signedVolume(vertices, triangles) < 0) reverseWinding(triangles);

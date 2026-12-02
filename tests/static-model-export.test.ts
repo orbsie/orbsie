@@ -11,6 +11,13 @@ import {
 import * as THREE from "three";
 import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
 import { assetManifest } from "../src/lib/asset-catalog";
+import {
+  createGameProgramState,
+  gameProgramSchema,
+  stepGameProgram,
+  type GameProgramAction,
+  type GameProgramTrigger,
+} from "../src/lib/game-program";
 import { decodeGeneratedGeometry } from "../src/lib/generated-geometry-core";
 import {
   BROWSER_MATERIAL_NAME_PREFIX,
@@ -18,12 +25,15 @@ import {
   generatedMaterialSpans,
 } from "../src/lib/generated-materials";
 import { blankProject, type Entity, type Project } from "../src/lib/protocol";
+import { runtimeEntityMatrix } from "../src/lib/scene-runtime";
 import { resolveSceneTransforms } from "../src/lib/scene-transform";
 import {
   canExportStaticModel,
+  exportAnimatedModel,
   exportStaticModel,
   withStaticModelScene,
 } from "../src/lib/static-model-export";
+import { canExportAnimatedModel } from "../src/lib/static-model-export-eligibility";
 import { catalogProvenanceForIds } from "../src/lib/server/catalog-provenance";
 
 const loaderMocks = vi.hoisted(() => ({
@@ -142,7 +152,9 @@ function accessorFloats(
   const accessor = glb.json.accessors[accessorIndex];
   const bufferView = glb.json.bufferViews[accessor.bufferView];
   const byteOffset = (bufferView.byteOffset ?? 0) + (accessor.byteOffset ?? 0);
-  const componentCount = accessor.type === "VEC4" ? 4 : 3;
+  const componentCount = { SCALAR: 1, VEC3: 3, VEC4: 4 }[
+    accessor.type as "SCALAR" | "VEC3" | "VEC4"
+  ];
   return new Float32Array(
     glb.binary.buffer,
     glb.binary.byteOffset + byteOffset,
@@ -150,7 +162,60 @@ function accessorFloats(
   );
 }
 
-describe("static GLB model export", () => {
+function trsMatrix(node: Record<string, any>) {
+  return new THREE.Matrix4().compose(
+    new THREE.Vector3().fromArray(node.translation ?? [0, 0, 0]),
+    new THREE.Quaternion().fromArray(node.rotation ?? [0, 0, 0, 1]),
+    new THREE.Vector3().fromArray(node.scale ?? [1, 1, 1]),
+  );
+}
+
+function sampleAccessor(
+  glb: ReturnType<typeof readGlb>,
+  sampler: { input: number; output: number },
+  seconds: number,
+) {
+  const times = accessorFloats(glb, sampler.input);
+  const values = accessorFloats(glb, sampler.output);
+  const width = values.length / times.length;
+  const next = times.findIndex((time) => time > seconds);
+  if (next <= 0) {
+    const index = next === 0 ? 0 : times.length - 1;
+    return values.slice(index * width, (index + 1) * width);
+  }
+  const before = (next - 1) * width;
+  const after = next * width;
+  const mix = (seconds - times[next - 1]) / (times[next] - times[next - 1]);
+  if (width === 4)
+    return new THREE.Quaternion()
+      .fromArray(values, before)
+      .slerp(new THREE.Quaternion().fromArray(values, after), mix)
+      .toArray();
+  return new THREE.Vector3()
+    .fromArray(values, before)
+    .lerp(new THREE.Vector3().fromArray(values, after), mix)
+    .toArray();
+}
+
+type TransformAction = Extract<
+  GameProgramAction,
+  { type: "animate_transform" }
+>;
+
+function positionTrack(entityId: string, duration = 1): TransformAction {
+  return {
+    type: "animate_transform",
+    entityId,
+    channel: "position",
+    mode: "once",
+    keyframes: [
+      { seconds: 0, value: [0, 0, 0], easing: "linear" },
+      { seconds: duration, value: [2, 0, 0], easing: "linear" },
+    ],
+  };
+}
+
+describe("GLB model export", () => {
   beforeAll(() => {
     Object.defineProperty(globalThis, "FileReader", {
       configurable: true,
@@ -181,7 +246,10 @@ describe("static GLB model export", () => {
     );
   });
 
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
 
   it("passes color, normal, and shared packed data maps into a static export", async () => {
     const geometry = makeColoredBox([1, 1, 1]);
@@ -283,7 +351,7 @@ describe("static GLB model export", () => {
     expect(glb.json.scenes[0].extras).toBeUndefined();
   });
 
-  it("loads catalog and generated geometry, preserves catalog attribution, and strips formation-only attributes", async () => {
+  it.each(["static", "animated"])("%s GLB provenance", async (kind) => {
     const assetId = "kenney.nature.tree-default" as const;
     const assetGeometry = makeColoredBox([0, 1, 0]);
     assetGeometry.userData.orbsieAssetDoubleSided = true;
@@ -337,8 +405,22 @@ describe("static GLB model export", () => {
       },
       job: {} as never,
     });
+    const project = projectWith([catalogEntity, generatedEntity]);
     const glb = readGlb(
-      await exportStaticModel(projectWith([catalogEntity, generatedEntity])),
+      kind === "static"
+        ? await exportStaticModel(project)
+        : await exportAnimatedModel({
+            ...project,
+            game: gameProgramSchema.parse({
+              rules: [
+                {
+                  id: "lift",
+                  trigger: { type: "start" },
+                  actions: [positionTrack(generatedEntity.id)],
+                },
+              ],
+            }),
+          }),
     );
     const catalogNode = glb.json.nodes.find(
       (node: Record<string, any>) => node.name === "Tinted Catalog",
@@ -520,5 +602,414 @@ describe("static GLB model export", () => {
         projectWith([entity("seed", "Seed", undefined, { stage: "seed" })]),
       ),
     ).toBe(false);
+  });
+
+  it("keeps static GLBs animation-free and rejects exports without a binary result", async () => {
+    const active = entity("active", "Active");
+    const still = entity("still", "Still");
+    const draft = entity("draft", "Draft", undefined, { stage: "coarse" });
+    const game = gameProgramSchema.parse({
+      rules: [
+        {
+          id: "rise",
+          trigger: { type: "start" },
+          actions: [positionTrack(active.id)],
+        },
+      ],
+    });
+    const project = { ...projectWith([active, still]), game };
+    expect(canExportAnimatedModel(project)).toBe(true);
+    expect(canExportAnimatedModel(project, active.id)).toBe(true);
+    expect(canExportAnimatedModel(project, still.id)).toBe(false);
+    expect(canExportAnimatedModel(project, "missing")).toBe(false);
+    expect(canExportAnimatedModel(projectWith([active]))).toBe(false);
+    expect(canExportAnimatedModel({ ...project, entities: [still] })).toBe(
+      false,
+    );
+    const partial = { ...project, entities: [active, draft] };
+    expect(canExportAnimatedModel(partial)).toBe(false);
+    expect(canExportAnimatedModel(partial, active.id)).toBe(true);
+
+    expect(
+      readGlb(await exportStaticModel(project)).json.animations,
+    ).toBeUndefined();
+    const writer = vi.spyOn(GLTFExporter.prototype, "parseAsync");
+    await expect(exportAnimatedModel(project, still.id)).rejects.toThrow(
+      /transform animation/,
+    );
+    await expect(exportAnimatedModel(partial)).rejects.toThrow(
+      /selected object/,
+    );
+    expect(writer).not.toHaveBeenCalled();
+    writer.mockResolvedValueOnce({});
+    await expect(exportStaticModel(project)).rejects.toThrow(
+      /static model exporter did not produce a binary GLB/,
+    );
+    writer.mockResolvedValueOnce({});
+    await expect(exportAnimatedModel(project)).rejects.toThrow(
+      /animated model exporter did not produce a binary GLB/,
+    );
+  });
+
+  it("binds duplicate labels by entity and matches nested runtime transforms throughout a ping-pong clip", async () => {
+    const label = "Repeated [part].01";
+    const still = entity("still", label, undefined, {
+      parentId: "inner",
+      position: [3, -1, 4],
+      rotation: [0.21, -0.35, 0.6],
+      scale: [1.2, -0.6, 0],
+    });
+    const active = entity("active", label, undefined, {
+      parentId: "inner",
+      position: [-1, 0.5, 0.3],
+      rotation: [-0.3, 0.7, 0.2],
+      scale: [0.5, 1.1, 1.2],
+    });
+    const project = {
+      ...projectWith(
+        [still, active],
+        [
+          {
+            id: "outer",
+            label: "Outer",
+            position: [5, -2, 3],
+            rotation: [0.3, -0.7, 0.2],
+            scale: [2, 0.7, 1.4],
+          },
+          {
+            id: "inner",
+            label: "Inner",
+            parentId: "outer",
+            position: [-2, 3, 1],
+            rotation: [-0.2, 0.4, 0.3],
+            scale: [1.3, 0.7, 0.9],
+          },
+        ],
+      ),
+      game: gameProgramSchema.parse({
+        rules: [
+          {
+            id: "open",
+            trigger: { type: "click", entityId: still.id },
+            actions: [
+              {
+                type: "animate_transform",
+                entityId: active.id,
+                channel: "position",
+                mode: "ping-pong",
+                keyframes: [
+                  { seconds: 0, value: [2, 1, -1], easing: "ease-in-out" },
+                  { seconds: 0.73, value: [6, -2, 3] },
+                  { seconds: 2, value: [-1, 4, 0] },
+                ],
+              },
+              {
+                type: "animate_transform",
+                entityId: active.id,
+                channel: "rotation",
+                mode: "ping-pong",
+                keyframes: [
+                  {
+                    seconds: 0,
+                    value: [0.4, -0.8, 0.25],
+                    easing: "ease-in-out",
+                  },
+                  {
+                    seconds: 2,
+                    value: [2 * Math.PI + 1.1, 2.5 * Math.PI, -1.8 * Math.PI],
+                  },
+                ],
+              },
+              {
+                type: "animate_transform",
+                entityId: active.id,
+                channel: "scale",
+                mode: "ping-pong",
+                keyframes: [
+                  { seconds: 0, value: [0.8, 1, 1.3], easing: "ease-in-out" },
+                  { seconds: 2, value: [1.6, 0.7, 0.9] },
+                ],
+              },
+            ],
+          },
+        ],
+      }),
+    };
+    const scene = resolveSceneTransforms(project);
+    const glb = readGlb(await exportAnimatedModel(project));
+    const { nodes, animations } = glb.json;
+    expect(animations).toHaveLength(1);
+    const [clip] = animations;
+    expect(clip).toMatchObject({
+      name: "open",
+      extras: { orbsie: { playback: "repeat" } },
+    });
+    const outer = nodes.find(
+      (node: Record<string, any>) => node.name === "Outer",
+    );
+    const [innerIndex] = outer.children;
+    const inner = nodes[innerIndex];
+    expect(inner.name).toBe("Inner");
+    const [stillIndex, activeIndex] = inner.children;
+    expect(nodes[stillIndex].name).toBe(label);
+    expect(nodes[activeIndex].name).toBe(label);
+    expect(clip.channels).toHaveLength(3);
+    const samplers = new Map<string, { input: number; output: number }>();
+    for (const { target, sampler } of clip.channels) {
+      expect(target.node).toBe(activeIndex);
+      const track = clip.samplers[sampler];
+      expect(track.interpolation).toBe("LINEAR");
+      const times = accessorFloats(glb, track.input);
+      expect(times[0]).toBe(0);
+      expect(times.at(-1)).toBe(4);
+      expect(times).toContain(2);
+      expect(
+        times.every((time, index) => index === 0 || time > times[index - 1]),
+      ).toBe(true);
+      expect(glb.json.accessors[track.output].count).toBe(times.length);
+      expect(glb.json.accessors[track.output].type).toBe(
+        target.path === "rotation" ? "VEC4" : "VEC3",
+      );
+      samplers.set(target.path, track);
+    }
+    expect([...samplers.keys()]).toEqual(["translation", "rotation", "scale"]);
+    expect(accessorFloats(glb, samplers.get("translation")!.input)).toContain(
+      Math.fround(0.73),
+    );
+
+    for (const [node, source] of [
+      [outer, scene.groups.get("outer")!],
+      [inner, scene.groups.get("inner")!],
+      [nodes[stillIndex], scene.entities.get(still.id)!],
+      [nodes[activeIndex], scene.entities.get(active.id)!],
+    ] as const) {
+      expect(node.matrix).toBeUndefined();
+      expect(trsMatrix(node).elements).toEqual(source.localMatrix.elements);
+    }
+
+    const parentWorld = trsMatrix(outer).multiply(trsMatrix(inner));
+    const state = stepGameProgram(
+      project.game,
+      createGameProgramState(project.game),
+      {
+        type: "click",
+        entityId: still.id,
+      },
+    );
+    for (const time of [
+      0, 0.0713, 0.269, 0.512, 0.73, 1.032, 1.558, 2, 2.193, 3.381, 3.943, 4,
+    ]) {
+      const local = Object.fromEntries(
+        [...samplers].map(([path, sampler]) => [
+          path,
+          sampleAccessor(glb, sampler, time),
+        ]),
+      );
+      const exported = parentWorld.clone().multiply(trsMatrix(local));
+      const runtime = stepGameProgram(project.game, state, {
+        type: "tick",
+        delta: time,
+      });
+      const expected = runtimeEntityMatrix(
+        scene,
+        active,
+        time,
+        runtime.entityOverrides[active.id],
+      );
+      expect(exported.elements).toEqual(
+        expected.elements.map((value) => expect.closeTo(value, 2)),
+      );
+    }
+
+    const selected = readGlb(await exportAnimatedModel(project, active.id));
+    expect(selected.json.nodes).toHaveLength(3);
+    expect(
+      selected.json.nodes.filter(
+        (node: Record<string, any>) => node.mesh !== undefined,
+      ),
+    ).toHaveLength(1);
+    expect(selected.json.animations[0].channels).toHaveLength(3);
+    const target = selected.json.animations[0].channels[0].target.node;
+    expect(selected.json.nodes[target].translation).toEqual(active.position);
+  });
+
+  it("exports clips for each trigger type and groups only compatible channels", async () => {
+    const id = "actor";
+    const other = "other";
+    const triggers: GameProgramTrigger[] = [
+      { type: "start" },
+      { type: "click", entityId: id },
+      { type: "collision", entityId: id },
+      { type: "collect", entityId: id },
+      { type: "object-contact", firstId: id, secondId: other, phase: "enter" },
+      { type: "input", action: "jump" },
+      { type: "timer", seconds: 7, repeat: true },
+      { type: "countdown", name: "gate" },
+    ];
+    const turn = (seconds: number): TransformAction => ({
+      ...positionTrack(id, seconds),
+      channel: "rotation",
+      mode: "loop",
+      keyframes: [
+        { seconds: 0, value: [0, 0, 0], easing: "linear" },
+        { seconds, value: [0, 2 * Math.PI, 0], easing: "linear" },
+      ],
+    });
+    const game = gameProgramSchema.parse({
+      rules: [
+        ...triggers.map((trigger) => ({
+          id: trigger.type,
+          trigger,
+          conditions: [
+            { operand: { type: "score" }, comparison: "gt", value: 500 },
+          ],
+          actions: [positionTrack(id)],
+        })),
+        {
+          id: "combined",
+          trigger: { type: "input", action: "up" },
+          actions: [
+            positionTrack(id),
+            positionTrack(other, 2),
+            positionTrack(id, 1.5),
+            turn(3),
+            {
+              ...positionTrack(id, 3),
+              mode: "loop",
+              keyframes: [
+                { seconds: 0, value: [0, 0, 0] },
+                { seconds: 1, value: [2, 0, 0] },
+                { seconds: 3, value: [0, 0, 0] },
+              ],
+            },
+            turn(6),
+            { type: "stop_motion", entityId: id },
+          ],
+        },
+      ],
+    });
+    const glb = readGlb(
+      await exportAnimatedModel({
+        ...projectWith([entity(id, "Actor"), entity(other, "Other")]),
+        game,
+      }),
+    );
+    const clips = glb.json.animations;
+    expect(clips.map(({ name }: { name: string }) => name)).toEqual([
+      ...triggers.map((trigger) => trigger.type),
+      "combined (1)",
+      "combined (2)",
+      "combined (3)",
+      "combined (4)",
+    ]);
+    expect(
+      clips
+        .slice(triggers.length)
+        .map((clip: Record<string, any>) =>
+          clip.samplers.map(({ input }: { input: number }) =>
+            accessorFloats(glb, input).at(-1),
+          ),
+        ),
+    ).toEqual([[1, 2], [1.5], [3, 3], [6]]);
+    for (const clip of clips) {
+      for (const { input } of clip.samplers)
+        expect(accessorFloats(glb, input)[0]).toBe(0);
+    }
+    expect(clips.at(-1).extras).toEqual({ orbsie: { playback: "repeat" } });
+  });
+
+  it("bounds animation samples and rejects unrepresentable Float32 timestamps", async () => {
+    const id = "actor";
+    const track: TransformAction = {
+      ...positionTrack(id),
+      mode: "ping-pong",
+      channel: "rotation",
+      keyframes: Array.from({ length: 16 }, (_, seconds) => {
+        const angle = (seconds % 2 === 0 ? -64 : 64) * Math.PI;
+        return { seconds, value: [angle, angle, angle], easing: "ease-in-out" };
+      }),
+    };
+    function withTracks(actions: TransformAction[]) {
+      return {
+        ...projectWith([entity(id, "Actor")]),
+        game: gameProgramSchema.parse({
+          rules: [{ id: "dense", trigger: { type: "start" }, actions }],
+        }),
+      };
+    }
+    const writer = vi.spyOn(GLTFExporter.prototype, "parseAsync");
+    await expect(
+      exportAnimatedModel(withTracks([track, track])),
+    ).rejects.toThrow(/sample limit/);
+    await expect(
+      exportAnimatedModel(
+        withTracks([
+          {
+            ...track,
+            keyframes: [
+              track.keyframes[0],
+              { ...track.keyframes[0], seconds: 3499.98 },
+              { ...track.keyframes[1], seconds: 3500 },
+            ],
+          },
+        ]),
+      ),
+    ).rejects.toThrow(/Float32 precision/);
+    expect(writer).not.toHaveBeenCalled();
+  });
+
+  it("propagates cancellation before loading, during an asset load, and after GLB serialization", async () => {
+    const id = "active";
+    const game = gameProgramSchema.parse({
+      rules: [
+        {
+          id: "rise",
+          trigger: { type: "start" },
+          actions: [positionTrack(id)],
+        },
+      ],
+    });
+    const asset = entity(id, "Catalog asset", {
+      kind: "asset",
+      assetId: "kenney.nature.tree-default",
+      detail: "refined",
+    });
+    const project = { ...projectWith([asset]), game };
+    const reason = new Error("Cancelled export");
+    const originalWriter = GLTFExporter.prototype.parseAsync;
+    const writer = vi.spyOn(GLTFExporter.prototype, "parseAsync");
+    await expect(
+      exportAnimatedModel(project, undefined, AbortSignal.abort(reason)),
+    ).rejects.toBe(reason);
+    expect(fetch).not.toHaveBeenCalled();
+    expect(loaderMocks.asset).not.toHaveBeenCalled();
+    expect(writer).not.toHaveBeenCalled();
+
+    const loading = new AbortController();
+    const release = vi.fn();
+    const geometry = makeColoredBox([0, 1, 0]);
+    loaderMocks.asset.mockImplementationOnce(async (_id, options) => {
+      expect(options.signal).toBe(loading.signal);
+      loading.abort(reason);
+      return { geometry, release };
+    });
+    await expect(
+      exportAnimatedModel(project, undefined, loading.signal),
+    ).rejects.toBe(reason);
+    expect(release).toHaveBeenCalledOnce();
+    expect(writer).not.toHaveBeenCalled();
+    geometry.dispose();
+
+    const serializing = new AbortController();
+    writer.mockImplementationOnce(async function (this: GLTFExporter, ...args) {
+      const result = await originalWriter.call(this, ...args);
+      serializing.abort(reason);
+      return result;
+    });
+    const procedural = { ...projectWith([entity(id, "Procedural")]), game };
+    await expect(
+      exportAnimatedModel(procedural, id, serializing.signal),
+    ).rejects.toBe(reason);
+    expect(writer).toHaveBeenCalledOnce();
   });
 });

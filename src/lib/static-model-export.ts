@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
+import { createTransformAnimationClips } from "./animated-model-export";
 import { AssetGeometryLoader } from "./asset-geometry";
 import { readCatalogProvenance } from "./catalog-provenance-client";
 import { referencedCatalogIds } from "./catalog-provenance";
@@ -21,16 +22,27 @@ import {
   resolveSurfaceMaterialSpans,
 } from "./surface-material-uv";
 import { entityGeometry } from "./geometry";
+import { gameProgramSchema } from "./game-program";
 import { GeneratedGeometryLoader } from "./generated-geometry";
 import {
   GENERATED_SURFACE_ATTRIBUTE,
   generatedMaterialSpans,
 } from "./generated-materials";
-import { resolveSceneTransforms } from "./scene-transform";
+import {
+  resolveSceneTransforms,
+  type ResolvedScene,
+  type SceneNodeTransform,
+} from "./scene-transform";
 import type { Entity, Project } from "./protocol";
-import { canExportStaticModel } from "./static-model-export-eligibility";
+import {
+  canExportAnimatedModel,
+  canExportStaticModel,
+} from "./static-model-export-eligibility";
 
-export { canExportStaticModel } from "./static-model-export-eligibility";
+export {
+  canExportAnimatedModel,
+  canExportStaticModel,
+} from "./static-model-export-eligibility";
 
 const MAX_EXPORT_VERTICES = 400_000;
 const MAX_EXPORT_SOURCE_BYTES = 24 * 1024 * 1024;
@@ -154,13 +166,19 @@ function overwriteVertexColor(geometry: THREE.BufferGeometry, color: string) {
   colors.needsUpdate = true;
 }
 
-function matrixGroup(name: string, localMatrix: THREE.Matrix4): THREE.Group {
-  const group = new THREE.Group();
-  group.name = name;
-  group.matrix.copy(localMatrix);
-  group.matrixAutoUpdate = false;
-  group.matrixWorldNeedsUpdate = true;
-  return group;
+function setLocalTransform(
+  object: THREE.Object3D,
+  source: SceneNodeTransform,
+  localMatrix: THREE.Matrix4,
+): void {
+  // GLTFExporter switches every node to TRS when any clip is supplied. Use
+  // authored components directly so zero or signed scales need no decomposition.
+  object.position.fromArray(source.position);
+  object.rotation.set(...(source.rotation ?? [0, 0, 0]), "XYZ");
+  object.scale.fromArray(source.scale);
+  object.matrix.copy(localMatrix);
+  object.matrixAutoUpdate = false;
+  object.matrixWorldNeedsUpdate = true;
 }
 
 function assertExportableMatrix(matrix: THREE.Matrix4): void {
@@ -204,7 +222,9 @@ function insertSelectedHierarchy(
       if (!source || !node)
         throw new Error("The scene hierarchy is incomplete.");
       assertExportableMatrix(node.localMatrix);
-      child = matrixGroup(source.label.trim(), node.localMatrix);
+      child = new THREE.Group();
+      child.name = source.label.trim();
+      setLocalTransform(child, source, node.localMatrix);
       groups.set(id, child);
       parent.add(child);
     } else if (child.parent !== parent) {
@@ -375,13 +395,17 @@ async function loadAppearance(
   }
 }
 
-/** Use one verified, resource-bounded snapshot for export or offscreen rendering. */
-export async function withStaticModelScene<T>(
+async function withModelScene<T>(
   project: Project,
   entityId: string | undefined,
-  useScene: (scene: THREE.Scene) => T | Promise<T>,
+  useScene: (
+    scene: THREE.Scene,
+    meshes: ReadonlyMap<string, THREE.Mesh>,
+    resolved: ResolvedScene,
+  ) => T | Promise<T>,
   signal?: AbortSignal,
 ): Promise<T> {
+  signal?.throwIfAborted();
   if (!canExportStaticModel(project, entityId))
     throw new Error(
       "Finish every selected object before exporting a static model.",
@@ -395,6 +419,7 @@ export async function withStaticModelScene<T>(
     referencedCatalogIds(entities),
     { signal },
   );
+  signal?.throwIfAborted();
   const resolved = resolveSceneTransforms(project);
   const loaders: ExportLoaders = {
     surfaces: new Map(),
@@ -414,6 +439,7 @@ export async function withStaticModelScene<T>(
   const scene = new THREE.Scene();
   scene.name = "Orbsie Scene";
   const groupNodes = new Map<string, THREE.Group>();
+  const meshes = new Map<string, THREE.Mesh>();
   const appearances: OwnedAppearance[] = [];
   let sourceBytes = 0;
   let totalVertices = 0;
@@ -462,10 +488,9 @@ export async function withStaticModelScene<T>(
 
       const mesh = new THREE.Mesh(geometry, material);
       mesh.name = entity.label;
-      mesh.matrix.copy(node.localMatrix);
-      mesh.matrixAutoUpdate = false;
-      mesh.matrixWorldNeedsUpdate = true;
+      setLocalTransform(mesh, entity, node.localMatrix);
       parent.add(mesh);
+      meshes.set(entity.id, mesh);
     }
 
     if (!entities.length)
@@ -482,7 +507,7 @@ export async function withStaticModelScene<T>(
     }
 
     scene.updateMatrixWorld(true);
-    return await useScene(scene);
+    return await useScene(scene, meshes, resolved);
   } finally {
     for (const appearance of appearances) {
       appearance.geometry?.dispose();
@@ -501,22 +526,73 @@ export async function withStaticModelScene<T>(
   }
 }
 
+/** Use one verified, resource-bounded snapshot for export or offscreen rendering. */
+export async function withStaticModelScene<T>(
+  project: Project,
+  entityId: string | undefined,
+  useScene: (scene: THREE.Scene) => T | Promise<T>,
+  signal?: AbortSignal,
+): Promise<T> {
+  return withModelScene(project, entityId, (scene) => useScene(scene), signal);
+}
+
+async function exportGlb(
+  scene: THREE.Scene,
+  animations: THREE.AnimationClip[],
+  signal?: AbortSignal,
+): Promise<ArrayBuffer> {
+  signal?.throwIfAborted();
+  // Three's writer cannot be interrupted. Keep its resources alive until it
+  // finishes and discard the result if the caller cancelled in the meantime.
+  const exported = await new GLTFExporter()
+    .parseAsync(scene, { binary: true, onlyVisible: false, animations })
+    .finally(() => signal?.throwIfAborted());
+  const kind = animations.length ? "animated" : "static";
+  if (!(exported instanceof ArrayBuffer))
+    throw new Error(`The ${kind} model exporter did not produce a binary GLB.`);
+  if (exported.byteLength > MAX_EXPORT_GLB_BYTES)
+    throw new Error(`The ${kind} model export exceeds its size limit.`);
+  return exported;
+}
+
 /** Export the selected entity, or the complete scene, as a self-contained GLB. */
 export async function exportStaticModel(
   project: Project,
   entityId?: string,
+  signal?: AbortSignal,
 ): Promise<ArrayBuffer> {
-  return withStaticModelScene(project, entityId, async (scene) => {
-    const exported = await new GLTFExporter().parseAsync(scene, {
-      binary: true,
-      onlyVisible: false,
-    });
-    if (!(exported instanceof ArrayBuffer))
-      throw new Error(
-        "The static model exporter did not produce a binary GLB.",
-      );
-    if (exported.byteLength > MAX_EXPORT_GLB_BYTES)
-      throw new Error("The static model export exceeds its size limit.");
-    return exported;
-  });
+  return withStaticModelScene(
+    project,
+    entityId,
+    (scene) => exportGlb(scene, [], signal),
+    signal,
+  );
+}
+
+/**
+ * Export authored transform clips for independent playback. Rule triggers,
+ * conditions, and other game actions remain in the standalone game.
+ */
+export async function exportAnimatedModel(
+  project: Project,
+  entityId?: string,
+  signal?: AbortSignal,
+): Promise<ArrayBuffer> {
+  signal?.throwIfAborted();
+  if (!project?.game || !canExportAnimatedModel(project, entityId))
+    throw new Error(
+      "Finish every selected object and add a transform animation before exporting an animated model.",
+    );
+  const game = gameProgramSchema.parse(project.game);
+  return withModelScene(
+    project,
+    entityId,
+    (scene, meshes, resolved) =>
+      exportGlb(
+        scene,
+        createTransformAnimationClips(game, meshes, resolved, signal),
+        signal,
+      ),
+    signal,
+  );
 }

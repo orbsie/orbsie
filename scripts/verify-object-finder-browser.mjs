@@ -1,0 +1,281 @@
+#!/usr/bin/env node
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { chromium, expect, firefox } from "@playwright/test";
+import { build } from "esbuild";
+
+const { outputFiles } = await build({
+  stdin: {
+    contents: `
+      import { createRoot } from "react-dom/client";
+      import Orbsie from "./src/components/orbsie";
+      import { blankProject } from "./src/lib/protocol";
+      import { useOrb } from "./src/lib/store";
+
+      const object = (id, label, stage = "ready", index = 0) => ({
+        id, label, stage, position: [index % 8, 0, Math.floor(index / 8)],
+        scale: [0.4, 0.4, 0.4], color: "#83a66d",
+        geometry: { kind: "rock", detail: "coarse" },
+      });
+      const original = {
+        ...blankProject(),
+        id: "object-finder-garden",
+        title: "Object finder garden",
+        revision: 1,
+        groups: [
+          { id: "garden", label: "Garden", position: [1, 0, 1], scale: [1, 1, 1] },
+        ],
+        entities: [
+          { ...object("ridge-gate-01", "Stone Gate"), parentId: "garden" },
+          ...Array.from({ length: 36 }, (_, i) =>
+            object("stone-" + (i + 1), "Marker " + (i + 1), "ready", i)),
+          object("ridge-gate-02", "Stone Gate", "coarse", 36),
+          object("beacon-003", "Hill Beacon", "seed", 37),
+        ],
+        messages: [{ role: "assistant", text: "The garden is ready." }],
+      };
+      const other = {
+        ...blankProject(),
+        id: "object-finder-orchard",
+        title: "Object finder orchard",
+        entities: [object("ridge-gate-02", "Orchard Entrance")],
+      };
+      const open = (project) =>
+        useOrb.setState({ project, phase: "editing", selected: undefined });
+      open(original);
+      window.finderFixture = {
+        selection: () => {
+          const { project, selected } = useOrb.getState();
+          const entity = project.entities.find(({ id }) => id === selected);
+          return entity ? [entity.id, entity.parentId ?? null] : null;
+        },
+        switchWhileActivating(row) {
+          open(other);
+          row.click();
+        },
+        reopenOriginal: () => open(original),
+      };
+      createRoot(document.getElementById("root")).render(<Orbsie />);
+    `,
+    resolveDir: process.cwd(),
+    sourcefile: "object-finder-fixture.tsx",
+    loader: "tsx",
+  },
+  bundle: true,
+  platform: "browser",
+  format: "esm",
+  jsx: "automatic",
+  define: { "process.env.NODE_ENV": '"production"' },
+  write: false,
+});
+
+const origin = "https://orbsie-fixture.test";
+const files = {
+  "/": {
+    contentType: "text/html",
+    body: '<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/editor.css"><div id="root"></div><script type="module" src="/fixture.js"></script>',
+  },
+  "/editor.css": {
+    contentType: "text/css",
+    body: await readFile("src/app/globals.css"),
+  },
+  "/fixture.js": {
+    contentType: "text/javascript",
+    body: Buffer.from(outputFiles[0].contents),
+  },
+  "/api/config": { json: { accounts: false } },
+  "/api/trial": { json: { enabled: false } },
+};
+const useFirefox = process.argv.includes("--firefox");
+const evidence = process.argv.slice(2).find((arg) => !arg.startsWith("--"));
+const browser = await (useFirefox ? firefox : chromium).launch({
+  executablePath: process.env.ORBSIE_TEST_BROWSER_EXECUTABLE,
+  args: useFirefox
+    ? []
+    : [
+        "--use-gl=angle",
+        "--use-angle=swiftshader",
+        "--enable-unsafe-swiftshader",
+      ],
+});
+
+try {
+  for (const [width, height, mobile] of [
+    [1280, 800, false],
+    [320, 568, true],
+    [667, 320, true],
+  ]) {
+    const context = await browser.newContext({
+      viewport: { width, height },
+      isMobile: mobile && !useFirefox,
+      hasTouch: mobile,
+      reducedMotion: "reduce",
+      serviceWorkers: "block",
+    });
+    const forbiddenRequests = [];
+    await context.route("**/*", (route) => {
+      const request = route.request();
+      const url = new URL(request.url());
+      if (
+        url.origin !== origin ||
+        request.method() !== "GET" ||
+        (url.pathname.startsWith("/api/") && !files[url.pathname])
+      ) {
+        forbiddenRequests.push(url.pathname);
+        return route.abort();
+      }
+      return route.fulfill(files[url.pathname] || { status: 404 });
+    });
+    const page = await context.newPage();
+    const pageErrors = [];
+    page.on("pageerror", (error) => {
+      if (
+        error.message !== "THREE.WebGLRenderer: Error creating WebGL context."
+      )
+        pageErrors.push(error.message);
+    });
+    await page.goto(origin);
+    const toggle = page.getByRole("button", {
+      name: "Show objects",
+      exact: true,
+    });
+    const input = page.getByRole("searchbox", { name: "Search objects" });
+    const clear = page.getByRole("button", { name: "Clear object search" });
+    const rows = page.locator(".object-list button");
+    const firstGate = page.getByRole("button", {
+      name: "Stone Gate ready",
+      exact: true,
+    });
+    const secondGate = page.getByRole("button", {
+      name: "Stone Gate coarse",
+      exact: true,
+    });
+    const status = page.locator(".object-finder").getByRole("status");
+    const selection = () =>
+      page.evaluate(() => window.finderFixture.selection());
+
+    await (mobile ? toggle.tap() : toggle.click());
+    await expect(rows).toHaveCount(39);
+    console.log(`${width}×${height}: found all 39 object rows`);
+    await expect(input).toBeVisible({ timeout: 3000 });
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await page.keyboard.press("Tab");
+    await expect(input).toBeFocused();
+    assert.ok(
+      await input.evaluate(
+        (element) => getComputedStyle(element).outlineWidth === "3px",
+      ),
+    );
+    await input.fill("  sToNe gAtE  ");
+    await expect(rows).toHaveCount(2);
+    await expect(status).toHaveText("2 of 39 objects");
+    await expect(firstGate).toBeVisible();
+    await expect(secondGate).toBeVisible();
+    await input.press("Enter");
+    assert.equal(await selection(), null);
+
+    if (mobile) {
+      for (const target of [toggle, input, clear, firstGate]) {
+        const box = await target.boundingBox();
+        const reachable = await target.evaluate((element) => {
+          const { left, right, top, bottom } = element.getBoundingClientRect();
+          return [left + 4, right - 4].every((x) =>
+            [top + 4, bottom - 4].every((y) =>
+              element.contains(document.elementFromPoint(x, y)),
+            ),
+          );
+        });
+        assert.ok(
+          box &&
+            box.width >= 44 &&
+            box.height >= 44 &&
+            box.x >= 0 &&
+            box.y >= 0 &&
+            box.x + box.width <= width &&
+            box.y + box.height <= height &&
+            reachable,
+          `Target is at least 44×44 and fits within the viewport: ${JSON.stringify(box)}`,
+        );
+      }
+      await input.tap();
+      await expect(input).toBeFocused();
+    }
+    if (evidence)
+      await page.screenshot({ path: join(evidence, `${width}x${height}.png`) });
+
+    await page.keyboard.press("Tab");
+    await expect(clear).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(firstGate).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(toggle).toBeFocused();
+    await expect(rows).toHaveCount(0);
+    assert.deepEqual(await selection(), ["ridge-gate-01", "garden"]);
+    await expect(
+      page.getByRole("button", { name: "Clear selected object" }),
+    ).toBeVisible();
+
+    await toggle.press("Enter");
+    await expect(input).toHaveValue("");
+    await expect(firstGate).toHaveAttribute("aria-current", "true");
+    await input.fill("  GATE-02 ");
+    await expect(rows).toHaveCount(1);
+    await expect(secondGate).toBeVisible();
+    assert.deepEqual(await selection(), ["ridge-gate-01", "garden"]);
+    await input.fill("missing");
+    await expect(rows).toHaveCount(0);
+    await expect(status).toHaveText("No matching objects");
+    assert.deepEqual(await selection(), ["ridge-gate-01", "garden"]);
+    await (mobile ? clear.tap() : clear.click());
+    await expect(input).toBeFocused();
+    await expect(rows).toHaveCount(39);
+    await rows.last().scrollIntoViewIfNeeded();
+    await expect(rows.last()).toHaveAccessibleName("Hill Beacon seed");
+    await input.fill("beacon-003");
+    await expect(rows).toHaveCount(1);
+    await expect(rows.first()).toHaveAccessibleName("Hill Beacon seed");
+    await input.press("Escape");
+    await expect(input).toHaveValue("");
+    await expect(input).toBeFocused();
+    await input.press("Escape");
+    await expect(toggle).toBeFocused();
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await expect(rows).toHaveCount(0);
+
+    await toggle.press("Enter");
+    await input.fill("gate-02");
+    if (mobile) {
+      const handle = page.locator(".sheet-handle");
+      await handle.tap();
+      await expect(handle).toHaveAttribute("aria-expanded", "false");
+      await expect(input).toHaveCount(0);
+      await handle.tap();
+      await expect(handle).toHaveAttribute("aria-expanded", "true");
+    } else {
+      await toggle.press("Enter");
+    }
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await toggle.press("Enter");
+    await expect(input).toHaveValue("");
+    await input.fill("gate-02");
+    await secondGate.evaluate((row) =>
+      window.finderFixture.switchWhileActivating(row),
+    );
+    await expect(input).toHaveValue("");
+    await expect(rows).toHaveCount(1);
+    await expect(rows.first()).toHaveAccessibleName("Orchard Entrance ready");
+    assert.equal(await selection(), null);
+    await page.evaluate(() => window.finderFixture.reopenOriginal());
+    await expect(input).toHaveValue("");
+    await expect(rows).toHaveCount(39);
+    assert.deepEqual(pageErrors, []);
+    assert.deepEqual(forbiddenRequests, []);
+    console.log(
+      `${width}×${height} ${mobile ? "touch" : "desktop"}: object finder passed`,
+    );
+    await context.close();
+  }
+} finally {
+  await browser.close();
+}

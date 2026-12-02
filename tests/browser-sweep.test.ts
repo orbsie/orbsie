@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import Module from "manifold-3d";
 import {
   browserModelRecipeSchema,
@@ -12,6 +12,14 @@ import {
   evaluateBrowserModelRecipe,
   type BrowserModelKernel,
 } from "../src/lib/browser-modeling-kernel";
+import { MAX_BROWSER_SWEEP_POLYGON_POINTS } from "../src/lib/browser-sweep-validation";
+import {
+  applyModelOperation,
+  blankProject,
+  modelCommandJSONSchemaForCapabilities,
+  parseModelCommandForProcessing,
+  projectSchema,
+} from "../src/lib/protocol";
 
 function manifoldKernel(wasm: Awaited<ReturnType<typeof Module>>) {
   return {
@@ -51,6 +59,292 @@ const bentSweep = {
     [0.5, 0.8],
   ],
 } as const;
+
+const convexSection = {
+  kind: "polygon",
+  points: [
+    [-0.25, -1],
+    [0.25, 0],
+    [-0.25, 1],
+  ],
+} as const;
+
+const concaveSection = {
+  kind: "polygon",
+  points: [
+    [-1, -1],
+    [1, -1],
+    [1, 1],
+    [0.123456789, 0.25],
+    [-1, 1],
+  ],
+} as const;
+
+describe("editable polygon sweep sections", () => {
+  it("advertises the polygon section in the model tool schema", () => {
+    const schema = JSON.stringify(
+      modelCommandJSONSchemaForCapabilities(false, true, true, "shared"),
+    );
+    expect(schema).toContain('"const":"polygon"');
+    expect(schema).toContain("multiplier of its section half-dimension");
+    expect(schema).toContain(
+      '"examples":[[[-1,-1],[1,-1],[1,1],[0,0.25],[-1,1]]]',
+    );
+  });
+
+  it.each([
+    ["convex", convexSection, 9, 14],
+    ["concave", concaveSection, 15, 26],
+  ] as const)(
+    "creates and bakes a %s polygon sweep",
+    async (_, section, vertices, triangles) => {
+      const create = parseModelCommandForProcessing(
+        {
+          type: "set_geometry",
+          id: "model-1",
+          assetPolicy: "new-only",
+          geometry: {
+            kind: "generated",
+            detail: "refined",
+            collision: "none",
+            job: {
+              backend: "browser-manifold",
+              recipe: {
+                version: 1,
+                revision: 0,
+                output: bentSweep.id,
+                nodes: [{ ...bentSweep, section }],
+              },
+            },
+          },
+        },
+        false,
+        true,
+      );
+      if (
+        create.type !== "set_geometry" ||
+        create.geometry.kind !== "generated" ||
+        !("recipe" in create.geometry.job)
+      )
+        throw new Error("Expected a browser-manifold geometry command.");
+      const recipe = create.geometry.job.recipe;
+      expect(recipe.nodes[0]).toStrictEqual({ ...bentSweep, section });
+      const wasm = await Module();
+      wasm.setup();
+      const result = evaluateBrowserModelRecipe(recipe, manifoldKernel(wasm));
+      expect(result.statistics).toMatchObject({ vertices, triangles });
+      const glb = bakeBrowserModelGLB(result, { color: "#439aa1" });
+      expect(generatedGLBBounds(glb)).toEqual(result.bounds);
+    },
+  );
+
+  it("preserves exact section points through a curve patch and supports a subsequent point edit", async () => {
+    const sweep = {
+      ...bentSweep,
+      path: [
+        [0, 0, 0],
+        [0, 0.65, 0],
+        [0.5, 1.4, 0],
+      ],
+      profiles: [
+        [0.18, 0.2],
+        [0.2, 0.2],
+        [0.22, 0.2],
+      ],
+      interpolation: { kind: "catmull-rom", samplesPerSpan: 6 },
+      widthDirection: [1, 0, 0],
+      section: concaveSection,
+    } as const;
+    const recipe = parseBrowserModelRecipe({
+      version: 1,
+      revision: 0,
+      output: sweep.id,
+      nodes: [sweep],
+    });
+    const project = projectSchema.parse({
+      ...blankProject(),
+      entities: [
+        {
+          id: "model-1",
+          label: "Polygon sweep",
+          position: [0, 0, 0],
+          color: "#439aa1",
+          stage: "ready",
+          geometry: {
+            kind: "generated",
+            collision: "none",
+            detail: "refined",
+            job: { backend: "browser-manifold", recipe },
+          },
+        },
+      ],
+    });
+    const curveEdit = {
+      ...sweep,
+      path: [
+        [0, 0, 0],
+        [0.1, 0.65, 0],
+        [0.6, 1.5, 0],
+      ],
+    };
+    const command = parseModelCommandForProcessing(
+      {
+        type: "patch_model_recipe",
+        id: "model-1",
+        expectedRevision: 0,
+        replacements: [curveEdit],
+      },
+      false,
+      true,
+      project,
+    );
+    const { project: edited } = applyModelOperation(
+      project,
+      {
+        version: 1,
+        projectId: project.id,
+        runId: "run-1",
+        operationId: "op-1",
+        sequence: 1,
+        baseRevision: project.revision,
+        command,
+      },
+      { runId: "run-1", sequence: 0, seen: new Set() },
+    );
+    const reopened = projectSchema.parse(JSON.parse(JSON.stringify(edited)));
+    const geometry = reopened.entities[0].geometry;
+    if (geometry?.kind !== "generated" || !("recipe" in geometry.job))
+      throw new Error("Expected the saved polygon sweep recipe.");
+    const updated = geometry.job.recipe;
+    expect(updated.revision).toBe(1);
+    expect(updated.nodes[0]).toStrictEqual(curveEdit);
+    const wasm = await Module();
+    wasm.setup();
+    const kernel = manifoldKernel(wasm);
+    const result = evaluateBrowserModelRecipe(updated, kernel);
+    expect(result.bounds).not.toEqual(
+      evaluateBrowserModelRecipe(recipe, kernel).bounds,
+    );
+    expect(
+      generatedGLBBounds(bakeBrowserModelGLB(result, { color: "#439aa1" })),
+    ).toEqual(result.bounds);
+
+    const points = concaveSection.points.map(([x, y], index) =>
+      index === 3 ? [x, -0.125] : [x, y],
+    );
+    const section = { kind: "polygon", points };
+    const pointEdit = parseModelCommandForProcessing(
+      {
+        type: "patch_model_recipe",
+        id: "model-1",
+        expectedRevision: 1,
+        replacements: [{ ...curveEdit, section }],
+      },
+      false,
+      true,
+      reopened,
+    );
+    if (
+      pointEdit.type !== "set_geometry" ||
+      pointEdit.geometry.kind !== "generated" ||
+      !("recipe" in pointEdit.geometry.job)
+    )
+      throw new Error("Expected a browser-manifold point edit.");
+    const reshaped = pointEdit.geometry.job.recipe;
+    expect(reshaped.revision).toBe(2);
+    expect(reshaped.nodes[0]).toStrictEqual({ ...curveEdit, section });
+    expect(evaluateBrowserModelRecipe(reshaped, kernel).vertices).not.toEqual(
+      result.vertices,
+    );
+  });
+
+  it("rejects a crossed ring in the recipe with the section point path", () => {
+    const result = browserModelRecipeSchema.safeParse({
+      version: 1,
+      revision: 0,
+      output: bentSweep.id,
+      nodes: [
+        {
+          ...bentSweep,
+          section: {
+            kind: "polygon",
+            points: [
+              [-1, -1],
+              [1, 1],
+              [-1, 1],
+              [0.5, -1],
+            ],
+          },
+        },
+      ],
+    });
+    expect(result.error?.issues).toContainEqual(
+      expect.objectContaining({
+        message: "Sweep polygon edges must not intersect.",
+        path: ["nodes", 0, "section", "points"],
+      }),
+    );
+  });
+
+  it("rejects a valid normalized ring whose scaled end cap collapses", () => {
+    const recipe = parseBrowserModelRecipe({
+      version: 1,
+      revision: 0,
+      output: bentSweep.id,
+      nodes: [
+        {
+          ...bentSweep,
+          path: [
+            [0, 0, 0],
+            [0, 0, 2],
+          ],
+          profiles: [
+            [1, 1],
+            [0.000002, 1],
+          ],
+          section: convexSection,
+        },
+      ],
+    });
+    const kernel = manifoldKernelShapeForTypecheck();
+    const mesh = vi.spyOn(kernel, "mesh");
+    expect(() => evaluateBrowserModelRecipe(recipe, kernel)).toThrow(
+      "Browser mesh is invalid.",
+    );
+    expect(mesh).not.toHaveBeenCalled();
+  });
+
+  it("includes polygon ring vertices and triangles in the aggregate mesh budgets", () => {
+    const points = Array.from(
+      { length: MAX_BROWSER_SWEEP_POLYGON_POINTS },
+      (_, index) => {
+        const angle = (index * 2 * Math.PI) / MAX_BROWSER_SWEEP_POLYGON_POINTS;
+        return [Math.cos(angle), Math.sin(angle)];
+      },
+    );
+    const path = Array.from({ length: 63 }, (_, index) => [0, 0, index]);
+    const nodes = Array.from({ length: 6 }, (_, index) => ({
+      ...bentSweep,
+      id: `sweep-${index}`,
+      path,
+      profiles: path.map(() => [0.2, 0.2]),
+      section: { kind: "polygon", points },
+    }));
+    const result = browserModelRecipeSchema.safeParse({
+      version: 1,
+      revision: 0,
+      output: "group",
+      nodes: [
+        ...nodes,
+        { id: "group", kind: "compose", inputs: nodes.map(({ id }) => id) },
+      ],
+    });
+    expect(result.error?.issues.map(({ message }) => message)).toEqual([
+      "Browser recipe mesh vertices exceed 8192.",
+      "Browser recipe mesh triangles exceed 16384.",
+    ]);
+  });
+});
 
 describe("browser variable-profile sweep", () => {
   it("accepts bounded ordered width/depth tuples and rejects malformed profiles", () => {

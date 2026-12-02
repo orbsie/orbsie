@@ -1,8 +1,10 @@
+import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { BROWSER_MESH_INVALID_ERROR } from "../src/lib/browser-mesh-validation";
 import {
   browserSweepMeshCounts,
   browserSweepRingCount,
+  MAX_BROWSER_SWEEP_POLYGON_POINTS,
   validateBrowserSweep,
   type BrowserSweepOptions,
 } from "../src/lib/browser-sweep-validation";
@@ -54,6 +56,206 @@ describe("browser sweep profiles", () => {
       ]),
     );
     expect(browserSweepMeshCounts(2)).toEqual({ vertices: 8, triangles: 12 });
+  });
+
+  it("preserves pre-polygon vertex and index bytes for all existing section modes", () => {
+    const path = [
+      [0, 0, 0],
+      [0, 0.65, 0],
+      [0.5, 1.4, 0],
+    ] as const;
+    const profiles = [
+      [0.18, 0.2],
+      [0.2, 0.2],
+      [0.22, 0.24],
+    ] as const;
+    const curve = {
+      interpolation: { kind: "catmull-rom", samplesPerSpan: 6 },
+      widthDirection: [1, 0, 0],
+    } as const;
+    const cases = [
+      [{}, "1fca98f5ebb2c11fb88c1f82d4746af17004939d9576e5e8b8b56e6262a6a5ad"],
+      [
+        { ...curve, section: { kind: "ellipse", segments: 16 } },
+        "3cae7c7532dc13edcb2c7dc7d0f113b44314081b6490f28ce26a9bb5fed3b0c5",
+      ],
+      [
+        {
+          ...curve,
+          section: {
+            kind: "rounded-rectangle",
+            cornerFraction: 0.25,
+            segmentsPerCorner: 3,
+          },
+        },
+        "18fca03eb9d7b594714e23cd5f295474fbc26c68726bed376b3990a1aee58f6f",
+      ],
+    ] as const satisfies readonly [BrowserSweepOptions, string][];
+    for (const [options, expected] of cases) {
+      const { vertices, triangles } = validateBrowserSweep(
+        path,
+        profiles,
+        options,
+      );
+      expect(
+        createHash("sha256")
+          .update(new Uint8Array(vertices.buffer))
+          .update(new Uint8Array(triangles.buffer))
+          .digest("hex"),
+      ).toBe(expected);
+    }
+  });
+
+  it.each([false, true])(
+    "caps a U-shaped section with either winding (reversed=%s)",
+    (reversed) => {
+      const perimeter = [
+        [-1, -1],
+        [1, -1],
+        [1, 1],
+        [0.4, 1],
+        [0.4, -0.3],
+        [-0.4, -0.3],
+        [-0.4, 1],
+        [-1, 1],
+      ] as const;
+      const points = reversed ? [...perimeter].reverse() : perimeter;
+      const options = { section: { kind: "polygon", points } } as const;
+      const { vertices, triangles } = validateBrowserSweep(
+        straightPath,
+        straightProfiles,
+        options,
+      );
+      expect(browserSweepMeshCounts(2, options)).toEqual({
+        vertices: 16,
+        triangles: 28,
+      });
+      expect(triangles).toHaveLength(28 * 3);
+      expect(ringVertices(vertices, 0, points.length)).toEqual(
+        points.map(([width, depth]) => [
+          Math.fround(2 * width),
+          Math.fround(depth),
+          0,
+        ]),
+      );
+      for (const [ring, direction] of [
+        [0, -1],
+        [1, 1],
+      ] as const) {
+        let capTriangles = 0;
+        let area = 0;
+        for (let offset = 0; offset < triangles.length; offset += 3) {
+          const [a, b, c] = triangles.subarray(offset, offset + 3);
+          if (
+            [a, b, c].some(
+              (index) => Math.floor(index / points.length) !== ring,
+            )
+          )
+            continue;
+          const [ax, ay] = vertices.subarray(a * 3, a * 3 + 2);
+          const [bx, by] = vertices.subarray(b * 3, b * 3 + 2);
+          const [cx, cy] = vertices.subarray(c * 3, c * 3 + 2);
+          const outwardArea =
+            (direction * ((bx - ax) * (cy - ay) - (by - ay) * (cx - ax))) / 2;
+          expect(outwardArea).toBeGreaterThan(0);
+          area += outwardArea;
+          capTriangles += 1;
+        }
+        expect(capTriangles).toBe(points.length - 2);
+        expect(area).toBeCloseTo(2 * (4 - 0.8 * 1.3), 6);
+      }
+    },
+  );
+
+  it.each([
+    [
+      "too few points",
+      [
+        [0, 0],
+        [1, 0],
+      ],
+    ],
+    [
+      "too many points",
+      Array.from({ length: MAX_BROWSER_SWEEP_POLYGON_POINTS + 1 }, () => [
+        0, 0,
+      ]),
+    ],
+    [
+      "a non-finite point",
+      [
+        [0, 0],
+        [1, 0],
+        [0, Infinity],
+      ],
+    ],
+    [
+      "a sparse tuple",
+      [
+        [0, 0],
+        [1, 0],
+        [0, ,],
+      ],
+    ],
+    [
+      "out-of-range coordinates",
+      [
+        [0, 0],
+        [1.01, 0],
+        [0, 1],
+      ],
+    ],
+    [
+      "a repeated closing point",
+      [
+        [0, 0],
+        [1, 0],
+        [0, 1],
+        [0, 0],
+      ],
+    ],
+    [
+      "a nearly zero-length edge",
+      [
+        [0, 0],
+        [0.000001, 0],
+        [1, 0],
+        [0, 1],
+      ],
+    ],
+    [
+      "a degenerate ring",
+      [
+        [-1, 0],
+        [0, 0],
+        [1, 0],
+      ],
+    ],
+    [
+      "crossed edges",
+      [
+        [-1, -1],
+        [1, 1],
+        [-1, 1],
+        [0.5, -1],
+      ],
+    ],
+    [
+      "a nonadjacent edge touch",
+      [
+        [0, 0],
+        [1, 0],
+        [1, 1],
+        [0.5, 0],
+        [0, 1],
+      ],
+    ],
+  ])("rejects a polygon with %s", (_, points) => {
+    expect(() =>
+      validateBrowserSweep(straightPath, straightProfiles, {
+        section: { kind: "polygon", points },
+      } as unknown as BrowserSweepOptions),
+    ).toThrow(BROWSER_MESH_INVALID_ERROR);
   });
 
   it("samples a centripetal curve through every knot with reflected endpoints", () => {

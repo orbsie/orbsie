@@ -16,7 +16,9 @@ import {
 } from "./browser-tube-validation";
 import {
   MAX_BROWSER_SWEEP_PATH_POINTS,
+  MAX_BROWSER_SWEEP_POLYGON_POINTS,
   browserSweepMeshCounts,
+  browserSweepPolygonIssue,
   browserSweepRingCount,
 } from "./browser-sweep-validation";
 import {
@@ -25,6 +27,7 @@ import {
   browserLoftMeshCounts,
 } from "./browser-loft-validation";
 import { bevelProfileMeshCounts } from "./browser-profile-modifiers";
+import { polygonProfileIssue } from "./browser-polygon-profile";
 import {
   browserModelMaterialNodeSchema,
   MAX_BROWSER_MODEL_MATERIAL_SLOTS,
@@ -186,6 +189,32 @@ const tubeNodeSchema = z
   })
   .strict();
 
+const normalizedSectionCoordinate = z.number().finite().min(-1).max(1);
+const sweepPolygonSectionSchema = z.strictObject({
+  kind: z.literal("polygon"),
+  points: z
+    .array(z.tuple([normalizedSectionCoordinate, normalizedSectionCoordinate]))
+    .min(3)
+    .max(MAX_BROWSER_SWEEP_POLYGON_POINTS)
+    .superRefine((points, context) => {
+      const issue = browserSweepPolygonIssue(points);
+      if (issue) context.addIssue(graphIssue(issue));
+    })
+    .meta({
+      description:
+        "Simple convex or concave perimeter in either winding. Each [width, depth] coordinate is a multiplier of its section half-dimension. The last point connects to the first implicitly.",
+      examples: [
+        [
+          [-1, -1],
+          [1, -1],
+          [1, 1],
+          [0, 0.25],
+          [-1, 1],
+        ],
+      ],
+    }),
+});
+
 const sweepNodeSchema = z
   .object({
     id: identifier,
@@ -213,6 +242,7 @@ const sweepNodeSchema = z
           cornerFraction: z.number().finite().min(0.05).max(0.95),
           segmentsPerCorner: z.number().int().min(1).max(6),
         }),
+        sweepPolygonSectionSchema,
       ])
       .optional(),
     widthDirection: vector3
@@ -429,130 +459,6 @@ function graphIssue(
     path,
     ...(reason ? { params: { diagnosticReason: reason } } : {}),
   };
-}
-
-type PolygonProfile = readonly (readonly [number, number])[];
-
-function cross(ax: number, ay: number, bx: number, by: number): number {
-  return ax * by - ay * bx;
-}
-
-function orientation(
-  a: readonly [number, number],
-  b: readonly [number, number],
-  c: readonly [number, number],
-): number {
-  return cross(b[0] - a[0], b[1] - a[1], c[0] - a[0], c[1] - a[1]);
-}
-
-function onSegment(
-  a: readonly [number, number],
-  b: readonly [number, number],
-  point: readonly [number, number],
-): boolean {
-  const epsilon = 1e-10;
-  return (
-    point[0] >= Math.min(a[0], b[0]) - epsilon &&
-    point[0] <= Math.max(a[0], b[0]) + epsilon &&
-    point[1] >= Math.min(a[1], b[1]) - epsilon &&
-    point[1] <= Math.max(a[1], b[1]) + epsilon
-  );
-}
-
-function segmentsIntersect(
-  a: readonly [number, number],
-  b: readonly [number, number],
-  c: readonly [number, number],
-  d: readonly [number, number],
-): boolean {
-  const epsilon = 1e-10;
-  const abC = orientation(a, b, c);
-  const abD = orientation(a, b, d);
-  const cdA = orientation(c, d, a);
-  const cdB = orientation(c, d, b);
-  if (
-    Math.abs(abC) <= epsilon &&
-    Math.abs(abD) <= epsilon &&
-    Math.abs(cdA) <= epsilon &&
-    Math.abs(cdB) <= epsilon
-  )
-    return (
-      onSegment(a, b, c) ||
-      onSegment(a, b, d) ||
-      onSegment(c, d, a) ||
-      onSegment(c, d, b)
-    );
-  return (
-    ((abC > epsilon && abD < -epsilon) ||
-      (abC < -epsilon && abD > epsilon) ||
-      (Math.abs(abC) <= epsilon && onSegment(a, b, c)) ||
-      (Math.abs(abD) <= epsilon && onSegment(a, b, d))) &&
-    ((cdA > epsilon && cdB < -epsilon) ||
-      (cdA < -epsilon && cdB > epsilon) ||
-      (Math.abs(cdA) <= epsilon && onSegment(c, d, a)) ||
-      (Math.abs(cdB) <= epsilon && onSegment(c, d, b)))
-  );
-}
-
-function polygonProfileIssue(
-  profile: PolygonProfile,
-  profileName: string,
-  requireCounterclockwise = false,
-): string | undefined {
-  const epsilon = 1e-10;
-  const points = profile;
-  for (let first = 0; first < points.length; first += 1) {
-    for (let second = first + 1; second < points.length; second += 1) {
-      if (
-        points[first][0] === points[second][0] &&
-        points[first][1] === points[second][1]
-      )
-        return `${profileName} vertices must be distinct.`;
-    }
-  }
-
-  let twiceArea = 0;
-  for (let index = 0; index < points.length; index += 1) {
-    const next = points[(index + 1) % points.length];
-    twiceArea += points[index][0] * next[1] - next[0] * points[index][1];
-    const edgeX = next[0] - points[index][0];
-    const edgeY = next[1] - points[index][1];
-    if (edgeX * edgeX + edgeY * edgeY <= epsilon)
-      return `${profileName} edges must have nonzero length.`;
-
-    const previous = points[(index + points.length - 1) % points.length];
-    const previousX = points[index][0] - previous[0];
-    const previousY = points[index][1] - previous[1];
-    if (
-      Math.abs(cross(previousX, previousY, edgeX, edgeY)) <= epsilon &&
-      previousX * edgeX + previousY * edgeY < -epsilon
-    )
-      return `${profileName} must not backtrack along an edge.`;
-  }
-  if (Math.abs(twiceArea) <= epsilon)
-    return `${profileName} must enclose a nonzero area.`;
-
-  for (let first = 0; first < points.length; first += 1) {
-    const firstEnd = (first + 1) % points.length;
-    for (let second = first + 1; second < points.length; second += 1) {
-      const secondEnd = (second + 1) % points.length;
-      const adjacent =
-        first === second || firstEnd === second || secondEnd === first;
-      if (
-        !adjacent &&
-        segmentsIntersect(
-          points[first],
-          points[firstEnd],
-          points[second],
-          points[secondEnd],
-        )
-      )
-        return `${profileName} edges must not intersect.`;
-    }
-  }
-  if (requireCounterclockwise && twiceArea < 0)
-    return `${profileName} vertices must be ordered counterclockwise.`;
-  return undefined;
 }
 
 /**
@@ -1082,6 +988,7 @@ export const browserModelRecipeLimits = Object.freeze({
   defaultTubeSegments: DEFAULT_BROWSER_TUBE_SEGMENTS,
   maxTubeSegments: MAX_BROWSER_TUBE_SEGMENTS,
   maxSweepPathPoints: MAX_BROWSER_SWEEP_PATH_POINTS,
+  maxSweepPolygonPoints: MAX_BROWSER_SWEEP_POLYGON_POINTS,
   maxLoftSections: MAX_BROWSER_LOFT_SECTIONS,
   maxLoftProfilePoints: MAX_BROWSER_LOFT_PROFILE_POINTS,
   maxComposeInputs: MAX_COMPOSE_INPUTS,

@@ -117,7 +117,10 @@ import {
   projectIdForOrbSession,
   setOrbSession,
 } from "@/lib/orb-session";
-import { canExportStaticModel } from "@/lib/static-model-export-eligibility";
+import {
+  canExportAnimatedModel,
+  canExportStaticModel,
+} from "@/lib/static-model-export-eligibility";
 import {
   exportGenerationDiagnostics,
   recordStartupDiagnostic,
@@ -285,6 +288,99 @@ function AuthoringWaitTime({ since }: { since: number }) {
     <span className="authoring-wait-time" aria-hidden="true">
       Waiting for the next update · {seconds}s
     </span>
+  );
+}
+
+function ObjectFinder({
+  entities,
+  selected,
+  onSelect,
+  onClose,
+}: {
+  entities: Project["entities"];
+  selected: string | undefined;
+  onSelect: (id: string) => void;
+  onClose: () => void;
+}) {
+  const [query, setQuery] = useState("");
+  const input = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const match = query.trim().toLowerCase();
+  const results = match
+    ? entities.filter(
+        ({ label, id }) =>
+          label.toLowerCase().includes(match) ||
+          id.toLowerCase().includes(match),
+      )
+    : entities;
+  const updateQuery = (value: string) => {
+    setQuery(value);
+    if (list.current) list.current.scrollTop = 0;
+  };
+  const clearQuery = () => {
+    updateQuery("");
+    input.current?.focus();
+  };
+
+  return (
+    <section
+      id="object-finder"
+      className="object-finder"
+      aria-label="Objects"
+      onKeyDown={(event) => {
+        if (event.key !== "Escape" || event.nativeEvent.isComposing) return;
+        event.preventDefault();
+        if (query) clearQuery();
+        else onClose();
+      }}
+    >
+      <label htmlFor="object-search">Search objects</label>
+      <div className="object-finder-search">
+        <input
+          id="object-search"
+          ref={input}
+          type="search"
+          placeholder="Name or ID"
+          autoComplete="off"
+          autoCapitalize="off"
+          spellCheck={false}
+          value={query}
+          onChange={(event) => updateQuery(event.target.value)}
+        />
+        {query && (
+          <button
+            type="button"
+            aria-label="Clear object search"
+            className="icon-button"
+            onClick={clearQuery}
+          >
+            <X size={16} />
+          </button>
+        )}
+      </div>
+      <p className="object-finder-status" role="status">
+        {match
+          ? results.length
+            ? `${results.length} of ${entities.length} objects`
+            : "No matching objects"
+          : entities.length === 0
+            ? "No objects yet"
+            : ""}
+      </p>
+      <div className="object-list" ref={list}>
+        {results.map((entity) => (
+          <button
+            key={entity.id}
+            type="button"
+            aria-current={entity.id === selected ? "true" : undefined}
+            onClick={() => onSelect(entity.id)}
+          >
+            {entity.label}
+            <span>{entity.stage}</span>
+          </button>
+        ))}
+      </div>
+    </section>
   );
 }
 
@@ -1620,6 +1716,22 @@ export default function Orbsie() {
     [],
   );
   const [objectList, setObjectList] = useState(false);
+  const objectListToggle = useRef<HTMLButtonElement>(null);
+  const closeObjectList = () => {
+    setObjectList(false);
+    objectListToggle.current?.focus({ preventScroll: true });
+  };
+  const selectListedObject = (id: string) => {
+    const current = useOrb.getState();
+    if (
+      current.project.id !== s.project.id ||
+      current.phase === "landing" ||
+      !current.project.entities.some((entity) => entity.id === id)
+    )
+      return;
+    current.set({ selected: id, playing: false });
+    closeObjectList();
+  };
   const [publicView, setPublicView] = useState(false);
   const chat = useRef<HTMLDivElement>(null);
   const chatFollowsLatest = useRef(true);
@@ -3037,9 +3149,10 @@ export default function Orbsie() {
       }
     }
   };
-  const downloadModel = async (entityId?: string) => {
+  const downloadModel = async (entityId?: string, animated = false) => {
     const { project, building } = useOrb.getState();
-    if (building || !canExportStaticModel(project, entityId)) return;
+    const canExport = animated ? canExportAnimatedModel : canExportStaticModel;
+    if (building || !canExport(project, entityId)) return;
     const isCurrent = projectScope.current.capture();
     const label = entityId
       ? project.entities.find(({ id }) => id === entityId)?.label
@@ -3053,15 +3166,19 @@ export default function Orbsie() {
     setBusy(true);
     setModalError("");
     try {
-      const { exportStaticModel } = await import("@/lib/static-model-export");
-      const data = await exportStaticModel(project, entityId);
+      const { exportAnimatedModel, exportStaticModel } =
+        await import("@/lib/static-model-export");
+      const data = await (animated ? exportAnimatedModel : exportStaticModel)(
+        project,
+        entityId,
+      );
       if (!isCurrent()) return;
       const url = URL.createObjectURL(
         new Blob([data], { type: "model/gltf-binary" }),
       );
       const link = document.createElement("a");
       link.href = url;
-      link.download = `${name || `orbsie-${project.id.slice(0, 8)}`}.glb`;
+      link.download = `${name || `orbsie-${project.id.slice(0, 8)}`}${animated ? "-animated" : ""}.glb`;
       link.click();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (error) {
@@ -3624,7 +3741,10 @@ export default function Orbsie() {
             <>
               <button
                 className="sheet-handle"
-                onClick={() => setSheet(!sheet)}
+                onClick={() => {
+                  if (sheet) setObjectList(false);
+                  setSheet(!sheet);
+                }}
                 aria-expanded={sheet}
               >
                 <span />
@@ -3639,13 +3759,31 @@ export default function Orbsie() {
                   <span>Your creative companion</span>
                 </div>
                 <button
-                  className="icon-button"
+                  ref={objectListToggle}
+                  className="icon-button object-list-toggle"
                   aria-label="Show objects"
-                  onClick={() => setObjectList(!objectList)}
+                  aria-expanded={objectList}
+                  aria-controls={objectList ? "object-finder" : undefined}
+                  onClick={() => {
+                    if (objectList) closeObjectList();
+                    else {
+                      setSheet(true);
+                      setObjectList(true);
+                    }
+                  }}
                 >
                   <Leaf size={17} />
                 </button>
               </div>
+              {objectList && (
+                <ObjectFinder
+                  key={s.project.id}
+                  entities={s.project.entities}
+                  selected={s.selected}
+                  onSelect={selectListedObject}
+                  onClose={closeObjectList}
+                />
+              )}
               <div
                 className="chat-messages"
                 ref={chat}
@@ -3796,22 +3934,6 @@ export default function Orbsie() {
                   </div>
                 )}
               </div>
-              {objectList && (
-                <div className="object-list" aria-label="Objects">
-                  {s.project.entities.map((e) => (
-                    <button
-                      key={e.id}
-                      onClick={() => {
-                        s.set({ selected: e.id, playing: false });
-                        setObjectList(false);
-                      }}
-                    >
-                      {e.label}
-                      <span>{e.stage}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
             </>
           )}
           <form className="prompt-form" onSubmit={submitComposer}>
@@ -4769,6 +4891,37 @@ export default function Orbsie() {
                     <div>
                       <strong>Download selected model</strong>
                       <span>{selectedModel.label} · GLB</span>
+                    </div>
+                    <ArrowUpRight size={18} />
+                  </button>
+                )}
+              {canExportAnimatedModel(s.project) && (
+                <button
+                  className="share-option"
+                  onClick={() => void downloadModel(undefined, true)}
+                  disabled={busy || s.building}
+                >
+                  <Play />
+                  <div>
+                    <strong>Download animated 3D model</strong>
+                    <span>
+                      Scene and editable animation clips in a GLB file.
+                    </span>
+                  </div>
+                  <ArrowUpRight size={18} />
+                </button>
+              )}
+              {selectedModel &&
+                canExportAnimatedModel(s.project, selectedModel.id) && (
+                  <button
+                    className="share-option"
+                    onClick={() => void downloadModel(selectedModel.id, true)}
+                    disabled={busy || s.building}
+                  >
+                    <Play />
+                    <div>
+                      <strong>Download selected animated model</strong>
+                      <span>{selectedModel.label} · Animated GLB</span>
                     </div>
                     <ArrowUpRight size={18} />
                   </button>
