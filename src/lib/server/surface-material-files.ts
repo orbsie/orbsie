@@ -47,19 +47,13 @@ export async function readSurfaceMaterialPackage(
   if (!material) throw new HttpError(404, "Surface material was not found.");
   if (material.storage !== "gcs")
     return readLocalMaterial("public/materials", material);
-  // Local production builds may use the same content-addressed packages as
-  // the development server. Vercel deploys the remote catalog without them.
-  if (process.env.VERCEL !== "1") {
-    try {
-      return await readLocalMaterial("assets/surface-materials", material);
-    } catch (error) {
-      if (!(
-        error instanceof Error &&
-        "code" in error &&
-        error.code === "ENOENT"
-      ))
-        throw error;
-    }
+  // A source checkout has verified packages even when running an optimized
+  // build with copied deployment variables. Packaged deployments use storage.
+  try {
+    return await readLocalMaterial("assets/surface-materials", material);
+  } catch (error) {
+    if (!(error instanceof Error && "code" in error && error.code === "ENOENT"))
+      throw error;
   }
   try {
     return await readCatalogObject("material", material.sha256, material.bytes);

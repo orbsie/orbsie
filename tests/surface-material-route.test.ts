@@ -1,5 +1,7 @@
-import { readFileSync } from "node:fs";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { mkdtempSync, readFileSync, rmdirSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, afterEach, beforeEach, expect, it, vi } from "vitest";
 import { GET } from "../src/app/api/materials/[file]/route";
 import {
   CatalogObjectStorageError,
@@ -21,20 +23,24 @@ const localMaterial = surfaceMaterials.find(
   ({ storage }) => storage !== "gcs",
 )!;
 const request = new Request("https://orbsie.test/materials");
+const sourceRoot = process.cwd();
+const packagedRoot = mkdtempSync(join(tmpdir(), "orbsie-material-deployment-"));
 
 function read(file: string) {
   return GET(request, { params: Promise.resolve({ file }) });
 }
 
-beforeEach(() => vi.stubEnv("VERCEL", "1"));
+beforeEach(() => vi.spyOn(process, "cwd").mockReturnValue(packagedRoot));
 afterEach(() => {
   vi.unstubAllEnvs();
+  vi.restoreAllMocks();
   vi.resetAllMocks();
 });
+afterAll(() => rmdirSync(packagedRoot));
 
 it("serves only an allowlisted material with its immutable content identity", async () => {
   const bytes = readFileSync(
-    `assets/surface-materials/${cloudMaterial.sha256}.pbr`,
+    join(sourceRoot, "assets/surface-materials", `${cloudMaterial.sha256}.pbr`),
   );
   vi.mocked(readCatalogObject).mockResolvedValue(bytes);
 
@@ -52,7 +58,8 @@ it("serves only an allowlisted material with its immutable content identity", as
 });
 
 it("reads a checked-in cloud material in a local production build without credentials", async () => {
-  vi.stubEnv("VERCEL", undefined);
+  vi.mocked(process.cwd).mockReturnValue(sourceRoot);
+  vi.stubEnv("VERCEL", "1");
   vi.stubEnv("NODE_ENV", "production");
   const file = `${cloudMaterial.sha256}.pbr`;
   const response = await read(file);
