@@ -1,5 +1,7 @@
 import { chromium, expect } from "@playwright/test";
 import { mkdir, writeFile } from "node:fs/promises";
+import { ORBSIE_ACCOUNT_HEADER } from "../src/lib/account-request.ts";
+import { projectSnapshotToken } from "../src/lib/server/project-snapshot-token.ts";
 
 // Deterministic publication polling regression. Every account, project, and
 // publication response is synthetic; no provider, model, or external write is
@@ -11,6 +13,7 @@ const firstProjectId = "publication-poll-regression";
 const secondProjectId = "publication-poll-other-world";
 const firstRevision = 7;
 const servedRevision = 7;
+const accountId = "publisher-fixture";
 const firstProject = {
   version: 1,
   id: firstProjectId,
@@ -26,20 +29,14 @@ const secondProject = {
   id: secondProjectId,
   title: "Another fixture world",
 };
-const cloudProjects = [
-  {
-    id: firstProject.id,
-    title: firstProject.title,
-    revision: firstProject.revision,
-    snapshot: firstProject,
-  },
-  {
-    id: secondProject.id,
-    title: secondProject.title,
-    revision: secondProject.revision,
-    snapshot: secondProject,
-  },
-];
+const cloudRecord = (snapshot) => ({
+  id: snapshot.id,
+  title: snapshot.title,
+  revision: snapshot.revision,
+  snapshot,
+  snapshotToken: projectSnapshotToken(snapshot),
+});
+const cloudProjects = new Map([[secondProject.id, cloudRecord(secondProject)]]);
 
 await mkdir(evidenceDir, { recursive: true });
 
@@ -59,7 +56,10 @@ const page = await context.newPage();
 const unexpectedApi = [];
 const publicationGets = [];
 const publicationPosts = [];
+const cloudSaves = [];
 const inferenceRequests = [];
+let releaseFirstSave;
+let invalidNextSaveReceipt = false;
 let publicationByProject = new Map([[firstProjectId, null]]);
 let shareClosed = false;
 let holdNextPublicationGet = false;
@@ -85,7 +85,7 @@ await context.route("**/api/**", async (route) => {
   } else if (path === "/api/auth/get-session" && method === "GET") {
     body = {
       user: {
-        id: "publisher-fixture",
+        id: accountId,
         name: "Fixture publisher",
         isAnonymous: false,
       },
@@ -93,9 +93,43 @@ await context.route("**/api/**", async (route) => {
   } else if (path === "/api/trial" && method === "GET") {
     body = { enabled: false };
   } else if (path === "/api/projects" && method === "GET") {
-    body = { projects: cloudProjects };
+    const id = url.searchParams.get("id");
+    const project = cloudProjects.get(id);
+    if (!id) {
+      body = { projects: [...cloudProjects.values()] };
+    } else if (project) {
+      body = { project };
+    } else {
+      status = 404;
+      body = { error: "World not found." };
+    }
+  } else if (path === "/api/projects" && method === "PUT") {
+    expect(request.headers()[ORBSIE_ACCOUNT_HEADER]).toBe(accountId);
+    const save = request.postDataJSON();
+    cloudSaves.push(save);
+    if (cloudSaves.length === 1) {
+      await new Promise((resolve) => {
+        releaseFirstSave = resolve;
+      });
+    }
+    const previous = cloudProjects.get(save.project.id);
+    expect(save.baseRevision).toBe(previous?.revision ?? null);
+    expect(save.baseSnapshotToken).toBe(previous?.snapshotToken ?? null);
+    const cloud = cloudRecord(save.project);
+    cloudProjects.set(cloud.id, cloud);
+    body = {
+      revision: cloud.revision,
+      snapshotToken: invalidNextSaveReceipt
+        ? projectSnapshotToken({ ...cloud.snapshot, title: "Other scene" })
+        : cloud.snapshotToken,
+    };
+    invalidNextSaveReceipt = false;
   } else if (path === "/api/publish" && method === "POST") {
-    const projectId = JSON.parse(request.postData() || "{}").projectId;
+    expect(request.headers()[ORBSIE_ACCOUNT_HEADER]).toBe(accountId);
+    const { projectId, revision, snapshotToken } = request.postDataJSON();
+    const cloud = cloudProjects.get(projectId);
+    expect(revision).toBe(cloud?.revision);
+    expect(snapshotToken).toBe(cloud?.snapshotToken);
     publicationPosts.push(projectId);
     publicationByProject.set(projectId, {
       state: "QUEUED",
@@ -155,36 +189,71 @@ const report = {
   checks: [],
   publicationGets,
   publicationPosts,
+  cloudSaves,
   unexpectedApi,
   inferenceRequests,
 };
 
 try {
   await page.goto(base);
-  await page.getByRole("button", { name: "Your worlds", exact: true }).click();
-  await expect(
-    page.getByRole("button", {
-      name: /Publication polling world.*Revision 7 · Cloud/,
-    }),
-  ).toBeVisible();
-  await page
-    .getByRole("button", {
-      name: /Publication polling world.*Revision 7 · Cloud/,
-    })
-    .click();
+  await page.evaluate(
+    (project) =>
+      new Promise((resolve, reject) => {
+        const request = indexedDB.open("keyval-store", 1);
+        request.onupgradeneeded = () => {
+          request.result.createObjectStore("keyval");
+        };
+        request.onerror = () => reject(request.error);
+        request.onsuccess = () => {
+          const db = request.result;
+          const record = {
+            project,
+            history: [],
+            future: [],
+            savedAt: Date.now(),
+          };
+          const transaction = db.transaction("keyval", "readwrite");
+          const store = transaction.objectStore("keyval");
+          store.put(record, "orbsie-draft");
+          store.put({ [project.id]: project }, "orbsie-library");
+          store.put({ [project.id]: record }, "orbsie-history");
+          transaction.oncomplete = () => {
+            db.close();
+            resolve();
+          };
+          transaction.onerror = () => reject(transaction.error);
+        };
+      }),
+    firstProject,
+  );
+  await page.reload();
+  await page.getByRole("button", { name: "Continue your saved world" }).click();
   await expect(page.locator(".workspace-heading h2")).toHaveText(
     "Publication polling world",
   );
-  report.checks.push("opened saved fixture world");
+  report.checks.push("opened a local-only fixture world");
 
   await page.getByRole("button", { name: "Share Orb", exact: true }).click();
   await expect(
     page.getByRole("button", { name: "Publish Orb", exact: true }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Publish Orb", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Saving to your account…", exact: true }),
+  ).toBeDisabled();
+  await expect.poll(() => cloudSaves.length).toBe(1);
+  expect(cloudSaves[0]).toEqual({
+    project: firstProject,
+    baseRevision: null,
+    baseSnapshotToken: null,
+  });
+  expect(publicationPosts).toEqual([]);
+  releaseFirstSave();
   await expect(page.getByText(/Publication: queued/)).toBeVisible();
   expect(publicationPosts).toEqual([firstProjectId]);
-  report.checks.push("queued publication through intercepted POST");
+  report.checks.push(
+    "saved the local draft before queuing its exact snapshot token",
+  );
 
   // The deployment becomes ready after the user leaves Share. The only way
   // to learn this before reopening Share is the background GET below.
@@ -236,6 +305,33 @@ try {
   expect(publicLink.searchParams.get("session")).toBeTruthy();
   report.checks.push("reopened Share with served revision and stable link");
   await page.screenshot({ path: `${evidenceDir}/ready-share.png` });
+
+  await page.getByRole("button", { name: "Close dialog" }).click();
+  publicationByProject.set(firstProjectId, {
+    state: "ERROR",
+    servedRevision: firstRevision - 1,
+    error: "Fixture replacement failed",
+  });
+  await page.getByRole("button", { name: "Share Orb", exact: true }).click();
+  const retry = page.getByRole("button", {
+    name: "Retry publication",
+    exact: true,
+  });
+  await expect(retry).toBeEnabled();
+  invalidNextSaveReceipt = true;
+  await retry.click();
+  await expect(
+    page.getByRole("alert").filter({
+      hasText: "acknowledgement could not be verified",
+    }),
+  ).toBeVisible();
+  await expect(retry).toBeEnabled();
+  await expect(publishedLink).toBeVisible();
+  expect(cloudSaves).toHaveLength(2);
+  expect(publicationPosts).toEqual([firstProjectId]);
+  report.checks.push(
+    "rejected a wrong token for the same revision and retained the served release",
+  );
 
   // Hold a status response while switching projects. The stale first-world
   // response must not populate the second world's Share dialog.
@@ -348,6 +444,7 @@ try {
     `${evidenceDir}/report.json`,
     JSON.stringify(report, null, 2),
   );
+  releaseFirstSave?.();
   await context.close();
   await browser.close();
 }
