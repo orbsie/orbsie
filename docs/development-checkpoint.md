@@ -1,5 +1,26 @@
 # Development checkpoint
 
+## Improve dictation contrast on the landing composer
+
+Released `19b23096` on `dpl_6tWqjaqockEJ9fNbMpVLtguKfgvb`. The landing
+microphone increased from 1.28:1 to 6.65:1 contrast, and the Listening label
+increased from 1.54:1 to 6.54:1 against the light composer. The optimized
+Chromium fixture passed nine checks, including desktop and emulated touch
+Create and selected-object Change this, permission errors, and late results.
+The served control passed desktop and touch checks after production promotion.
+The optimized build, 191-file portable source rebuild, and production smoke
+passed.
+
+The integration fixture simulated browser speech results and routed its four
+generation submissions locally. Native Chrome reached speech detection with
+a synthesized phrase in a private virtual microphone and loopback-only
+browser. It produced no transcript in that probe. Actual microphone
+transcription on representative devices remains open.
+[Optimized editor](evidence/dictation-contrast-20261202/editor-fixture.json),
+[native audio probe](evidence/dictation-contrast-20261202/native-synthetic-input.json),
+[served colors](evidence/dictation-contrast-20261202/served-contrast.json),
+and [production smoke](evidence/dictation-contrast-20261202/production.json).
+
 ## Verify the retained Gateway game and long-distance editing
 
 The retained Gateway ZIP from revision 39 is live as a new revision-1 test

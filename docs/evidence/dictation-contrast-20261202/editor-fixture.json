@@ -1,0 +1,69 @@
+{
+  "url": "http://127.0.0.1:3308/",
+  "engine": "Mocked Web Speech API events in Chromium",
+  "checks": [
+    "Desktop composer and same-origin microphone permission policy",
+    "Preserve typed prefix, replace interim results, accept final words after stop",
+    "Manual editing aborts; stale callbacks leave the draft and next session intact",
+    "Permission denial, unavailable service, missing audio, silence, network, abort and startup failure",
+    "desktop: Create and selected-object Change this submit dictated text, ignore stale callbacks, and save the fixture edit",
+    "Emulated touch viewport can start, populate and stop dictation",
+    "touch: Create and selected-object Change this submit dictated text, ignore stale callbacks, and save the fixture edit",
+    "Unsupported browser explains fallback and preserves the typed prompt",
+    "Landing microphone and listening status meet minimum contrast"
+  ],
+  "pageErrors": [],
+  "blockedExternalOrigins": [],
+  "generationRequests": [
+    {
+      "viewport": "desktop",
+      "prompt": "Create a crystal marker",
+      "selected": null
+    },
+    {
+      "viewport": "desktop",
+      "prompt": "Make it purple",
+      "selected": "dictation-marker"
+    },
+    {
+      "viewport": "touch",
+      "prompt": "Create a crystal marker",
+      "selected": null
+    },
+    {
+      "viewport": "touch",
+      "prompt": "Make it purple",
+      "selected": "dictation-marker"
+    }
+  ],
+  "contrast": {
+    "idleIcon": {
+      "color": "rgb(40, 93, 77)",
+      "background": "rgba(255, 250, 241, 0.957)",
+      "ratio": 6.649556798784534
+    },
+    "listeningIcon": {
+      "color": "rgb(252, 236, 227)",
+      "background": "rgb(171, 90, 88)",
+      "ratio": 4.209139215915649
+    },
+    "listeningLabel": {
+      "color": "rgb(132, 65, 63)",
+      "background": "rgba(255, 250, 241, 0.957)",
+      "ratio": 6.540963074563897
+    }
+  },
+  "browser": "153.0.8010.12",
+  "permissionPolicy": "camera=(), microphone=(self), geolocation=()",
+  "desktop": {
+    "horizontalOffset": 0,
+    "withinViewport": true,
+    "pageOverflows": false
+  },
+  "touch": {
+    "horizontalOffset": 0,
+    "withinViewport": true,
+    "pageOverflows": false
+  },
+  "status": "passed"
+}

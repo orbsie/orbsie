@@ -1,0 +1,64 @@
+{
+  "testedSource": "035b467b",
+  "browser": "158.0.8127.88",
+  "syntheticInput": {
+    "text": "make a little yellow house with a red roof",
+    "durationSeconds": 5.885,
+    "sha256": "c5a63ca4e8ae1af32534f38de6ac73801e1fa3c585a077beb2d6e5f8cc02244c"
+  },
+  "conditions": [
+    "isolated temporary Chrome profile with en-US speech component installed",
+    "private PulseAudio loopback monitor carrying a synthesized phrase",
+    "native Web Speech constructor forced to processLocally=true by test wrapper",
+    "loopback-only network namespace with a single forward to the app",
+    "isolated devices and system-audio runtime; no language-pack install requested"
+  ],
+  "speech": {
+    "events": [
+      {
+        "type": "start",
+        "atMs": 2694
+      },
+      {
+        "type": "audiostart",
+        "atMs": 3536
+      },
+      {
+        "type": "soundstart",
+        "atMs": 4517
+      },
+      {
+        "type": "speechstart",
+        "atMs": 4517
+      },
+      {
+        "type": "speechend",
+        "atMs": 12859
+      },
+      {
+        "type": "soundend",
+        "atMs": 12859
+      },
+      {
+        "type": "audioend",
+        "atMs": 12859
+      },
+      {
+        "type": "end",
+        "atMs": 12861
+      }
+    ],
+    "availability": "available",
+    "api": {
+      "constructor": "SpeechRecognition",
+      "processLocally": true,
+      "defaultProcessLocally": false,
+      "available": "function",
+      "install": "function"
+    }
+  },
+  "composer": "Please",
+  "statuses": [],
+  "externalOriginsBlocked": [],
+  "pageErrors": []
+}

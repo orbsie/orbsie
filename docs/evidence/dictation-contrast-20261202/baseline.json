@@ -1,0 +1,30 @@
+{
+  "status": "failed",
+  "checks": [
+    "Desktop composer and same-origin microphone permission policy",
+    "Preserve typed prefix, replace interim results, accept final words after stop",
+    "Manual editing aborts; stale callbacks leave the draft and next session intact",
+    "Permission denial, unavailable service, missing audio, silence, network, abort and startup failure",
+    "desktop: Create and selected-object Change this submit dictated text, ignore stale callbacks, and save the fixture edit",
+    "Emulated touch viewport can start, populate and stop dictation",
+    "touch: Create and selected-object Change this submit dictated text, ignore stale callbacks, and save the fixture edit",
+    "Unsupported browser explains fallback and preserves the typed prompt"
+  ],
+  "contrast": {
+    "idleIcon": {
+      "color": "rgb(200, 217, 215)",
+      "background": "rgba(255, 250, 241, 0.957)",
+      "ratio": 1.279294448044948
+    },
+    "listeningIcon": {
+      "color": "rgb(252, 236, 227)",
+      "background": "rgb(171, 90, 88)",
+      "ratio": 4.209139215915649
+    },
+    "listeningLabel": {
+      "color": "rgb(241, 181, 170)",
+      "background": "rgba(255, 250, 241, 0.957)",
+      "ratio": 1.5400947295468057
+    }
+  }
+}
