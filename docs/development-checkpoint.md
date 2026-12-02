@@ -1,5 +1,46 @@
 # Development checkpoint
 
+## Complete the richer-modeling and on-demand physics checks
+
+Released `d93d327c` on `dpl_9mHC2ETMPuuxu6aYCTjBvDaiNApG`.
+Editable bevels can round selected profile edges at either end of a convex
+extrusion. Existing recipes still bake the same two rims byte for byte.
+DeepSeek on OpenRouter receives current-revision silhouettes, part bounds,
+and conservative gap evidence before the first request for a selected or
+clearly named procedural object. Both Free and Extended use this context.
+The evidence is omitted when the current request or authoring scope gives
+no single eligible object. Existing review and usage limits still apply.
+
+Keeping exact mesh decoding ahead of optional visual reduction frees the
+next scene object to load. The queue has at most one active exact decode
+and one optional reduction. If the optional slot is occupied when another
+exact mesh arrives, that mesh can skip reduction for its current cache
+entry. New non-colliding decorations can appear as inexpensive shapes
+while their exact models bake. In both renderers the staged lantern game
+reached its gate and scored five before the detailed mesh arrived. The
+swap preserved player position and the ongoing round. A follow-up raised
+the stud count from three to five and left the other recipe nodes, gate,
+and rules unchanged. Reload and the independent ZIP preserved exact GLB
+bytes and the game restarted from zero.
+
+Rapier remains immediately available to authoring and loads when the game
+or a campaign level declares rigid-body physics. The gate-and-sensor
+fixture passed verification and reached eight in both editor and ZIP
+renderers, with a zero-score restart. The scripted fixture used zero
+Rapier requests and its ZIP omitted the engine and license. In 18 cold
+loopback iframe runs, the 360 px touch WebGL median first-ready time was
+489 ms with physics and 406 ms with the scripted controller. Median
+per-run p95 frame intervals were 17.1 and 16.8 ms. Phone timings used
+Chromium emulation. Native phone and GPU memory measurements remain open.
+
+The 567 focused tests, final provider route regressions, TypeScript,
+optimized build, deterministic source rebuild, and production smoke
+passed. Browser generation and provider validation used fixtures.
+[Staged geometry and ZIP](evidence/modeling-completion-20261202/staged-detail.json),
+[physics playback](evidence/modeling-completion-20261202/physics-browser.json),
+[phone emulation](evidence/modeling-completion-20261202/phone-physics.json),
+[production](evidence/modeling-completion-20261202/production.json).
+
 ## Resume missing campaign levels, including after a mid-build reload
 
 Released `bbd50ab3` on `dpl_JCPRWzR7jeeBz2uQhXikPK6a3vBa`.

@@ -1,0 +1,187 @@
+{
+  "sourceCommit": "0bb778f179d3f52ab6b676b1a50f032b67d25027",
+  "fixtureId": "brassgate-roll-marked-pad",
+  "prompt": "Build Brassgate Roll, a short 3D physics game. Place an orange ball on a flat green test floor in front of a swinging copper gate attached to a hinge post. Click a purple launch pad mounted on a short pedestal and then press Up to boost the ball. Award five points when the ball hits the gate, turn the gate green, add three when the ball enters the blue exit sensor, and win only when the ball leaves the sensor. Restart should put the ball and gate back at their starting positions and clear the score. Include the same game in the downloadable world.",
+  "legacyPrompt": "Build a tiny keyboard game. Press Up to move a marker and win two points.",
+  "fixtureProof": {
+    "status": "passed",
+    "checks": [
+      [
+        {
+          "type": "input-response",
+          "status": "passed"
+        },
+        {
+          "type": "entity-moved",
+          "status": "passed"
+        },
+        {
+          "type": "object-contact",
+          "status": "passed"
+        },
+        {
+          "type": "object-contact",
+          "status": "passed"
+        },
+        {
+          "type": "object-contact",
+          "status": "passed"
+        },
+        {
+          "type": "score",
+          "status": "passed"
+        },
+        {
+          "type": "outcome",
+          "status": "passed"
+        },
+        {
+          "type": "restart",
+          "status": "passed"
+        }
+      ]
+    ]
+  },
+  "liveCalls": 0,
+  "passed": true,
+  "cases": [
+    {
+      "title": "editor-rigid-software",
+      "renderer": "software",
+      "projectId": "42bf282b-dcd3-4ea0-a188-4adb2d9ed6bd",
+      "firstPlayReadyMs": 57,
+      "minimumDoorTravelMeters": 1.363277596165441,
+      "gameScore": 8,
+      "restartScore": 0,
+      "engineRequests": [
+        {
+          "path": "/player/rigid-body.js",
+          "phase": "generate"
+        },
+        {
+          "path": "/player/rigid-body.js",
+          "phase": "play"
+        },
+        {
+          "path": "/player/rigid-body.js",
+          "phase": "export"
+        },
+        {
+          "path": "/player/rigid-body-LICENSE.txt",
+          "phase": "export"
+        }
+      ],
+      "archive": {
+        "filename": "orbsie-42bf282b.zip",
+        "bytes": 3572423,
+        "sha256": "d8a749d439e9987eab1634a148de15fdbbf3a1d9614b16ea662676f0c714dd03",
+        "physicsBytes": 4809227,
+        "physicsSHA256": "65825e02b378e9a22ec83519b05077d609fea63b43f45139c78fc46f8d97ce99",
+        "licenseBytes": 11343
+      },
+      "errors": [
+        "THREE.WebGLRenderer: Error creating WebGL context."
+      ]
+    },
+    {
+      "title": "offline-rigid-software",
+      "renderer": "software",
+      "projectId": null,
+      "firstPlayReadyMs": null,
+      "minimumDoorTravelMeters": 1.3632776397774944,
+      "gameScore": 8,
+      "restartScore": 0,
+      "engineRequests": [
+        {
+          "path": "/rigid-body.js",
+          "phase": "play"
+        }
+      ],
+      "archive": null,
+      "errors": [
+        "THREE.WebGLRenderer: Error creating WebGL context."
+      ]
+    },
+    {
+      "title": "editor-rigid-webgl",
+      "renderer": "webgl",
+      "projectId": "10b84f20-12e1-4944-be99-804fbd20ac1c",
+      "firstPlayReadyMs": 75,
+      "minimumDoorTravelMeters": 1.3632776397774944,
+      "gameScore": 8,
+      "restartScore": 0,
+      "engineRequests": [
+        {
+          "path": "/player/rigid-body.js",
+          "phase": "generate"
+        },
+        {
+          "path": "/player/rigid-body.js",
+          "phase": "play"
+        },
+        {
+          "path": "/player/rigid-body.js",
+          "phase": "export"
+        },
+        {
+          "path": "/player/rigid-body-LICENSE.txt",
+          "phase": "export"
+        }
+      ],
+      "archive": {
+        "filename": "orbsie-10b84f20.zip",
+        "bytes": 3572424,
+        "sha256": "4a78845608a82d1cd4b602c47b5414082b7e14bfec91155460c816ce148fe0c8",
+        "physicsBytes": 4809227,
+        "physicsSHA256": "65825e02b378e9a22ec83519b05077d609fea63b43f45139c78fc46f8d97ce99",
+        "licenseBytes": 11343
+      },
+      "errors": []
+    },
+    {
+      "title": "offline-rigid-webgl",
+      "renderer": "webgl",
+      "projectId": null,
+      "firstPlayReadyMs": null,
+      "minimumDoorTravelMeters": 1.3632776397774944,
+      "gameScore": 8,
+      "restartScore": 0,
+      "engineRequests": [
+        {
+          "path": "/rigid-body.js",
+          "phase": "play"
+        }
+      ],
+      "archive": null,
+      "errors": []
+    },
+    {
+      "title": "editor-legacy-webgl",
+      "renderer": "webgl",
+      "projectId": "6e0cece0-7c13-4261-836a-a25fc5300be5",
+      "firstPlayReadyMs": null,
+      "minimumDoorTravelMeters": null,
+      "gameScore": 2,
+      "restartScore": null,
+      "engineRequests": [],
+      "archive": {
+        "filename": "orbsie-6e0cece0.zip",
+        "bytes": 1711199,
+        "sha256": "03a1c29513929be168e4b3624318753c1e92587a1844c1359dab881864203150"
+      },
+      "errors": []
+    },
+    {
+      "title": "offline-legacy-webgl",
+      "renderer": "webgl",
+      "projectId": null,
+      "firstPlayReadyMs": null,
+      "minimumDoorTravelMeters": null,
+      "gameScore": 2,
+      "restartScore": null,
+      "engineRequests": [],
+      "archive": null,
+      "errors": []
+    }
+  ]
+}

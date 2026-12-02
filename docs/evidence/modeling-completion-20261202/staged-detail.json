@@ -1,0 +1,104 @@
+{
+  "source": "0bb778f179d3f52ab6b676b1a50f032b67d25027",
+  "origin": "http://127.0.0.1:3275",
+  "selectionAvailable": true,
+  "prompts": [
+    "Build a tiny walkway game. Walk forward to reach the green gate and win five points.",
+    "On the right of the gate, put an editable brass wall lantern with three decorative copper studs. Keep the game exactly the same.",
+    "Change just the lantern stud pattern from three to five. Keep the lantern, gate and game unchanged."
+  ],
+  "cases": [
+    {
+      "renderer": "webgl",
+      "projectId": "2ee193e4-2513-400f-a702-bad9456e1422",
+      "coarseRevision": 7,
+      "exactRevision": 9,
+      "verifiedInputsBeforeExact": {
+        "score": 5,
+        "generation": 2,
+        "start": [
+          0,
+          0.42,
+          2.05
+        ],
+        "end": [
+          -0.8274884796308543,
+          0.42,
+          0.5352924981772169
+        ]
+      },
+      "scoreAfterExact": 5,
+      "generationAfterExact": 2,
+      "detailCounts": [
+        636,
+        1036
+      ],
+      "densityAfterFollowUp": 5,
+      "finalRevision": 11,
+      "exactGLB": "43bab06270992fcffbc135f37d63bb82a8d0481d40d9c0d4ce54ff09b003a24a",
+      "playback": {
+        "score": 5,
+        "generation": 0,
+        "start": [
+          0,
+          0.42,
+          2.05
+        ],
+        "end": [
+          -0.8863619358057415,
+          0.42,
+          0.4275253595143096
+        ]
+      },
+      "rapierRequests": 0,
+      "errors": []
+    },
+    {
+      "renderer": "software",
+      "projectId": "812afee9-39ce-4972-a30b-4e8aa1b41d49",
+      "coarseRevision": 7,
+      "exactRevision": 9,
+      "verifiedInputsBeforeExact": {
+        "score": 5,
+        "generation": 2,
+        "start": [
+          0,
+          0.42,
+          2.05
+        ],
+        "end": [
+          -0.8311321137242456,
+          0.42,
+          0.5286228707068504
+        ]
+      },
+      "scoreAfterExact": 5,
+      "generationAfterExact": 2,
+      "detailCounts": [
+        636,
+        1036
+      ],
+      "densityAfterFollowUp": 5,
+      "finalRevision": 11,
+      "exactGLB": "43bab06270992fcffbc135f37d63bb82a8d0481d40d9c0d4ce54ff09b003a24a",
+      "playback": {
+        "score": 5,
+        "generation": 0,
+        "start": [
+          0,
+          0.42,
+          2.05
+        ],
+        "end": [
+          -0.8309403435088051,
+          0.42,
+          0.5289739037316045
+        ]
+      },
+      "rapierRequests": 0,
+      "errors": []
+    }
+  ],
+  "liveInferenceCalls": 0,
+  "passed": true
+}

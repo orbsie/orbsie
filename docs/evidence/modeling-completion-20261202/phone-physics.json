@@ -1,0 +1,377 @@
+{
+  "sourceCommit": "bbd50ab38a3ccdeacb555541fce2aad330b360a9",
+  "browser": "153.0.8010.12",
+  "results": [
+    {
+      "profile": "desktop-webgl",
+      "game": "legacy",
+      "observedAtMs": 537,
+      "wasmReadyMs": [],
+      "renderer": "webgl",
+      "touchPoints": 0,
+      "frameSamples": 69,
+      "p50FrameMs": 16.9,
+      "p95FrameMs": 36.2,
+      "engineRequests": 0,
+      "legacyOutcome": "won at 2"
+    },
+    {
+      "profile": "desktop-webgl",
+      "game": "physics",
+      "observedAtMs": 407,
+      "wasmReadyMs": [
+        398
+      ],
+      "renderer": "webgl",
+      "touchPoints": 0,
+      "frameSamples": 53,
+      "p50FrameMs": 16.7,
+      "p95FrameMs": 17.1,
+      "engineRequests": 1,
+      "legacyOutcome": null
+    },
+    {
+      "profile": "desktop-webgl",
+      "game": "physics",
+      "observedAtMs": 428,
+      "wasmReadyMs": [
+        421
+      ],
+      "renderer": "webgl",
+      "touchPoints": 0,
+      "frameSamples": 55,
+      "p50FrameMs": 16.7,
+      "p95FrameMs": 17,
+      "engineRequests": 1,
+      "legacyOutcome": null
+    },
+    {
+      "profile": "desktop-webgl",
+      "game": "legacy",
+      "observedAtMs": 376,
+      "wasmReadyMs": [],
+      "renderer": "webgl",
+      "touchPoints": 0,
+      "frameSamples": 55,
+      "p50FrameMs": 16.7,
+      "p95FrameMs": 16.9,
+      "engineRequests": 0,
+      "legacyOutcome": "won at 2"
+    },
+    {
+      "profile": "desktop-webgl",
+      "game": "legacy",
+      "observedAtMs": 383,
+      "wasmReadyMs": [],
+      "renderer": "webgl",
+      "touchPoints": 0,
+      "frameSamples": 39,
+      "p50FrameMs": 16.7,
+      "p95FrameMs": 49.8,
+      "engineRequests": 0,
+      "legacyOutcome": "won at 2"
+    },
+    {
+      "profile": "desktop-webgl",
+      "game": "physics",
+      "observedAtMs": 487,
+      "wasmReadyMs": [
+        477
+      ],
+      "renderer": "webgl",
+      "touchPoints": 0,
+      "frameSamples": 48,
+      "p50FrameMs": 16.7,
+      "p95FrameMs": 17.2,
+      "engineRequests": 1,
+      "legacyOutcome": null
+    },
+    {
+      "profile": "touch-360-webgl",
+      "game": "legacy",
+      "observedAtMs": 457,
+      "wasmReadyMs": [],
+      "renderer": "webgl",
+      "touchPoints": 1,
+      "frameSamples": 102,
+      "p50FrameMs": 16.7,
+      "p95FrameMs": 16.9,
+      "engineRequests": 0,
+      "legacyOutcome": "won at 2"
+    },
+    {
+      "profile": "touch-360-webgl",
+      "game": "physics",
+      "observedAtMs": 489,
+      "wasmReadyMs": [
+        474
+      ],
+      "renderer": "webgl",
+      "touchPoints": 1,
+      "frameSamples": 100,
+      "p50FrameMs": 16.7,
+      "p95FrameMs": 17,
+      "engineRequests": 1,
+      "legacyOutcome": null
+    },
+    {
+      "profile": "touch-360-webgl",
+      "game": "physics",
+      "observedAtMs": 520,
+      "wasmReadyMs": [
+        453
+      ],
+      "renderer": "webgl",
+      "touchPoints": 1,
+      "frameSamples": 102,
+      "p50FrameMs": 16.6,
+      "p95FrameMs": 17.5,
+      "engineRequests": 1,
+      "legacyOutcome": null
+    },
+    {
+      "profile": "touch-360-webgl",
+      "game": "legacy",
+      "observedAtMs": 406,
+      "wasmReadyMs": [],
+      "renderer": "webgl",
+      "touchPoints": 1,
+      "frameSamples": 102,
+      "p50FrameMs": 16.7,
+      "p95FrameMs": 16.8,
+      "engineRequests": 0,
+      "legacyOutcome": "won at 2"
+    },
+    {
+      "profile": "touch-360-webgl",
+      "game": "legacy",
+      "observedAtMs": 382,
+      "wasmReadyMs": [],
+      "renderer": "webgl",
+      "touchPoints": 1,
+      "frameSamples": 103,
+      "p50FrameMs": 16.7,
+      "p95FrameMs": 16.8,
+      "engineRequests": 0,
+      "legacyOutcome": "won at 2"
+    },
+    {
+      "profile": "touch-360-webgl",
+      "game": "physics",
+      "observedAtMs": 418,
+      "wasmReadyMs": [
+        411
+      ],
+      "renderer": "webgl",
+      "touchPoints": 1,
+      "frameSamples": 100,
+      "p50FrameMs": 16.7,
+      "p95FrameMs": 17.1,
+      "engineRequests": 1,
+      "legacyOutcome": null
+    },
+    {
+      "profile": "touch-360-canvas2d",
+      "game": "legacy",
+      "observedAtMs": 317,
+      "wasmReadyMs": [],
+      "renderer": "software",
+      "touchPoints": 1,
+      "frameSamples": 101,
+      "p50FrameMs": 16.7,
+      "p95FrameMs": 16.8,
+      "engineRequests": 0,
+      "forcedFallbackErrors": 1,
+      "legacyOutcome": "won at 2"
+    },
+    {
+      "profile": "touch-360-canvas2d",
+      "game": "physics",
+      "observedAtMs": 378,
+      "wasmReadyMs": [
+        317
+      ],
+      "renderer": "software",
+      "touchPoints": 1,
+      "frameSamples": 80,
+      "p50FrameMs": 16.7,
+      "p95FrameMs": 17,
+      "engineRequests": 1,
+      "forcedFallbackErrors": 1,
+      "legacyOutcome": null
+    },
+    {
+      "profile": "touch-360-canvas2d",
+      "game": "physics",
+      "observedAtMs": 387,
+      "wasmReadyMs": [
+        328
+      ],
+      "renderer": "software",
+      "touchPoints": 1,
+      "frameSamples": 84,
+      "p50FrameMs": 16.7,
+      "p95FrameMs": 17,
+      "engineRequests": 1,
+      "forcedFallbackErrors": 1,
+      "legacyOutcome": null
+    },
+    {
+      "profile": "touch-360-canvas2d",
+      "game": "legacy",
+      "observedAtMs": 263,
+      "wasmReadyMs": [],
+      "renderer": "software",
+      "touchPoints": 1,
+      "frameSamples": 81,
+      "p50FrameMs": 16.7,
+      "p95FrameMs": 16.8,
+      "engineRequests": 0,
+      "forcedFallbackErrors": 1,
+      "legacyOutcome": "won at 2"
+    },
+    {
+      "profile": "touch-360-canvas2d",
+      "game": "legacy",
+      "observedAtMs": 269,
+      "wasmReadyMs": [],
+      "renderer": "software",
+      "touchPoints": 1,
+      "frameSamples": 78,
+      "p50FrameMs": 16.7,
+      "p95FrameMs": 17.1,
+      "engineRequests": 0,
+      "forcedFallbackErrors": 1,
+      "legacyOutcome": "won at 2"
+    },
+    {
+      "profile": "touch-360-canvas2d",
+      "game": "physics",
+      "observedAtMs": 383,
+      "wasmReadyMs": [
+        322
+      ],
+      "renderer": "software",
+      "touchPoints": 1,
+      "frameSamples": 81,
+      "p50FrameMs": 16.7,
+      "p95FrameMs": 16.9,
+      "engineRequests": 1,
+      "forcedFallbackErrors": 1,
+      "legacyOutcome": null
+    }
+  ],
+  "method": "Cold iframe cache per context, loopback replay of the captured immutable publication with exact deployed runtime hash. Legacy control uses the same assets and a scripted movement/score rule. Physics first observation requires WASM ready. Frame timing is unique gameplay observation intervals across a 1700 ms steady pre-input window. Touch uses desktop Chromium emulation at 360x800 and DPR 1, with SwiftShader for WebGL. No physical phone or CPU or network throttling.",
+  "liveCalls": 0,
+  "passed": true,
+  "summary": [
+    {
+      "profile": "desktop-webgl",
+      "game": "legacy",
+      "runs": 3,
+      "medianFirstReadyMs": 383,
+      "medianPerRunP95FrameMs": 36.2,
+      "medianPerRunP50FrameMs": 16.7,
+      "requestCounts": [
+        0,
+        0,
+        0
+      ],
+      "legacyOutcomes": [
+        "won at 2",
+        "won at 2",
+        "won at 2"
+      ]
+    },
+    {
+      "profile": "desktop-webgl",
+      "game": "physics",
+      "runs": 3,
+      "medianFirstReadyMs": 428,
+      "medianPerRunP95FrameMs": 17.1,
+      "medianPerRunP50FrameMs": 16.7,
+      "requestCounts": [
+        1,
+        1,
+        1
+      ],
+      "legacyOutcomes": [
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "profile": "touch-360-canvas2d",
+      "game": "legacy",
+      "runs": 3,
+      "medianFirstReadyMs": 269,
+      "medianPerRunP95FrameMs": 16.8,
+      "medianPerRunP50FrameMs": 16.7,
+      "requestCounts": [
+        0,
+        0,
+        0
+      ],
+      "legacyOutcomes": [
+        "won at 2",
+        "won at 2",
+        "won at 2"
+      ]
+    },
+    {
+      "profile": "touch-360-canvas2d",
+      "game": "physics",
+      "runs": 3,
+      "medianFirstReadyMs": 383,
+      "medianPerRunP95FrameMs": 17,
+      "medianPerRunP50FrameMs": 16.7,
+      "requestCounts": [
+        1,
+        1,
+        1
+      ],
+      "legacyOutcomes": [
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "profile": "touch-360-webgl",
+      "game": "legacy",
+      "runs": 3,
+      "medianFirstReadyMs": 406,
+      "medianPerRunP95FrameMs": 16.8,
+      "medianPerRunP50FrameMs": 16.7,
+      "requestCounts": [
+        0,
+        0,
+        0
+      ],
+      "legacyOutcomes": [
+        "won at 2",
+        "won at 2",
+        "won at 2"
+      ]
+    },
+    {
+      "profile": "touch-360-webgl",
+      "game": "physics",
+      "runs": 3,
+      "medianFirstReadyMs": 489,
+      "medianPerRunP95FrameMs": 17.1,
+      "medianPerRunP50FrameMs": 16.7,
+      "requestCounts": [
+        1,
+        1,
+        1
+      ],
+      "legacyOutcomes": [
+        null,
+        null,
+        null
+      ]
+    }
+  ]
+}
