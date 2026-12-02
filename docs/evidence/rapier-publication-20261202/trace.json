@@ -1,0 +1,16 @@
+{
+  "before": [
+    "../../../../../public/player/asset-standalone-worker.js",
+    "../../../../../public/player/generated-geometry-worker.js",
+    "../../../../../public/player/runtime.css",
+    "../../../../../public/player/runtime.js"
+  ],
+  "after": [
+    "../../../../../public/player/asset-standalone-worker.js",
+    "../../../../../public/player/generated-geometry-worker.js",
+    "../../../../../public/player/rigid-body-LICENSE.txt",
+    "../../../../../public/player/rigid-body.js",
+    "../../../../../public/player/runtime.css",
+    "../../../../../public/player/runtime.js"
+  ]
+}

@@ -1,5 +1,24 @@
 # Development checkpoint
 
+## Restore dedicated publishing and include Rapier where needed
+
+Released `62eb1a57` on `dpl_EyYdLGpj6J8mBiVEu3PPi2jrM4pZ`.
+The publication verifier now accepts the shipped player bundle. Its
+old reserved size limit rejected the player before deployment. New
+physics publications include Rapier and its license, even when only
+a later campaign level uses physics. Both files are checked with the
+rest of the immutable art and runtime. The Next.js publication
+function trace adds exactly those two files.
+
+All 78 targeted publication tests, the optimized build, source rebuild
+and production smoke passed. Mocked publication created the exact
+Brassgate package. Signed-out Chromium loaded its local engine,
+opened the gate, crossed the sensor, scored eight, and restarted
+at zero in WebGL and Canvas2D.
+[Signed-out playback](evidence/rapier-publication-20261202/browser.json),
+[build trace](evidence/rapier-publication-20261202/trace.json),
+[production](evidence/rapier-publication-20261202/production.json).
+
 ## Match campaign edit scope and recover expired OpenRouter drafts
 
 Released `dab7fa0d` on `dpl_CGrViadUzsMt4tzmTaSDURSx6ifA`.
