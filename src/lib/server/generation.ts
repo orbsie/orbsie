@@ -403,6 +403,7 @@ export function buildProviderMessages({
   authoringPlan,
   authoringCheckpoints,
   authoringNotes,
+  campaignPlanInstruction,
   surfaceSlotEditing = false,
   deepSeekCorePass,
   catalogTools,
@@ -423,6 +424,7 @@ export function buildProviderMessages({
   authoringPlan?: boolean;
   authoringCheckpoints?: boolean;
   authoringNotes?: boolean;
+  campaignPlanInstruction?: string;
   surfaceSlotEditing?: boolean;
   deepSeekCorePass?: boolean;
   catalogTools?: boolean;
@@ -481,6 +483,7 @@ export function buildProviderMessages({
         }),
         selectedSurface ? selectedSurfaceInstruction : "",
         authoringPlan ? authoringPlanInstructionForFormat(outputFormat) : "",
+        campaignPlanInstruction,
         authoringCheckpoints
           ? authoringCheckpointInstructionForFormat(outputFormat)
           : "",
@@ -493,6 +496,11 @@ export function buildProviderMessages({
     { role: "user", content: userContent },
   ];
 }
+
+type CampaignPlanCapture = {
+  instruction: string;
+  accept: (value: unknown) => void;
+};
 
 export async function generateCommands({
   provider,
@@ -519,6 +527,7 @@ export async function generateCommands({
   observability,
   lifecycle,
   prepareBackgroundReview = false,
+  campaignPlan,
   claimGenerationContinuation,
 }: {
   provider: "openrouter" | "gateway";
@@ -551,6 +560,7 @@ export async function generateCommands({
   lifecycle?: AuthoringLifecycleHooks;
   /** Capture server-owned bake and gameplay evidence for a consented review. */
   prepareBackgroundReview?: boolean;
+  campaignPlan?: CampaignPlanCapture;
   /** Reserve inference capacity before continuing a validated draft. */
   claimGenerationContinuation?: (
     signal: AbortSignal,
@@ -645,6 +655,7 @@ export async function generateCommands({
     authoringPlan,
     authoringCheckpoints: authoringPlan && authoringCheckpoints,
     authoringNotes: streamPublicNotes,
+    campaignPlanInstruction: campaignPlan?.instruction,
     surfaceSlotEditing,
     deepSeekCorePass,
     catalogTools: useCatalogTools,
@@ -851,6 +862,7 @@ export async function generateCommands({
           ? (value as Record<string, unknown>)
           : undefined;
       let acceptedPlan: AuthoringPlan | undefined;
+      let campaignPlanAccepted = false;
       let sawAuthoringNote = false;
       let sawInvalidAuthoringNote = false;
       let sawInvalidAuthoringStep = false;
@@ -993,6 +1005,26 @@ export async function generateCommands({
         commandTypeUnderValidation = safeSceneCommandType(
           objectRecord(input)?.type,
         );
+        const candidate = objectRecord(input);
+        if (candidate?.type === "authoring_campaign_plan") {
+          try {
+            if (
+              !campaignPlan ||
+              count !== 1 ||
+              Object.keys(candidate).length !== 2 ||
+              !("plan" in candidate)
+            )
+              throw Error("Invalid campaign plan position.");
+            campaignPlan.accept(candidate.plan);
+            campaignPlanAccepted = true;
+          } catch {
+            throw new SceneProtocolError(finishReason, {
+              protocolSubreason: "campaign-plan-invalid",
+            });
+          }
+          activeCommandInput = undefined;
+          return;
+        }
         if (isAuthoringPlanRecord(input)) {
           if (!authoringPlan || count !== 1)
             throw new SceneProtocolError(finishReason, {
@@ -1600,7 +1632,7 @@ export async function generateCommands({
           : rejectedSceneUpdate
             ? "scene-update-continuation"
             : actionlessStop
-              ? `${actionlessStop}-continuation` as const
+              ? (`${actionlessStop}-continuation` as const)
               : missingFinalCommand
                 ? "commit-continuation"
                 : undefined;
@@ -1779,6 +1811,10 @@ export async function generateCommands({
                 : "no-supported-commands",
           });
         }
+        if (campaignPlan && !campaignPlanAccepted)
+          throw new SceneProtocolError(finishReason, {
+            protocolSubreason: "campaign-plan-invalid",
+          });
         if (!pendingCommit) {
           missingCommit = true;
           const message =

@@ -51,6 +51,7 @@ export const sceneProtocolSubreasons = [
   "invalid-authoring-step",
   "missing-commit",
   "structured-root-record",
+  "campaign-plan-invalid",
   "unclassified",
 ] as const;
 export type SceneProtocolSubreason = (typeof sceneProtocolSubreasons)[number];
