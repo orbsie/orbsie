@@ -1,3 +1,4 @@
+import { readdir } from "node:fs/promises";
 import type { NextConfig } from "next";
 
 const modelingWorkerFiles = [
@@ -43,9 +44,10 @@ const config: NextConfig = {
     };
   },
   async headers() {
-    return [
-      {
-        source: "/materials/:path*",
+    const staticMaterials = (await readdir("public/materials"))
+      .filter((file) => /^[a-f0-9]{64}\.pbr$/.test(file))
+      .map((file) => ({
+        source: `/materials/${file}`,
         headers: [
           { key: "Content-Type", value: "application/octet-stream" },
           {
@@ -53,7 +55,9 @@ const config: NextConfig = {
             value: "public, max-age=31536000, immutable",
           },
         ],
-      },
+      }));
+    return [
+      ...staticMaterials,
       {
         source: "/(.*)",
         headers: [

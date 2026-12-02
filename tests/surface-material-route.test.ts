@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { GET } from "../src/app/api/materials/[file]/route";
 import {
   CatalogObjectStorageError,
@@ -26,7 +26,11 @@ function read(file: string) {
   return GET(request, { params: Promise.resolve({ file }) });
 }
 
-afterEach(() => vi.resetAllMocks());
+beforeEach(() => vi.stubEnv("VERCEL", "1"));
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.resetAllMocks();
+});
 
 it("serves only an allowlisted material with its immutable content identity", async () => {
   const bytes = readFileSync(
@@ -45,6 +49,19 @@ it("serves only an allowlisted material with its immutable content identity", as
     cloudMaterial.sha256,
     cloudMaterial.bytes,
   );
+});
+
+it("reads a checked-in cloud material in a local production build without credentials", async () => {
+  vi.stubEnv("VERCEL", undefined);
+  vi.stubEnv("NODE_ENV", "production");
+  const file = `${cloudMaterial.sha256}.pbr`;
+  const response = await read(file);
+
+  expect(response.status).toBe(200);
+  expect(Buffer.from(await response.arrayBuffer())).toEqual(
+    readFileSync(`assets/surface-materials/${file}`),
+  );
+  expect(readCatalogObject).not.toHaveBeenCalled();
 });
 
 it("rejects unknown, malformed, and static file requests without using cloud storage", async () => {
