@@ -15,7 +15,9 @@ main {
   --player-safe-right: env(safe-area-inset-right, 0px);
   --player-safe-bottom: env(safe-area-inset-bottom, 0px);
   --player-safe-left: env(safe-area-inset-left, 0px);
+  --player-hud-top: calc(82px + var(--player-safe-top));
   --game-countdown-max-width: min(14rem, 42vw);
+  --graphics-advisory-bottom: calc(48px + var(--player-safe-bottom));
 }
 .canvas {
   position: absolute;
@@ -76,7 +78,7 @@ header span {
 }
 .player-hud {
   position: absolute;
-  top: calc(82px + var(--player-safe-top));
+  top: var(--player-hud-top);
   left: calc(25px + var(--player-safe-left));
   right: calc(25px + var(--player-safe-right));
   display: flex;
@@ -285,7 +287,6 @@ main.touch-layout footer {
   padding: 10px 14px;
 }
 .graphics-player-error:has(.is-advisory) {
-  --graphics-advisory-bottom: calc(48px + var(--player-safe-bottom));
   top: auto;
   bottom: var(--graphics-advisory-bottom);
   transform: translateX(-50%);
@@ -298,6 +299,9 @@ main.touch-layout footer {
 }
 .graphics-player-error:has(.is-advisory details[open]) {
   z-index: 2;
+}
+main.touch-layout:has(.graphics-player-error .is-advisory details[open]) .win {
+  z-index: 3;
 }
 @media (orientation: landscape) and (max-height: 600px) {
   /* Keep the advisory clear of the score and its touch-scrollable countdowns. */
@@ -313,8 +317,50 @@ main.touch-layout footer {
     );
   }
 }
-main.touch-layout .graphics-player-error:has(.is-advisory) {
+main.touch-layout {
   --graphics-advisory-bottom: calc(118px + var(--player-safe-bottom));
+}
+@media (orientation: portrait) {
+  /* Share the space above the controls when countdowns and advice can scroll. */
+  main.touch-layout:has(.graphics-player-error .is-advisory):has(.player-hud) {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) fit-content(50%);
+    gap: 8px;
+    padding-block: var(--player-hud-top) var(--graphics-advisory-bottom);
+    padding-inline: var(--player-safe-left) var(--player-safe-right);
+  }
+  main.touch-layout:has(.graphics-player-error .is-advisory) .player-hud {
+    position: relative;
+    inset: auto;
+    grid-row: 1;
+    align-items: stretch;
+    min-height: 0;
+    margin-inline: 25px;
+  }
+  main.touch-layout:has(.graphics-player-error .is-advisory)
+    .player-hud
+    > .player-instructions {
+    align-self: flex-start;
+  }
+  main.touch-layout:has(.graphics-player-error .is-advisory)
+    .player-scoreboard {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+  }
+  main.touch-layout:has(.graphics-player-error .is-advisory)
+    .player-scoreboard
+    > :not([role="list"]) {
+    flex-shrink: 0;
+  }
+  main.touch-layout:has(.player-hud) .graphics-player-error:has(.is-advisory) {
+    position: relative;
+    inset: auto;
+    grid-row: 2;
+    justify-self: center;
+    max-height: none;
+    transform: none;
+  }
 }
 .software-world {
   position: absolute;
@@ -393,7 +439,7 @@ main.touch-layout .graphics-player-error:has(.is-advisory) {
   main.touch-layout footer {
     display: none;
   }
-  main.touch-layout .graphics-player-error:has(.is-advisory) {
+  main.touch-layout {
     --graphics-advisory-bottom: calc(86px + var(--player-safe-bottom));
   }
   .world-navigation-controls {
