@@ -17,13 +17,17 @@ crystals, won through the portal, and restarted at zero. Headed Chromium
 passed the same route with emulated touch and forced Canvas2D. Headless
 Chromium suspended animation callbacks for 5.33 seconds in one fallback
 attempt, while the renderer remained mounted and its heartbeat ran. That
-attempt timed out. Physical device checks and a real ERROR replacement
-preserving the previous release remain open. All 111 publication and
+attempt timed out. An independent trace reproduced the pause in a bare
+document animation callback alongside the app. Chromium delivered timers
+while compositor BeginFrame events paused. Physical device checks and a
+real ERROR replacement preserving the previous release remain open.
+All 111 publication and
 flagship tests passed.
 [Public Orb](https://orbsie.com/o/pub-free-816671b2-cf71-4c75-bd96-d4dc88a42a03),
 [keyboard proof](evidence/public-flagship-gateway-20261202/webgl-keyboard.json),
 [touch proof](evidence/public-flagship-gateway-20261202/canvas2d-touch.json),
-and [headless diagnostics](evidence/public-flagship-gateway-20261202/headless-scheduling-diagnostic.json).
+[headless diagnostics](evidence/public-flagship-gateway-20261202/headless-scheduling-diagnostic.json),
+and [frame delivery probe](evidence/public-flagship-gateway-20261202/chromium-frame-delivery.json).
 
 The six-case browser edit benchmark passed, including Stop and reload of a
 paused prompt. A separate ferry validator journey resumed a scoped reader

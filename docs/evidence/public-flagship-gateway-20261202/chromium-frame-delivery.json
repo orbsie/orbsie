@@ -1,0 +1,59 @@
+{
+  "mode": "default",
+  "result": {
+    "status": null,
+    "error": "No observation while approaching platform-c.",
+    "elapsedMs": null
+  },
+  "requests": [],
+  "boundary": {
+    "renderer": {
+      "renderer": "software",
+      "mounted": true,
+      "canvasConnected": true,
+      "playing": true,
+      "phase": "editing",
+      "documentVisibility": "visible",
+      "documentHasFocus": true,
+      "loopStopped": false,
+      "frameScheduled": true,
+      "frameCount": 204,
+      "lastFrameAtMs": 10741.5,
+      "lastFrameAgeMs": 10.700000017881393,
+      "lastFrameGapMs": 16.700000000000728,
+      "maxFrameGapMs": 3583.0999999999995,
+      "lastFrameDurationMs": 4.4000000059604645,
+      "maxFrameDurationMs": 28.299999982118607,
+      "heartbeatCount": 133,
+      "lastHeartbeatAtMs": 10732.40000000596,
+      "lastHeartbeatAgeMs": 19.80000001192093,
+      "maxHeartbeatGapMs": 3360.4000000059605,
+      "observationCount": 204,
+      "lastObservationAtMs": 10741.700000017881,
+      "runtimeError": null
+    },
+    "documentAnimationGaps": [
+      {
+        "beginAtMs": 1058.6,
+        "endAtMs": 4408.4,
+        "durationMs": 3349.7999999999997
+      },
+      {
+        "beginAtMs": 6541.7,
+        "endAtMs": 10124.8,
+        "durationMs": 3583.0999999999995
+      }
+    ],
+    "documentTimers": {
+      "count": 68,
+      "first": {
+        "now": 4396.200000017881,
+        "age": 3337.6000000178815
+      },
+      "last": {
+        "now": 10102.5,
+        "age": 3560.8
+      }
+    }
+  }
+}
