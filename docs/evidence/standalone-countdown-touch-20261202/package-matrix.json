@@ -1,0 +1,149 @@
+{
+  "projectId": "f2713b3e-49d9-43ea-b87d-5c13f724e68a",
+  "revision": 3,
+  "baseZipSha256": "c339ce3ff2dfc63d3d6f05d73b46456f82f158937f13a46c8586540303df0586",
+  "fixtureZipSha256": "495385e5ac7bbbd9fb1ff39ab06b9017c3181b9095174dcc2d522ea38a82ea1b",
+  "runtimeCssSha256": "1396a389566dd2d9f0c7db701a7cab04794a579a17fa94a566c296d1ee393312",
+  "proof": "Repacked prior ZIP served as static files with six countdown rules and rebuilt runtime/source.",
+  "outsideRequests": [],
+  "journeys": [
+    {
+      "viewport": [
+        740,
+        320
+      ],
+      "safeArea": {
+        "top": 8,
+        "right": 10,
+        "bottom": 12,
+        "left": 8
+      },
+      "renderer": "WebGL",
+      "publishedStyleSandbox": false,
+      "listHeight": 37.453125,
+      "controlGap": 8,
+      "firstSwipe": 123,
+      "lastSwipe": 184,
+      "allTimersReachable": true,
+      "trusted": true,
+      "movedX": 0.468980121157908,
+      "jumpDelta": 0.7120631998752238,
+      "expandedGraphicsActionReachable": false,
+      "graphicsScroll": 0,
+      "restart": true
+    },
+    {
+      "viewport": [
+        568,
+        320
+      ],
+      "safeArea": {
+        "top": 8,
+        "right": 10,
+        "bottom": 12,
+        "left": 8
+      },
+      "renderer": "Canvas2D",
+      "publishedStyleSandbox": false,
+      "listHeight": 37.453125,
+      "controlGap": 8,
+      "firstSwipe": 117,
+      "lastSwipe": 184,
+      "allTimersReachable": true,
+      "trusted": true,
+      "movedX": 0.467927021999947,
+      "jumpDelta": 0.6498748499999998,
+      "expandedGraphicsActionReachable": true,
+      "graphicsScroll": 64,
+      "restart": true
+    },
+    {
+      "viewport": [
+        740,
+        320
+      ],
+      "safeArea": {
+        "top": 8,
+        "right": 10,
+        "bottom": 12,
+        "left": 8
+      },
+      "renderer": "Canvas2D",
+      "publishedStyleSandbox": true,
+      "listHeight": 37.453125,
+      "controlGap": 8,
+      "firstSwipe": 121,
+      "lastSwipe": 184,
+      "allTimersReachable": true,
+      "trusted": true,
+      "movedX": 0.46792702199994657,
+      "jumpDelta": 0.6498748500000007,
+      "expandedGraphicsActionReachable": true,
+      "graphicsScroll": 0,
+      "restart": true
+    },
+    {
+      "viewport": [
+        360,
+        640
+      ],
+      "safeArea": {
+        "top": 47,
+        "right": 0,
+        "bottom": 34,
+        "left": 0
+      },
+      "renderer": "Canvas2D",
+      "publishedStyleSandbox": true,
+      "listHeight": 73.953125,
+      "controlGap": 230.5,
+      "firstSwipe": 122,
+      "lastSwipe": 147,
+      "allTimersReachable": true,
+      "trusted": true,
+      "movedX": 0.46827805502470277,
+      "jumpDelta": 0.6498748500000002,
+      "expandedGraphicsActionReachable": true,
+      "graphicsScroll": 0,
+      "restart": true
+    },
+    {
+      "viewport": [
+        740,
+        320
+      ],
+      "input": "desktop keyboard and mouse",
+      "movedX": 0.3506819917523162,
+      "wheelScroll": 50,
+      "allTimersReachable": true,
+      "restart": true
+    }
+  ],
+  "graphicsBeforeScroll": [
+    {
+      "width": 568,
+      "height": 320,
+      "box": [
+        33,
+        20,
+        266,
+        202
+      ],
+      "retry": {
+        "x": 53,
+        "y": 249.5,
+        "width": 81.15625,
+        "height": 26,
+        "top": 249.5,
+        "right": 134.15625,
+        "bottom": 275.5,
+        "left": 53
+      },
+      "target": "<button aria-label=\"Left\">←</button>",
+      "clientHeight": 202,
+      "scrollHeight": 266,
+      "scrollTop": 0
+    }
+  ],
+  "passed": true
+}

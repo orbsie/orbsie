@@ -1,0 +1,45 @@
+{
+  "engine": "26.6",
+  "scope": "Linux WebKit touch viewport, trusted touch taps, swipe hit-target geometry, and real keyboard scrolling",
+  "runs": [
+    {
+      "variant": "before",
+      "renderer": "webgl",
+      "box": {
+        "x": 593.59375,
+        "y": 199.546875,
+        "width": 111.40625,
+        "height": 96
+      },
+      "hit": {
+        "inside": false,
+        "tag": "DIV",
+        "className": "controls"
+      },
+      "scroll": 124,
+      "jump": true,
+      "restart": true,
+      "trustedTouches": 3
+    },
+    {
+      "variant": "after",
+      "renderer": "webgl",
+      "box": {
+        "x": 593.59375,
+        "y": 199.546875,
+        "width": 111.40625,
+        "height": 25.453125
+      },
+      "hit": {
+        "inside": true,
+        "tag": "SPAN",
+        "className": ""
+      },
+      "scroll": 163,
+      "jump": true,
+      "restart": true,
+      "trustedTouches": 3
+    }
+  ],
+  "passed": true
+}

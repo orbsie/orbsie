@@ -1,0 +1,59 @@
+{
+  "projectId": "f2713b3e-49d9-43ea-b87d-5c13f724e68a",
+  "revision": 3,
+  "externalRequests": [],
+  "journeys": [],
+  "landscapeCountdown": {
+    "before": {
+      "label": "Countdowns",
+      "inside": true,
+      "hit": false,
+      "rect": [
+        594,
+        188,
+        111,
+        96
+      ],
+      "target": "<div class=\"controls\"><button aria-label=\"Forward\">↑</button><button aria-label=\"Left\">←</button><button aria-label=\"Back\">↓</button><button aria-label=\"Right\">→</button><button ar"
+    },
+    "without": "<div class=\"controls\"><button aria-label=\"Forward\">↑</button><button aria-label=\"Left\">←</button><button aria-label=\"Back\">↓</button><button aria-label=\"Right\">→</button><button ar"
+  },
+  "swipes": [
+    {
+      "width": 740,
+      "height": 320,
+      "swipeResults": [
+        {
+          "x": 649,
+          "y": 236,
+          "hit": "<div class=\"controls\"><button aria-label=\"Forward\">↑</button><button aria-label=\"Left\">←</button><button aria-label=\"Back\">↓</butt",
+          "moved": 0,
+          "touch": {
+            "trusted": true,
+            "target": "<div class=\"controls\"><button aria-label=\"Forward\">↑</button><button aria-label=\"Left\">←</button><button aria-"
+          }
+        },
+        {
+          "x": 694,
+          "y": 251,
+          "hit": "<button aria-label=\"Jump\" data-player-action=\"\">↗</button>",
+          "moved": 0,
+          "touch": {
+            "trusted": true,
+            "target": "<button aria-label=\"Jump\" data-player-action=\"\">↗</button>"
+          }
+        },
+        {
+          "x": 649,
+          "y": 211,
+          "hit": "<ul class=\"a\" role=\"list\" aria-label=\"Countdowns\" tabindex=\"0\"><li><div class=\"e\" role=\"timer\" aria-label=\"Kiln one, 80 seconds re",
+          "moved": 118,
+          "touch": {
+            "trusted": true,
+            "target": "<span aria-hidden=\"true\">Kiln one</span>"
+          }
+        }
+      ]
+    }
+  ]
+}

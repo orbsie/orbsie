@@ -1,5 +1,24 @@
 # Development checkpoint
 
+## Keep standalone countdowns touch-scrollable
+
+Released `faada4ec` on `dpl_ASMXns2gaDkhy68YnCTU4Yz1Tzk3`.
+The standalone player now reserves space for countdowns above the button
+row and passes touches through the gaps between movement buttons. Trusted
+Chromium swipes reached the sixth timer in both the offline ZIP and a
+cross-origin sandboxed player. Right, Jump, restart, and expanded graphics
+advice remained usable in the same runs. WebKit verified touch targets,
+keyboard scrolling, Jump, and restart on the rebuilt player. The physical
+phone gate remains open. In short landscape, a single timer with a long
+wrapped name still needs touch scrolling enabled.
+
+The optimized build, 20 targeted tests, offline source rebuild, and
+production smoke passed. The live runtime, CSS, and source manifest match
+the tested files. This player ships with new downloads and publications.
+[Package matrix](evidence/standalone-countdown-touch-20261202/package-matrix.json),
+[WebKit](evidence/standalone-countdown-touch-20261202/webkit.json),
+and [production](evidence/standalone-countdown-touch-20261202/production.json).
+
 ## Keep mobile campaign play and recovery controls reachable
 
 Released `c6733977` on `dpl_GdQboTrM8gKP7LyDvSfiPh3eokS3`.
