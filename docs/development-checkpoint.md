@@ -1,5 +1,36 @@
 # Development checkpoint
 
+## Extend repeated cuts and finish mobile detail and recovery checks
+
+Released `c7f91658` on `dpl_6LMecKpTZnpPAUMuaUMGa44yt2CS`.
+The agent receives an editable recipe for repeated through-cuts. A count-only
+edit produced one additional hole with the expected volume and the same stock
+bounds. Exact geometry loads ahead of optional visual reduction, with one
+reduction allowed to wait. A forced overlap now produces both 5,270-triangle
+detail meshes while retaining the two exact 12,096-triangle sources. Mixed
+worker and runtime versions still deliver exact geometry.
+
+Back to planet preserves the saved conversation and interrupted review. The
+composer follows the keyboard's visible viewport, and the downloaded player's
+graphics advice leaves the countdown list and restart controls usable. Android
+15 Chrome submitted Create and Change this with 71 CSS pixels visible above
+Gboard. Resume, reload, pinch, and independent ZIP playback passed. WebKit
+passed create, a selected-part edit, failed-edit recovery, and ZIP win and
+restart. These used an Android emulator, browser touch emulation, and fixtures.
+A separate editor check still found that an expanded recovery message can
+cover Jump in landscape.
+
+265 focused tests, the optimized build, source rebuild, and production smoke
+passed. The worker passed six additional Blender-backed cases. Local reruns of
+that suite hit the workstation process limit before assertions. Chromium and
+Node reproduced the same Rapier hinge, sensor, and restored checkpoint trace.
+The live player, worker, Rapier module, and license bytes matched this build.
+[Deferred detail](evidence/richer-modeling-follow-through-20261202/deferred-detail.json),
+[Android](evidence/richer-modeling-follow-through-20261202/android.json),
+[WebKit](evidence/richer-modeling-follow-through-20261202/webkit.json),
+[Rapier](evidence/richer-modeling-follow-through-20261202/rapier.json),
+[production](evidence/richer-modeling-follow-through-20261202/production.json).
+
 ## Publish the exact local world and verify share links
 
 Released `ae8876f1` on `dpl_bZxuUfejZ4o9BdfjUCZWAXezZL3c`.

@@ -1,0 +1,22 @@
+{
+  "browser": "chromium 153.0.8010.12",
+  "node": "v22.22.0",
+  "ticks": 72,
+  "checkpointTick": 32,
+  "doorContactTick": 17,
+  "doorRotationAtSensorEnter": [
+    -4.409621556789034e-9,
+    -0.5326650142669678,
+    1.246602199245217e-8,
+    0.8463261127471924
+  ],
+  "sensorEnterTick": 32,
+  "sensorExitTick": 39,
+  "nodeBrowserTraceSha256": "084927d4d093e146f00b620341adf2d09fe0b9502e6eaafed53f63dd02caf225",
+  "wasmInstantiations": 1,
+  "browserFixtureBundleBytes": 4810289,
+  "browserFixtureBundleGzipBytes": 1744499,
+  "browserFixtureDurationMs": 148,
+  "externalRequests": 0,
+  "inferenceCalls": 0
+}

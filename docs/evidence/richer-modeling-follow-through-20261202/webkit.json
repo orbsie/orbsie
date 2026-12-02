@@ -1,0 +1,108 @@
+{
+  "source": "c7f91658d13640fb29e949580e722ec6bbc6be2a",
+  "scope": "Playwright WebKit touch emulation on Linux",
+  "actualDevice": false,
+  "liveInferenceCalls": 0,
+  "requests": [
+    {
+      "fixtureRequestId": "fixture-webkit-relay-1",
+      "projectId": "f91332fa-b332-48d0-9834-a272029d5a16",
+      "revision": 0,
+      "selected": null,
+      "prompt": "Make Amber Relay, a little island game with an editable amber signal tower. Touch right for seven points, then forward to finish."
+    },
+    {
+      "fixtureRequestId": "fixture-webkit-relay-2",
+      "projectId": "f91332fa-b332-48d0-9834-a272029d5a16",
+      "revision": 4,
+      "selected": "amber-tower",
+      "prompt": "Widen only the amber signal tower from 1 meter to 1.45 meters. Keep the game and other details."
+    },
+    {
+      "fixtureRequestId": "fixture-webkit-relay-3",
+      "projectId": "f91332fa-b332-48d0-9834-a272029d5a16",
+      "revision": 4,
+      "selected": "amber-tower",
+      "prompt": "Widen only the amber signal tower from 1 meter to 1.45 meters. Keep the game and other details."
+    }
+  ],
+  "phases": {
+    "createAndPersistMs": 527,
+    "failedScopedEditMs": 158,
+    "retryAndPersistMs": 154,
+    "reloadMs": 281
+  },
+  "blockedExternal": [],
+  "pageErrors": [],
+  "version": "26.6",
+  "initial": {
+    "id": "f91332fa-b332-48d0-9834-a272029d5a16",
+    "revision": 4,
+    "hash": "96d68e98e3ac7a230e36dfc981a53aa7404de4278840d8b199e5423407d2ec86",
+    "messages": 3
+  },
+  "refined": {
+    "id": "f91332fa-b332-48d0-9834-a272029d5a16",
+    "revision": 6,
+    "hash": "3b31627a8d0af1976ba6d240c357e92a0f81069d74caea0dfacacccf9109b82d",
+    "messages": 5
+  },
+  "editorPlayback": {
+    "renderer": "webgl",
+    "projectId": "f91332fa-b332-48d0-9834-a272029d5a16",
+    "revision": 6,
+    "simulationDeltaMs": 16,
+    "playing": true,
+    "player": {
+      "position": [
+        0,
+        0.42,
+        5
+      ],
+      "velocityY": 0
+    },
+    "entities": [
+      {
+        "id": "amber-tower",
+        "behavior": null,
+        "stage": "ready",
+        "position": [
+          1.2,
+          1.2,
+          -1.3
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    ],
+    "contacts": [],
+    "collected": [],
+    "scoreIds": [],
+    "gameScore": 7,
+    "status": "won",
+    "won": true,
+    "lost": false,
+    "reset": 0,
+    "sessionGeneration": 0,
+    "atMs": 937,
+    "platformContacts": [],
+    "bounceContacts": [],
+    "platformContactCounts": {},
+    "bounceContactCounts": {}
+  },
+  "export": {
+    "sameProjectId": true,
+    "sameRevision": true,
+    "exactModelHash": "3b31627a8d0af1976ba6d240c357e92a0f81069d74caea0dfacacccf9109b82d",
+    "privateMessages": 0,
+    "playerScore": 7,
+    "playerRenderer": "webgl",
+    "won": true,
+    "restartScore": 0,
+    "offlineRequests": 6
+  },
+  "passed": true
+}

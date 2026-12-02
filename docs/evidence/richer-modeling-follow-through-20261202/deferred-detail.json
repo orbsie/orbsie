@@ -1,0 +1,1450 @@
+{
+  "chromium": "153.0.8010.12",
+  "emulation": "360x640 touch viewport, DPR 2, 4x CDP CPU throttling for the page target",
+  "evidence": {
+    "before": [
+      {
+        "ids": [
+          "760c1a60a4fc01c3a668796c985b65c6aa59f700a674c3cb75a009ef832673e9",
+          "811be7aa3a08d20064016f0ceb1104c50ea672f2815199aa84d6242233a118d4"
+        ],
+        "bytes": [
+          275568,
+          275568
+        ],
+        "exactCounts": [
+          12096,
+          12096
+        ],
+        "hasDetails": [
+          true,
+          false
+        ],
+        "details": [
+          {
+            "triangles": 5270,
+            "silhouetteDifference": 0.01864035087719298
+          },
+          null
+        ],
+        "exactUnchanged": true,
+        "resolutions": 2,
+        "cacheMatches": true,
+        "peakWorkers": 2,
+        "active": 0,
+        "frameGaps": [
+          12.2,
+          16.7,
+          16.7,
+          16.6,
+          16.7,
+          16.7,
+          16.6,
+          16.7,
+          16.7,
+          16.6,
+          16.7,
+          16.7,
+          16.6,
+          16.7
+        ],
+        "taps": [
+          18.2,
+          16.6,
+          16.5,
+          20.4,
+          14.1,
+          1.8,
+          2.8,
+          3,
+          1.3
+        ],
+        "timeline": [
+          {
+            "name": "send:exact",
+            "time": 6.1,
+            "detail": "760c1a60"
+          },
+          {
+            "name": "receive:exact",
+            "time": 109.8,
+            "detail": {
+              "hash": "760c1a60",
+              "vertices": 36288
+            }
+          },
+          {
+            "name": "send:exact",
+            "time": 112.8,
+            "detail": "811be7aa"
+          },
+          {
+            "name": "ready:exact:0",
+            "time": 115.7
+          },
+          {
+            "name": "hold:render-lod",
+            "time": 131,
+            "detail": {
+              "hash": "760c1a60",
+              "vertices": 15810
+            }
+          },
+          {
+            "name": "receive:exact",
+            "time": 232.1,
+            "detail": {
+              "hash": "811be7aa",
+              "vertices": 36288
+            }
+          },
+          {
+            "name": "terminate:exact",
+            "time": 232.5,
+            "detail": "811be7aa"
+          },
+          {
+            "name": "ready:exact:1",
+            "time": 233.3
+          },
+          {
+            "name": "release:render-lod",
+            "time": 233.3
+          },
+          {
+            "name": "terminate:exact",
+            "time": 233.8,
+            "detail": "760c1a60"
+          },
+          {
+            "name": "ready:render-lod:0",
+            "time": 234.6
+          }
+        ]
+      },
+      {
+        "ids": [
+          "760c1a60a4fc01c3a668796c985b65c6aa59f700a674c3cb75a009ef832673e9",
+          "811be7aa3a08d20064016f0ceb1104c50ea672f2815199aa84d6242233a118d4"
+        ],
+        "bytes": [
+          275568,
+          275568
+        ],
+        "exactCounts": [
+          12096,
+          12096
+        ],
+        "hasDetails": [
+          true,
+          true
+        ],
+        "details": [
+          {
+            "triangles": 5270,
+            "silhouetteDifference": 0.01864035087719298
+          },
+          {
+            "triangles": 5270,
+            "silhouetteDifference": 0.01864035087719298
+          }
+        ],
+        "exactUnchanged": true,
+        "resolutions": 2,
+        "cacheMatches": true,
+        "peakWorkers": 2,
+        "active": 0,
+        "frameGaps": [
+          8.5,
+          16.7,
+          16.6,
+          16.7,
+          16.7,
+          16.7,
+          16.6,
+          16.7,
+          16.6,
+          16.7,
+          16.7,
+          16.6,
+          16.7,
+          16.7,
+          16.6,
+          16.7,
+          16.7,
+          16.6,
+          16.7,
+          16.7,
+          16.6,
+          16.7,
+          16.7,
+          16.6,
+          16.7
+        ],
+        "taps": [
+          10.6,
+          31.6,
+          15.1,
+          20.9,
+          12.4,
+          3.6,
+          1.8,
+          3.6,
+          2.7,
+          2.5,
+          4,
+          3.9,
+          5.3,
+          5.4,
+          16.9,
+          16.9
+        ],
+        "timeline": [
+          {
+            "name": "send:exact",
+            "time": 1.5,
+            "detail": "760c1a60"
+          },
+          {
+            "name": "receive:exact",
+            "time": 146,
+            "detail": {
+              "hash": "760c1a60",
+              "vertices": 36288
+            }
+          },
+          {
+            "name": "send:exact",
+            "time": 148.6,
+            "detail": "811be7aa"
+          },
+          {
+            "name": "ready:exact:0",
+            "time": 148.8
+          },
+          {
+            "name": "receive:render-lod",
+            "time": 225.7,
+            "detail": {
+              "hash": "760c1a60",
+              "vertices": 15810
+            }
+          },
+          {
+            "name": "terminate:exact",
+            "time": 226.5,
+            "detail": "760c1a60"
+          },
+          {
+            "name": "receive:exact",
+            "time": 387.6,
+            "detail": {
+              "hash": "811be7aa",
+              "vertices": 36288
+            }
+          },
+          {
+            "name": "ready:exact:1",
+            "time": 387.8
+          },
+          {
+            "name": "ready:render-lod:0",
+            "time": 387.9
+          },
+          {
+            "name": "receive:render-lod",
+            "time": 412.6,
+            "detail": {
+              "hash": "811be7aa",
+              "vertices": 15810
+            }
+          },
+          {
+            "name": "terminate:exact",
+            "time": 412.7,
+            "detail": "811be7aa"
+          },
+          {
+            "name": "ready:render-lod:1",
+            "time": 412.7
+          }
+        ]
+      },
+      {
+        "ids": [
+          "760c1a60a4fc01c3a668796c985b65c6aa59f700a674c3cb75a009ef832673e9",
+          "811be7aa3a08d20064016f0ceb1104c50ea672f2815199aa84d6242233a118d4"
+        ],
+        "bytes": [
+          275568,
+          275568
+        ],
+        "exactCounts": [
+          12096,
+          12096
+        ],
+        "hasDetails": [
+          true,
+          true
+        ],
+        "details": [
+          {
+            "triangles": 5270,
+            "silhouetteDifference": 0.01864035087719298
+          },
+          {
+            "triangles": 5270,
+            "silhouetteDifference": 0.01864035087719298
+          }
+        ],
+        "exactUnchanged": true,
+        "resolutions": 2,
+        "cacheMatches": true,
+        "peakWorkers": 2,
+        "active": 0,
+        "frameGaps": [
+          13.9,
+          16.6,
+          16.7,
+          16.7,
+          16.6,
+          16.8,
+          16.6,
+          16.6,
+          16.7,
+          16.7,
+          16.7,
+          16.6,
+          16.6,
+          16.7,
+          16.7,
+          16.6,
+          16.8
+        ],
+        "taps": [
+          10.6,
+          13.3,
+          4.4,
+          16.7,
+          18.3,
+          15.2,
+          19.5,
+          13.4
+        ],
+        "timeline": [
+          {
+            "name": "send:exact",
+            "time": 0.7,
+            "detail": "760c1a60"
+          },
+          {
+            "name": "receive:exact",
+            "time": 138.1,
+            "detail": {
+              "hash": "760c1a60",
+              "vertices": 36288
+            }
+          },
+          {
+            "name": "send:exact",
+            "time": 139.2,
+            "detail": "811be7aa"
+          },
+          {
+            "name": "ready:exact:0",
+            "time": 139.3
+          },
+          {
+            "name": "receive:render-lod",
+            "time": 172.2,
+            "detail": {
+              "hash": "760c1a60",
+              "vertices": 15810
+            }
+          },
+          {
+            "name": "terminate:exact",
+            "time": 172.3,
+            "detail": "760c1a60"
+          },
+          {
+            "name": "receive:exact",
+            "time": 272,
+            "detail": {
+              "hash": "811be7aa",
+              "vertices": 36288
+            }
+          },
+          {
+            "name": "ready:exact:1",
+            "time": 272.9
+          },
+          {
+            "name": "ready:render-lod:0",
+            "time": 273.2
+          },
+          {
+            "name": "receive:render-lod",
+            "time": 289.2,
+            "detail": {
+              "hash": "811be7aa",
+              "vertices": 15810
+            }
+          },
+          {
+            "name": "terminate:exact",
+            "time": 289.3,
+            "detail": "811be7aa"
+          },
+          {
+            "name": "ready:render-lod:1",
+            "time": 289.3
+          }
+        ]
+      },
+      {
+        "ids": [
+          "760c1a60a4fc01c3a668796c985b65c6aa59f700a674c3cb75a009ef832673e9",
+          "811be7aa3a08d20064016f0ceb1104c50ea672f2815199aa84d6242233a118d4"
+        ],
+        "bytes": [
+          275568,
+          275568
+        ],
+        "exactCounts": [
+          12096,
+          12096
+        ],
+        "hasDetails": [
+          true,
+          true
+        ],
+        "details": [
+          {
+            "triangles": 5270,
+            "silhouetteDifference": 0.01864035087719298
+          },
+          {
+            "triangles": 5270,
+            "silhouetteDifference": 0.01864035087719298
+          }
+        ],
+        "exactUnchanged": true,
+        "resolutions": 2,
+        "cacheMatches": true,
+        "peakWorkers": 2,
+        "active": 0,
+        "frameGaps": [
+          -1.6,
+          16.7,
+          16.6,
+          16.6,
+          16.7,
+          16.7,
+          16.7,
+          16.6,
+          16.8,
+          16.5,
+          16.7,
+          16.7,
+          16.7,
+          16.6,
+          16.7,
+          16.7,
+          16.6,
+          16.7,
+          16.7
+        ],
+        "taps": [
+          6.6,
+          17.7,
+          15.1,
+          10.6,
+          19.4,
+          12.1,
+          22.2,
+          13,
+          1.7,
+          3.1,
+          7.3
+        ],
+        "timeline": [
+          {
+            "name": "send:exact",
+            "time": 1.8,
+            "detail": "760c1a60"
+          },
+          {
+            "name": "receive:exact",
+            "time": 131.4,
+            "detail": {
+              "hash": "760c1a60",
+              "vertices": 36288
+            }
+          },
+          {
+            "name": "send:exact",
+            "time": 131.6,
+            "detail": "811be7aa"
+          },
+          {
+            "name": "ready:exact:0",
+            "time": 131.6
+          },
+          {
+            "name": "receive:render-lod",
+            "time": 186.8,
+            "detail": {
+              "hash": "760c1a60",
+              "vertices": 15810
+            }
+          },
+          {
+            "name": "terminate:exact",
+            "time": 186.9,
+            "detail": "760c1a60"
+          },
+          {
+            "name": "receive:exact",
+            "time": 285,
+            "detail": {
+              "hash": "811be7aa",
+              "vertices": 36288
+            }
+          },
+          {
+            "name": "ready:exact:1",
+            "time": 285.4
+          },
+          {
+            "name": "ready:render-lod:0",
+            "time": 285.4
+          },
+          {
+            "name": "receive:render-lod",
+            "time": 299.5,
+            "detail": {
+              "hash": "811be7aa",
+              "vertices": 15810
+            }
+          },
+          {
+            "name": "terminate:exact",
+            "time": 299.5,
+            "detail": "811be7aa"
+          },
+          {
+            "name": "ready:render-lod:1",
+            "time": 299.5
+          }
+        ]
+      }
+    ],
+    "after": [
+      {
+        "ids": [
+          "760c1a60a4fc01c3a668796c985b65c6aa59f700a674c3cb75a009ef832673e9",
+          "811be7aa3a08d20064016f0ceb1104c50ea672f2815199aa84d6242233a118d4"
+        ],
+        "bytes": [
+          275568,
+          275568
+        ],
+        "exactCounts": [
+          12096,
+          12096
+        ],
+        "hasDetails": [
+          true,
+          true
+        ],
+        "details": [
+          {
+            "triangles": 5270,
+            "silhouetteDifference": 0.01864035087719298
+          },
+          {
+            "triangles": 5270,
+            "silhouetteDifference": 0.01864035087719298
+          }
+        ],
+        "exactUnchanged": true,
+        "resolutions": 2,
+        "cacheMatches": true,
+        "peakWorkers": 2,
+        "active": 0,
+        "frameGaps": [
+          1.3,
+          16.7,
+          16.7,
+          16.6,
+          16.7,
+          16.7,
+          16.6,
+          16.7,
+          16.6,
+          16.7,
+          16.7,
+          16.6,
+          16.7,
+          16.7,
+          16.6,
+          16.7,
+          16.6,
+          16.8,
+          16.6,
+          16.7,
+          16.6,
+          16.7,
+          16.7,
+          16.6,
+          16.7,
+          16.6,
+          16.7,
+          16.7
+        ],
+        "taps": [
+          21.4,
+          17.9,
+          2.9,
+          3.5,
+          6.5,
+          15.7,
+          12.1,
+          9.9,
+          9.7,
+          2.4,
+          2.4,
+          5.8,
+          11.4,
+          20.4,
+          13.9,
+          12.8,
+          3.5,
+          6.3
+        ],
+        "timeline": [
+          {
+            "name": "send:exact",
+            "time": 3.6,
+            "detail": "760c1a60"
+          },
+          {
+            "name": "receive:exact",
+            "time": 102,
+            "detail": {
+              "hash": "760c1a60",
+              "vertices": 36288
+            }
+          },
+          {
+            "name": "terminate:exact",
+            "time": 102.4,
+            "detail": "760c1a60"
+          },
+          {
+            "name": "send:exact",
+            "time": 102.6,
+            "detail": "811be7aa"
+          },
+          {
+            "name": "ready:exact:0",
+            "time": 106.8
+          },
+          {
+            "name": "send:render-lod",
+            "time": 121.5
+          },
+          {
+            "name": "clone-ms",
+            "time": 124.6,
+            "detail": 3.1
+          },
+          {
+            "name": "hold:render-lod",
+            "time": 236.2,
+            "detail": {
+              "vertices": 15810
+            }
+          },
+          {
+            "name": "receive:exact",
+            "time": 269.2,
+            "detail": {
+              "hash": "811be7aa",
+              "vertices": 36288
+            }
+          },
+          {
+            "name": "terminate:exact",
+            "time": 269.2,
+            "detail": "811be7aa"
+          },
+          {
+            "name": "ready:exact:1",
+            "time": 269.3
+          },
+          {
+            "name": "release:render-lod",
+            "time": 270
+          },
+          {
+            "name": "terminate:render-lod",
+            "time": 270.5
+          },
+          {
+            "name": "ready:render-lod:0",
+            "time": 271
+          },
+          {
+            "name": "send:render-lod",
+            "time": 285.9
+          },
+          {
+            "name": "clone-ms",
+            "time": 291.1,
+            "detail": 5.2
+          },
+          {
+            "name": "receive:render-lod",
+            "time": 452.3,
+            "detail": {
+              "vertices": 15810
+            }
+          },
+          {
+            "name": "terminate:render-lod",
+            "time": 452.4
+          },
+          {
+            "name": "ready:render-lod:1",
+            "time": 452.4
+          }
+        ]
+      },
+      {
+        "ids": [
+          "760c1a60a4fc01c3a668796c985b65c6aa59f700a674c3cb75a009ef832673e9",
+          "811be7aa3a08d20064016f0ceb1104c50ea672f2815199aa84d6242233a118d4"
+        ],
+        "bytes": [
+          275568,
+          275568
+        ],
+        "exactCounts": [
+          12096,
+          12096
+        ],
+        "hasDetails": [
+          true,
+          true
+        ],
+        "details": [
+          {
+            "triangles": 5270,
+            "silhouetteDifference": 0.01864035087719298
+          },
+          {
+            "triangles": 5270,
+            "silhouetteDifference": 0.01864035087719298
+          }
+        ],
+        "exactUnchanged": true,
+        "resolutions": 2,
+        "cacheMatches": true,
+        "peakWorkers": 2,
+        "active": 0,
+        "frameGaps": [
+          10.5,
+          16.7,
+          16.6,
+          16.7,
+          16.7,
+          16.7,
+          16.6,
+          16.7,
+          16.6,
+          16.7,
+          16.7,
+          16.6,
+          16.7,
+          16.7,
+          16.7,
+          16.6,
+          16.7,
+          16.6,
+          16.7,
+          16.7,
+          16.6,
+          16.7,
+          16.7,
+          16.7
+        ],
+        "taps": [
+          21.5,
+          3.3,
+          3.1,
+          14.2,
+          18.5,
+          11.1,
+          23.6,
+          15.2,
+          19.4,
+          18.4,
+          29.7
+        ],
+        "timeline": [
+          {
+            "name": "send:exact",
+            "time": 1.1,
+            "detail": "760c1a60"
+          },
+          {
+            "name": "receive:exact",
+            "time": 122.2,
+            "detail": {
+              "hash": "760c1a60",
+              "vertices": 36288
+            }
+          },
+          {
+            "name": "terminate:exact",
+            "time": 122.7,
+            "detail": "760c1a60"
+          },
+          {
+            "name": "send:exact",
+            "time": 123.3,
+            "detail": "811be7aa"
+          },
+          {
+            "name": "ready:exact:0",
+            "time": 123.6
+          },
+          {
+            "name": "send:render-lod",
+            "time": 123.7
+          },
+          {
+            "name": "clone-ms",
+            "time": 124.6,
+            "detail": 0.9
+          },
+          {
+            "name": "receive:render-lod",
+            "time": 239.5,
+            "detail": {
+              "vertices": 15810
+            }
+          },
+          {
+            "name": "terminate:render-lod",
+            "time": 240
+          },
+          {
+            "name": "receive:exact",
+            "time": 263.3,
+            "detail": {
+              "hash": "811be7aa",
+              "vertices": 36288
+            }
+          },
+          {
+            "name": "terminate:exact",
+            "time": 264.2,
+            "detail": "811be7aa"
+          },
+          {
+            "name": "ready:exact:1",
+            "time": 264.4
+          },
+          {
+            "name": "ready:render-lod:0",
+            "time": 264.4
+          },
+          {
+            "name": "send:render-lod",
+            "time": 264.9
+          },
+          {
+            "name": "clone-ms",
+            "time": 269,
+            "detail": 4.1
+          },
+          {
+            "name": "receive:render-lod",
+            "time": 397.6,
+            "detail": {
+              "vertices": 15810
+            }
+          },
+          {
+            "name": "terminate:render-lod",
+            "time": 397.7
+          },
+          {
+            "name": "ready:render-lod:1",
+            "time": 397.8
+          }
+        ]
+      },
+      {
+        "ids": [
+          "760c1a60a4fc01c3a668796c985b65c6aa59f700a674c3cb75a009ef832673e9",
+          "811be7aa3a08d20064016f0ceb1104c50ea672f2815199aa84d6242233a118d4"
+        ],
+        "bytes": [
+          275568,
+          275568
+        ],
+        "exactCounts": [
+          12096,
+          12096
+        ],
+        "hasDetails": [
+          true,
+          true
+        ],
+        "details": [
+          {
+            "triangles": 5270,
+            "silhouetteDifference": 0.01864035087719298
+          },
+          {
+            "triangles": 5270,
+            "silhouetteDifference": 0.01864035087719298
+          }
+        ],
+        "exactUnchanged": true,
+        "resolutions": 2,
+        "cacheMatches": true,
+        "peakWorkers": 2,
+        "active": 0,
+        "frameGaps": [
+          10.6,
+          16.7,
+          16.7,
+          16.7,
+          16.6,
+          16.7,
+          16.6,
+          16.7,
+          16.6,
+          16.7,
+          16.7,
+          16.7,
+          16.6,
+          16.7,
+          16.7,
+          16.7,
+          16.6,
+          16.7,
+          16.6,
+          16.6,
+          16.7,
+          16.7,
+          16.7,
+          16.7,
+          16.6
+        ],
+        "taps": [
+          14.6,
+          19.8,
+          23.3,
+          15.4,
+          21.8,
+          10,
+          17.3,
+          15.3,
+          14.9,
+          13.9,
+          3.1,
+          22.2,
+          13.6
+        ],
+        "timeline": [
+          {
+            "name": "send:exact",
+            "time": 2.9,
+            "detail": "760c1a60"
+          },
+          {
+            "name": "receive:exact",
+            "time": 146.1,
+            "detail": {
+              "hash": "760c1a60",
+              "vertices": 36288
+            }
+          },
+          {
+            "name": "terminate:exact",
+            "time": 146.7,
+            "detail": "760c1a60"
+          },
+          {
+            "name": "send:exact",
+            "time": 147.6,
+            "detail": "811be7aa"
+          },
+          {
+            "name": "ready:exact:0",
+            "time": 147.7
+          },
+          {
+            "name": "send:render-lod",
+            "time": 148.3
+          },
+          {
+            "name": "clone-ms",
+            "time": 151.7,
+            "detail": 3.4
+          },
+          {
+            "name": "receive:render-lod",
+            "time": 295,
+            "detail": {
+              "vertices": 15810
+            }
+          },
+          {
+            "name": "terminate:render-lod",
+            "time": 295
+          },
+          {
+            "name": "receive:exact",
+            "time": 295,
+            "detail": {
+              "hash": "811be7aa",
+              "vertices": 36288
+            }
+          },
+          {
+            "name": "terminate:exact",
+            "time": 295.1,
+            "detail": "811be7aa"
+          },
+          {
+            "name": "ready:exact:1",
+            "time": 295.2
+          },
+          {
+            "name": "ready:render-lod:0",
+            "time": 295.2
+          },
+          {
+            "name": "send:render-lod",
+            "time": 295.3
+          },
+          {
+            "name": "clone-ms",
+            "time": 295.8,
+            "detail": 0.5
+          },
+          {
+            "name": "receive:render-lod",
+            "time": 411.5,
+            "detail": {
+              "vertices": 15810
+            }
+          },
+          {
+            "name": "terminate:render-lod",
+            "time": 412.1
+          },
+          {
+            "name": "ready:render-lod:1",
+            "time": 412.1
+          }
+        ]
+      },
+      {
+        "ids": [
+          "760c1a60a4fc01c3a668796c985b65c6aa59f700a674c3cb75a009ef832673e9",
+          "811be7aa3a08d20064016f0ceb1104c50ea672f2815199aa84d6242233a118d4"
+        ],
+        "bytes": [
+          275568,
+          275568
+        ],
+        "exactCounts": [
+          12096,
+          12096
+        ],
+        "hasDetails": [
+          true,
+          true
+        ],
+        "details": [
+          {
+            "triangles": 5270,
+            "silhouetteDifference": 0.01864035087719298
+          },
+          {
+            "triangles": 5270,
+            "silhouetteDifference": 0.01864035087719298
+          }
+        ],
+        "exactUnchanged": true,
+        "resolutions": 2,
+        "cacheMatches": true,
+        "peakWorkers": 2,
+        "active": 0,
+        "frameGaps": [
+          14.1,
+          16.7,
+          16.7,
+          16.6,
+          16.7,
+          16.7,
+          16.6,
+          16.7,
+          16.7,
+          16.6,
+          16.7,
+          16.6,
+          16.7,
+          16.7,
+          16.7,
+          16.6,
+          16.7,
+          16.6,
+          16.7,
+          16.6,
+          16.8,
+          16.6,
+          16.6,
+          16.8,
+          16.6
+        ],
+        "taps": [
+          18.1,
+          15,
+          7.8,
+          24,
+          8.9,
+          18.5,
+          16,
+          14.1,
+          19.2,
+          22.8,
+          18.3,
+          9.4
+        ],
+        "timeline": [
+          {
+            "name": "send:exact",
+            "time": 1.7,
+            "detail": "760c1a60"
+          },
+          {
+            "name": "receive:exact",
+            "time": 168,
+            "detail": {
+              "hash": "760c1a60",
+              "vertices": 36288
+            }
+          },
+          {
+            "name": "terminate:exact",
+            "time": 168.6,
+            "detail": "760c1a60"
+          },
+          {
+            "name": "send:exact",
+            "time": 168.8,
+            "detail": "811be7aa"
+          },
+          {
+            "name": "ready:exact:0",
+            "time": 169.4
+          },
+          {
+            "name": "send:render-lod",
+            "time": 169.6
+          },
+          {
+            "name": "clone-ms",
+            "time": 183,
+            "detail": 13.4
+          },
+          {
+            "name": "receive:render-lod",
+            "time": 298.5,
+            "detail": {
+              "vertices": 15810
+            }
+          },
+          {
+            "name": "terminate:render-lod",
+            "time": 298.8
+          },
+          {
+            "name": "receive:exact",
+            "time": 303.1,
+            "detail": {
+              "hash": "811be7aa",
+              "vertices": 36288
+            }
+          },
+          {
+            "name": "terminate:exact",
+            "time": 303.1,
+            "detail": "811be7aa"
+          },
+          {
+            "name": "ready:exact:1",
+            "time": 303.1
+          },
+          {
+            "name": "ready:render-lod:0",
+            "time": 303.2
+          },
+          {
+            "name": "send:render-lod",
+            "time": 303.3
+          },
+          {
+            "name": "clone-ms",
+            "time": 304.1,
+            "detail": 0.8
+          },
+          {
+            "name": "receive:render-lod",
+            "time": 415.8,
+            "detail": {
+              "vertices": 15810
+            }
+          },
+          {
+            "name": "terminate:render-lod",
+            "time": 415.8
+          },
+          {
+            "name": "ready:render-lod:1",
+            "time": 415.8
+          }
+        ]
+      }
+    ],
+    "stale-worker": [
+      {
+        "ids": [
+          "760c1a60a4fc01c3a668796c985b65c6aa59f700a674c3cb75a009ef832673e9",
+          "811be7aa3a08d20064016f0ceb1104c50ea672f2815199aa84d6242233a118d4"
+        ],
+        "bytes": [
+          275568,
+          275568
+        ],
+        "exactCounts": [
+          12096,
+          12096
+        ],
+        "hasDetails": [
+          false,
+          false
+        ],
+        "details": [
+          null,
+          null
+        ],
+        "exactUnchanged": true,
+        "resolutions": 2,
+        "cacheMatches": true,
+        "peakWorkers": 1,
+        "active": 0,
+        "frameGaps": [
+          -6.1,
+          16.8,
+          16.6,
+          16.6,
+          16.8,
+          16.6,
+          16.6,
+          16.7,
+          16.7,
+          16.7,
+          16.6,
+          16.7,
+          16.7,
+          16.6,
+          16.7,
+          16.6,
+          16.8,
+          16.5,
+          16.7,
+          16.7,
+          16.7,
+          16.7
+        ],
+        "taps": [
+          19.7,
+          7.9,
+          4.4,
+          21.1,
+          13.8,
+          13.5,
+          16.9,
+          9.3,
+          22.1,
+          10.4,
+          10.2
+        ],
+        "timeline": [
+          {
+            "name": "send:exact",
+            "time": 5.6,
+            "detail": "760c1a60"
+          },
+          {
+            "name": "receive:exact",
+            "time": 189.8,
+            "detail": {
+              "hash": "760c1a60",
+              "vertices": 36288
+            }
+          },
+          {
+            "name": "terminate:exact",
+            "time": 193.6,
+            "detail": "760c1a60"
+          },
+          {
+            "name": "send:exact",
+            "time": 197.1,
+            "detail": "811be7aa"
+          },
+          {
+            "name": "ready:exact:0",
+            "time": 197.1
+          },
+          {
+            "name": "receive:exact",
+            "time": 353.5,
+            "detail": {
+              "hash": "811be7aa",
+              "vertices": 36288
+            }
+          },
+          {
+            "name": "terminate:exact",
+            "time": 353.5,
+            "detail": "811be7aa"
+          },
+          {
+            "name": "ready:exact:1",
+            "time": 353.5
+          }
+        ]
+      }
+    ],
+    "stale-client": [
+      {
+        "ids": [
+          "760c1a60a4fc01c3a668796c985b65c6aa59f700a674c3cb75a009ef832673e9",
+          "811be7aa3a08d20064016f0ceb1104c50ea672f2815199aa84d6242233a118d4"
+        ],
+        "bytes": [
+          275568,
+          275568
+        ],
+        "exactCounts": [
+          12096,
+          12096
+        ],
+        "hasDetails": [
+          false,
+          false
+        ],
+        "details": [
+          null,
+          null
+        ],
+        "exactUnchanged": true,
+        "resolutions": 2,
+        "cacheMatches": true,
+        "peakWorkers": 1,
+        "active": 0,
+        "frameGaps": [
+          -15,
+          16.6,
+          16.7,
+          16.7,
+          16.7,
+          16.6,
+          16.7,
+          16.6,
+          16.7,
+          16.7,
+          16.7,
+          16.7,
+          16.6,
+          16.6,
+          16.7,
+          16.7,
+          16.7,
+          16.7,
+          16.6,
+          16.7
+        ],
+        "taps": [
+          7.6,
+          13.7,
+          13.5,
+          1.1,
+          20.1,
+          6.3,
+          21.6,
+          11.8,
+          22.8
+        ],
+        "timeline": [
+          {
+            "name": "send:exact",
+            "time": 3,
+            "detail": "760c1a60"
+          },
+          {
+            "name": "receive:exact",
+            "time": 156.4,
+            "detail": {
+              "hash": "760c1a60",
+              "vertices": 36288
+            }
+          },
+          {
+            "name": "terminate:exact",
+            "time": 157.9,
+            "detail": "760c1a60"
+          },
+          {
+            "name": "send:exact",
+            "time": 158.9,
+            "detail": "811be7aa"
+          },
+          {
+            "name": "ready:exact:0",
+            "time": 161.5
+          },
+          {
+            "name": "receive:exact",
+            "time": 305.2,
+            "detail": {
+              "hash": "811be7aa",
+              "vertices": 36288
+            }
+          },
+          {
+            "name": "terminate:exact",
+            "time": 305.3,
+            "detail": "811be7aa"
+          },
+          {
+            "name": "ready:exact:1",
+            "time": 305.3
+          }
+        ]
+      }
+    ]
+  }
+}
