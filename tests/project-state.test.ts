@@ -48,3 +48,29 @@ it("keeps requests valid across edits of the same project", () => {
   scope.select("A");
   expect(current()).toBe(true);
 });
+
+it("binds the shareable release to the served snapshot, including during a later attempt", async () => {
+  const projectId = "brass-arch";
+  const request = { projectId, origin: "https://orbsie.example" };
+  const snapshotToken = "a".repeat(64);
+  const href =
+    "https://orbsie.example/o/brass-arch?session=glossy-meadow-ibrass-arch";
+  const ready = { state: "READY", url: "/o/brass-arch", servedRevision: 4 };
+  const pending = { state: "QUEUED", servedRevision: 4 };
+  for (const body of [ready, pending]) {
+    const parsed = await readPublication(
+      Response.json({ ...body, servedSnapshotToken: snapshotToken }),
+      () => true,
+      request,
+    );
+    expect(parsed?.release).toEqual({ revision: 4, href, snapshotToken });
+  }
+  for (const token of [undefined, "a".repeat(63), "A".repeat(64)]) {
+    const parsed = await readPublication(
+      Response.json({ ...ready, servedSnapshotToken: token }),
+      () => true,
+      request,
+    );
+    expect(parsed?.release).toEqual({ revision: 4, href });
+  }
+});

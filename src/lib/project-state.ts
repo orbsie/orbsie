@@ -41,7 +41,7 @@ const publicationStates = [
 ] as const;
 
 export type Publication = {
-  release?: { revision: number; href: string };
+  release?: { revision: number; href: string; snapshotToken?: string };
   state: (typeof publicationStates)[number];
   retryable: boolean;
   error?: string;
@@ -82,7 +82,14 @@ function readRelease(
       : data.url !== path && data.url !== url.href
   )
     return;
-  return { revision, href: setOrbSession(url, request.projectId).href };
+  const token = data.servedSnapshotToken;
+  return {
+    revision,
+    href: setOrbSession(url, request.projectId).href,
+    ...(typeof token === "string" && /^[a-f0-9]{64}$/.test(token)
+      ? { snapshotToken: token }
+      : {}),
+  };
 }
 
 export async function readPublication(
