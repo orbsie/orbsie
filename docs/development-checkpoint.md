@@ -1,5 +1,35 @@
 # Development checkpoint
 
+## Finish dictation reliably after Stop
+
+Released `785f9f67` on `dpl_9Xb6Et8bKTrXSCBwLjVgUKp1dFjJ`. Stop clears
+the listening state immediately and gives new final words two seconds to
+arrive. A session that never sends its end event is aborted. If the browser
+withdraws interim words during that interval, the visible draft stays
+intact. The landing microphone also has a higher contrast keyboard focus
+outline.
+
+Native Chrome's isolated synthetic audio probe showed Listening after audio
+ended without an end event. A separate fixture reproduced the UI failure
+against the previous build. The optimized correction passed 12 browser
+checks. Live desktop and emulated touch probes accepted a late final result,
+released the session at two seconds and ignored subsequent callbacks.
+The build, portable source rebuild and production smoke passed. The native
+probe of the corrected hook was inconclusive after a development reload.
+Physical microphone transcription remains open.
+[Native Stop before](evidence/dictation-stop-20261202/native-stop-before.json),
+[editor fixture](evidence/dictation-stop-20261202/editor-fixture.json),
+[served Stop](evidence/dictation-stop-20261202/served-stop.json),
+and [production](evidence/dictation-stop-20261202/production.json).
+
+The reported provider-interruption banner can result from a provider
+response read failure or a browser response transport failure before the
+editor confirms the commit. Two targeted regression tests passed, including
+rollback to the previous committed scene. The recent production query
+showed a nearby admission with no terminal event. The affected request
+has no confirmed server-side correlation.
+
+
 ## Improve dictation contrast on the landing composer
 
 Released `19b23096` on `dpl_6tWqjaqockEJ9fNbMpVLtguKfgvb`. The landing

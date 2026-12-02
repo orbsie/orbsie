@@ -1,0 +1,24 @@
+{
+  "passed": true,
+  "browser": "153.0.8010.12",
+  "recognizer": "simulation",
+  "liveCalls": 0,
+  "results": [
+    {
+      "touch": false,
+      "idleColor": "rgb(40, 93, 77)",
+      "labelColor": "rgb(132, 65, 63)",
+      "focusColor": "rgb(161, 132, 204)",
+      "errors": [],
+      "blocked": []
+    },
+    {
+      "touch": true,
+      "idleColor": "rgb(40, 93, 77)",
+      "labelColor": "rgb(132, 65, 63)",
+      "focusColor": null,
+      "errors": [],
+      "blocked": []
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "passed": true,
+  "browser": "153.0.8010.12",
+  "recognizer": "simulation",
+  "liveCalls": 0,
+  "results": [
+    {
+      "touch": false,
+      "idleColor": "rgb(40, 93, 77)",
+      "labelColor": "rgb(132, 65, 63)",
+      "focusColor": "rgb(40, 93, 77)",
+      "releaseMs": 2000,
+      "finalWordsPreserved": true,
+      "ignoredLateCallback": true,
+      "errors": [],
+      "blocked": []
+    },
+    {
+      "touch": true,
+      "idleColor": "rgb(40, 93, 77)",
+      "labelColor": "rgb(132, 65, 63)",
+      "focusColor": null,
+      "releaseMs": 2000.0999999940395,
+      "finalWordsPreserved": true,
+      "ignoredLateCallback": true,
+      "errors": [],
+      "blocked": []
+    }
+  ]
+}
