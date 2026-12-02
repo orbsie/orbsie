@@ -84,10 +84,18 @@ export function generationFailureCopy(
     case "clean-eof-without-commit":
       if (sceneFailure?.protocolSubreason === "notes-only")
         return "The model sent progress updates but stopped before changing the scene. Your last working scene is safe.";
+      if (sceneFailure?.protocolSubreason === "plan-only")
+        return "The model stopped after planning the edit. Your last working scene is safe.";
+      if (sceneFailure?.protocolSubreason === "plan-only-budget-unavailable")
+        return "The model stopped after planning the edit, and this attempt had no continuation available. Your last working scene is safe.";
       return "The model stopped before finishing this scene update. Your last working scene is safe.";
     case "parser-failure":
       if (sceneFailure?.protocolSubreason === "structured-root-record")
         return "The model sent a progress or scene record in the wrong format. Your last working scene is safe.";
+      if (sceneFailure?.protocolSubreason === "invalid-authoring-plan")
+        return "The model sent a plan that could not be used for this edit. Your last working scene is safe.";
+      if (sceneFailure?.protocolSubreason === "invalid-authoring-step")
+        return "The model reported a build checkpoint before changing the scene. Your last working scene is safe.";
       if (sceneFailure?.protocolSubreason === "model-geometry-rejected")
         return "The generated geometry could not be built. Your last working scene is safe.";
       if (applicationReason === "missing-level-layout")
@@ -237,10 +245,16 @@ export function generationFeedbackInstruction(
         ? ' Return one JSON object with only the "commands" array at its root. Put every authoring record and scene command inside the "commands" array in authoring order.'
         : " Write one complete authoring record or scene command per line in authoring order, without an enclosing object or array."
       : "";
-  const notesInstruction =
-    protocolSubreason === "notes-only"
+  const authoringInstruction =
+    protocolSubreason === "notes-only" ||
+    protocolSubreason === "plan-only" ||
+    protocolSubreason === "plan-only-budget-unavailable"
       ? " Start with the first scene command, skip optional progress notes, and finish the edit."
-      : "";
+      : protocolSubreason === "invalid-authoring-plan"
+        ? " Start with a scene command for a small edit. For a larger build, send one valid authoring_plan followed by scene commands."
+        : protocolSubreason === "invalid-authoring-step"
+          ? " Send scene commands for an accepted plan step before its authoring_step checkpoint."
+          : "";
   const retryInstruction =
     options.smallerCorePassOnLength && finishReason === "length"
       ? " For this retry, produce a smaller complete core pass: keep only essential requested objects and commands, omit optional details and decoration, preserve enough output for commit_revision, and emit the commit as soon as the core is complete."
@@ -280,7 +294,7 @@ export function generationFeedbackInstruction(
                 applicationReason === "grid-spawn-out-of-range"
               ? " Build the layout and set grid gameplay before set_grid_spawn. Name the existing layout group and select a zero-based open row and column within the world bounds."
               : "";
-  return `A previous explicit attempt for this same project failed local scene validation (${code}${protocolDetail}, finish ${finishReason ?? "unknown"}; ${issueText}). Correct the reported structure using the current project and instruction, preserve valid unrelated work, and finish with a commit_revision.${formatInstruction}${orderingInstruction}${gridInstruction}${layoutInstruction}${moduleInstruction}${notesInstruction}${retryInstruction}`;
+  return `A previous explicit attempt for this same project failed local scene validation (${code}${protocolDetail}, finish ${finishReason ?? "unknown"}; ${issueText}). Correct the reported structure using the current project and instruction, preserve valid unrelated work, and finish with a commit_revision.${formatInstruction}${orderingInstruction}${gridInstruction}${layoutInstruction}${moduleInstruction}${authoringInstruction}${retryInstruction}`;
 }
 
 export function generationFeedbackMatchesProject(

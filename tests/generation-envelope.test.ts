@@ -2915,6 +2915,376 @@ describe("structured generation envelopes", () => {
     ].map((message) => ({ type: "authoring_note", version: 1, message })),
   });
 
+  const compiledPlan = { ...plan, steps: [plan.steps[1], plan.steps[0]] };
+  const savedTree = {
+    ...reservation.entity,
+    stage: "ready",
+    geometry: { kind: "tree", detail: "refined" },
+  };
+  const savedMarker = { ...savedTree, id: "marker", position: [3, 0, 0] };
+  const refine = {
+    type: "set_geometry",
+    id: "tree-0",
+    geometry: { kind: "arch", detail: "refined" },
+  };
+  const planNote = {
+    type: "authoring_note",
+    version: 1,
+    message: "I’ll refine the silhouette.",
+  };
+
+  function planStopOptions(format: "ndjson" | "json-object") {
+    const options = generationOptions(format);
+    return {
+      ...options,
+      model: OPENROUTER_FREE_MODEL,
+      project: projectSchema.parse({
+        ...options.project,
+        revision: 53,
+        entities: [savedTree, savedMarker],
+      }),
+      authoringPlan: true,
+      authoringNotes: true,
+      selected: "tree-0",
+    };
+  }
+
+  function encodePlanResponse(
+    format: "ndjson" | "json-object",
+    commands: unknown[],
+  ) {
+    return format === "ndjson"
+      ? commands.map((command) => JSON.stringify(command) + "\n").join("")
+      : JSON.stringify({ commands });
+  }
+
+  it.each([
+    { format: "json-object", withNotes: true },
+    { format: "ndjson", withNotes: false },
+  ] as const)(
+    "resumes from the accepted plan and untouched scene after a clean $format stop",
+    async ({ format, withNotes }) => {
+      const fetcher = vi
+        .fn()
+        .mockResolvedValueOnce(
+          responseFor(
+            encodePlanResponse(format, withNotes ? [planNote, plan] : [plan]),
+          ),
+        )
+        .mockResolvedValueOnce(
+          responseFor(encodePlanResponse(format, [refine, commit])),
+        );
+      vi.stubGlobal("fetch", fetcher);
+      const options = planStopOptions(format);
+      const claim = vi.fn(async () => ({ remainingReviewCalls: 1 }));
+      const onComplete = vi.fn();
+      const onFailure = vi.fn();
+      const records = await recordsOf(
+        await generateCommands({
+          ...options,
+          claimGenerationContinuation: claim,
+          lifecycle: { onComplete, onFailure },
+        }),
+      );
+
+      expect(claim).toHaveBeenCalledOnce();
+      expect(fetcher).toHaveBeenCalledTimes(2);
+      const retry = JSON.parse(String(fetcher.mock.calls[1]?.[1]?.body));
+      expect(JSON.parse(retry.messages.at(-1).content)).toEqual({
+        reason: "plan-only",
+        continuation: expect.stringContaining("first scene command"),
+        plan: compiledPlan,
+        project: options.project,
+      });
+      expect(records).toEqual([
+        ...(withNotes ? [planNote] : []),
+        compiledPlan,
+        {
+          type: "authoring_repair",
+          version: 1,
+          remainingReviewCalls: 1,
+        },
+        refine,
+        commit,
+      ]);
+      expect(onComplete).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          project: expect.objectContaining({
+            id: options.project.id,
+            revision: 55,
+            entities: [{ ...savedTree, geometry: refine.geometry }, savedMarker],
+          }),
+        }),
+      );
+      expect(onFailure).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    {
+      name: "the continuation budget is exhausted",
+      response: undefined,
+      subreason: "plan-only-budget-unavailable",
+      failure: "clean-eof-without-commit",
+    },
+    {
+      name: "the provider repeats the plan",
+      response: [plan, refine, commit],
+      subreason: "invalid-authoring-plan",
+      failure: "parser-failure",
+    },
+    {
+      name: "the provider sends only progress notes during recovery",
+      response: [planNote],
+      subreason: "plan-only",
+      failure: "clean-eof-without-commit",
+    },
+    {
+      name: "the provider commits without applying a scene command",
+      response: [commit],
+      subreason: "plan-only",
+      failure: "clean-eof-without-commit",
+    },
+  ])("preserves the exact saved scene when $name", async (test) => {
+    const fetcher = vi
+      .fn()
+      .mockResolvedValueOnce(
+        responseFor(encodePlanResponse("json-object", [plan])),
+      );
+    if (test.response)
+      fetcher.mockResolvedValueOnce(
+        responseFor(encodePlanResponse("json-object", test.response)),
+      );
+    vi.stubGlobal("fetch", fetcher);
+    const options = planStopOptions("json-object");
+    const claim = vi.fn(async () => Boolean(test.response));
+    const onComplete = vi.fn();
+    const onFailure = vi.fn();
+    const sink = vi.fn();
+    const records = await recordsOf(
+      await generateCommands({
+        ...options,
+        claimGenerationContinuation: claim,
+        lifecycle: { onComplete, onFailure },
+        observability: createGenerationObservation({ layer: "provider", sink }),
+      }),
+    );
+
+    expect(records).toEqual([
+      compiledPlan,
+      ...(test.response?.[0] === planNote ? [planNote] : []),
+      expect.objectContaining({
+        code: "INVALID_SCENE_PROTOCOL",
+        failure: test.failure,
+        diagnostic: expect.objectContaining({
+          protocolSubreason: test.subreason,
+        }),
+      }),
+    ]);
+    expect(claim).toHaveBeenCalledOnce();
+    expect(fetcher).toHaveBeenCalledTimes(test.response ? 2 : 1);
+    expect(onComplete).not.toHaveBeenCalled();
+    expect(onFailure).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ project: options.project }),
+    );
+    expect(sink).toHaveBeenCalledWith(
+      expect.objectContaining({
+        phase: test.response
+          ? "plan-only-continuation"
+          : "plan-only-continuation-budget-unavailable",
+      }),
+    );
+    expect(sink).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        terminalReason: test.failure,
+        commandCount: 0,
+        sceneFailure: expect.objectContaining({
+          protocolSubreason: test.subreason,
+        }),
+      }),
+    );
+  });
+
+  const prematureStep = {
+    type: "authoring_step",
+    version: 1,
+    stepId: "place",
+  };
+  it.each([
+    { commands: [], subreason: "no-supported-commands" },
+    {
+      commands: [{ ...plan, version: 2 }],
+      subreason: "invalid-authoring-plan",
+    },
+    { commands: [prematureStep], subreason: "invalid-authoring-step" },
+    { commands: [plan, prematureStep], subreason: "invalid-authoring-step" },
+    {
+      commands: [plan, prematureStep],
+      subreason: "invalid-authoring-step",
+      checkpoints: false,
+    },
+    {
+      commands: [plan, { ...prematureStep, stepId: "unknown" }],
+      subreason: "invalid-authoring-step",
+    },
+    {
+      commands: [plan, { ...planNote, version: 2 }],
+      subreason: "missing-commit",
+    },
+  ])("keeps $subreason outside the plan-only recovery", async (test) => {
+    const fetcher = vi.fn(async () =>
+      responseFor(encodePlanResponse("json-object", test.commands)),
+    );
+    vi.stubGlobal("fetch", fetcher);
+    const options = planStopOptions("json-object");
+    const claim = vi.fn(async () => true);
+    const onFailure = vi.fn();
+    const records = await recordsOf(
+      await generateCommands({
+        ...options,
+        authoringCheckpoints: test.checkpoints ?? true,
+        claimGenerationContinuation: claim,
+        lifecycle: { onFailure },
+      }),
+    );
+
+    expect(records.at(-1)).toMatchObject({
+      code: "INVALID_SCENE_PROTOCOL",
+      diagnostic: { protocolSubreason: test.subreason },
+    });
+    expect(records.slice(0, -1)).toEqual(
+      test.commands[0] === plan ? [compiledPlan] : [],
+    );
+    expect(onFailure).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ project: options.project }),
+    );
+    expect(claim).not.toHaveBeenCalled();
+    expect(fetcher).toHaveBeenCalledOnce();
+  });
+
+  it.each(["json-object", "ndjson"] as const)(
+    "keeps a refusal followed by stop outside $format plan-only recovery",
+    async (format) => {
+      const upstream = controlledProviderResponse(
+        sseEvent(encodePlanResponse(format, [plan])),
+        sseEvent(undefined, "refusal"),
+        sseEvent(undefined, "stop"),
+      );
+      upstream.close();
+      const fetcher = vi.fn(async () => upstream.response);
+      vi.stubGlobal("fetch", fetcher);
+      const claim = vi.fn(async () => true);
+      const records = await recordsOf(
+        await generateCommands({
+          ...planStopOptions(format),
+          claimGenerationContinuation: claim,
+        }),
+      );
+
+      expect(records).toEqual([
+        compiledPlan,
+        expect.objectContaining({
+          failure: "parser-failure",
+          diagnostic: expect.objectContaining({
+            protocolSubreason: "provider-incomplete",
+          }),
+        }),
+      ]);
+      expect(claim).not.toHaveBeenCalled();
+      expect(fetcher).toHaveBeenCalledOnce();
+    },
+  );
+
+  it("honors cancellation while claiming the plan-only continuation", async () => {
+    const fetcher = vi.fn(async () =>
+      responseFor(encodePlanResponse("json-object", [plan])),
+    );
+    vi.stubGlobal("fetch", fetcher);
+    const options = planStopOptions("json-object");
+    const abort = new AbortController();
+    const error = new Error("Generation cancelled.");
+    const claim = vi.fn(async () => {
+      abort.abort(error);
+      return true;
+    });
+    const onComplete = vi.fn();
+    const onFailure = vi.fn();
+    const sink = vi.fn();
+    const records = await recordsOf(
+      await generateCommands({
+        ...options,
+        signal: abort.signal,
+        claimGenerationContinuation: claim,
+        lifecycle: { onComplete, onFailure },
+        observability: createGenerationObservation({ layer: "provider", sink }),
+      }),
+    );
+
+    expect(records).toEqual([
+      compiledPlan,
+      expect.objectContaining({ failure: "stream-error" }),
+    ]);
+    expect(claim).toHaveBeenCalledOnce();
+    expect(fetcher).toHaveBeenCalledOnce();
+    expect(onComplete).not.toHaveBeenCalled();
+    expect(onFailure).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ error, project: options.project }),
+    );
+    expect(sink).toHaveBeenLastCalledWith(
+      expect.objectContaining({ terminalReason: "client-abort" }),
+    );
+  });
+
+  it.each([
+    {
+      name: "an incomplete commit",
+      format: "ndjson",
+      content:
+        encodePlanResponse("ndjson", [refine]) +
+        commitMissingCasesCloser +
+        "\n",
+      error: { code: "INVALID_SCENE_JSON" },
+    },
+    {
+      name: "two commits",
+      format: "json-object",
+      content: encodePlanResponse("json-object", [refine, commit, commit]),
+      error: {
+        code: "INVALID_SCENE_PROTOCOL",
+        diagnostic: expect.objectContaining({
+          protocolSubreason: "command-after-commit",
+        }),
+      },
+    },
+  ] as const)(
+    "does not save a plan-only continuation that sends $name",
+    async ({ format, content, error }) => {
+      const fetcher = vi
+        .fn()
+        .mockResolvedValueOnce(responseFor(encodePlanResponse(format, [plan])))
+        .mockResolvedValueOnce(responseFor(content));
+      vi.stubGlobal("fetch", fetcher);
+      const claim = vi.fn(async () => true);
+      const onComplete = vi.fn();
+      const records = await recordsOf(
+        await generateCommands({
+          ...planStopOptions(format),
+          claimGenerationContinuation: claim,
+          lifecycle: { onComplete },
+        }),
+      );
+
+      expect(records).toEqual([
+        compiledPlan,
+        refine,
+        expect.objectContaining(error),
+      ]);
+      expect(claim).toHaveBeenCalledOnce();
+      expect(fetcher).toHaveBeenCalledTimes(2);
+      expect(onComplete).not.toHaveBeenCalled();
+    },
+  );
+
   it("recovers a clean stop after four progress notes on a saved edit", async () => {
     const fetcher = vi
       .fn()
