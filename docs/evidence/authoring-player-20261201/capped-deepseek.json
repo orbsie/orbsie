@@ -1,0 +1,21 @@
+{
+  "model": "deepseek/deepseek-v4.1-flash-1017",
+  "provider": "openrouter",
+  "cap": 4096,
+  "source": "0e1411d",
+  "prompts": [
+    "Build exactly one editable cobalt ceramic bud vase, 0.6 meters tall, using a single browser revolve profile with a hollow, visibly flared opening. Use a flat stable foot. Keep the design simple and commit the object."
+  ],
+  "attempts": [
+    {
+      "httpStatus": 200,
+      "liveMs": 34394,
+      "requestId": "c768ba6a-2f5e-464a-a582-429ad870747c",
+      "failure": {
+        "operation": 0,
+        "issues": [],
+        "finishReason": "length"
+      }
+    }
+  ]
+}

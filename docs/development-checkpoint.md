@@ -1,8 +1,46 @@
 # Development checkpoint
 
+## Recover cutoffs and carry game objectives into downloads
+
+Production serves `834636e` on `dpl_HGMJAePwgcM9RACkiCwAWoninmSA`.
+The production build and smoke checks, standalone source rebuild, all 451
+focused tests, and all six [browser fixture journeys](evidence/authoring-player-20261201/benchmarks.json)
+passed. The full suite reproduced the same
+13 baseline test failures and one environment-dependent suite setup failure.
+The stale creative prompt assertion is fixed.
+
+- A complete, validated DeepSeek commit survives a delimited output cutoff
+  when upstream stays open. The stream waits up to one second for trailers,
+  then finalizes the same draft without an additional model call. Partial,
+  refused, and aborted streams retain their existing handling.
+- A grid route with an elevated objective can now wait for a scheduled pose
+  change after a clipped search. The exact Signal Beacon fixture went from
+  0 of 1 waypoints at frame 1 to a verified win at frame 78. The permanently
+  elevated variant still produces no witness.
+- Browser mirror recipes support an editable off-origin plane. A follow-up
+  changed only the plane and kept the shape's IDs and source. The oblique
+  test kept normals and materials. The isolated Blender bake matched the
+  browser mesh bounds within 0.000001 m.
+- Object Finder now supports arrow navigation between visible results. A
+  39-object fixture passed in Chromium and Firefox on desktop and emulated
+  phone layouts, including same-name objects, reordering, and deletion.
+- A game can carry short player instructions into the standalone player.
+  The Clockwork Parcel Workshop fixture formerly showed generic controls and
+  omitted the scan required for delivery. Its ZIP now shows the objective
+  before anyone plays and excludes the authoring chat. Desktop keyboard and
+  emulated portrait touch verified collection, scan, five-point delivery,
+  and restart. The objective also passed the landscape layout check.
+  [Product journey](evidence/authoring-player-20261201/parcel-objective.json)
+
+A single authorized DeepSeek Flash 1017 request through the existing
+OpenRouter connection reached the 4,096-token staging ceiling before its
+first command. The server recorded `finishReason: length` at operation zero.
+Live creation and follow-up acceptance remain open. The device checks used
+emulated viewports. [Capped request](evidence/authoring-player-20261201/capped-deepseek.json)
+
 ## Seat the ten landing globe landmarks on their terrain
 
-Production serves `e198abf` on `dpl_9W3y8X9YXFcP5AR3rr5YBRFTUsJG`.
+Released `e198abf` on `dpl_9W3y8X9YXFcP5AR3rr5YBRFTUsJG`.
 The centerpieces are 37% narrower and 33% shorter. The secondary models
 shrank by 18–25%. The land-based models sit in the terrain and the fern
 bridge spans both banks. The brighter directional key casts shadows from

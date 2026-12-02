@@ -1,0 +1,275 @@
+{
+  "origin": "http://127.0.0.1:3223",
+  "build": "integrated optimized candidate :3223",
+  "prompts": [
+    "Create a tiny clockwork parcel workshop game. Step one cell east to pick up the amber parcel, press Space to scan it for five points, then step east again to finish at the teal drop-off. The drop-off must stay locked until the scan. Add a separate brass workbench to the side and tell me how to play.",
+    "Turn the selected brass workbench into a blue sorting tray with four pockets. Keep its location, the amber parcel, the teal drop-off, and all the game rules unchanged."
+  ],
+  "fixtureBacked": true,
+  "liveProviderCalls": 0,
+  "requests": [
+    {
+      "prompt": "Create a tiny clockwork parcel workshop game. Step one cell east to pick up the amber parcel, press Space to scan it for five points, then step east again to finish at the teal drop-off. The drop-off must stay locked until the scan. Add a separate brass workbench to the side and tell me how to play.",
+      "projectId": "d6f03add-d85a-4538-b58c-da7af9bb689f",
+      "revision": 0,
+      "trace": "3090cab4-bfdc-4126-be09-0584bbdcfc73",
+      "activityId": "d4354966-12ad-49f9-86d8-8434a886f839",
+      "visibleReplyMs": 536,
+      "settledMs": 704,
+      "savedRevision": 10
+    },
+    {
+      "prompt": "Turn the selected brass workbench into a blue sorting tray with four pockets. Keep its location, the amber parcel, the teal drop-off, and all the game rules unchanged.",
+      "projectId": "d6f03add-d85a-4538-b58c-da7af9bb689f",
+      "revision": 10,
+      "selected": "brass-desk",
+      "trace": "2ee0903d-c9ab-4c79-9aec-dd7f12b8cebc",
+      "activityId": "90db9795-ac40-4324-b7ee-b99db75c256f",
+      "visibleReplyMs": 229,
+      "settledMs": 243,
+      "savedRevision": 14
+    }
+  ],
+  "errors": [],
+  "external": [],
+  "checks": {
+    "worker": {
+      "version": 1,
+      "projectId": "d6f03add-d85a-4538-b58c-da7af9bb689f",
+      "revision": 10,
+      "digest": "e1e0ad0f39d9774d037d127546a2281b10ae1305b47c3789f3ee7b68ad3d4040",
+      "seed": 42,
+      "status": "passed",
+      "cases": [
+        {
+          "id": "scan-and-deliver",
+          "frames": 18,
+          "checks": [
+            {
+              "type": "input-response",
+              "status": "passed"
+            },
+            {
+              "type": "collect-after-input",
+              "status": "passed",
+              "neutralCollected": false
+            },
+            {
+              "type": "variable",
+              "status": "passed"
+            },
+            {
+              "type": "score",
+              "status": "passed"
+            },
+            {
+              "type": "outcome",
+              "status": "passed"
+            },
+            {
+              "type": "restart",
+              "status": "passed"
+            }
+          ]
+        }
+      ]
+    },
+    "creationStatus": "Game saved. Verified controls, input-driven collection, game progress, score, win, and restart.",
+    "edit": {
+      "id": "brass-desk",
+      "label": "Blue four-pocket sorting tray",
+      "geometryParts": 7,
+      "preservedOtherEntities": 2,
+      "preservedGame": true
+    },
+    "reload": {
+      "revision": 14,
+      "settledMs": 1459
+    },
+    "editor": {
+      "earlyScanDidNothing": true,
+      "firstMovementMs": 80,
+      "unscannedDropoffDidNotWin": true,
+      "cannotRescan": true,
+      "winScore": 5,
+      "renderer": "webgl",
+      "restartRestoredParcel": true
+    },
+    "export": {
+      "bytes": 1476386,
+      "elapsedMs": 490,
+      "revision": 14,
+      "archivedMessages": 0,
+      "objectivePaths": [
+        "game.instructions"
+      ],
+      "privateTranscriptExcluded": true,
+      "exactEntitiesAndRules": true
+    },
+    "desktopInstructions": {
+      "text": "Pick up the amber parcel. Use Action to scan it before reaching the teal drop-off.",
+      "footer": "W A S D / Arrow keys to step · Space for action",
+      "positions": {
+        "objective": {
+          "left": 25,
+          "top": 82,
+          "right": 385,
+          "bottom": 133.09375,
+          "width": 360,
+          "height": 51.09375
+        },
+        "score": {
+          "left": 1165.9375,
+          "top": 82,
+          "right": 1255,
+          "bottom": 134,
+          "width": 89.0625,
+          "height": 52
+        },
+        "action": {
+          "left": 0,
+          "top": 0,
+          "right": 0,
+          "bottom": 0,
+          "width": 0,
+          "height": 0
+        },
+        "controls": {
+          "left": 0,
+          "top": 0,
+          "right": 0,
+          "bottom": 0,
+          "width": 0,
+          "height": 0
+        },
+        "viewport": [
+          1280,
+          820
+        ],
+        "gapFromScore": 780.94
+      },
+      "visibleBeforeInput": true,
+      "readyMs": 2098
+    },
+    "offline": {
+      "earlyScanDidNothing": true,
+      "firstMovementMs": 76,
+      "unscannedDropoffDidNotWin": true,
+      "cannotRescan": true,
+      "winScore": 5,
+      "renderer": "webgl",
+      "restartRestoredParcel": true,
+      "instructionsVisibleAfterRestart": true
+    },
+    "phoneInstructions": {
+      "text": "Pick up the amber parcel. Use Action to scan it before reaching the teal drop-off.",
+      "footer": "Tap the arrows to step · Tap Action",
+      "positions": {
+        "objective": {
+          "left": 25,
+          "top": 82,
+          "right": 195.9375,
+          "bottom": 168.1875,
+          "width": 170.9375,
+          "height": 86.1875
+        },
+        "score": {
+          "left": 205.9375,
+          "top": 82,
+          "right": 295,
+          "bottom": 134,
+          "width": 89.0625,
+          "height": 52
+        },
+        "action": {
+          "left": 255,
+          "top": 493,
+          "right": 300,
+          "bottom": 538,
+          "width": 45,
+          "height": 45
+        },
+        "controls": {
+          "left": 20,
+          "top": 493,
+          "right": 300,
+          "bottom": 538,
+          "width": 280,
+          "height": 45
+        },
+        "viewport": [
+          320,
+          568
+        ],
+        "gapFromScore": 10,
+        "actionHitTest": true,
+        "objectiveGapFromAction": 324.81,
+        "objectiveGapFromControls": 324.81
+      },
+      "visibleBeforeInput": true,
+      "readyMs": 4301
+    },
+    "phone": {
+      "earlyScanDidNothing": true,
+      "firstMovementMs": 334,
+      "unscannedDropoffDidNotWin": true,
+      "cannotRescan": true,
+      "winScore": 5,
+      "renderer": "webgl",
+      "restartRestoredParcel": true,
+      "instructionsVisibleAfterRestart": true
+    },
+    "landscapeInstructions": {
+      "text": "Pick up the amber parcel. Use Action to scan it before reaching the teal drop-off.",
+      "footer": "Tap the arrows to step · Tap Action",
+      "positions": {
+        "objective": {
+          "left": 25,
+          "top": 82,
+          "right": 385,
+          "bottom": 133.09375,
+          "width": 360,
+          "height": 51.09375
+        },
+        "score": {
+          "left": 453.9375,
+          "top": 82,
+          "right": 543,
+          "bottom": 134,
+          "width": 89.0625,
+          "height": 52
+        },
+        "action": {
+          "left": 503,
+          "top": 245,
+          "right": 548,
+          "bottom": 290,
+          "width": 45,
+          "height": 45
+        },
+        "controls": {
+          "left": 20,
+          "top": 245,
+          "right": 548,
+          "bottom": 290,
+          "width": 528,
+          "height": 45
+        },
+        "viewport": [
+          568,
+          320
+        ],
+        "gapFromScore": 68.94,
+        "actionHitTest": true,
+        "objectiveGapFromAction": 111.91,
+        "objectiveGapFromControls": 111.91
+      },
+      "visibleBeforeInput": true,
+      "readyMs": 4371
+    }
+  },
+  "stage": "complete",
+  "project": "d6f03add-d85a-4538-b58c-da7af9bb689f",
+  "session": "mellow-maple-ucq3fox1omfpf3ru2qy0mo5867",
+  "passed": true
+}

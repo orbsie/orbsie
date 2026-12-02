@@ -1,0 +1,12 @@
+{
+  "baselineFailureSuites": 6,
+  "candidateFailureSuites": 5,
+  "newSuites": [],
+  "newCases": [],
+  "resolvedSuites": [
+    "tests/creative-prompt.test.ts"
+  ],
+  "resolvedCases": [
+    "tests/creative-prompt.test.ts: assembles named sections in their priority order"
+  ]
+}
