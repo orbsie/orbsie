@@ -12,7 +12,16 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import { modelingJobSchema, type ModelingJob } from "../src/lib/modeling";
+import {
+  modelingJobSchema,
+  type ModelingJob,
+  type ModelingPart,
+} from "../src/lib/modeling";
+import { validateBrowserLoft } from "../src/lib/browser-loft-validation";
+import {
+  BROWSER_MESH_INVALID_ERROR,
+  BrowserMeshValidationBudgetError,
+} from "../src/lib/browser-mesh-validation";
 import { generatedGLBBounds } from "../src/lib/generated-glb";
 import {
   BLENDER_RUNTIME_MOUNT,
@@ -550,6 +559,35 @@ function readBlendArtifact(workdir: string) {
   return { bytes, sha256: createHash("sha256").update(bytes).digest("hex") };
 }
 
+function prepareBlenderPart(part: ModelingPart) {
+  if (part.shape !== "loft" || !part.sections) return part;
+  const { sections, ...properties } = part;
+  // Send the trusted Python runner the same Float32 mesh that the browser uses.
+  let mesh: ReturnType<typeof validateBrowserLoft>;
+  try {
+    mesh = validateBrowserLoft(sections);
+  } catch (cause) {
+    if (cause instanceof BrowserMeshValidationBudgetError)
+      throw new Error(
+        `Loft ${part.id} exhausted the mesh validation budget. Reduce the number of sections or points per profile.`,
+        { cause },
+      );
+    if (cause instanceof Error && cause.message === BROWSER_MESH_INVALID_ERROR)
+      throw new Error(
+        `Loft ${part.id} must form one closed solid within ±100 meters. Check for crossed point correspondence, overlapping sections, or collapsed faces.`,
+        { cause },
+      );
+    throw cause;
+  }
+  const vertices: number[][] = [];
+  const faces: number[][] = [];
+  for (let i = 0; i < mesh.vertices.length; i += 3)
+    vertices.push(Array.from(mesh.vertices.subarray(i, i + 3)));
+  for (let i = 0; i < mesh.triangles.length; i += 3)
+    faces.push(Array.from(mesh.triangles.subarray(i, i + 3)));
+  return { ...properties, vertices, faces };
+}
+
 export async function runBlenderModelingJob(
   input: unknown,
   options: BlenderModelingOptions = {},
@@ -559,11 +597,18 @@ export async function runBlenderModelingJob(
       "The isolated Blender companion currently supports Linux only.",
     );
   if (options.signal?.aborted) throw new BlenderModelingAbortError();
-  const runtime = resolveBlenderRuntime();
   const job = modelingJobSchema.parse(input);
-  const jobData = Buffer.from(JSON.stringify(job));
-  if (jobData.byteLength > INPUT_BYTES)
+  const inputData = Buffer.from(JSON.stringify(job));
+  if (inputData.byteLength > INPUT_BYTES)
     throw new Error("The modeling job exceeds the input size limit.");
+  const jobData = job.parts.some((part) => part.shape === "loft")
+    ? Buffer.from(
+        JSON.stringify({ ...job, parts: job.parts.map(prepareBlenderPart) }),
+      )
+    : inputData;
+  if (jobData.byteLength > INPUT_BYTES)
+    throw new Error("The modeling job exceeds its prepared input size limit.");
+  const runtime = resolveBlenderRuntime();
   emit(options.onProgress, {
     stage: "validation",
     progress: 1,

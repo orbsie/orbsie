@@ -126,6 +126,59 @@ describe("offline Blender job CLI", () => {
   });
 
   it.each([
+    ["crossed", /crossed point correspondence/],
+    ["oversized", /estimated construction budget/],
+    ["validation-budget", /exhausted the mesh validation budget/],
+  ])("rejects a %s loft before starting Blender", (kind, message) => {
+    const root = temporary();
+    const input = join(root, "job.json");
+    const output = join(root, "output");
+    const square = [
+      [-1, -1],
+      [1, -1],
+      [1, 1],
+      [-1, 1],
+    ];
+    const star = Array.from({ length: 24 }, (_, index) => {
+      const angle = (index / 24) * 2 * Math.PI;
+      const radius = index % 2 === 0 ? 90 : 1;
+      return [Math.cos(angle) * radius, Math.sin(angle) * radius];
+    });
+    const sections =
+      kind === "crossed"
+        ? [
+            { position: [0, 0, 0], profile: square },
+            {
+              position: [0, 0, 2],
+              profile: [...square.slice(2), ...square.slice(0, 2)],
+            },
+          ]
+        : Array.from({ length: 12 }, (_, index) => ({
+            position: [0, 0, index * 0.1],
+            profile: star,
+          }));
+    const part = { id: "loft", shape: "loft", color: "#ffffff", sections };
+    const parts =
+      kind === "oversized"
+        ? [part, part].map((part, index) => ({
+            ...part,
+            id: `loft-${index}`,
+            subdivision: 2,
+            bevel: 0.1,
+          }))
+        : [part];
+    writeFileSync(input, JSON.stringify({ version: 1, parts }));
+    const result = run(["--blend", input, output], {
+      ...process.env,
+      ORBSIE_BLENDER_RUNTIME_DIR: "",
+      ORBSIE_BLENDER_PATH: join(root, "missing-blender"),
+    });
+    expect(result.status).toBe(1);
+    expect(result.stderr).toMatch(message);
+    expect(existsSync(output)).toBe(false);
+  });
+
+  it.each([
     ["4.0.2", "BLENDER-v402", 24],
     ["5.0.1", "BLENDER17-01v0500", 32],
   ])(

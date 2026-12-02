@@ -37,10 +37,10 @@ Example `/tmp/crystal-job.json`:
 ```
 
 The typed data-only schema is `src/lib/modeling.ts`. It permits bounded
-procedural primitives, mesh vertices/faces, extrusions, lathes, and partial
-revolves. The raw input file is limited to 512 KiB. The existing executor
-performs schema validation, resource isolation, runtime resolution, GLB
-validation, and cancellation; this CLI does not duplicate that sandbox.
+procedural primitives, mesh vertices/faces, extrusions, lathes, partial
+revolves, and lofts. The raw input file and prepared job payload are each
+limited to 512 KiB. The CLI delegates schema validation, resource isolation,
+runtime resolution, GLB validation, and cancellation to the existing executor.
 
 A partial revolve sweeps a simple, closed radius/height polygon around Y,
 from +X toward −Z. Both ends of the sweep are capped. Supply 3 to 128 distinct
@@ -73,6 +73,51 @@ Example `/tmp/sector-job.json`:
   ]
 }
 ```
+
+A loft joins corresponding points across 2 to 12 sections and caps both
+ends. Each section supplies a simple, counterclockwise polygon with 3 to 24
+points in its local XY plane. Close the polygon implicitly and keep the
+same point count and matching point order in every section. Supply a
+Y-up `position` and optionally an XYZ Euler `rotation` in radians for each
+section. The browser loft validator checks that the sections advance
+consistently and that the generated mesh forms one closed solid within
+±100 meters per axis before any whole-part transform.
+
+### Example loft part
+
+```json
+{
+  "id": "tapered-duct",
+  "shape": "loft",
+  "color": "#4a92c5",
+  "sections": [
+    {
+      "position": [0, 0, 0],
+      "profile": [
+        [-2, -1],
+        [2, -1],
+        [2, 1],
+        [-2, 1]
+      ]
+    },
+    {
+      "position": [0.4, 0.3, 3],
+      "rotation": [0.15, -0.12, 0.25],
+      "profile": [
+        [-1, -0.6],
+        [1, -0.6],
+        [1, 0.6],
+        [-1, 0.6]
+      ]
+    }
+  ]
+}
+```
+
+The Blender project stores the loft as an editable triangle mesh with its
+part ID. Section profiles belong to the input job. Change a profile in the
+JSON and rerun the job in a new destination to regenerate that part with
+the other parts in the job.
 
 The standard output contains two files.
 

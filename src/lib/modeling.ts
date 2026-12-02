@@ -1,4 +1,9 @@
 import { z } from "zod";
+import {
+  browserLoftMeshCounts,
+  MAX_BROWSER_LOFT_PROFILE_POINTS,
+  MAX_BROWSER_LOFT_SECTIONS,
+} from "./browser-loft-validation";
 import { polygonProfileIssue } from "./browser-polygon-profile";
 
 const coordinate = z.number().finite().min(-100).max(100);
@@ -7,6 +12,19 @@ const profilePoint = z.tuple([coordinate, coordinate]);
 const MAX_PROFILE_POINTS = 128;
 const positiveScale = z.number().finite().min(0.001).max(20);
 const finishFactor = z.number().finite().min(0).max(1);
+const loftSections = z
+  .array(
+    z.strictObject({
+      position: point,
+      rotation: point.optional(),
+      profile: z
+        .array(profilePoint)
+        .min(3)
+        .max(MAX_BROWSER_LOFT_PROFILE_POINTS),
+    }),
+  )
+  .min(2)
+  .max(MAX_BROWSER_LOFT_SECTIONS);
 
 /** Data-only modeling language. No Python, paths, imports, URLs or expressions. */
 export const modelingPartSchema = z
@@ -22,6 +40,7 @@ export const modelingPartSchema = z
       "extrude",
       "lathe",
       "revolve",
+      "loft",
     ]),
     position: point.default([0, 0, 0]),
     rotation: point.default([0, 0, 0]),
@@ -38,6 +57,7 @@ export const modelingPartSchema = z
       .max(8192)
       .optional(),
     profile: z.array(profilePoint).min(3).max(MAX_PROFILE_POINTS).optional(),
+    sections: loftSections.optional(),
     depth: z.number().finite().min(0.001).max(20).optional(),
     sweepDegrees: z.number().finite().gt(0).lt(360).optional(),
     segments: z.number().int().min(3).max(64).default(16),
@@ -95,6 +115,29 @@ export const modelingPartSchema = z
       }
     } else if (part.sweepDegrees !== undefined)
       issue("Only revolve parts may supply sweep degrees.");
+    if (part.shape === "loft") {
+      if (!part.sections) issue("Loft parts require profile sections.");
+      else if (part.sections.length <= MAX_BROWSER_LOFT_SECTIONS) {
+        const pointCount = part.sections[0]?.profile.length;
+        for (const [index, section] of part.sections.entries()) {
+          const profile = section.profile;
+          const message =
+            profile.length !== pointCount
+              ? "Loft profiles must contain the same number of vertices."
+              : profile.length >= 3 &&
+                  profile.length <= MAX_BROWSER_LOFT_PROFILE_POINTS
+                ? polygonProfileIssue(profile, "Loft profile", true)
+                : undefined;
+          if (message)
+            context.addIssue({
+              code: "custom",
+              path: ["sections", index, "profile"],
+              message,
+            });
+        }
+      }
+    } else if (part.sections)
+      issue("Only loft parts may supply profile sections.");
   });
 
 export const modelingJobSchema = z
@@ -123,6 +166,13 @@ export const modelingJobSchema = z
         message: "The modeling job exceeds its mesh input budget.",
       });
     const estimatedTriangles = job.parts.reduce((sum, part) => {
+      const modifierMultiplier = 4 ** part.subdivision * (part.bevel ? 6 : 1);
+      if (part.shape === "loft")
+        return (
+          sum +
+          browserLoftMeshCounts(part.sections ?? []).triangles *
+            modifierMultiplier
+        );
       const segments = part.segments;
       const profileSize = part.profile?.length ?? 0;
       const base =
@@ -142,7 +192,7 @@ export const modelingJobSchema = z
                   : part.shape === "box"
                     ? 12
                     : 4 * segments;
-      return sum + base * 4 ** part.subdivision * (part.bevel ? 6 : 1);
+      return sum + base * modifierMultiplier;
     }, 0);
     if (estimatedTriangles > 100000)
       context.addIssue({

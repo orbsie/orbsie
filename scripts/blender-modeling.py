@@ -168,7 +168,7 @@ def mesh_object(part):
             major_radius=1.0,
             minor_radius=0.3,
         )
-    elif shape == "mesh":
+    elif shape in ("mesh", "loft"):
         faces = [list(face) for face in part["faces"]]
         return mesh_from_source(part, part["vertices"], faces)
     elif shape == "extrude":
@@ -289,12 +289,33 @@ def build_scene(parts, *, bake):
     return objects, materials
 
 
-def verify_saved_materials(path, material_stats):
+def verify_saved_project(path, parts, material_stats):
     # Reopen only the project generated in this job, with script loading disabled.
     opened = bpy.ops.wm.open_mainfile(filepath=path, load_ui=False, use_scripts=False)
     if "FINISHED" not in opened:
         raise RuntimeError("Could not reopen the editable Blender project")
     objects = {obj.get("orbsie_part_id"): obj for obj in bpy.context.scene.objects}
+    for part in parts:
+        if part["shape"] != "loft":
+            continue
+        obj = objects.get(part["id"])
+        if obj is None or obj.type != "MESH" or obj.get("orbsie_shape") != "loft":
+            raise RuntimeError("Saved Blender project is missing an editable loft")
+        # The validated loft arrives as Float32 vertices and indexed triangles.
+        mesh = obj.data
+        if (
+            len(mesh.vertices) != len(part["vertices"])
+            or len(mesh.polygons) != len(part["faces"])
+            or any(
+                tuple(vertex.co) != source_vector(point)
+                for vertex, point in zip(mesh.vertices, part["vertices"])
+            )
+            or any(
+                list(polygon.vertices) != face
+                for polygon, face in zip(mesh.polygons, part["faces"])
+            )
+        ):
+            raise RuntimeError("Saved Blender loft has unexpected mesh topology")
     for stats in material_stats:
         material = bpy.data.materials.get(stats["name"])
         principled = (
@@ -376,8 +397,8 @@ def main(include_blend):
         )
         if "FINISHED" not in saved:
             raise RuntimeError("Could not save the editable Blender project")
-        progress("exporting", 0.98, "Verifying saved Blender materials")
-        verify_saved_materials(blend_path, material_stats)
+        progress("exporting", 0.98, "Verifying saved Blender project")
+        verify_saved_project(blend_path, parts, material_stats)
     with open("/work/result.json", "w", encoding="utf-8") as handle:
         json.dump(
             {

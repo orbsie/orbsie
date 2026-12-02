@@ -1,7 +1,10 @@
 import { createHash } from "node:crypto";
 import Module from "manifold-3d";
 import { describe, expect, it } from "vitest";
-import { parseBrowserModelRecipe } from "../src/lib/browser-modeling";
+import {
+  parseBrowserModelRecipe,
+  type BrowserModelNode,
+} from "../src/lib/browser-modeling";
 import { evaluateManifoldBrowserModelRecipe } from "../src/lib/browser-modeling-manifold";
 import {
   BlenderModelingAbortError,
@@ -204,7 +207,7 @@ function readGlbDocument(bytes: Uint8Array) {
   ) as GlbDocument;
 }
 
-function glbTriangles(bytes: Uint8Array): Triangle[] {
+function glbTriangles(bytes: Uint8Array, partId?: string): Triangle[] {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const document = readGlbDocument(bytes);
   const binStart = 28 + view.getUint32(12, true);
@@ -246,7 +249,10 @@ function glbTriangles(bytes: Uint8Array): Triangle[] {
   const visit = (nodeId: number, parent: Matrix4) => {
     const node = document.nodes[nodeId];
     const world = multiplyMatrix(parent, nodeMatrix(node));
-    if (node.mesh !== undefined) {
+    if (
+      node.mesh !== undefined &&
+      (partId === undefined || node.name === partId)
+    ) {
       for (const primitive of document.meshes[node.mesh].primitives) {
         const positionAccessor = primitive.attributes.POSITION;
         const position = document.accessors[positionAccessor];
@@ -636,6 +642,118 @@ describe("local Blender modeling runner", () => {
     ).rejects.toThrow(
       "Revolve sweep or profile collapses at Blender mesh precision",
     );
+  }, 30_000);
+
+  it("preserves a rotated, capped loft and a scoped profile edit through native Blender export", async () => {
+    const profile: [number, number][] = [
+      [-2, -1],
+      [2, -1],
+      [2, 1],
+      [0.2, 0.15],
+      [-2, 1],
+    ];
+    const sections: Extract<BrowserModelNode, { kind: "loft" }>["sections"] = [
+      { position: [0, 0, -2], profile },
+      {
+        position: [0.2, 0.3, 0.1],
+        rotation: [0.11, 0.23, -0.16],
+        profile: profile.map(([x, y]) => [x * 0.8, y * 0.85]),
+      },
+      {
+        position: [-0.2, 0.45, 2.4],
+        rotation: [-0.19, 0.12, 0.31],
+        profile: profile.map(([x, y]) => [x * 0.4, y * 0.3]),
+      },
+    ];
+    const id = "tapered-loft";
+    const companion = {
+      id: "companion",
+      shape: "loft",
+      color: "#1133ff",
+      position: [8, 0, 0],
+      sections: sections.slice(0, 2),
+    };
+    const wasm = await Module();
+    wasm.setup();
+    const verify = async (
+      sections: Extract<BrowserModelNode, { kind: "loft" }>["sections"],
+    ) => {
+      const result = await runBlenderModelingJob(
+        {
+          version: 1,
+          parts: [{ id, shape: "loft", color: "#ca6211", sections }, companion],
+        },
+        { includeBlend: true },
+      );
+      // The runner reopens the saved file and verifies each loft mesh by ID.
+      expect(Buffer.from(result.blend!.bytes.subarray(0, 7)).toString()).toBe(
+        "BLENDER",
+      );
+      expect(result.objects[0]).toEqual({
+        id,
+        shape: "loft",
+        vertices: 15,
+        triangles: 26,
+      });
+      const browser = evaluateManifoldBrowserModelRecipe(
+        parseBrowserModelRecipe({
+          version: 1,
+          revision: 0,
+          output: id,
+          nodes: [{ id, kind: "loft", sections }],
+        }),
+        wasm,
+      );
+      const triangles = glbTriangles(result.glb, id);
+      for (const axis of [0, 1, 2] as const) {
+        const coordinates = triangles.flatMap((face) =>
+          face.map((point) => point[axis]),
+        );
+        expect(coordinates.every(Number.isFinite)).toBe(true);
+        expect(Math.min(...coordinates)).toBeCloseTo(
+          browser.bounds.min[axis],
+          6,
+        );
+        expect(Math.max(...coordinates)).toBeCloseTo(
+          browser.bounds.max[axis],
+          6,
+        );
+      }
+      // Cyclic rotations preserve triangle winding while allowing reindexing.
+      const triangleKey = ([a, b, c]: Triangle) =>
+        [`${a}:${b}:${c}`, `${b}:${c}:${a}`, `${c}:${a}:${b}`].sort()[0];
+      const vertex = (index: number) =>
+        Array.from(browser.vertices.subarray(index * 3, index * 3 + 3)) as Vec3;
+      const expected = [];
+      for (let i = 0; i < browser.indices.length; i += 3)
+        expected.push(
+          triangleKey([
+            vertex(browser.indices[i]),
+            vertex(browser.indices[i + 1]),
+            vertex(browser.indices[i + 2]),
+          ]),
+        );
+      expect(triangles.map(triangleKey).sort()).toEqual(expected.sort());
+      return { result, triangles };
+    };
+
+    const baseline = await verify(sections);
+    const edited = await verify(
+      sections.map((section, index) =>
+        index === 2
+          ? {
+              ...section,
+              profile: section.profile.map(([x, y]) => [x * 1.5, y]),
+            }
+          : section,
+      ),
+    );
+    expect(edited.triangles).not.toEqual(baseline.triangles);
+    expect(glbTriangles(edited.result.glb, companion.id)).toEqual(
+      glbTriangles(baseline.result.glb, companion.id),
+    );
+    expect(edited.result.objects[1]).toEqual(baseline.result.objects[1]);
+    expect(edited.result.materialStats).toEqual(baseline.result.materialStats);
   }, 30_000);
 
   it("kills the isolated job when cancellation arrives during startup", async () => {

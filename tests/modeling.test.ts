@@ -248,3 +248,49 @@ it("counts partial revolve side walls and caps against the construction budget",
     }),
   ]);
 });
+
+it("accepts 2 to 12 loft sections of compatible closed profiles only", () => {
+  const profile = regularProfile(6);
+  const start = { position: [0, 0, 0], profile };
+  const end = { position: [0, 0, 4], rotation: [0.1, 0.3, 0.2], profile };
+  const part = {
+    id: "loft",
+    shape: "loft",
+    color: "#ffffff",
+    sections: [start, end],
+  };
+  expect(
+    modelingJobSchema.parse({ version: 1, parts: [part] }).parts[0],
+  ).toMatchObject(part);
+  for (const changes of [
+    { shape: "box" },
+    { sections: undefined },
+    { sections: [start] },
+    { sections: Array(13).fill(start) },
+    { sections: [start, { ...end, profile: profile.toReversed() }] },
+    { sections: [start, { ...end, profile: profile.slice(1) }] },
+    {
+      sections: [
+        start,
+        { ...end, profile: [...profile.slice(0, -1), profile[0]] },
+      ],
+    },
+    { sections: [start, { ...end, rotation: [0, 0, Infinity] }] },
+    { sections: [start, { ...end, path: "/etc/passwd" }] },
+    { sections: [start, { ...end, python: "print('run')" }] },
+    {
+      sections: [start, end].map((section) => ({
+        ...section,
+        profile: regularProfile(25),
+      })),
+    },
+    { faces: [[0, 1, 2]] },
+  ]) {
+    expect(
+      modelingJobSchema.safeParse({
+        version: 1,
+        parts: [{ ...part, ...changes }],
+      }).success,
+    ).toBe(false);
+  }
+});
