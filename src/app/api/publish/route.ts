@@ -24,7 +24,8 @@ import { readSurfaceMaterialPackage } from "@/lib/server/surface-material-files"
 import { bundleCatalogAssets } from "../../../lib/asset-bundle";
 import {
   projectNeedsRigidBodies,
-  RIGID_BODY_FILES,
+  RIGID_BODY_ENGINE_FILE,
+  RIGID_BODY_LICENSE_FILE,
 } from "../../../lib/game-rigid-body-files";
 import {
   makePublicationManifest,
@@ -221,12 +222,18 @@ export async function POST(request: Request) {
       ),
     });
     if (projectNeedsRigidBodies(snapshot)) {
-      for (const file of RIGID_BODY_FILES) {
-        files.push({
-          file,
-          data: await readFile(`${process.cwd()}/public/player/${file}`),
-        });
-      }
+      files.push(
+        {
+          file: RIGID_BODY_ENGINE_FILE,
+          data: await readFile(process.cwd() + "/public/player/rigid-body.js"),
+        },
+        {
+          file: RIGID_BODY_LICENSE_FILE,
+          data: await readFile(
+            process.cwd() + "/public/player/rigid-body-LICENSE.txt",
+          ),
+        },
+      );
     }
     const generatedFiles = await bundleGeneratedAssets(
       { entities },
