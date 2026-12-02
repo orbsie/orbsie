@@ -1,4 +1,9 @@
 import { projectPlaybackEntities } from "../campaign-world";
+import {
+  projectNeedsRigidBodies,
+  RIGID_BODY_ENGINE_FILE,
+  RIGID_BODY_FILES,
+} from "../game-rigid-body-files";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import {
@@ -42,8 +47,9 @@ const ASSET_MANIFEST_VERSION = 2;
 const LEGACY_MANIFEST_VERSION = 1;
 const MAX_MANIFEST_BYTES = 64 * 1024;
 const MAX_ARTIFACT_BYTES = 2 * 1024 * 1024;
-// The publish route supplies this reserved path from the shipped player bundle.
-const MAX_RUNTIME_JS_BYTES = 2304 * 1024;
+// The publish route supplies these reserved paths from the shipped player.
+const MAX_RUNTIME_JS_BYTES = 2560 * 1024;
+const MAX_RIGID_BODY_JS_BYTES = 5 * 1024 * 1024;
 const LEGACY_MAX_TOTAL_BYTES = 8 * 1024 * 1024;
 const LEGACY_MAX_FILES = 64;
 export const PUBLICATION_MAX_TOTAL_BYTES = 64 * 1024 * 1024;
@@ -111,6 +117,7 @@ export function isKnownPublicationPath(value: string): boolean {
     (PUBLICATION_ARTIFACT_PATHS as readonly string[]).includes(value) ||
     value === PUBLICATION_GEOMETRY_WORKER ||
     value === PUBLICATION_ASSET_WORKER ||
+    RIGID_BODY_FILES.some((file) => value === file) ||
     value === PUBLICATION_USED_ASSETS_FILE ||
     value === PUBLICATION_GENERATED_MODEL_MANIFEST ||
     GENERATED_MODEL_PATH.test(value) ||
@@ -125,7 +132,9 @@ function publicationByteLength(data: string | Uint8Array) {
 }
 
 function publicationFileByteLimit(file: string) {
-  return file === "runtime.js" ? MAX_RUNTIME_JS_BYTES : MAX_ARTIFACT_BYTES;
+  if (file === "runtime.js") return MAX_RUNTIME_JS_BYTES;
+  if (file === RIGID_BODY_ENGINE_FILE) return MAX_RIGID_BODY_JS_BYTES;
+  return MAX_ARTIFACT_BYTES;
 }
 
 function publicationBytes(data: string | Uint8Array) {
@@ -388,6 +397,23 @@ function containsVerificationData(file: string) {
   );
 }
 
+function verifyRigidBodyReferences(
+  needsRigidBodies: boolean,
+  files: readonly PublicationManifest["files"][number][],
+) {
+  for (const path of RIGID_BODY_FILES) {
+    const entry = files.find(({ file }) => file === path);
+    if (needsRigidBodies && !entry?.bytes)
+      throw new PublicationVerificationError(
+        `The publication is missing ${path} for its physics scene.`,
+      );
+    if (!needsRigidBodies && entry)
+      throw new PublicationVerificationError(
+        `The publication contains ${path} without a physics scene.`,
+      );
+  }
+}
+
 function verifySurfaceReferences(
   project: unknown,
   files: readonly PublicationManifest["files"][number][],
@@ -517,10 +543,12 @@ export function makePublicationManifest(
       .filter(({ file }) => containsVerificationData(file))
       .map(({ file, data }) => ({ file, bytes: publicationBytes(data) })),
   );
+  const needsRigidBodies = projectNeedsRigidBodies(project);
   const manifest: PublicationManifest = {
-    version: fitsInlinePublication(files.length, totalBytes)
-      ? CATALOG_MANIFEST_VERSION
-      : LARGE_MANIFEST_VERSION,
+    version:
+      !needsRigidBodies && fitsInlinePublication(files.length, totalBytes)
+        ? CATALOG_MANIFEST_VERSION
+        : LARGE_MANIFEST_VERSION,
     projectId,
     revision,
     files: files.map(({ file, data }) => ({
@@ -529,6 +557,7 @@ export function makePublicationManifest(
       sha256: sha256(data),
     })),
   };
+  verifyRigidBodyReferences(needsRigidBodies, manifest.files);
   verifySurfaceReferences(project, manifest.files, true);
   const data = canonicalManifest(manifest);
   if (publicationByteLength(data) > MAX_MANIFEST_BYTES)
@@ -998,6 +1027,7 @@ export async function verifyPublicationArtifacts(options: {
       "The public deployment contains a different world or revision.",
     );
   validateGeneratedPublication(project, verificationData);
+  verifyRigidBodyReferences(projectNeedsRigidBodies(project), manifest.files);
   verifyCatalogReferences(
     project,
     manifest,

@@ -7,7 +7,10 @@ import {
 } from "fflate";
 import { committed, projectSchema, type Project } from "./protocol";
 import { projectPlaybackEntities } from "./campaign-world";
-import { projectNeedsRigidBodies } from "./game-rigid-body-loader";
+import {
+  projectNeedsRigidBodies,
+  RIGID_BODY_FILES,
+} from "./game-rigid-body-files";
 import {
   packCatalogAssets,
   referencedCatalogIds,
@@ -93,7 +96,7 @@ export async function exportWorld(project: Project) {
       }),
       usesRigidBodies
         ? Promise.all(
-            ["rigid-body.js", "rigid-body-LICENSE.txt"].map(async (path) => {
+            RIGID_BODY_FILES.map(async (path) => {
               const response = await fetch(`/player/${path}`);
               if (!response.ok)
                 throw Error(

@@ -30,6 +30,8 @@ const config: NextConfig = {
       "./public/player/runtime.css",
       "./public/player/generated-geometry-worker.js",
       "./public/player/asset-standalone-worker.js",
+      "./public/player/rigid-body.js",
+      "./public/player/rigid-body-LICENSE.txt",
       "./public/models/**/*.glb",
       "./public/materials/*.pbr",
       "./assets/catalog/licenses/**/*",
