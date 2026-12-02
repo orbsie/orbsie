@@ -2,6 +2,13 @@ import type { Entity, Project } from "./protocol";
 import type { GameCheckpointRespawn } from "./game-modules";
 import { GameAgentMotion } from "./game-agent-motion";
 import {
+  GameSessionRigidBody,
+  loadGameRigidBody,
+  type GameRigidBodyFactory,
+} from "./game-session-rigid-body";
+
+export type { GameRigidBodyFactory } from "./game-session-rigid-body";
+import {
   objectContactTransitions,
   type ObjectContactBounds,
 } from "./game-object-contact";
@@ -15,8 +22,10 @@ import {
   type GameProgram,
   type GameProgramCountdownFrame,
   type GameProgramCheckpoint,
+  type GameProgramEntityOverride,
   type GameProgramEntry,
   type GameProgramEvent,
+  type GameProgramImpulse,
   type GameProgramState,
 } from "./game-program";
 import { stepGameProgram } from "./game-program";
@@ -124,6 +133,9 @@ export class GameSession {
   private collisionTargetIds: ReadonlySet<string> = new Set();
   private readonly agentMotion = new GameAgentMotion();
   private objectPairs: readonly ObjectPair[] = [];
+  private readonly physicsContactPairs = new Map<string, ObjectPair>();
+  private physics?: GameSessionRigidBody;
+  private physicsPreparation?: Promise<boolean>;
   private objectContactIds = new Set<string>();
   private objectSamples?: {
     project: Project;
@@ -131,6 +143,40 @@ export class GameSession {
     objects: ReadonlyMap<string, ObjectSample>;
   };
   private objectEvents = NO_OBJECT_CONTACTS;
+
+  constructor(
+    private readonly loadPhysics: GameRigidBodyFactory = loadGameRigidBody,
+  ) {}
+
+  get physicsLoading(): boolean {
+    return !!this.physics && !this.physics.ready && !this.stopped;
+  }
+
+  /** Resolve only the current project's opted-in physics scene. */
+  preparePhysics(): Promise<boolean> {
+    const pending = this.physics;
+    if (!pending) return Promise.resolve(true);
+    this.physicsPreparation ??= pending.prepare().then(
+      () => pending === this.physics && pending.ready,
+      (error) => {
+        if (pending === this.physics) {
+          this.currentError = asError(error);
+          this.stopped = true;
+        }
+        return false;
+      },
+    );
+    return this.physicsPreparation;
+  }
+
+  dispose(): void {
+    this.physics?.dispose();
+    this.physics = undefined;
+    this.physicsPreparation = undefined;
+    this.hasSynced = false;
+    this.currentState = undefined;
+    this.stopped = true;
+  }
 
   get collisionTargets(): ReadonlySet<string> {
     return this.collisionTargetIds;
@@ -209,6 +255,9 @@ export class GameSession {
     let signature: string;
     try {
       parsedProgram = program ? gameProgramSchema.parse(program) : undefined;
+      parsedProgram?.physics?.bodies.sort((first, second) =>
+        first.id === second.id ? 0 : first.id < second.id ? -1 : 1,
+      );
       signature = parsedProgram === undefined ? "" : stableJson(parsedProgram);
     } catch (error) {
       this.currentError = asError(error);
@@ -232,14 +281,23 @@ export class GameSession {
         ) ?? [],
       );
       const pairs = new Map<string, ObjectPair>();
+      const rigidIds = new Set(
+        parsedProgram?.physics?.bodies.map(({ id }) => id),
+      );
+      this.physicsContactPairs.clear();
       this.objectContactIds = new Set();
       for (const { trigger } of parsedProgram?.rules ?? []) {
         if (trigger.type !== "object-contact") continue;
         const { firstId, secondId } = trigger;
-        this.objectContactIds.add(firstId);
-        this.objectContactIds.add(secondId);
         const key = gameObjectPairKey(firstId, secondId);
-        if (!pairs.has(key)) pairs.set(key, { firstId, secondId });
+        if (rigidIds.has(firstId) || rigidIds.has(secondId)) {
+          if (!this.physicsContactPairs.has(key))
+            this.physicsContactPairs.set(key, { firstId, secondId });
+        } else {
+          this.objectContactIds.add(firstId);
+          this.objectContactIds.add(secondId);
+          if (!pairs.has(key)) pairs.set(key, { firstId, secondId });
+        }
       }
       this.objectPairs = [...pairs.values()];
     }
@@ -249,6 +307,24 @@ export class GameSession {
       return;
 
     if (!firstSync) this.generation += 1;
+    const physicsScene = parsedProgram?.physics;
+    const physicsKey = physicsScene ? stableJson(physicsScene) : undefined;
+    if (
+      physicsScene &&
+      this.physics &&
+      this.physics.sceneKey === physicsKey &&
+      !projectChanged &&
+      !this.stopped
+    ) {
+      this.physics.reset();
+    } else {
+      this.physics?.dispose();
+      this.physicsPreparation = undefined;
+      this.physics =
+        physicsScene && physicsKey
+          ? new GameSessionRigidBody(physicsScene, physicsKey, this.loadPhysics)
+          : undefined;
+    }
     this.currentError = undefined;
     this.stopped = false;
     this.started = false;
@@ -307,6 +383,10 @@ export class GameSession {
 
   /** Advance a foreground render frame using monotonic time for countdowns. */
   advanceFrame(delta: number, nowMs: number): GameProgramState | undefined {
+    if (this.deferForPhysics()) {
+      this.resetCountdownTime();
+      return this.currentState;
+    }
     const countdownSeconds =
       this.pendingCountdownSeconds +
       Math.max(0, nowMs - (this.countdownActiveAtMs ?? nowMs)) / 1000;
@@ -343,6 +423,11 @@ export class GameSession {
     const pressed = [...nextInputs].filter(
       (action) => !this.heldInputs.has(action),
     );
+    if (this.deferForPhysics()) {
+      this.heldInputs = nextInputs;
+      for (const action of pressed) this.queueInput(action);
+      return this.currentState;
+    }
     const generationBeforeStart = this.generation;
     if (!this.started) {
       this.started = true;
@@ -385,7 +470,9 @@ export class GameSession {
     collected: readonly string[] = [],
   ): boolean {
     this.objectEvents = NO_OBJECT_CONTACTS;
-    if (!this.currentState || !this.started) return true;
+    if (this.physicsLoading) return false;
+    if (!this.currentState || !this.started)
+      return !this.stopped || !this.physics;
     if (this.stopped) return false;
     const dt = Math.min(MAX_TICK_DELTA, Math.max(0, delta));
     if (
@@ -396,6 +483,7 @@ export class GameSession {
     )
       return true;
     const generation = this.generation;
+    const contacts: GameObjectContactEvent[] = [];
     try {
       this.currentState = this.agentMotion.advance(
         this.currentState,
@@ -404,14 +492,39 @@ export class GameSession {
         dt,
         time,
       );
-      if (this.objectPairs.length)
-        this.advanceObjectContacts(project, time, collected);
+      this.physics?.advance(dt, (event) => {
+        const pair = this.physicsContactPairs.get(
+          gameObjectPairKey(event.firstId, event.secondId),
+        );
+        if (!pair) return true;
+        const contact: GameObjectContactEvent = {
+          type: "object-contact",
+          ...pair,
+          phase: event.transition === "begin" ? "enter" : "exit",
+        };
+        contacts.push(contact);
+        this.applyEvent(contact);
+        return this.canAdvanceWorld(generation);
+      });
+      if (this.canAdvanceWorld(generation) && this.objectPairs.length)
+        this.advanceObjectContacts(project, time, collected, contacts);
     } catch (error) {
       this.currentError = asError(error);
       this.stopped = true;
       this.agentMotion.clear();
       this.objectSamples = undefined;
     }
+    if (contacts.length) this.objectEvents = contacts;
+    return this.canAdvanceWorld(generation);
+  }
+
+  private deferForPhysics(): boolean {
+    if (!this.physicsLoading) return false;
+    void this.preparePhysics();
+    return true;
+  }
+
+  private canAdvanceWorld(generation: number): boolean {
     return (
       !this.stopped &&
       this.generation === generation &&
@@ -423,6 +536,7 @@ export class GameSession {
     project: Project,
     time: number,
     collected: readonly string[],
+    events: GameObjectContactEvent[],
   ) {
     const state = this.currentState!;
     const scene = resolveRuntimeScene(project);
@@ -448,7 +562,6 @@ export class GameSession {
     }
     const previous = this.objectSamples;
     this.objectSamples = { project, time, objects };
-    const events: GameObjectContactEvent[] = [];
     const generation = this.generation;
     for (const pair of this.objectPairs) {
       const left = objects.get(pair.firstId);
@@ -470,17 +583,9 @@ export class GameSession {
         const event = { type: "object-contact" as const, ...pair, phase };
         events.push(event);
         this.applyEvent(event);
-        if (
-          this.stopped ||
-          this.generation !== generation ||
-          this.currentState?.status !== "playing"
-        ) {
-          this.objectEvents = events;
-          return;
-        }
+        if (!this.canAdvanceWorld(generation)) return;
       }
     }
-    this.objectEvents = events;
   }
 
   /** Emit only collision edges for IDs that were not present last frame. */
@@ -526,9 +631,18 @@ export class GameSession {
     return this.currentState;
   }
 
+  /** Runtime transform and appearance used by presentation and player contacts. */
+  entityOverride(entityId: string): GameProgramEntityOverride | undefined {
+    const ruleOverride = this.currentState?.entityOverrides[entityId];
+    const physicsOverride = this.physics?.override(entityId);
+    return physicsOverride
+      ? { ...ruleOverride, ...physicsOverride }
+      : ruleOverride;
+  }
+
   /** Apply program overrides for rendering and suppress legacy move motion. */
   effectiveEntity(entity: Entity): Entity | null {
-    const override = this.currentState?.entityOverrides[entity.id];
+    const override = this.entityOverride(entity.id);
     if (override?.visible === false) return null;
     if (!override) return entity;
     const hasPositionOverride = override.position !== undefined;
@@ -553,6 +667,9 @@ export class GameSession {
   ): void {
     if (this.stopped || !this.program || !this.currentState) return;
     const previous = this.currentState;
+    const impulses: GameProgramImpulse[] | undefined = this.physics
+      ? []
+      : undefined;
     try {
       const next = stepGameProgram(
         this.program,
@@ -560,12 +677,17 @@ export class GameSession {
         event,
         countdownFrame,
         this.entry,
+        impulses,
       );
       this.currentState = next;
       this.checkpointChanged ||=
         next.checkpointReached !== previous.checkpointReached;
-      if (next.resetCount !== previous.resetCount) this.handleEngineReset();
-      else if (next.checkpointRespawn !== previous.checkpointRespawn) {
+      if (next.resetCount !== previous.resetCount) {
+        this.handleEngineReset();
+        return;
+      }
+      for (const impulse of impulses ?? []) this.physics?.queue(impulse);
+      if (next.checkpointRespawn !== previous.checkpointRespawn) {
         this.generation += 1;
         this.contactIds.clear();
         this.queuedClicks = [];
@@ -595,5 +717,6 @@ export class GameSession {
     this.agentMotion.clear();
     this.objectSamples = undefined;
     this.objectEvents = NO_OBJECT_CONTACTS;
+    this.physics?.reset();
   }
 }

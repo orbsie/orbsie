@@ -42,6 +42,7 @@ import {
   GAME_PROGRAM_LIMITS,
   validateGameProgramReferences,
 } from "./game-program";
+import { validateGameRigidBodyEntities } from "./game-rigid-body-schema";
 import { modelingJobSchema } from "./modeling";
 import { generatedModelMetadataSchema } from "./generated-models";
 import {
@@ -488,6 +489,8 @@ function validateWorldScene(project: WorldScene, context: z.RefinementCtx) {
         .filter((entity) => entity.stage === "ready")
         .map((entity) => entity.id),
     );
+    if (project.game.physics)
+      validateGameRigidBodyEntities(project.game.physics, project.entities);
   } catch (error) {
     context.addIssue({
       code: "custom",

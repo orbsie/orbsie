@@ -1,4 +1,7 @@
 import { z } from "zod";
+import type { Entity } from "./protocol";
+
+export const GAME_RIGID_BODY_TICK_SECONDS = 1 / 60;
 
 export const GAME_RIGID_BODY_LIMITS = Object.freeze({
   maxBodies: 32,
@@ -149,14 +152,15 @@ export const gameRigidBodySceneSchema = z
     }
   });
 
+export const gameRigidBodyImpulseVectorSchema = vector(
+  boundedNumber(
+    -GAME_RIGID_BODY_LIMITS.maxImpulseComponent,
+    GAME_RIGID_BODY_LIMITS.maxImpulseComponent,
+  ),
+);
 const impulse = z.strictObject({
   bodyId: id,
-  impulse: vector(
-    boundedNumber(
-      -GAME_RIGID_BODY_LIMITS.maxImpulseComponent,
-      GAME_RIGID_BODY_LIMITS.maxImpulseComponent,
-    ),
-  ),
+  impulse: gameRigidBodyImpulseVectorSchema,
 });
 
 export const gameRigidBodyStepSchema = z
@@ -180,3 +184,44 @@ export const gameRigidBodyStepSchema = z
 export type GameRigidBodyScene = z.input<typeof gameRigidBodySceneSchema>;
 export type GameRigidBodyDefinition = z.output<typeof body>;
 export type GameRigidBodyStep = z.input<typeof gameRigidBodyStepSchema>;
+
+/** Keep the authored pose and the rendered scene aligned with the physics body. */
+export function validateGameRigidBodyEntities(
+  scene: GameRigidBodyScene,
+  entities: readonly Entity[],
+): void {
+  const entityById = new Map(entities.map((entity) => [entity.id, entity]));
+  for (const body of scene.bodies) {
+    const entity = entityById.get(body.id);
+    if (
+      !entity ||
+      entity.stage !== "ready" ||
+      !entity.geometry ||
+      entity.geometry.detail === "coarse"
+    ) {
+      throw new Error(`Rigid body "${body.id}" needs a ready scene object.`);
+    }
+    if (
+      entity.parentId ||
+      entity.rotation?.some((component) => component !== 0) ||
+      body.position.some(
+        (coordinate, axis) => coordinate !== entity.position[axis],
+      )
+    ) {
+      throw new Error(
+        `Rigid body "${body.id}" needs a root-level, unrotated object with a matching position.`,
+      );
+    }
+    const behavior = entity.behavior?.type;
+    const sensor = body.type === "fixed" && body.sensor;
+    if (
+      behavior &&
+      behavior !== "static" &&
+      (sensor || (behavior !== "solid" && behavior !== "bounce"))
+    ) {
+      throw new Error(
+        `Rigid body "${body.id}" has an incompatible object behavior.`,
+      );
+    }
+  }
+}

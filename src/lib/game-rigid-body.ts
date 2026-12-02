@@ -5,11 +5,12 @@ import type {
   World,
 } from "@dimforge/rapier3d-deterministic-compat";
 import {
+  GAME_RIGID_BODY_TICK_SECONDS,
   gameRigidBodySceneSchema,
   gameRigidBodyStepSchema,
 } from "./game-rigid-body-schema";
 
-export const GAME_RIGID_BODY_TICK_SECONDS = 1 / 60;
+export { GAME_RIGID_BODY_TICK_SECONDS } from "./game-rigid-body-schema";
 
 type Vec3 = readonly [number, number, number];
 type Rotation = readonly [number, number, number, number];
@@ -50,12 +51,15 @@ const checkpoints = new WeakMap<
 let rapierReady: Promise<Rapier> | undefined;
 
 function loadRapier() {
-  rapierReady ??= import("@dimforge/rapier3d-deterministic-compat").then(
-    async (rapier) => {
+  rapierReady ??= import("@dimforge/rapier3d-deterministic-compat")
+    .then(async (rapier) => {
       await rapier.init();
       return rapier;
-    },
-  );
+    })
+    .catch((error: unknown) => {
+      rapierReady = undefined;
+      throw error;
+    });
   return rapierReady;
 }
 

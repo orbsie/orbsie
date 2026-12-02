@@ -21,6 +21,12 @@ import {
   type GameModuleState,
 } from "./game-modules";
 
+import {
+  GAME_RIGID_BODY_LIMITS,
+  gameRigidBodyImpulseVectorSchema,
+  gameRigidBodySceneSchema,
+} from "./game-rigid-body-schema";
+
 export { gameModuleEditSchema, gameModuleSchema } from "./game-modules";
 
 /**
@@ -241,6 +247,11 @@ export const gameProgramActionSchema = z.discriminatedUnion("type", [
     visible: z.boolean(),
   }),
   z.object({ type: z.literal("set_position"), entityId, position }),
+  z.strictObject({
+    type: z.literal("apply_impulse"),
+    entityId,
+    impulse: gameRigidBodyImpulseVectorSchema,
+  }),
   z.object({
     type: z.literal("move_path"),
     entityId,
@@ -302,6 +313,7 @@ export const gameProgramSchema = z
       .optional(),
     spawn: position.optional(),
     controller: gridPlayerControllerSchema.optional(),
+    physics: gameRigidBodySceneSchema.optional(),
     modules: z
       .array(gameModuleSchema)
       .min(1)
@@ -341,6 +353,10 @@ export const gameProgramSchema = z
       variableNames.add(variable.name);
     }
 
+    const bodyTypes = new Map(
+      program.physics?.bodies.map(({ id, type }) => [id, type]),
+    );
+    const impulseTargets = new Set<string>();
     const ruleIds = new Set<string>();
     const steeringActors = new Set<string>();
     const animatedEntities = new Set<string>();
@@ -355,15 +371,39 @@ export const gameProgramSchema = z
       ruleIds.add(rule.id);
       if (rule.trigger.type === "countdown")
         countdownNames.add(rule.trigger.name);
+      if (rule.trigger.type === "object-contact") {
+        const { firstId, secondId } = rule.trigger;
+        const firstBody = bodyTypes.get(firstId);
+        const secondBody = bodyTypes.get(secondId);
+        let issue: string | undefined;
+        if (firstId === secondId) {
+          issue = "An object contact needs two different objects.";
+        } else if (
+          (firstBody || secondBody) &&
+          (!firstBody ||
+            !secondBody ||
+            (firstBody === "fixed" && secondBody === "fixed"))
+        ) {
+          issue =
+            "A rigid-body contact needs two rigid bodies, including a dynamic body.";
+        }
+        if (issue)
+          context.addIssue({
+            code: "custom",
+            path: ["rules", ruleIndex, "trigger"],
+            message: issue,
+          });
+      }
       if (
-        rule.trigger.type === "object-contact" &&
-        rule.trigger.firstId === rule.trigger.secondId
-      )
+        rule.trigger.type === "collect" &&
+        bodyTypes.has(rule.trigger.entityId)
+      ) {
         context.addIssue({
           code: "custom",
           path: ["rules", ruleIndex, "trigger"],
-          message: "An object contact needs two different objects.",
+          message: "Use a rigid-body sensor to track a physical object.",
         });
+      }
 
       for (const [conditionIndex, condition] of rule.conditions.entries()) {
         if (isGameModuleCondition(condition)) {
@@ -386,6 +426,32 @@ export const gameProgramSchema = z
           });
       }
       for (const [actionIndex, action] of rule.actions.entries()) {
+        const actionPath = ["rules", ruleIndex, "actions", actionIndex];
+        if (action.type === "apply_impulse") {
+          impulseTargets.add(action.entityId);
+          if (bodyTypes.get(action.entityId) !== "dynamic")
+            context.addIssue({
+              code: "custom",
+              path: [...actionPath, "entityId"],
+              message: "Apply an impulse to a dynamic rigid body.",
+            });
+        }
+        if (
+          (action.type === "set_position" ||
+            action.type === "move_path" ||
+            action.type === "animate_transform" ||
+            action.type === "steer_entity" ||
+            action.type === "stop_motion" ||
+            action.type === "set_visibility") &&
+          bodyTypes.has(action.entityId)
+        ) {
+          context.addIssue({
+            code: "custom",
+            path: actionPath,
+            message:
+              "Rigid-body objects cannot use scripted transform or visibility changes.",
+          });
+        }
         if ("moduleId" in action) {
           const issue = gameModuleActionIssue(action, modules);
           if (issue)
@@ -444,6 +510,12 @@ export const gameProgramSchema = z
             path: ["rules", ruleIndex, "actions", actionIndex, "name"],
             message: `Unknown countdown: ${action.name}`,
           });
+    if (impulseTargets.size > GAME_RIGID_BODY_LIMITS.maxImpulsesPerTick)
+      context.addIssue({
+        code: "custom",
+        path: ["rules"],
+        message: "Too many dynamic bodies receive rule impulses.",
+      });
     if (countdownNames.size > GAME_PROGRAM_LIMITS.maxCountdownNames)
       context.addIssue({
         code: "custom",
@@ -553,6 +625,7 @@ export function gameObjectPairKey(firstId: string, secondId: string) {
 }
 export type GameProgramStatus = "playing" | "won" | "lost";
 export type GameProgramVec3 = [number, number, number];
+export type GameProgramImpulse = { bodyId: string; impulse: GameProgramVec3 };
 export type GameProgramTransform = Partial<
   Record<TransformChannel, GameProgramVec3>
 >;
@@ -627,6 +700,7 @@ function collectReferences(program: GameProgram) {
       variables.push(name);
     }
   };
+  for (const { id } of parsed.physics?.bodies ?? []) addEntity(id);
   for (const rule of parsed.rules) {
     if (
       rule.trigger.type === "click" ||
@@ -646,6 +720,7 @@ function collectReferences(program: GameProgram) {
         addVariable(action.name);
       if (
         action.type === "set_color" ||
+        action.type === "apply_impulse" ||
         action.type === "set_visibility" ||
         action.type === "set_position" ||
         action.type === "move_path" ||
@@ -844,6 +919,7 @@ export function stepGameProgram(
   event: GameProgramEvent,
   countdownFrame?: GameProgramCountdownFrame,
   entry?: GameProgramEntry,
+  impulses?: GameProgramImpulse[],
 ): GameProgramState {
   const parsed = parseProgram(program);
   const parsedEvent = gameProgramEventSchema.parse(event);
@@ -1066,6 +1142,12 @@ export function stepGameProgram(
         break;
       case "set_visibility":
         setOverride(action.entityId, { visible: action.visible });
+        break;
+      case "apply_impulse":
+        impulses?.push({
+          bodyId: action.entityId,
+          impulse: [...action.impulse],
+        });
         break;
       case "set_position":
         markPoseJump(action.entityId, { position: action.position });
