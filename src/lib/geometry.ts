@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { Entity } from "./protocol";
+import { RAMP_VERTICES, RAMP_TRIANGLES } from "./walkable-ramp";
 export function entityGeometry(
   entity: Entity,
   customPartVertexCounts?: number[],
@@ -108,6 +109,19 @@ export function entityGeometry(
         "#fff2cf",
       );
       break;
+    case "ramp": {
+      const ramp = new THREE.BufferGeometry();
+      ramp.setAttribute(
+        "position",
+        new THREE.Float32BufferAttribute(
+          RAMP_TRIANGLES.flatMap((index) => RAMP_VERTICES[index]),
+          3,
+        ),
+      );
+      ramp.computeVertexNormals();
+      add(ramp);
+      break;
+    }
     case "arch":
       for (const x of [-0.8, 0.8]) {
         cylinder([x, 1, 0], [0.24, 2, 0.25]);
@@ -151,7 +165,8 @@ export function entityGeometry(
   if (
     entity.geometry &&
     entity.geometry.kind !== "asset" &&
-    entity.geometry.kind !== "generated"
+    entity.geometry.kind !== "generated" &&
+    entity.geometry.kind !== "ramp"
   ) {
     for (const part of entity.geometry.parts ?? []) {
       if (part.shape === "segment") {

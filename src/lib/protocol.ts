@@ -48,7 +48,9 @@ import {
   MAX_SCENE_ENTITIES,
   MAX_SCENE_GROUPS,
   resolveSceneTransforms,
+  type ResolvedScene,
 } from "./scene-transform";
+import { rampSupportSurface } from "./walkable-ramp";
 import { SceneApplicationError } from "./scene-application-error";
 function mutableVector(
   value: readonly [number, number, number],
@@ -143,6 +145,15 @@ export const proceduralGeometrySchema = z.object({
   detail: geometryDetail,
   tint: color.optional(),
 });
+const rampGeometrySchema = z
+  .strictObject({
+    kind: z.literal("ramp"),
+    detail: geometryDetail,
+    tint: color.optional(),
+  })
+  .describe(
+    "Walkable wedge with entity scale [width, rise, length]. Position is the center of its base. The slope rises toward local +Z, from y = 0 at z = -0.5 to y = 1 at z = 0.5 before scaling.",
+  );
 export const assetGeometrySchema = z.object({
   kind: z.literal("asset"),
   assetId: z
@@ -208,6 +219,7 @@ export const generatedGeometrySchema = z
 export type GeneratedGeometryRecipe = z.infer<typeof generatedGeometrySchema>;
 export const geometrySchema = z.union([
   proceduralGeometrySchema,
+  rampGeometrySchema,
   assetGeometrySchema,
   generatedGeometrySchema,
 ]);
@@ -357,8 +369,9 @@ export const projectSchema = z
     };
   })
   .superRefine((project, context) => {
+    let scene: ResolvedScene;
     try {
-      resolveSceneTransforms({
+      scene = resolveSceneTransforms({
         groups: project.groups,
         entities: project.entities,
       });
@@ -373,6 +386,16 @@ export const projectSchema = z
     }
     const entitiesById = new Map(project.entities.map((e) => [e.id, e]));
     for (const [index, entity] of project.entities.entries()) {
+      if (
+        entity.geometry?.kind === "ramp" &&
+        !rampSupportSurface(scene.entities.get(entity.id)!.worldMatrix)
+      )
+        context.addIssue({
+          code: "custom",
+          path: ["entities", index, "geometry"],
+          message:
+            "A ramp must have nonzero dimensions and an upward-facing slope.",
+        });
       if (entity.geometrySourceId !== undefined) {
         const source = entitiesById.get(entity.geometrySourceId);
         if (
@@ -659,9 +682,14 @@ function modelGeometrySchema(localModeling: boolean, browserModeling: boolean) {
           })
           .strict()
       : null;
-  if (!generated)
-    return z.union([proceduralGeometrySchema, assetGeometrySchema]);
-  return z.union([proceduralGeometrySchema, assetGeometrySchema, generated]);
+  const originalAndCatalog = [
+    proceduralGeometrySchema,
+    rampGeometrySchema,
+    assetGeometrySchema,
+  ] as const;
+  return generated
+    ? z.union([...originalAndCatalog, generated])
+    : z.union(originalAndCatalog);
 }
 export function modelCommandSchemaForCapabilities(
   localModeling: boolean,

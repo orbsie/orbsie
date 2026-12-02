@@ -13,6 +13,7 @@ import {
 } from "./scene-transform";
 import { carrySupportContact, supportSurfaceHeight } from "./scene-support";
 import { entityGeometry } from "./geometry";
+import { rampSupportSurface } from "./walkable-ramp";
 import type { Entity, Project } from "./protocol";
 import { requirePlaybackAsset } from "./asset-playback-catalog";
 
@@ -223,7 +224,7 @@ function platformTop(
   };
 }
 
-/** Return the same untransformed support plane used by gameplay contacts. */
+/** Return the untransformed support plane for the legacy flat platform check. */
 export function gameplayPlatformContactSurface(
   entity: Entity,
   position: Vec3 = movingEntityPosition(entity, 0),
@@ -858,6 +859,7 @@ export function isGameplayPlatform(entity: Entity) {
   return (
     entity.stage === "ready" &&
     (entity.geometry?.kind === "platform" ||
+      entity.geometry?.kind === "ramp" ||
       (entity.geometry?.kind === "generated" &&
         entity.geometry.collision === "platform" &&
         !!entity.geometry.model) ||
@@ -867,6 +869,8 @@ export function isGameplayPlatform(entity: Entity) {
         )))
   );
 }
+
+const RAMP_SEAM_TOLERANCE = 1e-6;
 
 export function stepGameplay(
   state: PlayerState,
@@ -896,13 +900,28 @@ export function stepGameplay(
   const movementStartX = position[0];
   const movementStartZ = position[2];
   const readyPlatforms = entities.filter(isGameplayPlatform);
+  const ramps = new Map(
+    readyPlatforms
+      .filter((entity) => entity.geometry?.kind === "ramp")
+      .map((entity) => {
+        const pose =
+          worldMatrices?.get(entity.id) ??
+          composeTransformMatrix({
+            ...entity,
+            position: movingEntityPosition(entity, time),
+          });
+        return [entity.id, { pose, surface: rampSupportSurface(pose) }];
+      }),
+  );
 
   // A grounded player inherits the exact displacement of a moving platform.
   // This also makes compatible speed/amplitude edits reconcile without a reset.
   const support = state.groundedOn
     ? readyPlatforms.find((entity) => entity.id === state.groundedOn)
     : undefined;
-  const supportPose = support ? worldMatrices?.get(support.id) : undefined;
+  const supportRamp = support ? ramps.get(support.id) : undefined;
+  const supportPose =
+    supportRamp?.pose ?? (support ? worldMatrices?.get(support.id) : undefined);
   const previousSupportPose =
     supportPose && state.supportMatrix?.length === 16
       ? new Matrix4().fromArray(state.supportMatrix)
@@ -913,10 +932,19 @@ export function stepGameplay(
   const supportedBeforeDisplacement = Boolean(
     support &&
     beforePosition &&
-    isInsidePlatform(
-      platformTop(support, time, beforePosition, previousSupportPose, position),
-      position,
-    ),
+    (supportRamp && previousSupportPose
+      ? rampSupportSurface(previousSupportPose)?.heightAt(position) !==
+        undefined
+      : isInsidePlatform(
+          platformTop(
+            support,
+            time,
+            beforePosition,
+            previousSupportPose,
+            position,
+          ),
+          position,
+        )),
   );
   if (support && beforePosition && supportedBeforeDisplacement) {
     const contact: Vec3 = [
@@ -944,6 +972,7 @@ export function stepGameplay(
     }
   }
 
+  const walkStart: Vec3 = [...position];
   const magnitude = Math.hypot(input.x, input.z);
   if (magnitude) {
     position[0] += (input.x / magnitude) * MOVE_SPEED * dt;
@@ -976,10 +1005,12 @@ export function stepGameplay(
   const supportedAfterDisplacement = Boolean(
     support &&
     supportedBeforeDisplacement &&
-    isInsidePlatform(
-      platformTop(support, time, undefined, supportPose, position),
-      position,
-    ),
+    (supportRamp
+      ? supportRamp.surface?.heightAt(position) !== undefined
+      : isInsidePlatform(
+          platformTop(support, time, undefined, supportPose, position),
+          position,
+        )),
   );
   let groundedOn = supportedAfterDisplacement ? support?.id : undefined;
   let supportPosition = supportedAfterDisplacement
@@ -988,6 +1019,7 @@ export function stepGameplay(
   let supportTop = supportedAfterDisplacement ? state.supportTop : undefined;
   const wasSupported =
     supportedAfterDisplacement ||
+    (supportRamp && supportedBeforeDisplacement) ||
     position[1] <= GROUND_CENTER_Y + GROUND_SUPPORT_TOLERANCE;
   const jumped = input.jump && wasSupported;
   if (jumped) {
@@ -997,7 +1029,15 @@ export function stepGameplay(
     supportTop = undefined;
   }
   velocityY -= GRAVITY * dt;
-  if (supportedAfterDisplacement && supportPose && support && !input.jump)
+  if (!jumped && supportRamp && supportedBeforeDisplacement) {
+    const path = supportRamp.surface?.trace(walkStart, position);
+    if (path) position[1] = path.exitHeight + PLAYER_HALF_HEIGHT;
+  } else if (
+    supportedAfterDisplacement &&
+    supportPose &&
+    support &&
+    !input.jump
+  ) {
     position[1] = platformTop(
       support,
       time,
@@ -1005,13 +1045,46 @@ export function stepGameplay(
       supportPose,
       position,
     ).y;
+  }
   const previousY = position[1];
   position[1] += velocityY * dt;
 
+  const rampFloors = new Map<string, number>();
+  if (velocityY <= 0) {
+    for (const [id, { surface }] of ramps) {
+      const path = surface?.trace(walkStart, position);
+      if (path?.endHeight === undefined) continue;
+      const rampY = path.endHeight + PLAYER_HALF_HEIGHT;
+      const entryY = path.entryHeight + PLAYER_HALF_HEIGHT;
+      const entryPlayerY = previousY + (position[1] - previousY) * path.entry;
+      const walkingAcrossSeam =
+        (supportedBeforeDisplacement ||
+          walkStart[1] <= GROUND_CENTER_Y + GROUND_SUPPORT_TOLERANCE) &&
+        Math.abs(walkStart[1] - entryY) <= RAMP_SEAM_TOLERANCE;
+      if (
+        (entryPlayerY >= entryY - RAMP_SEAM_TOLERANCE &&
+          position[1] <= rampY) ||
+        walkingAcrossSeam ||
+        (supportRamp && supportedBeforeDisplacement && id === support?.id)
+      )
+        rampFloors.set(id, rampY);
+    }
+  }
   let floor = GROUND_CENTER_Y;
   let floorId: string | undefined;
+  let floorIsRamp = false;
   let bounce = false;
   for (const entity of readyPlatforms) {
+    if (entity.geometry?.kind === "ramp") {
+      const height = rampFloors.get(entity.id);
+      if (height !== undefined && height >= floor - RAMP_SEAM_TOLERANCE) {
+        floor = Math.max(floor, height);
+        floorId = entity.id;
+        floorIsRamp = true;
+        bounce = entity.behavior?.type === "bounce";
+      }
+      continue;
+    }
     const platform = platformTop(
       entity,
       time,
@@ -1020,10 +1093,29 @@ export function stepGameplay(
       position,
     );
     const inside = isInsidePlatform(platform, position);
+    // Flat procedural platforms extend their collision footprint to 0.55
+    // local units. Keep that walking tolerance away from ramps, where it
+    // would suspend the player above the adjacent visible slope.
+    const pose = worldMatrices?.get(entity.id);
+    const overDeck =
+      !inside ||
+      !rampFloors.size ||
+      entity.geometry?.kind !== "platform" ||
+      supportSurfaceHeight(
+        pose ??
+          composeTransformMatrix({
+            ...entity,
+            position: movingEntityPosition(entity, time),
+          }),
+        { min: [-0.5, -0.025, -0.5], max: [0.5, 0.52, 0.5] },
+        position[0],
+        position[2],
+      ) !== undefined;
     // Only land while descending and crossing a top surface. This avoids
     // teleporting onto a platform when walking below or beside it.
     if (
       inside &&
+      overDeck &&
       velocityY <= 0 &&
       previousY >= platform.y - 0.08 &&
       position[1] <= platform.y &&
@@ -1031,10 +1123,11 @@ export function stepGameplay(
     ) {
       floor = platform.y;
       floorId = platform.id;
+      floorIsRamp = false;
       bounce = platform.bounce;
     }
   }
-  if (position[1] <= floor) {
+  if (floorIsRamp || position[1] <= floor) {
     position[1] = floor;
     velocityY = bounce ? JUMP_SPEED * 1.18 : 0;
     groundedOn = bounce ? undefined : floorId;
@@ -1081,7 +1174,9 @@ export function stepGameplay(
     supportPosition,
     supportTop,
     supportMatrix: groundedOn
-      ? worldMatrices?.get(groundedOn)?.toArray()
+      ? (
+          ramps.get(groundedOn)?.pose ?? worldMatrices?.get(groundedOn)
+        )?.toArray()
       : undefined,
     collected,
     contacts: entities

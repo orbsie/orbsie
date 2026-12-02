@@ -104,8 +104,7 @@ export async function inspectCustomPartShapes(
     const geometry = entity.geometry;
     return entity.stage === "ready" &&
       geometry &&
-      geometry.kind !== "asset" &&
-      geometry.kind !== "generated" &&
+      "parts" in geometry &&
       geometry.parts?.length
       ? [{ entity, parts: geometry.parts, kind: geometry.kind }]
       : [];
