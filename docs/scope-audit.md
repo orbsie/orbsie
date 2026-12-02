@@ -569,7 +569,7 @@ The typed modeling protocol, isolated Linux executor, authenticated local connec
 | Vercel AI SDK/provider-maintained OpenRouter transport | **optional/partial** | Direct OpenAI-compatible `fetch` adapter exists in `src/lib/server/generation.ts`; no AI SDK package. Keep only if direct transport remains well-tested. |
 | IndexedDB drafts/operation log/cache/recovery | **partial** | `idb-keyval` local snapshots/history and recovery are proven; replayable operation log and asset cache are absent. |
 | Managed Postgres/object storage, Drizzle/auth, optional Google sign-in | **partial/proven subset** | Neon/Postgres, GCS OIDC, Better Auth are documented/proven; raw SQL replaces Drizzle, and Google sign-in UI is not exposed. |
-| Rapier or browser physics where needed | **optional equivalent partial** | Custom bounded movement/collision loop exists; no Rapier. The suggested engine is optional, but full behavior scope remains mandatory. |
+| Rapier or browser physics where needed | **implemented for the bounded scene schema** | Declared rigid bodies, sensors, and a revolute hinge use pinned Rapier in the shared runtime. The engine loads on demand and is packaged only when a scene or campaign level needs it. Scripted games use the standard controller. |
 | Vitest + Playwright | **proven** | 107 deterministic tests, browser scripts, screenshots, and recordings. |
 | Explicit compatible pinned packages, lockfile, WebGL2 path | **proven** | `package-lock.json`, explicit versions, `next build`, Canvas/WebGL2 fallback. |
 | Client rendering/physics/cache/export; server auth/relay/cloud/deployment; no browser secrets | **partial/proven subset** | Current split is visible in source and docs; workers, asset pipeline, and dedicated deployment remain incomplete. |
