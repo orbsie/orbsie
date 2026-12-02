@@ -1704,18 +1704,13 @@ function Player({
       enteredPlayProjectId.current = projectId;
       hasEnteredPlay.current = false;
     }
-    if (!playing) {
-      inputs.current.clear();
-      return;
-    }
-    if (hasEnteredPlay.current) return;
+    if (!playing || hasEnteredPlay.current) return;
     hasEnteredPlay.current = true;
     state.current = {
       position: playerSpawnForProject(useOrb.getState().project),
       velocityY: 0,
     };
     followPositionRef.current = state.current.position;
-    inputs.current.clear();
   }, [followPositionRef, playing, projectId]);
   useEffect(() => {
     const legacyPointerIds = new Map<string, number | string>();
@@ -1753,6 +1748,7 @@ function Player({
     const unsubscribe = useOrb.subscribe((next, previous) => {
       if (next.playing !== previous.playing) syncCountdownActivity();
       if (
+        next.playing !== previous.playing ||
         next.reset !== previous.reset ||
         next.project.id !== previous.project.id
       )
@@ -1831,7 +1827,7 @@ function Player({
     };
     resetAvatar(restartReason === "rules-changed");
     followPositionRef.current = state.current.position;
-    if (!playing || !s.playing || document.hidden) {
+    if (!s.playing || document.hidden) {
       inputs.current.clear();
       countdownHud?.update();
       return;

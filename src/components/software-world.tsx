@@ -2875,7 +2875,6 @@ export default function SoftwareWorld({
         }
         if (current.playing && !hasEnteredPlay.current) {
           playerRef.current = playerStartForProject(projectNow);
-          inputRef.current.clear();
           hasEnteredPlay.current = true;
         }
         const rulesChanged = session.sync(
@@ -3307,6 +3306,7 @@ export default function SoftwareWorld({
     const unsubscribe = useOrb.subscribe((next, previous) => {
       if (next.playing !== previous.playing) syncCountdownActivity();
       if (
+        next.playing !== previous.playing ||
         next.reset !== previous.reset ||
         next.project.id !== previous.project.id
       )
