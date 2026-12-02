@@ -1,5 +1,48 @@
 # Development checkpoint
 
+## Keep Play controls aligned and show accurate countdowns
+
+Released `301f7dc` on `dpl_HnVpRiQL82KHBsBbdN4aAcz5YXQR`. Continuous movement
+follows the editor Play camera, including an explicit reset north. First
+Play uses the established traversal heading until the player chooses one.
+Returning to Edit restores the saved camera. Grid controls and the offline
+movement basis retain their existing behavior.
+
+Authored countdowns appear in the editor and downloaded games. They use
+active foreground time while physics and legacy timers retain their capped
+simulation step. In the Storm Shutter Depot browser fixture, a 3 s timer
+expired after 3.053 s and a 6 s follow-up after 6.015 s. Restart, Edit and
+Play, reload, and the offline keyboard and touch routes passed. Three- and
+six-second stand-alone expiry passed in both renderers under imposed slow
+frames. Visibility transitions were simulated in that timing check.
+[Editor timing](evidence/play-countdown-and-camera-20261201/storm-foreground-clock.json),
+[standalone timing](evidence/play-countdown-and-camera-20261201/standalone-countdown-timing.json).
+
+On 320 × 568 and 568 × 320 emulated touch, players could scroll 12 active
+timers without moving, open and dismiss compatibility options by direct
+touch, and finish the game. The expanded portrait panel can cover part of
+the timer list until dismissed. The short landscape panel stays within the
+viewport and clear of the timer list.
+[Touch layout](evidence/play-countdown-and-camera-20261201/touch-layout.json).
+
+Explicit generation retries now carry the validated reason when the editor
+rejects a command locally. The fixtures preserve the exact saved checkpoint
+and selected object and make one additional call only on explicit retry.
+Malformed cloud acknowledgements remain completion-record failures.
+
+The build, standalone source rebuild, 202 focused tests, and production
+smoke passed. All six browser journeys passed on `2893a53`. The final build
+passed the affected camera, grid, ferry, and standalone touch checks.
+[Benchmarks](evidence/play-countdown-and-camera-20261201/fixture-benchmarks.json),
+[ferry](evidence/play-countdown-and-camera-20261201/ferry.json),
+[production](evidence/play-countdown-and-camera-20261201/production.json).
+
+Blender parity candidate `e907640` is verified in its separate worktree and
+awaits integration. The isolated Blender 5.0.1 runner saved an editable 90°
+sector with the source part ID. The browser and native bounds matched, and
+the old lathe GLB matched byte for byte. All 45 focused tests passed using
+the documented workstation profile.
+
 ## Preserve the rejection reason when retrying creation
 
 Released `d4e85cd` on `dpl_21f7gVuQEKWnr4FqpN6fNSqyN2XM`. If the bounded

@@ -1,0 +1,48 @@
+{
+  "source": "850b485",
+  "realChromium": true,
+  "syntheticSlowFrameScheduling": true,
+  "simulatedVisibilityEvent": true,
+  "providerCalls": 0,
+  "cases": [
+    {
+      "renderer": "webgl",
+      "authoredSeconds": 3,
+      "hiddenMs": 0,
+      "medianFrameMs": 49.89999997615814,
+      "activeMs": 3032.0999999940395,
+      "elapsedMs": 3032.0999999940395,
+      "restart": true
+    },
+    {
+      "renderer": "software",
+      "authoredSeconds": 3,
+      "hiddenMs": 0,
+      "medianFrameMs": 49.599999994039536,
+      "activeMs": 3031,
+      "elapsedMs": 3031,
+      "restart": true
+    },
+    {
+      "renderer": "webgl",
+      "authoredSeconds": 6,
+      "hiddenMs": 1202.6000000238419,
+      "medianFrameMs": 50,
+      "activeMs": 6046.899999976158,
+      "elapsedMs": 7249.5,
+      "restart": true
+    },
+    {
+      "renderer": "software",
+      "authoredSeconds": 6,
+      "hiddenMs": 1204.9000000059605,
+      "medianFrameMs": 50.19999998807907,
+      "activeMs": 6003.5,
+      "elapsedMs": 7208.4000000059605,
+      "restart": true
+    }
+  ],
+  "pageErrors": [],
+  "externalRequests": [],
+  "passed": true
+}

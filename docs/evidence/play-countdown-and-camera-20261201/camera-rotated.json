@@ -1,0 +1,69 @@
+{
+  "standalone": false,
+  "samples": [
+    {
+      "renderer": "webgl",
+      "input": "keyboard ArrowRight",
+      "cameraHeading": 180,
+      "cameraForward": [
+        -1.0605752387249074e-16,
+        -0.5,
+        0.8660254037844386
+      ],
+      "worldDelta": [
+        -1.5836000000238424,
+        0
+      ],
+      "rightAlignment": 1,
+      "forwardAlignment": 1.224646799147354e-16
+    },
+    {
+      "renderer": "webgl",
+      "input": "touch Move up",
+      "cameraHeading": 180,
+      "cameraForward": [
+        -1.0605752387249074e-16,
+        -0.5,
+        0.8660254037844386
+      ],
+      "worldDelta": [
+        0,
+        0.8568000000715248
+      ],
+      "rightAlignment": -1.224646799147354e-16,
+      "forwardAlignment": 1
+    },
+    {
+      "renderer": "software",
+      "input": "keyboard ArrowRight",
+      "cameraHeading": 180,
+      "cameraForward": [
+        -1.0605752387249074e-16,
+        -0.5,
+        0.8660254037844386
+      ],
+      "worldDelta": [
+        -1.4668000000000003,
+        0
+      ],
+      "rightAlignment": 1,
+      "forwardAlignment": 1.224646799147354e-16
+    },
+    {
+      "renderer": "software",
+      "input": "touch Move up",
+      "cameraHeading": 180,
+      "cameraForward": [
+        -1.0605752387249074e-16,
+        -0.5,
+        0.8660254037844386
+      ],
+      "worldDelta": [
+        0,
+        1.5999999999999979
+      ],
+      "rightAlignment": -1.224646799147354e-16,
+      "forwardAlignment": 1
+    }
+  ]
+}

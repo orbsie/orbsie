@@ -1,0 +1,8 @@
+{
+  "origin": "http://127.0.0.1:3238",
+  "editorWebGL": "keyboard",
+  "editorCanvas2D": "touch",
+  "archive": "offline WebGL keyboard",
+  "simulatedVerification": "passed",
+  "liveProviderCalls": 0
+}

@@ -1,0 +1,12 @@
+{
+  "origin": "http://127.0.0.1:3238",
+  "motion": "keyframes",
+  "cases": [
+    "WebGL editor",
+    "animated GLB transform clips",
+    "Canvas2D editor",
+    "teleport rejected as ride even when score and win pass",
+    "offline ZIP player"
+  ],
+  "providerCalls": 0
+}

@@ -1,0 +1,410 @@
+{
+  "build": "301f7dc",
+  "projectId": "c140c839-dea4-4889-8a73-3f7f679fbc7c",
+  "revision": 13,
+  "extraNames": [
+    "storm_clock",
+    "backup-1",
+    "backup-2",
+    "backup-3",
+    "backup-4",
+    "backup-5",
+    "backup-6",
+    "backup-7",
+    "backup-8",
+    "backup-9",
+    "backup-10"
+  ],
+  "browser": "153.0.8010.12",
+  "external": [],
+  "cases": [
+    {
+      "viewport": {
+        "width": 320,
+        "height": 568
+      },
+      "passed": true,
+      "title": "Make a tiny Storm Shutter Depot grid gam…",
+      "dismissBeforePickup": {
+        "at": {
+          "x": 279.7421875,
+          "y": 414
+        },
+        "hitTag": "BUTTON",
+        "hitTimerLabel": null,
+        "touchTarget": true
+      },
+      "armedLabel": "storm-clock, 6 seconds remaining",
+      "layout": {
+        "boxes": {
+          "list": {
+            "x": 170.71875,
+            "y": 140,
+            "width": 124.28125,
+            "height": 170.390625
+          },
+          "instructions": {
+            "x": 25,
+            "y": 82,
+            "width": 135.71875,
+            "height": 138.828125
+          },
+          "controls": {
+            "x": 20,
+            "y": 493,
+            "width": 280,
+            "height": 45
+          },
+          "advisory": {
+            "x": 16,
+            "y": 394,
+            "width": 288,
+            "height": 56
+          },
+          "footer": {
+            "x": 0,
+            "y": 465,
+            "width": 320,
+            "height": 13
+          },
+          "header": {
+            "x": 15,
+            "y": 22,
+            "width": 290,
+            "height": 64
+          }
+        },
+        "overlaps": {
+          "instructions": {
+            "width": 0,
+            "height": 80.828125
+          },
+          "controls": {
+            "width": 124.28125,
+            "height": 0
+          },
+          "advisory": {
+            "width": 124.28125,
+            "height": 0
+          },
+          "footer": {
+            "width": 124.28125,
+            "height": 0
+          },
+          "header": {
+            "width": 124.28125,
+            "height": 0
+          }
+        },
+        "controls": [
+          {
+            "name": "Forward",
+            "box": {
+              "x": 20,
+              "y": 493,
+              "width": 45,
+              "height": 45
+            },
+            "touchTarget": true
+          },
+          {
+            "name": "Left",
+            "box": {
+              "x": 71,
+              "y": 493,
+              "width": 45,
+              "height": 45
+            },
+            "touchTarget": true
+          },
+          {
+            "name": "Back",
+            "box": {
+              "x": 122,
+              "y": 493,
+              "width": 45,
+              "height": 45
+            },
+            "touchTarget": true
+          },
+          {
+            "name": "Right",
+            "box": {
+              "x": 173,
+              "y": 493,
+              "width": 45,
+              "height": 45
+            },
+            "touchTarget": true
+          }
+        ],
+        "listReceivesTouch": true,
+        "viewport": {
+          "width": 320,
+          "height": 568,
+          "documentWidth": 320
+        }
+      },
+      "dismissWhileArmed": {
+        "at": {
+          "x": 279.7421875,
+          "y": 414
+        },
+        "hitTag": "BUTTON",
+        "hitTimerLabel": null,
+        "touchTarget": true
+      },
+      "start": {
+        "top": 0,
+        "visible": 170,
+        "total": 446
+      },
+      "afterSwipe": {
+        "top": 131,
+        "visible": 170,
+        "total": 446
+      },
+      "trustedSwipes": 1,
+      "afterSwipeFrame": {
+        "position": [
+          1.6,
+          0.42,
+          0
+        ],
+        "score": 1,
+        "state": "playing",
+        "renderer": "software"
+      },
+      "optionsTarget": {
+        "at": {
+          "x": 140.7421875,
+          "y": 422
+        },
+        "hitTag": "SUMMARY",
+        "hitTimerLabel": null,
+        "touchTarget": true
+      },
+      "graphicsOptionsOpened": true,
+      "expandedGraphicsOverlap": {
+        "width": 124.28125,
+        "height": 89.890625
+      },
+      "expandedDetailsTarget": {
+        "at": {
+          "x": 140.7421875,
+          "y": 248.5
+        },
+        "hitTag": "SUMMARY",
+        "hitTimerLabel": null,
+        "touchTarget": true
+      },
+      "expandedDismissTarget": {
+        "at": {
+          "x": 279.7421875,
+          "y": 240.5
+        },
+        "hitTag": "BUTTON",
+        "hitTimerLabel": null,
+        "touchTarget": true
+      },
+      "graphicsOptionsDismissed": true,
+      "finalScore": 2,
+      "routePassed": true,
+      "graphicsPassed": true
+    },
+    {
+      "viewport": {
+        "width": 568,
+        "height": 320
+      },
+      "passed": true,
+      "title": "Make a tiny Storm Shutter Depot grid gam…",
+      "dismissBeforePickup": {
+        "at": {
+          "x": 284.7421875,
+          "y": 198
+        },
+        "hitTag": "BUTTON",
+        "hitTimerLabel": null,
+        "touchTarget": true
+      },
+      "armedLabel": "storm-clock, 6 seconds remaining",
+      "layout": {
+        "boxes": {
+          "list": {
+            "x": 418.71875,
+            "y": 140,
+            "width": 124.28125,
+            "height": 96
+          },
+          "instructions": {
+            "x": 25,
+            "y": 82,
+            "width": 360,
+            "height": 51.09375
+          },
+          "controls": {
+            "x": 20,
+            "y": 245,
+            "width": 528,
+            "height": 45
+          },
+          "advisory": {
+            "x": 25,
+            "y": 178,
+            "width": 284,
+            "height": 56
+          },
+          "footer": {
+            "x": 0,
+            "y": 0,
+            "width": 0,
+            "height": 0
+          },
+          "header": {
+            "x": 15,
+            "y": 22,
+            "width": 538,
+            "height": 46
+          }
+        },
+        "overlaps": {
+          "instructions": {
+            "width": 0,
+            "height": 0
+          },
+          "controls": {
+            "width": 124.28125,
+            "height": 0
+          },
+          "advisory": {
+            "width": 0,
+            "height": 56
+          },
+          "footer": {
+            "width": 0,
+            "height": 0
+          },
+          "header": {
+            "width": 124.28125,
+            "height": 0
+          }
+        },
+        "controls": [
+          {
+            "name": "Forward",
+            "box": {
+              "x": 20,
+              "y": 245,
+              "width": 45,
+              "height": 45
+            },
+            "touchTarget": true
+          },
+          {
+            "name": "Left",
+            "box": {
+              "x": 71,
+              "y": 245,
+              "width": 45,
+              "height": 45
+            },
+            "touchTarget": true
+          },
+          {
+            "name": "Back",
+            "box": {
+              "x": 122,
+              "y": 245,
+              "width": 45,
+              "height": 45
+            },
+            "touchTarget": true
+          },
+          {
+            "name": "Right",
+            "box": {
+              "x": 173,
+              "y": 245,
+              "width": 45,
+              "height": 45
+            },
+            "touchTarget": true
+          }
+        ],
+        "listReceivesTouch": true,
+        "viewport": {
+          "width": 568,
+          "height": 320,
+          "documentWidth": 568
+        }
+      },
+      "dismissWhileArmed": {
+        "at": {
+          "x": 284.7421875,
+          "y": 198
+        },
+        "hitTag": "BUTTON",
+        "hitTimerLabel": null,
+        "touchTarget": true
+      },
+      "start": {
+        "top": 0,
+        "visible": 96,
+        "total": 446
+      },
+      "afterSwipe": {
+        "top": 57,
+        "visible": 96,
+        "total": 446
+      },
+      "trustedSwipes": 1,
+      "afterSwipeFrame": {
+        "position": [
+          1.6,
+          0.42,
+          0
+        ],
+        "score": 1,
+        "state": "playing",
+        "renderer": "software"
+      },
+      "optionsTarget": {
+        "at": {
+          "x": 147.7421875,
+          "y": 206
+        },
+        "hitTag": "SUMMARY",
+        "hitTimerLabel": null,
+        "touchTarget": true
+      },
+      "graphicsOptionsOpened": true,
+      "expandedGraphicsOverlap": {
+        "width": 0,
+        "height": 94
+      },
+      "expandedDetailsTarget": {
+        "at": {
+          "x": 147.7421875,
+          "y": 40
+        },
+        "hitTag": "SUMMARY",
+        "hitTimerLabel": null,
+        "touchTarget": true
+      },
+      "expandedDismissTarget": {
+        "at": {
+          "x": 284.7421875,
+          "y": 32
+        },
+        "hitTag": "BUTTON",
+        "hitTimerLabel": null,
+        "touchTarget": true
+      },
+      "graphicsOptionsDismissed": true,
+      "finalScore": 2,
+      "routePassed": true,
+      "graphicsPassed": true
+    }
+  ]
+}
