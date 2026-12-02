@@ -910,6 +910,9 @@ kbd {
   min-width: 44px;
   min-height: 44px;
 }
+.composer-actions .object-list-toggle {
+  border-radius: 8px;
+}
 .object-list-toggle[aria-expanded="true"],
 .object-list button[aria-current="true"],
 .object-list button:hover {
@@ -1009,6 +1012,14 @@ kbd {
   }
   .object-finder .object-list {
     max-height: min(176px, 30dvh);
+  }
+}
+@media (orientation: landscape) and (max-height: 600px) and (pointer: coarse) {
+  .chat-panel:has(.object-finder) .chat-messages {
+    padding-block: 0;
+  }
+  .object-finder .object-list {
+    max-height: min(176px, max(44px, calc(100dvh - 274px)));
   }
 }
 .sheet-handle {

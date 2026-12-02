@@ -84,6 +84,7 @@ const { outputFiles } = await build({
   format: "esm",
   jsx: "automatic",
   define: { "process.env.NODE_ENV": '"production"' },
+  outdir: "fixture",
   write: false,
 });
 
@@ -91,7 +92,7 @@ const origin = "https://orbsie-fixture.test";
 const files = {
   "/": {
     contentType: "text/html",
-    body: '<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/editor.css"><div id="root"></div><script type="module" src="/fixture.js"></script>',
+    body: '<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/editor.css"><link rel="stylesheet" href="/fixture.css"><div id="root"></div><script type="module" src="/fixture.js"></script>',
   },
   "/editor.css": {
     contentType: "text/css",
@@ -99,7 +100,15 @@ const files = {
   },
   "/fixture.js": {
     contentType: "text/javascript",
-    body: Buffer.from(outputFiles[0].contents),
+    body: Buffer.from(
+      outputFiles.find(({ path }) => path.endsWith(".js")).contents,
+    ),
+  },
+  "/fixture.css": {
+    contentType: "text/css",
+    body: Buffer.from(
+      outputFiles.find(({ path }) => path.endsWith(".css")).contents,
+    ),
   },
   "/api/config": { json: { accounts: false } },
   "/api/trial": { json: { enabled: false } },

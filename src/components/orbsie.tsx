@@ -4440,6 +4440,17 @@ export default function Orbsie() {
                     title="Find an object"
                     aria-expanded={objectList}
                     aria-controls={objectList ? "object-finder" : undefined}
+                    onKeyDown={(event) => {
+                      if (!objectList || event.key !== "Tab" || event.shiftKey)
+                        return;
+                      const search =
+                        event.currentTarget.ownerDocument.getElementById(
+                          "object-search",
+                        );
+                      if (!search) return;
+                      event.preventDefault();
+                      search.focus();
+                    }}
                     onClick={() => {
                       if (objectList) closeObjectList();
                       else {
