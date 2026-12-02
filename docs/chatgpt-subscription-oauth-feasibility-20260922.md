@@ -1,5 +1,51 @@
 # Direct ChatGPT subscription authorization feasibility
 
+## Current findings on 2026-12-01
+
+OpenAI now documents **Sign in with ChatGPT** for selected commercial partners.
+Approved sites can redirect the user to OpenAI for identity and separate
+ChatGPT plan usage consent, then receive an authorization code at a registered
+callback using PKCE. This establishes a possible browser experience for Orbsie.
+The website integration guide covers identity. Subscription-backed inference
+requires separate approval. [Quickstart](https://developers.openai.com/siwc/quickstart),
+[website integration](https://developers.openai.com/siwc/website),
+and [eligible ChatGPT plans](https://help.openai.com/en/articles/20001542-using-your-chatgpt-plan-in-other-apps-and-sites).
+
+Orbsie needs partner approval for its hosted product, a client ID with exact
+`orbsie.com` HTTPS callback registration, and approved plan-usage scopes.
+The published terms require user-controlled inference runtimes and limit where
+tokens can be persisted. Orbsie needs written confirmation of the permitted
+runtime and storage for its deployment. Obtain the approved inference,
+refresh, and revocation contracts with the client registration. Verify the
+live callback and a completed inference counted against the consenting user's
+plan before enabling the integration.
+[Partner client intake](https://developers.openai.com/siwc/request-client-id)
+and [Sign in with ChatGPT Terms](https://openai.com/policies/sign-in-with-chatgpt-terms/).
+
+OpenAI's App Server guide explicitly excludes commercial and hosted services
+from its built-in authentication. That excludes Orbsie's hosted device-code
+experiment from the supported subscription path. The open-source registration
+documentation directs remotely hosted apps to partner intake. Both the app
+authorization and entitlement must come from the approved partner program.
+[App Server authentication](https://learn.chatgpt.com/docs/app-server#auth-endpoints)
+and [open-source plan-usage scope](https://developers.openai.com/siwc/token-sharing-open-source).
+
+### Draft for partner intake
+
+Orbsie is a hosted browser editor for making editable 3D scenes and playable
+games from prompts. We are requesting both OpenID Connect identity and ChatGPT
+plan-backed inference for eligible signed-in users. The user would approve on
+OpenAI and return to an exact registered HTTPS callback at orbsie.com. Authoring
+requests would be attributed only to the authorizing user. Please confirm
+whether our hosted architecture qualifies, which execution and token storage
+models are permitted, and the eligible model, inference, renewal, and revocation
+contracts for an approved client. [OpenAI partner interest form](https://openai.com/form/sign-in-with-chatgpt-interest/).
+
+The intake draft has not been sent. Orbsie-specific approval, a registered
+callback, and a live plan-backed inference are still open.
+
+## Earlier feasibility checks
+
 Checked against current official OpenAI documentation on 2026-09-22. This is
 an implementation gate for `prompt.md`'s requested browser-only flow:
 **Connect with ChatGPT → approve on OpenAI → return to Orbsie, connected**, with
