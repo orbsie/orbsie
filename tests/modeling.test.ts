@@ -29,8 +29,29 @@ it("accepts novel mesh data and profile modeling with bounded defaults", () => {
     ],
   });
   expect(job.parts[0].scale).toEqual([1, 1, 1]);
+  expect(job.parts[0].roughness).toBeUndefined();
+  expect(job.parts[0].metalness).toBeUndefined();
   expect(job.parts[1].segments).toBe(16);
 });
+it.each(["roughness", "metalness"])(
+  "accepts optional %s only as a finite number from 0 to 1",
+  (field) => {
+    for (const value of [0, 0.25, 1]) {
+      const job = modelingJobSchema.parse({
+        version: 1,
+        parts: [{ ...mesh, [field]: value }],
+      });
+      expect(job.parts[0]).toHaveProperty(field, value);
+    }
+    for (const value of [-0.01, 1.01, NaN, Infinity, "0.5", null])
+      expect(
+        modelingJobSchema.safeParse({
+          version: 1,
+          parts: [{ ...mesh, [field]: value }],
+        }).success,
+      ).toBe(false);
+  },
+);
 it("rejects code and arbitrary file references at the modeling boundary", () => {
   for (const addition of [
     { python: "print('run')" },

@@ -63,6 +63,7 @@ import {
 import {
   scopedValue,
   createProjectScope,
+  publicationPending,
   readPublication,
   type ProjectValue,
   type Publication,
@@ -229,12 +230,7 @@ const tokenPrice = (value: number | null | undefined) =>
   value == null
     ? "—"
     : `$${value.toLocaleString("en-US", { maximumFractionDigits: 6 })}`;
-const terminalPublicationStates = new Set([
-  "READY",
-  "ERROR",
-  "CANCELED",
-  "PROTECTED",
-]);
+const publicationStatusError = "Publication status could not be loaded.";
 type CloudProject = {
   snapshotToken: string;
   id: string;
@@ -889,7 +885,15 @@ export default function Orbsie() {
     }
   };
   const [sheet, setSheet] = useState(true);
-  const [shareUrl, setShareUrl] = useState("");
+  const [shareLink, setShareLink] = useState<ProjectValue<{
+    revision: number;
+    url: string;
+  }> | null>(null);
+  const projectShareLink = scopedValue(shareLink, s.project.id);
+  const shareUrl =
+    projectShareLink?.revision === s.project.revision
+      ? projectShareLink.url
+      : "";
   const [modalError, setModalError] = useState("");
   const [modalNotice, setModalNotice] = useState("");
   const [busy, setBusy] = useState(false);
@@ -959,10 +963,37 @@ export default function Orbsie() {
   const [cloudProjects, setCloudProjects] = useState<CloudProject[]>([]);
   const [conflict, setConflict] = useState<CloudProject | null>(null);
   const [publicationRecord, setPublicationRecord] =
-    useState<ProjectValue<Publication> | null>(null);
+    useState<ProjectValue<Publication | null> | null>(null);
+  const [publishing, setPublishing] = useState(false);
+  const publicationRequestVersion = useRef(0);
   const publication = scopedValue(publicationRecord, s.project.id);
+  const publicationChecked = publicationRecord?.projectId === s.project.id;
   const publicationNeedsPolling =
-    publication != null && !terminalPublicationStates.has(publication.state);
+    publication != null && publicationPending(publication);
+  const publicationInProgress =
+    publicationNeedsPolling && !publication?.retryable;
+  const currentRelease =
+    publication?.state === "READY" &&
+    publication.release?.revision === s.project.revision
+      ? publication.release
+      : undefined;
+  let publishLabel = "Publish Orb";
+  if (publication?.state === "READY") publishLabel = "Publish updated Orb";
+  else if (publication) publishLabel = "Retry publication";
+  if (!user) publishLabel = "Sign in to publish";
+  else if (!publicationChecked) publishLabel = "Checking publication…";
+  else if (publishing) publishLabel = "Publishing…";
+  else if (publicationInProgress) publishLabel = "Publication in progress";
+  const rememberPublication = useCallback(
+    (projectId: string, value: Publication | null) => {
+      setPublicationRecord((previous) => {
+        const release =
+          value?.release ?? scopedValue(previous, projectId)?.release;
+        return { projectId, value: value && { ...value, release } };
+      });
+    },
+    [],
+  );
   const projectScope = useRef(createProjectScope(s.project.id));
   const accountGeneration = useRef(0);
   useEffect(() => {
@@ -1211,7 +1242,8 @@ export default function Orbsie() {
     setCloudProjects([]);
     setConflict(null);
     setPublicationRecord(null);
-    setShareUrl("");
+    setPublishing(false);
+    setShareLink(null);
     setModalError("");
   };
 
@@ -1805,8 +1837,9 @@ export default function Orbsie() {
         if (projectScope.current.select(state.project.id)) {
           setCloudBaseline(null);
           setPublicationRecord(null);
+          setPublishing(false);
           setConflict(null);
-          setShareUrl("");
+          setShareLink(null);
           setModalError("");
           setBusy(false);
         }
@@ -2364,40 +2397,53 @@ export default function Orbsie() {
     if (
       !user ||
       !capabilities.publishing ||
+      publishing ||
       (modal !== "share" && !publicationNeedsPolling)
     )
       return;
     const projectId = s.project.id;
+    const origin = location.origin;
     const inProject = captureCloudRequest();
-    let cancelled = false;
-    const isCurrent = () => !cancelled && inProject();
+    const version = publicationRequestVersion.current;
+    const controller = new AbortController();
+    const isCurrent = () =>
+      !controller.signal.aborted &&
+      inProject() &&
+      version === publicationRequestVersion.current;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const check = async () => {
       const response = await fetch(
-        `/api/publish?projectId=${encodeURIComponent(s.project.id)}`,
+        `/api/publish?projectId=${encodeURIComponent(projectId)}`,
+        { cache: "no-store", redirect: "error", signal: controller.signal },
       );
-      const data = await readPublication(response, isCurrent);
+      const data = await readPublication(response, isCurrent, {
+        projectId,
+        origin,
+      });
       if (data === undefined) return;
-      setPublicationRecord(data ? { projectId, value: data } : null);
+      rememberPublication(projectId, data);
+      if (modal === "share")
+        setModalError((error) =>
+          error === publicationStatusError ? "" : error,
+        );
       if (!data) return;
       if (
         data.state === "READY" &&
-        data.servedRevision === useOrb.getState().project.revision
+        data.release?.revision === useOrb.getState().project.revision
       )
         markExperience(projectId, "publishReady");
-      if (!terminalPublicationStates.has(data.state))
-        timer = setTimeout(() => void poll(), 2500);
+      if (publicationPending(data)) timer = setTimeout(() => void poll(), 2500);
     };
     const poll = () =>
       check().catch(() => {
         if (isCurrent() && modal === "share")
-          setModalError("Publication status could not be loaded.");
-        if (isCurrent() && publicationNeedsPolling)
+          setModalError(publicationStatusError);
+        if (isCurrent() && (modal === "share" || publicationNeedsPolling))
           timer = setTimeout(() => void poll(), 2500);
       });
     void poll();
     return () => {
-      cancelled = true;
+      controller.abort();
       if (timer) clearTimeout(timer);
     };
   }, [
@@ -2406,7 +2452,8 @@ export default function Orbsie() {
     capabilities.publishing,
     s.project.id,
     publicationNeedsPolling,
-    publication?.state,
+    publishing,
+    rememberPublication,
   ]);
   useEffect(() => {
     dictation.cancel();
@@ -3349,20 +3396,13 @@ export default function Orbsie() {
   };
   const share = async () => {
     setBusy(true);
-    setShareUrl("");
+    setShareLink(null);
     try {
-      const url =
-        publication?.state === "READY" &&
-        publication.servedRevision === s.project.revision
-          ? setOrbSession(
-              new URL(
-                `/o/${encodeURIComponent(s.project.id)}`,
-                location.origin,
-              ),
-              s.project.id,
-            ).href
-          : shareWorld(s.project);
-      setShareUrl(url);
+      const url = currentRelease?.href ?? shareWorld(s.project);
+      setShareLink({
+        projectId: s.project.id,
+        value: { revision: s.project.revision, url },
+      });
       await navigator.clipboard.writeText(url);
       s.set({ notice: "Play link copied." });
     } catch (error) {
@@ -3615,31 +3655,35 @@ export default function Orbsie() {
     }
   };
   const publish = async () => {
-    const projectId = s.project.id;
+    if (busy || publishing || !publicationChecked || publicationInProgress)
+      return;
+    const { id: projectId, revision } = s.project;
     const isCurrent = captureCloudRequest();
-    setBusy(true);
+    publicationRequestVersion.current++;
+    setPublishing(true);
     setModalError("");
     try {
       const response = await fetch("/api/publish", {
         method: "POST",
+        redirect: "error",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          projectId: s.project.id,
-          revision: s.project.revision,
+          projectId,
+          revision,
           thumbnail: capturePublicationThumbnail(),
         }),
       });
-      const data = await response.json();
-      if (!isCurrent()) return;
-      if (!response.ok) throw Error(data.error);
-      setShareUrl(data.url);
-      setPublicationRecord({ projectId, value: data });
-      setModalError("Deployment submitted. This status will update here.");
+      const data = await readPublication(response, isCurrent, {
+        projectId,
+        origin: location.origin,
+        method: "POST",
+      });
+      if (data) rememberPublication(projectId, data);
     } catch (e) {
       if (isCurrent())
         setModalError(e instanceof Error ? e.message : "Publishing failed.");
     } finally {
-      if (isCurrent()) setBusy(false);
+      if (isCurrent()) setPublishing(false);
     }
   };
   const adminReset = async () => {
@@ -5081,35 +5125,33 @@ export default function Orbsie() {
                         {publication.error ? ` — ${publication.error}` : ""}
                       </div>
                     )}
-                    {publication?.state === "READY" && publication.url ? (
-                      <a
-                        className="primary full"
-                        href={
-                          setOrbSession(new URL(publication.url), s.project.id)
-                            .href
-                        }
-                      >
-                        Open published Orb
-                      </a>
+                    {publication?.release ? (
+                      <>
+                        <div className="setup-note">
+                          Published revision {publication.release.revision}
+                        </div>
+                        <a
+                          className="primary full"
+                          href={publication.release.href}
+                        >
+                          Open published Orb
+                        </a>
+                      </>
                     ) : null}
-                    {publication?.state !== "READY" ||
-                    publication.servedRevision !== s.project.revision ? (
+                    {!currentRelease ? (
                       <button
                         className="primary full"
-                        disabled={busy}
+                        disabled={
+                          busy ||
+                          publishing ||
+                          publicationInProgress ||
+                          Boolean(user && !publicationChecked)
+                        }
                         onClick={() =>
                           user ? void publish() : setModal("account")
                         }
                       >
-                        {busy
-                          ? "Publishing…"
-                          : user
-                            ? publication
-                              ? publication.state === "READY"
-                                ? "Publish updated Orb"
-                                : "Retry publication"
-                              : "Publish Orb"
-                            : "Sign in to publish"}
+                        {publishLabel}
                       </button>
                     ) : null}
                   </>

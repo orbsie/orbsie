@@ -413,20 +413,25 @@ export async function GET(request: Request) {
       const deploymentUrl =
         typeof d.url === "string" ? `https://${d.url}` : undefined;
       const expectedDigest = d.meta?.artifactDigest;
+      const matchesAttempt =
+        d.meta?.orbId === id &&
+        d.meta?.orbRevision === String(orb.publication_revision);
+      const retryable = !matchesAttempt || !isPublicationDigest(expectedDigest);
       if (
         !deploymentUrl ||
-        d.meta?.orbId !== id ||
-        d.meta?.orbRevision !== String(orb.publication_revision) ||
+        !matchesAttempt ||
         typeof expectedDigest !== "string"
       )
         return Response.json({
           state: "VERIFYING",
+          retryable,
           deploymentId: orb.deployment_id,
           servedRevision: orb.published_revision ?? null,
           deploymentUrl: orb.public_url,
           vercelProjectId: orb.vercel_project_id ?? null,
-          error:
-            "This deployment is missing immutable integrity metadata. Publish this revision again to create a verifiable release.",
+          error: retryable
+            ? "This deployment is missing immutable integrity metadata. Publish this revision again to create a verifiable release."
+            : "The deployment URL is unavailable. Verification will retry.",
         });
       try {
         await ensureCatalogRelease();
@@ -456,6 +461,7 @@ export async function GET(request: Request) {
           });
         return Response.json({
           state: "VERIFYING",
+          retryable,
           deploymentId: orb.deployment_id,
           servedRevision: orb.published_revision ?? null,
           deploymentUrl: orb.public_url,

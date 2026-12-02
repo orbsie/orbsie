@@ -34,6 +34,15 @@ const extendedBinding = {
   reviewProfile: "extended",
 } as const;
 
+const archivedCandidateSelect =
+  /^SELECT response FROM orbsie_extended_review_results\s+WHERE run_id=\$1 AND expires_at > clock_timestamp\(\)$/;
+
+type ArchivedReview = {
+  runId: string;
+  expiresAt: Date;
+  response: string;
+};
+
 function fakeDatabase(
   options: {
     failLedgerInsert?: boolean;
@@ -43,9 +52,11 @@ function fakeDatabase(
 ) {
   let ledger: Record<string, unknown> | null = null;
   let trialUsage = new Map<string, number>();
+  let archivedReviews: ArchivedReview[] = [];
   let snapshot: {
     ledger: Record<string, unknown> | null;
     trialUsage: Map<string, number>;
+    archivedReviews: ArchivedReview[];
   } | null = null;
   let rolledBack = false;
   const query = vi.fn(async (text: string, params: unknown[] = []) => {
@@ -53,6 +64,7 @@ function fakeDatabase(
       snapshot = {
         ledger: ledger && { ...ledger },
         trialUsage: new Map(trialUsage),
+        archivedReviews: [...archivedReviews],
       };
       return { rows: [] };
     }
@@ -66,6 +78,7 @@ function fakeDatabase(
       if (snapshot) {
         ledger = snapshot.ledger && { ...snapshot.ledger };
         trialUsage = new Map(snapshot.trialUsage);
+        archivedReviews = snapshot.archivedReviews;
       }
       snapshot = null;
       return { rows: [] };
@@ -73,6 +86,26 @@ function fakeDatabase(
     if (text.startsWith("SET LOCAL ")) return { rows: [] };
     if (text.startsWith("DELETE FROM orbsie_extended_review_results"))
       return { rows: [] };
+    if (archivedCandidateSelect.test(text)) {
+      return {
+        rows: archivedReviews
+          .filter(
+            (row) =>
+              row.runId === params[0] && row.expiresAt.getTime() > Date.now(),
+          )
+          .map(({ response }) => ({ response })),
+      };
+    }
+    if (text.startsWith("INSERT INTO orbsie_extended_review_results")) {
+      if (!ledger || ledger.run_id !== params[0])
+        return { rowCount: 0, rows: [] };
+      archivedReviews.push({
+        runId: String(params[0]),
+        expiresAt: ledger.expires_at as Date,
+        response: String(params[5]),
+      });
+      return { rowCount: 1, rows: [] };
+    }
     if (text.startsWith("INSERT INTO orbsie_trial_usage")) {
       const key = String(params[0]);
       if (!trialUsage.has(key)) trialUsage.set(key, 0);
@@ -198,6 +231,9 @@ function fakeDatabase(
     get trialUsage() {
       return trialUsage;
     },
+    get archivedReviews() {
+      return archivedReviews;
+    },
     get rolledBack() {
       return rolledBack;
     },
@@ -246,6 +282,7 @@ describe("internal authoring-run ledger", () => {
       expectedSceneBindingDigest: "d".repeat(64),
     });
     expect(database.ledger?.remaining_review_slots).toBe(2);
+    expect(first.seenCandidateDigests).toBeUndefined();
     await expect(
       completeAuthoringReview({
         ...binding,
@@ -455,7 +492,7 @@ describe("internal authoring-run ledger", () => {
   );
 
   it("reserves the ninth extended review for an immutable final verdict", async () => {
-    fakeDatabase();
+    const database = fakeDatabase();
     let revision = 1;
     let sceneBindingDigest = "1".repeat(64);
     const issued = await issueAuthoringRun({
@@ -496,10 +533,15 @@ describe("internal authoring-run ledger", () => {
       await expect(admit("final-review")).rejects.toMatchObject({
         code: "phase-conflict",
       });
-      const { phaseToken, remainingReviewSlots, expiresAt } =
-        await admit("review");
+      const {
+        phaseToken,
+        remainingReviewSlots,
+        expiresAt,
+        seenCandidateDigests,
+      } = await admit("review");
       expect(remainingReviewSlots).toBe(9 - correction);
       expect(expiresAt).toEqual(issued.expiresAt);
+      expect(seenCandidateDigests).toEqual([]);
       revision += 1;
       sceneBindingDigest = revision.toString().repeat(64);
       const completion = {
@@ -521,6 +563,12 @@ describe("internal authoring-run ledger", () => {
     const final = await admit("final-review");
     expect(final.remainingReviewSlots).toBe(0);
     expect(final.expiresAt).toEqual(issued.expiresAt);
+    expect(final.seenCandidateDigests).toBeUndefined();
+    expect(
+      database.query.mock.calls.filter(([sql]) =>
+        archivedCandidateSelect.test(sql),
+      ),
+    ).toHaveLength(8);
     const verdict = {
       ...runBinding,
       phaseToken: final.phaseToken,
@@ -537,6 +585,138 @@ describe("internal authoring-run ledger", () => {
     });
     await expect(admit("final-review")).rejects.toMatchObject({
       code: "phase-conflict",
+    });
+  });
+
+  it("uses only live candidate digests from the same run to forgo a repeated correction", async () => {
+    const database = fakeDatabase();
+    const initial = { revision: 1, digest: "1".repeat(64) };
+    const corrected = { revision: 3, digest: "3".repeat(64) };
+    const issued = await issueAuthoringRun({
+      ...extendedBinding,
+      initialRevision: 0,
+      initialSceneDigest: "0".repeat(64),
+    });
+    const runBinding = { ...extendedBinding, runId: issued.runId };
+    await completeInitialAuthoringRun({
+      ...runBinding,
+      phaseToken: issued.phaseToken,
+      revision: initial.revision,
+      sceneBindingDigest: initial.digest,
+    });
+    const admit = (scene: typeof initial) =>
+      admitAuthoringReview({
+        ...runBinding,
+        reviewPhase: "review",
+        expectedRevision: scene.revision,
+        expectedSceneBindingDigest: scene.digest,
+      });
+    const first = await admit(initial);
+    expect(first.seenCandidateDigests).toEqual([]);
+
+    const originalCandidate = "a".repeat(64);
+    const correctedCandidate = "b".repeat(64);
+    const foreignCandidate = "c".repeat(64);
+    const expiredCandidate = "d".repeat(64);
+    const correction = { type: "set_environment", sky: "#99bbdd" } as const;
+    const verdict = {
+      version: 1 as const,
+      projectId: runBinding.projectId,
+      scope: "structural-only" as const,
+      verdict: "revise" as const,
+      summary: "The sky was reviewed.",
+      issues: [{ summary: "Check the sky color.", entityIds: [] }],
+    };
+    await completeAuthoringReview({
+      ...runBinding,
+      phaseToken: first.phaseToken,
+      reviewPhase: "review",
+      revision: corrected.revision,
+      sceneBindingDigest: corrected.digest,
+      accepted: false,
+      candidateDigests: {
+        before: originalCandidate,
+        after: correctedCandidate,
+      },
+      response: {
+        ...corrected,
+        binding: corrected,
+        review: {
+          ...verdict,
+          reviewedRevision: initial.revision,
+          corrections: [correction],
+        },
+        corrections: [
+          correction,
+          { type: "commit_revision", message: "Correct the sky." },
+        ],
+        scope: verdict.scope,
+        remainingCalls: 8,
+      },
+    });
+    database.archivedReviews.push(
+      {
+        runId: "00000000-0000-4000-8000-000000000000",
+        expiresAt: issued.expiresAt,
+        response: JSON.stringify({
+          candidateDigests: { after: foreignCandidate },
+        }),
+      },
+      {
+        runId: issued.runId,
+        expiresAt: new Date(0),
+        response: JSON.stringify({
+          candidateDigests: { after: expiredCandidate },
+        }),
+      },
+    );
+
+    const second = await admit(corrected);
+    expect(second.seenCandidateDigests).toEqual([
+      originalCandidate,
+      correctedCandidate,
+    ]);
+    expect(second.remainingReviewSlots).toBe(7);
+    const forgoCorrection = (proposedCandidate: string) =>
+      completeAuthoringReview({
+        ...runBinding,
+        phaseToken: second.phaseToken,
+        reviewPhase: "review",
+        revision: corrected.revision,
+        sceneBindingDigest: corrected.digest,
+        accepted: false,
+        candidateDigests: {
+          before: correctedCandidate,
+          after: proposedCandidate,
+        },
+        response: {
+          ...corrected,
+          binding: corrected,
+          review: {
+            ...verdict,
+            reviewedRevision: corrected.revision,
+            corrections: [],
+          },
+          corrections: [],
+          scope: verdict.scope,
+          remainingCalls: 0,
+          stopReason: "repeated-candidate",
+        },
+      });
+    for (const candidate of [foreignCandidate, expiredCandidate]) {
+      await expect(forgoCorrection(candidate)).rejects.toMatchObject({
+        code: "invalid-input",
+        message: "The proposed scene does not repeat an archived candidate.",
+      });
+    }
+    await expect(forgoCorrection(originalCandidate)).resolves.toMatchObject({
+      phase: "finalized",
+    });
+    expect(database.ledger).toMatchObject({
+      remaining_review_slots: 0,
+      completed_revision: corrected.revision,
+      completed_scene_digest: corrected.digest,
+      expires_at: issued.expiresAt,
     });
   });
 

@@ -52,6 +52,8 @@ export type ModelingMaterialStat = {
   name: string;
   color: string;
   parts: string[];
+  roughness?: number;
+  metalness?: number;
 };
 
 export type ModelingObjectStat = {
@@ -432,6 +434,13 @@ function validatedBounds(value: unknown): ModelingBounds {
   };
 }
 
+function isOptionalFinishFactor(value: unknown): value is number | undefined {
+  return (
+    value === undefined ||
+    (typeof value === "number" && value >= 0 && value <= 1)
+  );
+}
+
 function validatedResult(
   value: unknown,
   job: ModelingJob,
@@ -456,19 +465,25 @@ function validatedResult(
       name?: unknown;
       color?: unknown;
       parts?: unknown;
+      roughness?: unknown;
+      metalness?: unknown;
     };
     if (
       typeof value.name !== "string" ||
       typeof value.color !== "string" ||
       !/^#[0-9a-fA-F]{6}$/.test(value.color) ||
       !Array.isArray(value.parts) ||
-      value.parts.some((part) => typeof part !== "string")
+      value.parts.some((part) => typeof part !== "string") ||
+      !isOptionalFinishFactor(value.roughness) ||
+      !isOptionalFinishFactor(value.metalness)
     )
       throw new Error("Blender returned invalid material metadata.");
     return {
       name: value.name,
       color: value.color,
       parts: value.parts as string[],
+      ...(value.roughness === undefined ? {} : { roughness: value.roughness }),
+      ...(value.metalness === undefined ? {} : { metalness: value.metalness }),
     };
   });
   const objects = result.objects.map((object) => {

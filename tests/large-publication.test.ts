@@ -1,4 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
 import {
   assetManifest,
   installCatalogRelease,
@@ -110,8 +111,10 @@ function verify(expectedDigest: string, signal?: AbortSignal) {
 
 afterEach(() => vi.unstubAllGlobals());
 
-it("verifies a version 5 deployment with 34 model files and 34 original license paths", async () => {
+it("verifies a version 5 deployment with the shipped runtime, 34 models, and original licenses", async () => {
   const { project, files } = fixture();
+  const runtime = files.find(({ file }) => file === "runtime.js")!;
+  runtime.data = readFileSync("public/player/runtime.js");
   const result = makePublicationManifest(project.id, project.revision, files);
   expect(result.manifest.version).toBe(5);
   expect(result.manifest.files).toHaveLength(75);

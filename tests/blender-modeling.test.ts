@@ -109,12 +109,22 @@ type GlbBufferView = {
 type GlbPrimitive = {
   attributes: Record<string, number>;
   indices?: number;
+  material?: number;
 };
 type GlbDocument = {
   accessors: GlbAccessor[];
   bufferViews: GlbBufferView[];
   meshes: { primitives: GlbPrimitive[] }[];
+  materials: {
+    name: string;
+    pbrMetallicRoughness: {
+      baseColorFactor: number[];
+      roughnessFactor?: number;
+      metallicFactor?: number;
+    };
+  }[];
   nodes: {
+    name?: string;
     mesh?: number;
     children?: number[];
     matrix?: number[];
@@ -180,17 +190,21 @@ function transformPoint(matrix: Matrix4, point: Vec3): Vec3 {
   ];
 }
 
-function glbTriangles(bytes: Uint8Array): Triangle[] {
+function readGlbDocument(bytes: Uint8Array) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const jsonLength = view.getUint32(12, true);
-  const document = JSON.parse(
+  return JSON.parse(
     new TextDecoder()
       .decode(bytes.subarray(20, 20 + jsonLength))
       .replace(/\u0000+$/g, "")
       .trim(),
   ) as GlbDocument;
-  const binHeader = 20 + jsonLength;
-  const binStart = binHeader + 8;
+}
+
+function glbTriangles(bytes: Uint8Array): Triangle[] {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const document = readGlbDocument(bytes);
+  const binStart = 28 + view.getUint32(12, true);
   const readVertex = (accessorId: number, index: number): Vec3 => {
     const accessor = document.accessors[accessorId];
     const bufferView = document.bufferViews[accessor.bufferView];
@@ -333,6 +347,72 @@ describe("local Blender modeling runner", () => {
     expect(blend.sha256).toBe(
       createHash("sha256").update(blend.bytes).digest("hex"),
     );
+  }, 30_000);
+
+  it("keeps same-color finishes distinct and shares identical materials in both exports", async () => {
+    const parts = [
+      { id: "polished", roughness: 0 },
+      { id: "metal", metalness: 1 },
+      { id: "polished-twin", color: "#4A92C5", roughness: 0, metalness: 0 },
+      { id: "default" },
+      { id: "explicit-default", roughness: 0.48, metalness: 0 },
+    ].map((finish, index) => ({
+      color: "#4a92c5",
+      shape: "box" as const,
+      position: [index * 3, 0, 0],
+      bevel: index === 0 ? 0.05 : 0,
+      ...finish,
+    }));
+    const legacy = await runBlenderModelingJob({
+      version: 1,
+      parts: parts.map(({ roughness, metalness, ...part }) => part),
+    });
+    // The worker reopens this project inside the same sandbox and validates
+    // its saved Principled materials and part assignments before returning it.
+    const result = await runBlenderModelingJob(
+      { version: 1, parts },
+      { includeBlend: true },
+    );
+    expect(result.blend?.bytes.byteLength).toBeGreaterThan(0);
+    expect(result.objects).toEqual(legacy.objects);
+    expect(result.bounds).toEqual(legacy.bounds);
+    expect(glbTriangles(result.glb)).toEqual(glbTriangles(legacy.glb));
+    expect(legacy.materialStats).toEqual([
+      {
+        name: "orbsie_4a92c5",
+        color: "#4a92c5",
+        parts: parts.map(({ id }) => id),
+      },
+    ]);
+    expect(result.materialStats).toHaveLength(3);
+    const document = readGlbDocument(result.glb);
+    expect(document.materials).toHaveLength(3);
+    const [legacyMaterial] = readGlbDocument(legacy.glb).materials;
+    const legacyPbr = legacyMaterial.pbrMetallicRoughness;
+    for (const [ids, roughness, metalness] of [
+      [["polished", "polished-twin"], 0, 0],
+      [["metal"], 0.48, 1],
+      [["default", "explicit-default"], 0.48, 0],
+    ] as const) {
+      const stat = result.materialStats.find((material) =>
+        material.parts.includes(ids[0]),
+      );
+      expect(stat?.parts).toEqual(ids);
+      expect(stat?.roughness).toBe(roughness === 0.48 ? undefined : roughness);
+      expect(stat?.metalness).toBe(metalness === 0 ? undefined : metalness);
+      for (const id of ids) {
+        const node = document.nodes.find((node) => node.name === id)!;
+        const primitives = document.meshes[node.mesh!].primitives;
+        for (const primitive of primitives) {
+          const material = document.materials[primitive.material!];
+          expect(material.name).toBe(stat?.name);
+          const pbr = material.pbrMetallicRoughness;
+          expect(pbr.baseColorFactor).toEqual(legacyPbr.baseColorFactor);
+          expect(pbr.roughnessFactor ?? 1).toBeCloseTo(roughness, 6);
+          expect(pbr.metallicFactor ?? 1).toBeCloseTo(metalness, 6);
+        }
+      }
+    }
   }, 30_000);
 
   it("preserves asymmetric Y-up mesh coordinates in the exported GLB", async () => {

@@ -5,8 +5,10 @@ import {
   PUBLICATION_MANIFEST_FILE,
   PUBLICATION_ARTIFACT_PATHS,
   PUBLICATION_USED_ASSETS_FILE,
+  PublicationCapacityError,
   sha256,
   toVercelDeploymentFile,
+  verifyPublicationArtifacts,
   type PublicationFile,
 } from "../src/lib/server/publication-artifact";
 import * as publicationArtifact from "../src/lib/server/publication-artifact";
@@ -218,8 +220,8 @@ function publishSnapshot() {
   };
 }
 
-function publishArtifact() {
-  const files: PublicationFile[] = [
+function shippedPublicationFiles(): PublicationFile[] {
+  return [
     {
       file: "index.html",
       data: '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Orbsie world</title><link rel="stylesheet" href="runtime.css"></head><body><div id="root"></div><script type="module" src="runtime.js"></script></body></html>',
@@ -242,10 +244,9 @@ function publishArtifact() {
       data: readFileSync("public/player/asset-standalone-worker.js", "utf8"),
     },
   ];
-  return makePublicationManifest("orb", 2, files);
 }
 
-function versionFive(artifact: ReturnType<typeof publishArtifact>) {
+function versionFive(artifact: ReturnType<typeof makePublicationManifest>) {
   const manifest = { ...artifact.manifest, version: 5 as const };
   const data = JSON.stringify(manifest);
   return { manifest, data, digest: sha256(data) };
@@ -279,7 +280,10 @@ function preparePublishRoute() {
     .mockResolvedValueOnce({ rows: [{ count: "0" }] })
     .mockResolvedValueOnce({})
     .mockResolvedValueOnce({});
-  return { client, artifact: publishArtifact() };
+  return {
+    client,
+    artifact: makePublicationManifest("orb", 2, shippedPublicationFiles()),
+  };
 }
 
 function publishRequest() {
@@ -411,10 +415,11 @@ it.each(["ERROR", "CANCELED"])(
   },
 );
 
-it("verifies every immutable artifact before atomically labeling the confirmed URL", async () => {
+it("verifies the shipped runtime and every immutable artifact before promoting the public URL", async () => {
   mock.query.mockResolvedValueOnce({ rows: [row()] });
   mock.query.mockResolvedValueOnce({ rows: [{ published_revision: 2 }] });
-  const deployment = publicDeployment();
+  const deployment = publicDeployment(shippedPublicationFiles());
+  expect(deployment.artifact.manifest.version).toBe(4);
   const { calls } = installFetch(deployment);
 
   const response = await get();
@@ -594,7 +599,7 @@ it("does not claim readiness when an in-flight status request loses the deployme
   ]);
 });
 
-it("keeps the previous public release when an artifact is corrupt", async () => {
+it("keeps the previous public release when the shipped runtime has a same-length hash mismatch", async () => {
   mock.query.mockResolvedValueOnce({
     rows: [
       row({
@@ -611,10 +616,12 @@ it("keeps the previous public release when an artifact is corrupt", async () => 
       }),
     ],
   });
-  const deployment = publicDeployment();
+  const deployment = publicDeployment(shippedPublicationFiles());
+  const corruptRuntime = readFileSync("public/player/runtime.js");
+  corruptRuntime[0] ^= 1;
   deployment.responses.set(
     "runtime.js",
-    new Response("console.log('corrupt');", { status: 200 }),
+    new Response(corruptRuntime, { status: 200 }),
   );
   installFetch(deployment);
 
@@ -625,6 +632,7 @@ it("keeps the previous public release when an artifact is corrupt", async () => 
     servedRevision: 1,
     deploymentUrl: "https://old.example",
     vercelProjectId: "vp",
+    error: "The public deployment asset runtime.js is missing or corrupt.",
   });
   expect(mock.query).toHaveBeenCalledTimes(1);
 });
@@ -1059,6 +1067,7 @@ it("publishes mixed catalog and procedural scenes with exact asset provenance", 
 
   let deploymentPayload: {
     files: Array<{ file: string; data: string; encoding?: string }>;
+    meta: { artifactDigest: string };
   } | null = null;
   const fetchMock = vi.fn(
     async (input: URL | RequestInfo, init?: RequestInit) => {
@@ -1080,13 +1089,32 @@ it("publishes mixed catalog and procedural scenes with exact asset provenance", 
 
   const response = await publishRequest();
 
-  expect(await response.json()).toMatchObject({
+  const result = await response.json();
+  expect(response.status, JSON.stringify(result)).toBe(200);
+  expect(result).toMatchObject({
     state: "BUILDING",
     deploymentId: "mixed-deployment",
     vercelProjectId: "prj_test",
   });
   expect(deploymentPayload).not.toBeNull();
   const files = deploymentPayload!.files;
+  const shippedRuntime = readFileSync("public/player/runtime.js");
+  const runtime = files.find(({ file }) => file === "runtime.js")!;
+  expect(Buffer.from(runtime.data, "utf8").equals(shippedRuntime)).toBe(true);
+  const manifest = files.find(
+    ({ file }) => file === PUBLICATION_MANIFEST_FILE,
+  )!;
+  expect(JSON.parse(manifest.data)).toMatchObject({
+    version: 4,
+    files: expect.arrayContaining([
+      {
+        file: "runtime.js",
+        bytes: shippedRuntime.length,
+        sha256: sha256(shippedRuntime),
+      },
+    ]),
+  });
+  expect(deploymentPayload!.meta.artifactDigest).toBe(sha256(manifest.data));
   const publishedProject = JSON.parse(
     files.find(({ file }) => file === "project.json")!.data,
   );
@@ -1124,18 +1152,68 @@ it("publishes mixed catalog and procedural scenes with exact asset provenance", 
   });
 });
 
-it("rejects an oversized publication asset before producing a manifest", () => {
-  const oversized = "x".repeat(2 * 1024 * 1024 + 1);
-  expect(() =>
-    makePublicationManifest("orb", 2, [
-      { file: "index.html", data: "index" },
-      { file: "project.json", data: project() },
-      { file: "runtime.js", data: oversized },
-      { file: "runtime.css", data: "style" },
-      { file: "generated-geometry-worker.js", data: "self.onmessage=()=>{}" },
-      { file: "asset-geometry-worker.js", data: "self.onmessage=()=>{}" },
-    ]),
-  ).toThrow("runtime.js is larger than the publication verification limit.");
+const fileLimits = [
+  ["runtime.js", 2304 * 1024],
+  ["runtime.css", 2 * 1024 * 1024],
+  [`models/generated/${"a".repeat(64)}.glb`, 2 * 1024 * 1024],
+] as const;
+
+it.each(fileLimits)(
+  "rejects oversized %s before producing a manifest",
+  (file, limit) => {
+    const oversized = { file, data: new Uint8Array(limit + 1) };
+    const files: PublicationFile[] = [...artifactFiles()];
+    const index = files.findIndex((entry) => entry.file === file);
+    if (index === -1) files.push(oversized);
+    else files[index] = oversized;
+    expect(() => makePublicationManifest("orb", 2, files)).toThrow(
+      new PublicationCapacityError(
+        `Publication asset ${file} is larger than the publication verification limit.`,
+      ),
+    );
+  },
+);
+
+it.each(fileLimits)(
+  "rejects an oversized %s declaration before fetching assets",
+  async (file, limit) => {
+    const { manifest } = makePublicationManifest("orb", 2, artifactFiles());
+    const oversized = { file, bytes: limit + 1, sha256: sha256("") };
+    const index = manifest.files.findIndex((entry) => entry.file === file);
+    if (index === -1) manifest.files.push(oversized);
+    else manifest.files[index] = oversized;
+    const data = JSON.stringify(manifest);
+    const fetchMock = vi.fn(async () => new Response(data));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(
+      verifyPublicationArtifacts({
+        deploymentUrl: "https://orb.vercel.app",
+        projectId: "orb",
+        revision: 2,
+        expectedDigest: sha256(data),
+      }),
+    ).rejects.toThrow("The public deployment manifest is invalid.");
+    expect(fetchMock).toHaveBeenCalledOnce();
+  },
+);
+
+it("bounds the signed-out runtime body even without Content-Length", async () => {
+  mock.query.mockResolvedValueOnce({ rows: [row()] });
+  const deployment = publicDeployment(shippedPublicationFiles());
+  deployment.responses.set(
+    "runtime.js",
+    new Response(new Uint8Array(2304 * 1024 + 1)),
+  );
+  installFetch(deployment);
+
+  const response = await get();
+
+  expect(await response.json()).toMatchObject({
+    state: "VERIFYING",
+    error: "runtime.js is larger than the publication verification limit.",
+  });
+  expect(mock.query).toHaveBeenCalledTimes(1);
 });
 
 it("rejects arbitrary publication paths", () => {

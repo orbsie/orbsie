@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   CHATGPT_GENERATION_CONFIG,
+  CHATGPT_GENERATION_INSTRUCTION_MAX_BYTES,
   CHATGPT_READ_POLICY,
   validChatGPTGenerationRequest as valid,
 } from "../src/lib/server/chatgpt-generation-policy";
@@ -110,10 +111,21 @@ describe("hosted generation process policy", () => {
     ).toBe(false);
   });
   it("bounds input bytes and ephemeral threads", () => {
+    const maximumInstructions = "é".repeat(
+      CHATGPT_GENERATION_INSTRUCTION_MAX_BYTES / 2,
+    );
     expect(
       valid(
         "thread/start",
-        { ...start, baseInstructions: "é".repeat(33000) },
+        { ...start, baseInstructions: maximumInstructions },
+        threads,
+        turns,
+      ),
+    ).toBe(true);
+    expect(
+      valid(
+        "thread/start",
+        { ...start, baseInstructions: `${maximumInstructions}!` },
         threads,
         turns,
       ),

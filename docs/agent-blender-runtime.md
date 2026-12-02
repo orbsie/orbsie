@@ -55,6 +55,12 @@ and subdivision. Objects carry the original ID in `orbsie_part_id`. The
 runner validates the native artifact and caps it at 16 MiB. The GLB still
 carries the baked result.
 
+Each part can set `roughness` and `metalness` from 0 to 1. They default to
+0.48 and 0. Parts with the same color and finish share a material. Different
+finishes keep separate materials in both the GLB and editable project. For
+editable exports, the isolated executor reopens the saved file and checks
+the material assignment on each part.
+
 `metadata.json` records the result schema/version, GLB SHA-256, canonical
 bounds, materials, object statistics, and Blender version. When present, the
 `blend` record carries the native file's name, size, and SHA-256. It contains no

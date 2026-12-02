@@ -41,6 +41,8 @@ const ASSET_MANIFEST_VERSION = 2;
 const LEGACY_MANIFEST_VERSION = 1;
 const MAX_MANIFEST_BYTES = 64 * 1024;
 const MAX_ARTIFACT_BYTES = 2 * 1024 * 1024;
+// The publish route supplies this reserved path from the shipped player bundle.
+const MAX_RUNTIME_JS_BYTES = 2304 * 1024;
 const LEGACY_MAX_TOTAL_BYTES = 8 * 1024 * 1024;
 const LEGACY_MAX_FILES = 64;
 export const PUBLICATION_MAX_TOTAL_BYTES = 64 * 1024 * 1024;
@@ -121,6 +123,10 @@ function publicationByteLength(data: string | Uint8Array) {
   return typeof data === "string" ? Buffer.byteLength(data) : data.byteLength;
 }
 
+function publicationFileByteLimit(file: string) {
+  return file === "runtime.js" ? MAX_RUNTIME_JS_BYTES : MAX_ARTIFACT_BYTES;
+}
+
 function publicationBytes(data: string | Uint8Array) {
   return typeof data === "string" ? new TextEncoder().encode(data) : data;
 }
@@ -138,11 +144,18 @@ const manifestSchema = z
     revision: z.number().int().min(0),
     files: z
       .array(
-        z.object({
-          file: z.string().min(1).max(255),
-          bytes: z.number().int().nonnegative().max(MAX_ARTIFACT_BYTES),
-          sha256: z.string().regex(/^[a-f0-9]{64}$/),
-        }),
+        z
+          .object({
+            file: z.string().min(1).max(255),
+            bytes: z.number().int().nonnegative(),
+            sha256: z.string().regex(/^[a-f0-9]{64}$/),
+          })
+          .refine(
+            ({ file, bytes }) => bytes <= publicationFileByteLimit(file),
+            {
+              path: ["bytes"],
+            },
+          ),
       )
       .max(MAX_MANIFEST_FILES),
   })
@@ -459,7 +472,7 @@ export function makePublicationManifest(
       throw new Error(`Publication file ${file.file} is duplicated.`);
     paths.add(file.file);
     const bytes = publicationByteLength(file.data);
-    if (bytes > MAX_ARTIFACT_BYTES)
+    if (bytes > publicationFileByteLimit(file.file))
       throw new PublicationCapacityError(
         `Publication asset ${file.file} is larger than the publication verification limit.`,
       );
@@ -917,7 +930,7 @@ export async function verifyPublicationArtifacts(options: {
         const bytes = await fetchAnonymous(
           origin,
           entry.file,
-          large ? entry.bytes : MAX_ARTIFACT_BYTES,
+          large ? entry.bytes : publicationFileByteLimit(entry.file),
           signal,
         );
         if (bytes.byteLength !== entry.bytes || sha256(bytes) !== entry.sha256)

@@ -83,7 +83,15 @@ await context.route("**/api/**", async (route) => {
   if (path === "/api/config" && method === "GET") {
     body = { accounts: true, publishing: true, google: false };
   } else if (path === "/api/auth/get-session" && method === "GET") {
-    body = { user: { name: "Fixture publisher" } };
+    body = {
+      user: {
+        id: "publisher-fixture",
+        name: "Fixture publisher",
+        isAnonymous: false,
+      },
+    };
+  } else if (path === "/api/trial" && method === "GET") {
+    body = { enabled: false };
   } else if (path === "/api/projects" && method === "GET") {
     body = { projects: cloudProjects };
   } else if (path === "/api/publish" && method === "POST") {
@@ -219,10 +227,13 @@ try {
       ),
   ).toBe(true);
   const publishedLink = page.getByRole("link", {
-    name: "Open published Orb",
+    name: /Open published Orb/,
   });
   await expect(publishedLink).toBeVisible();
-  await expect(publishedLink).toHaveAttribute("href", `/o/${firstProjectId}`);
+  const publicLink = new URL(await publishedLink.getAttribute("href"), base);
+  expect(publicLink.origin).toBe(new URL(base).origin);
+  expect(publicLink.pathname).toBe(`/o/${firstProjectId}`);
+  expect(publicLink.searchParams.get("session")).toBeTruthy();
   report.checks.push("reopened Share with served revision and stable link");
   await page.screenshot({ path: `${evidenceDir}/ready-share.png` });
 

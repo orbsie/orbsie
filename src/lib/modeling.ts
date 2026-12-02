@@ -4,6 +4,7 @@ const coordinate = z.number().finite().min(-100).max(100);
 const point = z.tuple([coordinate, coordinate, coordinate]);
 const profilePoint = z.tuple([coordinate, coordinate]);
 const positiveScale = z.number().finite().min(0.001).max(20);
+const finishFactor = z.number().finite().min(0).max(1);
 
 /** Data-only modeling language. No Python, paths, imports, URLs or expressions. */
 export const modelingPartSchema = z
@@ -25,6 +26,8 @@ export const modelingPartSchema = z
       .tuple([positiveScale, positiveScale, positiveScale])
       .default([1, 1, 1]),
     color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+    roughness: finishFactor.optional(),
+    metalness: finishFactor.optional(),
     vertices: z.array(point).min(3).max(4096).optional(),
     faces: z
       .array(z.array(z.number().int().min(0).max(4095)).min(3).max(16))

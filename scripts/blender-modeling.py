@@ -5,11 +5,13 @@ blender-modeling.ts. It consumes only the validated data-only job JSON; model
 output never supplies Python, imports, paths, or expressions.
 """
 
-import bpy
 import json
 import math
 import os
 import sys
+from struct import pack
+
+import bpy
 from mathutils import Euler, Matrix, Vector
 
 
@@ -21,6 +23,8 @@ COORDINATE = Matrix(
         (0.0, 0.0, 0.0, 1.0),
     )
 )
+DEFAULT_ROUGHNESS = 0.48
+DEFAULT_METALNESS = 0.0
 
 
 def progress(stage, value, message):
@@ -53,16 +57,26 @@ def color_from_hex(value):
     return tuple(srgb_to_linear(int(value[index : index + 2], 16)) for index in (1, 3, 5))
 
 
-def material_for(color, cache):
-    if color not in cache:
-        material = bpy.data.materials.new("orbsie_" + color[1:].lower())
-        material.diffuse_color = (*color_from_hex(color), 1.0)
+def material_for(part, cache):
+    color = part["color"]
+    roughness = part.get("roughness", DEFAULT_ROUGHNESS)
+    metalness = part.get("metalness", DEFAULT_METALNESS)
+    key = (color.lower(), roughness, metalness)
+    if key not in cache:
+        name = "orbsie_" + key[0][1:]
+        # Blender assigns unique names to additional finishes of the same color.
+        if (roughness, metalness) != (DEFAULT_ROUGHNESS, DEFAULT_METALNESS):
+            name += "_finish"
+        material = bpy.data.materials.new(name)
+        rgba = (*color_from_hex(color), 1.0)
+        material.diffuse_color = rgba
         material.use_nodes = True
         principled = material.node_tree.nodes.get("Principled BSDF")
-        principled.inputs["Base Color"].default_value = (*color_from_hex(color), 1.0)
-        principled.inputs["Roughness"].default_value = 0.48
-        cache[color] = material
-    return cache[color]
+        principled.inputs["Base Color"].default_value = rgba
+        principled.inputs["Roughness"].default_value = roughness
+        principled.inputs["Metallic"].default_value = metalness
+        cache[key] = (color, material)
+    return cache[key][1]
 
 
 def mesh_object(part):
@@ -218,7 +232,7 @@ def build_scene(parts, *, bake):
         obj = mesh_object(part)
         configure_modifiers(obj, part, bake=bake)
         obj.name = part["id"]
-        obj.data.materials.append(material_for(part["color"], materials))
+        obj.data.materials.append(material_for(part, materials))
         obj["orbsie_part_id"] = part["id"]
         obj["orbsie_shape"] = part["shape"]
         obj.matrix_world = source_matrix(part)
@@ -235,6 +249,35 @@ def build_scene(parts, *, bake):
         obj.select_set(True)
     bpy.context.view_layer.objects.active = objects[0]
     return objects, materials
+
+
+def verify_saved_materials(path, material_stats):
+    # Reopen only the project generated in this job, with script loading disabled.
+    opened = bpy.ops.wm.open_mainfile(filepath=path, load_ui=False, use_scripts=False)
+    if "FINISHED" not in opened:
+        raise RuntimeError("Could not reopen the editable Blender project")
+    objects = {obj.get("orbsie_part_id"): obj for obj in bpy.context.scene.objects}
+    for stats in material_stats:
+        material = bpy.data.materials.get(stats["name"])
+        principled = (
+            material.node_tree.nodes.get("Principled BSDF")
+            if material and material.node_tree
+            else None
+        )
+        if principled is None:
+            raise RuntimeError("Saved Blender project is missing a Principled material")
+        for socket, field, default in (
+            ("Roughness", "roughness", DEFAULT_ROUGHNESS),
+            ("Metallic", "metalness", DEFAULT_METALNESS),
+        ):
+            actual = principled.inputs[socket].default_value
+            # Blender stores these socket values as single-precision floats.
+            if pack("f", actual) != pack("f", stats.get(field, default)):
+                raise RuntimeError("Saved Blender project has an unexpected " + field)
+        for part_id in stats["parts"]:
+            obj = objects.get(part_id)
+            if obj is None or obj.active_material != material:
+                raise RuntimeError("Saved Blender project has an unexpected part material")
 
 
 def main(include_blend):
@@ -256,14 +299,22 @@ def main(include_blend):
     )
 
     material_stats = []
-    for color, material in materials.items():
-        material_stats.append(
-            {
-                "name": material.name,
-                "color": color,
-                "parts": [obj.name for obj in objects if obj.data.materials[0] == material],
-            }
-        )
+    for (_, roughness, metalness), (color, material) in materials.items():
+        stats = {
+            "name": material.name,
+            "color": color,
+            "parts": [
+                obj["orbsie_part_id"]
+                for obj in objects
+                if obj.data.materials[0] == material
+            ],
+        }
+        # Default finishes keep the existing version 1 metadata shape.
+        if roughness != DEFAULT_ROUGHNESS:
+            stats["roughness"] = roughness
+        if metalness != DEFAULT_METALNESS:
+            stats["metalness"] = metalness
+        material_stats.append(stats)
     object_stats = [
         {
             "id": obj.get("orbsie_part_id"),
@@ -278,14 +329,17 @@ def main(include_blend):
         progress("exporting", 0.95, "Saving editable Blender project")
         # Start a fresh scene from the same inputs and keep the modifier stacks live.
         build_scene(parts, bake=False)
+        blend_path = "/work/model.blend"
         saved = bpy.ops.wm.save_as_mainfile(
-            filepath="/work/model.blend",
+            filepath=blend_path,
             check_existing=False,
             copy=True,
             compress=False,
         )
         if "FINISHED" not in saved:
             raise RuntimeError("Could not save the editable Blender project")
+        progress("exporting", 0.98, "Verifying saved Blender materials")
+        verify_saved_materials(blend_path, material_stats)
     with open("/work/result.json", "w", encoding="utf-8") as handle:
         json.dump(
             {
