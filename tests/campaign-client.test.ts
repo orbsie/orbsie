@@ -1,11 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { AssetId } from "../src/lib/asset-catalog";
 import { isAssetId } from "../src/lib/asset-playback-catalog";
 import {
   createCampaignFromPrompt,
   editCampaignFromPrompt,
+  resumeCampaignFromProject,
   type CampaignClientInput,
 } from "../src/lib/campaign-client";
-import { compileCampaignPlan } from "../src/lib/campaign-authoring-plan";
+import {
+  compileCampaignPlan,
+  type CampaignPlan,
+} from "../src/lib/campaign-authoring-plan";
 import {
   CampaignPlayback,
   playableCampaign,
@@ -90,7 +95,12 @@ function shape(
   };
 }
 
-function stage(draft: Project, levelIndex: number, needed = 1) {
+function stage(
+  draft: Project,
+  levelIndex: number,
+  needed = 1,
+  startingScore?: number,
+) {
   const isFirst = levelIndex === 0;
   const sign = draft.entities.find(({ id }) => id === "sign");
   const entities = [
@@ -161,8 +171,22 @@ function stage(draft: Project, levelIndex: number, needed = 1) {
               comparison: "gte",
               value: needed,
             },
+            ...(startingScore === undefined
+              ? []
+              : [
+                  {
+                    operand: { type: "score" },
+                    comparison: "eq",
+                    value: startingScore,
+                  },
+                ]),
           ],
-          actions: [{ type: "win" }],
+          actions: [
+            ...(startingScore === undefined
+              ? []
+              : [{ type: "add_score", amount: 3 }]),
+            { type: "win" },
+          ],
         },
       ],
     },
@@ -181,6 +205,11 @@ function stage(draft: Project, levelIndex: number, needed = 1) {
               ? [{ type: "collect-after-input", entityId: "pass" }]
               : []),
             { type: "outcome", outcome: "won" },
+            ...(startingScore === undefined
+              ? []
+              : [
+                  { type: "score", comparison: "eq", value: startingScore + 3 },
+                ]),
             { type: "restart" },
           ],
         },
@@ -199,11 +228,17 @@ type StageRequest = {
   selected?: string;
   baseProject?: Project;
   scope?: { kind: string; id: string };
+  plan?: CampaignPlan;
 };
 type Request =
   | StageRequest
-  | { action: "start"; project: Project; scope?: string }
-  | { action: "finish"; project: Project; followUp: boolean }
+  | { action: "start"; project: Project; scope?: string; resume?: string }
+  | {
+      action: "finish";
+      project: Project;
+      followUp: boolean;
+      baseProject?: Project;
+    }
   | { action: "cancel" };
 
 function fixture() {
@@ -346,6 +381,52 @@ function withExplicitSharedBinding(
   });
 }
 
+const longPlan = compileCampaignPlan({
+  ...plan,
+  levels: [
+    ...plan.levels,
+    { ...plan.levels[1], id: "garden", label: "Garden", dependsOn: ["mill"] },
+    { ...plan.levels[1], id: "tower", label: "Tower", dependsOn: ["garden"] },
+  ],
+  transitions: [
+    ...plan.transitions,
+    { id: "gardenGate", fromLevelId: "mill", toLevelId: "garden" },
+    { id: "towerGate", fromLevelId: "garden", toLevelId: "tower" },
+  ],
+  finishLevelIds: ["tower"],
+  carry: { ...plan.carry, score: true },
+});
+
+function longStage(body: StageRequest) {
+  const index = body.coordinate.levelIndex;
+  return {
+    ...stage(body.project, index, 1, index * 3),
+    ...(body.capturePlan && { plan: longPlan }),
+  };
+}
+
+async function savedPrefix() {
+  const run = fixture();
+  run.setGenerate(longStage);
+  run.setCalls(2);
+  await expect(createCampaignFromPrompt(run.input())).resolves.toMatchObject({
+    status: "partial",
+    calls: 2,
+    stages: [{ levelId: "dock" }, { levelId: "mill" }],
+  });
+  run.setCalls(10);
+  run.requests.length = 0;
+  run.events.length = 0;
+  run.commit.mockClear();
+  run.stageCommitted.mockClear();
+  models.build.mockClear();
+  return run;
+}
+
+function campaignWire(project: Project) {
+  return JSON.parse(JSON.stringify(project)) as Project;
+}
+
 beforeEach(() => {
   const local = new Map<string, GeneratedModelMetadata>();
   models.read.mockReset().mockImplementation(async (hash: string) => {
@@ -359,6 +440,313 @@ beforeEach(() => {
   });
 });
 afterEach(() => vi.unstubAllGlobals());
+
+describe("saved campaign continuation", () => {
+  it("replays score and inventory, adds only missing levels, and preserves an aliased binding", async () => {
+    const run = await savedPrefix();
+    const prior = withExplicitSharedBinding(run.getProject(), true);
+    run.replaceHead(prior);
+    const stageRequested = vi.fn();
+
+    await expect(
+      resumeCampaignFromProject({ ...run.input(), stageRequested }),
+    ).resolves.toMatchObject({
+      status: "complete",
+      calls: 2,
+      revision: prior.revision + 3,
+      stages: [
+        { levelId: "dock" },
+        { levelId: "mill" },
+        { levelId: "garden" },
+        { levelId: "tower" },
+      ],
+    });
+    expect(run.events).toEqual([
+      "start",
+      "generate:2",
+      "save:building",
+      "shown:garden",
+      "generate:3",
+      "save:building",
+      "shown:tower",
+      "finish",
+      "save:verified",
+    ]);
+    expect(stageRequested.mock.calls.map(([level]) => level.id)).toEqual([
+      "garden",
+      "tower",
+    ]);
+    expect(models.build).not.toHaveBeenCalled();
+
+    const [start, garden, tower, finish] = run.requests;
+    expect(start).toMatchObject({
+      action: "start",
+      project: campaignWire(prior),
+      resume: expect.stringMatching(/^[a-f0-9-]{36}$/),
+    });
+    expect(start).not.toHaveProperty("scope");
+    for (const [request, score] of [
+      [garden, 6],
+      [tower, 9],
+    ] as const) {
+      expect(request).toMatchObject({
+        action: "generate",
+        baseProject: campaignWire(prior),
+        plan: longPlan,
+        project: { entities: [{ id: "sign", geometry: { kind: "rock" } }] },
+      });
+      expect(request).not.toHaveProperty("capturePlan");
+      expect(request).not.toHaveProperty("scope");
+      expect((request as StageRequest).prompt).toContain(
+        `VERIFIED ENTRY STATE: {"score":${score},"modules":{"bag":{"type":"inventory","items":{"pass":1}}}}`,
+      );
+    }
+    expect(finish).toMatchObject({
+      action: "finish",
+      followUp: false,
+      baseProject: campaignWire(prior),
+    });
+
+    const completed = run.getProject();
+    expect(completed.entities).toBe(prior.entities);
+    expect(completed.game).toBe(prior.game);
+    expect(completed.campaign?.entryVerification).toBe(
+      prior.campaign?.entryVerification,
+    );
+    expect(completed.campaign?.levels[0]).toBe(prior.campaign?.levels[0]);
+    expect(completed.campaign?.sharedModels).toEqual([
+      {
+        id: "sign",
+        source: { levelId: "mill", entityId: "exit" },
+        instances: [
+          { levelId: "dock", entityId: "gate-marker" },
+          { levelId: "garden", entityId: "sign" },
+          { levelId: "tower", entityId: "sign" },
+        ],
+      },
+    ]);
+    expect(
+      campaignLevelProject(completed, "dock")?.entities.find(
+        ({ id }) => id === "gate-marker",
+      ),
+    ).toMatchObject({
+      geometry: { kind: "rock", tint: "#453369" },
+      scale: [0.8, 0.7, 0.8],
+    });
+    const campaign = completed.campaign!;
+    await expect(
+      verifyCampaignRoute(
+        campaign.manifest,
+        campaign.manifest.levels.map(({ id }) => ({
+          levelId: id,
+          project: campaignLevelProject(completed, id)!,
+          verification:
+            id === "dock"
+              ? campaign.entryVerification!
+              : campaign.levels.find((level) => level.id === id)!.verification!,
+        })),
+        new AbortController().signal,
+      ),
+    ).resolves.toMatchObject({
+      passed: true,
+      run: {
+        status: "completed",
+        levelId: "tower",
+        score: 12,
+        modules: { bag: { items: { pass: 1 } } },
+      },
+    });
+  });
+
+  it("rejects a gapped prefix before requesting an allowance", async () => {
+    const run = await savedPrefix();
+    const saved = run.getProject();
+    const campaign = saved.campaign!;
+    const prior = {
+      ...saved,
+      campaign: {
+        ...campaign,
+        levels: [{ ...campaign.levels[0], id: "garden" }],
+      },
+    };
+    run.replaceHead(prior);
+    await expect(resumeCampaignFromProject(run.input())).resolves.toMatchObject(
+      { status: "failed", calls: 0 },
+    );
+    expect(run.requests).toEqual([]);
+    expect(run.commit).not.toHaveBeenCalled();
+    expect(run.getProject()).toBe(prior);
+  });
+
+  it("rejects a saved level whose original proof fails with the earned entry state", async () => {
+    const run = await savedPrefix();
+    const saved = run.getProject();
+    const campaign = saved.campaign!;
+    const [mill] = campaign.levels;
+    const failedGate = stage(campaignLevelProject(saved, "mill")!, 1, 2, 3);
+    const prior = {
+      ...saved,
+      campaign: {
+        ...campaign,
+        levels: [
+          { ...mill, scene: { ...mill.scene, game: failedGate.project.game! } },
+        ],
+      },
+    };
+    run.replaceHead(prior);
+    await expect(resumeCampaignFromProject(run.input())).resolves.toMatchObject(
+      {
+        status: "failed",
+        calls: 0,
+        failure: {
+          reason: "verification",
+          verification: { phase: "level", levelId: "mill" },
+        },
+      },
+    );
+    expect(run.requests).toEqual([]);
+    expect(run.commit).not.toHaveBeenCalled();
+    expect(run.getProject()).toBe(prior);
+  });
+
+  it("requires the saved baked geometry before opening a run", async () => {
+    const run = await savedPrefix();
+    const prior = run.getProject();
+    models.read.mockRejectedValue(new Error("Missing model."));
+    await expect(resumeCampaignFromProject(run.input())).resolves.toMatchObject(
+      {
+        status: "failed",
+        calls: 0,
+        failure: {
+          reason: "verification",
+          verification: {
+            levelId: "dock",
+            witness: expect.stringContaining("missing"),
+          },
+        },
+      },
+    );
+    expect(models.build).not.toHaveBeenCalled();
+    expect(run.requests).toEqual([]);
+    expect(run.commit).not.toHaveBeenCalled();
+    expect(run.getProject()).toBe(prior);
+  });
+
+  it("resolves saved catalog references before replaying the prefix", async () => {
+    const run = await savedPrefix();
+    const saved = run.getProject();
+    const id = "fixture.campaign.saved-lookup" as AssetId;
+    const catalogAsset = {
+      id,
+      path: `/models/catalog/${"7".repeat(64)}.glb`,
+      sizeBytes: 1024,
+      sha256: "7".repeat(64),
+      bounds: { min: [-1, 0, -1], max: [1, 2, 1] },
+      tags: ["platform"],
+    };
+    const campaignFetch = fetch;
+    vi.stubGlobal("fetch", (url: string, options: RequestInit) => {
+      if (url !== "/api/catalog/playback") return campaignFetch(url, options);
+      expect(JSON.parse(String(options.body))).toEqual({ assetIds: [id] });
+      run.events.push("catalog");
+      return Response.json({
+        schemaVersion: "orbsie.asset-catalog/v1",
+        assets: [catalogAsset],
+      });
+    });
+    expect(isAssetId(id)).toBe(false);
+    run.replaceHead({
+      ...saved,
+      entities: [
+        ...saved.entities,
+        {
+          ...saved.entities[0],
+          id: "catalog-prop",
+          geometry: { kind: "asset", assetId: id, detail: "refined" },
+          position: [20, 0.42, 0],
+        },
+      ],
+    });
+    await expect(resumeCampaignFromProject(run.input())).resolves.toMatchObject(
+      { status: "complete", calls: 2 },
+    );
+    expect(run.events.slice(0, 3)).toEqual(["catalog", "start", "generate:2"]);
+    expect(isAssetId(id)).toBe(true);
+  });
+
+  it.each(["cancelled", "stale"] as const)(
+    "fences a %s attempt during saved proof replay",
+    async (status) => {
+      const run = await savedPrefix();
+      const prior = run.getProject();
+      models.read.mockImplementationOnce(async () => {
+        if (status === "cancelled") run.controller.abort();
+        else run.advanceHead();
+        return { metadata };
+      });
+      await expect(
+        resumeCampaignFromProject(run.input()),
+      ).resolves.toMatchObject({ status, calls: 0 });
+      expect(run.requests).toEqual([]);
+      expect(run.commit).not.toHaveBeenCalled();
+      expect(run.getProject().entities).toBe(prior.entities);
+      expect(run.getProject().campaign).toBe(prior.campaign);
+    },
+  );
+
+  it("stops a started continuation before any stage commit", async () => {
+    const run = await savedPrefix();
+    const prior = run.getProject();
+    run.setGenerate((body) => {
+      run.controller.abort();
+      return longStage(body);
+    });
+    await expect(resumeCampaignFromProject(run.input())).resolves.toMatchObject(
+      { status: "cancelled", calls: 1 },
+    );
+    expect(run.events).toEqual(["start", "generate:2", "cancel"]);
+    expect(run.commit).not.toHaveBeenCalled();
+    expect(run.getProject()).toBe(prior);
+  });
+
+  it("opens a fresh allowance only on an explicit retry and starts at the new saved prefix", async () => {
+    const run = await savedPrefix();
+    run.setCalls(1);
+    await expect(resumeCampaignFromProject(run.input())).resolves.toMatchObject(
+      { status: "partial", calls: 1, failure: { reason: "budget" } },
+    );
+    expect(run.events).toEqual([
+      "start",
+      "generate:2",
+      "save:building",
+      "shown:garden",
+      "save:partial",
+      "cancel",
+    ]);
+    const newBase = run.getProject();
+    const priorStart = run.requests[0];
+    run.events.length = 0;
+    run.requests.length = 0;
+    await expect(resumeCampaignFromProject(run.input())).resolves.toMatchObject(
+      { status: "complete", calls: 1 },
+    );
+    expect(run.events).toEqual([
+      "start",
+      "generate:3",
+      "save:building",
+      "shown:tower",
+      "finish",
+      "save:verified",
+    ]);
+    expect(run.requests[0]).toMatchObject({
+      action: "start",
+      project: campaignWire(newBase),
+    });
+    expect(priorStart.action === "start" && priorStart.resume).not.toBe(
+      run.requests[0].action === "start" && run.requests[0].resume,
+    );
+  });
+});
 
 describe("campaign browser authoring", () => {
   it("builds one stage per claim, persists the source mesh, and carries the earned pass", async () => {
