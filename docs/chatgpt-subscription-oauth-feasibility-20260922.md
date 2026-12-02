@@ -1,5 +1,24 @@
 # Direct ChatGPT subscription authorization feasibility
 
+## Hosted browser integration check on 2026-12-02
+
+OpenAI's website guide documents a registered HTTPS return for identity.
+For plan-backed authoring, request confirmation that the approved Orbsie
+client can stream inference from the user's browser, including the allowed
+origin, model scopes, and browser credential renewal. The published terms
+require inference to originate in a runtime the authorizing user controls.
+The open-source VM setup requires local authorization and credential transfer,
+which do not meet the browser setup requirement. [Website integration](https://developers.openai.com/siwc/website),
+[plan usage terms](https://openai.com/policies/sign-in-with-chatgpt-terms/),
+and [self-hosted VM setup](https://developers.openai.com/siwc/token-sharing-open-source/self-hosted-vms).
+
+Eligible Pro and Business owners can also claim API credits for an API
+organization they own. Those credits are consumed with ordinary API
+credentials. The direct plan-usage callback still depends on partner
+registration and confirmation of the supported browser runtime.
+[Subscriber API credits](https://developers.openai.com/api/docs/guides/chatgpt-api-credits),
+[partner client intake](https://developers.openai.com/siwc/request-client-id).
+
 ## Current findings on 2026-12-01
 
 OpenAI now documents **Sign in with ChatGPT** for selected commercial partners.
