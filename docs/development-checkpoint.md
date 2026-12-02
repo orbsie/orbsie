@@ -1,5 +1,28 @@
 # Development checkpoint
 
+## Recover DeepSeek progress records emitted at the JSON root
+
+Released `88e7c9e` on `dpl_GTtiUcvxToVQ6xGkW8A5CbWekk9L`. Two retained
+production DeepSeek responses through different OpenRouter upstreams
+began with a root `authoring_note` record. The requests required a
+`commands` array but illustrated progress notes as bare records before
+scene commands. The parser stopped at operation zero. Recovery did not
+admit that early failure.
+
+Gemini's patch puts notes, plans, and checkpoints explicitly inside the
+array in structured mode. The incremental parser distinguishes a
+completed root command discriminator from malformed syntax. DeepSeek
+can use one existing budget-admitted correction that restates the
+required envelope. The editor records a specific format failure when
+the turn cannot recover. Unverified responses cannot commit a scene.
+
+Both observed SSE split patterns failed through the old sponsored route
+and passed after the fix. The regression tests verify an editable scene
+commit, no provider call beyond the existing budget, and no commit after
+an invalid repair. All 309 focused tests, the build, the standalone
+source rebuild, and production smoke passed. Regression runs used
+fixtures. [Production check](evidence/structured-root-repair-20261201/production.json).
+
 ## Repair the growing-world touch fixture
 
 Commits `a8c35df` and `e506ae4` correct test infrastructure. The initial
