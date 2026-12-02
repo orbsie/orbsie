@@ -1,0 +1,755 @@
+{
+  "sourceCommit": "dab7fa0dcad03d833d5ae313ca35286d0305a874",
+  "baselineCommit": "fe771ab7",
+  "baseline": {
+    "fixtureId": "glassleaf-post-v1",
+    "artifactId": "15fcb0b0-5fad-4e80-88aa-c8fe4e47fda1",
+    "prompt": "Build Glassleaf Post, a two-level keyboard campaign. At a morning Potting Market, pick up a Seed Tin for 3 points and carry it to the Glass Tram to unlock the Rainhouse. In the Rainhouse, touch the Bench Checkpoint, then deliver the Seed Tin to the Irrigation Locker for 9 points. Keep the tin and score when I reload at the bench. Put a tall violet Fern Screen behind the Rainhouse walkway. Let me play the Potting Market as soon as it is ready and download the full campaign for offline play.",
+    "followUp": "In the Rainhouse only, widen the Fern Screen from 2 metres to 3.5 metres and change it from violet to gold. Keep the Rainhouse route, score, checkpoint, and Potting Market unchanged.",
+    "renderer": "webgl",
+    "reproducedBaselineMismatch": true,
+    "beforeEditScope": {
+      "selected": "level:rainhouse",
+      "renderMs": 29,
+      "findScreen": 0,
+      "findScreenStatus": "No matching objects",
+      "findOtherLevelCart": 1,
+      "cartStatus": "1 of 3 objects",
+      "rendered": {
+        "projectId": "15fcb0b0-5fad-4e80-88aa-c8fe4e47fda1",
+        "renderedRevision": 3,
+        "readyAssetIds": [
+          "seed-tin",
+          "glass-tram",
+          "potting-cart"
+        ]
+      },
+      "pointer": {
+        "hitsButton": true,
+        "hitLabel": "Show objects"
+      }
+    }
+  },
+  "cases": [
+    {
+      "fixtureId": "glassleaf-post-v1",
+      "artifactId": "116923b1-5463-4e69-97fd-da9598b54bdd",
+      "prompt": "Build Glassleaf Post, a two-level keyboard campaign. At a morning Potting Market, pick up a Seed Tin for 3 points and carry it to the Glass Tram to unlock the Rainhouse. In the Rainhouse, touch the Bench Checkpoint, then deliver the Seed Tin to the Irrigation Locker for 9 points. Keep the tin and score when I reload at the bench. Put a tall violet Fern Screen behind the Rainhouse walkway. Let me play the Potting Market as soon as it is ready and download the full campaign for offline play.",
+      "followUp": "In the Rainhouse only, widen the Fern Screen from 2 metres to 3.5 metres and change it from violet to gold. Keep the Rainhouse route, score, checkpoint, and Potting Market unchanged.",
+      "renderer": "webgl",
+      "passedFixtureJourney": true,
+      "liveModelCalls": 0,
+      "externalRequests": [],
+      "timingMs": {
+        "firstPlayable": 1304,
+        "editCommitted": 222
+      },
+      "beforeEditScope": {
+        "selected": "level:rainhouse",
+        "renderMs": 54,
+        "findScreen": 1,
+        "findScreenStatus": "1 of 3 objects",
+        "findOtherLevelCart": 0,
+        "cartStatus": "No matching objects",
+        "rendered": {
+          "projectId": "116923b1-5463-4e69-97fd-da9598b54bdd:level:rainhouse",
+          "renderedRevision": 2,
+          "readyAssetIds": [
+            "bench-checkpoint",
+            "irrigation-locker",
+            "fern-screen"
+          ]
+        },
+        "pointer": {
+          "hitsButton": true,
+          "hitLabel": "Show objects"
+        }
+      },
+      "undoRedo": {
+        "revision": 6,
+        "scope": "level:rainhouse"
+      },
+      "offlineRainhouse": {
+        "entry": {
+          "id": "116923b1-5463-4e69-97fd-da9598b54bdd:level:rainhouse",
+          "score": 3,
+          "tin": 1,
+          "position": [
+            -4,
+            0.45,
+            2
+          ],
+          "outcome": "playing",
+          "checkpoint": null
+        },
+        "beforeReload": {
+          "id": "116923b1-5463-4e69-97fd-da9598b54bdd:level:rainhouse",
+          "score": 3,
+          "tin": 1,
+          "position": [
+            -4,
+            0.45,
+            0
+          ],
+          "outcome": "playing",
+          "checkpoint": "bench-checkpoint"
+        },
+        "afterReload": {
+          "id": "116923b1-5463-4e69-97fd-da9598b54bdd:level:rainhouse",
+          "score": 3,
+          "tin": 1,
+          "position": [
+            -4,
+            0.45,
+            0
+          ],
+          "outcome": "playing",
+          "checkpoint": "bench-checkpoint"
+        },
+        "done": {
+          "id": "116923b1-5463-4e69-97fd-da9598b54bdd:level:rainhouse",
+          "score": 12,
+          "tin": 0,
+          "position": [
+            -4,
+            0.45,
+            -2
+          ],
+          "outcome": "won",
+          "checkpoint": "bench-checkpoint"
+        },
+        "resumeMs": 1304
+      },
+      "export": {
+        "filename": "orbsie-116923b1.zip",
+        "sha256": "5bdf0576585210370e6efdd4eed1554158c4f9d947aa212c82e3b7e62531469f",
+        "bytes": 1702717,
+        "levelStatus": "verified",
+        "revision": 6
+      },
+      "visibleScreens": {
+        "03-screen-violet-canvas": {
+          "width": 768,
+          "height": 340,
+          "byteLength": 51850,
+          "renderer": "webgl",
+          "projectId": "116923b1-5463-4e69-97fd-da9598b54bdd:level:rainhouse",
+          "revision": 2,
+          "cameraView": {
+            "position": [
+              -3.7762554539965767,
+              7.6798492437912715,
+              8.895006308424428
+            ],
+            "forward": [
+              0,
+              -0.49999999999999994,
+              -0.8660254037844387
+            ]
+          },
+          "readiness": {
+            "renderedRevision": 2,
+            "transitionSettled": true,
+            "readyAssetIds": [
+              "bench-checkpoint",
+              "irrigation-locker",
+              "fern-screen"
+            ],
+            "pendingAssetIds": [],
+            "failedAssetIds": []
+          },
+          "errors": [],
+          "pixels": {
+            "violet": 44767,
+            "gold": 0
+          }
+        },
+        "04-screen-edited-gold-canvas": {
+          "width": 768,
+          "height": 538,
+          "byteLength": 58650,
+          "renderer": "webgl",
+          "projectId": "116923b1-5463-4e69-97fd-da9598b54bdd:level:rainhouse",
+          "revision": 4,
+          "cameraView": {
+            "position": [
+              -0.8959601837501027,
+              3.9997528344116295,
+              4.391363703309023
+            ],
+            "forward": [
+              0,
+              -0.49999999999999994,
+              -0.8660254037844387
+            ]
+          },
+          "readiness": {
+            "renderedRevision": 4,
+            "transitionSettled": true,
+            "readyAssetIds": [
+              "bench-checkpoint",
+              "irrigation-locker",
+              "fern-screen"
+            ],
+            "pendingAssetIds": [],
+            "failedAssetIds": []
+          },
+          "errors": [],
+          "pixels": {
+            "violet": 0,
+            "gold": 114696
+          }
+        },
+        "05-screen-undone-violet-canvas": {
+          "width": 768,
+          "height": 538,
+          "byteLength": 60646,
+          "renderer": "webgl",
+          "projectId": "116923b1-5463-4e69-97fd-da9598b54bdd:level:rainhouse",
+          "revision": 2,
+          "cameraView": {
+            "position": [
+              -0.8959601837501027,
+              3.9997528344116295,
+              4.391363703309023
+            ],
+            "forward": [
+              0,
+              -0.49999999999999994,
+              -0.8660254037844387
+            ]
+          },
+          "readiness": {
+            "renderedRevision": 2,
+            "transitionSettled": true,
+            "readyAssetIds": [
+              "bench-checkpoint",
+              "irrigation-locker",
+              "fern-screen"
+            ],
+            "pendingAssetIds": [],
+            "failedAssetIds": []
+          },
+          "errors": [],
+          "pixels": {
+            "violet": 65607,
+            "gold": 0
+          }
+        },
+        "06-screen-redone-gold-canvas": {
+          "width": 768,
+          "height": 538,
+          "byteLength": 58650,
+          "renderer": "webgl",
+          "projectId": "116923b1-5463-4e69-97fd-da9598b54bdd:level:rainhouse",
+          "revision": 4,
+          "cameraView": {
+            "position": [
+              -0.8959601837501027,
+              3.9997528344116295,
+              4.391363703309023
+            ],
+            "forward": [
+              0,
+              -0.49999999999999994,
+              -0.8660254037844387
+            ]
+          },
+          "readiness": {
+            "renderedRevision": 4,
+            "transitionSettled": true,
+            "readyAssetIds": [
+              "bench-checkpoint",
+              "irrigation-locker",
+              "fern-screen"
+            ],
+            "pendingAssetIds": [],
+            "failedAssetIds": []
+          },
+          "errors": [],
+          "pixels": {
+            "violet": 0,
+            "gold": 114696
+          }
+        },
+        "07-screen-reloaded-gold-canvas": {
+          "width": 768,
+          "height": 313,
+          "byteLength": 47062,
+          "renderer": "webgl",
+          "projectId": "116923b1-5463-4e69-97fd-da9598b54bdd:level:rainhouse",
+          "revision": 4,
+          "cameraView": {
+            "position": [
+              0,
+              11.999999999999998,
+              20.784609690826528
+            ],
+            "forward": [
+              0,
+              -0.49999999999999994,
+              -0.8660254037844387
+            ]
+          },
+          "readiness": {
+            "renderedRevision": 4,
+            "transitionSettled": true,
+            "readyAssetIds": [
+              "bench-checkpoint",
+              "irrigation-locker",
+              "fern-screen"
+            ],
+            "pendingAssetIds": [],
+            "failedAssetIds": []
+          },
+          "errors": [],
+          "pixels": {
+            "violet": 0,
+            "gold": 67937
+          }
+        }
+      }
+    },
+    {
+      "fixtureId": "glassleaf-post-v1",
+      "artifactId": "3d59a3b1-7562-4c53-af31-e0e36ef89758",
+      "prompt": "Build Glassleaf Post, a two-level keyboard campaign. At a morning Potting Market, pick up a Seed Tin for 3 points and carry it to the Glass Tram to unlock the Rainhouse. In the Rainhouse, touch the Bench Checkpoint, then deliver the Seed Tin to the Irrigation Locker for 9 points. Keep the tin and score when I reload at the bench. Put a tall violet Fern Screen behind the Rainhouse walkway. Let me play the Potting Market as soon as it is ready and download the full campaign for offline play.",
+      "followUp": "In the Rainhouse only, widen the Fern Screen from 2 metres to 3.5 metres and change it from violet to gold. Keep the Rainhouse route, score, checkpoint, and Potting Market unchanged.",
+      "renderer": "software",
+      "passedFixtureJourney": true,
+      "liveModelCalls": 0,
+      "externalRequests": [],
+      "timingMs": {
+        "firstPlayable": 388,
+        "editCommitted": 208
+      },
+      "beforeEditScope": {
+        "selected": "level:rainhouse",
+        "renderMs": 29,
+        "findScreen": 1,
+        "findScreenStatus": "1 of 3 objects",
+        "findOtherLevelCart": 0,
+        "cartStatus": "No matching objects",
+        "rendered": {
+          "projectId": "3d59a3b1-7562-4c53-af31-e0e36ef89758:level:rainhouse",
+          "renderedRevision": 2,
+          "readyAssetIds": []
+        },
+        "pointer": {
+          "hitsButton": true,
+          "hitLabel": "Show objects"
+        }
+      },
+      "undoRedo": {
+        "revision": 6,
+        "scope": "level:rainhouse"
+      },
+      "visibleScreens": {
+        "03-screen-violet-canvas": {
+          "width": 768,
+          "height": 340,
+          "byteLength": 51558,
+          "renderer": "software",
+          "projectId": "3d59a3b1-7562-4c53-af31-e0e36ef89758:level:rainhouse",
+          "revision": 2,
+          "cameraView": {
+            "position": [
+              -3.7762554539965767,
+              7.6798492437912715,
+              8.895006308424428
+            ],
+            "forward": [
+              0,
+              -0.49999999999999994,
+              -0.8660254037844387
+            ]
+          },
+          "readiness": {
+            "renderedRevision": 2,
+            "transitionSettled": true,
+            "readyAssetIds": [],
+            "pendingAssetIds": [],
+            "failedAssetIds": []
+          },
+          "errors": [],
+          "pixels": {
+            "violet": 44179,
+            "gold": 64
+          }
+        },
+        "04-screen-edited-gold-canvas": {
+          "width": 768,
+          "height": 538,
+          "byteLength": 53610,
+          "renderer": "software",
+          "projectId": "3d59a3b1-7562-4c53-af31-e0e36ef89758:level:rainhouse",
+          "revision": 4,
+          "cameraView": {
+            "position": [
+              -0.8959601837501027,
+              3.9997528344116295,
+              4.391363703309023
+            ],
+            "forward": [
+              0,
+              -0.49999999999999994,
+              -0.8660254037844387
+            ]
+          },
+          "readiness": {
+            "renderedRevision": 4,
+            "transitionSettled": true,
+            "readyAssetIds": [],
+            "pendingAssetIds": [],
+            "failedAssetIds": []
+          },
+          "errors": [],
+          "pixels": {
+            "violet": 0,
+            "gold": 114771
+          }
+        },
+        "05-screen-undone-violet-canvas": {
+          "width": 768,
+          "height": 538,
+          "byteLength": 46234,
+          "renderer": "software",
+          "projectId": "3d59a3b1-7562-4c53-af31-e0e36ef89758:level:rainhouse",
+          "revision": 2,
+          "cameraView": {
+            "position": [
+              -0.8959601837501027,
+              3.9997528344116295,
+              4.391363703309023
+            ],
+            "forward": [
+              0,
+              -0.49999999999999994,
+              -0.8660254037844387
+            ]
+          },
+          "readiness": {
+            "renderedRevision": 2,
+            "transitionSettled": true,
+            "readyAssetIds": [],
+            "pendingAssetIds": [],
+            "failedAssetIds": []
+          },
+          "errors": [],
+          "pixels": {
+            "violet": 65652,
+            "gold": 0
+          }
+        },
+        "06-screen-redone-gold-canvas": {
+          "width": 768,
+          "height": 538,
+          "byteLength": 53610,
+          "renderer": "software",
+          "projectId": "3d59a3b1-7562-4c53-af31-e0e36ef89758:level:rainhouse",
+          "revision": 4,
+          "cameraView": {
+            "position": [
+              -0.8959601837501027,
+              3.9997528344116295,
+              4.391363703309023
+            ],
+            "forward": [
+              0,
+              -0.49999999999999994,
+              -0.8660254037844387
+            ]
+          },
+          "readiness": {
+            "renderedRevision": 4,
+            "transitionSettled": true,
+            "readyAssetIds": [],
+            "pendingAssetIds": [],
+            "failedAssetIds": []
+          },
+          "errors": [],
+          "pixels": {
+            "violet": 0,
+            "gold": 114771
+          }
+        },
+        "07-screen-reloaded-gold-canvas": {
+          "width": 768,
+          "height": 313,
+          "byteLength": 77494,
+          "renderer": "software",
+          "projectId": "3d59a3b1-7562-4c53-af31-e0e36ef89758:level:rainhouse",
+          "revision": 4,
+          "cameraView": {
+            "position": [
+              0,
+              11.999999999999998,
+              20.784609690826528
+            ],
+            "forward": [
+              0,
+              -0.49999999999999994,
+              -0.8660254037844387
+            ]
+          },
+          "readiness": {
+            "renderedRevision": 4,
+            "transitionSettled": true,
+            "readyAssetIds": [],
+            "pendingAssetIds": [],
+            "failedAssetIds": []
+          },
+          "errors": [],
+          "pixels": {
+            "violet": 0,
+            "gold": 67601
+          }
+        }
+      }
+    },
+    {
+      "fixtureId": "glassleaf-post-v1-shared-source",
+      "artifactId": "675dc7f9-949f-4b2c-9bcb-e3e8ed07622d",
+      "prompt": "Build Glassleaf Post, a two-level keyboard campaign. At a morning Potting Market, pick up a Seed Tin for 3 points and carry it to the Glass Tram to unlock the Rainhouse. In the Rainhouse, touch the Bench Checkpoint, then deliver the Seed Tin to the Irrigation Locker for 9 points. Keep the tin and score when I reload at the bench. Put a tall violet Fern Screen behind the Rainhouse walkway. Let me play the Potting Market as soon as it is ready and download the full campaign for offline play. Add a third level called Moss Annex after the Rainhouse. Reuse the violet Fern Screen there as a shared editable model sourced from the Rainhouse. Finish by touching the Annex Gate.",
+      "followUp": "Widen the shared Fern Screen from 2 metres to 3.5 metres and change it from violet to gold. Keep the Rainhouse and Moss Annex routes and both local placements.",
+      "renderer": "webgl",
+      "passedFixtureJourney": true,
+      "liveModelCalls": 0,
+      "externalRequests": [],
+      "timingMs": {},
+      "sharedMutation": {
+        "rootRevision": 5,
+        "instanceWidth": 3.5,
+        "instancePosition": [
+          2,
+          0,
+          0
+        ],
+        "instanceScale": [
+          1.4,
+          1.4,
+          1.4
+        ]
+      },
+      "sharedSourceGlb": {
+        "filename": "fern-screen.glb",
+        "meshNames": [
+          "Fern Screen"
+        ],
+        "width": 3.5,
+        "bytes": 6308,
+        "sha256": "c3cfdea51ce790f90fa4fa744d9ecdb40228344b1322a98bdfaa987c41712a26"
+      },
+      "sharedHistoryActions": {
+        "04-after-play-edit": {
+          "selected": true,
+          "selectedGlb": true
+        },
+        "05-before-shared-edit": {
+          "selected": true,
+          "selectedGlb": true
+        },
+        "06-after-shared-edit": {
+          "selected": true,
+          "selectedGlb": true
+        },
+        "07-after-shared-undo": {
+          "selected": true,
+          "selectedGlb": true
+        },
+        "08-after-shared-redo": {
+          "selected": true,
+          "selectedGlb": true
+        }
+      },
+      "visibleScreens": {
+        "02-framed-shared-source-canvas": {
+          "width": 768,
+          "height": 340,
+          "byteLength": 51850,
+          "renderer": "webgl",
+          "projectId": "675dc7f9-949f-4b2c-9bcb-e3e8ed07622d:level:rainhouse",
+          "revision": 2,
+          "cameraView": {
+            "position": [
+              -3.7762554539965767,
+              7.6798492437912715,
+              8.895006308424428
+            ],
+            "forward": [
+              0,
+              -0.49999999999999994,
+              -0.8660254037844387
+            ]
+          },
+          "readiness": {
+            "renderedRevision": 2,
+            "transitionSettled": true,
+            "readyAssetIds": [
+              "bench-checkpoint",
+              "irrigation-locker",
+              "fern-screen"
+            ],
+            "pendingAssetIds": [],
+            "failedAssetIds": []
+          },
+          "errors": [],
+          "pixels": {
+            "violet": 44767,
+            "gold": 0
+          }
+        },
+        "06-after-shared-edit-canvas": {
+          "width": 768,
+          "height": 316,
+          "byteLength": 47610,
+          "renderer": "webgl",
+          "projectId": "675dc7f9-949f-4b2c-9bcb-e3e8ed07622d:level:rainhouse",
+          "revision": 5,
+          "cameraView": {
+            "position": [
+              -3.7762554539965767,
+              7.6798492437912715,
+              8.895006308424428
+            ],
+            "forward": [
+              0,
+              -0.49999999999999994,
+              -0.8660254037844387
+            ]
+          },
+          "readiness": {
+            "renderedRevision": 5,
+            "transitionSettled": true,
+            "readyAssetIds": [
+              "bench-checkpoint",
+              "irrigation-locker",
+              "fern-screen"
+            ],
+            "pendingAssetIds": [],
+            "failedAssetIds": []
+          },
+          "errors": [],
+          "pixels": {
+            "violet": 0,
+            "gold": 66283
+          }
+        },
+        "07-after-shared-undo-canvas": {
+          "width": 768,
+          "height": 340,
+          "byteLength": 52758,
+          "renderer": "webgl",
+          "projectId": "675dc7f9-949f-4b2c-9bcb-e3e8ed07622d:level:rainhouse",
+          "revision": 2,
+          "cameraView": {
+            "position": [
+              -3.7762554539965767,
+              7.6798492437912715,
+              8.895006308424428
+            ],
+            "forward": [
+              0,
+              -0.49999999999999994,
+              -0.8660254037844387
+            ]
+          },
+          "readiness": {
+            "renderedRevision": 2,
+            "transitionSettled": true,
+            "readyAssetIds": [
+              "bench-checkpoint",
+              "irrigation-locker",
+              "fern-screen"
+            ],
+            "pendingAssetIds": [],
+            "failedAssetIds": []
+          },
+          "errors": [],
+          "pixels": {
+            "violet": 44712,
+            "gold": 0
+          }
+        },
+        "08-after-shared-redo-canvas": {
+          "width": 768,
+          "height": 316,
+          "byteLength": 47610,
+          "renderer": "webgl",
+          "projectId": "675dc7f9-949f-4b2c-9bcb-e3e8ed07622d:level:rainhouse",
+          "revision": 5,
+          "cameraView": {
+            "position": [
+              -3.7762554539965767,
+              7.6798492437912715,
+              8.895006308424428
+            ],
+            "forward": [
+              0,
+              -0.49999999999999994,
+              -0.8660254037844387
+            ]
+          },
+          "readiness": {
+            "renderedRevision": 5,
+            "transitionSettled": true,
+            "readyAssetIds": [
+              "bench-checkpoint",
+              "irrigation-locker",
+              "fern-screen"
+            ],
+            "pendingAssetIds": [],
+            "failedAssetIds": []
+          },
+          "errors": [],
+          "pixels": {
+            "violet": 0,
+            "gold": 66283
+          }
+        }
+      }
+    },
+    {
+      "fixtureId": "glassleaf-post-v1",
+      "artifactId": "29ec8caa-2c9e-4100-86be-5279aadfe9a4",
+      "prompt": "Build Glassleaf Post, a two-level keyboard campaign. At a morning Potting Market, pick up a Seed Tin for 3 points and carry it to the Glass Tram to unlock the Rainhouse. In the Rainhouse, touch the Bench Checkpoint, then deliver the Seed Tin to the Irrigation Locker for 9 points. Keep the tin and score when I reload at the bench. Put a tall violet Fern Screen behind the Rainhouse walkway. Let me play the Potting Market as soon as it is ready and download the full campaign for offline play.",
+      "followUp": "In the Rainhouse only, widen the Fern Screen from 2 metres to 3.5 metres and change it from violet to gold. Keep the Rainhouse route, score, checkpoint, and Potting Market unchanged.",
+      "renderer": "webgl",
+      "passedFixtureJourney": true,
+      "liveModelCalls": 0,
+      "externalRequests": [],
+      "timingMs": {},
+      "pausedFollowUp": {
+        "draft": {
+          "projectId": "29ec8caa-2c9e-4100-86be-5279aadfe9a4",
+          "accountId": null,
+          "selected": "fern-screen",
+          "targetLabel": "Fern Screen",
+          "campaignScope": {
+            "kind": "level",
+            "id": "rainhouse"
+          },
+          "text": "In the Rainhouse only, widen the Fern Screen from 2 metres to 3.5 metres and change it from violet to gold. Keep the Rainhouse route, score, checkpoint, and Potting Market unchanged."
+        },
+        "before": {
+          "id": "29ec8caa-2c9e-4100-86be-5279aadfe9a4:level:market",
+          "score": 0,
+          "tin": 0,
+          "position": [
+            0,
+            0.45,
+            0
+          ],
+          "outcome": "playing",
+          "checkpoint": null
+        },
+        "after": {
+          "scope": "level:rainhouse",
+          "playMode": false,
+          "objectSelected": true,
+          "composerFocused": true
+        }
+      }
+    }
+  ]
+}

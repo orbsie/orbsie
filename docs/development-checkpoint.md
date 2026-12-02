@@ -1,5 +1,33 @@
 # Development checkpoint
 
+## Match campaign edit scope and recover expired OpenRouter drafts
+
+Released `dab7fa0d` on `dpl_CGrViadUzsMt4tzmTaSDURSx6ifA`.
+The previous editor showed Potting Market after selecting Rainhouse.
+Edit now opens the selected scene and its objects. Play keeps its own
+level and checkpoint. An explicit paused edit returns to the saved scope
+and object. Shared sources remain selected across editing and history.
+Saved shared-model bindings determine the actual source, affected levels,
+and instance geometry, including imported IDs. The source retains a
+new-only asset policy through an edit.
+
+Chromium covered four campaign journeys on the release source. WebGL and
+Canvas2D drew the Rainhouse edit through undo, redo, and same-tab reload.
+The independent ZIP resumed at the bench with three points and finished at
+twelve. A shared-source GLB contained the single 3.5 m Fern Screen and
+the third level kept its instance placement and scale. The paused-edit
+action restored the text and focus without submitting another request.
+
+A matching same-tab OpenRouter return can recover the unsent prompt and
+selected object after sign-in expires. The ten-minute authorization
+deadline still governs exchanges. Both expired callback fixtures preserved
+revision 9 and made zero exchanges. Five callback scenarios passed.
+The 212 focused tests, source rebuild, optimized build, and production
+smoke passed. Browser coverage used synthetic responses.
+[Campaign evidence](evidence/campaign-scope-oauth-20261201/campaign-browser.json),
+[connection evidence](evidence/campaign-scope-oauth-20261201/openrouter-browser.json),
+[production](evidence/campaign-scope-oauth-20261201/production.json).
+
 ## Refine editable assemblies, verify fit, and retain exact exports
 
 Released `fe771ab7` on `dpl_E6cWNpp5pjatCpW6rfm9kuRMyRJ3`.

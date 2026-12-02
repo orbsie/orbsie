@@ -1,0 +1,83 @@
+{
+  "scope": "Synthetic local OAuth callback and saved-world draft recovery",
+  "appOrigin": "http://127.0.0.1:3268",
+  "liveProviderCalls": 0,
+  "results": [
+    {
+      "outcome": "successful",
+      "authRequests": 1,
+      "exchangeRequests": 1,
+      "generationRequests": 0,
+      "revision": 9,
+      "entityIds": [
+        "target-tree",
+        "quiet-pond"
+      ],
+      "selectedId": "target-tree",
+      "promptRetained": true,
+      "pendingDraftRemoved": true,
+      "providerKeyPersisted": false
+    },
+    {
+      "outcome": "cancelled",
+      "authRequests": 1,
+      "exchangeRequests": 0,
+      "generationRequests": 0,
+      "revision": 9,
+      "entityIds": [
+        "target-tree",
+        "quiet-pond"
+      ],
+      "selectedId": "target-tree",
+      "promptRetained": true,
+      "pendingDraftRemoved": true,
+      "providerKeyPersisted": false
+    },
+    {
+      "outcome": "expired-code",
+      "authRequests": 1,
+      "exchangeRequests": 0,
+      "generationRequests": 0,
+      "revision": 9,
+      "entityIds": [
+        "target-tree",
+        "quiet-pond"
+      ],
+      "selectedId": "target-tree",
+      "promptRetained": true,
+      "pendingDraftRemoved": true,
+      "providerKeyPersisted": false
+    },
+    {
+      "outcome": "expired-error",
+      "authRequests": 1,
+      "exchangeRequests": 0,
+      "generationRequests": 0,
+      "revision": 9,
+      "entityIds": [
+        "target-tree",
+        "quiet-pond"
+      ],
+      "selectedId": "target-tree",
+      "promptRetained": true,
+      "pendingDraftRemoved": true,
+      "providerKeyPersisted": false
+    },
+    {
+      "outcome": "wrong-state",
+      "authRequests": 1,
+      "exchangeRequests": 0,
+      "generationRequests": 0,
+      "revision": 9,
+      "entityIds": [
+        "target-tree",
+        "quiet-pond"
+      ],
+      "selectedId": null,
+      "promptRetained": false,
+      "pendingDraftRemoved": true,
+      "providerKeyPersisted": false
+    }
+  ],
+  "sourceCommit": "dab7fa0dcad03d833d5ae313ca35286d0305a874"
+}
