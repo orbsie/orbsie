@@ -7,6 +7,7 @@ import {
   applyOperation,
   blankProject,
   commandSchema,
+  committed,
   projectSchema,
   type Cursor,
 } from "../src/lib/protocol";
@@ -151,6 +152,34 @@ describe("surface decals", () => {
       ).toBeGreaterThan(0.28);
     }
     geometry.dispose();
+  });
+
+  it("saves without orphan decals and retains a decal when the baseline recovers its target", () => {
+    const { apply } = fixture();
+    const lastReady = apply(stamp);
+    const draft = apply({
+      type: "set_geometry",
+      id: "panel",
+      geometry: { kind: "custom", detail: "coarse" },
+    });
+    expect(committed(draft).entities).toEqual([]);
+    expect(committed(draft, lastReady).entities.map(({ id }) => id)).toEqual([
+      "panel",
+      "badge",
+    ]);
+  });
+
+  it("hides decals on collected legacy props and restores them on restart", () => {
+    const { apply } = fixture();
+    const project = apply(stamp);
+    const decal = project.entities[1];
+    const session = new GameSession();
+    session.sync(project.id, undefined, 0);
+    expect(session.effectiveEntity(decal)).toBe(decal);
+    session.emitCollections(["panel"]);
+    expect(session.effectiveEntity(decal)).toBeNull();
+    session.sync(project.id, undefined, 1);
+    expect(session.effectiveEntity(decal)).toBe(decal);
   });
 
   it("bounds the stamp inputs and rejects missing or decal targets", () => {

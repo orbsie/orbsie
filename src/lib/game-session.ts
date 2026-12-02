@@ -611,8 +611,7 @@ export class GameSession {
 
   /** Emit each collection ID at most once during this session. */
   emitCollections(ids: Iterable<string>): GameProgramState | undefined {
-    if (this.stopped || !this.program || !this.currentState)
-      return this.currentState;
+    if (this.stopped) return this.currentState;
     let emitted = 0;
     for (const id of ids) {
       if (emitted >= MAX_COLLECTIONS) break;
@@ -622,7 +621,7 @@ export class GameSession {
       if (this.stopped) return this.currentState;
       if (
         this.generation === generationBefore ||
-        this.currentState.checkpointRespawn
+        this.currentState?.checkpointRespawn
       )
         this.collectionIds.add(id);
       if (this.generation !== generationBefore) return this.currentState;

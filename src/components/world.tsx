@@ -1266,7 +1266,11 @@ else if (uGameTintEnabled > 0.5) diffuseColor.rgb = uGameTint;`,
         (mesh.current?.visible === true || particles.current?.visible === true);
   });
   const click = (event: ThreeEvent<MouseEvent>) => {
-    if (gameplayCulled.current) return;
+    if (
+      gameplayCulled.current ||
+      (playing && entity.geometry?.kind === "decal")
+    )
+      return;
     if (
       consumeNavigationClick(pointerIdFromEvent(event.nativeEvent as Event))
     ) {

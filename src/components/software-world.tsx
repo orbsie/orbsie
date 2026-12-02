@@ -503,7 +503,13 @@ function SoftwareEntity({
 }
 
 type ProjectedPoint = { x: number; y: number; z: number };
-type PickedEntity = { id: string; x: number; y: number; radius: number };
+type PickedEntity = {
+  id: string;
+  x: number;
+  y: number;
+  radius: number;
+  decal?: boolean;
+};
 type SoftwareMarker = {
   entity: Entity;
   point: ProjectedPoint;
@@ -1272,7 +1278,13 @@ function drawEntity(
     height,
   );
   if (softwarePickCenterIsVisible(hitPoint, width, height))
-    pick.push({ id: entity.id, x: hitPoint.x, y: hitPoint.y, radius: 32 });
+    pick.push({
+      id: entity.id,
+      x: hitPoint.x,
+      y: hitPoint.y,
+      radius: 32,
+      decal,
+    });
   if (selected || entity.behavior?.type === "portal") {
     const markerPoint = projectPoint(
       a.set(0, decal ? 0 : 0.65, 0),
@@ -3556,14 +3568,15 @@ export default function SoftwareWorld({
       const rect = canvas.getBoundingClientRect();
       const x = event.clientX - rect.left;
       const y = event.clientY - rect.top;
+      const current = useOrb.getState();
       const hit = [...picksRef.current]
         .reverse()
         .find(
           (candidate) =>
+            !(current.playing && candidate.decal) &&
             Math.hypot(candidate.x - x, candidate.y - y) < candidate.radius,
         );
       if (!hit) return;
-      const current = useOrb.getState();
       if (current.playing) session.queueClick(hit.id);
       else current.set({ selected: hit.id });
     };

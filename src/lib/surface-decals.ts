@@ -1,5 +1,6 @@
 import { Euler, Quaternion, Vector3 } from "three";
 import { z } from "zod";
+import type { Entity } from "./protocol";
 import {
   surfaceAssignmentSchema,
   surfaceAtlasRegionSchema,
@@ -63,4 +64,19 @@ export function surfaceDecalRotation(
   );
   const { x, y, z } = new Euler().setFromQuaternion(orientation, "XYZ");
   return [x, y, z];
+}
+
+/** Keep stamps only when the ready snapshot still contains their receiver. */
+export function keepAttachedSurfaceDecals(entities: Entity[]): Entity[] {
+  if (!entities.some(({ geometry }) => geometry?.kind === "decal"))
+    return entities;
+  const receivers = new Set(
+    entities.flatMap(({ id, geometry }) =>
+      geometry?.kind === "decal" ? [] : [id],
+    ),
+  );
+  return entities.filter(
+    ({ geometry }) =>
+      geometry?.kind !== "decal" || receivers.has(geometry.targetId),
+  );
 }

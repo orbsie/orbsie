@@ -26,6 +26,7 @@ import {
 } from "../src/lib/level-layout";
 import { decodeWorld, encodeWorld } from "../src/lib/export";
 import {
+  applyOperation,
   blankProject,
   committed,
   entitySchema,
@@ -383,6 +384,56 @@ describe("non-grid spatial level composer", () => {
     );
     expect(courtyardPropsDiffSeed).not.toEqual(courtyardProps);
   });
+
+  it.each([false, true])(
+    "preserves zone-prop decals only when their target remains (retain: %s)",
+    (retain) => {
+      const built = buildLevelLayout(sampleThreeZoneLevel());
+      const project = makeProject({
+        groups: built.groups,
+        entities: built.entities,
+      });
+      const targetId = levelZonePropEntityId("suntemple", "courtyard", 0);
+      const stamped = applyOperation(
+        project,
+        {
+          version: 1,
+          projectId: project.id,
+          runId: "decal",
+          operationId: "decal",
+          sequence: 1,
+          baseRevision: project.revision,
+          command: {
+            type: "set_surface_decal",
+            id: "courtyard-mark",
+            label: "Courtyard mark",
+            targetId,
+            position: [0, 0, 0],
+            normal: [0, 1, 0],
+            shape: "ellipse",
+            width: 0.25,
+            height: 0.1,
+            color: "#ff7700",
+          },
+        },
+        { runId: "decal", sequence: 0, seen: new Set() },
+      ).project;
+      const zone = built.spec.zones[0];
+      const revised = reviseLevelLayout(built.spec, stamped, {
+        type: "revise_level_zone",
+        levelId: "suntemple",
+        zoneId: "courtyard",
+        zone: { ...zone, dressing: retain ? zone.dressing : undefined },
+      }).change;
+      expect(revised.entities.some(({ id }) => id === targetId)).toBe(retain);
+      const mark = revised.entities.find(({ id }) => id === "courtyard-mark");
+      if (retain)
+        expect(mark).toBe(
+          stamped.entities.find(({ id }) => id === "courtyard-mark"),
+        );
+      else expect(mark).toBeUndefined();
+    },
+  );
 
   it("supports safe isolated spec-backed zone revision preserving other zones and authored objects", () => {
     const initialSpec = sampleThreeZoneLevel();

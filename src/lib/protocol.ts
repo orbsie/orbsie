@@ -37,6 +37,7 @@ import {
   setSurfaceDecalCommandSchema,
   surfaceDecalGeometrySchema,
   surfaceDecalRotation,
+  keepAttachedSurfaceDecals,
 } from "./surface-decals";
 import { MAX_BROWSER_MODEL_MATERIAL_SLOTS } from "./browser-modeling-materials";
 import {
@@ -2011,5 +2012,8 @@ export function committed(project: Project, baseline?: Project): Project {
           })(),
     ),
   };
-  return projectSchema.parse(checkpoint);
+  return projectSchema.parse({
+    ...checkpoint,
+    entities: keepAttachedSurfaceDecals(checkpoint.entities),
+  });
 }

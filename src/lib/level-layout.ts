@@ -1,3 +1,4 @@
+import { keepAttachedSurfaceDecals } from "./surface-decals";
 import { z } from "zod";
 import { assetRequestPolicySchema } from "./asset-policy";
 import {
@@ -4133,7 +4134,10 @@ export function applyReviseLevelZone(
   ];
 
   const nextGroups = [...keptGroups, ...addedGroups];
-  const nextEntities = [...keptEntities, ...addedEntities];
+  const nextEntities = keepAttachedSurfaceDecals([
+    ...keptEntities,
+    ...addedEntities,
+  ]);
 
   if (nextGroups.length > MAX_SCENE_GROUPS) {
     throw new LevelLayoutError(
@@ -4330,6 +4334,8 @@ function applySpecBackedZoneRevision(
       !parseOwnedLevelGroupId(levelId, g.id),
   );
   const nonLevelEntities = existingEntities.filter((e) => {
+    // Decals have no collider. Resolve their receivers after splicing real props.
+    if (e.geometry?.kind === "decal") return false;
     for (const z of currentSpec.zones) {
       if (isOwnedLevelZoneEntityId(levelId, z.id, e.id)) return false;
     }
@@ -4418,7 +4424,10 @@ function applySpecBackedZoneRevision(
   });
 
   const nextGroups = [...keptGroups, ...updatedGroups];
-  const nextEntities = [...keptEntities, ...updatedEntities];
+  const nextEntities = keepAttachedSurfaceDecals([
+    ...keptEntities,
+    ...updatedEntities,
+  ]);
 
   if (nextGroups.length > MAX_SCENE_GROUPS) {
     throw new LevelLayoutError(
