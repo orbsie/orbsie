@@ -122,6 +122,53 @@ describe("generation retry feedback", () => {
     );
   });
 
+  it.each([
+    {
+      failure: "clean-eof-without-commit",
+      protocolSubreason: "plan-only",
+      copy: "stopped after planning the edit",
+      guidance: "Start with the first scene command",
+    },
+    {
+      failure: "clean-eof-without-commit",
+      protocolSubreason: "plan-only-budget-unavailable",
+      copy: "this attempt had no continuation available",
+      guidance: "Start with the first scene command",
+    },
+    {
+      failure: "parser-failure",
+      protocolSubreason: "invalid-authoring-plan",
+      copy: "sent a plan that could not be used",
+      guidance: "one valid authoring_plan followed by scene commands",
+    },
+    {
+      failure: "parser-failure",
+      protocolSubreason: "invalid-authoring-step",
+      copy: "reported a build checkpoint before changing the scene",
+      guidance: "before its authoring_step checkpoint",
+    },
+  ] as const)(
+    "keeps safe retry guidance for $protocolSubreason",
+    ({ failure, protocolSubreason, copy, guidance }) => {
+      const diagnostic = {
+        issues: [],
+        protocolSubreason,
+        plan: "private build plan",
+      };
+      expect(generationFailureCopy(failure, undefined, diagnostic)).toContain(
+        copy,
+      );
+      const feedback = generationFeedbackForFailure("project-a", {
+        error: "private upstream error",
+        code: "INVALID_SCENE_PROTOCOL",
+        diagnostic,
+      });
+      const instruction = generationFeedbackInstruction(feedback);
+      expect(instruction).toContain(guidance);
+      expect(instruction).not.toContain("private build plan");
+    },
+  );
+
   it("ignores an unknown protocol reason while preserving the other feedback", () => {
     const protocolSubreason = "private provider output";
     const feedback = generationFeedbackForFailure("project-a", {
