@@ -514,6 +514,52 @@ describe("store authoring activity", () => {
     },
   );
 
+  it("keeps the finished game conversation and history when reopening from the planet", async () => {
+    const fetcher = vi.fn(async () =>
+      response([
+        {
+          type: "set_game",
+          game: {
+            variables: [],
+            rules: [
+              {
+                id: "finish",
+                trigger: { type: "input", action: "jump" },
+                conditions: [],
+                actions: [{ type: "win" }],
+              },
+            ],
+          },
+        },
+        { type: "commit_revision", message: "Game built." },
+      ]),
+    );
+    vi.stubGlobal("fetch", fetcher);
+    await useOrb.getState().run("Build a game where jumping wins", connection);
+    const finished = useOrb.getState();
+    const { project, history, future } = finished;
+    expect(finished.saved).toBe(true);
+    expect(history).toHaveLength(1);
+    expect(project.messages.at(-1)?.text).toBe(
+      "Game scene saved. Gameplay still needs verification.",
+    );
+    const checkpoint = { project, history, future };
+    expect(mocks.db.get("orbsie-draft")).toMatchObject(checkpoint);
+
+    finished.stop();
+    finished.set({ phase: "landing", playing: false });
+    expect(useOrb.getState().project).toEqual(project);
+    await useOrb.getState().load(useOrb.getState().recovered!);
+
+    expect(useOrb.getState()).toMatchObject({ ...checkpoint, saved: true });
+    expect(mocks.db.get("orbsie-library")).toEqual({ [project.id]: project });
+    expect(mocks.db.get("orbsie-history")).toEqual({
+      [project.id]: checkpoint,
+    });
+    expect(mocks.db.get("orbsie-draft")).toMatchObject(checkpoint);
+    expect(fetcher).toHaveBeenCalledOnce();
+  });
+
   it("announces visible formation only for the drawn entity revision and discards pending updates on Stop", async () => {
     mocks.browserBuild.mockResolvedValue(browserMetadata);
     let stream!: ReadableStreamDefaultController<Uint8Array>;

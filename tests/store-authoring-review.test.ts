@@ -1516,7 +1516,13 @@ describe("store browser authoring review loop", () => {
     expect(savedContinuation).not.toHaveProperty("key");
     expect(savedContinuation.continuation).not.toHaveProperty("key");
 
-    await useOrb.getState().load(state.project);
+    state.stop();
+    state.set({ phase: "landing", playing: false });
+    expect(useOrb.getState().interruptedReviewContinuation).toEqual(
+      state.interruptedReviewContinuation,
+    );
+    expect(mocks.db.get(continuationKey)).toEqual(savedContinuation);
+    await useOrb.getState().load(useOrb.getState().recovered!);
     expect(useOrb.getState().authoringActivity).toEqual([]);
     expect(useOrb.getState().interruptedReviewContinuation).toMatchObject({
       priorRunId: authoringRunId,

@@ -1920,20 +1920,19 @@ export const useOrb = create<State>((setState, getState) => ({
     if (!s.score.includes(id)) setState({ score: [...s.score, id] });
   },
   stop(mode) {
-    const run = activeAuthoringRun;
     const current = getState();
+    // A settled run can still be finishing local checkpoint bookkeeping.
+    if (!active || !current.building) return;
+    const run = activeAuthoringRun;
     const keepVersion = mode === "use-version";
     if (
       keepVersion &&
-      (!current.building ||
-        current.reviewAvailableRevision !== current.project.revision ||
+      (current.reviewAvailableRevision !== current.project.revision ||
         baseline?.id !== current.project.id ||
         baseline.revision !== current.project.revision)
     )
       return;
-    const stoppedResumeRun = current.building
-      ? current.campaignResumeRun
-      : undefined;
+    const stoppedResumeRun = current.campaignResumeRun;
     const message = keepVersion
       ? "Version kept. You can ask for another change."
       : stoppedResumeRun
