@@ -9,7 +9,117 @@ function session(program: GameProgram, reset = 0) {
   return value;
 }
 
+function stormProgram(seconds: number): GameProgram {
+  return {
+    variables: [],
+    rules: [
+      {
+        id: "key",
+        trigger: { type: "collect", entityId: "key" },
+        conditions: [],
+        actions: [{ type: "start_countdown", name: "storm", seconds }],
+      },
+      {
+        id: "storm",
+        trigger: { type: "countdown", name: "storm" },
+        conditions: [],
+        actions: [{ type: "lose" }],
+      },
+    ],
+  };
+}
+
 describe("GameSession", () => {
+  it.each([3, 6])(
+    "expires a %d-second countdown at 58 ms frame cadence",
+    (seconds) => {
+      const value = session(stormProgram(seconds));
+      value.advanceFrame(0, 0);
+      value.emitCollections(["key"]);
+      const frameMs = 58;
+      const expiresAtFrame = Math.ceil((seconds * 1000) / frameMs);
+      for (let frame = 1; frame < expiresAtFrame; frame += 1)
+        value.advanceFrame(frameMs / 1000, frame * frameMs);
+      expect(value.state?.status).toBe("playing");
+      value.advanceFrame(frameMs / 1000, expiresAtFrame * frameMs);
+      expect(value.state?.countdowns?.storm).toBeUndefined();
+      expect(value.state?.countdownExpirations?.storm).toBe(1);
+      expect(value.state?.status).toBe("lost");
+      expect(value.state?.elapsed).toBeCloseTo(expiresAtFrame * 0.04);
+    },
+  );
+
+  it("counts only active portions of frame gaps, including after resuming", () => {
+    const value = session(stormProgram(3));
+    value.advanceFrame(0, 1000);
+    value.emitCollections(["key"]);
+    value.advanceFrame(0.04, 1058);
+    value.setCountdownActive(false, 1100);
+    value.setCountdownActive(true, 10100);
+    value.advanceFrame(0.04, 10130);
+    expect(value.state?.status).toBe("playing");
+    expect(value.state?.countdowns?.storm).toBeCloseTo(2.87);
+
+    value.setCountdownActive(false, 10140);
+    value.setCountdownActive(true, 20140);
+    // The countdown can meet its deadline even with no simulation motion.
+    value.advanceFrame(0, 23000);
+    expect(value.state?.status).toBe("lost");
+    expect(value.state?.countdownExpirations?.storm).toBe(1);
+    expect(value.state?.elapsed).toBe(0.08);
+  });
+
+  it("discards the previous run's active time and does not backdate start or input arming", () => {
+    const program = stormProgram(0.1);
+    program.rules.push(
+      {
+        id: "start-clock",
+        trigger: { type: "start" },
+        conditions: [],
+        actions: [{ type: "start_countdown", name: "storm", seconds: 0.1 }],
+      },
+      {
+        id: "rearm-clock",
+        trigger: { type: "input", action: "right" },
+        conditions: [],
+        actions: [{ type: "start_countdown", name: "storm", seconds: 0.1 }],
+      },
+    );
+    const value = session(program);
+    value.advanceFrame(0.04, 0);
+    expect(value.state?.countdowns?.storm).toBe(0.1);
+    value.queueInput("right");
+    value.advanceFrame(0.04, 200);
+    expect(value.state?.countdowns?.storm).toBe(0.1);
+    expect(value.state?.countdownExpirations).toBeUndefined();
+
+    value.setCountdownActive(false, 350);
+    value.setCountdownActive(true, 400);
+    value.sync("project", program, 1);
+    value.advanceFrame(0.04, 500);
+    expect(value.state?.countdowns?.storm).toBe(0.1);
+    value.advanceFrame(0.04, 600);
+    expect(value.state?.countdownExpirations?.storm).toBe(1);
+  });
+
+  it("runs legacy timers before delivering countdown expirations in the same frame", () => {
+    const program = stormProgram(0.1);
+    program.rules.push({
+      id: "legacy-win",
+      trigger: { type: "timer", seconds: 0.08, repeat: false },
+      conditions: [],
+      actions: [{ type: "win" }],
+    });
+    const value = session(program);
+    value.advanceFrame(0, 0);
+    value.emitCollections(["key"]);
+    value.advanceFrame(0.04, 58);
+    value.advanceFrame(0.04, 116);
+    expect(value.state?.status).toBe("won");
+    expect(value.state?.countdowns).toBeUndefined();
+    expect(value.state?.countdownExpirations).toBeUndefined();
+  });
+
   it("starts once, emits input edges, and clamps each tick to 0.04 seconds", () => {
     const program: GameProgram = {
       variables: [

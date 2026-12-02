@@ -2810,10 +2810,10 @@ export default function SoftwareWorld({
           return true;
         };
         resetAvatar(rulesChanged === "rules-changed");
-        if (current.playing) {
+        if (current.playing && !document.hidden) {
           const pressed = inputRef.current.consumePressed();
           for (const action of pressed) session.queueInput(action);
-          session.advance(delta);
+          session.advanceFrame(delta, performance.now());
           // Input/start/tick actions can run a reset rule. Reconcile that
           // generation before physics and use the post-reset store score.
           const didResetBeforeWorld = resetAvatar(true);
@@ -3188,8 +3188,19 @@ export default function SoftwareWorld({
       inputRef.current.clear();
       legacyPointerIds.clear();
     };
+    const syncCountdownActivity = () => {
+      session.setCountdownActive(
+        useOrb.getState().playing && !document.hidden,
+        performance.now(),
+      );
+    };
+    const pagehide = () => {
+      session.setCountdownActive(false, performance.now());
+      blur();
+    };
     // Clear at the store change so a new press before the next frame survives.
     const unsubscribe = useOrb.subscribe((next, previous) => {
+      if (next.playing !== previous.playing) syncCountdownActivity();
       if (
         next.reset !== previous.reset ||
         next.project.id !== previous.project.id
@@ -3200,7 +3211,8 @@ export default function SoftwareWorld({
       if (isTextEntryTarget(event.target)) blur();
     };
     const hidden = () => {
-      if (document.visibilityState === "hidden") blur();
+      syncCountdownActivity();
+      if (document.hidden) blur();
     };
     const pointer = (event: Event) => {
       const detail = (event as CustomEvent<PlayerInputDetail>).detail;
@@ -3225,7 +3237,8 @@ export default function SoftwareWorld({
     window.addEventListener("keydown", down);
     window.addEventListener("keyup", up);
     window.addEventListener("blur", blur);
-    window.addEventListener("pagehide", blur);
+    window.addEventListener("pagehide", pagehide);
+    window.addEventListener("pageshow", syncCountdownActivity);
     document.addEventListener("visibilitychange", hidden);
     window.addEventListener("focusin", focus);
     window.addEventListener("orbsie-input", pointer);
@@ -3234,12 +3247,13 @@ export default function SoftwareWorld({
       window.removeEventListener("keydown", down);
       window.removeEventListener("keyup", up);
       window.removeEventListener("blur", blur);
-      window.removeEventListener("pagehide", blur);
+      window.removeEventListener("pagehide", pagehide);
+      window.removeEventListener("pageshow", syncCountdownActivity);
       document.removeEventListener("visibilitychange", hidden);
       window.removeEventListener("focusin", focus);
       window.removeEventListener("orbsie-input", pointer);
     };
-  }, []);
+  }, [session]);
 
   useEffect(() => {
     const canvas = canvasRef.current;

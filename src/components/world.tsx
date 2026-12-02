@@ -1725,8 +1725,19 @@ function Player({
       inputs.current.clear();
       legacyPointerIds.clear();
     };
+    const syncCountdownActivity = () => {
+      session.setCountdownActive(
+        useOrb.getState().playing && !document.hidden,
+        performance.now(),
+      );
+    };
+    const pagehide = () => {
+      session.setCountdownActive(false, performance.now());
+      blur();
+    };
     // Clear at the store change so a new press before the next frame survives.
     const unsubscribe = useOrb.subscribe((next, previous) => {
+      if (next.playing !== previous.playing) syncCountdownActivity();
       if (
         next.reset !== previous.reset ||
         next.project.id !== previous.project.id
@@ -1753,12 +1764,14 @@ function Player({
       }
     };
     const hidden = () => {
-      if (document.visibilityState === "hidden") blur();
+      syncCountdownActivity();
+      if (document.hidden) blur();
     };
     window.addEventListener("keydown", d);
     window.addEventListener("keyup", u);
     window.addEventListener("blur", blur);
-    window.addEventListener("pagehide", blur);
+    window.addEventListener("pagehide", pagehide);
+    window.addEventListener("pageshow", syncCountdownActivity);
     document.addEventListener("visibilitychange", hidden);
     window.addEventListener("focusin", focus);
     window.addEventListener("orbsie-input", touch);
@@ -1770,12 +1783,13 @@ function Player({
       window.removeEventListener("keydown", d);
       window.removeEventListener("keyup", u);
       window.removeEventListener("blur", blur);
-      window.removeEventListener("pagehide", blur);
+      window.removeEventListener("pagehide", pagehide);
+      window.removeEventListener("pageshow", syncCountdownActivity);
       document.removeEventListener("visibilitychange", hidden);
       window.removeEventListener("focusin", focus);
       window.removeEventListener("orbsie-input", touch);
     };
-  }, []);
+  }, [session]);
   useFrame(({ clock }, delta) => {
     if (!ref.current) return;
     ref.current.visible = playing;
@@ -1801,7 +1815,7 @@ function Player({
     };
     resetAvatar(restartReason === "rules-changed");
     followPositionRef.current = state.current.position;
-    if (!playing) {
+    if (!playing || !s.playing || document.hidden) {
       inputs.current.clear();
       countdownHud?.update();
       return;
@@ -1811,7 +1825,7 @@ function Player({
     if (pressed.length > 0)
       onInputLatencyRef.current?.(input.getLatencySnapshot());
     for (const action of pressed) session.queueInput(action);
-    session.advance(dt);
+    session.advanceFrame(dt, performance.now());
     const didResetBeforeWorld = resetAvatar(true);
     const continuePhysics = session.advanceWorld(
       s.project,

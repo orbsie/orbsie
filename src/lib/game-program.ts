@@ -421,6 +421,10 @@ export type GameProgramCondition = z.infer<typeof gameProgramConditionSchema>;
 export type GameProgramAction = z.infer<typeof gameProgramActionSchema>;
 export type GameProgramRule = z.infer<typeof gameProgramRuleSchema>;
 export type GameProgramEvent = z.infer<typeof gameProgramEventSchema>;
+export type GameProgramCountdownFrame = {
+  seconds: number;
+  armed?: Set<string>;
+};
 export type GameObjectContactEvent = Extract<
   GameProgramEvent,
   { type: "object-contact" }
@@ -720,6 +724,7 @@ export function stepGameProgram(
   program: GameProgram,
   state: GameProgramState,
   event: GameProgramEvent,
+  countdownFrame?: GameProgramCountdownFrame,
 ): GameProgramState {
   const parsed = parseProgram(program);
   const parsedEvent = gameProgramEventSchema.parse(event);
@@ -948,6 +953,8 @@ export function stepGameProgram(
           stopAnimation(action.entityId, channel);
         break;
       case "start_countdown":
+        if (countdownFrame && parsedEvent.type !== "tick")
+          (countdownFrame.armed ??= new Set()).add(action.name);
         if (currentCountdowns()[action.name] !== action.seconds) {
           ensureCountdowns()[action.name] = action.seconds;
           changed = true;
@@ -977,7 +984,20 @@ export function stepGameProgram(
 
   if (parsedEvent.type === "tick") {
     const delta = parsedEvent.delta;
+    const countdownDelta = countdownFrame?.seconds ?? delta;
     let dueCountdowns: { name: string; remaining: number }[] | undefined;
+    // Capture deadlines before legacy timers run. Clocks armed by start or
+    // input on this browser frame were not running during its measured gap.
+    if (countdownDelta > 0 && status === "playing" && state.countdowns) {
+      for (const [name, remaining] of Object.entries(state.countdowns)) {
+        if (countdownFrame?.armed?.has(name)) continue;
+        if (remaining <= countdownDelta + 1e-9) {
+          (dueCountdowns ??= []).push({ name, remaining });
+          delete ensureCountdowns()[name];
+        } else ensureCountdowns()[name] = remaining - countdownDelta;
+        changed = true;
+      }
+    }
     if (delta > 0) {
       const nextElapsed = Math.min(
         GAME_PROGRAM_LIMITS.maxElapsed,
@@ -988,24 +1008,6 @@ export function stepGameProgram(
         changed = true;
       }
       if (status === "playing") {
-        // Only clocks active at tick entry advance. Any countdown armed by a
-        // timer or expiry handler below starts with its full duration next tick.
-        const activeCountdowns = state.countdowns;
-        if (activeCountdowns) {
-          const activeEntries = Object.entries(activeCountdowns);
-          if (activeEntries.length) {
-            const nextCountdowns = copyDictionary(activeCountdowns);
-            countdowns = nextCountdowns;
-            for (const [name, remaining] of activeEntries) {
-              if (remaining <= delta + 1e-9) {
-                (dueCountdowns ??= []).push({ name, remaining });
-                delete nextCountdowns[name];
-              } else nextCountdowns[name] = remaining - delta;
-            }
-            changed = true;
-          }
-        }
-
         for (const [entityId, path] of Object.entries(currentPaths())) {
           const nextElapsed = path.loop
             ? (path.elapsed + delta) % path.duration
@@ -1088,40 +1090,40 @@ export function stepGameProgram(
           for (let index = 0; index < firings && !halted; index += 1)
             applyRule(rule);
         }
+      }
+    }
 
-        // Legacy elapsed-timer handlers run first, preserving their authored
-        // ordering. Countdown deliveries then use their tick-entry deadlines.
-        if (dueCountdowns) {
-          dueCountdowns.sort(
-            (left, right) =>
-              left.remaining - right.remaining ||
-              (left.name < right.name ? -1 : left.name > right.name ? 1 : 0),
-          );
-          for (const due of dueCountdowns) {
-            if (halted || status !== "playing") break;
-            const expirations = currentCountdownExpirations();
-            const previous = Object.hasOwn(expirations, due.name)
-              ? expirations[due.name]
-              : 0;
-            const bounded = Math.min(
-              GAME_PROGRAM_LIMITS.maxNumericValue,
-              previous + 1,
-            );
-            if (bounded !== previous) {
-              ensureCountdownExpirations()[due.name] = bounded;
-              changed = true;
-            }
-            for (const rule of parsed.rules) {
-              if (
-                halted ||
-                status !== "playing" ||
-                rule.trigger.type !== "countdown" ||
-                rule.trigger.name !== due.name
-              )
-                continue;
-              applyRule(rule);
-            }
-          }
+    // Legacy elapsed-timer handlers run before countdown deliveries, which
+    // use the original deadlines even if a handler rearms a due clock.
+    if (dueCountdowns) {
+      dueCountdowns.sort(
+        (left, right) =>
+          left.remaining - right.remaining ||
+          (left.name < right.name ? -1 : left.name > right.name ? 1 : 0),
+      );
+      for (const due of dueCountdowns) {
+        if (halted || status !== "playing") break;
+        const expirations = currentCountdownExpirations();
+        const previous = Object.hasOwn(expirations, due.name)
+          ? expirations[due.name]
+          : 0;
+        const bounded = Math.min(
+          GAME_PROGRAM_LIMITS.maxNumericValue,
+          previous + 1,
+        );
+        if (bounded !== previous) {
+          ensureCountdownExpirations()[due.name] = bounded;
+          changed = true;
+        }
+        for (const rule of parsed.rules) {
+          if (
+            halted ||
+            status !== "playing" ||
+            rule.trigger.type !== "countdown" ||
+            rule.trigger.name !== due.name
+          )
+            continue;
+          applyRule(rule);
         }
       }
     }

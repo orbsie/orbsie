@@ -12,6 +12,7 @@ import {
   gameObjectPairKey,
   type GameObjectContactEvent,
   type GameProgram,
+  type GameProgramCountdownFrame,
   type GameProgramEvent,
   type GameProgramState,
 } from "./game-program";
@@ -91,6 +92,8 @@ export class GameSession {
   private collectionIds = new Set<string>();
   private queuedClicks: string[] = [];
   private queuedInputs: GameSessionInput[] = [];
+  private countdownActiveAtMs?: number;
+  private pendingCountdownSeconds = 0;
   private generation = 0;
   private collisionTargetIds: ReadonlySet<string> = new Set();
   private readonly agentMotion = new GameAgentMotion();
@@ -189,6 +192,7 @@ export class GameSession {
     this.collectionIds.clear();
     this.queuedClicks = [];
     this.queuedInputs = [];
+    this.resetCountdownTime();
     this.agentMotion.clear();
     this.objectSamples = undefined;
     this.objectEvents = NO_OBJECT_CONTACTS;
@@ -211,8 +215,30 @@ export class GameSession {
       this.queuedInputs.push(action);
   }
 
+  /** Record a play or visibility transition even if no render frame runs. */
+  setCountdownActive(active: boolean, nowMs: number): void {
+    if (active) this.countdownActiveAtMs ??= nowMs;
+    else if (this.countdownActiveAtMs !== undefined) {
+      this.pendingCountdownSeconds +=
+        Math.max(0, nowMs - this.countdownActiveAtMs) / 1000;
+      this.countdownActiveAtMs = undefined;
+    }
+  }
+
+  /** Advance a foreground render frame using monotonic time for countdowns. */
+  advanceFrame(delta: number, nowMs: number): GameProgramState | undefined {
+    const countdownSeconds =
+      this.pendingCountdownSeconds +
+      Math.max(0, nowMs - (this.countdownActiveAtMs ?? nowMs)) / 1000;
+    this.pendingCountdownSeconds = 0;
+    this.countdownActiveAtMs = nowMs;
+    return this.advanceEvents(delta, [], undefined, {
+      seconds: countdownSeconds,
+    });
+  }
+
   /**
-   * Advance one render frame. Input is treated as a held set; only newly
+   * Advance a deterministic simulation tick. Input is treated as a held set; only newly
    * pressed actions become engine events. Clicks are flushed after the tick.
    * Simulated targets can be checked against the world at delivery time.
    */
@@ -220,6 +246,15 @@ export class GameSession {
     delta: number,
     actions: readonly GameSessionInput[] = [],
     allowQueuedClick?: (entityId: string) => boolean,
+  ): GameProgramState | undefined {
+    return this.advanceEvents(delta, actions, allowQueuedClick);
+  }
+
+  private advanceEvents(
+    delta: number,
+    actions: readonly GameSessionInput[],
+    allowQueuedClick?: (entityId: string) => boolean,
+    countdownFrame?: GameProgramCountdownFrame,
   ): GameProgramState | undefined {
     if (!this.program || !this.currentState || this.stopped)
       return this.currentState;
@@ -231,14 +266,14 @@ export class GameSession {
     const generationBeforeStart = this.generation;
     if (!this.started) {
       this.started = true;
-      this.applyEvent({ type: "start" });
+      this.applyEvent({ type: "start" }, countdownFrame);
       if (this.stopped || this.generation !== generationBeforeStart)
         return this.currentState;
     }
 
     this.heldInputs = nextInputs;
     for (const action of [...this.queuedInputs.splice(0, 64), ...pressed]) {
-      this.applyEvent({ type: "input", action });
+      this.applyEvent({ type: "input", action }, countdownFrame);
       if (this.stopped || !this.started) return this.currentState;
     }
     if (this.stopped) return this.currentState;
@@ -247,7 +282,7 @@ export class GameSession {
       ? Math.min(MAX_TICK_DELTA, Math.max(0, delta))
       : 0;
     const generationBeforeTick = this.generation;
-    this.applyEvent({ type: "tick", delta: boundedDelta });
+    this.applyEvent({ type: "tick", delta: boundedDelta }, countdownFrame);
     if (this.stopped || this.generation !== generationBeforeTick)
       return this.currentState;
 
@@ -427,11 +462,19 @@ export class GameSession {
     };
   }
 
-  private applyEvent(event: GameProgramEvent): void {
+  private applyEvent(
+    event: GameProgramEvent,
+    countdownFrame?: GameProgramCountdownFrame,
+  ): void {
     if (this.stopped || !this.program || !this.currentState) return;
     const previous = this.currentState;
     try {
-      const next = stepGameProgram(this.program, previous, event);
+      const next = stepGameProgram(
+        this.program,
+        previous,
+        event,
+        countdownFrame,
+      );
       this.currentState = next;
       if (next.resetCount !== previous.resetCount) this.handleEngineReset();
     } catch (error) {
@@ -439,6 +482,11 @@ export class GameSession {
       this.stopped = true;
       this.currentState = previous;
     }
+  }
+
+  private resetCountdownTime(): void {
+    this.countdownActiveAtMs = undefined;
+    this.pendingCountdownSeconds = 0;
   }
 
   private handleEngineReset(): void {
@@ -449,6 +497,7 @@ export class GameSession {
     this.collectionIds.clear();
     this.queuedClicks = [];
     this.queuedInputs = [];
+    this.resetCountdownTime();
     this.agentMotion.clear();
     this.objectSamples = undefined;
     this.objectEvents = NO_OBJECT_CONTACTS;
