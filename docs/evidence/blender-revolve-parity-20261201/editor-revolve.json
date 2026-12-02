@@ -1,0 +1,25 @@
+{
+  "mode": "fixture-provider-real-editor-worker",
+  "procedural": false,
+  "shape": "revolution-sector",
+  "requests": 3,
+  "pageErrors": [],
+  "blocked": [],
+  "checks": {
+    "firstCommittedMs": 931,
+    "followUpCommittedMs": 600,
+    "targetedEdit": {
+      "before": "9a6ce6888e64e211e81ff8d314089d8a9523d697c769f01f2b3d2e2ebe744684",
+      "after": "85a35fcfbc5c0f339379ce37a8cef701d35b6224c7d879fec711eebc314a0b45"
+    },
+    "revolutionSweepEditedWithoutChangingProfile": true,
+    "yUpRevolutionBounds": true,
+    "exactGeometryUndoRedo": true,
+    "invalidSweepPreservesFinishedObject": true,
+    "bakedExport": true,
+    "standaloneReadyMs": 3528,
+    "standaloneRendering": true,
+    "reload": true
+  },
+  "status": "passed"
+}

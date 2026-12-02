@@ -25,6 +25,7 @@ const EVIDENCE_DIRECTORY = resolve(
 );
 const VIEWPORT = { width: 390, height: 844 };
 const EDITOR_URL = process.env.ORBSIE_EDITOR_URL ?? "http://127.0.0.1:3001/";
+const WEBKIT_BINARY = process.env.ORBSIE_WEBKIT_BINARY;
 const GENERATION_PATHS = new Set([
   "/api/generate",
   "/api/generate/review",
@@ -326,7 +327,7 @@ const report = {
   browser: {
     engine: "WebKit",
     engineVersion: "pending launch",
-    executable: webkit.executablePath(),
+    executable: WEBKIT_BINARY || webkit.executablePath(),
   },
   editor: {
     url: editor.href,
@@ -382,7 +383,10 @@ try {
   const playerOrigin = `http://127.0.0.1:${serverPort}`;
 
   webkitLaunchAttempted = true;
-  browser = await webkit.launch({ headless: true });
+  browser = await webkit.launch({
+    headless: true,
+    executablePath: WEBKIT_BINARY || undefined,
+  });
   report.browser.engineVersion = browser.version();
   const playwrightPackage = JSON.parse(
     await readFile(

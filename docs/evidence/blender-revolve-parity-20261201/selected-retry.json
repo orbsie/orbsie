@@ -1,0 +1,131 @@
+{
+  "status": "passed",
+  "origin": "http://127.0.0.1:3238",
+  "source": "301f7dc0bf1185cf08649ca2ca8e2f04833cf9a7",
+  "build": "Bo6cPOZxryxjCdgxEc1oy",
+  "setup": {
+    "renderer": "headless Chromium, SwiftShader, reduced motion",
+    "viewport": [
+      1280,
+      900
+    ],
+    "tokenLimit": 512,
+    "trialLimit": 3,
+    "liveCalls": 0,
+    "externalRequests": [],
+    "unknownApi": [],
+    "pageErrors": []
+  },
+  "requests": [
+    {
+      "traceId": "orbsie-pm-beacon-create-20261201",
+      "clientRunId": "50fc7a03-415d-4044-8f10-bec73dd7a230",
+      "prompt": "Build a squat blue beacon pedestal with a separate amber marker beside it.",
+      "projectId": "7f8b72f9-d2d8-47bf-b38f-1899d3474cdb",
+      "projectRevision": 0,
+      "projectDigest": "6d739123df784f2210304dc8d070084e8a8620b0c90beba9e4b95af7d8e21e08",
+      "selected": null,
+      "provider": "free",
+      "browserModeling": true,
+      "feedback": null,
+      "emittedOperations": [
+        "reserve_entity",
+        "set_geometry",
+        "reserve_entity",
+        "set_geometry",
+        "commit_revision"
+      ]
+    },
+    {
+      "traceId": "orbsie-pm-beacon-rejected-20261201",
+      "clientRunId": "31689e02-8747-450f-9880-f6de1a33aba6",
+      "prompt": "Make just the selected blue beacon pedestal taller, and make clicking that pedestal end the game.",
+      "projectId": "7f8b72f9-d2d8-47bf-b38f-1899d3474cdb",
+      "projectRevision": 5,
+      "projectDigest": "24a42c5a278ec744ce6d0b70adcafb70e7a26d4a6e366dd3aef06e07dc0c0bcb",
+      "selected": "pm-beacon-pedestal",
+      "provider": "free",
+      "browserModeling": true,
+      "feedback": null,
+      "emittedOperations": [
+        "set_material",
+        "set_game",
+        "commit_revision"
+      ]
+    },
+    {
+      "traceId": "orbsie-pm-beacon-retry-20261201",
+      "clientRunId": "da0151bd-c79b-4016-839f-90665cea36e6",
+      "prompt": "Make just the selected blue beacon pedestal taller, and make clicking that pedestal end the game.",
+      "projectId": "7f8b72f9-d2d8-47bf-b38f-1899d3474cdb",
+      "projectRevision": 5,
+      "projectDigest": "24a42c5a278ec744ce6d0b70adcafb70e7a26d4a6e366dd3aef06e07dc0c0bcb",
+      "selected": "pm-beacon-pedestal",
+      "provider": "free",
+      "browserModeling": true,
+      "feedback": {
+        "version": 1,
+        "projectId": "7f8b72f9-d2d8-47bf-b38f-1899d3474cdb",
+        "code": "INVALID_SCENE_PROTOCOL",
+        "finishReason": null,
+        "issues": [],
+        "protocolSubreason": "command-apply-rejected",
+        "applicationReason": "missing-game-entity"
+      },
+      "emittedOperations": [
+        "patch_model_recipe",
+        "set_transform",
+        "set_game",
+        "commit_revision"
+      ]
+    }
+  ],
+  "timingMs": {
+    "createToSaved": 725,
+    "editToRejection": 196,
+    "noCallBeforeClickObservation": 983,
+    "retryToSaved": 238,
+    "reloadToUsable": 932,
+    "downloadToSavedZip": 307,
+    "exportedPlayerToReadyWithGlbServed": 1061
+  },
+  "checks": {
+    "first": {
+      "revision": 5,
+      "projectDigest": "83dfcd5329bd5cdd4c3d6c56550dccf0000dd2905dd604e234991ecdc6cbe523",
+      "targetHash": "3740deebf188c7dd1961df997f8f0198cae11b4549a46f0f9dc4503ad596d82e",
+      "companionHash": "3d1e2dcbf89522c0e0cc73c2eae6f8c23e01f1d0dba522f55ec60a392dee2e89"
+    },
+    "failure": {
+      "message": "The model added game rules that refer to missing objects. Your last working scene is safe.",
+      "storedProjectByteMatch": true,
+      "noAutomaticRetry": true
+    },
+    "retry": {
+      "firstEditBodyExactExceptFeedback": true,
+      "outboundProjectExactSavedProjectWithCurrentUserMessage": true,
+      "feedbackBytes": 215,
+      "rawFailedValuesPresent": false
+    },
+    "saved": {
+      "verificationNotice": "Game scene saved. Gameplay still needs verification.",
+      "revision": 9,
+      "projectDigest": "960bd5214df1d8d9b03ec90c7fe703274a316d9777f4151cc0051dbe266b10d3",
+      "targetHash": "6c7bcdf52729472ec4d55b66a538ca173d730c8869e1f985b704b9c0b4b7adce",
+      "companionHash": "3d1e2dcbf89522c0e0cc73c2eae6f8c23e01f1d0dba522f55ec60a392dee2e89"
+    },
+    "reloaded": {
+      "session": "lucid-harbor-u7ju1f0f2tqisw4tcv7jtva8kb",
+      "exactStoredProject": true
+    },
+    "export": {
+      "filename": "orbsie-7f8b72f9.zip",
+      "zipBytes": 1500779,
+      "glbBytes": 1860,
+      "exportedProjectId": "7f8b72f9-d2d8-47bf-b38f-1899d3474cdb",
+      "exportedRevision": 9,
+      "glbHash": "6c7bcdf52729472ec4d55b66a538ca173d730c8869e1f985b704b9c0b4b7adce",
+      "standaloneReadyAndFetchedRevisedGlb": true
+    }
+  }
+}

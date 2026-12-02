@@ -1,0 +1,45 @@
+{
+  "schema": "orbsie.blender-modeling-result/v1",
+  "version": 1,
+  "sha256": "bcbba4f7e3057c5ab49258fec57128ecf89466faca45fdef604d74b39f3a99d5",
+  "bounds": {
+    "min": [
+      6.123234262925839e-17,
+      2,
+      -3
+    ],
+    "max": [
+      3,
+      5,
+      0
+    ],
+    "size": [
+      3,
+      3,
+      3
+    ]
+  },
+  "materials": [
+    {
+      "name": "orbsie_c08040",
+      "color": "#c08040",
+      "parts": [
+        "annular-sector"
+      ]
+    }
+  ],
+  "objects": [
+    {
+      "id": "annular-sector",
+      "shape": "revolve",
+      "triangles": 260,
+      "vertices": 132
+    }
+  ],
+  "blenderVersion": "5.0.1",
+  "blend": {
+    "file": "model.blend",
+    "sha256": "e488813d821344d5406def08547b9155e9f3d7a0a2c8e69a5c784c055082d938",
+    "bytes": 440825
+  }
+}

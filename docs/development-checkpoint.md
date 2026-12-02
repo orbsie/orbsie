@@ -1,5 +1,36 @@
 # Development checkpoint
 
+## Build capped partial revolutions in the isolated Blender runner
+
+Released `448862d` on `dpl_ExMyozNc2v7r7EqttYhcMbGZ2aZi`. A typed offline
+job can sweep a closed radius/height profile through a partial angle about
+Y, with both ends capped. The isolated Blender 5.0.1 runner reopened an
+editable 90° sector with the original part ID, 132 vertices, and 260
+triangles. The bounds and volume matched the browser fixture. The legacy
+lathe GLB remained byte-identical.
+[Native result](evidence/blender-revolve-parity-20261201/native-revolve.json),
+[job schema example](agent-blender-runtime.md).
+
+The 79 focused tests, production build, standalone source rebuild, and
+production smoke passed. Chromium edited only the sweep angle, preserved
+the saved profile after an invalid edit, and verified Undo, Redo, reload,
+and the baked offline ZIP. WebKit 26.6 emulated touch passed signed-out
+landing and offline movement, restart, win, and loss. The WebKit check
+used a local launch wrapper to load the host's compatible libraries.
+Physical iOS and Android device coverage remains open. These regression
+runs used fixtures and made zero live model calls.
+[Editor result](evidence/blender-revolve-parity-20261201/editor-revolve.json),
+[WebKit smoke](evidence/blender-revolve-parity-20261201/webkit-smoke.json),
+[production](evidence/blender-revolve-parity-20261201/production.json).
+
+A fresh Beacon Pedestal browser journey exercised the released Try again
+button. Rejection restored exact saved revision 5, including the selected
+pedestal. The second request carried the allowlisted missing-object reason
+and saved revision 9. Reload and the ZIP retained the revised GLB and the
+untouched marker. The earlier failed prompt returns to the composer, but
+the failure row can still appear underneath the previous conversation.
+[Retry journey](evidence/blender-revolve-parity-20261201/selected-retry.json).
+
 ## Keep Play controls aligned and show accurate countdowns
 
 Released `301f7dc` on `dpl_HnVpRiQL82KHBsBbdN4aAcz5YXQR`. Continuous movement
@@ -36,12 +67,6 @@ passed the affected camera, grid, ferry, and standalone touch checks.
 [Benchmarks](evidence/play-countdown-and-camera-20261201/fixture-benchmarks.json),
 [ferry](evidence/play-countdown-and-camera-20261201/ferry.json),
 [production](evidence/play-countdown-and-camera-20261201/production.json).
-
-Blender parity candidate `e907640` is verified in its separate worktree and
-awaits integration. The isolated Blender 5.0.1 runner saved an editable 90°
-sector with the source part ID. The browser and native bounds matched, and
-the old lathe GLB matched byte for byte. All 45 focused tests passed using
-the documented workstation profile.
 
 ## Preserve the rejection reason when retrying creation
 

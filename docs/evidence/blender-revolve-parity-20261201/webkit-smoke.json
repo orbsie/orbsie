@@ -1,0 +1,119 @@
+{
+  "status": "passed",
+  "sourceCommit": "448862d4744f22029f0d418a794a812ff7e66199",
+  "evidenceClass": "Playwright WebKit touch emulation; not physical iOS Safari",
+  "viewport": {
+    "width": 390,
+    "height": 844,
+    "deviceScaleFactor": 3,
+    "touchEmulation": true
+  },
+  "browser": {
+    "engine": "WebKit",
+    "engineVersion": "26.6",
+    "playwrightVersion": "1.63.0"
+  },
+  "editor": {
+    "status": "passed",
+    "signedOut": true,
+    "layout": {
+      "width": 390,
+      "height": 844,
+      "dpr": 3,
+      "maxTouchPoints": 0,
+      "pointerCoarse": true,
+      "anyPointerCoarse": true,
+      "touchEventApi": true,
+      "horizontalOverflow": false,
+      "verticalOverflow": false
+    }
+  },
+  "player": {
+    "status": "passed",
+    "renderer": "WebGL",
+    "checks": {
+      "ready": true,
+      "touchScore": 7,
+      "restart": true,
+      "win": true,
+      "loss": true
+    },
+    "layout": {
+      "width": 390,
+      "height": 844,
+      "dpr": 3,
+      "maxTouchPoints": 0,
+      "pointerCoarse": true,
+      "anyPointerCoarse": true,
+      "touchEventApi": true,
+      "horizontalOverflow": false,
+      "verticalOverflow": false,
+      "afterScore": {
+        "width": 390,
+        "height": 844,
+        "dpr": 3,
+        "maxTouchPoints": 0,
+        "pointerCoarse": true,
+        "anyPointerCoarse": true,
+        "touchEventApi": true,
+        "horizontalOverflow": false,
+        "verticalOverflow": false
+      },
+      "afterRestart": {
+        "width": 390,
+        "height": 844,
+        "dpr": 3,
+        "maxTouchPoints": 0,
+        "pointerCoarse": true,
+        "anyPointerCoarse": true,
+        "touchEventApi": true,
+        "horizontalOverflow": false,
+        "verticalOverflow": false
+      },
+      "afterWin": {
+        "width": 390,
+        "height": 844,
+        "dpr": 3,
+        "maxTouchPoints": 0,
+        "pointerCoarse": true,
+        "anyPointerCoarse": true,
+        "touchEventApi": true,
+        "horizontalOverflow": false,
+        "verticalOverflow": false
+      },
+      "afterSecondRestart": {
+        "width": 390,
+        "height": 844,
+        "dpr": 3,
+        "maxTouchPoints": 0,
+        "pointerCoarse": true,
+        "anyPointerCoarse": true,
+        "touchEventApi": true,
+        "horizontalOverflow": false,
+        "verticalOverflow": false
+      },
+      "afterLoss": {
+        "width": 390,
+        "height": 844,
+        "dpr": 3,
+        "maxTouchPoints": 0,
+        "pointerCoarse": true,
+        "anyPointerCoarse": true,
+        "touchEventApi": true,
+        "horizontalOverflow": false,
+        "verticalOverflow": false
+      }
+    }
+  },
+  "network": {
+    "generationRequests": [],
+    "externalRequests": [],
+    "blockedWrites": []
+  },
+  "errors": {
+    "page": [],
+    "console": [],
+    "failedRequests": [],
+    "httpResponses": []
+  }
+}
