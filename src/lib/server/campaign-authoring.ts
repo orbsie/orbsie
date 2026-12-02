@@ -86,6 +86,8 @@ export type CampaignAuthoringInput<T> = {
   prompt: string;
   initialRevision: number;
   signal: AbortSignal;
+  /** The saved plan and playable prefix, replayed by the adapter at the current head. */
+  resume?: { plan: CampaignPlan; stages: readonly CampaignVerifiedStage<T>[] };
   /** Server-side limits can narrow the allowance for an admitted credential. */
   maxCalls?: number;
   deadlineMs?: number;
@@ -410,20 +412,53 @@ export async function runCampaignAuthoring<T>(
   };
 
   try {
-    const initial = await call(
-      {
-        ...buildRequest(initialPrompt(input.prompt)),
-        kind: "initial",
-      },
-      0,
-    );
+    const initial = input.resume
+      ? undefined
+      : await call(
+          {
+            ...buildRequest(initialPrompt(input.prompt)),
+            kind: "initial",
+          },
+          0,
+        );
     phase = "invalid-plan";
-    const acceptedPlan = compileCampaignPlan(initial.plan);
+    const acceptedPlan = compileCampaignPlan(
+      input.resume ? input.resume.plan : initial?.plan,
+    );
+    if (input.resume) {
+      const savedStages = input.resume.stages;
+      if (
+        !Number.isSafeInteger(revision) ||
+        revision < 0 ||
+        savedStages.length === 0 ||
+        savedStages.length >= acceptedPlan.levels.length
+      )
+        stop("invalid-plan");
+      for (const [index, stage] of savedStages.entries()) {
+        if (
+          stage?.levelId !== acceptedPlan.levels[index].id ||
+          !Number.isSafeInteger(stage.revision) ||
+          stage.revision < 0 ||
+          stage.revision > revision ||
+          typeof stage.witness !== "string" ||
+          !stage.witness.trim() ||
+          stage.witness.length > MAX_WITNESS_LENGTH
+        )
+          stop("invalid-plan");
+      }
+      stages.push(...savedStages);
+    }
     plan = acceptedPlan;
-    for (const [index, level] of acceptedPlan.levels.entries()) {
+    const prefixLength = stages.length;
+    for (
+      let index = prefixLength;
+      index < acceptedPlan.levels.length;
+      index++
+    ) {
+      const level = acceptedPlan.levels[index];
       pendingFailure = undefined;
       let candidate =
-        index === 0
+        index === 0 && initial
           ? initial.candidate
           : (
               await call(
@@ -475,7 +510,7 @@ export async function runCampaignAuthoring<T>(
         levelId: journey.levelId,
         witness: journey.witness,
       };
-      if (index < 0) stop("verification");
+      if (index < prefixLength) stop("verification");
       const level = acceptedPlan.levels[index];
       const candidate = await repair(
         level,

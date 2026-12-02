@@ -118,6 +118,20 @@ function fixture(plan = greenhousePlan()) {
   return { activity, controller, options, stored };
 }
 
+function resumeFixture() {
+  const plan = greenhousePlan(4);
+  const state = fixture(plan);
+  const stages = plan.levels.slice(0, 2).map(({ id }, index) => ({
+    levelId: id,
+    revision: index === 0 ? state.options.initialRevision : 9,
+    candidate: { id, repaired: false },
+    witness: `${id} reached the verified checkpoint`,
+  }));
+  for (const stage of stages) state.stored.set(stage.levelId, stage.candidate);
+  state.options.resume = { plan, stages };
+  return { ...state, plan, stages };
+}
+
 describe("campaign build scope", () => {
   it.each([
     ["Make a one-scene lantern puzzle.", "scene"],
@@ -370,6 +384,206 @@ describe("campaign authoring", () => {
       stages: [{ levelId: "atrium" }],
     });
     expect(stale.activity.at(-1)).toBe("publish:atrium");
+  });
+});
+
+describe("partial campaign continuation", () => {
+  it("builds only the missing route stages and verifies and reports the entire pinned route", async () => {
+    const { options, plan, activity, stages, stored } = resumeFixture();
+    plan.levels.reverse();
+    const verifyLevel = options.verifyLevel;
+    options.verifyLevel = async (request) => {
+      expect(request.previousStages[0]).toBe(stages[0]);
+      expect(request.previousStages[1]).toBe(stages[1]);
+      expect(request.previousStages.map(({ levelId }) => levelId)).toEqual(
+        request.level.id === "orchard"
+          ? ["atrium", "glasshouse"]
+          : ["atrium", "glasshouse", "orchard"],
+      );
+      return verifyLevel(request);
+    };
+    const verifyCampaign = options.verifyCampaign;
+    options.verifyCampaign = async (request) => {
+      expect(request.stages[0]).toBe(stages[0]);
+      expect(request.stages[1]).toBe(stages[1]);
+      expect(request.stages.map(({ levelId }) => levelId)).toEqual([
+        "atrium",
+        "glasshouse",
+        "orchard",
+        "nursery",
+      ]);
+      return verifyCampaign(request);
+    };
+    const commitCompletion = vi.fn(options.commitCompletion);
+    options.commitCompletion = commitCompletion;
+
+    const result = await runCampaignAuthoring(options);
+
+    expect(result).toMatchObject({
+      status: "complete",
+      calls: 2,
+      revision: 15,
+    });
+    expect(result.plan?.finishLevelIds).toEqual(["nursery"]);
+    expect(result.stages.slice(0, 2)).toEqual(stages);
+    expect(result.stages.map(({ revision }) => revision)).toEqual([
+      12, 9, 13, 14,
+    ]);
+    expect(commitCompletion).toHaveBeenCalledWith(
+      expect.objectContaining({ expectedRevision: 14, stages: result.stages }),
+    );
+    expect(stored.get("atrium")).toBe(stages[0].candidate);
+    expect(stored.get("glasshouse")).toBe(stages[1].candidate);
+    expect(activity).toEqual([
+      "admit:1",
+      "level:orchard",
+      "verify:orchard",
+      "save:orchard",
+      "publish:orchard",
+      "admit:2",
+      "level:nursery",
+      "verify:nursery",
+      "save:nursery",
+      "publish:nursery",
+      "verify:campaign",
+      "finish:campaign",
+    ]);
+  });
+
+  it("retains the saved prefix when the final witness identifies a fault in it", async () => {
+    const { options, activity, stages } = resumeFixture();
+    options.verifyCampaign = async () => ({
+      passed: false,
+      levelId: "glasshouse",
+      witness: "The saved exit did not carry the package.",
+    });
+
+    const result = await runCampaignAuthoring(options);
+
+    expect(result).toMatchObject({
+      status: "partial",
+      calls: 2,
+      revision: 14,
+      failure: {
+        reason: "verification",
+        verification: { phase: "campaign", levelId: "glasshouse" },
+      },
+    });
+    expect(result.stages.slice(0, 2)).toEqual(stages);
+    expect(
+      activity.filter((event) => /^(?:repair|save):glasshouse/.test(event)),
+    ).toEqual([]);
+    expect(activity).not.toContain("finish:campaign");
+  });
+
+  it("can repair a stage built during continuation after its final witness fails", async () => {
+    const { options, activity, stages } = resumeFixture();
+    options.verifyCampaign = async ({ stages }) => ({
+      passed: stages[3].candidate.repaired,
+      levelId: "nursery",
+      witness: "Verify the final package delivery.",
+    });
+
+    const result = await runCampaignAuthoring(options);
+
+    expect(result).toMatchObject({
+      status: "complete",
+      calls: 3,
+      revision: 16,
+    });
+    expect(result.stages.slice(0, 2)).toEqual(stages);
+    expect(result.stages[3]).toMatchObject({ revision: 15 });
+    expect(activity).toContain("repair:nursery");
+  });
+
+  it("returns the saved prefix when cancellation or the call allowance prevents a missing stage from committing", async () => {
+    const cancelled = resumeFixture();
+    cancelled.controller.abort();
+    expect(await runCampaignAuthoring(cancelled.options)).toMatchObject({
+      status: "cancelled",
+      revision: 12,
+      calls: 0,
+      stages: cancelled.stages,
+    });
+    expect(cancelled.activity).toEqual([]);
+
+    const budget = resumeFixture();
+    budget.options.maxCalls = 1;
+    budget.options.verifyLevel = async () => ({
+      passed: false,
+      witness: "The orchard gates stayed closed.",
+    });
+    expect(await runCampaignAuthoring(budget.options)).toMatchObject({
+      status: "partial",
+      revision: 12,
+      calls: 1,
+      stages: budget.stages,
+      failure: {
+        reason: "budget",
+        verification: { phase: "level", levelId: "orchard" },
+      },
+    });
+    expect(budget.activity).toEqual(["admit:1", "level:orchard"]);
+  });
+
+  it("leaves the saved checkpoints available when building and repairing the next level both fail", async () => {
+    const { options, activity, stages } = resumeFixture();
+    options.verifyLevel = async ({ candidate }) => ({
+      passed: false,
+      witness: candidate.repaired
+        ? "The orchard gate still stayed closed."
+        : "The orchard gate stayed closed.",
+    });
+
+    expect(await runCampaignAuthoring(options)).toMatchObject({
+      status: "partial",
+      revision: 12,
+      calls: 2,
+      stages,
+      failure: {
+        reason: "verification",
+        verification: {
+          phase: "level",
+          levelId: "orchard",
+          witness: "The orchard gate still stayed closed.",
+        },
+      },
+    });
+    expect(activity).toEqual([
+      "admit:1",
+      "level:orchard",
+      "admit:2",
+      "repair:orchard",
+    ]);
+  });
+
+  it("rejects a missing, noncontiguous, complete, or future prefix before admitting any calls", async () => {
+    const { options, activity, plan, stages } = resumeFixture();
+    const fullRoute = plan.levels.map(({ id }) => ({
+      ...stages[0],
+      levelId: id,
+    }));
+    for (const incompatible of [
+      [],
+      [stages[1], stages[0]],
+      fullRoute,
+      [stages[0], { ...stages[1], levelId: "orchard" }],
+      [{ ...stages[0], revision: 13 }],
+      [{ ...stages[0], revision: -1 }],
+      [{ ...stages[0], witness: " " }],
+    ]) {
+      const result = await runCampaignAuthoring({
+        ...options,
+        resume: { plan, stages: incompatible },
+      });
+      expect(result).toMatchObject({
+        status: "failed",
+        calls: 0,
+        stages: [],
+        failure: { reason: "invalid-plan" },
+      });
+    }
+    expect(activity).toEqual([]);
   });
 });
 
