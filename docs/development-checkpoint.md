@@ -1,5 +1,42 @@
 # Development checkpoint
 
+## Keep mobile campaign play and recovery controls reachable
+
+Released `c6733977` on `dpl_GdQboTrM8gKP7LyDvSfiPh3eokS3`.
+In short landscape Play, the editor gives recovery, graphics advice, the
+conversation, and touch controls room to operate together. Campaign results
+sit below Edit and Play. Touching Edit and then returning to Play retains
+the result and its score. The short results can scroll to expose all actions.
+
+The editor and offline player now show the active stage's authored
+instructions or saved objectives. The disclosure works with touch and
+keyboard through a checkpoint reload. Tests cover expanded graphics advice
+and conversation at 568×320 and 740×320. A 73-character replay label could
+push the disclosure off the screen at 360 px. The new button width kept
+both actions reachable in the same browser scenario.
+
+Press-mode grid movement now retains up to three pending taps in order and
+clears the queue on focus loss or reset. In Cinderline Relay, the same three
+trusted taps at about 83 ms spacing now finish at ten points and consume the
+carried item in the editor and independent ZIP. Restart returns the score to
+zero. The optimized build, 171 focused tests, deterministic source rebuild,
+and production smoke passed. Chromium and WebKit used fixture generation
+and touch emulation. The touch lifecycle harness has a separate Chromium
+CDP capture-event observation gap.
+
+On the previous release, the RTX 8000 workstation's settled 14-entity
+fixture measured 16.7 ms p95 frame intervals. The next animation frame after
+prompt submission arrived in 77.6–94.0 ms in three native-GPU samples and
+185.1 ms in one SwiftShader sample. These are scheduler observations on one
+workstation. A separate 740×320 stress case found that the standalone touch
+control strip can cover six countdowns. Physical phone acceptance is open.
+[Campaign](evidence/mobile-campaign-play-20261202/campaign.json),
+[expanded landscape](evidence/mobile-campaign-play-20261202/expanded-landscape.json),
+[replay](evidence/mobile-campaign-play-20261202/long-replay-title.json),
+[workstation](evidence/mobile-campaign-play-20261202/workstation-performance.json),
+[countdowns](evidence/mobile-campaign-play-20261202/standalone-countdown-gap.json),
+and [production](evidence/mobile-campaign-play-20261202/production.json).
+
 ## Extend repeated cuts and finish mobile detail and recovery checks
 
 Released `c7f91658` on `dpl_6LMecKpTZnpPAUMuaUMGa44yt2CS`.

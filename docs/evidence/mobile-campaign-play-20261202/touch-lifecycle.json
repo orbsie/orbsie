@@ -1,0 +1,62 @@
+{
+  "status": "partial",
+  "liveInferenceCalls": 0,
+  "pageErrors": [],
+  "externalRequests": [],
+  "openGates": [
+    "Chromium CDP releasePointerCapture cleared capture but did not emit lostpointercapture; ordinary touch release and real touchCancel are recorded separately."
+  ],
+  "editor": {
+    "status": "passed",
+    "simultaneousActions": true,
+    "captureObserved": true,
+    "captureReleaseApiObserved": true,
+    "captureReleaseEventObserved": false,
+    "ordinaryTouchRelease": true,
+    "lostPointerCaptureRelease": false,
+    "touchCancelLostCapture": true,
+    "otherActionHeldAfterOrdinaryRelease": true,
+    "toastTouchWithNotice": true,
+    "backgroundReset": true,
+    "buttonSpaceActivation": true,
+    "textEntryDoesNotMove": true,
+    "eventsBeforeScore": [
+      {
+        "key": "d",
+        "down": true,
+        "pointerId": 2
+      },
+      {
+        "key": " ",
+        "down": true,
+        "pointerId": 3
+      }
+    ]
+  },
+  "standalone": {
+    "status": "passed",
+    "simultaneousActions": true,
+    "captureObserved": true,
+    "captureReleaseApiObserved": true,
+    "captureReleaseEventObserved": false,
+    "ordinaryTouchRelease": true,
+    "lostPointerCaptureRelease": false,
+    "touchCancelLostCapture": true,
+    "otherActionHeldAfterOrdinaryRelease": true,
+    "toastTouchWithNotice": false,
+    "backgroundReset": true,
+    "eventsBeforeScore": [
+      {
+        "key": "d",
+        "down": true,
+        "pointerId": 2
+      },
+      {
+        "key": " ",
+        "down": true,
+        "pointerId": 3
+      }
+    ]
+  },
+  "layout": "passed"
+}

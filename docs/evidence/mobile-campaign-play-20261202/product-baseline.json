@@ -1,0 +1,265 @@
+{
+  "editorOrigin": "http://127.0.0.1:3290",
+  "releaseSourceCommit": "c7f91658",
+  "releaseRuntimeSha256": "438d8d6e150afd0c5de9be2aa2d3a6d4d85f06621aedf68271d82a535998eb7d",
+  "fixtureId": "cinderline-relay-v1",
+  "prompt": "Build Cinderline Relay, a two-level keyboard game. In a dry clay kiln under an amber sky, pick up a red ceramic impeller worth four points to unlock the freight lift. The lift takes me to a blue, waterlit tidal pump cavern. Put a larger brushed-steel version of the same three-blade impeller beside the pump, using the same editable mesh. After the lift, let me reach a service checkpoint. Keep my ceramic impeller and score when I reload there. Installing the impeller in the pump uses one item and gives six points. End the campaign at ten points, and make the downloaded game playable to the same ending offline.",
+  "liveModelCalls": 0,
+  "environment": "Headless Chromium 153.0.8010.12, SwiftShader WebGL, desktop AMD EPYC 9755 host, DPR 1, no intentional CPU throttling. Playwright mobile touch contexts and trusted touchscreen events. Loopback editor and separately served real ZIP. This is browser emulation, with no physical device or mobile GPU measurements.",
+  "baseline": {
+    "expectedAndObserved": "Tap the kiln lift without an impeller and remain in stage one at 0. Pick up the impeller for 4, enter Tidal Pump Cavern with 4 points and one item, reach the service checkpoint, reload with the same position/score/item, finish with 10 points and no item, and replay for 0 points and a locked lift. All four journeys passed.",
+    "timingMethod": "One loopback observation per case, timed to the browser gameplay read bridge. The first-playable value includes explicit Play action for editor and navigation for ZIP. These are elapsed observations, not native device timings or direct pixel-paint metrics.",
+    "report": "browser.json",
+    "journeys": [
+      {
+        "layer": "editor",
+        "viewport": "360x640",
+        "projectId": "31c3c2c0-4db6-40e4-abde-a6a63de82fde",
+        "runId": "79e6e6bc-1457-4f74-bdb8-0600652d911b",
+        "timings": {
+          "firstPlayablePaintMs": 1028,
+          "liftToCavernPaintMs": 750,
+          "continueToCavernPaintMs": 134,
+          "checkpointResumeMs": 653
+        },
+        "zipFile": "cinderline-360x640.zip",
+        "zipSha256": "cb59044b00ff861d565f78f149ad661029c249ce71bac8a291878178fdf6ee64"
+      },
+      {
+        "layer": "archive",
+        "viewport": "360x640",
+        "projectId": "31c3c2c0-4db6-40e4-abde-a6a63de82fde",
+        "timings": {
+          "firstPlayablePaintMs": 1214,
+          "liftToCavernPaintMs": 463,
+          "continueToCavernPaintMs": 174,
+          "checkpointResumeMs": 292
+        },
+        "zipFile": "cinderline-360x640.zip"
+      },
+      {
+        "layer": "editor",
+        "viewport": "740x320",
+        "projectId": "f2713b3e-49d9-43ea-b87d-5c13f724e68a",
+        "runId": "384a189e-cdbf-4de1-a86b-1742e3d8aa1d",
+        "timings": {
+          "firstPlayablePaintMs": 1415,
+          "liftToCavernPaintMs": 642,
+          "continueToCavernPaintMs": 101,
+          "checkpointResumeMs": 347
+        },
+        "zipFile": "cinderline-740x320.zip",
+        "zipSha256": "c339ce3ff2dfc63d3d6f05d73b46456f82f158937f13a46c8586540303df0586"
+      },
+      {
+        "layer": "archive",
+        "viewport": "740x320",
+        "projectId": "f2713b3e-49d9-43ea-b87d-5c13f724e68a",
+        "timings": {
+          "firstPlayablePaintMs": 746,
+          "liftToCavernPaintMs": 479,
+          "continueToCavernPaintMs": 187,
+          "checkpointResumeMs": 299
+        },
+        "zipFile": "cinderline-740x320.zip"
+      }
+    ]
+  },
+  "resultCardCoversEdit": {
+    "expected": "The Edit toolbar button receives touch on an editor result screen without restarting the campaign or navigating away.",
+    "observed": "The ready intermission and final result card intercept a trusted center tap on Edit at 360\u00d7640 and 740\u00d7320. Tap hits the card and leaves Play active. Escape leaves the same result visible. Keyboard focus on Edit followed by Enter enters Edit and tapping Play restores the same result card. At 390\u00d7844 both center taps reach Edit and leave Play.",
+    "semantics": "The card is a div with class win-card and no dialog role or aria-modal. The toolbar is not inert and keyboard activation of its Edit control works from behind the card. Continue and Play campaign again remain touch-actionable.",
+    "source": [
+      "src/components/orbsie.tsx:4515",
+      "src/components/orbsie.tsx:5260",
+      "src/app/globals.css:727",
+      "src/app/globals.css:1326",
+      "src/app/globals.css:1831",
+      "src/app/globals.css:1921"
+    ],
+    "report": "overlay-matrix/browser.json",
+    "journeys": [
+      {
+        "viewport": "360x640",
+        "projectId": "97660e35-3a47-40a0-8f9d-aa5528205de6",
+        "runId": "b0e9abeb-d685-4638-b024-ea15b65f09ce",
+        "phases": {
+          "ready-intermission": {
+            "editHitPointsOutOf25": 0,
+            "resultCardHitPointsOutOf25": 25,
+            "modeAfterTrustedCenterTap": "Play",
+            "hit": {
+              "pointerType": "touch",
+              "trusted": true,
+              "x": 219,
+              "y": 147,
+              "target": "DIV",
+              "within": "win-card"
+            },
+            "modeAfterEscape": "Play",
+            "modeAfterKeyboardEdit": "Edit",
+            "screenshot": "overlay-matrix/editor-360x640-ready-intermission.png"
+          },
+          "complete": {
+            "editHitPointsOutOf25": 0,
+            "resultCardHitPointsOutOf25": 25,
+            "modeAfterTrustedCenterTap": "Play",
+            "hit": {
+              "pointerType": "touch",
+              "trusted": true,
+              "x": 219,
+              "y": 147,
+              "target": "DIV",
+              "within": "win-card"
+            },
+            "modeAfterEscape": "Play",
+            "modeAfterKeyboardEdit": "Edit",
+            "screenshot": "overlay-matrix/editor-360x640-complete.png"
+          }
+        }
+      },
+      {
+        "viewport": "390x844",
+        "projectId": "6256e5d8-7701-40de-bdb1-54cdc31d0b94",
+        "runId": "0c97e582-100c-44ae-b48e-f9855c09c041",
+        "phases": {
+          "ready-intermission": {
+            "editHitPointsOutOf25": 25,
+            "resultCardHitPointsOutOf25": 0,
+            "modeAfterTrustedCenterTap": "Edit",
+            "hit": {
+              "pointerType": "touch",
+              "trusted": true,
+              "x": 249,
+              "y": 147,
+              "target": "path",
+              "within": "play-toolbar",
+              "button": "Edit"
+            },
+            "screenshot": "overlay-matrix/editor-390x844-ready-intermission.png"
+          },
+          "complete": {
+            "editHitPointsOutOf25": 25,
+            "resultCardHitPointsOutOf25": 0,
+            "modeAfterTrustedCenterTap": "Edit",
+            "hit": {
+              "pointerType": "touch",
+              "trusted": true,
+              "x": 249,
+              "y": 147,
+              "target": "path",
+              "within": "play-toolbar",
+              "button": "Edit"
+            },
+            "screenshot": "overlay-matrix/editor-390x844-complete.png"
+          }
+        }
+      },
+      {
+        "viewport": "740x320",
+        "projectId": "bfaecc27-f634-4f59-bdf5-8a521bfec825",
+        "runId": "15087f67-003d-49cb-85ae-ec13f8150bf8",
+        "phases": {
+          "ready-intermission": {
+            "editHitPointsOutOf25": 0,
+            "resultCardHitPointsOutOf25": 25,
+            "modeAfterTrustedCenterTap": "Play",
+            "hit": {
+              "pointerType": "touch",
+              "trusted": true,
+              "x": 577,
+              "y": 71,
+              "target": "DIV",
+              "within": "win-card"
+            },
+            "modeAfterEscape": "Play",
+            "modeAfterKeyboardEdit": "Edit",
+            "screenshot": "overlay-matrix/editor-740x320-ready-intermission.png"
+          },
+          "complete": {
+            "editHitPointsOutOf25": 0,
+            "resultCardHitPointsOutOf25": 25,
+            "modeAfterTrustedCenterTap": "Play",
+            "hit": {
+              "pointerType": "touch",
+              "trusted": true,
+              "x": 577,
+              "y": 71,
+              "target": "DIV",
+              "within": "win-card"
+            },
+            "modeAfterEscape": "Play",
+            "modeAfterKeyboardEdit": "Edit",
+            "screenshot": "overlay-matrix/editor-740x320-complete.png"
+          }
+        }
+      }
+    ]
+  },
+  "gridPressCadence": {
+    "reproduction": "Reload at the service checkpoint, then tap Left, Right, Right to step off the checkpoint, back onto it, and into the pump to win. All pointerdowns were trusted and hit the intended controls.",
+    "observed": "At browser-measured gaps of about 83\u201384 ms the editor in landscape and both the portrait and landscape ZIP variants remained at their checkpoint, scored 4 and retained the item 900 ms after the sequence. One additional Right completed the campaign at 10. The portrait editor probe also stayed at the checkpoint with a timing outlier and is excluded from the regular cadence result.",
+    "source": [
+      "src/lib/gameplay.ts:729",
+      "tests/gameplay-grid.test.ts:98"
+    ],
+    "scope": "The current implementation uses one pending direction during the 180 ms authored cooldown, and existing tests cover the latest-turn buffer. This is a press-grid control finding with no demonstrated effect on continuous or hold-to-move games.",
+    "report": "rapid/browser.json",
+    "journeys": [
+      {
+        "layer": "editor",
+        "viewport": "360x640",
+        "projectId": "1e2040d2-8770-4711-b892-f7b23ecf8d23",
+        "runId": "be5b019e-3b5e-4ac1-afff-27ee2a4eae3b",
+        "intervalsMs": [
+          83.4,
+          317.4
+        ],
+        "statusAfter900Ms": "playing",
+        "scoreAfter900Ms": 4,
+        "scoreAfterAdditionalRight": 10,
+        "screenshot": "rapid/editor-360x640-rapid-turn.png"
+      },
+      {
+        "layer": "archive",
+        "viewport": "360x640",
+        "projectId": "1e2040d2-8770-4711-b892-f7b23ecf8d23",
+        "intervalsMs": [
+          83.4,
+          83.7
+        ],
+        "statusAfter900Ms": "playing",
+        "scoreAfter900Ms": 4,
+        "scoreAfterAdditionalRight": 10,
+        "screenshot": "rapid/archive-360x640-rapid-turn.png"
+      },
+      {
+        "layer": "editor",
+        "viewport": "740x320",
+        "projectId": "5cfa6fa7-c768-4565-8f71-f25550b7607a",
+        "runId": "f6901327-c18a-4f1e-a541-8e1130fa1ff4",
+        "intervalsMs": [
+          83.3,
+          83.0
+        ],
+        "statusAfter900Ms": "playing",
+        "scoreAfter900Ms": 4,
+        "scoreAfterAdditionalRight": 10,
+        "screenshot": "rapid/editor-740x320-rapid-turn.png"
+      },
+      {
+        "layer": "archive",
+        "viewport": "740x320",
+        "projectId": "5cfa6fa7-c768-4565-8f71-f25550b7607a",
+        "intervalsMs": [
+          82.8,
+          83.5
+        ],
+        "statusAfter900Ms": "playing",
+        "scoreAfter900Ms": 4,
+        "scoreAfterAdditionalRight": 10,
+        "screenshot": "rapid/archive-740x320-rapid-turn.png"
+      }
+    ]
+  }
+}

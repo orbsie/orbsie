@@ -1,0 +1,595 @@
+[
+  {
+    "passed": true,
+    "liveModelCalls": 0,
+    "results": [
+      {
+        "viewport": "568x320",
+        "renderer": "software",
+        "projectId": null,
+        "openSheet": [
+          {
+            "text": "Objectives",
+            "box": [
+              261,
+              52,
+              105,
+              44
+            ],
+            "hit": true,
+            "target": "<summary class=\"campaign-objectives-module__D2-V8a__summary\">Objectives</summary>"
+          },
+          {
+            "text": "Restart game",
+            "box": [
+              513,
+              157,
+              28,
+              28
+            ],
+            "hit": true,
+            "target": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" str"
+          },
+          {
+            "text": "Move w",
+            "box": [
+              12,
+              260,
+              44,
+              44
+            ],
+            "hit": true,
+            "target": "<path d=\"M12 19V5\"></path>"
+          },
+          {
+            "text": "Move a",
+            "box": [
+              62,
+              260,
+              44,
+              44
+            ],
+            "hit": true,
+            "target": "<path d=\"M19 12H5\"></path>"
+          },
+          {
+            "text": "Move s",
+            "box": [
+              112,
+              260,
+              44,
+              44
+            ],
+            "hit": true,
+            "target": "<path d=\"M12 5v14\"></path>"
+          },
+          {
+            "text": "Move d",
+            "box": [
+              162,
+              260,
+              44,
+              44
+            ],
+            "hit": true,
+            "target": "<path d=\"M5 12h14\"></path>"
+          }
+        ],
+        "objectives": {
+          "first-play": {
+            "level": "kiln",
+            "keyboard": false,
+            "summary": {
+              "text": "Objectives",
+              "box": [
+                279,
+                160,
+                105,
+                44
+              ],
+              "hit": true
+            },
+            "guidance": {
+              "text": "Level objectives",
+              "box": [
+                128,
+                210,
+                256,
+                50
+              ],
+              "hit": true
+            },
+            "controls": [
+              {
+                "text": "Using compatibility graphics · Options",
+                "box": [
+                  231,
+                  113,
+                  128,
+                  29
+                ],
+                "hit": true
+              },
+              {
+                "text": "Orbsie home",
+                "box": [
+                  16,
+                  11,
+                  28,
+                  27
+                ],
+                "hit": true
+              },
+              {
+                "text": "",
+                "box": [
+                  221,
+                  269,
+                  278,
+                  20
+                ],
+                "hit": true
+              },
+              {
+                "text": "Restart game",
+                "box": [
+                  513,
+                  157,
+                  28,
+                  28
+                ],
+                "hit": true
+              },
+              {
+                "text": "Move w",
+                "box": [
+                  12,
+                  260,
+                  44,
+                  44
+                ],
+                "hit": true
+              },
+              {
+                "text": "Move a",
+                "box": [
+                  62,
+                  260,
+                  44,
+                  44
+                ],
+                "hit": true
+              },
+              {
+                "text": "Move s",
+                "box": [
+                  112,
+                  260,
+                  44,
+                  44
+                ],
+                "hit": true
+              },
+              {
+                "text": "Move d",
+                "box": [
+                  162,
+                  260,
+                  44,
+                  44
+                ],
+                "hit": true
+              }
+            ]
+          },
+          "open-sheet": {
+            "level": "kiln",
+            "keyboard": false,
+            "summary": {
+              "text": "Objectives",
+              "box": [
+                261,
+                52,
+                105,
+                44
+              ],
+              "hit": true
+            },
+            "guidance": {
+              "text": "Level objectives",
+              "box": [
+                132,
+                52,
+                121,
+                52
+              ],
+              "hit": true
+            },
+            "controls": [
+              {
+                "text": "Using compatibility graphics · Options",
+                "box": [
+                  231,
+                  113,
+                  128,
+                  29
+                ],
+                "hit": true
+              },
+              {
+                "text": "Orbsie home",
+                "box": [
+                  16,
+                  11,
+                  28,
+                  27
+                ],
+                "hit": true
+              },
+              {
+                "text": "",
+                "box": [
+                  221,
+                  165,
+                  278,
+                  20
+                ],
+                "hit": true
+              },
+              {
+                "text": "Restart game",
+                "box": [
+                  513,
+                  157,
+                  28,
+                  28
+                ],
+                "hit": true
+              },
+              {
+                "text": "Move w",
+                "box": [
+                  12,
+                  260,
+                  44,
+                  44
+                ],
+                "hit": true
+              },
+              {
+                "text": "Move a",
+                "box": [
+                  62,
+                  260,
+                  44,
+                  44
+                ],
+                "hit": true
+              },
+              {
+                "text": "Move s",
+                "box": [
+                  112,
+                  260,
+                  44,
+                  44
+                ],
+                "hit": true
+              },
+              {
+                "text": "Move d",
+                "box": [
+                  162,
+                  260,
+                  44,
+                  44
+                ],
+                "hit": true
+              }
+            ],
+            "scrollTop": 40
+          }
+        },
+        "expectedFallbackErrors": [
+          "THREE.WebGLRenderer: Error creating WebGL context."
+        ]
+      }
+    ]
+  },
+  {
+    "passed": true,
+    "liveModelCalls": 0,
+    "results": [
+      {
+        "viewport": "740x320",
+        "renderer": "software",
+        "projectId": null,
+        "openSheet": [
+          {
+            "text": "Objectives",
+            "box": [
+              433,
+              52,
+              105,
+              44
+            ],
+            "hit": true,
+            "target": "<summary class=\"campaign-objectives-module__D2-V8a__summary\">Objectives</summary>"
+          },
+          {
+            "text": "Restart game",
+            "box": [
+              685,
+              157,
+              28,
+              28
+            ],
+            "hit": true,
+            "target": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" str"
+          },
+          {
+            "text": "Move w",
+            "box": [
+              12,
+              260,
+              44,
+              44
+            ],
+            "hit": true,
+            "target": "<path d=\"M12 19V5\"></path>"
+          },
+          {
+            "text": "Move a",
+            "box": [
+              62,
+              260,
+              44,
+              44
+            ],
+            "hit": true,
+            "target": "<path d=\"M19 12H5\"></path>"
+          },
+          {
+            "text": "Move s",
+            "box": [
+              112,
+              260,
+              44,
+              44
+            ],
+            "hit": true,
+            "target": "<path d=\"M12 5v14\"></path>"
+          },
+          {
+            "text": "Move d",
+            "box": [
+              162,
+              260,
+              44,
+              44
+            ],
+            "hit": true,
+            "target": "<path d=\"M5 12h14\"></path>"
+          }
+        ],
+        "objectives": {
+          "first-play": {
+            "level": "kiln",
+            "keyboard": false,
+            "summary": {
+              "text": "Objectives",
+              "box": [
+                451,
+                160,
+                105,
+                44
+              ],
+              "hit": true
+            },
+            "guidance": {
+              "text": "Level objectives",
+              "box": [
+                300,
+                210,
+                256,
+                50
+              ],
+              "hit": true
+            },
+            "controls": [
+              {
+                "text": "Using compatibility graphics · Options",
+                "box": [
+                  231,
+                  113,
+                  300,
+                  15
+                ],
+                "hit": true
+              },
+              {
+                "text": "Orbsie home",
+                "box": [
+                  16,
+                  11,
+                  28,
+                  27
+                ],
+                "hit": true
+              },
+              {
+                "text": "",
+                "box": [
+                  221,
+                  269,
+                  450,
+                  20
+                ],
+                "hit": true
+              },
+              {
+                "text": "Restart game",
+                "box": [
+                  685,
+                  157,
+                  28,
+                  28
+                ],
+                "hit": true
+              },
+              {
+                "text": "Move w",
+                "box": [
+                  12,
+                  260,
+                  44,
+                  44
+                ],
+                "hit": true
+              },
+              {
+                "text": "Move a",
+                "box": [
+                  62,
+                  260,
+                  44,
+                  44
+                ],
+                "hit": true
+              },
+              {
+                "text": "Move s",
+                "box": [
+                  112,
+                  260,
+                  44,
+                  44
+                ],
+                "hit": true
+              },
+              {
+                "text": "Move d",
+                "box": [
+                  162,
+                  260,
+                  44,
+                  44
+                ],
+                "hit": true
+              }
+            ]
+          },
+          "open-sheet": {
+            "level": "kiln",
+            "keyboard": false,
+            "summary": {
+              "text": "Objectives",
+              "box": [
+                433,
+                52,
+                105,
+                44
+              ],
+              "hit": true
+            },
+            "guidance": {
+              "text": "Level objectives",
+              "box": [
+                137,
+                52,
+                288,
+                48
+              ],
+              "hit": true
+            },
+            "controls": [
+              {
+                "text": "Using compatibility graphics · Options",
+                "box": [
+                  231,
+                  113,
+                  300,
+                  15
+                ],
+                "hit": true
+              },
+              {
+                "text": "Orbsie home",
+                "box": [
+                  16,
+                  11,
+                  28,
+                  27
+                ],
+                "hit": true
+              },
+              {
+                "text": "",
+                "box": [
+                  221,
+                  165,
+                  450,
+                  20
+                ],
+                "hit": true
+              },
+              {
+                "text": "Restart game",
+                "box": [
+                  685,
+                  157,
+                  28,
+                  28
+                ],
+                "hit": true
+              },
+              {
+                "text": "Move w",
+                "box": [
+                  12,
+                  260,
+                  44,
+                  44
+                ],
+                "hit": true
+              },
+              {
+                "text": "Move a",
+                "box": [
+                  62,
+                  260,
+                  44,
+                  44
+                ],
+                "hit": true
+              },
+              {
+                "text": "Move s",
+                "box": [
+                  112,
+                  260,
+                  44,
+                  44
+                ],
+                "hit": true
+              },
+              {
+                "text": "Move d",
+                "box": [
+                  162,
+                  260,
+                  44,
+                  44
+                ],
+                "hit": true
+              }
+            ]
+          }
+        },
+        "expectedFallbackErrors": [
+          "THREE.WebGLRenderer: Error creating WebGL context."
+        ]
+      }
+    ]
+  }
+]

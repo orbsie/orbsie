@@ -1,0 +1,278 @@
+{
+  "projectId": "f2713b3e-49d9-43ea-b87d-5c13f724e68a",
+  "revision": 3,
+  "externalRequests": [],
+  "journeys": [
+    {
+      "variant": "publication-style sandboxed embed",
+      "viewport": [
+        360,
+        640
+      ],
+      "terminalScore": 10,
+      "reset": "Clay Kiln"
+    },
+    {
+      "variant": "publication-style sandboxed embed",
+      "viewport": [
+        740,
+        320
+      ],
+      "terminalScore": 10,
+      "reset": "Clay Kiln"
+    },
+    {
+      "variant": "legacy",
+      "viewport": [
+        360,
+        640
+      ],
+      "pickupScore": 4,
+      "resetScore": 0
+    },
+    {
+      "variant": "authored",
+      "viewport": [
+        360,
+        640
+      ],
+      "pickupScore": 4,
+      "resetScore": 0
+    },
+    {
+      "variant": "single",
+      "viewport": [
+        360,
+        640
+      ],
+      "pickupScore": 4,
+      "resetScore": 0
+    },
+    {
+      "variant": "countdown, jump and synthetic safe areas",
+      "viewport": [
+        360,
+        640
+      ],
+      "result": [
+        {
+          "label": "↻ Restart",
+          "inside": true,
+          "hit": true,
+          "rect": [
+            254,
+            36,
+            81,
+            61
+          ],
+          "target": "<button>↻ Restart</button>"
+        },
+        {
+          "label": "Level objectives",
+          "inside": true,
+          "hit": true,
+          "rect": [
+            33,
+            140,
+            171,
+            73
+          ],
+          "target": "<p>Collect the ceramic impeller and take it to the freight lift.</p>"
+        },
+        {
+          "label": "Countdowns",
+          "inside": true,
+          "hit": true,
+          "rect": [
+            214,
+            188,
+            111,
+            192
+          ],
+          "target": "<span aria-hidden=\"true\">Kiln three</span>"
+        },
+        {
+          "label": "Forward",
+          "inside": true,
+          "hit": true,
+          "rect": [
+            28,
+            553,
+            45,
+            45
+          ],
+          "target": "<button aria-label=\"Forward\">↑</button>"
+        },
+        {
+          "label": "Left",
+          "inside": true,
+          "hit": true,
+          "rect": [
+            79,
+            553,
+            45,
+            45
+          ],
+          "target": "<button aria-label=\"Left\">←</button>"
+        },
+        {
+          "label": "Back",
+          "inside": true,
+          "hit": true,
+          "rect": [
+            130,
+            553,
+            45,
+            45
+          ],
+          "target": "<button aria-label=\"Back\">↓</button>"
+        },
+        {
+          "label": "Right",
+          "inside": true,
+          "hit": true,
+          "rect": [
+            181,
+            553,
+            45,
+            45
+          ],
+          "target": "<button aria-label=\"Right\">→</button>"
+        },
+        {
+          "label": "Jump",
+          "inside": true,
+          "hit": true,
+          "rect": [
+            285,
+            553,
+            45,
+            45
+          ],
+          "target": "<button aria-label=\"Jump\" data-player-action=\"\">↗</button>"
+        }
+      ]
+    },
+    {
+      "variant": "countdown, jump and synthetic safe areas",
+      "viewport": [
+        740,
+        320
+      ],
+      "result": [
+        {
+          "label": "↻ Restart",
+          "inside": true,
+          "hit": true,
+          "rect": [
+            617,
+            30,
+            98,
+            46
+          ],
+          "target": "<button>↻ Restart</button>"
+        },
+        {
+          "label": "Level objectives",
+          "inside": true,
+          "hit": true,
+          "rect": [
+            33,
+            140,
+            256,
+            54
+          ],
+          "target": "<p>Collect the ceramic impeller and take it to the freight lift.</p>"
+        },
+        {
+          "label": "Countdowns",
+          "inside": true,
+          "hit": false,
+          "rect": [
+            594,
+            188,
+            111,
+            96
+          ],
+          "target": "<div class=\"controls\"><button aria-label=\"Forward\">↑</button><button aria-label=\"Left\">←</button><button aria-label=\"Back\">↓</button><button aria-label=\"Right\">→</button><button ar"
+        },
+        {
+          "label": "Forward",
+          "inside": true,
+          "hit": true,
+          "rect": [
+            28,
+            233,
+            45,
+            45
+          ],
+          "target": "<button aria-label=\"Forward\">↑</button>"
+        },
+        {
+          "label": "Left",
+          "inside": true,
+          "hit": true,
+          "rect": [
+            79,
+            233,
+            45,
+            45
+          ],
+          "target": "<button aria-label=\"Left\">←</button>"
+        },
+        {
+          "label": "Back",
+          "inside": true,
+          "hit": true,
+          "rect": [
+            130,
+            233,
+            45,
+            45
+          ],
+          "target": "<button aria-label=\"Back\">↓</button>"
+        },
+        {
+          "label": "Right",
+          "inside": true,
+          "hit": true,
+          "rect": [
+            181,
+            233,
+            45,
+            45
+          ],
+          "target": "<button aria-label=\"Right\">→</button>"
+        },
+        {
+          "label": "Jump",
+          "inside": true,
+          "hit": true,
+          "rect": [
+            665,
+            233,
+            45,
+            45
+          ],
+          "target": "<button aria-label=\"Jump\" data-player-action=\"\">↗</button>"
+        }
+      ]
+    }
+  ],
+  "landscapeCountdown": {
+    "before": {
+      "label": "Countdowns",
+      "inside": true,
+      "hit": false,
+      "rect": [
+        594,
+        188,
+        111,
+        96
+      ],
+      "target": "<div class=\"controls\"><button aria-label=\"Forward\">↑</button><button aria-label=\"Left\">←</button><button aria-label=\"Back\">↓</button><button aria-label=\"Right\">→</button><button ar"
+    },
+    "without": "<div class=\"controls\"><button aria-label=\"Forward\">↑</button><button aria-label=\"Left\">←</button><button aria-label=\"Back\">↓</button><button aria-label=\"Right\">→</button><button ar"
+  },
+  "passed": true
+}

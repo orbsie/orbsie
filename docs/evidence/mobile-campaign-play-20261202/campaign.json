@@ -1,0 +1,2449 @@
+{
+  "passed": true,
+  "candidate": {
+    "origin": "http://127.0.0.1:3299",
+    "commit": "c6733977401ebf5ec30928bacdbee80cabbdbf03",
+    "runtimeSha256": "dd333f7846ecfb1d856f90c0c430dd6f8803f273c2223b9478ce82bf67b54b0f"
+  },
+  "prompt": "Build Cinderline Relay, a two-level keyboard game. In a dry clay kiln under an amber sky, pick up a red ceramic impeller worth four points to unlock the freight lift. The lift takes me to a blue, waterlit tidal pump cavern. Put a larger brushed-steel version of the same three-blade impeller beside the pump, using the same editable mesh. After the lift, let me reach a service checkpoint. Keep my ceramic impeller and score when I reload there. Installing the impeller in the pump uses one item and gives six points. End the campaign at ten points, and make the downloaded game playable to the same ending offline.",
+  "fixtureId": "cinderline-relay-v1",
+  "liveModelCalls": 0,
+  "wallMs": 24308,
+  "results": [
+    {
+      "layer": "editor",
+      "renderer": "webgl",
+      "viewport": "360x640",
+      "projectId": "1dc0ffe3-db17-4f20-b00a-241e6e1dfd85",
+      "timings": {
+        "firstPlayablePaintMs": 1590,
+        "liftToCavernPaintMs": 870,
+        "continueToCavernPaintMs": 160,
+        "checkpointResumeMs": 436
+      },
+      "rapidTurn": {
+        "attempt": "From service checkpoint, tap Left, Right, Right rapidly to walk off the checkpoint, back over it and to the pump.",
+        "expected": "Wander one cell left, return to the checkpoint, then install the impeller in the pump once and win at score 10.",
+        "targetIntervalMs": 60,
+        "stepCadenceMs": 180,
+        "withinStepCadence": true,
+        "pointerEvents": [
+          {
+            "atMs": 1024.7999999821186,
+            "trusted": true,
+            "label": "Move a",
+            "x": 92,
+            "y": 551
+          },
+          {
+            "atMs": 1108.2999999821186,
+            "trusted": true,
+            "label": "Move d",
+            "x": 192,
+            "y": 551
+          },
+          {
+            "atMs": 1191.5999999940395,
+            "trusted": true,
+            "label": "Move d",
+            "x": 192,
+            "y": 551
+          }
+        ],
+        "movementTrace": [
+          {
+            "x": -1.6,
+            "time": 1003.5,
+            "score": 4,
+            "status": "playing"
+          },
+          {
+            "x": -3.2,
+            "time": 1041.3999999761581,
+            "score": 4,
+            "status": "playing"
+          },
+          {
+            "x": -1.6,
+            "time": 1224.3999999761581,
+            "score": 4,
+            "status": "playing"
+          },
+          {
+            "x": 0,
+            "time": 1414.5,
+            "score": 10,
+            "status": "won"
+          }
+        ],
+        "intervalsMs": [
+          83.5,
+          83.3
+        ],
+        "elapsedFirstToLastMs": 167,
+        "observedAfter900Ms": {
+          "status": "won",
+          "score": 10,
+          "position": [
+            0,
+            0.45,
+            -1.6
+          ],
+          "itemCount": 0,
+          "checkpoint": "service-checkpoint"
+        },
+        "before": {
+          "status": "playing",
+          "score": 4,
+          "position": [
+            -1.6,
+            0.45,
+            -1.6
+          ],
+          "itemCount": 1,
+          "checkpoint": "service-checkpoint"
+        }
+      },
+      "overlay": {
+        "ready-intermission": {
+          "before": {
+            "currentMode": "Play",
+            "card": {
+              "text": "✧\nClay Kiln complete\n\nFinal score: 4\n\nContinue to Tidal Pump Cavern",
+              "role": null,
+              "ariaModal": null,
+              "htmlTag": "DIV",
+              "attributes": [
+                [
+                  "class",
+                  "win-card"
+                ]
+              ],
+              "rect": [
+                20,
+                263.5,
+                320,
+                229
+              ]
+            },
+            "toolbarBottom": 168,
+            "chrome": [
+              {
+                "label": "Orbsie home",
+                "hit": true
+              },
+              {
+                "label": "Connections",
+                "hit": true
+              },
+              {
+                "label": "Your account and cloud worlds",
+                "hit": true
+              },
+              {
+                "label": "Share Orb",
+                "hit": true
+              },
+              {
+                "label": "Back to planet",
+                "hit": true
+              },
+              {
+                "label": "Edit",
+                "hit": true
+              },
+              {
+                "label": "Play",
+                "hit": true
+              },
+              {
+                "label": "Undo last change",
+                "hit": true
+              },
+              {
+                "label": "Redo last change",
+                "hit": true
+              }
+            ],
+            "edit": {
+              "rect": [
+                201,
+                132,
+                35,
+                30
+              ],
+              "hits": [
+                {
+                  "x": 205,
+                  "y": 135,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 205,
+                  "y": 140,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 205,
+                  "y": 147,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 205,
+                  "y": 155,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 205,
+                  "y": 159,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 210,
+                  "y": 135,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 210,
+                  "y": 140,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 210,
+                  "y": 147,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 210,
+                  "y": 155,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 210,
+                  "y": 159,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 219,
+                  "y": 135,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 219,
+                  "y": 140,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 219,
+                  "y": 147,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 219,
+                  "y": 155,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 219,
+                  "y": 159,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 227,
+                  "y": 135,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 227,
+                  "y": 140,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 227,
+                  "y": 147,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 227,
+                  "y": 155,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 227,
+                  "y": 159,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 233,
+                  "y": 135,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 233,
+                  "y": 140,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 233,
+                  "y": 147,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 233,
+                  "y": 155,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 233,
+                  "y": 159,
+                  "edit": true,
+                  "card": false
+                }
+              ]
+            }
+          },
+          "after": {
+            "mode": "Edit",
+            "card": null,
+            "actualTap": {
+              "pointerType": "touch",
+              "trusted": true,
+              "button": "Edit",
+              "x": 219,
+              "y": 147,
+              "within": "play-toolbar"
+            }
+          },
+          "modeAfterTouchPlay": "Play",
+          "cardAfterTouchPlay": {
+            "text": "✧\nClay Kiln complete\n\nFinal score: 4\n\nContinue to Tidal Pump Cavern",
+            "role": null,
+            "ariaModal": null,
+            "htmlTag": "DIV",
+            "attributes": [
+              [
+                "class",
+                "win-card"
+              ]
+            ],
+            "rect": [
+              20,
+              263.5,
+              320,
+              229
+            ]
+          }
+        },
+        "complete": {
+          "before": {
+            "currentMode": "Play",
+            "card": {
+              "text": "✧\nCampaign complete\n\nFinal score: 10\n\nPlay campaign again",
+              "role": null,
+              "ariaModal": null,
+              "htmlTag": "DIV",
+              "attributes": [
+                [
+                  "class",
+                  "win-card"
+                ]
+              ],
+              "rect": [
+                20,
+                263.5,
+                320,
+                229
+              ]
+            },
+            "toolbarBottom": 168,
+            "chrome": [
+              {
+                "label": "Orbsie home",
+                "hit": true
+              },
+              {
+                "label": "Connections",
+                "hit": true
+              },
+              {
+                "label": "Your account and cloud worlds",
+                "hit": true
+              },
+              {
+                "label": "Share Orb",
+                "hit": true
+              },
+              {
+                "label": "Back to planet",
+                "hit": true
+              },
+              {
+                "label": "Edit",
+                "hit": true
+              },
+              {
+                "label": "Play",
+                "hit": true
+              },
+              {
+                "label": "Undo last change",
+                "hit": true
+              },
+              {
+                "label": "Redo last change",
+                "hit": true
+              }
+            ],
+            "edit": {
+              "rect": [
+                201,
+                132,
+                35,
+                30
+              ],
+              "hits": [
+                {
+                  "x": 205,
+                  "y": 135,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 205,
+                  "y": 140,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 205,
+                  "y": 147,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 205,
+                  "y": 155,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 205,
+                  "y": 159,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 210,
+                  "y": 135,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 210,
+                  "y": 140,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 210,
+                  "y": 147,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 210,
+                  "y": 155,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 210,
+                  "y": 159,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 219,
+                  "y": 135,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 219,
+                  "y": 140,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 219,
+                  "y": 147,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 219,
+                  "y": 155,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 219,
+                  "y": 159,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 227,
+                  "y": 135,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 227,
+                  "y": 140,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 227,
+                  "y": 147,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 227,
+                  "y": 155,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 227,
+                  "y": 159,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 233,
+                  "y": 135,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 233,
+                  "y": 140,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 233,
+                  "y": 147,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 233,
+                  "y": 155,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 233,
+                  "y": 159,
+                  "edit": true,
+                  "card": false
+                }
+              ]
+            }
+          },
+          "after": {
+            "mode": "Edit",
+            "card": null,
+            "actualTap": {
+              "pointerType": "touch",
+              "trusted": true,
+              "button": "Edit",
+              "x": 219,
+              "y": 147,
+              "within": "play-toolbar"
+            }
+          },
+          "modeAfterTouchPlay": "Play",
+          "cardAfterTouchPlay": {
+            "text": "✧\nCampaign complete\n\nFinal score: 10\n\nPlay campaign again",
+            "role": null,
+            "ariaModal": null,
+            "htmlTag": "DIV",
+            "attributes": [
+              [
+                "class",
+                "win-card"
+              ]
+            ],
+            "rect": [
+              20,
+              263.5,
+              320,
+              229
+            ]
+          }
+        }
+      },
+      "objectives": {
+        "first-play": {
+          "level": "kiln",
+          "keyboard": true,
+          "summary": {
+            "text": "Objectives",
+            "box": [
+              72,
+              186,
+              105,
+              44
+            ],
+            "hit": true
+          },
+          "guidance": {
+            "text": "Level objectives",
+            "box": [
+              61,
+              236,
+              116,
+              109
+            ],
+            "hit": true
+          },
+          "controls": [
+            {
+              "text": "Orbsie home",
+              "box": [
+                20,
+                25,
+                28,
+                27
+              ],
+              "hit": true
+            },
+            {
+              "text": "Restart game",
+              "box": [
+                305,
+                240,
+                28,
+                28
+              ],
+              "hit": true
+            },
+            {
+              "text": "Move w",
+              "box": [
+                20,
+                529,
+                44,
+                44
+              ],
+              "hit": true
+            },
+            {
+              "text": "Move a",
+              "box": [
+                70,
+                529,
+                44,
+                44
+              ],
+              "hit": true
+            },
+            {
+              "text": "Move s",
+              "box": [
+                120,
+                529,
+                44,
+                44
+              ],
+              "hit": true
+            },
+            {
+              "text": "Move d",
+              "box": [
+                170,
+                529,
+                44,
+                44
+              ],
+              "hit": true
+            }
+          ]
+        },
+        "cavern-entry": {
+          "level": "cavern",
+          "keyboard": false,
+          "summary": {
+            "text": "Objectives",
+            "box": [
+              72,
+              186,
+              105,
+              44
+            ],
+            "hit": true
+          },
+          "guidance": {
+            "text": "Level objectives",
+            "box": [
+              61,
+              236,
+              116,
+              145
+            ],
+            "hit": true
+          },
+          "controls": [
+            {
+              "text": "Orbsie home",
+              "box": [
+                20,
+                25,
+                28,
+                27
+              ],
+              "hit": true
+            },
+            {
+              "text": "Restart game",
+              "box": [
+                305,
+                240,
+                28,
+                28
+              ],
+              "hit": true
+            },
+            {
+              "text": "Move w",
+              "box": [
+                20,
+                529,
+                44,
+                44
+              ],
+              "hit": true
+            },
+            {
+              "text": "Move a",
+              "box": [
+                70,
+                529,
+                44,
+                44
+              ],
+              "hit": true
+            },
+            {
+              "text": "Move s",
+              "box": [
+                120,
+                529,
+                44,
+                44
+              ],
+              "hit": true
+            },
+            {
+              "text": "Move d",
+              "box": [
+                170,
+                529,
+                44,
+                44
+              ],
+              "hit": true
+            }
+          ]
+        },
+        "resumed": {
+          "level": "cavern",
+          "keyboard": false,
+          "summary": {
+            "text": "Objectives",
+            "box": [
+              72,
+              186,
+              105,
+              44
+            ],
+            "hit": true
+          },
+          "guidance": {
+            "text": "Level objectives",
+            "box": [
+              61,
+              236,
+              116,
+              145
+            ],
+            "hit": true
+          },
+          "controls": [
+            {
+              "text": "Orbsie home",
+              "box": [
+                20,
+                25,
+                28,
+                27
+              ],
+              "hit": true
+            },
+            {
+              "text": "Restart game",
+              "box": [
+                305,
+                240,
+                28,
+                28
+              ],
+              "hit": true
+            },
+            {
+              "text": "Move w",
+              "box": [
+                20,
+                529,
+                44,
+                44
+              ],
+              "hit": true
+            },
+            {
+              "text": "Move a",
+              "box": [
+                70,
+                529,
+                44,
+                44
+              ],
+              "hit": true
+            },
+            {
+              "text": "Move s",
+              "box": [
+                120,
+                529,
+                44,
+                44
+              ],
+              "hit": true
+            },
+            {
+              "text": "Move d",
+              "box": [
+                170,
+                529,
+                44,
+                44
+              ],
+              "hit": true
+            }
+          ]
+        },
+        "restart": {
+          "level": "kiln",
+          "keyboard": false,
+          "summary": {
+            "text": "Objectives",
+            "box": [
+              107,
+              186,
+              105,
+              44
+            ],
+            "hit": true
+          },
+          "guidance": {
+            "text": "Level objectives",
+            "box": [
+              96,
+              236,
+              116,
+              109
+            ],
+            "hit": true
+          },
+          "controls": [
+            {
+              "text": "Orbsie home",
+              "box": [
+                20,
+                25,
+                28,
+                27
+              ],
+              "hit": true
+            },
+            {
+              "text": "Restart game",
+              "box": [
+                305,
+                240,
+                28,
+                28
+              ],
+              "hit": true
+            },
+            {
+              "text": "Move w",
+              "box": [
+                20,
+                529,
+                44,
+                44
+              ],
+              "hit": true
+            },
+            {
+              "text": "Move a",
+              "box": [
+                70,
+                529,
+                44,
+                44
+              ],
+              "hit": true
+            },
+            {
+              "text": "Move s",
+              "box": [
+                120,
+                529,
+                44,
+                44
+              ],
+              "hit": true
+            },
+            {
+              "text": "Move d",
+              "box": [
+                170,
+                529,
+                44,
+                44
+              ],
+              "hit": true
+            }
+          ]
+        }
+      },
+      "terminal": {
+        "activeLevel": "cavern",
+        "position": [
+          0,
+          0.45,
+          -1.6
+        ],
+        "checkpoint": "service-checkpoint",
+        "score": 10,
+        "itemCount": 0,
+        "outcome": "won"
+      },
+      "restart": {
+        "activeLevel": "kiln",
+        "position": [
+          0,
+          0.45,
+          0
+        ],
+        "checkpoint": null,
+        "score": 0,
+        "itemCount": 0,
+        "outcome": "playing"
+      },
+      "archive": {
+        "filename": "orbsie-1dc0ffe3.zip",
+        "sha256": "cf207d0d52f79c2d6791cb75f4e15cc285e563beb5711f6f14f85619bbca9e42",
+        "instances": [
+          {
+            "id": "impeller",
+            "scale": [
+              1,
+              1,
+              1
+            ],
+            "color": "#b33b29",
+            "surface": "burnt-clay-hexagons",
+            "mesh": "b28f0711bbe2b376388be166cc31565c86ea70b3ea34146559be3212b685a1f9"
+          },
+          {
+            "id": "impeller",
+            "scale": [
+              1.5,
+              1.5,
+              1.5
+            ],
+            "color": "#a9bbc3",
+            "surface": "brushed-nickel-sheet",
+            "mesh": "b28f0711bbe2b376388be166cc31565c86ea70b3ea34146559be3212b685a1f9"
+          }
+        ]
+      },
+      "pageErrors": [],
+      "externalRequests": []
+    },
+    {
+      "layer": "editor",
+      "renderer": "webgl",
+      "viewport": "740x320",
+      "projectId": "afd3f101-53c3-44b6-999a-1085a9766dde",
+      "timings": {
+        "firstPlayablePaintMs": 1164,
+        "liftToCavernPaintMs": 892,
+        "continueToCavernPaintMs": 155,
+        "checkpointResumeMs": 561
+      },
+      "rapidTurn": {
+        "attempt": "From service checkpoint, tap Left, Right, Right rapidly to walk off the checkpoint, back over it and to the pump.",
+        "expected": "Wander one cell left, return to the checkpoint, then install the impeller in the pump once and win at score 10.",
+        "targetIntervalMs": 60,
+        "stepCadenceMs": 180,
+        "withinStepCadence": true,
+        "pointerEvents": [
+          {
+            "atMs": 1108.300000011921,
+            "trusted": true,
+            "label": "Move a",
+            "x": 84,
+            "y": 282
+          },
+          {
+            "atMs": 1191.4000000059605,
+            "trusted": true,
+            "label": "Move d",
+            "x": 184,
+            "y": 282
+          },
+          {
+            "atMs": 1274.800000011921,
+            "trusted": true,
+            "label": "Move d",
+            "x": 184,
+            "y": 282
+          }
+        ],
+        "movementTrace": [
+          {
+            "x": -1.6,
+            "time": 1079.6000000238419,
+            "score": 4,
+            "status": "playing"
+          },
+          {
+            "x": -3.2,
+            "time": 1124.9000000059605,
+            "score": 4,
+            "status": "playing"
+          },
+          {
+            "x": -1.6,
+            "time": 1307.9000000059605,
+            "score": 4,
+            "status": "playing"
+          },
+          {
+            "x": 0,
+            "time": 1503.1000000238419,
+            "score": 10,
+            "status": "won"
+          }
+        ],
+        "intervalsMs": [
+          83.1,
+          83.4
+        ],
+        "elapsedFirstToLastMs": 167,
+        "observedAfter900Ms": {
+          "status": "won",
+          "score": 10,
+          "position": [
+            0,
+            0.45,
+            -1.6
+          ],
+          "itemCount": 0,
+          "checkpoint": "service-checkpoint"
+        },
+        "before": {
+          "status": "playing",
+          "score": 4,
+          "position": [
+            -1.6,
+            0.45,
+            -1.6
+          ],
+          "itemCount": 1,
+          "checkpoint": "service-checkpoint"
+        }
+      },
+      "overlay": {
+        "ready-intermission": {
+          "before": {
+            "currentMode": "Play",
+            "card": {
+              "text": "✧Clay Kiln complete\n\nFinal score: 4\n\nContinue to Tidal Pump Cavern",
+              "role": null,
+              "ariaModal": null,
+              "htmlTag": "DIV",
+              "attributes": [
+                [
+                  "class",
+                  "win-card"
+                ]
+              ],
+              "rect": [
+                200,
+                117.5,
+                340,
+                129
+              ]
+            },
+            "toolbarBottom": 90,
+            "chrome": [
+              {
+                "label": "Orbsie home",
+                "hit": true
+              },
+              {
+                "label": "Connections",
+                "hit": true
+              },
+              {
+                "label": "Your account and cloud worlds",
+                "hit": true
+              },
+              {
+                "label": "Share Orb",
+                "hit": true
+              },
+              {
+                "label": "Back to planet",
+                "hit": true
+              },
+              {
+                "label": "Edit",
+                "hit": true
+              },
+              {
+                "label": "Play",
+                "hit": true
+              },
+              {
+                "label": "Undo last change",
+                "hit": true
+              },
+              {
+                "label": "Redo last change",
+                "hit": true
+              }
+            ],
+            "edit": {
+              "rect": [
+                552,
+                57,
+                50,
+                28
+              ],
+              "hits": [
+                {
+                  "x": 557,
+                  "y": 60,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 557,
+                  "y": 64,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 557,
+                  "y": 71,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 557,
+                  "y": 78,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 557,
+                  "y": 82,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 565,
+                  "y": 60,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 565,
+                  "y": 64,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 565,
+                  "y": 71,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 565,
+                  "y": 78,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 565,
+                  "y": 82,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 577,
+                  "y": 60,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 577,
+                  "y": 64,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 577,
+                  "y": 71,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 577,
+                  "y": 78,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 577,
+                  "y": 82,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 590,
+                  "y": 60,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 590,
+                  "y": 64,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 590,
+                  "y": 71,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 590,
+                  "y": 78,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 590,
+                  "y": 82,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 597,
+                  "y": 60,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 597,
+                  "y": 64,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 597,
+                  "y": 71,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 597,
+                  "y": 78,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 597,
+                  "y": 82,
+                  "edit": true,
+                  "card": false
+                }
+              ]
+            }
+          },
+          "after": {
+            "mode": "Edit",
+            "card": null,
+            "actualTap": {
+              "pointerType": "touch",
+              "trusted": true,
+              "button": "Edit",
+              "x": 577,
+              "y": 71,
+              "within": "play-toolbar"
+            }
+          },
+          "modeAfterTouchPlay": "Play",
+          "cardAfterTouchPlay": {
+            "text": "✧Clay Kiln complete\n\nFinal score: 4\n\nContinue to Tidal Pump Cavern",
+            "role": null,
+            "ariaModal": null,
+            "htmlTag": "DIV",
+            "attributes": [
+              [
+                "class",
+                "win-card"
+              ]
+            ],
+            "rect": [
+              200,
+              117.5,
+              340,
+              129
+            ]
+          }
+        },
+        "complete": {
+          "before": {
+            "currentMode": "Play",
+            "card": {
+              "text": "✧Campaign complete\n\nFinal score: 10\n\nPlay campaign again",
+              "role": null,
+              "ariaModal": null,
+              "htmlTag": "DIV",
+              "attributes": [
+                [
+                  "class",
+                  "win-card"
+                ]
+              ],
+              "rect": [
+                200,
+                117.5,
+                340,
+                129
+              ]
+            },
+            "toolbarBottom": 90,
+            "chrome": [
+              {
+                "label": "Orbsie home",
+                "hit": true
+              },
+              {
+                "label": "Connections",
+                "hit": true
+              },
+              {
+                "label": "Your account and cloud worlds",
+                "hit": true
+              },
+              {
+                "label": "Share Orb",
+                "hit": true
+              },
+              {
+                "label": "Back to planet",
+                "hit": true
+              },
+              {
+                "label": "Edit",
+                "hit": true
+              },
+              {
+                "label": "Play",
+                "hit": true
+              },
+              {
+                "label": "Undo last change",
+                "hit": true
+              },
+              {
+                "label": "Redo last change",
+                "hit": true
+              }
+            ],
+            "edit": {
+              "rect": [
+                552,
+                57,
+                50,
+                28
+              ],
+              "hits": [
+                {
+                  "x": 557,
+                  "y": 60,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 557,
+                  "y": 64,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 557,
+                  "y": 71,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 557,
+                  "y": 78,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 557,
+                  "y": 82,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 565,
+                  "y": 60,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 565,
+                  "y": 64,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 565,
+                  "y": 71,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 565,
+                  "y": 78,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 565,
+                  "y": 82,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 577,
+                  "y": 60,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 577,
+                  "y": 64,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 577,
+                  "y": 71,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 577,
+                  "y": 78,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 577,
+                  "y": 82,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 590,
+                  "y": 60,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 590,
+                  "y": 64,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 590,
+                  "y": 71,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 590,
+                  "y": 78,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 590,
+                  "y": 82,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 597,
+                  "y": 60,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 597,
+                  "y": 64,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 597,
+                  "y": 71,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 597,
+                  "y": 78,
+                  "edit": true,
+                  "card": false
+                },
+                {
+                  "x": 597,
+                  "y": 82,
+                  "edit": true,
+                  "card": false
+                }
+              ]
+            }
+          },
+          "after": {
+            "mode": "Edit",
+            "card": null,
+            "actualTap": {
+              "pointerType": "touch",
+              "trusted": true,
+              "button": "Edit",
+              "x": 577,
+              "y": 71,
+              "within": "play-toolbar"
+            }
+          },
+          "modeAfterTouchPlay": "Play",
+          "cardAfterTouchPlay": {
+            "text": "✧Campaign complete\n\nFinal score: 10\n\nPlay campaign again",
+            "role": null,
+            "ariaModal": null,
+            "htmlTag": "DIV",
+            "attributes": [
+              [
+                "class",
+                "win-card"
+              ]
+            ],
+            "rect": [
+              200,
+              117.5,
+              340,
+              129
+            ]
+          }
+        }
+      },
+      "objectives": {
+        "first-play": {
+          "level": "kiln",
+          "keyboard": false,
+          "summary": {
+            "text": "Objectives",
+            "box": [
+              451,
+              100,
+              105,
+              44
+            ],
+            "hit": true
+          },
+          "guidance": {
+            "text": "Level objectives",
+            "box": [
+              300,
+              150,
+              256,
+              54
+            ],
+            "hit": true
+          },
+          "controls": [
+            {
+              "text": "Orbsie home",
+              "box": [
+                16,
+                11,
+                28,
+                27
+              ],
+              "hit": true
+            },
+            {
+              "text": "Restart game",
+              "box": [
+                685,
+                157,
+                28,
+                28
+              ],
+              "hit": true
+            },
+            {
+              "text": "Move w",
+              "box": [
+                12,
+                260,
+                44,
+                44
+              ],
+              "hit": true
+            },
+            {
+              "text": "Move a",
+              "box": [
+                62,
+                260,
+                44,
+                44
+              ],
+              "hit": true
+            },
+            {
+              "text": "Move s",
+              "box": [
+                112,
+                260,
+                44,
+                44
+              ],
+              "hit": true
+            },
+            {
+              "text": "Move d",
+              "box": [
+                162,
+                260,
+                44,
+                44
+              ],
+              "hit": true
+            }
+          ]
+        },
+        "cavern-entry": {
+          "level": "cavern",
+          "keyboard": false,
+          "summary": {
+            "text": "Objectives",
+            "box": [
+              451,
+              100,
+              105,
+              44
+            ],
+            "hit": true
+          },
+          "guidance": {
+            "text": "Level objectives",
+            "box": [
+              300,
+              150,
+              256,
+              54
+            ],
+            "hit": true
+          },
+          "controls": [
+            {
+              "text": "Orbsie home",
+              "box": [
+                16,
+                11,
+                28,
+                27
+              ],
+              "hit": true
+            },
+            {
+              "text": "Restart game",
+              "box": [
+                685,
+                157,
+                28,
+                28
+              ],
+              "hit": true
+            },
+            {
+              "text": "Move w",
+              "box": [
+                12,
+                260,
+                44,
+                44
+              ],
+              "hit": true
+            },
+            {
+              "text": "Move a",
+              "box": [
+                62,
+                260,
+                44,
+                44
+              ],
+              "hit": true
+            },
+            {
+              "text": "Move s",
+              "box": [
+                112,
+                260,
+                44,
+                44
+              ],
+              "hit": true
+            },
+            {
+              "text": "Move d",
+              "box": [
+                162,
+                260,
+                44,
+                44
+              ],
+              "hit": true
+            }
+          ]
+        },
+        "resumed": {
+          "level": "cavern",
+          "keyboard": false,
+          "summary": {
+            "text": "Objectives",
+            "box": [
+              451,
+              100,
+              105,
+              44
+            ],
+            "hit": true
+          },
+          "guidance": {
+            "text": "Level objectives",
+            "box": [
+              300,
+              150,
+              256,
+              54
+            ],
+            "hit": true
+          },
+          "controls": [
+            {
+              "text": "Orbsie home",
+              "box": [
+                16,
+                11,
+                28,
+                27
+              ],
+              "hit": true
+            },
+            {
+              "text": "Restart game",
+              "box": [
+                685,
+                157,
+                28,
+                28
+              ],
+              "hit": true
+            },
+            {
+              "text": "Move w",
+              "box": [
+                12,
+                260,
+                44,
+                44
+              ],
+              "hit": true
+            },
+            {
+              "text": "Move a",
+              "box": [
+                62,
+                260,
+                44,
+                44
+              ],
+              "hit": true
+            },
+            {
+              "text": "Move s",
+              "box": [
+                112,
+                260,
+                44,
+                44
+              ],
+              "hit": true
+            },
+            {
+              "text": "Move d",
+              "box": [
+                162,
+                260,
+                44,
+                44
+              ],
+              "hit": true
+            }
+          ]
+        },
+        "restart": {
+          "level": "kiln",
+          "keyboard": false,
+          "summary": {
+            "text": "Objectives",
+            "box": [
+              486,
+              100,
+              105,
+              44
+            ],
+            "hit": true
+          },
+          "guidance": {
+            "text": "Level objectives",
+            "box": [
+              335,
+              150,
+              256,
+              54
+            ],
+            "hit": true
+          },
+          "controls": [
+            {
+              "text": "Orbsie home",
+              "box": [
+                16,
+                11,
+                28,
+                27
+              ],
+              "hit": true
+            },
+            {
+              "text": "Restart game",
+              "box": [
+                685,
+                157,
+                28,
+                28
+              ],
+              "hit": true
+            },
+            {
+              "text": "Move w",
+              "box": [
+                12,
+                260,
+                44,
+                44
+              ],
+              "hit": true
+            },
+            {
+              "text": "Move a",
+              "box": [
+                62,
+                260,
+                44,
+                44
+              ],
+              "hit": true
+            },
+            {
+              "text": "Move s",
+              "box": [
+                112,
+                260,
+                44,
+                44
+              ],
+              "hit": true
+            },
+            {
+              "text": "Move d",
+              "box": [
+                162,
+                260,
+                44,
+                44
+              ],
+              "hit": true
+            }
+          ]
+        }
+      },
+      "terminal": {
+        "activeLevel": "cavern",
+        "position": [
+          0,
+          0.45,
+          -1.6
+        ],
+        "checkpoint": "service-checkpoint",
+        "score": 10,
+        "itemCount": 0,
+        "outcome": "won"
+      },
+      "restart": {
+        "activeLevel": "kiln",
+        "position": [
+          0,
+          0.45,
+          0
+        ],
+        "checkpoint": null,
+        "score": 0,
+        "itemCount": 0,
+        "outcome": "playing"
+      },
+      "archive": {
+        "filename": "orbsie-afd3f101.zip",
+        "sha256": "6c6be9ae50fbd8307531a452e92b5415e7eb187326fc850deafe3365ed97080f",
+        "instances": [
+          {
+            "id": "impeller",
+            "scale": [
+              1,
+              1,
+              1
+            ],
+            "color": "#b33b29",
+            "surface": "burnt-clay-hexagons",
+            "mesh": "b28f0711bbe2b376388be166cc31565c86ea70b3ea34146559be3212b685a1f9"
+          },
+          {
+            "id": "impeller",
+            "scale": [
+              1.5,
+              1.5,
+              1.5
+            ],
+            "color": "#a9bbc3",
+            "surface": "brushed-nickel-sheet",
+            "mesh": "b28f0711bbe2b376388be166cc31565c86ea70b3ea34146559be3212b685a1f9"
+          }
+        ]
+      },
+      "pageErrors": [],
+      "externalRequests": []
+    },
+    {
+      "layer": "archive",
+      "renderer": "webgl",
+      "viewport": "740x320",
+      "projectId": "afd3f101-53c3-44b6-999a-1085a9766dde",
+      "timings": {
+        "firstPlayablePaintMs": 914,
+        "liftToCavernPaintMs": 391,
+        "continueToCavernPaintMs": 99,
+        "checkpointResumeMs": 278
+      },
+      "rapidTurn": {
+        "attempt": "From service checkpoint, tap Left, Right, Right rapidly to walk off the checkpoint, back over it and to the pump.",
+        "expected": "Wander one cell left, return to the checkpoint, then install the impeller in the pump once and win at score 10.",
+        "targetIntervalMs": 60,
+        "stepCadenceMs": 180,
+        "withinStepCadence": true,
+        "pointerEvents": [
+          {
+            "atMs": 808.2000000178814,
+            "trusted": true,
+            "label": "Left",
+            "x": 93,
+            "y": 267
+          },
+          {
+            "atMs": 891.6000000238419,
+            "trusted": true,
+            "label": "Right",
+            "x": 195,
+            "y": 267
+          },
+          {
+            "atMs": 975.1000000238419,
+            "trusted": true,
+            "label": "Right",
+            "x": 195,
+            "y": 267
+          }
+        ],
+        "movementTrace": [
+          {
+            "x": -1.6,
+            "time": 786.3000000119209,
+            "score": 4,
+            "status": "playing"
+          },
+          {
+            "x": -3.2,
+            "time": 824.7000000178814,
+            "score": 4,
+            "status": "playing"
+          },
+          {
+            "x": -1.6,
+            "time": 1008.1000000238419,
+            "score": 4,
+            "status": "playing"
+          },
+          {
+            "x": 0,
+            "time": 1195.4000000059605,
+            "score": 10,
+            "status": "won"
+          }
+        ],
+        "intervalsMs": [
+          83.4,
+          83.5
+        ],
+        "elapsedFirstToLastMs": 167,
+        "observedAfter900Ms": {
+          "status": "won",
+          "score": 10,
+          "position": [
+            0,
+            0.45,
+            -1.6
+          ],
+          "itemCount": 0,
+          "checkpoint": "service-checkpoint"
+        },
+        "before": {
+          "status": "playing",
+          "score": 4,
+          "position": [
+            -1.6,
+            0.45,
+            -1.6
+          ],
+          "itemCount": 1,
+          "checkpoint": "service-checkpoint"
+        }
+      },
+      "overlay": null,
+      "objectives": {
+        "first-play": {
+          "level": "kiln",
+          "keyboard": false,
+          "summary": {
+            "text": "Objectives",
+            "box": [
+              25,
+              82,
+              106,
+              44
+            ],
+            "hit": true
+          },
+          "guidance": {
+            "text": "Level objectives",
+            "box": [
+              25,
+              132,
+              256,
+              54
+            ],
+            "hit": true
+          },
+          "controls": [
+            {
+              "text": "↻ Restart",
+              "box": [
+                627,
+                22,
+                98,
+                46
+              ],
+              "hit": true
+            },
+            {
+              "text": "Forward",
+              "box": [
+                20,
+                245,
+                45,
+                45
+              ],
+              "hit": true
+            },
+            {
+              "text": "Left",
+              "box": [
+                71,
+                245,
+                45,
+                45
+              ],
+              "hit": true
+            },
+            {
+              "text": "Back",
+              "box": [
+                122,
+                245,
+                45,
+                45
+              ],
+              "hit": true
+            },
+            {
+              "text": "Right",
+              "box": [
+                173,
+                245,
+                45,
+                45
+              ],
+              "hit": true
+            }
+          ]
+        },
+        "cavern-entry": {
+          "level": "cavern",
+          "keyboard": false,
+          "summary": {
+            "text": "Objectives",
+            "box": [
+              25,
+              82,
+              106,
+              44
+            ],
+            "hit": true
+          },
+          "guidance": {
+            "text": "Level objectives",
+            "box": [
+              25,
+              132,
+              256,
+              70
+            ],
+            "hit": true
+          },
+          "controls": [
+            {
+              "text": "↻ Restart",
+              "box": [
+                627,
+                22,
+                98,
+                46
+              ],
+              "hit": true
+            },
+            {
+              "text": "Forward",
+              "box": [
+                20,
+                245,
+                45,
+                45
+              ],
+              "hit": true
+            },
+            {
+              "text": "Left",
+              "box": [
+                71,
+                245,
+                45,
+                45
+              ],
+              "hit": true
+            },
+            {
+              "text": "Back",
+              "box": [
+                122,
+                245,
+                45,
+                45
+              ],
+              "hit": true
+            },
+            {
+              "text": "Right",
+              "box": [
+                173,
+                245,
+                45,
+                45
+              ],
+              "hit": true
+            }
+          ]
+        },
+        "resumed": {
+          "level": "cavern",
+          "keyboard": false,
+          "summary": {
+            "text": "Objectives",
+            "box": [
+              25,
+              82,
+              106,
+              44
+            ],
+            "hit": true
+          },
+          "guidance": {
+            "text": "Level objectives",
+            "box": [
+              25,
+              132,
+              256,
+              70
+            ],
+            "hit": true
+          },
+          "controls": [
+            {
+              "text": "↻ Restart",
+              "box": [
+                627,
+                22,
+                98,
+                46
+              ],
+              "hit": true
+            },
+            {
+              "text": "Forward",
+              "box": [
+                20,
+                245,
+                45,
+                45
+              ],
+              "hit": true
+            },
+            {
+              "text": "Left",
+              "box": [
+                71,
+                245,
+                45,
+                45
+              ],
+              "hit": true
+            },
+            {
+              "text": "Back",
+              "box": [
+                122,
+                245,
+                45,
+                45
+              ],
+              "hit": true
+            },
+            {
+              "text": "Right",
+              "box": [
+                173,
+                245,
+                45,
+                45
+              ],
+              "hit": true
+            }
+          ]
+        },
+        "restart": {
+          "level": "kiln",
+          "keyboard": false,
+          "summary": {
+            "text": "Objectives",
+            "box": [
+              25,
+              82,
+              106,
+              44
+            ],
+            "hit": true
+          },
+          "guidance": {
+            "text": "Level objectives",
+            "box": [
+              25,
+              132,
+              256,
+              54
+            ],
+            "hit": true
+          },
+          "controls": [
+            {
+              "text": "↻ Restart",
+              "box": [
+                627,
+                22,
+                98,
+                46
+              ],
+              "hit": true
+            },
+            {
+              "text": "Forward",
+              "box": [
+                20,
+                245,
+                45,
+                45
+              ],
+              "hit": true
+            },
+            {
+              "text": "Left",
+              "box": [
+                71,
+                245,
+                45,
+                45
+              ],
+              "hit": true
+            },
+            {
+              "text": "Back",
+              "box": [
+                122,
+                245,
+                45,
+                45
+              ],
+              "hit": true
+            },
+            {
+              "text": "Right",
+              "box": [
+                173,
+                245,
+                45,
+                45
+              ],
+              "hit": true
+            }
+          ]
+        }
+      },
+      "terminal": {
+        "activeLevel": "cavern",
+        "position": [
+          0,
+          0.45,
+          -1.6
+        ],
+        "checkpoint": "service-checkpoint",
+        "score": 10,
+        "itemCount": 0,
+        "outcome": "won"
+      },
+      "restart": {
+        "activeLevel": "kiln",
+        "position": [
+          0,
+          0.45,
+          0
+        ],
+        "checkpoint": null,
+        "score": 0,
+        "itemCount": 0,
+        "outcome": "playing"
+      },
+      "archive": null,
+      "pageErrors": [],
+      "externalRequests": []
+    }
+  ]
+}
