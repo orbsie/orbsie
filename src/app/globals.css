@@ -2425,10 +2425,7 @@ kbd {
   background: #7196791a;
 }
 .is-landing .dictation-button {
-  color: #c8d9d7;
-}
-.is-landing .dictation-button:hover {
-  background: #ffffff12;
+  color: var(--green);
 }
 .dictation-button.is-listening,
 .is-landing .dictation-button.is-listening {
@@ -2441,7 +2438,7 @@ kbd {
   color: #9d635e;
 }
 .is-landing .dictation-status {
-  color: #f1b5aa;
+  color: #84413f;
 }
 @media (max-width: 650px) {
   .composer-actions {
