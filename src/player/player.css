@@ -72,8 +72,14 @@ header span {
   gap: 10px;
   pointer-events: none;
 }
-.score {
+.player-scoreboard {
   margin-left: auto;
+  flex-shrink: 0;
+  display: grid;
+  justify-items: end;
+  gap: 6px;
+}
+.score {
   background: #ffffeccc;
   border-radius: 14px;
   padding: 15px;
@@ -90,6 +96,7 @@ footer {
   pointer-events: none;
 }
 .player-instructions {
+  min-width: 0;
   max-width: 360px;
   margin: 0;
   padding: 8px 12px;

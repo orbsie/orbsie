@@ -66,6 +66,7 @@ import {
   type PlayerInputDetail,
 } from "@/lib/player-input";
 import { GameSession, GAME_RULES_RESTART_NOTICE } from "@/lib/game-session";
+import type { GameCountdownHudStore } from "@/lib/game-countdown-hud";
 import {
   resolveRuntimeScene,
   runtimeEntityMatrix,
@@ -173,6 +174,7 @@ const localSoftwareBounds = new WeakMap<
 >();
 
 type SoftwareWorldProps = {
+  countdownHud?: GameCountdownHudStore;
   navigation: WorldNavigationState;
   getNavigation: () => WorldNavigationState;
   navigationGestureController: WorldNavigationGestureController;
@@ -2107,6 +2109,7 @@ function drawScene(
 }
 
 export default function SoftwareWorld({
+  countdownHud,
   navigation,
   getNavigation,
   navigationGestureController,
@@ -2407,6 +2410,7 @@ export default function SoftwareWorld({
   const onNavigationReadyRef = useRef(onNavigationReady);
   const onRendererReadyRef = useRef(onRendererReady);
   const onErrorRef = useRef(onError);
+  const countdownHudRef = useRef(countdownHud);
   const reviewProjectRef = useRef(project);
   const reviewPhaseRef = useRef(phase);
   const navigationReadyNotified = useRef(false);
@@ -2430,6 +2434,7 @@ export default function SoftwareWorld({
   onNavigationReadyRef.current = onNavigationReady;
   onRendererReadyRef.current = onRendererReady;
   onErrorRef.current = onError;
+  countdownHudRef.current = countdownHud;
 
   useEffect(() => {
     reviewMounted.current = true;
@@ -2928,6 +2933,9 @@ export default function SoftwareWorld({
             }
           }
         } else inputRef.current.clear();
+        countdownHudRef.current?.update(
+          current.playing && !session.error ? session.state : undefined,
+        );
         if (current.playing) {
           const focusCell = playbackFormationResidencyFocusCell(
             playerRef.current.position,

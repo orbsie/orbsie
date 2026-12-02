@@ -79,6 +79,8 @@ import {
   endPlayerPointerInput,
 } from "@/lib/player-input";
 import { playerSpaceControl } from "@/lib/player-controls";
+import { createGameCountdownHud } from "@/lib/game-countdown-hud";
+import { GameCountdownHud } from "./game-countdown-hud";
 import {
   recoveredGenerationInput,
   recoveredGenerationProject,
@@ -480,6 +482,7 @@ function ObjectFinder({
 
 export default function Orbsie() {
   const s = useOrb();
+  const [countdownHud] = useState(createGameCountdownHud);
   const spaceControl = playerSpaceControl(s.project);
   const [prompt, setPrompt] = useState("");
   const [followUp, setFollowUpState] = useState<FollowUp | null>(null);
@@ -3264,6 +3267,7 @@ export default function Orbsie() {
     onClick: () => void resumeInterruptedReview(),
   };
   const reset = () => {
+    countdownHud.update();
     s.set({
       score: [],
       gameScore: 0,
@@ -3754,6 +3758,7 @@ export default function Orbsie() {
       >
         <World
           key={rendererRetryToken}
+          countdownHud={countdownHud}
           rendererRetryToken={rendererRetryToken}
           onRendererReady={handleRendererReady}
           onRendererFallback={handleRendererFallback}
@@ -4439,31 +4444,34 @@ export default function Orbsie() {
           </div>
           {s.playing && (
             <>
-              <div className="game-hud">
-                <span className="crystal-symbol">◆</span>
-                <strong>
-                  {s.project.game ? (
-                    s.gameScore
-                  ) : (
-                    <>
-                      {collected} <span>/ {total}</span>
-                    </>
-                  )}
-                </strong>
-                <span>
-                  {s.project.game
-                    ? "Score"
-                    : total
-                      ? "Crystals collected"
-                      : "Explore your garden"}
-                </span>
-                <button
-                  className="icon-button"
-                  aria-label="Restart game"
-                  onClick={reset}
-                >
-                  <RotateCcw size={16} />
-                </button>
+              <div className="game-hud-stack">
+                <div className="game-hud">
+                  <span className="crystal-symbol">◆</span>
+                  <strong>
+                    {s.project.game ? (
+                      s.gameScore
+                    ) : (
+                      <>
+                        {collected} <span>/ {total}</span>
+                      </>
+                    )}
+                  </strong>
+                  <span>
+                    {s.project.game
+                      ? "Score"
+                      : total
+                        ? "Crystals collected"
+                        : "Explore your garden"}
+                  </span>
+                  <button
+                    className="icon-button"
+                    aria-label="Restart game"
+                    onClick={reset}
+                  >
+                    <RotateCcw size={16} />
+                  </button>
+                </div>
+                <GameCountdownHud store={countdownHud} />
               </div>
               <div className="keyboard-hint">
                 <kbd>W</kbd>

@@ -18,6 +18,8 @@ import {
 import { playerControlsHelp, playerSpaceControl } from "../lib/player-controls";
 import { WORLD_NAVIGATION_PLAY_MIN_DISTANCE } from "../lib/world-navigation";
 import { GraphicsGuidance } from "../components/graphics-guidance";
+import { GameCountdownHud } from "../components/game-countdown-hud";
+import { createGameCountdownHud } from "../lib/game-countdown-hud";
 import { installWorldPlaybackAssets } from "../lib/asset-playback-catalog";
 import {
   installWorldSurfaceMaterials,
@@ -142,6 +144,7 @@ async function loadStandaloneProject(signal: AbortSignal) {
 
 function PlayerApp() {
   const s = useOrb();
+  const [countdownHud] = useState(createGameCountdownHud);
   const spaceControl = playerSpaceControl(s.project);
   const [error, setError] = useState("");
   const [graphicsError, setGraphicsError] = useState("");
@@ -156,6 +159,7 @@ function PlayerApp() {
   const focusGameplayRegion = () =>
     gameplayRegion.current?.focus({ preventScroll: true });
   const resetGame = () => {
+    countdownHud.update();
     s.set({
       score: [],
       gameScore: 0,
@@ -221,6 +225,7 @@ function PlayerApp() {
         {loaded && (
           <World
             key={rendererRetryToken}
+            countdownHud={countdownHud}
             initialNavigationDistance={WORLD_NAVIGATION_PLAY_MIN_DISTANCE}
             rendererRetryToken={rendererRetryToken}
             onReady={() => setSceneReady(true)}
@@ -274,15 +279,18 @@ function PlayerApp() {
           {s.project.game?.instructions && (
             <p className="player-instructions">{s.project.game.instructions}</p>
           )}
-          <div className="score">
-            {s.project.game ? (
-              `Score: ${s.gameScore}`
-            ) : (
-              <>
-                ◆ {collectibles.filter((e) => s.score.includes(e.id)).length} /{" "}
-                {collectibles.length}
-              </>
-            )}
+          <div className="player-scoreboard">
+            <div className="score">
+              {s.project.game ? (
+                `Score: ${s.gameScore}`
+              ) : (
+                <>
+                  ◆ {collectibles.filter((e) => s.score.includes(e.id)).length}{" "}
+                  / {collectibles.length}
+                </>
+              )}
+            </div>
+            <GameCountdownHud store={countdownHud} />
           </div>
         </div>
       )}

@@ -48,6 +48,7 @@ import {
 } from "@/lib/scene-review-capture";
 import type { Entity, Project } from "@/lib/protocol";
 import { GameSession, GAME_RULES_RESTART_NOTICE } from "@/lib/game-session";
+import type { GameCountdownHudStore } from "@/lib/game-countdown-hud";
 import {
   DEFAULT_MOVEMENT_HEADING,
   PlayerInputTracker,
@@ -1647,6 +1648,7 @@ function FormationProxy({
 
 function Player({
   session,
+  countdownHud,
   followPositionRef,
   movementHeading,
   displayedGameplayRecipes,
@@ -1655,6 +1657,7 @@ function Player({
   onInputLatency,
 }: {
   session: GameSession;
+  countdownHud?: GameCountdownHudStore;
   followPositionRef: { current: WorldNavigationVec3 };
   movementHeading: number;
   displayedGameplayRecipes: DisplayedGameplayRecipeRegistry;
@@ -1800,6 +1803,7 @@ function Player({
     followPositionRef.current = state.current.position;
     if (!playing) {
       inputs.current.clear();
+      countdownHud?.update();
       return;
     }
     const dt = Math.min(delta, 0.04);
@@ -1897,6 +1901,7 @@ function Player({
       if (session.error && current.error !== session.error.message)
         s.set({ error: session.error.message });
     } else if (result.won && !s.won) s.set({ won: true });
+    countdownHud?.update(session.error ? undefined : session.state);
     if (gameplayObservationRequested()) {
       const observedEntities = s.project.entities.flatMap((entity) => {
         const effective = session.effectiveEntity(entity);
@@ -2321,6 +2326,7 @@ export function visibleWebGLNavigationEntityIds(
 function Scene({
   onReady,
   onInputLatency,
+  countdownHud,
   onNavigationReady,
   onNavigationCommand,
   onNavigationClickSuppression,
@@ -2335,6 +2341,7 @@ function Scene({
 }: {
   onReady?: () => void;
   onInputLatency?: (snapshot: PlayerInputLatencySnapshot) => void;
+  countdownHud?: GameCountdownHudStore;
   onNavigationReady?: () => void;
   onNavigationCommand: (command: WorldNavigationCommand) => void;
   onNavigationClickSuppression: (pointerId: number) => void;
@@ -3435,6 +3442,7 @@ function Scene({
           })}
           <Player
             session={session}
+            countdownHud={countdownHud}
             followPositionRef={playerPositionRef}
             movementHeading={STANDALONE_MOVEMENT_HEADING ?? navigation.heading}
             displayedGameplayRecipes={displayedGameplayRecipes}
@@ -3676,6 +3684,7 @@ export default function World({
   onRendererReady,
   onError,
   onInputLatency,
+  countdownHud,
   onRendererFallback,
   rendererRetryToken = 0,
   initialNavigationDistance,
@@ -3684,10 +3693,15 @@ export default function World({
   onRendererReady?: (renderer?: "webgl" | "software") => void;
   onError?: (message: string) => void;
   onInputLatency?: (snapshot: PlayerInputLatencySnapshot) => void;
+  countdownHud?: GameCountdownHudStore;
   onRendererFallback?: (message: string) => void;
   rendererRetryToken?: number;
   initialNavigationDistance?: number;
 } = {}) {
+  useEffect(
+    () => () => countdownHud?.update(),
+    [countdownHud, rendererRetryToken],
+  );
   const project = useOrb((state) => state.project);
   const lighting = useMemo(
     () => getWorldLighting(project.environment.sky, project.environment.ground),
@@ -4086,12 +4100,13 @@ export default function World({
       )
         return;
       failedAttemptRef.current = attempt;
+      countdownHud?.update();
       clearNavigationGestures();
       setNavigationReady(false);
       setFailedAttempt(attempt);
       onRendererFallback?.(message);
     },
-    [attempt, clearNavigationGestures, onRendererFallback],
+    [attempt, clearNavigationGestures, countdownHud, onRendererFallback],
   );
   const notifyPrimaryFailureRef = useRef(notifyPrimaryFailure);
   notifyPrimaryFailureRef.current = notifyPrimaryFailure;
@@ -4103,6 +4118,7 @@ export default function World({
     )
       return;
     softwareFailedAttemptRef.current = attempt;
+    countdownHud?.update();
     setSoftwareFailedAttempt(attempt);
     onError?.(message);
   };
@@ -4151,6 +4167,7 @@ export default function World({
       renderer = (
         <Boundary key={`software-${attempt}`} onError={notifySoftwareFailure}>
           <SoftwareWorld
+            countdownHud={countdownHud}
             navigation={rendererNavigation}
             getNavigation={getNavigation}
             navigationGestureController={navigationGestureController}
@@ -4211,6 +4228,7 @@ export default function World({
             onChange={setRenderDpr}
           />
           <Scene
+            countdownHud={countdownHud}
             navigation={rendererNavigation}
             onReady={notifySceneReady}
             onInputLatency={onInputLatency}

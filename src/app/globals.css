@@ -786,11 +786,18 @@ p {
   color: #587b70;
   pointer-events: none;
 }
-.game-hud {
+.game-hud-stack {
   position: absolute;
   z-index: 3;
   top: 158px;
   right: 27px;
+  display: grid;
+  justify-items: end;
+  gap: 6px;
+  pointer-events: none;
+}
+.game-hud {
+  pointer-events: auto;
   background: #fffff3d9;
   padding: 13px 15px;
   border-radius: 13px;
@@ -1471,7 +1478,7 @@ kbd {
   .play-toolbar {
     top: 145px;
   }
-  .game-hud {
+  .game-hud-stack {
     top: 208px;
   }
   .welcome h1 {
@@ -1687,9 +1694,11 @@ kbd {
   .sheet-closed .scene-caption {
     bottom: 125px;
   }
-  .game-hud {
+  .game-hud-stack {
     top: 136px;
     right: 17px;
+  }
+  .game-hud {
     padding: 8px 10px;
     gap: 7px;
   }
@@ -1831,9 +1840,11 @@ kbd {
   .play-toolbar > button[aria-label] {
     padding: 7px;
   }
-  .game-hud {
+  .game-hud-stack {
     top: 100px;
     right: 16px;
+  }
+  .game-hud {
     padding: 9px 11px;
     gap: 7px;
   }
