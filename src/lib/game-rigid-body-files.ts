@@ -1,7 +1,8 @@
 export const RIGID_BODY_ENGINE_FILE = "rigid-body.js";
+export const RIGID_BODY_LICENSE_FILE = "rigid-body-LICENSE.txt";
 export const RIGID_BODY_FILES = [
   RIGID_BODY_ENGINE_FILE,
-  "rigid-body-LICENSE.txt",
+  RIGID_BODY_LICENSE_FILE,
 ] as const;
 
 function sceneDeclaresRigidBodies(scene: unknown): boolean {
