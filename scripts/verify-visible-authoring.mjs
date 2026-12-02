@@ -236,12 +236,25 @@ try {
   await context.route("**/api/trial", (route) =>
     route.fulfill({ json: { enabled: true, remaining: 3, limit: 3 } }),
   );
-  await context.route("**/api/models", (route) =>
-    route.fulfill({
-      json: {
-        models: planPilot ? [{ id: "openai/gpt-6-luna", name: "Luna" }] : [],
-      },
-    }),
+  await context.route(
+    (url) => url.origin === origin && url.pathname === "/api/models",
+    (route) =>
+      route.fulfill({
+        json: {
+          models: planPilot
+            ? [
+                {
+                  id: "openai/gpt-6-luna",
+                  name: "Luna",
+                  qualityRank: null,
+                  inputPrice: null,
+                  cachedInputPrice: null,
+                  outputPrice: null,
+                },
+              ]
+            : [],
+        },
+      }),
   );
   await context.route("**/api/projects", (route) =>
     route.fulfill({ json: { projects: [] } }),
@@ -271,7 +284,7 @@ try {
     await expect(page.locator(".software-world canvas")).toBeVisible();
   if (planPilot) {
     await page
-      .getByRole("button", { name: "3 free prompts", exact: true })
+      .getByRole("button", { name: "Free · 100% left", exact: true })
       .click();
     await page
       .getByRole("group", { name: "Creation quality" })
