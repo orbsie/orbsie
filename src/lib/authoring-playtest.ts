@@ -1142,15 +1142,14 @@ export async function runGameVerification(
     });
     if (
       options.onWon &&
-      state?.status === "won" &&
+      observedState?.status === "won" &&
       scenario.checks.some(
-        ({ type, ...check }) =>
-          type === "outcome" && "outcome" in check && check.outcome === "won",
+        (check) => check.type === "outcome" && check.outcome === "won",
       ) &&
       checkStatuses.every(({ status }) => status === "passed") &&
       (!route || route.status === "passed")
     )
-      options.onWon(scenario.id, state);
+      options.onWon(scenario.id, observedState);
     cases.push({
       id: scenario.id,
       frames,
