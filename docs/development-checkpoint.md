@@ -1,8 +1,41 @@
 # Development checkpoint
 
+## Complete valid streams, reveal timed targets, and edit radial arrays
+
+Production serves `8fa4c41` on `dpl_BGf2UEtSkbpSgwz6Mh5WMGhVmaJT`.
+The production build, standalone source rebuild, 394 focused tests, browser
+reproductions, and production smoke passed.
+All six [browser fixture benchmarks](evidence/authoring-routing-20261201/benchmarks.json)
+passed, including the animated platformer and independent export.
+
+- NDJSON and structured builds with a fully framed stop and complete candidate
+  commit after a single one-second window if the provider keeps the stream
+  open. The window preserves arriving usage and raw bytes. Diagnostics
+  distinguish expiry from clean EOF. Partial and refused responses still fail
+  validation, and caller cancellation takes precedence. The repro used one
+  provider request and a cancellation promise that stayed pending.
+- A model recipe can repeat an already-positioned part around any named axis,
+  keep or rotate its orientation, and patch the arc independently of the
+  source. A six-part fixture committed in 1.076 s and its wider arc committed in
+  0.527 s. An overlapping edit preserved the last saved version. Undo, redo,
+  reload, ZIP, and the offline player retained the six copies.
+- The Lantern Exit verifier formerly stopped at frame 1 with zero targets
+  reached even though manual play could win after the reveal. It now advances
+  the live countdown within budget and verifies the route at frame 91. In
+  Chromium, manual play also won three points after restart and a second reveal.
+- Build updates can select the exact rendered object. The browser checked
+  duplicate labels, keyboard activation, continued typing focus, deletion,
+  and a new object that reused the deleted ID. The same object stays selectable
+  through refinement, and deleting it clears the old selection.
+
+Four isolated Sol worktrees and a product review delivered this release.
+Fixture evidence is in `/tmp/orbsie-routing-wave-xocPzn`. The product review
+records the [before and after Lantern Exit run](/tmp/orbsie-pm-lantern-candidate.2kgApv/candidate-evidence.md).
+Live DeepSeek and physical-device acceptance remain open.
+
 ## Rebuild the ten landing globes as detailed dioramas
 
-Production serves `6cc6605` on `dpl_En6vBcer7a3omegUKGKKumkbzi3r`.
+Released `6cc6605` on `dpl_En6vBcer7a3omegUKGKKumkbzi3r`.
 Each globe has two redesigned showcase models. The new details include
 terraced forest buildings, a docked submersible and service crane, a lunar
 sampling drill, and layered minerals inside the open geode. Repeating props
