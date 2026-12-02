@@ -1879,14 +1879,62 @@ kbd {
 }
 
 @media (max-width: 650px) and (orientation: portrait) {
-  .win-card:has(.campaign-build-progress) {
+  .is-public .win-card:has(.campaign-build-progress) {
     top: max(176px, calc(50% - 150px));
     transform: translateX(-50%);
     padding: 22px;
   }
 }
 
+@media (max-width: 650px) and (orientation: portrait),
+  (orientation: landscape) and (max-height: 600px) and (pointer: coarse) {
+  .is-workspace:not(.is-public) > .win-card {
+    /* Reserve space for the editor toolbar and the collapsed conversation. */
+    --result-top: calc(176px + env(safe-area-inset-top, 0px));
+    --result-bottom: calc(60px + env(safe-area-inset-bottom, 0px));
+    position: fixed;
+    inset-block: var(--result-top) var(--result-bottom);
+    left: 50%;
+    width: min(
+      340px,
+      calc(
+        100% - 2 *
+          max(20px, env(safe-area-inset-left), env(safe-area-inset-right))
+      )
+    );
+    min-width: 0;
+    height: fit-content;
+    max-height: calc(100dvh - var(--result-top) - var(--result-bottom));
+    margin-block: auto;
+    padding: 22px;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    overflow-wrap: anywhere;
+    transform: translateX(-50%);
+  }
+  .is-workspace:not(.is-public) > .win-card button {
+    min-height: 44px;
+  }
+}
+
 @media (orientation: landscape) and (max-height: 600px) and (pointer: coarse) {
+  .is-workspace:not(.is-public) > .win-card {
+    --result-top: calc(104px + env(safe-area-inset-top, 0px));
+    padding: 12px 16px;
+  }
+  .is-workspace:not(.is-public) > .win-card > span {
+    margin-inline-end: 6px;
+    font-size: 22px;
+    vertical-align: middle;
+  }
+  .is-workspace:not(.is-public) > .win-card h2 {
+    display: inline;
+    font-size: 21px;
+    vertical-align: middle;
+  }
+  .is-workspace:not(.is-public) > .win-card p {
+    margin: 8px 0;
+  }
   .app {
     height: 100dvh;
     min-height: 100dvh;
