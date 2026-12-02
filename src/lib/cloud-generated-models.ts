@@ -1,3 +1,4 @@
+import { ORBSIE_ACCOUNT_HEADER } from "./account-request";
 import { projectPlaybackEntities } from "./campaign-world";
 import {
   generatedModelMetadataSchema,
@@ -64,20 +65,24 @@ function base64(bytes: Uint8Array) {
 export async function uploadCloudGeneratedModels(
   project: Project,
   isCurrent = () => true,
+  { accountId, signal }: { accountId?: string; signal?: AbortSignal } = {},
 ) {
+  const headers = new Headers({ "Content-Type": "application/json" });
+  if (accountId !== undefined) headers.set(ORBSIE_ACCOUNT_HEADER, accountId);
   for (const expected of references(project).values()) {
     if (!isCurrent()) return false;
     const model = await readGeneratedModel(expected.sha256);
     if (!sameGeneratedProvenance(expected, model.metadata))
       throw Error("The saved model does not match this world's provenance.");
     if (!isCurrent()) return false;
+    const timeout = AbortSignal.timeout(45000);
     const result = await json(
       await fetch("/api/generated-models", {
         method: "PUT",
-        headers: { "Content-Type": "application/json" },
+        headers,
         credentials: "same-origin",
         redirect: "error",
-        signal: AbortSignal.timeout(45000),
+        signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
         body: JSON.stringify({
           metadata: model.metadata,
           glb: base64(model.glb),

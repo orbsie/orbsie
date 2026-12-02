@@ -1,6 +1,7 @@
 import { betterAuth, type BetterAuthOptions } from "better-auth";
 import { anonymous } from "better-auth/plugins";
 import { Pool } from "pg";
+import { ORBSIE_ACCOUNT_HEADER } from "../account-request";
 let pool: Pool | undefined;
 let auth: ReturnType<typeof betterAuth> | undefined;
 export function database() {
@@ -74,6 +75,12 @@ export async function requireUser(request: Request) {
     throw new HttpError(
       401,
       "Sign in to publish or save to your cloud library.",
+    );
+  const expectedAccountId = request.headers.get(ORBSIE_ACCOUNT_HEADER);
+  if (expectedAccountId !== null && expectedAccountId !== session.user.id)
+    throw new HttpError(
+      409,
+      "Your Orbsie account changed. Reload this page and try again.",
     );
   return session.user;
 }

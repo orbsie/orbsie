@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { ORBSIE_ACCOUNT_HEADER } from "../src/lib/account-request";
 import type { Project } from "../src/lib/protocol";
 const mocks = vi.hoisted(() => ({ read: vi.fn(), save: vi.fn() }));
 vi.mock("../src/lib/generated-models", async () => ({
@@ -38,7 +39,25 @@ it("uploads a shared asset once and verifies the returned provenance", async () 
   const [url, options] = fetcher.mock.calls[0];
   expect(url).toBe("/api/generated-models");
   expect(options.credentials).toBe("same-origin");
+  expect(new Headers(options.headers).has(ORBSIE_ACCOUNT_HEADER)).toBe(false);
   expect(JSON.parse(options.body).glb).toBe(glb.toString("base64"));
+});
+it("sends the expected account and preserves caller cancellation during uploads", async () => {
+  fetcher.mockResolvedValue(Response.json({ metadata }));
+  const controller = new AbortController();
+  expect(
+    await uploadCloudGeneratedModels(project, () => true, {
+      accountId: "active-account",
+      signal: controller.signal,
+    }),
+  ).toBe(true);
+  const [, options] = fetcher.mock.calls[0];
+  expect(new Headers(options.headers).get(ORBSIE_ACCOUNT_HEADER)).toBe(
+    "active-account",
+  );
+  expect(options.signal.aborted).toBe(false);
+  controller.abort();
+  expect(options.signal.aborted).toBe(true);
 });
 it("restores verified bytes only after an owner-authenticated response", async () => {
   fetcher.mockResolvedValue(
