@@ -1,5 +1,6 @@
 "use client";
 
+import { createBrowserRigidBodySession } from "../lib/game-rigid-body-loader";
 import {
   useCallback,
   useEffect,
@@ -994,9 +995,7 @@ export function softwareEntityMatrix(
   session: GameSession,
   playing: boolean,
 ): THREE.Matrix4 {
-  const override = playing
-    ? session.state?.entityOverrides[entity.id]
-    : undefined;
+  const override = playing ? session.entityOverride(entity.id) : undefined;
   if (usesRuntimeSceneMatrices(project))
     return runtimeEntityMatrix(
       resolveRuntimeScene(project),
@@ -2063,7 +2062,7 @@ function drawScene(
         entity.behavior?.type === "collect" ||
         entity.behavior?.type === "portal";
       const collectColor = playing
-        ? session.state?.entityOverrides[entity.id]?.color
+        ? session.entityOverride(entity.id)?.color
         : undefined;
       drawEntity(
         entry,
@@ -2387,7 +2386,11 @@ export default function SoftwareWorld({
   const playing = useOrb((state) => state.playing);
   const selected = useOrb((state) => state.selected);
   const score = useOrb((state) => state.score);
-  const session = useMemo(() => new GameSession(), []);
+  const session = useMemo(
+    () => new GameSession(createBrowserRigidBodySession),
+    [],
+  );
+  useEffect(() => () => session.dispose(), [session]);
   const hasEnteredPlay = useRef(playing);
   const [initialPlayerState] = useState(() => playerStartForProject(project));
   const playerRef = useRef<PlayerState>(copyPlayerState(initialPlayerState));
@@ -2940,7 +2943,7 @@ export default function SoftwareWorld({
                     resolveRuntimeScene(projectNow),
                     entity,
                     now / 1000,
-                    session.state?.entityOverrides[entity.id],
+                    session.entityOverride(entity.id),
                   ),
                 ]),
               )

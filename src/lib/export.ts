@@ -7,6 +7,7 @@ import {
 } from "fflate";
 import { committed, projectSchema, type Project } from "./protocol";
 import { projectPlaybackEntities } from "./campaign-world";
+import { projectNeedsRigidBodies } from "./game-rigid-body-loader";
 import {
   packCatalogAssets,
   referencedCatalogIds,
@@ -79,16 +80,33 @@ export async function exportWorld(project: Project) {
   const snapshot = committed(project);
   const entities = projectPlaybackEntities(snapshot);
   const materials = referencedSurfaceMaterials(entities);
-  const [js, css, source, worker, assetWorker, catalog] = await Promise.all([
-    fetch("/player/runtime.js"),
-    fetch("/player/runtime.css"),
-    fetch("/player/source.json"),
-    fetch("/player/generated-geometry-worker.js"),
-    fetch("/player/asset-standalone-worker.js"),
-    readCatalogProvenance(referencedCatalogIds(entities), {
-      includeLicenses: true,
-    }),
-  ]);
+  const usesRigidBodies = projectNeedsRigidBodies(snapshot);
+  const [js, css, source, worker, assetWorker, catalog, rigidBodyFiles] =
+    await Promise.all([
+      fetch("/player/runtime.js"),
+      fetch("/player/runtime.css"),
+      fetch("/player/source.json"),
+      fetch("/player/generated-geometry-worker.js"),
+      fetch("/player/asset-standalone-worker.js"),
+      readCatalogProvenance(referencedCatalogIds(entities), {
+        includeLicenses: true,
+      }),
+      usesRigidBodies
+        ? Promise.all(
+            ["rigid-body.js", "rigid-body-LICENSE.txt"].map(async (path) => {
+              const response = await fetch(`/player/${path}`);
+              if (!response.ok)
+                throw Error(
+                  "Physics is temporarily unavailable for downloads.",
+                );
+              return [
+                path,
+                new Uint8Array(await response.arrayBuffer()),
+              ] as const;
+            }),
+          )
+        : [],
+    ]);
   if (!js.ok || !css.ok || !source.ok || !worker.ok || !assetWorker.ok)
     throw Error(
       "The standalone runtime is not ready. Please try again after deployment.",
@@ -134,6 +152,9 @@ export async function exportWorld(project: Project) {
             zod: "4.5.4",
             fflate: "0.8.3",
             "idb-keyval": "6.3.0",
+            ...(usesRigidBodies && {
+              "@dimforge/rapier3d-deterministic-compat": "0.21.0",
+            }),
           },
           devDependencies: { vite: "8.2.2", esbuild: "0.28.2" },
         },
@@ -146,8 +167,9 @@ export async function exportWorld(project: Project) {
     ),
   };
   files["build.mjs"] = strToU8(
-    "import {execFileSync} from 'node:child_process';import {copyFileSync,cpSync,existsSync} from 'node:fs';execFileSync(process.execPath,['node_modules/vite/bin/vite.js','build'],{stdio:'inherit'});copyFileSync('project.json','dist/project.json');for(const path of ['generated-geometry-worker.js','asset-geometry-worker.js','models','assets','materials'])if(existsSync(path))cpSync(path,'dist/'+path,{recursive:true});",
+    "import {execFileSync} from 'node:child_process';import {copyFileSync,cpSync,existsSync} from 'node:fs';execFileSync(process.execPath,['node_modules/vite/bin/vite.js','build'],{stdio:'inherit'});copyFileSync('project.json','dist/project.json');for(const path of ['generated-geometry-worker.js','asset-geometry-worker.js','rigid-body.js','rigid-body-LICENSE.txt','models','assets','materials'])if(existsSync(path))cpSync(path,'dist/'+path,{recursive:true});",
   );
+  for (const [path, bytes] of rigidBodyFiles) files[path] = bytes;
   const sources = (await source.json()) as Record<string, string>;
   for (const [path, text] of Object.entries(sources)) {
     if (!path.startsWith("assets/catalog/licenses/"))

@@ -34,7 +34,10 @@ await Promise.all([
     minify: true,
     format: "esm",
     platform: "browser",
-    define: { ORBSIE_SCOPED_PLAYBACK: "true" },
+    define: {
+      ORBSIE_SCOPED_PLAYBACK: "true",
+      ORBSIE_BROWSER_VERIFICATION_WORKER: "true",
+    },
     supported: { "template-literal": false },
     plugins: [
       {

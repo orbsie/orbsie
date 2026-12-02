@@ -15,3 +15,7 @@ playwright-report/
 
 # Generated cloud texture packages are staged for upload.
 /assets/surface-materials/*.pbr
+
+# Built by the player bundle and downloaded only by physics projects.
+public/player/rigid-body.js
+public/player/rigid-body-LICENSE.txt

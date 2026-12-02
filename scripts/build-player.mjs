@@ -1,5 +1,5 @@
 import { build } from "esbuild";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 await mkdir("public/player", { recursive: true });
 const catalogManifest = JSON.parse(
   await readFile("assets/catalog/manifest.json", "utf8"),
@@ -38,6 +38,19 @@ const assetWorker = await build({
   format: "esm",
   outfile: "public/player/asset-geometry-worker.js",
 });
+const rigidBodyEngine = await build({
+  entryPoints: ["src/lib/game-rigid-body.ts"],
+  bundle: true,
+  metafile: true,
+  minify: true,
+  format: "esm",
+  platform: "browser",
+  outfile: "public/player/rigid-body.js",
+});
+await copyFile(
+  "node_modules/@dimforge/rapier3d-deterministic-compat/LICENSE",
+  "public/player/rigid-body-LICENSE.txt",
+);
 const scopedPlayback = { ORBSIE_SCOPED_PLAYBACK: "true" };
 const standaloneAssetWorker = await build({
   entryPoints: ["src/lib/asset-geometry-worker.ts"],
@@ -134,6 +147,7 @@ const paths = [
 ];
 const sources = {};
 const bundledSources = [
+  rigidBodyEngine,
   generatedWorker,
   assetWorker,
   standaloneAssetWorker,
@@ -159,5 +173,5 @@ for (const path of new Set([...paths, ...bundledSources])) {
   }
 }
 sources["build-source.mjs"] =
-  `import {build} from 'esbuild';await build({entryPoints:['src/lib/generated-geometry-worker.ts'],bundle:true,minify:true,format:'esm',outfile:'generated-geometry-worker.js'});await build({entryPoints:['src/lib/asset-geometry-worker.ts'],bundle:true,minify:true,format:'esm',outfile:'asset-geometry-worker.js',define:{ORBSIE_SCOPED_PLAYBACK:'true'},alias:{'@':'./src'}});await build({entryPoints:['src/player/main.tsx'],bundle:true,minify:true,jsx:'automatic',format:'esm',outfile:'runtime.js',define:{'process.env.NODE_ENV':'"production"',ORBSIE_SCOPED_PLAYBACK:'true',ORBSIE_STANDALONE_PLAYER:'true',ORBSIE_STANDALONE_WORKER:JSON.stringify('./generated-geometry-worker.js'),ORBSIE_STANDALONE_ASSET_WORKER:JSON.stringify('./asset-geometry-worker.js')},alias:{'@':'./src'}});`;
+  `import {build} from 'esbuild';import {existsSync} from 'node:fs';if(existsSync('rigid-body.js'))await build({entryPoints:['src/lib/game-rigid-body.ts'],bundle:true,minify:true,format:'esm',platform:'browser',outfile:'rigid-body.js'});await build({entryPoints:['src/lib/generated-geometry-worker.ts'],bundle:true,minify:true,format:'esm',outfile:'generated-geometry-worker.js'});await build({entryPoints:['src/lib/asset-geometry-worker.ts'],bundle:true,minify:true,format:'esm',outfile:'asset-geometry-worker.js',define:{ORBSIE_SCOPED_PLAYBACK:'true'},alias:{'@':'./src'}});await build({entryPoints:['src/player/main.tsx'],bundle:true,minify:true,jsx:'automatic',format:'esm',outfile:'runtime.js',define:{'process.env.NODE_ENV':'"production"',ORBSIE_SCOPED_PLAYBACK:'true',ORBSIE_STANDALONE_PLAYER:'true',ORBSIE_STANDALONE_WORKER:JSON.stringify('./generated-geometry-worker.js'),ORBSIE_STANDALONE_ASSET_WORKER:JSON.stringify('./asset-geometry-worker.js')},alias:{'@':'./src'}});`;
 await writeFile("public/player/source.json", JSON.stringify(sources));

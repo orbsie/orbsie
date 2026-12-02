@@ -18,6 +18,7 @@ import {
 import { GameTraversalWitness } from "./game-traversal-witness";
 import { measureGridBlocker } from "./grid-blocker-check";
 import { GameSession, type GameSessionInput } from "./game-session";
+import { createVerificationRigidBodySession } from "./game-rigid-body-loader";
 import {
   gameObjectPairKey,
   type GameProgramEntry,
@@ -172,7 +173,7 @@ function advanceRuntimeWorld(
           scene,
           entity,
           time,
-          session.state!.entityOverrides[entity.id],
+          session.entityOverride(entity.id),
         ),
       ]),
     );
@@ -268,11 +269,24 @@ export async function runAuthoringPlaytest(
   input: AuthoringPlaytestInput,
   signal: AbortSignal,
 ) {
+  const session = new GameSession(createVerificationRigidBodySession);
+  try {
+    return await runAuthoringPlaytestSession(project, input, signal, session);
+  } finally {
+    session.dispose();
+  }
+}
+
+async function runAuthoringPlaytestSession(
+  project: Project,
+  input: AuthoringPlaytestInput,
+  signal: AbortSignal,
+  session: GameSession,
+) {
   const trace = authoringPlaytestInputSchema.parse(input);
   signal.throwIfAborted();
   const binding = await createSceneBinding(project);
   signal.throwIfAborted();
-  const session = new GameSession();
   session.sync(project.id, project.game);
   const runtime: RuntimeWorld = {
     session,
@@ -321,6 +335,7 @@ export async function runAuthoringPlaytest(
     restartVerified,
   });
   if (
+    (project.game?.physics && !(await session.preparePhysics())) ||
     !session.state ||
     session.error ||
     project.entities.some(
@@ -396,6 +411,8 @@ export async function runAuthoringPlaytest(
         const terminalCollections = runtime.collections;
         const generation = session.resetGeneration;
         session.sync(project.id, project.game, 1);
+        if (project.game?.physics && !(await session.preparePhysics()))
+          return result("inconclusive");
         runtime.player = startPlayer(project);
         runtime.collections = [];
         restartVerified =
@@ -414,15 +431,48 @@ export async function runAuthoringPlaytest(
   return result("not-reached");
 }
 
+type GameVerificationOptions = {
+  entry?: GameProgramEntry;
+  onWon?: (caseId: string, state: GameProgramState) => void;
+};
+
 /** Evaluate a bounded suite against one immutable, revision-bound project. */
 export async function runGameVerification(
   project: Project,
   plan: GameVerificationPlan,
   signal: AbortSignal,
-  options: {
-    entry?: GameProgramEntry;
-    onWon?: (caseId: string, state: GameProgramState) => void;
-  } = {},
+  options: GameVerificationOptions = {},
+) {
+  const sessions: GameSession[] = [];
+  const clearSessions = () => {
+    for (const session of sessions.splice(0)) session.dispose();
+  };
+  const createSession = () => {
+    const session = new GameSession(createVerificationRigidBodySession);
+    sessions.push(session);
+    return session;
+  };
+  try {
+    return await verifyGameScenarios(
+      project,
+      plan,
+      signal,
+      options,
+      createSession,
+      clearSessions,
+    );
+  } finally {
+    clearSessions();
+  }
+}
+
+async function verifyGameScenarios(
+  project: Project,
+  plan: GameVerificationPlan,
+  signal: AbortSignal,
+  options: GameVerificationOptions,
+  createSession: () => GameSession,
+  clearSessions: () => void,
 ) {
   const begin = performance.now();
   const parsedPlan = gameVerificationPlanSchema.parse(plan);
@@ -468,13 +518,14 @@ export async function runGameVerification(
     : undefined;
 
   for (const scenario of parsedPlan.cases) {
+    clearSessions();
     signal.throwIfAborted();
     if (!projectReady || performance.now() - begin > VERIFICATION_BUDGET_MS) {
       cases.push(unresolved(scenario));
       continue;
     }
 
-    const candidateSession = new GameSession();
+    const candidateSession = createSession();
     candidateSession.sync(project.id, project.game, 0, options.entry);
     const needsInputResponse = scenario.checks.some(
       (check) => check.type === "input-response",
@@ -495,9 +546,25 @@ export async function runGameVerification(
     const needsNeutralBlockers = blockers.some(({ check }) => !check.fromId);
     const baselineSession =
       needsInputResponse || needsNeutralCollections || needsNeutralBlockers
-        ? new GameSession()
+        ? createSession()
         : undefined;
     baselineSession?.sync(project.id, project.game, 0, options.entry);
+    if (project.game?.physics) {
+      const prepared = await Promise.all([
+        candidateSession.preparePhysics(),
+        baselineSession?.preparePhysics() ?? true,
+      ]);
+      signal.throwIfAborted();
+      if (prepared.includes(false)) {
+        cases.push(unresolved(scenario));
+        continue;
+      }
+    }
+    const physicsPoses = () =>
+      project.game?.physics?.bodies.map(({ id }) =>
+        candidateSession.entityOverride(id),
+      );
+    const initialPhysicsPoses = physicsPoses();
     const candidate: RuntimeWorld = {
       session: candidateSession,
       player: startPlayer(project),
@@ -899,8 +966,7 @@ export async function runGameVerification(
           );
         if (motionScene)
           for (const track of motion) {
-            const override =
-              candidateSession.state?.entityOverrides[track.entity.id];
+            const override = candidateSession.entityOverride(track.entity.id);
             if (override?.visible === false) continue;
             const { elements } = runtimeEntityMatrix(
               motionScene,
@@ -959,6 +1025,29 @@ export async function runGameVerification(
     const needsRouteClick = routeInput?.targets
       .slice(route?.completed ?? 0)
       .some((id) => routeClickTargets.has(id));
+    if (
+      initialState &&
+      observedState &&
+      scenario.checks.some(({ type }) => type === "restart")
+    ) {
+      const generation = candidateSession.resetGeneration;
+      const previousPlayer = candidate.player;
+      candidateSession.sync(project.id, project.game, 1, options.entry);
+      const physicsReady =
+        !project.game?.physics || (await candidateSession.preparePhysics());
+      signal.throwIfAborted();
+      candidate.player = startPlayer(project);
+      candidate.collections = [];
+      restartVerified =
+        physicsReady &&
+        !candidateSession.error &&
+        candidateSession.resetGeneration === generation + 1 &&
+        sameState(candidateSession.state, initialState) &&
+        sameState(physicsPoses(), initialPhysicsPoses) &&
+        candidate.player !== previousPlayer &&
+        sameState(candidate.player, initialPlayer) &&
+        candidate.collections.length === 0;
+    }
     const checkStatuses = scenario.checks.map((check, index) => {
       const state = observedState;
       let status: "passed" | "failed" | "inconclusive";
@@ -1090,24 +1179,6 @@ export async function runGameVerification(
           break;
         }
         case "restart":
-          if (!restartVerified) {
-            if (!initialState || !state) {
-              restartVerified = false;
-            } else {
-              const generation = candidateSession.resetGeneration;
-              const previousPlayer = candidate.player;
-              candidateSession.sync(project.id, project.game, 1, options.entry);
-              candidate.player = startPlayer(project);
-              candidate.collections = [];
-              restartVerified =
-                !candidateSession.error &&
-                candidateSession.resetGeneration === generation + 1 &&
-                sameState(candidateSession.state, initialState) &&
-                candidate.player !== previousPlayer &&
-                sameState(candidate.player, initialPlayer) &&
-                candidate.collections.length === 0;
-            }
-          }
           status = !initialState
             ? "inconclusive"
             : restartVerified

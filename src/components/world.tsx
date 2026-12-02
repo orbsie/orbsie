@@ -1,4 +1,5 @@
 "use client";
+import { createBrowserRigidBodySession } from "../lib/game-rigid-body-loader";
 import {
   Canvas,
   useFrame,
@@ -1161,9 +1162,7 @@ else if (uGameTintEnabled > 0.5) diffuseColor.rgb = uGameTint;`,
             particles.current?.visible === true);
       return;
     }
-    const override = playing
-      ? session.state?.entityOverrides[entity.id]
-      : undefined;
+    const override = playing ? session.entityOverride(entity.id) : undefined;
     const tint = override?.color ?? paletteColor;
     gameTintEnabled.current.value = override?.color ? 1 : paletteColor ? 2 : 0;
     if (tint) gameTint.value.set(tint);
@@ -1504,9 +1503,7 @@ function FormationProxy({
       .set(...visualBounds.size)
       .multiplyScalar(sizeMultiplier);
 
-    const override = playing
-      ? session.state?.entityOverrides[entity.id]
-      : undefined;
+    const override = playing ? session.entityOverride(entity.id) : undefined;
     const positionOverride = override?.position;
     const animatedShape = override?.rotation || override?.scale;
     const moving = entity.stage === "ready" && entity.behavior?.type === "move";
@@ -1883,7 +1880,7 @@ function Player({
               hierarchyScene,
               entity,
               clock.elapsedTime,
-              session.state?.entityOverrides[entity.id],
+              session.entityOverride(entity.id),
             ),
           ]),
         )
@@ -2405,7 +2402,11 @@ function Scene({
   getNavigation: () => WorldNavigationProjectState["navigation"];
   landingTheme: LandingOrbTheme;
 }) {
-  const session = useMemo(() => new GameSession(), []);
+  const session = useMemo(
+    () => new GameSession(createBrowserRigidBodySession),
+    [],
+  );
+  useEffect(() => () => session.dispose(), [session]);
   const project = useOrb(renderedProject);
   const projectId = project.id;
   const phase = useOrb((s) => s.phase),
