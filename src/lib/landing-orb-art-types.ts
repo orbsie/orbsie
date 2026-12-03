@@ -53,21 +53,37 @@ export interface OrbLandmark {
   drift?: true;
 }
 
+export interface OrbCloudLayer {
+  readonly color: string;
+  readonly opacity: number;
+  readonly speed: number;
+  readonly scale: number;
+  readonly style: "wisps" | "bands" | "mist" | "embers";
+}
+
+export interface OrbSurfaceSample {
+  radius: number;
+  color: LandingOrbColor;
+  bump?: number;
+  roughness?: number;
+  metalness?: number;
+  ao?: number;
+  emissive?: LandingOrbColor;
+}
+
 export interface OrbTerrain {
   sky: readonly [string, string, string];
   fill: string;
   roughness: number;
   metalness?: number;
+  hasEmissive?: boolean;
+  clouds?: OrbCloudLayer;
   surface(
     x: number,
     y: number,
     z: number,
     theme: LandingOrbTheme,
-  ): {
-    radius: number;
-    color: LandingOrbColor;
-    bump?: number;
-  };
+  ): OrbSurfaceSample;
 }
 
 export interface OrbArt extends OrbTerrain {

@@ -270,7 +270,13 @@ it
           `Bearer ${providerKey}`,
         );
         const body = JSON.parse(String(init?.body));
-        if (body.stream) {
+        const userMessage = body.messages?.find(
+          ({ role }: { role: string }) => role === "user",
+        )?.content;
+        const isReview =
+          typeof userMessage === "string" &&
+          userMessage.startsWith("REVIEW CONTENT JSON:");
+        if (body.stream && !isReview) {
           generationCalls += 1;
           const content =
             commands.map((command) => JSON.stringify(command)).join("\n") +

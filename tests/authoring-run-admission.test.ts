@@ -366,7 +366,7 @@ it("rejects a different identity, provider, or prompt with the same safe error",
   }
 });
 
-it.each(["active", "finalized"] as const)(
+it.each(["active", "reviewing", "final-review", "finalized"] as const)(
   "rejects a %s prior run without issuing a replacement",
   async (phase) => {
     const value = recoveryInput();
@@ -376,6 +376,37 @@ it.each(["active", "finalized"] as const)(
       status: 409,
     });
     expect(deps.issueReviewOnly).not.toHaveBeenCalled();
+  },
+);
+
+it.each(["reviewing", "final-review"] as const)(
+  "reclaims a stale stranded %s prior run on recovery",
+  async (phase) => {
+    const value = recoveryInput();
+    const prior = await matchingPrior(value);
+    deps.readRun.mockResolvedValue({
+      ...prior,
+      phase,
+      staleReview: true,
+    });
+    deps.issueReviewOnly.mockResolvedValue({
+      runId: "44444444-4444-4444-8444-444444444444",
+      trialRemaining: null,
+      expiresAt: new Date(),
+    });
+
+    const admitted = await admitReviewOnlyAuthoringRun(value);
+
+    expect(deps.issueReviewOnly).toHaveBeenCalledWith(
+      expect.objectContaining({
+        priorRunId: value.priorRunId,
+        reclaimStaleReview: true,
+      }),
+    );
+    expect(admitted).toEqual({
+      runId: "44444444-4444-4444-8444-444444444444",
+      trialRemaining: null,
+    });
   },
 );
 

@@ -1218,4 +1218,50 @@ describe("store authoring activity", () => {
       ),
     ).toBe(true);
   });
+
+  it("ignores blank NDJSON keepalive lines before, during, and after reasoning", async () => {
+    const encoder = new TextEncoder();
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(encoder.encode("\n"));
+        controller.enqueue(
+          encoder.encode(
+            `${JSON.stringify({ type: "authoring_note", version: 1, message: "Planning the scene…" })}\n`,
+          ),
+        );
+        controller.enqueue(encoder.encode("\n"));
+        controller.enqueue(encoder.encode("\n"));
+        controller.enqueue(
+          encoder.encode(
+            `${JSON.stringify({ type: "commit_revision", message: "Scene ready." })}\n`,
+          ),
+        );
+        controller.enqueue(encoder.encode("\n"));
+        controller.close();
+      },
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>(
+        async () =>
+          new Response(body, {
+            headers: { "Content-Type": "application/x-ndjson" },
+          }),
+      ),
+    );
+
+    await useOrb.getState().run("Princesses dancing inside a laje", connection);
+    const state = useOrb.getState();
+    expect(state.error).toBe("");
+    expect(state.project.revision).toBe(1);
+    expect(state.authoringActivity.map((event) => event.message)).toContain(
+      "Planning the scene…",
+    );
+    expect(state.authoringActivity.at(-1)?.kind).toBe("completed");
+    expect(
+      readGenerationDiagnostics().find((entry) => entry.kind === "generation"),
+    ).toMatchObject({
+      terminal: { reason: "completed" },
+    });
+  });
 });

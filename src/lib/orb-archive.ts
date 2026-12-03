@@ -9,6 +9,7 @@ import {
   validateGeneratedGLB,
 } from "./generated-models";
 import { projectSchema, type Project } from "./protocol";
+import { projectPlaybackEntities } from "./campaign-world";
 import { resolveEditorCatalogForProjects } from "./editor-catalog";
 
 export const MAX_ORB_ARCHIVE_BYTES = 64 * 1024 * 1024;
@@ -274,14 +275,15 @@ async function sha256(bytes: Uint8Array) {
 }
 
 function committedImport(project: Project): Project {
-  if (project.entities.some((entity) => entity.stage !== "ready"))
+  const entities = projectPlaybackEntities(project);
+  if (entities.some((entity) => entity.stage !== "ready"))
     throw Error(
       "The project contains unfinished entities and cannot be imported.",
     );
-  if (project.entities.some((entity) => !entity.geometry))
+  if (entities.some((entity) => !entity.geometry))
     throw Error("The project contains entities with missing geometry.");
   if (
-    project.entities.some(
+    entities.some(
       (entity) =>
         entity.geometry?.kind === "generated" && !entity.geometry.model,
     )
@@ -318,7 +320,7 @@ export async function readOrbArchive(
     string,
     ReturnType<typeof generatedModelMetadataSchema.parse>
   >();
-  for (const entity of project.entities) {
+  for (const entity of projectPlaybackEntities(project)) {
     const geometry = entity.geometry;
     if (geometry?.kind !== "generated" || !geometry.model) continue;
     const metadata = generatedModelMetadataSchema.parse(geometry.model);

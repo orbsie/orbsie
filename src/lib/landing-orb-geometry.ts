@@ -21,8 +21,8 @@ export function landingOrbGeometry(
 ) {
   const geometry = new THREE.SphereGeometry(
     3,
-    mapped ? 96 : 128,
-    mapped ? 72 : 96,
+    128,
+    96,
   );
   const position = geometry.getAttribute("position");
   const colors = new Float32Array(position.count * 3);

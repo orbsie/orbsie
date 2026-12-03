@@ -10,9 +10,9 @@ type DetailedObjectMeshSummary = Omit<ObjectMeshSummary, "silhouette"> & {
 };
 
 const MAX_BAKED_MESH_ELEMENTS = 75_000;
-// At most 32 lathe parts × 31 profile spans × 14 segments × 6 corners,
-// plus fewer than 10,000 corners for any built-in base mesh.
-const MAX_DETAILED_MESH_ELEMENTS = 100_000;
+// At most 32 lathe parts × 31 profile spans × 28 segments × 6 corners,
+// plus built-in base meshes at 28 segments.
+const MAX_DETAILED_MESH_ELEMENTS = 250_000;
 type Projection = readonly [
   uAxis: number,
   vAxis: number,

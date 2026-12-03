@@ -112,11 +112,14 @@ const nonBlankEntityLabelSchema = entityLabelSchema.regex(
   /\S/,
   "Entity labels cannot be blank.",
 );
+const partSurfaceFactor = z.number().finite().min(0).max(1).optional();
 const partTransformSchema = z.object({
   position: vector,
   scale: vector,
   rotation: vector.optional(),
   color,
+  roughness: partSurfaceFactor,
+  metalness: partSurfaceFactor,
 });
 const latheProfilePoint = z.tuple([
   z.number().finite().min(0).max(100),
@@ -129,6 +132,8 @@ const segmentPartSchema = z
     to: vector,
     radius: z.number().finite().min(0.001).max(10),
     color,
+    roughness: partSurfaceFactor,
+    metalness: partSurfaceFactor,
   })
   .strict()
   .superRefine((part, context) => {

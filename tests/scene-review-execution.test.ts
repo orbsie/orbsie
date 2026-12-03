@@ -2354,4 +2354,130 @@ describe("executeSceneReview", () => {
     resolveSecondRead();
     expect(canceled).toBe(true);
   });
+
+  it.each(["eof", "grace-expired"] as const)(
+    "streams OpenRouter DeepSeek reviews over SSE with xhigh reasoning and excludes Krea (%s)",
+    async (bodyEnd) => {
+      vi.useFakeTimers();
+      const project = blankProject();
+      const caller = new AbortController();
+      const expectedReview = reviewFor(project);
+      const encoded = JSON.stringify(expectedReview);
+      const splitAt = Math.floor(encoded.length / 2);
+      const sseFrames = [
+        ": OPENROUTER PROCESSING\n\n",
+        `data: ${JSON.stringify({ choices: [{ delta: { reasoning: "Inspecting silhouette..." }, finish_reason: null }] })}\n\n`,
+        `data: ${JSON.stringify({ choices: [{ delta: { content: encoded.slice(0, splitAt), refusal: null }, finish_reason: null }] })}\n\n`,
+        `data: ${JSON.stringify({ choices: [{ delta: { content: encoded.slice(splitAt), refusal: "" }, finish_reason: "stop" }] })}\n\n`,
+        `data: ${JSON.stringify({ choices: [], usage: { prompt_tokens: 100, completion_tokens: 50 } })}\n\n`,
+      ];
+      let resolveHeldOpen!: () => void;
+      const heldOpen = new Promise<void>((resolve) => {
+        resolveHeldOpen = resolve;
+      });
+      const cancel = vi.fn(async () => undefined);
+      const stream = new ReadableStream<Uint8Array>({
+        start(controller) {
+          for (const frame of sseFrames)
+            controller.enqueue(new TextEncoder().encode(frame));
+          if (bodyEnd === "eof") {
+            controller.enqueue(new TextEncoder().encode("data: [DONE]\n\n"));
+            controller.close();
+          }
+        },
+        pull() {
+          resolveHeldOpen();
+        },
+        cancel,
+      });
+      const capture = {
+        append: vi.fn<(chunk: Uint8Array) => void>(),
+        finish: vi
+          .fn<(_complete: boolean) => Promise<void>>()
+          .mockResolvedValue(undefined),
+      };
+      const createCapture = vi
+        .spyOn(rawProviderOutput, "createRawProviderOutput")
+        .mockReturnValue(capture);
+      const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+        new Response(stream, {
+          status: 200,
+          headers: { "Content-Type": "text/event-stream; charset=utf-8" },
+        }),
+      );
+      const pending = executeSceneReview(
+        inputFor(project, {
+          model: deepSeekModel,
+          signal: caller.signal,
+          capabilities: capabilities({
+            jsonObject: { supported: true, source: "catalog" },
+          }),
+        }),
+      );
+      try {
+        if (bodyEnd === "grace-expired") {
+          await heldOpen;
+          expect(vi.getTimerCount()).toBe(1);
+          await vi.advanceTimersByTimeAsync(1_000);
+          expect(cancel).toHaveBeenCalledOnce();
+        }
+        const result = await pending;
+        expect(result.review).toEqual(expectedReview);
+        expect(fetchMock).toHaveBeenCalledOnce();
+        const submitted = JSON.parse(String(fetchMock.mock.calls[0][1]?.body));
+        expect(submitted.stream).toBe(true);
+        expect(submitted.stream_options).toEqual({ include_usage: true });
+        expect(submitted.reasoning).toEqual({ effort: "xhigh" });
+        expect(submitted.provider).toEqual({
+          ignore: ["Krea"],
+          require_parameters: true,
+        });
+        expect(submitted.messages[0].content).toContain(
+          `never include a top-level "type" key`,
+        );
+        expect(createCapture).toHaveBeenCalledWith(
+          expect.objectContaining({ format: "sse" }),
+        );
+        expect(capture.finish).toHaveBeenCalledExactlyOnceWith(
+          bodyEnd === "eof",
+        );
+        expect(vi.getTimerCount()).toBe(0);
+      } finally {
+        caller.abort();
+        await pending.catch(() => undefined);
+      }
+    },
+  );
+
+  it("rejects mid-stream DeepSeek SSE errors and refusals without retrying", async () => {
+    const project = blankProject();
+    const sse = (payload: string) =>
+      new Response(payload, {
+        status: 200,
+        headers: { "Content-Type": "text/event-stream" },
+      });
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        sse(
+          `data: ${JSON.stringify({ error: { message: "Upstream provider failure" } })}\n\n`,
+        ),
+      )
+      .mockResolvedValueOnce(
+        sse(
+          `data: ${JSON.stringify({ choices: [{ delta: { refusal: "Blocked" }, finish_reason: "stop" }] })}\n\n`,
+        ),
+      );
+    await expectCode(
+      executeSceneReview(inputFor(project, { model: deepSeekModel })),
+      "provider-rejected",
+    );
+    await expect(
+      executeSceneReview(inputFor(project, { model: deepSeekModel })),
+    ).rejects.toMatchObject({
+      code: "provider-response",
+      responseFailure: "response-envelope",
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
 });

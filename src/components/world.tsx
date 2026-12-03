@@ -203,8 +203,18 @@ import {
   type ParcelFrame,
 } from "@/lib/parcel-transition";
 import { landingOrbGeometry } from "@/lib/landing-orb-geometry";
+import {
+  createOrbCloudTexture,
+  createOrbEnvironmentTexture,
+  createWorkspaceEnvironmentTexture,
+  ORB_ATMOSPHERE_FRAGMENT_SHADER,
+  ORB_ATMOSPHERE_VERTEX_SHADER,
+  ORB_RING_FRAGMENT_SHADER,
+  ORB_RING_VERTEX_SHADER,
+  ORB_SUN_DIRECTION,
+} from "@/lib/landing-orb-environment";
 import { landingOrbVisualBase, ORB_DAYLIGHT } from "@/lib/landing-orb-visuals";
-import SoftwareWorld from "./software-world";
+import SoftwareWorld, { shouldHandleWorldKeyDown } from "./software-world";
 let motionPreference: MediaQueryList | undefined;
 declare const ORBSIE_STANDALONE_PLAYER: boolean | undefined;
 const ZERO_RENDER_ORIGIN: RenderOriginVec3 = [0, 0, 0];
@@ -255,12 +265,14 @@ function AdaptiveResolution({
   return null;
 }
 
-function useOrbSurfaceMaps(base: string | undefined) {
+function useOrbSurfaceMaps(base: string | undefined, hasEmissive: boolean) {
   const { gl } = useThree();
   const [ready, setReady] = useState<{
     base: string;
     surface: THREE.Texture;
     normal: THREE.Texture;
+    orm?: THREE.Texture;
+    emissive?: THREE.Texture;
   }>();
   useEffect(() => {
     if (!base) return;
@@ -269,9 +281,11 @@ function useOrbSurfaceMaps(base: string | undefined) {
     const tasks = [
       loader.loadAsync(`${base}-surface.webp`),
       loader.loadAsync(`${base}-normal.webp`),
+      loader.loadAsync(`${base}-orm.webp`),
+      ...(hasEmissive ? [loader.loadAsync(`${base}-emissive.webp`)] : []),
     ];
     const loaded = Promise.allSettled(tasks);
-    void loaded.then(([surface, normal]) => {
+    void loaded.then(([surface, normal, orm, emissive]) => {
       if (
         !active ||
         surface.status !== "fulfilled" ||
@@ -279,13 +293,24 @@ function useOrbSurfaceMaps(base: string | undefined) {
       )
         return;
       const anisotropy = Math.min(4, gl.capabilities.getMaxAnisotropy());
-      for (const texture of [surface.value, normal.value]) {
+      const ormTex = orm?.status === "fulfilled" ? orm.value : undefined;
+      const emissiveTex =
+        emissive?.status === "fulfilled" ? emissive.value : undefined;
+      for (const texture of [surface.value, normal.value, ormTex, emissiveTex]) {
+        if (!texture) continue;
         texture.wrapS = THREE.RepeatWrapping;
         texture.anisotropy = anisotropy;
         texture.needsUpdate = true;
       }
       surface.value.colorSpace = THREE.SRGBColorSpace;
-      setReady({ base, surface: surface.value, normal: normal.value });
+      if (emissiveTex) emissiveTex.colorSpace = THREE.SRGBColorSpace;
+      setReady({
+        base,
+        surface: surface.value,
+        normal: normal.value,
+        orm: ormTex,
+        emissive: emissiveTex,
+      });
     });
     return () => {
       active = false;
@@ -294,7 +319,7 @@ function useOrbSurfaceMaps(base: string | undefined) {
           if (result.status === "fulfilled") result.value.dispose();
       });
     };
-  }, [base, gl]);
+  }, [base, gl, hasEmissive]);
   return ready?.base === base ? ready : undefined;
 }
 
@@ -309,10 +334,10 @@ function setSurfaceOpacity(material: THREE.Material, opacity: number) {
 }
 
 const PLANET_RINGS = [
-  [3.4, 3.53, "#ebcacc", 0.73],
-  [3.68, 4.03, "#bfadcf", 0.61],
-  [4.13, 4.32, "#ffe5ae", 0.81],
-  [4.43, 4.63, "#c7badb", 0.58],
+  [3.4, 3.55, "#f0d3d5", "#dfb8be", 0.74],
+  [3.66, 4.05, "#c9b5da", "#a994bd", 0.64],
+  [4.12, 4.34, "#ffebbd", "#f2cf92", 0.84],
+  [4.42, 4.66, "#d2c4e3", "#b4a4ca", 0.6],
 ] as const;
 
 function Planet({
@@ -326,21 +351,51 @@ function Planet({
   spin: React.RefObject<number>;
   theme: LandingOrbTheme;
 }) {
+  const { gl } = useThree();
   const group = useRef<THREE.Group>(null);
   const surface = useRef<THREE.MeshStandardMaterial>(null);
+  const cloudsMesh = useRef<THREE.Mesh>(null);
+  const cloudsMat = useRef<THREE.MeshStandardMaterial>(null);
   const rings = useRef<THREE.Group>(null);
   const detailOpacity = useRef(1);
   const atmosphere = useRef<THREE.ShaderMaterial>(null);
   const atmosphereUniforms = useMemo(
     () => ({
       glowColor: { value: new THREE.Color(theme.atmosphere) },
+      sunColor: { value: new THREE.Color(ORB_DAYLIGHT.keyColor) },
+      sunDirection: { value: ORB_SUN_DIRECTION.clone() },
       visibility: { value: 1 },
     }),
     [theme.atmosphere],
   );
+  const ringUniforms = useMemo(
+    () =>
+      PLANET_RINGS.map(([inner, outer, innerHex, outerHex, baseOpacity]) => ({
+        innerColor: { value: new THREE.Color(innerHex) },
+        outerColor: { value: new THREE.Color(outerHex) },
+        innerRadius: { value: inner },
+        outerRadius: { value: outer },
+        baseOpacity: { value: baseOpacity },
+        visibility: { value: 1 },
+        sunDirection: { value: ORB_SUN_DIRECTION.clone() },
+        planetCenter: { value: new THREE.Vector3() },
+        planetRadius: { value: 3.0 },
+      })),
+    [],
+  );
   const art = landingOrbArt(theme);
   const visualBase = landingOrbVisualBase(theme.id);
-  const maps = useOrbSurfaceMaps(visualBase);
+  const maps = useOrbSurfaceMaps(visualBase, Boolean(art?.hasEmissive));
+  const envHandle = useMemo(
+    () => createOrbEnvironmentTexture(gl, art, theme),
+    [art, gl, theme],
+  );
+  useEffect(() => () => envHandle?.dispose(), [envHandle]);
+  const cloudTexture = useMemo(
+    () => (art?.clouds ? createOrbCloudTexture(theme, art.clouds) : undefined),
+    [art?.clouds, theme],
+  );
+  useEffect(() => () => cloudTexture?.dispose(), [cloudTexture]);
   const alignment = useMemo(
     () =>
       new THREE.Quaternion().setFromUnitVectors(
@@ -366,7 +421,7 @@ function Planet({
     [art, portrait, theme, visualBase],
   );
   useEffect(() => () => geometry.dispose(), [geometry]);
-  useFrame(() => {
+  useFrame(({ clock }) => {
     if (!group.current) return;
     const p = progress.current;
     const opacity = 1 - smoothTransition(p, 0.46, 0.84);
@@ -376,14 +431,29 @@ function Planet({
     // Let the smaller silhouettes recede while the planet still hides its
     // back face. The globe then fades through its existing atmospheric rim.
     detailOpacity.current = 1 - smoothTransition(p, 0.24, 0.49);
+    const scale = globeScale(p);
+    const offsetY = globeOffsetY(p);
     if (rings.current) rings.current.visible = detailOpacity.current > 0;
     if (rings.current?.visible) {
-      for (let index = 0; index < PLANET_RINGS.length; index++) {
-        const ring = rings.current.children[index] as THREE.Mesh<
-          THREE.RingGeometry,
-          THREE.MeshBasicMaterial
-        >;
-        ring.material.opacity = PLANET_RINGS[index][3] * detailOpacity.current;
+      for (let index = 0; index < ringUniforms.length; index++) {
+        ringUniforms[index].visibility.value = detailOpacity.current;
+        ringUniforms[index].planetCenter.value.set(0, offsetY, 0);
+        ringUniforms[index].planetRadius.value = 3.0 * scale;
+      }
+    }
+    if (cloudsMesh.current && art?.clouds) {
+      cloudsMesh.current.visible = detailOpacity.current > 0;
+      if (cloudsMesh.current.visible) {
+        const reduced =
+          typeof window !== "undefined" &&
+          window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        if (!reduced) {
+          cloudsMesh.current.rotation.y = clock.elapsedTime * art.clouds.speed;
+        }
+        if (cloudsMat.current) {
+          cloudsMat.current.opacity =
+            art.clouds.opacity * detailOpacity.current;
+        }
       }
     }
     if (surface.current) setSurfaceOpacity(surface.current, opacity);
@@ -391,24 +461,54 @@ function Planet({
       atmosphere.current.uniforms.visibility.value = opacity;
     spinQuaternion.setFromAxisAngle(spinAxis, frame.spinPhase + spin.current);
     group.current.quaternion.copy(alignment).multiply(spinQuaternion);
-    group.current.scale.setScalar(globeScale(p));
-    group.current.position.y = globeOffsetY(p);
+    group.current.scale.setScalar(scale);
+    group.current.position.y = offsetY;
   }, -0.25);
   return (
     <group ref={group}>
       <mesh geometry={geometry} receiveShadow renderOrder={-3}>
         <meshStandardMaterial
-          key={maps?.base ?? "vertex-colors"}
+          key={`${maps?.base ?? "vertex-colors"}-${Boolean(maps?.orm)}-${Boolean(maps?.emissive)}`}
           ref={surface}
           vertexColors={!maps}
           map={maps?.surface ?? null}
           normalMap={maps?.normal ?? null}
-          normalScale={[0.59, 0.59]}
-          roughness={art?.roughness ?? 0.78}
-          metalness={art?.metalness ?? 0.04}
+          normalScale={[0.78, 0.78]}
+          aoMap={maps?.orm ?? null}
+          aoMapIntensity={0.78}
+          roughnessMap={maps?.orm ?? null}
+          metalnessMap={maps?.orm ?? null}
+          emissiveMap={maps?.emissive ?? null}
+          emissive={maps?.emissive ? "#ffffff" : "#000000"}
+          emissiveIntensity={maps?.emissive ? 1.15 : 0}
+          roughness={maps?.orm ? 1 : (art?.roughness ?? 0.78)}
+          metalness={maps?.orm ? 1 : (art?.metalness ?? 0.04)}
+          envMap={envHandle?.texture ?? null}
+          envMapIntensity={0.85}
         />
       </mesh>
-      <mesh scale={1.035} renderOrder={-4}>
+      {art?.clouds && cloudTexture && (
+        <mesh
+          ref={cloudsMesh}
+          scale={art.clouds.scale}
+          renderOrder={-2}
+          quaternion={inversePortrait}
+        >
+          <sphereGeometry args={[3, 72, 48]} />
+          <meshStandardMaterial
+            ref={cloudsMat}
+            map={cloudTexture}
+            transparent
+            opacity={art.clouds.opacity}
+            depthWrite={false}
+            roughness={0.92}
+            metalness={0}
+            emissive={art.clouds.style === "embers" ? art.clouds.color : "#000000"}
+            emissiveIntensity={art.clouds.style === "embers" ? 0.85 : 0}
+          />
+        </mesh>
+      )}
+      <mesh scale={1.042} renderOrder={-4}>
         <sphereGeometry args={[3, 64, 48]} />
         <shaderMaterial
           transparent
@@ -416,8 +516,8 @@ function Planet({
           side={THREE.BackSide}
           ref={atmosphere}
           uniforms={atmosphereUniforms}
-          vertexShader={`varying vec3 vN;varying vec3 vV;void main(){vec4 p=modelViewMatrix*vec4(position,1.);vN=normalize(normalMatrix*normal);vV=normalize(-p.xyz);gl_Position=projectionMatrix*p;}`}
-          fragmentShader={`uniform vec3 glowColor;uniform float visibility;varying vec3 vN;varying vec3 vV;void main(){float rim=pow(1.-abs(dot(vN,vV)),3.);gl_FragColor=vec4(glowColor,rim*.52*visibility);}`}
+          vertexShader={ORB_ATMOSPHERE_VERTEX_SHADER}
+          fragmentShader={ORB_ATMOSPHERE_FRAGMENT_SHADER}
         />
       </mesh>
       {art && (
@@ -426,19 +526,21 @@ function Planet({
           theme={theme}
           inverse={inversePortrait}
           opacity={detailOpacity}
+          envMap={envHandle?.texture}
         />
       )}
       {theme.hasRings && (
         <group quaternion={inversePortrait}>
           <group ref={rings} rotation={[1.16, -0.08, -0.3]}>
-            {PLANET_RINGS.map(([inner, outer, color, opacity]) => (
+            {PLANET_RINGS.map(([inner, outer], index) => (
               <mesh key={inner}>
-                <ringGeometry args={[inner, outer, 100]} />
-                <meshBasicMaterial
-                  color={color}
+                <ringGeometry args={[inner, outer, 128]} />
+                <shaderMaterial
+                  uniforms={ringUniforms[index]}
+                  vertexShader={ORB_RING_VERTEX_SHADER}
+                  fragmentShader={ORB_RING_FRAGMENT_SHADER}
                   side={THREE.DoubleSide}
                   transparent
-                  opacity={opacity}
                   depthWrite={false}
                 />
               </mesh>
@@ -633,6 +735,7 @@ function Formation({
       vertexColors: true,
       roughness: 0.76,
       metalness: 0.02,
+      envMapIntensity: 0.9,
     });
     m.onBeforeCompile = (shader) => {
       shader.uniforms.uFormation = progress.current;
@@ -1784,17 +1887,16 @@ function Player({
   useEffect(() => {
     const legacyPointerIds = new Map<string, number | string>();
     const key = (e: KeyboardEvent, down: boolean) => {
-      const textEntry = isTextEntryTarget(e.target);
-      const buttonActivation =
-        (e.target as Element)?.closest("button") &&
-        [" ", "Enter"].includes(e.key);
       // Always process releases so focus changes cannot leave a key held.
-      if (down && (textEntry || buttonActivation)) return;
-      if (
-        down &&
-        ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(e.key)
-      )
-        e.preventDefault();
+      if (down) {
+        if (!shouldHandleWorldKeyDown(e, useOrb.getState().playing)) return;
+        if (
+          ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(
+            e.key,
+          )
+        )
+          e.preventDefault();
+      }
       inputs.current.setKeyboard(e.key, down, e.repeat);
     };
     const d = (e: KeyboardEvent) => key(e, true),
@@ -3473,6 +3575,35 @@ function Scene({
       );
   }, -0.5);
   const landing = phase === "landing";
+  useEffect(() => {
+    if (landing) {
+      scene.environment = null;
+      return;
+    }
+    const handle = createWorkspaceEnvironmentTexture(
+      gl,
+      lighting.hemisphereSky,
+      lighting.hemisphereGround,
+      lighting.keyColor,
+      lighting.fogColor ?? environment.sky,
+    );
+    if (!handle) return;
+    scene.environment = handle.texture;
+    scene.environmentIntensity = 0.72;
+    return () => {
+      if (scene.environment === handle.texture) scene.environment = null;
+      handle.dispose();
+    };
+  }, [
+    environment.sky,
+    gl,
+    landing,
+    lighting.fogColor,
+    lighting.hemisphereGround,
+    lighting.hemisphereSky,
+    lighting.keyColor,
+    scene,
+  ]);
   const shadowExtent = landing ? ORB_DAYLIGHT.shadowExtent : 12;
   return (
     <>
@@ -3516,7 +3647,7 @@ function Scene({
         color={landing ? ORB_DAYLIGHT.keyColor : lighting.keyColor}
         intensity={landing ? ORB_DAYLIGHT.key : lighting.keyIntensity}
         castShadow
-        shadow-mapSize={[1024, 1024]}
+        shadow-mapSize={[2048, 2048]}
         shadow-camera-left={-shadowExtent}
         shadow-camera-right={shadowExtent}
         shadow-camera-top={shadowExtent}

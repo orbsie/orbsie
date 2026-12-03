@@ -4,6 +4,7 @@ import {
   type BrowserProceduralSource,
 } from "../browser-procedural";
 import type { Project } from "../protocol";
+import { projectPlaybackEntities } from "../campaign-world";
 import { HttpError } from "./auth";
 
 const INTEGRITY_ERROR =
@@ -18,7 +19,7 @@ function sourceHash(source: BrowserProceduralSource): string {
 /** Validate retained source metadata without executing source or comparing recipes. */
 export function assertBrowserProceduralIntegrity(project: Project): void {
   const computed = new Map<string, string>();
-  for (const entity of project.entities) {
+  for (const entity of projectPlaybackEntities(project)) {
     const geometry = entity.geometry;
     if (
       !geometry ||

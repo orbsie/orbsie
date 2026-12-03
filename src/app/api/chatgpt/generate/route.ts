@@ -16,6 +16,7 @@ import {
 import { ChatGPTCredentialVaultError } from "@/lib/server/chatgpt-credential-vault";
 import { CHATGPT_STALE_CONNECTION_CODE } from "@/lib/chatgpt-connection-errors";
 import { chatGPTSceneRequestSchema } from "@/lib/server/chatgpt-scene-stream";
+import { withStreamKeepalive } from "@/lib/server/generation";
 import {
   clientRunIdFromRequest,
   createGenerationObservation,
@@ -133,7 +134,10 @@ export async function POST(request: Request) {
     if (!body) throw new HttpError(409, "Connect your ChatGPT account first.");
     return respond(
       new Response(
-        observeGenerationStream(body, routeObservation, routeSignal),
+        withStreamKeepalive(
+          observeGenerationStream(body, routeObservation, routeSignal),
+          routeSignal,
+        ),
         {
           headers: {
             ...headers,

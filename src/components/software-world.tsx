@@ -2297,6 +2297,24 @@ function drawScene(
   };
 }
 
+export function shouldHandleWorldKeyDown(
+  event: Pick<
+    KeyboardEvent,
+    "key" | "target" | "ctrlKey" | "metaKey" | "altKey"
+  >,
+  playing: boolean,
+): boolean {
+  if (!playing) return false;
+  if (event.ctrlKey || event.metaKey || event.altKey) return false;
+  if (isTextEntryTarget(event.target)) return false;
+  const buttonActivation =
+    typeof Element !== "undefined" &&
+    event.target instanceof Element &&
+    Boolean(event.target.closest("button")) &&
+    [" ", "Enter"].includes(event.key);
+  return !buttonActivation;
+}
+
 export default function SoftwareWorld({
   countdownHud,
   navigation,
@@ -3394,12 +3412,12 @@ export default function SoftwareWorld({
   useEffect(() => {
     const legacyPointerIds = new Map<string, number | string>();
     const key = (event: KeyboardEvent, down: boolean) => {
-      const buttonActivation =
-        (event.target as Element)?.closest("button") &&
-        [" ", "Enter"].includes(event.key);
-      if (down && (isTextEntryTarget(event.target) || buttonActivation)) return;
-      const action = actionForPlayerKey(event.key);
-      if (down && action) event.preventDefault();
+      // Always process releases so focus changes cannot leave a key held.
+      if (down) {
+        if (!shouldHandleWorldKeyDown(event, useOrb.getState().playing)) return;
+        const action = actionForPlayerKey(event.key);
+        if (action) event.preventDefault();
+      }
       inputRef.current.setKeyboard(event.key, down, event.repeat);
     };
     const down = (event: KeyboardEvent) => key(event, true);

@@ -62,7 +62,10 @@ import {
   savedAuthoringReviewFailureCopy,
   type ArchivedAuthoringReviewPass,
 } from "./authoring-review-response";
-import { SceneReviewCaptureError } from "./scene-review-capture";
+import {
+  captureSceneReview,
+  SceneReviewCaptureError,
+} from "./scene-review-capture";
 import { measureAssemblyFit } from "./assembly-fit-client";
 import { assemblyFitPairIds, type AssemblyFitPairIds } from "./assembly-fit";
 import {
@@ -998,6 +1001,7 @@ function generationFailureCode(reason: GenerationStreamFailureReason) {
   }
 }
 export type GenerationJournalConnection = {
+  accountId?: string;
   isCurrent: () => boolean;
   begin: (
     project: Project,
@@ -1354,6 +1358,7 @@ function draftTitleFromPrompt(prompt: string): string {
   return cleaned.length > 40 ? `${cleaned.slice(0, 40).trimEnd()}…` : cleaned;
 }
 let active: AbortController | undefined;
+let admittedReviewImageKey: string | undefined;
 let cancellableExtendedRun:
   { controller: AbortController; runId: string } | undefined;
 
@@ -1382,6 +1387,21 @@ async function stopExtendedRun(runId: string) {
   return (
     (!response || response.status >= 500 ? await send() : response)?.ok === true
   );
+}
+
+function abortActiveRun() {
+  const stopped = active;
+  active = undefined;
+  if (
+    stopped &&
+    cancellableExtendedRun &&
+    cancellableExtendedRun.controller === stopped
+  ) {
+    const extendedRun = cancellableExtendedRun;
+    cancellableExtendedRun = undefined;
+    // Fence the server before closing the request that can hand off review.
+    void stopExtendedRun(extendedRun.runId).finally(() => stopped.abort());
+  } else stopped?.abort();
 }
 
 let baseline: Project | undefined;
@@ -1463,8 +1483,7 @@ export const useOrb = create<State>((setState, getState) => ({
         void removePersistedInterruptedReviewContinuation(patch.project.id);
       invalidatePendingLoad();
       clearActiveAuthoringRun();
-      active?.abort();
-      active = undefined;
+      abortActiveRun();
     }
     if (
       "interruptedReviewContinuation" in patch &&
@@ -1805,8 +1824,7 @@ export const useOrb = create<State>((setState, getState) => ({
     invalidatePendingLoad();
     finishActiveExperience("cancelled");
     clearActiveAuthoringRun();
-    active?.abort();
-    active = undefined;
+    abortActiveRun();
     clearGenerationDiagnostics();
     await clear();
     setState({
@@ -1836,8 +1854,7 @@ export const useOrb = create<State>((setState, getState) => ({
     const parsedProject = projectSchema.parse(project);
     finishActiveExperience("cancelled");
     clearActiveAuthoringRun();
-    active?.abort();
-    active = undefined;
+    abortActiveRun();
     let history: LocalHistory | undefined;
     if (!play) {
       history = readLocalHistory(getState().draftHistory[project.id], project);
@@ -1959,17 +1976,7 @@ export const useOrb = create<State>((setState, getState) => ({
     });
     finishActiveExperience("cancelled");
     clearActiveAuthoringRun();
-    const stopped = active;
-    active = undefined;
-    if (
-      cancellableExtendedRun &&
-      cancellableExtendedRun.controller === stopped
-    ) {
-      // Fence the server before closing the request that can hand off review.
-      void stopExtendedRun(cancellableExtendedRun.runId).finally(() =>
-        stopped?.abort(),
-      );
-    } else stopped?.abort();
+    abortActiveRun();
     const s = getState();
     const savedWorld = baseline ?? committed(s.project);
     const stoppedCampaign = savedWorld.campaign?.status === "building";
@@ -2076,14 +2083,21 @@ export const useOrb = create<State>((setState, getState) => ({
     if (s.readOnly || s.building || !s.future.length) return;
     void removePersistedInterruptedReviewContinuation(s.project.id);
     const project = { ...s.future[0], revision: s.project.revision + 1 };
+    const editView = !s.playing
+      ? activeCampaignEditView({ ...s, project })
+      : undefined;
+    const entities = editView?.project.entities ?? project.entities;
+    const selected =
+      !s.playing && s.campaignEditSelection?.scope.kind === "shared-asset"
+        ? editView?.sharedSourceId
+        : s.selected && entities.some((entity) => entity.id === s.selected)
+          ? s.selected
+          : undefined;
     setState({
       project,
       history: [...s.history, s.project].slice(-HISTORY_LIMIT),
       future: s.future.slice(1),
-      ...(!s.playing &&
-        s.campaignEditSelection?.scope.kind === "shared-asset" && {
-          selected: activeCampaignEditView({ ...s, project })?.sharedSourceId,
-        }),
+      selected,
       generationRecovery: undefined,
       reviewContinuation: undefined,
       interruptedReviewContinuation: undefined,
@@ -2177,7 +2191,7 @@ export const useOrb = create<State>((setState, getState) => ({
     )
       return;
     clearActiveAuthoringRun();
-    active?.abort();
+    abortActiveRun();
     const controller = new AbortController();
     const signal = extended
       ? AbortSignal.any([
@@ -2647,7 +2661,13 @@ export const useOrb = create<State>((setState, getState) => ({
               if (
                 command.type === "set_geometry" &&
                 command.geometry.kind === "generated" &&
-                !(await uploadCloudGeneratedModels(working, () => currentAt()))
+                !(await uploadCloudGeneratedModels(
+                  working,
+                  () => currentAt(),
+                  journal.accountId
+                    ? { accountId: journal.accountId, signal }
+                    : undefined,
+                ))
               )
                 throw Error("The scene review is stale.");
               const acknowledged = await appendCloudGenerationOperation(
@@ -2918,7 +2938,15 @@ export const useOrb = create<State>((setState, getState) => ({
       });
       return;
     }
-    if (stateBeforeRun.interruptedReviewContinuation?.backgroundConfirmation)
+    const activeExtendedRunId =
+      active && cancellableExtendedRun?.controller === active
+        ? cancellableExtendedRun.runId
+        : undefined;
+    if (
+      stateBeforeRun.interruptedReviewContinuation?.backgroundConfirmation &&
+      stateBeforeRun.interruptedReviewContinuation.priorRunId !==
+        activeExtendedRunId
+    )
       void stopExtendedRun(
         stateBeforeRun.interruptedReviewContinuation.priorRunId,
       );
@@ -2937,8 +2965,7 @@ export const useOrb = create<State>((setState, getState) => ({
     };
     finishActiveExperience("cancelled");
     clearActiveAuthoringRun();
-    active?.abort();
-    active = undefined;
+    abortActiveRun();
     const controller = new AbortController();
     active = controller;
     const { signal } = controller;
@@ -3109,6 +3136,7 @@ export const useOrb = create<State>((setState, getState) => ({
             ? "Preparing the selected level or shared model."
             : "Planning the levels, objectives, and shared models.",
       );
+      let rollbackOnFailure = false;
       try {
         const client = await import("./campaign-client");
         const input = {
@@ -3179,6 +3207,8 @@ export const useOrb = create<State>((setState, getState) => ({
             "Campaign partial. Your verified levels are playable.",
           );
         else {
+          rollbackOnFailure =
+            !resumingCampaign && latest.revision === before.revision;
           notify("failed", "The campaign change could not be verified.");
           setState({
             error:
@@ -3192,6 +3222,9 @@ export const useOrb = create<State>((setState, getState) => ({
         }
       } catch {
         if (current()) {
+          rollbackOnFailure =
+            !resumingCampaign &&
+            getState().project.revision === before.revision;
           const message =
             "The campaign build was interrupted. Your last saved levels are safe.";
           if (resumingCampaign) notify("failed", message);
@@ -3203,12 +3236,58 @@ export const useOrb = create<State>((setState, getState) => ({
           (resumingCampaign &&
             active === controller &&
             getState().project.id === project.id)
-        )
-          setState({
-            building: false,
-            phase: "editing",
-            campaignResumeRun: undefined,
-          });
+        ) {
+          if (
+            rollbackOnFailure &&
+            getState().project.revision === before.revision
+          ) {
+            const rollbackView = activeCampaignEditView({
+              ...getState(),
+              project: before,
+              playing: preservedUiState.playing,
+            });
+            const rollbackEntities =
+              rollbackView?.project.entities ?? before.entities;
+            const rollbackSelected = preservedUiState.playing
+              ? undefined
+              : (rollbackView?.sharedSourceId ??
+                (preservedUiState.selected &&
+                rollbackEntities.some(
+                  (entity) => entity.id === preservedUiState.selected,
+                )
+                  ? preservedUiState.selected
+                  : undefined));
+            const rollbackPhase =
+              preservedUiState.phase === "descending"
+                ? initial
+                  ? "landing"
+                  : "editing"
+                : preservedUiState.phase;
+            setState({
+              project: before,
+              phase: rollbackPhase,
+              building: false,
+              saved: stateBeforeRun.saved,
+              campaignResumeRun: undefined,
+              selected: rollbackSelected,
+              playing: preservedUiState.playing,
+              score: preservedUiState.score,
+              won: preservedUiState.won,
+              lost: preservedUiState.lost,
+              gameScore: preservedUiState.gameScore,
+              ruleRestartCount: preservedUiState.ruleRestartCount,
+              reset: preservedUiState.reset,
+              history: preservedUiState.history,
+              future: preservedUiState.future,
+            });
+          } else {
+            setState({
+              building: false,
+              phase: "editing",
+              campaignResumeRun: undefined,
+            });
+          }
+        }
         if (active === controller) active = undefined;
       }
       return;
@@ -3672,6 +3751,9 @@ export const useOrb = create<State>((setState, getState) => ({
             (!(await uploadCloudGeneratedModels(
               result.project,
               journalCurrent,
+              journal.accountId
+                ? { accountId: journal.accountId, signal }
+                : undefined,
             )) ||
               !journalCurrent())
           )
@@ -4094,6 +4176,12 @@ export const useOrb = create<State>((setState, getState) => ({
       const captureProject = getState().project;
       if (!currentAt(reviewed.revision))
         throw Error("The scene review is stale.");
+      if (getState().phase === "descending") {
+        // If the tab was throttled during generation, finish the landing
+        // transition immediately so visual screenshot capture does not time out.
+        parcelTransitionController.reset(1);
+        setState({ phase: "editing" });
+      }
       const evidence = await collectAuthoringReviewEvidence({
         project: reviewed,
         selected,
@@ -4472,10 +4560,42 @@ export const useOrb = create<State>((setState, getState) => ({
         }
       }
       {
-        const assemblyFit =
+        const connectionVisionKey = `${connection.provider}:${connection.model}`;
+        const canCaptureEditImage =
+          !initial &&
+          project.revision > 0 &&
+          project.entities.length > 0 &&
+          connection.provider !== "chatgpt-hosted" &&
+          (connection.provider === "free" ||
+            connection.model === "deepseek/deepseek-v4.1-flash-1017" ||
+            admittedReviewImageKey === connectionVisionKey);
+        const [assemblyFit, editScreenshot] = await Promise.all([
           browserModeling && connection.provider !== "chatgpt-hosted"
-            ? await measureAssemblyFit(project, selected, signal)
-            : undefined;
+            ? measureAssemblyFit(project, selected, signal)
+            : undefined,
+          canCaptureEditImage
+            ? captureSceneReview({
+                projectId: project.id,
+                revision: project.revision,
+                timeoutMs: 1500,
+                modelViews: { selectedEntityId: selected },
+                renderer:
+                  connection.renderer === "unknown"
+                    ? undefined
+                    : connection.renderer,
+                signal,
+              })
+                .then((capture) => ({
+                  projectId: capture.projectId,
+                  revision: capture.revision,
+                  renderer: capture.renderer,
+                  width: capture.width,
+                  height: capture.height,
+                  image: capture.image,
+                }))
+                .catch(() => undefined)
+            : undefined,
+        ]);
         if (!currentAt(project.revision)) {
           cancelDurable();
           return;
@@ -4490,6 +4610,7 @@ export const useOrb = create<State>((setState, getState) => ({
             localModeling: false,
             browserModeling,
             authoringReview: reviewEnabled,
+            ...(editScreenshot ? { reviewImage: editScreenshot } : {}),
             ...(planRequested ? { authoringPlan: true } : {}),
             ...(checkpointsRequested ? { authoringCheckpoints: true } : {}),
             modelingFeedback:
@@ -4539,6 +4660,13 @@ export const useOrb = create<State>((setState, getState) => ({
           }
           reviewImageSupported =
             response.headers.get(REVIEW_IMAGE_HEADER) === "1";
+          if (reviewImageSupported)
+            admittedReviewImageKey = `${connection.provider}:${connection.model}`;
+          else if (
+            admittedReviewImageKey ===
+            `${connection.provider}:${connection.model}`
+          )
+            admittedReviewImageKey = undefined;
         }
         diagnostic.phase("response-headers");
         if (!response.ok) {

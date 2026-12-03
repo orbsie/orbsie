@@ -221,4 +221,21 @@ describe("creative and playable authoring prompt", () => {
       "Each command must match the provided command schema",
     );
   });
+
+  it("omits specialized game-engine sections when gameplay guidance is disabled", () => {
+    const visualPrompt = systemPromptForCapabilities(
+      false,
+      true,
+      "json-object",
+      false,
+      true,
+      true,
+      false,
+    );
+    expect(visualPrompt).toContain("ARTISTIC INTENT");
+    expect(visualPrompt).toContain("TRANSFORM ANIMATION");
+    expect(visualPrompt).not.toContain("GRID MOVEMENT:");
+    expect(visualPrompt).not.toContain("RIGID-BODY PHYSICS:");
+    expect(visualPrompt).not.toContain("GAME VERIFICATION:");
+  });
 });

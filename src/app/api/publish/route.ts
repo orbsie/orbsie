@@ -128,7 +128,6 @@ async function vercel(
   return response.json();
 }
 export async function POST(request: Request) {
-  let client;
   try {
     checkOrigin(request);
     const user = await requireUser(request);
@@ -150,31 +149,47 @@ export async function POST(request: Request) {
         "Check your world and revision before publishing.",
       );
     const { projectId, revision, snapshotToken, thumbnail } = parsed.data;
-    client = await database().connect();
-    await client.query("BEGIN");
-    const result = await client.query(
-      "SELECT * FROM orbs WHERE id=$1 AND owner_id=$2 FOR UPDATE",
-      [projectId, user.id],
-    );
-    const orb = result.rows[0];
-    if (!orb)
-      throw new HttpError(
-        404,
-        "Save your world to your account before publishing.",
-      );
-    if (orb.revision !== revision)
-      throw new HttpError(
-        409,
-        "Save this revision to the cloud before publishing.",
-      );
-    if (
-      snapshotToken !== undefined &&
-      projectSnapshotToken(orb.snapshot) !== snapshotToken
-    )
-      throw new HttpError(
-        409,
-        "The cloud save changed. Save or reopen this world, then try publishing again.",
-      );
+    // Phase 1: short read + quota check so no DB connection or row lock is held
+    // across external Vercel API calls or file transfers.
+    let orb;
+    let publishedCount = 0;
+    {
+      const readClient = await database().connect();
+      try {
+        const result = await readClient.query(
+          "SELECT * FROM orbs WHERE id=$1 AND owner_id=$2",
+          [projectId, user.id],
+        );
+        orb = result.rows[0];
+        if (!orb)
+          throw new HttpError(
+            404,
+            "Save your world to your account before publishing.",
+          );
+        if (orb.revision !== revision)
+          throw new HttpError(
+            409,
+            "Save this revision to the cloud before publishing.",
+          );
+        if (
+          snapshotToken !== undefined &&
+          projectSnapshotToken(orb.snapshot) !== snapshotToken
+        )
+          throw new HttpError(
+            409,
+            "The cloud save changed. Save or reopen this world, then try publishing again.",
+          );
+        if (!orb.vercel_project_id) {
+          const quota = await readClient.query(
+            "SELECT count(*) FROM orbs WHERE owner_id=$1 AND vercel_project_id IS NOT NULL",
+            [user.id],
+          );
+          publishedCount = Number(quota.rows[0].count);
+        }
+      } finally {
+        readClient.release();
+      }
+    }
     const served = servedPublication(
       orb.published_revision,
       orb.published_metadata,
@@ -194,7 +209,6 @@ export async function POST(request: Request) {
         ? pending
         : undefined;
     if (snapshotToken === undefined && reusable) {
-      await client.query("COMMIT");
       return publicationResponse(
         reusable,
         reusable.id,
@@ -203,13 +217,9 @@ export async function POST(request: Request) {
         orb.vercel_project_id,
       );
     }
-    const quota = await client.query(
-      "SELECT count(*) FROM orbs WHERE owner_id=$1 AND vercel_project_id IS NOT NULL",
-      [user.id],
-    );
     if (
       !orb.vercel_project_id &&
-      Number(quota.rows[0].count) >= Number(process.env.MAX_PUBLISHED_ORBS ?? 5)
+      publishedCount >= Number(process.env.MAX_PUBLISHED_ORBS ?? 5)
     )
       throw new HttpError(
         429,
@@ -347,19 +357,24 @@ export async function POST(request: Request) {
       if (
         pendingMetadata?.revision !== revision ||
         pendingMetadata.snapshotToken !== publicSnapshotToken
-      )
-        await client.query(
-          "UPDATE orbs SET publication_metadata=$1 WHERE id=$2",
-          [
-            JSON.stringify(
-              pendingMetadata?.revision === revision
-                ? { ...pendingMetadata, snapshotToken: publicSnapshotToken }
-                : publicationMetadata,
-            ),
-            projectId,
-          ],
-        );
-      await client.query("COMMIT");
+      ) {
+        const updateClient = await database().connect();
+        try {
+          await updateClient.query(
+            "UPDATE orbs SET publication_metadata=$1 WHERE id=$2",
+            [
+              JSON.stringify(
+                pendingMetadata?.revision === revision
+                  ? { ...pendingMetadata, snapshotToken: publicSnapshotToken }
+                  : publicationMetadata,
+              ),
+              projectId,
+            ],
+          );
+        } finally {
+          updateClient.release();
+        }
+      }
       return publicationResponse(
         reusable,
         orb.deployment_id,
@@ -467,17 +482,75 @@ export async function POST(request: Request) {
       typeof deployment.id === "string" && deployment.id.length > 0
         ? deployment.id
         : deployment.uid;
-    await client.query(
-      "UPDATE orbs SET vercel_project_id=$1,deployment_id=$2,publication_revision=$3,publication_metadata=$4 WHERE id=$5",
-      [
-        target,
-        deploymentId,
-        revision,
-        JSON.stringify(publicationMetadata),
-        projectId,
-      ],
-    );
-    await client.query("COMMIT");
+    // Phase 2: short atomic commit transaction under FOR UPDATE after Vercel
+    // work finishes, re-checking revision, snapshot token, and quota.
+    {
+      const commitClient = await database().connect();
+      let releaseError: Error | undefined;
+      try {
+        await commitClient.query("BEGIN");
+        const locked = await commitClient.query(
+          "SELECT * FROM orbs WHERE id=$1 AND owner_id=$2 FOR UPDATE",
+          [projectId, user.id],
+        );
+        const current = locked.rows[0];
+        if (!current)
+          throw new HttpError(
+            404,
+            "Save your world to your account before publishing.",
+          );
+        if (current.revision !== revision)
+          throw new HttpError(
+            409,
+            "Save this revision to the cloud before publishing.",
+          );
+        if (
+          snapshotToken !== undefined &&
+          projectSnapshotToken(current.snapshot) !== snapshotToken
+        )
+          throw new HttpError(
+            409,
+            "The cloud save changed. Save or reopen this world, then try publishing again.",
+          );
+        if (!current.vercel_project_id) {
+          const quota = await commitClient.query(
+            "SELECT count(*) FROM orbs WHERE owner_id=$1 AND vercel_project_id IS NOT NULL",
+            [user.id],
+          );
+          if (
+            Number(quota.rows[0].count) >=
+            Number(process.env.MAX_PUBLISHED_ORBS ?? 5)
+          )
+            throw new HttpError(
+              429,
+              "Your account has reached its published-world limit.",
+            );
+        }
+        await commitClient.query(
+          "UPDATE orbs SET vercel_project_id=$1,deployment_id=$2,publication_revision=$3,publication_metadata=$4 WHERE id=$5",
+          [
+            target,
+            deploymentId,
+            revision,
+            JSON.stringify(publicationMetadata),
+            projectId,
+          ],
+        );
+        await commitClient.query("COMMIT");
+      } catch (error) {
+        try {
+          await commitClient.query("ROLLBACK");
+        } catch (rollbackError) {
+          releaseError =
+            rollbackError instanceof Error
+              ? rollbackError
+              : new Error(String(rollbackError));
+        }
+        throw error;
+      } finally {
+        commitClient.release(releaseError);
+      }
+    }
     return publicationResponse(
       deployment,
       deploymentId,
@@ -486,12 +559,9 @@ export async function POST(request: Request) {
       target,
     );
   } catch (e) {
-    if (client) await client.query("ROLLBACK");
     return apiError(
       e instanceof PublicationCapacityError ? new HttpError(413, e.message) : e,
     );
-  } finally {
-    client?.release();
   }
 }
 export async function GET(request: Request) {

@@ -284,24 +284,35 @@ describe("landing Orb art", () => {
 
   it.each(LANDING_ORB_THEMES)(
     "ships the full-resolution $name maps and compatibility portraits",
-    async ({ id }) => {
+    async (theme) => {
+      const { id } = theme;
+      const art = landingOrbArt(theme);
+      assert(art);
       const base = landingOrbVisualBase(id);
       expect(base).toBeDefined();
       const portrait = landingOrbPortraitBase(id);
       expect(portrait).toBeDefined();
+      const suffixes = [
+        "surface",
+        "normal",
+        "orm",
+        ...(art.hasEmissive ? ["emissive"] : []),
+        "portrait-1024",
+        "portrait-2048",
+      ];
       const dimensions = await Promise.all(
-        ["surface", "normal", "portrait-1024", "portrait-2048"].map(
-          async (suffix) => {
-            const { width, height } = await sharp(
-              `public${suffix.startsWith("portrait-") ? portrait : base}-${suffix}.webp`,
-            ).metadata();
-            return [width, height];
-          },
-        ),
+        suffixes.map(async (suffix) => {
+          const { width, height } = await sharp(
+            `public${suffix.startsWith("portrait-") ? portrait : base}-${suffix}.webp`,
+          ).metadata();
+          return [width, height];
+        }),
       );
       expect(dimensions).toEqual([
         [2048, 1024],
         [2048, 1024],
+        [2048, 1024],
+        ...(art.hasEmissive ? [[2048, 1024]] : []),
         [1024, 1024],
         [2048, 2048],
       ]);
@@ -325,6 +336,26 @@ describe("landing Orb art", () => {
         );
         expect(sample.radius).toBeGreaterThan(0.84);
         expect(sample.radius).toBeLessThan(1.16);
+        if (sample.roughness !== undefined) {
+          expect(sample.roughness).toBeGreaterThanOrEqual(0);
+          expect(sample.roughness).toBeLessThanOrEqual(1);
+        }
+        if (sample.metalness !== undefined) {
+          expect(sample.metalness).toBeGreaterThanOrEqual(0);
+          expect(sample.metalness).toBeLessThanOrEqual(1);
+        }
+        if (sample.ao !== undefined) {
+          expect(sample.ao).toBeGreaterThanOrEqual(0);
+          expect(sample.ao).toBeLessThanOrEqual(1);
+        }
+        if (sample.emissive !== undefined) {
+          expect(
+            sample.emissive.every(
+              (channel) =>
+                Number.isFinite(channel) && channel >= 0 && channel <= 255,
+            ),
+          ).toBe(true);
+        }
         expect(
           sample.color.every(
             (channel) =>

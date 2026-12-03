@@ -9,7 +9,10 @@ import type { AssetSurfaceTransfer } from "./asset-geometry-core";
 
 // Retain a bounded shared cache across scene revisions. Each scene receives
 // its own clone before adding mutable formation attributes or material tint.
-const loaderOptions = { maxCacheEntries: 10 } as const;
+const loaderOptions = {
+  maxCacheEntries: 32,
+  maxCacheBytes: 48 * 1024 * 1024,
+} as const;
 const loader = new AssetGeometryLoader(loaderOptions);
 const readyAssets = new Map<AssetId, number>();
 export type ReleaseAssetAppearance = () => void;

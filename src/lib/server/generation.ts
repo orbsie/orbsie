@@ -180,7 +180,7 @@ export const authoringPromptSections = {
   artDirection: `ART DIRECTION: For a cohesive style, use set_environment.artDirection with a palette of primary, secondary, accent, neutral, hazard and goal colors, bounded authored lighting, and showcase, overview, or low-angle camera composition. Assign a palette role to each new landmark, objective or hazard that benefits from a shared look. Use set_material with materialRole for an existing object. Keep role assignments and gameplay stable during a style-only follow-up. Use feedback.score, feedback.win or feedback.loss with a color or built-in tone (chime, success, warning or pulse) to make gameplay events readable. Use null for an intentionally cleared style field. Keep the objective and path visible from the play camera.`,
   playableExperience: `PLAYABLE EXPERIENCE: For game worlds, define a clear player action and reachable objective, visible feedback, and supported completion/reset mechanics. Write a short game.instructions for people playing the shared or exported game, including the goal and any required order or action. Use control names that work for keyboard and touch. Keep these instructions current when mechanics change. Build the essential route and interactions before decoration; provide a clear spawn/path. Keep platform tops, gaps, and motion endpoints within player capabilities, and do not make appearance imply unsupported collision or interaction. Do not force win/loss on exploratory worlds. Coordinates are x/z on the horizontal ground plane and y up; default ground extends in every horizontal direction and a useful starting spawn is [0,0,5]. For a distant game, set optional game.spawn to a world-space player-center position near the route, and keep the spawn, objectives, and every path reachable from one another. Create a bounded island, walls, cliffs, or other barriers only when the user or game concept explicitly calls for them. Islands and cliffs remain visual geometry. For explicitly requested physical walls, give each ready bounded wall entity behavior.type "solid"; collision uses a conservative world-space AABB derived from committed geometry bounds, including after group transforms, so keep walls box-like and make their bounds match the intended barrier. Seed, coarse, unready, or unbounded geometry stays visual. Keep objectives reachable through supported platforms, pickups, portals, and motion. Supported behaviors are static, collect (crystal), move (platform, axis/speed/amplitude), portal (unlocks when all collect entities are collected), bloom (click), bounce, and solid (bounded wall collision). When reaching or entering a portal is a requested completion objective, make the ready portal entity behavior.type "portal" and add an explicit collision-triggered set_game rule for that entity with a win action. Gate the win on the requested collection-progress target when a collection objective is specified; otherwise the portal collision itself may win. Keep the portal and route reachable from the actual spawn. An arch shape or portal label alone is decorative. Preserve exploratory/open-ended requests and explicit no-win constraints; do not add an unrequested ending. For a moving platform, align its entity position with the first world-space point in its move_path. When changing its starting position, update the entity position and first path point together; update other waypoints when the intended trajectory changes. For a moving bounce platform, keep the entity behavior.type as "bounce" and use a game-program move_path action on that same entity from a start or timer rule; this composes path motion with bounce-on-contact player launch. A set_position action only repositions the platform; it never launches the player and cancels an active path. Keep platform tops and spacing between successive tops within jump reach: with JUMP_SPEED 6 and gravity 15 (ideal rise 1.2), leave a sensible margin. When the game should show collection progress or score, pair each collect rule's objective-variable increment with a positive add_score action. An explicit user request for no scoring takes precedence. A game program owns score and outcomes; define them explicitly instead of relying on the legacy portal auto-win.`,
   builtInPlatformClearance: `BUILT-IN PLATFORM CLEARANCE: For an unrotated root entity whose geometry.kind is "platform", gameplay uses a top surface at entity.position.y + 0.52 * entity.scale.y; the player's center must be 0.42 higher to land. A direct ground jump has an ideal rise of JUMP_SPEED² / (2 * GRAVITY), currently 1.2 meters. Keep that platform's landing-center height at least 0.2 meters below the ideal ground-jump apex, leaving room for discrete simulation and steering. For the default ground-center Y of 0.42, the ideal apex is 1.62 meters and the 0.2-meter margin puts the landing-center limit at 1.42 meters. With scale.y equal to 1, entity.position.y + 0.52 + 0.42 must be at most 1.42, so entity.position.y must be at most 0.48 meters. For other spawn heights or platform scales, use their actual values in the same inequality. This formula applies only to the built-in root platform; use committed bounds and transforms for other geometry. For later jumps, compare each landing center with the actual preceding support and applicable jump or bounce launch, include vertical motion extrema, and keep a meaningful margin below the ideal limit.`,
-  stagedAuthoring: `STAGED AUTHORING: For composable games, use set_game with the complete data-only program: optional world-space player-center spawn, variables, ordered rules, start/click/collision/collect/input/timer triggers, conditions, and actions including score, win/lose/reset, and movement paths. For a distant game, set game.spawn near its reachable route; keep objectives and movement paths reachable from that spawn. If omitted, authored games keep the default player start. For generated geometry, reserve first, optionally provide a procedural coarse preview, then send one refined generated job; objects referenced by project.game receive refined replacements directly so saved gameplay remains valid. Built-in procedural kinds may carry custom parts in the same object; use them for visible defining details attached to the base shape. A segment custom part uses local-space from/to endpoints and a positive bounded radius; use it for stems, branches, or other visible supports, placing each endpoint at its actual contact point. Custom-part geometry is part-local: apply part scale/rotation/position, then entity/parent transforms before checking world-space contacts. For a root entity at Y=0 with unit scale and no rotation, a unit-height support cylinder top is partY + scaleY/2; a lathe bottom is partY + scaleY*minProfileY (for partY=0.8, scaleY=2, minProfileY=0.1, bottom Y=1.0). When attachment is intended, align transformed detail/support contact bounds with slight overlap and place details on the camera-facing outer/upper surface, not hidden underneath. Preserve intentional floating gaps and embedded forms. Use a lathe for tapered or curved silhouettes and separately colored attached details; its profile points are [radius,height] revolved about part-local Y. On an unrotated root lathe, a surface detail at horizontal distance d from the lathe axis belongs at Y = partY + scaleY*h, where h is the upper profile height interpolated at radius d/scaleX; keep d inside the outer radius so the detail protrudes from the visible upper surface instead of sinking inside. For a pointed fruit shape, put the broad shoulder above the middle and taper the lower profile toward a small tip; a symmetric oval remains round even when made with a lathe. Join a visible leafy cap and stem to the fruit and visibly attach the stem to its support. Build leaves, petals, and leafy tops from several separate thin parts radiating from their attachment point (flattened cones, boxes, or segments), not one flat disc. Use kind custom when no base kind fits. Finish referenced entities to ready before set_game. Replace or clear rules with set_game before removing a referenced object; game:null removes the program. Keep unrelated rules when editing, using current project.game as the baseline. Conclude with commit_revision with a brief friendly message.`,
+  stagedAuthoring: `STAGED AUTHORING: For composable games, use set_game with the complete data-only program: optional world-space player-center spawn, variables, ordered rules, start/click/collision/collect/input/timer triggers, conditions, and actions including score, win/lose/reset, and movement paths. For a distant game, set game.spawn near its reachable route; keep objectives and movement paths reachable from that spawn. If omitted, authored games keep the default player start. For generated geometry, reserve first, optionally provide a procedural coarse preview, then send one refined generated job; objects referenced by project.game receive refined replacements directly so saved gameplay remains valid. Built-in procedural kinds may carry custom parts in the same object; use them for visible defining details attached to the base shape. Each custom part accepts optional roughness and metalness in [0,1] (for example glossy water roughness 0.1, metallic gold/brass metalness 0.85 and roughness 0.22, satin fabric roughness 0.4, stone/wood roughness 0.82) so distinct surfaces read naturally instead of uniform plastic. A segment custom part uses local-space from/to endpoints and a positive bounded radius; use it for stems, branches, or other visible supports, placing each endpoint at its actual contact point. Custom-part geometry is part-local: apply part scale/rotation/position, then entity/parent transforms before checking world-space contacts. For a root entity at Y=0 with unit scale and no rotation, a unit-height support cylinder top is partY + scaleY/2; a lathe bottom is partY + scaleY*minProfileY (for partY=0.8, scaleY=2, minProfileY=0.1, bottom Y=1.0). When attachment is intended, align transformed detail/support contact bounds with slight overlap and place details on the camera-facing outer/upper surface, not hidden underneath. Preserve intentional floating gaps and embedded forms. Use a lathe for tapered or curved silhouettes and separately colored attached details; its profile points are [radius,height] revolved about part-local Y. On an unrotated root lathe, a surface detail at horizontal distance d from the lathe axis belongs at Y = partY + scaleY*h, where h is the upper profile height interpolated at radius d/scaleX; keep d inside the outer radius so the detail protrudes from the visible upper surface instead of sinking inside. For a pointed fruit shape, put the broad shoulder above the middle and taper the lower profile toward a small tip; a symmetric oval remains round even when made with a lathe. Join a visible leafy cap and stem to the fruit and visibly attach the stem to its support. Build leaves, petals, and leafy tops from several separate thin parts radiating from their attachment point (flattened cones, boxes, or segments), not one flat disc. Use kind custom when no base kind fits. Finish referenced entities to ready before set_game. Replace or clear rules with set_game before removing a referenced object; game:null removes the program. Keep unrelated rules when editing, using current project.game as the baseline. Conclude with commit_revision with a brief friendly message.`,
   supportedCapabilitiesAndOutput: `SUPPORTED CAPABILITIES AND OUTPUT: Entity and group position components may use finite parent-local coordinates from -1,000,000 to 1,000,000 meters; prefer practical nearby values because extreme coordinates have coarser renderer precision. Keep local custom-part positions, scales, and rotations within their bounded schema. Use at most 70 objects. Aim for at most 16 custom parts per object for useful, bounded authoring; the custom-parts geometry schema hard limit is 32 parts per object. Never include arbitrary code, URLs, credentials, scripts, or external assets. The only code-like output permitted is the typed browser-procedural source object when browserModeling is true and its capability instructions explicitly permit it. You may use known local catalog IDs supplied in assetCatalog via kind asset and assetId. Prefer a useful mix of catalog models and newly generated procedural/custom shapes, alternating where they fit; never force an unsuitable substitution. Explicit new-only policy prohibits catalog reuse for that scope, including follow-up edits. Catalog materials keep their authored colors; entity.color alone does not recolor them. If its silhouette conflicts, use procedural/custom geometry; if only its palette conflicts, do likewise unless the user requests supported recoloring with set_material. For object edits preserve all unrelated entities. Return only scene command JSON without Markdown. Each command must match the provided command schema; syntax and validation remain authoritative.`,
   completionBudget: `COMMIT BUDGET: The final command must be one model-issued commit_revision; reserve enough output budget for it. Satisfy the request with the smallest complete set of scene commands, omitting optional decoration or geometry detail before the response budget gets tight. Once all requested entities and game rules are complete, emit commit_revision immediately.`,
   gridController: `GRID MOVEMENT: Choose game.controller:{type:"grid",cellSize:1.5,stepSeconds:0.2,repeat:"hold"} for cardinal motion at spawn height. Right moves +X and up moves -Z. Align cell centers with the spawn lattice and leave room for the 0.44 m player in passages. Use solid geometry in blocked cells and put interactive objects at reachable cell centers. repeat:"press" needs a fresh press per step; release before repeating a key. repeat:"hold" repeats at the chosen cadence. Jump input can still trigger a rule. Omit controller for continuous movement, gravity, and jumping. Keep existing controls unless requested otherwise.`,
@@ -199,6 +199,45 @@ export const authoringPromptSections = {
 } as const;
 
 const baseSystemPrompt = Object.values(authoringPromptSections).join("\n\n");
+const specializedGameplaySectionKeys = new Set<
+  keyof typeof authoringPromptSections
+>([
+  "builtInPlatformClearance",
+  "gridController",
+  "connectedLevels",
+  "gridLayout",
+  "characterMotion",
+  "gameModules",
+  "rigidBodyPhysics",
+  "objectContacts",
+  "countdowns",
+  "traversalChecks",
+  "gamePlaytest",
+]);
+const visualBaseSystemPrompt = (
+  Object.entries(authoringPromptSections) as [
+    keyof typeof authoringPromptSections,
+    string,
+  ][]
+)
+  .filter(([key]) => !specializedGameplaySectionKeys.has(key))
+  .map(([, value]) => value)
+  .join("\n\n");
+const GAMEPLAY_INTENT_PATTERN =
+  /\b(game|play|playable|level|levels|maze|labyrinth|platformer|platform|jump|bounce|score|scoring|points?|collect|collectible|pickup|coin|coins|gem|gems|crystal|portal|win|lose|loss|victory|defeat|race|racing|puzzle|quest|enemy|enemies|patrol|chase|flee|stealth|health|damage|heal|inventory|checkpoint|countdown|timer|physics|impulse|hinge|roll|rolling|ball|cart|switch|lever|button|gate|door|trigger|collision|solid|wall|walls|spawn|control|controls|keyboard|wasd|arrows?|grid|tile|tiles|turn|steps?|challenge|obstacle|obstacles|course|parkour|runner|arcade|shooter|combat|boss|wave|waves|survival|escape|mission|objective|restart)\b/i;
+
+function promptNeedsGameplayGuidance(
+  prompt: string,
+  project: Project,
+  campaignPlanInstruction?: string,
+) {
+  return Boolean(
+    project.game ||
+      project.campaign ||
+      campaignPlanInstruction ||
+      GAMEPLAY_INTENT_PATTERN.test(prompt),
+  );
+}
 
 const authoringPlanSchemaJSON = JSON.stringify(
   z.toJSONSchema(authoringPlanSchema),
@@ -235,7 +274,7 @@ function authoringNoteInstructionForFormat(
 }
 
 const deepSeekCoreInstruction =
-  "COMPLETE THE CORE IN THIS PASS. Spend this response on the smallest complete version of the actual request. Emit commands as soon as their dependencies are clear. For a game, build only the pieces needed for the route, player interactions, and requested mechanics before set_game. Prefer one compact build_grid_layout for compatible cell-based levels, or a few ready built-in shapes for continuous play. Reserve an individual entity and finish its geometry before creating another. Write set_game as soon as its targets are ready, then commit_revision with a compact verification suite for controls, the objective, any requested failure path, and restart. For an object, put every required part and named material in the first assembly and use compact parametric shapes. On an edit, make the smallest scoped change that satisfies the instruction. Finish with commit_revision immediately after the essential work. Leave decorative detail and polish to later passes.";
+  "COMPLETE THE CORE IN THIS PASS. Emit commands as soon as their dependencies are clear and reserve an individual entity before setting its geometry. For a game, prioritize the playable route, player interactions, requested mechanics, set_game, and a compact verification suite for controls, the objective, any requested failure path, and restart (preferring build_grid_layout for cell-based levels). For a visual scene, world, or hero object, deliver genuine craft in this pass rather than bare minimum placeholders: when browserModeling is true, prefer browser-manifold or QuickJS browser-procedural recipes (using revolve, sweep, bevel, loft, boolean union, and named material slots with varied roughness and metalness) for hero subjects, characters, architecture, and sculpted props instead of falling back to crude low-detail primitives; when custom parts are used, give distinct materials realistic per-part roughness and metalness (glossy water 0.08–0.15, metallic gold/brass metalness 0.85 and roughness 0.22, satin fabric 0.38, stone/wood 0.82), apply supplied set_surface textures to major architectural and terrain surfaces, and author cohesive set_environment.artDirection lighting. On a targeted edit, make the scoped change that satisfies the instruction cleanly. Conclude with commit_revision once the scene is complete.";
 
 const modelingFeedbackInstruction =
   "If modelingFeedback is present, it is a bounded browser-side rejection report. Repair the reported entity or node in response to the current instruction, preserve stable IDs and unrelated finished geometry, and change the rejected recipe instead of repeating it.";
@@ -284,6 +323,7 @@ export function systemPromptForCapabilities(
   recipePatches = false,
   surfaceSlotEditing = false,
   streamAssemblyParameters = true,
+  includeGameplayGuidance = true,
 ) {
   const editableRecipeInstruction =
     recipePatches && browserModeling
@@ -300,7 +340,10 @@ export function systemPromptForCapabilities(
       : outputFormat === "json-schema"
         ? "Each command in the commands array must match the command schema supplied in response_format."
         : `Match this command schema. Resolve each $ref using the definitions in its $defs section. Emit command data only: ${JSON.stringify(modelCommandJSONSchemaForCapabilities(localModeling, browserModeling, recipePatches, "shared", surfaceSlotEditing))}`;
-  return `${baseSystemPrompt} ${outputFormatInstruction(outputFormat)} ${modelingFeedbackInstruction} ${catalogCompositionInstruction} ${surfaceMaterialInstruction} ${surfaceSlotEditing ? surfaceSlotInstruction : ""} ${surfaceDecalInstruction} ${modelingInstructionsForOutputFormat(localModeling, browserModeling, outputFormat)} ${editableRecipeInstruction} ${assemblyInstruction} ${schemaInstruction}`;
+  const selectedBasePrompt = includeGameplayGuidance
+    ? baseSystemPrompt
+    : visualBaseSystemPrompt;
+  return `${selectedBasePrompt} ${outputFormatInstruction(outputFormat)} ${modelingFeedbackInstruction} ${catalogCompositionInstruction} ${surfaceMaterialInstruction} ${surfaceSlotEditing ? surfaceSlotInstruction : ""} ${surfaceDecalInstruction} ${modelingInstructionsForOutputFormat(localModeling, browserModeling, outputFormat)} ${editableRecipeInstruction} ${assemblyInstruction} ${schemaInstruction}`;
 }
 
 function responseFormatFor(
@@ -356,6 +399,8 @@ const MAX_SCENE_RECORDS = 250;
 const MAX_SCENE_COMMAND_CHARS = 100_000;
 const MAX_PROVIDER_EVENT_CHARS = 200_000;
 const PROVIDER_FINISH_GRACE_MS = 1_000;
+const STREAM_KEEPALIVE_INTERVAL_MS = 10_000;
+const STREAM_KEEPALIVE_BYTES = new Uint8Array([0x0a]);
 const MAX_DEEPSEEK_ENVELOPE_BYTES = 2 * 1024 * 1024;
 
 type ProviderMessage = {
@@ -492,6 +537,11 @@ export function buildProviderMessages({
         },
       ]
     : userText;
+  const includeGameplayGuidance = promptNeedsGameplayGuidance(
+    prompt,
+    project,
+    campaignPlanInstruction,
+  );
   return [
     {
       role: "system",
@@ -504,7 +554,11 @@ export function buildProviderMessages({
           browserModeling && hasEditableModelRecipes(project),
           surfaceSlotEditing,
           streamAssemblyParameters,
+          includeGameplayGuidance,
         ),
+        reviewImage
+          ? "A current viewport image of this scene is attached; inspect it directly before planning edits so proportions, placement, visibility, and material finishes match what is rendered."
+          : "",
         generationFeedbackInstruction(generationFeedback, {
           smallerCorePassOnLength: deepSeekCorePass,
           structuredOutput: outputFormat !== "ndjson",
@@ -560,6 +614,8 @@ export async function generateCommands({
   prepareBackgroundReview = false,
   campaignPlan,
   claimGenerationContinuation,
+  reasoningEffort,
+  keepaliveIntervalMs = STREAM_KEEPALIVE_INTERVAL_MS,
 }: {
   provider: "openrouter" | "gateway";
   model: string;
@@ -598,6 +654,8 @@ export async function generateCommands({
   claimGenerationContinuation?: (
     signal: AbortSignal,
   ) => Promise<boolean | { remainingReviewCalls: number }>;
+  reasoningEffort?: "low" | "medium" | "high" | "xhigh";
+  keepaliveIntervalMs?: number;
 }) {
   const observation = observability;
   const consumerAbort = new AbortController();
@@ -718,7 +776,11 @@ export async function generateCommands({
     stream: true,
     max_tokens: maxTokens,
     ...(deepSeekCorePass
-      ? { reasoning: { effort: DEEPSEEK_MAX_REASONING_EFFORT } }
+      ? {
+          reasoning: {
+            effort: reasoningEffort ?? DEEPSEEK_MAX_REASONING_EFFORT,
+          },
+        }
       : isRecommendedModel(model)
         ? { reasoning: { effort: "low" } }
         : {}),
@@ -900,9 +962,29 @@ export async function generateCommands({
         format: "ndjson",
         secrets: [key],
       });
+      let lastEditorWriteAt = performance.now();
+      let streamClosed = false;
       const emitToEditor = (bytes: Uint8Array) => {
         controller.enqueue(bytes);
         editorCapture?.append(bytes);
+        lastEditorWriteAt = performance.now();
+      };
+      const maybeEmitKeepalive = () => {
+        if (
+          streamClosed ||
+          streamSignal.aborted ||
+          consumerAbort.signal.aborted ||
+          !(keepaliveIntervalMs > 0)
+        )
+          return;
+        const now = performance.now();
+        if (now - lastEditorWriteAt < keepaliveIntervalMs) return;
+        lastEditorWriteAt = now;
+        try {
+          controller.enqueue(STREAM_KEEPALIVE_BYTES);
+        } catch {
+          return;
+        }
       };
       const catalogTurn = catalogSession
         ? createCatalogProviderTurn()
@@ -1586,6 +1668,7 @@ export async function generateCommands({
             capture?.append(value);
             observation?.noteInputBytes(value.byteLength);
             observation?.phase("first-byte");
+            maybeEmitKeepalive();
             buffer += decoder.decode(value, { stream: true });
             const lines = buffer.split("\n");
             buffer = lines.pop()!;
@@ -2232,6 +2315,7 @@ export async function generateCommands({
             ),
           );
       } finally {
+        streamClosed = true;
         await preflight?.close();
         await Promise.all([
           ...inputCaptures,
@@ -2254,6 +2338,81 @@ export async function generateCommands({
       return lifecycleController.fail(
         reason instanceof Error ? reason : Error("Generation cancelled."),
       );
+    },
+  });
+}
+
+export function withStreamKeepalive(
+  source: ReadableStream<Uint8Array>,
+  signal?: AbortSignal,
+  intervalMs = STREAM_KEEPALIVE_INTERVAL_MS,
+): ReadableStream<Uint8Array> {
+  if (!(intervalMs > 0)) return source;
+  const reader = source.getReader();
+  let closed = false;
+  let atLineBoundary = true;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const clear = () => {
+    if (timer !== undefined) {
+      clearTimeout(timer);
+      timer = undefined;
+    }
+  };
+  return new ReadableStream<Uint8Array>({
+    async start(controller) {
+      const arm = () => {
+        clear();
+        if (closed || signal?.aborted) return;
+        timer = setTimeout(() => {
+          timer = undefined;
+          if (closed || signal?.aborted) return;
+          if (
+            atLineBoundary &&
+            (controller.desiredSize === null || controller.desiredSize > 0)
+          ) {
+            try {
+              controller.enqueue(STREAM_KEEPALIVE_BYTES);
+            } catch {
+              closed = true;
+              return;
+            }
+          }
+          arm();
+        }, intervalMs);
+      };
+      signal?.addEventListener("abort", clear, { once: true });
+      arm();
+      try {
+        while (!closed) {
+          const next = await reader.read();
+          if (next.done || closed) break;
+          if (next.value.byteLength > 0)
+            atLineBoundary = next.value[next.value.byteLength - 1] === 0x0a;
+          controller.enqueue(next.value);
+          arm();
+        }
+        if (!closed) {
+          closed = true;
+          clear();
+          controller.close();
+        }
+      } catch (error) {
+        if (!closed) {
+          closed = true;
+          clear();
+          controller.error(error);
+        }
+      } finally {
+        closed = true;
+        clear();
+        signal?.removeEventListener("abort", clear);
+        reader.releaseLock();
+      }
+    },
+    async cancel(reason) {
+      closed = true;
+      clear();
+      await reader.cancel(reason).catch(() => undefined);
     },
   });
 }

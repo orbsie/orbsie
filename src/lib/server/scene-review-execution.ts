@@ -80,6 +80,8 @@ import {
 
 const MAX_REVIEW_RESPONSE_BYTES = 512 * 1024;
 const MAX_DEEPSEEK_REVIEW_RESPONSE_BYTES = 8 * 1024 * 1024;
+const MAX_DEEPSEEK_REVIEW_SSE_BYTES = 32 * 1024 * 1024;
+const MAX_REVIEW_SSE_LINE_CHARS = 256 * 1024;
 const MAX_REVIEW_INPUT_BYTES = 256 * 1024;
 // The outbound body adds the wire schema, image encoding, and a JSON-escaped
 // copy of the independently bounded review input.
@@ -366,7 +368,7 @@ function reviewPrompt(
     "GAMEPLAY SIMULATION feedback describes fixed-time tests for this revision. If a failed check exposes a defect against the user's request, fix the responsible rule, interaction, or route while preserving verified behavior. A trace can be too short or take a wrong route, so a failure alone does not prove the objective is impossible. Do not lower the requested goal or add an automatic win to satisfy a trace.",
     "Preserve the user's intent, stable IDs, and unaffected objects.",
     "Keep the summary to one short sentence.",
-    "Check meaningful finishes against the requested materials. Use the rendered appearance when available to judge obvious stretching, excessive repetition, and loss of contrast. A missing asset or material load is an unresolved rendering issue; never report its appearance verified. The material regions give approximate local dimensions and repeat size and cannot establish how the result looks. Preserve intentional plain areas.",
+    "Check meaningful finishes against the requested materials. Use the rendered appearance when available to judge obvious stretching, excessive repetition, and loss of contrast. A missing asset or material load is an unresolved rendering issue; never report its appearance verified. The material regions give approximate local dimensions and repeat size and cannot establish how the result looks. Preserve intentional plain areas. When inspecting a rendered image of a visual scene or hero object, do not rubber-stamp crude, blocky, or uniformly matte-plastic hero forms: if a focal subject lacks recognizable silhouette craft or realistic finish contrast (for example metallic accents, glossy water, textured stone/wood, or satin fabric via set_surface, per-part roughness/metalness, or browser-manifold material slots), return revise and upgrade the weakest focal object.",
     "Judge concrete shape, readability, style, support/contact, and playability defects against the request and supplied evidence.",
     "The directGroundJumpObservation in the review content is a bounded server-derived advisory for vertical clearance to the nearest supported built-in traversal platform (bounce or moving platform), using its authored base position; static ground/island platforms are excluded. It does not model horizontal motion, steering, or contact. Its signedClearance is idealApexY minus landingCenter.y: a negative value is a direct vertical shortfall, while a non-negative value only falls within the ideal vertical bound. A skipped observation is inconclusive. For a reported vertical shortfall, inspect the full scene and game program for alternate supports, intermediate platforms, bounce launches, or other reachable routes before judging whole-scene playability; do not reject a scene solely from this observation or describe it as proof that every route is impossible.",
     "The customPartContactObservation in the review content is a bounded server-derived advisory comparing the vertical bounds of the two largest supported primitive parts by scaled volume on ready root custom geometry with zero entity and part rotation. A positive gap indicates separated Y intervals; zero means only that their bounds touch or overlap and does not prove surface contact. Verify the user's intent and supplied image. If defining parts should attach, repair the measured gap before accepting; intentionally floating forms remain valid. Treat inconclusive observations as unknown and do not reject a scene solely from this advisory.",
@@ -394,7 +396,7 @@ function reviewPrompt(
           "Set corrections to []. Use the reviewed project's exact ID, revision, and evidence scope.",
         ]),
     `RESULT SCHEMA v1: ${resultSchema}`,
-    "Return exactly one JSON object matching the result schema. Do not use Markdown fences or executable code outside an approved source.code field; do not include URLs, credentials, or fabricated observations.",
+    `Return exactly one JSON object matching the result schema with required top-level keys version (1), projectId ("${input.project.id}"), reviewedRevision (${input.project.revision}), scope ("${scope}"), verdict ("accept" or "revise"), summary, issues, and corrections${canCorrect ? "" : " ([])"}; never include a top-level "type" key or Markdown fences. Do not include executable code outside an approved source.code field, URLs, credentials, or fabricated observations.`,
   ];
   const result = instruction.join("\n");
   if (bytes(result) > MAX_REVIEW_INPUT_BYTES)
@@ -594,6 +596,194 @@ async function readBoundedBody(
   }
 }
 
+async function readBoundedSSEBody(
+  response: Response,
+  signal: AbortSignal,
+  capture: ReturnType<typeof createRawProviderOutput>,
+) {
+  if (!response.body) {
+    await capture?.finish(false);
+    ensureActive(signal);
+    throw safeError(
+      "provider-response",
+      "The scene review response is unavailable.",
+      "response-envelope",
+    );
+  }
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder("utf-8", { fatal: true });
+  let totalBytes = 0;
+  let content = "";
+  let contentBytes = 0;
+  let buffer = "";
+  let sawChoice = false;
+  let sawContent = false;
+  let sawRefusal = false;
+  let finishReason: unknown;
+  let eof = false;
+  let graceDeadline: number | undefined;
+  let graceTimer: ReturnType<typeof setTimeout> | undefined;
+  let interruptRead: (() => void) | undefined;
+  const interrupt = () => interruptRead?.();
+  const armGrace = () => {
+    if (graceDeadline !== undefined) return;
+    graceDeadline = performance.now() + DEEPSEEK_REVIEW_EOF_GRACE_MS;
+    graceTimer = setTimeout(interrupt, DEEPSEEK_REVIEW_EOF_GRACE_MS);
+  };
+  const processLine = (rawLine: string) => {
+    const line = rawLine.endsWith("\r") ? rawLine.slice(0, -1) : rawLine;
+    if (line.length > MAX_REVIEW_SSE_LINE_CHARS)
+      throw safeError(
+        "provider-response",
+        "The scene review response is too large.",
+        "response-size",
+      );
+    if (line === "") {
+      if (finishReason === "stop") armGrace();
+      return;
+    }
+    if (!line.startsWith("data:")) return;
+    const text = line.slice(5).trim();
+    if (!text) return;
+    if (text === "[DONE]") {
+      armGrace();
+      return;
+    }
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      throw invalidReviewEnvelope();
+    }
+    const payloadRecord = record(parsed);
+    if (!payloadRecord) throw invalidReviewEnvelope();
+    const choices = payloadRecord.choices;
+    const first = Array.isArray(choices) ? record(choices[0]) : undefined;
+    const delta = record(first?.delta) ?? record(first?.message);
+    if (
+      payloadRecord.error != null ||
+      first?.error != null ||
+      delta?.error != null
+    )
+      throw safeError(
+        "provider-rejected",
+        "The scene review provider rejected the response.",
+      );
+    if (!first) return;
+    sawChoice = true;
+    if (first.finish_reason !== undefined && first.finish_reason !== null)
+      finishReason = first.finish_reason;
+    if (
+      first.finish_reason === "refusal" ||
+      (typeof delta?.refusal === "string" && delta.refusal.length > 0) ||
+      (delta?.refusal != null && typeof delta.refusal !== "string")
+    )
+      sawRefusal = true;
+    const piece = delta?.content;
+    if (typeof piece === "string") {
+      sawContent = true;
+      const pieceBytes = bytes(piece);
+      if (pieceBytes > MAX_REVIEW_TEXT_BYTES - contentBytes)
+        throw safeError(
+          "provider-response",
+          "The scene review response is too large.",
+          "response-size",
+        );
+      content += piece;
+      contentBytes += pieceBytes;
+    }
+  };
+  signal.addEventListener("abort", interrupt, { once: true });
+  try {
+    for (;;) {
+      ensureActive(signal);
+      if (graceDeadline !== undefined && performance.now() >= graceDeadline)
+        break;
+      let part: ReadableStreamReadResult<Uint8Array> | undefined;
+      try {
+        const interrupted = new Promise<undefined>((resolve) => {
+          interruptRead = () => resolve(undefined);
+        });
+        part = await Promise.race([reader.read(), interrupted]);
+      } catch {
+        ensureActive(signal);
+        throw safeError(
+          "provider-response",
+          "The scene review response could not be read.",
+        );
+      } finally {
+        interruptRead = undefined;
+      }
+      if (part && !part.done) capture?.append(part.value);
+      ensureActive(signal);
+      if (!part) break;
+      if (part.done) {
+        eof = true;
+        break;
+      }
+      totalBytes += part.value.byteLength;
+      if (totalBytes > MAX_DEEPSEEK_REVIEW_SSE_BYTES)
+        throw safeError(
+          "provider-response",
+          "The scene review response is too large.",
+          "response-size",
+        );
+      if (part.value.byteLength === 0) continue;
+      try {
+        buffer += decoder.decode(part.value, { stream: true });
+      } catch {
+        throw invalidReviewEnvelope();
+      }
+      const lines = buffer.split("\n");
+      buffer = lines.pop()!;
+      if (buffer.length > MAX_REVIEW_SSE_LINE_CHARS)
+        throw safeError(
+          "provider-response",
+          "The scene review response is too large.",
+          "response-size",
+        );
+      for (const line of lines) processLine(line);
+    }
+    if (eof) {
+      try {
+        buffer += decoder.decode();
+      } catch {
+        throw invalidReviewEnvelope();
+      }
+      if (buffer.length > 0) processLine(buffer);
+    }
+  } finally {
+    clearTimeout(graceTimer);
+    signal.removeEventListener("abort", interrupt);
+    try {
+      if (!eof) void reader.cancel().catch(() => undefined);
+      reader.releaseLock();
+    } catch {
+      // Provider cancellation must never hold up the caller.
+    }
+    await capture?.finish(eof);
+    ensureActive(signal);
+  }
+  const bodyEnd = eof ? ("eof" as const) : ("grace-expired" as const);
+  const graceExpired = bodyEnd === "grace-expired";
+  if (!sawChoice) throw invalidReviewEnvelope();
+  const reachedOutputLimit = !graceExpired && finishReason === "length";
+  if (finishReason !== "stop" && !reachedOutputLimit)
+    throw safeError(
+      "provider-response",
+      "The scene review response was incomplete.",
+      finishReason === "length" ? "completion-limit" : "completion-stop",
+    );
+  if (reachedOutputLimit && (!sawContent || sawRefusal))
+    throw incompleteReviewAtOutputLimit();
+  if (!sawContent || sawRefusal) throw invalidReviewEnvelope();
+  return {
+    content,
+    reachedOutputLimit,
+    providerBodyEnd: bodyEnd,
+  };
+}
+
 async function reviewFromProvider(
   input: SceneReviewExecutionInput,
   instruction: string,
@@ -608,6 +798,7 @@ async function reviewFromProvider(
   const outputFormat = outputFormatFor(input)!;
   const format = responseFormat(input, outputFormat);
   const deepSeekLimit = deepSeekOutputLimit(apiProvider, input.model);
+  const streamReview = !!deepSeekLimit;
   const effort = deepSeekLimit ? DEEPSEEK_MAX_REASONING_EFFORT : input.effort;
   const baseRouting =
     apiProvider === "openrouter"
@@ -624,7 +815,8 @@ async function reviewFromProvider(
       : undefined;
   const body = {
     model: input.model,
-    stream: false,
+    stream: streamReview,
+    ...(streamReview ? { stream_options: { include_usage: true } } : {}),
     ...(effort ? { reasoning: { effort } } : {}),
     max_tokens: input.maxTokens ?? deepSeekLimit ?? DEFAULT_REVIEW_MAX_TOKENS,
     messages: providerMessages(
@@ -675,9 +867,16 @@ async function reviewFromProvider(
     await requestCapture;
     ensureActive(input.signal);
   }
+  const isEventStream =
+    streamReview &&
+    (response.headers
+      .get("content-type")
+      ?.toLowerCase()
+      .includes("text/event-stream") ??
+      false);
   const capture = createRawProviderOutput({
     ...trace,
-    format: "json",
+    format: isEventStream ? "sse" : "json",
   });
   if (!response.ok) {
     await Promise.all([
@@ -688,6 +887,14 @@ async function reviewFromProvider(
       "provider-rejected",
       "The scene review provider rejected the request.",
     );
+  }
+  if (isEventStream) {
+    const [streamed] = await Promise.all([
+      readBoundedSSEBody(response, input.signal, capture),
+      requestCapture,
+    ]);
+    ensureActive(input.signal);
+    return streamed;
   }
   const [{ payload, bodyEnd }] = await Promise.all([
     readBoundedBody(

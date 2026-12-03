@@ -17,5 +17,5 @@ export function requiresOpenRouter(
   return provider !== "openrouter" && model.startsWith("deepseek/");
 }
 
-export const DEEPSEEK_MAX_REASONING_EFFORT = "xhigh";
+export const DEEPSEEK_MAX_REASONING_EFFORT = "xhigh" as const;
 export const DEEPSEEK_REQUEST_DEADLINE_MS = 295_000;

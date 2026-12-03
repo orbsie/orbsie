@@ -5,6 +5,9 @@ import {
   gameCountdownNameSchema,
   gameProgramRuleSchema,
   gameProgramVariableSchema,
+  steerEntityActionSchema,
+  transformAnimationIssue,
+  transformAnimationSchema,
 } from "./game-program";
 import type {
   GameSessionCheckpoint,
@@ -22,6 +25,23 @@ const entityId = z.string().regex(/^[\w-]{1,80}$/);
 const ruleId = gameProgramRuleSchema.shape.id;
 const count = z.number().int().min(0).max(GAME_MODULE_LIMITS.maxValue);
 const timer = z.number().min(0).max(GAME_PROGRAM_LIMITS.maxTimerSeconds);
+const animationKey = z
+  .string()
+  .regex(/^[\w-]{1,80}:(position|rotation|scale)$/);
+const pathStateSchema = z.strictObject({
+  points: z.array(position).min(2).max(GAME_PROGRAM_LIMITS.maxPathPoints),
+  duration: z.number().finite().gt(0).max(GAME_PROGRAM_LIMITS.maxTimerSeconds),
+  loop: z.boolean(),
+  elapsed: timer,
+});
+const animationStateSchema = z.strictObject({
+  action: transformAnimationSchema,
+  elapsed: z
+    .number()
+    .finite()
+    .min(0)
+    .max(2 * GAME_PROGRAM_LIMITS.maxTimerSeconds),
+});
 
 const moduleState = z.discriminatedUnion("type", [
   z.strictObject({
@@ -62,6 +82,9 @@ const checkpointSchema = z.strictObject({
     timerElapsed: z.record(ruleId, timer),
     countdowns: z.record(gameCountdownNameSchema, timer).optional(),
     countdownExpirations: z.record(gameCountdownNameSchema, count).optional(),
+    pathStates: z.record(entityId, pathStateSchema).optional(),
+    animations: z.record(animationKey, animationStateSchema).optional(),
+    steering: z.record(entityId, steerEntityActionSchema).optional(),
   }),
 });
 
@@ -190,6 +213,48 @@ export function restoreCampaignCheckpoint(
     Object.keys(state.countdowns ?? {}).some((name) => !countdowns.has(name)) ||
     Object.keys(state.countdownExpirations ?? {}).some(
       (name) => !countdowns.has(name),
+    )
+  )
+    return;
+
+  const rigidIds = new Set(game.physics?.bodies.map(({ id }) => id));
+  const pathEntries = Object.entries(state.pathStates ?? {});
+  const animationEntries = Object.entries(state.animations ?? {});
+  const steeringEntries = Object.entries(state.steering ?? {});
+  const animatedEntityIds = new Set(
+    animationEntries.map(([, animation]) => animation.action.entityId),
+  );
+  if (
+    pathEntries.some(
+      ([id, path]) =>
+        !knownEntities.has(id) ||
+        rigidIds.has(id) ||
+        path.elapsed > path.duration,
+    ) ||
+    animatedEntityIds.size > GAME_PROGRAM_LIMITS.maxAnimatedEntities ||
+    animationEntries.some(([key, animation]) => {
+      const { action, elapsed } = animation;
+      const duration = action.keyframes.at(-1)!.seconds;
+      const maxElapsed =
+        action.mode === "ping-pong" ? 2 * duration : duration;
+      return (
+        key !== `${action.entityId}:${action.channel}` ||
+        !knownEntities.has(action.entityId) ||
+        rigidIds.has(action.entityId) ||
+        Boolean(transformAnimationIssue(action)) ||
+        elapsed > maxElapsed
+      );
+    }) ||
+    steeringEntries.length > GAME_PROGRAM_LIMITS.maxSteeringActors ||
+    steeringEntries.some(
+      ([id, policy]) =>
+        policy.entityId !== id ||
+        !knownEntities.has(id) ||
+        rigidIds.has(id) ||
+        (policy.target.type === "entity" &&
+          (policy.target.entityId === id ||
+            !knownEntities.has(policy.target.entityId))) ||
+        (policy.mode === "follow" && policy.stopDistance > policy.range),
     )
   )
     return;

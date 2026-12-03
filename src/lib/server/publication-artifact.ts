@@ -429,13 +429,35 @@ function verifySurfaceReferences(
       .filter(({ file }) => findSurfaceMaterialByPath(file))
       .map((entry) => [entry.file, entry]),
   );
+  const hasEntitySurface = (list: unknown) =>
+    Array.isArray(list) &&
+    list.some(
+      (entity) =>
+        entity &&
+        typeof entity === "object" &&
+        ((entity as { surface?: unknown }).surface !== undefined ||
+          (Array.isArray((entity as { surfaceSlots?: unknown }).surfaceSlots) &&
+            ((entity as { surfaceSlots: unknown[] }).surfaceSlots.length > 0))),
+    );
+  const campaignLevels =
+    project &&
+    typeof project === "object" &&
+    (project as { campaign?: { levels?: unknown } }).campaign?.levels;
+  const hasCampaignSurface =
+    Array.isArray(campaignLevels) &&
+    campaignLevels.some(
+      (level) =>
+        level &&
+        typeof level === "object" &&
+        hasEntitySurface(
+          (level as { scene?: { entities?: unknown } }).scene?.entities,
+        ),
+    );
   if (
     !materialFiles.size &&
     surfaceMaterialIndex === undefined &&
-    !(
-      Array.isArray(entities) &&
-      entities.some((entity) => entity?.surface !== undefined)
-    )
+    !hasEntitySurface(entities) &&
+    !hasCampaignSurface
   )
     return;
 

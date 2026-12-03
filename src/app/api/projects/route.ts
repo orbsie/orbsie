@@ -61,6 +61,7 @@ export async function PUT(request: Request) {
     await requireCloudGeneratedModels(user.id, project);
     const committedSnapshot = committed(project);
     const client = await database().connect();
+    let releaseError: Error | undefined;
     try {
       await client.query("BEGIN");
       const existing = await client.query(
@@ -120,23 +121,30 @@ export async function PUT(request: Request) {
         [project.id, project.revision, JSON.stringify(committedSnapshot)],
       );
       await client.query("COMMIT");
-      let archivePending = false;
-      try {
-        await archiveProjectSnapshot(user.id, committedSnapshot);
-      } catch {
-        archivePending = true;
-      }
-      return Response.json({
-        revision: project.revision,
-        snapshotToken: projectSnapshotToken(committedSnapshot),
-        archivePending,
-      });
     } catch (e) {
-      await client.query("ROLLBACK");
+      try {
+        await client.query("ROLLBACK");
+      } catch (rollbackError) {
+        releaseError =
+          rollbackError instanceof Error
+            ? rollbackError
+            : new Error(String(rollbackError));
+      }
       throw e;
     } finally {
-      client.release();
+      client.release(releaseError);
     }
+    let archivePending = false;
+    try {
+      await archiveProjectSnapshot(user.id, committedSnapshot);
+    } catch {
+      archivePending = true;
+    }
+    return Response.json({
+      revision: project.revision,
+      snapshotToken: projectSnapshotToken(committedSnapshot),
+      archivePending,
+    });
   } catch (e) {
     return apiError(e);
   }

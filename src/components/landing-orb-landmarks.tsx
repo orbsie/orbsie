@@ -16,12 +16,14 @@ function LandmarkBatch({
   art,
   inverse,
   opacity,
+  envMap,
 }: {
   landmarks: OrbLandmark[];
   theme: LandingOrbTheme;
   art: OrbArt;
   inverse: THREE.Quaternion;
   opacity: React.RefObject<number>;
+  envMap?: THREE.Texture;
 }) {
   const batch = useRef<THREE.InstancedMesh>(null);
   const preference = useMemo(
@@ -65,6 +67,15 @@ function LandmarkBatch({
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     mesh.computeBoundingSphere();
   }, [transforms]);
+  useLayoutEffect(() => {
+    for (const entry of materials) {
+      if (entry instanceof THREE.MeshStandardMaterial) {
+        entry.envMap = envMap ?? null;
+        entry.envMapIntensity = 0.85;
+        entry.needsUpdate = true;
+      }
+    }
+  }, [envMap, materials]);
   useLayoutEffect(() => () => geometry.dispose(), [geometry]);
   useLayoutEffect(
     () => () => {
@@ -111,11 +122,13 @@ export function LandingOrbLandmarks({
   theme,
   inverse,
   opacity,
+  envMap,
 }: {
   art: OrbArt;
   theme: LandingOrbTheme;
   inverse: THREE.Quaternion;
   opacity: React.RefObject<number>;
+  envMap?: THREE.Texture;
 }) {
   const [fineDetailReady, setFineDetailReady] = useState(false);
   useEffect(() => {
@@ -144,6 +157,7 @@ export function LandingOrbLandmarks({
       theme={theme}
       inverse={inverse}
       opacity={opacity}
+      envMap={envMap}
       landmarks={landmarks}
     />
   ));

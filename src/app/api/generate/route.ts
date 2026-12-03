@@ -25,6 +25,7 @@ import { generationFeedbackSchema } from "@/lib/generation-feedback";
 import {
   generateCommands,
   GenerationProviderError,
+  withStreamKeepalive,
 } from "@/lib/server/generation";
 import {
   checkOrigin,
@@ -56,6 +57,7 @@ import {
   readAuthoringReviewProfile,
   type InitialAuthoringAdmission,
 } from "@/lib/server/authoring-run-admission";
+import { validateSceneReviewImage } from "@/lib/review-image";
 import {
   clientRunIdFromRequest,
   createGenerationObservation,
@@ -151,11 +153,12 @@ export async function POST(request: Request) {
         modelingFeedback: modelingFeedbackSchema.optional(),
         assemblyFit: assemblyFitSchema.optional(),
         generationFeedback: generationFeedbackSchema.optional(),
+        reviewImage: z.unknown().optional(),
         authoringReview: z.boolean().default(false),
         authoringPlan: z.boolean().optional(),
         authoringCheckpoints: z.boolean().optional(),
       })
-      .safeParse(await boundedJSON(request));
+      .safeParse(await boundedJSON(request, 512 * 1024));
     if (!parsed.success)
       throw new HttpError(400, "Check your connection and world data.");
     if (parsed.data.authoringReview && !authoringReviewConfigured())
@@ -257,6 +260,9 @@ export async function POST(request: Request) {
     const requestedOutputTokens =
       deepSeekLimit ??
       (reviewProfile === "extended" ? Math.min(4096, maxTokens) : maxTokens);
+    const deepSeekReasoningEffort = deepSeekLimit
+      ? DEEPSEEK_MAX_REASONING_EFFORT
+      : undefined;
     providerObservation = createGenerationObservation({
       layer: "provider",
       requestId,
@@ -264,8 +270,8 @@ export async function POST(request: Request) {
       provider,
       admittedModel: admittedModelId,
       requestedOutputTokens,
-      ...(deepSeekLimit
-        ? { reasoningEffort: DEEPSEEK_MAX_REASONING_EFFORT }
+      ...(deepSeekReasoningEffort
+        ? { reasoningEffort: deepSeekReasoningEffort }
         : {}),
     });
     const continuationIdentity = free && deepSeekLimit ? identity : undefined;
@@ -325,9 +331,28 @@ export async function POST(request: Request) {
             },
           }
         : admission?.lifecycle;
+    let validatedReviewImage:
+      | ReturnType<typeof validateSceneReviewImage>
+      | undefined;
+    if (admittedReviewImageInput && parsed.data.reviewImage !== undefined) {
+      try {
+        validatedReviewImage = validateSceneReviewImage(
+          parsed.data.reviewImage,
+          {
+            projectId: parsed.data.project.id,
+            revision: parsed.data.project.revision,
+          },
+        );
+      } catch {
+        // Ignore stale or malformed client screenshots rather than blocking generation.
+        validatedReviewImage = undefined;
+      }
+    }
     const stream = await generateCommands({
       ...parsed.data,
       ...connection,
+      capabilities: catalogModel.capabilities,
+      reviewImage: validatedReviewImage,
       maxTokens: requestedOutputTokens,
       streamCatalogPlayback:
         request.headers.get(CATALOG_PLAYBACK_STREAM_HEADER) === "1",
@@ -361,10 +386,16 @@ export async function POST(request: Request) {
       observability: providerObservation,
       lifecycle,
       prepareBackgroundReview,
+      ...(deepSeekReasoningEffort
+        ? { reasoningEffort: deepSeekReasoningEffort }
+        : {}),
     });
     return respond(
       new Response(
-        observeGenerationStream(stream, routeObservation, generationSignal),
+        withStreamKeepalive(
+          observeGenerationStream(stream, routeObservation, generationSignal),
+          generationSignal,
+        ),
         {
           headers: {
             "Content-Type": "application/x-ndjson",

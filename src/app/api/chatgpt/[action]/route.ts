@@ -427,11 +427,11 @@ async function run(
   } catch {
     throw new RouteFailure(502, "ChatGPT host cleanup could not be completed.");
   }
+  if (action === "cancel")
+    await durable.cancelIntent(identity).catch(() => undefined);
   if (remoteFailed)
     throw new RouteFailure(502, "ChatGPT request could not be completed.");
   if (action === "logout") return json(disconnected());
-  if (action === "cancel")
-    await durable.cancelIntent(identity).catch(() => undefined);
   if (!host || disconnectedHost) return json(disconnected());
   return json(snapshot(remote));
 }

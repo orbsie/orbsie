@@ -14,6 +14,7 @@ import {
   DEEPSEEK_REQUEST_DEADLINE_MS,
   deepSeekOutputLimit,
 } from "./deepseek-generation";
+import { DEEPSEEK_FLASH_1017_MODEL } from "./free-provider-config";
 import {
   AUTHORING_RUN_REVIEW_SLOTS,
   AUTHORING_RUN_REVIEW_SLOTS_BY_PROFILE,
@@ -79,6 +80,7 @@ export type IssueAuthoringRunInput = AuthoringRunBinding & {
 
 export type IssueReviewOnlyAuthoringRunInput = IssueAuthoringRunInput & {
   priorRunId: string;
+  reclaimStaleReview?: boolean;
 };
 
 export type CompleteInitialAuthoringRunInput = AuthoringRunBinding & {
@@ -178,6 +180,7 @@ type LedgerRow = {
   expires_at: Date | string;
   live: boolean;
   token_live: boolean;
+  stale_review?: boolean;
 };
 type RawLedgerRow = Omit<
   LedgerRow,
@@ -707,6 +710,25 @@ export async function issueReviewOnlyAuthoringRun(
           "binding-mismatch",
           "Extended authoring runs must resume in place.",
         );
+      if (input.reclaimStaleReview) {
+        const reclaimed = await client.query(
+          `UPDATE orbsie_authoring_runs
+            SET phase='failed',failed_at=clock_timestamp(),phase_token_hash=NULL,phase_token_expires_at=NULL,updated_at=clock_timestamp()
+            WHERE run_id=$1 AND review_profile='standard' AND phase IN ('reviewing','final-review')
+              AND updated_at + CASE WHEN model=$2 THEN $4 ELSE $3 END * interval '1 second' <= clock_timestamp()`,
+          [
+            input.priorRunId,
+            DEEPSEEK_FLASH_1017_MODEL,
+            EXTENDED_REVIEW_LEASE_SECONDS,
+            DEEPSEEK_EXTENDED_REVIEW_LEASE_SECONDS,
+          ],
+        );
+        if (reclaimed.rowCount !== 1)
+          throw new AuthoringRunLedgerError(
+            "phase-conflict",
+            "The stale authoring review changed before recovery.",
+          );
+      }
       const trialRemaining =
         input.provider === "free"
           ? await claimTrialInTransaction(client, input.trialIdentity!, 1)
@@ -1737,8 +1759,15 @@ export async function completeAuthoringReview(
 export async function readAuthoringRun(runId: string) {
   assertRunId(runId);
   const result = await databaseQuery<RawLedgerRow>(
-    "SELECT run_id,identity_hash,project_id,provider,model,effort,request_fingerprint,review_profile,initial_revision,initial_scene_digest,phase,remaining_review_slots,completed_revision,completed_scene_digest,expires_at,expires_at > clock_timestamp() AS live FROM orbsie_authoring_runs WHERE run_id=$1",
-    [runId],
+    `SELECT run_id,identity_hash,project_id,provider,model,effort,request_fingerprint,review_profile,initial_revision,initial_scene_digest,phase,remaining_review_slots,completed_revision,completed_scene_digest,expires_at,expires_at > clock_timestamp() AS live,
+      (phase IN ('reviewing','final-review') AND updated_at + CASE WHEN model=$2 THEN $4 ELSE $3 END * interval '1 second' <= clock_timestamp()) AS stale_review
+      FROM orbsie_authoring_runs WHERE run_id=$1`,
+    [
+      runId,
+      DEEPSEEK_FLASH_1017_MODEL,
+      EXTENDED_REVIEW_LEASE_SECONDS,
+      DEEPSEEK_EXTENDED_REVIEW_LEASE_SECONDS,
+    ],
   );
   const row = result.rows[0];
   if (!row)
@@ -1775,6 +1804,7 @@ export async function readAuthoringRun(runId: string) {
     completedRevision,
     completedSceneBindingDigest: row.completed_scene_digest,
     live: row.live,
+    ...(row.stale_review ? { staleReview: true as const } : {}),
   };
 }
 

@@ -8,7 +8,11 @@ export const maxDuration = 15;
 
 const confirmationSchema = z.strictObject({
   runId: z.uuidv4(),
-  projectId: z.uuidv4(),
+  projectId: z
+    .string()
+    .min(1)
+    .max(80)
+    .refine((value) => !/[\u0000-\u001f\u007f]/.test(value)),
   revision: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
   digest: z.string().regex(/^[a-f0-9]{64}$/),
 });

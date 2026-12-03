@@ -246,7 +246,17 @@ const layouts: Record<string, Layout> = {
   },
 };
 
-const tints = ["#ffffff", "#eef7f0", "#eeded3", "#d9e7f7", "#fcf2df"];
+const tints = [
+  "#ffffff",
+  "#eef7f0",
+  "#e4f1e6",
+  "#f4eadc",
+  "#e8d9ce",
+  "#d8e7f6",
+  "#fcf2df",
+  "#f1e9f7",
+  "#ddeae2",
+];
 
 export function layoutOrbMiniatures(themeId: string, seed: number) {
   const layout = layouts[themeId];
@@ -308,17 +318,20 @@ export function layoutOrbMiniatures(themeId: string, seed: number) {
     const heightScale = 0.79 + orbVariation(index, seed + 4) * 0.76;
     const shape =
       shapes[Math.floor(orbVariation(index, seed + 5) * shapes.length)];
+    const aspectX = 0.91 + orbVariation(index, seed + 9) * 0.18;
+    const aspectZ = 0.91 + orbVariation(index, seed + 10) * 0.18;
+    const naturalTilt = -0.19 + (orbVariation(index, seed + 11) - 0.5) * 0.14;
     landmarks.push(
       orbLandmark(
         x,
         y,
         shape,
-        [size, size * heightScale, size],
+        [size * aspectX, size * heightScale, size * aspectZ],
         tints[Math.floor(orbVariation(index, seed + 6) * tints.length)],
         {
           lift: (lift ?? 0) * (0.75 + 0.5 * orbVariation(index, seed + 7)),
           turn: orbVariation(index, seed + 8) * Math.PI * 2,
-          tilt: -0.19,
+          tilt: naturalTilt,
           ...(shape === "circuit-chip" && index % 13 === 0
             ? { light: true }
             : {}),

@@ -20,13 +20,16 @@ import {
   gameObjectPairKey,
   type GameObjectContactEvent,
   type GameProgram,
+  type GameProgramAnimationState,
   type GameProgramCountdownFrame,
   type GameProgramCheckpoint,
   type GameProgramEntityOverride,
   type GameProgramEntry,
   type GameProgramEvent,
   type GameProgramImpulse,
+  type GameProgramPathState,
   type GameProgramState,
+  type GameProgramSteering,
 } from "./game-program";
 import { stepGameProgram } from "./game-program";
 
@@ -41,7 +44,10 @@ export type GameSessionCheckpoint = Pick<
   | "timerElapsed"
   | "countdowns"
   | "countdownExpirations"
+  | "animations"
+  | "steering"
 > & {
+  pathStates?: GameProgramState["pathStates"];
   checkpoint: GameProgramCheckpoint;
   collected: readonly string[];
 };
@@ -85,6 +91,66 @@ function stableJson(value: unknown): string {
 
 function copyVec3(value: readonly number[]): [number, number, number] {
   return [value[0], value[1], value[2]];
+}
+
+function clonePathStates(
+  source: Readonly<Record<string, GameProgramPathState>> | undefined,
+): Record<string, GameProgramPathState> {
+  const copy = Object.create(null) as Record<string, GameProgramPathState>;
+  if (!source) return copy;
+  for (const [entityId, path] of Object.entries(source)) {
+    copy[entityId] = {
+      points: path.points.map(copyVec3),
+      duration: path.duration,
+      loop: path.loop,
+      elapsed: path.elapsed,
+    };
+  }
+  return copy;
+}
+
+function cloneAnimations(
+  source: Readonly<Record<string, GameProgramAnimationState>> | undefined,
+): Record<string, GameProgramAnimationState> | undefined {
+  if (!source) return undefined;
+  const entries = Object.entries(source);
+  if (!entries.length) return undefined;
+  const copy = Object.create(null) as Record<string, GameProgramAnimationState>;
+  for (const [key, animation] of entries) {
+    copy[key] = {
+      action: {
+        ...animation.action,
+        keyframes: animation.action.keyframes.map(
+          ({ seconds, value, easing }) => ({
+            seconds,
+            value: copyVec3(value),
+            easing,
+          }),
+        ),
+      },
+      elapsed: animation.elapsed,
+    };
+  }
+  return copy;
+}
+
+function cloneSteering(
+  source: Readonly<Record<string, GameProgramSteering>> | undefined,
+): Record<string, GameProgramSteering> | undefined {
+  if (!source) return undefined;
+  const entries = Object.entries(source);
+  if (!entries.length) return undefined;
+  const copy = Object.create(null) as Record<string, GameProgramSteering>;
+  for (const [entityId, policy] of entries) {
+    copy[entityId] = {
+      ...policy,
+      target:
+        policy.target.type === "player"
+          ? { type: "player" }
+          : { type: "entity", entityId: policy.target.entityId },
+    };
+  }
+  return copy;
 }
 
 function sanitizeInputs(actions: readonly GameSessionInput[]) {
@@ -215,6 +281,11 @@ export class GameSession {
     const state = this.currentState;
     if (!state || state.status !== "playing") return;
     if (!state.checkpointReached) return null;
+    const pathStates = Object.keys(state.pathStates).length
+      ? clonePathStates(state.pathStates)
+      : undefined;
+    const animations = cloneAnimations(state.animations);
+    const steering = cloneSteering(state.steering);
     return {
       checkpoint: state.checkpointReached,
       collected: this.acceptedCollections,
@@ -227,6 +298,9 @@ export class GameSession {
       timerElapsed: state.timerElapsed,
       countdowns: state.countdowns,
       countdownExpirations: state.countdownExpirations,
+      ...(pathStates ? { pathStates } : {}),
+      ...(animations ? { animations } : {}),
+      ...(steering ? { steering } : {}),
     };
   }
 
@@ -346,11 +420,19 @@ export class GameSession {
         checkpoint: reached,
         collected: _collected,
         spawn,
+        pathStates,
+        animations,
+        steering,
         ...state
       } = checkpoint;
+      const restoredAnimations = cloneAnimations(animations);
+      const restoredSteering = cloneSteering(steering);
       this.currentState = {
         ...this.currentState,
         ...state,
+        pathStates: clonePathStates(pathStates),
+        ...(restoredAnimations ? { animations: restoredAnimations } : {}),
+        ...(restoredSteering ? { steering: restoredSteering } : {}),
         checkpointReached: reached,
         checkpointRespawn: { ...reached, spawn },
       };

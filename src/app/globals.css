@@ -636,20 +636,6 @@ p {
 .authoring-activity-message p {
   margin: 0;
 }
-.authoring-activity-message.has-entity-action {
-  margin-bottom: 0;
-}
-.authoring-activity-action {
-  display: block;
-  min-height: 24px;
-  margin: 2px 0 10px 25px;
-  padding: 2px 7px;
-  border: 1px solid #dbe4cf;
-  border-radius: 6px;
-  background: #fafbf2;
-  color: #4c6553;
-  font-size: 11px;
-}
 .authoring-wait-time {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -1737,9 +1723,6 @@ kbd {
   .sheet-closed .chat-panel {
     transform: translateY(calc(100% - 42px));
   }
-  .sheet-closed .authoring-activity-action {
-    visibility: hidden;
-  }
   .sheet-handle {
     display: flex;
     position: absolute;
@@ -2042,9 +2025,6 @@ kbd {
   }
   .sheet-closed .chat-panel {
     transform: translateY(calc(100% - 42px));
-  }
-  .sheet-closed .authoring-activity-action {
-    visibility: hidden;
   }
   .sheet-handle {
     display: flex;

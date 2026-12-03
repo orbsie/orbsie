@@ -276,8 +276,8 @@ describe("strict scene wire schema", () => {
     expect(encoded).not.toContain('"default"');
     expect(encoded).not.toContain('"$schema"');
     expect(encoded).not.toContain('"allOf"');
-    // Include expanded recipes, grid verification, gameplay modules, art direction, and connected layouts.
-    expect(encoded.length).toBeLessThan(136_000);
+    // Include expanded recipes, custom part PBR properties, grid verification, gameplay modules, art direction, and connected layouts.
+    expect(encoded.length).toBeLessThan(142_000);
     expect(encoded.length).toBeGreaterThan(23_992);
 
     const stats = auditSchema(schema);

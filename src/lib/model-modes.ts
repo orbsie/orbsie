@@ -40,12 +40,15 @@ const legacyLunaProviderOrder = Object.freeze([
   "Azure",
 ]);
 const lunaProviderOrder = Object.freeze(["OpenAI", "Amazon Bedrock"]);
+const deepSeekFlashIgnoredProviders = Object.freeze(["Krea"]);
 
 export function openrouterProviderRouting(model: string) {
   if (model === "openai/gpt-6-luna")
     return { order: lunaProviderOrder, allow_fallbacks: false };
   if (model === "openai/gpt-5.6-luna")
     return { order: legacyLunaProviderOrder, allow_fallbacks: false };
+  if (model === "deepseek/deepseek-v4.1-flash-1017")
+    return { ignore: deepSeekFlashIgnoredProviders };
   return undefined;
 }
 

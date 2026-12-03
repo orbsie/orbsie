@@ -3,6 +3,7 @@ import type { PoolClient } from "pg";
 import {
   generateCommands,
   systemPromptForCapabilities,
+  withStreamKeepalive,
 } from "../src/lib/server/generation";
 import {
   modelCommandJSONSchemaForCapabilities,
@@ -11,7 +12,10 @@ import {
 } from "../src/lib/protocol";
 import { OPENROUTER_FREE_MODEL } from "../src/lib/server/free-provider-config";
 import type { GameVerificationPlan } from "../src/lib/game-verification-plan";
-import { createGenerationObservation } from "../src/lib/server/generation-observability";
+import {
+  createGenerationObservation,
+  observeGenerationStream,
+} from "../src/lib/server/generation-observability";
 import { withDatabaseTransaction } from "../src/lib/server/trial";
 import { AUTHORING_NOTE_LIMIT } from "../src/lib/authoring-activity";
 
@@ -3388,4 +3392,122 @@ describe("structured generation envelopes", () => {
       expect(fetcher).toHaveBeenCalledOnce();
     },
   );
+
+  it("emits blank NDJSON keepalives during silent reasoning without affecting scene commit or observation", async () => {
+    const encoder = new TextEncoder();
+    const events: unknown[] = [];
+    const upstream = new ReadableStream<Uint8Array>({
+      async start(controller) {
+        controller.enqueue(
+          encoder.encode(
+            `data: ${JSON.stringify({ choices: [{ delta: { reasoning: "Thinking" } }] })}\n\n`,
+          ),
+        );
+        await new Promise((resolve) => setTimeout(resolve, 25));
+        controller.enqueue(
+          encoder.encode(
+            `data: ${JSON.stringify({ choices: [{ delta: { reasoning: " more..." } }] })}\n\n`,
+          ),
+        );
+        await new Promise((resolve) => setTimeout(resolve, 25));
+        controller.enqueue(
+          encoder.encode(
+            `data: ${JSON.stringify({
+              choices: [
+                {
+                  delta: {
+                    content: JSON.stringify({ commands: [commit] }),
+                  },
+                  finish_reason: "stop",
+                },
+              ],
+            })}\n\ndata: [DONE]\n\n`,
+          ),
+        );
+        controller.close();
+      },
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(upstream)),
+    );
+    const routeObservation = createGenerationObservation({
+      layer: "route",
+      requestId: crypto.randomUUID(),
+      sink: (event) => events.push(event),
+    });
+    const stream = await generateCommands({
+      ...generationOptions("json-object"),
+      model: OPENROUTER_FREE_MODEL,
+      authoringNotes: true,
+      reasoningEffort: "medium",
+      keepaliveIntervalMs: 15,
+    });
+    const observed = observeGenerationStream(stream, routeObservation);
+    const rawText = await new Response(observed).text();
+    const lines = rawText.split("\n");
+    const nonEmpty = lines.filter((line) => line.trim());
+    // At least one blank keepalive newline arrived between the planning note and commit.
+    expect(lines.length).toBeGreaterThan(nonEmpty.length + 1);
+    expect(nonEmpty.map((line) => JSON.parse(line))).toEqual([
+      {
+        type: "authoring_note",
+        version: 1,
+        message: "Planning the scene…",
+      },
+      commit,
+    ]);
+    expect(events.at(-1)).toMatchObject({
+      event: "terminal",
+      terminalReason: "completed",
+    });
+  });
+
+  it("emits timer keepalives on silent streams and stops cleanly when cancelled", async () => {
+    const encoder = new TextEncoder();
+    const cancelSpy = vi.fn();
+    const silent = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(encoder.encode('{"type":"authoring_note","version":1,"message":"Planning the scene…"}\n'));
+      },
+      cancel: cancelSpy,
+    });
+    const wrapped = withStreamKeepalive(silent, undefined, 15);
+    const reader = wrapped.getReader();
+    const first = await reader.read();
+    expect(first.done).toBe(false);
+    expect(new TextDecoder().decode(first.value)).toContain("Planning the scene…");
+    const keepalive = await reader.read();
+    expect(keepalive.done).toBe(false);
+    expect(new TextDecoder().decode(keepalive.value)).toBe("\n");
+    await reader.cancel("client-disconnected");
+    expect(cancelSpy).toHaveBeenCalledWith("client-disconnected");
+    // Ensure a cancelled stream's timer does not fire and throw after teardown.
+    await new Promise((resolve) => setTimeout(resolve, 40));
+  });
+
+  it("never injects a keepalive newline inside a split JSON line", async () => {
+    const encoder = new TextEncoder();
+    const record = JSON.stringify(commit);
+    const midpoint = Math.floor(record.length / 2);
+    const splitStream = new ReadableStream<Uint8Array>({
+      async start(controller) {
+        controller.enqueue(encoder.encode(record.slice(0, midpoint)));
+        // Wait longer than the keepalive interval while mid-line.
+        await new Promise((resolve) => setTimeout(resolve, 40));
+        controller.enqueue(encoder.encode(record.slice(midpoint) + "\n"));
+        // Wait longer than the keepalive interval now that we are at a line boundary.
+        await new Promise((resolve) => setTimeout(resolve, 40));
+        controller.close();
+      },
+    });
+    const wrapped = withStreamKeepalive(splitStream, undefined, 15);
+    const text = await new Response(wrapped).text();
+    const lines = text.split("\n");
+    const nonEmpty = lines.filter((line) => line.trim());
+    expect(nonEmpty).toHaveLength(1);
+    expect(JSON.parse(nonEmpty[0])).toEqual(commit);
+    // Keepalive fired only after the line terminated, never splitting the JSON line.
+    expect(lines.length).toBeGreaterThan(2);
+  });
 });

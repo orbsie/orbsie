@@ -276,8 +276,11 @@ export async function admitReviewOnlyAuthoringRun(
   }
   if (input.signal.aborted) throw cancellationError(input.signal);
 
+  const reclaimStaleReview =
+    (prior.phase === "reviewing" || prior.phase === "final-review") &&
+    prior.staleReview === true;
   if (
-    prior.phase !== "failed" ||
+    (prior.phase !== "failed" && !reclaimStaleReview) ||
     prior.reviewProfile === "extended" ||
     prior.completedRevision === null ||
     prior.completedSceneBindingDigest === null ||
@@ -300,6 +303,7 @@ export async function admitReviewOnlyAuthoringRun(
       priorRunId: input.priorRunId,
       initialRevision: expectedBinding.revision,
       initialSceneDigest: expectedBinding.digest,
+      ...(reclaimStaleReview ? { reclaimStaleReview: true } : {}),
       ...(input.provider === "free"
         ? { trialIdentity: input.trialIdentity }
         : {}),

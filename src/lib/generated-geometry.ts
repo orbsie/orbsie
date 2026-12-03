@@ -9,9 +9,9 @@ import {
   readGeneratedModel,
 } from "./generated-models";
 
-const DEFAULT_MAX_CACHE_ENTRIES = 10;
-const DEFAULT_MAX_CACHE_BYTES = 12 * 1024 * 1024;
-const DEFAULT_MAX_GEOMETRY_BYTES = 24 * 1024 * 1024;
+const DEFAULT_MAX_CACHE_ENTRIES = 32;
+const DEFAULT_MAX_CACHE_BYTES = 48 * 1024 * 1024;
+const DEFAULT_MAX_GEOMETRY_BYTES = 48 * 1024 * 1024;
 const DEFAULT_MAX_VERTICES = 100_000;
 
 /** Trusted application-owned bytes lookup keyed only by the validated hash. */
@@ -66,6 +66,7 @@ interface GeometryEntry {
   reducedGeometry?: THREE.BufferGeometry;
   detailController?: AbortController;
   cached: boolean;
+  pendingLeaseHold: boolean;
   refs: number;
   released: boolean;
 }
@@ -75,6 +76,7 @@ interface PendingEntry {
   readonly controller: AbortController;
   consumers: number;
   done: boolean;
+  entry?: GeometryEntry;
   promise: Promise<GeometryEntry>;
 }
 
@@ -228,6 +230,8 @@ export class GeneratedGeometryLoader {
         pending.consumers -= 1;
         if (pending.consumers <= 0 && !pending.done) pending.controller.abort();
       }
+      if (pending.consumers <= 0 && pending.done)
+        this.#settleUnclaimedEntry(pending);
     }
   }
 
@@ -313,9 +317,11 @@ export class GeneratedGeometryLoader {
             0,
           ),
           cached: false,
+          pendingLeaseHold: pending.consumers > 0,
           refs: 0,
           released: false,
         };
+        pending.entry = entry;
         if (renderLOD) {
           entry.detailController = pending.controller;
           entry.renderLOD = renderLOD.then((detail) => {
@@ -356,6 +362,7 @@ export class GeneratedGeometryLoader {
         throw error;
       } finally {
         pending.done = true;
+        if (pending.consumers <= 0) this.#settleUnclaimedEntry(pending);
         if (this.#pending.get(pending.hash) === pending)
           this.#pending.delete(pending.hash);
 
@@ -378,6 +385,7 @@ export class GeneratedGeometryLoader {
       );
     entry.refs += 1;
     this.#activeLeases += 1;
+    this.#trimCache();
     let released = false;
     const release = () => {
       if (released) return;
@@ -419,13 +427,24 @@ export class GeneratedGeometryLoader {
       if (
         (this.#cache.size <= this.#maxCacheEntries &&
           this.#cacheBytes <= this.#maxCacheBytes) ||
-        entry.refs > 0
+        entry.refs > 0 ||
+        entry.pendingLeaseHold
       )
         continue;
       this.#cache.delete(hash);
       this.#cacheBytes -= entry.byteLength;
       this.#disposeEntry(entry);
     }
+  }
+
+  #settleUnclaimedEntry(pending: PendingEntry): void {
+    const entry = pending.entry;
+    if (!entry) return;
+    entry.pendingLeaseHold = false;
+    if (!entry.cached && entry.refs === 0 && this.#ephemeral.delete(entry)) {
+      this.#disposeEntry(entry);
+    }
+    this.#trimCache();
   }
 }
 

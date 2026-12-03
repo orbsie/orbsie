@@ -278,3 +278,112 @@ it("rejects non-hash identities before invoking the resolver", async () => {
   expect(resolver).not.toHaveBeenCalled();
   loader.dispose();
 });
+
+it("keeps a newly prepared entry alive past maxCacheEntries until leased", async () => {
+  class InstantWorker {
+    onmessage?: (event: { data: unknown }) => void;
+    onerror?: () => void;
+    onmessageerror?: () => void;
+    terminate = vi.fn();
+    postMessage = vi.fn(() => {
+      this.onmessage?.({
+        data: {
+          attributes: {
+            position: {
+              array: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]),
+              itemSize: 3,
+              normalized: false,
+            },
+          },
+          box: { min: { x: 0, y: 0, z: 0 }, max: { x: 1, y: 1, z: 0 } },
+          sphere: { center: { x: 0.5, y: 0.5, z: 0 }, radius: 1 },
+          userData: {},
+        },
+      });
+    });
+  }
+  vi.stubGlobal("window", {});
+  vi.stubGlobal("Worker", InstantWorker);
+  const loader = new GeneratedGeometryLoader({
+    maxCacheEntries: 2,
+    resolveBytes: async () => new Uint8Array(20),
+  });
+  const leases: Awaited<ReturnType<GeneratedGeometryLoader["load"]>>[] = [];
+  try {
+    leases.push(await loader.load("1".repeat(64)));
+    leases.push(await loader.load("2".repeat(64)));
+    expect(loader.stats).toMatchObject({ entries: 2, activeLeases: 2 });
+
+    const third = await loader.load("3".repeat(64));
+    leases.push(third);
+    expect(third.geometry.getAttribute("position").count).toBe(3);
+    expect(loader.stats.activeLeases).toBe(3);
+
+    for (const lease of leases) lease.release();
+    expect(loader.stats.entries).toBeLessThanOrEqual(2);
+    expect(loader.stats.activeLeases).toBe(0);
+  } finally {
+    for (const lease of leases) lease.release();
+    loader.dispose();
+    vi.unstubAllGlobals();
+  }
+});
+
+it("disposes an ephemeral entry if its consumer aborts after preparation resolves", async () => {
+  let latestWorker:
+    | { onmessage?: (event: { data: unknown }) => void }
+    | undefined;
+  class ManualWorker {
+    onmessage?: (event: { data: unknown }) => void;
+    onerror?: () => void;
+    onmessageerror?: () => void;
+    terminate = vi.fn();
+    postMessage = vi.fn();
+    constructor() {
+      latestWorker = this;
+    }
+  }
+  vi.stubGlobal("window", {});
+  vi.stubGlobal("Worker", ManualWorker);
+  const disposeSpy = vi.spyOn(THREE.BufferGeometry.prototype, "dispose");
+  const loader = new GeneratedGeometryLoader({
+    maxCacheBytes: 1,
+    resolveBytes: async () => new Uint8Array(20),
+  });
+  try {
+    const controller = new AbortController();
+    const pending = loader.load("4".repeat(64), { signal: controller.signal });
+    await vi.waitFor(() => expect(latestWorker).toBeDefined());
+
+    latestWorker!.onmessage?.({
+      data: {
+        attributes: {
+          position: {
+            array: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]),
+            itemSize: 3,
+            normalized: false,
+          },
+        },
+        box: { min: { x: 0, y: 0, z: 0 }, max: { x: 1, y: 1, z: 0 } },
+        sphere: { center: { x: 0.5, y: 0.5, z: 0 }, radius: 1 },
+        userData: {},
+      },
+    });
+    // Allow #start() to finish creating the ephemeral entry before load() leases it.
+    await Promise.resolve();
+    controller.abort();
+
+    await expect(pending).rejects.toMatchObject({ code: "aborted" });
+    expect(disposeSpy).toHaveBeenCalledTimes(1);
+    expect(loader.stats).toEqual({
+      entries: 0,
+      bytes: 0,
+      pending: 0,
+      activeLeases: 0,
+    });
+  } finally {
+    disposeSpy.mockRestore();
+    loader.dispose();
+    vi.unstubAllGlobals();
+  }
+});

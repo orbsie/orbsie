@@ -5,7 +5,6 @@ import dynamic from "next/dynamic";
 import { markExperience } from "@/lib/experience-metrics";
 import { capturePublicationThumbnail } from "@/lib/publication-thumbnail";
 import {
-  Fragment,
   useCallback,
   useEffect,
   useEffectEvent,
@@ -45,10 +44,7 @@ import {
   MicOff,
 } from "lucide-react";
 import { useDictation } from "@/lib/use-dictation";
-import {
-  authoringEntityLabel,
-  type AuthoringActivity,
-} from "@/lib/authoring-activity";
+import { type AuthoringActivity } from "@/lib/authoring-activity";
 import {
   connectionNoticeCopy,
   noticeForGenerationCode,
@@ -71,7 +67,6 @@ import {
 import {
   assertCloudJournalBaseline,
   authoringReviewEligibleForConnection,
-  selectableAuthoringActivityEntity,
   useOrb,
 } from "@/lib/store";
 import {
@@ -267,6 +262,192 @@ type CloudProject = {
   publication_revision?: number | null;
 };
 type CloudBaseline = { revision: number; snapshotToken: string };
+export function createCloudGenerationJournal({
+  accountId,
+  originProjectId,
+  originBaseline,
+  isAccountCurrent,
+  setConflict,
+  rememberCloudBaseline,
+}: {
+  accountId: string;
+  originProjectId: string;
+  originBaseline: CloudBaseline | null;
+  isAccountCurrent: () => boolean;
+  setConflict: (conflict: CloudProject) => void;
+  rememberCloudBaseline: (
+    project: Project,
+    accountId: string,
+    revision: number,
+    snapshotToken: string,
+    isCurrent: () => boolean,
+  ) => Promise<boolean>;
+}) {
+  let lastJournalRunId: string | undefined;
+  let lastJournalAcknowledgement:
+    { revision: number; snapshotToken: string } | undefined;
+  return {
+    accountId,
+    isCurrent: isAccountCurrent,
+    begin: async (
+      project: Project,
+      runId: string,
+      intent: string,
+      selected?: string,
+    ) => {
+      const current = () =>
+        isAccountCurrent() &&
+        useOrb.getState().project.id === project.id &&
+        useOrb.getState().project.revision === project.revision;
+      if (
+        !current() ||
+        !(await uploadCloudGeneratedModels(project, current, { accountId }))
+      )
+        throw Error(
+          "Generation account changed before cloud recovery could start.",
+        );
+      let baseRevision =
+        project.id === originProjectId
+          ? (originBaseline?.revision ?? null)
+          : null;
+      let baseSnapshotToken =
+        project.id === originProjectId
+          ? (originBaseline?.snapshotToken ?? null)
+          : null;
+      if (lastJournalRunId && lastJournalRunId !== runId) {
+        const latestResponse = await fetch(
+          `/api/projects?id=${encodeURIComponent(project.id)}`,
+          {
+            credentials: "same-origin",
+            redirect: "error",
+            cache: "no-store",
+            headers: { [ORBSIE_ACCOUNT_HEADER]: accountId },
+          },
+        );
+        const latest = await latestResponse.json().catch(() => ({}));
+        if (!current())
+          throw Error(
+            "Generation account changed before cloud recovery could start.",
+          );
+        if (!latestResponse.ok || !latest.project)
+          throw Error(
+            latest.error ?? "Cloud recovery could not read the reviewed world.",
+          );
+        if (!lastJournalAcknowledgement)
+          throw Error("Cloud recovery could not verify the reviewed world.");
+        try {
+          assertCloudJournalBaseline(lastJournalAcknowledgement, {
+            revision: latest.project.revision,
+            snapshotToken: latest.project.snapshotToken,
+          });
+        } catch (error) {
+          setConflict(latest.project);
+          throw error;
+        }
+        baseRevision = lastJournalAcknowledgement.revision;
+        baseSnapshotToken = lastJournalAcknowledgement.snapshotToken;
+      }
+      const response = await fetch("/api/projects", {
+        method: "PUT",
+        credentials: "same-origin",
+        redirect: "error",
+        headers: {
+          "Content-Type": "application/json",
+          [ORBSIE_ACCOUNT_HEADER]: accountId,
+        },
+        body: JSON.stringify({
+          project,
+          baseRevision,
+          baseSnapshotToken,
+        }),
+      });
+      const result = await response.json();
+      if (!current())
+        throw Error(
+          "Generation account changed before cloud recovery could start.",
+        );
+      if (!response.ok) {
+        if (response.status === 409 && result.conflict)
+          setConflict(result.conflict);
+        throw Error(
+          result.error ?? "Cloud recovery could not save the starting world.",
+        );
+      }
+      await rememberCloudBaseline(
+        project,
+        accountId,
+        result.revision,
+        result.snapshotToken,
+        current,
+      );
+      lastJournalAcknowledgement = {
+        revision: result.revision,
+        snapshotToken: result.snapshotToken,
+      };
+      const run = await startCloudGenerationRun({
+        project,
+        runId,
+        prompt: intent,
+        selected,
+      });
+      if (!current())
+        throw Error(
+          "Generation account changed before cloud recovery could start.",
+        );
+      lastJournalRunId = runId;
+      return run;
+    },
+    promoteVerified: async (project: Project, signal: AbortSignal) => {
+      const expected = lastJournalAcknowledgement ?? originBaseline;
+      const current = () =>
+        !signal.aborted &&
+        isAccountCurrent() &&
+        useOrb.getState().project.id === project.id &&
+        useOrb.getState().project.revision === project.revision;
+      if (
+        !expected ||
+        !current() ||
+        !(await uploadCloudGeneratedModels(project, current, {
+          accountId,
+          signal,
+        }))
+      )
+        throw Error("The verified version could not be synchronized.");
+      if (!current()) throw Error("The scene review is stale.");
+      const response = await fetch("/api/projects", {
+        method: "PUT",
+        credentials: "same-origin",
+        redirect: "error",
+        headers: {
+          "Content-Type": "application/json",
+          [ORBSIE_ACCOUNT_HEADER]: accountId,
+        },
+        body: JSON.stringify({
+          project,
+          baseRevision: expected.revision,
+          baseSnapshotToken: expected.snapshotToken,
+        }),
+        signal,
+      });
+      const result = await response.json().catch(() => ({}));
+      if (current() && response.status === 409 && result.conflict)
+        setConflict(result.conflict);
+      if (
+        !response.ok ||
+        result.revision !== project.revision ||
+        !/^[a-f0-9]{64}$/.test(result.snapshotToken ?? "")
+      )
+        throw Error("The verified version could not be synchronized.");
+      await rememberCloudBaseline(
+        project,
+        accountId,
+        result.revision,
+        result.snapshotToken,
+        current,
+      );
+    },
+  };
+}
 type AccountUser = { id: string; name: string };
 type FollowUp = FollowUpDraft & {
   after: number;
@@ -1325,6 +1506,7 @@ export default function Orbsie() {
           credentials: "same-origin",
           redirect: "error",
           cache: "no-store",
+          headers: { [ORBSIE_ACCOUNT_HEADER]: accountId },
         },
       );
     } catch {
@@ -2298,76 +2480,40 @@ export default function Orbsie() {
       </div>
     </div>
   );
-  const activitySelectionTarget = (
-    activity: AuthoringActivity,
-    state: typeof s,
-    renderer: RendererAvailability,
-  ) =>
-    !publicView && renderer === "ready"
-      ? selectableAuthoringActivityEntity(activity, state)
-      : undefined;
   const renderAuthoringActivity = (
     activity: AuthoringActivity,
     latest: boolean,
   ) => {
     if (activity === buildingLevel?.activity || activity === resumePlanning)
       return null;
-    const entity = activitySelectionTarget(activity, s, rendererAvailability);
     const wait = s.initialAuthoringWait;
     return (
-      <Fragment key={activity.id}>
-        <div
-          className={`message assistant authoring-activity-message${latest ? " authoring-activity-latest" : ""}${entity ? " has-entity-action" : ""} is-${activity.kind}`}
-          data-project-id={activity.projectId}
-          data-run-id={activity.runId}
-        >
-          <span className="assistant-icon" aria-hidden="true">
-            {latest && s.building ? <span className="pulse-orb" /> : "✧"}
-          </span>
-          <div className="authoring-activity-copy">
-            <div
-              role={latest ? "status" : undefined}
-              aria-live={latest ? "polite" : undefined}
-              aria-atomic={latest ? "true" : undefined}
-              aria-label={latest ? "Latest creation update" : undefined}
-            >
-              <p>{activity.message}</p>
-            </div>
-            {latest &&
-              activity.kind === "waiting" &&
-              s.building &&
-              wait?.runId === activity.runId && (
-                <AuthoringWaitTime since={wait.startedAt} />
-              )}
-          </div>
-        </div>
-        {entity && (
-          <button
-            type="button"
-            className="authoring-activity-action"
-            aria-label={`Select object: ${authoringEntityLabel(entity.label)}`}
-            onMouseDown={(event) => {
-              if (
-                event.button === 0 &&
-                document.activeElement === textarea.current
-              )
-                event.preventDefault();
-            }}
-            onClick={() => {
-              const current = useOrb.getState();
-              const target = activitySelectionTarget(
-                activity,
-                current,
-                rendererAvailabilityRef.current,
-              );
-              if (target && current.selected !== target.id)
-                current.set({ selected: target.id });
-            }}
+      <div
+        key={activity.id}
+        className={`message assistant authoring-activity-message${latest ? " authoring-activity-latest" : ""} is-${activity.kind}`}
+        data-project-id={activity.projectId}
+        data-run-id={activity.runId}
+      >
+        <span className="assistant-icon" aria-hidden="true">
+          {latest && s.building ? <span className="pulse-orb" /> : "✧"}
+        </span>
+        <div className="authoring-activity-copy">
+          <div
+            role={latest ? "status" : undefined}
+            aria-live={latest ? "polite" : undefined}
+            aria-atomic={latest ? "true" : undefined}
+            aria-label={latest ? "Latest creation update" : undefined}
           >
-            Select object
-          </button>
-        )}
-      </Fragment>
+            <p>{activity.message}</p>
+          </div>
+          {latest &&
+            activity.kind === "waiting" &&
+            s.building &&
+            wait?.runId === activity.runId && (
+              <AuthoringWaitTime since={wait.startedAt} />
+            )}
+        </div>
+      </div>
     );
   };
   useLayoutEffect(
@@ -2818,7 +2964,13 @@ export default function Orbsie() {
     const check = async () => {
       const response = await fetch(
         `/api/publish?projectId=${encodeURIComponent(projectId)}`,
-        { cache: "no-store", redirect: "error", signal: controller.signal },
+        {
+          credentials: "same-origin",
+          cache: "no-store",
+          redirect: "error",
+          headers: { [ORBSIE_ACCOUNT_HEADER]: user.id },
+          signal: controller.signal,
+        },
       );
       const data = await readPublication(response, isCurrent, {
         projectId,
@@ -2915,159 +3067,15 @@ export default function Orbsie() {
   ) => {
     const originBaseline =
       baselineOverride === undefined ? cloudVersion : baselineOverride;
-    let lastJournalRunId: string | undefined;
-    let lastJournalAcknowledgement:
-      { revision: number; snapshotToken: string } | undefined;
     return user
-      ? {
-          isCurrent: () => accountGeneration.current === accountVersion,
-          begin: async (
-            project: typeof s.project,
-            runId: string,
-            intent: string,
-            selected?: string,
-          ) => {
-            const current = () =>
-              accountGeneration.current === accountVersion &&
-              useOrb.getState().project.id === project.id &&
-              useOrb.getState().project.revision === project.revision;
-            if (
-              !current() ||
-              !(await uploadCloudGeneratedModels(project, current))
-            )
-              throw Error(
-                "Generation account changed before cloud recovery could start.",
-              );
-            let baseRevision =
-              project.id === originProjectId
-                ? (originBaseline?.revision ?? null)
-                : null;
-            let baseSnapshotToken =
-              project.id === originProjectId
-                ? (originBaseline?.snapshotToken ?? null)
-                : null;
-            if (lastJournalRunId && lastJournalRunId !== runId) {
-              const latestResponse = await fetch(
-                `/api/projects?id=${encodeURIComponent(project.id)}`,
-                { cache: "no-store" },
-              );
-              const latest = await latestResponse.json().catch(() => ({}));
-              if (!current())
-                throw Error(
-                  "Generation account changed before cloud recovery could start.",
-                );
-              if (!latestResponse.ok || !latest.project)
-                throw Error(
-                  latest.error ??
-                    "Cloud recovery could not read the reviewed world.",
-                );
-              if (!lastJournalAcknowledgement)
-                throw Error(
-                  "Cloud recovery could not verify the reviewed world.",
-                );
-              try {
-                assertCloudJournalBaseline(lastJournalAcknowledgement, {
-                  revision: latest.project.revision,
-                  snapshotToken: latest.project.snapshotToken,
-                });
-              } catch (error) {
-                setConflict(latest.project);
-                throw error;
-              }
-              baseRevision = lastJournalAcknowledgement.revision;
-              baseSnapshotToken = lastJournalAcknowledgement.snapshotToken;
-            }
-            const response = await fetch("/api/projects", {
-              method: "PUT",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                project,
-                baseRevision,
-                baseSnapshotToken,
-              }),
-            });
-            const result = await response.json();
-            if (!current())
-              throw Error(
-                "Generation account changed before cloud recovery could start.",
-              );
-            if (!response.ok) {
-              if (response.status === 409 && result.conflict)
-                setConflict(result.conflict);
-              throw Error(
-                result.error ??
-                  "Cloud recovery could not save the starting world.",
-              );
-            }
-            await rememberCloudBaseline(
-              project,
-              user.id,
-              result.revision,
-              result.snapshotToken,
-              current,
-            );
-            lastJournalAcknowledgement = {
-              revision: result.revision,
-              snapshotToken: result.snapshotToken,
-            };
-            const run = await startCloudGenerationRun({
-              project,
-              runId,
-              prompt: intent,
-              selected,
-            });
-            if (!current())
-              throw Error(
-                "Generation account changed before cloud recovery could start.",
-              );
-            lastJournalRunId = runId;
-            return run;
-          },
-          promoteVerified: async (
-            project: typeof s.project,
-            signal: AbortSignal,
-          ) => {
-            const expected = lastJournalAcknowledgement ?? originBaseline;
-            const current = () =>
-              !signal.aborted &&
-              accountGeneration.current === accountVersion &&
-              useOrb.getState().project.id === project.id &&
-              useOrb.getState().project.revision === project.revision;
-            if (
-              !expected ||
-              !current() ||
-              !(await uploadCloudGeneratedModels(project, current))
-            )
-              throw Error("The verified version could not be synchronized.");
-            if (!current()) throw Error("The scene review is stale.");
-            const response = await fetch("/api/projects", {
-              method: "PUT",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                project,
-                baseRevision: expected.revision,
-                baseSnapshotToken: expected.snapshotToken,
-              }),
-              signal,
-            });
-            const result = await response.json().catch(() => ({}));
-            if (current() && response.status === 409 && result.conflict)
-              setConflict(result.conflict);
-            if (
-              !response.ok ||
-              result.revision !== project.revision ||
-              !/^[a-f0-9]{64}$/.test(result.snapshotToken ?? "")
-            )
-              throw Error("The verified version could not be synchronized.");
-            await rememberCloudBaseline(
-              project,
-              user.id,
-              result.revision,
-              result.snapshotToken,
-              current,
-            );
-          },
-        }
+      ? createCloudGenerationJournal({
+          accountId: user.id,
+          originProjectId,
+          originBaseline,
+          isAccountCurrent: () => accountGeneration.current === accountVersion,
+          setConflict,
+          rememberCloudBaseline,
+        })
       : undefined;
   };
   const canSendFollowUp = (entry: FollowUp) => {
@@ -3948,7 +3956,12 @@ export default function Orbsie() {
       let run = await latestCloudGenerationRun(projectId);
       const response = await fetch(
         `/api/projects?id=${encodeURIComponent(projectId)}`,
-        { cache: "no-store" },
+        {
+          credentials: "same-origin",
+          redirect: "error",
+          cache: "no-store",
+          ...(user ? { headers: { [ORBSIE_ACCOUNT_HEADER]: user.id } } : {}),
+        },
       );
       const data = await response.json();
       if (!isCurrent()) return;
@@ -4349,7 +4362,12 @@ export default function Orbsie() {
     try {
       const response = await fetch("/api/trial/reset-recent", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        redirect: "error",
+        headers: {
+          "Content-Type": "application/json",
+          ...(user ? { [ORBSIE_ACCOUNT_HEADER]: user.id } : {}),
+        },
       });
       const data = await response.json();
       if (!response.ok) throw Error(data.error ?? "Reset unavailable.");

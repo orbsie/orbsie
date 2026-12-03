@@ -10,7 +10,11 @@ import {
 
 // Retain a bounded shared cache across scene revisions. Each scene receives
 // its own clone before adding mutable formation attributes or material tint.
-const loaderOptions = { maxCacheEntries: 10, includeRenderLOD: true } as const;
+const loaderOptions = {
+  maxCacheEntries: 32,
+  maxCacheBytes: 48 * 1024 * 1024,
+  includeRenderLOD: true,
+} as const;
 let loader = new GeneratedGeometryLoader(loaderOptions);
 let started = false;
 const readyGenerated = new Map<string, number>();

@@ -55,6 +55,7 @@ vi.mock("@/lib/server/authoring-run-admission", async () => ({
   admitInitialAuthoringRun: quota.admitAuthoring,
 }));
 import { POST } from "../src/app/api/generate/route";
+import { requireGenerationModel } from "../src/lib/server/model-preflight";
 import { GET as getTrial } from "../src/app/api/trial/route";
 import { TrialExhausted } from "../src/lib/server/trial";
 import {
@@ -410,7 +411,10 @@ it.each([
     });
     if (provider === "openrouter") {
       expect(body.reasoning).toEqual({ effort: "xhigh" });
-      expect(body.provider).toEqual({ require_parameters: true });
+      expect(body.provider).toEqual({
+        ignore: ["Krea"],
+        require_parameters: true,
+      });
       expect(body.messages[0].content).toContain(
         "COMPLETE THE CORE IN THIS PASS",
       );
@@ -947,4 +951,62 @@ it("keeps authoring-review admission outside the legacy refund path", async () =
   expect(quota.claim).not.toHaveBeenCalled();
   expect(quota.refund).not.toHaveBeenCalled();
   expect(quota.admitAuthoring).toHaveBeenCalledOnce();
+});
+
+it("forwards a validated viewport screenshot to vision-capable DeepSeek on follow-up edits", async () => {
+  vi.stubEnv("FREE_GENERATION_PROVIDER", "openrouter");
+  vi.stubEnv("OPENROUTER_API_KEY_FREE", "private-synthetic-openrouter-key");
+  vi.mocked(requireGenerationModel).mockResolvedValueOnce({
+    id: OPENROUTER_FREE_MODEL,
+    name: "DeepSeek V4.1 Flash",
+    inputPrice: 0.02,
+    cachedInputPrice: 0.001,
+    outputPrice: 0.2,
+    qualityRank: null,
+    capabilities: {
+      text: { supported: true, source: "catalog" },
+      streamingText: { supported: true, source: "provider-contract" },
+      tools: { supported: true, source: "catalog" },
+      structuredOutput: { supported: true, source: "catalog" },
+      jsonObject: { supported: true, source: "catalog" },
+      jsonSchema: { supported: true, source: "catalog" },
+      imageInput: { supported: true, source: "catalog" },
+    },
+  });
+  const project = { ...blankProject(), revision: 3 };
+  const png1x1 =
+    "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+  const upstream = vi.fn(
+    async (_url: string, _options?: RequestInit) =>
+      new Response(
+        'data: {"choices":[{"delta":{"content":"{\\"type\\":\\"commit_revision\\",\\"message\\":\\"Polished\\"}\\n"},"finish_reason":"stop"}]}\n\n',
+      ),
+  );
+  vi.stubGlobal("fetch", upstream);
+  const response = await POST(
+    request({
+      prompt: "Make the princess gown look richer and more detailed.",
+      project,
+      reviewImage: {
+        projectId: project.id,
+        revision: project.revision,
+        renderer: "webgl",
+        width: 1,
+        height: 1,
+        image: png1x1,
+      },
+    }),
+  );
+  expect(response.status).toBe(200);
+  await response.text();
+  expect(upstream).toHaveBeenCalledOnce();
+  const submitted = JSON.parse(String(upstream.mock.calls[0][1]?.body));
+  expect(submitted.messages[0].content).toContain(
+    "A current viewport image of this scene is attached",
+  );
+  expect(submitted.messages[0].content).not.toContain("GRID MOVEMENT:");
+  expect(submitted.messages[1].content).toEqual([
+    expect.objectContaining({ type: "text" }),
+    { type: "image_url", image_url: { url: png1x1 } },
+  ]);
 });

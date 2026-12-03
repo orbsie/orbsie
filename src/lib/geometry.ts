@@ -1,25 +1,35 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { Entity } from "./protocol";
+import { GENERATED_SURFACE_ATTRIBUTE } from "./generated-materials";
 import { SURFACE_DECAL_LIFT } from "./surface-decals";
 import { RAMP_VERTICES, RAMP_TRIANGLES } from "./walkable-ramp";
+
+const DEFAULT_CUSTOM_ROUGHNESS = 0.76;
+const DEFAULT_CUSTOM_METALNESS = 0.02;
+
 export function entityGeometry(
   entity: Entity,
   customPartVertexCounts?: number[],
 ): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
+  const surfacePairs: number[] = [];
+  let hasAuthoredSurface = false;
   const tint =
     entity.geometry?.kind !== "asset" && entity.geometry?.kind !== "generated"
       ? entity.geometry?.tint
       : undefined;
   const coarse = entity.geometry?.detail === "coarse";
-  const segments = coarse ? 6 : 14;
+  const segments = coarse ? 6 : 28;
+  const segmentSides = coarse ? 6 : 16;
+  const torusTubeSegments = coarse ? 6 : 14;
   const add = (
     g: THREE.BufferGeometry,
     p = [0, 0, 0],
     s = [1, 1, 1],
     color = entity.color,
     r = [0, 0, 0],
+    surface?: readonly [roughness: number, metalness: number],
   ) => {
     let geometry = g.index ? g.toNonIndexed() : g;
     if (geometry !== g) g.dispose();
@@ -34,24 +44,46 @@ export function entityGeometry(
       ),
     );
     const c = new THREE.Color(tint ?? color);
-    const colors = new Float32Array(geometry.attributes.position.count * 3);
+    const count = geometry.attributes.position.count;
+    const colors = new Float32Array(count * 3);
     for (let i = 0; i < colors.length; i += 3) {
       colors[i] = c.r;
       colors[i + 1] = c.g;
       colors[i + 2] = c.b;
     }
     geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+    const roughness = surface ? surface[0] : DEFAULT_CUSTOM_ROUGHNESS;
+    const metalness = surface ? surface[1] : DEFAULT_CUSTOM_METALNESS;
+    if (surface) hasAuthoredSurface = true;
+    for (let i = 0; i < count; i++) surfacePairs.push(roughness, metalness);
     parts.push(geometry);
   };
-  const sphere = (p: number[], s: number[], c = entity.color) =>
-    add(new THREE.SphereGeometry(1, segments, segments), p, s, c);
-  const cylinder = (p: number[], s: number[], c = entity.color) =>
-    add(new THREE.CylinderGeometry(0.65, 1, 1, segments), p, s, c);
+  const sphere = (
+    p: number[],
+    s: number[],
+    c = entity.color,
+    surface?: readonly [number, number],
+  ) => add(new THREE.SphereGeometry(1, segments, segments), p, s, c, [0, 0, 0], surface);
+  const cylinder = (
+    p: number[],
+    s: number[],
+    c = entity.color,
+    surface?: readonly [number, number],
+  ) =>
+    add(
+      new THREE.CylinderGeometry(0.65, 1, 1, segments),
+      p,
+      s,
+      c,
+      [0, 0, 0],
+      surface,
+    );
   const segment = (
     from: [number, number, number],
     to: [number, number, number],
     radius: number,
     c: string,
+    surface?: readonly [number, number],
   ) => {
     const start = new THREE.Vector3(...from);
     const end = new THREE.Vector3(...to);
@@ -63,7 +95,7 @@ export function entityGeometry(
       radius,
       radius,
       direction.length(),
-      segments,
+      segmentSides,
     );
     geometry.applyMatrix4(
       new THREE.Matrix4().compose(
@@ -75,7 +107,7 @@ export function entityGeometry(
         new THREE.Vector3(1, 1, 1),
       ),
     );
-    add(geometry, [0, 0, 0], [1, 1, 1], c);
+    add(geometry, [0, 0, 0], [1, 1, 1], c, [0, 0, 0], surface);
   };
   switch (entity.geometry?.kind) {
     case "tree":
@@ -139,19 +171,26 @@ export function entityGeometry(
         cylinder([x, 1, 0], [0.24, 2, 0.25]);
         add(new THREE.BoxGeometry(0.65, 0.2, 0.65), [x, 0.1, 0]);
       }
-      add(new THREE.TorusGeometry(0.8, 0.23, 8, 24, Math.PI), [0, 1.85, 0]);
-      if (!coarse) sphere([0, 2.75, 0], [0.16, 0.16, 0.16], "#f8d88d");
+      add(
+        new THREE.TorusGeometry(0.8, 0.23, torusTubeSegments, 28, Math.PI),
+        [0, 1.85, 0],
+      );
+      if (!coarse)
+        sphere([0, 2.75, 0], [0.16, 0.16, 0.16], "#f8d88d", [0.28, 0.65]);
       break;
     case "crystal":
       add(
         new THREE.OctahedronGeometry(0.65, 0),
         [0, 0.5, 0],
         [0.65, 1.25, 0.65],
+        entity.color,
+        [0, 0, 0],
+        [0.16, 0.14],
       );
       break;
     case "pond":
       cylinder([0, 0.02, 0], [1.3, 0.055, 1], "#d3d7a8");
-      cylinder([0, 0.06, 0], [1.2, 0.065, 0.9], entity.color);
+      cylinder([0, 0.06, 0], [1.2, 0.065, 0.9], entity.color, [0.1, 0.08]);
       break;
     case "flower":
       cylinder([0, 0.5, 0], [0.055, 1, 0.055], "#779963");
@@ -182,8 +221,15 @@ export function entityGeometry(
     entity.geometry.kind !== "decal"
   ) {
     for (const part of entity.geometry.parts ?? []) {
+      const partSurface: readonly [number, number] | undefined =
+        part.roughness !== undefined || part.metalness !== undefined
+          ? [
+              part.roughness ?? DEFAULT_CUSTOM_ROUGHNESS,
+              part.metalness ?? DEFAULT_CUSTOM_METALNESS,
+            ]
+          : undefined;
       if (part.shape === "segment") {
-        segment(part.from, part.to, part.radius, part.color);
+        segment(part.from, part.to, part.radius, part.color, partSurface);
       } else {
         const g =
           part.shape === "lathe"
@@ -200,9 +246,14 @@ export function entityGeometry(
                 : part.shape === "cylinder"
                   ? new THREE.CylinderGeometry(1, 1, 1, segments)
                   : part.shape === "torus"
-                    ? new THREE.TorusGeometry(0.7, 0.25, 8, segments)
+                    ? new THREE.TorusGeometry(
+                        0.7,
+                        0.25,
+                        torusTubeSegments,
+                        segments,
+                      )
                     : new THREE.SphereGeometry(1, segments, segments);
-        add(g, part.position, part.scale, part.color, part.rotation);
+        add(g, part.position, part.scale, part.color, part.rotation, partSurface);
       }
       customPartVertexCounts?.push(
         parts.at(-1)!.getAttribute("position").count,
@@ -212,6 +263,12 @@ export function entityGeometry(
   if (!parts.length) sphere([0, 0.5, 0], [0.5, 0.5, 0.5]);
   const merged = mergeGeometries(parts);
   parts.forEach((g) => g.dispose());
+  if (hasAuthoredSurface) {
+    merged.setAttribute(
+      GENERATED_SURFACE_ATTRIBUTE,
+      new THREE.BufferAttribute(new Float32Array(surfacePairs), 2),
+    );
+  }
   merged.computeBoundingSphere();
   return merged;
 }

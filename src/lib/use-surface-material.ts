@@ -64,7 +64,7 @@ export function useEntitySurfaceMaterials(
     wholeSurface,
     spans,
     maps: active?.maps,
-    pending: Boolean(key && !active?.maps),
+    pending: Boolean(key && !active?.maps && !active?.error),
     error: active?.error,
   };
 }

@@ -148,7 +148,7 @@ export const gameProgramConditionSchema = z.union([
   gameModuleConditionSchema,
 ]);
 
-const steerEntityActionSchema = z.strictObject({
+export const steerEntityActionSchema = z.strictObject({
   type: z.literal("steer_entity"),
   entityId,
   mode: z.enum(["follow", "flee"]),
@@ -165,7 +165,7 @@ const steerEntityActionSchema = z.strictObject({
 export type GameProgramSteering = z.infer<typeof steerEntityActionSchema>;
 
 const transformChannels = ["position", "rotation", "scale"] as const;
-const transformAnimationSchema = z.strictObject({
+export const transformAnimationSchema = z.strictObject({
   type: z.literal("animate_transform"),
   entityId,
   channel: z.enum(transformChannels),
@@ -189,7 +189,7 @@ const transformAnimationSchema = z.strictObject({
 type TransformAnimation = z.infer<typeof transformAnimationSchema>;
 type TransformChannel = TransformAnimation["channel"];
 
-function transformAnimationIssue(action: TransformAnimation) {
+export function transformAnimationIssue(action: TransformAnimation) {
   const { keyframes, channel, mode } = action;
   if (
     keyframes[0]?.seconds !== 0 ||
@@ -633,7 +633,7 @@ export type GameProgramEntityOverride = GameProgramTransform & {
   color?: string;
   visible?: boolean;
 };
-type GameProgramAnimationState = {
+export type GameProgramAnimationState = {
   action: TransformAnimation;
   elapsed: number;
 };

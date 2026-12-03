@@ -313,30 +313,26 @@ function forceLargePublicationManifest() {
 }
 
 function mockPublishRoute(
-  snapshot: Project = publishSnapshot(),
+  snapshot: unknown = publishSnapshot(),
   stored: Record<string, unknown> = {},
 ) {
+  const storedRow = row({
+    deployment_id: null,
+    publication_revision: null,
+    published_revision: null,
+    revision: 2,
+    snapshot,
+    vercel_project_id: "prj_test",
+    ...stored,
+  });
   const client = { query: vi.fn(), release: vi.fn() };
   mock.connect.mockResolvedValue(client);
   mock.boundedJSON.mockImplementation((request: Request) => request.json());
-  client.query
-    .mockResolvedValueOnce({})
-    .mockResolvedValueOnce({
-      rows: [
-        row({
-          deployment_id: null,
-          publication_revision: null,
-          published_revision: null,
-          revision: 2,
-          snapshot,
-          vercel_project_id: "prj_test",
-          ...stored,
-        }),
-      ],
-    })
-    .mockResolvedValueOnce({ rows: [{ count: "0" }] })
-    .mockResolvedValueOnce({})
-    .mockResolvedValueOnce({});
+  client.query.mockImplementation(async (sql: string) => {
+    if (sql.includes("SELECT * FROM orbs")) return { rows: [storedRow] };
+    if (sql.includes("SELECT count(*)")) return { rows: [{ count: "0" }] };
+    return {};
+  });
   return client;
 }
 
@@ -380,22 +376,21 @@ it("returns the owned Vercel project mapping for an idempotent publication reque
   const client = { query: vi.fn(), release: vi.fn() };
   mock.connect.mockResolvedValue(client);
   mock.boundedJSON.mockResolvedValue({ projectId: "orb", revision: 2 });
-  client.query
-    .mockResolvedValueOnce({})
-    .mockResolvedValueOnce({
-      rows: [
-        row({
-          deployment_id: "existing-deployment",
-          publication_revision: 2,
-          revision: 2,
-          vercel_project_id: "prj_existing",
-        }),
-      ],
-    })
-    .mockResolvedValueOnce({});
+  client.query.mockResolvedValueOnce({
+    rows: [
+      row({
+        deployment_id: "existing-deployment",
+        publication_revision: 2,
+        revision: 2,
+        vercel_project_id: "prj_existing",
+      }),
+    ],
+  });
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: URL | RequestInfo) => {
+      // DB connection must already be released before any external Vercel call.
+      expect(client.release).toHaveBeenCalledOnce();
       expect(String(input)).toContain(
         "/v13/deployments/existing-deployment?teamId=test",
       );
@@ -420,7 +415,7 @@ it("returns the owned Vercel project mapping for an idempotent publication reque
     deploymentUrl: "https://existing.vercel.app",
     vercelProjectId: "prj_existing",
   });
-  expect(client.query).toHaveBeenLastCalledWith("COMMIT");
+  expect(client.release).toHaveBeenCalledOnce();
 });
 
 it("rejects a same-revision cloud save replacement before publication side effects", async () => {
@@ -440,9 +435,7 @@ it("rejects a same-revision cloud save replacement before publication side effec
       "The cloud save changed. Save or reopen this world, then try publishing again.",
   });
   expect(client.query.mock.calls).toEqual([
-    ["BEGIN"],
-    [expect.stringContaining("owner_id=$2 FOR UPDATE"), ["orb", "owner"]],
-    ["ROLLBACK"],
+    [expect.stringContaining("SELECT * FROM orbs WHERE id=$1 AND owner_id=$2"), ["orb", "owner"]],
   ]);
   expect(fetchMock).not.toHaveBeenCalled();
   expect(client.release).toHaveBeenCalledOnce();
@@ -620,7 +613,7 @@ it.each([false, true])(
             ],
           ],
     );
-    expect(client.query).toHaveBeenLastCalledWith("COMMIT");
+    expect(client.release).toHaveBeenCalledTimes(hasFingerprint ? 1 : 2);
   },
 );
 
@@ -1216,54 +1209,50 @@ it("fails closed on uncertain Vercel pagination without POST", async () => {
 });
 
 it("republishes a legacy READY deployment with a new integrity manifest", async () => {
+  const storedRow = {
+    id: "orb",
+    revision: 2,
+    snapshot: {
+      version: 1,
+      id: "orb",
+      title: "Test world",
+      seed: 1,
+      revision: 2,
+      entities: [
+        {
+          id: "tree",
+          label: "Tree",
+          position: [0, 0, 0],
+          scale: [1, 1, 1],
+          color: "#ffffff",
+          stage: "ready",
+          geometry: {
+            kind: "asset",
+            assetId: catalogAsset.id,
+            detail: "refined",
+          },
+        },
+      ],
+      environment: {
+        sky: "#dceee9",
+        ground: "#91b977",
+        water: "#59bdbb",
+      },
+      messages: [],
+    },
+    deployment_id: "legacy",
+    publication_revision: 2,
+    published_revision: 1,
+    vercel_project_id: "vp",
+  };
   const client = { query: vi.fn(), release: vi.fn() };
   mock.connect.mockResolvedValue(client);
   mock.boundedJSON.mockResolvedValue({ projectId: "orb", revision: 2 });
-  client.query
-    .mockResolvedValueOnce({})
-    .mockResolvedValueOnce({
-      rows: [
-        {
-          id: "orb",
-          revision: 2,
-          snapshot: {
-            version: 1,
-            id: "orb",
-            title: "Test world",
-            seed: 1,
-            revision: 2,
-            entities: [
-              {
-                id: "tree",
-                label: "Tree",
-                position: [0, 0, 0],
-                scale: [1, 1, 1],
-                color: "#ffffff",
-                stage: "ready",
-                geometry: {
-                  kind: "asset",
-                  assetId: catalogAsset.id,
-                  detail: "refined",
-                },
-              },
-            ],
-            environment: {
-              sky: "#dceee9",
-              ground: "#91b977",
-              water: "#59bdbb",
-            },
-            messages: [],
-          },
-          deployment_id: "legacy",
-          publication_revision: 2,
-          published_revision: 1,
-          vercel_project_id: "vp",
-        },
-      ],
-    })
-    .mockResolvedValueOnce({ rows: [{ count: "0" }] })
-    .mockResolvedValueOnce({})
-    .mockResolvedValueOnce({});
+  client.query.mockImplementation(async (sql: string) => {
+    if (sql.includes("SELECT * FROM orbs")) return { rows: [storedRow] };
+    if (sql.includes("SELECT count(*)")) return { rows: [{ count: "0" }] };
+    return {};
+  });
   const calls: Array<{ url: string; init?: RequestInit }> = [];
   const fetchMock = vi.fn(
     async (input: URL | RequestInfo, init?: RequestInit) => {
@@ -1358,27 +1347,9 @@ it("republishes a legacy READY deployment with a new integrity manifest", async 
 });
 
 it("publishes mixed catalog and procedural scenes with exact asset provenance", async () => {
-  const client = { query: vi.fn(), release: vi.fn() };
   const snapshot = mixedPublishSnapshot();
-  mock.connect.mockResolvedValue(client);
+  const client = mockPublishRoute(snapshot);
   mock.boundedJSON.mockResolvedValue({ projectId: "orb", revision: 2 });
-  client.query
-    .mockResolvedValueOnce({})
-    .mockResolvedValueOnce({
-      rows: [
-        row({
-          deployment_id: null,
-          publication_revision: null,
-          published_revision: null,
-          revision: 2,
-          snapshot,
-          vercel_project_id: "prj_test",
-        }),
-      ],
-    })
-    .mockResolvedValueOnce({ rows: [{ count: "0" }] })
-    .mockResolvedValueOnce({})
-    .mockResolvedValueOnce({});
 
   let deploymentPayload: {
     files: Array<{ file: string; data: string; encoding?: string }>;

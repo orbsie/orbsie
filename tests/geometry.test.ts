@@ -537,4 +537,55 @@ describe("formation snapshots", () => {
     ]);
     geometry.dispose();
   });
+
+  it("encodes per-part roughness and metalness into orbsieSurface on custom parts", () => {
+    const counts: number[] = [];
+    const custom = entitySchema.parse({
+      id: "princess-crown-gown",
+      label: "Princess figure",
+      position: [0, 0, 0],
+      color: "#c9528a",
+      stage: "ready",
+      geometry: {
+        kind: "custom",
+        detail: "refined",
+        parts: [
+          {
+            shape: "lathe",
+            position: [0, 0, 0],
+            scale: [1, 1, 1],
+            color: "#c9528a",
+            roughness: 0.38,
+            metalness: 0.05,
+            profile: [
+              [0, 0],
+              [0.35, 0],
+              [0.16, 0.7],
+              [0, 0.7],
+            ],
+          },
+          {
+            shape: "torus",
+            position: [0, 1.15, 0],
+            scale: [0.1, 0.1, 0.1],
+            color: "#e6be53",
+            roughness: 0.22,
+            metalness: 0.88,
+          },
+        ],
+      },
+    });
+    const geometry = entityGeometry(custom, counts);
+    const surface = geometry.getAttribute("orbsieSurface");
+    expect(surface).toBeDefined();
+    expect(surface.itemSize).toBe(2);
+    expect(surface.count).toBe(counts[0] + counts[1]);
+    expect(surface.getX(0)).toBeCloseTo(0.38, 4);
+    expect(surface.getY(0)).toBeCloseTo(0.05, 4);
+    expect(surface.getX(counts[0])).toBeCloseTo(0.22, 4);
+    expect(surface.getY(counts[0])).toBeCloseTo(0.88, 4);
+    // Refined lathes now use 28 radial segments instead of 14.
+    expect(counts[0]).toBeGreaterThanOrEqual(28 * 3 * 3);
+    geometry.dispose();
+  });
 });

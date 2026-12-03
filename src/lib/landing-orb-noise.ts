@@ -54,3 +54,67 @@ export function orbSurfaceGrain(x: number, y: number, z: number, seed: number) {
     orbNoise(x, y, z, 192, seed + 29) * 0.18
   );
 }
+
+/** Multi-octave fractal Brownian motion in sphere-local 3D space. */
+export function orbFbm(
+  x: number,
+  y: number,
+  z: number,
+  baseRate: number,
+  seed: number,
+  octaves = 3,
+) {
+  let value = 0;
+  let amplitude = 0.5;
+  let weight = 0;
+  let rate = baseRate;
+  for (let octave = 0; octave < octaves; octave++) {
+    value += orbNoise(x, y, z, rate, seed + octave * 37) * amplitude;
+    weight += amplitude;
+    rate *= 2.04;
+    amplitude *= 0.5;
+  }
+  return value / weight;
+}
+
+/** Ridged multifractal noise (0..1) for crisp spines, canyons, cracks, and veins. */
+export function orbRidged(
+  x: number,
+  y: number,
+  z: number,
+  baseRate: number,
+  seed: number,
+  octaves = 3,
+) {
+  let value = 0;
+  let amplitude = 0.5;
+  let weight = 0;
+  let rate = baseRate;
+  for (let octave = 0; octave < octaves; octave++) {
+    const ridge = 1 - Math.abs(orbNoise(x, y, z, rate, seed + octave * 53) * 2 - 1);
+    value += ridge * ridge * amplitude;
+    weight += amplitude;
+    rate *= 2.08;
+    amplitude *= 0.5;
+  }
+  return value / weight;
+}
+
+/** Domain-warp a unit sphere direction by coherent 3D noise for organic forms. */
+export function orbDomainWarp(
+  x: number,
+  y: number,
+  z: number,
+  rate: number,
+  strength: number,
+  seed: number,
+): readonly [number, number, number] {
+  const wx = (orbNoise(x, y, z, rate, seed) - 0.5) * strength;
+  const wy = (orbNoise(x, y, z, rate, seed + 71) - 0.5) * strength;
+  const wz = (orbNoise(x, y, z, rate, seed + 149) - 0.5) * strength;
+  const nx = x + wx;
+  const ny = y + wy;
+  const nz = z + wz;
+  const inv = 1 / Math.hypot(nx, ny, nz);
+  return [nx * inv, ny * inv, nz * inv];
+}

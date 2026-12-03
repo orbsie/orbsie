@@ -1,5 +1,11 @@
 {
   "functions": {
+    "src/app/api/chatgpt/generate/route.ts": {
+      "supportsCancellation": true
+    },
+    "src/app/api/generate/route.ts": {
+      "supportsCancellation": true
+    },
     "src/app/api/generate/review/route.ts": {
       "supportsCancellation": true
     },

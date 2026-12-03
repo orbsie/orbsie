@@ -43,20 +43,30 @@ function miniature(pieces: Piece[], shadeBase = false) {
           new THREE.Quaternion().setFromEuler(new THREE.Euler(...rotation)),
         );
       if (position) geometry.translate(...position);
+      if (!geometry.getAttribute("normal")) geometry.computeVertexNormals();
       const rgb = new THREE.Color(color);
       const vertices = geometry.getAttribute("position");
+      const normals = geometry.getAttribute("normal");
       const count = vertices.count;
       const colors = new Float32Array(count * 3);
       for (let index = 0; index < count; index += 1) {
-        const shade =
+        const vx = vertices.getX(index);
+        const vy = vertices.getY(index);
+        const vz = vertices.getZ(index);
+        const ny = normals ? normals.getY(index) : 0.5;
+        const heightAO =
           shadeBase && materialIndex === 0
-            ? 0.79 +
-              0.21 *
-                THREE.MathUtils.smoothstep(vertices.getY(index), -0.04, 0.6)
-            : 1;
-        colors[index * 3] = rgb.r * shade;
-        colors[index * 3 + 1] = rgb.g * shade;
-        colors[index * 3 + 2] = rgb.b * shade;
+            ? 0.74 + 0.26 * THREE.MathUtils.smoothstep(vy, -0.05, 0.58)
+            : 0.88 + 0.12 * THREE.MathUtils.smoothstep(vy, -0.05, 0.45);
+        const hemiShade = 0.86 + 0.17 * THREE.MathUtils.clamp((ny + 1) * 0.5, 0, 1);
+        const grainWave = Math.sin(vx * 19.3 + vy * 31.7 + vz * 23.1);
+        const microGrain =
+          materialIndex === 0 ? 1 + grainWave * 0.032 : 1 + grainWave * 0.012;
+        const shade = heightAO * hemiShade * microGrain;
+        const crownWarm = materialIndex === 0 && ny > 0.35 ? (ny - 0.35) * 0.045 : 0;
+        colors[index * 3] = Math.min(1, rgb.r * (shade + crownWarm));
+        colors[index * 3 + 1] = Math.min(1, rgb.g * (shade + crownWarm * 0.65));
+        colors[index * 3 + 2] = Math.min(1, rgb.b * shade);
       }
       geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
       if (!geometry.index) {
@@ -86,20 +96,24 @@ function miniature(pieces: Piece[], shadeBase = false) {
 
 function cedar(snow: boolean): Piece[] {
   return [
-    branch([0, -0.08, 0], [0.02, 0.89, 0], 0.1, 0.035, "#73523e"),
-    ...[0.28, 0.48, 0.67].map((y, index) =>
+    branch([0, -0.09, 0], [0.025, 0.92, -0.01], 0.115, 0.032, "#6c4b37"),
+    ...[0.24, 0.43, 0.61, 0.77].map((y, index) =>
       lathe(
         [
-          [0, -0.06],
-          [0.37 - index * 0.075, 0],
-          [0.26 - index * 0.054, 0.15],
-          [0, 0.39],
+          [0, -0.05],
+          [0.39 - index * 0.068, 0],
+          [0.27 - index * 0.048, 0.14],
+          [0, 0.34 - index * 0.02],
         ],
         snow
-          ? ["#608c93", "#9fcdcd", "#e6f8f3"][index]
-          : ["#30765a", "#57a371", "#a0c574"][index],
-        [index % 2 ? 0.045 : 0, y, 0],
-        7,
+          ? ["#5a868e", "#8abcc0", "#bce0e0", "#eefbf8"][index]
+          : ["#27664e", "#3d8660", "#68ad72", "#a8cb78"][index],
+        [
+          index % 2 ? 0.035 : -0.018,
+          y,
+          index % 2 ? -0.015 : 0.022,
+        ],
+        8,
       ),
     ),
   ];

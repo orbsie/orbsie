@@ -9,7 +9,7 @@ export function database() {
     throw Error("Cloud storage is not configured.");
   return (pool ??= new Pool({
     connectionString: process.env.DATABASE_URL,
-    max: 3,
+    max: 10,
   }));
 }
 export function getAuth() {

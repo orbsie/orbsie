@@ -164,6 +164,29 @@ describe("model catalog estimates", () => {
       order: ["OpenAI", "Amazon Bedrock", "Azure"],
       allow_fallbacks: false,
     });
+    expect(
+      openrouterProviderRouting("deepseek/deepseek-v4.1-flash-1017"),
+    ).toEqual({
+      ignore: ["Krea"],
+    });
+  });
+
+  it("enables vision input for DeepSeek V4.1 Flash on OpenRouter even when input_modalities is omitted", () => {
+    const models = catalogModels(
+      [
+        {
+          id: "deepseek/deepseek-v4.1-flash-1017",
+          name: "DeepSeek V4.1 Flash",
+          architecture: { output_modalities: ["text"] },
+          supported_parameters: ["max_tokens", "response_format"],
+        },
+      ],
+      "openrouter",
+    );
+    expect(models[0]?.capabilities?.imageInput).toEqual({
+      supported: true,
+      source: "provider-contract",
+    });
   });
   it("excludes async batch variants even when they advertise tool support", () => {
     const data = [

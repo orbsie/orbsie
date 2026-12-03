@@ -6,6 +6,7 @@ import {
   projectSchema,
   type Project,
 } from "../protocol";
+import { projectPlaybackEntities } from "../campaign-world";
 import {
   generationRunSchema,
   journalEnvelopeSchema,
@@ -79,21 +80,29 @@ function view(row: Row) {
 }
 async function transaction<T>(fn: (c: PoolClient) => Promise<T>) {
   const c = await database().connect();
+  let releaseError: Error | undefined;
   try {
     await c.query("BEGIN");
     const result = await fn(c);
     await c.query("COMMIT");
     return result;
   } catch (e) {
-    await c.query("ROLLBACK");
+    try {
+      await c.query("ROLLBACK");
+    } catch (rollbackError) {
+      releaseError =
+        rollbackError instanceof Error
+          ? rollbackError
+          : new Error(String(rollbackError));
+    }
     throw e;
   } finally {
-    c.release();
+    c.release(releaseError);
   }
 }
 async function assets(c: PoolClient, owner: string, project: Project) {
   const wanted = new Map();
-  for (const entity of project.entities) {
+  for (const entity of projectPlaybackEntities(project)) {
     if (entity.geometry?.kind !== "generated") continue;
     if (!entity.geometry.model)
       throw new HttpError(

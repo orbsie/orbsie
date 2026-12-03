@@ -74,10 +74,16 @@ export function modelCapabilities(
         }
       : unknown();
   const imageSupported = imageInputSupport(input);
-  const imageInput: Capability = {
-    supported: imageSupported,
-    source: imageSupported === "unknown" ? "unspecified" : "catalog",
-  };
+  const deepSeekFlashOpenRouter =
+    provider === "openrouter" &&
+    model.id === "deepseek/deepseek-v4.1-flash-1017";
+  const imageInput: Capability =
+    imageSupported === "unknown" && deepSeekFlashOpenRouter
+      ? { supported: true, source: "provider-contract" }
+      : {
+          supported: imageSupported,
+          source: imageSupported === "unknown" ? "unspecified" : "catalog",
+        };
   const streamingText: Capability =
     text.supported === false
       ? { supported: false, source: "catalog" }
