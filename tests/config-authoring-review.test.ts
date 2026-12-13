@@ -10,6 +10,21 @@ import { GET } from "../src/app/api/config/route";
 
 afterEach(() => vi.unstubAllEnvs());
 
+it("advertises native OpenAI funding and Astra low without exposing its server key", async () => {
+  vi.stubEnv("FREE_GENERATION_PROVIDER", "openai");
+  vi.stubEnv("ORBSIE_FREE_GENERATION_MODEL", "gpt-6-astra");
+  vi.stubEnv("OPENAI_API_KEY", "private-openai-test-value");
+  const config = await (
+    await GET(new Request("https://orbsie.test/api/config"))
+  ).json();
+  expect(config).toMatchObject({
+    freeGenerationProvider: "openai",
+    freeGenerationModel: "gpt-6-astra",
+    freeGenerationReasoningEffort: "low",
+  });
+  expect(JSON.stringify(config)).not.toContain("private-openai-test-value");
+});
+
 describe("authoring review configuration", () => {
   it("advertises review only with its switch and durable session storage", async () => {
     const request = new Request("https://orbsie.test/api/config");

@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { freeProviderConfig } from "./free-provider-config";
 
 const OPENROUTER_KEY_URL = "https://openrouter.ai/api/v1/key";
+const OPENAI_MODELS_URL = "https://api.openai.com/v1/models";
 export const FREE_PROVIDER_CREDITS_TIMEOUT_MS = 2_500;
 export const FREE_PROVIDER_CREDITS_CACHE_MS = 10_000;
 
@@ -15,6 +16,9 @@ type DiagnosticReason =
   | "missing_key"
   | "upstream_http_failure"
   | "malformed_openrouter_body"
+  | "malformed_openai_body"
+  | "model_unavailable"
+  | "model_access_available"
   | "nonpositive_balance"
   | "free_tier_key"
   | "management_key"
@@ -36,7 +40,7 @@ type CreditsBodySchema = {
 };
 
 type AvailabilityDiagnostic = {
-  event: "free_provider_credits_probe";
+  event: "free_provider_credits_probe" | "free_provider_model_probe";
   reason: DiagnosticReason;
   status?: number;
   schema?: CreditsBodySchema;
@@ -121,8 +125,8 @@ function openRouterBodySchema(value: unknown): CreditsBodySchema {
   const kind = jsonKind(value);
   if (kind !== "object") return { jsonKind: kind };
 
-  const keys = (boundedIdentifierKeys(value) ?? []).filter((key) =>
-    key === "data"
+  const keys = (boundedIdentifierKeys(value) ?? []).filter(
+    (key) => key === "data",
   );
   const schema: CreditsBodySchema = { jsonKind: kind, keys };
   const data = safeProperty(value, "data");
@@ -152,9 +156,7 @@ function openRouterBodySchema(value: unknown): CreditsBodySchema {
     schema.limitKind = jsonKind(safeProperty(data, "limit"));
   }
   if (safeHasOwn(data, "limit_remaining")) {
-    schema.limitRemainingKind = jsonKind(
-      safeProperty(data, "limit_remaining"),
-    );
+    schema.limitRemainingKind = jsonKind(safeProperty(data, "limit_remaining"));
   }
   return schema;
 }
@@ -196,7 +198,9 @@ export function createFreeProviderAvailability(
     const config = freeProviderConfig();
     const key = config?.key;
     const fingerprint = createHash("sha256")
-      .update(JSON.stringify(config ? [config.provider, config.model, key] : null))
+      .update(
+        JSON.stringify(config ? [config.provider, config.model, key] : null),
+      )
       .digest("hex");
     if (!key) {
       logDiagnostic(diagnostic("missing_key"), fingerprint);
@@ -207,7 +211,11 @@ export function createFreeProviderAvailability(
       return cached.available;
     if (pending?.fingerprint === fingerprint) return pending.promise;
 
-    const promise = checkOpenRouterKey(key, fetcher, timeoutMs).then((result) => {
+    const check =
+      config?.provider === "openai"
+        ? checkOpenAIModel(key, config.model, fetcher, timeoutMs)
+        : checkOpenRouterKey(key, fetcher, timeoutMs);
+    const promise = check.then((result) => {
       logDiagnostic(result.diagnostic, fingerprint);
       if (pending?.promise === promise) {
         cached = {
@@ -224,12 +232,55 @@ export function createFreeProviderAvailability(
   };
 }
 
+/** Model access is observable with a project key; its remaining balance is not. */
+async function checkOpenAIModel(
+  key: string,
+  model: string,
+  fetcher: typeof fetch,
+  timeoutMs: number,
+): Promise<ProbeResult> {
+  const result = await probeProviderKey(
+    OPENAI_MODELS_URL,
+    key,
+    fetcher,
+    timeoutMs,
+    "malformed_openai_body",
+  );
+  const withModelEvent = (
+    event: AvailabilityDiagnostic,
+  ): AvailabilityDiagnostic => ({
+    ...event,
+    event: "free_provider_model_probe",
+  });
+  if (!result.ok)
+    return { available: false, diagnostic: withModelEvent(result.diagnostic) };
+  const data = safeProperty(result.body, "data");
+  if (!Array.isArray(data) || data.length > 4096)
+    return {
+      available: false,
+      diagnostic: withModelEvent(diagnostic("malformed_openai_body")),
+    };
+  const available = data.some((entry) => safeProperty(entry, "id") === model);
+  return {
+    available,
+    diagnostic: withModelEvent(
+      diagnostic(available ? "model_access_available" : "model_unavailable"),
+    ),
+  };
+}
+
 async function checkOpenRouterKey(
   key: string,
   fetcher: typeof fetch,
   timeoutMs: number,
 ): Promise<ProbeResult> {
-  const result = await probeOpenRouterKey(key, fetcher, timeoutMs);
+  const result = await probeProviderKey(
+    OPENROUTER_KEY_URL,
+    key,
+    fetcher,
+    timeoutMs,
+    "malformed_openrouter_body",
+  );
   if (!result.ok) return { available: false, diagnostic: result.diagnostic };
 
   const { body } = result;
@@ -266,17 +317,19 @@ async function checkOpenRouterKey(
   return { available: true, diagnostic: diagnostic("available") };
 }
 
-async function probeOpenRouterKey(
+async function probeProviderKey(
+  endpoint: string,
   key: string,
   fetcher: typeof fetch,
   timeoutMs: number,
+  malformedReason: "malformed_openrouter_body" | "malformed_openai_body",
 ): Promise<JsonProbeResult> {
   const controller = new AbortController();
   let timeout: ReturnType<typeof setTimeout> | undefined;
   const request = (async (): Promise<JsonProbeResult> => {
     let response: Response;
     try {
-      response = await fetcher(OPENROUTER_KEY_URL, {
+      response = await fetcher(endpoint, {
         method: "GET",
         headers: { Authorization: `Bearer ${key}` },
         cache: "no-store",
@@ -297,7 +350,7 @@ async function probeOpenRouterKey(
     } catch {
       return {
         ok: false,
-        diagnostic: diagnostic("malformed_openrouter_body", undefined, {
+        diagnostic: diagnostic(malformedReason, undefined, {
           jsonKind: "unreadable",
         }),
       };
@@ -320,8 +373,10 @@ async function probeOpenRouterKey(
 }
 
 function validLimit(value: unknown): value is number | null {
-  return value === null ||
-    (typeof value === "number" && Number.isFinite(value) && value >= 0);
+  return (
+    value === null ||
+    (typeof value === "number" && Number.isFinite(value) && value >= 0)
+  );
 }
 
 function validLimitRemaining(

@@ -27,6 +27,7 @@ export async function GET(request: Request) {
     generationMaxTokens: outputAllowance,
     generationContinuations:
       process.env.ORBSIE_GENERATION_CONTINUATIONS !== "0",
+    freeGenerationProvider: free?.provider ?? null,
     freeGenerationModel: free?.model ?? null,
     freeGenerationReasoningEffort: free
       ? free.model === DEEPSEEK_FLASH_1017_MODEL
