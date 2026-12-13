@@ -1,0 +1,45 @@
+{
+  "synthetic": true,
+  "status": 202,
+  "privateRetrieval": "exact-match",
+  "receivedAt": "2026-12-13T23:17:45.392Z",
+  "report": {
+    "version": 1,
+    "runId": "6030e205-70dc-43e1-984b-b65ca8184195",
+    "requestId": "d644ac5c-8f51-4c39-bf30-8034e5c4a33b",
+    "provider": "openai",
+    "renderer": "software",
+    "coarseCapabilities": {
+      "touch": false,
+      "coarsePointer": false,
+      "online": true
+    },
+    "startedAt": "2026-12-13T23:17:44.713Z",
+    "durationMs": 250,
+    "phases": [
+      {
+        "phase": "apply",
+        "elapsedMs": 250
+      }
+    ],
+    "initialRevision": 0,
+    "inputBytes": 0,
+    "outputBytes": 0,
+    "commandCount": 0,
+    "commandCounts": {},
+    "terminal": {
+      "reason": "parser-failure",
+      "failureCode": "invalid-input",
+      "sceneFailure": {
+        "code": "INVALID_SCENE_PROTOCOL",
+        "operation": 1,
+        "issues": [],
+        "commandType": "set_geometry",
+        "modelingFailure": {
+          "stage": "manifold-worker",
+          "code": "timeout"
+        }
+      }
+    }
+  }
+}
