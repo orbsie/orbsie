@@ -1,0 +1,10 @@
+{
+  "freeGenerationProvider": "openai",
+  "freeGenerationModel": "gpt-6-astra",
+  "freeGenerationReasoningEffort": "low",
+  "generationMaxTokens": 65536,
+  "authoringReview": true,
+  "authoringPlan": true,
+  "authoringCheckpoints": true,
+  "chatgptHosted": false
+}
