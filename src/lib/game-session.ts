@@ -25,7 +25,7 @@ import {
   type GameObjectContactEvent,
   type GameProgram,
   type GameProgramAnimationState,
-  type GameProgramCountdownFrame,
+  type GameProgramFrameClock,
   type GameProgramCheckpoint,
   type GameProgramEntityOverride,
   type GameProgramEntry,
@@ -471,7 +471,7 @@ export class GameSession {
     }
   }
 
-  /** Advance a foreground render frame using monotonic time for countdowns. */
+  /** Advance a foreground frame with a shared active clock for countdowns and keyframes. */
   advanceFrame(delta: number, nowMs: number): GameProgramState | undefined {
     if (this.deferForPhysics()) {
       this.resetCountdownTime();
@@ -504,7 +504,7 @@ export class GameSession {
     delta: number,
     actions: readonly GameSessionInput[],
     allowQueuedClick?: (entityId: string) => boolean,
-    countdownFrame?: GameProgramCountdownFrame,
+    frameClock?: GameProgramFrameClock,
   ): GameProgramState | undefined {
     if (!this.program || !this.currentState || this.stopped)
       return this.currentState;
@@ -521,14 +521,14 @@ export class GameSession {
     const generationBeforeStart = this.generation;
     if (!this.started) {
       this.started = true;
-      this.applyEvent({ type: "start" }, countdownFrame);
+      this.applyEvent({ type: "start" }, frameClock);
       if (this.stopped || this.generation !== generationBeforeStart)
         return this.currentState;
     }
 
     this.heldInputs = nextInputs;
     for (const action of [...this.queuedInputs.splice(0, 64), ...pressed]) {
-      this.applyEvent({ type: "input", action }, countdownFrame);
+      this.applyEvent({ type: "input", action }, frameClock);
       if (this.stopped || this.generation !== generationBeforeStart)
         return this.currentState;
     }
@@ -538,7 +538,7 @@ export class GameSession {
       ? Math.min(MAX_TICK_DELTA, Math.max(0, delta))
       : 0;
     const generationBeforeTick = this.generation;
-    this.applyEvent({ type: "tick", delta: boundedDelta }, countdownFrame);
+    this.applyEvent({ type: "tick", delta: boundedDelta }, frameClock);
     if (this.stopped || this.generation !== generationBeforeTick)
       return this.currentState;
 
@@ -761,7 +761,7 @@ export class GameSession {
 
   private applyEvent(
     event: GameProgramEvent,
-    countdownFrame?: GameProgramCountdownFrame,
+    frameClock?: GameProgramFrameClock,
   ): void {
     if (this.stopped || !this.program || !this.currentState) return;
     const previous = this.currentState;
@@ -773,7 +773,7 @@ export class GameSession {
         this.program,
         previous,
         event,
-        countdownFrame,
+        frameClock,
         this.entry,
         impulses,
       );

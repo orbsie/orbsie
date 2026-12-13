@@ -610,9 +610,10 @@ export function editGameModule(
   parseProgram(candidate);
   return candidate;
 }
-export type GameProgramCountdownFrame = {
+export type GameProgramFrameClock = {
   seconds: number;
-  armed?: Set<string>;
+  armedCountdowns?: Set<string>;
+  armedAnimations?: Set<string>;
 };
 export type GameObjectContactEvent = Extract<
   GameProgramEvent,
@@ -917,7 +918,7 @@ export function stepGameProgram(
   program: GameProgram,
   state: GameProgramState,
   event: GameProgramEvent,
-  countdownFrame?: GameProgramCountdownFrame,
+  frameClock?: GameProgramFrameClock,
   entry?: GameProgramEntry,
   impulses?: GameProgramImpulse[],
 ): GameProgramState {
@@ -939,6 +940,7 @@ export function stepGameProgram(
   let countdownExpirations: Record<string, number> | undefined;
   let pathStates: Record<string, GameProgramPathState> | undefined;
   let animations: Record<string, GameProgramAnimationState> | undefined;
+  let deferredAnimations = frameClock?.armedAnimations;
   let steering: Record<string, GameProgramSteering> | undefined;
   let poseEpochs: Record<string, number> | undefined;
   let changed = false;
@@ -1173,6 +1175,7 @@ export function stepGameProgram(
       }
       case "animate_transform": {
         const { entityId, channel, keyframes } = action;
+        const key = `${entityId}:${channel}`;
         if (channel === "position") {
           stopPath(entityId);
           stopSteering(entityId);
@@ -1180,7 +1183,12 @@ export function stepGameProgram(
         const pose = { [channel]: [...keyframes[0].value] };
         markPoseJump(entityId, pose);
         setOverride(entityId, pose);
-        ensureAnimations()[`${entityId}:${channel}`] = { action, elapsed: 0 };
+        ensureAnimations()[key] = { action, elapsed: 0 };
+        if (expiredCountdown !== undefined) deferredAnimations?.delete(key);
+        else if (frameClock || parsedEvent.type === "tick") {
+          (deferredAnimations ??= new Set()).add(key);
+          if (frameClock) frameClock.armedAnimations = deferredAnimations;
+        }
         changed = true;
         break;
       }
@@ -1199,8 +1207,8 @@ export function stepGameProgram(
           stopAnimation(action.entityId, channel);
         break;
       case "start_countdown":
-        if (countdownFrame && parsedEvent.type !== "tick")
-          (countdownFrame.armed ??= new Set()).add(action.name);
+        if (frameClock && parsedEvent.type !== "tick")
+          (frameClock.armedCountdowns ??= new Set()).add(action.name);
         if (currentCountdowns()[action.name] !== action.seconds) {
           ensureCountdowns()[action.name] = action.seconds;
           changed = true;
@@ -1230,20 +1238,54 @@ export function stepGameProgram(
 
   if (parsedEvent.type === "tick") {
     const delta = parsedEvent.delta;
-    const countdownDelta = countdownFrame?.seconds ?? delta;
+    const activeSeconds = frameClock?.seconds ?? delta;
     let dueCountdowns: { name: string; remaining: number }[] | undefined;
     // Capture deadlines before legacy timers run. Clocks armed by start or
     // input on this browser frame were not running during its measured gap.
-    if (countdownDelta > 0 && status === "playing" && state.countdowns) {
+    if (activeSeconds > 0 && status === "playing" && state.countdowns) {
       for (const [name, remaining] of Object.entries(state.countdowns)) {
-        if (countdownFrame?.armed?.has(name)) continue;
-        if (remaining <= countdownDelta + 1e-9) {
+        if (frameClock?.armedCountdowns?.has(name)) continue;
+        if (remaining <= activeSeconds + 1e-9) {
           (dueCountdowns ??= []).push({ name, remaining });
           delete ensureCountdowns()[name];
-        } else ensureCountdowns()[name] = remaining - countdownDelta;
+        } else ensureCountdowns()[name] = remaining - activeSeconds;
         changed = true;
       }
     }
+    dueCountdowns?.sort(
+      (left, right) =>
+        left.remaining - right.remaining ||
+        (left.name < right.name ? -1 : left.name > right.name ? 1 : 0),
+    );
+
+    // Keyframed poses share active time with named countdowns. A late
+    // render frame stops at the authored deadline if that deadline ends play.
+    let animationTime = 0;
+    const advanceAnimationsTo = (seconds: number) => {
+      const animationDelta = Math.min(seconds, activeSeconds) - animationTime;
+      if (animationDelta <= 0 || status !== "playing") return;
+      animationTime += animationDelta;
+      const active = currentAnimations();
+      if (!active) return;
+      for (const [key, { action, elapsed }] of Object.entries(active)) {
+        if (deferredAnimations?.has(key)) continue;
+        const duration = action.keyframes.at(-1)!.seconds;
+        const total = elapsed + animationDelta;
+        const period = action.mode === "ping-pong" ? 2 * duration : duration;
+        const finished = action.mode === "once" && total >= duration - 1e-9;
+        const next = finished ? duration : total % period;
+        const time =
+          action.mode === "ping-pong" ? Math.min(next, period - next) : next;
+        setOverride(action.entityId, {
+          [action.channel]: sampleAnimation(action, time),
+        });
+        if (finished) delete ensureAnimations()[key];
+        else ensureAnimations()[key] = { action, elapsed: next };
+        changed = true;
+      }
+    };
+    advanceAnimationsTo(dueCountdowns?.[0]?.remaining ?? activeSeconds);
+
     if (delta > 0) {
       const nextElapsed = Math.min(
         GAME_PROGRAM_LIMITS.maxElapsed,
@@ -1266,32 +1308,6 @@ export function stepGameProgram(
           else delete ensurePaths()[entityId];
           changed = true;
         }
-
-        const activeAnimations = currentAnimations();
-        if (activeAnimations)
-          for (const [key, { action, elapsed }] of Object.entries(
-            activeAnimations,
-          )) {
-            const duration = action.keyframes.at(-1)!.seconds;
-            const total = elapsed + delta;
-            const period =
-              action.mode === "ping-pong" ? 2 * duration : duration;
-            const next =
-              action.mode === "once"
-                ? Math.min(total, duration)
-                : total % period;
-            const time = Math.min(next, period - next);
-            setOverride(action.entityId, {
-              [action.channel]: sampleAnimation(
-                action,
-                action.mode === "ping-pong" ? time : next,
-              ),
-            });
-            if (action.mode === "once" && next === duration)
-              delete ensureAnimations()[key];
-            else ensureAnimations()[key] = { action, elapsed: next };
-            changed = true;
-          }
 
         for (const rule of parsed.rules) {
           if (halted || rule.trigger.type !== "timer") continue;
@@ -1342,13 +1358,9 @@ export function stepGameProgram(
     // Legacy elapsed-timer handlers run before countdown deliveries, which
     // use the original deadlines even if a handler rearms a due clock.
     if (dueCountdowns) {
-      dueCountdowns.sort(
-        (left, right) =>
-          left.remaining - right.remaining ||
-          (left.name < right.name ? -1 : left.name > right.name ? 1 : 0),
-      );
       for (const due of dueCountdowns) {
         if (halted || status !== "playing") break;
+        advanceAnimationsTo(due.remaining);
         const expirations = currentCountdownExpirations();
         const previous = Object.hasOwn(expirations, due.name)
           ? expirations[due.name]
@@ -1373,6 +1385,7 @@ export function stepGameProgram(
         }
       }
     }
+    if (!halted) advanceAnimationsTo(activeSeconds);
   } else {
     for (const rule of parsed.rules) {
       if (!triggerMatches(rule.trigger, parsedEvent)) continue;

@@ -29,7 +29,110 @@ function stormProgram(seconds: number): GameProgram {
   };
 }
 
+function curtainProgram(seconds: number): GameProgram {
+  return gameProgramSchema.parse({
+    rules: [
+      {
+        id: "curtain-call",
+        trigger: { type: "click", entityId: "curtain" },
+        actions: [
+          {
+            type: "animate_transform",
+            entityId: "curtain",
+            channel: "position",
+            keyframes: [
+              { seconds: 0, value: [0, 1.65, 0] },
+              { seconds: 1.2, value: [0, 2.94, 0] },
+            ],
+          },
+          {
+            type: "animate_transform",
+            entityId: "curtain",
+            channel: "scale",
+            keyframes: [
+              { seconds: 0, value: [1, 1, 1] },
+              { seconds: 1.2, value: [1, 0.2, 1] },
+            ],
+          },
+          { type: "start_countdown", name: "applause", seconds },
+        ],
+      },
+      {
+        id: "encore",
+        trigger: { type: "countdown", name: "applause" },
+        actions: [{ type: "win" }],
+      },
+    ],
+  });
+}
+
 describe("GameSession", () => {
+  it("finishes the curtain tracks before the countdown wins on slow, jittery frames", () => {
+    const value = session(curtainProgram(1.3));
+    value.queueClick("curtain");
+    value.advanceFrame(0, 0);
+    let nowMs = 0;
+    for (let index = 0; index < 10; index += 1) {
+      for (const ms of [70, 53, 7]) {
+        nowMs += ms;
+        value.advanceFrame(ms / 1000, nowMs);
+      }
+    }
+    expect(value.state).toMatchObject({
+      status: "won",
+      countdownExpirations: { applause: 1 },
+    });
+    expect(value.entityOverride("curtain")).toMatchObject({
+      position: [0, 2.94, 0],
+      scale: [1, 0.2, 1],
+    });
+    expect(value.state?.elapsed).toBeCloseTo(0.87);
+    expect(value.state?.animations).toBeUndefined();
+  });
+
+  it("holds the authored pose at the winning deadline inside a late frame", () => {
+    const value = session(curtainProgram(0.6));
+    value.queueClick("curtain");
+    value.advanceFrame(0, 0);
+    value.advanceFrame(1, 1000);
+    expect(value.state?.status).toBe("won");
+    expect(value.entityOverride("curtain")?.position?.[1]).toBeCloseTo(2.295);
+    value.advanceFrame(1, 2000);
+    expect(value.entityOverride("curtain")?.position?.[1]).toBeCloseTo(2.295);
+  });
+
+  it("advances a countdown-triggered animation only between its two deadlines", () => {
+    const program = curtainProgram(0.75);
+    const cue = program.rules[0];
+    const actions = cue.actions.splice(0, 2);
+    cue.actions.push({ type: "start_countdown", name: "lift", seconds: 0.25 });
+    program.rules.push({
+      id: "lift",
+      trigger: { type: "countdown", name: "lift" },
+      conditions: [],
+      actions,
+    });
+    const value = session(program);
+    value.queueClick("curtain");
+    value.advanceFrame(0, 0);
+    value.advanceFrame(1, 1000);
+    expect(value.state?.status).toBe("won");
+    expect(value.entityOverride("curtain")?.position?.[1]).toBeCloseTo(2.1875);
+  });
+
+  it("does not advance animation through time before its triggering input", () => {
+    const program = curtainProgram(1.3);
+    program.rules[0].trigger = { type: "input", action: "right" };
+    const value = session(program);
+    value.advanceFrame(0, 0);
+    value.queueInput("right");
+    value.advanceFrame(1, 1000);
+    expect(value.state?.countdowns?.applause).toBe(1.3);
+    expect(value.entityOverride("curtain")?.position?.[1]).toBe(1.65);
+    value.advanceFrame(0.04, 1600);
+    expect(value.entityOverride("curtain")?.position?.[1]).toBeCloseTo(2.295);
+  });
+
   it.each([3, 6])(
     "expires a %d-second countdown at 58 ms frame cadence",
     (seconds) => {
