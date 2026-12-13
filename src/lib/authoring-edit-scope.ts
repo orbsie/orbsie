@@ -27,6 +27,7 @@ type Selection = {
   groupIds: ReadonlySet<string>;
   removalIds: ReadonlySet<string>;
   allowParts: boolean;
+  allowStandaloneAdditions: boolean;
   allowDuplicate: boolean;
   allowDecals: boolean;
   allowBehavior: boolean;
@@ -116,6 +117,12 @@ const appearanceOnly =
   /\b(?:only|just)\s+(?:change\s+)?(?:the\s+)?(?:recolou?r|colou?r|material|finish|texture|tint|paint)\b/i;
 const addPart =
   /\b(?:add|attach|build|create|insert|replace|expand|assemble)\b[^.!?]{0,55}\b(?:parts?|components?|assembly|pieces?|modules?|handle|railing|blade|cap|leg|fin|wheel|wing|door|lid|brace)s?\b/i;
+const createStandalone =
+  /^(?:please\s+)?(?:use\s+[^.!?]{1,35}\s+to\s+)?(?:add|build|create|generate|make|place)\s+(?:a|an|another|new|one|two|three|\d+)\s+\S/i;
+const nextToSelection =
+  /\b(?:beside|near|next to|alongside|elsewhere|separate)\b/i;
+const attachToSelection =
+  /\b(?:onto|(?:to|on|inside|of)\s+(?:this|it|the selected))\b/i;
 const decalRequest = /\b(?:decals?|stickers?|badge|logo|painted mark)\b/i;
 const duplicateRequest = /^(?:please\s+)?(?:duplicate|copy|clone)\b/i;
 const removeTarget = /^(?:please\s+)?(?:remove|delete|erase)\s+(?:the\s+)?/i;
@@ -126,6 +133,8 @@ const localDetail =
   /^(?:(?:left|right|upper|lower|front|rear|back|inner|outer|middle|center|central|top|bottom|rounded|flat)\s+)*(?:object|model|group|shape|geometry|mesh|surfaces?|colou?r|finish|texture|material|dimensions?|profile|silhouette|body|bases?|caps?|stem|trunk|branch(?:es)?|top|sides?|edges?|rim|shell|frame|openings?|corners?|handles?|lids?|rings?|legs?|supports?|panels?|inserts?|petals?|ribbons?|faces?|feet|foot|tip|underside|height|width|depth|diameter|radius|rotation|position|scale)(?=$|\s+(?:of|on|to|into|with|by|along|around|over|again|more|less|darker|lighter|slightly|a|an|wider|narrower|bigger|smaller|higher|taller|shorter|thicker|thinner|longer|deeper|shallower|\d+)\b)/;
 const existingSurfaceDetail =
   /^(?:atlas strip|(?:\w+\s+)?grain)(?=$|\s+(?:to|by|along|around|\d+)\b)/;
+const worldSubject =
+  /^(?:(?:entire|whole|little|saved|current)\s+)?(?:world|scene|game)(?:$|\s+(?:s|coherent|readable|warmer|cooler|brighter|darker|more|less|with|using|as|to)\b)/;
 
 function isSelectedDetail(value: string, node: SceneNode) {
   const geometry = "geometry" in node ? node.geometry : undefined;
@@ -165,6 +174,16 @@ function isSelectedDetail(value: string, node: SceneNode) {
     modifier !== undefined
       ? value.slice(0, firstSpace + 1 + modifier).trimEnd()
       : value;
+  if (
+    geometry &&
+    geometry.kind !== "custom" &&
+    geometry.kind !== "generated" &&
+    geometry.kind !== "asset" &&
+    (subject === geometry.kind ||
+      (subject.startsWith(`${geometry.kind} `) &&
+        shapeRequest.test(subject.slice(geometry.kind.length))))
+  )
+    return true;
   return (
     localDetail.test(subject) ||
     (firstSpace >= 0 &&
@@ -292,9 +311,7 @@ export function deriveAuthoringEditScope(
       !field &&
       !relative &&
       subject &&
-      !/^(?:entire|whole)\s+(?:world|scene|game)(?:$|\s+s\s+(?:lighting|camera|palette)\b)/.test(
-        subject,
-      ) &&
+      !worldSubject.test(subject) &&
       !isSelectedDetail(subject, selection)
     )
       throw new AuthoringEditScopeError(
@@ -333,6 +350,23 @@ export function deriveAuthoringEditScope(
         clause,
       ),
   );
+  const hasExistingEdit = descriptiveClauses.some(
+    (clause) => directEditTarget.test(clause) && !createStandalone.test(clause),
+  );
+  const standaloneClauses = descriptiveClauses.filter(
+    (clause) =>
+      createStandalone.test(clause) &&
+      !attachToSelection.test(clause.replace(/\bnext to\b/gi, "near")) &&
+      (nextToSelection.test(clause) ||
+        (hasExistingEdit && !addPart.test(clause))),
+  );
+  const existingEditClauses = descriptiveClauses.filter(
+    (clause) => !standaloneClauses.includes(clause),
+  );
+  if (standaloneClauses.length && !hasExistingEdit) {
+    entityIds.clear();
+    groupIds.clear();
+  }
   const material = descriptiveClauses.some(
     (clause) =>
       directMaterialAction.test(clause) ||
@@ -406,7 +440,8 @@ export function deriveAuthoringEditScope(
     allowParts:
       intent !== "material" &&
       named.size <= 1 &&
-      descriptiveClauses.some((clause) => addPart.test(clause)),
+      existingEditClauses.some((clause) => addPart.test(clause)),
+    allowStandaloneAdditions: standaloneClauses.length > 0,
     allowDuplicate: intent !== "material" && duplicateRequest.test(instruction),
     allowDecals:
       intent !== "material" &&
@@ -507,25 +542,40 @@ function ownership(scope: Selection, baseline: Project, current: Project) {
   );
   const target =
     baselineGroups.get(scope.targetId) ?? baselineEntities.get(scope.targetId)!;
-  const newGroups = new Set<string>();
+  const additions = (current.groups ?? []).filter(
+    ({ id }) => !baselineGroups.has(id) && !baselineEntities.has(id),
+  );
+  const standaloneGroups = new Set<string>();
+  if (scope.allowStandaloneAdditions) {
+    for (const group of additions)
+      if (!group.parentId) standaloneGroups.add(group.id);
+    for (const id of standaloneGroups)
+      for (const group of additions)
+        if (group.parentId === id) standaloneGroups.add(group.id);
+  }
+  const modelGroups = new Set(scope.groupIds);
   const wrappers = new Set<string>();
   if (scope.allowParts) {
-    const additions = (current.groups ?? []).filter(
-      ({ id }) => !baselineGroups.has(id) && !baselineEntities.has(id),
-    );
     if (!scope.groupIds.size) {
-      for (const group of additions.filter(
-        ({ parentId }) => (parentId ?? null) === (target.parentId ?? null),
-      ))
-        wrappers.add(group.id);
+      for (const { id, parentId } of additions)
+        if (
+          !standaloneGroups.has(id) &&
+          (parentId ?? null) === (target.parentId ?? null)
+        ) {
+          wrappers.add(id);
+          modelGroups.add(id);
+        }
     }
-    for (const id of [...scope.groupIds, ...wrappers]) newGroups.add(id);
-    for (const id of newGroups)
+    for (const id of modelGroups)
       for (const group of additions)
-        if (group.parentId === id) newGroups.add(group.id);
-    for (const id of scope.groupIds) newGroups.delete(id);
+        if (group.parentId === id) modelGroups.add(group.id);
   }
-  const writableGroups = new Set([...scope.groupIds, ...newGroups]);
+  const writableGroups = new Set([...modelGroups, ...standaloneGroups]);
+  const canPlaceNew = (parentId: string | null | undefined) =>
+    parentId
+      ? standaloneGroups.has(parentId) ||
+        (scope.allowParts && modelGroups.has(parentId))
+      : scope.allowStandaloneAdditions;
   const ownedReceiver = (id: string) =>
     scope.entityIds.has(id) ||
     current.entities.some(
@@ -533,8 +583,7 @@ function ownership(scope: Selection, baseline: Project, current: Project) {
         entity.id === id &&
         !baselineEntities.has(id) &&
         !baselineGroups.has(id) &&
-        entity.parentId &&
-        writableGroups.has(entity.parentId),
+        canPlaceNew(entity.parentId),
     );
   const writableEntity = (id: string) => {
     if (scope.entityIds.has(id)) return true;
@@ -544,18 +593,15 @@ function ownership(scope: Selection, baseline: Project, current: Project) {
     if (attachedTo && scope.allowDecals && ownedReceiver(attachedTo))
       return true;
     if (!entity || previous || baselineGroups.has(id)) return false;
-    return (
-      scope.allowDuplicate ||
-      (scope.allowParts &&
-        !!entity.parentId &&
-        writableGroups.has(entity.parentId))
-    );
+    return scope.allowDuplicate || canPlaceNew(entity.parentId);
   };
   return {
     baselineGroups,
     baselineEntities,
     target,
+    modelGroups,
     writableGroups,
+    canPlaceNew,
     writableEntity,
     ownedReceiver,
     wrappers,
@@ -712,24 +758,19 @@ export function assertAuthoringEditCommand(
       );
     case "reserve_entity":
       if (
-        !scope.allowParts ||
         !isFresh(command.entity.id) ||
-        !command.entity.parentId ||
-        !owned.writableGroups.has(command.entity.parentId)
+        !owned.canPlaceNew(command.entity.parentId)
       )
         outsideScope("New parts must belong to the selected model.");
       return;
     case "create_group": {
       const { id, parentId } = command.group;
       const wrapper =
+        scope.allowParts &&
         !scope.groupIds.size &&
         !owned.wrappers.size &&
         (parentId ?? null) === (owned.target.parentId ?? null);
-      if (
-        !scope.allowParts ||
-        !isFresh(id) ||
-        (!wrapper && (!parentId || !owned.writableGroups.has(parentId)))
-      )
+      if (!isFresh(id) || (!wrapper && !owned.canPlaceNew(parentId)))
         outsideScope("New groups must belong to the selected model.");
       return;
     }
@@ -767,7 +808,7 @@ export function assertAuthoringEditCommand(
   const id = command.type === "align_anchors" ? command.source.id : command.id;
   if (!owned.writableEntity(id) && !owned.writableGroups.has(id))
     outsideScope();
-  if (scope.intent === "material") {
+  if (scope.intent === "material" && !isFresh(id)) {
     const current = working.entities.find((entity) => entity.id === id);
     const materialGeometry =
       command.type === "set_geometry" &&
@@ -800,13 +841,18 @@ export function assertAuthoringEditCommand(
     );
   if (
     command.type === "set_parent" &&
-    !allowedParent(command.parentId, parentFor(id), owned.writableGroups)
+    !allowedParent(
+      command.parentId,
+      parentFor(id),
+      isFresh(id) ? owned.writableGroups : owned.modelGroups,
+    )
   )
     outsideScope(
       "This edit tried to move the selection to an unrelated group.",
     );
   if (
     command.type === "set_behavior" &&
+    !isFresh(id) &&
     !scope.allowBehavior &&
     !sameValue(command.behavior, owned.baselineEntities.get(id)?.behavior)
   )
@@ -866,9 +912,7 @@ export function assertAuthoringEditResult(
       outsideScope(
         "This edit tried to link an existing object to another model.",
       );
-    if (
-      !allowedParent(entity.parentId, previous.parentId, owned.writableGroups)
-    )
+    if (!allowedParent(entity.parentId, previous.parentId, owned.modelGroups))
       outsideScope(
         "This edit tried to move the selection to an unrelated group.",
       );
@@ -897,7 +941,7 @@ export function assertAuthoringEditResult(
       !group ||
       !scope.groupIds.has(previous.id) ||
       scope.intent === "material" ||
-      !allowedParent(group.parentId, previous.parentId, owned.writableGroups)
+      !allowedParent(group.parentId, previous.parentId, owned.modelGroups)
     )
       outsideScope();
   }

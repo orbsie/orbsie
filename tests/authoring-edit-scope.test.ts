@@ -340,6 +340,56 @@ describe("revision-bound selected follow-ups", () => {
     ]);
   });
 
+  it("permits standalone additions explicitly requested alongside the selection", () => {
+    const baseline = world();
+    const groupId = "nearby-display";
+    const newPart = object("nearby-rail", "Nearby Rail", groupId);
+    const standalone = transaction(
+      baseline,
+      "Add a satin brass rail beside it",
+    );
+    expect(standalone.scope).toMatchObject({
+      kind: "selected",
+      allowStandaloneAdditions: true,
+    });
+    expect(() => standalone.apply(recolor)).toThrow(AuthoringEditScopeError);
+    standalone.apply({ type: "create_group", group: group(groupId) });
+    standalone.apply({ type: "reserve_entity", entity: newPart });
+    standalone.apply({
+      type: "set_geometry",
+      id: newPart.id,
+      geometry: { kind: "platform", detail: "refined" },
+    });
+    expect(standalone.apply(commit).entities.slice(0, 2)).toEqual(
+      baseline.entities,
+    );
+
+    const mixed = transaction(
+      baseline,
+      "Move the Lantern and add a nickel hook",
+    );
+    mixed.apply({ type: "set_transform", id: "lantern", position: [1, 0, 0] });
+    mixed.apply({
+      type: "reserve_entity",
+      entity: object("hook", "Nickel hook"),
+    });
+    expect(() =>
+      mixed.apply({ type: "remove_entity", id: "pedestal" }),
+    ).toThrow(AuthoringEditScopeError);
+    expect(() =>
+      mixed.apply({
+        type: "reserve_entity",
+        entity: object("pedestal", "Replacement"),
+      }),
+    ).toThrow(AuthoringEditScopeError);
+    expect(() =>
+      transaction(baseline, "Paint this red").apply({
+        type: "reserve_entity",
+        entity: object("new", "Unexpected"),
+      }),
+    ).toThrow(AuthoringEditScopeError);
+  });
+
   it("requires local detachment where geometry is linked outside the selection", () => {
     const baseline = world();
     baseline.entities.push({
@@ -455,6 +505,24 @@ describe("revision-bound selected follow-ups", () => {
       expect(
         deriveAuthoringEditScope(prompt, "lantern", baseline),
       ).toMatchObject({ targetId: "lantern" });
+    }
+  });
+
+  it("recognizes the selection’s primitive kind and context about the world", () => {
+    const baseline = world();
+    baseline.entities[0].label = "Friendly tree";
+    baseline.entities[0].geometry = { kind: "tree", detail: "refined" };
+    for (const prompt of [
+      "Recolor the tree",
+      "Make the tree taller.",
+      "Make the little world coherent and readable.",
+    ]) {
+      expect(
+        deriveAuthoringEditScope(prompt, "lantern", baseline),
+      ).toMatchObject({
+        kind: "selected",
+        targetId: "lantern",
+      });
     }
   });
 
