@@ -188,6 +188,7 @@ const server = createServer(async (request, response) => {
     prompt: body.prompt,
     project: body.project,
     checkpoints: body.authoringCheckpoints,
+    resume: body.authoringResume,
   });
   response.writeHead(200, {
     "Content-Type": "application/x-ndjson",
@@ -201,7 +202,7 @@ const server = createServer(async (request, response) => {
     send({ type: "authoring_step", version: 1, stepId: "case" });
     send(part("handle", "Lantern handle", 1));
     await interruptGate;
-    send({ error: "Fixture interrupted", failure: "stream-error" });
+    response.write('{"type":"set_geometry","id":"handle"');
   } else if (requests.length === 2) {
     send(part("handle", "Lantern handle", 1));
     send(shape("handle"));
@@ -283,24 +284,13 @@ try {
     await page.goto(url.href);
     return page;
   };
-  const connect = async (page) => {
-    await page
-      .getByRole("button", { name: "10 free prompts", exact: true })
-      .click();
-    await page
-      .getByRole("group", { name: "Creation quality" })
-      .getByRole("button", { name: "Balanced" })
-      .click();
-    await page
-      .getByPlaceholder("Kept in memory for this tab only")
-      .fill("synthetic-fixture-key");
-    await page
-      .getByRole("button", { name: "Continue with this connection" })
-      .click();
-  };
+  const ready = (page) =>
+    expect(page.locator('[data-renderer-availability="ready"]')).toBeVisible({
+      timeout: 25000,
+    });
 
   const page = await openPage();
-  await connect(page);
+  await ready(page);
   await page
     .getByPlaceholder("What experience to build?")
     .fill("Build a lantern with a handle");
@@ -327,7 +317,7 @@ try {
   await page.reload();
   assert.equal(requests.length, 1);
   assert.deepEqual((await storageSnapshot(page)).project, saved.project);
-  await connect(page);
+  await ready(page);
   await expect(page).toHaveURL(lanternUrl);
   await expect(continueButton).toBeVisible();
   await continueButton.click();
@@ -337,6 +327,7 @@ try {
     }),
   ).toBeVisible();
   assert.equal(requests.length, 2);
+  assert.deepEqual(requests[1].resume, { completedStepIds: ["case"] });
   assert.match(requests[1].prompt, /Remaining plan steps: Add the handle/);
   assert.deepEqual(
     requests[1].project.entities.map(({ id }) => id),
@@ -361,7 +352,7 @@ try {
   await page.context().close();
 
   const gamePage = await openPage();
-  await connect(gamePage);
+  await ready(gamePage);
   await gamePage
     .getByPlaceholder("What experience to build?")
     .fill(
@@ -380,6 +371,20 @@ try {
     core.entities.map(({ id }) => id),
     ["pad"],
   );
+  const playCore = gamePage.getByRole("button", {
+    name: "Play first section",
+    exact: true,
+  });
+  await playCore.click();
+  await gamePage.waitForFunction(
+    () => window.__ORBSIE_GAMEPLAY_READ__?.()?.status === "playing",
+  );
+  await gamePage.keyboard.down("Space");
+  await expect(
+    gamePage.getByText("Final score: 4", { exact: true }),
+  ).toBeVisible();
+  await gamePage.keyboard.up("Space");
+  assert.equal(requests.length, 3);
   finishGame();
   const continueGame = gamePage.getByRole("button", {
     name: "Continue building",
@@ -391,13 +396,20 @@ try {
   ).toContainText("Build a signal marker");
   const partial = (await storageSnapshot(gamePage)).project;
   assert.ok(partial.revision > core.revision);
+  await expect(
+    gamePage.getByText("Final score: 4", { exact: true }),
+  ).toBeVisible();
+  await gamePage.getByRole("button", { name: "Play newer version" }).click();
+  await gamePage.waitForFunction(
+    () => window.__ORBSIE_GAMEPLAY_READ__?.()?.status === "playing",
+  );
   await gamePage.waitForURL((url) => url.searchParams.has("session"));
   const gameUrl = gamePage.url();
   await gamePage.reload();
-  await connect(gamePage);
+  await ready(gamePage);
   await expect(gamePage).toHaveURL(gameUrl);
   await expect(continueGame).toBeVisible();
-  await gamePage.getByRole("button", { name: "Play", exact: true }).click();
+  await playCore.click();
   await expect(
     gamePage.getByRole("region", { name: "Gameplay area" }),
   ).toBeFocused();
@@ -435,7 +447,7 @@ try {
   await gamePage.context().close();
 
   const broken = await openPage();
-  await connect(broken);
+  await ready(broken);
   await broken
     .getByPlaceholder("What experience to build?")
     .fill(

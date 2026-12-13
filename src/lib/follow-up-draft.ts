@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { campaignFollowUpScopeSchema } from "./campaign-authoring-plan";
+import type { Project } from "./protocol";
 
 const FOLLOW_UP_DRAFT_KEY = "orbsie.follow-up-draft.v1";
 const draftSchema = z.strictObject({
@@ -12,11 +13,35 @@ const draftSchema = z.strictObject({
     .nullable(),
   targetLabel: z.string().max(100).optional(),
   campaignScope: campaignFollowUpScopeSchema.optional(),
+  attempt: z
+    .strictObject({
+      revision: z.number().int().nonnegative(),
+      messageIndex: z.number().int().nonnegative(),
+    })
+    .optional(),
 });
 
 export type FollowUpDraft = z.infer<typeof draftSchema>;
 type DraftScope = Pick<FollowUpDraft, "projectId" | "accountId">;
 type DraftStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;
+
+export function wasFollowUpApplied(draft: FollowUpDraft, saved: Project) {
+  const attempt = draft.attempt;
+  if (
+    !attempt ||
+    saved.id !== draft.projectId ||
+    saved.revision <= attempt.revision
+  )
+    return false;
+  const request = saved.messages[attempt.messageIndex];
+  return (
+    request?.role === "user" &&
+    request.text === draft.text &&
+    request.entityId ===
+      (draft.campaignScope ? undefined : (draft.selected ?? undefined)) &&
+    saved.messages[attempt.messageIndex + 1]?.role === "assistant"
+  );
+}
 
 export function readFollowUpDraft(
   scope: DraftScope,

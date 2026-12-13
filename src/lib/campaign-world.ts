@@ -214,6 +214,7 @@ export function rememberCampaignEditSelection({
 type PlaybackState = {
   project: Project;
   playing: boolean;
+  roundProject?: Project;
   campaignPlayback?: CampaignPlaybackView;
   campaignEditSelection?: CampaignEditSelection;
 };
@@ -249,6 +250,8 @@ export function activeCampaignGuidance(state: PlaybackState) {
 }
 
 export function renderedProject(state: PlaybackState) {
+  if (state.playing && state.roundProject?.id === state.project.id)
+    return state.roundProject;
   return (
     (state.playing ? activeCampaignView(state) : activeCampaignEditView(state))
       ?.project ?? state.project

@@ -189,6 +189,7 @@ import {
 } from "./authoring-plan";
 import {
   authoringStepRecordSchema,
+  hasCheckedGameplay,
   isAuthoringStepRecord,
   prepareAuthoringCheckpoint,
 } from "./authoring-checkpoint-policy";
@@ -1233,6 +1234,10 @@ interface State {
   project: Project;
   phase: Phase;
   playing: boolean;
+  roundProject?: Project;
+  checkedBuild?: Project;
+  awaitingCheckedBuild?: boolean;
+  playCheckedBuild: () => boolean;
   campaignPlayback?: CampaignPlaybackView;
   campaignEditSelection?: CampaignEditSelection;
   campaignResumeRun?: string;
@@ -1562,11 +1567,15 @@ export const useOrb = create<State>((setState, getState) => ({
       patch = {
         ...patch,
         building: false,
+        roundProject: undefined,
+        checkedBuild: undefined,
+        awaitingCheckedBuild: undefined,
         generationRecovery: undefined,
         modelingFeedback: undefined,
         reviewContinuation: undefined,
         interruptedReviewContinuation: undefined,
       };
+    if (patch.playing === false) patch = { ...patch, roundProject: undefined };
     if (
       getState().campaignPlayback &&
       (patch.playing === false ||
@@ -1593,6 +1602,23 @@ export const useOrb = create<State>((setState, getState) => ({
       if (source) patch = { ...patch, selected: source };
     }
     setState(patch);
+  },
+  playCheckedBuild() {
+    const state = getState();
+    const checked = state.checkedBuild;
+    if (checked?.id !== state.project.id) return false;
+    if (state.playing && state.roundProject === checked) return true;
+    setState({
+      playing: true,
+      roundProject: checked,
+      selected: undefined,
+      score: [],
+      won: false,
+      lost: false,
+      gameScore: 0,
+      reset: state.reset + 1,
+    });
+    return true;
   },
   async save() {
     const captured = getState();
@@ -1905,6 +1931,9 @@ export const useOrb = create<State>((setState, getState) => ({
       reviewContinuation: undefined,
       interruptedReviewContinuation: undefined,
       building: false,
+      roundProject: undefined,
+      checkedBuild: undefined,
+      awaitingCheckedBuild: undefined,
     });
   },
   async load(project, play = false, isCurrent = () => true) {
@@ -1972,6 +2001,12 @@ export const useOrb = create<State>((setState, getState) => ({
       saved,
       phase: "editing",
       playing: play,
+      roundProject: undefined,
+      checkedBuild:
+        buildRecovery && hasCheckedGameplay(parsedProject)
+          ? parsedProject
+          : undefined,
+      awaitingCheckedBuild: undefined,
       campaignPlayback: undefined,
       campaignEditSelection,
       building: false,
@@ -2079,6 +2114,7 @@ export const useOrb = create<State>((setState, getState) => ({
           : (recovery?.phase ?? s.phase),
       building: false,
       campaignResumeRun: undefined,
+      awaitingCheckedBuild: undefined,
       project: committedWorld,
       ...(stoppedCampaign && { saved: false }),
       ...(stoppedResumeRun && {
@@ -2095,7 +2131,7 @@ export const useOrb = create<State>((setState, getState) => ({
           },
         ].slice(-24),
       }),
-      ...(recovery
+      ...(recovery && !s.roundProject
         ? {
             selected: recoverySelected,
             playing: recovery.playing,
@@ -2142,6 +2178,7 @@ export const useOrb = create<State>((setState, getState) => ({
     });
     setState({
       project,
+      checkedBuild: undefined,
       future: [s.project, ...s.future].slice(0, HISTORY_LIMIT),
       history: s.history.slice(0, -1),
       selected: s.playing
@@ -2174,6 +2211,7 @@ export const useOrb = create<State>((setState, getState) => ({
           : undefined;
     setState({
       project,
+      checkedBuild: undefined,
       history: [...s.history, s.project].slice(-HISTORY_LIMIT),
       future: s.future.slice(1),
       selected,
@@ -3083,6 +3121,9 @@ export const useOrb = create<State>((setState, getState) => ({
     const resumedPlan = resumesBuild
       ? (before.authoring?.plan ?? resumedBuild?.plan)
       : undefined;
+    const undoBaseline = resumedBuild
+      ? priorBuildHistory.history
+      : [...preservedUiState.history, before].slice(-HISTORY_LIMIT);
     const retryFeedback = generationFeedbackMatchesProject(
       generationFeedback,
       before.id,
@@ -3092,11 +3133,12 @@ export const useOrb = create<State>((setState, getState) => ({
     const ruleRestartsBeforeGeneration = getState().ruleRestartCount;
     baseline = before;
     const initial = before.entities.length === 0;
-    let selected = initial
-      ? undefined
-      : requestSelection === undefined
-        ? stateBeforeRun.selected
-        : (requestSelection ?? undefined);
+    let selected =
+      initial || resumesBuild
+        ? undefined
+        : requestSelection === undefined
+          ? stateBeforeRun.selected
+          : (requestSelection ?? undefined);
     let editScope: AuthoringEditScope;
     try {
       editScope = deriveAuthoringEditScope(prompt, selected, before);
@@ -3118,6 +3160,17 @@ export const useOrb = create<State>((setState, getState) => ({
     const reviewEnabled =
       (connection as GenerationConnection & { authoringReview?: boolean })
         .authoringReview === true;
+    const planRequested =
+      connection.authoringPlan === true &&
+      (connection.provider === "openai" ||
+        connection.provider === "openrouter" ||
+        connection.provider === "free");
+    const checkpointsRequested =
+      planRequested &&
+      connection.authoringCheckpoints === true &&
+      (!before.authoring?.plan || resumedBuild !== undefined) &&
+      editScope.kind !== "selected" &&
+      !journal;
     const project = resumingCampaign
       ? before
       : {
@@ -3579,6 +3632,8 @@ export const useOrb = create<State>((setState, getState) => ({
     setState({
       project,
       phase: initial ? "descending" : "editing",
+      awaitingCheckedBuild:
+        checkpointsRequested && (initial || resumedPlan?.intent === "game"),
       ...(initial ? { score: [], won: false, selected: undefined } : {}),
       building: true,
       error: "",
@@ -3618,19 +3673,6 @@ export const useOrb = create<State>((setState, getState) => ({
       });
     signal.addEventListener("abort", recordClientAbort, { once: true });
     let lastAppliedCommand: Command["type"] | undefined;
-    const planRequested =
-      connection.authoringPlan === true &&
-      (connection.provider === "openai" ||
-        connection.provider === "openrouter" ||
-        connection.provider === "free");
-    const checkpointsRequested =
-      planRequested &&
-      connection.authoringCheckpoints === true &&
-      !before.authoring?.plan &&
-      !resumedPlan &&
-      editScope.kind !== "selected" &&
-      !journal &&
-      !reviewEnabled;
     const buildPlan: { current?: AuthoringPlan } = {};
     const completionPlan = () =>
       reconcileAuthoringPlan({
@@ -3692,7 +3734,7 @@ export const useOrb = create<State>((setState, getState) => ({
       return result;
     };
     let authoredRules = false;
-    let completedStepIds: string[] = [];
+    let completedStepIds = resumedBuild?.completedStepIds ?? [];
     let streamEnded = false;
     let streamErrorRecord = false;
     let streamFailure: GenerationStreamFailureReason | undefined;
@@ -3954,7 +3996,8 @@ export const useOrb = create<State>((setState, getState) => ({
           const plan = completionPlan();
           if (plan && !journal)
             result.project = { ...result.project, authoring: { plan } };
-          baseline = committed(result.project, baseline);
+          if (!checkpointsRequested || !completedStepIds.length)
+            baseline = committed(result.project, baseline);
         }
       }
       cursor = result.cursor;
@@ -4087,9 +4130,7 @@ export const useOrb = create<State>((setState, getState) => ({
         ...(previewOnly ? { saved: false } : {}),
         ...(!previewOnly && command.type === "commit_revision"
           ? {
-              history: [...preservedUiState.history, before].slice(
-                -HISTORY_LIMIT,
-              ),
+              history: undoBaseline,
               future: [],
               ...(extendedReviewSignal &&
               authoringRunId &&
@@ -4226,10 +4267,10 @@ export const useOrb = create<State>((setState, getState) => ({
       writerCurrent() &&
       journalCurrent();
     const savePlannedStep = async (record: unknown) => {
+      const plan = completionPlan();
       if (
         !checkpointsRequested ||
-        before.authoring?.plan !== undefined ||
-        !buildPlan.current ||
+        !plan ||
         lastAppliedCommand === "commit_revision" ||
         !currentAt()
       )
@@ -4240,7 +4281,7 @@ export const useOrb = create<State>((setState, getState) => ({
       const previous = baseline ?? before;
       if (editScope.kind === "selected") return;
       const candidate = prepareAuthoringCheckpoint({
-        plan: completionPlan()!,
+        plan,
         stepId: step.data.stepId,
         completedStepIds,
         previous,
@@ -4278,25 +4319,23 @@ export const useOrb = create<State>((setState, getState) => ({
           )
             return;
         }
-        const plan = completionPlan()!;
-        const proof = plan.requirements.find(
-          (entry) =>
-            entry.kind === "gameplay" && (entry.playtest || entry.verification),
-        );
         const progress = evaluateAuthoringContract(
           plan,
           candidate.project,
-          (candidate.playtest || candidate.verification) && proof
+          candidate.verifiedGameplayRequirementId
             ? {
                 projectId: candidate.project.id,
                 revision: candidate.project.revision,
-                requirementId: proof.id,
+                requirementId: candidate.verifiedGameplayRequirementId,
               }
             : undefined,
         );
         const history = {
-          project: { ...candidate.project, authoring: { plan, progress } },
-          history: [...preservedUiState.history, before].slice(-HISTORY_LIMIT),
+          project: projectSchema.parse({
+            ...candidate.project,
+            authoring: { plan, progress },
+          }),
+          history: undoBaseline,
           future: [],
           buildResume: localBuildResumeSchema.parse({
             version: 1,
@@ -4319,6 +4358,9 @@ export const useOrb = create<State>((setState, getState) => ({
         baseline = history.project;
         completedStepIds = candidate.completedStepIds;
         setState((state) => ({
+          ...(hasCheckedGameplay(history.project) && {
+            checkedBuild: history.project,
+          }),
           draftHistory: { ...state.draftHistory, [project.id]: history },
           drafts: [
             history.project,
@@ -4376,7 +4418,10 @@ export const useOrb = create<State>((setState, getState) => ({
         project: reviewed,
         selected,
         trackedAssemblyPairs,
-        includeImage: reviewImageSupported,
+        includeImage:
+          reviewImageSupported &&
+          (!getState().roundProject ||
+            getState().roundProject?.revision === reviewed.revision),
         renderer:
           connection.renderer === "unknown" ? undefined : connection.renderer,
         signal: extendedReviewSignal ?? signal,
@@ -4524,7 +4569,36 @@ export const useOrb = create<State>((setState, getState) => ({
       if (!currentAt(continuationRevision)) return;
       const finalizedProject = getState().project;
       const finalizedRevision = finalizedProject.revision;
-      await getState().save();
+      let recovery: GenerationRecovery | undefined;
+      if (buildResume) {
+        const state = getState();
+        const snapshot = committed(finalizedProject, baseline);
+        const history = {
+          project: snapshot,
+          history: state.history,
+          future: state.future,
+          buildResume,
+        };
+        const previous = state.draftHistory[project.id]?.project ?? before;
+        const current = () =>
+          currentAt(finalizedRevision) &&
+          getState().project === finalizedProject;
+        const saved = await withDraftWriteLock(project.id, () =>
+          persistLocalBuildCheckpoint(previous, history, signal, current),
+        );
+        if (!current()) return;
+        if (!saved) throw Error("The partial build could not be saved.");
+        recovery = localBuildRecovery(history, snapshot);
+        setState((state) => ({
+          saved: true,
+          recovered: snapshot,
+          draftHistory: { ...state.draftHistory, [project.id]: history },
+          drafts: [
+            snapshot,
+            ...state.drafts.filter(({ id }) => id !== project.id),
+          ],
+        }));
+      } else await getState().save();
       if (
         !currentAt(finalizedRevision) ||
         getState().project !== finalizedProject ||
@@ -4532,27 +4606,6 @@ export const useOrb = create<State>((setState, getState) => ({
       )
         throw Error("The reviewed scene could not be saved.");
       baseline = getState().recovered ?? finalizedProject;
-      let recovery: GenerationRecovery | undefined;
-      if (buildResume) {
-        const saved = getState();
-        const history = saved.draftHistory[project.id];
-        if (history?.project.revision === saved.project.revision) {
-          const next = { ...history, buildResume };
-          const current = () =>
-            currentAt(saved.project.revision) &&
-            getState().project === saved.project;
-          const persisted = await withDraftWriteLock(project.id, () =>
-            persistLocalBuildCheckpoint(history.project, next, signal, current),
-          ).catch(() => false);
-          if (!current()) return;
-          if (persisted) {
-            recovery = localBuildRecovery(next, next.project);
-            setState((state) => ({
-              draftHistory: { ...state.draftHistory, [project.id]: next },
-            }));
-          }
-        }
-      }
       if (!backgroundReviewStatus)
         recovery ??= localBuildRecovery(
           getState().draftHistory[project.id],
@@ -4613,6 +4666,10 @@ export const useOrb = create<State>((setState, getState) => ({
       );
       setState({
         building: false,
+        awaitingCheckedBuild: undefined,
+        ...((checkpointsRequested ||
+          getState().checkedBuild?.id === project.id) &&
+          hasCheckedGameplay(baseline) && { checkedBuild: baseline }),
         ...(cloudSyncFailed ? { error: cloudSyncCopy } : {}),
         notice:
           backgroundReviewStatus === "active"
@@ -4840,6 +4897,9 @@ export const useOrb = create<State>((setState, getState) => ({
             ...(editScreenshot ? { reviewImage: editScreenshot } : {}),
             ...(planRequested ? { authoringPlan: true } : {}),
             ...(checkpointsRequested ? { authoringCheckpoints: true } : {}),
+            ...(checkpointsRequested && resumedBuild
+              ? { authoringResume: { completedStepIds } }
+              : {}),
             modelingFeedback:
               getState().modelingFeedback?.projectId === project.id
                 ? getState().modelingFeedback
@@ -5028,13 +5088,20 @@ export const useOrb = create<State>((setState, getState) => ({
           }
           if (isAuthoringPlanRecord(record)) {
             if (!currentAt()) return false;
-            if (!planRequested || buildPlan.current || lastAppliedCommand)
+            if (
+              !planRequested ||
+              resumedBuild ||
+              buildPlan.current ||
+              lastAppliedCommand
+            )
               throw Error("The build plan arrived out of order.");
             const plan = compileAuthoringPlan(
               record,
               project.entities.map(({ id }) => id),
             );
             buildPlan.current = plan;
+            if (checkpointsRequested)
+              setState({ awaitingCheckedBuild: plan.intent === "game" });
             // Reject contradictory obligations before applying the first scene update.
             completionPlan();
             endInitialWait();
@@ -5355,7 +5422,10 @@ export const useOrb = create<State>((setState, getState) => ({
           new Intl.ListFormat("en").format([...new Set(items)]);
         let gameplayMessage: string | undefined;
         let gameplayPassed = false;
-        if (!reviewIncomplete && !reviewPartial && gameplayRequired) {
+        if (
+          gameplayRequired &&
+          ((!reviewIncomplete && !reviewPartial) || checkpointsRequested)
+        ) {
           gameplayMessage = candidate.game
             ? "Game scene saved. Gameplay still needs verification."
             : "Scene saved. This draft still needs gameplay rules.";
@@ -5721,7 +5791,9 @@ export const useOrb = create<State>((setState, getState) => ({
                 }
               : undefined;
         const restoreUi =
-          checkpoint.revision > before.revision ? getState() : preservedUiState;
+          checkpoint.revision > before.revision || getState().roundProject
+            ? getState()
+            : preservedUiState;
         const recoverySelected =
           restoreUi.selected &&
           checkpoint.entities.some((entity) => entity.id === restoreUi.selected)
@@ -5757,6 +5829,7 @@ export const useOrb = create<State>((setState, getState) => ({
                 ? "editing"
                 : restoreUi.phase,
           building: false,
+          awaitingCheckedBuild: undefined,
           project: checkpoint,
           ...(buildRecovery ? { saved: true } : {}),
           selected: recoverySelected,

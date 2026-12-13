@@ -36,6 +36,7 @@ export type AuthoringCheckpoint = {
   project: Project;
   completedStepIds: string[];
   remainingRequirementIds: string[];
+  verifiedGameplayRequirementId?: string;
   playtest?: AuthoringPlaytestInput;
   verification?: GameVerificationPlan;
 };
@@ -82,6 +83,24 @@ function isReadySnapshot(project: Project): boolean {
 function hasGameplayProof(requirement: GameplayRequirement) {
   return (
     requirement.playtest !== undefined || requirement.verification !== undefined
+  );
+}
+
+export function hasCheckedGameplay(project: Project) {
+  const contract = project.authoring;
+  const progress = contract?.progress;
+  if (
+    !project.game ||
+    !contract ||
+    progress?.projectId !== project.id ||
+    progress.revision !== project.revision
+  )
+    return false;
+  return contract.plan.requirements.some(
+    (requirement, index) =>
+      requirement.kind === "gameplay" &&
+      hasGameplayProof(requirement) &&
+      progress.results[index]?.status === "verified",
   );
 }
 
@@ -240,6 +259,9 @@ export function prepareAuthoringCheckpoint(input: {
       project,
       completedStepIds,
       remainingRequirementIds,
+      ...(proofRequirement && coveredRequirements.has(proofRequirement.id)
+        ? { verifiedGameplayRequirementId: proofRequirement.id }
+        : {}),
       ...(playtest ? { playtest } : {}),
       ...(verification ? { verification } : {}),
     };

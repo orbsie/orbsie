@@ -56,12 +56,7 @@ export function localBuildContinuation(resume: LocalBuildResume) {
   const targetDetail = targets.length
     ? ` Keep these planned entity IDs when finishing their geometry: ${targets.join(", ")}.`
     : "";
-  const plain = `${prefix}\n\n${resume.prompt}`;
-  const withDetails = `${prefix}${detail}\n\n${resume.prompt}`;
-  const withTargets = `${prefix}${detail}${targetDetail}\n\n${resume.prompt}`;
-  return [withTargets, withDetails, plain, resume.prompt].find(
-    (option) => option.length <= 4000,
-  )!;
+  return `${prefix}${detail}${targetDetail}\n\n${resume.prompt}`.slice(0, 4000);
 }
 
 let useStore: ReturnType<typeof createStore> | undefined;

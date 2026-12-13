@@ -44,7 +44,10 @@ import {
   MicOff,
 } from "lucide-react";
 import { useDictation } from "@/lib/use-dictation";
-import { type AuthoringActivity } from "@/lib/authoring-activity";
+import {
+  authoringEntityLabel,
+  type AuthoringActivity,
+} from "@/lib/authoring-activity";
 import {
   connectionNoticeCopy,
   noticeForGenerationCode,
@@ -108,9 +111,11 @@ import { ORBSIE_ACCOUNT_HEADER } from "@/lib/account-request";
 import { uploadCloudGeneratedModels } from "@/lib/cloud-generated-models";
 import {
   readFollowUpDraft,
+  wasFollowUpApplied,
   writeFollowUpDraft,
   type FollowUpDraft,
 } from "@/lib/follow-up-draft";
+import { deriveAuthoringEditScope } from "@/lib/authoring-edit-scope";
 import {
   computeProjectSnapshotToken,
   createCloudSaveAcknowledgement,
@@ -828,6 +833,7 @@ export default function Orbsie() {
         selected: entry.selected,
         targetLabel: entry.targetLabel,
         campaignScope: entry.campaignScope,
+        attempt: entry.attempt,
       },
     );
     followUpRef.current = entry;
@@ -3126,7 +3132,8 @@ export default function Orbsie() {
       projectId: s.project.id,
       accountId: followUpAccountId,
     });
-    if (draft)
+    if (draft && wasFollowUpApplied(draft, s.project)) setFollowUp(null);
+    else if (draft)
       setFollowUp({
         ...draft,
         status: "paused",
@@ -3139,6 +3146,7 @@ export default function Orbsie() {
     landing,
     s.building,
     s.project.id,
+    s.project.revision,
     s.readOnly,
     s.saved,
     setFollowUp,
@@ -3173,30 +3181,50 @@ export default function Orbsie() {
         })
       : undefined;
   };
-  const canSendFollowUp = (entry: FollowUp) => {
-    if (entry.status !== "ready" && entry.status !== "sending") return false;
+  const canApplyFollowUp = (entry: FollowUp) => {
     const current = useOrb.getState();
     const view = entry.campaignScope
       ? campaignEditView(current.project, entry.campaignScope)
       : activeCampaignEditView(current);
-    return (
-      followUpRef.current === entry &&
-      current.saved &&
-      !current.building &&
-      !current.readOnly &&
-      current.phase !== "landing" &&
-      current.project.id === entry.projectId &&
-      current.project.revision === entry.revision &&
-      connectionVersion.current === entry.connectionVersion &&
-      accountGeneration.current === entry.accountVersion &&
-      rendererAvailabilityRef.current === "ready" &&
-      (!entry.campaignScope || Boolean(view)) &&
-      (!entry.selected ||
-        (view?.project ?? current.project).entities.some(
-          (entity) => entity.id === entry.selected && entity.stage === "ready",
-        ))
-    );
+    if (
+      followUpRef.current !== entry ||
+      !current.saved ||
+      current.building ||
+      current.readOnly ||
+      current.phase === "landing" ||
+      current.project.id !== entry.projectId ||
+      entry.accountId !== followUpAccountId ||
+      rendererAvailabilityRef.current !== "ready" ||
+      (entry.campaignScope && !view)
+    )
+      return false;
+    const scene = view?.project ?? current.project;
+    if (
+      entry.selected &&
+      !scene.entities.some(
+        (entity) => entity.id === entry.selected && entity.stage === "ready",
+      )
+    )
+      return false;
+    try {
+      const scope = deriveAuthoringEditScope(
+        entry.text,
+        entry.selected ?? undefined,
+        scene,
+      );
+      return (
+        (scope.kind === "selected" ? scope.targetId : null) === entry.selected
+      );
+    } catch {
+      return false;
+    }
   };
+  const canSendFollowUp = (entry: FollowUp) =>
+    (entry.status === "ready" || entry.status === "sending") &&
+    useOrb.getState().project.revision === entry.revision &&
+    connectionVersion.current === entry.connectionVersion &&
+    accountGeneration.current === entry.accountVersion &&
+    canApplyFollowUp(entry);
   const submit = async (
     text = prompt,
     {
@@ -3235,7 +3263,9 @@ export default function Orbsie() {
     if (!instruction) return;
     const requestScope = campaignResume
       ? undefined
-      : (queued?.campaignScope ?? activeCampaignEditView(current)?.scope);
+      : queued
+        ? queued.campaignScope
+        : activeCampaignEditView(current)?.scope;
     const wantsCampaign =
       campaignResume ||
       Boolean(current.project.campaign?.plan) ||
@@ -3257,7 +3287,7 @@ export default function Orbsie() {
     const sequence = ++submission.current.sequence;
     const originalWorld = captureCloudRequest();
     const selectedConnectionVersion = connectionVersion.current;
-    const sending =
+    let sending =
       queued?.status === "ready"
         ? { ...queued, status: "sending" as const }
         : undefined;
@@ -3411,8 +3441,16 @@ export default function Orbsie() {
       )
         selectCampaignEditScope(requestScope, { selected: selectedId ?? null });
       submittedPrompt.current = instruction;
-      if (sending) setFollowUp(null);
-      else if (!campaignResume) {
+      if (sending) {
+        sending = {
+          ...sending,
+          attempt: {
+            revision: requestProject.revision,
+            messageIndex: requestProject.messages.length,
+          },
+        };
+        setFollowUp(sending);
+      } else if (!campaignResume) {
         if (composer.current?.hasAttribute("data-keyboard-open"))
           textarea.current?.blur();
         setPrompt("");
@@ -3534,8 +3572,15 @@ export default function Orbsie() {
         submittedPrompt.current = null;
       }
       const next = followUpRef.current;
-      if (next && next === sending) setFollowUp({ ...next, status: "paused" });
-      else if (next?.status === "waiting" && next.after === sequence) {
+      if (next && next === sending) {
+        const current = useOrb.getState();
+        if (
+          saved ||
+          (current.saved && wasFollowUpApplied(next, current.project))
+        )
+          setFollowUp(null);
+        else setFollowUp({ ...next, status: "paused" });
+      } else if (next?.status === "waiting" && next.after === sequence) {
         const current = useOrb.getState();
         if (
           current.phase === "landing" ||
@@ -3599,9 +3644,21 @@ export default function Orbsie() {
     )
       return;
     const view = activeCampaignEditView(current);
-    const target = (view?.project ?? current.project).entities.find(
-      ({ id }) => id === current.selected,
-    );
+    const scene = view?.project ?? current.project;
+    let target: (typeof scene.entities)[number] | undefined;
+    try {
+      const scope = deriveAuthoringEditScope(text, current.selected, scene);
+      if (scope.kind === "selected")
+        target = scene.entities.find(({ id }) => id === scope.targetId);
+    } catch (error) {
+      current.set({
+        error:
+          error instanceof Error
+            ? error.message
+            : "This edit could not be scoped safely.",
+      });
+      return;
+    }
     setFollowUp({
       status: "waiting",
       projectId: current.project.id,
@@ -3618,6 +3675,17 @@ export default function Orbsie() {
     if (composer.current?.hasAttribute("data-keyboard-open"))
       textarea.current?.blur();
     setPrompt("");
+  };
+  const applyPausedFollowUp = () => {
+    const entry = followUpRef.current;
+    if (entry?.status !== "paused" || !canApplyFollowUp(entry)) return;
+    setFollowUp({
+      ...entry,
+      status: "ready",
+      revision: useOrb.getState().project.revision,
+      connectionVersion: connectionVersion.current,
+      accountVersion: accountGeneration.current,
+    });
   };
   const editFollowUp = () => {
     const entry = followUpRef.current;
@@ -3669,6 +3737,20 @@ export default function Orbsie() {
   const canContinueBuild =
     generationRecovery?.localBuildCheckpoint ||
     generationRecovery?.pausedAtOutputLimit;
+  const checkedBuild =
+    s.checkedBuild?.id === s.project.id ? s.checkedBuild : undefined;
+  const newerCheckedBuild =
+    checkedBuild &&
+    s.roundProject &&
+    checkedBuild.revision > s.roundProject.revision;
+  const firstSectionReady = checkedBuild && (s.building || canContinueBuild);
+  const checkpointResume = s.draftHistory[s.project.id]?.buildResume;
+  const nextBuildStep =
+    s.building && firstSectionReady
+      ? checkpointResume?.plan.steps.find(
+          ({ id }) => !checkpointResume.completedStepIds.includes(id),
+        )
+      : undefined;
   const dismissGenerationFailure = () => {
     s.set({
       error: "",
@@ -4662,14 +4744,23 @@ export default function Orbsie() {
             </button>
             <button
               className={s.playing ? "active" : ""}
+              disabled={
+                (s.awaitingCheckedBuild && !checkedBuild) ||
+                ((s.awaitingCheckedBuild || checkedBuild !== undefined) &&
+                  rendererAvailability !== "ready")
+              }
               onClick={() => {
-                campaign.play();
+                if (!s.playCheckedBuild()) campaign.play();
                 setSheet(false);
                 focusGameplayRegion();
               }}
             >
               <Play size={14} fill="currentColor" />
-              Play
+              {newerCheckedBuild
+                ? "Play newer version"
+                : firstSectionReady
+                  ? "Play first section"
+                  : "Play"}
             </button>
             <span />
             <button
@@ -4967,6 +5058,19 @@ export default function Orbsie() {
                     {visibleFollowUp.text}
                   </span>
                 </div>
+                {visibleFollowUp.status === "paused" && (
+                  <button
+                    type="button"
+                    aria-label="Apply paused follow-up"
+                    disabled={
+                      !canApplyFollowUp(visibleFollowUp) ||
+                      submission.current.checking
+                    }
+                    onClick={applyPausedFollowUp}
+                  >
+                    Apply
+                  </button>
+                )}
                 {visibleFollowUp.status === "paused" && (
                   <button
                     type="button"
@@ -5286,11 +5390,13 @@ export default function Orbsie() {
           {(!s.playing || !campaignProgress) && (
             <div className="scene-caption">
               <Sun size={15} />
-              {s.phase === "descending"
-                ? "Finding a place for your imagination…"
-                : s.playing
-                  ? "Your world. Your little adventure."
-                  : "Click an object to make it your own."}
+              {nextBuildStep
+                ? `Still building: ${authoringEntityLabel(nextBuildStep.summary)}`
+                : s.phase === "descending"
+                  ? "Finding a place for your imagination…"
+                  : s.playing
+                    ? "Your world. Your little adventure."
+                    : "Click an object to make it your own."}
             </div>
           )}
           {!s.playing && campaignBuild && (
