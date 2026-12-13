@@ -1,0 +1,697 @@
+[
+  {
+    "type": "set_environment",
+    "sky": "#dce4eb",
+    "ground": "#384754",
+    "artDirection": {
+      "palette": {
+        "primary": "#426780",
+        "secondary": "#b98d54",
+        "accent": "#348cff",
+        "neutral": "#c5beb2",
+        "hazard": "#596371",
+        "goal": "#9960db"
+      },
+      "lighting": {
+        "keyColor": "#fff0d8",
+        "keyIntensity": 1.3,
+        "ambient": 0.9,
+        "horizon": "#dce4eb"
+      },
+      "camera": "overview",
+      "feedback": {
+        "score": {
+          "color": "#348cff",
+          "tone": "chime"
+        },
+        "win": {
+          "color": "#9960db",
+          "tone": "success"
+        }
+      }
+    }
+  },
+  {
+    "type": "build_grid_layout",
+    "id": "courier",
+    "label": "Clockwork Courier boundary and low wall",
+    "origin": [
+      -1.6,
+      0,
+      -3.2
+    ],
+    "cellSize": 1.6,
+    "rows": [
+      "#####",
+      "#...#",
+      "#.#.#",
+      "#####"
+    ],
+    "tiles": [
+      {
+        "key": "#",
+        "label": "Low slate barrier",
+        "color": "#596371",
+        "shape": "box",
+        "behavior": "solid",
+        "height": 0.65,
+        "merge": false
+      }
+    ],
+    "assetPolicy": "new-only"
+  },
+  {
+    "type": "reserve_entity",
+    "entity": {
+      "id": "floor",
+      "label": "Terrazzo puzzle floor",
+      "position": [
+        1.6,
+        -0.08,
+        -0.8
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "color": "#c5beb2",
+      "materialRole": "neutral",
+      "stage": "seed",
+      "assetPolicy": "new-only"
+    }
+  },
+  {
+    "type": "reserve_entity",
+    "entity": {
+      "id": "key",
+      "label": "Blue courier key",
+      "position": [
+        0,
+        0,
+        -1.6
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "color": "#348cff",
+      "materialRole": "accent",
+      "behavior": {
+        "type": "collect"
+      },
+      "stage": "seed",
+      "assetPolicy": "new-only"
+    }
+  },
+  {
+    "type": "reserve_entity",
+    "entity": {
+      "id": "gate",
+      "label": "Locked brass gate",
+      "position": [
+        1.6,
+        0,
+        -1.6
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "color": "#b98d54",
+      "materialRole": "secondary",
+      "behavior": {
+        "type": "solid"
+      },
+      "stage": "seed",
+      "assetPolicy": "new-only"
+    }
+  },
+  {
+    "type": "reserve_entity",
+    "entity": {
+      "id": "dock",
+      "label": "Purple delivery dock",
+      "position": [
+        3.2,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "color": "#9960db",
+      "materialRole": "goal",
+      "behavior": {
+        "type": "portal"
+      },
+      "stage": "seed",
+      "assetPolicy": "new-only"
+    }
+  },
+  {
+    "type": "reserve_entity",
+    "entity": {
+      "id": "decorative-gear",
+      "label": "Decorative Gear",
+      "position": [
+        -3,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "color": "#a87543",
+      "behavior": {
+        "type": "static"
+      },
+      "stage": "seed",
+      "assetPolicy": "new-only"
+    }
+  },
+  {
+    "type": "set_geometry",
+    "id": "floor",
+    "geometry": {
+      "kind": "generated",
+      "collision": "none",
+      "job": {
+        "backend": "browser-manifold",
+        "recipe": {
+          "version": 1,
+          "revision": 0,
+          "output": "slab",
+          "nodes": [
+            {
+              "id": "slab",
+              "kind": "box",
+              "size": [
+                8,
+                0.16,
+                6.4
+              ]
+            }
+          ]
+        }
+      },
+      "detail": "refined"
+    },
+    "assetPolicy": "new-only"
+  },
+  {
+    "type": "set_surface",
+    "id": "floor",
+    "surface": {
+      "id": "polished-oyster-terrazzo",
+      "repeatMeters": 0.7,
+      "projection": "xz"
+    }
+  },
+  {
+    "type": "set_geometry",
+    "id": "key",
+    "geometry": {
+      "kind": "generated",
+      "collision": "none",
+      "job": {
+        "backend": "browser-manifold",
+        "recipe": {
+          "version": 1,
+          "revision": 0,
+          "output": "blue-key",
+          "nodes": [
+            {
+              "id": "ring-stock",
+              "kind": "cylinder",
+              "radius": 0.27,
+              "depth": 0.14,
+              "axis": "y",
+              "segments": 32
+            },
+            {
+              "id": "ring-hole",
+              "kind": "cylinder",
+              "radius": 0.14,
+              "depth": 0.3,
+              "axis": "y",
+              "segments": 32
+            },
+            {
+              "id": "ring",
+              "kind": "boolean",
+              "operation": "subtract",
+              "operands": [
+                "ring-stock",
+                "ring-hole"
+              ]
+            },
+            {
+              "id": "shaft",
+              "kind": "box",
+              "size": [
+                0.16,
+                0.14,
+                0.55
+              ]
+            },
+            {
+              "id": "shaft-placed",
+              "kind": "transform",
+              "input": "shaft",
+              "position": [
+                0,
+                0,
+                0.42
+              ],
+              "rotation": [
+                0,
+                0,
+                0
+              ],
+              "scale": [
+                1,
+                1,
+                1
+              ]
+            },
+            {
+              "id": "tooth",
+              "kind": "box",
+              "size": [
+                0.3,
+                0.14,
+                0.14
+              ]
+            },
+            {
+              "id": "tooth-placed",
+              "kind": "transform",
+              "input": "tooth",
+              "position": [
+                0.08,
+                0,
+                0.62
+              ],
+              "rotation": [
+                0,
+                0,
+                0
+              ],
+              "scale": [
+                1,
+                1,
+                1
+              ]
+            },
+            {
+              "id": "joined",
+              "kind": "boolean",
+              "operation": "union",
+              "operands": [
+                "ring",
+                "shaft-placed",
+                "tooth-placed"
+              ]
+            },
+            {
+              "id": "blue-key",
+              "kind": "transform",
+              "input": "joined",
+              "position": [
+                0,
+                0.4,
+                -0.2
+              ],
+              "rotation": [
+                0,
+                0,
+                0
+              ],
+              "scale": [
+                1,
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      },
+      "detail": "refined"
+    },
+    "assetPolicy": "new-only"
+  },
+  {
+    "type": "set_geometry",
+    "id": "gate",
+    "geometry": {
+      "kind": "generated",
+      "collision": "none",
+      "job": {
+        "backend": "browser-manifold",
+        "recipe": {
+          "version": 1,
+          "revision": 0,
+          "output": "gate-raised",
+          "nodes": [
+            {
+              "id": "gate-panel",
+              "kind": "box",
+              "size": [
+                1.45,
+                0.95,
+                1.45
+              ]
+            },
+            {
+              "id": "gate-raised",
+              "kind": "transform",
+              "input": "gate-panel",
+              "position": [
+                0,
+                0.475,
+                0
+              ],
+              "rotation": [
+                0,
+                0,
+                0
+              ],
+              "scale": [
+                1,
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      },
+      "detail": "refined"
+    },
+    "assetPolicy": "new-only"
+  },
+  {
+    "type": "set_surface",
+    "id": "gate",
+    "surface": {
+      "id": "satin-brass",
+      "repeatMeters": 0.35
+    }
+  },
+  {
+    "type": "set_surface_decal",
+    "id": "gate-lock",
+    "label": "Blue lock indicator",
+    "targetId": "gate",
+    "shape": "ring",
+    "width": 0.45,
+    "height": 0.45,
+    "color": "#348cff",
+    "position": [
+      0,
+      0.95,
+      0
+    ],
+    "normal": [
+      0,
+      1,
+      0
+    ]
+  },
+  {
+    "type": "set_geometry",
+    "id": "dock",
+    "geometry": {
+      "kind": "generated",
+      "collision": "none",
+      "job": {
+        "backend": "browser-manifold",
+        "recipe": {
+          "version": 1,
+          "revision": 0,
+          "output": "dock-pad",
+          "nodes": [
+            {
+              "id": "pad",
+              "kind": "cylinder",
+              "radius": 0.58,
+              "depth": 0.12,
+              "axis": "y",
+              "segments": 32
+            },
+            {
+              "id": "dock-pad",
+              "kind": "transform",
+              "input": "pad",
+              "position": [
+                0,
+                0.06,
+                0
+              ],
+              "rotation": [
+                0,
+                0,
+                0
+              ],
+              "scale": [
+                1,
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      },
+      "detail": "refined"
+    },
+    "assetPolicy": "new-only"
+  },
+  {
+    "type": "set_surface_decal",
+    "id": "dock-target",
+    "label": "Delivery target",
+    "targetId": "dock",
+    "shape": "ring",
+    "width": 0.8,
+    "height": 0.8,
+    "color": "#eedfff",
+    "position": [
+      0,
+      0.12,
+      0
+    ],
+    "normal": [
+      0,
+      1,
+      0
+    ]
+  },
+  {
+    "type": "set_geometry",
+    "id": "decorative-gear",
+    "geometry": {
+      "kind": "generated",
+      "collision": "none",
+      "job": {
+        "backend": "browser-procedural",
+        "source": {
+          "version": 1,
+          "language": "quickjs",
+          "code": "(()=>{const p=[];for(let i=0;i<48;i++){const a=i*Math.PI/24;const r=(i%4===1||i%4===2)?0.62:0.49;p.push([r*Math.cos(a),r*Math.sin(a)]);}return {version:1,revision:0,output:'gear',nodes:[{id:'teeth',kind:'extrude',profile:p,depth:0.18},{id:'bore',kind:'cylinder',radius:0.18,depth:0.4,axis:'z',segments:24},{id:'cut-gear',kind:'boolean',operation:'subtract',operands:['teeth','bore']},{id:'gear',kind:'transform',input:'cut-gear',position:[0,0.09,0],rotation:[-1.5707963267948966,0,0],scale:[1,1,1]}]};})()",
+          "seed": 42
+        }
+      },
+      "detail": "refined"
+    },
+    "assetPolicy": "new-only"
+  },
+  {
+    "type": "set_surface",
+    "id": "decorative-gear",
+    "surface": {
+      "id": "oxidized-bronze",
+      "repeatMeters": 0.76
+    }
+  },
+  {
+    "type": "set_game",
+    "game": {
+      "instructions": "Clockwork Courier: use arrow keys/WASD or directional touch controls. Release between steps. Take the blue key (+5) to open the brass gate, then reach the purple dock. Route: Up, Right, Right, Down. Restart resets the puzzle.",
+      "spawn": [
+        0,
+        0.42,
+        0
+      ],
+      "controller": {
+        "type": "grid",
+        "cellSize": 1.6,
+        "stepSeconds": 0.2,
+        "repeat": "press"
+      },
+      "variables": [
+        {
+          "name": "hasKey",
+          "initial": 0
+        }
+      ],
+      "rules": [
+        {
+          "id": "collect-key",
+          "trigger": {
+            "type": "collect",
+            "entityId": "key"
+          },
+          "conditions": [
+            {
+              "operand": {
+                "type": "variable",
+                "name": "hasKey"
+              },
+              "comparison": "eq",
+              "value": 0
+            }
+          ],
+          "actions": [
+            {
+              "type": "set_variable",
+              "name": "hasKey",
+              "value": 1
+            },
+            {
+              "type": "add_score",
+              "amount": 5
+            },
+            {
+              "type": "set_visibility",
+              "entityId": "gate",
+              "visible": false
+            },
+            {
+              "type": "set_color",
+              "entityId": "dock",
+              "color": "#b983ff"
+            }
+          ]
+        },
+        {
+          "id": "deliver",
+          "trigger": {
+            "type": "collision",
+            "entityId": "dock"
+          },
+          "conditions": [
+            {
+              "operand": {
+                "type": "variable",
+                "name": "hasKey"
+              },
+              "comparison": "eq",
+              "value": 1
+            }
+          ],
+          "actions": [
+            {
+              "type": "win"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "type": "commit_revision",
+    "message": "Clockwork Courier is ready to test: a blue key, brass gate, purple delivery dock, low-wall detour, and a separate bronze Decorative Gear. The verification suite checks delivery, scoring, the blocked shortcut, and restart replay.",
+    "verification": {
+      "version": 1,
+      "cases": [
+        {
+          "id": "delivery-route",
+          "checks": [
+            {
+              "type": "input-response"
+            },
+            {
+              "type": "collect-after-input",
+              "entityId": "key"
+            },
+            {
+              "type": "score",
+              "comparison": "eq",
+              "value": 5
+            },
+            {
+              "type": "variable",
+              "name": "hasKey",
+              "comparison": "eq",
+              "value": 1
+            },
+            {
+              "type": "outcome",
+              "outcome": "won"
+            },
+            {
+              "type": "input-dependent-win",
+              "neutralFrames": 180
+            },
+            {
+              "type": "restart-replay"
+            },
+            {
+              "type": "grid-blocker",
+              "entityId": "courier-r2-c2",
+              "targetId": "dock"
+            }
+          ],
+          "gridRoute": {
+            "targets": [
+              "key",
+              "gate",
+              "dock"
+            ]
+          }
+        },
+        {
+          "id": "blocked-east",
+          "checks": [
+            {
+              "type": "outcome",
+              "outcome": "playing"
+            },
+            {
+              "type": "score",
+              "comparison": "eq",
+              "value": 0
+            },
+            {
+              "type": "variable",
+              "name": "hasKey",
+              "comparison": "eq",
+              "value": 0
+            },
+            {
+              "type": "restart"
+            }
+          ],
+          "segments": [
+            {
+              "frames": 15,
+              "held": [
+                "right"
+              ]
+            },
+            {
+              "frames": 15,
+              "held": []
+            }
+          ]
+        }
+      ]
+    }
+  }
+]

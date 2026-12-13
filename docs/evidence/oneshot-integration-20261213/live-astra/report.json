@@ -1,0 +1,77 @@
+{
+  "evidenceType": "live-provider-browser",
+  "harnessSource": "f8f726002b25102b1ffea16eec16ba53387b8bb3",
+  "mode": "sponsored",
+  "model": "openai/gpt-6-astra",
+  "outputCap": 4096,
+  "maxGenerationRequests": 1,
+  "runScope": "creation-and-playback",
+  "prompts": [
+    "Build Clockwork Courier, a polished tiny top-down grid puzzle. Use arrow keys/WASD, press mode, 1.6m cells, spawn [0,0.42,0]. Put a blue collectible key at [0,0,-1.6], a locked brass gate at [1.6,0,-1.6], and a purple delivery dock at [3.2,0,0]. Collecting the key opens the gate and gives 5 points; touching the dock with the key wins. The direct east cell [1.6,0,0] must be blocked by a low wall so the winning route is Up, Right, Right, Down. Keep a safe clear path at [3.2,0,-1.6]. No input alone may win. Include readable instructions and clean restart. Use simple original geometry, a small flat floor, and one separate decorative gear labeled Decorative Gear off the route. Start the decorative gear bronze. Commit a fully playable game with a verification suite."
+  ],
+  "requests": [
+    {
+      "number": 1,
+      "label": "create",
+      "startedAt": "2026-12-13T20:44:47.726Z",
+      "httpStatus": 200,
+      "requestId": "c8c676ea-e5de-4f85-b0c2-175746ec7fd3",
+      "commandTypes": [
+        "set_environment",
+        "build_grid_layout",
+        "reserve_entity",
+        "reserve_entity",
+        "reserve_entity",
+        "reserve_entity",
+        "reserve_entity",
+        "set_geometry",
+        "set_surface",
+        "set_geometry",
+        "set_geometry",
+        "set_surface",
+        "set_surface_decal",
+        "set_geometry",
+        "set_surface_decal",
+        "set_geometry",
+        "set_surface",
+        "set_game",
+        "commit_revision"
+      ],
+      "completionStatus": "Game scene saved. Still to verify a route to Locked brass gate, win, input-driven win, second round, and required passage.",
+      "projectId": "03302d55-86df-4558-ab00-36278098a723",
+      "revision": 19,
+      "elapsedMs": 30661
+    }
+  ],
+  "blockedGenerationRequests": 0,
+  "status": "failed",
+  "stage": "export",
+  "errors": [],
+  "protectedAccess": "vercel-automation-cookie",
+  "serverBudget": {
+    "outputCap": 4096,
+    "authoringReview": false,
+    "generationContinuations": false,
+    "reasoningEffort": "low"
+  },
+  "sponsored": {
+    "model": "openai/gpt-6-astra",
+    "remainingBefore": 1
+  },
+  "gearId": "decorative-gear",
+  "baselinePlay": {
+    "win": true,
+    "score": 5,
+    "restartScore": 0,
+    "directEastBlocked": true
+  },
+  "followUp": "not-run-creation-only-budget",
+  "reload": true,
+  "editedPlay": {
+    "win": true,
+    "score": 5,
+    "restartScore": 0,
+    "directEastBlocked": true
+  },
+  "failure": "export-failed"
+}

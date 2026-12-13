@@ -272,7 +272,7 @@ async function runScenario(outcome, options = {}) {
     assert.equal(stats.exchange, 0);
   } else {
     await expect(
-      page.getByText("OpenRouter connected. Choose a model to continue.", {
+      page.getByText("OpenRouter connected.", {
         exact: true,
       }),
     ).toBeVisible({ timeout: 30000 });

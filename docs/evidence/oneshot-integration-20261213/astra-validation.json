@@ -1,0 +1,17 @@
+{
+  "sourceCommit": "f8f726002b25102b1ffea16eec16ba53387b8bb3",
+  "optimizedBuild": "MuznpufMSXTRD6ConHvVZ",
+  "tests": {
+    "modelConfigGenerationReview": 286,
+    "remainingAffectedRoutesCatalog": 111,
+    "failed": 0
+  },
+  "build": "passed",
+  "browserDefault": "astra-default-browser/report.json",
+  "production": "production-astra/report.json",
+  "live": "live-astra/report.json",
+  "paidCallsThisMilestone": 2,
+  "additionalPaidCallsAuthorized": 0,
+  "publicRetainedResponseReplay": "astra-public-replay/report.json",
+  "publicReplay": "passed: exact scene/materials, export and disconnected keyboard win/restart; zero provider calls"
+}

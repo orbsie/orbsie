@@ -94,7 +94,7 @@ try {
     page.getByText(
       cancelled
         ? providerError
-        : "OpenRouter connected. Choose a model to continue.",
+        : "OpenRouter connected.",
     ),
   ).toBeVisible({ timeout: 30000 });
   assert.equal(exchanges, cancelled ? 0 : 1);

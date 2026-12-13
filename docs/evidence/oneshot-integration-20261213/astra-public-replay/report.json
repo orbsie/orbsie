@@ -1,0 +1,136 @@
+{
+  "fixture": "exact retained Astra commands",
+  "sourceRequest": "c8c676ea-e5de-4f85-b0c2-175746ec7fd3",
+  "localOrigin": "https://orbsie.com",
+  "providerRequests": 0,
+  "packageProbes": [
+    {
+      "material": "polished-oyster-terrazzo",
+      "path": "/materials/ee15bfe1f8d1e25dc6ea73d3e18cf9f07545536f26545ba69bc4b62edfcf6e74.pbr",
+      "status": 200,
+      "bytes": 42896,
+      "expectedBytes": 42896,
+      "sha256Matched": true
+    },
+    {
+      "material": "oxidized-bronze",
+      "path": "/materials/5539c771fc37162a2c7f32c9c98be38d34c02f8b9cd4860d5e8b9e7f9ce03d97.pbr",
+      "status": 200,
+      "bytes": 185038,
+      "expectedBytes": 185038,
+      "sha256Matched": true
+    },
+    {
+      "material": "satin-brass",
+      "path": "/materials/d7498acc19be69ad6a35d8fb641bc0958332f878744f5275ed957d5d8777db55.pbr",
+      "status": 200,
+      "bytes": 95488,
+      "expectedBytes": 95488,
+      "sha256Matched": true
+    }
+  ],
+  "browserMaterialRequests": [
+    {
+      "surface": "editor",
+      "path": "/materials/ee15bfe1f8d1e25dc6ea73d3e18cf9f07545536f26545ba69bc4b62edfcf6e74.pbr",
+      "status": 200
+    },
+    {
+      "surface": "editor",
+      "path": "/materials/d7498acc19be69ad6a35d8fb641bc0958332f878744f5275ed957d5d8777db55.pbr",
+      "status": 200
+    },
+    {
+      "surface": "editor",
+      "path": "/materials/5539c771fc37162a2c7f32c9c98be38d34c02f8b9cd4860d5e8b9e7f9ce03d97.pbr",
+      "status": 200
+    },
+    {
+      "surface": "editor",
+      "path": "/materials/d7498acc19be69ad6a35d8fb641bc0958332f878744f5275ed957d5d8777db55.pbr",
+      "status": 200
+    },
+    {
+      "surface": "editor",
+      "path": "/materials/ee15bfe1f8d1e25dc6ea73d3e18cf9f07545536f26545ba69bc4b62edfcf6e74.pbr",
+      "status": 200
+    },
+    {
+      "surface": "editor",
+      "path": "/materials/5539c771fc37162a2c7f32c9c98be38d34c02f8b9cd4860d5e8b9e7f9ce03d97.pbr",
+      "status": 200
+    },
+    {
+      "surface": "editor",
+      "path": "/materials/ee15bfe1f8d1e25dc6ea73d3e18cf9f07545536f26545ba69bc4b62edfcf6e74.pbr",
+      "status": 200
+    },
+    {
+      "surface": "editor",
+      "path": "/materials/5539c771fc37162a2c7f32c9c98be38d34c02f8b9cd4860d5e8b9e7f9ce03d97.pbr",
+      "status": 200
+    },
+    {
+      "surface": "editor",
+      "path": "/materials/d7498acc19be69ad6a35d8fb641bc0958332f878744f5275ed957d5d8777db55.pbr",
+      "status": 200
+    },
+    {
+      "surface": "archive",
+      "path": "/materials/ee15bfe1f8d1e25dc6ea73d3e18cf9f07545536f26545ba69bc4b62edfcf6e74.pbr",
+      "status": 200
+    },
+    {
+      "surface": "archive",
+      "path": "/materials/d7498acc19be69ad6a35d8fb641bc0958332f878744f5275ed957d5d8777db55.pbr",
+      "status": 200
+    },
+    {
+      "surface": "archive",
+      "path": "/materials/5539c771fc37162a2c7f32c9c98be38d34c02f8b9cd4860d5e8b9e7f9ce03d97.pbr",
+      "status": 200
+    }
+  ],
+  "renderer": "Canvas2D",
+  "stage": "offline-player",
+  "editor": {
+    "revision": 19,
+    "entities": 22,
+    "completionStatus": "Game scene saved. Still to verify a route to Locked brass gate, win, input-driven win, second round, and required passage.",
+    "playback": {
+      "blockedEast": true,
+      "route": [
+        "Up",
+        "Right",
+        "Right",
+        "Down"
+      ],
+      "winScore": 5,
+      "resetScore": 0
+    }
+  },
+  "export": {
+    "revision": 19,
+    "projectId": "7ead6ad0-85b6-4fda-b2fe-8a117c2bb63a",
+    "size": 2101168,
+    "sha256": "037477659f7c4797662ecfada93662f4c9b1e46152f87c3b4a5d591b346f15e7",
+    "materials": [
+      "materials/5539c771fc37162a2c7f32c9c98be38d34c02f8b9cd4860d5e8b9e7f9ce03d97.pbr",
+      "materials/ee15bfe1f8d1e25dc6ea73d3e18cf9f07545536f26545ba69bc4b62edfcf6e74.pbr",
+      "materials/d7498acc19be69ad6a35d8fb641bc0958332f878744f5275ed957d5d8777db55.pbr"
+    ]
+  },
+  "offline": {
+    "blockedEast": true,
+    "route": [
+      "Up",
+      "Right",
+      "Right",
+      "Down"
+    ],
+    "winScore": 5,
+    "resetScore": 0,
+    "externalRequests": 0
+  },
+  "status": "passed"
+}

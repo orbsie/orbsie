@@ -2,11 +2,11 @@
 
 ## Scope change — 2026-12-13
 
-The owner has deferred ChatGPT and made this release OpenRouter-only. B01, B02, B06, and Gateway-specific acceptance are no longer launch blockers. OpenRouter OAuth, reliability/recovery, quality, physical devices, performance, publication continuity, and the final freeze remain open. The OpenRouter-only implementation is local until promoted; the production evidence below describes the prior deployed scope. The December 3 source commit `c8071e3d` also postdates the recorded December 2 release. The owner subsequently authorized implementation and E2E testing; see [implementation status](one-shot-authoring-status.md) and the [quality roadmap](one-shot-authoring-plan.md).
+The owner has deferred ChatGPT and made this release OpenRouter-only. B01, B02, B06, and Gateway-specific acceptance are no longer launch blockers. OpenRouter OAuth, reliability/recovery, quality, physical devices, performance, publication continuity, and the final freeze remain open. Astra low and the OpenRouter-only implementation are live at https://orbsie.com on source `f8f72600`, deployment `dpl_FSmrbmkf9RttYgH2CNBdTMS7STcy`. [Public release evidence](evidence/oneshot-integration-20261213/production-astra/report.json). The historical evidence below describes the prior scope. The December 3 source commit `c8071e3d` also postdates the recorded December 2 release. The owner subsequently authorized implementation and E2E testing; see [implementation status](one-shot-authoring-status.md) and the [quality roadmap](one-shot-authoring-plan.md).
 
 ## Historical release evidence
 
-Last reconciled 2026-12-02 at `785f9f67`. The [November 13 plan](publish-readiness-plan-20261113.md) defines the launch gates. Use the current DeepSeek-only test rules and provider limits for new live runs. Update this ledger at handoff. [Current brief](../prompt.md)
+Last reconciled 2026-12-02 at `785f9f67`. The [November 13 plan](publish-readiness-plan-20261113.md) defines the launch gates. Use the latest owner authorization and provider limits for new live runs; both December 13 paid calls are consumed. Update this ledger at handoff. [Current brief](../prompt.md)
 
 The latest recorded release is `785f9f67` on Vercel deployment `dpl_9Xb6Et8bKTrXSCBwLjVgUKp1dFjJ`. Read-only checks at `https://orbsie.com` passed production smoke and the landing dictation control states. The full launch gate remains open. [Production smoke report](evidence/dictation-stop-20261202/production.json)
 

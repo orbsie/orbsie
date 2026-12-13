@@ -1,0 +1,42 @@
+{
+  "checkedAt": "2026-12-13T20:48:26.991Z",
+  "origin": "https://orbsie.com",
+  "config": {
+    "generationMaxTokens": 10000,
+    "generationContinuations": true,
+    "freeGenerationModel": "openai/gpt-6-astra",
+    "freeGenerationReasoningEffort": "low",
+    "accounts": true,
+    "publishing": true,
+    "google": false,
+    "authoringReview": true,
+    "isAdmin": false,
+    "extendedAuthoring": true,
+    "durableBackgroundReview": true,
+    "authoringPlan": true,
+    "authoringCheckpoints": true,
+    "groundedAuthoringProgress": true,
+    "chatgptHosted": false,
+    "chatgptGeneration": false
+  },
+  "materials": [
+    {
+      "id": "satin-brass",
+      "status": 200,
+      "bytes": 95488,
+      "shaMatches": true
+    },
+    {
+      "id": "oxidized-bronze",
+      "status": 200,
+      "bytes": 185038,
+      "shaMatches": true
+    },
+    {
+      "id": "polished-oyster-terrazzo",
+      "status": 200,
+      "bytes": 42896,
+      "shaMatches": true
+    }
+  ]
+}

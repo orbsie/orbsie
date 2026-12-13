@@ -1,0 +1,84 @@
+{
+  "origin": "http://127.0.0.1:3179",
+  "nextBuildId": "MuznpufMSXTRD6ConHvVZ",
+  "sourceHead": "f8f726002b25102b1ffea16eec16ba53387b8bb3",
+  "cases": [
+    {
+      "kind": "astra-offered",
+      "providerRequests": [
+        {
+          "path": "/auth",
+          "resolution": "synthetic OAuth redirect"
+        },
+        {
+          "path": "/api/v1/auth/keys",
+          "resolution": "synthetic credential"
+        }
+      ],
+      "unexpected": [],
+      "catalogRequests": 2,
+      "generationAttempts": 0,
+      "pageErrors": [],
+      "pkceVerified": true,
+      "oauthMessage": "OpenRouter connected. Choose a model to continue.",
+      "catalogOrder": [
+        "openai/gpt-6-luna",
+        "deepseek/deepseek-v4.1-flash-1017",
+        "openai/gpt-6-astra"
+      ],
+      "draftRestored": true,
+      "callbackUrlCleaned": true,
+      "defaultSelection": {
+        "preset": "Quality",
+        "exactModel": "openai/gpt-6-astra",
+        "catalogRank": 3
+      },
+      "manualChoicesPreservedOnReopen": [
+        "openai/gpt-6-luna",
+        "deepseek/deepseek-v4.1-flash-1017"
+      ],
+      "credentialPersisted": false,
+      "oauthTemporaryStateCleared": true,
+      "passed": true
+    },
+    {
+      "kind": "astra-absent",
+      "providerRequests": [
+        {
+          "path": "/auth",
+          "resolution": "synthetic OAuth redirect"
+        },
+        {
+          "path": "/api/v1/auth/keys",
+          "resolution": "synthetic credential"
+        }
+      ],
+      "unexpected": [],
+      "catalogRequests": 2,
+      "generationAttempts": 0,
+      "pageErrors": [],
+      "pkceVerified": true,
+      "oauthMessage": "OpenRouter connected. Choose a model to continue.",
+      "catalogOrder": [
+        "openai/gpt-6-luna",
+        "deepseek/deepseek-v4.1-flash-1017"
+      ],
+      "draftRestored": true,
+      "callbackUrlCleaned": true,
+      "defaultSelection": null,
+      "credentialPersisted": false,
+      "oauthTemporaryStateCleared": true,
+      "passed": true
+    }
+  ],
+  "liveProviderCalls": 0,
+  "browser": {
+    "engine": "Chromium",
+    "version": "153.0.8010.12",
+    "viewport": [
+      1280,
+      840
+    ]
+  },
+  "passed": true
+}

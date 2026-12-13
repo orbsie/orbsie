@@ -1,0 +1,53 @@
+{
+  "fixture": "exact retained Astra commands",
+  "sourceRequest": "c8c676ea-e5de-4f85-b0c2-175746ec7fd3",
+  "localOrigin": "http://127.0.0.1:3179",
+  "providerRequests": 0,
+  "packageProbes": [
+    {
+      "material": "satin-brass",
+      "path": "/materials/d7498acc19be69ad6a35d8fb641bc0958332f878744f5275ed957d5d8777db55.pbr",
+      "status": 200,
+      "bytes": 95488,
+      "expectedBytes": 95488,
+      "sha256Matched": true
+    },
+    {
+      "material": "oxidized-bronze",
+      "path": "/materials/5539c771fc37162a2c7f32c9c98be38d34c02f8b9cd4860d5e8b9e7f9ce03d97.pbr",
+      "status": 200,
+      "bytes": 185038,
+      "expectedBytes": 185038,
+      "sha256Matched": true
+    },
+    {
+      "material": "polished-oyster-terrazzo",
+      "path": "/materials/ee15bfe1f8d1e25dc6ea73d3e18cf9f07545536f26545ba69bc4b62edfcf6e74.pbr",
+      "status": 503,
+      "bytes": 58,
+      "expectedBytes": 42896,
+      "sha256Matched": false
+    }
+  ],
+  "browserMaterialRequests": [
+    {
+      "surface": "editor",
+      "path": "/materials/ee15bfe1f8d1e25dc6ea73d3e18cf9f07545536f26545ba69bc4b62edfcf6e74.pbr",
+      "status": 503
+    },
+    {
+      "surface": "editor",
+      "path": "/materials/d7498acc19be69ad6a35d8fb641bc0958332f878744f5275ed957d5d8777db55.pbr",
+      "status": 200
+    },
+    {
+      "surface": "editor",
+      "path": "/materials/5539c771fc37162a2c7f32c9c98be38d34c02f8b9cd4860d5e8b9e7f9ce03d97.pbr",
+      "status": 200
+    }
+  ],
+  "renderer": "Canvas2D",
+  "stage": "editor",
+  "status": "failed",
+  "failure": "AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n\n22 !== 18\n"
+}

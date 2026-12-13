@@ -120,7 +120,7 @@ try {
   page.on("pageerror", (error) => errors.push(error.message));
   await openConnection(page);
   await expect(
-    page.getByText("OpenRouter connected. Choose a model to continue.", {
+    page.getByText("OpenRouter connected.", {
       exact: true,
     }),
   ).toBeVisible({ timeout: 30000 });
@@ -192,7 +192,7 @@ try {
   pending.stats.holdExchange = false;
   await openConnection(pendingPage);
   await expect(
-    pendingPage.getByText("OpenRouter connected. Choose a model to continue.", {
+    pendingPage.getByText("OpenRouter connected.", {
       exact: true,
     }),
   ).toBeVisible({ timeout: 30000 });

@@ -27,4 +27,10 @@ Native Blender suites and two retired ChatGPT helper suites were excluded from t
 
 The WebKit emulated mobile game smoke passed. The 160-entity software-rendered six-return benchmark kept render resource counts stable but measured 116.7 ms p95 frame intervals and 108.8 ms input-to-render, above provisional targets. Native warm-up lost its context before timing. [Exact environment, failures and measurements](evidence/oneshot-mobile-performance-20261213/README.md)
 
-Live acceptance and deployment are next; no live quality or GA completion is claimed by this source freeze.
+## Astra low release
+
+Astra low is deployed at https://orbsie.com on source `f8f72600`, deployment `dpl_FSmrbmkf9RttYgH2CNBdTMS7STcy`. Sponsored generation and fresh OpenRouter connections use Astra; explicit model choices are preserved. The public connector, runtime/worker bytes, model/effort config and material hashes passed smoke checks. A further 397 targeted tests and the optimized build passed. Fresh synthetic OAuth confirms the default, draft preservation and absent credential persistence; real consent remains open.
+
+The two paid calls in this milestone are consumed. DeepSeek failed at the 4,096-token output cap with no usable scene. The owner authorized the remaining call with Astra low: it created a game in 30.7 seconds and passed actual keyboard win/restart, reload and replay. The protected acceptance deployment blocked credential-free material fetches, so its export failed; the public files are intact. Retained-response public export passed with the exact scene and material packages, keyboard win/restart and no external requests from the offline player, without more inference. Automatic verification still reported unfinished items and is under diagnosis. This is one live creation, not a benchmark success rate or fresh live follow-up evidence. [Astra validation](evidence/oneshot-integration-20261213/astra-validation.json), [public smoke](evidence/oneshot-integration-20261213/production-astra/report.json), [subscription integration plan](openai-subscription-plan-20261213.md).
+
+GA remains open for the acceptance items above.

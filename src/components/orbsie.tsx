@@ -1127,7 +1127,7 @@ export default function Orbsie() {
         .then((key) => {
           if (!current || connectionVersion.current !== version) return;
           setConnection({ provider: "openrouter", key, model: "" });
-          setOAuthMessage("OpenRouter connected. Choose a model to continue.");
+          setOAuthMessage("OpenRouter connected.");
           setModal("settings");
         })
         .catch((error) => {
