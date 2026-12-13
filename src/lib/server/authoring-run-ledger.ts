@@ -213,6 +213,7 @@ const REVIEW_TRANSACTION_OPTIONS = {
   lockTimeoutMs: 5000,
   statementTimeoutMs: 10000,
 } as const;
+const MAX_INITIAL_CONTINUATIONS = 2;
 // Regular reviews have 175 seconds of execution time. Leave room for the
 // instance to release its phase before a reconnect rewinds the scene.
 const EXTENDED_REVIEW_LEASE_SECONDS = 190;
@@ -770,6 +771,56 @@ export async function issueReviewOnlyAuthoringRun(
     trialRemaining: result.trialRemaining,
     expiresAt: result.expiresAt,
   };
+}
+
+/** Spend a reserved call while the initial authoring phase still owns the run. */
+export async function claimInitialContinuation(
+  input: AuthoringRunBinding & {
+    runId: string;
+    phaseToken: string;
+    signal?: AbortSignal;
+  },
+): Promise<false | { remainingReviewCalls: number }> {
+  assertBinding(input);
+  assertRunId(input.runId);
+  assertPrivateToken(input.phaseToken);
+  input.signal?.throwIfAborted();
+
+  const claim = await withDatabaseTransaction(
+    async (client) => {
+      const row = await lockedRun(client, input.runId);
+      input.signal?.throwIfAborted();
+      assertSameBinding(row, input);
+      assertPhaseToken(row, input.phaseToken);
+      const reserved =
+        AUTHORING_RUN_REVIEW_SLOTS_BY_PROFILE[row.review_profile];
+      // A legacy initial repair already reduced this balance under the same lock.
+      const minimumRemaining = Math.max(
+        1,
+        reserved - MAX_INITIAL_CONTINUATIONS,
+      );
+      if (
+        row.phase !== "active" ||
+        row.remaining_review_slots <= minimumRemaining
+      )
+        return false as const;
+
+      const updated = await client.query<{ remaining_review_slots: number }>(
+        `UPDATE orbsie_authoring_runs SET remaining_review_slots=remaining_review_slots-1,
+          updated_at=clock_timestamp()
+          WHERE run_id=$1 AND phase='active' AND remaining_review_slots=$2
+            AND expires_at > clock_timestamp() AND phase_token_expires_at > clock_timestamp()
+          RETURNING remaining_review_slots`,
+        [input.runId, row.remaining_review_slots],
+      );
+      return updated.rowCount === 1
+        ? { remainingReviewCalls: updated.rows[0].remaining_review_slots }
+        : (false as const);
+    },
+    { ...REVIEW_TRANSACTION_OPTIONS, signal: input.signal },
+  );
+  input.signal?.throwIfAborted();
+  return claim;
 }
 
 /** An Extended run may spend one of its remaining calls repairing its initial draft. */
@@ -1760,7 +1811,7 @@ export async function readAuthoringRun(runId: string) {
   assertRunId(runId);
   const result = await databaseQuery<RawLedgerRow>(
     `SELECT run_id,identity_hash,project_id,provider,model,effort,request_fingerprint,review_profile,initial_revision,initial_scene_digest,phase,remaining_review_slots,completed_revision,completed_scene_digest,expires_at,expires_at > clock_timestamp() AS live,
-      (phase IN ('reviewing','final-review') AND updated_at + CASE WHEN model=$2 THEN $4 ELSE $3 END * interval '1 second' <= clock_timestamp()) AS stale_review
+      (phase IN ('reviewing','final-review') AND updated_at + (CASE WHEN model=$2 THEN $4::integer ELSE $3::integer END) * interval '1 second' <= clock_timestamp()) AS stale_review
       FROM orbsie_authoring_runs WHERE run_id=$1`,
     [
       runId,

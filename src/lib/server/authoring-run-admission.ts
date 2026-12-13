@@ -7,6 +7,7 @@ import {
   AUTHORING_RUN_REVIEW_SLOTS,
   completeInitialAuthoringRun,
   claimExtendedInitialRepair,
+  claimInitialContinuation,
   completeAuthoringReview,
   extendedReviewLeaseActive,
   failAuthoringRun,
@@ -69,6 +70,9 @@ export type InitialAuthoringAdmission = {
   runId: string;
   extendedDeadline?: number;
   claimInitialRepair?: (
+    signal: AbortSignal,
+  ) => Promise<false | { remainingReviewCalls: number }>;
+  claimInitialContinuation?: (
     signal: AbortSignal,
   ) => Promise<false | { remainingReviewCalls: number }>;
   trialRemaining: number | null;
@@ -509,6 +513,19 @@ export async function admitInitialAuthoringRun(
   }
   return {
     runId: issued.runId,
+    claimInitialContinuation: async (signal) => {
+      const claimSignal = AbortSignal.any([input.signal, signal]);
+      claimSignal.throwIfAborted();
+      if (terminal !== "active") return false;
+      const claim = await claimInitialContinuation({
+        ...binding,
+        runId: issued.runId,
+        phaseToken: issued.phaseToken,
+        signal: claimSignal,
+      });
+      claimSignal.throwIfAborted();
+      return terminal === "active" ? claim : false;
+    },
     ...(input.reviewProfile === "extended"
       ? {
           extendedDeadline: new Date(issued.expiresAt).getTime(),

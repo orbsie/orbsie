@@ -10,6 +10,8 @@ vi.mock("../src/lib/server/auth", async (importOriginal) => ({
 import {
   admitAuthoringReview,
   AuthoringRunLedgerError,
+  claimExtendedInitialRepair,
+  claimInitialContinuation,
   completeAuthoringReview,
   completeInitialAuthoringRun,
   failAuthoringRun,
@@ -48,6 +50,7 @@ function fakeDatabase(
     failLedgerInsert?: boolean;
     expired?: boolean;
     rollbackFails?: boolean;
+    onInitialSlotUpdate?: () => void;
   } = {},
 ) {
   let ledger: Record<string, unknown> | null = null;
@@ -191,6 +194,20 @@ function fakeDatabase(
       ledger.phase_token_hash = null;
       return { rowCount: 1, rows: [] };
     }
+    if (text.includes("SET remaining_review_slots=remaining_review_slots-1,")) {
+      if (
+        !ledger ||
+        ledger.phase !== "active" ||
+        (params[1] !== undefined && ledger.remaining_review_slots !== params[1])
+      )
+        return { rowCount: 0, rows: [] };
+      ledger.remaining_review_slots = Number(ledger.remaining_review_slots) - 1;
+      options.onInitialSlotUpdate?.();
+      return {
+        rowCount: 1,
+        rows: [{ remaining_review_slots: ledger.remaining_review_slots }],
+      };
+    }
     if (
       text.includes(
         "SET phase=$2,remaining_review_slots=remaining_review_slots-1",
@@ -245,6 +262,129 @@ beforeEach(() => {
 });
 
 describe("internal authoring-run ledger", () => {
+  it.each([
+    { profile: "standard", initial: binding, remaining: [2, 1] },
+    { profile: "extended", initial: extendedBinding, remaining: [8, 7] },
+  ])(
+    "spends at most two reserved $profile calls and retains the remaining review balance",
+    async ({ initial, remaining }) => {
+      fakeDatabase();
+      const issued = await issueAuthoringRun({
+        ...initial,
+        initialRevision: 1,
+        initialSceneDigest: "c".repeat(64),
+      });
+      const claim = {
+        ...initial,
+        runId: issued.runId,
+        phaseToken: issued.phaseToken,
+      };
+      for (const remainingReviewCalls of remaining)
+        await expect(claimInitialContinuation(claim)).resolves.toEqual({
+          remainingReviewCalls,
+        });
+      await expect(claimInitialContinuation(claim)).resolves.toBe(false);
+      const revision = 2;
+      const sceneBindingDigest = "d".repeat(64);
+      await completeInitialAuthoringRun({
+        ...claim,
+        revision,
+        sceneBindingDigest,
+      });
+      const review = await admitAuthoringReview({
+        ...claim,
+        reviewPhase: remaining[1] === 1 ? "final-review" : "review",
+        expectedRevision: revision,
+        expectedSceneBindingDigest: sceneBindingDigest,
+      });
+      expect(review.remainingReviewSlots).toBe(remaining[1] - 1);
+    },
+  );
+
+  it("counts a legacy Extended repair against the two initial continuation calls", async () => {
+    fakeDatabase();
+    const issued = await issueAuthoringRun({
+      ...extendedBinding,
+      initialRevision: 1,
+      initialSceneDigest: "c".repeat(64),
+    });
+    const claim = {
+      ...extendedBinding,
+      runId: issued.runId,
+      phaseToken: issued.phaseToken,
+    };
+    await expect(claimExtendedInitialRepair(claim)).resolves.toBe(true);
+    await expect(claimExtendedInitialRepair(claim)).resolves.toBe(false);
+    await expect(claimInitialContinuation(claim)).resolves.toEqual({
+      remainingReviewCalls: 7,
+    });
+    await expect(claimInitialContinuation(claim)).resolves.toBe(false);
+  });
+
+  it("denies claims with the wrong binding, token, expired run, or a completed initial phase", async () => {
+    const options = { expired: false };
+    const database = fakeDatabase(options);
+    const issued = await issueAuthoringRun({
+      ...binding,
+      initialRevision: 1,
+      initialSceneDigest: "c".repeat(64),
+    });
+    const claim = {
+      ...binding,
+      runId: issued.runId,
+      phaseToken: issued.phaseToken,
+    };
+    await expect(
+      claimInitialContinuation({
+        ...claim,
+        requestFingerprint: "1".repeat(64),
+      }),
+    ).rejects.toMatchObject({ code: "binding-mismatch" });
+    await expect(
+      claimInitialContinuation({
+        ...claim,
+        phaseToken: "wrong-token-that-is-long-enough-000000000000",
+      }),
+    ).rejects.toMatchObject({ code: "token-mismatch" });
+    options.expired = true;
+    await expect(claimInitialContinuation(claim)).rejects.toMatchObject({
+      code: "expired",
+    });
+    options.expired = false;
+    await completeInitialAuthoringRun({
+      ...claim,
+      revision: 2,
+      sceneBindingDigest: "d".repeat(64),
+    });
+    await expect(claimInitialContinuation(claim)).resolves.toBe(false);
+    expect(database.ledger?.remaining_review_slots).toBe(3);
+  });
+
+  it("rolls back a slot update when the claim aborts before commit", async () => {
+    const controller = new AbortController();
+    const cancellation = Error("Cancel the initial continuation");
+    const database = fakeDatabase({
+      onInitialSlotUpdate: () => controller.abort(cancellation),
+    });
+    const issued = await issueAuthoringRun({
+      ...binding,
+      initialRevision: 1,
+      initialSceneDigest: "c".repeat(64),
+    });
+    const claim = {
+      ...binding,
+      runId: issued.runId,
+      phaseToken: issued.phaseToken,
+      signal: controller.signal,
+    };
+    await expect(claimInitialContinuation(claim)).rejects.toBe(cancellation);
+    expect(database.rolledBack).toBe(true);
+    expect(database.ledger?.remaining_review_slots).toBe(3);
+    database.query.mockClear();
+    await expect(claimInitialContinuation(claim)).rejects.toBe(cancellation);
+    expect(database.query).not.toHaveBeenCalled();
+  });
+
   it("fences initial completion, review admission, and finalization by phase token", async () => {
     const database = fakeDatabase();
     const issued = await issueAuthoringRun({

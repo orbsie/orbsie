@@ -17,6 +17,7 @@ import {
   completeAuthoringReview,
   completeInitialAuthoringRun,
   claimExtendedInitialRepair,
+  claimInitialContinuation,
   extendedReviewLeaseActive,
   failAuthoringRun,
   FREE_AUTHORING_GLOBAL_UNITS,
@@ -813,6 +814,84 @@ describe("authoring run ledger PostgreSQL contention", () => {
           remainingCalls: 7,
           replay: [{ phase: "review", response: corrected }],
           expiresAt: new Date(issued.expiresAt).getTime(),
+        });
+      } finally {
+        await cleanup();
+      }
+    },
+  );
+
+  run(
+    "limits concurrent free Standard continuations to the reserved balance and leaves a final review",
+    async () => {
+      const prefix = `ledger:initial-continuation:${randomUUID()}`;
+      const trial = identity(prefix, FREE_AUTHORING_GLOBAL_UNITS);
+      const initial = binding(trial);
+      const issued = await issueAuthoringRun(initial);
+      const claim = {
+        ...initial,
+        runId: issued.runId,
+        phaseToken: issued.phaseToken,
+      };
+      try {
+        const attempts = await Promise.all(
+          Array.from({ length: 6 }, () => claimInitialContinuation(claim)),
+        );
+        expect(
+          attempts
+            .flatMap((result) => (result ? [result.remainingReviewCalls] : []))
+            .sort(),
+        ).toEqual([1, 2]);
+        const usage = await pool!.query(
+          "SELECT bucket,used FROM orbsie_trial_usage WHERE bucket = ANY($1::text[]) ORDER BY bucket",
+          [trial.buckets.map(({ key }) => key)],
+        );
+        expect(usage.rows).toEqual([
+          { bucket: `global:${prefix}`, used: FREE_AUTHORING_GLOBAL_UNITS },
+          { bucket: `${prefix}:network`, used: 1 },
+          { bucket: `${prefix}:visitor`, used: 1 },
+        ]);
+
+        const checkpoint = { revision: 1, sceneBindingDigest: "d".repeat(64) };
+        await completeInitialAuthoringRun({ ...claim, ...checkpoint });
+        const next = {
+          ...claim,
+          expectedRevision: checkpoint.revision,
+          expectedSceneBindingDigest: checkpoint.sceneBindingDigest,
+        };
+        await expect(
+          admitAuthoringReview({ ...next, reviewPhase: "review" }),
+        ).rejects.toMatchObject({ code: "phase-conflict" });
+        await expect(
+          admitAuthoringReview({ ...next, reviewPhase: "final-review" }),
+        ).resolves.toMatchObject({ remainingReviewSlots: 0 });
+      } finally {
+        await pool!.query("DELETE FROM orbsie_authoring_runs WHERE run_id=$1", [
+          issued.runId,
+        ]);
+        await pool!.query(
+          "DELETE FROM orbsie_trial_usage WHERE bucket = ANY($1::text[])",
+          [trial.buckets.map(({ key }) => key)],
+        );
+      }
+    },
+  );
+
+  run(
+    "counts an Extended repair against concurrent initial continuation claims",
+    async () => {
+      const { binding, issued, complete, admit, cleanup } =
+        await extendedRecoveryFixture("openrouter");
+      const claim = { ...binding, phaseToken: issued.phaseToken };
+      try {
+        await expect(claimExtendedInitialRepair(claim)).resolves.toBe(true);
+        const attempts = await Promise.all(
+          Array.from({ length: 6 }, () => claimInitialContinuation(claim)),
+        );
+        expect(attempts.filter(Boolean)).toEqual([{ remainingReviewCalls: 7 }]);
+        await complete();
+        await expect(admit()).resolves.toMatchObject({
+          remainingReviewSlots: 6,
         });
       } finally {
         await cleanup();

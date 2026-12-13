@@ -8,6 +8,7 @@ const deps = vi.hoisted(() => ({
   resumeExtended: vi.fn(),
   trialRemaining: vi.fn(),
   complete: vi.fn(),
+  claimContinuation: vi.fn(),
   fail: vi.fn(),
   admitReview: vi.fn(),
   completeReview: vi.fn(),
@@ -30,6 +31,7 @@ vi.mock("../src/lib/server/authoring-run-ledger", async () => ({
   readReviewOnlyAuthoringRunForParent: deps.readRecoveredRun,
   resumeExtendedAuthoringRun: deps.resumeExtended,
   completeInitialAuthoringRun: deps.complete,
+  claimInitialContinuation: deps.claimContinuation,
   failAuthoringRun: deps.fail,
   admitAuthoringReview: deps.admitReview,
   completeAuthoringReview: deps.completeReview,
@@ -257,6 +259,77 @@ it("charges free review issuance through the ledger transaction once", async () 
     trialIdentity: expect.objectContaining({ identityHash: "a".repeat(64) }),
   });
   expect(admission.trialRemaining).toBe(0);
+});
+
+it.each([
+  { provider: "free", profile: "standard", remaining: 1 },
+  { provider: "openrouter", profile: "extended", remaining: 7 },
+] as const)(
+  "exposes the private $profile continuation claim with the actual ledger balance",
+  async ({ provider, profile, remaining }) => {
+    setupIssue();
+    const value = {
+      ...input(provider === "free" ? "free" : "gateway"),
+      provider,
+      reviewProfile: profile,
+      ownerSession: { ownerId: "owner-1", sessionId: "session-1" },
+    };
+    deps.claimContinuation
+      .mockResolvedValueOnce({ remainingReviewCalls: remaining })
+      .mockResolvedValueOnce(false);
+    const admission = await admitInitialAuthoringRun(value);
+    const signal = new AbortController().signal;
+    await expect(admission.claimInitialContinuation!(signal)).resolves.toEqual({
+      remainingReviewCalls: remaining,
+    });
+    await expect(admission.claimInitialContinuation!(signal)).resolves.toBe(
+      false,
+    );
+    const {
+      initialRevision: _revision,
+      initialSceneDigest: _digest,
+      trialIdentity: _trial,
+      ...binding
+    } = deps.issue.mock.calls[0][0];
+    expect(deps.claimContinuation).toHaveBeenCalledWith({
+      ...binding,
+      runId: admission.runId,
+      phaseToken: "22222222-2222-4222-8222-222222222222",
+      signal: expect.any(AbortSignal),
+    });
+    expect(admission).not.toHaveProperty("phaseToken");
+    await admission.complete(await createSceneBinding(value.project), signal);
+    await expect(admission.claimInitialContinuation!(signal)).resolves.toBe(
+      false,
+    );
+    expect(deps.claimContinuation).toHaveBeenCalledTimes(2);
+  },
+);
+
+it("fences a continuation against cancellation of the original generation request", async () => {
+  setupIssue();
+  const controller = new AbortController();
+  const cancellation = Error("Cancel the generation request");
+  const admission = await admitInitialAuthoringRun({
+    ...input("free"),
+    signal: controller.signal,
+  });
+  deps.claimContinuation.mockImplementationOnce(
+    async ({ signal }: { signal: AbortSignal }) => {
+      expect(signal.aborted).toBe(false);
+      controller.abort(cancellation);
+      expect(signal.aborted).toBe(true);
+      return { remainingReviewCalls: 2 };
+    },
+  );
+  const signal = new AbortController().signal;
+  await expect(admission.claimInitialContinuation!(signal)).rejects.toBe(
+    cancellation,
+  );
+  await expect(admission.claimInitialContinuation!(signal)).rejects.toBe(
+    cancellation,
+  );
+  expect(deps.claimContinuation).toHaveBeenCalledOnce();
 });
 
 it("retains one exact-token failure fence after review completion", async () => {
