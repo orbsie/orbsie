@@ -266,6 +266,7 @@ it("explains a bounded generated asset rejection without exposing raw geometry",
   expect(
     generationFailureCopy("parser-failure", undefined, {
       protocolSubreason: "generated-asset-size-budget",
+      issues: [],
     }),
   ).toContain("separate editable parts");
 });
