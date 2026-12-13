@@ -1,6 +1,6 @@
 # Game and model delight implementation
 
-Active work from source `6e5fdfb0`, December 13, 2026. The owner requested completion of the pending detailed-games improvements. Direct OpenAI Astra low, 65,536 output tokens, lower operator caps and bounded compaction remain the production contract. No additional live inference is authorized by these implementation changes; the earlier test allowance is consumed.
+Active work from source `6e5fdfb0`, December 13, 2026. The owner requested completion of the pending detailed-games improvements. Direct OpenAI Astra low, 65,536 output tokens, lower operator caps and bounded compaction remain the production contract. The owner subsequently authorized eight fresh Astra-low calls: six creations and two follow-ups, each capped at16,384 output tokens with no retries, reviews or automatic continuations. These run on an isolated test deployment; production keeps65,536 and compaction. Results are pending.
 
 | Task | Implementation and acceptance |
 | --- | --- |

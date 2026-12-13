@@ -1,6 +1,6 @@
 # Detailed, delightful games in Orbsie
 
-Proposal for the December 13, 2026 authoring baseline at `400c0b26`. Extends the game capability and evidence work in the [one-shot plan](one-shot-authoring-plan.md). OpenRouter and Astra low remain the active connection and default. The [ChatGPT subscription proposal](openai-subscription-plan-20261213.md) has a separate approval path. This proposal used source inspection and offline checks.
+Proposal for the December 13, 2026 authoring baseline at `400c0b26`. Extends the game capability and evidence work in the [one-shot plan](one-shot-authoring-plan.md). This historical proposal is now being implemented; see the [current status](game-delight-status-20261213.md). Production Astra low uses direct OpenAI API credits, superseding the earlier OpenRouter/subscription-connector proposal. This proposal used source inspection and offline checks.
 
 ## Deliver a playable game with a visual identity
 
