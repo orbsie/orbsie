@@ -9,12 +9,17 @@ const origin = new URL(url).origin;
 const output = process.argv[2];
 const measure = process.env.ORBSIE_MEASURE_LANDING === "1";
 const verifyDetails = process.env.ORBSIE_LANDING_DETAIL === "1";
+const artVersion = process.env.ORBSIE_LANDING_ART_VERSION;
 const fullMatrix = measure || process.env.ORBSIE_LANDING_FULL_MATRIX === "1";
 const native = process.env.ORBSIE_LANDING_GPU === "native";
 const requestedThemes = process.env.ORBSIE_LANDING_THEMES;
 const selectedThemes = requestedThemes
   ? requestedThemes.split(",").map(Number)
   : Array.from({ length: 10 }, (_, index) => index);
+assert(
+  !artVersion || /^v\d+$/.test(artVersion),
+  "Expected an art version such as v11",
+);
 assert(
   selectedThemes.length > 0 &&
     new Set(selectedThemes).size === selectedThemes.length &&
@@ -36,6 +41,7 @@ const report = {
   software: [],
   reload: null,
   modelRequests: 0,
+  blockedWrites: 0,
   source: url,
   requestedGpu: native ? "native" : "swiftshader",
 };
@@ -59,6 +65,7 @@ async function setupRenders(random, software, viewport, deviceScaleFactor = 1) {
   const context = await browser.newContext({
     viewport,
     deviceScaleFactor,
+    serviceWorkers: "block",
     reducedMotion: measure ? "no-preference" : "reduce",
   });
   await context.addInitScript(
@@ -97,6 +104,14 @@ async function setupRenders(random, software, viewport, deviceScaleFactor = 1) {
   );
   await context.route("**/*", (route) => {
     const request = new URL(route.request().url());
+    if (/^\/api\/(?:generate|generation)(?:[/-]|$)/.test(request.pathname)) {
+      report.modelRequests++;
+      return route.abort();
+    }
+    if (!["GET", "HEAD"].includes(route.request().method())) {
+      report.blockedWrites++;
+      return route.abort();
+    }
     if (request.origin !== origin) return route.abort();
     if (request.pathname === "/api/config")
       return route.fulfill({ json: { accounts: false } });
@@ -104,10 +119,6 @@ async function setupRenders(random, software, viewport, deviceScaleFactor = 1) {
       return route.fulfill({
         json: { enabled: true, remaining: 25, limit: 25 },
       });
-    if (request.pathname.startsWith("/api/generate")) {
-      report.modelRequests++;
-      return route.abort();
-    }
     return route.continue();
   });
   return context;
@@ -128,6 +139,43 @@ async function visibleTheme(page, software) {
   const marker = page.locator("[data-landing-orb-theme]").first();
   await expect(marker).toHaveAttribute("data-landing-orb-theme", /^[a-z-]+$/);
   return marker.getAttribute("data-landing-orb-theme");
+}
+
+function verifyThemeArt(visuals, id, software) {
+  const file = new RegExp(
+    `^/landing-art/(v\\d+)/${id}(?:-(compact))?-(surface|normal|orm|emissive|portrait-(?:1024|2048))\\.webp$`,
+  );
+  const byTier = new Map();
+  let version = artVersion;
+  for (const { path, status } of visuals) {
+    assert.equal(status, 200, path);
+    const match = path.match(file);
+    assert(match, `Unexpected landing art for ${id}: ${path}`);
+    const [, servedVersion, compact, layer] = match;
+    version ??= servedVersion;
+    assert.equal(servedVersion, version, path);
+    const tier = compact ? "compact" : "high";
+    if (!byTier.has(tier)) byTier.set(tier, new Set());
+    assert(!byTier.get(tier).has(layer), `Repeated landing art: ${path}`);
+    byTier.get(tier).add(layer);
+  }
+  if (software) {
+    assert.equal(visuals.length, 1, `Expected one portrait for ${id}`);
+    assert.match(visuals[0].path, /-portrait-(1024|2048)\.webp$/);
+  } else {
+    assert(byTier.size > 0, `No landing maps for ${id}`);
+    for (const [tier, layers] of byTier) {
+      for (const layer of ["surface", "normal", "orm"])
+        assert(layers.has(layer), `Missing ${tier} ${layer} map for ${id}`);
+      assert(
+        [...layers].every((layer) => !layer.startsWith("portrait")),
+        `Unexpected WebGL portrait for ${id}`,
+      );
+    }
+  }
+  return Object.fromEntries(
+    [...byTier].map(([tier, layers]) => [tier, [...layers].sort()]),
+  );
 }
 
 async function record(index, lane) {
@@ -154,22 +202,17 @@ async function record(index, lane) {
     });
     await page.goto(url);
     const id = await visibleTheme(page, software);
-    if (verifyDetails) {
-      const base = `/landing-art/v10/${id}`;
-      await expect.poll(() => visuals.length).toBe(software ? 1 : 2);
-      assert(
-        visuals.every(
-          ({ path, status }) => status === 200 && path.startsWith(base),
-        ),
-      );
-      if (software)
-        assert.match(visuals[0].path, /-portrait-(1024|2048)\.webp$/);
-      else
-        assert.deepEqual(
-          visuals.map(({ path }) => path.slice(base.length)).sort(),
-          ["-normal.webp", "-surface.webp"],
-        );
-    }
+    if (verifyDetails)
+      await expect
+        .poll(
+          () =>
+            visuals.filter(({ path }) =>
+              software
+                ? /-portrait-(1024|2048)\.webp$/.test(path)
+                : /-(surface|normal|orm)\.webp$/.test(path),
+            ).length,
+        )
+        .toBeGreaterThanOrEqual(software ? 1 : 3);
     const timings = measure
       ? await page.evaluate(async () => {
           const frame = () =>
@@ -219,7 +262,9 @@ async function record(index, lane) {
       index,
       id,
       sha256,
-      ...(verifyDetails ? { visuals } : {}),
+      ...(verifyDetails
+        ? { visuals, artByTier: verifyThemeArt(visuals, id, software) }
+        : {}),
       ...(timings ? { timings } : {}),
     });
   } finally {
@@ -267,6 +312,7 @@ try {
     await context.close();
   }
   assert.equal(report.modelRequests, 0);
+  assert.equal(report.blockedWrites, 0);
   report.passed = true;
 } catch (error) {
   report.passed = false;
