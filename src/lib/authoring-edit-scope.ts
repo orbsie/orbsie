@@ -1,0 +1,763 @@
+import { applyArtDirectionPatch } from "./art-direction";
+import type { Entity, Group, ModelCommand, Project } from "./protocol";
+
+export class AuthoringEditScopeError extends Error {
+  constructor(
+    readonly code: "stale-base" | "ambiguous-target" | "outside-scope",
+    message: string,
+  ) {
+    super(message);
+    this.name = "AuthoringEditScopeError";
+  }
+}
+
+type Intent = "material" | "geometry" | "general";
+type SceneNode = Entity | Group;
+type EnvironmentField =
+  "sky" | "ground" | "water" | "lighting" | "palette" | "camera";
+type Selection = {
+  kind: "selected";
+  intent: Intent;
+  selectedId: string;
+  targetId: string;
+  entityIds: ReadonlySet<string>;
+  groupIds: ReadonlySet<string>;
+  removalIds: ReadonlySet<string>;
+  allowParts: boolean;
+  allowDuplicate: boolean;
+  allowDecals: boolean;
+  allowBehavior: boolean;
+  allowCollider: boolean;
+  environmentFields: ReadonlySet<EnvironmentField>;
+  sharedGeometryIds: ReadonlySet<string>;
+};
+
+export type AuthoringEditScope = (
+  { kind: "project"; intent: "general"; selectedId?: undefined } | Selection
+) & {
+  projectId: string;
+  baseRevision: number;
+};
+
+// An immutable snapshot is private to this process. The provider receives only
+// the public intent and target summary and cannot authorize its own writes.
+const baselines = new WeakMap<AuthoringEditScope, Project>();
+
+function sameValue(left: unknown, right: unknown): boolean {
+  if (left === right) return true;
+  if (Array.isArray(left) && Array.isArray(right))
+    return (
+      left.length === right.length &&
+      left.every((value, i) => sameValue(value, right[i]))
+    );
+  if (
+    !left ||
+    !right ||
+    typeof left !== "object" ||
+    typeof right !== "object" ||
+    Array.isArray(left) ||
+    Array.isArray(right)
+  )
+    return false;
+  const a = left as Record<string, unknown>;
+  const b = right as Record<string, unknown>;
+  return (
+    Object.keys(a).every((key) => sameValue(a[key], b[key])) &&
+    Object.keys(b).every((key) => a[key] !== undefined || b[key] === undefined)
+  );
+}
+
+function outsideScope(
+  message = "This update tried to change an object outside the selection. Select the object you want to edit and try again.",
+): never {
+  throw new AuthoringEditScopeError("outside-scope", message);
+}
+
+function staleBase(): never {
+  throw new AuthoringEditScopeError(
+    "stale-base",
+    "The world changed while this edit was running. Retry from the current revision.",
+  );
+}
+
+function baselineFor(scope: AuthoringEditScope) {
+  const baseline = baselines.get(scope);
+  if (!baseline) staleBase();
+  return baseline;
+}
+
+const wholeWorldRequest =
+  /^(?:please\s+)?(?:completely\s+)?(?:rebuild|replace|redesign|remake|reset|regenerate)\s+(?:(?:the|this|my)\s+)?(?:entire|whole)\s+(?:world|scene|game)(?:[.!\s]*$|\s+(?:with|from scratch|as|into|using|around|to)\b)/i;
+const worldPreservation =
+  /\b(?:except|preserve|keep|leave|retain|unchanged|instead|do not|don't|only change)\b/i;
+const materialRequest =
+  /\b(?:recolou?r|colou?r|palette|tint|textures?|materials?|finish|paint|glossy|matte|shiny|roughness|metalness|brass|bronze|copper|ceramic|chrome|metallic|marble|wooden|red|orange|yellow|green|teal|blue|pink|purple|white|black|grey|gray|beige|[a-f0-9]{6})\b/i;
+const shapeRequest =
+  /\b(?:reshape|remodel|resize|rebuild|replace|sculpt|curve|round|flatten|stretch|rotate|move|shift|scale|extrude|widen|shorten|lengthen|enlarge|shrink|larger|smaller|bigger|taller|shorter|wider|narrower|thicker|thinner|giant|dimensions?|diameter|radius|height|width|shape|geometry|mesh)\b/i;
+const newIdentity =
+  /\b(?:turn|convert)\b[^.!?]{0,90}\binto\b|\bmake\s+(?:this|it|the selected (?:object|model))\s+(?:an?|into)\b/i;
+const preserveShape =
+  /\b(?:keep|retain|preserve|do not change|don't change|without changing)\b[^.!?;,]{0,55}\b(?:geometry|mesh|shape|silhouette|dimensions|pose|size)\b|\b(?:same|unchanged)\s+(?:geometry|mesh|shape|silhouette)\b/i;
+const appearanceOnly =
+  /\b(?:only|just)\s+(?:change\s+)?(?:the\s+)?(?:recolou?r|colou?r|material|finish|texture|tint|paint)\b/i;
+const addPart =
+  /\b(?:add|attach|build|create|insert|replace|expand|assemble)\b[^.!?]{0,55}\b(?:parts?|components?|assembly|pieces?|modules?|handle|railing|blade|cap|leg|fin|wheel|wing|door|lid|brace)s?\b/i;
+const decalRequest = /\b(?:decals?|stickers?|badge|logo|painted mark)\b/i;
+const duplicateRequest = /^(?:please\s+)?(?:duplicate|copy|clone)\b/i;
+const removeTarget = /^(?:please\s+)?(?:remove|delete|erase)\s+(?:the\s+)?/i;
+const directEditTarget =
+  /^(?:please\s+)?(?:recolou?r|colou?r|paint|tint|change|make|resize|reshape|scale|move|rotate|remove|delete|erase|duplicate|copy|clone|replace|rebuild|redesign|remake|regenerate|round|flatten|stretch|widen|shorten|enlarge|shrink)\s+(?:the\s+)?/i;
+
+function words(value: string) {
+  return (
+    value
+      .toLowerCase()
+      .match(/[\p{L}\p{N}]+/gu)
+      ?.join(" ") ?? ""
+  );
+}
+
+function startsWithName(value: string, node: SceneNode) {
+  return [node.label, node.id].some((name) => {
+    const normalized = words(name);
+    return (
+      normalized.length >= 2 &&
+      (value === normalized || value.startsWith(`${normalized} `))
+    );
+  });
+}
+
+function treeIds(project: Project, id: string) {
+  const groups = project.groups ?? [];
+  const groupIds = new Set(groups.some((group) => group.id === id) ? [id] : []);
+  for (const groupId of groupIds)
+    for (const group of groups)
+      if (group.parentId === groupId) groupIds.add(group.id);
+  const entityIds = new Set(
+    project.entities.flatMap((entity) =>
+      entity.id === id || (entity.parentId && groupIds.has(entity.parentId))
+        ? [entity.id]
+        : [],
+    ),
+  );
+  return { groupIds, entityIds };
+}
+
+const directEnvironment =
+  /^(?:please\s+)?(?:change|set|make|adjust|recolou?r|brighten|darken|warm|cool)\s+(?:the\s+)?(sky|ground|water|lighting|palette|camera)\b/i;
+
+export function deriveAuthoringEditScope(
+  prompt: string,
+  selected: string | undefined,
+  project: Project,
+): AuthoringEditScope {
+  const base = { projectId: project.id, baseRevision: project.revision };
+  const instruction = prompt.trim();
+  if (
+    selected === undefined ||
+    (wholeWorldRequest.test(instruction) &&
+      !instruction.includes("?") &&
+      !worldPreservation.test(instruction))
+  ) {
+    const scope: AuthoringEditScope = {
+      ...base,
+      kind: "project",
+      intent: "general",
+    };
+    baselines.set(scope, structuredClone(project));
+    return scope;
+  }
+
+  const nodes = [...project.entities, ...(project.groups ?? [])];
+  const selection = nodes.find(({ id }) => id === selected);
+  if (!selection)
+    throw new AuthoringEditScopeError(
+      "ambiguous-target",
+      "The selected object is no longer available. Select an existing object and try again.",
+    );
+  const tree = treeIds(project, selected);
+  const clauses = instruction
+    .split(/[.!?;\n]|\b(?:and then|then|and|but)\b/i)
+    .map((clause) => clause.trim());
+  const named = new Set<string>();
+  const environmentFields = new Set<EnvironmentField>();
+  for (const clause of clauses) {
+    const action = clause.match(directEditTarget)?.[0];
+    const subject = action ? words(clause.slice(action.length)) : "";
+    const matches = nodes.filter((node) => startsWithName(subject, node));
+    const exact = matches.find(({ id }) => words(id) === subject);
+    if (exact) named.add(exact.id);
+    else if (matches.length > 1) {
+      throw new AuthoringEditScopeError(
+        "ambiguous-target",
+        "More than one object matches the request. Select the exact object and try again.",
+      );
+    } else if (matches.length === 1) named.add(matches[0].id);
+    const field = clause.match(directEnvironment)?.[1]?.toLowerCase() as
+      EnvironmentField | undefined;
+    if (field && matches.length === 0) environmentFields.add(field);
+  }
+  if (
+    [...named].some((id) => !tree.entityIds.has(id) && !tree.groupIds.has(id))
+  )
+    throw new AuthoringEditScopeError(
+      "ambiguous-target",
+      "The request names an object outside the selection. Select the object you want to edit and try again.",
+    );
+  const targetId = named.size === 1 ? [...named][0] : selected;
+  const groupIds = new Set<string>();
+  const entityIds = new Set<string>();
+  for (const id of named.size ? named : [selected]) {
+    const target = id === selected ? tree : treeIds(project, id);
+    for (const group of target.groupIds) groupIds.add(group);
+    for (const entity of target.entityIds) entityIds.add(entity);
+  }
+
+  // Words narrow an edit and enable specific operations. They cannot expand
+  // the target write set. Material-only edits also receive a structural check.
+  const material = materialRequest.test(instruction);
+  const preserve =
+    preserveShape.test(instruction) || appearanceOnly.test(instruction);
+  const descriptiveClauses = clauses.filter(
+    (clause) =>
+      !/^(?:keep|preserve|retain|without|do not|don't|never|avoid)\b/i.test(
+        clause,
+      ),
+  );
+  const shape = descriptiveClauses.some(
+    (clause) => shapeRequest.test(clause) || newIdentity.test(clause),
+  );
+  const intent =
+    preserve || (material && !shape)
+      ? "material"
+      : shape && !material
+        ? "geometry"
+        : "general";
+  const removalIds = new Set<string>();
+  for (const clause of descriptiveClauses) {
+    const removal = clause.match(removeTarget)?.[0];
+    if (!removal || intent === "material") continue;
+    const subject = words(clause.slice(removal.length));
+    for (const node of nodes)
+      if (
+        (entityIds.has(node.id) || groupIds.has(node.id)) &&
+        startsWithName(subject, node)
+      )
+        removalIds.add(node.id);
+    if (/^(?:this|it|selected)(?:\s|$)/.test(subject)) removalIds.add(targetId);
+  }
+  for (const id of removalIds) {
+    if (!groupIds.has(id)) continue;
+    const descendants = treeIds(project, id);
+    for (const descendant of descendants.entityIds) removalIds.add(descendant);
+    for (const descendant of descendants.groupIds) removalIds.add(descendant);
+  }
+  const sharedGeometryIds = new Set(
+    (project.campaign?.sharedModels ?? []).flatMap(({ source, instances }) =>
+      [source, ...instances].flatMap(({ levelId, entityId }) =>
+        levelId === project.campaign?.manifest.startLevelId ? [entityId] : [],
+      ),
+    ),
+  );
+  const scope: AuthoringEditScope = {
+    ...base,
+    kind: "selected",
+    intent,
+    selectedId: selected,
+    targetId,
+    entityIds,
+    groupIds,
+    removalIds,
+    allowParts:
+      intent !== "material" &&
+      named.size <= 1 &&
+      descriptiveClauses.some((clause) => addPart.test(clause)),
+    allowDuplicate: intent !== "material" && duplicateRequest.test(instruction),
+    allowDecals:
+      intent !== "material" &&
+      descriptiveClauses.some((clause) => decalRequest.test(clause)),
+    allowBehavior:
+      intent !== "material" &&
+      descriptiveClauses.some((clause) =>
+        /\b(?:behavior|behaviour|bounce|collect|animate|motion|static|solid|speed)\b/i.test(
+          clause,
+        ),
+      ),
+    allowCollider:
+      intent !== "material" &&
+      descriptiveClauses.some((clause) =>
+        /\b(?:collider|collision)\b/i.test(clause),
+      ),
+    environmentFields,
+    sharedGeometryIds,
+  };
+  baselines.set(scope, structuredClone(project));
+  return scope;
+}
+
+export function assertAuthoringEditBase(
+  scope: AuthoringEditScope,
+  current: Project,
+) {
+  const { messages: _currentMessages, ...currentScene } = current;
+  const { messages: _baselineMessages, ...baselineScene } = baselineFor(scope);
+  if (!sameValue(currentScene, baselineScene)) staleBase();
+}
+
+function assertRevision(scope: AuthoringEditScope, current: Project) {
+  if (current.id !== scope.projectId || current.revision < scope.baseRevision)
+    staleBase();
+  if (scope.kind === "selected" && current.revision === scope.baseRevision)
+    assertAuthoringEditBase(scope, current);
+}
+
+function geometryShape(
+  geometry:
+    Extract<ModelCommand, { type: "set_geometry" }>["geometry"] | undefined,
+): unknown {
+  if (!geometry) return geometry;
+  const { tint: _tint, ...shape } = geometry;
+  if ("parts" in shape && shape.parts)
+    return {
+      ...shape,
+      parts: shape.parts.map(
+        ({
+          color: _color,
+          roughness: _roughness,
+          metalness: _metalness,
+          ...part
+        }) => part,
+      ),
+    };
+  return shape;
+}
+
+function materialInvariant(entity: Entity) {
+  const {
+    color: _color,
+    materialRole: _material,
+    surface: _surface,
+    surfaceSlots: _slots,
+    geometrySourceId: _source,
+    geometry,
+    ...rest
+  } = entity;
+  return { ...rest, geometry: geometryShape(geometry) };
+}
+
+function decalTarget(entity: Entity | undefined) {
+  return entity?.geometry?.kind === "decal"
+    ? entity.geometry.targetId
+    : undefined;
+}
+
+function allowedParent(
+  parentId: string | null | undefined,
+  originalParent: string | null | undefined,
+  writableGroups: ReadonlySet<string>,
+) {
+  return (
+    (parentId ?? null) === (originalParent ?? null) ||
+    (parentId != null && writableGroups.has(parentId))
+  );
+}
+
+function ownership(scope: Selection, baseline: Project, current: Project) {
+  const baselineGroups = new Map(
+    (baseline.groups ?? []).map((group) => [group.id, group]),
+  );
+  const baselineEntities = new Map(
+    baseline.entities.map((entity) => [entity.id, entity]),
+  );
+  const target =
+    baselineGroups.get(scope.targetId) ?? baselineEntities.get(scope.targetId)!;
+  const newGroups = new Set<string>();
+  const wrappers = new Set<string>();
+  if (scope.allowParts) {
+    const additions = (current.groups ?? []).filter(
+      ({ id }) => !baselineGroups.has(id) && !baselineEntities.has(id),
+    );
+    if (!scope.groupIds.size) {
+      for (const group of additions.filter(
+        ({ parentId }) => (parentId ?? null) === (target.parentId ?? null),
+      ))
+        wrappers.add(group.id);
+    }
+    for (const id of [...scope.groupIds, ...wrappers]) newGroups.add(id);
+    for (const id of newGroups)
+      for (const group of additions)
+        if (group.parentId === id) newGroups.add(group.id);
+    for (const id of scope.groupIds) newGroups.delete(id);
+  }
+  const writableGroups = new Set([...scope.groupIds, ...newGroups]);
+  const ownedReceiver = (id: string) =>
+    scope.entityIds.has(id) ||
+    current.entities.some(
+      (entity) =>
+        entity.id === id &&
+        !baselineEntities.has(id) &&
+        !baselineGroups.has(id) &&
+        entity.parentId &&
+        writableGroups.has(entity.parentId),
+    );
+  const writableEntity = (id: string) => {
+    if (scope.entityIds.has(id)) return true;
+    const previous = baselineEntities.get(id);
+    const entity = current.entities.find((candidate) => candidate.id === id);
+    const attachedTo = decalTarget(previous ?? entity);
+    if (attachedTo && scope.allowDecals && ownedReceiver(attachedTo))
+      return true;
+    if (!entity || previous || baselineGroups.has(id)) return false;
+    return (
+      scope.allowDuplicate ||
+      (scope.allowParts &&
+        !!entity.parentId &&
+        writableGroups.has(entity.parentId))
+    );
+  };
+  return {
+    baselineGroups,
+    baselineEntities,
+    target,
+    writableGroups,
+    writableEntity,
+    ownedReceiver,
+    wrappers,
+  };
+}
+
+function environmentAllowed(
+  scope: Selection,
+  before: Project["environment"],
+  after: Project["environment"],
+) {
+  if (sameValue(before, after)) return true;
+  const { artDirection: oldArt = {}, ...oldColors } = before;
+  const { artDirection: newArt = {}, ...newColors } = after;
+  return (
+    (["sky", "ground", "water"] as const).every(
+      (key) =>
+        scope.environmentFields.has(key) ||
+        sameValue(oldColors[key], newColors[key]),
+    ) &&
+    (["lighting", "palette", "camera"] as const).every(
+      (key) =>
+        scope.environmentFields.has(key) || sameValue(oldArt[key], newArt[key]),
+    ) &&
+    sameValue(oldArt.feedback, newArt.feedback)
+  );
+}
+
+function gameAllowed(
+  scope: Selection,
+  before: Project["game"],
+  after: Project["game"],
+) {
+  if (sameValue(before, after)) return true;
+  if (!scope.allowCollider || !before?.physics || !after?.physics) return false;
+  const invariant = ({
+    physics,
+    ...program
+  }: NonNullable<Project["game"]>) => ({
+    ...program,
+    physics: {
+      ...physics!,
+      bodies: physics!.bodies.map((body) => {
+        if (!scope.entityIds.has(body.id) || !body.collider) return body;
+        const { collider, ...fixed } = body;
+        return {
+          ...fixed,
+          collider: { shape: collider.shape, friction: collider.friction },
+        };
+      }),
+    },
+  });
+  return sameValue(invariant(before), invariant(after));
+}
+
+export function assertAuthoringEditCommand(
+  scope: AuthoringEditScope,
+  working: Project,
+  command: ModelCommand,
+) {
+  assertRevision(scope, working);
+  if (scope.kind === "project") return;
+  const baseline = baselineFor(scope);
+  const owned = ownership(scope, baseline, working);
+  const isFresh = (id: string) =>
+    !owned.baselineEntities.has(id) && !owned.baselineGroups.has(id);
+  const parentFor = (id: string) =>
+    (owned.baselineGroups.get(id) ?? owned.baselineEntities.get(id))?.parentId;
+  const linkedGeometry = (id: string) => {
+    if (
+      scope.sharedGeometryIds.has(id) ||
+      working.entities.some(
+        (entity) =>
+          entity.geometrySourceId === id && !owned.writableEntity(entity.id),
+      )
+    )
+      outsideScope(
+        "This object shares geometry outside the selection. Make the object independent before editing its shape or color.",
+      );
+  };
+  switch (command.type) {
+    case "commit_revision":
+      return;
+    case "set_game":
+      if (!gameAllowed(scope, baseline.game, command.game ?? undefined))
+        outsideScope(
+          "This selected edit tried to change the world’s game rules.",
+        );
+      return;
+    case "set_environment": {
+      const { sky, ground, water, artDirection } = command;
+      const next = {
+        ...working.environment,
+        sky: sky ?? working.environment.sky,
+        ground: ground ?? working.environment.ground,
+        water: water ?? working.environment.water,
+        artDirection: applyArtDirectionPatch(
+          working.environment.artDirection,
+          artDirection,
+        ),
+      };
+      if (!environmentAllowed(scope, baseline.environment, next))
+        outsideScope(
+          "This selected edit tried to change the world’s environment.",
+        );
+      return;
+    }
+    case "patch_game_module":
+    case "set_grid_spawn":
+    case "build_grid_layout":
+    case "build_level_layout":
+    case "revise_level_zone":
+      outsideScope(
+        "This selected edit tried to change a game or layout outside the selection.",
+      );
+    case "reserve_entity":
+      if (
+        !scope.allowParts ||
+        !isFresh(command.entity.id) ||
+        !command.entity.parentId ||
+        !owned.writableGroups.has(command.entity.parentId)
+      )
+        outsideScope("New parts must belong to the selected model.");
+      return;
+    case "create_group": {
+      const { id, parentId } = command.group;
+      const wrapper =
+        !scope.groupIds.size &&
+        !owned.wrappers.size &&
+        (parentId ?? null) === (owned.target.parentId ?? null);
+      if (
+        !scope.allowParts ||
+        !isFresh(id) ||
+        (!wrapper && (!parentId || !owned.writableGroups.has(parentId)))
+      )
+        outsideScope("New groups must belong to the selected model.");
+      return;
+    }
+    case "duplicate_entity":
+      if (
+        !scope.allowDuplicate ||
+        !isFresh(command.id) ||
+        !owned.writableEntity(command.sourceId) ||
+        !allowedParent(
+          command.parentId ?? parentFor(command.sourceId),
+          parentFor(command.sourceId),
+          owned.writableGroups,
+        )
+      )
+        outsideScope(
+          "This selected edit did not authorize a copy in that location.",
+        );
+      return;
+    case "set_surface_decal": {
+      const target = decalTarget(owned.baselineEntities.get(command.id));
+      const selectedDecal =
+        scope.entityIds.has(command.id) && target === command.targetId;
+      if (
+        !scope.allowDecals ||
+        (!selectedDecal &&
+          (!owned.ownedReceiver(command.targetId) ||
+            (!isFresh(command.id) && target !== command.targetId)))
+      )
+        outsideScope("Place the decal on the selected object.");
+      return;
+    }
+    default:
+      break;
+  }
+  const id = command.type === "align_anchors" ? command.source.id : command.id;
+  if (!owned.writableEntity(id) && !owned.writableGroups.has(id))
+    outsideScope();
+  if (scope.intent === "material") {
+    const current = working.entities.find((entity) => entity.id === id);
+    const materialGeometry =
+      command.type === "set_geometry" &&
+      sameValue(
+        geometryShape(current?.geometry),
+        geometryShape(command.geometry),
+      );
+    if (
+      !materialGeometry &&
+      command.type !== "set_material" &&
+      command.type !== "set_surface" &&
+      command.type !== "make_instance_unique"
+    )
+      outsideScope(
+        "This material edit tried to change the selected object’s shape or behavior.",
+      );
+  }
+  if (
+    command.type === "set_geometry" ||
+    command.type === "make_instance_unique" ||
+    (command.type === "set_material" && command.color !== undefined)
+  )
+    linkedGeometry(id);
+  if (
+    (command.type === "remove_entity" || command.type === "remove_group") &&
+    !scope.removalIds.has(id)
+  )
+    outsideScope(
+      "Removing an existing object requires an explicit removal request.",
+    );
+  if (
+    command.type === "set_parent" &&
+    !allowedParent(command.parentId, parentFor(id), owned.writableGroups)
+  )
+    outsideScope(
+      "This edit tried to move the selection to an unrelated group.",
+    );
+  if (
+    command.type === "set_behavior" &&
+    !scope.allowBehavior &&
+    !sameValue(command.behavior, owned.baselineEntities.get(id)?.behavior)
+  )
+    outsideScope("This selected edit tried to change gameplay behavior.");
+}
+
+export function assertAuthoringEditResult(
+  scope: AuthoringEditScope,
+  candidate: Project,
+  { final = false } = {},
+) {
+  assertRevision(scope, candidate);
+  if (scope.kind === "project") return;
+  const baseline = baselineFor(scope);
+  if (!environmentAllowed(scope, baseline.environment, candidate.environment))
+    outsideScope("This selected edit tried to change the world’s environment.");
+  if (!gameAllowed(scope, baseline.game, candidate.game))
+    outsideScope("This selected edit tried to change the world’s game rules.");
+  if (
+    candidate.title !== baseline.title ||
+    candidate.seed !== baseline.seed ||
+    !sameValue(baseline.levelLayouts, candidate.levelLayouts) ||
+    !sameValue(baseline.campaign, candidate.campaign)
+  )
+    outsideScope(
+      "This selected edit tried to change a saved world layout or campaign.",
+    );
+  const owned = ownership(scope, baseline, candidate);
+  const entities = new Map(
+    candidate.entities.map((entity) => [entity.id, entity]),
+  );
+  const groups = new Map(
+    (candidate.groups ?? []).map((group) => [group.id, group]),
+  );
+  for (const previous of baseline.entities) {
+    const entity = entities.get(previous.id);
+    if (sameValue(previous, entity)) continue;
+    const receiver = decalTarget(previous);
+    if (
+      !entity &&
+      (scope.removalIds.has(previous.id) ||
+        (receiver && scope.removalIds.has(receiver)))
+    )
+      continue;
+    if (!entity || !owned.writableEntity(previous.id)) outsideScope();
+    if (
+      scope.intent === "material" &&
+      !sameValue(materialInvariant(previous), materialInvariant(entity))
+    )
+      outsideScope(
+        "This material edit tried to change the selected object’s shape or behavior.",
+      );
+    if (
+      previous.geometrySourceId !== entity.geometrySourceId &&
+      entity.geometrySourceId !== undefined
+    )
+      outsideScope(
+        "This edit tried to link an existing object to another model.",
+      );
+    if (
+      !allowedParent(entity.parentId, previous.parentId, owned.writableGroups)
+    )
+      outsideScope(
+        "This edit tried to move the selection to an unrelated group.",
+      );
+    if (receiver && receiver !== decalTarget(entity))
+      outsideScope("This edit tried to move a decal to a different receiver.");
+    if (!scope.allowBehavior && !sameValue(previous.behavior, entity.behavior))
+      outsideScope("This selected edit tried to change gameplay behavior.");
+    if (
+      scope.sharedGeometryIds.has(previous.id) &&
+      !sameValue(previous.geometry, entity.geometry)
+    )
+      outsideScope("This object shares its geometry across campaign levels.");
+    if (final && entity.stage !== "ready")
+      outsideScope(
+        "The selected model needs to finish before this edit can be saved.",
+      );
+  }
+  for (const previous of baseline.groups ?? []) {
+    const group = groups.get(previous.id);
+    if (
+      sameValue(previous, group) ||
+      (!group && scope.removalIds.has(previous.id))
+    )
+      continue;
+    if (
+      !group ||
+      !scope.groupIds.has(previous.id) ||
+      scope.intent === "material" ||
+      !allowedParent(group.parentId, previous.parentId, owned.writableGroups)
+    )
+      outsideScope();
+  }
+  for (const entity of candidate.entities) {
+    if (owned.baselineEntities.has(entity.id)) continue;
+    if (
+      !owned.writableEntity(entity.id) ||
+      owned.baselineGroups.has(entity.id) ||
+      (final && entity.stage !== "ready")
+    )
+      outsideScope(
+        "A new part falls outside the selected model or is unfinished.",
+      );
+  }
+  for (const group of groups.values()) {
+    if (owned.baselineGroups.has(group.id)) continue;
+    if (!owned.writableGroups.has(group.id))
+      outsideScope("A new group falls outside the selected model.");
+  }
+  if (owned.wrappers.size > 1)
+    outsideScope("The replacement created multiple separate model groups.");
+  if (final && owned.wrappers.size) {
+    let parentId = entities.get(scope.targetId)?.parentId;
+    const visited = new Set<string>();
+    while (
+      parentId &&
+      !owned.wrappers.has(parentId) &&
+      !visited.has(parentId)
+    ) {
+      visited.add(parentId);
+      parentId = groups.get(parentId)?.parentId;
+    }
+    if (!parentId || !owned.wrappers.has(parentId))
+      outsideScope(
+        "The replacement parts need to be attached to the selected model before saving.",
+      );
+  }
+}

@@ -1,0 +1,374 @@
+import { describe, expect, it } from "vitest";
+import {
+  AuthoringEditScopeError,
+  assertAuthoringEditBase,
+  assertAuthoringEditCommand,
+  assertAuthoringEditResult,
+  deriveAuthoringEditScope,
+} from "../src/lib/authoring-edit-scope";
+import {
+  applyOperation,
+  blankProject,
+  committed,
+  projectSchema,
+  type Command,
+  type Entity,
+  type Group,
+  type Project,
+} from "../src/lib/protocol";
+
+function object(id: string, label: string, parentId?: string): Entity {
+  return {
+    id,
+    label,
+    parentId,
+    position: [0, 0, 0],
+    scale: [1, 1, 1],
+    color: "#226644",
+    geometry: { kind: "rock", detail: "refined" },
+    stage: "ready",
+  };
+}
+
+function group(id: string, parentId?: string): Group {
+  return { id, parentId, label: id, position: [0, 0, 0], scale: [1, 1, 1] };
+}
+
+function world() {
+  return projectSchema.parse({
+    ...blankProject(),
+    revision: 9,
+    entities: [object("lantern", "Lantern"), object("pedestal", "Stone Stand")],
+    game: {
+      rules: [
+        {
+          id: "award",
+          trigger: { type: "click", entityId: "pedestal" },
+          actions: [{ type: "add_score", amount: 2 }],
+        },
+      ],
+    },
+  });
+}
+
+const commit = { type: "commit_revision", message: "Edited." } as const;
+const recolor = {
+  type: "set_material",
+  id: "lantern",
+  color: "#aa4433",
+} as const;
+
+function transaction(baseline: Project, prompt: string, selected = "lantern") {
+  const scope = deriveAuthoringEditScope(prompt, selected, baseline);
+  let cursor = { runId: "follow-up", sequence: 0, seen: new Set<string>() };
+  let draft = baseline;
+  function apply(command: Command) {
+    assertAuthoringEditCommand(scope, draft, command);
+    const result = applyOperation(
+      draft,
+      {
+        version: 1,
+        projectId: baseline.id,
+        runId: cursor.runId,
+        operationId: `op-${cursor.sequence + 1}`,
+        sequence: cursor.sequence + 1,
+        baseRevision: draft.revision,
+        command,
+      },
+      cursor,
+    );
+    assertAuthoringEditResult(scope, result.project, {
+      final: command.type === "commit_revision",
+    });
+    draft = result.project;
+    cursor = result.cursor;
+    return draft;
+  }
+  return { apply, scope, draft: () => draft };
+}
+
+describe("revision-bound selected follow-ups", () => {
+  it("rejects unrelated writes before they can mutate the draft", () => {
+    const baseline = world();
+    const run = transaction(baseline, "Recolor this lantern red");
+    run.apply(recolor);
+    expect(() => run.apply({ ...recolor, id: "pedestal" })).toThrow(
+      AuthoringEditScopeError,
+    );
+    expect(() => run.apply({ type: "remove_entity", id: "lantern" })).toThrow(
+      AuthoringEditScopeError,
+    );
+    expect(() =>
+      run.apply({ type: "set_environment", sky: "#113355" }),
+    ).toThrow(/environment/);
+    expect(() => run.apply({ type: "set_game", game: null })).toThrow(
+      /game rules/,
+    );
+    expect(run.draft().entities[1]).toEqual(baseline.entities[1]);
+    expect(baseline.entities[0].color).toBe("#226644");
+    expect(baseline.revision).toBe(9);
+  });
+
+  it("checks collateral changes again against the original scene", () => {
+    const baseline = world();
+    const { scope } = transaction(baseline, "Make it wider");
+    const patch = { ...baseline, revision: 10 };
+    expect(() =>
+      assertAuthoringEditResult(scope, {
+        ...patch,
+        entities: [baseline.entities[0]],
+      }),
+    ).toThrow(AuthoringEditScopeError);
+    expect(() =>
+      assertAuthoringEditResult(scope, {
+        ...patch,
+        environment: { ...patch.environment, sky: "#000000" },
+      }),
+    ).toThrow(/environment/);
+    expect(() =>
+      assertAuthoringEditResult(scope, { ...patch, game: undefined }),
+    ).toThrow(/game rules/);
+  });
+
+  it("permits tinting and surface changes while preserving geometry and rules", () => {
+    const baseline = world();
+    const run = transaction(
+      baseline,
+      "Keep this shape and give it a red finish",
+    );
+    run.apply(recolor);
+    expect(run.scope.intent).toBe("material");
+    expect(() =>
+      run.apply({ type: "set_transform", id: "lantern", scale: [2, 2, 2] }),
+    ).toThrow(/shape or behavior/);
+    expect(() =>
+      run.apply({
+        type: "set_geometry",
+        id: "lantern",
+        geometry: { kind: "tree", detail: "refined" },
+      }),
+    ).toThrow(/shape or behavior/);
+    const equivalentGame = Object.fromEntries(
+      Object.entries(baseline.game!).reverse(),
+    ) as Project["game"];
+    run.apply({ type: "set_game", game: equivalentGame! });
+    const result = run.apply(commit);
+    expect(result.entities[0].geometry).toEqual({
+      ...baseline.entities[0].geometry,
+      tint: recolor.color,
+    });
+    expect(result.entities[1]).toEqual(baseline.entities[1]);
+    expect(result.game).toEqual(baseline.game);
+    expect(result.environment).toEqual(baseline.environment);
+  });
+
+  it("allows a custom part repaint but detects a disguised dimension change", () => {
+    const baseline = world();
+    const part = {
+      shape: "box" as const,
+      position: [0, 0, 0] as [number, number, number],
+      scale: [1, 1, 1] as [number, number, number],
+      color: "#000000",
+    };
+    baseline.entities[0].geometry = {
+      kind: "custom",
+      detail: "refined",
+      parts: [part],
+    };
+    const run = transaction(baseline, "Make the surface a matte black");
+    run.apply({
+      type: "set_geometry",
+      id: "lantern",
+      geometry: {
+        kind: "custom",
+        detail: "refined",
+        parts: [{ ...part, color: "#111111", roughness: 0.8 }],
+      },
+    });
+    expect(() =>
+      run.apply({
+        type: "set_geometry",
+        id: "lantern",
+        geometry: {
+          kind: "custom",
+          detail: "refined",
+          parts: [{ ...part, scale: [2, 1, 1] }],
+        },
+      }),
+    ).toThrow(/shape or behavior/);
+  });
+
+  it("keeps the original entity and game when replacing the selected geometry", () => {
+    const baseline = world();
+    const run = transaction(baseline, "Turn this into a mushroom");
+    run.apply({
+      type: "set_geometry",
+      id: "lantern",
+      geometry: { kind: "mushroom", detail: "refined" },
+    });
+    run.apply({ type: "set_label", id: "lantern", label: "Mushroom" });
+    const saved = committed(run.apply(commit), baseline);
+    expect(saved.entities[0]).toMatchObject({
+      id: "lantern",
+      label: "Mushroom",
+      geometry: { kind: "mushroom" },
+    });
+    expect(saved.entities[1]).toEqual(baseline.entities[1]);
+    expect(saved.game).toEqual(baseline.game);
+    assertAuthoringEditBase(run.scope, structuredClone(baseline));
+    expect(() => assertAuthoringEditBase(run.scope, saved)).toThrow(
+      /world changed/,
+    );
+    expect(() =>
+      assertAuthoringEditBase(run.scope, {
+        ...baseline,
+        entities: [
+          { ...baseline.entities[0], color: "#001122" },
+          baseline.entities[1],
+        ],
+      }),
+    ).toThrow(/world changed/);
+  });
+
+  it("permits scope-bound group edits but keeps parent and sibling groups untouched", () => {
+    const baseline = world();
+    baseline.groups = [
+      group("parent"),
+      group("section", "parent"),
+      group("sibling", "parent"),
+    ];
+    baseline.entities[0].parentId = "section";
+    baseline.entities[1].parentId = "sibling";
+    const run = transaction(baseline, "Move this group upward", "section");
+    expect(() =>
+      run.apply({
+        type: "set_group_transform",
+        id: "parent",
+        position: [0, 3, 0],
+      }),
+    ).toThrow(AuthoringEditScopeError);
+    run.apply({
+      type: "set_group_transform",
+      id: "section",
+      position: [0, 2, 0],
+    });
+    expect(run.apply(commit).groups).toEqual([
+      baseline.groups[0],
+      { ...baseline.groups[1], position: [0, 2, 0] },
+      baseline.groups[2],
+    ]);
+  });
+
+  it("requires replacement parts to remain inside a group owning the selected model", () => {
+    const baseline = world();
+    const run = transaction(baseline, "Add a handle component to this lantern");
+    const wrapper = group("lantern-parts");
+    run.apply({ type: "create_group", group: wrapper });
+    expect(() => run.apply(commit)).toThrow(/attached to the selected model/);
+    expect(() =>
+      run.apply({ type: "reserve_entity", entity: object("handle", "Handle") }),
+    ).toThrow(/belong to the selected model/);
+    run.apply({
+      type: "set_parent",
+      id: "lantern",
+      parentId: wrapper.id,
+      keepWorldTransform: true,
+    });
+    run.apply({
+      type: "reserve_entity",
+      entity: object("handle", "Handle", wrapper.id),
+    });
+    expect(() => run.apply(commit)).toThrow(/unfinished/);
+    run.apply({
+      type: "set_geometry",
+      id: "handle",
+      geometry: { kind: "arch", detail: "refined" },
+    });
+    expect(run.apply(commit).entities).toMatchObject([
+      { id: "lantern", parentId: wrapper.id },
+      baseline.entities[1],
+      { id: "handle", parentId: wrapper.id, stage: "ready" },
+    ]);
+  });
+
+  it("requires local detachment where geometry is linked outside the selection", () => {
+    const baseline = world();
+    baseline.entities.push({
+      ...baseline.entities[0],
+      id: "copy",
+      label: "Copy",
+      geometrySourceId: "lantern",
+    });
+    const source = transaction(baseline, "Recolor the lantern red");
+    expect(() => source.apply(recolor)).toThrow(/shares geometry/);
+    expect(() =>
+      source.apply({ type: "make_instance_unique", id: "lantern" }),
+    ).toThrow(/shares geometry/);
+    const instance = transaction(baseline, "Recolor this red", "copy");
+    instance.apply({ type: "make_instance_unique", id: "copy" });
+    instance.apply({ ...recolor, id: "copy" });
+    const saved = instance.apply(commit);
+    expect(saved.entities[0]).toEqual(baseline.entities[0]);
+    expect(saved.entities[2].geometrySourceId).toBeUndefined();
+    expect(saved.entities[2].color).toBe(recolor.color);
+  });
+
+  it("rejects ambiguous named targets and honors a named descendant", () => {
+    const baseline = world();
+    expect(() =>
+      deriveAuthoringEditScope(
+        "Recolor the Stone Stand blue",
+        "lantern",
+        baseline,
+      ),
+    ).toThrow(/outside the selection/);
+    baseline.groups = [group("assembly")];
+    baseline.entities.forEach((entity) => {
+      entity.parentId = "assembly";
+    });
+    const scoped = transaction(baseline, "Recolor the Lantern red", "assembly");
+    expect(() => scoped.apply({ ...recolor, id: "pedestal" })).toThrow(
+      AuthoringEditScopeError,
+    );
+    expect(scoped.apply(recolor).entities[0].color).toBe(recolor.color);
+  });
+
+  it("allows explicitly named environment fields and explicitly whole-world edits", () => {
+    const baseline = world();
+    const sky = transaction(baseline, "Make the sky pink");
+    expect(() =>
+      sky.apply({ type: "set_environment", sky: "#ff3344", ground: "#555555" }),
+    ).toThrow(/environment/);
+    expect(
+      sky.apply({ type: "set_environment", sky: "#ff3344" }).environment,
+    ).toEqual({ ...baseline.environment, sky: "#ff3344" });
+    expect(
+      deriveAuthoringEditScope(
+        "Rebuild the entire world from scratch",
+        "lantern",
+        baseline,
+      ).kind,
+    ).toBe("project");
+    expect(
+      deriveAuthoringEditScope(
+        "Do not replace the whole world. Make this red",
+        "lantern",
+        baseline,
+      ).kind,
+    ).toBe("selected");
+    expect(
+      deriveAuthoringEditScope(
+        "Replace the entire world's lighting",
+        "lantern",
+        baseline,
+      ).kind,
+    ).toBe("selected");
+    expect(
+      deriveAuthoringEditScope(
+        "Rebuild the entire world but keep the Lantern",
+        "lantern",
+        baseline,
+      ).kind,
+    ).toBe("selected");
+  });
+});
