@@ -116,9 +116,13 @@ async function openContext() {
       timeout: 10_000,
     },
   );
-  if (!configResponse.ok() || !confirmedLiveConfig(await configResponse.json()))
-    throw new Halt("staging-config-mismatch");
+  const config = configResponse.ok() ? await configResponse.json() : null;
+  if (!confirmedLiveConfig(config)) throw new Halt("staging-config-mismatch");
   report.configConfirmed = true;
+  report.authoringSupport = {
+    plan: config.authoringPlan === true,
+    checkpoints: config.authoringCheckpoints === true,
+  };
   const trialResponse = await context.request.get(
     new URL("/api/trial", app).href,
     {
@@ -163,7 +167,38 @@ async function openContext() {
         url.pathname,
       );
     if (!generationPath) {
-      return url.origin === app.origin ? route.continue() : route.abort();
+      if (url.origin !== app.origin) return route.abort();
+      // These asset loaders may omit the cookie. Send the automation header
+      // to this origin only and refuse redirects before releasing the response.
+      if (
+        bypass &&
+        request.method() === "GET" &&
+        /^\/(?:assets|materials|player|modeling|api\/generated-models)(?:\/|$)/.test(
+          url.pathname,
+        )
+      ) {
+        try {
+          const response = await route.fetch({
+            headers: {
+              ...request.headers(),
+              "x-vercel-protection-bypass": bypass,
+            },
+            maxRedirects: 0,
+            maxRetries: 0,
+            timeout: 15_000,
+          });
+          try {
+            if (response.status() >= 300 && response.status() < 400)
+              return await route.abort();
+            return await route.fulfill({ response });
+          } finally {
+            await response.dispose();
+          }
+        } catch {
+          return route.abort().catch(() => {});
+        }
+      }
+      return route.continue();
     }
     let body;
     try {
@@ -192,7 +227,17 @@ async function openContext() {
       const entry = { ...reservation, runId, projectId: body.project.id };
       armed.result.request = entry;
       report.reservedRequests.push(entry);
-      return await route.continue();
+      // The permitted browser fetch explicitly rejects redirects.
+      return await route.continue(
+        bypass
+          ? {
+              headers: {
+                ...request.headers(),
+                "x-vercel-protection-bypass": bypass,
+              },
+            }
+          : undefined,
+      );
     } catch {
       runBlocked = true;
       armed.reject(new Halt("generation-admission-interrupted"));
@@ -225,6 +270,36 @@ function terminalFor(page, runId) {
   );
 }
 
+function authoringEvidence(project) {
+  const contract = project.authoring;
+  if (!contract) return { status: "no-saved-plan" };
+  const { plan, progress } = contract;
+  const current =
+    progress?.projectId === project.id &&
+    progress.revision === project.revision;
+  const statuses = new Map(
+    current
+      ? progress.results.map(({ requirementId, status }) => [
+          requirementId,
+          status,
+        ])
+      : [],
+  );
+  return {
+    intent: plan.intent,
+    status: current ? progress.status : "no-proof-at-saved-revision",
+    proofRevision: progress?.revision,
+    outstandingRequirementIds: plan.requirements.flatMap(({ id, optional }) =>
+      !optional && statuses.get(id) !== "verified" ? [id] : [],
+    ),
+    gameplay: plan.requirements.flatMap(({ id, kind }) =>
+      kind === "gameplay"
+        ? [{ id, status: statuses.get(id) ?? "unverified" }]
+        : [],
+    ),
+  };
+}
+
 async function capture(page, result, project) {
   if (project?.entities.length) {
     if (bypass && JSON.stringify(project).includes(bypass))
@@ -236,6 +311,7 @@ async function capture(page, result, project) {
       (entity) => entity.geometry?.job?.recipe,
     ).length;
     result.game = Boolean(project.game);
+    result.authoring = authoringEvidence(project);
     await writeJSON(result.sceneFile, project);
   }
   result.sessionId = new URL(page.url()).searchParams.get("session");
@@ -303,11 +379,9 @@ async function submit(sample, planned, { selectedId } = {}) {
       )
       .toBeTruthy();
     result.diagnostic = terminal;
-    result.status =
-      response.ok() && terminal.terminal.reason === "completed"
-        ? "completed"
-        : "failed";
-    committed = result.status === "completed";
+    result.transportTerminal = terminal.terminal.reason;
+    committed = response.ok() && result.transportTerminal === "completed";
+    result.status = committed ? "scene-captured" : "failed";
     result.elapsedMs = Math.round(performance.now() - start);
     if (committed) {
       await expect
@@ -330,7 +404,11 @@ async function submit(sample, planned, { selectedId } = {}) {
         () => null,
       );
     const saved = await readProject(page).catch(() => null);
-    if (committed && saved?.revision > (previous?.revision ?? 0))
+    if (
+      committed &&
+      result.status === "scene-captured" &&
+      saved?.revision > (previous?.revision ?? 0)
+    )
       sample.project = saved;
     await capture(page, result, saved);
     await save();
@@ -379,14 +457,27 @@ async function witnessPlay(page, project, result) {
     const initial = await gameplayFrame(page);
     await page.waitForTimeout(250);
     const neutral = await gameplayFrame(page);
-    const segments = project.verification?.cases?.find(
-      (test) =>
-        test.segments?.length &&
-        test.segments.every(({ click }) => !click) &&
-        test.checks.some(
-          ({ type, outcome }) => type === "outcome" && outcome === "won",
+    const gameplayRequirements =
+      project.authoring?.plan.requirements.filter(
+        ({ kind }) => kind === "gameplay",
+      ) ?? [];
+    const candidates = gameplayRequirements.flatMap(
+      ({ verification, playtest }) => [
+        ...(verification?.cases ?? []).flatMap(({ segments, checks }) =>
+          segments &&
+          checks.some(
+            ({ type, outcome }) => type === "outcome" && outcome === "won",
+          )
+            ? [segments]
+            : [],
         ),
-    )?.segments;
+        ...(playtest?.expected === "won" ? [playtest.segments] : []),
+      ],
+    );
+    const segments = candidates.find(
+      (sequence) =>
+        sequence.length > 0 && sequence.every(({ click }) => !click),
+    );
     const probe = segments ?? [
       { held: ["up"], frames: 24 },
       { held: ["right"], frames: 24 },
@@ -428,6 +519,11 @@ async function witnessPlay(page, project, result) {
       neutral,
       input,
       beforeRestart,
+      outcomeFromKeyboard:
+        neutral.status === "playing" &&
+        ["won", "lost"].includes(beforeRestart.status)
+          ? beforeRestart.status
+          : undefined,
       restarted: await gameplayFrame(page),
       movementObserved: input.some(({ frame }) =>
         frame?.player.position.some(
@@ -484,7 +580,7 @@ async function witnessExport(page, project, result) {
 
 async function witness(sample, result, { reload = true } = {}) {
   const { page, project } = sample;
-  if (!project || result.status !== "completed") return;
+  if (!project || result.status !== "scene-captured") return;
   if (reload && result.sessionId) {
     try {
       await page.reload({ timeout: 20_000 });
@@ -587,7 +683,7 @@ try {
     ).toBeVisible({ timeout: 35_000 });
     const result = await submit(sample, planned);
     await witness(sample, result);
-    if (result.status === "completed" && sample.project) {
+    if (result.status === "scene-captured" && sample.project) {
       if (
         planned.kind === "model" &&
         !sample.project.game &&
@@ -654,7 +750,9 @@ try {
     await witness(sample, result);
   }
   if (runBlocked) throw new Halt("unapproved-generation-request");
-  report.status = report.results.every(({ status }) => status === "completed")
+  report.status = report.results.every(
+    ({ status }) => status === "scene-captured",
+  )
     ? "captured"
     : "incomplete";
   report.stage = "finished";
