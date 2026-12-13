@@ -3,11 +3,16 @@
 import {
   MAX_REVIEW_IMAGE_BYTES,
   validateReviewImageDataUrl,
+  type SceneReviewCaptureErrorCode,
   type SceneReviewRenderer,
 } from "./review-image";
 import type { WorldNavigationBounds } from "./world-navigation";
 
 export type { SceneReviewRenderer } from "./review-image";
+export {
+  sceneReviewCaptureErrorCodes,
+  type SceneReviewCaptureErrorCode,
+} from "./review-image";
 
 export type SceneReviewSourceState = {
   renderer: SceneReviewRenderer;
@@ -120,18 +125,6 @@ export function sceneReviewCameraViewFromMatrixWorld(
     if (Object.is(forward[axis], -0)) forward[axis] = 0;
   return { position, forward };
 }
-
-export const sceneReviewCaptureErrorCodes = [
-  "aborted",
-  "timeout",
-  "unavailable",
-  "project-mismatch",
-  "superseded-revision",
-  "asset-failed",
-  "invalid-image",
-] as const;
-export type SceneReviewCaptureErrorCode =
-  (typeof sceneReviewCaptureErrorCodes)[number];
 
 export class SceneReviewCaptureError extends Error {
   readonly code: SceneReviewCaptureErrorCode;

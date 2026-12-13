@@ -6,6 +6,18 @@
  */
 export type SceneReviewRenderer = "webgl" | "software";
 
+export const sceneReviewCaptureErrorCodes = [
+  "aborted",
+  "timeout",
+  "unavailable",
+  "project-mismatch",
+  "superseded-revision",
+  "asset-failed",
+  "invalid-image",
+] as const;
+export type SceneReviewCaptureErrorCode =
+  (typeof sceneReviewCaptureErrorCodes)[number];
+
 export type SceneReviewImage = {
   projectId: string;
   revision: number;

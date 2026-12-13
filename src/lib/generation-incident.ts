@@ -13,7 +13,7 @@ import {
   validatedClientRunId,
 } from "./generation-observability";
 import { orbSessionId, projectIdForOrbSession } from "./orb-session";
-import { sceneReviewCaptureErrorCodes } from "./scene-review-capture";
+import { sceneReviewCaptureErrorCodes } from "./review-image";
 
 export const GENERATION_INCIDENT_MAX_BYTES = 8 * 1024;
 export const GENERATION_INCIDENT_RETENTION_DAYS = 14;
