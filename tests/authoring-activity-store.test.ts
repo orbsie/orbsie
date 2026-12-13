@@ -183,6 +183,11 @@ async function waitForPreparation() {
   throw new Error("The throttled preparation activity was not published.");
 }
 
+async function expireEditCaptureWithoutRenderer() {
+  // The optional capture polls for a renderer until its 1.5-second deadline.
+  await vi.advanceTimersByTimeAsync(1_500);
+}
+
 describe("store authoring activity", () => {
   it("ends the initial wait only after a complete, accepted planning note", async () => {
     let stream!: ReadableStreamDefaultController<Uint8Array>;
@@ -981,7 +986,9 @@ describe("store authoring activity", () => {
         vi.fn<typeof fetch>(async () => responseForReplayFixture(fixture)),
       );
 
-      await useOrb.getState().run(`Replay ${fixture.name}`, connection);
+      const run = useOrb.getState().run(`Replay ${fixture.name}`, connection);
+      await expireEditCaptureWithoutRenderer();
+      await run;
       const diagnostic = readGenerationDiagnostics().find(
         (entry) => entry.kind === "generation",
       );
@@ -989,6 +996,7 @@ describe("store authoring activity", () => {
         diagnostic && diagnostic.kind === "generation"
           ? diagnostic.terminal?.reason
           : undefined,
+        fixture.name,
       ).toBe(fixture.expected);
     }
   });
@@ -1314,7 +1322,11 @@ describe("store authoring activity", () => {
     const firstRun = useOrb.getState().run("Build a lantern", connection);
     await waitForPreparation();
     const secondRun = useOrb.getState().run("Finish the world", connection);
+    // Let the replacement's optional screenshot attempt expire while the
+    // first geometry worker is still pending.
+    await expireEditCaptureWithoutRenderer();
     await secondRun;
+    expect(request).toBe(2);
     build.resolve(browserMetadata);
     await firstRun;
 
