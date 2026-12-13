@@ -7,6 +7,7 @@ import {
 } from "./authoring-plan";
 
 type Step = AuthoringPlan["steps"][number];
+type Design = NonNullable<AuthoringPlan["design"]>;
 type SelectedContractScope = {
   kind: "selected";
   intent: "material" | "geometry" | "general";
@@ -212,6 +213,27 @@ function mergeSteps(
   return steps;
 }
 
+function mergeDesignList(saved?: string[], proposed?: string[]) {
+  if (!saved || !proposed) return saved ?? proposed;
+  return [...new Set([...saved, ...proposed])];
+}
+
+function mergeGameDesign(
+  saved?: Design,
+  proposed?: Design,
+): Design | undefined {
+  if (!saved || !proposed) return proposed ?? saved;
+  return {
+    purpose: proposed.purpose,
+    style: saved.style ?? proposed.style,
+    scale: saved.scale ?? proposed.scale,
+    parts: mergeDesignList(saved.parts, proposed.parts),
+    controls: proposed.controls ?? saved.controls,
+    objective: proposed.objective ?? saved.objective,
+    constraints: mergeDesignList(saved.constraints, proposed.constraints),
+  };
+}
+
 /** Merge proposed obligations using authority supplied by the editor. */
 export function reconcileAuthoringPlan(input: {
   prior?: AuthoringPlan;
@@ -243,8 +265,18 @@ export function reconcileAuthoringPlan(input: {
       scope.kind === "project" && proposal.intent === "game"
         ? "game"
         : (prior ?? scopedProposal).intent;
+    const design =
+      scope.kind === "project" && intent === "game" && prior?.intent !== "game"
+        ? mergeGameDesign(prior?.design, proposal.design)
+        : prior?.design;
     return compileAuthoringPlan(
-      { ...(prior ?? scopedProposal), intent, requirements, steps },
+      {
+        ...(prior ?? scopedProposal),
+        intent,
+        ...(design && { design }),
+        requirements,
+        steps,
+      },
       [
         ...existingEntityIds,
         ...(prior?.requirements.flatMap(authoringRequirementTargets) ?? []),
@@ -253,7 +285,7 @@ export function reconcileAuthoringPlan(input: {
   } catch (error) {
     if (!(error instanceof AuthoringPlanError)) throw error;
     throw new AuthoringContractConflictError(
-      "The proposed checks do not fit the saved build plan. The existing requirements are still available.",
+      "The proposed changes do not fit the saved build plan. The existing plan is still available.",
     );
   }
 }
