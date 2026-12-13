@@ -59,6 +59,7 @@ async function expectImage(
     format: "webp",
     width,
     height,
+    channels: portrait ? 4 : 3,
     hasAlpha: portrait,
     hasProfile: false,
   });
