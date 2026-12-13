@@ -8,7 +8,7 @@ import {
 } from "../src/lib/protocol";
 import { createSceneBinding } from "../src/lib/scene-binding";
 import { referencedSurfaceMaterialIds } from "../src/lib/surface-materials";
-import { OPENROUTER_FREE_MODEL } from "../src/lib/server/free-provider-config";
+import { DEEPSEEK_FLASH_1017_MODEL } from "../src/lib/server/free-provider-config";
 import { generateCommands } from "../src/lib/server/generation";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -60,7 +60,7 @@ async function relay(
   vi.stubGlobal("fetch", fetcher);
   const stream = await generateCommands({
     provider: "openrouter",
-    model: OPENROUTER_FREE_MODEL,
+    model: DEEPSEEK_FLASH_1017_MODEL,
     key: "test-key",
     project: blankProject(),
     signal: new AbortController().signal,
@@ -496,7 +496,7 @@ it("surfaces the validated combined draft after continuation without overriding 
   const claimGenerationContinuation = vi.fn(async () => true);
   const stream = await generateCommands({
     provider: "openrouter",
-    model: OPENROUTER_FREE_MODEL,
+    model: DEEPSEEK_FLASH_1017_MODEL,
     key: "test-key",
     project: blankProject(),
     signal: new AbortController().signal,

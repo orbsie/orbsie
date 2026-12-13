@@ -165,6 +165,7 @@ import {
 import ModelQualitySelector from "./model-quality-selector";
 import {
   modelQualityOptions,
+  modelForCatalog,
   isCurrentCatalogRequest,
   parseCatalogModels,
   selectedModelQuality,
@@ -1703,12 +1704,20 @@ export default function Orbsie() {
   const loadProviderModels = useCallback(
     (provider: string, force = false) => {
       if (provider !== "openrouter" && provider !== "gateway") return;
+      const showCatalog = (catalog: CatalogModel[]) => {
+        setModelsProvider(provider);
+        setModels(catalog);
+        setConnectionState((current) => {
+          if (current.provider !== provider) return current;
+          const model = modelForCatalog(provider, current.model, catalog);
+          return model === current.model ? current : { ...current, model };
+        });
+      };
       const cached = modelCatalogCache[provider];
       if (!force && cached) {
         modelCatalogRequest.current?.abort();
         modelCatalogRequest.current = null;
-        setModelsProvider(provider);
-        setModels(cached);
+        showCatalog(cached);
         setModelCatalogLoading(false);
         setModelCatalogError(false);
         return;
@@ -1747,17 +1756,7 @@ export default function Orbsie() {
           const next = parseCatalogModels(data.models);
           if (!next) throw Error("Model catalog invalid");
           setModelCatalogCache((current) => ({ ...current, [provider]: next }));
-          setModelsProvider(provider);
-          setModels(next);
-          setConnectionState((current) => {
-            if (current.provider !== provider || current.model) return current;
-            const balanced = modelModesForProvider(provider).find(
-              (mode) =>
-                mode.label === "Balanced" &&
-                next.some((model: CatalogModel) => model.id === mode.id),
-            );
-            return { ...current, model: balanced?.id ?? "" };
-          });
+          showCatalog(next);
         })
         .catch(() => {
           if (

@@ -2,7 +2,11 @@ import {
   resolveChatGPTPresetOptions,
   type ChatGPTPresetModel,
 } from "./chatgpt-model-presets";
-import { modelModesForProvider, type CatalogModel } from "./model-modes";
+import {
+  modelModesForProvider,
+  OPENROUTER_ASTRA_MODEL,
+  type CatalogModel,
+} from "./model-modes";
 
 export type ModelQualityLabel = "Quality" | "Balanced" | "Budget";
 
@@ -13,6 +17,23 @@ export type ModelQualityOption = {
   model: string | null;
   effort?: string | null;
 };
+
+export function modelForCatalog(
+  provider: string,
+  selected: string,
+  catalog: readonly CatalogModel[],
+): string {
+  if (selected) return selected;
+  const preferred =
+    provider === "openrouter"
+      ? OPENROUTER_ASTRA_MODEL
+      : modelModesForProvider(provider).find(
+          ({ label }) => label === "Balanced",
+        )?.id;
+  return preferred && catalog.some(({ id }) => id === preferred)
+    ? preferred
+    : "";
+}
 
 export function isCurrentCatalogRequest(
   controller: AbortController,

@@ -1,8 +1,9 @@
 import type { ModelCapabilities } from "./model-capabilities";
+export const OPENROUTER_ASTRA_MODEL = "openai/gpt-6-astra";
 export const modelModes = [
   {
     label: "Quality",
-    id: "openai/gpt-6-astra",
+    id: OPENROUTER_ASTRA_MODEL,
     name: "Astra",
     description: "Complex worlds",
   },

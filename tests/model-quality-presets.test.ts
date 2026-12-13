@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   isCurrentCatalogRequest,
+  modelForCatalog,
   modelQualityOptions,
   parseCatalogModels,
   selectedModelQuality,
@@ -17,6 +18,22 @@ const catalog = (ids: string[]) =>
   }));
 
 describe("inline model quality presets", () => {
+  it("selects Astra for a new OpenRouter connection when the catalog supplies it", () => {
+    const available = catalog(["openai/gpt-6-luna", "openai/gpt-6-astra"]);
+    expect(modelForCatalog("openrouter", "", available)).toBe(
+      "openai/gpt-6-astra",
+    );
+    expect(modelForCatalog("openrouter", "openai/gpt-6-luna", available)).toBe(
+      "openai/gpt-6-luna",
+    );
+    expect(modelForCatalog("openrouter", "custom/model", available)).toBe(
+      "custom/model",
+    );
+    expect(
+      modelForCatalog("openrouter", "", catalog(["openai/gpt-6-luna"])),
+    ).toBe("");
+  });
+
   it("uses each provider's exact catalog IDs, including Gateway Budget", () => {
     const openrouter = modelQualityOptions(
       "openrouter",
@@ -28,11 +45,7 @@ describe("inline model quality presets", () => {
     );
     const gateway = modelQualityOptions(
       "gateway",
-      catalog([
-        "openai/gpt-6-astra",
-        "openai/gpt-6-luna",
-        "zai/glm-5.3-flash",
-      ]),
+      catalog(["openai/gpt-6-astra", "openai/gpt-6-luna", "zai/glm-5.3-flash"]),
     );
     expect(
       openrouter.map(({ label, model, available }) => [
@@ -115,10 +128,7 @@ describe("inline model quality presets", () => {
     ).not.toBeNull();
     expect(parseCatalogModels([{ ...valid[0], id: "__proto__" }])).toBeNull();
     expect(
-      parseCatalogModels([
-        ...valid,
-        { ...valid[0], id: "openai/gpt-6-luna" },
-      ]),
+      parseCatalogModels([...valid, { ...valid[0], id: "openai/gpt-6-luna" }]),
     ).toBeNull();
     expect(
       parseCatalogModels([{ ...valid[0], inputPrice: Number.NaN }]),

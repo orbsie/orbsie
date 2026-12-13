@@ -5,7 +5,7 @@ vi.mock(
   "@/lib/server/generation-limits",
   async () => import("../src/lib/server/generation-limits"),
 );
-import { afterEach, expect, it, onTestFinished, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { generationRequest } from "../src/lib/generation-connection";
 import { blankProject, projectSchema } from "../src/lib/protocol";
 import { createSceneBinding } from "../src/lib/scene-binding";
@@ -58,7 +58,11 @@ import { POST } from "../src/app/api/generate/route";
 import { requireGenerationModel } from "../src/lib/server/model-preflight";
 import { GET as getTrial } from "../src/app/api/trial/route";
 import { TrialExhausted } from "../src/lib/server/trial";
-import { OPENROUTER_FREE_MODEL } from "../src/lib/server/free-provider-config";
+import { DEEPSEEK_FLASH_1017_MODEL } from "../src/lib/server/free-provider-config";
+beforeEach(() => {
+  // Continuation and provider-specific fixtures explicitly use Flash.
+  vi.stubEnv("ORBSIE_FREE_GENERATION_MODEL", DEEPSEEK_FLASH_1017_MODEL);
+});
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
@@ -150,7 +154,7 @@ it.each([
     const { url, init } = generationRequest(
       {
         provider: extended ? "openrouter" : "free",
-        model: OPENROUTER_FREE_MODEL,
+        model: DEEPSEEK_FLASH_1017_MODEL,
         key: extended ? "private-synthetic-connected-key" : "",
         ...(extended ? { authoringReviewProfile: "extended" as const } : {}),
       },
@@ -176,7 +180,7 @@ it.each([
     expect(Buffer.byteLength(body)).toBeLessThanOrEqual(512 * 1024);
     const submitted = JSON.parse(body);
     expect(submitted).toMatchObject({
-      model: OPENROUTER_FREE_MODEL,
+      model: DEEPSEEK_FLASH_1017_MODEL,
       max_tokens: allowance,
       reasoning: { effort: "low" },
     });
@@ -257,7 +261,7 @@ it.each([
     vi.stubEnv(
       "ORBSIE_GENERATION_FORMAT_OVERRIDES",
       JSON.stringify({
-        [`openrouter:${OPENROUTER_FREE_MODEL}`]: "json-object",
+        [`openrouter:${DEEPSEEK_FLASH_1017_MODEL}`]: "json-object",
       }),
     );
     quota.claimContinuation.mockResolvedValueOnce(budget);
@@ -309,7 +313,7 @@ it.each([
     expect(upstream).toHaveBeenCalledTimes(budget ? 2 : 1);
     for (const [, options] of upstream.mock.calls)
       expect(JSON.parse(String(options?.body))).toMatchObject({
-        model: OPENROUTER_FREE_MODEL,
+        model: DEEPSEEK_FLASH_1017_MODEL,
         response_format: { type: "json_object" },
       });
     if (budget) {
@@ -354,7 +358,7 @@ it.each([512, 4096, 10000])(
       request({
         provider: "openrouter",
         key: "private-synthetic-openrouter-key",
-        model: OPENROUTER_FREE_MODEL,
+        model: DEEPSEEK_FLASH_1017_MODEL,
       }),
     );
     expect(JSON.parse((await response.text()).trim())).toEqual(commit);
@@ -369,9 +373,9 @@ it.each([512, 4096, 10000])(
     }
   },
 );
-it("forces the sponsored OpenRouter connection despite client overrides, with bounded output", async () => {
+it("forces an explicitly configured sponsored Flash connection despite client overrides, with bounded output", async () => {
   const endpoint = "https://openrouter.ai/api/v1/chat/completions";
-  const model = OPENROUTER_FREE_MODEL;
+  const model = DEEPSEEK_FLASH_1017_MODEL;
   const key = "private-synthetic-openrouter-key";
   const info = vi.spyOn(console, "info").mockImplementation(() => {});
   onTestFinished(() => info.mockRestore());
@@ -433,6 +437,55 @@ it("forces the sponsored OpenRouter connection despite client overrides, with bo
     "private-synthetic",
   );
 });
+it("defaults sponsored generation to Astra at low effort despite client overrides", async () => {
+  vi.stubEnv("ORBSIE_FREE_GENERATION_MODEL", undefined);
+  vi.stubEnv("ORBSIE_GENERATION_MAX_TOKENS", "10000");
+  const content = JSON.stringify({ type: "commit_revision", message: "Ready" });
+  const event = JSON.stringify({
+    choices: [{ delta: { content }, finish_reason: "stop" }],
+  });
+  const upstream = vi.fn(
+    async (_url: string, _options?: RequestInit) =>
+      new Response(`data: ${event}\n\ndata: [DONE]\n\n`),
+  );
+  vi.stubGlobal("fetch", upstream);
+  const response = await POST(
+    request({
+      key: "attacker-key",
+      model: DEEPSEEK_FLASH_1017_MODEL,
+      reasoning: { effort: "high" },
+    }),
+  );
+  expect(response.status).toBe(200);
+  expect(await response.text()).toContain("commit_revision");
+  expect(quota.claim).toHaveBeenCalledOnce();
+  expect(upstream).toHaveBeenCalledOnce();
+  const [url, options] = upstream.mock.calls[0];
+  expect(url).toBe("https://openrouter.ai/api/v1/chat/completions");
+  expect(new Headers(options?.headers).get("Authorization")).toBe(
+    "Bearer private-synthetic-openrouter-key",
+  );
+  expect(JSON.parse(String(options?.body))).toMatchObject({
+    model: "openai/gpt-6-astra",
+    max_tokens: 4096,
+    reasoning: { effort: "low" },
+  });
+});
+
+it("rejects a disallowed sponsored model before admission or provider calls", async () => {
+  vi.stubEnv("ORBSIE_FREE_GENERATION_MODEL", "openai/gpt-6-luna");
+  const upstream = vi.fn();
+  vi.stubGlobal("fetch", upstream);
+  const result = await POST(request());
+  expect(result.status).toBe(503);
+  expect(await result.json()).toMatchObject({
+    code: "FREE_PROVIDER_UNAVAILABLE",
+  });
+  expect(requireGenerationModel).not.toHaveBeenCalled();
+  expect(quota.claim).not.toHaveBeenCalled();
+  expect(upstream).not.toHaveBeenCalled();
+});
+
 it("rejects an invalid server budget before admitting or sending a free request", async () => {
   vi.stubEnv("ORBSIE_GENERATION_MAX_TOKENS", "10001");
   const upstream = vi.fn();
@@ -474,7 +527,7 @@ it.each([
     vi.stubEnv(
       "ORBSIE_GENERATION_FORMAT_OVERRIDES",
       JSON.stringify({
-        [`openrouter:${OPENROUTER_FREE_MODEL}`]: format,
+        [`openrouter:${DEEPSEEK_FLASH_1017_MODEL}`]: format,
       }),
     );
     quota.claimContinuation.mockResolvedValueOnce(budget);
@@ -529,7 +582,7 @@ it.each([
       expect(records[1]).toMatchObject(geometry);
       const continuation = JSON.parse(String(upstream.mock.calls[1][1]?.body));
       expect(continuation).toMatchObject({
-        model: OPENROUTER_FREE_MODEL,
+        model: DEEPSEEK_FLASH_1017_MODEL,
         max_tokens: 4096,
       });
       expect(continuation.messages.at(-1).content).toContain('"id":"rocket"');
@@ -688,7 +741,7 @@ it.each([
     vi.stubEnv("OPENROUTER_API_KEY_FREE", "private-synthetic-openrouter-key");
     vi.stubEnv(
       "ORBSIE_GENERATION_FORMAT_OVERRIDES",
-      JSON.stringify({ [`openrouter:${OPENROUTER_FREE_MODEL}`]: format }),
+      JSON.stringify({ [`openrouter:${DEEPSEEK_FLASH_1017_MODEL}`]: format }),
     );
     const reserved = {
       type: "reserve_entity",
@@ -964,7 +1017,7 @@ it("forwards a validated viewport screenshot to vision-capable DeepSeek on follo
   vi.stubEnv("FREE_GENERATION_PROVIDER", "openrouter");
   vi.stubEnv("OPENROUTER_API_KEY_FREE", "private-synthetic-openrouter-key");
   vi.mocked(requireGenerationModel).mockResolvedValueOnce({
-    id: OPENROUTER_FREE_MODEL,
+    id: DEEPSEEK_FLASH_1017_MODEL,
     name: "DeepSeek V4.1 Flash",
     inputPrice: 0.02,
     cachedInputPrice: 0.001,
