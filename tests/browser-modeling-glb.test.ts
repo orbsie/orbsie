@@ -1,11 +1,31 @@
 import { describe, it, expect } from "vitest";
 import { createHash } from "node:crypto";
 import Module from "manifold-3d";
+import {
+  BufferAttribute,
+  BufferGeometry,
+  Color,
+  Mesh,
+  MeshStandardMaterial,
+} from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { toCreasedNormals } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { evaluateBrowserModelRecipe } from "../src/lib/browser-modeling-kernel";
 import type { BrowserModelKernel } from "../src/lib/browser-modeling-kernel";
-import { parseBrowserModelRecipe } from "../src/lib/browser-modeling";
-import { bakeBrowserModelGLB } from "../src/lib/browser-modeling-glb";
+import {
+  BROWSER_MANIFOLD_KERNEL_VERSION,
+  parseBrowserModelRecipe,
+} from "../src/lib/browser-modeling";
+import {
+  bakeBrowserModelGLB,
+  BrowserModelAssetSizeBudgetError,
+} from "../src/lib/browser-modeling-glb";
+import { bundleGeneratedAssets } from "../src/lib/generated-bundle";
 import { generatedGLBBounds } from "../src/lib/generated-glb";
+import {
+  describeGeneratedModel,
+  generatedModelPath,
+} from "../src/lib/generated-models";
 
 function manifoldKernel(
   wasm: Awaited<ReturnType<typeof Module>>,
@@ -317,5 +337,190 @@ describe("browser mesh baked asset bridge", () => {
         },
       },
     ]);
+  });
+
+  it.each([true, false])(
+    "preserves a detailed model above the expanded bake size with named materials=%s",
+    async (namedMaterials) => {
+      const wasm = await Module();
+      wasm.setup();
+      const parts = Array.from({ length: 16 }, (_, index) => ({
+        id: `part-${index}`,
+        kind: "transform",
+        input: "shape",
+        position: [(index % 4) * 2, Math.floor(index / 4) * 2, 0],
+        rotation: [0, 0, 0],
+        scale: [1, 1, 1],
+      }));
+      const recipe = parseBrowserModelRecipe({
+        version: 1,
+        revision: 1,
+        output: "character",
+        nodes: [
+          { id: "shape", kind: "sphere", radius: 0.8, segments: 64 },
+          ...parts,
+          { id: "base-shape", kind: "box", size: [2, 1, 2] },
+          {
+            id: "base",
+            kind: "transform",
+            input: "base-shape",
+            position: [0, -2, 0],
+            rotation: [0, 0, 0],
+            scale: [1, 1, 1],
+          },
+          {
+            id: "coat",
+            kind: "compose",
+            inputs: parts.slice(0, 8).map(({ id }) => id),
+          },
+          {
+            id: "scarf",
+            kind: "compose",
+            inputs: parts.slice(8).map(({ id }) => id),
+          },
+          ...(namedMaterials
+            ? [
+                {
+                  id: "green-coat",
+                  kind: "material",
+                  input: "coat",
+                  color: "#355647",
+                  roughness: 0.66,
+                  metalness: 0,
+                },
+                {
+                  id: "gold-scarf",
+                  kind: "material",
+                  input: "scarf",
+                  color: "#efa233",
+                  roughness: 0.48,
+                  metalness: 0,
+                },
+              ]
+            : []),
+          {
+            id: "character",
+            kind: "compose",
+            inputs: namedMaterials
+              ? ["green-coat", "gold-scarf", "base"]
+              : ["coat", "scarf", "base"],
+          },
+        ],
+      });
+      const mesh = evaluateBrowserModelRecipe(recipe, manifoldKernel(wasm));
+      const original = new BufferGeometry();
+      original.setAttribute("position", new BufferAttribute(mesh.vertices, 3));
+      original.setIndex(new BufferAttribute(mesh.indices, 1));
+      const shaded = toCreasedNormals(original, Math.PI / 3);
+      expect(mesh.statistics.triangles).toBe(32780);
+      expect(mesh.indices.length * 24).toBeGreaterThan(2 * 1024 * 1024);
+
+      const fallbackColor = "#476657";
+      const bytes = bakeBrowserModelGLB(mesh, { color: fallbackColor });
+      expect(bytes.byteLength).toBeLessThan(2 * 1024 * 1024);
+      expect(generatedGLBBounds(bytes)).toEqual({
+        min: mesh.bounds.min.map(Math.fround),
+        max: mesh.bounds.max.map(Math.fround),
+      });
+      const model = await describeGeneratedModel(bytes, {
+        source: "browser-manifold",
+        kernelVersion: BROWSER_MANIFOLD_KERNEL_VERSION,
+        bounds: mesh.bounds,
+      });
+      const worldAssets = await bundleGeneratedAssets(
+        {
+          entities: [
+            {
+              id: "character",
+              label: "Detailed character",
+              position: [0, 0, 0],
+              scale: [1, 1, 1],
+              stage: "ready",
+              color: fallbackColor,
+              geometry: {
+                kind: "generated",
+                detail: "refined",
+                collision: "none",
+                job: { backend: "browser-manifold", recipe },
+                model,
+              },
+            },
+          ],
+        },
+        async () => ({ metadata: model, glb: bytes }),
+      );
+      const exportBytes = worldAssets[generatedModelPath(model.sha256)];
+      const gltf = await new GLTFLoader().parseAsync(
+        new Uint8Array(exportBytes).buffer,
+        "",
+      );
+      const primitives: Mesh[] = [];
+      gltf.scene.traverse((node) => {
+        if (node instanceof Mesh) primitives.push(node);
+      });
+      const spans = mesh.materialSpans ?? [
+        { startIndex: 0, indexCount: mesh.indices.length, material: undefined },
+      ];
+      expect(primitives).toHaveLength(namedMaterials ? 3 : 1);
+      expect(primitives).toHaveLength(spans.length);
+      for (const [index, primitive] of primitives.entries()) {
+        const { startIndex, indexCount, material } = spans[index];
+        expect(primitive.geometry.index?.count).toBe(indexCount);
+        expect(primitive.material).toBeInstanceOf(MeshStandardMaterial);
+        const appearance = primitive.material as MeshStandardMaterial;
+        if (material)
+          expect(appearance.name).toBe(`orbsie:material:${material.id}`);
+        expect(appearance.color.toArray()).toEqual(
+          new Color(material?.color ?? fallbackColor).toArray(),
+        );
+        expect(appearance.roughness).toBe(material?.roughness ?? 0.8);
+        expect(appearance.metalness).toBe(material?.metalness ?? 0);
+        const decoded = primitive.geometry.toNonIndexed();
+        for (const attribute of ["position", "normal"]) {
+          const actual = decoded.getAttribute(attribute).array;
+          const expected = shaded.getAttribute(attribute).array;
+          expect(actual.length).toBe(indexCount * 3);
+          expect(
+            actual.every((value, offset) =>
+              Object.is(value, expected[startIndex * 3 + offset]),
+            ),
+          ).toBe(true);
+        }
+        decoded.dispose();
+        primitive.geometry.dispose();
+        appearance.dispose();
+      }
+      shaded.dispose();
+      original.dispose();
+    },
+  );
+
+  it("keeps the asset size bound when exact indexing cannot reduce the mesh enough", () => {
+    const triangles = 30_000;
+    const vertices = new Float32Array(triangles * 9);
+    const indices = Uint32Array.from(
+      { length: triangles * 3 },
+      (_, index) => index,
+    );
+    for (let triangle = 0; triangle < triangles; triangle += 1) {
+      const x = (triangle % 200) * 2;
+      const y = Math.floor(triangle / 200) * 2;
+      vertices.set([x, y, 0, x + 1, y, 0, x, y + 1, 0], triangle * 9);
+    }
+    expect(() =>
+      bakeBrowserModelGLB(
+        {
+          vertices,
+          indices,
+          bounds: { min: [0, 0, 0], max: [399, 299, 0] },
+          statistics: {
+            triangles,
+            vertices: indices.length,
+            bytes: vertices.byteLength + indices.byteLength,
+          },
+        },
+        { color: "#ffffff" },
+      ),
+    ).toThrow(BrowserModelAssetSizeBudgetError);
   });
 });

@@ -17,6 +17,15 @@ const materialSchema = z
   })
   .strict();
 
+const MAX_BAKED_BYTES = 2 * 1024 * 1024;
+type BakedArray = Float32Array | Uint32Array;
+
+export class BrowserModelAssetSizeBudgetError extends Error {
+  constructor() {
+    super("Browser model exceeds the generated asset size budget.");
+  }
+}
+
 /** Bake derived mesh data; recipes remain in the editable project, not this asset. */
 export function bakeBrowserModelGLB(
   mesh: BrowserModelEvaluation,
@@ -45,20 +54,20 @@ export function bakeBrowserModelGLB(
     shaded = toCreasedNormals(geometry, Math.PI / 3);
     const vertices = shaded.getAttribute("position").array as Float32Array;
     const normals = shaded.getAttribute("normal").array as Float32Array;
-    if (mesh.materialSpans)
-      return bakeMaterialSpans(mesh, material, vertices, normals);
+    if (mesh.materialSpans) return bakeSpans(mesh, material, vertices, normals);
+
+    const binaryLength =
+      vertices.byteLength +
+      normals.byteLength +
+      (vertices.length / 3) * Uint32Array.BYTES_PER_ELEMENT;
+    if (binaryLength > MAX_BAKED_BYTES)
+      return bakeSpans(mesh, material, vertices, normals, true);
 
     const indices = Uint32Array.from(
       { length: vertices.length / 3 },
       (_, i) => i,
     );
     const arrays = [vertices, normals, indices];
-    const binaryLength = arrays.reduce(
-      (sum, array) => sum + array.byteLength,
-      0,
-    );
-    if (binaryLength > 2 * 1024 * 1024)
-      throw Error("Browser model exceeds the generated asset size budget.");
     let offset = 0;
     const views = arrays.map((array) => {
       const view = {
@@ -122,6 +131,7 @@ export function bakeBrowserModelGLB(
       scene: 0,
     };
     const bytes = encodeGLB(document, arrays);
+    if (!bytes) return bakeSpans(mesh, material, vertices, normals, true);
     validateGeneratedGLB(bytes, mesh.bounds);
     return bytes;
   } finally {
@@ -130,18 +140,63 @@ export function bakeBrowserModelGLB(
   }
 }
 
-function bakeMaterialSpans(
+function compactShadedSpan(
+  vertices: Float32Array,
+  normals: Float32Array,
+  { startIndex, indexCount }: BrowserModelMaterialSpan,
+) {
+  // Compare the exact float bits so only identical positions and normals share
+  // a vertex. Hard edges retain their separate normals.
+  const coordinates = new Uint32Array(
+    vertices.buffer,
+    vertices.byteOffset,
+    vertices.length,
+  );
+  const directions = new Uint32Array(
+    normals.buffer,
+    normals.byteOffset,
+    normals.length,
+  );
+  const positions = new Float32Array(indexCount * 3);
+  const shades = new Float32Array(indexCount * 3);
+  const indices = new Uint32Array(indexCount);
+  const unique = new Map<string, number>();
+  for (let corner = 0; corner < indexCount; corner += 1) {
+    const at = (startIndex + corner) * 3;
+    const key = `${coordinates[at]},${coordinates[at + 1]},${coordinates[at + 2]}:${directions[at]},${directions[at + 1]},${directions[at + 2]}`;
+    let index = unique.get(key);
+    if (index === undefined) {
+      index = unique.size;
+      unique.set(key, index);
+      for (let axis = 0; axis < 3; axis += 1) {
+        positions[index * 3 + axis] = vertices[at + axis];
+        shades[index * 3 + axis] = normals[at + axis];
+      }
+    }
+    indices[corner] = index;
+  }
+  return {
+    positions: positions.subarray(0, unique.size * 3),
+    normals: shades.subarray(0, unique.size * 3),
+    indices,
+  };
+}
+
+function bakeSpans(
   mesh: BrowserModelEvaluation,
   fallback: z.infer<typeof materialSchema>,
   vertices: Float32Array,
   normals: Float32Array,
+  compact = vertices.byteLength + normals.byteLength > MAX_BAKED_BYTES,
 ): Uint8Array {
   let spans: BrowserModelMaterialSpan[];
   try {
-    spans = validateBrowserModelMaterialSpans(
-      mesh.materialSpans,
-      mesh.indices.length,
-    );
+    spans = mesh.materialSpans
+      ? validateBrowserModelMaterialSpans(
+          mesh.materialSpans,
+          mesh.indices.length,
+        )
+      : [{ startIndex: 0, indexCount: mesh.indices.length }];
   } catch {
     throw Error("Invalid browser mesh material spans for GLB export.");
   }
@@ -174,18 +229,24 @@ function bakeMaterialSpans(
     }
     return index;
   });
-  const arrays = [vertices, normals];
-  const binaryLength = arrays.reduce((sum, array) => sum + array.byteLength, 0);
-  if (binaryLength > 2 * 1024 * 1024)
-    throw Error("Browser model exceeds the generated asset size budget.");
-  const views = [
-    { buffer: 0, byteOffset: 0, byteLength: vertices.byteLength },
-    {
+  const arrays: BakedArray[] = [];
+  const views: { buffer: 0; byteOffset: number; byteLength: number }[] = [];
+  let binaryLength = 0;
+  const addView = (array: BakedArray) => {
+    const index = arrays.length;
+    arrays.push(array);
+    views.push({
       buffer: 0,
-      byteOffset: vertices.byteLength,
-      byteLength: normals.byteLength,
-    },
-  ];
+      byteOffset: binaryLength,
+      byteLength: array.byteLength,
+    });
+    binaryLength += array.byteLength;
+    return index;
+  };
+  if (!compact) {
+    addView(vertices);
+    addView(normals);
+  }
   const accessors: Record<string, unknown>[] = [];
   const primitives = spans.map((span, spanIndex) => {
     const min = [Infinity, Infinity, Infinity];
@@ -198,26 +259,42 @@ function bakeMaterialSpans(
         max[axis] = Math.max(max[axis], value);
       }
 
+    const indexed = compact
+      ? compactShadedSpan(vertices, normals, span)
+      : undefined;
+    const byteOffset = indexed
+      ? 0
+      : span.startIndex * 3 * Float32Array.BYTES_PER_ELEMENT;
+    const count = indexed ? indexed.positions.length / 3 : span.indexCount;
     const positionAccessor = accessors.length;
     accessors.push({
-      bufferView: 0,
-      byteOffset: span.startIndex * 3 * Float32Array.BYTES_PER_ELEMENT,
+      bufferView: indexed ? addView(indexed.positions) : 0,
+      byteOffset,
       componentType: 5126,
-      count: span.indexCount,
+      count,
       type: "VEC3",
       min,
       max,
     });
     const normalAccessor = accessors.length;
     accessors.push({
-      bufferView: 1,
-      byteOffset: span.startIndex * 3 * Float32Array.BYTES_PER_ELEMENT,
+      bufferView: indexed ? addView(indexed.normals) : 1,
+      byteOffset,
       componentType: 5126,
-      count: span.indexCount,
+      count,
       type: "VEC3",
     });
+    const indexAccessor = accessors.length;
+    if (indexed)
+      accessors.push({
+        bufferView: addView(indexed.indices),
+        componentType: 5125,
+        count: span.indexCount,
+        type: "SCALAR",
+      });
     return {
       attributes: { POSITION: positionAccessor, NORMAL: normalAccessor },
+      ...(indexed ? { indices: indexAccessor } : {}),
       material: primitiveMaterials[spanIndex],
       mode: 4,
     };
@@ -234,6 +311,10 @@ function bakeMaterialSpans(
     scene: 0,
   };
   const bytes = encodeGLB(document, arrays);
+  if (!bytes) {
+    if (!compact) return bakeSpans(mesh, fallback, vertices, normals, true);
+    throw new BrowserModelAssetSizeBudgetError();
+  }
   validateGeneratedGLB(bytes, mesh.bounds);
   return bytes;
 }
@@ -252,13 +333,15 @@ function glbMaterial(material: BrowserModelMaterial) {
 
 function encodeGLB(
   document: object,
-  arrays: readonly (Float32Array | Uint32Array)[],
-): Uint8Array {
+  arrays: readonly BakedArray[],
+): Uint8Array | undefined {
   const binaryLength = arrays.reduce((sum, array) => sum + array.byteLength, 0);
   let offset = 0;
   const json = new TextEncoder().encode(JSON.stringify(document));
   const jsonLength = Math.ceil(json.length / 4) * 4;
-  const bytes = new Uint8Array(12 + 8 + jsonLength + 8 + binaryLength);
+  const byteLength = 12 + 8 + jsonLength + 8 + binaryLength;
+  if (byteLength > MAX_BAKED_BYTES) return undefined;
+  const bytes = new Uint8Array(byteLength);
   const header = new DataView(bytes.buffer);
   header.setUint32(0, 0x46546c67, true);
   header.setUint32(4, 2, true);
