@@ -328,6 +328,26 @@ async function softwareReady(page, theme) {
   );
 }
 
+async function observeCompatibilityPortrait(page, row) {
+  await loseWebGL(page, row.theme);
+  await expect
+    .poll(() =>
+      page
+        .locator(canvas)
+        .evaluate((element) =>
+          window
+            .readOrbProbe(element)
+            .images.some(
+              ({ path, width }) => path.includes("-portrait-") && width > 0,
+            ),
+        ),
+    )
+    .toBe(true);
+  await page.waitForTimeout(350);
+  row.software = await observe(page);
+  await capture(page, row, "canvas2d-live-reduced");
+}
+
 async function loseWebGLDuringDescent(page, theme) {
   await page.evaluate(() => {
     const app = document.querySelector(".app");
@@ -549,10 +569,21 @@ const scenarios = [
     descentLoss: true,
   },
 ];
+const followup = [
+  ["ice", "ice-fractures"],
+  ["desert", "desert-canyons"],
+  ["molten", "molten-cracks"],
+].flatMap(([name, theme]) => [
+  { name: `wide-${name}`, theme, viewport: { width: 1440, height: 900 } },
+  { name: `phone-${name}`, theme, viewport: phone, touch: true },
+]);
+const requestedScenarios = selected.size
+  ? [...scenarios, ...followup].filter(({ name }) => selected.has(name))
+  : scenarios;
 
 for (const name of selected)
   assert(
-    scenarios.some((item) => item.name === name),
+    requestedScenarios.some((item) => item.name === name),
     `Unknown scenario: ${name}`,
   );
 await mkdir(output);
@@ -720,23 +751,7 @@ async function run(item, row) {
         "WebGL still changed with reduced motion",
       );
       await capture(page, row, "webgl-live-reduced");
-      await loseWebGL(page, item.theme);
-      await expect
-        .poll(() =>
-          page
-            .locator(canvas)
-            .evaluate((element) =>
-              window
-                .readOrbProbe(element)
-                .images.some(
-                  ({ path, width }) => path.includes("-portrait-") && width > 0,
-                ),
-            ),
-        )
-        .toBe(true);
-      await page.waitForTimeout(350);
-      row.software = await observe(page);
-      await capture(page, row, "canvas2d-live-reduced");
+      await observeCompatibilityPortrait(page, row);
       assert.equal(
         await motion(page, row, "canvas2d-live-reduced"),
         1,
@@ -761,14 +776,29 @@ async function run(item, row) {
     }
     assert.deepEqual(row.blockedWrites, []);
     assert.deepEqual(row.pageErrors, []);
+    const prefix = `/landing-art/${expectedVersion}/${item.theme}`;
+    const allowedAssets = new RegExp(
+      `^${prefix}-(?:(?:compact-)?(?:surface|normal|orm|emissive)|portrait-(?:1024|2048))\\.webp$`,
+    );
     for (const { path, status } of artRequests) {
-      const prefix = `/landing-art/${expectedVersion}/${item.theme}`;
-      assert(path.startsWith(prefix + "-"), `Unexpected art response: ${path}`);
+      assert.match(path, allowedAssets, `Unexpected art response: ${path}`);
       assert.equal(
         status,
         item.failSurface && path.endsWith("-surface.webp") ? 404 : 200,
         path,
       );
+    }
+    if (!item.failSurface) {
+      const base =
+        row.landing.tier === "compact" ? `${prefix}-compact` : prefix;
+      for (const layer of ["surface", "normal", "orm"])
+        assert(
+          artRequests.some(
+            ({ path, status }) =>
+              path === `${base}-${layer}.webp` && status === 200,
+          ),
+          `Missing selected ${layer} map`,
+        );
     }
   } finally {
     await context.close();
@@ -776,9 +806,7 @@ async function run(item, row) {
 }
 
 try {
-  for (const item of scenarios.filter(
-    ({ name }) => !selected.size || selected.has(name),
-  )) {
+  for (const item of requestedScenarios) {
     const row = {
       name: item.name,
       theme: item.theme,
