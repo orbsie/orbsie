@@ -7,10 +7,26 @@ import {
 } from "./fixtures/model-to-game.mjs";
 
 const origin = new URL(process.env.TEST_URL ?? "http://127.0.0.1:3196");
-assert.equal(origin.hostname, "127.0.0.1");
-assert.equal(origin.protocol, "http:");
+assert(
+  (origin.hostname === "127.0.0.1" && origin.protocol === "http:") ||
+    (process.env.ORBSIE_HOSTED_FIXTURE === "1" &&
+      origin.protocol === "https:" &&
+      (origin.hostname === "orbsie.com" ||
+        /^orbsie-[a-z0-9]+-grappeggias-projects\.vercel\.app$/.test(
+          origin.hostname,
+        ))),
+  "Use loopback or explicitly select the Orbsie hosted fixture target",
+);
 const browser = await chromium.launch({
-  args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
+  args:
+    process.env.ORBSIE_LANDING_GPU === "native"
+      ? [
+          "--use-gl=angle",
+          "--use-angle=vulkan",
+          "--enable-features=Vulkan",
+          "--ignore-gpu-blocklist",
+        ]
+      : ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
 });
 const objectPrompt = "Create a teal ceramic figurine with three loose lights.";
 const campaignPrompt = "Build a campaign with three playable levels.";
@@ -29,7 +45,15 @@ const output = modelCommands
 const report = [];
 
 async function fixture(label, test) {
-  const context = await browser.newContext({ serviceWorkers: "block" });
+  const context = await browser.newContext({
+    serviceWorkers: "block",
+    extraHTTPHeaders: process.env.VERCEL_AUTOMATION_BYPASS_SECRET
+      ? {
+          "x-vercel-protection-bypass":
+            process.env.VERCEL_AUTOMATION_BYPASS_SECRET,
+        }
+      : undefined,
+  });
   const generation = [];
   const unexpected = [];
   const errors = [];
@@ -37,7 +61,10 @@ async function fixture(label, test) {
   await context.route("**/*", async (route) => {
     const url = new URL(route.request().url());
     if (url.origin !== origin.origin) return route.abort();
-    if (!url.pathname.startsWith("/api/")) return route.continue();
+    if (!url.pathname.startsWith("/api/"))
+      return ["GET", "HEAD"].includes(route.request().method())
+        ? route.continue()
+        : route.abort();
     if (url.pathname === "/api/config")
       return route.fulfill({ json: { accounts: true, authoringReview: true } });
     if (url.pathname === "/api/auth/get-session")
@@ -124,7 +151,9 @@ try {
     async ({ page, generation, dialog, composer }) => {
       await composer.fill(objectPrompt);
       await page.getByRole("button", { name: "Create", exact: true }).click();
-      await expect(page.getByText("Saved on this device")).toBeVisible();
+      await expect(
+        page.getByText("Saved on this device", { exact: true }),
+      ).toBeVisible();
       await chooseUnverifiedOpenAI(page, dialog);
       await page
         .getByRole("button", { name: "Show objects", exact: true })

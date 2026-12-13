@@ -490,7 +490,9 @@ async function inspectImage(
     Boolean(info.hasAlpha) !== Boolean(portrait) ||
     info.hasProfile
   ) {
-    throw Error(`${file} has unexpected dimensions, alpha, or color profile.`);
+    throw Error(
+      `${file} has unexpected image metadata: ${JSON.stringify({ format: info.format, width: info.width, height: info.height, channels: info.channels, hasAlpha: info.hasAlpha, hasProfile: info.hasProfile })}`,
+    );
   }
   const metadata = {
     file,
@@ -624,11 +626,19 @@ await new Promise((done) => server.listen(0, "127.0.0.1", done));
 let browser;
 try {
   browser = await chromium.launch({
-    args: [
-      "--use-gl=angle",
-      "--use-angle=swiftshader",
-      "--enable-unsafe-swiftshader",
-    ],
+    args:
+      process.env.ORBSIE_LANDING_GPU === "native"
+        ? [
+            "--use-gl=angle",
+            "--use-angle=vulkan",
+            "--enable-features=Vulkan",
+            "--ignore-gpu-blocklist",
+          ]
+        : [
+            "--use-gl=angle",
+            "--use-angle=swiftshader",
+            "--enable-unsafe-swiftshader",
+          ],
   });
   const page = await browser.newPage();
   const browserErrors = [];

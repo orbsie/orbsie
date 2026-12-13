@@ -1,0 +1,62 @@
+[
+  {
+    "id": "fern-archipelago",
+    "compactBytes": 120392,
+    "highBytes": 313430,
+    "previewBytes": 108664
+  },
+  {
+    "id": "deep-sea-currents",
+    "compactBytes": 138124,
+    "highBytes": 489066,
+    "previewBytes": 115446
+  },
+  {
+    "id": "ice-fractures",
+    "compactBytes": 263404,
+    "highBytes": 792436,
+    "previewBytes": 88214
+  },
+  {
+    "id": "desert-canyons",
+    "compactBytes": 241566,
+    "highBytes": 819716,
+    "previewBytes": 96212
+  },
+  {
+    "id": "molten-cracks",
+    "compactBytes": 239586,
+    "highBytes": 785444,
+    "previewBytes": 101834
+  },
+  {
+    "id": "lunar-impact",
+    "compactBytes": 248230,
+    "highBytes": 840972,
+    "previewBytes": 89502
+  },
+  {
+    "id": "neon-circuitry",
+    "compactBytes": 230958,
+    "highBytes": 784456,
+    "previewBytes": 104066
+  },
+  {
+    "id": "candy-strata",
+    "compactBytes": 158644,
+    "highBytes": 555924,
+    "previewBytes": 77548
+  },
+  {
+    "id": "ringed-gas-giant",
+    "compactBytes": 95724,
+    "highBytes": 309664,
+    "previewBytes": 110352
+  },
+  {
+    "id": "crystal-geode",
+    "compactBytes": 277908,
+    "highBytes": 848254,
+    "previewBytes": 111326
+  }
+]

@@ -1,0 +1,1019 @@
+{
+  "schemaVersion": 1,
+  "themes": {
+    "fern-archipelago": {
+      "seed": 117,
+      "hasEmissive": false,
+      "tiers": {
+        "compact": {
+          "mapBytes": 120392,
+          "maps": {
+            "surface": {
+              "file": "fern-archipelago-compact-surface.webp",
+              "width": 1024,
+              "height": 512,
+              "bytes": 64200,
+              "sha256": "835c9b905c73495a82110c614e8ee7203f713db30dfdaf6f90113088ddcf57d9",
+              "colorSpace": "srgb"
+            },
+            "normal": {
+              "file": "fern-archipelago-compact-normal.webp",
+              "width": 1024,
+              "height": 512,
+              "bytes": 39806,
+              "sha256": "08271d7f618d4c75b6e91342980dd10c5b38d2785cd4c6ce6311c730b1f25b6d",
+              "colorSpace": "linear"
+            },
+            "orm": {
+              "file": "fern-archipelago-compact-orm.webp",
+              "width": 1024,
+              "height": 512,
+              "bytes": 16386,
+              "sha256": "43d5666f1f60b8572760fe365def072816845ff430128ba88f62d1d3c829ecd8",
+              "colorSpace": "linear"
+            }
+          }
+        },
+        "high": {
+          "mapBytes": 313430,
+          "maps": {
+            "surface": {
+              "file": "fern-archipelago-surface.webp",
+              "width": 2048,
+              "height": 1024,
+              "bytes": 141774,
+              "sha256": "616b5b0841d0ec3269dcb4c2474b7c414745a547198ce8a45499503cf97096d7",
+              "colorSpace": "srgb"
+            },
+            "normal": {
+              "file": "fern-archipelago-normal.webp",
+              "width": 2048,
+              "height": 1024,
+              "bytes": 131714,
+              "sha256": "223464edcabc17f2bab0847f612d856d8d88f1b5a8b4e5b3ca7b186582b207ab",
+              "colorSpace": "linear"
+            },
+            "orm": {
+              "file": "fern-archipelago-orm.webp",
+              "width": 2048,
+              "height": 1024,
+              "bytes": 39942,
+              "sha256": "53a1bab4e10641a6ec197e4e161da3713c5ad532e5bda09b8101e132207debbd",
+              "colorSpace": "linear"
+            }
+          }
+        }
+      },
+      "portraitHalfExtent": 3.65,
+      "portraits": {
+        "1024": {
+          "file": "fern-archipelago-portrait-1024.webp",
+          "width": 1024,
+          "height": 1024,
+          "bytes": 108664,
+          "sha256": "454fe216b9319eb2b848c15f53b13e5f9e867a70c943845f74286a0bfec96ed3",
+          "colorSpace": "srgb",
+          "alphaBounds": {
+            "left": 73,
+            "top": 73,
+            "right": 950,
+            "bottom": 950
+          }
+        },
+        "2048": {
+          "file": "fern-archipelago-portrait-2048.webp",
+          "width": 2048,
+          "height": 2048,
+          "bytes": 273570,
+          "sha256": "6ee68197cd2f787692d26e663ef7fab11d272daa18c6d04cfdf6b9d39d4b7197",
+          "colorSpace": "srgb",
+          "alphaBounds": {
+            "left": 147,
+            "top": 147,
+            "right": 1900,
+            "bottom": 1900
+          }
+        }
+      }
+    },
+    "deep-sea-currents": {
+      "seed": 263,
+      "hasEmissive": true,
+      "tiers": {
+        "compact": {
+          "mapBytes": 138124,
+          "maps": {
+            "surface": {
+              "file": "deep-sea-currents-compact-surface.webp",
+              "width": 1024,
+              "height": 512,
+              "bytes": 19804,
+              "sha256": "6f4cd0780a96a390c2693b7f2996bf5119b583dc4be73a7bce8dab4696ee4571",
+              "colorSpace": "srgb"
+            },
+            "normal": {
+              "file": "deep-sea-currents-compact-normal.webp",
+              "width": 1024,
+              "height": 512,
+              "bytes": 105000,
+              "sha256": "4bb4836d1820b741ac99c5027690d934fa0ea234c280c40e39aa0b000d9d1a85",
+              "colorSpace": "linear"
+            },
+            "orm": {
+              "file": "deep-sea-currents-compact-orm.webp",
+              "width": 1024,
+              "height": 512,
+              "bytes": 12230,
+              "sha256": "cc46032037031aaf5364cc218a1daf0614a3819963d97360c601de94ad427fc8",
+              "colorSpace": "linear"
+            },
+            "emissive": {
+              "file": "deep-sea-currents-compact-emissive.webp",
+              "width": 1024,
+              "height": 512,
+              "bytes": 1090,
+              "sha256": "8894ba8ce88ddf09165904a1ed352ce0bf9a67357ec89a89b68a70efd1676697",
+              "colorSpace": "srgb"
+            }
+          }
+        },
+        "high": {
+          "mapBytes": 489066,
+          "maps": {
+            "surface": {
+              "file": "deep-sea-currents-surface.webp",
+              "width": 2048,
+              "height": 1024,
+              "bytes": 45794,
+              "sha256": "d1cf8828c7efdf16889b9a5404647c07a57d613e3fed5a61f2a81b0b7a987433",
+              "colorSpace": "srgb"
+            },
+            "normal": {
+              "file": "deep-sea-currents-normal.webp",
+              "width": 2048,
+              "height": 1024,
+              "bytes": 413558,
+              "sha256": "0f7a3f8fdaa96659a1691443dad73179898f065230d9d9bf94007411fe1518e4",
+              "colorSpace": "linear"
+            },
+            "orm": {
+              "file": "deep-sea-currents-orm.webp",
+              "width": 2048,
+              "height": 1024,
+              "bytes": 25676,
+              "sha256": "2a3bebb5289aef814d33e7c8bd450ddab667859cde4a8de806e48396cab8ac93",
+              "colorSpace": "linear"
+            },
+            "emissive": {
+              "file": "deep-sea-currents-emissive.webp",
+              "width": 2048,
+              "height": 1024,
+              "bytes": 4038,
+              "sha256": "0dcab980ce03a51a219fa2f109af977f1bdcb612c82f55977e1160a81f7dedbb",
+              "colorSpace": "srgb"
+            }
+          }
+        }
+      },
+      "portraitHalfExtent": 3.65,
+      "portraits": {
+        "1024": {
+          "file": "deep-sea-currents-portrait-1024.webp",
+          "width": 1024,
+          "height": 1024,
+          "bytes": 115446,
+          "sha256": "6e63415e20d8ff9b6238f183f59266c4b01931642b6fd03251a01848d3926c3e",
+          "colorSpace": "srgb",
+          "alphaBounds": {
+            "left": 73,
+            "top": 73,
+            "right": 950,
+            "bottom": 950
+          }
+        },
+        "2048": {
+          "file": "deep-sea-currents-portrait-2048.webp",
+          "width": 2048,
+          "height": 2048,
+          "bytes": 327670,
+          "sha256": "c15894234dfed254e50a475387bdfcebd5cd58e8cfecdaec5441d79620413278",
+          "colorSpace": "srgb",
+          "alphaBounds": {
+            "left": 147,
+            "top": 147,
+            "right": 1900,
+            "bottom": 1900
+          }
+        }
+      }
+    },
+    "ice-fractures": {
+      "seed": 419,
+      "hasEmissive": false,
+      "tiers": {
+        "compact": {
+          "mapBytes": 263404,
+          "maps": {
+            "surface": {
+              "file": "ice-fractures-compact-surface.webp",
+              "width": 1024,
+              "height": 512,
+              "bytes": 68728,
+              "sha256": "c06be474e4f2be439e4eb5b96717f3bd6b0948ef997b968f5ae498b65c2cef94",
+              "colorSpace": "srgb"
+            },
+            "normal": {
+              "file": "ice-fractures-compact-normal.webp",
+              "width": 1024,
+              "height": 512,
+              "bytes": 137278,
+              "sha256": "b016687ad3f90e0da989522f4b074b15f69d122f86b663ea1989aa4147e88cc4",
+              "colorSpace": "linear"
+            },
+            "orm": {
+              "file": "ice-fractures-compact-orm.webp",
+              "width": 1024,
+              "height": 512,
+              "bytes": 57398,
+              "sha256": "312bdae9a23e06cdd1544aca2a4ce80f0e3c905b411475efe99498ca962a1568",
+              "colorSpace": "linear"
+            }
+          }
+        },
+        "high": {
+          "mapBytes": 792436,
+          "maps": {
+            "surface": {
+              "file": "ice-fractures-surface.webp",
+              "width": 2048,
+              "height": 1024,
+              "bytes": 146806,
+              "sha256": "9942e49ab16e575b1197b61ddb0eba340596d9c1e1b6dcca5e0afecf566c841f",
+              "colorSpace": "srgb"
+            },
+            "normal": {
+              "file": "ice-fractures-normal.webp",
+              "width": 2048,
+              "height": 1024,
+              "bytes": 518536,
+              "sha256": "277a7792b2eac088957f5d47c9120f8198ee25f61614d5412ac8bc9408f24273",
+              "colorSpace": "linear"
+            },
+            "orm": {
+              "file": "ice-fractures-orm.webp",
+              "width": 2048,
+              "height": 1024,
+              "bytes": 127094,
+              "sha256": "d67c36f4e99e2d42a3486b667ce3cf5dd507b13432ba9c559129b891e7d3a4cc",
+              "colorSpace": "linear"
+            }
+          }
+        }
+      },
+      "portraitHalfExtent": 3.65,
+      "portraits": {
+        "1024": {
+          "file": "ice-fractures-portrait-1024.webp",
+          "width": 1024,
+          "height": 1024,
+          "bytes": 88214,
+          "sha256": "d734bcf32f3edb2e3a0521eb3a3d7e4644075814278cd4efff47ed2baf183a15",
+          "colorSpace": "srgb",
+          "alphaBounds": {
+            "left": 73,
+            "top": 73,
+            "right": 950,
+            "bottom": 950
+          }
+        },
+        "2048": {
+          "file": "ice-fractures-portrait-2048.webp",
+          "width": 2048,
+          "height": 2048,
+          "bytes": 224664,
+          "sha256": "9532caf199932dbf1178f706c38e4ca2c82bb68407638856ec3a08d5c3db5427",
+          "colorSpace": "srgb",
+          "alphaBounds": {
+            "left": 147,
+            "top": 147,
+            "right": 1900,
+            "bottom": 1900
+          }
+        }
+      }
+    },
+    "desert-canyons": {
+      "seed": 571,
+      "hasEmissive": false,
+      "tiers": {
+        "compact": {
+          "mapBytes": 241566,
+          "maps": {
+            "surface": {
+              "file": "desert-canyons-compact-surface.webp",
+              "width": 1024,
+              "height": 512,
+              "bytes": 42700,
+              "sha256": "38717d0d799812daba1d7289fe928edf3847ac211d12afd9b1c3f364e3cc2532",
+              "colorSpace": "srgb"
+            },
+            "normal": {
+              "file": "desert-canyons-compact-normal.webp",
+              "width": 1024,
+              "height": 512,
+              "bytes": 172370,
+              "sha256": "f5364d9fe2f9263a208606ed712c8d0d71388cf0f192f12f8c4265238ca7c6c7",
+              "colorSpace": "linear"
+            },
+            "orm": {
+              "file": "desert-canyons-compact-orm.webp",
+              "width": 1024,
+              "height": 512,
+              "bytes": 26496,
+              "sha256": "ba1e359d88baa64d9385dd918ce3476a88752a98876d0e19477a6673f3a71309",
+              "colorSpace": "linear"
+            }
+          }
+        },
+        "high": {
+          "mapBytes": 819716,
+          "maps": {
+            "surface": {
+              "file": "desert-canyons-surface.webp",
+              "width": 2048,
+              "height": 1024,
+              "bytes": 98452,
+              "sha256": "1bbe2f9fd325147bd01c84ea3ef3e943ef068e1a6f1dd34b658e25119fd65dd1",
+              "colorSpace": "srgb"
+            },
+            "normal": {
+              "file": "desert-canyons-normal.webp",
+              "width": 2048,
+              "height": 1024,
+              "bytes": 624482,
+              "sha256": "4dd79ce752d03e784e873fbb5459e04e1d25d9afb65e944fe611d3a50d5a816a",
+              "colorSpace": "linear"
+            },
+            "orm": {
+              "file": "desert-canyons-orm.webp",
+              "width": 2048,
+              "height": 1024,
+              "bytes": 96782,
+              "sha256": "ba4a01876ddeb53f199c85a042f0041ff671a963179b0419dd7b0af34937bd6c",
+              "colorSpace": "linear"
+            }
+          }
+        }
+      },
+      "portraitHalfExtent": 3.65,
+      "portraits": {
+        "1024": {
+          "file": "desert-canyons-portrait-1024.webp",
+          "width": 1024,
+          "height": 1024,
+          "bytes": 96212,
+          "sha256": "82b8021ce3e5a44ceaf5f2c70943cedae8f1319b18a3341ad8c09dbe4d95c745",
+          "colorSpace": "srgb",
+          "alphaBounds": {
+            "left": 73,
+            "top": 73,
+            "right": 950,
+            "bottom": 950
+          }
+        },
+        "2048": {
+          "file": "desert-canyons-portrait-2048.webp",
+          "width": 2048,
+          "height": 2048,
+          "bytes": 243862,
+          "sha256": "ba92c280eaae716f78dc7a0adf6589f83c11e99e1f0befdc14151ded6cf072bc",
+          "colorSpace": "srgb",
+          "alphaBounds": {
+            "left": 147,
+            "top": 147,
+            "right": 1900,
+            "bottom": 1900
+          }
+        }
+      }
+    },
+    "molten-cracks": {
+      "seed": 733,
+      "hasEmissive": true,
+      "tiers": {
+        "compact": {
+          "mapBytes": 239586,
+          "maps": {
+            "surface": {
+              "file": "molten-cracks-compact-surface.webp",
+              "width": 1024,
+              "height": 512,
+              "bytes": 32868,
+              "sha256": "2e8a09c7d17e7d4ef83629131dba5e694e3b768a873ee6f97b755b87d298bad7",
+              "colorSpace": "srgb"
+            },
+            "normal": {
+              "file": "molten-cracks-compact-normal.webp",
+              "width": 1024,
+              "height": 512,
+              "bytes": 174522,
+              "sha256": "e316bc12bd54f1cf9868a57cb7a4f85145e8f3ac55defa8613e98d395f30c43c",
+              "colorSpace": "linear"
+            },
+            "orm": {
+              "file": "molten-cracks-compact-orm.webp",
+              "width": 1024,
+              "height": 512,
+              "bytes": 25546,
+              "sha256": "450279dce4b7e62e62f6267fb08da882e7697ea917a0e1eae38c20a0c9f718d8",
+              "colorSpace": "linear"
+            },
+            "emissive": {
+              "file": "molten-cracks-compact-emissive.webp",
+              "width": 1024,
+              "height": 512,
+              "bytes": 6650,
+              "sha256": "3bc4dcfad9682049c2007af31a5550e307fe647c2fc0c10e7e7df77511d36f23",
+              "colorSpace": "srgb"
+            }
+          }
+        },
+        "high": {
+          "mapBytes": 785444,
+          "maps": {
+            "surface": {
+              "file": "molten-cracks-surface.webp",
+              "width": 2048,
+              "height": 1024,
+              "bytes": 84444,
+              "sha256": "bd1e1326ef4e516f8c8015ca604d3d89c53af94859e26b1a16bb7c143cdb5481",
+              "colorSpace": "srgb"
+            },
+            "normal": {
+              "file": "molten-cracks-normal.webp",
+              "width": 2048,
+              "height": 1024,
+              "bytes": 619172,
+              "sha256": "816213d0dec170885853054e926cc3ce2a1e00ed1545729f1abf03eb087225d5",
+              "colorSpace": "linear"
+            },
+            "orm": {
+              "file": "molten-cracks-orm.webp",
+              "width": 2048,
+              "height": 1024,
+              "bytes": 63702,
+              "sha256": "f3468b8ef17518a06b63fb8272e81ee57895cf7aeebd4c7a6220617ebb726026",
+              "colorSpace": "linear"
+            },
+            "emissive": {
+              "file": "molten-cracks-emissive.webp",
+              "width": 2048,
+              "height": 1024,
+              "bytes": 18126,
+              "sha256": "21d91786d703a32e611dbd70bb7e8db0fca9ae3e4c8ff834525d450facdfa55d",
+              "colorSpace": "srgb"
+            }
+          }
+        }
+      },
+      "portraitHalfExtent": 3.65,
+      "portraits": {
+        "1024": {
+          "file": "molten-cracks-portrait-1024.webp",
+          "width": 1024,
+          "height": 1024,
+          "bytes": 101834,
+          "sha256": "c6752a178571dc92ac9f3a12a5f33c57e1547b78c429212c94e6c67b53a9d809",
+          "colorSpace": "srgb",
+          "alphaBounds": {
+            "left": 73,
+            "top": 73,
+            "right": 950,
+            "bottom": 950
+          }
+        },
+        "2048": {
+          "file": "molten-cracks-portrait-2048.webp",
+          "width": 2048,
+          "height": 2048,
+          "bytes": 266066,
+          "sha256": "32f0398248960a5a22439317f5c275b14072da3e251f761b699825a1007da50e",
+          "colorSpace": "srgb",
+          "alphaBounds": {
+            "left": 147,
+            "top": 147,
+            "right": 1900,
+            "bottom": 1900
+          }
+        }
+      }
+    },
+    "lunar-impact": {
+      "seed": 887,
+      "hasEmissive": false,
+      "tiers": {
+        "compact": {
+          "mapBytes": 248230,
+          "maps": {
+            "surface": {
+              "file": "lunar-impact-compact-surface.webp",
+              "width": 1024,
+              "height": 512,
+              "bytes": 33238,
+              "sha256": "fd896c948f0cbb3513533422ad76dde7359647f5b097d5dbeea44dabad1e6c81",
+              "colorSpace": "srgb"
+            },
+            "normal": {
+              "file": "lunar-impact-compact-normal.webp",
+              "width": 1024,
+              "height": 512,
+              "bytes": 188104,
+              "sha256": "26241c792290428e7e2659290a7e74dfd48e83040287cae3c956aad8d5912646",
+              "colorSpace": "linear"
+            },
+            "orm": {
+              "file": "lunar-impact-compact-orm.webp",
+              "width": 1024,
+              "height": 512,
+              "bytes": 26888,
+              "sha256": "33e4e1f8e305564d498c310bfb406452e529ba94ccbbcf897c36e3e2b22dd7d6",
+              "colorSpace": "linear"
+            }
+          }
+        },
+        "high": {
+          "mapBytes": 840972,
+          "maps": {
+            "surface": {
+              "file": "lunar-impact-surface.webp",
+              "width": 2048,
+              "height": 1024,
+              "bytes": 80504,
+              "sha256": "4b5e324346ace2d41c37d969f6fd15ff9917bfbe47739647de00f3ab2fe4434c",
+              "colorSpace": "srgb"
+            },
+            "normal": {
+              "file": "lunar-impact-normal.webp",
+              "width": 2048,
+              "height": 1024,
+              "bytes": 670334,
+              "sha256": "170ad89d8782d1b2241370610a7d02e9c5bb410d2904e6cd880b8ff924c62202",
+              "colorSpace": "linear"
+            },
+            "orm": {
+              "file": "lunar-impact-orm.webp",
+              "width": 2048,
+              "height": 1024,
+              "bytes": 90134,
+              "sha256": "ab5bd3c5dd3006320519ba7ec26528caa5f93ee118c6783c2122b3a878784cc4",
+              "colorSpace": "linear"
+            }
+          }
+        }
+      },
+      "portraitHalfExtent": 3.65,
+      "portraits": {
+        "1024": {
+          "file": "lunar-impact-portrait-1024.webp",
+          "width": 1024,
+          "height": 1024,
+          "bytes": 89502,
+          "sha256": "a29374a7768a40cdf5090c716efbc142e18e6c004347d46a956975490f320199",
+          "colorSpace": "srgb",
+          "alphaBounds": {
+            "left": 73,
+            "top": 73,
+            "right": 950,
+            "bottom": 950
+          }
+        },
+        "2048": {
+          "file": "lunar-impact-portrait-2048.webp",
+          "width": 2048,
+          "height": 2048,
+          "bytes": 225330,
+          "sha256": "8fafa0651273f2bdc03297b99b935a6466c1d3c3dbc384651e6299c7f98a9bf5",
+          "colorSpace": "srgb",
+          "alphaBounds": {
+            "left": 147,
+            "top": 147,
+            "right": 1900,
+            "bottom": 1900
+          }
+        }
+      }
+    },
+    "neon-circuitry": {
+      "seed": 1049,
+      "hasEmissive": true,
+      "tiers": {
+        "compact": {
+          "mapBytes": 230958,
+          "maps": {
+            "surface": {
+              "file": "neon-circuitry-compact-surface.webp",
+              "width": 1024,
+              "height": 512,
+              "bytes": 26388,
+              "sha256": "31dcde26cd0770e65c6928d15f2f30627c72bda43ab390b2bf87b44bd6faa66a",
+              "colorSpace": "srgb"
+            },
+            "normal": {
+              "file": "neon-circuitry-compact-normal.webp",
+              "width": 1024,
+              "height": 512,
+              "bytes": 149710,
+              "sha256": "5e5a93dd451774f3d0b0af936757d17af6ffa144f1118d5febb71bbb658159af",
+              "colorSpace": "linear"
+            },
+            "orm": {
+              "file": "neon-circuitry-compact-orm.webp",
+              "width": 1024,
+              "height": 512,
+              "bytes": 51512,
+              "sha256": "7e22a10b3e0a8182142116f5cf6c9acedb9a5ed5c8a4e46ebc9c4a5f324077e5",
+              "colorSpace": "linear"
+            },
+            "emissive": {
+              "file": "neon-circuitry-compact-emissive.webp",
+              "width": 1024,
+              "height": 512,
+              "bytes": 3348,
+              "sha256": "e2b327f33cddf5e5db4d50e56aef0a97d5fcfc6ef996f0b87f386de59d3a0982",
+              "colorSpace": "srgb"
+            }
+          }
+        },
+        "high": {
+          "mapBytes": 784456,
+          "maps": {
+            "surface": {
+              "file": "neon-circuitry-surface.webp",
+              "width": 2048,
+              "height": 1024,
+              "bytes": 58218,
+              "sha256": "19d4bbc912622296cb3b54a34ade06f36663cf4ec31ba1afb273d4c4e71a5b8c",
+              "colorSpace": "srgb"
+            },
+            "normal": {
+              "file": "neon-circuitry-normal.webp",
+              "width": 2048,
+              "height": 1024,
+              "bytes": 574256,
+              "sha256": "f7a0667cba2e6b9c26b0ee0afef252173b56729013adfc0c61a2d59873225aa7",
+              "colorSpace": "linear"
+            },
+            "orm": {
+              "file": "neon-circuitry-orm.webp",
+              "width": 2048,
+              "height": 1024,
+              "bytes": 143940,
+              "sha256": "d9296164e6147c4316412d9eee18a3134d2ff2df564479d81448bf55439bcdaa",
+              "colorSpace": "linear"
+            },
+            "emissive": {
+              "file": "neon-circuitry-emissive.webp",
+              "width": 2048,
+              "height": 1024,
+              "bytes": 8042,
+              "sha256": "d82926dc5a417ca4d9e167346473fe45085b4b26a3c201ad55555dfc49b1b446",
+              "colorSpace": "srgb"
+            }
+          }
+        }
+      },
+      "portraitHalfExtent": 3.65,
+      "portraits": {
+        "1024": {
+          "file": "neon-circuitry-portrait-1024.webp",
+          "width": 1024,
+          "height": 1024,
+          "bytes": 104066,
+          "sha256": "411aad8aae196f9272d77ea9546a0a4fb9264026160ce20adbd77543d0272531",
+          "colorSpace": "srgb",
+          "alphaBounds": {
+            "left": 73,
+            "top": 73,
+            "right": 950,
+            "bottom": 950
+          }
+        },
+        "2048": {
+          "file": "neon-circuitry-portrait-2048.webp",
+          "width": 2048,
+          "height": 2048,
+          "bytes": 262100,
+          "sha256": "44c72cbb4c7cae29e56a5697256e452ec6be1d85f7033579e14189e80784e42d",
+          "colorSpace": "srgb",
+          "alphaBounds": {
+            "left": 147,
+            "top": 147,
+            "right": 1900,
+            "bottom": 1900
+          }
+        }
+      }
+    },
+    "candy-strata": {
+      "seed": 1201,
+      "hasEmissive": false,
+      "tiers": {
+        "compact": {
+          "mapBytes": 158644,
+          "maps": {
+            "surface": {
+              "file": "candy-strata-compact-surface.webp",
+              "width": 1024,
+              "height": 512,
+              "bytes": 29334,
+              "sha256": "8d4c499baf16896b45cbd29831f72b5946c0ae4f9e34406d0fb6c1e77f0e3288",
+              "colorSpace": "srgb"
+            },
+            "normal": {
+              "file": "candy-strata-compact-normal.webp",
+              "width": 1024,
+              "height": 512,
+              "bytes": 125518,
+              "sha256": "1583c731652583ec6211049bae187868e469d99486b711f37ee17dac7bf6f3c9",
+              "colorSpace": "linear"
+            },
+            "orm": {
+              "file": "candy-strata-compact-orm.webp",
+              "width": 1024,
+              "height": 512,
+              "bytes": 3792,
+              "sha256": "1dc1e8c97467199b5760a336c6daf5a944431028e0246a40e79fb7c8b4863ea9",
+              "colorSpace": "linear"
+            }
+          }
+        },
+        "high": {
+          "mapBytes": 555924,
+          "maps": {
+            "surface": {
+              "file": "candy-strata-surface.webp",
+              "width": 2048,
+              "height": 1024,
+              "bytes": 65158,
+              "sha256": "39c39beb1fe068ce83b255eb44c8480c99b1f149bef2b132768be981806267ff",
+              "colorSpace": "srgb"
+            },
+            "normal": {
+              "file": "candy-strata-normal.webp",
+              "width": 2048,
+              "height": 1024,
+              "bytes": 481108,
+              "sha256": "b956d45e72b9ee23d626f45b2731da3c699e3f1cce0a1ae548d0bcd20d23d474",
+              "colorSpace": "linear"
+            },
+            "orm": {
+              "file": "candy-strata-orm.webp",
+              "width": 2048,
+              "height": 1024,
+              "bytes": 9658,
+              "sha256": "676e82f7d9986bdc899769e3978a270af9459979a392248f7afb5082fd5d6700",
+              "colorSpace": "linear"
+            }
+          }
+        }
+      },
+      "portraitHalfExtent": 3.65,
+      "portraits": {
+        "1024": {
+          "file": "candy-strata-portrait-1024.webp",
+          "width": 1024,
+          "height": 1024,
+          "bytes": 77548,
+          "sha256": "0431145e7f1dca7045082f1b09bf0d1d874b981548888bfde1bdcc55f9624f8c",
+          "colorSpace": "srgb",
+          "alphaBounds": {
+            "left": 73,
+            "top": 73,
+            "right": 950,
+            "bottom": 950
+          }
+        },
+        "2048": {
+          "file": "candy-strata-portrait-2048.webp",
+          "width": 2048,
+          "height": 2048,
+          "bytes": 196850,
+          "sha256": "ccc76d71630624f1db0551403812e4d98a71bbb3acdc7a113c37d2af378bb967",
+          "colorSpace": "srgb",
+          "alphaBounds": {
+            "left": 147,
+            "top": 147,
+            "right": 1900,
+            "bottom": 1900
+          }
+        }
+      }
+    },
+    "ringed-gas-giant": {
+      "seed": 1367,
+      "hasEmissive": false,
+      "tiers": {
+        "compact": {
+          "mapBytes": 95724,
+          "maps": {
+            "surface": {
+              "file": "ringed-gas-giant-compact-surface.webp",
+              "width": 1024,
+              "height": 512,
+              "bytes": 21650,
+              "sha256": "031b0810b67f87a85eda046f02fa2175df1673792e1aa7d05e280a59ebf41de7",
+              "colorSpace": "srgb"
+            },
+            "normal": {
+              "file": "ringed-gas-giant-compact-normal.webp",
+              "width": 1024,
+              "height": 512,
+              "bytes": 63372,
+              "sha256": "017c691b4cdc95275622dcf6f80e2eb1624e400dc579c6c6b2aa92069fa5b2e1",
+              "colorSpace": "linear"
+            },
+            "orm": {
+              "file": "ringed-gas-giant-compact-orm.webp",
+              "width": 1024,
+              "height": 512,
+              "bytes": 10702,
+              "sha256": "b897fc51a2d43d94975a30f464e7326a337d5375945c91095b718d39f06c4a86",
+              "colorSpace": "linear"
+            }
+          }
+        },
+        "high": {
+          "mapBytes": 309664,
+          "maps": {
+            "surface": {
+              "file": "ringed-gas-giant-surface.webp",
+              "width": 2048,
+              "height": 1024,
+              "bytes": 51154,
+              "sha256": "a623728ff4a2d2a3a5b350bb333731892834a9f1917f8144bc586d1f5b51336c",
+              "colorSpace": "srgb"
+            },
+            "normal": {
+              "file": "ringed-gas-giant-normal.webp",
+              "width": 2048,
+              "height": 1024,
+              "bytes": 231484,
+              "sha256": "e93bb5c129e23af789872bc25deb05fb913712b510d1c6e6e45080ae2e489c8a",
+              "colorSpace": "linear"
+            },
+            "orm": {
+              "file": "ringed-gas-giant-orm.webp",
+              "width": 2048,
+              "height": 1024,
+              "bytes": 27026,
+              "sha256": "6f1858257fb09079b7ba750c2003a96e107e4c63811fd8acc009c707c7aa6e89",
+              "colorSpace": "linear"
+            }
+          }
+        }
+      },
+      "portraitHalfExtent": 4.85,
+      "portraits": {
+        "1024": {
+          "file": "ringed-gas-giant-portrait-1024.webp",
+          "width": 1024,
+          "height": 1024,
+          "bytes": 110352,
+          "sha256": "f28353218da5f6dfea9fe60722c82d66e06af9dc3d035b0dfa87da121fc5e186",
+          "colorSpace": "srgb",
+          "alphaBounds": {
+            "left": 32,
+            "top": 128,
+            "right": 991,
+            "bottom": 841
+          }
+        },
+        "2048": {
+          "file": "ringed-gas-giant-portrait-2048.webp",
+          "width": 2048,
+          "height": 2048,
+          "bytes": 271318,
+          "sha256": "6015113680126281e4c650dc0786a1df2809b9b26ccf843e90a8e79e67f6736b",
+          "colorSpace": "srgb",
+          "alphaBounds": {
+            "left": 64,
+            "top": 256,
+            "right": 1983,
+            "bottom": 1683
+          }
+        }
+      }
+    },
+    "crystal-geode": {
+      "seed": 1523,
+      "hasEmissive": true,
+      "tiers": {
+        "compact": {
+          "mapBytes": 277908,
+          "maps": {
+            "surface": {
+              "file": "crystal-geode-compact-surface.webp",
+              "width": 1024,
+              "height": 512,
+              "bytes": 73342,
+              "sha256": "ab436b676e1d4cf52bbece2c2697ceb578c9a623d16d4d8851cce476f906d672",
+              "colorSpace": "srgb"
+            },
+            "normal": {
+              "file": "crystal-geode-compact-normal.webp",
+              "width": 1024,
+              "height": 512,
+              "bytes": 161960,
+              "sha256": "af753687750787ead6b5c071d1ca443c93315b9c23641802c8e504ad5e815bc5",
+              "colorSpace": "linear"
+            },
+            "orm": {
+              "file": "crystal-geode-compact-orm.webp",
+              "width": 1024,
+              "height": 512,
+              "bytes": 40298,
+              "sha256": "adeefccf0eee635d962410bdc6ffa120d1a258d9e333ac4e3e24a516c4551514",
+              "colorSpace": "linear"
+            },
+            "emissive": {
+              "file": "crystal-geode-compact-emissive.webp",
+              "width": 1024,
+              "height": 512,
+              "bytes": 2308,
+              "sha256": "f293ab7eb28ef27b97db71d9dd52ea0795ace1d3bb2344d6ece693e764133ec9",
+              "colorSpace": "srgb"
+            }
+          }
+        },
+        "high": {
+          "mapBytes": 848254,
+          "maps": {
+            "surface": {
+              "file": "crystal-geode-surface.webp",
+              "width": 2048,
+              "height": 1024,
+              "bytes": 162146,
+              "sha256": "dad5ac872146fa210ec7f2343913c18239cd84e4a40962c16dbd62eadf5dab07",
+              "colorSpace": "srgb"
+            },
+            "normal": {
+              "file": "crystal-geode-normal.webp",
+              "width": 2048,
+              "height": 1024,
+              "bytes": 568634,
+              "sha256": "91779c3230162f14dd17b9678c5ab853640f04e692e85d1d7b3d7f9054dc48a1",
+              "colorSpace": "linear"
+            },
+            "orm": {
+              "file": "crystal-geode-orm.webp",
+              "width": 2048,
+              "height": 1024,
+              "bytes": 110370,
+              "sha256": "a2756a2a1a544a1f51e5da6818436bacf3b039e90821d9f2a92af8d0819a1e63",
+              "colorSpace": "linear"
+            },
+            "emissive": {
+              "file": "crystal-geode-emissive.webp",
+              "width": 2048,
+              "height": 1024,
+              "bytes": 7104,
+              "sha256": "47be8e599c2553415df31baa62539e3963b635da3eb8cd3cd9d8aed960cb8275",
+              "colorSpace": "srgb"
+            }
+          }
+        }
+      },
+      "portraitHalfExtent": 3.65,
+      "portraits": {
+        "1024": {
+          "file": "crystal-geode-portrait-1024.webp",
+          "width": 1024,
+          "height": 1024,
+          "bytes": 111326,
+          "sha256": "0d571de424f8ce0822e4ed008a8e80de9c65722db43291efc791a2bcca31b279",
+          "colorSpace": "srgb",
+          "alphaBounds": {
+            "left": 73,
+            "top": 73,
+            "right": 950,
+            "bottom": 950
+          }
+        },
+        "2048": {
+          "file": "crystal-geode-portrait-2048.webp",
+          "width": 2048,
+          "height": 2048,
+          "bytes": 272936,
+          "sha256": "6aa887019d2aa177ac592d97f3b0b5023e90de0a678ee811de0b273ddf2245dc",
+          "colorSpace": "srgb",
+          "alphaBounds": {
+            "left": 147,
+            "top": 147,
+            "right": 1900,
+            "bottom": 1900
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,738 @@
+{
+  "scope": "Fresh Chromium documents with deterministic test randomness",
+  "webgl": [
+    {
+      "index": 0,
+      "id": "fern-archipelago",
+      "sha256": "ae1c73b6136c5c2657b21ac08c10818ac556c02e1fbcc9c369655ad7a2d605af",
+      "visuals": [
+        {
+          "path": "/landing-art/v11/fern-archipelago-compact-surface.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/fern-archipelago-compact-orm.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/fern-archipelago-compact-normal.webp",
+          "status": 200
+        }
+      ],
+      "artByTier": {
+        "compact": [
+          "normal",
+          "orm",
+          "surface"
+        ]
+      }
+    },
+    {
+      "index": 1,
+      "id": "deep-sea-currents",
+      "sha256": "265a1088c7f41c9d61471b0b04118fd1ae4cef13c6e1a8408121e387a1a2f6c2",
+      "visuals": [
+        {
+          "path": "/landing-art/v11/deep-sea-currents-compact-surface.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/deep-sea-currents-compact-orm.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/deep-sea-currents-compact-emissive.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/deep-sea-currents-compact-normal.webp",
+          "status": 200
+        }
+      ],
+      "artByTier": {
+        "compact": [
+          "emissive",
+          "normal",
+          "orm",
+          "surface"
+        ]
+      }
+    },
+    {
+      "index": 2,
+      "id": "ice-fractures",
+      "sha256": "59b5c85e5aa7c79b39c3a1ddf6615a71da6de17bf27a6567f72594f44fc8cfab",
+      "visuals": [
+        {
+          "path": "/landing-art/v11/ice-fractures-compact-surface.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/ice-fractures-compact-orm.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/ice-fractures-compact-normal.webp",
+          "status": 200
+        }
+      ],
+      "artByTier": {
+        "compact": [
+          "normal",
+          "orm",
+          "surface"
+        ]
+      }
+    },
+    {
+      "index": 3,
+      "id": "desert-canyons",
+      "sha256": "27ba7c87d7f5135c19ceb480ded3b3cb452a50e1f9020060914a4e5210599058",
+      "visuals": [
+        {
+          "path": "/landing-art/v11/desert-canyons-compact-surface.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/desert-canyons-compact-orm.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/desert-canyons-compact-normal.webp",
+          "status": 200
+        }
+      ],
+      "artByTier": {
+        "compact": [
+          "normal",
+          "orm",
+          "surface"
+        ]
+      }
+    },
+    {
+      "index": 4,
+      "id": "molten-cracks",
+      "sha256": "f012464d7c40970b2e0b0dd0428e94d7cb97af9f265a80cf1cadd5e2f57386c4",
+      "visuals": [
+        {
+          "path": "/landing-art/v11/molten-cracks-compact-surface.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/molten-cracks-compact-emissive.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/molten-cracks-compact-orm.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/molten-cracks-compact-normal.webp",
+          "status": 200
+        }
+      ],
+      "artByTier": {
+        "compact": [
+          "emissive",
+          "normal",
+          "orm",
+          "surface"
+        ]
+      }
+    },
+    {
+      "index": 5,
+      "id": "lunar-impact",
+      "sha256": "70708ac5126d04e75c32cff05fbf4a02efcf61cac293a989675c04b07df2dc9e",
+      "visuals": [
+        {
+          "path": "/landing-art/v11/lunar-impact-compact-surface.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/lunar-impact-compact-orm.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/lunar-impact-compact-normal.webp",
+          "status": 200
+        }
+      ],
+      "artByTier": {
+        "compact": [
+          "normal",
+          "orm",
+          "surface"
+        ]
+      }
+    },
+    {
+      "index": 6,
+      "id": "neon-circuitry",
+      "sha256": "bf54bf926733beecf522833c8a87f8d94e94771089545f2964816e9ec2e03562",
+      "visuals": [
+        {
+          "path": "/landing-art/v11/neon-circuitry-compact-surface.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/neon-circuitry-compact-emissive.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/neon-circuitry-compact-orm.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/neon-circuitry-compact-normal.webp",
+          "status": 200
+        }
+      ],
+      "artByTier": {
+        "compact": [
+          "emissive",
+          "normal",
+          "orm",
+          "surface"
+        ]
+      }
+    },
+    {
+      "index": 7,
+      "id": "candy-strata",
+      "sha256": "d00245d8310b9ae4779549328c990991c0501d460cdb4647fc1cae9237a5c08c",
+      "visuals": [
+        {
+          "path": "/landing-art/v11/candy-strata-compact-surface.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/candy-strata-compact-orm.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/candy-strata-compact-normal.webp",
+          "status": 200
+        }
+      ],
+      "artByTier": {
+        "compact": [
+          "normal",
+          "orm",
+          "surface"
+        ]
+      }
+    },
+    {
+      "index": 8,
+      "id": "ringed-gas-giant",
+      "sha256": "8db577cc42aa5a4e10d67adcfd48dbc804a0b00d5c640f7c7ccfe26b0f8d7326",
+      "visuals": [
+        {
+          "path": "/landing-art/v11/ringed-gas-giant-compact-surface.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/ringed-gas-giant-compact-orm.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/ringed-gas-giant-compact-normal.webp",
+          "status": 200
+        }
+      ],
+      "artByTier": {
+        "compact": [
+          "normal",
+          "orm",
+          "surface"
+        ]
+      }
+    },
+    {
+      "index": 9,
+      "id": "crystal-geode",
+      "sha256": "40270279061db4f8ee1dacac737086d4daf0c11464bcec995f55047075602ad5",
+      "visuals": [
+        {
+          "path": "/landing-art/v11/crystal-geode-compact-surface.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/crystal-geode-compact-emissive.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/crystal-geode-compact-orm.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/crystal-geode-compact-normal.webp",
+          "status": 200
+        }
+      ],
+      "artByTier": {
+        "compact": [
+          "emissive",
+          "normal",
+          "orm",
+          "surface"
+        ]
+      }
+    }
+  ],
+  "mobile": [
+    {
+      "index": 0,
+      "id": "fern-archipelago",
+      "sha256": "1c74a1707a22e65b2eb20ec0fc95bfd9c1d45659c34c43ecc911821d6238808d",
+      "visuals": [
+        {
+          "path": "/landing-art/v11/fern-archipelago-compact-surface.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/fern-archipelago-compact-normal.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/fern-archipelago-compact-orm.webp",
+          "status": 200
+        }
+      ],
+      "artByTier": {
+        "compact": [
+          "normal",
+          "orm",
+          "surface"
+        ]
+      }
+    },
+    {
+      "index": 1,
+      "id": "deep-sea-currents",
+      "sha256": "a01268935ff25f257dbb0f764f08ab473f31c9033cea28c5f3b8ffd4f2d7fa0d",
+      "visuals": [
+        {
+          "path": "/landing-art/v11/deep-sea-currents-compact-surface.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/deep-sea-currents-compact-emissive.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/deep-sea-currents-compact-orm.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/deep-sea-currents-compact-normal.webp",
+          "status": 200
+        }
+      ],
+      "artByTier": {
+        "compact": [
+          "emissive",
+          "normal",
+          "orm",
+          "surface"
+        ]
+      }
+    },
+    {
+      "index": 2,
+      "id": "ice-fractures",
+      "sha256": "39d3e9a720e2c5ddec32810b47ebdf4ad03999280e6c47a55e851f8ab5fd2ff4",
+      "visuals": [
+        {
+          "path": "/landing-art/v11/ice-fractures-compact-surface.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/ice-fractures-compact-normal.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/ice-fractures-compact-orm.webp",
+          "status": 200
+        }
+      ],
+      "artByTier": {
+        "compact": [
+          "normal",
+          "orm",
+          "surface"
+        ]
+      }
+    },
+    {
+      "index": 3,
+      "id": "desert-canyons",
+      "sha256": "edb81deae1229c9ab52ad3bb7c2d14f9152935295c02db13d45dda25fff65a36",
+      "visuals": [
+        {
+          "path": "/landing-art/v11/desert-canyons-compact-surface.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/desert-canyons-compact-orm.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/desert-canyons-compact-normal.webp",
+          "status": 200
+        }
+      ],
+      "artByTier": {
+        "compact": [
+          "normal",
+          "orm",
+          "surface"
+        ]
+      }
+    },
+    {
+      "index": 4,
+      "id": "molten-cracks",
+      "sha256": "6e4bf7e5d7e127ef66e039da203005d2b9b8ce96b58810414691e3877a41c232",
+      "visuals": [
+        {
+          "path": "/landing-art/v11/molten-cracks-compact-surface.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/molten-cracks-compact-emissive.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/molten-cracks-compact-orm.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/molten-cracks-compact-normal.webp",
+          "status": 200
+        }
+      ],
+      "artByTier": {
+        "compact": [
+          "emissive",
+          "normal",
+          "orm",
+          "surface"
+        ]
+      }
+    },
+    {
+      "index": 5,
+      "id": "lunar-impact",
+      "sha256": "1006aaa0c79d507fb30c90bfb98cb048e1cf78b25bdf2574702dfdb4f88d58d6",
+      "visuals": [
+        {
+          "path": "/landing-art/v11/lunar-impact-compact-surface.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/lunar-impact-compact-orm.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/lunar-impact-compact-normal.webp",
+          "status": 200
+        }
+      ],
+      "artByTier": {
+        "compact": [
+          "normal",
+          "orm",
+          "surface"
+        ]
+      }
+    },
+    {
+      "index": 6,
+      "id": "neon-circuitry",
+      "sha256": "b76738f92ac74a05f5334fa8389b7dec530e48c21e866cbcd5aa597caeef90a8",
+      "visuals": [
+        {
+          "path": "/landing-art/v11/neon-circuitry-compact-surface.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/neon-circuitry-compact-emissive.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/neon-circuitry-compact-normal.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/neon-circuitry-compact-orm.webp",
+          "status": 200
+        }
+      ],
+      "artByTier": {
+        "compact": [
+          "emissive",
+          "normal",
+          "orm",
+          "surface"
+        ]
+      }
+    },
+    {
+      "index": 7,
+      "id": "candy-strata",
+      "sha256": "ec0868976a14b3a85c1ac96b792dbbf2e78bccf6304d4746bda53aaa0126cae2",
+      "visuals": [
+        {
+          "path": "/landing-art/v11/candy-strata-compact-surface.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/candy-strata-compact-orm.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/candy-strata-compact-normal.webp",
+          "status": 200
+        }
+      ],
+      "artByTier": {
+        "compact": [
+          "normal",
+          "orm",
+          "surface"
+        ]
+      }
+    },
+    {
+      "index": 8,
+      "id": "ringed-gas-giant",
+      "sha256": "d53ad564cab128f6836944f396508e74c0cd4bd704edbf3163a3b907ccd588d3",
+      "visuals": [
+        {
+          "path": "/landing-art/v11/ringed-gas-giant-compact-surface.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/ringed-gas-giant-compact-orm.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/ringed-gas-giant-compact-normal.webp",
+          "status": 200
+        }
+      ],
+      "artByTier": {
+        "compact": [
+          "normal",
+          "orm",
+          "surface"
+        ]
+      }
+    },
+    {
+      "index": 9,
+      "id": "crystal-geode",
+      "sha256": "9f50d7d13dfb9b38329a5f908c21df23e8150134e175b225ee58ed11f7aa2d04",
+      "visuals": [
+        {
+          "path": "/landing-art/v11/crystal-geode-compact-surface.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/crystal-geode-compact-emissive.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/crystal-geode-compact-orm.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/crystal-geode-compact-normal.webp",
+          "status": 200
+        }
+      ],
+      "artByTier": {
+        "compact": [
+          "emissive",
+          "normal",
+          "orm",
+          "surface"
+        ]
+      }
+    }
+  ],
+  "software": [
+    {
+      "index": 0,
+      "id": "fern-archipelago",
+      "sha256": "91cf9b69fb37fefc3b44b485c8c08ba9eefb6c8b0edc2c793ce53d8f80f81834",
+      "visuals": [
+        {
+          "path": "/landing-art/v11/fern-archipelago-portrait-1024.webp",
+          "status": 200
+        }
+      ],
+      "artByTier": {
+        "high": [
+          "portrait-1024"
+        ]
+      }
+    },
+    {
+      "index": 1,
+      "id": "deep-sea-currents",
+      "sha256": "040bdf9e34b0cfc589e53583ec75a85e0096dfa9bb1fe1ba0793136f0bfd755e",
+      "visuals": [
+        {
+          "path": "/landing-art/v11/deep-sea-currents-portrait-1024.webp",
+          "status": 200
+        }
+      ],
+      "artByTier": {
+        "high": [
+          "portrait-1024"
+        ]
+      }
+    },
+    {
+      "index": 2,
+      "id": "ice-fractures",
+      "sha256": "79c6949309bf1146393b9bf4fd51d2db9aa812a2ff74e56b49c03fe91b12a045",
+      "visuals": [
+        {
+          "path": "/landing-art/v11/ice-fractures-portrait-1024.webp",
+          "status": 200
+        }
+      ],
+      "artByTier": {
+        "high": [
+          "portrait-1024"
+        ]
+      }
+    },
+    {
+      "index": 3,
+      "id": "desert-canyons",
+      "sha256": "b71e0491f7afe1f35538018dd07d3524e170a5d0b3d5ea6bd06ae0280b581c84",
+      "visuals": [
+        {
+          "path": "/landing-art/v11/desert-canyons-portrait-1024.webp",
+          "status": 200
+        }
+      ],
+      "artByTier": {
+        "high": [
+          "portrait-1024"
+        ]
+      }
+    },
+    {
+      "index": 4,
+      "id": "molten-cracks",
+      "sha256": "248f6fd8658372b4cce8b5a44005849d819d9c0ba65344caa103891f52739a08",
+      "visuals": [
+        {
+          "path": "/landing-art/v11/molten-cracks-portrait-1024.webp",
+          "status": 200
+        }
+      ],
+      "artByTier": {
+        "high": [
+          "portrait-1024"
+        ]
+      }
+    },
+    {
+      "index": 5,
+      "id": "lunar-impact",
+      "sha256": "9f14bd913e0de591dd04098c80f1f52bec3477340ed33523e078f6f038514bab",
+      "visuals": [
+        {
+          "path": "/landing-art/v11/lunar-impact-portrait-1024.webp",
+          "status": 200
+        }
+      ],
+      "artByTier": {
+        "high": [
+          "portrait-1024"
+        ]
+      }
+    },
+    {
+      "index": 6,
+      "id": "neon-circuitry",
+      "sha256": "5d071912b25e267fddb1ad6ee656a67d47e95fbe6c7ef6cd2999039ed1c6fbee",
+      "visuals": [
+        {
+          "path": "/landing-art/v11/neon-circuitry-portrait-1024.webp",
+          "status": 200
+        }
+      ],
+      "artByTier": {
+        "high": [
+          "portrait-1024"
+        ]
+      }
+    },
+    {
+      "index": 7,
+      "id": "candy-strata",
+      "sha256": "9d522542dd51c13c70770f9c2139b25568d5bc33c32f0d48d3ec424a6ec0ab17",
+      "visuals": [
+        {
+          "path": "/landing-art/v11/candy-strata-portrait-1024.webp",
+          "status": 200
+        }
+      ],
+      "artByTier": {
+        "high": [
+          "portrait-1024"
+        ]
+      }
+    },
+    {
+      "index": 8,
+      "id": "ringed-gas-giant",
+      "sha256": "f61ec6953dc8e34c1d4ee404ac8e7c4dc18ec472f8b0db2b6e940c31d82939f2",
+      "visuals": [
+        {
+          "path": "/landing-art/v11/ringed-gas-giant-portrait-1024.webp",
+          "status": 200
+        }
+      ],
+      "artByTier": {
+        "high": [
+          "portrait-1024"
+        ]
+      }
+    },
+    {
+      "index": 9,
+      "id": "crystal-geode",
+      "sha256": "72fd7efa8f61c9ac0134490b959750ae077f2464921c989ad42d29d976acb51a",
+      "visuals": [
+        {
+          "path": "/landing-art/v11/crystal-geode-portrait-1024.webp",
+          "status": 200
+        }
+      ],
+      "artByTier": {
+        "high": [
+          "portrait-1024"
+        ]
+      }
+    }
+  ],
+  "reload": {
+    "first": "fern-archipelago",
+    "second": "deep-sea-currents"
+  },
+  "modelRequests": 0,
+  "blockedWrites": 0,
+  "source": "http://127.0.0.1:3147",
+  "requestedGpu": "native",
+  "passed": true
+}
