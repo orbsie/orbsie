@@ -23,6 +23,12 @@ assert.equal(
   "3dac74ba82c9139587a3def42cf762f01d89b64c2f8581b649b80d3be4cb090f",
 );
 const files = unzipSync(archive);
+const archiveRuntimeSha256 = sha256(files["runtime.js"]);
+const candidateDirectory = process.env.ORBSIE_COURIER_CANDIDATE_PLAYER;
+if (candidateDirectory) {
+  for (const name of ["runtime.js", "runtime.css"])
+    files[name] = await readFile(join(candidateDirectory, name));
+}
 const project = JSON.parse(strFromU8(files["project.json"]));
 assert.equal(project.revision, 11);
 const boxCorners = project.entities.map((entity) => {
@@ -56,13 +62,15 @@ const viewport = { width: 1280, height: 840 };
 const report = {
   status: "running",
   archiveSha256,
-  archiveRuntimeSha256: sha256(files["runtime.js"]),
+  archiveRuntimeSha256,
+  measuredRuntimeSha256: sha256(files["runtime.js"]),
   projectId: project.id,
   revision: project.revision,
   authoredCamera: project.environment.artDirection.camera,
   savedIntent: project.authoring.plan.intent,
   savedProgress: project.authoring.progress.status,
   viewport,
+  motionPreference: "reduce",
   worldBounds: { min, max },
   bundledGlbsVerified: boxCorners.length,
   externalRequests: 0,
@@ -286,6 +294,40 @@ async function measure(page, name) {
   return sample;
 }
 
+async function navigateCamera(page, name) {
+  const zoom = page.getByRole("button", { name: /^Zoom in,/ });
+  const before = await zoom.getAttribute("aria-label");
+  await page.getByRole("button", { name }).click();
+  await expect(zoom).not.toHaveAttribute("aria-label", before);
+  // The button label commits before the GPU uses the updated camera pose.
+  await page.evaluate(
+    () =>
+      new Promise((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(resolve)),
+      ),
+  );
+}
+
+async function checkInspection(page, initial, naming) {
+  assert.equal(initial.subjectDepthMeters, 4);
+  assert.ok(initial.visibleColorBoundsPx.width >= 300);
+  await navigateCamera(page, /^Zoom out,/);
+  const zoomedOut = await measure(page, naming.zoom);
+  assert.ok(zoomedOut.subjectDepthMeters > initial.subjectDepthMeters);
+  assert.ok(
+    zoomedOut.visibleColorBoundsPx.width < initial.visibleColorBoundsPx.width,
+  );
+  await page.waitForTimeout(600);
+  await expect(
+    page.getByRole("button", { name: "Zoom in, currently 480%" }),
+  ).toBeVisible();
+  await navigateCamera(page, "Frame content");
+  const framed = await measure(page, naming.frame);
+  assert.deepEqual(framed.visibleColorBoundsPx, initial.visibleColorBoundsPx);
+  assert.equal(framed.subjectDepthMeters, initial.subjectDepthMeters);
+  assert.deepEqual(framed.camera.forward, initial.camera.forward);
+}
+
 await mkdir(output, { mode: 0o700 });
 let browser;
 try {
@@ -329,14 +371,31 @@ try {
   report.standaloneFrameControls = await player
     .getByRole("button", { name: /Frame content|Frame selected|Fit world/i })
     .count();
-  await player.mouse.move(638, 410);
-  await player.mouse.wheel(0, -500);
-  await player.waitForTimeout(500);
-  const afterWheel = await measure(player, "03-standalone-after-wheel");
-  report.standaloneStable = [settled, afterWheel].every(
-    ({ displayBoundsPx }) =>
-      Math.abs(displayBoundsPx.width - initial.displayBoundsPx.width) <= 2,
-  );
+  if (candidateDirectory) {
+    assert.equal(report.standaloneFrameControls, 1);
+    assert.equal(initial.followDistanceMeters, undefined);
+    await expect(
+      player.getByRole("region", { name: "Model view" }),
+    ).toBeVisible();
+    await expect(player.getByRole("button", { name: /Restart/ })).toHaveCount(
+      0,
+    );
+    await checkInspection(player, settled, {
+      zoom: "03-standalone-zoomed-out",
+      frame: "04-standalone-reframed",
+    });
+  } else {
+    await player.mouse.move(638, 410);
+    await player.mouse.wheel(0, -500);
+    await player.waitForTimeout(500);
+    const afterWheel = await measure(player, "03-standalone-after-wheel");
+    report.standaloneStable = [settled, afterWheel].every(
+      ({ displayBoundsPx }) =>
+        Math.abs(displayBoundsPx.width - initial.displayBoundsPx.width) <= 2,
+    );
+    assert.equal(report.standaloneFrameControls, 0);
+    assert.equal(report.standaloneStable, true);
+  }
   await player.close();
 
   const editorPage = await context.newPage();
@@ -352,28 +411,21 @@ try {
     true,
   );
   const editorInitial = await measure(editorPage, "04-editor-initial");
-  const zoom = editorPage.getByRole("button", { name: /^Zoom in,/ });
-  const beforeZoom = await zoom.getAttribute("aria-label");
-  await editorPage
-    .getByRole("button", { name: "Frame content", exact: true })
-    .click();
-  await expect(zoom).not.toHaveAttribute("aria-label", beforeZoom);
-  // A committed button label precedes the camera pose's next rendered frame.
-  await editorPage.evaluate(
-    () =>
-      new Promise((resolve) =>
-        requestAnimationFrame(() => requestAnimationFrame(resolve)),
-      ),
-  );
-  const editorFramed = await measure(editorPage, "05-editor-frame-content");
-  report.editorFrameWidthRatio = Number(
-    (
-      editorFramed.displayBoundsPx.width / editorInitial.displayBoundsPx.width
-    ).toFixed(2),
-  );
-  assert.equal(report.standaloneFrameControls, 0);
-  assert.equal(report.standaloneStable, true);
-  assert.ok(report.editorFrameWidthRatio > 3);
+  if (candidateDirectory) {
+    await checkInspection(editorPage, editorInitial, {
+      zoom: "05-editor-zoomed-out",
+      frame: "06-editor-reframed",
+    });
+  } else {
+    await navigateCamera(editorPage, "Frame content");
+    const editorFramed = await measure(editorPage, "05-editor-frame-content");
+    report.editorFrameWidthRatio = Number(
+      (
+        editorFramed.displayBoundsPx.width / editorInitial.displayBoundsPx.width
+      ).toFixed(2),
+    );
+    assert.ok(report.editorFrameWidthRatio > 3);
+  }
   assert.equal(report.pageErrors, 0);
   assert.equal(report.externalRequests, 0);
   report.status = "measured";

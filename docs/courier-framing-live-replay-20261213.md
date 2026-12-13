@@ -17,3 +17,9 @@ Reproduce the measurements on source `2374c5b6` with the [courier framing script
 
 - Scene ID `576d7bb6-371d-4e58-af6e-f9b1a7939420`
 - Archive SHA-256 `3dac74ba82c9139587a3def42cf762f01d89b64c2f8581b649b80d3be4cb090f`
+
+## Inspection fix
+
+The candidate editor and standalone runtime opened the original four courier GLBs at **348 × 354 px** with the Showcase viewing angle and a bounds-fitted 4 m camera. **Zoom out** held the display at **281 × 279 px** and 5 m. **Frame content** restored the original fitted view in both. The standalone model opened with navigation controls and a model-view region. The tests used reduced motion and had zero page errors or external requests.
+
+To repeat the candidate check, build the standalone player and set `ORBSIE_COURIER_CANDIDATE_PLAYER=public/player` for the same script and original ZIP. It serves the candidate runtime and stylesheet alongside the exact archived scene and GLBs. A separate candidate smoke check opened the original Clockwork Theatre archive in gameplay mode, accepted a cage click for one point, and reset the score to zero on Restart.

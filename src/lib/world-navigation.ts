@@ -1,4 +1,4 @@
-import { MAX_SCENE_POSITION } from "./protocol";
+import { MAX_SCENE_POSITION, type Project } from "./protocol";
 
 export type WorldNavigationVec3 = readonly [number, number, number];
 export type WorldNavigationVec2 = readonly [number, number];
@@ -85,6 +85,17 @@ export const WORLD_NAVIGATION_CAMERA_ELEVATION_RADIANS = Math.PI / 6;
 const WORLD_NAVIGATION_MIN_FAR_PLANE = 250;
 export const WORLD_NAVIGATION_DEFAULT_DISTANCE = 24;
 export const WORLD_NAVIGATION_PLAY_MIN_DISTANCE = 12;
+
+export function usesObjectInspection(
+  project: Pick<Project, "authoring" | "game" | "campaign">,
+): boolean {
+  return (
+    project.authoring?.plan.intent === "object" &&
+    project.game === undefined &&
+    project.campaign === undefined
+  );
+}
+
 const FRAME_MARGIN = 1.1;
 const FULL_FRAME_VIEWPORT = { left: -1, right: 1, bottom: -1, top: 1 };
 

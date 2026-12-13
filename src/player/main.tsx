@@ -19,7 +19,10 @@ import { playerControlsHelp, playerSpaceControl } from "../lib/player-controls";
 import { activeCampaignGuidance, renderedProject } from "../lib/campaign-world";
 import { CampaignObjectives } from "../components/campaign-objectives";
 import { useCampaignPlayback } from "../lib/use-campaign-playback";
-import { WORLD_NAVIGATION_PLAY_MIN_DISTANCE } from "../lib/world-navigation";
+import {
+  usesObjectInspection,
+  WORLD_NAVIGATION_PLAY_MIN_DISTANCE,
+} from "../lib/world-navigation";
 import { GraphicsGuidance } from "../components/graphics-guidance";
 import {
   GameCountdownHud,
@@ -166,6 +169,7 @@ function PlayerApp() {
   const s = useOrb();
   const [countdownHud] = useState(createGameCountdownHud);
   const playProject = renderedProject(s);
+  const objectInspection = usesObjectInspection(s.project);
   const campaign = useCampaignPlayback(s.project, s.playing, "player");
   const campaignProgress = campaign.progress;
   const campaignGuidance = activeCampaignGuidance(s);
@@ -206,7 +210,11 @@ function PlayerApp() {
     focusGameplayRegion();
   };
   const ready = rendererReady && sceneReady;
-  const showHud = ready && !error && (softwareRenderer || !graphicsError);
+  const showHud =
+    ready &&
+    !objectInspection &&
+    !error &&
+    (softwareRenderer || !graphicsError);
   const retryRenderer = () => {
     if (!graphicsError) return;
     setGraphicsError("");
@@ -229,7 +237,7 @@ function PlayerApp() {
           () => !controller.signal.aborted,
         );
         if (!opened || controller.signal.aborted) return;
-        s.set({ readOnly: true });
+        s.set({ readOnly: true, playing: !usesObjectInspection(project) });
         setLoaded(true);
       })
       .catch((error) => {
@@ -259,14 +267,16 @@ function PlayerApp() {
         ref={gameplayRegion}
         className="canvas gameplay-region"
         role="region"
-        aria-label="Gameplay area"
+        aria-label={objectInspection ? "Model view" : "Gameplay area"}
         tabIndex={-1}
       >
         {loaded && (
           <World
             key={rendererRetryToken}
             countdownHud={countdownHud}
-            initialNavigationDistance={WORLD_NAVIGATION_PLAY_MIN_DISTANCE}
+            initialNavigationDistance={
+              objectInspection ? undefined : WORLD_NAVIGATION_PLAY_MIN_DISTANCE
+            }
             rendererRetryToken={rendererRetryToken}
             onReady={() => setSceneReady(true)}
             onRendererReady={(renderer) => {
@@ -295,7 +305,7 @@ function PlayerApp() {
       <header>
         <a href="https://orbsie.com">◉ orbsie</a>
         <span>{s.project.title}</span>
-        <button onClick={resetGame}>↻ Restart</button>
+        {!objectInspection && <button onClick={resetGame}>↻ Restart</button>}
       </header>
       {graphicsError && graphicsHelpVisible ? (
         <div className="message graphics-player-error" role="status">
@@ -355,28 +365,36 @@ function PlayerApp() {
           </div>
         </div>
       )}
-      <footer>{playerControlsHelp(playProject, touchDevice)}</footer>
-      <div className="controls">
-        {["w", "a", "s", "d", " "]
-          .filter((key) => key !== " " || spaceControl)
-          .map((key, i) => (
-            <button
-              key={key}
-              aria-label={
-                key === " "
-                  ? spaceControl
-                  : ["Forward", "Left", "Back", "Right"][i]
-              }
-              data-player-action={key === " " ? "" : undefined}
-              onPointerDown={(e) => beginPlayerPointerInput(e, key)}
-              onPointerUp={(e) => endPlayerPointerInput(e, key)}
-              onPointerCancel={(e) => endPlayerPointerInput(e, key)}
-              onLostPointerCapture={(e) => endPlayerPointerInput(e, key)}
-            >
-              {["↑", "←", "↓", "→", spaceControl === "Action" ? "✦" : "↗"][i]}
-            </button>
-          ))}
-      </div>
+      {!objectInspection && (
+        <>
+          <footer>{playerControlsHelp(playProject, touchDevice)}</footer>
+          <div className="controls">
+            {["w", "a", "s", "d", " "]
+              .filter((key) => key !== " " || spaceControl)
+              .map((key, i) => (
+                <button
+                  key={key}
+                  aria-label={
+                    key === " "
+                      ? spaceControl
+                      : ["Forward", "Left", "Back", "Right"][i]
+                  }
+                  data-player-action={key === " " ? "" : undefined}
+                  onPointerDown={(e) => beginPlayerPointerInput(e, key)}
+                  onPointerUp={(e) => endPlayerPointerInput(e, key)}
+                  onPointerCancel={(e) => endPlayerPointerInput(e, key)}
+                  onLostPointerCapture={(e) => endPlayerPointerInput(e, key)}
+                >
+                  {
+                    ["↑", "←", "↓", "→", spaceControl === "Action" ? "✦" : "↗"][
+                      i
+                    ]
+                  }
+                </button>
+              ))}
+          </div>
+        </>
+      )}
       {(intermission ||
         campaignComplete ||
         s.lost ||

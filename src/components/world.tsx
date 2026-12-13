@@ -104,6 +104,7 @@ import {
   type WorldNavigationVec3,
   type WorldNavigationBounds,
   WORLD_NAVIGATION_DEFAULT_DISTANCE,
+  usesObjectInspection,
   WORLD_NAVIGATION_PLAY_MIN_DISTANCE,
 } from "@/lib/world-navigation";
 import {
@@ -4063,6 +4064,7 @@ export default function World({
   const projectId = project.id;
   const artDirection = project.environment.artDirection;
   const authoredCamera = artDirection?.camera;
+  const objectInspection = usesObjectInspection(project);
   const authoredAppearance = Boolean(
     authoredCamera || artDirection?.lighting || artDirection?.palette,
   );
@@ -4073,7 +4075,7 @@ export default function World({
   const error = useOrb((state) => state.error);
   const generationRecovery = useOrb((state) => state.generationRecovery);
   const pendingInitialFrameRef = useRef<InitialProjectFrameAttempt | null>(
-    authoredCamera &&
+    (authoredCamera || objectInspection) &&
       phase === "editing" &&
       !playing &&
       project.entities.length > 0
@@ -4257,6 +4259,7 @@ export default function World({
           current.navigation,
           command.type === "frame_content" &&
             !userInitiated &&
+            !objectInspection &&
             composition &&
             !current.userNavigated
             ? { ...command, minimumDistance: composition.distance }
@@ -4293,7 +4296,7 @@ export default function World({
         return false;
       }
     },
-    [authoredCamera, initialNavigationDistance, projectId],
+    [authoredCamera, initialNavigationDistance, objectInspection, projectId],
   );
   const frameContent = useCallback(
     ({
@@ -4434,9 +4437,6 @@ export default function World({
     project,
     projectId,
   ]);
-  const notifyNavigationReady = useCallback(() => {
-    setNavigationReady(true);
-  }, []);
   const [failedAttempt, setFailedAttempt] = useState<number | null>(null);
   const [softwareFailedAttempt, setSoftwareFailedAttempt] = useState<
     number | null
@@ -4499,6 +4499,17 @@ export default function World({
       softwareFailedAttemptRef.current !== attempt
     )
       onReady?.();
+  };
+  const notifyNavigationReady = () => {
+    setNavigationReady(true);
+    // Standalone inspection has no avatar input loop to announce readiness.
+    if (
+      objectInspection &&
+      !playing &&
+      typeof ORBSIE_STANDALONE_PLAYER !== "undefined" &&
+      ORBSIE_STANDALONE_PLAYER
+    )
+      notifySceneReady();
   };
   useEffect(() => {
     if (rendererProbeAttemptRef.current === attempt) return;

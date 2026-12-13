@@ -8,6 +8,7 @@ import {
 import {
   applyWorldNavigationCommand,
   createWorldNavigationState,
+  usesObjectInspection,
   worldNavigationCameraPose,
   worldDirectionForHeading,
   worldNavigationFarPlane,
@@ -59,6 +60,54 @@ const landscapeProjection = {
   viewportAspect: 844 / 390,
   verticalFovRadians: (43 * Math.PI) / 180,
 };
+
+describe("object inspection", () => {
+  const model = {
+    ...navigationTestProject("courier", []),
+    authoring: {
+      plan: {
+        type: "authoring_plan",
+        version: 1,
+        intent: "object",
+        requirements: [
+          { id: "shape", kind: "visual", summary: "Recognizable courier" },
+        ],
+        steps: [
+          {
+            id: "model",
+            summary: "Model the courier",
+            targets: [],
+            dependsOn: [],
+            requirements: ["shape"],
+          },
+        ],
+      },
+    },
+  } satisfies Project;
+
+  it("uses inspection only for explicit object plans without game or campaign rules", () => {
+    expect(usesObjectInspection(model)).toBe(true);
+    expect(usesObjectInspection({})).toBe(false);
+    expect(
+      usesObjectInspection({
+        ...model,
+        authoring: { plan: { ...model.authoring.plan, intent: "world" } },
+      }),
+    ).toBe(false);
+    expect(
+      usesObjectInspection({
+        ...model,
+        authoring: { plan: { ...model.authoring.plan, intent: "game" } },
+      }),
+    ).toBe(false);
+    expect(
+      usesObjectInspection({
+        ...model,
+        game: { instructions: "Reach the exit.", variables: [], rules: [] },
+      }),
+    ).toBe(false);
+  });
+});
 
 describe("shared world navigation", () => {
   it("uses clockwise bearings from north (-Z)", () => {
