@@ -880,6 +880,34 @@ describe("cloud authoring contract persistence", () => {
       await useOrb.getState().run(recovery.prompt, connection);
       expect(useOrb.getState().error).toMatch(/sign in/i);
       expect(fetcher).toHaveBeenCalledTimes(3);
+
+      const resumed = accountJournal(false);
+      const resumeFetch = vi.fn<typeof fetch>(async () =>
+        Response.json(
+          { error: "No allowance remains", code: "FREE_LIMIT_REACHED" },
+          { status: 429 },
+        ),
+      );
+      vi.stubGlobal("fetch", resumeFetch);
+      const resumedRun = useOrb
+        .getState()
+        .run(
+          recovery.prompt,
+          { ...connection, authoringCheckpoints: true },
+          {
+            ...resumed.journal,
+            accountId: resume.cloud.accountId,
+            checkpointBase: () => resume.cloud,
+          },
+        );
+      await vi.advanceTimersByTimeAsync(1500);
+      expect(await resumedRun).toBeUndefined();
+      expect(resumed.journal.begin.mock.calls[0][0]).toEqual(saved);
+      expect(resumeFetch).toHaveBeenCalledTimes(1);
+      expect(useOrb.getState().generationRecovery?.pendingAccountSave).toEqual(
+        pending,
+      );
+      expect(useOrb.getState().project.entities[0]?.color).toBe(color);
     },
   );
 
