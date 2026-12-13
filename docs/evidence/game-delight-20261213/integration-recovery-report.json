@@ -1,0 +1,318 @@
+{
+  "evidence": "Optimized local Next app, synthetic NDJSON and Chromium browser input",
+  "run": "candidate",
+  "recoveryOnly": true,
+  "capturedAt": "2026-12-13T22:38:43.621Z",
+  "source": "508e90d5f091f1f1b07dce401c359056a63ce455",
+  "buildId": "zQO6SGvQJA3SMWsDrC_fJ",
+  "origin": "http://127.0.0.1:3196",
+  "host": {
+    "platform": "linux",
+    "release": "6.8.0-146-generic",
+    "cpu": "AMD EPYC 9755 128-Core Emb Processor"
+  },
+  "prompts": {
+    "playable": "build pacman in 3d",
+    "model": "model a maze-chase courier figurine, no gameplay"
+  },
+  "paidModelCalls": 0,
+  "modelCostUsd": 0,
+  "providerTokens": null,
+  "browserRequests": [
+    {
+      "case": "stopped",
+      "requestId": "bb87995c-a48d-4b03-9cc0-98b8094aac66",
+      "records": [
+        "authoring_plan",
+        "build_grid_layout",
+        "reserve_entity",
+        "set_geometry",
+        "reserve_entity",
+        "set_geometry",
+        "reserve_entity",
+        "set_geometry",
+        "reserve_entity",
+        "set_geometry",
+        "set_transform",
+        "set_behavior",
+        "set_transform",
+        "set_behavior",
+        "set_transform",
+        "set_behavior",
+        "set_game",
+        "authoring_step"
+      ],
+      "bytes": 5862,
+      "prompt": "build pacman in 3d",
+      "projectId": "e2623a8d-f53b-49d8-9d09-b66eec51276a",
+      "inputRevision": 0,
+      "inputEntities": [],
+      "http": 200,
+      "ended": false
+    },
+    {
+      "case": "stopped",
+      "requestId": "621685c0-66e3-4594-81f0-a66250444fa0",
+      "records": [
+        "reserve_entity",
+        "set_geometry",
+        "set_anchor",
+        "set_surface",
+        "set_surface",
+        "reserve_entity",
+        "set_geometry",
+        "set_anchor",
+        "set_anchor",
+        "set_surface",
+        "set_surface",
+        "reserve_entity",
+        "set_geometry",
+        "set_anchor",
+        "set_surface",
+        "set_surface",
+        "reserve_entity",
+        "set_geometry",
+        "set_anchor",
+        "set_surface",
+        "reserve_entity",
+        "set_geometry",
+        "set_anchor",
+        "set_surface",
+        "set_environment",
+        "authoring_step",
+        "commit_revision"
+      ],
+      "bytes": 8832,
+      "prompt": "Continue this partially built scene. Preserve the saved work and complete the outstanding parts of the original request. Remaining plan steps: Add the canal landmarks.\n\nbuild pacman in 3d",
+      "projectId": "e2623a8d-f53b-49d8-9d09-b66eec51276a",
+      "inputRevision": 16,
+      "inputEntities": [
+        "lattice-r0-c0",
+        "lattice-r1-c0",
+        "lattice-r1-c6",
+        "lattice-r2-c3",
+        "lattice-r4-c1",
+        "amber-watcher",
+        "mint-light",
+        "peach-light",
+        "violet-light"
+      ],
+      "resume": {
+        "completedStepIds": [
+          "playable-core"
+        ]
+      },
+      "http": 200,
+      "ended": true
+    },
+    {
+      "case": "truncated",
+      "requestId": "09138b8c-536c-4760-8b64-2ce62f47e0f0",
+      "records": [
+        "authoring_plan",
+        "build_grid_layout",
+        "reserve_entity",
+        "set_geometry",
+        "reserve_entity",
+        "set_geometry",
+        "reserve_entity",
+        "set_geometry",
+        "reserve_entity",
+        "set_geometry",
+        "set_transform",
+        "set_behavior",
+        "set_transform",
+        "set_behavior",
+        "set_transform",
+        "set_behavior",
+        "set_game",
+        "authoring_step"
+      ],
+      "bytes": 5981,
+      "prompt": "build pacman in 3d",
+      "projectId": "a82f8255-89e0-4713-860b-dce1a77a5d18",
+      "inputRevision": 0,
+      "inputEntities": [],
+      "http": 200,
+      "truncatedBytes": 119,
+      "ended": true
+    },
+    {
+      "case": "truncated",
+      "requestId": "eda2086d-b4ee-48f8-a979-be02ebe4f411",
+      "records": [
+        "reserve_entity",
+        "set_geometry",
+        "set_anchor",
+        "set_surface",
+        "set_surface",
+        "reserve_entity",
+        "set_geometry",
+        "set_anchor",
+        "set_anchor",
+        "set_surface",
+        "set_surface",
+        "reserve_entity",
+        "set_geometry",
+        "set_anchor",
+        "set_surface",
+        "set_surface",
+        "reserve_entity",
+        "set_geometry",
+        "set_anchor",
+        "set_surface",
+        "reserve_entity",
+        "set_geometry",
+        "set_anchor",
+        "set_surface",
+        "set_environment",
+        "authoring_step",
+        "commit_revision"
+      ],
+      "bytes": 8832,
+      "prompt": "Continue this partially built scene. Preserve the saved work and complete the outstanding parts of the original request. Remaining plan steps: Add the canal landmarks.\n\nbuild pacman in 3d",
+      "projectId": "a82f8255-89e0-4713-860b-dce1a77a5d18",
+      "inputRevision": 16,
+      "inputEntities": [
+        "lattice-r0-c0",
+        "lattice-r1-c0",
+        "lattice-r1-c6",
+        "lattice-r2-c3",
+        "lattice-r4-c1",
+        "amber-watcher",
+        "mint-light",
+        "peach-light",
+        "violet-light"
+      ],
+      "resume": {
+        "completedStepIds": [
+          "playable-core"
+        ]
+      },
+      "http": 200,
+      "ended": true
+    },
+    {
+      "case": "denial",
+      "requestId": "19b7c022-5cfa-41db-bc81-bbf5cf0ef8b7",
+      "records": [
+        "authoring_plan",
+        "build_grid_layout",
+        "reserve_entity",
+        "set_geometry",
+        "reserve_entity",
+        "set_geometry",
+        "reserve_entity",
+        "set_geometry",
+        "reserve_entity",
+        "set_geometry",
+        "set_transform",
+        "set_behavior",
+        "set_transform",
+        "set_behavior",
+        "set_transform",
+        "set_behavior",
+        "set_game",
+        "authoring_step"
+      ],
+      "bytes": 5981,
+      "prompt": "build pacman in 3d",
+      "projectId": "027f8a48-7c12-412e-8c08-785186290aac",
+      "inputRevision": 0,
+      "inputEntities": [],
+      "http": 200,
+      "truncatedBytes": 119,
+      "ended": true
+    },
+    {
+      "case": "denial",
+      "requestId": "1086a3a4-d5e5-45c5-b05f-f80b48698149",
+      "records": [],
+      "bytes": 0,
+      "prompt": "Continue this partially built scene. Preserve the saved work and complete the outstanding parts of the original request. Remaining plan steps: Add the canal landmarks.\n\nbuild pacman in 3d",
+      "projectId": "027f8a48-7c12-412e-8c08-785186290aac",
+      "inputRevision": 16,
+      "inputEntities": [
+        "lattice-r0-c0",
+        "lattice-r1-c0",
+        "lattice-r1-c6",
+        "lattice-r2-c3",
+        "lattice-r4-c1",
+        "amber-watcher",
+        "mint-light",
+        "peach-light",
+        "violet-light"
+      ],
+      "resume": {
+        "completedStepIds": [
+          "playable-core"
+        ]
+      },
+      "http": 429,
+      "admissionDenied": true,
+      "ended": true
+    }
+  ],
+  "unexpectedLocalApiRequests": [],
+  "blockedExternalRequests": [],
+  "diagnosticReports": [],
+  "pageErrors": [],
+  "forcedCanvasFallbackErrors": 6,
+  "generatedFiles": {
+    "public/modeling/game-verification-worker.js": "305f565b6f7100e2c0448a3c547467e3c0f9ccf4520387d2a07df9a87b64967c",
+    "public/player/runtime.js": "6173319d31768bc6dc3af2595ed6337df338c2478c7788c3aff8f60ee489f2bd",
+    "public/player/source.json": "6801baf16ca9d3ae773ad9b619f361d51a4917beaa731df4fa28dfe36b4189d3"
+  },
+  "compilerFixtures": {
+    "kit": {
+      "source": "src/lib/model-kit.ts",
+      "inputSha256": "2a2e379d57756f2951f3328511fb5551c3a2397413a0efcb37234fd944f29d67",
+      "costs": {
+        "entities": 5,
+        "recipeNodes": 37,
+        "commands": 24
+      }
+    },
+    "system": {
+      "source": "src/lib/game-system-recipes.ts",
+      "outputSha256": "7cdc97f85cf5c68c6eca93e5d635999151ae0d41563384dc2d5ade9f87fd73bf"
+    },
+    "transport": "Canonical compiler commands delivered by the local synthetic browser stream"
+  },
+  "chromium": "153.0.8010.12",
+  "stopped": {
+    "coreRevision": 16,
+    "exactAfterReload": true,
+    "priorRequests": 1,
+    "elapsedToReadyMs": 5865,
+    "interruption": "stopped",
+    "resumeRevision": 42,
+    "resumedFrom": [
+      "playable-core"
+    ],
+    "totalRequests": 2
+  },
+  "truncated": {
+    "coreRevision": 16,
+    "exactAfterReload": true,
+    "priorRequests": 1,
+    "elapsedToReadyMs": 4424,
+    "interruption": "truncated",
+    "resumeRevision": 42,
+    "resumedFrom": [
+      "playable-core"
+    ],
+    "totalRequests": 2
+  },
+  "denial": {
+    "coreRevision": 16,
+    "exactAfterReload": true,
+    "priorRequests": 1,
+    "elapsedToReadyMs": 4166,
+    "interruption": "denial",
+    "deniedRequests": 1,
+    "additionalAttempts": 0,
+    "retryObservationMs": 500
+  },
+  "passed": true
+}

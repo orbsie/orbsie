@@ -536,7 +536,7 @@ async function contextFor(
         row.httpStatus = body.terminal.httpStatus;
         row.requestId = body.requestId;
         row.topLevelFields = Object.keys(body).sort();
-        return route.fulfill({ status: 204 });
+        return route.fulfill({ status: 202 });
       } catch {
         return route.fulfill({ status: 422 });
       }
@@ -623,6 +623,11 @@ async function staticIntent(page, scenario) {
   await submit(page, barePrompt);
   await expect.poll(() => scenario.requests[0]?.ended, { timeout }).toBe(true);
   await expect(stop(page)).toBeHidden();
+  await expect(status(page)).toHaveText(
+    baseline
+      ? "Generation complete. Changes are applied."
+      : /still needs gameplay rules/i,
+  );
   const project = await saved(page);
   const completion = await status(page).innerText();
   report.staticBare = {
@@ -841,7 +846,7 @@ async function startCore(page, scenario, submitTime) {
   await expect(stage(page)).toBeFocused();
   await expect.poll(() => roundState(page)).toEqual(atSpawn);
   const firstControllableMs = ms(submitTime);
-  if (!baseline)
+  if (!baseline && !recoveryOnly)
     await expect(
       page.getByText("Still building: Add the canal landmarks", {
         exact: true,
