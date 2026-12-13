@@ -1,3 +1,7 @@
+import {
+  authoringResumeSchema,
+  validateAuthoringResume,
+} from "@/lib/authoring-resume";
 import { AUTHORING_NOTES_HEADER } from "@/lib/authoring-activity";
 import { CATALOG_PLAYBACK_STREAM_HEADER } from "@/lib/asset-playback-catalog";
 import { isRecommendedModel } from "@/lib/model-modes";
@@ -158,10 +162,30 @@ export async function POST(request: Request) {
         authoringReview: z.boolean().default(false),
         authoringPlan: z.boolean().optional(),
         authoringCheckpoints: z.boolean().optional(),
+        authoringResume: authoringResumeSchema.optional(),
       })
       .safeParse(await boundedJSON(request, 512 * 1024));
     if (!parsed.success)
       throw new HttpError(400, "Check your connection and world data.");
+    if (parsed.data.authoringResume) {
+      if (
+        parsed.data.authoringCheckpoints !== true ||
+        process.env.ORBSIE_AUTHORING_PLAN !== "1" ||
+        process.env.ORBSIE_AUTHORING_CHECKPOINTS !== "1"
+      )
+        throw new HttpError(
+          400,
+          "Build continuation is unavailable for this request.",
+        );
+      try {
+        validateAuthoringResume(
+          parsed.data.project,
+          parsed.data.authoringResume,
+        );
+      } catch {
+        throw new HttpError(400, "The saved build cursor is invalid.");
+      }
+    }
     await ensureCatalogRelease();
     if (parsed.data.authoringReview && !authoringReviewConfigured())
       throw new HttpError(
@@ -288,7 +312,8 @@ export async function POST(request: Request) {
     const continuationIdentity =
       free && deepSeek && !authoringAdmission ? identity : undefined;
     const authoringPlan =
-      parsed.data.authoringPlan === true &&
+      (parsed.data.authoringPlan === true ||
+        parsed.data.authoringResume !== undefined) &&
       process.env.ORBSIE_AUTHORING_PLAN === "1" &&
       (outputFormat === "ndjson" || outputFormat === "json-object");
     const admission = authoringAdmission;
@@ -375,7 +400,6 @@ export async function POST(request: Request) {
       authoringNotes: request.headers.get(AUTHORING_NOTES_HEADER) === "1",
       authoringCheckpoints:
         authoringPlan &&
-        parsed.data.authoringReview !== true &&
         parsed.data.authoringCheckpoints === true &&
         process.env.ORBSIE_AUTHORING_CHECKPOINTS === "1",
       claimGenerationContinuation: continuationIdentity

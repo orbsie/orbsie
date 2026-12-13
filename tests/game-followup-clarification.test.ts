@@ -170,7 +170,7 @@ describe("model-to-game clarification", () => {
         false,
         false,
       ),
-    ).toBe(false);
+    ).toBe(true);
     expect(
       needsGameplayVerification(followup, model, model, false, false, false),
     ).toBe(true);

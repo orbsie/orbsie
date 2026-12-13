@@ -313,3 +313,46 @@ it.each(["free", "openai"] as const)(
     expect(deps.claimContinuation).not.toHaveBeenCalled();
   },
 );
+
+it("rejects a forged continuation cursor before model discovery or quota admission", async () => {
+  setup();
+  vi.stubEnv("ORBSIE_AUTHORING_PLAN", "1");
+  vi.stubEnv("ORBSIE_AUTHORING_CHECKPOINTS", "1");
+  const response = await POST(
+    request("free", {
+      authoringCheckpoints: true,
+      authoringResume: { completedStepIds: ["nonexistent"] },
+    }),
+  );
+  expect(response.status).toBe(400);
+  expect(deps.preflight).not.toHaveBeenCalled();
+  expect(deps.admit).not.toHaveBeenCalled();
+  expect(deps.claim).not.toHaveBeenCalled();
+});
+
+it("permits local build checkpoints with a reviewed initial stream without granting another call", async () => {
+  setup();
+  vi.stubEnv("ORBSIE_AUTHORING_PLAN", "1");
+  vi.stubEnv("ORBSIE_AUTHORING_CHECKPOINTS", "1");
+  deps.configured.mockReturnValue(true);
+  deps.admit.mockResolvedValue({
+    runId: "11111111-1111-4111-8111-111111111111",
+    lifecycle: { onComplete: vi.fn(), onFailure: vi.fn() },
+    fail: vi.fn(),
+  });
+  const response = await POST(
+    request("free", {
+      authoringReview: true,
+      authoringPlan: true,
+      authoringCheckpoints: true,
+    }),
+  );
+  expect(response.status).toBe(200);
+  await response.text();
+  expect(deps.generate).toHaveBeenCalledWith(
+    expect.objectContaining({ authoringCheckpoints: true }),
+  );
+  expect(deps.admit).toHaveBeenCalledOnce();
+  expect(deps.claim).not.toHaveBeenCalled();
+  expect(deps.claimContinuation).not.toHaveBeenCalled();
+});

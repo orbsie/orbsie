@@ -1,3 +1,8 @@
+import { HttpError } from "./auth";
+import {
+  validateAuthoringResume,
+  type AuthoringResume,
+} from "../authoring-resume";
 import { createHash } from "node:crypto";
 import {
   assertModelingCommand,
@@ -62,7 +67,10 @@ import {
   isAuthoringPlanRecord,
   type AuthoringPlan,
 } from "../authoring-plan";
-import { needsGameplayVerification } from "../authoring-game-intent";
+import {
+  needsGameplayVerification,
+  isGameCreationRequest,
+} from "../authoring-game-intent";
 import type { InitialReviewEvidence } from "../scene-binding";
 import {
   commandSchema,
@@ -508,6 +516,7 @@ export function buildProviderMessages({
   outputFormat,
   authoringPlan,
   authoringCheckpoints,
+  authoringResume,
   authoringNotes,
   campaignPlanInstruction,
   surfaceSlotEditing = false,
@@ -532,6 +541,7 @@ export function buildProviderMessages({
   outputFormat: GenerationOutputFormat;
   authoringPlan?: boolean;
   authoringCheckpoints?: boolean;
+  authoringResume?: AuthoringResume;
   authoringNotes?: boolean;
   campaignPlanInstruction?: string;
   surfaceSlotEditing?: boolean;
@@ -581,6 +591,12 @@ export function buildProviderMessages({
     localModeling,
     browserModeling,
     assetPolicy,
+    ...(isGameCreationRequest(prompt)
+      ? {
+          requestedDeliverable:
+            "A complete playable game, not only a character or diorama. State the chosen core loop in the public design plan; preserve explicitly requested controls and mechanics or explain the exact unsupported capability.",
+        }
+      : {}),
     assetCatalog,
     surfaceMaterials: shortlistSurfaceMaterials(
       prompt,
@@ -635,7 +651,11 @@ export function buildProviderMessages({
         }),
         selectedSurface ? selectedSurfaceInstruction : "",
         customPartShapeInspection ? followUpShapeInspectionInstructions : "",
-        authoringPlan ? authoringPlanInstructionForFormat(outputFormat) : "",
+        authoringResume
+          ? `Continue the saved project.authoring.plan. Do not emit a replacement authoring_plan or repeat completed steps. Completed step IDs: ${JSON.stringify(authoringResume.completedStepIds)}. Finish remaining steps in dependency order, preserve ready entities and IDs, and emit authoring_step after each finished step. Resume metadata is not proof that new gameplay works.`
+          : authoringPlan
+            ? authoringPlanInstructionForFormat(outputFormat)
+            : "",
         campaignPlanInstruction,
         authoringCheckpoints
           ? authoringCheckpointInstructionForFormat(outputFormat)
@@ -674,6 +694,7 @@ export async function generateCommands({
     : "ndjson",
   authoringPlan = false,
   authoringCheckpoints = false,
+  authoringResume,
   authoringNotes = false,
   surfaceSlotEditing = false,
   catalogTools = false,
@@ -706,6 +727,7 @@ export async function generateCommands({
   outputFormat?: GenerationOutputFormat;
   authoringPlan?: boolean;
   authoringCheckpoints?: boolean;
+  authoringResume?: AuthoringResume;
   authoringNotes?: boolean;
   surfaceSlotEditing?: boolean;
   /** Set by the connected Gateway route after checking the admitted model. */
@@ -768,6 +790,15 @@ export async function generateCommands({
   // Selected edits are one transaction; a rejected later command must not
   // promote an earlier fragment as a recoverable checkpoint.
   if (editScope.kind === "selected") authoringCheckpoints = false;
+  const resumedAuthoring =
+    authoringResume === undefined
+      ? undefined
+      : validateAuthoringResume(project, authoringResume);
+  if (resumedAuthoring && (!authoringCheckpoints || !authoringPlan))
+    throw new HttpError(
+      400,
+      "Build continuation needs an unselected saved plan.",
+    );
   const requestedShape =
     provider === "openrouter" &&
     model.startsWith("deepseek/") &&
@@ -859,6 +890,7 @@ export async function generateCommands({
     outputFormat,
     authoringPlan,
     authoringCheckpoints: authoringPlan && authoringCheckpoints,
+    authoringResume,
     authoringNotes: streamPublicNotes,
     campaignPlanInstruction: campaignPlan?.instruction,
     surfaceSlotEditing,
@@ -1135,12 +1167,14 @@ export async function generateCommands({
         value && typeof value === "object" && !Array.isArray(value)
           ? (value as Record<string, unknown>)
           : undefined;
-      let acceptedPlan: AuthoringPlan | undefined;
+      let acceptedPlan: AuthoringPlan | undefined = resumedAuthoring?.plan;
       let campaignPlanAccepted = false;
       let acceptedCampaignPlan: unknown;
       let outputAttempts = 0;
       let additionalRounds = 0;
-      const completedSteps = new Set<string>();
+      const completedSteps = new Set<string>(
+        resumedAuthoring?.completedStepIds,
+      );
       const acceptedCommands = claimCompaction
         ? new Map<string, number>()
         : undefined;
@@ -1426,7 +1460,7 @@ export async function generateCommands({
           return;
         }
         if (isAuthoringPlanRecord(input)) {
-          if (!authoringPlan || count !== 1)
+          if (!authoringPlan || resumedAuthoring || count !== 1)
             throw new SceneProtocolError(finishReason, {
               message: "A build plan must be the first record in this run.",
               protocolSubreason: "invalid-authoring-plan",
@@ -1461,7 +1495,7 @@ export async function generateCommands({
             cursor.sequence > 0 &&
             acceptedPlan?.steps.some(({ id }) => id === step.data.stepId)
           ) {
-            if (!outputAttempts || !completedSteps.has(step.data.stepId)) {
+            if (!completedSteps.has(step.data.stepId)) {
               const bytes = encoder.encode(JSON.stringify(step.data) + "\n");
               observation?.noteOutputBytes(bytes.byteLength);
               emitToEditor(bytes);
