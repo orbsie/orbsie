@@ -172,6 +172,38 @@ describe("campaign inference identity", () => {
 
 describe("campaign inference budget in PostgreSQL", () => {
   run(
+    "binds a paid campaign to its provider through claim and cancellation",
+    async () => {
+      const input = {
+        ...binding(),
+        provider: "openai" as const,
+        model: "gpt-6-astra",
+      };
+      const active = { ...input, ...(await startCampaignRunBudget(input)) };
+      await expect(
+        startCampaignRunBudget({ ...input, provider: "openrouter" }),
+      ).rejects.toMatchObject({ code: "binding-mismatch" });
+      await expect(
+        claimCampaignInference({
+          ...active,
+          provider: "openrouter",
+          ...generate(),
+        }),
+      ).rejects.toMatchObject({ code: "binding-mismatch" });
+      await expect(
+        cancelCampaignRunBudget({ ...active, provider: "openrouter" }),
+      ).rejects.toMatchObject({ code: "binding-mismatch" });
+      const claim = await claimCampaignInference({ ...active, ...generate() });
+      expect(claim.remainingCalls).toBe(CAMPAIGN_RUN_CALL_LIMIT - 1);
+      await completeCampaignInference({ ...active, ...claim });
+      await cancelCampaignRunBudget(active);
+      await expect(
+        claimCampaignInference({ ...active, ...generate(1) }),
+      ).rejects.toMatchObject({ code: "closed" });
+    },
+  );
+
+  run(
     "replays a start without resetting the allowance or accepting a different binding",
     async () => {
       const input = binding();

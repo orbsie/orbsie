@@ -72,7 +72,7 @@ function setup() {
 }
 
 function request(
-  provider: "free" | "openrouter" = "free",
+  provider: "free" | "openrouter" | "openai" = "free",
   extra: Record<string, unknown> = {},
   options: {
     origin?: string;
@@ -149,6 +149,47 @@ it("resumes the existing OpenRouter run with its remaining calls and original de
   expect(deps.admit).not.toHaveBeenCalled();
   expect(deps.trialIdentity).not.toHaveBeenCalled();
   expect(globalThis.fetch).not.toHaveBeenCalled();
+});
+
+it("resumes an OpenAI Extended run with authenticated preflight and unchanged ledger balance", async () => {
+  setup();
+  const model = "gpt-6-astra";
+  const key = "synthetic-client-openai-key";
+  const expiresAt = 1_800_000_000_000;
+  deps.preflight.mockResolvedValueOnce({ id: model });
+  deps.resume.mockResolvedValueOnce({
+    runId: PRIOR_RUN_ID,
+    remainingCalls: 7,
+    expiresAt,
+    trialRemaining: null,
+  });
+
+  const response = await POST(
+    request("openai", { model, key }, { profile: "extended" }),
+  );
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual({
+    runId: PRIOR_RUN_ID,
+    reviewImageSupported: false,
+    remainingCalls: 7,
+    expiresAt,
+  });
+  expect(deps.preflight).toHaveBeenCalledExactlyOnceWith(
+    "openai",
+    model,
+    expect.any(AbortSignal),
+    key,
+  );
+  expect(deps.resume).toHaveBeenCalledWith(
+    expect.objectContaining({
+      priorRunId: PRIOR_RUN_ID,
+      provider: "openai",
+      model,
+    }),
+  );
+  expect(deps.resume.mock.calls[0][0]).not.toHaveProperty("key");
+  expect(deps.admit).not.toHaveBeenCalled();
+  expect(deps.trialIdentity).not.toHaveBeenCalled();
 });
 
 it.each(["free", "openrouter"] as const)(

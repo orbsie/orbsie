@@ -35,6 +35,7 @@ import {
   finishCampaignRunBudget,
   resolveCampaignRunIdentity,
   startCampaignRunBudget,
+  type CampaignProvider,
   type CampaignRunBinding,
 } from "@/lib/server/campaign-run-budget";
 import { generateCampaignStage } from "@/lib/server/campaign-stage-generation";
@@ -44,25 +45,39 @@ import { requireGenerationModel } from "@/lib/server/model-preflight";
 
 export const maxDuration = 300;
 const digest = z.string().regex(/^[0-9a-f]{64}$/);
-const modelId = z.string().min(10).max(150).startsWith("deepseek/");
+const modelId = z.string().min(1).max(150);
+const campaignProvider = z.enum(["openrouter", "openai"]);
 const userPrompt = z.string().trim().min(1).max(4000);
 const hash = (value: string) =>
   createHash("sha256").update(value).digest("hex");
 const scopePrefix = (scope?: string) =>
   scope ? `e1${hash(scope).slice(0, 24)}` : "c1";
 
-const ledgerHandle = z.object({
-  runId: z.uuid(),
-  projectId: z.string().min(1).max(80),
-  model: modelId,
-  baseRevision: z.number().int().nonnegative(),
-  baseDigest: digest,
-  requestFingerprint: digest,
-});
+const campaignModelAllowed = ({
+  provider,
+  model,
+}: {
+  provider?: CampaignProvider;
+  model: string;
+}) =>
+  provider === "openai" ||
+  (model.length >= 10 && model.startsWith("deepseek/"));
+
+const ledgerHandle = z
+  .object({
+    runId: z.uuid(),
+    projectId: z.string().min(1).max(80),
+    provider: campaignProvider.optional(),
+    model: modelId,
+    baseRevision: z.number().int().nonnegative(),
+    baseDigest: digest,
+    requestFingerprint: digest,
+  })
+  .refine(campaignModelAllowed);
 const start = z
   .object({
     action: z.literal("start"),
-    provider: z.literal("openrouter").optional(),
+    provider: campaignProvider.default("openrouter"),
     model: modelId,
     key: z.string().min(10).max(1024),
     prompt: userPrompt,
@@ -74,10 +89,11 @@ const start = z
       .optional(),
     resume: z.uuidv4().optional(),
   })
-  .refine(({ scope, resume }) => !(scope && resume));
+  .refine(({ scope, resume }) => !(scope && resume))
+  .refine(campaignModelAllowed);
 const scene = z.object({
   action: z.literal("generate"),
-  provider: z.literal("openrouter").optional(),
+  provider: campaignProvider.optional(),
   handle: ledgerHandle,
   key: z.string().min(10).max(1024),
   prompt: z.string().min(1).max(20_000),
@@ -104,18 +120,34 @@ const scene = z.object({
 });
 const finish = z.object({
   action: z.literal("finish"),
+  provider: campaignProvider.optional(),
   handle: ledgerHandle,
   project: projectSchema,
   followUp: z.boolean().default(false),
   baseProject: projectSchema.optional(),
 });
-const cancel = z.object({ action: z.literal("cancel"), handle: ledgerHandle });
+const cancel = z.object({
+  action: z.literal("cancel"),
+  provider: campaignProvider.optional(),
+  handle: ledgerHandle,
+});
 const requestSchema = z.discriminatedUnion("action", [
   start,
   scene,
   finish,
   cancel,
 ]);
+
+function preflightCampaignModel(
+  provider: CampaignProvider,
+  model: string,
+  key: string,
+  signal: AbortSignal,
+) {
+  return provider === "openai"
+    ? requireGenerationModel(provider, model, signal, key)
+    : requireGenerationModel(provider, model, signal);
+}
 
 async function requireResumeBase(
   base: Project | undefined,
@@ -232,35 +264,64 @@ export async function POST(request: Request) {
           422,
           "Resume needs a saved playable campaign with levels still to build.",
         );
-      await requireGenerationModel("openrouter", data.model, request.signal);
+      const admitted = await preflightCampaignModel(
+        data.provider,
+        data.model,
+        data.key,
+        request.signal,
+      );
       const baseDigest = data.resume
         ? await createCampaignResumeDigest(data.project)
         : (await createSceneBinding(data.project)).digest;
+      const purpose = data.resume
+        ? [data.resume.toLowerCase(), data.prompt]
+        : data.prompt;
+      const fingerprint = hash(
+        data.provider === "openai"
+          ? JSON.stringify([data.provider, purpose])
+          : typeof purpose === "string"
+            ? purpose
+            : JSON.stringify(purpose),
+      );
       const binding: CampaignRunBinding = {
         identityHash: identity.identityHash,
         projectId: data.project.id,
-        model: data.model,
+        provider: data.provider,
+        model: data.provider === "openai" ? admitted.id : data.model,
         baseRevision: data.project.revision,
         baseDigest,
-        requestFingerprint: data.resume
-          ? (
-              CAMPAIGN_RESUME_FINGERPRINT_PREFIX +
-              hash(JSON.stringify([data.resume.toLowerCase(), data.prompt]))
-            ).slice(0, 64)
-          : (scopePrefix(data.scope) + hash(data.prompt)).slice(0, 64),
+        requestFingerprint: (
+          (data.resume
+            ? CAMPAIGN_RESUME_FINGERPRINT_PREFIX
+            : scopePrefix(data.scope)) + fingerprint
+        ).slice(0, 64),
       };
       const budget = await startCampaignRunBudget({
         ...binding,
         signal: request.signal,
       });
-      const { identityHash: _identityHash, ...visibleBinding } = binding;
+      const {
+        identityHash: _identityHash,
+        provider: _provider,
+        ...visibleBinding
+      } = binding;
       return respond({
-        handle: { ...visibleBinding, runId: budget.runId },
+        handle: {
+          ...visibleBinding,
+          ...(data.provider === "openai" && { provider: data.provider }),
+          runId: budget.runId,
+        },
         expiresAt: budget.expiresAt,
         remainingCalls: budget.remainingCalls,
       });
     }
     const binding = { identityHash: identity.identityHash, ...data.handle };
+    const provider = binding.provider ?? "openrouter";
+    if (data.provider && data.provider !== provider)
+      throw new HttpError(
+        409,
+        "The campaign connection changed during the run.",
+      );
     const followUp = binding.requestFingerprint.startsWith("e1");
     const resume = binding.requestFingerprint.startsWith(
       CAMPAIGN_RESUME_FINGERPRINT_PREFIX,
@@ -439,9 +500,10 @@ export async function POST(request: Request) {
           );
       }
     }
-    const admittedModel = await requireGenerationModel(
-      "openrouter",
+    const admittedModel = await preflightCampaignModel(
+      provider,
       binding.model,
+      data.key,
       request.signal,
     );
     const claim = await claimCampaignInference({
@@ -463,6 +525,7 @@ export async function POST(request: Request) {
     ]);
     try {
       const candidate = await generateCampaignStage({
+        provider,
         key: data.key,
         model: binding.model,
         capabilities: admittedModel.capabilities,

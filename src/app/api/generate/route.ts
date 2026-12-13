@@ -143,7 +143,7 @@ export async function POST(request: Request) {
     checkOrigin(request);
     const parsed = z
       .object({
-        provider: z.enum(["openrouter", "free"]),
+        provider: z.enum(["openrouter", "openai", "free"]),
         model: z.string().max(150).optional(),
         key: z.string().max(1024).optional(),
         prompt: z.string().min(1).max(4000),
@@ -187,7 +187,7 @@ export async function POST(request: Request) {
     );
     const { provider, model, key } = parsed.data;
     let connection: {
-      provider: "openrouter";
+      provider: "openrouter" | "openai";
       model: string;
       key: string;
     };
@@ -225,11 +225,19 @@ export async function POST(request: Request) {
         ),
       ]);
     }
-    const catalogModel = await requireGenerationModel(
-      connection.provider,
-      connection.model,
-      generationSignal,
-    );
+    const catalogModel =
+      connection.provider === "openai"
+        ? await requireGenerationModel(
+            connection.provider,
+            connection.model,
+            generationSignal,
+            connection.key,
+          )
+        : await requireGenerationModel(
+            connection.provider,
+            connection.model,
+            generationSignal,
+          );
     admittedModelId = catalogModel.id;
     admittedReviewImageInput =
       catalogModel.capabilities?.imageInput?.supported === true;

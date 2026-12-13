@@ -22,14 +22,22 @@ vi.mock("@/lib/server/trial", async () => ({
   trialIdentity: deps.identity,
   trialProviderAvailable: vi.fn(async () => true),
 }));
-vi.mock("@/lib/server/authoring-run-admission", () => ({
+vi.mock("@/lib/server/authoring-run-admission", async () => ({
+  ...(await vi.importActual("@/lib/server/authoring-run-admission")),
   admitInitialAuthoringRun: deps.admit,
   authoringReviewConfigured: deps.configured,
+}));
+vi.mock("@/lib/server/durable-authoring-review", async () => ({
+  ...(await vi.importActual("@/lib/server/durable-authoring-review")),
+  durableAuthoringReviewConfigured: () => true,
 }));
 
 import { afterEach, expect, it, vi } from "vitest";
 import { blankProject } from "../src/lib/protocol";
-import { OPENROUTER_FREE_MODEL } from "../src/lib/server/free-provider-config";
+import {
+  OPENAI_FREE_MODEL,
+  OPENROUTER_FREE_MODEL,
+} from "../src/lib/server/free-provider-config";
 import { POST } from "../src/app/api/generate/route";
 
 afterEach(() => {
@@ -40,8 +48,9 @@ afterEach(() => {
 });
 
 function request(
-  provider: "free" | "openrouter" = "free",
+  provider: "free" | "openrouter" | "openai" = "free",
   extra: Record<string, unknown> = {},
+  extraHeaders: Record<string, string> = {},
 ) {
   vi.stubEnv("BETTER_AUTH_URL", "https://orbsie.test");
   vi.stubEnv("OPENROUTER_API_KEY_FREE", "synthetic-shared-key");
@@ -52,6 +61,7 @@ function request(
     headers: {
       origin: "https://orbsie.test",
       "Content-Type": "application/json",
+      ...extraHeaders,
     },
     body: JSON.stringify({
       provider,
@@ -233,3 +243,73 @@ it("charges each unreviewed sponsored continuation to the shared allowance", asy
   );
   expect(deps.claimContinuation).toHaveBeenCalledTimes(2);
 });
+
+it.each(["free", "openai"] as const)(
+  "preflights the actual OpenAI transport and binds %s admission",
+  async (provider) => {
+    setup();
+    deps.configured.mockReturnValue(true);
+    vi.stubEnv("FREE_GENERATION_PROVIDER", "openai");
+    vi.stubEnv("OPENAI_API_KEY", "synthetic-funded-openai-key");
+    vi.stubEnv("ORBSIE_AUTHORING_REVIEW", "1");
+    vi.stubEnv("ORBSIE_EXTENDED_AUTHORING", "1");
+    deps.preflight.mockResolvedValueOnce({ id: OPENAI_FREE_MODEL });
+    const extended = provider === "openai";
+    const continuation = vi.fn(async () => ({
+      remainingReviewCalls: extended ? 8 : 2,
+    }));
+    deps.admit.mockResolvedValueOnce({
+      runId: "22222222-2222-4222-8222-222222222222",
+      trialRemaining: extended ? null : 1,
+      ...(extended ? { extendedDeadline: Date.now() + 900_000 } : {}),
+      lifecycle: { onComplete: vi.fn(), onFailure: vi.fn() },
+      claimInitialContinuation: continuation,
+      fail: vi.fn(),
+    });
+    const response = await POST(
+      request(
+        provider,
+        {
+          authoringReview: true,
+          model: extended ? OPENAI_FREE_MODEL : "client-model-override",
+          key: "synthetic-client-openai-key",
+        },
+        extended
+          ? {
+              "X-Orbsie-Authoring-Profile": "extended",
+              "X-Orbsie-Authoring-Background-Consent": "1",
+            }
+          : {},
+      ),
+    );
+    expect(response.status).toBe(200);
+    await response.text();
+    const key = extended
+      ? "synthetic-client-openai-key"
+      : "synthetic-funded-openai-key";
+    expect(deps.preflight).toHaveBeenCalledExactlyOnceWith(
+      "openai",
+      OPENAI_FREE_MODEL,
+      expect.any(AbortSignal),
+      key,
+    );
+    expect(deps.admit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        provider,
+        model: OPENAI_FREE_MODEL,
+        ...(extended && { reviewProfile: "extended" }),
+      }),
+    );
+    expect(deps.admit.mock.calls[0][0]).not.toHaveProperty("key");
+    expect(deps.generate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        provider: "openai",
+        key,
+        claimOutputContinuation: continuation,
+        prepareBackgroundReview: false,
+      }),
+    );
+    expect(deps.claim).not.toHaveBeenCalled();
+    expect(deps.claimContinuation).not.toHaveBeenCalled();
+  },
+);

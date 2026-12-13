@@ -8,6 +8,7 @@ import {
   type CampaignPlan,
 } from "../campaign-authoring-plan";
 import { limitProviderOutputTokens } from "./deepseek-generation";
+import type { CampaignProvider } from "./campaign-run-budget";
 import { generateCommands } from "./generation";
 import { generationMaxTokens } from "./generation-limits";
 import { createGenerationObservation } from "./generation-observability";
@@ -22,6 +23,7 @@ const campaignPlanInstruction = [
 ].join("\n");
 
 export async function generateCampaignStage({
+  provider = "openrouter",
   key,
   model,
   capabilities,
@@ -31,6 +33,7 @@ export async function generateCampaignStage({
   selected,
   signal,
 }: {
+  provider?: CampaignProvider;
   key: string;
   model: string;
   capabilities?: Awaited<
@@ -45,19 +48,19 @@ export async function generateCampaignStage({
   let plan: CampaignPlan | undefined;
   let completion: SceneCompletion | undefined;
   const maxTokens = limitProviderOutputTokens(
-    "openrouter",
+    provider,
     model,
     generationMaxTokens("campaign"),
   );
   const observation = createGenerationObservation({
     layer: "provider",
     requestId: crypto.randomUUID(),
-    provider: "openrouter",
+    provider,
     admittedModel: model,
     requestedOutputTokens: maxTokens,
   });
   const records = await generateCommands({
-    provider: "openrouter",
+    provider,
     key,
     model,
     outputFormat: "json-object",
@@ -114,7 +117,7 @@ export async function generateCampaignStage({
   if (!completion || (capturePlan && !plan))
     return {
       ...(plan && { plan }),
-      failure: "DeepSeek did not finish a valid scene and campaign plan.",
+      failure: `${provider === "openai" ? "OpenAI" : "DeepSeek"} did not finish a valid scene and campaign plan.`,
     };
   const finalProject = await materializeInitialAuthoringGeometry(
     completion.project,

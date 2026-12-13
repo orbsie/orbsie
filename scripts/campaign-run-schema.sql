@@ -2,6 +2,7 @@ CREATE TABLE IF NOT EXISTS orbsie_campaign_runs (
   run_id uuid PRIMARY KEY,
   identity_hash text NOT NULL CHECK (identity_hash ~ '^[0-9a-f]{64}$'),
   project_id text NOT NULL CHECK (length(project_id) BETWEEN 1 AND 80),
+  provider text NOT NULL DEFAULT 'openrouter' CHECK (provider IN ('openrouter', 'openai')),
   model text NOT NULL CHECK (length(model) BETWEEN 1 AND 256),
   effort text CHECK (effort IS NULL OR length(effort) BETWEEN 1 AND 32),
   base_revision bigint NOT NULL CHECK (base_revision >= 0),
@@ -12,6 +13,10 @@ CREATE TABLE IF NOT EXISTS orbsie_campaign_runs (
   expires_at timestamptz NOT NULL,
   UNIQUE (identity_hash, project_id, base_revision, base_digest, request_fingerprint)
 );
+
+ALTER TABLE orbsie_campaign_runs
+  ADD COLUMN IF NOT EXISTS provider text NOT NULL DEFAULT 'openrouter'
+    CHECK (provider IN ('openrouter', 'openai'));
 
 CREATE INDEX IF NOT EXISTS orbsie_campaign_runs_scope_expiry_idx
   ON orbsie_campaign_runs (identity_hash, project_id, expires_at DESC)

@@ -74,14 +74,14 @@ function deferred<T = void>() {
 }
 
 async function extendedRecoveryFixture(
-  provider: "gateway" | "openrouter" = "gateway",
+  provider: "gateway" | "openrouter" | "openai" = "gateway",
   identityHash = "a".repeat(64),
 ) {
   const extended = {
     identityHash,
     projectId: `extended-recovery-${randomUUID()}`,
     provider,
-    model: "deepseek/model",
+    model: provider === "openai" ? "gpt-6-astra" : "deepseek/model",
     requestFingerprint: "b".repeat(64),
     reviewProfile: "extended",
   } as const;
@@ -241,6 +241,81 @@ afterAll(async () => {
 });
 
 describe("authoring run ledger PostgreSQL contention", () => {
+  run(
+    "admits direct OpenAI Standard and Extended runs without a sponsored reservation",
+    async () => {
+      const direct = {
+        ...binding(identity("openai-standard")),
+        provider: "openai" as const,
+        model: "gpt-6-astra",
+        projectId: `openai-standard-${randomUUID()}`,
+      };
+      const { trialIdentity: _trialIdentity, ...initial } = direct;
+      const standard = await issueAuthoringRun(initial);
+      const extended = await extendedRecoveryFixture("openai");
+      try {
+        expect(standard.trialRemaining).toBeNull();
+        expect(extended.issued.trialRemaining).toBeNull();
+        await expect(readAuthoringRun(standard.runId)).resolves.toMatchObject({
+          provider: "openai",
+          reviewProfile: "standard",
+          remainingReviewSlots: 3,
+        });
+        await expect(
+          claimInitialContinuation({
+            ...extended.binding,
+            phaseToken: extended.issued.phaseToken,
+          }),
+        ).resolves.toEqual({ remainingReviewCalls: 8 });
+        await expect(
+          completeInitialAuthoringRun({
+            ...extended.binding,
+            ...extended.initialCheckpoint,
+            phaseToken: extended.issued.phaseToken,
+            nextDetachedReview: {
+              jobId: randomUUID(),
+              payload: "synthetic-detached-checkpoint",
+            },
+          }),
+        ).rejects.toMatchObject({ code: "invalid-input" });
+        await extended.complete();
+        await expect(
+          admitAuthoringReview({
+            ...extended.binding,
+            provider: "openrouter",
+            reviewPhase: "review",
+            expectedRevision: extended.initialCheckpoint.revision,
+            expectedSceneBindingDigest:
+              extended.initialCheckpoint.sceneBindingDigest,
+          }),
+        ).rejects.toMatchObject({ code: "binding-mismatch" });
+        const admission = await extended.admit();
+        expect(admission.remainingReviewSlots).toBe(7);
+        const response = archivedResponse(
+          extended.binding.projectId,
+          extended.initialCheckpoint,
+          "accepted",
+          0,
+        );
+        await completeArchivedReview(extended.binding, admission, response);
+        await expect(
+          resumeExtendedAuthoringRun({
+            ...extended.recovery,
+            replayMode: "restore",
+          }),
+        ).resolves.toMatchObject({
+          remainingCalls: 0,
+          replay: [{ phase: "review", response }],
+        });
+      } finally {
+        await extended.cleanup();
+        await pool!.query("DELETE FROM orbsie_authoring_runs WHERE run_id=$1", [
+          standard.runId,
+        ]);
+      }
+    },
+  );
+
   run(
     "publishes a detached checkpoint with its archived response at commit",
     async () => {

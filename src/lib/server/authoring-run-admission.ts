@@ -149,7 +149,7 @@ export function readAuthoringReviewProfile(
   )
     throw new HttpError(
       400,
-      "Extended builds require an OpenRouter or AI Gateway connection and available extended review.",
+      "Extended builds require an OpenAI or OpenRouter connection and available extended review.",
     );
   return requested;
 }

@@ -29,7 +29,8 @@ export const AUTHORING_RUN_TTL_MS = 15 * 60 * 1000;
 export { AUTHORING_RUN_REVIEW_SLOTS, FREE_AUTHORING_GLOBAL_UNITS };
 export type { AuthoringReviewProfile };
 
-export type AuthoringProvider = "free" | "openrouter" | "gateway" | "chatgpt";
+export type AuthoringProvider =
+  "free" | "openrouter" | "openai" | "gateway" | "chatgpt";
 // Provider catalogs may add values such as xhigh, minimal, or none. Keep the
 // ledger bounded and catalog-admitted without narrowing that provider-owned set.
 export type AuthoringEffort = string;
@@ -205,6 +206,7 @@ const RECOVERED_FROM_RUN_ID_UNIQUE_INDEX =
 const PROVIDERS = new Set<AuthoringProvider>([
   "free",
   "openrouter",
+  "openai",
   "gateway",
   "chatgpt",
 ]);
@@ -419,7 +421,7 @@ function assertBinding(value: AuthoringRunBinding) {
   )
     throw new AuthoringRunLedgerError(
       "invalid-input",
-      "Extended authoring review requires an OpenRouter or AI Gateway connection.",
+      "Extended authoring review requires an OpenAI or OpenRouter connection.",
     );
 }
 

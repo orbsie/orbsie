@@ -24,7 +24,10 @@ vi.mock("../src/lib/server/trial", async () => ({
 
 import { afterEach, expect, it, vi } from "vitest";
 import { blankProject } from "../src/lib/protocol";
-import { OPENROUTER_FREE_MODEL } from "../src/lib/server/free-provider-config";
+import {
+  OPENAI_FREE_MODEL,
+  OPENROUTER_FREE_MODEL,
+} from "../src/lib/server/free-provider-config";
 import { SceneReviewExecutionError } from "../src/lib/server/scene-review-execution";
 import { REVIEW_CORRECTION_GEOMETRY_ERROR } from "../src/lib/authoring-review-response";
 import { POST } from "../src/app/api/generate/review/route";
@@ -564,6 +567,42 @@ it("binds the paid provider and preserves the final-review verdict-only boundary
     }),
   );
 });
+
+it.each(["free", "openai"] as const)(
+  "uses authenticated OpenAI preflight for a %s foreground review",
+  async (provider) => {
+    setup();
+    vi.stubEnv("FREE_GENERATION_PROVIDER", "openai");
+    vi.stubEnv("OPENAI_API_KEY", "synthetic-funded-openai-key");
+    deps.preflight.mockResolvedValueOnce({ id: OPENAI_FREE_MODEL });
+    const response = await POST(
+      request({
+        provider,
+        model: OPENAI_FREE_MODEL,
+        key: "synthetic-client-openai-key",
+      }),
+    );
+    expect(response.status).toBe(200);
+    const key =
+      provider === "free"
+        ? "synthetic-funded-openai-key"
+        : "synthetic-client-openai-key";
+    expect(deps.preflight).toHaveBeenCalledExactlyOnceWith(
+      "openai",
+      OPENAI_FREE_MODEL,
+      expect.any(AbortSignal),
+      key,
+    );
+    expect(deps.execute).toHaveBeenCalledWith(
+      expect.objectContaining({ provider: "openai", key }),
+    );
+    expect(deps.admit).toHaveBeenCalledWith(
+      expect.objectContaining({ provider, model: OPENAI_FREE_MODEL }),
+    );
+    expect(deps.admit.mock.calls[0][0]).not.toHaveProperty("key");
+    expect(JSON.stringify(await response.json())).not.toContain(key);
+  },
+);
 
 it("rejects unknown or oversized structural observations before admission", async () => {
   setup();

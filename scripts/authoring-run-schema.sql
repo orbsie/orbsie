@@ -2,7 +2,7 @@ CREATE TABLE IF NOT EXISTS orbsie_authoring_runs (
   run_id uuid PRIMARY KEY,
   identity_hash text NOT NULL CHECK (identity_hash ~ '^[0-9a-f]{64}$'),
   project_id text NOT NULL CHECK (length(project_id) BETWEEN 1 AND 80),
-  provider text NOT NULL CHECK (provider IN ('free', 'openrouter', 'gateway', 'chatgpt')),
+  provider text NOT NULL CHECK (provider IN ('free', 'openrouter', 'openai', 'gateway', 'chatgpt')),
   model text NOT NULL CHECK (length(model) BETWEEN 1 AND 256),
   effort text CHECK (effort IS NULL OR length(effort) BETWEEN 1 AND 32),
   request_fingerprint text NOT NULL CHECK (request_fingerprint ~ '^[0-9a-f]{64}$'),
@@ -22,7 +22,7 @@ CREATE TABLE IF NOT EXISTS orbsie_authoring_runs (
   updated_at timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT orbsie_authoring_runs_review_profile_check CHECK (
     (review_profile = 'standard' AND remaining_review_slots BETWEEN 0 AND 3)
-    OR (review_profile = 'extended' AND provider IN ('gateway', 'openrouter')
+    OR (review_profile = 'extended' AND provider IN ('gateway', 'openrouter', 'openai')
         AND recovered_from_run_id IS NULL AND remaining_review_slots BETWEEN 0 AND 9)
   ),
   CHECK ((phase_token_hash IS NULL) = (phase_token_expires_at IS NULL)),
@@ -47,9 +47,24 @@ ALTER TABLE orbsie_authoring_runs
 
 DO $$
 DECLARE
+  provider_constraint_definition text;
   slot_constraint_definition text;
   profile_constraint_definition text;
 BEGIN
+  SELECT pg_get_constraintdef(oid) INTO provider_constraint_definition
+  FROM pg_constraint
+  WHERE conrelid = 'orbsie_authoring_runs'::regclass
+    AND conname = 'orbsie_authoring_runs_provider_check'
+    AND contype = 'c';
+
+  IF provider_constraint_definition IS NULL
+     OR position('''openai''' IN provider_constraint_definition) = 0 THEN
+    ALTER TABLE orbsie_authoring_runs
+      DROP CONSTRAINT IF EXISTS orbsie_authoring_runs_provider_check,
+      ADD CONSTRAINT orbsie_authoring_runs_provider_check
+        CHECK (provider IN ('free', 'openrouter', 'openai', 'gateway', 'chatgpt'));
+  END IF;
+
   SELECT pg_get_constraintdef(oid) INTO profile_constraint_definition
   FROM pg_constraint
   WHERE conrelid = 'orbsie_authoring_runs'::regclass
@@ -57,7 +72,8 @@ BEGIN
     AND contype = 'c';
 
   IF profile_constraint_definition IS NOT NULL
-     AND position('''openrouter''' IN profile_constraint_definition) = 0 THEN
+     AND (position('''openrouter''' IN profile_constraint_definition) = 0
+       OR position('''openai''' IN profile_constraint_definition) = 0) THEN
     ALTER TABLE orbsie_authoring_runs
       DROP CONSTRAINT orbsie_authoring_runs_review_profile_check;
     profile_constraint_definition := NULL;
@@ -67,7 +83,7 @@ BEGIN
     ALTER TABLE orbsie_authoring_runs
       ADD CONSTRAINT orbsie_authoring_runs_review_profile_check CHECK (
         (review_profile = 'standard' AND remaining_review_slots BETWEEN 0 AND 3)
-        OR (review_profile = 'extended' AND provider IN ('gateway', 'openrouter')
+        OR (review_profile = 'extended' AND provider IN ('gateway', 'openrouter', 'openai')
             AND recovered_from_run_id IS NULL AND remaining_review_slots BETWEEN 0 AND 9)
       );
   END IF;

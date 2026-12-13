@@ -21,10 +21,13 @@ const EFFORT = /^[\p{L}\p{N}._:-]{1,32}$/u;
 const UUID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-/** OpenRouter only. Resolve the identity and request fingerprint server-side. */
+export type CampaignProvider = "openrouter" | "openai";
+
+/** Resolve the identity and request fingerprint server-side. */
 export type CampaignRunBinding = {
   identityHash: string;
   projectId: string;
+  provider?: CampaignProvider;
   model: string;
   effort?: string;
   baseRevision: number;
@@ -41,6 +44,7 @@ type CampaignInferenceStage = { levelIndex: number } & (
 
 type CampaignRunRow = {
   run_id: string;
+  provider: CampaignProvider;
   model: string;
   effort: string | null;
   base_revision: string;
@@ -89,7 +93,7 @@ function validIdentity(value: unknown): value is string {
 }
 
 /** Keep one allowance across an owner's authenticated sessions. Signed-out
- * OpenRouter users use the existing signed, HttpOnly visitor identity. */
+ * users use the existing signed, HttpOnly visitor identity. */
 export async function resolveCampaignRunIdentity(request: Request): Promise<{
   identityHash: string;
   trialCookie?: string;
@@ -129,6 +133,9 @@ function validateBinding(input: CampaignRunBinding) {
     !input.projectId ||
     input.projectId.length > 80 ||
     /[\u0000-\u001f\u007f]/.test(input.projectId) ||
+    (input.provider !== undefined &&
+      input.provider !== "openrouter" &&
+      input.provider !== "openai") ||
     !MODEL.test(input.model) ||
     (input.effort !== undefined && !EFFORT.test(input.effort)) ||
     !Number.isSafeInteger(input.baseRevision) ||
@@ -169,6 +176,7 @@ function validateStage(input: CampaignInferenceStage) {
 
 function assertBinding(row: CampaignRunRow, input: CampaignRunBinding) {
   if (
+    row.provider !== (input.provider ?? "openrouter") ||
     row.model !== input.model ||
     row.effort !== (input.effort ?? null) ||
     Number(row.base_revision) !== input.baseRevision ||
@@ -210,7 +218,7 @@ function tokenHash(token: string) {
 
 async function lockedRun(client: PoolClient, input: CampaignRunInput) {
   const result = await client.query<CampaignRunRow>(
-    `SELECT run_id, model, effort, base_revision, base_digest, request_fingerprint,
+    `SELECT run_id, provider, model, effort, base_revision, base_digest, request_fingerprint,
        status, used_calls, expires_at, expires_at > clock_timestamp() AS live
      FROM orbsie_campaign_runs
      WHERE run_id=$1 AND identity_hash=$2 AND project_id=$3 FOR UPDATE`,
@@ -248,7 +256,7 @@ export async function startCampaignRunBudget(
         ],
       );
       const existing = await client.query<CampaignRunRow>(
-        `SELECT run_id, model, effort, base_revision, base_digest, request_fingerprint,
+        `SELECT run_id, provider, model, effort, base_revision, base_digest, request_fingerprint,
         status, used_calls, expires_at, expires_at > clock_timestamp() AS live
        FROM orbsie_campaign_runs
        WHERE identity_hash=$1 AND project_id=$2 AND base_revision=$3
@@ -284,14 +292,15 @@ export async function startCampaignRunBudget(
 
       const inserted = await client.query<CampaignRunRow>(
         `INSERT INTO orbsie_campaign_runs (
-        run_id, identity_hash, project_id, model, effort, base_revision,
+        run_id, identity_hash, project_id, provider, model, effort, base_revision,
         base_digest, request_fingerprint, expires_at
-       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, clock_timestamp()+$9 * interval '1 millisecond')
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, clock_timestamp()+$10 * interval '1 millisecond')
        RETURNING run_id, expires_at, used_calls`,
         [
           randomUUID(),
           input.identityHash,
           input.projectId,
+          input.provider ?? "openrouter",
           input.model,
           input.effort ?? null,
           input.baseRevision,

@@ -87,7 +87,7 @@ const reviewRequestSchema = z
   .object({
     runId: z.string().uuid(),
     phase: z.enum(["review", "final-review"]),
-    provider: z.enum(["free", "openrouter"]),
+    provider: z.enum(["free", "openrouter", "openai"]),
     model: z.string().max(150).optional(),
     key: z.string().max(1024).optional(),
     prompt: z.string().min(1).max(4000),
@@ -265,7 +265,10 @@ export async function POST(request: Request) {
       signal = AbortSignal.any([request.signal, invocationDeadline]);
     }
 
-    const catalogModel = await requireGenerationModel(provider, model, signal);
+    const catalogModel =
+      provider === "openai"
+        ? await requireGenerationModel(provider, model, signal, key)
+        : await requireGenerationModel(provider, model, signal);
     const outputFormat = resolveGenerationOutputFormat({
       provider,
       model,

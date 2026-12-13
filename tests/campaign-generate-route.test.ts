@@ -53,8 +53,10 @@ const abandon = vi.mocked(abandonCampaignInference);
 const cancelRun = vi.mocked(cancelCampaignRunBudget);
 const finishRun = vi.mocked(finishCampaignRunBudget);
 const inference = vi.fn<(init: RequestInit) => Promise<Response>>();
+const openaiDiscovery = vi.fn<(init: RequestInit) => Promise<Response>>();
 const app = "https://orbsie.test";
 const model = DEEPSEEK_FLASH_1017_MODEL;
+const openaiModel = "gpt-6-astra";
 const key = "synthetic-provider-key";
 const prompt = "Build a two-stage lantern delivery game.";
 const runId = "11111111-1111-4111-8111-111111111111";
@@ -112,10 +114,13 @@ beforeEach(() => {
       return Response.json({ data: [{ id: model }] });
     }
     if (
-      url === "https://openrouter.ai/api/v1/chat/completions" &&
+      (url === "https://openrouter.ai/api/v1/chat/completions" ||
+        url === "https://api.openai.com/v1/chat/completions") &&
       init?.method === "POST"
     )
       return inference(init);
+    if (url === "https://api.openai.com/v1/models" && init?.method === "GET")
+      return openaiDiscovery(init);
     throw Error(`Unexpected request to ${url}`);
   });
   const budget = {
@@ -134,6 +139,9 @@ beforeEach(() => {
   abandon.mockResolvedValue(budget);
   cancelRun.mockResolvedValue(budget);
   finishRun.mockResolvedValue(budget);
+  openaiDiscovery.mockImplementation(async () =>
+    Response.json({ data: [{ id: openaiModel }] }),
+  );
   inference.mockImplementation(async () =>
     providerResponse([
       { type: "authoring_campaign_plan", plan },
@@ -225,6 +233,7 @@ it("starts an anonymous run on the exact world without opening an inference slot
   });
   expect(handle).not.toHaveProperty("identityHash");
   expect(handle).not.toHaveProperty("key");
+  expect(handle).not.toHaveProperty("provider");
   expect(response.headers.get("cache-control")).toBe("no-store");
   expect(setCookie).toMatch(/^orbsie_trial=[0-9a-f-]+\.[0-9a-f]{64};/);
   expect(setCookie).toContain("HttpOnly");
@@ -261,6 +270,77 @@ it("charges and completes one slot around the first valid OpenRouter capture", a
     claimToken,
   });
   expect(abandon).not.toHaveBeenCalled();
+});
+
+it("binds the direct OpenAI campaign through stage, completion, and cancellation", async () => {
+  const started = await post({
+    ...startRequest(),
+    provider: "openai",
+    model: openaiModel,
+  });
+  expect(started.status).toBe(200);
+  const cookie = started.headers.get("set-cookie")!.split(";")[0];
+  const { handle } = await started.json();
+  expect(handle).toMatchObject({
+    runId,
+    provider: "openai",
+    model: openaiModel,
+  });
+  expect(handle).not.toHaveProperty("key");
+  expect(startRun).toHaveBeenCalledWith(
+    expect.objectContaining({ provider: "openai", model: openaiModel }),
+  );
+  const authority = {
+    ...handle,
+    identityHash: startRun.mock.calls[0][0].identityHash,
+  };
+
+  const mismatch = await post(
+    { ...initialScene(handle), provider: "openrouter" },
+    cookie,
+  );
+  expect(mismatch.status).toBe(409);
+  expect(claim).not.toHaveBeenCalled();
+  expect(inference).not.toHaveBeenCalled();
+
+  const generated = await post(
+    { ...initialScene(handle), provider: "openai" },
+    cookie,
+  );
+  expect(generated.status).toBe(200);
+  expect(await generated.json()).toMatchObject({
+    plan,
+    project: { id: base.id },
+  });
+  expect(claim).toHaveBeenCalledExactlyOnceWith({
+    ...authority,
+    stage: "generate",
+    levelIndex: 0,
+    signal: expect.any(AbortSignal),
+  });
+  expect(inference).toHaveBeenCalledOnce();
+  expect(inference.mock.calls[0][0].headers).toMatchObject({
+    Authorization: `Bearer ${key}`,
+  });
+  expect(JSON.parse(String(inference.mock.calls[0][0].body))).toMatchObject({
+    model: openaiModel,
+    store: false,
+  });
+  expect(openaiDiscovery).toHaveBeenCalledTimes(2);
+  expect(openaiDiscovery).toHaveBeenCalledWith(
+    expect.objectContaining({ headers: { Authorization: `Bearer ${key}` } }),
+  );
+  expect(complete).toHaveBeenCalledExactlyOnceWith({
+    ...authority,
+    claimToken,
+  });
+
+  const cancelled = await post(
+    { action: "cancel", provider: "openai", handle },
+    cookie,
+  );
+  expect(cancelled.status).toBe(200);
+  expect(cancelRun).toHaveBeenCalledExactlyOnceWith(authority);
 });
 
 it.each([

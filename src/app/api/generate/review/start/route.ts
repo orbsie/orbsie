@@ -37,7 +37,7 @@ export const maxDuration = 30;
 const reviewStartRequestSchema = z
   .object({
     priorRunId: z.string().uuid(),
-    provider: z.enum(["free", "openrouter"]),
+    provider: z.enum(["free", "openrouter", "openai"]),
     model: z.string().min(1).max(150).optional(),
     key: z.string().max(1024).optional(),
     prompt: z.string().min(1).max(4000),
@@ -54,7 +54,7 @@ function reviewTarget(input: ReviewStartRequest) {
   if (input.provider === "free") return requireTrialProvider();
   if (!input.model || !input.key || input.key.length < 10)
     throw new HttpError(400, "Check your connection and world data.");
-  return { provider: input.provider, model: input.model };
+  return { provider: input.provider, model: input.model, key: input.key };
 }
 
 function routeError(error: unknown, signal: AbortSignal): HttpError {
@@ -109,8 +109,8 @@ export async function POST(request: Request) {
         (inspect && (input.provider !== "openrouter" || !input.model)))
     )
       throw new HttpError(400, "Invalid Extended review recovery mode.");
-    const { provider, model } = inspect
-      ? { provider: "openrouter" as const, model: input.model! }
+    const { provider, model, key } = inspect
+      ? { provider: "openrouter" as const, model: input.model!, key: undefined }
       : reviewTarget(input);
     const free = input.provider === "free";
     if (free) {
@@ -125,7 +125,9 @@ export async function POST(request: Request) {
 
     const catalogModel = inspect
       ? undefined
-      : await requireGenerationModel(provider, model, signal);
+      : provider === "openai"
+        ? await requireGenerationModel(provider, model, signal, key)
+        : await requireGenerationModel(provider, model, signal);
     if (free) identity = trialIdentity(request);
 
     observation.phase("admission");
