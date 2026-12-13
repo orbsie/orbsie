@@ -33,7 +33,8 @@ const themes = [
   "crystal-geode",
 ];
 const phone = { width: 390, height: 844 };
-const canvas = "canvas[data-landing-orb-theme]";
+const themeMarker = "[data-landing-orb-theme]";
+const canvas = `canvas${themeMarker}, .software-world${themeMarker} canvas`;
 const prompt = "What experience to build?";
 const freezeStyle = `body * { visibility: hidden !important; }
   ${canvas} { visibility: visible !important; }`;
@@ -256,7 +257,10 @@ async function ready(page, theme, expectedSurface = "detail") {
   await expect(
     page.locator("[data-renderer-availability=ready]"),
   ).toBeVisible();
-  await expect(target).toHaveAttribute("data-landing-orb-theme", theme);
+  await expect(page.locator(themeMarker)).toHaveAttribute(
+    "data-landing-orb-theme",
+    theme,
+  );
   if (expectedSurface)
     await expect(target).toHaveAttribute(
       "data-landing-orb-surface",
@@ -318,7 +322,7 @@ async function softwareReady(page, theme) {
   await expect(
     page.locator("[data-renderer-availability=ready]"),
   ).toBeVisible();
-  await expect(page.locator(".software-world canvas")).toHaveAttribute(
+  await expect(page.locator(`.software-world${themeMarker}`)).toHaveAttribute(
     "data-landing-orb-theme",
     theme,
   );
