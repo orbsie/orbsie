@@ -1,0 +1,261 @@
+import * as THREE from "three";
+import { describe, expect, it } from "vitest";
+import { landingOrbArt } from "../src/lib/landing-orb-art";
+import {
+  landingOrbGeometry,
+  landingOrbLandmarkBatches,
+  orbLandmarkGeometry,
+} from "../src/lib/landing-orb-geometry";
+import {
+  applyLandingOrbCamera,
+  landingOrbDetailOpacity,
+  landingOrbLighting,
+  LandingOrbMotion,
+  landingOrbOpacity,
+  landingOrbOpeningFrame,
+  landingOrbPortraitExtent,
+  landingOrbRingPoint,
+  ORB_LANDING_FOV,
+  ORB_RING_BANDS,
+  ORB_RING_ROTATION,
+  projectLandingOrb,
+} from "../src/lib/landing-orb-presentation";
+import { LANDING_ORB_THEMES } from "../src/lib/landing-orb-themes";
+import {
+  LandingOrbQuality,
+  maximumLandingRenderDpr,
+} from "../src/lib/render-budget";
+import { worldNavigationLandingLookTarget } from "../src/lib/world-navigation";
+
+const destination = {
+  position: [6.2, 5.3, 7.9],
+  target: [0.2, 0.1, 1.6],
+} as const;
+
+describe("landing orb framing", () => {
+  it.each([
+    [390, 844],
+    [320, 568],
+    [844, 390],
+    [1440, 900],
+  ])(
+    "holds the full gas ring inside %i by %i and matches the fallback center",
+    (width, height) => {
+      const camera = new THREE.PerspectiveCamera(
+        ORB_LANDING_FOV,
+        width / height,
+        0.1,
+        250,
+      );
+      applyLandingOrbCamera(camera, width, height, true, 0, destination);
+      const frame = landingOrbOpeningFrame(width, height, true);
+      const projection = projectLandingOrb(camera, width, height, 0);
+      expect(projection.x).toBeCloseTo(width / 2);
+      expect(projection.y).toBeCloseTo(height * 0.44);
+      expect(projection.radius).toBeCloseTo(frame.radius);
+      const level = ORB_RING_BANDS.at(-1)![1];
+
+      for (let step = 0; step < 120; step++) {
+        const angle = (Math.PI * 2 * step) / 120;
+        const [x, y, z] = landingOrbRingPoint(level, angle);
+        const rotation = new THREE.Euler(...ORB_RING_ROTATION);
+        const actual = new THREE.Vector3(
+          level * Math.cos(angle),
+          level * Math.sin(angle),
+          0,
+        ).applyEuler(rotation);
+        expect(actual.distanceTo(new THREE.Vector3(x, y, z))).toBeLessThan(
+          1e-10,
+        );
+        const projected = actual.project(camera);
+        expect(Math.abs(projected.x)).toBeLessThan(0.98);
+        expect(Math.abs(projected.y)).toBeLessThan(1);
+        expect(Math.abs(x)).toBeLessThan(landingOrbPortraitExtent(true));
+        expect(Math.abs(y)).toBeLessThan(landingOrbPortraitExtent(true));
+      }
+
+      if (width === 390) expect(projection.radius * 2).toBeGreaterThan(220);
+
+      // In the authored opening, the foreground half crosses below center.
+      const [, y, z] = landingOrbRingPoint(level, Math.PI * 1.5);
+      expect(z).toBeGreaterThan(0);
+      expect(y).toBeLessThan(0);
+    },
+  );
+
+  it("clears the lens shift into the existing parcel path and reverses to the same composition", () => {
+    const width = 390;
+    const height = 844;
+    const camera = new THREE.PerspectiveCamera(
+      ORB_LANDING_FOV,
+      width / height,
+      0.1,
+      250,
+    );
+    const pose = (progress: number) => {
+      applyLandingOrbCamera(camera, width, height, true, progress, destination);
+      return camera.matrixWorld
+        .toArray()
+        .concat(camera.projectionMatrix.toArray());
+    };
+    const opening = pose(0);
+    const halfway = pose(0.16);
+    pose(0.32);
+    expect(camera.view?.enabled).toBe(false);
+    expect(camera.position.toArray()).toEqual(
+      new THREE.Vector3(0, 1.8, 14.5)
+        .lerp(new THREE.Vector3(...destination.position), 0.32)
+        .toArray(),
+    );
+    const close = pose(0.320001);
+    expect(
+      Math.max(
+        ...close.map((value, index) => Math.abs(value - pose(0.32)[index])),
+      ),
+    ).toBeLessThan(0.0001);
+    pose(1);
+    expect(camera.position.toArray()).toEqual([...destination.position]);
+    const look = new THREE.Vector3(
+      ...worldNavigationLandingLookTarget(1, destination.target),
+    )
+      .sub(camera.position)
+      .normalize();
+    expect(
+      camera.getWorldDirection(new THREE.Vector3()).distanceTo(look),
+    ).toBeLessThan(1e-10);
+    expect(pose(0.16)).toEqual(halfway);
+    expect(pose(0)).toEqual(opening);
+  });
+
+  it("shares the surface and detail fade timing and keeps each theme's light bounded", () => {
+    expect(landingOrbOpacity(0.46)).toBe(1);
+    expect(landingOrbOpacity(0.84)).toBe(0);
+    expect(landingOrbDetailOpacity(0.24)).toBe(1);
+    expect(landingOrbDetailOpacity(0.49)).toBe(0);
+    expect(landingOrbLighting("desert-canyons").keyPosition).not.toEqual(
+      landingOrbLighting("deep-sea-currents").keyPosition,
+    );
+    for (const theme of LANDING_ORB_THEMES) {
+      const light = landingOrbLighting(theme.id);
+      expect(light.keyPosition[2]).toBeGreaterThan(0);
+      expect(light.ambient).toBeGreaterThan(0.2);
+      expect(light.atmosphere).toBeLessThanOrEqual(1);
+      expect(light.roughness).toBeGreaterThanOrEqual(0.8);
+    }
+  });
+});
+
+describe("landing orb detail budgets", () => {
+  function sample(
+    quality: LandingOrbQuality,
+    fps: number,
+    seconds: number,
+    diameter: number,
+    dpr: number,
+    active = true,
+  ) {
+    return Array.from({ length: Math.ceil(fps * seconds) }, () =>
+      quality.sample(1 / fps, diameter, dpr, active),
+    ).filter(Boolean);
+  }
+
+  it("starts compact on the reference phone and high on the reference desktop", () => {
+    for (const [width, height, tier] of [
+      [390, 844, "compact"],
+      [1440, 900, "high"],
+    ] as const) {
+      const frame = landingOrbOpeningFrame(width, height, false);
+      const budget = new LandingOrbQuality(
+        frame.radius * 2,
+        maximumLandingRenderDpr(width, height, 2),
+      );
+      expect(budget.tier).toBe(tier);
+    }
+  });
+
+  it("waits for headroom to promote and downgrades at most once through sustained load", () => {
+    const quality = new LandingOrbQuality(390, 2);
+    expect(sample(quality, 60, 3, 450, 2)).toEqual([]);
+    expect(sample(quality, 60, 1, 650, 1.5)).toEqual([]);
+    expect(sample(quality, 60, 3, 650, 1.5)).toEqual(["high"]);
+    expect(sample(quality, 60, 3, 465, 1.3)).toEqual([]);
+    expect(sample(quality, 24, 8, 650, 1.5, false)).toEqual([]);
+    expect(sample(quality, 24, 1, 650, 1.5)).toEqual([]);
+    expect(sample(quality, 24, 3, 650, 1.5)).toEqual(["compact"]);
+    expect(sample(quality, 60, 12, 650, 1.5)).toEqual([]);
+    expect(quality.tier).toBe("compact");
+  });
+
+  it("keeps the showcase meshes in compact and submits fewer terrain and prop triangles", () => {
+    for (const theme of LANDING_ORB_THEMES) {
+      const art = landingOrbArt(theme)!;
+      const compact = landingOrbGeometry(
+        theme,
+        art,
+        true,
+        undefined,
+        "compact",
+      );
+      const high = landingOrbGeometry(theme, art, true);
+      expect(compact.index!.count / 3).toBe(12096);
+      expect(high.index!.count / 3).toBe(24320);
+      compact.dispose();
+      high.dispose();
+      const landmarkTriangles = (tier: "compact" | "high") =>
+        landingOrbLandmarkBatches(art.landmarks, tier).reduce(
+          (total, batch) => {
+            const first = batch.landmarks[0];
+            const geometry = orbLandmarkGeometry(
+              first.shape,
+              batch.compact,
+              first.showcase,
+            );
+            const triangles =
+              (geometry.index?.count ?? geometry.attributes.position.count) / 3;
+            geometry.dispose();
+            return (
+              total +
+              triangles * batch.landmarks.length * (batch.castShadow ? 2 : 1)
+            );
+          },
+          0,
+        );
+      const major = art.landmarks.filter(({ showcase }) => showcase);
+      const compactBatches = landingOrbLandmarkBatches(
+        art.landmarks,
+        "compact",
+      );
+      expect(
+        compactBatches
+          .flatMap(({ landmarks }) => landmarks)
+          .filter(({ showcase }) => showcase),
+      ).toEqual(major);
+      expect(compactBatches.some(({ castShadow }) => castShadow)).toBe(false);
+      expect(landmarkTriangles("compact")).toBeLessThan(
+        landmarkTriangles("high"),
+      );
+    }
+  });
+});
+
+describe("landing orb motion", () => {
+  it("warms up, pauses in hidden tabs and during descent, and adopts a live reduced preference", () => {
+    const motion = new LandingOrbMotion();
+    expect(motion.setProject("parcel-a")).toBe(false);
+    expect(motion.step(0.2, true, false, true)).toBe(0);
+    motion.step(0.2, true, false, true);
+    expect(motion.time).toBe(0.2);
+    motion.step(0.2, false, false, true);
+    motion.step(0.2, true, false, false);
+    motion.step(3, true, false, true);
+    expect(motion.time).toBe(0.2);
+    expect(motion.setProject("parcel-a")).toBe(true);
+    expect(motion.time).toBe(0.2);
+    motion.step(0.1, true, true, true);
+    expect(motion.time).toBe(0);
+    motion.step(0.05, true, false, true);
+    expect(motion.time).toBe(0.05);
+    expect(motion.setProject("parcel-b")).toBe(false);
+    expect(motion.time).toBe(0);
+  });
+});

@@ -19,7 +19,7 @@ export const ORB_RING_BANDS = [
 ] as const;
 const outerRing = ORB_RING_BANDS.at(-1)![1];
 
-export function landingOrbPortraitExtent(hasRings: boolean) {
+export function landingOrbPortraitExtent(hasRings = false) {
   return hasRings ? 4.85 : 3.65;
 }
 
@@ -140,7 +140,7 @@ export function landingOrbRingPoint(radius: number, angle: number): Vec3 {
 export function landingOrbOpeningFrame(
   width: number,
   height: number,
-  hasRings: boolean,
+  hasRings = false,
 ) {
   const w = Math.max(1, width);
   const h = Math.max(1, height);
@@ -183,7 +183,7 @@ export function applyLandingOrbCamera(
   camera: PerspectiveCamera,
   width: number,
   height: number,
-  hasRings: boolean,
+  hasRings: boolean | undefined,
   progress: number,
   destination: { position: Vec3; target: Vec3 },
 ) {
@@ -262,6 +262,15 @@ export function projectLandingOrb(
 export class LandingOrbMotion {
   time = 0;
   private warmup = 0;
+  private projectId: string | undefined;
+
+  setProject(projectId: string) {
+    if (this.projectId === projectId) return true;
+    this.projectId = projectId;
+    this.time = 0;
+    this.warmup = 0;
+    return false;
+  }
   step(delta: number, visible: boolean, reduced: boolean, landing: boolean) {
     if (reduced) this.time = 0;
     if (
@@ -278,4 +287,10 @@ export class LandingOrbMotion {
     this.time += delta;
     return delta;
   }
+}
+
+export const landingOrbMotion = new LandingOrbMotion();
+
+export function landingOrbRoll(activeSeconds: number) {
+  return Math.sin(activeSeconds * 0.28) * 0.09;
 }

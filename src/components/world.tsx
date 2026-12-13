@@ -90,7 +90,9 @@ import { isAssetId } from "@/lib/asset-playback-catalog";
 import {
   maximumRenderDpr,
   maximumLandingRenderDpr,
+  LandingOrbQuality,
   RenderBudget,
+  type LandingOrbTier,
 } from "@/lib/render-budget";
 import {
   createWorldNavigationState,
@@ -98,7 +100,6 @@ import {
   worldNavigationCameraPose,
   worldNavigationFarPlane,
   worldNavigationFollowState,
-  worldNavigationLandingLookTarget,
   type WorldNavigationProjectState,
   type WorldNavigationCommand,
   type WorldNavigationVec3,
@@ -167,6 +168,7 @@ import {
   type LandingOrbTheme,
 } from "@/lib/landing-orb-themes";
 import { landingOrbArt } from "@/lib/landing-orb-art";
+import { fernBoard, neonBoard } from "@/lib/landing-orb-composition";
 import { LandingOrbLandmarks } from "./landing-orb-landmarks";
 import { getWorldLighting, worldFogRange } from "@/lib/world-lighting";
 import {
@@ -211,13 +213,27 @@ import { landingOrbGeometry } from "@/lib/landing-orb-geometry";
 import {
   createOrbCloudTexture,
   createOrbEnvironmentTexture,
+  createOrbRingShadow,
+  createOrbSurfaceAccent,
   createWorkspaceEnvironmentTexture,
   ORB_ATMOSPHERE_FRAGMENT_SHADER,
   ORB_ATMOSPHERE_VERTEX_SHADER,
   ORB_RING_FRAGMENT_SHADER,
   ORB_RING_VERTEX_SHADER,
-  ORB_SUN_DIRECTION,
 } from "@/lib/landing-orb-environment";
+import {
+  applyLandingOrbCamera,
+  landingOrbDetailOpacity,
+  landingOrbLighting,
+  landingOrbMotion,
+  landingOrbOpacity,
+  landingOrbOpeningFrame,
+  landingOrbRoll,
+  ORB_LANDING_FOV,
+  ORB_PLANET_RADIUS,
+  ORB_RING_BANDS,
+  ORB_RING_ROTATION,
+} from "@/lib/landing-orb-presentation";
 import { landingOrbVisualBase, ORB_DAYLIGHT } from "@/lib/landing-orb-visuals";
 import { GameplayFeedback } from "./gameplay-feedback";
 import SoftwareWorld, { shouldHandleWorldKeyDown } from "./software-world";
@@ -271,62 +287,120 @@ function AdaptiveResolution({
   return null;
 }
 
+type OrbSurfaceMaps = {
+  base: string;
+  surface: THREE.Texture;
+  normal?: THREE.Texture;
+  orm?: THREE.Texture;
+  emissive?: THREE.Texture;
+};
+
 function useOrbSurfaceMaps(base: string | undefined, hasEmissive: boolean) {
   const { gl } = useThree();
-  const [ready, setReady] = useState<{
-    base: string;
-    surface: THREE.Texture;
-    normal: THREE.Texture;
-    orm?: THREE.Texture;
-    emissive?: THREE.Texture;
-  }>();
+  const [ready, setReady] = useState<OrbSurfaceMaps>();
+  const rendered = useRef<OrbSurfaceMaps | undefined>(undefined);
+  const queued = useRef<OrbSurfaceMaps | undefined>(undefined);
+  const owned = useRef(new Set<THREE.Texture>());
+
+  const disposeUnused = useCallback(() => {
+    const keep = new Set([
+      rendered.current?.surface,
+      rendered.current?.normal,
+      rendered.current?.orm,
+      rendered.current?.emissive,
+      queued.current?.surface,
+      queued.current?.normal,
+      queued.current?.orm,
+      queued.current?.emissive,
+    ]);
+    for (const texture of owned.current) {
+      if (keep.has(texture)) continue;
+      texture.dispose();
+      owned.current.delete(texture);
+    }
+  }, []);
+
+  useLayoutEffect(() => {
+    rendered.current = ready;
+    disposeUnused();
+  }, [disposeUnused, ready]);
+
+  useLayoutEffect(
+    () => () => {
+      rendered.current = queued.current = undefined;
+      disposeUnused();
+    },
+    [disposeUnused],
+  );
+
   useEffect(() => {
     if (!base) return;
     let active = true;
+    let frame = 0;
     const loader = new THREE.TextureLoader();
-    const tasks = [
-      loader.loadAsync(`${base}-surface.webp`),
-      loader.loadAsync(`${base}-normal.webp`),
-      loader.loadAsync(`${base}-orm.webp`),
-      ...(hasEmissive ? [loader.loadAsync(`${base}-emissive.webp`)] : []),
-    ];
-    const loaded = Promise.allSettled(tasks);
-    void loaded.then(([surface, normal, orm, emissive]) => {
-      if (
-        !active ||
-        surface.status !== "fulfilled" ||
-        normal.status !== "fulfilled"
-      )
-        return;
-      const anisotropy = Math.min(4, gl.capabilities.getMaxAnisotropy());
-      const ormTex = orm?.status === "fulfilled" ? orm.value : undefined;
-      const emissiveTex =
-        emissive?.status === "fulfilled" ? emissive.value : undefined;
-      for (const texture of [surface.value, normal.value, ormTex, emissiveTex]) {
-        if (!texture) continue;
+    const anisotropy = Math.min(4, gl.capabilities.getMaxAnisotropy());
+    const load = async (name: "surface" | "normal" | "orm" | "emissive") => {
+      try {
+        const texture = await loader.loadAsync(`${base}-${name}.webp`);
+        if (!active) {
+          texture.dispose();
+          return;
+        }
         texture.wrapS = THREE.RepeatWrapping;
         texture.anisotropy = anisotropy;
+        if (name === "surface" || name === "emissive")
+          texture.colorSpace = THREE.SRGBColorSpace;
         texture.needsUpdate = true;
+        owned.current.add(texture);
+        return texture;
+      } catch {
+        return undefined;
       }
-      surface.value.colorSpace = THREE.SRGBColorSpace;
-      if (emissiveTex) emissiveTex.colorSpace = THREE.SRGBColorSpace;
-      setReady({
-        base,
-        surface: surface.value,
-        normal: normal.value,
-        orm: ormTex,
-        emissive: emissiveTex,
+    };
+    void load("surface").then((surface) => {
+      if (!active || !surface) return;
+      const staged = { base, surface };
+      queued.current = staged;
+      setReady(staged);
+      // Let the base paint before starting high-bandwidth optional detail.
+      frame = requestAnimationFrame(() => {
+        frame = requestAnimationFrame(() => {
+          const detailTasks = [
+            load("normal"),
+            load("orm"),
+            hasEmissive ? load("emissive") : undefined,
+          ] as const;
+          void Promise.all(detailTasks).then(([normal, orm, emissive]) => {
+            if (!active) return;
+            const detailed = { ...staged, normal, orm, emissive };
+            queued.current = detailed;
+            setReady(detailed);
+          });
+        });
       });
     });
     return () => {
       active = false;
-      void loaded.then((results) => {
-        for (const result of results)
-          if (result.status === "fulfilled") result.value.dispose();
-      });
+      cancelAnimationFrame(frame);
+      queued.current = rendered.current;
+      disposeUnused();
     };
-  }, [base, gl, hasEmissive]);
-  return ready?.base === base ? ready : undefined;
+  }, [base, disposeUnused, gl, hasEmissive]);
+
+  return ready;
+}
+
+function WebGLContextLoss({ onLoss }: { onLoss: (message: string) => void }) {
+  const canvas = useThree((state) => state.gl.domElement);
+  useEffect(() => {
+    const handle = (event: Event) => {
+      event.preventDefault();
+      onLoss(webglUnavailableMessage);
+    };
+    canvas.addEventListener("webglcontextlost", handle);
+    return () => canvas.removeEventListener("webglcontextlost", handle);
+  }, [canvas, onLoss]);
+  return null;
 }
 
 function setSurfaceOpacity(material: THREE.Material, opacity: number) {
@@ -339,23 +413,97 @@ function setSurfaceOpacity(material: THREE.Material, opacity: number) {
   material.opacity = opacity;
 }
 
-const PLANET_RINGS = [
-  [3.4, 3.55, "#f0d3d5", "#dfb8be", 0.74],
-  [3.66, 4.05, "#c9b5da", "#a994bd", 0.64],
-  [4.12, 4.34, "#ffebbd", "#f2cf92", 0.84],
-  [4.42, 4.66, "#d2c4e3", "#b4a4ca", 0.6],
-] as const;
+function LandingSceneLights({
+  progress,
+  theme,
+  tier,
+  workspace,
+}: {
+  progress: React.RefObject<number>;
+  theme: LandingOrbTheme;
+  tier: LandingOrbTier;
+  workspace: ReturnType<typeof getWorldLighting>;
+}) {
+  const ambient = useRef<THREE.AmbientLight>(null);
+  const hemisphere = useRef<THREE.HemisphereLight>(null);
+  const key = useRef<THREE.DirectionalLight>(null);
+  const light = useMemo(() => landingOrbLighting(theme.id), [theme.id]);
+  const [color, sky, ground] = useMemo(
+    () => [
+      new THREE.Color(light.keyColor),
+      new THREE.Color(light.sky),
+      new THREE.Color(landingOrbArt(theme)?.fill ?? "#c9e8e1"),
+    ],
+    [light, theme],
+  );
+  const [workspaceColor, workspaceSky, workspaceGround] = useMemo(
+    () => [
+      new THREE.Color(workspace.keyColor),
+      new THREE.Color(workspace.hemisphereSky),
+      new THREE.Color(workspace.hemisphereGround),
+    ],
+    [workspace],
+  );
+  const workspacePosition = useMemo(
+    () => new THREE.Vector3(...WEBGL_LOCAL_KEY_LIGHT_POSITION),
+    [],
+  );
+
+  useFrame(() => {
+    if (!ambient.current || !hemisphere.current || !key.current) return;
+    const mix = THREE.MathUtils.lerp;
+    const blend = smoothTransition(progress.current, 0.06, 0.56);
+    ambient.current.intensity = mix(light.ambient, workspace.ambient, blend);
+    hemisphere.current.intensity = mix(
+      light.hemisphere,
+      workspace.hemisphereIntensity,
+      blend,
+    );
+    hemisphere.current.color.copy(sky).lerp(workspaceSky, blend);
+    hemisphere.current.groundColor.copy(ground).lerp(workspaceGround, blend);
+    key.current.intensity = mix(light.key, workspace.keyIntensity, blend);
+    key.current.color.copy(color).lerp(workspaceColor, blend);
+    key.current.position
+      .set(...light.keyPosition)
+      .lerp(workspacePosition, blend);
+    key.current.castShadow = tier === "high" || blend >= 0.5;
+    const shadow = key.current.shadow;
+    shadow.bias = mix(light.shadowBias, 0, blend);
+    shadow.normalBias = mix(light.shadowNormalBias, 0.05, blend);
+    shadow.radius = mix(light.shadowRadius, workspace.shadowRadius, blend);
+    const extent = mix(light.shadowExtent, 12, blend);
+    if (shadow.camera.right !== extent) {
+      shadow.camera.left = shadow.camera.bottom = -extent;
+      shadow.camera.right = shadow.camera.top = extent;
+      shadow.camera.updateProjectionMatrix();
+    }
+  }, -0.3);
+
+  return (
+    <>
+      <ambientLight ref={ambient} />
+      <hemisphereLight ref={hemisphere} />
+      <directionalLight
+        ref={key}
+        castShadow={tier === "high"}
+        shadow-mapSize={[2048, 2048]}
+      />
+    </>
+  );
+}
 
 function Planet({
   progress,
   frame,
   spin,
   theme,
+  tier,
 }: {
   progress: React.RefObject<number>;
   frame: ParcelFrame;
   spin: React.RefObject<number>;
   theme: LandingOrbTheme;
+  tier: LandingOrbTier;
 }) {
   const { gl } = useThree();
   const group = useRef<THREE.Group>(null);
@@ -365,41 +513,63 @@ function Planet({
   const rings = useRef<THREE.Group>(null);
   const detailOpacity = useRef(1);
   const atmosphere = useRef<THREE.ShaderMaterial>(null);
+  const light = useMemo(() => landingOrbLighting(theme.id), [theme.id]);
+  const sun = useMemo(
+    () => new THREE.Vector3(...light.keyPosition).normalize(),
+    [light],
+  );
+  const ringShadow = useMemo(
+    () => (theme.hasRings ? createOrbRingShadow() : undefined),
+    [theme.hasRings],
+  );
+  const cloudSpin = useMemo(() => new THREE.Quaternion(), []);
+  const cloudAxis = useMemo(() => new THREE.Vector3(0, 1, 0), []);
   const atmosphereUniforms = useMemo(
     () => ({
       glowColor: { value: new THREE.Color(theme.atmosphere) },
-      sunColor: { value: new THREE.Color(ORB_DAYLIGHT.keyColor) },
-      sunDirection: { value: ORB_SUN_DIRECTION.clone() },
-      visibility: { value: 1 },
+      sunColor: { value: new THREE.Color(light.keyColor) },
+      sunDirection: { value: sun },
+      visibility: { value: light.atmosphere },
     }),
-    [theme.atmosphere],
+    [light, sun, theme.atmosphere],
   );
   const ringUniforms = useMemo(
     () =>
-      PLANET_RINGS.map(([inner, outer, innerHex, outerHex, baseOpacity]) => ({
+      ORB_RING_BANDS.map(([inner, outer, innerHex, outerHex, baseOpacity]) => ({
         innerColor: { value: new THREE.Color(innerHex) },
         outerColor: { value: new THREE.Color(outerHex) },
         innerRadius: { value: inner },
         outerRadius: { value: outer },
         baseOpacity: { value: baseOpacity },
         visibility: { value: 1 },
-        sunDirection: { value: ORB_SUN_DIRECTION.clone() },
+        sunDirection: { value: sun },
         planetCenter: { value: new THREE.Vector3() },
-        planetRadius: { value: 3.0 },
+        planetRadius: { value: ORB_PLANET_RADIUS },
       })),
-    [],
+    [sun],
   );
   const art = landingOrbArt(theme);
-  const visualBase = landingOrbVisualBase(theme.id);
+  const visualBase = landingOrbVisualBase(theme.id, tier);
   const maps = useOrbSurfaceMaps(visualBase, Boolean(art?.hasEmissive));
+  const [lightingReady, setLightingReady] = useState(false);
+  useEffect(() => {
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => setLightingReady(true));
+    });
+    return () => cancelAnimationFrame(frame);
+  }, []);
   const envHandle = useMemo(
-    () => createOrbEnvironmentTexture(gl, art, theme),
-    [art, gl, theme],
+    () =>
+      lightingReady ? createOrbEnvironmentTexture(gl, art, theme) : undefined,
+    [art, gl, lightingReady, theme],
   );
   useEffect(() => () => envHandle?.dispose(), [envHandle]);
   const cloudTexture = useMemo(
-    () => (art?.clouds ? createOrbCloudTexture(theme, art.clouds) : undefined),
-    [art?.clouds, theme],
+    () =>
+      lightingReady && art?.clouds
+        ? createOrbCloudTexture(theme, art.clouds)
+        : undefined,
+    [art?.clouds, lightingReady, theme],
   );
   useEffect(() => () => cloudTexture?.dispose(), [cloudTexture]);
   const alignment = useMemo(
@@ -421,22 +591,54 @@ function Planet({
     [alignment, frame.spinPhase, spinAxis],
   );
   const inversePortrait = useMemo(() => portrait.clone().invert(), [portrait]);
+  const accent = useMemo(() => {
+    if (theme.id === "fern-archipelago")
+      return createOrbSurfaceAccent(
+        fernBoard.falls[0],
+        fernBoard.falls[2],
+        0.014,
+        "#b7fff6",
+        0.44,
+        portrait,
+      );
+    if (theme.id === "neon-circuitry")
+      return createOrbSurfaceAccent(
+        neonBoard.traces[0][1],
+        neonBoard.traces[0][2],
+        0.012,
+        "#7fffe7",
+        0.27,
+        portrait,
+      );
+  }, [portrait, theme.id]);
+
   const spinQuaternion = useMemo(() => new THREE.Quaternion(), []);
+  const mapped = Boolean(visualBase);
   const geometry = useMemo(
-    () => landingOrbGeometry(theme, art, Boolean(visualBase), portrait),
-    [art, portrait, theme, visualBase],
+    () => landingOrbGeometry(theme, art, mapped, portrait, tier),
+    [art, mapped, portrait, theme, tier],
   );
   useEffect(() => () => geometry.dispose(), [geometry]);
-  useFrame(({ clock }) => {
+  useLayoutEffect(() => {
+    const canvas = gl.domElement;
+    canvas.dataset.landingOrbTier = tier;
+    canvas.dataset.landingOrbSurface =
+      maps?.normal || maps?.orm || maps?.emissive
+        ? "detail"
+        : maps
+          ? "base"
+          : "procedural";
+  }, [gl, maps, tier]);
+  useFrame(() => {
     if (!group.current) return;
     const p = progress.current;
-    const opacity = 1 - smoothTransition(p, 0.46, 0.84);
+    const opacity = landingOrbOpacity(p);
     group.current.visible = opacity > 0;
     if (!group.current.visible) return;
 
     // Let the smaller silhouettes recede while the planet still hides its
     // back face. The globe then fades through its existing atmospheric rim.
-    detailOpacity.current = 1 - smoothTransition(p, 0.24, 0.49);
+    detailOpacity.current = landingOrbDetailOpacity(p);
     const scale = globeScale(p);
     const offsetY = globeOffsetY(p);
     if (rings.current) rings.current.visible = detailOpacity.current > 0;
@@ -444,18 +646,17 @@ function Planet({
       for (let index = 0; index < ringUniforms.length; index++) {
         ringUniforms[index].visibility.value = detailOpacity.current;
         ringUniforms[index].planetCenter.value.set(0, offsetY, 0);
-        ringUniforms[index].planetRadius.value = 3.0 * scale;
+        ringUniforms[index].planetRadius.value = ORB_PLANET_RADIUS * scale;
       }
     }
     if (cloudsMesh.current && art?.clouds) {
       cloudsMesh.current.visible = detailOpacity.current > 0;
       if (cloudsMesh.current.visible) {
-        const reduced =
-          typeof window !== "undefined" &&
-          window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        if (!reduced) {
-          cloudsMesh.current.rotation.y = clock.elapsedTime * art.clouds.speed;
-        }
+        cloudSpin.setFromAxisAngle(
+          cloudAxis,
+          landingOrbMotion.time * art.clouds.speed,
+        );
+        cloudsMesh.current.quaternion.copy(inversePortrait).multiply(cloudSpin);
         if (cloudsMat.current) {
           cloudsMat.current.opacity =
             art.clouds.opacity * detailOpacity.current;
@@ -463,23 +664,29 @@ function Planet({
       }
     }
     if (surface.current) setSurfaceOpacity(surface.current, opacity);
+    accent?.update(landingOrbMotion.time);
     if (atmosphere.current)
-      atmosphere.current.uniforms.visibility.value = opacity;
+      atmosphere.current.uniforms.visibility.value = opacity * light.atmosphere;
     spinQuaternion.setFromAxisAngle(spinAxis, frame.spinPhase + spin.current);
     group.current.quaternion.copy(alignment).multiply(spinQuaternion);
     group.current.scale.setScalar(scale);
     group.current.position.y = offsetY;
+    if (rings.current && ringShadow) {
+      rings.current.updateWorldMatrix(true, false);
+      ringShadow.update(rings.current.matrixWorld, sun, detailOpacity.current);
+    }
   }, -0.25);
   return (
     <group ref={group}>
       <mesh geometry={geometry} receiveShadow renderOrder={-3}>
         <meshStandardMaterial
-          key={`${maps?.base ?? "vertex-colors"}-${Boolean(maps?.orm)}-${Boolean(maps?.emissive)}`}
+          key={`${Boolean(maps)}-${Boolean(maps?.normal)}-${Boolean(maps?.orm)}-${Boolean(maps?.emissive)}`}
           ref={surface}
+          onUpdate={ringShadow?.apply ?? accent?.apply}
           vertexColors={!maps}
           map={maps?.surface ?? null}
           normalMap={maps?.normal ?? null}
-          normalScale={[0.78, 0.78]}
+          normalScale={[light.normalScale, light.normalScale]}
           aoMap={maps?.orm ?? null}
           aoMapIntensity={0.78}
           roughnessMap={maps?.orm ?? null}
@@ -487,10 +694,12 @@ function Planet({
           emissiveMap={maps?.emissive ?? null}
           emissive={maps?.emissive ? "#ffffff" : "#000000"}
           emissiveIntensity={maps?.emissive ? 1.15 : 0}
-          roughness={maps?.orm ? 1 : (art?.roughness ?? 0.78)}
+          roughness={
+            light.roughness * (maps?.orm ? 1 : (art?.roughness ?? 0.78))
+          }
           metalness={maps?.orm ? 1 : (art?.metalness ?? 0.04)}
           envMap={envHandle?.texture ?? null}
-          envMapIntensity={0.85}
+          envMapIntensity={light.environment}
         />
       </mesh>
       {art?.clouds && cloudTexture && (
@@ -500,7 +709,13 @@ function Planet({
           renderOrder={-2}
           quaternion={inversePortrait}
         >
-          <sphereGeometry args={[3, 72, 48]} />
+          <sphereGeometry
+            args={
+              tier === "compact"
+                ? [ORB_PLANET_RADIUS, 48, 32]
+                : [ORB_PLANET_RADIUS, 72, 48]
+            }
+          />
           <meshStandardMaterial
             ref={cloudsMat}
             map={cloudTexture}
@@ -509,13 +724,21 @@ function Planet({
             depthWrite={false}
             roughness={0.92}
             metalness={0}
-            emissive={art.clouds.style === "embers" ? art.clouds.color : "#000000"}
+            emissive={
+              art.clouds.style === "embers" ? art.clouds.color : "#000000"
+            }
             emissiveIntensity={art.clouds.style === "embers" ? 0.85 : 0}
           />
         </mesh>
       )}
       <mesh scale={1.042} renderOrder={-4}>
-        <sphereGeometry args={[3, 64, 48]} />
+        <sphereGeometry
+          args={
+            tier === "compact"
+              ? [ORB_PLANET_RADIUS, 48, 32]
+              : [ORB_PLANET_RADIUS, 64, 48]
+          }
+        />
         <shaderMaterial
           transparent
           depthWrite={false}
@@ -532,15 +755,19 @@ function Planet({
           theme={theme}
           inverse={inversePortrait}
           opacity={detailOpacity}
+          tier={tier}
           envMap={envHandle?.texture}
+          envIntensity={light.environment}
         />
       )}
       {theme.hasRings && (
         <group quaternion={inversePortrait}>
-          <group ref={rings} rotation={[1.16, -0.08, -0.3]}>
-            {PLANET_RINGS.map(([inner, outer], index) => (
+          <group ref={rings} rotation={[...ORB_RING_ROTATION]}>
+            {ORB_RING_BANDS.map(([inner, outer], index) => (
               <mesh key={inner}>
-                <ringGeometry args={[inner, outer, 128]} />
+                <ringGeometry
+                  args={[inner, outer, tier === "compact" ? 80 : 128]}
+                />
                 <shaderMaterial
                   uniforms={ringUniforms[index]}
                   vertexShader={ORB_RING_VERTEX_SHADER}
@@ -2637,6 +2864,23 @@ function Scene({
     [environment.sky, environment.ground, environment.artDirection?.lighting],
   );
   const { camera, size, gl, scene } = useThree();
+  const orbOpening = useMemo(
+    () =>
+      landingOrbOpeningFrame(size.width, size.height, landingTheme.hasRings),
+    [size.width, size.height, landingTheme.hasRings],
+  );
+  const [orbQuality] = useState(
+    () =>
+      new LandingOrbQuality(
+        orbOpening.radius * 2,
+        maximumLandingRenderDpr(
+          size.width,
+          size.height,
+          window.devicePixelRatio || 1,
+        ),
+      ),
+  );
+  const [orbTier, setOrbTier] = useState(orbQuality.tier);
   const [initialPlayerPosition] = useState(() =>
     playerSpawnForProject(project),
   );
@@ -3086,8 +3330,6 @@ function Scene({
   const patchQuaternion = useMemo(() => new THREE.Quaternion(), []);
   const tangentMatrix = useMemo(() => new THREE.Matrix4(), []);
   const origin = useMemo(() => new THREE.Vector3(), []);
-  const cameraStart = useMemo(() => new THREE.Vector3(), []);
-  const cameraEnd = useMemo(() => new THREE.Vector3(), []);
   const landingPose = useMemo(
     () => worldNavigationCameraPose(navigation),
     [navigation],
@@ -3103,7 +3345,16 @@ function Scene({
       phase === "editing" &&
       previousPhase.current === "landing" &&
       !projectChanged;
-    if (firstMount)
+    const transition = parcelTransitionController.snapshot;
+    const sameProject = landingOrbMotion.setProject(projectId);
+    const carryingLanding = phase === "landing" && transition.target === 0;
+    if (
+      firstMount &&
+      sameProject &&
+      (phase === "descending" || carryingLanding)
+    )
+      parcelTransitionController.setTarget(phase === "landing" ? 0 : 1);
+    else if (firstMount)
       parcelTransitionController.reset(
         phase === "landing" || phase === "descending" ? 0 : 1,
       );
@@ -3117,7 +3368,7 @@ function Scene({
     initializedScene.current = true;
     previousProjectId.current = projectId;
     previousPhase.current = phase;
-    spin.current = parcelTransitionController.snapshot.spin;
+    spin.current = landingOrbRoll(landingOrbMotion.time);
     progress.current = parcelTransitionController.snapshot.progress;
     initialized.current = false;
     renderOrigin.current = ZERO_RENDER_ORIGIN;
@@ -3391,7 +3642,21 @@ function Scene({
     gameplayVisibility.ready = false;
     const target = phase === "landing" ? 0 : 1;
     parcelTransitionController.setTarget(target);
-    const snapshot = parcelTransitionController.step(dt, reduced());
+    const visible = document.visibilityState === "visible";
+    const reducedMotion = reduced();
+    const snapshot = parcelTransitionController.step(
+      visible ? dt : 0,
+      reducedMotion,
+    );
+    const stillOnLanding = phase === "landing" && snapshot.progress === 0;
+    landingOrbMotion.step(dt, visible, reducedMotion, stillOnLanding);
+    const nextOrbTier = orbQuality.sample(
+      dt,
+      orbOpening.radius * 2,
+      gl.getPixelRatio(),
+      visible && stillOnLanding,
+    );
+    if (nextOrbTier) setOrbTier(nextOrbTier);
     const workspaceSettled =
       phase === "editing" && snapshot.settled && snapshot.progress >= 1;
     if (!workspaceSettled) {
@@ -3399,15 +3664,23 @@ function Scene({
       applyWebGLRenderOrigin(workspaceWorldFrame.current, renderOrigin.current);
     }
     progress.current = snapshot.progress;
-    spin.current = snapshot.spin;
+    spin.current = landingOrbRoll(landingOrbMotion.time);
     const t = progress.current;
-    if (phase === "landing" || t < 1 || !initialized.current) {
-      const mobile = size.width < 700;
-      cameraStart.set(0, 1.8, mobile ? 14.5 : 10.2);
-      cameraEnd.set(...landingPose.position);
-      camera.position.copy(cameraStart.lerp(cameraEnd, t));
-      const look = worldNavigationLandingLookTarget(t, landingPose.target);
-      camera.lookAt(...look);
+    if (
+      camera instanceof THREE.PerspectiveCamera &&
+      (phase === "landing" ||
+        t < 1 ||
+        !initialized.current ||
+        camera.view?.enabled)
+    ) {
+      applyLandingOrbCamera(
+        camera,
+        size.width,
+        size.height,
+        landingTheme.hasRings,
+        t,
+        landingPose,
+      );
       initialized.current = t > 0.99;
     }
     const playViewActive =
@@ -3612,7 +3885,6 @@ function Scene({
     lighting.keyColor,
     scene,
   ]);
-  const shadowExtent = landing ? ORB_DAYLIGHT.shadowExtent : 12;
   return (
     <>
       {phase === "editing" && lighting.fogColor && (
@@ -3629,43 +3901,14 @@ function Scene({
           factor={1.6}
           saturation={0.2}
           fade
-          speed={reduced() ? 0 : 0.16}
+          speed={0}
         />
       )}
-      <ambientLight
-        intensity={landing ? ORB_DAYLIGHT.ambient : lighting.ambient}
-      />
-      <hemisphereLight
-        args={
-          landing
-            ? [
-                ORB_DAYLIGHT.sky,
-                landingOrbArt(landingTheme)?.fill ?? "#c9e8e1",
-                ORB_DAYLIGHT.hemisphere,
-              ]
-            : [
-                lighting.hemisphereSky,
-                lighting.hemisphereGround,
-                lighting.hemisphereIntensity,
-              ]
-        }
-      />
-      <directionalLight
-        position={WEBGL_LOCAL_KEY_LIGHT_POSITION}
-        color={landing ? ORB_DAYLIGHT.keyColor : lighting.keyColor}
-        intensity={landing ? ORB_DAYLIGHT.key : lighting.keyIntensity}
-        castShadow
-        shadow-mapSize={[2048, 2048]}
-        shadow-camera-left={-shadowExtent}
-        shadow-camera-right={shadowExtent}
-        shadow-camera-top={shadowExtent}
-        shadow-camera-bottom={-shadowExtent}
-        shadow-bias={landing ? ORB_DAYLIGHT.shadowBias : 0}
-        shadow-normalBias={landing ? ORB_DAYLIGHT.shadowNormalBias : 0.05}
-        shadow-radius={
-          landing ? ORB_DAYLIGHT.shadowRadius : lighting.shadowRadius
-        }
-        onUpdate={(light) => light.shadow.camera.updateProjectionMatrix()}
+      <LandingSceneLights
+        progress={progress}
+        theme={landingTheme}
+        tier={orbTier}
+        workspace={lighting}
       />
       {phase !== "editing" && (
         <Planet
@@ -3673,6 +3916,7 @@ function Scene({
           frame={frame}
           spin={spin}
           theme={landingTheme}
+          tier={orbTier}
         />
       )}
       {/* One parent translation offsets world-space entities and terrain exactly once. */}
@@ -4567,7 +4811,12 @@ export default function World({
           key={attempt}
           shadows={{ type: THREE.PCFShadowMap }}
           dpr={renderDpr}
-          camera={{ position: [0, 1.8, 10.4], fov: 43, near: 0.1, far: 250 }}
+          camera={{
+            position: [0, 1.8, 10.4],
+            fov: ORB_LANDING_FOV,
+            near: 0.1,
+            far: 250,
+          }}
           gl={(defaults) => {
             try {
               return new THREE.WebGLRenderer({
@@ -4596,6 +4845,7 @@ export default function World({
               useOrb.getState().set({ selected: undefined });
           }}
         >
+          <WebGLContextLoss onLoss={notifyPrimaryFailure} />
           <AdaptiveResolution
             landing={
               phase !== "editing" &&

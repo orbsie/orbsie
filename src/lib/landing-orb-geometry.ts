@@ -8,6 +8,8 @@ import type {
 import { ORB_MODEL_FINISHES } from "./landing-orb-model-parts";
 import { orbMiniatureGeometry } from "./landing-orb-miniatures";
 import type { LandingOrbTheme } from "./landing-orb-themes";
+import { ORB_PLANET_RADIUS } from "./landing-orb-presentation";
+import type { LandingOrbTier } from "./render-budget";
 
 const up = new THREE.Vector3(0, 1, 0);
 const right = new THREE.Vector3(1, 0, 0);
@@ -18,18 +20,19 @@ export function landingOrbGeometry(
   art: OrbArt | undefined,
   mapped: boolean,
   portrait?: THREE.Quaternion,
+  tier: LandingOrbTier = "high",
 ) {
-  const geometry = new THREE.SphereGeometry(
-    3,
-    128,
-    96,
-  );
+  const segments =
+    tier === "compact" ? ([96, 64] as const) : ([128, 96] as const);
+  const geometry = new THREE.SphereGeometry(ORB_PLANET_RADIUS, ...segments);
   const position = geometry.getAttribute("position");
   const colors = new Float32Array(position.count * 3);
   const colorValue = new THREE.Color();
   const direction = new THREE.Vector3();
   for (let i = 0; i < position.count; i++) {
-    direction.fromBufferAttribute(position, i).multiplyScalar(1 / 3);
+    direction
+      .fromBufferAttribute(position, i)
+      .multiplyScalar(1 / ORB_PLANET_RADIUS);
     // Textured orbs share the sphere's native UVs. Rotate the completed mesh
     // so the opening camera still sees the authored art-board orientation.
     if (!mapped && portrait && art) direction.applyQuaternion(portrait);
@@ -64,6 +67,50 @@ export { orbMiniatureGeometry as orbLandmarkGeometry };
 
 export function compactOrbLandmark(landmark: OrbLandmark) {
   return !landmark.showcase && Math.max(...landmark.scale) < 0.095;
+}
+
+export function landingOrbLandmarkBatches(
+  landmarks: readonly OrbLandmark[],
+  tier: LandingOrbTier,
+  fineDetailReady = true,
+) {
+  const batches = new Map<
+    string,
+    {
+      key: string;
+      compact: boolean;
+      castShadow: boolean;
+      landmarks: OrbLandmark[];
+    }
+  >();
+  for (const landmark of landmarks) {
+    const tiny = compactOrbLandmark(landmark);
+    if (tiny && !fineDetailReady) continue;
+    const compact =
+      tiny ||
+      (tier === "compact" &&
+        !landmark.showcase &&
+        Math.max(...landmark.scale) < 0.14);
+    if (tier === "compact" && tiny && !landmark.drift) {
+      const [x, y, z] = landmark.direction;
+      const sample = Math.sin(x * 127.1 + y * 283.1 + z * 311.7) * 41758.5453;
+      if (sample - Math.floor(sample) >= 0.5) continue;
+    }
+    // Contact shadows are also baked into the terrain maps for compact.
+    const castShadow = tier === "high" && Boolean(landmark.castsShadow);
+    const key = [
+      landmark.shape,
+      compact,
+      Boolean(landmark.showcase),
+      Boolean(landmark.light),
+      Boolean(landmark.drift),
+      castShadow,
+    ].join(":");
+    const batch = batches.get(key);
+    if (batch) batch.landmarks.push(landmark);
+    else batches.set(key, { key, compact, castShadow, landmarks: [landmark] });
+  }
+  return [...batches.values()];
 }
 
 const landmarkRoughness: Partial<Record<OrbMiniatureShape, number>> = {

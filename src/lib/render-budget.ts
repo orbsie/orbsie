@@ -66,3 +66,60 @@ export class RenderBudget {
     return next;
   }
 }
+
+export type LandingOrbTier = "compact" | "high";
+
+function highOrbCoverage(cssDiameter: number, dpr: number, retaining: boolean) {
+  return retaining
+    ? cssDiameter >= 440 && cssDiameter * dpr >= 575
+    : cssDiameter >= 500 && cssDiameter * dpr >= 650;
+}
+
+/** Geometry and map quality follow both pixel coverage and sustained cadence. */
+export class LandingOrbQuality {
+  tier: LandingOrbTier;
+  private warmup = 0;
+  private elapsed = 0;
+  private frames = 0;
+  private slowWindows = 0;
+  private fastWindows = 0;
+  private downgraded = false;
+
+  constructor(cssDiameter: number, dpr: number) {
+    this.tier = highOrbCoverage(cssDiameter, dpr, false) ? "high" : "compact";
+  }
+
+  sample(
+    delta: number,
+    cssDiameter: number,
+    dpr: number,
+    active = true,
+  ): LandingOrbTier | undefined {
+    if (!active || !Number.isFinite(delta) || delta <= 0 || delta > 1) {
+      this.elapsed = this.frames = this.slowWindows = this.fastWindows = 0;
+      return;
+    }
+    this.warmup += delta;
+    if (this.warmup < 0.9 || this.downgraded) return;
+    this.elapsed += delta;
+    this.frames++;
+    if (this.elapsed < 1.2) return;
+    const cadence = this.elapsed / this.frames;
+    this.elapsed = this.frames = 0;
+    if (this.tier === "high") {
+      this.slowWindows = cadence > 1 / 38 ? this.slowWindows + 1 : 0;
+      if (!highOrbCoverage(cssDiameter, dpr, true) || this.slowWindows >= 2) {
+        this.downgraded = true;
+        return (this.tier = "compact");
+      }
+    } else {
+      this.fastWindows =
+        cadence < 1 / 55 && highOrbCoverage(cssDiameter, dpr, false)
+          ? this.fastWindows + 1
+          : 0;
+      if (this.fastWindows >= 2) {
+        return (this.tier = "high");
+      }
+    }
+  }
+}

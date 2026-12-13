@@ -2,13 +2,15 @@ import { useFrame } from "@react-three/fiber";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import {
-  compactOrbLandmark,
+  landingOrbLandmarkBatches,
   orbLandmarkGeometry,
   orbLandmarkMaterial,
   orbLandmarkMatrix,
 } from "@/lib/landing-orb-geometry";
 import type { OrbArt, OrbLandmark } from "@/lib/landing-orb-art-types";
 import type { LandingOrbTheme } from "@/lib/landing-orb-themes";
+import { landingOrbMotion } from "@/lib/landing-orb-presentation";
+import type { LandingOrbTier } from "@/lib/render-budget";
 
 function LandmarkBatch({
   landmarks,
@@ -16,25 +18,23 @@ function LandmarkBatch({
   art,
   inverse,
   opacity,
+  compact,
+  castShadow,
   envMap,
+  envIntensity,
 }: {
+  compact: boolean;
+  castShadow: boolean;
   landmarks: OrbLandmark[];
   theme: LandingOrbTheme;
   art: OrbArt;
   inverse: THREE.Quaternion;
   opacity: React.RefObject<number>;
   envMap?: THREE.Texture;
+  envIntensity: number;
 }) {
   const batch = useRef<THREE.InstancedMesh>(null);
-  const preference = useMemo(
-    () =>
-      typeof window === "undefined"
-        ? undefined
-        : window.matchMedia("(prefers-reduced-motion: reduce)"),
-    [],
-  );
   const first = landmarks[0];
-  const compact = compactOrbLandmark(first);
   const showcase = first.showcase;
   const geometry = useMemo(
     () => orbLandmarkGeometry(first.shape, compact, showcase),
@@ -71,11 +71,11 @@ function LandmarkBatch({
     for (const entry of materials) {
       if (entry instanceof THREE.MeshStandardMaterial) {
         entry.envMap = envMap ?? null;
-        entry.envMapIntensity = 0.85;
+        entry.envMapIntensity = envIntensity;
         entry.needsUpdate = true;
       }
     }
-  }, [envMap, materials]);
+  }, [envMap, envIntensity, materials]);
   useLayoutEffect(() => () => geometry.dispose(), [geometry]);
   useLayoutEffect(
     () => () => {
@@ -83,21 +83,21 @@ function LandmarkBatch({
     },
     [materials],
   );
-  useFrame(({ clock }) => {
+  useFrame(() => {
     if (!batch.current) return;
     const fade = opacity.current;
     batch.current.visible = fade > 0;
     if (!batch.current.visible) return;
     // A fading landmark should not leave a solid silhouette in the shadow map.
-    batch.current.castShadow = Boolean(first.castsShadow) && fade === 1;
+    batch.current.castShadow = castShadow && fade === 1;
 
-    const time = preference?.matches ? 0 : clock.elapsedTime;
+    const { time } = landingOrbMotion;
     const driftingLight = Boolean(first.drift && first.light);
     if (first.drift && !driftingLight)
       batch.current.rotation.y = Math.sin(time * 0.42) * 0.045;
     const transparent = fade < 1 || driftingLight;
     const alpha =
-      fade * (driftingLight ? 0.82 + Math.sin(time * 1.6) * 0.13 : 1);
+      fade * (driftingLight ? 0.91 + Math.sin(time * 0.58) * 0.055 : 1);
     for (const entry of materials) {
       if (entry.transparent !== transparent) {
         entry.transparent = transparent;
@@ -111,8 +111,8 @@ function LandmarkBatch({
     <instancedMesh
       ref={batch}
       args={[geometry, material, transforms.length]}
-      castShadow={Boolean(first.castsShadow)}
-      receiveShadow={Boolean(first.castsShadow)}
+      castShadow={castShadow}
+      receiveShadow={castShadow}
     />
   );
 }
@@ -122,13 +122,17 @@ export function LandingOrbLandmarks({
   theme,
   inverse,
   opacity,
+  tier,
   envMap,
+  envIntensity,
 }: {
   art: OrbArt;
   theme: LandingOrbTheme;
   inverse: THREE.Quaternion;
   opacity: React.RefObject<number>;
+  tier: LandingOrbTier;
   envMap?: THREE.Texture;
+  envIntensity: number;
 }) {
   const [fineDetailReady, setFineDetailReady] = useState(false);
   useEffect(() => {
@@ -138,26 +142,21 @@ export function LandingOrbLandmarks({
     });
     return () => cancelAnimationFrame(frame);
   }, []);
-  const batches = useMemo(() => {
-    const result = new Map<string, OrbLandmark[]>();
-    for (const landmark of art.landmarks) {
-      const compact = compactOrbLandmark(landmark);
-      if (compact && !fineDetailReady) continue;
-      const key = `${landmark.shape}-${compact}-${Boolean(landmark.showcase)}-${Boolean(landmark.light)}-${Boolean(landmark.drift)}-${Boolean(landmark.castsShadow)}`;
-      const group = result.get(key);
-      if (group) group.push(landmark);
-      else result.set(key, [landmark]);
-    }
-    return result;
-  }, [art, fineDetailReady]);
-  return [...batches].map(([key, landmarks]) => (
+  const batches = useMemo(
+    () => landingOrbLandmarkBatches(art.landmarks, tier, fineDetailReady),
+    [art, fineDetailReady, tier],
+  );
+  return batches.map(({ key, landmarks, compact, castShadow }) => (
     <LandmarkBatch
       key={key}
       art={art}
       theme={theme}
       inverse={inverse}
       opacity={opacity}
+      compact={compact}
+      castShadow={castShadow}
       envMap={envMap}
+      envIntensity={envIntensity}
       landmarks={landmarks}
     />
   ));

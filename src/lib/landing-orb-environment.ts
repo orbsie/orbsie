@@ -161,6 +161,85 @@ export function createOrbRingShadow() {
   };
 }
 
+/** A single small moving highlight on a section of the authored terrain. */
+export function createOrbSurfaceAccent(
+  from: readonly [number, number],
+  to: readonly [number, number],
+  width: number,
+  color: string,
+  speed: number,
+  portrait: THREE.Quaternion,
+) {
+  const curve = { value: new THREE.Vector2(...from) };
+  const end = { value: new THREE.Vector2(...to) };
+  const artFrame = {
+    value: new THREE.Matrix4().makeRotationFromQuaternion(portrait),
+  };
+  const tint = { value: new THREE.Color(color) };
+  const time = { value: 0 };
+  const arcWidth = { value: width };
+
+  return {
+    apply(material: THREE.MeshStandardMaterial) {
+      material.onBeforeCompile = (shader) => {
+        Object.assign(shader.uniforms, {
+          uOrbAccentArtFrame: artFrame,
+          uOrbAccentColor: tint,
+          uOrbAccentFrom: curve,
+          uOrbAccentTo: end,
+          uOrbAccentTime: time,
+          uOrbAccentWidth: arcWidth,
+        });
+        shader.vertexShader = shader.vertexShader
+          .replace(
+            "#include <common>",
+            `#include <common>
+            varying vec3 vOrbAccentPosition;
+            uniform mat4 uOrbAccentArtFrame;
+          `,
+          )
+          .replace(
+            "#include <begin_vertex>",
+            `#include <begin_vertex>
+            vOrbAccentPosition = mat3(uOrbAccentArtFrame) * normalize(position);
+          `,
+          );
+        shader.fragmentShader = shader.fragmentShader
+          .replace(
+            "#include <common>",
+            `#include <common>
+            varying vec3 vOrbAccentPosition;
+            uniform vec3 uOrbAccentColor;
+            uniform vec2 uOrbAccentFrom;
+            uniform vec2 uOrbAccentTo;
+            uniform float uOrbAccentTime;
+            uniform float uOrbAccentWidth;
+          `,
+          )
+          .replace(
+            "#include <emissivemap_fragment>",
+            `#include <emissivemap_fragment>
+            float phase = fract(uOrbAccentTime);
+            vec2 origin = mix(uOrbAccentFrom, uOrbAccentTo, phase);
+            vec2 direction = normalize(uOrbAccentTo - uOrbAccentFrom);
+            vec2 delta = vOrbAccentPosition.xy - origin;
+            vec2 offset = vec2(dot(delta, direction) * 0.25,
+              dot(delta, vec2(-direction.y, direction.x))) / uOrbAccentWidth;
+            float envelope = sin(3.14159265 * phase);
+            float sheen = exp(-dot(offset, offset)) * envelope * envelope;
+            totalEmissiveRadiance += uOrbAccentColor * sheen *
+              smoothstep(0.2, 0.45, vOrbAccentPosition.z) * 0.19;
+          `,
+          );
+      };
+      material.customProgramCacheKey = () => "orbsie-orb-surface-accent-v1";
+    },
+    update(activeSeconds: number) {
+      time.value = activeSeconds * speed;
+    },
+  };
+}
+
 /** Build a lightweight procedural PMREM environment map matched to a theme's sky and key sun. */
 export function createOrbEnvironmentTexture(
   gl: THREE.WebGLRenderer,

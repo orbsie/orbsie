@@ -54,9 +54,23 @@ import {
 import {
   landingOrbPortraitBase,
   ORB_PORTRAIT_FULL_SIZE,
-  ORB_PORTRAIT_HALF_EXTENT,
   ORB_PORTRAIT_PREVIEW_SIZE,
 } from "@/lib/landing-orb-visuals";
+import {
+  applyLandingOrbCamera,
+  landingOrbDetailOpacity,
+  landingOrbLighting,
+  landingOrbMotion,
+  landingOrbOpacity,
+  landingOrbOpeningFrame,
+  landingOrbPortraitExtent,
+  landingOrbRingPoint,
+  landingOrbRoll,
+  ORB_LANDING_FOV,
+  ORB_PLANET_RADIUS,
+  ORB_RING_BANDS,
+  projectLandingOrb,
+} from "@/lib/landing-orb-presentation";
 import { createAssetDataTexture } from "@/lib/asset-texture";
 import { isAssetId } from "@/lib/asset-playback-catalog";
 import {
@@ -118,6 +132,7 @@ import {
 } from "@/lib/software-formation-residency";
 import { selectVisibleWorldEntityIds } from "@/lib/world-visibility";
 import {
+  globeOffsetY,
   globeScale,
   parcelTransitionController,
   smoothTransition,
@@ -127,7 +142,6 @@ import {
   worldNavigationCameraPose,
   worldNavigationFarPlane,
   worldNavigationFollowState,
-  worldNavigationLandingLookTarget,
   type WorldNavigationState,
 } from "@/lib/world-navigation";
 import type { WorldNavigationCommand } from "@/lib/world-navigation";
@@ -1549,9 +1563,24 @@ function landingOrbPortrait(themeId: string, deviceDiameter: number) {
         ? landingPortrait.image
         : undefined;
     landingPortrait = { id: themeId, size, image, previous };
+    if (size === ORB_PORTRAIT_FULL_SIZE && !previous) {
+      image.addEventListener(
+        "error",
+        () => {
+          if (landingPortrait?.image !== image) return;
+          const small = new Image();
+          small.decoding = "async";
+          small.src = `${base}-portrait-${ORB_PORTRAIT_PREVIEW_SIZE}.webp`;
+          landingPortrait.previous = small;
+        },
+        { once: true },
+      );
+    }
   }
   const { image, previous } = landingPortrait;
-  return image.complete && image.naturalWidth > 0 ? image : previous;
+  if (image.complete && image.naturalWidth > 0) return image;
+  if (previous?.complete && previous.naturalWidth > 0) return previous;
+  return undefined;
 }
 
 function landingOrbRgbCss(color: LandingOrbColor, alpha = 1) {
@@ -1608,7 +1637,9 @@ function landingPlanetSurface(theme: LandingOrbTheme) {
   if (!surface) return undefined;
 
   const image = surface.createImageData(size, size);
-  const light = [-0.44, 0.48, 0.76] as const;
+  const light = new THREE.Vector3(
+    ...landingOrbLighting(theme.id).keyPosition,
+  ).normalize();
   const art = landingOrbArt(theme);
 
   for (let py = 0; py < size; py++) {
@@ -1622,10 +1653,7 @@ function landingPlanetSurface(theme: LandingOrbTheme) {
       const { color } = sculptedOrbSurface(theme, art, x, y, z);
       const illumination = Math.max(
         0.57,
-        Math.min(
-          1.1,
-          0.73 + (x * light[0] + y * light[1] + z * light[2]) * 0.4,
-        ),
+        Math.min(1.1, 0.73 + (x * light.x + y * light.y + z * light.z) * 0.4),
       );
       const offset = (py * size + px) * 4;
       for (let channel = 0; channel < 3; channel++)
@@ -1709,56 +1737,101 @@ function drawLandingSpace(
   ctx.restore();
 }
 
+const ringProjection = new THREE.Vector3();
+
 function drawLandingRings(
   ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  radius: number,
+  camera: THREE.PerspectiveCamera,
+  width: number,
+  height: number,
+  progress: number,
+  angle: number,
   front: boolean,
 ) {
-  for (const [scale, width, color] of [
-    [1.18, 0.035, "#e4bbc5b5"],
-    [1.29, 0.094, "#dfc4c9bc"],
-    [1.43, 0.043, "#f7e0b8c7"],
-    [1.52, 0.044, "#b8a4d595"],
-  ] as const) {
-    ctx.strokeStyle = color;
-    ctx.lineWidth = radius * width;
+  const start = front ? Math.PI : 0;
+  const scale = globeScale(progress);
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  const yOffset = globeOffsetY(progress);
+  const project = (radius: number, angle: number) => {
+    const [x, y, z] = landingOrbRingPoint(radius, angle);
+    ringProjection
+      .set(
+        (x * cos - y * sin) * scale,
+        yOffset + (x * sin + y * cos) * scale,
+        z * scale,
+      )
+      .project(camera);
+    return ringProjection;
+  };
+  const alpha = ctx.globalAlpha;
+  for (const [inner, outer, innerColor, , opacity] of ORB_RING_BANDS) {
+    ctx.fillStyle = innerColor;
+    ctx.globalAlpha = alpha * opacity;
     ctx.beginPath();
-    ctx.ellipse(
-      x,
-      y,
-      radius * scale,
-      radius * scale * 0.34,
-      -0.36,
-      front ? 0 : Math.PI,
-      front ? Math.PI : Math.PI * 2,
-    );
-    ctx.stroke();
+    for (const radius of [outer, inner]) {
+      for (let index = 0; index <= 28; index++) {
+        const fraction = (radius === outer ? index : 28 - index) / 28;
+        const point = project(radius, start + Math.PI * fraction);
+        const x = ((1 + point.x) * width) / 2;
+        const y = ((1 - point.y) * height) / 2;
+        if (radius === outer && index === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+    }
+    ctx.closePath();
+    ctx.fill();
   }
+  ctx.globalAlpha = alpha;
 }
 
 function drawLandingPlanet(
   ctx: CanvasRenderingContext2D,
+  camera: THREE.PerspectiveCamera,
   width: number,
   height: number,
-  time: number,
   progress: number,
-  reducedMotion: boolean,
   theme: LandingOrbTheme,
+  dpr: number,
 ) {
-  const radius = Math.min(width * (theme.hasRings ? 0.37 : 0.5), height * 0.41);
-  const zoom = globeScale(progress);
-  const centerX = width * 0.5;
-  const centerY = height * 0.51 - height * 0.3 * progress;
-  const planetRadius = radius * zoom;
-  const opacity = 1 - smoothTransition(progress, 0.86, 0.99);
+  const opacity = landingOrbOpacity(progress);
   if (opacity <= 0.001) return;
+  const detail = landingOrbDetailOpacity(progress);
+  const {
+    x: centerX,
+    y: centerY,
+    radius: planetRadius,
+  } = projectLandingOrb(camera, width, height, progress);
+  const opening = landingOrbOpeningFrame(width, height, theme.hasRings);
+  const radius = opening.radius;
+  const roll = landingOrbRoll(landingOrbMotion.time);
+  const portrait = landingOrbPortrait(theme.id, radius * 2 * dpr);
+  const drawPortrait = (alpha: number) => {
+    if (!portrait || alpha <= 0) return;
+    const extent =
+      (planetRadius * landingOrbPortraitExtent(theme.hasRings)) /
+      ORB_PLANET_RADIUS;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.translate(centerX, centerY);
+    ctx.rotate(-roll);
+    ctx.drawImage(portrait, -extent, -extent, extent * 2, extent * 2);
+    ctx.restore();
+  };
 
   ctx.save();
   ctx.globalAlpha = opacity;
-  if (theme.hasRings)
-    drawLandingRings(ctx, centerX, centerY, planetRadius, false);
+  if (portrait && detail === 1) {
+    drawPortrait(opacity);
+    ctx.restore();
+    return;
+  }
+
+  if (theme.hasRings && !portrait && detail > 0) {
+    ctx.globalAlpha *= detail;
+    drawLandingRings(ctx, camera, width, height, progress, roll, false);
+    ctx.globalAlpha = opacity;
+  }
   ctx.shadowColor = landingOrbRgbCss(theme.atmosphereRgb, 0.62);
   ctx.shadowBlur = Math.max(18, radius * 0.14);
   ctx.beginPath();
@@ -1766,23 +1839,6 @@ function drawLandingPlanet(
   ctx.fillStyle = landingOrbRgbCss(theme.atmosphereRgb, 0.16);
   ctx.fill();
   ctx.shadowBlur = 0;
-
-  const portrait = landingOrbPortrait(
-    theme.id,
-    radius * 2 * Math.min(2, window.devicePixelRatio || 1),
-  );
-  if (portrait) {
-    const extent = (planetRadius * ORB_PORTRAIT_HALF_EXTENT) / 3;
-    ctx.save();
-    ctx.translate(centerX, centerY);
-    ctx.rotate(reducedMotion ? 0 : Math.sin(time * 0.12) * 0.055);
-    ctx.drawImage(portrait, -extent, -extent, extent * 2, extent * 2);
-    ctx.restore();
-    if (theme.hasRings)
-      drawLandingRings(ctx, centerX, centerY, planetRadius, true);
-    ctx.restore();
-    return;
-  }
 
   ctx.save();
   ctx.beginPath();
@@ -1822,7 +1878,7 @@ function drawLandingPlanet(
   if (texture) {
     ctx.save();
     ctx.translate(centerX, centerY);
-    ctx.rotate(reducedMotion ? -0.035 : Math.sin(time * 0.12) * 0.055);
+    ctx.rotate(-roll);
     ctx.drawImage(
       texture,
       -planetRadius,
@@ -1871,14 +1927,18 @@ function drawLandingPlanet(
     planetRadius * 2,
   );
   ctx.restore();
-  if (theme.hasRings)
-    drawLandingRings(ctx, centerX, centerY, planetRadius, true);
+  if (theme.hasRings && !portrait && detail > 0) {
+    ctx.globalAlpha *= detail;
+    drawLandingRings(ctx, camera, width, height, progress, roll, true);
+    ctx.globalAlpha = opacity;
+  }
 
   ctx.beginPath();
   ctx.arc(centerX, centerY, planetRadius * 1.002, 0, Math.PI * 2);
   ctx.strokeStyle = landingOrbRgbCss(theme.atmosphereRgb, 0.78);
   ctx.lineWidth = Math.max(1, radius * 0.009);
   ctx.stroke();
+  drawPortrait(opacity * detail);
   ctx.restore();
 }
 
@@ -1909,7 +1969,6 @@ function drawScene(
   picks: PickedEntity[],
   settledWorkspace: boolean,
   landingProgress: number | undefined,
-  reducedMotion: boolean,
   landingTheme: LandingOrbTheme,
   navigation: WorldNavigationState,
   terrainCache: TerrainChunkSelectionCache,
@@ -1966,19 +2025,19 @@ function drawScene(
       ctx,
       width,
       height,
-      reducedMotion ? 0 : time,
+      landingOrbMotion.time,
       landingProgress,
       project.environment.ground,
       landingTheme,
     );
     drawLandingPlanet(
       ctx,
+      camera,
       width,
       height,
-      time,
       landingProgress,
-      reducedMotion,
       landingTheme,
+      dpr,
     );
   } else {
     if (groundVisible) ctx.fillStyle = groundFill;
@@ -2614,8 +2673,6 @@ export default function SoftwareWorld({
   navigationEnabledRef.current =
     navigationEnabled && phase === "editing" && !playing;
   const previousViewportMobile = useRef<boolean | undefined>(undefined);
-  const cameraStart = useMemo(() => new THREE.Vector3(), []);
-  const cameraEnd = useMemo(() => new THREE.Vector3(), []);
   const landingPose = useMemo(
     () => worldNavigationCameraPose(navigation),
     [navigation],
@@ -2828,7 +2885,16 @@ export default function SoftwareWorld({
       phase === "editing" &&
       previousPhase.current === "landing" &&
       !projectChanged;
-    if (firstMount)
+    const transition = parcelTransitionController.snapshot;
+    const sameProject = landingOrbMotion.setProject(project.id);
+    const carryingLanding = phase === "landing" && transition.target === 0;
+    if (
+      firstMount &&
+      sameProject &&
+      (phase === "descending" || carryingLanding)
+    )
+      parcelTransitionController.setTarget(phase === "landing" ? 0 : 1);
+    else if (firstMount)
       parcelTransitionController.reset(
         phase === "landing" || phase === "descending" ? 0 : 1,
       );
@@ -2866,7 +2932,7 @@ export default function SoftwareWorld({
       onRendererReadyRef.current?.("software");
       notifySceneReviewCaptureChanged();
     }
-    const camera = new THREE.PerspectiveCamera(43, 1, 0.1, 250);
+    const camera = new THREE.PerspectiveCamera(ORB_LANDING_FOV, 1, 0.1, 250);
     navigationCameraRef.current = camera;
     camera.position.set(0, 1.8, 10.2);
     camera.lookAt(0, 0.35, 0);
@@ -3196,24 +3262,33 @@ export default function SoftwareWorld({
           : savedNavigation;
         const target = currentPhase === "landing" ? 0 : 1;
         parcelTransitionController.setTarget(target);
+        const visible = document.visibilityState === "visible";
+        const reducedMotion = reduced();
         const transition = parcelTransitionController.step(
-          frameDelta,
-          reduced(),
+          visible ? frameDelta : 0,
+          reducedMotion,
         );
         const progress = transition.progress;
+        landingOrbMotion.step(
+          frameDelta,
+          visible,
+          reducedMotion,
+          currentPhase === "landing" && progress === 0,
+        );
         if (
           currentPhase === "landing" ||
           progress < 1 ||
-          !initializedScene.current
+          !initializedScene.current ||
+          camera.view?.enabled
         ) {
-          cameraStart.set(0, 1.8, mobile ? 14.5 : 10.2);
-          cameraEnd.set(...landingPose.position);
-          camera.position.copy(cameraStart.lerp(cameraEnd, progress));
-          const look = worldNavigationLandingLookTarget(
+          applyLandingOrbCamera(
+            camera,
+            canvas.clientWidth,
+            canvas.clientHeight,
+            landingTheme.hasRings,
             progress,
-            landingPose.target,
+            landingPose,
           );
-          camera.lookAt(...look);
           initializedScene.current = progress > 0.99;
         }
         if (
@@ -3312,7 +3387,6 @@ export default function SoftwareWorld({
           currentPhase === "landing" || currentPhase === "descending"
             ? progress
             : undefined,
-          reduced(),
           landingTheme,
           activeNavigation,
           terrainCacheRef.current,
