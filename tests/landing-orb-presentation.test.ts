@@ -1,5 +1,9 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
+import {
+  createOrbRingShadow,
+  createOrbSurfaceAccent,
+} from "../src/lib/landing-orb-environment";
 import { landingOrbArt } from "../src/lib/landing-orb-art";
 import {
   landingOrbGeometry,
@@ -201,25 +205,36 @@ describe("landing orb detail budgets", () => {
       expect(high.index!.count / 3).toBe(24320);
       compact.dispose();
       high.dispose();
-      const landmarkTriangles = (tier: "compact" | "high") =>
-        landingOrbLandmarkBatches(art.landmarks, tier).reduce(
-          (total, batch) => {
-            const first = batch.landmarks[0];
-            const geometry = orbLandmarkGeometry(
-              first.shape,
-              batch.compact,
-              first.showcase,
-            );
-            const triangles =
-              (geometry.index?.count ?? geometry.attributes.position.count) / 3;
-            geometry.dispose();
-            return (
-              total +
-              triangles * batch.landmarks.length * (batch.castShadow ? 2 : 1)
-            );
-          },
-          0,
-        );
+      const submittedWork = (tier: "compact" | "high") => {
+        const detailed = tier === "high";
+        // Include the terrain, atmosphere and starfield, then count both
+        // cloud/ring passes and every cast shadow conservatively.
+        let draws = 3;
+        let triangles = detailed ? 24320 + 6016 : 12096 + 2976;
+        if (art.clouds) {
+          draws++;
+          triangles += detailed ? 6768 : 2976;
+        }
+        if ("hasRings" in theme && theme.hasRings) {
+          draws += 8;
+          triangles += 8 * (detailed ? 256 : 160);
+        }
+        for (const batch of landingOrbLandmarkBatches(art.landmarks, tier)) {
+          const first = batch.landmarks[0];
+          const geometry = orbLandmarkGeometry(
+            first.shape,
+            batch.compact,
+            first.showcase,
+          );
+          const count =
+            (geometry.index?.count ?? geometry.attributes.position.count) / 3;
+          const passes = batch.castShadow ? 2 : 1;
+          draws += Math.max(1, geometry.groups.length) * passes;
+          triangles += count * batch.landmarks.length * passes;
+          geometry.dispose();
+        }
+        return { draws, triangles };
+      };
       const major = art.landmarks.filter(({ showcase }) => showcase);
       const compactBatches = landingOrbLandmarkBatches(
         art.landmarks,
@@ -231,9 +246,13 @@ describe("landing orb detail budgets", () => {
           .filter(({ showcase }) => showcase),
       ).toEqual(major);
       expect(compactBatches.some(({ castShadow }) => castShadow)).toBe(false);
-      expect(landmarkTriangles("compact")).toBeLessThan(
-        landmarkTriangles("high"),
-      );
+      const compactWork = submittedWork("compact");
+      const highWork = submittedWork("high");
+      expect(compactWork.draws, theme.id).toBeLessThanOrEqual(26);
+      expect(compactWork.triangles, theme.id).toBeLessThanOrEqual(80000);
+      expect(highWork.draws, theme.id).toBeLessThanOrEqual(32);
+      expect(highWork.triangles, theme.id).toBeLessThanOrEqual(120000);
+      expect(compactWork.triangles).toBeLessThan(highWork.triangles);
     }
   });
 });
@@ -257,5 +276,71 @@ describe("landing orb motion", () => {
     expect(motion.time).toBe(0.05);
     expect(motion.setProject("parcel-b")).toBe(false);
     expect(motion.time).toBe(0);
+  });
+});
+
+describe("landing orb shaders", () => {
+  function compile(material: THREE.MeshStandardMaterial) {
+    const shader = {
+      ...THREE.ShaderLib.standard,
+      uniforms: {},
+    } as unknown as Parameters<typeof material.onBeforeCompile>[0];
+    material.onBeforeCompile(shader, {} as THREE.WebGLRenderer);
+    return shader;
+  }
+
+  it("uses the actual ring plane, positions and gaps to shadow directional light", () => {
+    const shadow = createOrbRingShadow();
+    const material = new THREE.MeshStandardMaterial();
+    shadow.apply(material);
+    const shader = compile(material);
+    const ring = new THREE.Object3D();
+    ring.rotation.set(...ORB_RING_ROTATION);
+    ring.position.y = -1;
+    ring.scale.setScalar(1.2);
+    ring.updateMatrixWorld();
+    shadow.update(
+      ring.matrixWorld,
+      new THREE.Vector3(0.1, 0.8, 0.5).normalize(),
+      0.75,
+    );
+    const local = new THREE.Vector3(0.3, -0.6, 0.2);
+    const worldToRing = shader.uniforms.uOrbWorldToRing.value as THREE.Matrix4;
+    expect(
+      local
+        .clone()
+        .applyMatrix4(ring.matrixWorld)
+        .applyMatrix4(worldToRing)
+        .distanceTo(local),
+    ).toBeLessThan(1e-10);
+    expect(shader.uniforms.uOrbRingShadowVisibility.value).toBe(0.75);
+    expect(shader.fragmentShader).toContain(
+      "reflectedLight.directDiffuse *= ringShadow",
+    );
+    expect(shader.fragmentShader).toContain("coverage += 0.840");
+    material.dispose();
+  });
+
+  it("starts local highlights dark and updates the shader from active time", () => {
+    const accent = createOrbSurfaceAccent(
+      [0, 0.2],
+      [0.3, 0.2],
+      0.012,
+      "#7fffe7",
+      0.25,
+      new THREE.Quaternion(),
+    );
+    const material = new THREE.MeshStandardMaterial();
+    accent.apply(material);
+    const shader = compile(material);
+    expect(shader.uniforms.uOrbAccentTime.value).toBe(0);
+    accent.update(2);
+    expect(shader.uniforms.uOrbAccentTime.value).toBe(0.5);
+    accent.update(0);
+    expect(shader.uniforms.uOrbAccentTime.value).toBe(0);
+    expect(shader.fragmentShader).toContain(
+      "totalEmissiveRadiance += uOrbAccentColor",
+    );
+    material.dispose();
   });
 });

@@ -448,11 +448,28 @@ function LandingSceneLights({
     () => new THREE.Vector3(...WEBGL_LOCAL_KEY_LIGHT_POSITION),
     [],
   );
+  const applied = useRef<
+    | {
+        blend: number;
+        theme: typeof light;
+        tier: LandingOrbTier;
+        workspace: typeof workspace;
+      }
+    | undefined
+  >(undefined);
 
   useFrame(() => {
     if (!ambient.current || !hemisphere.current || !key.current) return;
     const mix = THREE.MathUtils.lerp;
     const blend = smoothTransition(progress.current, 0.06, 0.56);
+    if (
+      applied.current?.blend === blend &&
+      applied.current.theme === light &&
+      applied.current.tier === tier &&
+      applied.current.workspace === workspace
+    )
+      return;
+    applied.current = { blend, theme: light, tier, workspace };
     ambient.current.intensity = mix(light.ambient, workspace.ambient, blend);
     hemisphere.current.intensity = mix(
       light.hemisphere,
@@ -774,6 +791,7 @@ function Planet({
                   fragmentShader={ORB_RING_FRAGMENT_SHADER}
                   side={THREE.DoubleSide}
                   transparent
+                  forceSinglePass
                   depthWrite={false}
                 />
               </mesh>
