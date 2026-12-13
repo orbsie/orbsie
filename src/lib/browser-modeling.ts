@@ -37,6 +37,7 @@ import {
 export const BROWSER_MANIFOLD_KERNEL_VERSION = "3.3.2";
 
 const MAX_NODES = 64;
+const MAX_PATCH_ACTIONS = 8;
 const MAX_DEPTH = 16;
 const MAX_SEGMENTS = 64;
 const MAX_COORDINATE_METERS = 100;
@@ -526,6 +527,42 @@ const browserModelRecipeBaseSchema = z
   .strict();
 
 export type BrowserModelNode = z.infer<typeof browserModelNodeSchema>;
+
+const parameterPath = z
+  .string()
+  .max(80)
+  .regex(
+    /^[a-zA-Z][a-zA-Z0-9]*(?:\.(?:[a-zA-Z][a-zA-Z0-9]*|0|[1-9][0-9]*)){0,5}$/,
+  )
+  .meta({
+    description:
+      "Existing scalar field of the named node, using dots and zero-based array indices (e.g. size.0 or sections.1.profile.2.0). Edit graph references with replacements.",
+  });
+const browserModelParameterEditSchema = z.strictObject({
+  id: identifier,
+  path: parameterPath,
+  value: z.union([z.number().finite(), z.string().max(64), z.boolean()]),
+});
+
+export const browserModelRecipePatchFieldsSchema = z.strictObject({
+  replacements: z
+    .array(browserModelNodeSchema)
+    .min(1)
+    .max(MAX_PATCH_ACTIONS)
+    .optional(),
+  parameters: z
+    .array(browserModelParameterEditSchema)
+    .min(1)
+    .max(MAX_PATCH_ACTIONS)
+    .optional(),
+  additions: z
+    .array(browserModelNodeSchema)
+    .min(1)
+    .max(MAX_PATCH_ACTIONS)
+    .optional(),
+  removals: z.array(identifier).min(1).max(MAX_PATCH_ACTIONS).optional(),
+  output: identifier.optional(),
+});
 
 export function browserRadialArrayFrame(
   node: Extract<BrowserModelNode, { kind: "radial-array" }>,
@@ -1082,6 +1119,65 @@ export function replaceBrowserModelRecipeNodes(
   replacements: readonly unknown[],
   expectedRevision: number,
 ): BrowserModelRecipe {
+  return patchBrowserModelRecipe(recipe, { replacements }, expectedRevision);
+}
+
+function hasBrowserModelParameterField(
+  value: unknown,
+  key: string,
+): value is Record<string, unknown> {
+  return (
+    value !== null &&
+    typeof value === "object" &&
+    (!Array.isArray(value) || /^\d+$/.test(key)) &&
+    Object.hasOwn(value, key)
+  );
+}
+
+function setBrowserModelParameter(
+  node: BrowserModelNode,
+  { path, value }: z.infer<typeof browserModelParameterEditSchema>,
+) {
+  const fields = path.split(".");
+  if (
+    ["id", "input", "inputs", "operands"].includes(fields[0]) ||
+    fields.includes("kind")
+  )
+    throw new Error(
+      `Browser recipe parameter ${node.id}.${path} cannot change graph identity or references.`,
+    );
+
+  const field = fields.pop()!;
+  let container: unknown = node;
+  for (const key of fields) {
+    if (!hasBrowserModelParameterField(container, key))
+      throw new Error(
+        `Browser recipe parameter does not exist: ${node.id}.${path}.`,
+      );
+    container = container[key];
+  }
+  if (!hasBrowserModelParameterField(container, field))
+    throw new Error(
+      `Browser recipe parameter does not exist: ${node.id}.${path}.`,
+    );
+
+  if (typeof container[field] !== typeof value)
+    throw new Error(
+      `Browser recipe parameter ${node.id}.${path} requires a matching scalar type.`,
+    );
+  container[field] = value;
+}
+
+/** Apply bounded edits to a single revision and validate the resulting graph. */
+export function patchBrowserModelRecipe(
+  recipe: BrowserModelRecipe,
+  patch: {
+    [
+      Field in keyof z.input<typeof browserModelRecipePatchFieldsSchema>
+    ]?: unknown;
+  },
+  expectedRevision: number,
+): BrowserModelRecipe {
   const current = browserModelRecipeSchema.parse(recipe);
   if (current.revision !== expectedRevision)
     throw new Error(
@@ -1089,30 +1185,74 @@ export function replaceBrowserModelRecipeNodes(
     );
   if (current.revision >= 2_147_483_647)
     throw new Error("Browser recipe revision cannot be incremented further.");
-  if (replacements.length < 1 || replacements.length > 8)
+
+  const { replacements, parameters, additions, removals, output } = patch;
+  const edits = browserModelRecipePatchFieldsSchema.parse({
+    replacements,
+    parameters,
+    additions,
+    removals,
+    output,
+  });
+  const actionCount =
+    (edits.replacements?.length ?? 0) +
+    (edits.parameters?.length ?? 0) +
+    (edits.additions?.length ?? 0) +
+    (edits.removals?.length ?? 0) +
+    Number(edits.output !== undefined);
+  if (actionCount < 1 || actionCount > MAX_PATCH_ACTIONS)
     throw new Error(
-      "A browser recipe patch must replace between 1 and 8 nodes.",
+      `A browser recipe patch must contain between 1 and ${MAX_PATCH_ACTIONS} edits.`,
     );
 
-  const nextNodes = replacements.map((replacement) =>
-    browserModelNodeSchema.parse(replacement),
-  );
-  const replacementIds = new Set<string>();
-  const nextNodesById = new Map<string, BrowserModelNode>();
-  const existingIds = new Set(current.nodes.map((node) => node.id));
-  for (const node of nextNodes) {
-    if (replacementIds.has(node.id))
-      throw new Error(`Browser recipe patch repeats node ID: ${node.id}.`);
-    replacementIds.add(node.id);
-    if (!existingIds.has(node.id))
-      throw new Error(`Browser recipe node does not exist: ${node.id}.`);
-    nextNodesById.set(node.id, node);
+  const nodes = new Map(current.nodes.map((node) => [node.id, node]));
+  const replaced = new Set<string>();
+  const removed = new Set<string>();
+  for (const id of edits.removals ?? []) {
+    if (!nodes.has(id))
+      throw new Error(`Browser recipe node does not exist: ${id}.`);
+    if (removed.has(id))
+      throw new Error(`Browser recipe patch removes node twice: ${id}.`);
+    removed.add(id);
   }
+  for (const node of edits.replacements ?? []) {
+    if (!nodes.has(node.id))
+      throw new Error(`Browser recipe node does not exist: ${node.id}.`);
+    if (removed.has(node.id) || replaced.has(node.id))
+      throw new Error(
+        `Browser recipe patch has conflicting edits for node: ${node.id}.`,
+      );
+    replaced.add(node.id);
+    nodes.set(node.id, node);
+  }
+  const editedParameters = new Set<string>();
+  for (const parameter of edits.parameters ?? []) {
+    const { id, path } = parameter;
+    const node = nodes.get(id);
+    if (!node) throw new Error(`Browser recipe node does not exist: ${id}.`);
+    if (
+      removed.has(id) ||
+      replaced.has(id) ||
+      editedParameters.has(`${id}.${path}`)
+    )
+      throw new Error(
+        `Browser recipe patch has conflicting edits for parameter: ${id}.${path}.`,
+      );
+    editedParameters.add(`${id}.${path}`);
+    setBrowserModelParameter(node, parameter);
+  }
+  for (const node of edits.additions ?? []) {
+    if (nodes.has(node.id))
+      throw new Error(`Browser recipe node already exists: ${node.id}.`);
+    nodes.set(node.id, node);
+  }
+  for (const id of removed) nodes.delete(id);
 
   return browserModelRecipeSchema.parse({
     ...current,
     revision: current.revision + 1,
-    nodes: current.nodes.map((node) => nextNodesById.get(node.id) ?? node),
+    output: edits.output ?? current.output,
+    nodes: [...nodes.values()],
   });
 }
 
