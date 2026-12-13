@@ -1,3 +1,8 @@
+import {
+  compileGameSystemRecipe,
+  gameSystemRecipeSchema,
+} from "../game-system-recipes";
+import { compileModelKit, modelKitSpecSchema } from "../model-kit";
 import { HttpError } from "./auth";
 import {
   validateAuthoringResume,
@@ -367,6 +372,15 @@ export function systemPromptForCapabilities(
     (outputFormat === "ndjson" || outputFormat === "json-object")
       ? `ASSEMBLIES: When a reusable frame, shaft fit, or railing helps, emit {type:"build_parametric_assembly",assembly:{version:1,id:"stable-group-id",template:"opening-frame",position:[0,0,0],parameters:{openingWidth:2,openingHeight:3,memberWidth:0.18,depth:0.24}}} as an additional command form. The other templates are "shaft-and-sleeve" with shaftRadius,shaftLength,sleeveLength,wallThickness,radialClearance,insertionDepth, and "curved-railing" with radius,sweepDegrees,height,railRadius,postRadius,sections. All dimensions are in meters except sweepDegrees. Use a fresh group id within 48 characters. The compiler creates editable parts, stable IDs and named sockets. ${streamAssemblyParameters ? 'To change one saved dimension, read the group’s assembly.template, assembly.parameters, and assembly.revision from project.groups. Emit {type:"revise_parametric_assembly",id:"stable-group-id",expectedRevision:0,parameter:"openingWidth",value:2.3}. Use the resulting absolute value and current assembly revision. This edits the existing parts and preserves their identity and appearance. The part layout must stay the same.' : "Use ordinary scoped edit commands to revise existing parts."}`
       : "";
+  const canonical = outputFormat === "ndjson" || outputFormat === "json-object";
+  const systemsInstruction =
+    canonical && includeGameplayGuidance
+      ? `GAME SYSTEM RECIPES: To compose a complete collection, gate, patrol/pursuit, checkpoint or switch-rescue game, emit {type:"build_game_system",recipe:{...}} after all referenced entities are ready. This compiles to one editable set_game program with stable namespaced rule/module IDs. It replaces the complete game program, so use ordinary scoped set_game/module edits for an existing game instead of dropping unrelated mechanics. Signals have distinct IDs and ready entity references; dependencies are signal IDs. Collection objects must have collect behavior, blockers solid behavior, and exits remain reachable after their blockers open. Recipes do not create geometry or prove gameplay. Use the normal independent gameplay verification suite. Optional set_environment.artDirection.feedback can bind gateOpen to {kind:"hidden",entityId:"gate"}, damage to {kind:"health",moduleId:"health"}, and pursuit to {kind:"steering",entityId:"sentry"}; each cue includes binding and color or a built-in tone. Use exact existing IDs and keep play readable with sound off. Recipe schema: ${JSON.stringify(z.toJSONSchema(gameSystemRecipeSchema))}`
+      : "";
+  const kitInstruction =
+    canonical && browserModeling && surfaceSlotEditing
+      ? `EDITABLE MODEL KITS: When their forms fit the requested design, emit {type:"build_model_kit",kit:{...}} to create original editable landmarks and optional dressing from bounded Manifold recipes. These are optional building blocks, not substitutes for a requested custom silhouette: use direct recipes for other forms. Use fresh kit and part IDs, place the kit outside protected player corridors, and choose reduced dressing for tight scenes. Kit geometry is visual; author separate simple collision where required. Preserve its stable IDs on follow-up edits with existing recipe and material operations. Kit schema: ${JSON.stringify(z.toJSONSchema(modelKitSpecSchema))}`
+      : "";
   const schemaInstruction =
     outputFormat === "json-schema-strict"
       ? "Each command in the commands array must match the strict wire schema supplied in response_format. Preserve every optional field with its presence wrapper and use itemN objects for heterogeneous tuples; the server restores canonical project commands before applying them."
@@ -376,7 +390,7 @@ export function systemPromptForCapabilities(
   const selectedBasePrompt = includeGameplayGuidance
     ? baseSystemPrompt
     : visualBaseSystemPrompt;
-  return `${selectedBasePrompt} ${outputFormatInstruction(outputFormat)} ${modelingFeedbackInstruction} ${catalogCompositionInstruction} ${surfaceMaterialInstruction} ${surfaceSlotEditing ? surfaceSlotInstruction : ""} ${surfaceDecalInstruction} ${modelingInstructionsForOutputFormat(localModeling, browserModeling, outputFormat)} ${editableRecipeInstruction} ${assemblyInstruction} ${schemaInstruction}`;
+  return `${selectedBasePrompt} ${outputFormatInstruction(outputFormat)} ${modelingFeedbackInstruction} ${catalogCompositionInstruction} ${surfaceMaterialInstruction} ${surfaceSlotEditing ? surfaceSlotInstruction : ""} ${surfaceDecalInstruction} ${modelingInstructionsForOutputFormat(localModeling, browserModeling, outputFormat)} ${editableRecipeInstruction} ${assemblyInstruction} ${systemsInstruction} ${kitInstruction} ${schemaInstruction}`;
 }
 
 function responseFormatFor(
@@ -1356,24 +1370,40 @@ export async function generateCommands({
         const candidate = objectRecord(input);
         if (
           candidate?.type === "build_parametric_assembly" ||
-          candidate?.type === "revise_parametric_assembly"
+          candidate?.type === "revise_parametric_assembly" ||
+          candidate?.type === "build_game_system" ||
+          candidate?.type === "build_model_kit"
         ) {
           const building = candidate.type === "build_parametric_assembly";
+          const system = candidate.type === "build_game_system";
+          const kit = candidate.type === "build_model_kit";
+          const creating = building || system || kit;
+          const field = system ? "recipe" : kit ? "kit" : "assembly";
           let commands: ModelCommand[];
           try {
             if (
-              !browserModeling ||
+              (!system && !browserModeling) ||
+              (kit && !surfaceSlotEditing) ||
               (outputFormat !== "ndjson" && outputFormat !== "json-object") ||
               pendingCommit ||
-              (!building && !streamAssemblyParameters) ||
-              (building &&
-                (Object.keys(candidate).length !== 2 ||
-                  !("assembly" in candidate)))
+              (!creating && !streamAssemblyParameters) ||
+              (creating &&
+                (Object.keys(candidate).length !== 2 || !(field in candidate)))
             )
               throw Error("Unsupported assembly record.");
-            commands = building
-              ? compileParametricAssembly(candidate.assembly).commands
-              : reviseParametricAssembly(working, candidate);
+            commands = system
+              ? [
+                  {
+                    type: "set_game",
+                    game: compileGameSystemRecipe(candidate.recipe),
+                  },
+                ]
+              : kit
+                ? compileModelKit(modelKitSpecSchema.parse(candidate.kit))
+                    .commands
+                : building
+                  ? compileParametricAssembly(candidate.assembly).commands
+                  : reviseParametricAssembly(working, candidate);
             if (!streamAssemblyParameters)
               commands = commands.filter(
                 ({ type }) => type !== "record_parametric_assembly",
@@ -1385,6 +1415,11 @@ export async function generateCommands({
             let draftCursor = cursor;
             const draftPolicy = { ...assetPolicy };
             for (const command of commands) {
+              const acceptedRound = outputAttempts
+                ? acceptedCommands?.get(commandDigest(command))
+                : undefined;
+              if (acceptedRound !== undefined && acceptedRound < providerRound)
+                continue;
               const validated = enforceAssetPolicy(
                 draft,
                 command,
@@ -1422,10 +1457,14 @@ export async function generateCommands({
               error,
             });
             throw new SceneProtocolError(finishReason, {
-              message: building
-                ? "The editable assembly could not be placed."
-                : "The editable assembly could not be revised.",
-              protocolSubreason: building
+              message: system
+                ? "The game systems could not be composed."
+                : kit
+                  ? "The model kit could not be placed."
+                  : building
+                    ? "The editable assembly could not be placed."
+                    : "The editable assembly could not be revised.",
+              protocolSubreason: creating
                 ? "command-apply-rejected"
                 : "parametric-assembly-revision-rejected",
               application:

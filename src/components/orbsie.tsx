@@ -93,7 +93,6 @@ import { campaignResumePrefix } from "@/lib/campaign-resume";
 import { createGameCountdownHud } from "@/lib/game-countdown-hud";
 import { AuthoringWaitTime } from "./authoring-wait-time";
 import { CampaignObjectives } from "./campaign-objectives";
-import { GameplayFeedback } from "./gameplay-feedback";
 import {
   GameCountdownHud,
   GameCountdownLossReason,
@@ -4615,9 +4614,6 @@ export default function Orbsie() {
           onRendererReady={handleRendererReady}
           onRendererFallback={handleRendererFallback}
           onError={handleRendererError}
-        />
-        <GameplayFeedback
-          settings={playProject.environment.artDirection?.feedback}
         />
       </div>
       {(rendererAvailability === "unavailable" ||

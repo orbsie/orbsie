@@ -40,14 +40,15 @@ const project = (): Project => ({
 afterEach(() => vi.unstubAllGlobals());
 
 describe("saved build continuation", () => {
-  it.each([["missing"], ["polish"], ["core", "core"]])(
-    "rejects invalid cursor %j",
-    (ids) => {
-      expect(() =>
-        validateAuthoringResume(project(), { completedStepIds: ids }),
-      ).toThrow();
-    },
-  );
+  it.each([
+    { ids: ["missing"] },
+    { ids: ["polish"] },
+    { ids: ["core", "core"] },
+  ])("rejects invalid cursor %j", ({ ids }) => {
+    expect(() =>
+      validateAuthoringResume(project(), { completedStepIds: ids }),
+    ).toThrow();
+  });
   it("requires a saved plan and rejects extra cursor authority", () => {
     expect(() =>
       validateAuthoringResume(blankProject(), { completedStepIds: [] }),

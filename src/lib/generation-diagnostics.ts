@@ -77,6 +77,8 @@ const sceneCommandTypes = [
   "set_transform",
   "create_group",
   "build_parametric_assembly",
+  "build_game_system",
+  "build_model_kit",
   "revise_parametric_assembly",
   "record_parametric_assembly",
   "remove_group",
