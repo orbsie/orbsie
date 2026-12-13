@@ -82,6 +82,25 @@ export const authoringRepairNoticeSchema = z.strictObject({
   remainingReviewCalls: z.literal(EXTENDED_AUTHORING_RUN_REVIEW_SLOTS - 1),
 });
 
+export const generationContinuationNoticeSchema = z.discriminatedUnion("type", [
+  z.strictObject({
+    type: z.literal("generation_compaction"),
+    version: z.literal(1),
+    attempt: z.union([z.literal(1), z.literal(2)]),
+    remainingReviewCalls: z
+      .number()
+      .int()
+      .min(1)
+      .max(EXTENDED_AUTHORING_RUN_REVIEW_SLOTS - 1)
+      .optional(),
+  }),
+  z.strictObject({
+    type: z.literal("generation_continuation_paused"),
+    version: z.literal(1),
+    attempts: z.union([z.literal(0), z.literal(1), z.literal(2)]),
+  }),
+]);
+
 export type AuthoringReviewResponseExpectation = {
   projectId: string;
   revision: number;

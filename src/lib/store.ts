@@ -22,6 +22,7 @@ import { ZodError } from "zod";
 import { classifyBuildScope } from "./campaign-authoring-plan";
 import { campaignResumePrefix } from "./campaign-resume";
 import {
+  AUTHORING_RUN_REVIEW_SLOTS,
   BACKGROUND_REVIEW_ACTIVE_CODE,
   BACKGROUND_REVIEW_READY_CODE,
   EXTENDED_AUTHORING_RUN_REVIEW_SLOTS,
@@ -68,6 +69,7 @@ import {
 import {
   authoringRepairNoticeSchema,
   AuthoringReviewRequestError,
+  generationContinuationNoticeSchema,
   parseAuthoringReviewResponse,
   parseExtendedReviewReplay,
   REVIEW_CORRECTION_GEOMETRY_ERROR,
@@ -128,6 +130,7 @@ import {
   markExperience,
   noteReservation,
   noteSceneUpdate,
+  type ExperienceOutcome,
 } from "./experience-metrics";
 import { parcelTransitionController } from "./parcel-transition";
 import {
@@ -1093,6 +1096,7 @@ export type GenerationRecovery = {
   checkpoint: Project;
   feedback?: GenerationFeedback;
   localBuildCheckpoint?: boolean;
+  pausedAtOutputLimit?: true;
 };
 function matchingLocalBuildResume(
   history: LocalHistory | undefined,
@@ -3401,9 +3405,7 @@ export const useOrb = create<State>((setState, getState) => ({
     const experienceToken = beginExperience(project.id);
     activeExperience = { projectId: project.id, token: experienceToken };
     let experienceFinished = false;
-    const finishRunExperience = (
-      outcome: "success" | "error" | "cancelled",
-    ) => {
+    const finishRunExperience = (outcome: ExperienceOutcome) => {
       if (experienceFinished) return;
       experienceFinished = true;
       finishExperience(project.id, experienceToken, outcome);
@@ -3693,7 +3695,9 @@ export const useOrb = create<State>((setState, getState) => ({
       | "other"
       | undefined;
     let authoringRunId: string | undefined;
-    let extendedReviewCalls = EXTENDED_AUTHORING_RUN_REVIEW_SLOTS;
+    let remainingReviewCalls = AUTHORING_RUN_REVIEW_SLOTS;
+    let compactionAttempts = 0;
+    let continuationPaused = false;
     let authoringRunExpiresAt: number | undefined;
     let extendedReviewSignal: AbortSignal | undefined;
     const requestedExtendedReview =
@@ -4639,11 +4643,9 @@ export const useOrb = create<State>((setState, getState) => ({
         setState({ reviewAvailableRevision: getState().project.revision });
       const outcome = await runAuthoringReviewWorkflow({
         project: () => committed(getState().project, baseline),
-        ...(extendedReviewSignal
-          ? {
-              deadline: extendedReviewSignal,
-              reviewSlots: extendedReviewCalls,
-            }
+        ...(extendedReviewSignal ? { deadline: extendedReviewSignal } : {}),
+        ...(extendedReviewSignal || compactionAttempts
+          ? { reviewSlots: remainingReviewCalls }
           : {}),
         isCurrent: currentAt,
         isSaved: () => getState().saved,
@@ -4862,6 +4864,7 @@ export const useOrb = create<State>((setState, getState) => ({
             } else {
               authoringRunExpiresAt = deadline;
               registerExtendedRun(controller, authoringRunId);
+              remainingReviewCalls = EXTENDED_AUTHORING_RUN_REVIEW_SLOTS;
               extendedReviewSignal = AbortSignal.any([
                 signal,
                 AbortSignal.timeout(remainingMs),
@@ -4951,16 +4954,58 @@ export const useOrb = create<State>((setState, getState) => ({
               !extendedReviewSignal ||
               !repaired.success ||
               lastAppliedCommand === "commit_revision" ||
-              extendedReviewCalls !== EXTENDED_AUTHORING_RUN_REVIEW_SLOTS
+              remainingReviewCalls !== EXTENDED_AUTHORING_RUN_REVIEW_SLOTS
             )
               throw Error("The build returned an invalid repair budget.");
-            extendedReviewCalls = repaired.data.remainingReviewCalls;
+            remainingReviewCalls = repaired.data.remainingReviewCalls;
             endInitialWait();
             publishActivity(
               "waiting",
               "Fixing a build issue and keeping finished objects…",
             );
             return true;
+          }
+          if (
+            record &&
+            typeof record === "object" &&
+            "type" in record &&
+            (record.type === "generation_compaction" ||
+              record.type === "generation_continuation_paused")
+          ) {
+            if (!currentAt()) return false;
+            const parsed = generationContinuationNoticeSchema.safeParse(record);
+            if (
+              parsed.success &&
+              lastAppliedCommand !== "commit_revision" &&
+              !continuationPaused
+            ) {
+              const notice = parsed.data;
+              if (
+                notice.type === "generation_compaction" &&
+                notice.attempt === compactionAttempts + 1 &&
+                notice.remainingReviewCalls ===
+                  (authoringRunId ? remainingReviewCalls - 1 : undefined)
+              ) {
+                compactionAttempts = notice.attempt;
+                remainingReviewCalls =
+                  notice.remainingReviewCalls ?? remainingReviewCalls;
+                endInitialWait();
+                publishActivity(
+                  "continuing",
+                  "Continuing the build from its current state…",
+                );
+                return true;
+              }
+              if (
+                notice.type === "generation_continuation_paused" &&
+                notice.attempts === compactionAttempts
+              ) {
+                continuationPaused = true;
+                return true;
+              }
+            }
+            parserFailure = true;
+            throw Error("The build returned invalid continuation information.");
           }
           if (isAuthoringStepRecord(record)) {
             await savePlannedStep(record);
@@ -5059,6 +5104,16 @@ export const useOrb = create<State>((setState, getState) => ({
             return false;
           }
           if (!streamCurrent()) return false;
+          if (
+            continuationPaused &&
+            (!record ||
+              typeof record !== "object" ||
+              !("error" in record) ||
+              typeof record.error !== "string")
+          ) {
+            parserFailure = true;
+            throw Error("A scene update arrived after continuation paused.");
+          }
           if (
             connection.provider !== "chatgpt-hosted" &&
             applyGenerationCatalogRecord(record)
@@ -5576,6 +5631,15 @@ export const useOrb = create<State>((setState, getState) => ({
                         : streamErrorRecord
                           ? "stream-error"
                           : "stream-error"));
+      const pausedAtOutputLimit =
+        failureReason === "output-limit" &&
+        streamFailure === "output-limit" &&
+        !observationLimit &&
+        !reviewStarted &&
+        lastAppliedCommand !== "commit_revision" &&
+        (continuationPaused || compactionAttempts > 0);
+      const pauseMessage =
+        "Build paused at the output limit. Continue building when you’re ready.";
       if (signal.aborted) {
         diagnostic.terminal({
           reason: "client-abort",
@@ -5603,7 +5667,7 @@ export const useOrb = create<State>((setState, getState) => ({
         !signal.aborted &&
         getState().project.id === project.id
       ) {
-        finishRunExperience("error");
+        finishRunExperience(pausedAtOutputLimit ? "paused" : "error");
         const checkpoint = baseline ?? before;
         const buildHistory = getState().draftHistory[checkpoint.id];
         const buildRecovery = localBuildRecovery(buildHistory, checkpoint);
@@ -5655,7 +5719,7 @@ export const useOrb = create<State>((setState, getState) => ({
             ? (interruptedReviewContinuation.reviewProfile ?? "standard")
             : undefined,
         );
-        const recovery =
+        const savedRecovery =
           reviewStarted ||
           interruptedReviewContinuation?.reviewProfile === "extended"
             ? undefined
@@ -5666,6 +5730,10 @@ export const useOrb = create<State>((setState, getState) => ({
                 checkpoint,
                 ...(failureFeedback ? { feedback: failureFeedback } : {}),
               });
+        const recovery =
+          pausedAtOutputLimit && savedRecovery
+            ? { ...savedRecovery, pausedAtOutputLimit: true as const }
+            : savedRecovery;
         setState({
           phase:
             initial && restoreUi.phase === "landing"
@@ -5698,31 +5766,39 @@ export const useOrb = create<State>((setState, getState) => ({
               : restoreUi.future,
           generationRecovery: recovery,
           failedAuthoringAttempt:
-            checkpoint === before && recovery && !buildRecovery
+            checkpoint === before &&
+            recovery &&
+            !buildRecovery &&
+            !pausedAtOutputLimit
               ? { runId, recovery }
               : undefined,
           interruptedReviewContinuation,
-          error: localEditFailure
-            ? error.message
-            : correctionRejected
-              ? REVIEW_CORRECTION_GEOMETRY_ERROR
-              : reviewStarted ||
-                  interruptedReviewContinuation?.reviewProfile === "extended"
-                ? (reviewFailureCopy ??
-                  "Scene saved, but review could not finish. Your world is safe.")
-                : buildRecovery
-                  ? "Build paused at a checkpoint saved on this device. Continue building when you’re ready."
-                  : stale
-                    ? "Generation stopped after the account changed. Your last working scene is safe."
-                    : catalogMissing
-                      ? "A catalog model could not be loaded. Your last working scene is safe."
-                      : generationFailureCopy(
-                          failureReason ?? "parser-failure",
-                          sceneFailure?.application?.reason,
-                          sceneFailure,
-                        ),
+          ...(pausedAtOutputLimit ? { notice: pauseMessage } : {}),
+          error: pausedAtOutputLimit
+            ? ""
+            : localEditFailure
+              ? error.message
+              : correctionRejected
+                ? REVIEW_CORRECTION_GEOMETRY_ERROR
+                : reviewStarted ||
+                    interruptedReviewContinuation?.reviewProfile === "extended"
+                  ? (reviewFailureCopy ??
+                    "Scene saved, but review could not finish. Your world is safe.")
+                  : buildRecovery
+                    ? "Build paused at a checkpoint saved on this device. Continue building when you’re ready."
+                    : stale
+                      ? "Generation stopped after the account changed. Your last working scene is safe."
+                      : catalogMissing
+                        ? "A catalog model could not be loaded. Your last working scene is safe."
+                        : generationFailureCopy(
+                            failureReason ?? "parser-failure",
+                            sceneFailure?.application?.reason,
+                            sceneFailure,
+                          ),
         });
-        if (!reviewStarted)
+        if (pausedAtOutputLimit)
+          publishActivity("paused", pauseMessage, checkpoint.revision);
+        else if (!reviewStarted)
           publishActivity(
             "failed",
             getState().error ??

@@ -2412,12 +2412,14 @@ export default function Orbsie() {
   const nonterminalActivity = s.authoringActivity.filter(
     (activity) =>
       activity.kind !== "completed" &&
+      activity.kind !== "paused" &&
       activity.kind !== "cancelled" &&
       activity.kind !== "failed",
   );
   const terminalActivity = s.authoringActivity.filter(
     (activity) =>
       activity.kind === "completed" ||
+      activity.kind === "paused" ||
       activity.kind === "cancelled" ||
       activity.kind === "failed",
   );
@@ -3563,6 +3565,9 @@ export default function Orbsie() {
     s.generationRecovery?.projectId === s.project.id
       ? s.generationRecovery
       : undefined;
+  const canContinueBuild =
+    generationRecovery?.localBuildCheckpoint ||
+    generationRecovery?.pausedAtOutputLimit;
   const dismissGenerationFailure = () => {
     s.set({
       error: "",
@@ -5369,7 +5374,7 @@ export default function Orbsie() {
       {(s.error || s.notice) && (
         <div className={`toast ${s.error ? "error" : ""}`} role="status">
           <span className="toast-copy">{s.error || s.notice}</span>
-          {(s.error || generationRecovery?.localBuildCheckpoint) && (
+          {(s.error || canContinueBuild) && (
             <div className="toast-actions">
               {s.error && interruptedReviewContinuation ? (
                 <button
@@ -5387,11 +5392,9 @@ export default function Orbsie() {
                     disabled={s.building}
                     onClick={retryFailedGeneration}
                   >
-                    {generationRecovery.localBuildCheckpoint
-                      ? "Continue building"
-                      : "Try again"}
+                    {canContinueBuild ? "Continue building" : "Try again"}
                   </button>
-                  {!generationRecovery.localBuildCheckpoint && (
+                  {!canContinueBuild && (
                     <button
                       type="button"
                       className="toast-action"

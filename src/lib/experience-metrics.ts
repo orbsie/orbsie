@@ -9,7 +9,7 @@ export const EXPERIENCE_MILESTONES = [
 ] as const;
 
 export type ExperienceMilestone = (typeof EXPERIENCE_MILESTONES)[number];
-export type ExperienceOutcome = "success" | "error" | "cancelled";
+export type ExperienceOutcome = "success" | "error" | "paused" | "cancelled";
 
 export type ExperienceReservation = {
   entityId: string;

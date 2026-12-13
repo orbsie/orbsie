@@ -26,12 +26,14 @@ export function isAuthoringNoteRecord(value: unknown): boolean {
 
 export type AuthoringActivityKind =
   | "waiting"
+  | "continuing"
   | "planning"
   | "constructing"
   | "preparing"
   | "review-stage"
   | "applied"
   | "completed"
+  | "paused"
   | "cancelled"
   | "failed";
 
@@ -105,6 +107,7 @@ type ActivityScheduler = {
 
 const terminalActivityKinds = new Set<AuthoringActivityKind>([
   "completed",
+  "paused",
   "cancelled",
   "failed",
 ]);
@@ -168,6 +171,7 @@ export function createAuthoringActivityThrottle(
       }
       if (
         terminalActivityKinds.has(event.kind) ||
+        event.kind === "continuing" ||
         event.kind === "review-stage"
       ) {
         pending = undefined;
