@@ -1,8 +1,22 @@
 import { build } from "esbuild";
 import { chromium } from "@playwright/test";
+import sharp from "sharp";
+import { createHash } from "node:crypto";
 import { createServer } from "node:http";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
+
+const args = process.argv.slice(2);
+const portraitsOnly = args.includes("--portraits-only");
+const [output, ...requested] = args.filter(
+  (value) => value !== "--portraits-only",
+);
+if (args.includes("--help")) {
+  console.log(
+    "Usage: node scripts/bake-landing-orb-visuals.mjs [--portraits-only] [output-directory [theme-id...]]",
+  );
+  process.exit(0);
+}
 
 const result = await build({
   stdin: {
@@ -18,23 +32,15 @@ import {
   ORB_ATMOSPHERE_VERTEX_SHADER,
   ORB_RING_FRAGMENT_SHADER,
   ORB_RING_VERTEX_SHADER,
-  ORB_SUN_DIRECTION,
 } from "./src/lib/landing-orb-environment";
-import { LANDING_ORB_PORTRAIT_DIRECTORY, ORB_DAYLIGHT, ORB_MAP_WIDTH, ORB_MAP_HEIGHT, ORB_PORTRAIT_HALF_EXTENT, ORB_PORTRAIT_PREVIEW_SIZE, ORB_PORTRAIT_FULL_SIZE, landingOrbVisualBase } from "./src/lib/landing-orb-visuals";
-
-const PLANET_RINGS = [
-  [3.4, 3.55, "#f0d3d5", "#dfb8be", 0.74],
-  [3.66, 4.05, "#c9b5da", "#a994bd", 0.64],
-  [4.12, 4.34, "#ffebbd", "#f2cf92", 0.84],
-  [4.42, 4.66, "#d2c4e3", "#b4a4ca", 0.6],
-];
+import { ORB_PLANET_RADIUS, ORB_RING_BANDS, ORB_RING_ROTATION, landingOrbLighting, landingOrbPortraitExtent } from "./src/lib/landing-orb-presentation";
+import { LANDING_ORB_PORTRAIT_DIRECTORY, LANDING_ORB_VISUAL_DIRECTORY, ORB_MAP_TIERS, ORB_INITIAL_ASSET_BYTES, ORB_PORTRAIT_PREVIEW_SIZE, ORB_PORTRAIT_FULL_SIZE } from "./src/lib/landing-orb-visuals";
 
 function clampByte(v) {
   return Math.max(0, Math.min(255, Math.round(v)));
 }
 
-function maps(theme, art) {
-  const width = ORB_MAP_WIDTH, height = ORB_MAP_HEIGHT;
+function maps(theme, art, { width, height }) {
   const surface = document.createElement("canvas");
   const normal = document.createElement("canvas");
   const orm = document.createElement("canvas");
@@ -57,6 +63,13 @@ function maps(theme, art) {
   const aoBuffer = new Float32Array(width * height);
   const roughBuffer = new Float32Array(width * height);
   const metalBuffer = new Float32Array(width * height);
+  const xByColumn = new Float64Array(width);
+  const zByColumn = new Float64Array(width);
+  for (let column = 0; column < width; column++) {
+    const phi = 2 * Math.PI * (column + 0.5) / width;
+    xByColumn[column] = -Math.cos(phi);
+    zByColumn[column] = Math.sin(phi);
+  }
 
   // Precompute grounded landmark footprints for baked contact AO on the globe surface.
   const footprints = [];
@@ -76,9 +89,8 @@ function maps(theme, art) {
     const ring = Math.sin(theta);
     const y = Math.cos(theta);
     for (let column = 0; column < width; column++) {
-      const phi = 2 * Math.PI * (column + 0.5) / width;
-      const sx = -Math.cos(phi) * ring;
-      const sz = Math.sin(phi) * ring;
+      const sx = xByColumn[column] * ring;
+      const sz = zByColumn[column] * ring;
       const sample = art.surface(sx, y, sz, theme);
       const { color, bump = 0.5 } = sample;
       const index = row * width + column;
@@ -112,9 +124,8 @@ function maps(theme, art) {
       const y = Math.cos(theta);
       for (let dc = -colSpan; dc <= colSpan; dc++) {
         const col = (centerCol + dc + width) % width;
-        const phi = 2 * Math.PI * (col + 0.5) / width;
-        const sx = -Math.cos(phi) * ring;
-        const sz = Math.sin(phi) * ring;
+        const sx = xByColumn[col] * ring;
+        const sz = zByColumn[col] * ring;
         const distSq = (sx - fp.dx) ** 2 + (y - fp.dy) ** 2 + (sz - fp.dz) ** 2;
         if (distSq >= rSq) continue;
         const falloff = 1 - Math.sqrt(distSq) / fp.radius;
@@ -128,10 +139,10 @@ function maps(theme, art) {
   const sampleH = (row, column) => heights[
     Math.max(0, Math.min(height - 1, row)) * width + (column + width) % width
   ];
+  const strength = (width / ORB_MAP_TIERS.compact.width) * 3.4;
   for (let row = 0; row < height; row++) {
     const theta = Math.PI * (row + 0.5) / height;
     const poleScale = 1 / Math.max(0.18, Math.sin(theta));
-    const strength = (width / 1024) * 3.4;
     for (let column = 0; column < width; column++) {
       const dx = (sampleH(row, column - 1) - sampleH(row, column + 1)) * strength * poleScale;
       const dy = (sampleH(row + 1, column) - sampleH(row - 1, column)) * strength;
@@ -153,16 +164,58 @@ function maps(theme, art) {
   return { surface, normal, orm, emissive };
 }
 
-window.landingOrbIds = LANDING_ORB_THEMES.map(({ id }) => id);
-window.landingOrbPortraitDirectory = LANDING_ORB_PORTRAIT_DIRECTORY;
+function encode(canvas, quality) {
+  const data = canvas.toDataURL("image/webp", quality);
+  const prefix = "data:image/webp;base64,";
+  if (!data.startsWith(prefix)) throw Error("WebP encoding unavailable.");
+  const padding = data.endsWith("==") ? 2 : data.endsWith("=") ? 1 : 0;
+  return { data, size: ((data.length - prefix.length) * 3) / 4 - padding };
+}
+
+function encodeMaps(canvases, tier) {
+  const { maxBytes } = ORB_MAP_TIERS[tier];
+  const budget = tier === "compact" ? ORB_INITIAL_ASSET_BYTES : maxBytes;
+  const files = Object.entries(canvases).filter(([, canvas]) => canvas);
+  for (const quality of [0.90, 0.87, 0.84, 0.81, 0.78, 0.75]) {
+    const encoded = files.map(([kind, canvas]) => [kind, encode(canvas, quality)]);
+    const bytes = encoded.reduce((sum, [, file]) => sum + file.size, 0);
+    if (bytes <= maxBytes && encoded[0][1].size <= budget) {
+      return Object.fromEntries(encoded.map(([kind, file]) => [kind, file.data]));
+    }
+  }
+  throw Error("The " + tier + " map set exceeds its byte budget at quality 0.75.");
+}
+
+function encodePreview(canvas) {
+  for (const quality of [0.90, 0.87, 0.84, 0.81, 0.78, 0.75]) {
+    const file = encode(canvas, quality);
+    if (file.size <= ORB_INITIAL_ASSET_BYTES) return file.data;
+  }
+  throw Error("The preview portrait exceeds its byte budget at quality 0.75.");
+}
+
+window.landingOrbBakeSettings = {
+  themes: LANDING_ORB_THEMES.map((theme) => ({
+    id: theme.id,
+    seed: theme.seed,
+    hasEmissive: Boolean(landingOrbArt(theme)?.hasEmissive),
+  })),
+  directory: LANDING_ORB_PORTRAIT_DIRECTORY,
+  mapDirectory: LANDING_ORB_VISUAL_DIRECTORY,
+  mapTiers: ORB_MAP_TIERS,
+  initialAssetBytes: ORB_INITIAL_ASSET_BYTES,
+  portraitSizes: [ORB_PORTRAIT_PREVIEW_SIZE, ORB_PORTRAIT_FULL_SIZE],
+};
 window.renderLandingOrb = async ({id, portraitsOnly}) => {
   const theme = LANDING_ORB_THEMES.find((entry) => entry.id === id);
   const art = theme && landingOrbArt(theme);
-  if (!theme || !art || !landingOrbVisualBase(id)) throw Error("Expected a detailed landing theme.");
-  const base = landingOrbVisualBase(id);
-  const baked = portraitsOnly ? {} : maps(theme, art);
+  if (!theme || !art) throw Error("Expected a detailed landing theme.");
+  const light = landingOrbLighting(id);
+  const sunDirection = new THREE.Vector3(...light.keyPosition).normalize();
+  const base = "/maps/" + id;
+  const baked = portraitsOnly ? undefined : maps(theme, art, ORB_MAP_TIERS.high);
   const loader = new THREE.TextureLoader();
-  const [map, normalMap, ormMap, emissiveMap] = baked.surface && baked.normal && baked.orm
+  const [map, normalMap, ormMap, emissiveMap] = baked
     ? [
         new THREE.CanvasTexture(baked.surface),
         new THREE.CanvasTexture(baked.normal),
@@ -177,6 +230,7 @@ window.renderLandingOrb = async ({id, portraitsOnly}) => {
       ]);
   map.colorSpace = THREE.SRGBColorSpace;
   map.wrapS = THREE.RepeatWrapping;
+  normalMap.colorSpace = ormMap.colorSpace = THREE.NoColorSpace;
   normalMap.wrapS = THREE.RepeatWrapping;
   ormMap.wrapS = THREE.RepeatWrapping;
   if (emissiveMap) {
@@ -195,16 +249,16 @@ window.renderLandingOrb = async ({id, portraitsOnly}) => {
   const cloudTexture = art.clouds ? createOrbCloudTexture(theme, art.clouds) : undefined;
 
   const scene = new THREE.Scene();
-  scene.add(new THREE.AmbientLight(0xffffff, ORB_DAYLIGHT.ambient));
-  scene.add(new THREE.HemisphereLight(ORB_DAYLIGHT.sky, art.fill, ORB_DAYLIGHT.hemisphere));
-  const key = new THREE.DirectionalLight(ORB_DAYLIGHT.keyColor, ORB_DAYLIGHT.key);
-  key.position.set(...ORB_DAYLIGHT.keyPosition);
+  scene.add(new THREE.AmbientLight(0xffffff, light.ambient));
+  scene.add(new THREE.HemisphereLight(light.sky, art.fill, light.hemisphere));
+  const key = new THREE.DirectionalLight(light.keyColor, light.key);
+  key.position.set(...light.keyPosition);
   key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048);
-  key.shadow.bias = ORB_DAYLIGHT.shadowBias;
-  key.shadow.normalBias = ORB_DAYLIGHT.shadowNormalBias;
-  key.shadow.radius = ORB_DAYLIGHT.shadowRadius;
-  const extent = ORB_DAYLIGHT.shadowExtent;
+  key.shadow.bias = light.shadowBias;
+  key.shadow.normalBias = light.shadowNormalBias;
+  key.shadow.radius = light.shadowRadius;
+  const extent = light.shadowExtent;
   Object.assign(key.shadow.camera, { left: -extent, right: extent, top: extent, bottom: -extent });
   key.shadow.camera.updateProjectionMatrix();
   scene.add(key);
@@ -214,7 +268,7 @@ window.renderLandingOrb = async ({id, portraitsOnly}) => {
     new THREE.MeshStandardMaterial({
       map,
       normalMap,
-      normalScale: new THREE.Vector2(0.78, 0.78),
+      normalScale: new THREE.Vector2(light.normalScale, light.normalScale),
       aoMap: ormMap,
       aoMapIntensity: 0.78,
       roughnessMap: ormMap,
@@ -222,18 +276,19 @@ window.renderLandingOrb = async ({id, portraitsOnly}) => {
       emissiveMap: emissiveMap ?? null,
       emissive: emissiveMap ? new THREE.Color("#ffffff") : new THREE.Color("#000000"),
       emissiveIntensity: emissiveMap ? 1.15 : 0,
-      roughness: 1,
+      roughness: light.roughness,
       metalness: 1,
       envMap: envHandle?.texture ?? null,
-      envMapIntensity: 0.85,
+      envMapIntensity: light.environment,
     }),
   );
+  sphere.renderOrder = -3;
   sphere.receiveShadow = true;
   scene.add(sphere);
 
   if (art.clouds && cloudTexture) {
     const cloudMesh = new THREE.Mesh(
-      new THREE.SphereGeometry(3, 72, 48),
+      new THREE.SphereGeometry(ORB_PLANET_RADIUS, 72, 48),
       new THREE.MeshStandardMaterial({
         map: cloudTexture,
         transparent: true,
@@ -245,33 +300,35 @@ window.renderLandingOrb = async ({id, portraitsOnly}) => {
         emissiveIntensity: art.clouds.style === "embers" ? 0.85 : 0,
       }),
     );
+    cloudMesh.renderOrder = -2;
     cloudMesh.scale.setScalar(art.clouds.scale);
     scene.add(cloudMesh);
   }
 
   const atmosphere = new THREE.Mesh(
-    new THREE.SphereGeometry(3, 64, 48),
+    new THREE.SphereGeometry(ORB_PLANET_RADIUS, 64, 48),
     new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
       side: THREE.BackSide,
       uniforms: {
         glowColor: { value: new THREE.Color(theme.atmosphere) },
-        sunColor: { value: new THREE.Color(ORB_DAYLIGHT.keyColor) },
-        sunDirection: { value: ORB_SUN_DIRECTION.clone() },
-        visibility: { value: 1 },
+        sunColor: { value: new THREE.Color(light.keyColor) },
+        sunDirection: { value: sunDirection },
+        visibility: { value: light.atmosphere },
       },
       vertexShader: ORB_ATMOSPHERE_VERTEX_SHADER,
       fragmentShader: ORB_ATMOSPHERE_FRAGMENT_SHADER,
     }),
   );
+  atmosphere.renderOrder = -4;
   atmosphere.scale.setScalar(1.042);
   scene.add(atmosphere);
 
   if (theme.hasRings) {
     const ringGroup = new THREE.Group();
-    ringGroup.rotation.set(1.16, -0.08, -0.3);
-    for (const [inner, outer, innerHex, outerHex, baseOpacity] of PLANET_RINGS) {
+    ringGroup.rotation.set(...ORB_RING_ROTATION);
+    for (const [inner, outer, innerHex, outerHex, baseOpacity] of ORB_RING_BANDS) {
       const ringMesh = new THREE.Mesh(
         new THREE.RingGeometry(inner, outer, 128),
         new THREE.ShaderMaterial({
@@ -282,9 +339,9 @@ window.renderLandingOrb = async ({id, portraitsOnly}) => {
             outerRadius: { value: outer },
             baseOpacity: { value: baseOpacity },
             visibility: { value: 1 },
-            sunDirection: { value: ORB_SUN_DIRECTION.clone() },
+            sunDirection: { value: sunDirection },
             planetCenter: { value: new THREE.Vector3(0, 0, 0) },
-            planetRadius: { value: 3.0 },
+            planetRadius: { value: ORB_PLANET_RADIUS },
           },
           vertexShader: ORB_RING_VERTEX_SHADER,
           fragmentShader: ORB_RING_FRAGMENT_SHADER,
@@ -311,7 +368,7 @@ window.renderLandingOrb = async ({id, portraitsOnly}) => {
     for (const mat of Array.isArray(material) ? material : [material]) {
       if (mat instanceof THREE.MeshStandardMaterial && envHandle) {
         mat.envMap = envHandle.texture;
-        mat.envMapIntensity = 0.85;
+        mat.envMapIntensity = light.environment;
       }
     }
     const batch = new THREE.InstancedMesh(geometry, material, landmarks.length);
@@ -323,7 +380,7 @@ window.renderLandingOrb = async ({id, portraitsOnly}) => {
     scene.add(batch);
   }
 
-  const portraitExtent = ORB_PORTRAIT_HALF_EXTENT;
+  const portraitExtent = landingOrbPortraitExtent(Boolean(theme.hasRings));
   const camera = new THREE.OrthographicCamera(-portraitExtent, portraitExtent, portraitExtent, -portraitExtent, 0.1, 40);
   camera.position.set(0, 0, 14);
   camera.lookAt(0, 0, 0);
@@ -334,15 +391,9 @@ window.renderLandingOrb = async ({id, portraitsOnly}) => {
   const downsample = small.getContext("2d");
   downsample.imageSmoothingQuality = "high";
   downsample.drawImage(portrait, 0, 0, ORB_PORTRAIT_PREVIEW_SIZE, ORB_PORTRAIT_PREVIEW_SIZE);
-  const encoded = {
-    ...(baked.surface && baked.normal && baked.orm ? {
-      surface: baked.surface.toDataURL("image/webp", 0.90),
-      normal: baked.normal.toDataURL("image/webp", 0.89),
-      orm: baked.orm.toDataURL("image/webp", 0.90),
-      ...(baked.emissive ? { emissive: baked.emissive.toDataURL("image/webp", 0.88) } : {}),
-    } : {}),
-    ["portrait-" + ORB_PORTRAIT_PREVIEW_SIZE]: small.toDataURL("image/webp", 0.90),
-    ["portrait-" + ORB_PORTRAIT_FULL_SIZE]: portrait.toDataURL("image/webp", 0.90),
+  const portraits = {
+    [ORB_PORTRAIT_PREVIEW_SIZE]: encodePreview(small),
+    [ORB_PORTRAIT_FULL_SIZE]: encode(portrait, 0.90).data,
   };
   scene.traverse((obj) => {
     if (obj.isMesh) {
@@ -359,7 +410,14 @@ window.renderLandingOrb = async ({id, portraitsOnly}) => {
   key.shadow.dispose();
   renderer.dispose();
   renderer.forceContextLoss();
-  return encoded;
+  return {
+    portraits,
+    portraitExtent,
+    tiers: baked ? {
+      high: encodeMaps(baked, "high"),
+      compact: encodeMaps(maps(theme, art, ORB_MAP_TIERS.compact), "compact"),
+    } : undefined,
+  };
 };
 `,
     resolveDir: process.cwd(),
@@ -370,16 +428,170 @@ window.renderLandingOrb = async ({id, portraitsOnly}) => {
   format: "iife",
 });
 
-const server = createServer(async (request, response) => {
+function mapKinds(hasEmissive) {
+  return ["surface", "normal", "orm", ...(hasEmissive ? ["emissive"] : [])];
+}
+
+// Canvas encodes an sRGB ICC profile even for normal and ORM data. Strip the
+// metadata so those maps upload as numeric channels without recompressing them.
+// https://developers.google.com/speed/webp/docs/riff_container
+function stripWebPProfile(bytes) {
+  const header = bytes.subarray(0, 12);
   if (
-    /^\/landing-art\/v\d+\/[a-z-]+-(surface|normal|orm|emissive)\.webp$/.test(
-      request.url ?? "",
-    )
+    header.toString("ascii", 0, 4) !== "RIFF" ||
+    header.toString("ascii", 8) !== "WEBP"
   ) {
+    throw Error("Expected a WebP RIFF container.");
+  }
+  const chunks = [header];
+  for (let offset = 12; offset < bytes.length;) {
+    const type = bytes.toString("ascii", offset, offset + 4);
+    const size = bytes.readUInt32LE(offset + 4);
+    const end = offset + 8 + size + (size % 2);
+    if (end > bytes.length) throw Error("Truncated WebP chunk.");
+    if (type === "VP8X") bytes[offset + 8] &= ~0x20;
+    if (type !== "ICCP") chunks.push(bytes.subarray(offset, end));
+    offset = end;
+  }
+  const result = Buffer.concat(chunks);
+  result.writeUInt32LE(result.length - 8, 4);
+  return result;
+}
+
+async function inspectImage(
+  file,
+  data,
+  width,
+  height,
+  { colorSpace, portrait },
+) {
+  const bytes = stripWebPProfile(
+    Buffer.from(data.slice(data.indexOf(",") + 1), "base64"),
+  );
+  const image = sharp(bytes);
+  const info = await image.metadata();
+  if (
+    info.format !== "webp" ||
+    info.width !== width ||
+    info.height !== height ||
+    Boolean(info.hasAlpha) !== Boolean(portrait) ||
+    info.hasProfile
+  ) {
+    throw Error(`${file} has unexpected dimensions, alpha, or color profile.`);
+  }
+  const metadata = {
+    file,
+    width,
+    height,
+    bytes: bytes.length,
+    sha256: createHash("sha256").update(bytes).digest("hex"),
+    colorSpace,
+  };
+  if (portrait) {
+    const alpha = await image.extractChannel("alpha").raw().toBuffer();
+    const bounds = { left: width, top: height, right: -1, bottom: -1 };
+    for (let pixel = 0; pixel < alpha.length; pixel++) {
+      if (alpha[pixel] === 0) continue;
+      const x = pixel % width;
+      const y = Math.floor(pixel / width);
+      bounds.left = Math.min(bounds.left, x);
+      bounds.top = Math.min(bounds.top, y);
+      bounds.right = Math.max(bounds.right, x);
+      bounds.bottom = Math.max(bounds.bottom, y);
+    }
+    if (
+      bounds.left === 0 ||
+      bounds.top === 0 ||
+      bounds.right === width - 1 ||
+      bounds.bottom === height - 1 ||
+      bounds.right - bounds.left < width / 2 ||
+      bounds.bottom - bounds.top < height / 2
+    ) {
+      throw Error(`${file} has a clipped or empty portrait.`);
+    }
+    metadata.alphaBounds = bounds;
+  }
+  return { metadata, bytes };
+}
+
+async function bakeTheme(page, theme, settings, previous) {
+  const { id, seed, hasEmissive } = theme;
+  const rendered = await page.evaluate(
+    (options) => window.renderLandingOrb(options),
+    { id, portraitsOnly },
+  );
+  const files = [];
+  const tiers = previous?.tiers ?? {};
+  if (!portraitsOnly) {
+    for (const [tier, { width, height, maxBytes }] of Object.entries(
+      settings.mapTiers,
+    )) {
+      const maps = {};
+      let mapBytes = 0;
+      for (const kind of mapKinds(hasEmissive)) {
+        const base = tier === "compact" ? `${id}-compact` : id;
+        const image = await inspectImage(
+          `${base}-${kind}.webp`,
+          rendered.tiers[tier][kind],
+          width,
+          height,
+          {
+            colorSpace:
+              kind === "surface" || kind === "emissive" ? "srgb" : "linear",
+          },
+        );
+        maps[kind] = image.metadata;
+        mapBytes += image.metadata.bytes;
+        files.push(image);
+      }
+      if (
+        mapBytes > maxBytes ||
+        (tier === "compact" && maps.surface.bytes > settings.initialAssetBytes)
+      ) {
+        throw Error(`${id} ${tier} maps exceed their byte budget.`);
+      }
+      tiers[tier] = { mapBytes, maps };
+    }
+  }
+
+  const portraits = {};
+  for (const size of settings.portraitSizes) {
+    const image = await inspectImage(
+      `${id}-portrait-${size}.webp`,
+      rendered.portraits[size],
+      size,
+      size,
+      { colorSpace: "srgb", portrait: true },
+    );
+    if (
+      size === settings.portraitSizes[0] &&
+      image.metadata.bytes > settings.initialAssetBytes
+    ) {
+      throw Error(`${id} preview portrait exceeds its byte budget.`);
+    }
+    portraits[size] = image.metadata;
+    files.push(image);
+  }
+  return {
+    files,
+    manifestEntry: {
+      seed,
+      hasEmissive,
+      tiers,
+      portraitHalfExtent: rendered.portraitExtent,
+      portraits,
+    },
+  };
+}
+
+let mapFolder;
+const server = createServer(async (request, response) => {
+  const map = /^\/maps\/([a-z-]+-(?:surface|normal|orm|emissive)\.webp)$/.exec(
+    request.url ?? "",
+  );
+  if (map) {
     try {
-      const bytes = await readFile(
-        resolve(process.cwd(), "public" + request.url),
-      );
+      const bytes = await readFile(resolve(mapFolder, map[1]));
       response.writeHead(200, { "content-type": "image/webp" }).end(bytes);
     } catch {
       response.writeHead(404).end();
@@ -396,43 +608,66 @@ const server = createServer(async (request, response) => {
       .end('<!doctype html><script src="/fixture.js"></script>');
 });
 await new Promise((done) => server.listen(0, "127.0.0.1", done));
-const browser = await chromium.launch({
-  args: [
-    "--use-gl=angle",
-    "--use-angle=swiftshader",
-    "--enable-unsafe-swiftshader",
-  ],
-});
+let browser;
 try {
-  const args = process.argv.slice(2);
-  const portraitsOnly = args.includes("--portraits-only");
-  const [output, ...requested] = args.filter(
-    (value) => value !== "--portraits-only",
-  );
+  browser = await chromium.launch({
+    args: [
+      "--use-gl=angle",
+      "--use-angle=swiftshader",
+      "--enable-unsafe-swiftshader",
+    ],
+  });
   const page = await browser.newPage();
   await page.goto(`http://127.0.0.1:${server.address().port}`);
-  const { ids, directory } = await page.evaluate(() => ({
-    ids: window.landingOrbIds,
-    directory: window.landingOrbPortraitDirectory,
-  }));
-  const folder = resolve(output ?? `public${directory}`);
-  await mkdir(folder, { recursive: true });
-  if (requested.some((id) => !ids.includes(id)))
-    throw Error("An unknown landing theme was selected.");
-  for (const id of requested.length ? requested : ids) {
-    const files = await page.evaluate(
-      (options) => window.renderLandingOrb(options),
-      { id, portraitsOnly },
+  const settings = await page.evaluate(() => window.landingOrbBakeSettings);
+  const selections = new Set(requested);
+  const themes = settings.themes.filter(
+    ({ id }) => !selections.size || selections.has(id),
+  );
+  if (selections.size && themes.length !== selections.size) {
+    const unknown = [...selections].filter(
+      (id) => !themes.some((theme) => theme.id === id),
     );
-    for (const [kind, data] of Object.entries(files)) {
-      if (!data.startsWith("data:image/webp;base64,"))
-        throw Error("WebP encoding unavailable.");
-      const bytes = Buffer.from(data.slice(data.indexOf(",") + 1), "base64");
-      await writeFile(resolve(folder, `${id}-${kind}.webp`), bytes);
-      console.log(id, kind, bytes.length);
+    throw Error(`Unknown landing theme: ${unknown.join(", ")}`);
+  }
+  const folder = resolve(output ?? `public${settings.directory}`);
+  await mkdir(folder, { recursive: true });
+  const manifestFile = resolve(folder, "manifest.json");
+  let manifest = { schemaVersion: 1, themes: {} };
+  try {
+    manifest = JSON.parse(await readFile(manifestFile, "utf8"));
+    if (manifest.schemaVersion !== 1 || !manifest.themes) {
+      throw Error(`${manifestFile} has an unsupported schema.`);
     }
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+  }
+  for (const theme of themes) {
+    const previous = manifest.themes[theme.id];
+    mapFolder = previous?.tiers?.high
+      ? folder
+      : resolve(`public${settings.mapDirectory}`);
+    console.log(`Baking ${theme.id}`);
+    const { files, manifestEntry } = await bakeTheme(
+      page,
+      theme,
+      settings,
+      previous,
+    );
+    for (const { metadata, bytes } of files) {
+      await writeFile(resolve(folder, metadata.file), bytes);
+      console.log(metadata.file, metadata.bytes);
+    }
+    if (!portraitsOnly && !theme.hasEmissive) {
+      await rm(resolve(folder, `${theme.id}-emissive.webp`), { force: true });
+      await rm(resolve(folder, `${theme.id}-compact-emissive.webp`), {
+        force: true,
+      });
+    }
+    manifest.themes[theme.id] = manifestEntry;
+    await writeFile(manifestFile, `${JSON.stringify(manifest, null, 2)}\n`);
   }
 } finally {
-  await browser.close();
+  await browser?.close();
   server.close();
 }
