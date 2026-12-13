@@ -1,0 +1,249 @@
+{
+  "implementation": "2c288437",
+  "artifactSha256": "e41567f3071a544c3e377df4e47080b25c88ce73a3e8d8eff41568a0a18b6b0e",
+  "commands": 19,
+  "replaySeed": 319,
+  "bakedGeometry": [
+    {
+      "id": "floor",
+      "sha256": "3566ce2df65f99edf43ac5a5f37786afe7151b4a642be6ac27308358248fac74",
+      "bounds": {
+        "min": [
+          -4,
+          -0.08,
+          -3.2
+        ],
+        "max": [
+          4,
+          0.08,
+          3.2
+        ]
+      }
+    },
+    {
+      "id": "key",
+      "sha256": "c69fd8f6a45bde4f8638e3b645310d3c9fa15a6a6fd5bc7ae0030b805c1c1aa2",
+      "bounds": {
+        "min": [
+          -0.27,
+          0.33,
+          -0.47000000000000003
+        ],
+        "max": [
+          0.27,
+          0.47000000000000003,
+          0.49500000000000005
+        ]
+      }
+    },
+    {
+      "id": "gate",
+      "sha256": "64611665fd637e9a1bc2dbd744a419d7159174412be53cadfef90993eb84062f",
+      "bounds": {
+        "min": [
+          -0.725,
+          0,
+          -0.725
+        ],
+        "max": [
+          0.725,
+          0.95,
+          0.725
+        ]
+      }
+    },
+    {
+      "id": "dock",
+      "sha256": "4eeb8a81d616561f8c9681e538bc08ba63f8291cd13b76db269f25438f0bcf10",
+      "bounds": {
+        "min": [
+          -0.58,
+          0,
+          -0.58
+        ],
+        "max": [
+          0.58,
+          0.12,
+          0.58
+        ]
+      }
+    },
+    {
+      "id": "decorative-gear",
+      "sha256": "dd1b129a84078b31d98a5efd800a5004f907cafdb88979f13a6d5c5c079653f5",
+      "bounds": {
+        "min": [
+          -0.614695817232132,
+          0,
+          -0.614695817232132
+        ],
+        "max": [
+          0.614695817232132,
+          0.18,
+          0.614695817232132
+        ]
+      }
+    }
+  ],
+  "originalProposedVerification": {
+    "version": 1,
+    "projectId": "03302d55-86df-4558-ab00-36278098a723",
+    "revision": 19,
+    "digest": "e57a80821d08c4785b54c2a61c91cc8fc0e71a0f6ab97e96850a3ba77b97f74b",
+    "seed": 319,
+    "status": "inconclusive",
+    "cases": [
+      {
+        "id": "delivery-route",
+        "frames": 14,
+        "checks": [
+          {
+            "type": "input-response",
+            "status": "passed"
+          },
+          {
+            "type": "collect-after-input",
+            "status": "passed",
+            "neutralCollected": false
+          },
+          {
+            "type": "score",
+            "status": "passed"
+          },
+          {
+            "type": "variable",
+            "status": "passed"
+          },
+          {
+            "type": "outcome",
+            "status": "inconclusive"
+          },
+          {
+            "type": "input-dependent-win",
+            "status": "inconclusive",
+            "neutralWin": {
+              "frames": 180
+            }
+          },
+          {
+            "type": "restart-replay",
+            "status": "inconclusive"
+          },
+          {
+            "type": "grid-blocker",
+            "status": "inconclusive",
+            "blocker": {
+              "status": "passed",
+              "reason": "blocks-target",
+              "reachedAfterChange": false
+            }
+          }
+        ],
+        "route": {
+          "status": "target-unavailable",
+          "completed": 1,
+          "total": 3
+        }
+      },
+      {
+        "id": "blocked-east",
+        "frames": 30,
+        "checks": [
+          {
+            "type": "outcome",
+            "status": "passed"
+          },
+          {
+            "type": "score",
+            "status": "passed"
+          },
+          {
+            "type": "variable",
+            "status": "passed"
+          },
+          {
+            "type": "restart",
+            "status": "passed"
+          }
+        ]
+      }
+    ]
+  },
+  "independentBrowserInputAndGateChecks": {
+    "version": 1,
+    "projectId": "03302d55-86df-4558-ab00-36278098a723",
+    "revision": 19,
+    "digest": "e57a80821d08c4785b54c2a61c91cc8fc0e71a0f6ab97e96850a3ba77b97f74b",
+    "seed": 319,
+    "status": "failed",
+    "cases": [
+      {
+        "id": "browser-observed-input",
+        "frames": 41,
+        "checks": [
+          {
+            "type": "input-response",
+            "status": "passed"
+          },
+          {
+            "type": "collect-after-input",
+            "status": "passed",
+            "neutralCollected": false
+          },
+          {
+            "type": "score",
+            "status": "passed"
+          },
+          {
+            "type": "variable",
+            "status": "passed"
+          },
+          {
+            "type": "outcome",
+            "status": "passed"
+          },
+          {
+            "type": "input-dependent-win",
+            "status": "passed",
+            "neutralWin": {
+              "frames": 180
+            }
+          },
+          {
+            "type": "restart-replay",
+            "status": "passed"
+          },
+          {
+            "type": "grid-blocker",
+            "status": "failed",
+            "blocker": {
+              "status": "passed",
+              "reason": "blocks-target",
+              "reachedAfterChange": false
+            }
+          }
+        ]
+      },
+      {
+        "id": "required-dynamic-passage",
+        "frames": 41,
+        "checks": [
+          {
+            "type": "grid-blocker",
+            "status": "passed",
+            "blocker": {
+              "status": "passed",
+              "reason": "blocks-target",
+              "reachedAfterChange": true
+            }
+          }
+        ],
+        "route": {
+          "status": "passed",
+          "completed": 2,
+          "total": 2
+        }
+      }
+    ]
+  }
+}

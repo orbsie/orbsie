@@ -13,5 +13,11 @@
   "paidCallsThisMilestone": 2,
   "additionalPaidCallsAuthorized": 0,
   "publicRetainedResponseReplay": "astra-public-replay/report.json",
-  "publicReplay": "passed: exact scene/materials, export and disconnected keyboard win/restart; zero provider calls"
+  "publicReplay": "passed: exact scene/materials, export and disconnected keyboard win/restart; zero provider calls",
+  "guidanceFollowup": {
+    "promptAndEnvelopeTests": 174,
+    "retainedRealArtifactRegressionTests": 1,
+    "build": "passed",
+    "modelCalls": 0
+  }
 }
