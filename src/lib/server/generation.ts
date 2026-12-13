@@ -798,16 +798,23 @@ export async function generateCommands({
         });
   if (validatedReviewImage && capabilities?.imageInput?.supported !== true)
     throw new UnsupportedReviewImageError();
-  const editScope = deriveAuthoringEditScope(prompt, selected, project);
+  const resumedAuthoring =
+    authoringResume === undefined
+      ? undefined
+      : validateAuthoringResume(project, authoringResume);
+  if (resumedAuthoring && selected !== undefined)
+    throw new HttpError(
+      400,
+      "Build continuation cannot change a selected object.",
+    );
+  const editScope = deriveAuthoringEditScope(prompt, selected, project, {
+    continuingPlan: resumedAuthoring !== undefined,
+  });
   selected = editScope.kind === "selected" ? editScope.targetId : undefined;
   const assetPolicy = deriveScopedAssetPolicy(prompt, editScope, project);
   // Selected edits are one transaction; a rejected later command must not
   // promote an earlier fragment as a recoverable checkpoint.
   if (editScope.kind === "selected") authoringCheckpoints = false;
-  const resumedAuthoring =
-    authoringResume === undefined
-      ? undefined
-      : validateAuthoringResume(project, authoringResume);
   if (resumedAuthoring && (!authoringCheckpoints || !authoringPlan))
     throw new HttpError(
       400,
@@ -1415,17 +1422,24 @@ export async function generateCommands({
             let draftCursor = cursor;
             const draftPolicy = { ...assetPolicy };
             for (const command of commands) {
-              const acceptedRound = outputAttempts
-                ? acceptedCommands?.get(commandDigest(command))
-                : undefined;
-              if (acceptedRound !== undefined && acceptedRound < providerRound)
-                continue;
+              const normalized = parseModelCommandForProcessing(
+                command,
+                localModeling,
+                browserModeling,
+                draft,
+                true,
+              );
               const validated = enforceAssetPolicy(
                 draft,
-                command,
+                normalized,
                 draftPolicy,
                 editScope,
               );
+              const acceptedRound = outputAttempts
+                ? acceptedCommands?.get(commandDigest(validated))
+                : undefined;
+              if (acceptedRound !== undefined && acceptedRound < providerRound)
+                continue;
               assertAuthoringEditCommand(editScope, draft, validated);
               assertModelingCommand(validated, localModeling, browserModeling);
               const applied = applyModelOperation(

@@ -159,3 +159,47 @@ it("advertises compiled records only on compatible output formats and browser ca
     systemPromptForCapabilities(false, true, "json-schema-strict", false, true),
   ).not.toContain("build_game_system");
 });
+
+it("does not duplicate a repeated compiled kit after output-cap compaction", async () => {
+  const replies = [
+    { records: [{ type: "build_model_kit", kit }], finish: "length" },
+    {
+      records: [
+        { type: "build_model_kit", kit },
+        { type: "commit_revision", message: "Ready." },
+      ],
+      finish: "stop",
+    },
+  ];
+  const fetcher = vi.fn(async () => {
+    const reply = replies.shift()!;
+    const content = JSON.stringify({ commands: reply.records });
+    return new Response(
+      `data: ${JSON.stringify({ choices: [{ delta: { content }, finish_reason: reply.finish }] })}\n\ndata: [DONE]\n\n`,
+    );
+  });
+  vi.stubGlobal("fetch", fetcher);
+  const claim = vi.fn(async () => true);
+  const stream = await generateCommands({
+    provider: "openai",
+    model: "gpt-6-astra",
+    key: "synthetic-compiler-key",
+    prompt: "Build an original detailed place",
+    project: blankProject(),
+    signal: new AbortController().signal,
+    browserModeling: true,
+    surfaceSlotEditing: true,
+    outputFormat: "json-object",
+    claimOutputContinuation: claim,
+  });
+  const records = (await new Response(stream).text())
+    .trim()
+    .split("\n")
+    .map((line) => JSON.parse(line));
+  expect(
+    records.filter((record) => record.type === "reserve_entity"),
+  ).toHaveLength(1);
+  expect(records.at(-1)).toMatchObject({ type: "commit_revision" });
+  expect(claim).toHaveBeenCalledOnce();
+  expect(fetcher).toHaveBeenCalledTimes(2);
+});

@@ -169,6 +169,7 @@ export async function POST(request: Request) {
       throw new HttpError(400, "Check your connection and world data.");
     if (parsed.data.authoringResume) {
       if (
+        parsed.data.selected !== undefined ||
         parsed.data.authoringCheckpoints !== true ||
         process.env.ORBSIE_AUTHORING_PLAN !== "1" ||
         process.env.ORBSIE_AUTHORING_CHECKPOINTS !== "1"
