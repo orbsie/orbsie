@@ -282,14 +282,28 @@ function maintenanceCrane(): Piece[] {
 function pressureDome(): Piece[] {
   const center: OrbVector = [0, 0.71, 0];
   const radius = 0.485;
-  const panels = ["#8de5cb", "#47bfc4", "#56d3c9", "#9be5c6"];
+  const panels = ["#326879", "#245469", "#376c81", "#3f7484"];
   const deep = "#21627d";
   const brace = "#417b89";
   const enamel = "#e5d6a0";
   const hatch: OrbVector = [0, 0.64, -0.503];
+  const windowColors = ["#ffc05c", "#ffe19b", "#f0a550"];
+  const foundation = "#214651";
   return [
+    lathe(
+      [
+        [0, -0.046],
+        [0.72, -0.046],
+        [0.8, 0.022],
+        [0.72, 0.087],
+        [0, 0.087],
+      ],
+      foundation,
+      undefined,
+      9,
+    ),
     {
-      geometry: new THREE.SphereGeometry(radius, 26, 16),
+      geometry: new THREE.SphereGeometry(radius, 20, 12),
       position: center,
       color: "#174e69",
     },
@@ -310,10 +324,10 @@ function pressureDome(): Piece[] {
         tau / 8 - 0.048,
         1.77,
         1.02,
-        index % 2 ? "#248499" : "#2f9fa5",
+        index % 2 ? "#1f415c" : "#29556d",
       ),
     ]),
-    shellPanel(center, 0.498, 0, tau, 0, 0.242, "#d5ecce"),
+    shellPanel(center, 0.498, 0, tau, 0, 0.242, "#8cb4ad"),
     ring([0, 0.817, 0], 0.48, 0.022, "#f4ce86"),
     ring([0, 0.59, 0], 0.476, 0.023, "#75e2cf"),
     ring([0, 0.46, 0], 0.418, 0.016, "#37828f"),
@@ -358,13 +372,13 @@ function pressureDome(): Piece[] {
         lens(
           at(0.526),
           direction,
-          0.096,
-          0.096,
+          0.111,
+          0.102,
           0.033,
-          index % 2 ? "#6bc4b9" : "#e7c788",
+          windowColors[index % windowColors.length],
         ),
-        bezel(at(0.532), direction, 0.107, 0.017, enamel),
-        lens(at(0.553, 0.039), direction, 0.063, 0.016, 0.009, "#defff1"),
+        bezel(at(0.532), direction, 0.122, 0.017, "#b29064"),
+        lens(at(0.553, 0.039), direction, 0.073, 0.019, 0.009, "#fff1c6"),
         faceAlong(
           plate(at(0.555, -0.029), [0.153, 0.032, 0.019], deep),
           direction,
@@ -415,15 +429,16 @@ const wing: readonly WingSection[] = [
   [0.12, -0.504, 0.454, 0.003, 0.174],
   [0.24, -0.47, 0.432, 0.012, 0.124],
   [0.37, -0.409, 0.351, 0.028, 0.088],
-  [0.51, -0.319, 0.275, 0.03, 0.061],
-  [0.65, -0.225, 0.241, 0.018, 0.045],
-  [0.78, -0.102, 0.242, 0.013, 0.032],
-  [0.89, 0.015, 0.271, 0.03, 0.021],
-  [0.99, 0.132, 0.342, 0.068, 0.013],
-  [1.08, 0.245, 0.406, 0.132, 0.008],
-  [1.15, 0.433, 0.433, 0.187, 0],
+  [0.51, -0.36, 0.328, 0.022, 0.061],
+  [0.65, -0.292, 0.325, 0.016, 0.054],
+  [0.78, -0.21, 0.316, 0.018, 0.036],
+  [0.89, -0.126, 0.32, 0.038, 0.025],
+  [0.99, -0.025, 0.343, 0.07, 0.017],
+  [1.1, 0.104, 0.387, 0.113, 0.01],
+  [1.23, 0.362, 0.362, 0.18, 0],
 ];
-const chordSteps = 18;
+const chordSteps = 12;
+const wingtip = wing[wing.length - 1][0];
 
 function wingPoint(
   section: WingSection,
@@ -439,9 +454,9 @@ function wingPoint(
     x,
     0.38 +
       rise +
-      0.11 * flex +
+      0.19 * flex +
       (back ? thickness : -0.58 * thickness) * arch +
-      0.13 * (0.5 - chord) * (1 - Math.abs(x) / 1.15),
+      0.13 * (0.5 - chord) * (1 - Math.abs(x) / wingtip),
     THREE.MathUtils.lerp(leading, trailing, chord),
   ];
 }
@@ -458,7 +473,7 @@ function mantaWing(back: boolean): Piece {
     for (let step = 0; step <= (tip ? 0 : chordSteps); step++) {
       const chord = tip ? 0.5 : step / chordSteps;
       positions.push(...wingPoint(section, x, chord, back));
-      uvs.push((x / 1.15 + 1) / 2, chord);
+      uvs.push((x / wingtip + 1) / 2, chord);
     }
     return start;
   });
@@ -482,7 +497,7 @@ function mantaWing(back: boolean): Piece {
   geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
-  return { geometry, color: back ? "#246888" : "#b1e6dc" };
+  return { geometry, color: back ? "#183958" : "#74b0b7" };
 }
 
 function mantaSkin(x: number, z: number, back: boolean): OrbVector {
@@ -610,6 +625,16 @@ function manta(): Piece[] {
   return [
     mantaWing(true),
     mantaWing(false),
+    ...[-1, 1].map((side) =>
+      pipe(
+        wing
+          .slice(4)
+          .map((section) => wingPoint(section, side * section[0], 0.035, true)),
+        0.023,
+        "#a7dad4",
+        10,
+      ),
+    ),
     taperedFin(
       [
         [0, 0.406, 0.402],
@@ -955,20 +980,20 @@ function iceObservatory(): Piece[] {
   const dome: OrbVector = [0, 0.56, 0];
   const slit = 4.43;
   const opening = 0.44;
-  const panelCount = 8;
+  const panelCount = 7;
   const panelWidth = (tau - 2 * opening) / panelCount;
   const frame = "#c8edeb";
   const blue = "#315c7b";
   const ivory = "#f3f4df";
-  const scopeAim: OrbVector = [0.28, 0.48, -0.83];
-  const glass = ["#4c8cb4", "#71c4d5", "#9bdbe1", "#599fbf"];
+  const scopeAim: OrbVector = [0.25, 0.62, -0.74];
+  const glass = ["#366486", "#5993ad", "#5c9db4", "#3d7598"];
   const door: OrbVector = [0.016, 0.276, -0.485];
 
   return [
     ...rockShelf([0, -0.037, 0], [0.76, 0.19, 0.68], 1.3, [
-      "#4b7595",
-      "#8ab8ce",
-      "#d4eced",
+      "#263b58",
+      "#4b6b90",
+      "#96cbd9",
     ]),
     ...rockShelf([-0.07, 0.07, -0.056], [0.664, 0.111, 0.606], 3.4, [
       "#93c2d0",
@@ -1024,6 +1049,17 @@ function iceObservatory(): Piece[] {
       undefined,
       20,
     ),
+    lathe(
+      [
+        [0.466, 0.299],
+        [0.485, 0.313],
+        [0.485, 0.379],
+        [0.464, 0.392],
+      ],
+      "#e7a54b",
+      undefined,
+      14,
+    ),
     ring([0, 0.482, 0], 0.514, 0.019, "#5383a2"),
     ring([0, 0.554, 0], 0.409, 0.025, blue),
     lathe(
@@ -1075,8 +1111,8 @@ function iceObservatory(): Piece[] {
       ];
       return [
         branch(at(0.494, 0.158), at(0.467, 0.407), 0.038, 0.032, "#b6d5e2"),
-        lens(at(0.472, 0.331), azimuth, 0.078, 0.04, 0.02, blue),
-        lens(at(0.492, 0.339), azimuth, 0.045, 0.016, 0.007, "#f3dbab"),
+        lens(at(0.487, 0.347), azimuth, 0.103, 0.055, 0.026, blue),
+        lens(at(0.504, 0.351), azimuth, 0.079, 0.039, 0.016, "#ffd383"),
       ];
     }),
     ...rockShelf([-0.53, 0.023, -0.25], [0.212, 0.15, 0.251], 0.5, [
@@ -1267,10 +1303,10 @@ function frostSpires(): Piece[] {
     ),
     ...mineralSpire(
       [0.457, 0.4, 0.157],
-      [0.644, 1.16, 0.276],
-      0.265,
+      [0.574, 0.86, 0.267],
+      0.215,
       0.32,
-      whiteIce,
+      blueIce,
       true,
     ),
     ...mineralSpire(
@@ -1283,10 +1319,10 @@ function frostSpires(): Piece[] {
     ),
     ...mineralSpire(
       [-0.747, 0.36, -0.309],
-      [-0.954, 0.895, -0.373],
-      0.194,
+      [-0.901, 1.052, -0.373],
+      0.204,
       0.29,
-      blueIce,
+      whiteIce,
       true,
     ),
     ...mineralSpire(
@@ -1380,14 +1416,14 @@ function fluoriteSteps(root: OrbVector, size: number): Piece[] {
 }
 
 function geodeShell(): Piece[] {
-  const angles = bands(24);
-  const rock = ["#393249", "#514258", "#685366", "#735c72", "#4a3b51"];
-  const crust = ["#645066", "#8a697f", "#a17b85", "#705369"];
+  const angles = bands(16);
+  const rock = ["#252235", "#332f42", "#41394c", "#524557", "#282638"];
+  const crust = ["#393042", "#463b50", "#5a4858", "#46374c"];
   const chalcedony = ["#8376aa", "#a992b9", "#c2a4c2", "#a58daf"];
   const agate = ["#9a68b4", "#814aa0", "#af78c1", "#a66fba"];
-  const lip = ["#d1a5d5", "#e9c9d9", "#ac83c8", "#c499cd"];
+  const lip = ["#ad7ebe", "#d8b8cc", "#81699e", "#b68bc3"];
   const roughQuartz = ["#9570b3", "#6c498b", "#8b64af", "#b187c2"];
-  const interior = ["#39224e", "#452b62", "#54316b", "#70478a", "#4a3262"];
+  const interior = ["#20162f", "#30203f", "#351e49", "#472858", "#2e2042"];
   // Rings run from the closed back to the cut edge, then down into the cavity.
   const layers = [
     [0.43, 0.61, 0.633, 0.11, 0.53, rock],
@@ -1407,9 +1443,9 @@ function geodeShell(): Piece[] {
     angles.map((angle, index): OrbVector => {
       const wobble =
         1 +
-        0.064 * Math.sin(index * 2.52 + 0.43) +
+        0.094 * Math.sin(index * 2.52 + 0.43) +
         0.035 * Math.cos(index * 1.42) +
-        0.063 * Math.sin(angle * 3 + 0.8);
+        0.089 * Math.sin(angle * 3 + 0.8);
       const azimuth = angle + (level < 3 ? (3 - level) * 0.087 : 0);
       const x = -0.045 + 0.955 * width * wobble * Math.cos(azimuth);
       const y =
@@ -1485,136 +1521,44 @@ function crystalGrotto(): Piece[] {
       "#795197",
       "#a173b9",
     ]),
-    // The rear spray rises from a separate shelf, with the throat still visible beside it.
+    // A dominant cluster rises on one side. The dark throat stays open beside it.
     ...crystalSpray(
-      [-0.16, 0.294, 0.258],
+      [0.29, 0.192, -0.23],
       [
-        [[-0.076, 0.576, -0.248], 0.115, 0.34, celestite],
-        [[0.137, 0.439, -0.163], 0.102, 0.87, amethyst],
-        [[-0.23, 0.353, -0.264], 0.091, 1.13, quartz],
-        [[0.031, 0.271, -0.346], 0.085, 0.25, rose],
+        [[0.075, 1.109, -0.055], 0.203, 0.21, amethyst],
+        [[0.378, 0.777, -0.187], 0.147, 0.91, amethyst],
+        [[-0.242, 0.712, -0.239], 0.133, 0.63, quartz],
+        [[0.401, 0.457, -0.252], 0.101, 0.37, rose],
       ],
     ),
     ...crystalSpray(
-      [0.613, 0.663, -0.145],
+      [-0.39, 0.22, -0.337],
       [
-        [[-0.366, 0.216, -0.139], 0.076, 0.48, amethyst],
-        [[-0.381, 0.047, -0.159], 0.064, 0.99, celestite],
-        [[-0.293, 0.286, -0.049], 0.067, 0.25, rose],
+        [[-0.158, 0.635, -0.044], 0.124, 0.44, amethyst],
+        [[-0.287, 0.431, -0.205], 0.081, 0.74, quartz],
+      ],
+    ),
+    ...fluoriteSteps([-0.235, 0.193, -0.605], 0.22),
+    ...crystalSpray(
+      [-0.23, 0.18, -0.572],
+      [
+        [[-0.036, 0.346, -0.119], 0.102, 1.18, fluorite],
+        [[0.201, 0.228, -0.079], 0.082, 0.63, fluorite],
+        [[-0.224, 0.143, -0.067], 0.065, 0.5, fluorite],
       ],
     ),
     ...crystalSpray(
-      [-0.45, 0.957, -0.203],
+      [-0.805, 0.15, -0.26],
       [
-        [[0.092, -0.334, -0.126], 0.095, 0.51, quartz],
-        [[0.213, -0.22, -0.044], 0.081, 0.74, amethyst],
-        [[0.038, -0.179, -0.226], 0.062, 0.3, rose],
-      ],
-    ),
-    ...fluoriteSteps([-0.315, 0.193, -0.607], 0.185),
-    ...mineralSpire(
-      [0.28, 0.189, -0.223],
-      [0.382, 0.795, -0.301],
-      0.164,
-      0.21,
-      amethyst,
-    ),
-    ...mineralSpire(
-      [0.411, 0.2, -0.31],
-      [0.585, 0.595, -0.401],
-      0.108,
-      0.91,
-      quartz,
-    ),
-    ...mineralSpire(
-      [0.13, 0.171, -0.327],
-      [0.101, 0.547, -0.414],
-      0.113,
-      0.63,
-      celestite,
-    ),
-    ...mineralSpire(
-      [0.36, 0.145, -0.451],
-      [0.431, 0.381, -0.542],
-      0.08,
-      1.22,
-      fluorite,
-    ),
-    ...mineralSpire(
-      [-0.342, 0.3, -0.079],
-      [-0.452, 0.611, -0.19],
-      0.107,
-      0.51,
-      celestite,
-    ),
-    ...mineralSpire(
-      [-0.473, 0.197, -0.441],
-      [-0.59, 0.504, -0.519],
-      0.092,
-      1.18,
-      fluorite,
-    ),
-    ...mineralSpire(
-      [-0.286, 0.19, -0.397],
-      [-0.239, 0.444, -0.469],
-      0.082,
-      0.2,
-      rose,
-    ),
-    ...mineralSpire(
-      [-0.505, 0.109, -0.587],
-      [-0.559, 0.267, -0.648],
-      0.065,
-      0.71,
-      quartz,
-    ),
-    ...mineralSpire(
-      [-0.129, 0.104, -0.617],
-      [-0.177, 0.285, -0.695],
-      0.067,
-      0.5,
-      celestite,
-    ),
-    ...crystalSpray(
-      [0.073, 1.12, -0.33],
-      [
-        [[0.037, -0.235, -0.125], 0.089, 0.91, quartz],
-        [[0.147, -0.182, -0.086], 0.067, 0.41, celestite],
-      ],
-    ),
-    ...mineralSpire(
-      [0.679, 0.077, -0.22],
-      [0.788, 0.353, -0.272],
-      0.094,
-      0.49,
-      rose,
-    ),
-    ...mineralSpire(
-      [0.737, 0.056, -0.173],
-      [0.903, 0.256, -0.206],
-      0.071,
-      0.97,
-      quartz,
-    ),
-    ...crystalSpray(
-      [-0.846, 0.145, -0.191],
-      [
-        [[-0.291, 0.268, -0.096], 0.097, 0.76, celestite],
-        [[-0.198, 0.358, 0.024], 0.089, 1.01, quartz],
-        [[-0.224, 0.093, -0.226], 0.069, 0.42, rose],
+        [[-0.328, 0.332, -0.077], 0.079, 0.76, amethyst],
+        [[-0.212, 0.211, -0.24], 0.063, 1.01, quartz],
       ],
     ),
     facet(
-      [-0.659, 0.118, -0.571],
-      [0.126, 0.089, 0.103],
-      "#8d6a99",
-      [0.2, 0.48, 0.4],
-    ),
-    facet(
-      [0.616, 0.114, -0.487],
-      [0.113, 0.087, 0.167],
-      "#b78496",
-      [-0.31, 0.3, 0.44],
+      [-0.87, 0.148, -0.353],
+      [0.228, 0.042, 0.084],
+      "#b48ebc",
+      [0.14, -0.41, -0.11],
     ),
   ];
 }
@@ -1745,7 +1689,7 @@ function crystalCluster(): Piece[] {
 }
 
 const crystalFinishes = {
-  glaze: [...amethyst, ...quartz, ...celestite, ...rose],
+  glaze: [...amethyst, ...quartz, ...celestite, ...rose, ...fluorite],
 };
 
 export const modelReefModels = {

@@ -125,6 +125,20 @@ function lunarLander(): Piece[] {
   const pieces: Piece[] = [
     lathe(
       [
+        [0.45, 0.395],
+        [0.54, 0.406],
+        [0.564, 0.439],
+        [0.558, 0.554],
+        [0.531, 0.583],
+        [0.45, 0.598],
+      ],
+      lunar.gold,
+      undefined,
+      8,
+      hullTurn,
+    ),
+    lathe(
+      [
         [0, 0.29],
         [0.43, 0.29],
         [0.54, 0.37],
@@ -217,7 +231,6 @@ function lunarLander(): Piece[] {
     ),
     ring([0, -0.034, 0], 0.266, 0.018, lunar.copper),
     ring([0, 0.074, 0], 0.239, 0.014, lunar.alloy),
-    ring([0, 0.176, 0], 0.181, 0.016, lunar.copper),
   ];
 
   for (const angle of bands(4)) {
@@ -312,14 +325,13 @@ function lunarLander(): Piece[] {
           rotation,
         ),
       );
-      for (const offset of [-0.067, 0.067]) {
+      for (const [index, offset] of [-0.073, -0.024, 0.025, 0.074].entries()) {
         pieces.push(
-          branch(
-            radial(angle, 0.553, 0.435, center + offset),
-            radial(angle, 0.57, 0.435, center + offset),
-            0.018,
-            0.014,
-            lunar.foil,
+          plate(
+            radial(angle, 0.568, 0.493, center + offset),
+            [0.015 + (index % 2) * 0.004, 0.125, 0.014],
+            index % 2 ? lunar.foil : lunar.bronze,
+            [0, angle, (index % 2 ? -1 : 1) * 0.055],
           ),
         );
       }
@@ -432,7 +444,7 @@ function lunarLander(): Piece[] {
       0.049,
       lunar.copper,
     ),
-    ...solarArray([0.95, 0.837, 0.08], 0.69, 0.46, 0.31, 4),
+    ...solarArray([1.06, 0.824, 0.08], 0.82, 0.65, 0.24, 3),
     panel([-0.49, 0.621, 0.32], [0.24, 0.18, 0.15], 0.04, lunar.ceramic),
     branch(
       [-0.53, 0.615, 0.37],
@@ -491,35 +503,29 @@ function lunarLander(): Piece[] {
       lunar.frame,
       horizontal,
     ),
-    branch(
-      [0.19, 0.963, 0.04],
-      [0.27, 1.147, -0.02],
-      0.038,
-      0.019,
-      lunar.frame,
-    ),
+    branch([0.19, 0.963, 0.04], [0.27, 1.22, -0.02], 0.038, 0.019, lunar.frame),
     lathe(
       [
         [0, -0.042],
-        [0.065, -0.025],
-        [0.122, 0.033],
-        [0.12, 0.045],
-        [0.068, 0.003],
+        [0.092, -0.025],
+        [0.183, 0.065],
+        [0.18, 0.081],
+        [0.091, 0.003],
         [0, -0.016],
       ],
       lunar.ceramic,
-      [0.27, 1.14, -0.031],
+      [0.27, 1.213, -0.031],
       12,
       [-0.62, 0, -0.28],
     ),
     branch(
-      [0.27, 1.132, -0.057],
-      [0.29, 1.209, -0.106],
+      [0.27, 1.204, -0.057],
+      [0.3, 1.319, -0.118],
       0.015,
       0.01,
       lunar.bronze,
     ),
-    oval([0.29, 1.209, -0.106], [0.024, 0.023, 0.024], lunar.foil, 7),
+    oval([0.3, 1.319, -0.118], [0.024, 0.023, 0.024], lunar.foil, 7),
     branch(
       [-0.223, 0.943, 0.08],
       [-0.29, 1.184, 0.125],
@@ -938,361 +944,198 @@ function moonHabitat(): Piece[] {
 }
 
 function neonCore(): Piece[] {
-  const chassisTurn: OrbVector = [0, Math.PI / 8, 0];
+  const octagon: OrbVector = [0, Math.PI / 8, 0];
+  const copper = "#a76955";
   const pieces: Piece[] = [
     lathe(
       [
         [0, -0.036],
-        [0.725, -0.036],
-        [0.855, 0.041],
-        [0.855, 0.138],
-        [0.761, 0.204],
+        [0.69, -0.036],
+        [0.81, 0.034],
+        [0.81, 0.146],
+        [0.71, 0.204],
         [0, 0.204],
       ],
-      neon.chassis,
+      neon.recess,
       undefined,
       8,
-      chassisTurn,
+      octagon,
     ),
     lathe(
       [
-        [0.84, 0.061],
-        [0.868, 0.072],
-        [0.868, 0.105],
-        [0.853, 0.117],
+        [0.797, 0.087],
+        [0.826, 0.095],
+        [0.823, 0.126],
+        [0.798, 0.142],
       ],
       neon.alloy,
       undefined,
       8,
-      chassisTurn,
+      octagon,
     ),
     lathe(
       [
-        [0, 0.19],
-        [0.48, 0.19],
-        [0.51, 0.256],
-        [0.425, 0.336],
-        [0, 0.336],
-      ],
-      neon.recess,
-      undefined,
-      12,
-    ),
-    lathe(
-      [
-        [0.397, 0.32],
-        [0.423, 0.351],
-        [0.426, 0.414],
-        [0.4, 0.444],
+        [0, 0.195],
+        [0.573, 0.195],
+        [0.529, 0.257],
+        [0.39, 0.277],
+        [0, 0.277],
       ],
       neon.chassis,
       undefined,
-      12,
+      8,
+      octagon,
     ),
     lathe(
       [
-        [0.365, 0.385],
-        [0.475, 0.428],
-        [0.475, 0.487],
-        [0.425, 0.543],
-        [0.328, 0.55],
-        [0.286, 0.508],
+        [0, 0.265],
+        [0.24, 0.265],
+        [0.29, 0.415],
+        [0.252, 0.846],
+        [0.155, 1.035],
+        [0, 1.112],
+      ],
+      neon.teal,
+      undefined,
+      8,
+      octagon,
+    ),
+    lathe(
+      [
+        [0.242, 0.745],
+        [0.271, 0.776],
+        [0.269, 0.825],
+        [0.233, 0.849],
+      ],
+      neon.aqua,
+      undefined,
+      8,
+      octagon,
+    ),
+    // A hollow silver-violet coping joins the posts above the emitter.
+    lathe(
+      [
+        [0.505, 1.124],
+        [0.545, 1.163],
+        [0.5, 1.221],
+        [0.447, 1.226],
+        [0.426, 1.207],
+        [0.467, 1.143],
+        [0.505, 1.124],
       ],
       neon.rim,
       undefined,
-      12,
-    ),
-    lathe(
-      [
-        [0.28, 0.501],
-        [0.328, 0.541],
-        [0.329, 0.565],
-        [0.307, 0.582],
-        [0.251, 0.565],
-      ],
-      neon.recess,
-      undefined,
-      12,
+      8,
+      octagon,
     ),
   ];
 
-  // Each face of the solid prism has its own color. The etched contacts sit
-  // just above two opposing faces where they meet the emitter socket.
-  const crystalColors = [
-    "#40adc5",
-    "#5dd9df",
-    "#28a7bc",
-    "#4bc6cd",
-    "#7de8e2",
-    "#468ec0",
-  ];
-  const crystalProfile = [
-    new THREE.Vector2(0, 0.512),
-    new THREE.Vector2(0.241, 0.512),
-    new THREE.Vector2(0.357, 0.673),
-    new THREE.Vector2(0.326, 0.991),
-    new THREE.Vector2(0.197, 1.133),
-    new THREE.Vector2(0, 1.212),
-  ];
-  const faceArc = Math.PI / 3;
-  for (const [index, color] of crystalColors.entries()) {
-    const angle = index * faceArc;
-    const geometry = new THREE.LatheGeometry(
-      crystalProfile,
-      1,
-      angle - faceArc / 2,
-      faceArc,
+  for (const angle of bands(8).map((angle) => angle + Math.PI / 8)) {
+    const foot = radial(angle, 0.622, 0.216);
+    const shoulder = radial(angle, 0.543, 0.5);
+    const crown = radial(angle, 0.505, 1.155);
+    pieces.push(
+      branch(foot, shoulder, 0.069, 0.048, neon.chassis),
+      branch(shoulder, crown, 0.044, 0.038, neon.alloy),
+      branch(
+        radial(angle, 0.569, 0.404),
+        radial(angle, 0.55, 0.519),
+        0.06,
+        0.055,
+        neon.rim,
+      ),
+      plate(radial(angle, 0.668, 0.117), [0.23, 0.119, 0.123], neon.chassis, [
+        0,
+        angle,
+        0,
+      ]),
     );
-    // Recalculate on each section so the prism retains its edges.
-    geometry.computeVertexNormals();
-    pieces.push({ geometry, color });
   }
 
-  for (const side of [-1, 1]) {
-    const angle = side < 0 ? Math.PI : 0;
+  // Tall windows keep an open view from the frame to the core.
+  for (const angle of bands(4)) {
+    pieces.push(
+      plate(radial(angle, 0.263, 0.613), [0.122, 0.264, 0.029], neon.glass, [
+        0,
+        angle,
+        0,
+      ]),
+      plate(radial(angle, 0.281, 0.631), [0.06, 0.166, 0.014], neon.aqua, [
+        0,
+        angle,
+        0,
+      ]),
+    );
+  }
+
+  for (const angle of [-1.67, -0.23, 1.37]) {
     const rotation: OrbVector = [0, angle, 0];
     pieces.push(
-      panel(
-        [0, 0.812, side * 0.3],
-        [0.122, 0.264, 0.018],
-        0.032,
-        neon.glass,
+      plate(radial(angle, 0.92, 0.011), [0.31, 0.065, 0.49], copper, rotation),
+      plate(
+        radial(angle, 0.877, 0.051),
+        [0.096, 0.026, 0.43],
+        neon.teal,
         rotation,
-        -0.084,
       ),
-      panel(
-        [0, 0.81, side * 0.314],
-        [0.057, 0.197, 0.014],
-        0.018,
-        neon.aqua,
-        rotation,
-        -0.084,
-      ),
-      panel(
-        [0, 0.525, side * 0.437],
-        [0.21, 0.108, 0.075],
-        0.024,
+      plate(
+        radial(angle, 1.131, 0.077),
+        [0.298, 0.159, 0.233],
         neon.chassis,
         rotation,
       ),
-      panel(
-        [0, 0.536, side * 0.482],
-        [0.123, 0.039, 0.014],
-        0.015,
-        neon.coral,
-        rotation,
-      ),
-      panel(
-        [0, 0.248, side * 0.662],
-        [0.521, 0.214, 0.205],
-        0.045,
-        neon.alloy,
-        rotation,
-      ),
-      panel(
-        [0, 0.248, side * 0.762],
-        [0.419, 0.145, 0.029],
-        0.029,
-        neon.recess,
-        rotation,
-      ),
-      panel(
-        [0, 0.257, side * 0.779],
-        [0.07, 0.054, 0.013],
-        0.019,
-        neon.coral,
+      plate(
+        radial(angle, 1.172, 0.157),
+        [0.194, 0.031, 0.124],
+        neon.glass,
         rotation,
       ),
     );
-
-    for (const x of [-0.161, 0.161]) {
+    for (const offset of [-0.093, 0, 0.093]) {
       pieces.push(
-        panel(
-          [x, 0.264, side * 0.78],
-          [0.051, 0.104, 0.026],
-          0.013,
+        plate(
+          radial(angle, 1.235, 0.064, offset),
+          [0.047, 0.059, 0.094],
           neon.rim,
           rotation,
         ),
-        plate([x, 0.259, side * 0.798], [0.035, 0.028, 0.012], neon.chassis),
       );
     }
   }
 
   for (const side of [-1, 1]) {
-    const x = side * 0.581;
     pieces.push(
-      panel(
-        [x, 0.203, 0],
-        [0.475, 0.95, 0.175],
-        0.085,
-        neon.recess,
-        horizontal,
-      ),
-      panel([x, 0.363, 0], [0.27, 0.784, 0.34], 0.06, neon.chassis, horizontal),
-    );
-    for (const [index, y] of [0.277, 0.353, 0.429].entries()) {
-      pieces.push(
-        panel(
-          [x + side * 0.014, y, 0],
-          [0.417 - index * 0.058, 0.863 - index * 0.065, 0.032],
-          0.061,
-          neon.alloy,
-          horizontal,
-        ),
-      );
-    }
-    pieces.push(
-      panel(
-        [x - side * 0.008, 0.526, 0],
-        [0.167, 0.563, 0.039],
-        0.042,
-        neon.rim,
-        horizontal,
-      ),
-    );
-
-    for (const face of [-1, 1]) {
-      pieces.push(
-        pipe(
-          [
-            [side * 0.61, 0.297, face * 0.423],
-            [side * 0.603, 0.301, face * 0.514],
-            [side * 0.534, 0.389, face * 0.606],
-            [side * 0.413, 0.397, face * 0.623],
-            [side * 0.292, 0.298, face * 0.631],
-          ],
-          0.029,
-          neon.recess,
-          7,
-        ),
-        branch(
-          [side * 0.256, 0.278, face * 0.633],
-          [side * 0.334, 0.331, face * 0.633],
-          0.042,
-          0.041,
-          neon.chassis,
-        ),
-        panel(
-          [side * 0.36, 0.078, face * 0.735],
-          [0.17, 0.082, 0.115],
-          0.023,
-          neon.chassis,
-        ),
-        plate(
-          [side * 0.36, 0.082, face * 0.798],
-          [0.105, 0.035, 0.012],
-          neon.teal,
-        ),
-      );
-    }
-  }
-
-  // The emitter cradle rises clear of the crystal faces on two open trusses.
-  for (const side of [-1, 1]) {
-    const upright = (x: number, y: number, z: number): OrbVector => [
-      x * side,
-      y,
-      z,
-    ];
-    const elbow = upright(0.513, 0.964, -0.086);
-    const jaw = upright(0.367, 1.224, -0.086);
-    const cap = upright(0.214, 1.327, -0.086);
-    pieces.push(
-      panel(
-        upright(0.64, 0.544, -0.088),
-        [0.25, 0.22, 0.3],
-        0.048,
-        neon.recess,
-      ),
-      branch(upright(0.66, 0.501, -0.088), elbow, 0.099, 0.072, neon.chassis),
-      branch(upright(0.48, 0.52, -0.248), elbow, 0.049, 0.039, neon.alloy),
-      branch(upright(0.605, 0.61, 0.13), elbow, 0.032, 0.031, neon.rim),
-      branch(elbow, jaw, 0.073, 0.055, neon.alloy),
-      branch(jaw, cap, 0.057, 0.037, neon.rim),
-      oval(elbow, [0.097, 0.091, 0.099], neon.chassis, 10),
-      branch(elbow, upright(0.513, 0.964, 0.022), 0.064, 0.047, neon.violet),
-      branch(jaw, upright(0.3, 1.211, -0.072), 0.043, 0.031, neon.recess),
-      facet(cap, [0.055, 0.06, 0.05], neon.aqua),
-    );
-
-    // Raised power cartridges have visible gaps, end caps and cable couplers.
-    const x = side * 0.879;
-    const z = side * 0.264;
-    pieces.push(
-      panel(
-        [x, 0.111, z],
-        [0.465, 0.354, 0.167],
-        0.066,
+      branch(
+        [0.71 + side * 0.155, 0.14, -0.359],
+        [0.72, 0.907, -0.359],
+        0.051,
+        0.037,
         neon.chassis,
-        horizontal,
       ),
-      panel([x, 0.258, z], [0.354, 0.427, 0.192], 0.043, neon.alloy),
-      panel([x, 0.48, z], [0.336, 0.239, 0.116], 0.039, neon.rim, horizontal),
-      panel([x, 0.328, z + 0.102], [0.27, 0.238, 0.021], 0.033, neon.recess),
-      pipe(
-        [
-          upright(0.615, 0.29, z),
-          upright(0.651, 0.441, z),
-          upright(0.752, 0.43, z),
-        ],
-        0.044,
-        neon.chassis,
-        6,
-      ),
-    );
-    for (const dx of [-0.071, 0, 0.071]) {
-      pieces.push(
-        branch(
-          [x + dx, 0.247, z + 0.119],
-          [x + dx, 0.422, z + 0.119],
-          0.024,
-          0.024,
-          neon.glass,
-        ),
-        branch(
-          [x + dx, 0.387, z + 0.12],
-          [x + dx, 0.428, z + 0.12],
-          0.03,
-          0.029,
-          neon.aqua,
-        ),
-      );
-    }
-  }
-
-  for (const side of [-1, 1]) {
-    const x = side * 0.38;
-    pieces.push(
-      panel(
-        [x, 0.448, 0.54],
-        [0.182, 0.236, 0.138],
+      branch(
+        [0.72, 1.038, -0.359],
+        [0.72 + side * 0.157, 1.206, -0.359],
         0.033,
-        neon.chassis,
-        undefined,
-        -0.24,
+        0.023,
+        neon.rim,
       ),
-      panel(
-        [x, 0.474, 0.615],
-        [0.119, 0.132, 0.03],
-        0.022,
-        neon.recess,
-        undefined,
-        -0.24,
-      ),
-      panel(
-        [x, 0.517, 0.627],
-        [0.071, 0.036, 0.016],
-        0.013,
-        neon.coral,
-        undefined,
-        -0.24,
+      facet(
+        [0.72 + side * 0.157, 1.218, -0.359],
+        [0.054, 0.063, 0.055],
+        neon.violet,
       ),
     );
-    for (const y of [0.44, 0.47]) {
-      pieces.push(plate([x, y, 0.635], [0.08, 0.012, 0.015], neon.alloy));
-    }
   }
+  pieces.push(
+    branch(
+      [0.72, 0.876, -0.359],
+      [0.72, 1.32, -0.359],
+      0.046,
+      0.027,
+      neon.alloy,
+    ),
+    facet([0.72, 1.326, -0.359], [0.077, 0.1, 0.077], neon.aqua),
+  );
   return pieces;
 }
 

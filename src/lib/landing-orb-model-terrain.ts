@@ -327,12 +327,6 @@ function rootBridge(): Piece[] {
           0.015,
           "#d9ad73",
         ),
-        {
-          geometry: new THREE.TorusGeometry(0.026, 0.008, 4, 6),
-          position: [x, deckY(x) + 0.171, railZ],
-          rotation: [Math.PI / 2, 0, 0],
-          color: "#ab8050",
-        },
       );
 
       const next = postXs[i + 1];
@@ -456,9 +450,9 @@ function rootBridge(): Piece[] {
           onBank(1.12, 0.01, 0.57),
           onBank(0.91, 0.2, 0.49),
           onBank(1.01, 0.55, 0.53),
-          onBank(0.87, 0.95, 0.52),
-          onBank(0.55, 1.22, 0.43),
-          onBank(0.27, 1.25, 0.36),
+          onBank(0.87, 0.76, 0.52),
+          onBank(0.55, 0.94, 0.43),
+          onBank(0.27, 1.06, 0.36),
         ],
         [0.132, 0.103, 0.016],
         bark,
@@ -468,8 +462,8 @@ function rootBridge(): Piece[] {
         [
           onBank(0.96, 0.27, 0.51),
           onBank(0.92, 0.58, 0.59),
-          onBank(0.99, 0.87, 0.59),
-          onBank(1.14, 1.12, 0.51),
+          onBank(0.99, 0.69, 0.59),
+          onBank(1.14, 0.8, 0.51),
         ],
         [0.069, 0.063, 0.014],
         woodGrain,
@@ -477,22 +471,22 @@ function rootBridge(): Piece[] {
       ),
       knotwood(
         [
-          onBank(0.83, 1.01, 0.51),
-          onBank(0.68, 0.96, 0.68),
-          onBank(0.47, 1.04, 0.73),
+          onBank(0.83, 0.79, 0.51),
+          onBank(0.68, 0.78, 0.68),
+          onBank(0.47, 0.84, 0.73),
         ],
         [0.048, 0.034, 0.011],
         "#89613d",
         7,
       ),
-      ...leafSpray(onBank(0.63, 1.19, 0.44), 0.42, end > 0 ? 2.7 : -0.44),
-      ...leafSpray(onBank(0.48, 1.235, 0.39), 0.33, end > 0 ? 1.94 : -1.2),
-      ...leafSpray(onBank(1.035, 0.99, 0.54), 0.26, end > 0 ? 0.34 : -2.8),
+      ...leafSpray(onBank(0.63, 0.91, 0.44), 0.42, end > 0 ? 2.7 : -0.44),
+      ...leafSpray(onBank(0.48, 0.98, 0.39), 0.33, end > 0 ? 1.94 : -1.2),
+      ...leafSpray(onBank(1.035, 0.76, 0.54), 0.26, end > 0 ? 0.34 : -2.8),
       ...leafSpray(onBank(0.66, 0.16, -0.47), 0.35, end > 0 ? 3.42 : 0.28),
-      ...pathLantern(...onBank(0.59, 0.87, 0.66)),
+      ...pathLantern(...onBank(0.59, 0.75, 0.66)),
       branch(
-        onBank(0.59, 1.01, 0.66),
-        onBank(0.59, 0.992, 0.66),
+        onBank(0.59, 0.89, 0.66),
+        onBank(0.59, 0.872, 0.66),
         0.01,
         0.01,
         darkWood,
@@ -513,22 +507,63 @@ function rootBridge(): Piece[] {
         ),
       );
     }
-    // A seat and a raised landing rail frame each approach without closing it off.
-    for (const x of [0.895, 1.157]) {
+    const perchZ = -0.46;
+    pieces.push(
+      plate(onBank(0.89, 0.255, perchZ), [0.4, 0.07, 0.38], "#d2a16d"),
+      trimBetween(
+        onBank(0.69, 0.233, perchZ - 0.13),
+        onBank(1.067, 0.019, perchZ - 0.13),
+        0.058,
+        0.058,
+        darkWood,
+      ),
+      trimBetween(
+        onBank(0.69, 0.233, perchZ + 0.13),
+        onBank(1.067, 0.019, perchZ + 0.13),
+        0.058,
+        0.058,
+        darkWood,
+      ),
+    );
+    // The lookout sits on one bank and leaves the other approach clear.
+    if (end > 0) {
+      for (const x of [0.73, 1.052]) {
+        for (const offset of [-0.144, 0.144]) {
+          pieces.push(
+            plate(
+              onBank(x, 0.505, perchZ + offset),
+              [0.063, 0.46, 0.063],
+              bark,
+            ),
+          );
+        }
+      }
       pieces.push(
-        plate(onBank(x, 0.17, -0.41), [0.07, 0.273, 0.076], darkWood),
-        plate(onBank(x, 0.284, -0.576), [0.046, 0.286, 0.043], bark),
+        plate(
+          onBank(0.89, 0.43, perchZ - 0.16),
+          [0.386, 0.074, 0.05],
+          "#c59356",
+        ),
+        plate(
+          onBank(0.89, 0.75, perchZ - 0.107),
+          [0.48, 0.065, 0.265],
+          "#315d49",
+          [-0.47, 0, 0],
+        ),
+        plate(
+          onBank(0.89, 0.75, perchZ + 0.107),
+          [0.48, 0.065, 0.265],
+          "#4f794f",
+          [0.47, 0, 0],
+        ),
+        plate(onBank(0.89, 0.825, perchZ), [0.503, 0.047, 0.059], "#284a3c"),
+        plate(
+          onBank(0.89, 0.48, perchZ - 0.135),
+          [0.091, 0.123, 0.082],
+          "#ffb961",
+        ),
       );
     }
-    pieces.push(
-      plate(onBank(1.026, 0.314, -0.403), [0.339, 0.051, 0.09], "#ce9d67", [
-        0,
-        0,
-        -end * 0.18,
-      ]),
-      plate(onBank(1.025, 0.245, -0.502), [0.329, 0.037, 0.17], "#b37a4b"),
-      plate(onBank(1.026, 0.36, -0.576), [0.324, 0.072, 0.034], "#ba8659"),
-    );
   }
 
   const decking = ["#d0a678", "#bf8756", "#ae744a", "#d9ae7a", "#c99b69"];
@@ -1543,7 +1578,7 @@ function sandMonument(): Piece[] {
   }
 
   // Ribs and the raised central walk give the main arch a continuous interior.
-  for (const z of [-0.221, 0, 0.221]) {
+  for (const z of [-0.221, 0.221]) {
     for (let i = 0; i < 7; i++) {
       pieces.push(
         archWedge(
@@ -1580,8 +1615,28 @@ function sandMonument(): Piece[] {
     ),
     plate([0, 1.219, 0], [0.74, 0.045, 0.598], carvedStone),
     ...rockGate([0, 1.237, 0], [0.106, 0.087, 0.075], 0.08, 0.351, "#cb9168"),
-    plate([0, 1.479, 0], [0.397, 0.054, 0.418], "#f4c697"),
-    stoneLayer([0, 1.531, 0], [0.308, 0.078, 0.333], "#e7b982", 0.02, 1),
+    plate([0, 1.432, 0], [0.596, 0.067, 0.515], "#ddac7e"),
+    molding(
+      [
+        [-0.389, 0],
+        [-0.165, 0.176],
+        [0.165, 0.176],
+        [0.389, 0],
+      ],
+      0.661,
+      "#213a86",
+      [0, 1.435, 0],
+      0.017,
+    ),
+    plate([0, 1.621, 0], [0.356, 0.048, 0.662], "#508dd2"),
+    ...[-1, 1].flatMap((side) => [
+      plate([side * 0.289, 1.517, 0], [0.311, 0.039, 0.647], "#315eb6", [
+        0,
+        0,
+        -side * 0.632,
+      ]),
+      plate([side * 0.393, 1.451, 0], [0.075, 0.045, 0.697], "#4c80cd"),
+    ]),
   );
   for (const face of [-1, 1]) {
     for (const [i, y] of [0.102, 0.054].entries()) {
@@ -2200,7 +2255,7 @@ function lavaForge(): Piece[] {
         [0.458, 0.174],
         [0.005, 0.153],
       ],
-      "#61454a",
+      "#302b37",
       undefined,
       12,
     ),
@@ -2211,7 +2266,7 @@ function lavaForge(): Piece[] {
         [0.587, 0.216],
         [0.542, 0.226],
       ],
-      "#936153",
+      "#53434a",
       undefined,
       12,
     ),
@@ -2223,7 +2278,7 @@ function lavaForge(): Piece[] {
         [0.489, 0.303],
         [0.38, 0.452],
       ],
-      "#a15a45",
+      "#563f3d",
       undefined,
       12,
     ),
@@ -2286,8 +2341,6 @@ function lavaForge(): Piece[] {
       12,
     ),
     ...forgePort(0, 1, 0.412),
-    ...forgePort(0.976, 0.72, 0.405),
-    ...forgePort(-0.976, 0.72, 0.405),
     ...forgePort(Math.PI, 0.87, 0.412),
   ];
 
@@ -2420,7 +2473,6 @@ function lavaForge(): Piece[] {
       10,
     ),
     ...exhaustStack([-0.579, 0.197, 0.331], 1.359, 0.144),
-    ...exhaustStack([-0.335, 0.285, 0.505], 1.044, 0.098),
     plate(
       [-0.495, 0.593, 0.393],
       [0.373, 0.073, 0.213],
@@ -2541,6 +2593,32 @@ function lavaForge(): Piece[] {
       ),
     );
   }
+
+  const gantry = "#222332";
+  const gantryEdge = "#75636d";
+  for (const x of [-0.473, 0.648]) {
+    pieces.push(
+      plate([x, 0.179, -0.625], [0.218, 0.203, 0.344], "#35303b"),
+      trimBetween([x, 0.235, -0.539], [x, 1.094, -0.634], 0.125, 0.13, gantry),
+      trimBetween([x, 0.254, -0.801], [x, 0.916, -0.648], 0.078, 0.084, gantry),
+      plate([x, 1.009, -0.638], [0.195, 0.045, 0.265], fireCopper),
+    );
+  }
+  pieces.push(
+    plate([0.087, 1.087, -0.641], [1.366, 0.179, 0.229], gantry),
+    plate([0.087, 1.18, -0.649], [1.402, 0.048, 0.265], gantryEdge),
+    plate([0.087, 1.008, -0.649], [1.391, 0.047, 0.26], gantryEdge),
+    plate([0.272, 0.957, -0.67], [0.261, 0.162, 0.18], gantry),
+    branch([0.272, 0.92, -0.67], [0.272, 0.678, -0.67], 0.028, 0.024, gantry),
+    facet([0.272, 0.663, -0.67], [0.074, 0.089, 0.071], gildedEdge),
+    ...[0.0, 0.123, 0.248].map((lift, i) =>
+      facet(
+        [0.42 + lift * 0.53, 0.36 + lift, -0.687],
+        [0.03 - i * 0.006, 0.046 - i * 0.008, 0.03 - i * 0.005],
+        i ? "#e88f5c" : "#ffc579",
+      ),
+    ),
+  );
 
   // The front tap drips into a sloped refractory trough and a casting bed.
   const taps: OrbVector[] = [

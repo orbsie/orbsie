@@ -344,7 +344,7 @@ function cupcake(): Piece[] {
     [0.467, 0.36, 0.036],
     [0.477, 0.398, 0.026],
   ] as const;
-  const flutes = 16;
+  const flutes = 12;
   const wrapPoint = (angle: number, row: number, offset = 0) => {
     const [radius, y, fold] = wrapper[row];
     return around(radius + fold * Math.cos(angle * flutes) + offset, y, angle);
@@ -407,12 +407,41 @@ function cupcake(): Piece[] {
     ...sugarTurret(),
     {
       geometry: surface(
-        96,
+        48,
         5,
         (u, v) => wrapPoint(u * tau, Math.round(v * 5)),
         true,
       ),
-      color: "#db6e8b",
+      color: "#d78d51",
+    },
+    {
+      geometry: surface(
+        48,
+        1,
+        (u, v) => {
+          const t = u * tau;
+          return around(
+            0.445 + 0.009 * v + 0.029 * Math.cos(t * flutes),
+            0.155 + 0.056 * v,
+            t,
+          );
+        },
+        true,
+      ),
+      color: cacao,
+    },
+    {
+      geometry: surface(
+        48,
+        1,
+        (u, v) => {
+          const t = u * tau;
+          const r = 0.471 + 0.034 * Math.cos(t * flutes) + v * 0.008;
+          return around(r, 0.309 + 0.043 * v, t);
+        },
+        true,
+      ),
+      color: "#713744",
     },
     ...bands(flutes).map((angle): Piece => ({
       geometry: surface(2, 4, (u, v) =>
@@ -422,11 +451,11 @@ function cupcake(): Piece[] {
           0.007,
         ),
       ),
-      color: "#a24461",
+      color: "#a55e45",
     })),
     {
       geometry: surface(
-        48,
+        36,
         5,
         (u, v) => {
           const [radius, y, ridge] = crumb[Math.round(v * 5)];
@@ -443,7 +472,7 @@ function cupcake(): Piece[] {
     },
     {
       geometry: surface(
-        72,
+        48,
         4,
         (u, v) => {
           const angle = u * tau;
@@ -456,7 +485,7 @@ function cupcake(): Piece[] {
         },
         true,
       ),
-      color: milkChocolate,
+      color: cacao,
     },
     ...pastryDoor([0, 0.145, 0.443], 0.119, 0.151),
     ...pastryDoor([-0.024, 0.132, -0.443], 0.104, 0.147, Math.PI),
@@ -481,14 +510,14 @@ function cupcake(): Piece[] {
       24,
     ),
     {
-      geometry: surface(64, 12, (u, v) => {
+      geometry: surface(54, 10, (u, v) => {
         const halfWidth = ribbonHalfWidth(u);
         return icingPoint(u, -0.47 + halfWidth + v * (tau - 2 * halfWidth));
       }),
       color: "#ffe3bf",
     },
     {
-      geometry: surface(64, 3, (u, v) =>
+      geometry: surface(54, 3, (u, v) =>
         icingPoint(u, -0.47 + (2 * v - 1) * ribbonHalfWidth(u)),
       ),
       color: "#ef83a6",
@@ -654,72 +683,49 @@ function mintColumn(
 }
 
 function peppermint(): Piece[] {
-  const center = 0.981;
-  const radius = 0.445;
+  const center = 1.082;
+  const radius = 0.371;
   const sectors = 6;
   const mouth = tau / sectors;
   const colors = ["#fff0d8", "#d63a60"];
   const pieces: Piece[] = [
-    slab([0, 0.05, 0.043], [1.54, 0.086, 0.731], cacao),
-    slab([0, 0.105, 0.043], [1.48, 0.044, 0.683], waferCream),
-    slab([0, 0.145, 0.043], [1.39, 0.041, 0.635], biscuit),
-    slab([0, 0.319, -0.035], [0.79, 0.345, 0.454], biscuit),
-    slab([0, 0.2, -0.035], [0.815, 0.039, 0.48], milkChocolate),
-    slab([0, 0.46, -0.034], [0.846, 0.061, 0.493], cacao),
-    slab([0, 0.502, -0.034], [0.883, 0.046, 0.517], vanilla),
-    slab([0, 0.162, 0.312], [0.474, 0.096, 0.179], biscuit),
-    slab([0, 0.202, 0.293], [0.386, 0.055, 0.14], waferCream),
-    ...pastryDoor([0, 0.215, 0.198], 0.113, 0.077),
-    ...pastryDoor([-0.017, 0.186, -0.268], 0.12, 0.086, Math.PI),
-    ...mintColumn(-0.618, -0.062, 1.076, mint),
-    ...mintColumn(0.592, 0.018, 0.754, raspberry),
-    beveledPanel(
-      [
-        [-0.164, 0],
-        [0.164, 0],
-        [0.086, 0.23],
-        [-0.086, 0.23],
-      ],
-      0.2,
-      0.026,
-      milkChocolate,
-      [0, 0.514, -0.047],
-    ),
+    ...mintColumn(-0.618, -0.075, 0.96, mint),
+    ...mintColumn(0.592, -0.075, 0.96, raspberry),
     ring([0, center, -0.021], radius + 0.014, 0.031, milkChocolate, [0, 0, 0]),
   ];
-  // A striped icing awning projects over the central chocolate doorway.
-  for (let stripe = 0; stripe < 9; stripe++) {
-    pieces.push({
-      color: colors[stripe % 2],
-      geometry: surface(3, 5, (u, v) => {
-        const scallop = Math.sin(Math.PI * u) * v ** 6;
-        return [
-          -0.365 + (0.73 * (stripe + 1 - u)) / 9,
-          0.512 -
-            0.077 * v ** 2 -
-            0.031 * scallop +
-            0.049 * Math.sin(Math.PI * v),
-          0.157 + 0.252 * v,
-        ];
-      }),
-    });
+  // The striped span and biscuit footings leave an opening above the channel.
+  const spring = 0.345;
+  for (const side of [-1, 1]) {
+    pieces.push(
+      slab([side * 0.534, 0.045, 0.055], [0.43, 0.086, 0.62], cacao),
+      slab([side * 0.534, 0.099, 0.055], [0.398, 0.045, 0.55], waferCream),
+      slab([side * 0.534, 0.201, 0.055], [0.267, 0.192, 0.367], colors[0]),
+      slab([side * 0.534, 0.305, 0.055], [0.264, 0.089, 0.366], colors[1]),
+    );
   }
-  pieces.push(
-    branch(
-      [-0.355, 0.18, 0.37],
-      [-0.355, 0.48, 0.37],
-      0.027,
-      0.022,
-      milkChocolate,
-    ),
-    branch(
-      [0.355, 0.18, 0.37],
-      [0.355, 0.48, 0.37],
-      0.027,
-      0.022,
-      milkChocolate,
-    ),
-  );
+  const archSweep = Math.PI / 11;
+  for (let i = 0; i < 11; i++) {
+    const from = i * archSweep + 0.006;
+    const to = (i + 1) * archSweep - 0.006;
+    const archPoint = (angle: number, radius: number): [number, number] => [
+      radius * Math.cos(angle),
+      spring + radius * 0.88 * Math.sin(angle),
+    ];
+    pieces.push(
+      beveledPanel(
+        [
+          archPoint(from, 0.407),
+          archPoint(from, 0.66),
+          archPoint(to, 0.66),
+          archPoint(to, 0.407),
+        ],
+        0.245,
+        0.005,
+        colors[i % 2],
+        [0, 0, 0.087],
+      ),
+    );
+  }
   const candyRim = [
     [radius, -0.064],
     [radius + 0.015, -0.046],
@@ -738,7 +744,7 @@ function peppermint(): Piece[] {
       };
       for (const face of [-1, 1]) {
         pieces.push({
-          geometry: surface(4, 10, (u, v) => {
+          geometry: surface(4, 7, (u, v) => {
             const r = 0.025 + 0.975 * v;
             const angle = angleAt(u, r);
             return [
@@ -751,7 +757,7 @@ function peppermint(): Piece[] {
         });
       }
       pieces.push({
-        geometry: surface(6, 4, (u, v) => {
+        geometry: surface(5, 4, (u, v) => {
           const [r, z] = candyRim[Math.round(v * 4)];
           const angle = angleAt(u, 1);
           return [r * Math.cos(angle), center + r * Math.sin(angle), z];
@@ -777,83 +783,49 @@ function peppermint(): Piece[] {
 }
 
 function solarSail(side: number): Piece[] {
-  const anchor: OrbVector = [side * 1.006, 0.62 + 0.1 * side, 0.03];
-  const rotation: OrbVector = [-0.23, side * -0.26, side * 0.35];
+  const anchor: OrbVector = [side * 0.397, 0.64, 0.042];
+  const rotation: OrbVector = [-0.82, -0.31, 0.35];
+  const span = side > 0 ? 1.1 : 0.74;
   const turn = new THREE.Euler(...rotation);
   const origin = new THREE.Vector3(...anchor);
-  const onSail = (x: number, y: number, z: number): OrbVector =>
+  const onSail = (x: number, y: number, z = 0): OrbVector =>
     new THREE.Vector3(side * x, y, z).applyEuler(turn).add(origin).toArray();
-  const outline = [
-    [-0.245, -0.072],
-    [-0.215, -0.111],
-    [0.21, -0.165],
-    [0.235, -0.135],
-    [0.235, 0.158],
-    [0.203, 0.183],
-    [-0.209, 0.125],
-    [-0.245, 0.092],
+  const corners = [
+    [0, 0],
+    [0.32, -0.485],
+    [span, -0.21],
+    [span * 0.82, 0.406],
   ] as const;
-  const pieces = [
-    beveledPanel(
-      outline.map(([x, y]) => [side * x, y]),
-      0.043,
-      0.008,
-      "#857a81",
-      anchor,
-      rotation,
-    ),
+  const outline = corners.map(([x, y]): [number, number] => [side * x, y]);
+  const outlineColor = "#9b775e";
+  const silk = side > 0 ? ["#ffe0a1", "#d89767"] : ["#87c9d0", "#416599"];
+  const pieces: Piece[] = [
+    branch([side * 0.221, 0.607, 0.01], anchor, 0.058, 0.047, outlineColor),
+    beveledPanel(outline, 0.022, 0.006, outlineColor, anchor, rotation),
   ];
-  const sapphire = ["#45649c", "#576db0", "#3e518b"];
-  const cyan = ["#5eaaa9", "#4c89a7", "#6bbec7"];
+  const split = [side * span * 0.48, 0.003] as const;
   for (const face of [-1, 1]) {
-    const tileCenter = onSail(0, 0, face * 0.028);
-    for (let column = 0; column < 4; column++) {
-      const x0 = -0.211 + column * 0.107;
-      const x1 = x0 + 0.093;
-      const point = (x: number, v: number): [number, number] => {
-        const slope = (x + 0.211) * 0.118;
-        return [side * x, -0.091 - slope + v * (0.198 + 2 * slope)];
-      };
-      for (const lane of [0, 1, 2]) {
-        const lower = lane * 0.34;
-        const upper = lower + 0.31;
-        pieces.push(
-          beveledPanel(
-            [
-              point(x0, lower),
-              point(x1, lower),
-              point(x1, upper),
-              point(x0, upper),
-            ],
-            0.009,
-            0.003,
-            (lane === 1 ? cyan : sapphire)[(column + lane) % 3],
-            tileCenter,
-            rotation,
-          ),
-        );
-      }
-    }
+    const center = onSail(0, 0, face * 0.018);
+    outline.forEach((corner, index) => {
+      const next = outline[(index + 1) % outline.length];
+      pieces.push(
+        beveledPanel(
+          [corner, next, split],
+          0.006,
+          0.002,
+          silk[index % 2],
+          center,
+          rotation,
+        ),
+      );
+    });
   }
-  const hub: OrbVector = [side * 0.27, 0.595, 0.015];
-  const hinge = onSail(-0.258, 0.011, 0);
-  pieces.push(
-    branch(hub, hinge, 0.043, 0.034, "#a5937f"),
-    branch([side * 0.29, 0.48, -0.048], hinge, 0.024, 0.016, "#dfb57c"),
-    oval(hinge, [0.061, 0.059, 0.055], "#efbe7f", 10),
-    branch(
-      onSail(0.242, -0.13, 0.015),
-      onSail(0.242, 0.145, 0.015),
-      0.022,
-      0.022,
-      "#e7ca9f",
-    ),
-    facet(
-      onSail(0.269, 0.07, 0.023),
-      [0.03, 0.032, 0.026],
-      side < 0 ? "#db7866" : "#6fd8c5",
-    ),
-  );
+  for (const [x, y] of corners.slice(1)) {
+    pieces.push(
+      branch(anchor, onSail(x, y, 0.025), 0.02, 0.014, "#e5bd8b"),
+      facet(onSail(x, y), [0.034, 0.034, 0.034], "#d9ab80"),
+    );
+  }
   return pieces;
 }
 
@@ -911,33 +883,6 @@ function ringSatellite(): Piece[] {
   const enamel = "#f6e9d2";
   const brass = "#c78e52";
   const navy = "#304f64";
-  const rimRadius = 0.793;
-  const rimCenter = new THREE.Vector3(0, 0.619, 0);
-  const rimU = new THREE.Vector3(Math.cos(0.39), Math.sin(0.39), 0);
-  const rimV = new THREE.Vector3(
-    -rimU.y * 0.49,
-    rimU.x * 0.49,
-    Math.sqrt(1 - 0.49 ** 2),
-  );
-  const rimNormal = rimU.clone().cross(rimV);
-  const rimBasis = new THREE.Matrix4().makeBasis(rimU, rimV, rimNormal);
-  const rimPoint = (angle: number, offset = 0, radius = rimRadius): OrbVector =>
-    rimCenter
-      .clone()
-      .addScaledVector(rimU, radius * Math.cos(angle))
-      .addScaledVector(rimV, radius * Math.sin(angle))
-      .addScaledVector(rimNormal, offset)
-      .toArray();
-  const rimRail = (offset: number, color: string): Piece => {
-    const geometry = new THREE.TorusGeometry(rimRadius, 0.017, 6, 60);
-    geometry.applyMatrix4(rimBasis);
-    return {
-      geometry,
-      color,
-      position: rimCenter.clone().addScaledVector(rimNormal, offset).toArray(),
-    };
-  };
-
   const pieces: Piece[] = [
     lathe(
       [
@@ -989,84 +934,10 @@ function ringSatellite(): Piece[] {
     oval([0.022, 0.993, 0], [0.077, 0.043, 0.069], "#c7ced0", 12),
     branch([0.022, 1.002, 0], [0.092, 1.134, -0.028], 0.025, 0.011, navy),
     facet([0.093, 1.144, -0.028], [0.035, 0.036, 0.035], "#ed9560"),
-    rimRail(-0.055, "#867365"),
-    rimRail(0.055, "#dfb984"),
     ...antennaDish(),
     ...solarSail(-1),
     ...solarSail(1),
   ];
-
-  // Insulated habitat pods and open truss bays share the two centrifuge rails.
-  const section = [
-    [0.044, -0.041],
-    [0.044, 0.041],
-    [0.022, 0.074],
-    [-0.027, 0.074],
-    [-0.051, 0.044],
-    [-0.051, -0.044],
-    [-0.027, -0.074],
-    [0.022, -0.074],
-    [0.044, -0.041],
-  ] as const;
-  const baySweep = tau / 8;
-  bands(8).forEach((start, index) => {
-    const end = start + baySweep;
-    const insulation = index % 2 ? "#e7ad71" : "#f1dcba";
-    pieces.push(
-      {
-        geometry: surface(9, section.length - 1, (u, v) => {
-          const [r, z] = section[Math.round(v * (section.length - 1))];
-          const taper = u === 0 || u === 1 ? 0.69 : 1;
-          return rimPoint(
-            start + 0.086 + 0.428 * u,
-            z * taper,
-            rimRadius + r * taper,
-          );
-        }),
-        color: insulation,
-      },
-      branch(
-        rimPoint(start - 0.048, -0.055),
-        rimPoint(start + 0.077, 0.055),
-        0.014,
-        0.014,
-        navy,
-      ),
-      branch(
-        rimPoint(end - 0.26, 0.055),
-        rimPoint(end - 0.12, -0.055),
-        0.014,
-        0.014,
-        navy,
-      ),
-      oval(rimPoint(start + 0.068), [0.043, 0.031, 0.032], brass, 8),
-      oval(rimPoint(start + 0.52), [0.043, 0.031, 0.032], brass, 8),
-    );
-    for (const face of [-1, 1]) {
-      pieces.push({
-        geometry: surface(8, 1, (u, v) => {
-          const [r, z] = section[Math.round((face === 1 ? u : 1 - u) * 8)];
-          return rimPoint(
-            start + (face === 1 ? 0.514 : 0.086),
-            z * 0.69 * v,
-            rimRadius + r * 0.69 * v,
-          );
-        }),
-        color: insulation,
-      });
-    }
-    for (const window of [0.17, 0.3, 0.43]) {
-      pieces.push(
-        branch(
-          rimPoint(start + window - 0.027, 0.017, rimRadius + 0.045),
-          rimPoint(start + window + 0.028, 0.017, rimRadius + 0.045),
-          0.019,
-          0.019,
-          index % 2 ? "#456875" : "#609ba1",
-        ),
-      );
-    }
-  });
 
   for (const face of [-1, 1]) {
     const port = (
@@ -1145,31 +1016,6 @@ function ringSatellite(): Piece[] {
         8,
       ),
     );
-    for (const face of [-1, 1]) {
-      const angle = side > 0 ? face * 0.64 : Math.PI - face * 0.64;
-      const joint = rimPoint(angle);
-      pieces.push(
-        branch(
-          [side * 0.172, face < 0 ? 0.792 : 0.356, face * 0.164],
-          joint,
-          0.035,
-          0.022,
-          brass,
-        ),
-        branch(
-          [side * 0.19, face < 0 ? 0.679 : 0.455, -face * 0.144],
-          rimPoint(angle + 0.095 * side, -0.055),
-          0.021,
-          0.015,
-          navy,
-        ),
-        facet(joint, [0.063, 0.048, 0.049], "#b26d56", [
-          0.25,
-          side * 0.3,
-          0.27,
-        ]),
-      );
-    }
   }
   return pieces;
 }
