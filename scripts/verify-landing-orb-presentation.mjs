@@ -423,8 +423,17 @@ async function loadLocalFixture(page) {
   await page.reload({ waitUntil: "domcontentloaded" });
 }
 
-async function workspace(page) {
-  await page.getByRole("button", { name: "Continue your saved world" }).click();
+async function workspace(page, cycle) {
+  if (cycle === 1) {
+    await page
+      .getByRole("button", { name: "Continue your saved world" })
+      .click();
+  } else {
+    await page.getByRole("button", { name: "Your worlds" }).click();
+    await page
+      .getByRole("button", { name: /Orb presentation fixture/ })
+      .click();
+  }
   await expect(page.locator(".app.is-workspace")).toBeVisible();
   await expect(page.getByRole("button", { name: /^Zoom in\b/ })).toBeVisible();
 }
@@ -442,7 +451,7 @@ async function cycles(page, row) {
   row.cycles = [];
   for (let cycle = 0; cycle <= 5; cycle++) {
     if (cycle > 0) {
-      await workspace(page);
+      await workspace(page, cycle);
       await back(page, row.theme);
     }
     await page.waitForTimeout(1000);
