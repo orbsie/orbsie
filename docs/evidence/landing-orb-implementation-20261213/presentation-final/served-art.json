@@ -1,0 +1,101 @@
+{
+  "buildId": "XjMA38eE1qSBbjaPXAzWT",
+  "files": {
+    "/landing-art/v11/desert-canyons-compact-normal.webp": {
+      "bytes": 172370,
+      "sha256": "f5364d9fe2f9263a208606ed712c8d0d71388cf0f192f12f8c4265238ca7c6c7"
+    },
+    "/landing-art/v11/desert-canyons-compact-orm.webp": {
+      "bytes": 26496,
+      "sha256": "ba1e359d88baa64d9385dd918ce3476a88752a98876d0e19477a6673f3a71309"
+    },
+    "/landing-art/v11/desert-canyons-compact-surface.webp": {
+      "bytes": 42700,
+      "sha256": "38717d0d799812daba1d7289fe928edf3847ac211d12afd9b1c3f364e3cc2532"
+    },
+    "/landing-art/v11/desert-canyons-normal.webp": {
+      "bytes": 624482,
+      "sha256": "4dd79ce752d03e784e873fbb5459e04e1d25d9afb65e944fe611d3a50d5a816a"
+    },
+    "/landing-art/v11/desert-canyons-orm.webp": {
+      "bytes": 96782,
+      "sha256": "ba4a01876ddeb53f199c85a042f0041ff671a963179b0419dd7b0af34937bd6c"
+    },
+    "/landing-art/v11/desert-canyons-surface.webp": {
+      "bytes": 98452,
+      "sha256": "1bbe2f9fd325147bd01c84ea3ef3e943ef068e1a6f1dd34b658e25119fd65dd1"
+    },
+    "/landing-art/v11/ice-fractures-compact-normal.webp": {
+      "bytes": 137278,
+      "sha256": "b016687ad3f90e0da989522f4b074b15f69d122f86b663ea1989aa4147e88cc4"
+    },
+    "/landing-art/v11/ice-fractures-compact-orm.webp": {
+      "bytes": 57398,
+      "sha256": "312bdae9a23e06cdd1544aca2a4ce80f0e3c905b411475efe99498ca962a1568"
+    },
+    "/landing-art/v11/ice-fractures-compact-surface.webp": {
+      "bytes": 68728,
+      "sha256": "c06be474e4f2be439e4eb5b96717f3bd6b0948ef997b968f5ae498b65c2cef94"
+    },
+    "/landing-art/v11/ice-fractures-normal.webp": {
+      "bytes": 518536,
+      "sha256": "277a7792b2eac088957f5d47c9120f8198ee25f61614d5412ac8bc9408f24273"
+    },
+    "/landing-art/v11/ice-fractures-orm.webp": {
+      "bytes": 127094,
+      "sha256": "d67c36f4e99e2d42a3486b667ce3cf5dd507b13432ba9c559129b891e7d3a4cc"
+    },
+    "/landing-art/v11/ice-fractures-surface.webp": {
+      "bytes": 146806,
+      "sha256": "9942e49ab16e575b1197b61ddb0eba340596d9c1e1b6dcca5e0afecf566c841f"
+    },
+    "/landing-art/v11/molten-cracks-compact-emissive.webp": {
+      "bytes": 6650,
+      "sha256": "3bc4dcfad9682049c2007af31a5550e307fe647c2fc0c10e7e7df77511d36f23"
+    },
+    "/landing-art/v11/molten-cracks-compact-normal.webp": {
+      "bytes": 174522,
+      "sha256": "e316bc12bd54f1cf9868a57cb7a4f85145e8f3ac55defa8613e98d395f30c43c"
+    },
+    "/landing-art/v11/molten-cracks-compact-orm.webp": {
+      "bytes": 25546,
+      "sha256": "450279dce4b7e62e62f6267fb08da882e7697ea917a0e1eae38c20a0c9f718d8"
+    },
+    "/landing-art/v11/molten-cracks-compact-surface.webp": {
+      "bytes": 32868,
+      "sha256": "2e8a09c7d17e7d4ef83629131dba5e694e3b768a873ee6f97b755b87d298bad7"
+    },
+    "/landing-art/v11/molten-cracks-emissive.webp": {
+      "bytes": 18126,
+      "sha256": "21d91786d703a32e611dbd70bb7e8db0fca9ae3e4c8ff834525d450facdfa55d"
+    },
+    "/landing-art/v11/molten-cracks-normal.webp": {
+      "bytes": 619172,
+      "sha256": "816213d0dec170885853054e926cc3ce2a1e00ed1545729f1abf03eb087225d5"
+    },
+    "/landing-art/v11/molten-cracks-orm.webp": {
+      "bytes": 63702,
+      "sha256": "f3468b8ef17518a06b63fb8272e81ee57895cf7aeebd4c7a6220617ebb726026"
+    },
+    "/landing-art/v11/molten-cracks-surface.webp": {
+      "bytes": 84444,
+      "sha256": "bd1e1326ef4e516f8c8015ca604d3d89c53af94859e26b1a16bb7c143cdb5481"
+    },
+    "/landing-art/v11/ringed-gas-giant-compact-normal.webp": {
+      "bytes": 63372,
+      "sha256": "017c691b4cdc95275622dcf6f80e2eb1624e400dc579c6c6b2aa92069fa5b2e1"
+    },
+    "/landing-art/v11/ringed-gas-giant-compact-orm.webp": {
+      "bytes": 10702,
+      "sha256": "b897fc51a2d43d94975a30f464e7326a337d5375945c91095b718d39f06c4a86"
+    },
+    "/landing-art/v11/ringed-gas-giant-compact-surface.webp": {
+      "bytes": 21650,
+      "sha256": "031b0810b67f87a85eda046f02fa2175df1673792e1aa7d05e280a59ebf41de7"
+    },
+    "/landing-art/v11/ringed-gas-giant-portrait-1024.webp": {
+      "bytes": 110352,
+      "sha256": "f28353218da5f6dfea9fe60722c82d66e06af9dc3d035b0dfa87da121fc5e186"
+    }
+  }
+}

@@ -1,0 +1,13 @@
+# Final candidate framing and terrain
+
+All ten revised-case checks passed on the optimized candidate with gas framing from `518d3aed`, the integrated terrain from `b6c09f3b` and the refreshed v11 asset directory. The run used Chromium 153 on an RTX 5080. There were zero attempted HTTP writes or generation calls and zero page exceptions. The 24 distinct art responses matched the built candidate's v11 files byte for byte. [Browser report](report.json) · [Build ID and served art hashes](served-art.json)
+
+The 568 × 320 gas giant now shows both ring ends and the lower crossing above the composer, whose top remains at y=141 CSS px. The globe is about 108 px across, and the sail clears the top by about 16 px. The 1440 × 900 sail has about 46 px of top clearance. That viewport selects compact art at the revised projected size. Both ring ends remain visible at 320 × 568 and 390 × 844. At 390 × 844 the normal-motion samples differed, both renderers held their still frame on reduced motion, and the Canvas2D frame changed when ordinary motion resumed. [Landscape](landscape-rings-opening.png) · [Desktop](wide-rings-opening.png) · [320 px](small-rings-opening.png) · [390 px WebGL](live-motion-webgl-live-reduced.png) · [390 px Canvas2D](live-motion-canvas2d-live-reduced.png) · [Normal motion at 0 s](live-motion-webgl-normal-0ms.png) · [3 s](live-motion-webgl-normal-3000ms.png) · [8 s](live-motion-webgl-normal-8000ms.png)
+
+| Theme | Visual read | Phone | Desktop |
+| --- | --- | --- | --- |
+| Ice | A narrow jagged fracture crosses the globe, with smaller branches at lower contrast. The observatory and ice ridge stay legible. The observatory is about 73 CSS px wide on the phone. | [390 × 844](phone-ice-opening.png) | [1440 × 900](wide-ice-opening.png) |
+| Desert | The winding canyon shows terraced sediment bands, with the turquoise oasis at its lower bend. The cobalt-roofed temple is about 100 CSS px wide on the phone. | [390 × 844](phone-desert-opening.png) | [1440 × 900](wide-desert-opening.png) |
+| Molten | The irregular lava river glows brightest near the caldera, whose darker rim separates it from the forge. The forge spans about 100 CSS px on the phone. | [390 × 844](phone-molten-opening.png) | [1440 × 900](wide-molten-opening.png) |
+
+All three phone landmarks sit above the composer. The terrain phones submitted 7–9 median draws and 26,674–29,916 triangles. Their compact maps used 239,586–263,404 encoded bytes. The terrain desktop rows used high maps and submitted 13–16 draws and 55,114–60,736 triangles. All recorded p95 frame intervals were 16.7–16.8 ms in this desktop-GPU run. [Prior presentation and workspace cycles](../presentation/README.md)

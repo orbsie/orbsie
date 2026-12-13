@@ -1,0 +1,1623 @@
+{
+  "url": "http://127.0.0.1:3147",
+  "servedCommit": "518d3aed",
+  "requestedGpu": "native ANGLE Vulkan",
+  "artVersion": "v11",
+  "scope": "Chromium desktop and Chromium touch emulation with intercepted read-only requests",
+  "cases": [
+    {
+      "name": "wide-rings",
+      "theme": "ringed-gas-giant",
+      "requestedViewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "touchEmulated": false,
+      "screenshots": [
+        "wide-rings-opening.png"
+      ],
+      "artResponses": [
+        {
+          "path": "/landing-art/v11/ringed-gas-giant-compact-surface.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/ringed-gas-giant-compact-orm.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/ringed-gas-giant-compact-normal.webp",
+          "status": 200
+        }
+      ],
+      "blockedWrites": [],
+      "pageErrors": [],
+      "landing": {
+        "renderer": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA NVIDIA GeForce RTX 5080 (0x00002C02)), NVIDIA)",
+        "firstObservedWebGLDrawMs": 805,
+        "images": [
+          {
+            "path": "/landing-art/v11/ringed-gas-giant-compact-surface.webp",
+            "width": 1024,
+            "height": 512
+          },
+          {
+            "path": "/landing-art/v11/ringed-gas-giant-compact-normal.webp",
+            "width": 1024,
+            "height": 512
+          },
+          {
+            "path": "/landing-art/v11/ringed-gas-giant-compact-orm.webp",
+            "width": 1024,
+            "height": 512
+          }
+        ],
+        "presentationChanges": [
+          {
+            "atMs": 782.1000000089407,
+            "tier": "compact",
+            "surface": "procedural"
+          },
+          {
+            "atMs": 958.5,
+            "tier": "compact",
+            "surface": "base"
+          },
+          {
+            "atMs": 989.7999999970198,
+            "tier": "compact",
+            "surface": "detail"
+          }
+        ],
+        "live": {
+          "Texture": 10,
+          "Buffer": 43,
+          "Framebuffer": 4,
+          "Renderbuffer": 0,
+          "Program": 6
+        },
+        "tier": "compact",
+        "surface": "detail",
+        "size": {
+          "backingWidth": 1440,
+          "backingHeight": 900,
+          "dpr": 1
+        },
+        "viewport": {
+          "width": 1440,
+          "height": 900,
+          "scrollWidth": 1440
+        },
+        "composer": {
+          "x": 470,
+          "y": 545.5,
+          "width": 500,
+          "height": 133,
+          "top": 545.5,
+          "right": 970,
+          "bottom": 678.5,
+          "left": 470
+        },
+        "firstContentfulPaintMs": 684,
+        "assets": [
+          {
+            "path": "/landing-art/v11/ringed-gas-giant-compact-surface.webp",
+            "encodedBytes": 21650,
+            "transferBytes": 21950,
+            "finishedMs": 834.5
+          },
+          {
+            "path": "/landing-art/v11/ringed-gas-giant-compact-normal.webp",
+            "encodedBytes": 63372,
+            "transferBytes": 63672,
+            "finishedMs": 988.2000000029802
+          },
+          {
+            "path": "/landing-art/v11/ringed-gas-giant-compact-orm.webp",
+            "encodedBytes": 10702,
+            "transferBytes": 11002,
+            "finishedMs": 987.2999999970198
+          }
+        ],
+        "routeTransferBytes": 1034555,
+        "samples": {
+          "browserFrames": 60,
+          "webGLDrawnFrames": 60,
+          "frameIntervalP50Ms": 16.699999999999818,
+          "frameIntervalP95Ms": 16.700000000000273,
+          "submittedDrawsP50": 9,
+          "submittedTrianglesP50": 39580
+        }
+      },
+      "budgetObservation": {
+        "actualTier": "compact",
+        "totalMapBytes": 95724,
+        "meetsEncodedBytes": true,
+        "meetsDraws": true,
+        "meetsTriangles": true
+      },
+      "passed": true
+    },
+    {
+      "name": "small-rings",
+      "theme": "ringed-gas-giant",
+      "requestedViewport": {
+        "width": 320,
+        "height": 568
+      },
+      "touchEmulated": true,
+      "screenshots": [
+        "small-rings-opening.png"
+      ],
+      "artResponses": [
+        {
+          "path": "/landing-art/v11/ringed-gas-giant-compact-surface.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/ringed-gas-giant-compact-orm.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/ringed-gas-giant-compact-normal.webp",
+          "status": 200
+        }
+      ],
+      "blockedWrites": [],
+      "pageErrors": [],
+      "landing": {
+        "renderer": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA NVIDIA GeForce RTX 5080 (0x00002C02)), NVIDIA)",
+        "firstObservedWebGLDrawMs": 512.3000000119209,
+        "images": [
+          {
+            "path": "/landing-art/v11/ringed-gas-giant-compact-surface.webp",
+            "width": 1024,
+            "height": 512
+          },
+          {
+            "path": "/landing-art/v11/ringed-gas-giant-compact-normal.webp",
+            "width": 1024,
+            "height": 512
+          },
+          {
+            "path": "/landing-art/v11/ringed-gas-giant-compact-orm.webp",
+            "width": 1024,
+            "height": 512
+          }
+        ],
+        "presentationChanges": [
+          {
+            "atMs": 496.70000000298023,
+            "tier": "compact",
+            "surface": "procedural"
+          },
+          {
+            "atMs": 604.8000000119209,
+            "tier": "compact",
+            "surface": "base"
+          },
+          {
+            "atMs": 636.3000000119209,
+            "tier": "compact",
+            "surface": "detail"
+          }
+        ],
+        "live": {
+          "Texture": 10,
+          "Buffer": 43,
+          "Framebuffer": 4,
+          "Renderbuffer": 0,
+          "Program": 6
+        },
+        "tier": "compact",
+        "surface": "detail",
+        "size": {
+          "backingWidth": 480,
+          "backingHeight": 900,
+          "dpr": 2
+        },
+        "viewport": {
+          "width": 320,
+          "height": 568,
+          "scrollWidth": 320
+        },
+        "composer": {
+          "x": 16,
+          "y": 416.5,
+          "width": 288,
+          "height": 127,
+          "top": 416.5,
+          "right": 304,
+          "bottom": 543.5,
+          "left": 16
+        },
+        "firstContentfulPaintMs": 80,
+        "assets": [
+          {
+            "path": "/landing-art/v11/ringed-gas-giant-compact-surface.webp",
+            "encodedBytes": 21650,
+            "transferBytes": 21950,
+            "finishedMs": 531.5
+          },
+          {
+            "path": "/landing-art/v11/ringed-gas-giant-compact-normal.webp",
+            "encodedBytes": 63372,
+            "transferBytes": 63672,
+            "finishedMs": 635.2000000029802
+          },
+          {
+            "path": "/landing-art/v11/ringed-gas-giant-compact-orm.webp",
+            "encodedBytes": 10702,
+            "transferBytes": 11002,
+            "finishedMs": 634.3000000119209
+          }
+        ],
+        "routeTransferBytes": 1034555,
+        "samples": {
+          "browserFrames": 60,
+          "webGLDrawnFrames": 60,
+          "frameIntervalP50Ms": 16.699999999999818,
+          "frameIntervalP95Ms": 16.700000000000273,
+          "submittedDrawsP50": 9,
+          "submittedTrianglesP50": 39580
+        }
+      },
+      "budgetObservation": {
+        "actualTier": "compact",
+        "totalMapBytes": 95724,
+        "meetsEncodedBytes": true,
+        "meetsDraws": true,
+        "meetsTriangles": true
+      },
+      "passed": true
+    },
+    {
+      "name": "landscape-rings",
+      "theme": "ringed-gas-giant",
+      "requestedViewport": {
+        "width": 568,
+        "height": 320
+      },
+      "touchEmulated": true,
+      "screenshots": [
+        "landscape-rings-opening.png"
+      ],
+      "artResponses": [
+        {
+          "path": "/landing-art/v11/ringed-gas-giant-compact-surface.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/ringed-gas-giant-compact-orm.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/ringed-gas-giant-compact-normal.webp",
+          "status": 200
+        }
+      ],
+      "blockedWrites": [],
+      "pageErrors": [],
+      "landing": {
+        "renderer": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA NVIDIA GeForce RTX 5080 (0x00002C02)), NVIDIA)",
+        "firstObservedWebGLDrawMs": 465.20000000298023,
+        "images": [
+          {
+            "path": "/landing-art/v11/ringed-gas-giant-compact-surface.webp",
+            "width": 1024,
+            "height": 512
+          },
+          {
+            "path": "/landing-art/v11/ringed-gas-giant-compact-normal.webp",
+            "width": 1024,
+            "height": 512
+          },
+          {
+            "path": "/landing-art/v11/ringed-gas-giant-compact-orm.webp",
+            "width": 1024,
+            "height": 512
+          }
+        ],
+        "presentationChanges": [
+          {
+            "atMs": 447.79999999701977,
+            "tier": "compact",
+            "surface": "procedural"
+          },
+          {
+            "atMs": 547.2000000029802,
+            "tier": "compact",
+            "surface": "base"
+          },
+          {
+            "atMs": 580.3999999910593,
+            "tier": "compact",
+            "surface": "detail"
+          }
+        ],
+        "live": {
+          "Texture": 10,
+          "Buffer": 43,
+          "Framebuffer": 4,
+          "Renderbuffer": 0,
+          "Program": 6
+        },
+        "tier": "compact",
+        "surface": "detail",
+        "size": {
+          "backingWidth": 852,
+          "backingHeight": 480,
+          "dpr": 2
+        },
+        "viewport": {
+          "width": 568,
+          "height": 320,
+          "scrollWidth": 568
+        },
+        "composer": {
+          "x": 16,
+          "y": 141,
+          "width": 536,
+          "height": 127,
+          "top": 141,
+          "right": 552,
+          "bottom": 268,
+          "left": 16
+        },
+        "firstContentfulPaintMs": 48,
+        "assets": [
+          {
+            "path": "/landing-art/v11/ringed-gas-giant-compact-surface.webp",
+            "encodedBytes": 21650,
+            "transferBytes": 21950,
+            "finishedMs": 485
+          },
+          {
+            "path": "/landing-art/v11/ringed-gas-giant-compact-orm.webp",
+            "encodedBytes": 10702,
+            "transferBytes": 11002,
+            "finishedMs": 577.2999999970198
+          },
+          {
+            "path": "/landing-art/v11/ringed-gas-giant-compact-normal.webp",
+            "encodedBytes": 63372,
+            "transferBytes": 63672,
+            "finishedMs": 578.3999999910593
+          }
+        ],
+        "routeTransferBytes": 1034555,
+        "samples": {
+          "browserFrames": 60,
+          "webGLDrawnFrames": 60,
+          "frameIntervalP50Ms": 16.699999999999818,
+          "frameIntervalP95Ms": 16.700000000000273,
+          "submittedDrawsP50": 9,
+          "submittedTrianglesP50": 39580
+        }
+      },
+      "budgetObservation": {
+        "actualTier": "compact",
+        "totalMapBytes": 95724,
+        "meetsEncodedBytes": true,
+        "meetsDraws": true,
+        "meetsTriangles": true
+      },
+      "passed": true
+    },
+    {
+      "name": "live-motion",
+      "theme": "ringed-gas-giant",
+      "requestedViewport": {
+        "width": 390,
+        "height": 844
+      },
+      "touchEmulated": true,
+      "screenshots": [
+        "live-motion-webgl-normal-0ms.png",
+        "live-motion-webgl-normal-3000ms.png",
+        "live-motion-webgl-normal-8000ms.png",
+        "live-motion-webgl-live-reduced.png",
+        "live-motion-canvas2d-live-reduced.png"
+      ],
+      "artResponses": [
+        {
+          "path": "/landing-art/v11/ringed-gas-giant-compact-surface.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/ringed-gas-giant-compact-orm.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/ringed-gas-giant-compact-normal.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/ringed-gas-giant-portrait-1024.webp",
+          "status": 200
+        }
+      ],
+      "blockedWrites": [],
+      "pageErrors": [],
+      "opening": {
+        "renderer": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA NVIDIA GeForce RTX 5080 (0x00002C02)), NVIDIA)",
+        "firstObservedWebGLDrawMs": 477.3999999910593,
+        "images": [
+          {
+            "path": "/landing-art/v11/ringed-gas-giant-compact-surface.webp",
+            "width": 1024,
+            "height": 512
+          },
+          {
+            "path": "/landing-art/v11/ringed-gas-giant-compact-normal.webp",
+            "width": 1024,
+            "height": 512
+          },
+          {
+            "path": "/landing-art/v11/ringed-gas-giant-compact-orm.webp",
+            "width": 1024,
+            "height": 512
+          }
+        ],
+        "presentationChanges": [
+          {
+            "atMs": 460.59999999403954,
+            "tier": "compact",
+            "surface": "procedural"
+          },
+          {
+            "atMs": 502.5,
+            "tier": "compact",
+            "surface": "base"
+          },
+          {
+            "atMs": 607,
+            "tier": "compact",
+            "surface": "detail"
+          }
+        ],
+        "live": {
+          "Texture": 10,
+          "Buffer": 43,
+          "Framebuffer": 4,
+          "Renderbuffer": 0,
+          "Program": 6
+        },
+        "tier": "compact",
+        "surface": "detail",
+        "size": {
+          "backingWidth": 585,
+          "backingHeight": 1266,
+          "dpr": 2
+        },
+        "viewport": {
+          "width": 390,
+          "height": 844,
+          "scrollWidth": 390
+        },
+        "composer": {
+          "x": 16,
+          "y": 611.6875,
+          "width": 358,
+          "height": 127,
+          "top": 611.6875,
+          "right": 374,
+          "bottom": 738.6875,
+          "left": 16
+        },
+        "firstContentfulPaintMs": 56,
+        "assets": [
+          {
+            "path": "/landing-art/v11/ringed-gas-giant-compact-surface.webp",
+            "encodedBytes": 21650,
+            "transferBytes": 21950,
+            "finishedMs": 497.59999999403954
+          },
+          {
+            "path": "/landing-art/v11/ringed-gas-giant-compact-orm.webp",
+            "encodedBytes": 10702,
+            "transferBytes": 11002,
+            "finishedMs": 604.2999999970198
+          },
+          {
+            "path": "/landing-art/v11/ringed-gas-giant-compact-normal.webp",
+            "encodedBytes": 63372,
+            "transferBytes": 63672,
+            "finishedMs": 605.2999999970198
+          }
+        ],
+        "routeTransferBytes": 1034555,
+        "samples": {
+          "browserFrames": 1,
+          "webGLDrawnFrames": 1,
+          "frameIntervalP50Ms": 16.600000000000023,
+          "frameIntervalP95Ms": 16.600000000000023,
+          "submittedDrawsP50": 9,
+          "submittedTrianglesP50": 39580
+        }
+      },
+      "motion": {
+        "webgl-normal": [
+          {
+            "elapsedMs": 0,
+            "sha256": "946758df60f4d577b80eae43165914fb0906e30a608bb227e53c4113e5416057"
+          },
+          {
+            "elapsedMs": 3004,
+            "sha256": "661f50d3ad0ee00f42f11bb0d1dcf7719754095ea19e3e91643360991c836f18"
+          },
+          {
+            "elapsedMs": 8002,
+            "sha256": "5a05e5944c76dedc92acba4ef3a0ebc3f078d9db6a10b58af3a732f559c188d8"
+          }
+        ],
+        "webgl-live-reduced": [
+          {
+            "elapsedMs": 0,
+            "sha256": "946758df60f4d577b80eae43165914fb0906e30a608bb227e53c4113e5416057"
+          },
+          {
+            "elapsedMs": 551,
+            "sha256": "946758df60f4d577b80eae43165914fb0906e30a608bb227e53c4113e5416057"
+          }
+        ],
+        "canvas2d-live-reduced": [
+          {
+            "elapsedMs": 0,
+            "sha256": "cfb15f7747a982be4ee3e4898a69f9a8adc5397a56fca05195bb88c189d1c668"
+          },
+          {
+            "elapsedMs": 551,
+            "sha256": "cfb15f7747a982be4ee3e4898a69f9a8adc5397a56fca05195bb88c189d1c668"
+          }
+        ],
+        "canvas2d-live-normal": [
+          {
+            "elapsedMs": 0,
+            "sha256": "29675ec88c56324ccd09aa8d7eb477e2bf7a7fbcdb93c612367c54225b5bc160"
+          },
+          {
+            "elapsedMs": 551,
+            "sha256": "f3266507b0b6ace4b86e6b33fa04b726068922609c79a5999f14bdfcc0385073"
+          }
+        ]
+      },
+      "landing": {
+        "renderer": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA NVIDIA GeForce RTX 5080 (0x00002C02)), NVIDIA)",
+        "firstObservedWebGLDrawMs": 477.3999999910593,
+        "images": [
+          {
+            "path": "/landing-art/v11/ringed-gas-giant-compact-surface.webp",
+            "width": 1024,
+            "height": 512
+          },
+          {
+            "path": "/landing-art/v11/ringed-gas-giant-compact-normal.webp",
+            "width": 1024,
+            "height": 512
+          },
+          {
+            "path": "/landing-art/v11/ringed-gas-giant-compact-orm.webp",
+            "width": 1024,
+            "height": 512
+          }
+        ],
+        "presentationChanges": [
+          {
+            "atMs": 460.59999999403954,
+            "tier": "compact",
+            "surface": "procedural"
+          },
+          {
+            "atMs": 502.5,
+            "tier": "compact",
+            "surface": "base"
+          },
+          {
+            "atMs": 607,
+            "tier": "compact",
+            "surface": "detail"
+          }
+        ],
+        "live": {
+          "Texture": 10,
+          "Buffer": 43,
+          "Framebuffer": 4,
+          "Renderbuffer": 0,
+          "Program": 6
+        },
+        "tier": "compact",
+        "surface": "detail",
+        "size": {
+          "backingWidth": 585,
+          "backingHeight": 1266,
+          "dpr": 2
+        },
+        "viewport": {
+          "width": 390,
+          "height": 844,
+          "scrollWidth": 390
+        },
+        "composer": {
+          "x": 16,
+          "y": 611.6875,
+          "width": 358,
+          "height": 127,
+          "top": 611.6875,
+          "right": 374,
+          "bottom": 738.6875,
+          "left": 16
+        },
+        "firstContentfulPaintMs": 56,
+        "assets": [
+          {
+            "path": "/landing-art/v11/ringed-gas-giant-compact-surface.webp",
+            "encodedBytes": 21650,
+            "transferBytes": 21950,
+            "finishedMs": 497.59999999403954
+          },
+          {
+            "path": "/landing-art/v11/ringed-gas-giant-compact-orm.webp",
+            "encodedBytes": 10702,
+            "transferBytes": 11002,
+            "finishedMs": 604.2999999970198
+          },
+          {
+            "path": "/landing-art/v11/ringed-gas-giant-compact-normal.webp",
+            "encodedBytes": 63372,
+            "transferBytes": 63672,
+            "finishedMs": 605.2999999970198
+          }
+        ],
+        "routeTransferBytes": 1034555,
+        "samples": {
+          "browserFrames": 60,
+          "webGLDrawnFrames": 60,
+          "frameIntervalP50Ms": 16.69999999999891,
+          "frameIntervalP95Ms": 16.799999999999272,
+          "submittedDrawsP50": 9,
+          "submittedTrianglesP50": 39580
+        }
+      },
+      "budgetObservation": {
+        "actualTier": "compact",
+        "totalMapBytes": 95724,
+        "meetsEncodedBytes": true,
+        "meetsDraws": true,
+        "meetsTriangles": true
+      },
+      "software": {
+        "renderer": "Canvas2D",
+        "images": [
+          {
+            "path": "/landing-art/v11/ringed-gas-giant-compact-surface.webp",
+            "width": 1024,
+            "height": 512
+          },
+          {
+            "path": "/landing-art/v11/ringed-gas-giant-compact-normal.webp",
+            "width": 1024,
+            "height": 512
+          },
+          {
+            "path": "/landing-art/v11/ringed-gas-giant-compact-orm.webp",
+            "width": 1024,
+            "height": 512
+          },
+          {
+            "path": "/landing-art/v11/ringed-gas-giant-portrait-1024.webp",
+            "width": 1024,
+            "height": 1024
+          }
+        ],
+        "presentationChanges": [
+          {
+            "atMs": 460.59999999403954,
+            "tier": "compact",
+            "surface": "procedural"
+          },
+          {
+            "atMs": 502.5,
+            "tier": "compact",
+            "surface": "base"
+          },
+          {
+            "atMs": 607,
+            "tier": "compact",
+            "surface": "detail"
+          }
+        ],
+        "tier": null,
+        "surface": null,
+        "size": {
+          "backingWidth": 585,
+          "backingHeight": 1266,
+          "dpr": 2
+        },
+        "viewport": {
+          "width": 390,
+          "height": 844,
+          "scrollWidth": 390
+        },
+        "composer": {
+          "x": 16,
+          "y": 611.6875,
+          "width": 358,
+          "height": 127,
+          "top": 611.6875,
+          "right": 374,
+          "bottom": 738.6875,
+          "left": 16
+        },
+        "firstContentfulPaintMs": 56,
+        "assets": [
+          {
+            "path": "/landing-art/v11/ringed-gas-giant-compact-surface.webp",
+            "encodedBytes": 21650,
+            "transferBytes": 21950,
+            "finishedMs": 497.59999999403954
+          },
+          {
+            "path": "/landing-art/v11/ringed-gas-giant-compact-orm.webp",
+            "encodedBytes": 10702,
+            "transferBytes": 11002,
+            "finishedMs": 604.2999999970198
+          },
+          {
+            "path": "/landing-art/v11/ringed-gas-giant-compact-normal.webp",
+            "encodedBytes": 63372,
+            "transferBytes": 63672,
+            "finishedMs": 605.2999999970198
+          },
+          {
+            "path": "/landing-art/v11/ringed-gas-giant-portrait-1024.webp",
+            "encodedBytes": 110352,
+            "transferBytes": 110652,
+            "finishedMs": 12158.89999999106
+          }
+        ],
+        "routeTransferBytes": 1145207,
+        "samples": {
+          "browserFrames": 0,
+          "webGLDrawnFrames": 0,
+          "frameIntervalP50Ms": null,
+          "frameIntervalP95Ms": null,
+          "submittedDrawsP50": null,
+          "submittedTrianglesP50": null
+        }
+      },
+      "passed": true
+    },
+    {
+      "name": "wide-ice",
+      "theme": "ice-fractures",
+      "requestedViewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "touchEmulated": false,
+      "screenshots": [
+        "wide-ice-opening.png"
+      ],
+      "artResponses": [
+        {
+          "path": "/landing-art/v11/ice-fractures-surface.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/ice-fractures-normal.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/ice-fractures-orm.webp",
+          "status": 200
+        }
+      ],
+      "blockedWrites": [],
+      "pageErrors": [],
+      "landing": {
+        "renderer": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA NVIDIA GeForce RTX 5080 (0x00002C02)), NVIDIA)",
+        "firstObservedWebGLDrawMs": 490.5,
+        "images": [
+          {
+            "path": "/landing-art/v11/ice-fractures-surface.webp",
+            "width": 2048,
+            "height": 1024
+          },
+          {
+            "path": "/landing-art/v11/ice-fractures-normal.webp",
+            "width": 2048,
+            "height": 1024
+          },
+          {
+            "path": "/landing-art/v11/ice-fractures-orm.webp",
+            "width": 2048,
+            "height": 1024
+          }
+        ],
+        "presentationChanges": [
+          {
+            "atMs": 471.29999999701977,
+            "tier": "high",
+            "surface": "procedural"
+          },
+          {
+            "atMs": 637.7999999970198,
+            "tier": "high",
+            "surface": "base"
+          },
+          {
+            "atMs": 710.1999999880791,
+            "tier": "high",
+            "surface": "detail"
+          }
+        ],
+        "live": {
+          "Texture": 12,
+          "Buffer": 55,
+          "Framebuffer": 5,
+          "Renderbuffer": 0,
+          "Program": 6
+        },
+        "tier": "high",
+        "surface": "detail",
+        "size": {
+          "backingWidth": 1440,
+          "backingHeight": 900,
+          "dpr": 1
+        },
+        "viewport": {
+          "width": 1440,
+          "height": 900,
+          "scrollWidth": 1440
+        },
+        "composer": {
+          "x": 470,
+          "y": 545.5,
+          "width": 500,
+          "height": 133,
+          "top": 545.5,
+          "right": 970,
+          "bottom": 678.5,
+          "left": 470
+        },
+        "firstContentfulPaintMs": 72,
+        "assets": [
+          {
+            "path": "/landing-art/v11/ice-fractures-surface.webp",
+            "encodedBytes": 146806,
+            "transferBytes": 147106,
+            "finishedMs": 540
+          },
+          {
+            "path": "/landing-art/v11/ice-fractures-orm.webp",
+            "encodedBytes": 127094,
+            "transferBytes": 127394,
+            "finishedMs": 698.6999999880791
+          },
+          {
+            "path": "/landing-art/v11/ice-fractures-normal.webp",
+            "encodedBytes": 518536,
+            "transferBytes": 518836,
+            "finishedMs": 708.3999999910593
+          }
+        ],
+        "routeTransferBytes": 1731267,
+        "samples": {
+          "browserFrames": 60,
+          "webGLDrawnFrames": 60,
+          "frameIntervalP50Ms": 16.699999999999818,
+          "frameIntervalP95Ms": 16.800000000000182,
+          "submittedDrawsP50": 15,
+          "submittedTrianglesP50": 55114
+        }
+      },
+      "budgetObservation": {
+        "actualTier": "high",
+        "totalMapBytes": 792436,
+        "meetsEncodedBytes": true,
+        "meetsDraws": true,
+        "meetsTriangles": true
+      },
+      "passed": true
+    },
+    {
+      "name": "phone-ice",
+      "theme": "ice-fractures",
+      "requestedViewport": {
+        "width": 390,
+        "height": 844
+      },
+      "touchEmulated": true,
+      "screenshots": [
+        "phone-ice-opening.png"
+      ],
+      "artResponses": [
+        {
+          "path": "/landing-art/v11/ice-fractures-compact-surface.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/ice-fractures-compact-orm.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/ice-fractures-compact-normal.webp",
+          "status": 200
+        }
+      ],
+      "blockedWrites": [],
+      "pageErrors": [],
+      "landing": {
+        "renderer": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA NVIDIA GeForce RTX 5080 (0x00002C02)), NVIDIA)",
+        "firstObservedWebGLDrawMs": 463.1000000089407,
+        "images": [
+          {
+            "path": "/landing-art/v11/ice-fractures-compact-surface.webp",
+            "width": 1024,
+            "height": 512
+          },
+          {
+            "path": "/landing-art/v11/ice-fractures-compact-normal.webp",
+            "width": 1024,
+            "height": 512
+          },
+          {
+            "path": "/landing-art/v11/ice-fractures-compact-orm.webp",
+            "width": 1024,
+            "height": 512
+          }
+        ],
+        "presentationChanges": [
+          {
+            "atMs": 448.70000000298023,
+            "tier": "compact",
+            "surface": "procedural"
+          },
+          {
+            "atMs": 555.6000000089407,
+            "tier": "compact",
+            "surface": "base"
+          },
+          {
+            "atMs": 583.7000000029802,
+            "tier": "compact",
+            "surface": "detail"
+          }
+        ],
+        "live": {
+          "Texture": 10,
+          "Buffer": 41,
+          "Framebuffer": 4,
+          "Renderbuffer": 0,
+          "Program": 5
+        },
+        "tier": "compact",
+        "surface": "detail",
+        "size": {
+          "backingWidth": 585,
+          "backingHeight": 1266,
+          "dpr": 2
+        },
+        "viewport": {
+          "width": 390,
+          "height": 844,
+          "scrollWidth": 390
+        },
+        "composer": {
+          "x": 16,
+          "y": 611.6875,
+          "width": 358,
+          "height": 127,
+          "top": 611.6875,
+          "right": 374,
+          "bottom": 738.6875,
+          "left": 16
+        },
+        "firstContentfulPaintMs": 68,
+        "assets": [
+          {
+            "path": "/landing-art/v11/ice-fractures-compact-surface.webp",
+            "encodedBytes": 68728,
+            "transferBytes": 69028,
+            "finishedMs": 482.30000001192093
+          },
+          {
+            "path": "/landing-art/v11/ice-fractures-compact-normal.webp",
+            "encodedBytes": 137278,
+            "transferBytes": 137578,
+            "finishedMs": 582.7000000029802
+          },
+          {
+            "path": "/landing-art/v11/ice-fractures-compact-orm.webp",
+            "encodedBytes": 57398,
+            "transferBytes": 57698,
+            "finishedMs": 582
+          }
+        ],
+        "routeTransferBytes": 1202235,
+        "samples": {
+          "browserFrames": 60,
+          "webGLDrawnFrames": 60,
+          "frameIntervalP50Ms": 16.699999999999818,
+          "frameIntervalP95Ms": 16.700000000000273,
+          "submittedDrawsP50": 8,
+          "submittedTrianglesP50": 26674
+        }
+      },
+      "budgetObservation": {
+        "actualTier": "compact",
+        "totalMapBytes": 263404,
+        "meetsEncodedBytes": true,
+        "meetsDraws": true,
+        "meetsTriangles": true
+      },
+      "passed": true
+    },
+    {
+      "name": "wide-desert",
+      "theme": "desert-canyons",
+      "requestedViewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "touchEmulated": false,
+      "screenshots": [
+        "wide-desert-opening.png"
+      ],
+      "artResponses": [
+        {
+          "path": "/landing-art/v11/desert-canyons-surface.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/desert-canyons-orm.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/desert-canyons-normal.webp",
+          "status": 200
+        }
+      ],
+      "blockedWrites": [],
+      "pageErrors": [],
+      "landing": {
+        "renderer": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA NVIDIA GeForce RTX 5080 (0x00002C02)), NVIDIA)",
+        "firstObservedWebGLDrawMs": 475.3999999910593,
+        "images": [
+          {
+            "path": "/landing-art/v11/desert-canyons-surface.webp",
+            "width": 2048,
+            "height": 1024
+          },
+          {
+            "path": "/landing-art/v11/desert-canyons-normal.webp",
+            "width": 2048,
+            "height": 1024
+          },
+          {
+            "path": "/landing-art/v11/desert-canyons-orm.webp",
+            "width": 2048,
+            "height": 1024
+          }
+        ],
+        "presentationChanges": [
+          {
+            "atMs": 461.09999999403954,
+            "tier": "high",
+            "surface": "procedural"
+          },
+          {
+            "atMs": 500.09999999403954,
+            "tier": "high",
+            "surface": "base"
+          },
+          {
+            "atMs": 556,
+            "tier": "high",
+            "surface": "detail"
+          }
+        ],
+        "live": {
+          "Texture": 11,
+          "Buffer": 58,
+          "Framebuffer": 5,
+          "Renderbuffer": 0,
+          "Program": 5
+        },
+        "tier": "high",
+        "surface": "detail",
+        "size": {
+          "backingWidth": 1440,
+          "backingHeight": 900,
+          "dpr": 1
+        },
+        "viewport": {
+          "width": 1440,
+          "height": 900,
+          "scrollWidth": 1440
+        },
+        "composer": {
+          "x": 470,
+          "y": 545.5,
+          "width": 500,
+          "height": 133,
+          "top": 545.5,
+          "right": 970,
+          "bottom": 678.5,
+          "left": 470
+        },
+        "firstContentfulPaintMs": 40,
+        "assets": [
+          {
+            "path": "/landing-art/v11/desert-canyons-surface.webp",
+            "encodedBytes": 98452,
+            "transferBytes": 98752,
+            "finishedMs": 492.09999999403954
+          },
+          {
+            "path": "/landing-art/v11/desert-canyons-orm.webp",
+            "encodedBytes": 96782,
+            "transferBytes": 97082,
+            "finishedMs": 543.8999999910593
+          },
+          {
+            "path": "/landing-art/v11/desert-canyons-normal.webp",
+            "encodedBytes": 624482,
+            "transferBytes": 624782,
+            "finishedMs": 554.5
+          }
+        ],
+        "routeTransferBytes": 1758547,
+        "samples": {
+          "browserFrames": 60,
+          "webGLDrawnFrames": 60,
+          "frameIntervalP50Ms": 16.699999999999818,
+          "frameIntervalP95Ms": 16.700000000000273,
+          "submittedDrawsP50": 13,
+          "submittedTrianglesP50": 60736
+        }
+      },
+      "budgetObservation": {
+        "actualTier": "high",
+        "totalMapBytes": 819716,
+        "meetsEncodedBytes": true,
+        "meetsDraws": true,
+        "meetsTriangles": true
+      },
+      "passed": true
+    },
+    {
+      "name": "phone-desert",
+      "theme": "desert-canyons",
+      "requestedViewport": {
+        "width": 390,
+        "height": 844
+      },
+      "touchEmulated": true,
+      "screenshots": [
+        "phone-desert-opening.png"
+      ],
+      "artResponses": [
+        {
+          "path": "/landing-art/v11/desert-canyons-compact-surface.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/desert-canyons-compact-orm.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/desert-canyons-compact-normal.webp",
+          "status": 200
+        }
+      ],
+      "blockedWrites": [],
+      "pageErrors": [],
+      "landing": {
+        "renderer": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA NVIDIA GeForce RTX 5080 (0x00002C02)), NVIDIA)",
+        "firstObservedWebGLDrawMs": 461.6000000089407,
+        "images": [
+          {
+            "path": "/landing-art/v11/desert-canyons-compact-surface.webp",
+            "width": 1024,
+            "height": 512
+          },
+          {
+            "path": "/landing-art/v11/desert-canyons-compact-normal.webp",
+            "width": 1024,
+            "height": 512
+          },
+          {
+            "path": "/landing-art/v11/desert-canyons-compact-orm.webp",
+            "width": 1024,
+            "height": 512
+          }
+        ],
+        "presentationChanges": [
+          {
+            "atMs": 448.40000000596046,
+            "tier": "compact",
+            "surface": "procedural"
+          },
+          {
+            "atMs": 485,
+            "tier": "compact",
+            "surface": "base"
+          },
+          {
+            "atMs": 510.6000000089407,
+            "tier": "compact",
+            "surface": "detail"
+          }
+        ],
+        "live": {
+          "Texture": 9,
+          "Buffer": 44,
+          "Framebuffer": 4,
+          "Renderbuffer": 0,
+          "Program": 4
+        },
+        "tier": "compact",
+        "surface": "detail",
+        "size": {
+          "backingWidth": 585,
+          "backingHeight": 1266,
+          "dpr": 2
+        },
+        "viewport": {
+          "width": 390,
+          "height": 844,
+          "scrollWidth": 390
+        },
+        "composer": {
+          "x": 16,
+          "y": 611.6875,
+          "width": 358,
+          "height": 127,
+          "top": 611.6875,
+          "right": 374,
+          "bottom": 738.6875,
+          "left": 16
+        },
+        "firstContentfulPaintMs": 52,
+        "assets": [
+          {
+            "path": "/landing-art/v11/desert-canyons-compact-surface.webp",
+            "encodedBytes": 42700,
+            "transferBytes": 43000,
+            "finishedMs": 474.29999999701977
+          },
+          {
+            "path": "/landing-art/v11/desert-canyons-compact-normal.webp",
+            "encodedBytes": 172370,
+            "transferBytes": 172670,
+            "finishedMs": 509.79999999701977
+          },
+          {
+            "path": "/landing-art/v11/desert-canyons-compact-orm.webp",
+            "encodedBytes": 26496,
+            "transferBytes": 26796,
+            "finishedMs": 508.79999999701977
+          }
+        ],
+        "routeTransferBytes": 1180397,
+        "samples": {
+          "browserFrames": 60,
+          "webGLDrawnFrames": 60,
+          "frameIntervalP50Ms": 16.699999999999818,
+          "frameIntervalP95Ms": 16.799999999999955,
+          "submittedDrawsP50": 7,
+          "submittedTrianglesP50": 29916
+        }
+      },
+      "budgetObservation": {
+        "actualTier": "compact",
+        "totalMapBytes": 241566,
+        "meetsEncodedBytes": true,
+        "meetsDraws": true,
+        "meetsTriangles": true
+      },
+      "passed": true
+    },
+    {
+      "name": "wide-molten",
+      "theme": "molten-cracks",
+      "requestedViewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "touchEmulated": false,
+      "screenshots": [
+        "wide-molten-opening.png"
+      ],
+      "artResponses": [
+        {
+          "path": "/landing-art/v11/molten-cracks-surface.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/molten-cracks-orm.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/molten-cracks-emissive.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/molten-cracks-normal.webp",
+          "status": 200
+        }
+      ],
+      "blockedWrites": [],
+      "pageErrors": [],
+      "landing": {
+        "renderer": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA NVIDIA GeForce RTX 5080 (0x00002C02)), NVIDIA)",
+        "firstObservedWebGLDrawMs": 478.30000001192093,
+        "images": [
+          {
+            "path": "/landing-art/v11/molten-cracks-surface.webp",
+            "width": 2048,
+            "height": 1024
+          },
+          {
+            "path": "/landing-art/v11/molten-cracks-normal.webp",
+            "width": 2048,
+            "height": 1024
+          },
+          {
+            "path": "/landing-art/v11/molten-cracks-orm.webp",
+            "width": 2048,
+            "height": 1024
+          },
+          {
+            "path": "/landing-art/v11/molten-cracks-emissive.webp",
+            "width": 2048,
+            "height": 1024
+          }
+        ],
+        "presentationChanges": [
+          {
+            "atMs": 457.80000001192093,
+            "tier": "high",
+            "surface": "procedural"
+          },
+          {
+            "atMs": 503.5,
+            "tier": "high",
+            "surface": "base"
+          },
+          {
+            "atMs": 623,
+            "tier": "high",
+            "surface": "detail"
+          }
+        ],
+        "live": {
+          "Texture": 13,
+          "Buffer": 58,
+          "Framebuffer": 5,
+          "Renderbuffer": 0,
+          "Program": 7
+        },
+        "tier": "high",
+        "surface": "detail",
+        "size": {
+          "backingWidth": 1440,
+          "backingHeight": 900,
+          "dpr": 1
+        },
+        "viewport": {
+          "width": 1440,
+          "height": 900,
+          "scrollWidth": 1440
+        },
+        "composer": {
+          "x": 470,
+          "y": 545.5,
+          "width": 500,
+          "height": 133,
+          "top": 545.5,
+          "right": 970,
+          "bottom": 678.5,
+          "left": 470
+        },
+        "firstContentfulPaintMs": 64,
+        "assets": [
+          {
+            "path": "/landing-art/v11/molten-cracks-surface.webp",
+            "encodedBytes": 84444,
+            "transferBytes": 84744,
+            "finishedMs": 501.5
+          },
+          {
+            "path": "/landing-art/v11/molten-cracks-orm.webp",
+            "encodedBytes": 63702,
+            "transferBytes": 64002,
+            "finishedMs": 617.7000000029802
+          },
+          {
+            "path": "/landing-art/v11/molten-cracks-normal.webp",
+            "encodedBytes": 619172,
+            "transferBytes": 619472,
+            "finishedMs": 619.8000000119209
+          },
+          {
+            "path": "/landing-art/v11/molten-cracks-emissive.webp",
+            "encodedBytes": 18126,
+            "transferBytes": 18426,
+            "finishedMs": 618.9000000059605
+          }
+        ],
+        "routeTransferBytes": 1724575,
+        "samples": {
+          "browserFrames": 60,
+          "webGLDrawnFrames": 60,
+          "frameIntervalP50Ms": 16.699999999999818,
+          "frameIntervalP95Ms": 16.700000000000273,
+          "submittedDrawsP50": 16,
+          "submittedTrianglesP50": 56292
+        }
+      },
+      "budgetObservation": {
+        "actualTier": "high",
+        "totalMapBytes": 785444,
+        "meetsEncodedBytes": true,
+        "meetsDraws": true,
+        "meetsTriangles": true
+      },
+      "passed": true
+    },
+    {
+      "name": "phone-molten",
+      "theme": "molten-cracks",
+      "requestedViewport": {
+        "width": 390,
+        "height": 844
+      },
+      "touchEmulated": true,
+      "screenshots": [
+        "phone-molten-opening.png"
+      ],
+      "artResponses": [
+        {
+          "path": "/landing-art/v11/molten-cracks-compact-surface.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/molten-cracks-compact-emissive.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/molten-cracks-compact-orm.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/molten-cracks-compact-normal.webp",
+          "status": 200
+        }
+      ],
+      "blockedWrites": [],
+      "pageErrors": [],
+      "landing": {
+        "renderer": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA NVIDIA GeForce RTX 5080 (0x00002C02)), NVIDIA)",
+        "firstObservedWebGLDrawMs": 468.1000000089407,
+        "images": [
+          {
+            "path": "/landing-art/v11/molten-cracks-compact-surface.webp",
+            "width": 1024,
+            "height": 512
+          },
+          {
+            "path": "/landing-art/v11/molten-cracks-compact-normal.webp",
+            "width": 1024,
+            "height": 512
+          },
+          {
+            "path": "/landing-art/v11/molten-cracks-compact-orm.webp",
+            "width": 1024,
+            "height": 512
+          },
+          {
+            "path": "/landing-art/v11/molten-cracks-compact-emissive.webp",
+            "width": 1024,
+            "height": 512
+          }
+        ],
+        "presentationChanges": [
+          {
+            "atMs": 454.1000000089407,
+            "tier": "compact",
+            "surface": "procedural"
+          },
+          {
+            "atMs": 548,
+            "tier": "compact",
+            "surface": "base"
+          },
+          {
+            "atMs": 596.4000000059605,
+            "tier": "compact",
+            "surface": "detail"
+          }
+        ],
+        "live": {
+          "Texture": 11,
+          "Buffer": 48,
+          "Framebuffer": 4,
+          "Renderbuffer": 0,
+          "Program": 5
+        },
+        "tier": "compact",
+        "surface": "detail",
+        "size": {
+          "backingWidth": 585,
+          "backingHeight": 1266,
+          "dpr": 2
+        },
+        "viewport": {
+          "width": 390,
+          "height": 844,
+          "scrollWidth": 390
+        },
+        "composer": {
+          "x": 16,
+          "y": 611.6875,
+          "width": 358,
+          "height": 127,
+          "top": 611.6875,
+          "right": 374,
+          "bottom": 738.6875,
+          "left": 16
+        },
+        "firstContentfulPaintMs": 80,
+        "assets": [
+          {
+            "path": "/landing-art/v11/molten-cracks-compact-surface.webp",
+            "encodedBytes": 32868,
+            "transferBytes": 33168,
+            "finishedMs": 482.40000000596046
+          },
+          {
+            "path": "/landing-art/v11/molten-cracks-compact-emissive.webp",
+            "encodedBytes": 6650,
+            "transferBytes": 6950,
+            "finishedMs": 572.4000000059605
+          },
+          {
+            "path": "/landing-art/v11/molten-cracks-compact-orm.webp",
+            "encodedBytes": 25546,
+            "transferBytes": 25846,
+            "finishedMs": 582.4000000059605
+          },
+          {
+            "path": "/landing-art/v11/molten-cracks-compact-normal.webp",
+            "encodedBytes": 174522,
+            "transferBytes": 174822,
+            "finishedMs": 595.2000000029802
+          }
+        ],
+        "routeTransferBytes": 1178717,
+        "samples": {
+          "browserFrames": 60,
+          "webGLDrawnFrames": 60,
+          "frameIntervalP50Ms": 16.699999999999818,
+          "frameIntervalP95Ms": 16.799999999999727,
+          "submittedDrawsP50": 9,
+          "submittedTrianglesP50": 27418
+        }
+      },
+      "budgetObservation": {
+        "actualTier": "compact",
+        "totalMapBytes": 239586,
+        "meetsEncodedBytes": true,
+        "meetsDraws": true,
+        "meetsTriangles": true
+      },
+      "passed": true
+    }
+  ],
+  "browser": "153.0.8010.12",
+  "passed": true,
+  "durationMs": 40866
+}
