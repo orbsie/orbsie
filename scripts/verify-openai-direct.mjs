@@ -24,6 +24,7 @@ import {
   desktopModel,
   desktopModels,
   fixtureKeys,
+  generationCap,
   origin,
   phoneModel,
   phoneModels,
@@ -80,6 +81,7 @@ const report = {
   checkoutSource,
   origin,
   paidProviderCalls: 0,
+  maxCompletionTokens: generationCap,
   openRouterRequests: 0,
   unexpectedBrowserRequests: 0,
   realGenerationRequests: 0,
@@ -188,7 +190,7 @@ async function startServer() {
       assert.equal(config.accounts, false);
       assert.equal(config.authoringReview, false);
       assert.equal(config.freeGenerationModel, null);
-      assert.equal(config.generationMaxTokens, 32768);
+      assert.equal(config.generationMaxTokens, generationCap);
       assert.equal(config.generationContinuations, true);
       assert.equal(config.authoringPlan, true);
       return;

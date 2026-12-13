@@ -11,6 +11,7 @@ import {
 } from "./model-to-game.mjs";
 
 export const origin = "http://127.0.0.1:3194";
+export const generationCap = 65_536;
 export const desktopModel = "gpt-6-astra";
 export const phoneModel = "gpt-6-sol";
 export const desktopModels = [desktopModel, "gpt-6-luna"];
@@ -171,7 +172,7 @@ if (logPath !== undefined) {
           !Object.hasOwn(context, "recentConversation");
         const valid =
           body.model === desktopModel &&
-          body.max_completion_tokens === 32768 &&
+          body.max_completion_tokens === generationCap &&
           body.reasoning_effort === "low" &&
           body.service_tier === "default" &&
           body.store === false &&
