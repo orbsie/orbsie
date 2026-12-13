@@ -3,7 +3,10 @@ import {
   generationMaxTokens,
   reviewMaxTokens,
 } from "../src/lib/server/generation-limits";
-import { limitProviderOutputTokens } from "../src/lib/server/deepseek-generation";
+import {
+  boundedDeepSeekReasoningEffort,
+  limitProviderOutputTokens,
+} from "../src/lib/server/deepseek-generation";
 import { DEEPSEEK_FLASH_1017_MODEL } from "../src/lib/server/free-provider-config";
 
 afterEach(() => vi.unstubAllEnvs());
@@ -68,5 +71,22 @@ describe("server-owned generation output budgets", () => {
           allowance,
         ),
       ).toThrow();
+  });
+});
+
+describe("DeepSeek reasoning effort by total output allowance", () => {
+  it.each([512, 4_096, 10_000, 16_384])(
+    "uses low effort with %i tokens",
+    (allowance) => {
+      expect(boundedDeepSeekReasoningEffort(allowance)).toBe("low");
+      expect(boundedDeepSeekReasoningEffort(allowance, "xhigh")).toBe("low");
+    },
+  );
+
+  it("keeps supported larger-budget settings and always enables reasoning", () => {
+    expect(boundedDeepSeekReasoningEffort(16_385)).toBe("xhigh");
+    for (const requested of ["low", "medium", "high", "xhigh"])
+      expect(boundedDeepSeekReasoningEffort(16_385, requested)).toBe(requested);
+    expect(boundedDeepSeekReasoningEffort(16_385, "none")).toBe("xhigh");
   });
 });

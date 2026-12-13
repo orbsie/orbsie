@@ -81,8 +81,8 @@ import {
   recordAuthoringTrace,
 } from "./raw-provider-output";
 import {
-  DEEPSEEK_MAX_REASONING_EFFORT,
-  deepSeekOutputLimit,
+  boundedDeepSeekReasoningEffort,
+  isDeepSeekFlash1017,
   limitProviderOutputTokens,
 } from "./deepseek-generation";
 
@@ -805,15 +805,21 @@ async function reviewFromProvider(
       : "https://ai-gateway.vercel.sh/v1/chat/completions";
   const outputFormat = outputFormatFor(input)!;
   const format = responseFormat(input, outputFormat);
-  const deepSeekLimit = deepSeekOutputLimit(apiProvider, input.model);
-  const streamReview = !!deepSeekLimit;
-  const effort = deepSeekLimit ? DEEPSEEK_MAX_REASONING_EFFORT : input.effort;
+  const deepSeek = isDeepSeekFlash1017(apiProvider, input.model);
+  const maxTokens = limitProviderOutputTokens(
+    apiProvider,
+    input.model,
+    reviewMaxTokens(input.maxTokens),
+  );
+  const effort = deepSeek
+    ? boundedDeepSeekReasoningEffort(maxTokens, input.effort)
+    : input.effort;
   const baseRouting =
     apiProvider === "openrouter"
       ? openrouterProviderRouting(input.model)
       : undefined;
   const routing =
-    apiProvider === "openrouter" && (format || deepSeekLimit)
+    apiProvider === "openrouter" && (format || deepSeek)
       ? { ...(baseRouting ?? {}), require_parameters: true }
       : baseRouting;
   const enrichedInstruction = shapeReviewInstruction(instruction);
@@ -823,14 +829,10 @@ async function reviewFromProvider(
       : undefined;
   const body = {
     model: input.model,
-    stream: streamReview,
-    ...(streamReview ? { stream_options: { include_usage: true } } : {}),
+    stream: deepSeek,
+    ...(deepSeek ? { stream_options: { include_usage: true } } : {}),
     ...(effort ? { reasoning: { effort } } : {}),
-    max_tokens: limitProviderOutputTokens(
-      apiProvider,
-      input.model,
-      reviewMaxTokens(input.maxTokens),
-    ),
+    max_tokens: maxTokens,
     messages: providerMessages(
       measured ? enrichedInstruction : instruction,
       measured ?? reviewData.baseline,
@@ -880,7 +882,7 @@ async function reviewFromProvider(
     ensureActive(input.signal);
   }
   const isEventStream =
-    streamReview &&
+    deepSeek &&
     (response.headers
       .get("content-type")
       ?.toLowerCase()
@@ -913,10 +915,8 @@ async function reviewFromProvider(
       response,
       input.signal,
       capture,
-      deepSeekLimit
-        ? MAX_DEEPSEEK_REVIEW_RESPONSE_BYTES
-        : MAX_REVIEW_RESPONSE_BYTES,
-      !!deepSeekLimit,
+      deepSeek ? MAX_DEEPSEEK_REVIEW_RESPONSE_BYTES : MAX_REVIEW_RESPONSE_BYTES,
+      deepSeek,
     ),
     requestCapture,
   ]);
@@ -940,7 +940,7 @@ async function reviewFromProvider(
   if (!first) throw invalidReviewEnvelope();
   const finishReason = first.finish_reason;
   const reachedOutputLimit =
-    !graceExpired && finishReason === "length" && !!deepSeekLimit;
+    !graceExpired && finishReason === "length" && deepSeek;
   if (finishReason !== "stop" && !reachedOutputLimit)
     throw safeError(
       "provider-response",
@@ -961,7 +961,7 @@ async function reviewFromProvider(
   return {
     content,
     reachedOutputLimit,
-    providerBodyEnd: deepSeekLimit ? bodyEnd : undefined,
+    providerBodyEnd: deepSeek ? bodyEnd : undefined,
   };
 }
 

@@ -26,5 +26,15 @@ export function limitProviderOutputTokens(
   return Math.min(allowance, deepSeekOutputLimit(provider, model) ?? allowance);
 }
 
-export const DEEPSEEK_MAX_REASONING_EFFORT = "xhigh" as const;
+/** Thinking and scene commands share the same DeepSeek output allowance. */
+export function boundedDeepSeekReasoningEffort(
+  allowance: number,
+  requested?: string,
+): "low" | "medium" | "high" | "xhigh" {
+  if (allowance <= 16_384) return "low";
+  if (requested === "low" || requested === "medium" || requested === "high")
+    return requested;
+  return "xhigh";
+}
+
 export const DEEPSEEK_REQUEST_DEADLINE_MS = 295_000;

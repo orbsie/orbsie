@@ -5,7 +5,7 @@ vi.mock(
   "@/lib/server/generation-limits",
   async () => import("../src/lib/server/generation-limits"),
 );
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { generationRequest } from "../src/lib/generation-connection";
 import { blankProject, projectSchema } from "../src/lib/protocol";
 import { createSceneBinding } from "../src/lib/scene-binding";
@@ -178,7 +178,7 @@ it.each([
     expect(submitted).toMatchObject({
       model: OPENROUTER_FREE_MODEL,
       max_tokens: allowance,
-      reasoning: { effort: "xhigh" },
+      reasoning: { effort: "low" },
     });
     const payload = JSON.parse(submitted.messages[1].content);
     expect(payload.customPartShapeInspection).toMatchObject({
@@ -229,7 +229,7 @@ it.each([
     for (const [, options] of upstream.mock.calls) {
       expect(JSON.parse(String(options?.body))).toMatchObject({
         max_tokens: cap,
-        reasoning: { effort: "xhigh" },
+        reasoning: { effort: "low" },
       });
     }
     expect(records).toHaveLength(1);
@@ -364,7 +364,7 @@ it.each([512, 4096, 10000])(
     for (const [, options] of upstream.mock.calls) {
       expect(JSON.parse(String(options?.body))).toMatchObject({
         max_tokens: cap,
-        reasoning: { effort: "xhigh" },
+        reasoning: { effort: "low" },
       });
     }
   },
@@ -373,6 +373,8 @@ it("forces the sponsored OpenRouter connection despite client overrides, with bo
   const endpoint = "https://openrouter.ai/api/v1/chat/completions";
   const model = OPENROUTER_FREE_MODEL;
   const key = "private-synthetic-openrouter-key";
+  const info = vi.spyOn(console, "info").mockImplementation(() => {});
+  onTestFinished(() => info.mockRestore());
   vi.stubEnv("ORBSIE_GENERATION_MAX_TOKENS", "10000");
   const upstream = vi.fn(
     async (_url: string, _options?: RequestInit) =>
@@ -406,7 +408,7 @@ it("forces the sponsored OpenRouter connection despite client overrides, with bo
     model,
     max_tokens: 4096,
   });
-  expect(body.reasoning).toEqual({ effort: "xhigh" });
+  expect(body.reasoning).toEqual({ effort: "low" });
   expect(body.provider).toEqual({
     ignore: ["Krea"],
     require_parameters: true,
@@ -418,6 +420,15 @@ it("forces the sponsored OpenRouter connection despite client overrides, with bo
   ).toBe(false);
   expect(response.headers.get("X-Orbsie-Trial-Remaining")).toBe("2");
   expect(await response.text()).not.toContain("private-synthetic");
+  expect(
+    info.mock.calls.map(([line]) => JSON.parse(String(line))),
+  ).toContainEqual(
+    expect.objectContaining({
+      layer: "provider",
+      reasoningEffort: "low",
+      requestedOutputTokens: 4096,
+    }),
+  );
   expect(JSON.stringify([...response.headers])).not.toContain(
     "private-synthetic",
   );

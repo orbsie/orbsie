@@ -1272,7 +1272,7 @@ describe("structured generation envelopes", () => {
 
     const body = bodyOf(fetcher);
     expect(body.max_tokens).toBe(4096);
-    expect(body.reasoning).toEqual({ effort: "xhigh" });
+    expect(body.reasoning).toEqual({ effort: "low" });
     expect(body.provider.require_parameters).toBe(true);
     expect(body.messages[0].content).toContain(
       "For this retry, produce a smaller complete core pass",
@@ -1318,7 +1318,7 @@ describe("structured generation envelopes", () => {
     expect(fetcher).toHaveBeenCalledOnce();
     expect(bodyOf(fetcher)).toMatchObject({
       max_tokens: 4096,
-      reasoning: { effort: "xhigh" },
+      reasoning: { effort: "low" },
       stream_options: { include_usage: true },
     });
     expect(bodyOf(fetcher).messages[0].content).toMatch(
@@ -1337,7 +1337,7 @@ describe("structured generation envelopes", () => {
     });
   });
 
-  it("clamps the provider maximum to the server-owned OpenRouter budget", async () => {
+  it("uses low effort when the OpenRouter output budget is clamped to 10,000 tokens", async () => {
     const fetcher = vi.fn(async () =>
       responseFor(JSON.stringify(commit) + "\n"),
     );
@@ -1347,11 +1347,12 @@ describe("structured generation envelopes", () => {
       provider: "openrouter",
       model: OPENROUTER_FREE_MODEL,
       maxTokens: 393_216,
+      reasoningEffort: "xhigh",
     });
     await new Response(stream).text();
     expect(bodyOf(fetcher)).toMatchObject({
       max_tokens: 10000,
-      reasoning: { effort: "xhigh" },
+      reasoning: { effort: "low" },
       stream_options: { include_usage: true },
     });
     expect(bodyOf(fetcher).messages[0].content).toContain(

@@ -207,7 +207,7 @@ function expectCode(
 }
 
 describe("executeSceneReview", () => {
-  it("requests the bounded OpenRouter review allowance", async () => {
+  it("requests low effort within the bounded OpenRouter review allowance", async () => {
     const project = blankProject();
     const fetcher = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
       Response.json({
@@ -226,12 +226,13 @@ describe("executeSceneReview", () => {
       inputFor(project, {
         provider: "openrouter",
         model: "deepseek/deepseek-v4.1-flash-1017",
+        effort: "high",
       }),
     );
     expect(result.review.verdict).toBe("accept");
     expect(JSON.parse(String(fetcher.mock.calls[0]?.[1]?.body))).toMatchObject({
       max_tokens: 4096,
-      reasoning: { effort: "xhigh" },
+      reasoning: { effort: "low" },
     });
     expect(fetcher.mock.calls[0][1]?.body).not.toContain(
       "customPartShapeInspection",
@@ -2356,7 +2357,7 @@ describe("executeSceneReview", () => {
   });
 
   it.each(["eof", "grace-expired"] as const)(
-    "streams OpenRouter DeepSeek reviews over SSE with xhigh reasoning and excludes Krea (%s)",
+    "streams bounded OpenRouter DeepSeek reviews over SSE with low effort and excludes Krea (%s)",
     async (bodyEnd) => {
       vi.useFakeTimers();
       const project = blankProject();
@@ -2427,7 +2428,7 @@ describe("executeSceneReview", () => {
         const submitted = JSON.parse(String(fetchMock.mock.calls[0][1]?.body));
         expect(submitted.stream).toBe(true);
         expect(submitted.stream_options).toEqual({ include_usage: true });
-        expect(submitted.reasoning).toEqual({ effort: "xhigh" });
+        expect(submitted.reasoning).toEqual({ effort: "low" });
         expect(submitted.provider).toEqual({
           ignore: ["Krea"],
           require_parameters: true,

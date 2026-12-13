@@ -6,7 +6,7 @@ import { requireGenerationModel } from "../../../lib/server/model-preflight";
 import { z } from "zod";
 import { generationMaxTokens } from "@/lib/server/generation-limits";
 import {
-  DEEPSEEK_MAX_REASONING_EFFORT,
+  boundedDeepSeekReasoningEffort,
   DEEPSEEK_REQUEST_DEADLINE_MS,
   isDeepSeekFlash1017,
   limitProviderOutputTokens,
@@ -263,7 +263,7 @@ export async function POST(request: Request) {
         remaining = authoringAdmission.trialRemaining;
     }
     const deepSeekReasoningEffort = deepSeek
-      ? DEEPSEEK_MAX_REASONING_EFFORT
+      ? boundedDeepSeekReasoningEffort(requestedOutputTokens)
       : undefined;
     providerObservation = createGenerationObservation({
       layer: "provider",

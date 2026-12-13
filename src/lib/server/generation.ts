@@ -85,7 +85,7 @@ import { createManifoldPreflight } from "./manifold-preflight";
 import { repairTerminalCommit } from "./repair-terminal-commit";
 import { DEEPSEEK_FLASH_1017_MODEL } from "./free-provider-config";
 import {
-  DEEPSEEK_MAX_REASONING_EFFORT,
+  boundedDeepSeekReasoningEffort,
   limitProviderOutputTokens,
 } from "./deepseek-generation";
 import { generationMaxTokens } from "./generation-limits";
@@ -821,7 +821,7 @@ export async function generateCommands({
     ...(deepSeekCorePass
       ? {
           reasoning: {
-            effort: reasoningEffort ?? DEEPSEEK_MAX_REASONING_EFFORT,
+            effort: boundedDeepSeekReasoningEffort(maxTokens, reasoningEffort),
           },
         }
       : isRecommendedModel(model)
