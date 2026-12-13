@@ -14,5 +14,12 @@
     "offlineZipSha256": "838d651ea22f903cb9dbdadce6f0eab65b98045947890c7de14b1a4c00b39aa6"
   },
   "compactionBrowser": "pending",
-  "freeGenerationRegressionUpdates": "pending"
+  "freeGenerationRegressionUpdates": {
+    "passed": true,
+    "tests": 42,
+    "note": "Expectations now assert compaction notice ordering, denied second claim, shared two-round maximum, and compacted context."
+  },
+  "reviewRouteTrialRegressionTests": 140,
+  "activityAndLimitsTests": 57,
+  "typecheck": "passed"
 }
