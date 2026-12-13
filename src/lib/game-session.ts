@@ -1,5 +1,9 @@
 import type { Entity, Project } from "./protocol";
 import type { GameCheckpointRespawn } from "./game-modules";
+import type {
+  GameProgramFeedbackListener,
+  GameProgramFeedbackUpdate,
+} from "./game-feedback";
 import { GameAgentMotion } from "./game-agent-motion";
 import {
   GameSessionRigidBody,
@@ -212,6 +216,7 @@ export class GameSession {
 
   constructor(
     private readonly loadPhysics: GameRigidBodyFactory = loadGameRigidBody,
+    private readonly onFeedback?: GameProgramFeedbackListener,
   ) {}
 
   get physicsLoading(): boolean {
@@ -236,6 +241,7 @@ export class GameSession {
   }
 
   dispose(): void {
+    this.clearFeedback();
     this.physics?.dispose();
     this.physics = undefined;
     this.physicsPreparation = undefined;
@@ -342,6 +348,8 @@ export class GameSession {
     const programChanged = this.programSignature !== signature;
     const firstSync = !this.hasSynced;
 
+    if (!firstSync && (restartChanged || projectChanged || programChanged))
+      this.clearFeedback();
     this.projectId = projectId;
     this.sourceProgram = program;
     this.restartToken = reset;
@@ -774,6 +782,7 @@ export class GameSession {
         next.checkpointReached !== previous.checkpointReached;
       if (next.resetCount !== previous.resetCount) {
         this.handleEngineReset();
+        this.clearFeedback();
         return;
       }
       for (const impulse of impulses ?? []) this.physics?.queue(impulse);
@@ -782,11 +791,38 @@ export class GameSession {
         this.contactIds.clear();
         this.queuedClicks = [];
         this.queuedInputs = [];
+        this.clearFeedback();
       }
+      if (
+        this.onFeedback &&
+        this.projectId !== undefined &&
+        (previous.entityOverrides !== next.entityOverrides ||
+          previous.modules !== next.modules ||
+          previous.steering !== next.steering)
+      )
+        this.notifyFeedback({
+          type: "transition",
+          projectId: this.projectId,
+          previous,
+          current: next,
+        });
     } catch (error) {
       this.currentError = asError(error);
       this.stopped = true;
       this.currentState = previous;
+    }
+  }
+
+  private clearFeedback(): void {
+    if (this.onFeedback && this.projectId !== undefined)
+      this.notifyFeedback({ type: "clear", projectId: this.projectId });
+  }
+
+  private notifyFeedback(update: GameProgramFeedbackUpdate): void {
+    try {
+      this.onFeedback?.(update);
+    } catch {
+      // Presentation failures must not interrupt an already committed rule step.
     }
   }
 

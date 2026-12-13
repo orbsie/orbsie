@@ -83,6 +83,7 @@ import {
 import { GameSession, GAME_RULES_RESTART_NOTICE } from "@/lib/game-session";
 import { activeCampaignView, renderedProject } from "@/lib/campaign-world";
 import type { GameCountdownHudStore } from "@/lib/game-countdown-hud";
+import type { GameProgramFeedbackListener } from "@/lib/game-feedback";
 import {
   resolveRuntimeScene,
   runtimeEntityMatrix,
@@ -194,6 +195,7 @@ const localSoftwareBounds = new WeakMap<
 
 type SoftwareWorldProps = {
   countdownHud?: GameCountdownHudStore;
+  onGameFeedback?: GameProgramFeedbackListener;
   navigation: WorldNavigationState;
   getNavigation: () => WorldNavigationState;
   navigationGestureController: WorldNavigationGestureController;
@@ -2317,6 +2319,7 @@ export function shouldHandleWorldKeyDown(
 
 export default function SoftwareWorld({
   countdownHud,
+  onGameFeedback,
   navigation,
   getNavigation,
   navigationGestureController,
@@ -2502,8 +2505,8 @@ export default function SoftwareWorld({
   const selected = useOrb((state) => state.selected);
   const score = useOrb((state) => state.score);
   const session = useMemo(
-    () => new GameSession(createBrowserRigidBodySession),
-    [],
+    () => new GameSession(createBrowserRigidBodySession, onGameFeedback),
+    [onGameFeedback],
   );
   useEffect(() => () => session.dispose(), [session]);
   const hasEnteredPlay = useRef(playing);

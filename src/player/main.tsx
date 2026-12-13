@@ -26,7 +26,6 @@ import {
   GameCountdownLossReason,
 } from "../components/game-countdown-hud";
 import { createGameCountdownHud } from "../lib/game-countdown-hud";
-import { GameplayFeedback } from "../components/gameplay-feedback";
 import { installWorldPlaybackAssets } from "../lib/asset-playback-catalog";
 import {
   installWorldSurfaceMaterials,
@@ -293,9 +292,6 @@ function PlayerApp() {
           />
         )}
       </div>
-      <GameplayFeedback
-        settings={playProject.environment.artDirection?.feedback}
-      />
       <header>
         <a href="https://orbsie.com">◉ orbsie</a>
         <span>{s.project.title}</span>

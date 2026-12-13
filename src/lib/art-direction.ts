@@ -94,6 +94,9 @@ function applyFeedbackPatch(
     score: patch.score && { ...current?.score, ...patch.score },
     win: patch.win && { ...current?.win, ...patch.win },
     loss: patch.loss && { ...current?.loss, ...patch.loss },
+    gateOpen: patch.gateOpen && { ...current?.gateOpen, ...patch.gateOpen },
+    damage: patch.damage && { ...current?.damage, ...patch.damage },
+    pursuit: patch.pursuit && { ...current?.pursuit, ...patch.pursuit },
   });
 }
 

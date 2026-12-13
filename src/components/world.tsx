@@ -53,6 +53,10 @@ import { GameSession, GAME_RULES_RESTART_NOTICE } from "@/lib/game-session";
 import { activeCampaignView, renderedProject } from "@/lib/campaign-world";
 import type { GameCountdownHudStore } from "@/lib/game-countdown-hud";
 import {
+  createGameProgramFeedbackSource,
+  type GameProgramFeedbackListener,
+} from "@/lib/game-feedback";
+import {
   DEFAULT_MOVEMENT_HEADING,
   PlayerInputTracker,
   STANDALONE_MOVEMENT_HEADING,
@@ -214,6 +218,7 @@ import {
   ORB_SUN_DIRECTION,
 } from "@/lib/landing-orb-environment";
 import { landingOrbVisualBase, ORB_DAYLIGHT } from "@/lib/landing-orb-visuals";
+import { GameplayFeedback } from "./gameplay-feedback";
 import SoftwareWorld, { shouldHandleWorldKeyDown } from "./software-world";
 let motionPreference: MediaQueryList | undefined;
 declare const ORBSIE_STANDALONE_PLAYER: boolean | undefined;
@@ -2579,6 +2584,7 @@ function Scene({
   onReady,
   onInputLatency,
   countdownHud,
+  onGameFeedback,
   onNavigationReady,
   onNavigationCommand,
   onNavigationClickSuppression,
@@ -2594,6 +2600,7 @@ function Scene({
   onReady?: () => void;
   onInputLatency?: (snapshot: PlayerInputLatencySnapshot) => void;
   countdownHud?: GameCountdownHudStore;
+  onGameFeedback: GameProgramFeedbackListener;
   onNavigationReady?: () => void;
   onNavigationCommand: (command: WorldNavigationCommand) => void;
   onNavigationClickSuppression: (pointerId: number) => void;
@@ -2607,8 +2614,8 @@ function Scene({
   landingTheme: LandingOrbTheme;
 }) {
   const session = useMemo(
-    () => new GameSession(createBrowserRigidBodySession),
-    [],
+    () => new GameSession(createBrowserRigidBodySession, onGameFeedback),
+    [onGameFeedback],
   );
   useEffect(() => () => session.dispose(), [session]);
   const project = useOrb(renderedProject);
@@ -4015,6 +4022,7 @@ export default function World({
     [countdownHud, rendererRetryToken],
   );
   const project = useOrb(renderedProject);
+  const [feedback] = useState(createGameProgramFeedbackSource);
   const lighting = useMemo(
     () =>
       getWorldLighting(
@@ -4523,6 +4531,7 @@ export default function World({
         <Boundary key={`software-${attempt}`} onError={notifySoftwareFailure}>
           <SoftwareWorld
             countdownHud={countdownHud}
+            onGameFeedback={feedback.publish}
             navigation={rendererNavigation}
             getNavigation={getNavigation}
             navigationGestureController={navigationGestureController}
@@ -4585,6 +4594,7 @@ export default function World({
           />
           <Scene
             countdownHud={countdownHud}
+            onGameFeedback={feedback.publish}
             navigation={rendererNavigation}
             onReady={notifySceneReady}
             onInputLatency={onInputLatency}
@@ -4651,6 +4661,10 @@ export default function World({
         ? createPortal(navigationControls, cameraControlsHost)
         : navigationControls}
       {renderer}
+      <GameplayFeedback
+        settings={project.environment.artDirection?.feedback}
+        source={feedback}
+      />
     </>
   );
 }
