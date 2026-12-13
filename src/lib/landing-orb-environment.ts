@@ -2,6 +2,7 @@ import * as THREE from "three";
 import type { OrbCloudLayer, OrbTerrain } from "./landing-orb-art-types";
 import { orbDomainWarp, orbFbm, orbNoise } from "./landing-orb-noise";
 import type { LandingOrbTheme } from "./landing-orb-themes";
+import { landingOrbLighting, ORB_RING_BANDS } from "./landing-orb-presentation";
 import { ORB_DAYLIGHT } from "./landing-orb-visuals";
 
 export const ORB_SUN_DIRECTION = new THREE.Vector3(
@@ -88,6 +89,78 @@ void main() {
 }
 `;
 
+/** Project the same ring bands onto the surface along the scene's key. */
+export function createOrbRingShadow() {
+  const worldToRing = { value: new THREE.Matrix4() };
+  const sunlight = { value: new THREE.Vector3() };
+  const visibility = { value: 0 };
+  const bands = ORB_RING_BANDS.map(
+    ([inner, outer, , , opacity]) =>
+      `coverage += ${opacity.toFixed(3)} *
+        smoothstep(${(inner - 0.025).toFixed(3)}, ${(inner + 0.025).toFixed(3)}, r) *
+        (1.0 - smoothstep(${(outer - 0.025).toFixed(3)}, ${(outer + 0.025).toFixed(3)}, r));`,
+  ).join("\n");
+  return {
+    apply(material: THREE.MeshStandardMaterial) {
+      material.onBeforeCompile = (shader) => {
+        Object.assign(shader.uniforms, {
+          uOrbWorldToRing: worldToRing,
+          uOrbRingSunlight: sunlight,
+          uOrbRingShadowVisibility: visibility,
+        });
+        shader.vertexShader = shader.vertexShader
+          .replace(
+            "#include <common>",
+            "#include <common>\nvarying vec3 vOrbSurfaceWorld;",
+          )
+          .replace(
+            "#include <worldpos_vertex>",
+            "#include <worldpos_vertex>\nvOrbSurfaceWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;",
+          );
+        shader.fragmentShader = shader.fragmentShader
+          .replace(
+            "#include <common>",
+            `#include <common>
+            uniform mat4 uOrbWorldToRing;
+            uniform vec3 uOrbRingSunlight;
+            uniform float uOrbRingShadowVisibility;
+            varying vec3 vOrbSurfaceWorld;
+            float orbRingShadow() {
+              vec3 origin = (uOrbWorldToRing * vec4(vOrbSurfaceWorld, 1.0)).xyz;
+              vec3 ray = (uOrbWorldToRing * vec4(uOrbRingSunlight, 0.0)).xyz;
+              if (abs(ray.z) < 0.001) return 1.0;
+              float t = -origin.z / ray.z;
+              if (t <= 0.0) return 1.0;
+              float r = length((origin + t * ray).xy);
+              float coverage = 0.0;
+              ${bands}
+              return 1.0 - 0.57 * coverage * uOrbRingShadowVisibility;
+            }
+          `,
+          )
+          .replace(
+            "#include <lights_fragment_end>",
+            `#include <lights_fragment_end>
+            float ringShadow = orbRingShadow();
+            reflectedLight.directDiffuse *= ringShadow;
+            reflectedLight.directSpecular *= ringShadow;
+          `,
+          );
+      };
+      material.customProgramCacheKey = () => "orbsie-orb-ring-shadow-v1";
+    },
+    update(
+      matrixWorld: THREE.Matrix4,
+      sunDirection: THREE.Vector3,
+      strength: number,
+    ) {
+      worldToRing.value.copy(matrixWorld).invert();
+      sunlight.value.copy(sunDirection);
+      visibility.value = strength;
+    },
+  };
+}
+
 /** Build a lightweight procedural PMREM environment map matched to a theme's sky and key sun. */
 export function createOrbEnvironmentTexture(
   gl: THREE.WebGLRenderer,
@@ -119,8 +192,10 @@ export function createOrbEnvironmentTexture(
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, width, height);
 
-  // Add a warm directional sun lobe aligned with ORB_DAYLIGHT.keyPosition
-  const sun = ORB_SUN_DIRECTION;
+  // Match the reflection lobe to the orb's directional key.
+  const sun = new THREE.Vector3(
+    ...landingOrbLighting(theme.id).keyPosition,
+  ).normalize();
   const sunPhi = Math.atan2(sun.z, -sun.x);
   const sunU = (((sunPhi / (2 * Math.PI)) % 1) + 1) % 1;
   const sunV = Math.acos(THREE.MathUtils.clamp(sun.y, -1, 1)) / Math.PI;
