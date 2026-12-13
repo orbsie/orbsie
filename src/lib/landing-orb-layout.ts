@@ -3,341 +3,298 @@ import {
   orbVariation,
   type OrbLandmark,
   type OrbMiniatureShape,
+  type OrbVector,
 } from "./landing-orb-art-types";
+import {
+  candyBoard,
+  desertBoard,
+  fernBoard,
+  gasBoard,
+  geodeBoard,
+  iceBoard,
+  lunarBoard,
+  moltenBoard,
+  neonBoard,
+  reefBoard,
+  type OrbArtPoint,
+} from "./landing-orb-composition";
+import type { LandingOrbThemeId } from "./landing-orb-themes";
 
-type MainModel = readonly [
-  x: number,
-  y: number,
-  shape: OrbMiniatureShape,
-  size: number,
-  height: number,
-  yaw: number,
-  tilt?: number,
-  lift?: number,
-];
-type District = readonly [
-  x: number,
-  y: number,
+type PropGroup = readonly [
+  center: OrbArtPoint,
   radiusX: number,
   radiusY: number,
+  count: number,
   size: number,
   shapes: readonly OrbMiniatureShape[],
-  lift?: number,
 ];
+
 type Layout = {
-  count: number;
-  main: readonly MainModel[];
-  districts: readonly District[];
+  landmarks: readonly OrbLandmark[];
+  groups: readonly PropGroup[];
 };
 
-const forest = ["cedar", "fern-spray", "cedar", "fern-spray"] as const;
-const reefs = ["coral-fan", "kelp", "kelp", "coral-fan"] as const;
-const frozen = ["frost-spires", "snow-conifer", "frost-spires"] as const;
-const desert = ["dune-ruin", "moon-rock", "moon-rock", "palm"] as const;
-const volcanic = ["basalt-cluster", "moon-rock", "ember-vent"] as const;
-const regolith = ["moon-rock", "moon-rock", "moon-rock", "dish"] as const;
-const electronic = [
-  "circuit-chip",
-  "node-beacon",
-  "circuit-chip",
-  "relay",
-  "circuit-chip",
-] as const;
-const confection = ["berry", "bonbon", "peppermint", "bonbon"] as const;
-const aerostat = ["cloud-buoy", "balloon", "cloud-buoy"] as const;
-const minerals = ["crystal-cluster", "ore-flowers", "crystal-cluster"] as const;
+function major(
+  site: OrbArtPoint,
+  shape: OrbMiniatureShape,
+  scale: OrbVector,
+  turn: number,
+  options: Parameters<typeof orbLandmark>[5] = {},
+) {
+  return orbLandmark(...site, shape, scale, "#ffffff", {
+    lift: -0.013,
+    turn,
+    castsShadow: true,
+    ...options,
+  });
+}
 
-const layouts: Record<string, Layout> = {
+const layouts: Record<LandingOrbThemeId, Layout> = {
   "fern-archipelago": {
-    count: 705,
-    main: [
-      // The arch spans the channel, so its ends rest above the waterline.
-      [-0.04, 0.28, "root-bridge", 0.225, 0.28, 0.3, 0, 0.025],
-      [-0.18, 0.75, "wood-cottage", 0.151, 0.184, 0.38],
-      [-0.49, 0.28, "wood-cottage", 0.099, 0.15, -0.25],
-      [0.62, 0.13, "root-bridge", 0.108, 0.15, 0.56],
-      [0.35, -0.51, "wood-cottage", 0.088, 0.14, 0.14],
+    landmarks: [
+      major(fernBoard.bridge, "root-bridge", [0.218, 0.216, 0.139], 0.46, {
+        showcase: true,
+        lift: 0.035,
+      }),
+      major(fernBoard.cottage, "wood-cottage", [0.111, 0.151, 0.111], 0.24, {
+        showcase: true,
+      }),
+      major(fernBoard.lookout, "wood-cottage", [0.074, 0.117, 0.074], -0.24),
+      major([0.24, 0.39], "cedar", [0.059, 0.124, 0.058], 0.53),
     ],
-    districts: [
-      [0.32, 0.48, 0.24, 0.22, 0.035, forest],
-      [-0.46, 0.22, 0.26, 0.13, 0.042, forest],
-      [0.12, -0.4, 0.44, 0.13, 0.032, forest],
-      [0.7, 0.1, 0.108, 0.2, 0.026, forest],
-      [-0.1, 0.75, 0.23, 0.102, 0.029, forest],
-      [-0.59, -0.55, 0.13, 0.08, 0.025, forest],
+    groups: [
       [
-        0.17,
-        -0.43,
-        0.34,
-        0.083,
-        0.025,
-        ["fern-spray", "fern-spray", "wood-cottage"],
+        [-0.47, 0.42],
+        0.084,
+        0.067,
+        11,
+        0.042,
+        ["cedar", "cedar", "fern-spray"],
       ],
+      [[-0.34, 0.22], 0.115, 0.044, 9, 0.047, ["fern-spray"]],
+      [[0.39, 0.63], 0.125, 0.064, 12, 0.046, ["cedar", "fern-spray"]],
+      [[0.49, 0.35], 0.067, 0.084, 7, 0.038, ["fern-spray"]],
+      [[0.19, -0.42], 0.2, 0.055, 8, 0.039, ["cedar", "fern-spray"]],
     ],
   },
   "deep-sea-currents": {
-    count: 195,
-    main: [
-      [-0.29, 0.53, "pressure-dome", 0.229, 0.24, Math.PI + 0.22, 0.08],
-      [0.29, 0.59, "manta", 0.238, 0.19, -0.55, -0.29, 0.103],
-      [0.53, 0.31, "coral-fan", 0.165, 0.23, -0.55],
-      [0.6, -0.15, "pressure-dome", 0.12, 0.16, Math.PI - 0.18, 0.32],
+    landmarks: [
+      major(reefBoard.manta, "manta", [0.245, 0.162, 0.201], -0.57, {
+        showcase: true,
+        tilt: -0.34,
+        lift: 0.116,
+        drift: true,
+      }),
+      major(
+        reefBoard.station,
+        "pressure-dome",
+        [0.148, 0.166, 0.148],
+        Math.PI + 0.2,
+        { showcase: true },
+      ),
+      major([0.45, 0.34], "coral-fan", [0.107, 0.164, 0.091], -0.48),
+      major([0.58, 0.24], "kelp", [0.067, 0.129, 0.064], 0.46),
     ],
-    districts: [
-      [0.34, 0.38, 0.24, 0.19, 0.05, reefs],
-      [-0.44, 0.27, 0.22, 0.14, 0.046, reefs],
-      [0.61, -0.16, 0.15, 0.18, 0.044, reefs],
-      [-0.12, -0.49, 0.36, 0.1, 0.026, ["reef-fish", "kelp"], 0.055],
-      [-0.42, 0.64, 0.19, 0.11, 0.044, ["reef-fish"], 0.095],
-      [0.43, 0.48, 0.2, 0.13, 0.037, ["reef-fish"], 0.098],
-      [0.36, -0.54, 0.2, 0.13, 0.047, reefs],
+    groups: [
+      [[-0.47, 0.33], 0.103, 0.067, 10, 0.045, ["kelp", "coral-fan"]],
+      [[-0.41, 0.53], 0.088, 0.049, 7, 0.049, ["coral-fan", "kelp"]],
+      [[0.55, 0.33], 0.108, 0.096, 12, 0.048, ["coral-fan", "kelp"]],
     ],
   },
   "ice-fractures": {
-    count: 240,
-    main: [
-      [-0.17, 0.49, "ice-observatory", 0.239, 0.27, 0.2],
-      [0.34, 0.43, "frost-spires", 0.21, 0.34, 0.32],
-      [0.48, -0.15, "ice-observatory", 0.134, 0.16, 0.45],
-      [-0.48, 0.35, "dish", 0.12, 0.2, -0.44],
-      [-0.25, -0.51, "frost-spires", 0.13, 0.23, 0.2],
+    landmarks: [
+      major(
+        iceBoard.observatory,
+        "ice-observatory",
+        [0.171, 0.226, 0.169],
+        0.18,
+        { showcase: true },
+      ),
+      major(iceBoard.ridge, "frost-spires", [0.159, 0.217, 0.128], -0.37, {
+        showcase: true,
+      }),
+      major([-0.49, 0.52], "dish", [0.067, 0.106, 0.074], -0.5),
+      major([0.51, 0.62], "frost-spires", [0.093, 0.125, 0.069], 0.3),
     ],
-    districts: [
-      [-0.53, 0.42, 0.21, 0.25, 0.043, frozen],
-      [0.34, 0.63, 0.25, 0.13, 0.056, frozen],
-      [0.58, -0.26, 0.22, 0.19, 0.054, frozen],
-      [-0.5, -0.21, 0.23, 0.23, 0.05, frozen],
-      [0.27, -0.57, 0.32, 0.18, 0.05, frozen],
-      [0.12, 0.16, 0.32, 0.15, 0.045, ["frost-spires", "dish", "snow-conifer"]],
+    groups: [
+      [[0.46, 0.5], 0.128, 0.08, 9, 0.047, ["frost-spires"]],
+      [[-0.49, 0.36], 0.09, 0.055, 7, 0.034, ["snow-conifer", "frost-spires"]],
+      [[-0.43, -0.33], 0.13, 0.093, 6, 0.036, ["frost-spires"]],
     ],
   },
   "desert-canyons": {
-    count: 175,
-    main: [
-      [0.23, 0.52, "sand-monument", 0.245, 0.29, 0.49, -0.28],
-      [-0.29, 0.56, "dune-ruin", 0.148, 0.21, 0.18],
-      [-0.42, 0.12, "palm", 0.132, 0.22, 0.25],
-      [0.53, 0.22, "sand-monument", 0.087, 0.15, 0.47],
-      [-0.22, -0.55, "dune-ruin", 0.14, 0.19, 0.19],
+    landmarks: [
+      major(desertBoard.arch, "sand-monument", [0.19, 0.212, 0.143], 0.41, {
+        showcase: true,
+        tilt: -0.14,
+      }),
+      major(desertBoard.temple, "dune-ruin", [0.113, 0.156, 0.108], 0.21, {
+        showcase: true,
+      }),
+      major([-0.5, -0.045], "palm", [0.067, 0.126, 0.069], 0.23),
+      major([0.49, 0.36], "moon-rock", [0.129, 0.083, 0.081], 0.68, {
+        lift: -0.026,
+      }),
     ],
-    districts: [
-      [-0.37, 0.06, 0.18, 0.12, 0.046, ["palm", "palm", "moon-rock"]],
-      [-0.47, 0.45, 0.22, 0.19, 0.052, desert],
-      [0.54, 0.42, 0.21, 0.21, 0.062, desert],
-      [0.42, -0.28, 0.37, 0.19, 0.052, desert],
-      [-0.3, -0.55, 0.24, 0.15, 0.058, desert],
-      [0.02, 0.76, 0.23, 0.12, 0.046, desert],
+    groups: [
+      [[-0.52, -0.1], 0.096, 0.075, 7, 0.04, ["palm", "palm", "moon-rock"]],
+      [[-0.46, 0.45], 0.09, 0.074, 6, 0.043, ["dune-ruin", "moon-rock"]],
+      [[0.51, 0.28], 0.098, 0.073, 8, 0.049, ["moon-rock"]],
     ],
   },
   "molten-cracks": {
-    count: 195,
-    main: [
-      [-0.2, 0.54, "lava-forge", 0.27, 0.285, -0.38],
-      [0.305, 0.54, "basalt-cluster", 0.185, 0.255, -0.38],
-      [0.48, -0.24, "lava-forge", 0.124, 0.18, 0.4],
-      [-0.43, -0.25, "ember-vent", 0.156, 0.21, -0.23],
+    landmarks: [
+      major(moltenBoard.forge, "lava-forge", [0.195, 0.22, 0.157], -0.37, {
+        showcase: true,
+      }),
+      major(moltenBoard.lip, "basalt-cluster", [0.135, 0.155, 0.117], -0.32, {
+        showcase: true,
+      }),
+      major([-0.16, 0.25], "ember-vent", [0.076, 0.117, 0.072], -0.23),
+      major([0.35, 0.36], "basalt-cluster", [0.093, 0.115, 0.085], 0.51, {
+        lift: -0.022,
+      }),
     ],
-    districts: [
-      [-0.61, 0.27, 0.18, 0.23, 0.06, volcanic],
-      [0.27, 0.64, 0.29, 0.15, 0.056, volcanic],
-      [0.53, 0.14, 0.22, 0.27, 0.054, volcanic],
-      [0.35, -0.51, 0.36, 0.19, 0.047, volcanic],
-      [-0.47, -0.35, 0.22, 0.2, 0.052, volcanic],
-      [-0.05, -0.33, 0.25, 0.14, 0.042, ["ember-vent", "moon-rock"]],
+    groups: [
+      [[0.22, 0.55], 0.133, 0.085, 9, 0.046, ["basalt-cluster"]],
+      [[-0.39, 0.34], 0.085, 0.083, 7, 0.04, ["basalt-cluster", "moon-rock"]],
+      [[0.26, -0.23], 0.102, 0.082, 7, 0.044, ["moon-rock", "basalt-cluster"]],
     ],
   },
   "lunar-impact": {
-    count: 320,
-    main: [
-      [0.18, 0.54, "lunar-lander", 0.255, 0.31, -0.42],
-      [-0.35, 0.55, "habitat", 0.198, 0.227, 0.2],
-      [0.51, 0.35, "dish", 0.142, 0.21, 0.15],
-      [-0.38, -0.36, "lunar-lander", 0.124, 0.16, -0.25],
-      [0.45, -0.41, "habitat", 0.126, 0.16, -0.25],
+    landmarks: [
+      major(lunarBoard.lander, "lunar-lander", [0.195, 0.221, 0.161], -0.34, {
+        showcase: true,
+      }),
+      major(lunarBoard.habitat, "habitat", [0.131, 0.156, 0.12], 0.25, {
+        showcase: true,
+      }),
+      major(lunarBoard.dish, "dish", [0.095, 0.144, 0.086], 0.25),
+      major([-0.2, 0.36], "moon-rock", [0.092, 0.072, 0.091], 0.36),
     ],
-    districts: [
-      [-0.49, 0.51, 0.22, 0.21, 0.045, regolith],
-      [0.31, 0.69, 0.25, 0.14, 0.045, regolith],
-      [0.65, -0.07, 0.15, 0.26, 0.054, regolith],
-      [-0.57, -0.15, 0.24, 0.26, 0.05, regolith],
-      [0.19, -0.54, 0.32, 0.21, 0.042, regolith],
-      [
-        -0.16,
-        0.16,
-        0.3,
-        0.24,
-        0.044,
-        ["moon-rock", "dish", "lunar-lander", "moon-rock"],
-      ],
+    groups: [
+      [[0.52, 0.44], 0.1, 0.08, 9, 0.047, ["moon-rock"]],
+      [[-0.49, 0.35], 0.11, 0.076, 7, 0.04, ["moon-rock"]],
+      [[-0.29, -0.23], 0.134, 0.087, 6, 0.043, ["moon-rock"]],
     ],
   },
   "neon-circuitry": {
-    count: 595,
-    main: [
-      [0.22, 0.52, "neon-core", 0.26, 0.28, 0.15],
-      [-0.37, 0.36, "neon-core", 0.147, 0.19, -0.2],
-      [-0.31, 0.67, "relay", 0.156, 0.21, 0.22],
-      [-0.5, -0.21, "neon-core", 0.122, 0.17, 0.35],
-      [0.37, -0.51, "neon-core", 0.13, 0.19, 0.08],
-      [0.5, 0.25, "relay", 0.106, 0.15, 0.08],
+    landmarks: [
+      major(neonBoard.reactor, "neon-core", [0.184, 0.229, 0.161], 0.13, {
+        showcase: true,
+      }),
+      major(neonBoard.relay, "relay", [0.129, 0.158, 0.108], 0.23, {
+        showcase: true,
+      }),
+      ...neonBoard.sockets.map((site, index) =>
+        major(site, "node-beacon", [0.088, 0.074, 0.088], index * 0.45, {
+          lift: -0.004,
+        }),
+      ),
     ],
-    districts: [
-      [-0.57, 0.4, 0.25, 0.22, 0.053, electronic],
-      [0.19, 0.7, 0.33, 0.15, 0.04, electronic],
-      [0.64, -0.02, 0.19, 0.27, 0.043, electronic],
-      [-0.39, -0.29, 0.25, 0.28, 0.047, electronic],
-      [0.34, -0.48, 0.32, 0.25, 0.04, electronic],
-      [0.01, 0.2, 0.36, 0.19, 0.033, electronic],
-      [-0.18, -0.65, 0.29, 0.14, 0.039, electronic],
+    groups: [
+      [[-0.24, 0.25], 0.095, 0.031, 7, 0.041, ["circuit-chip"]],
+      [[0.46, 0.31], 0.031, 0.094, 7, 0.041, ["circuit-chip"]],
+      [[0.14, -0.21], 0.023, 0.073, 6, 0.037, ["circuit-chip"]],
     ],
   },
   "candy-strata": {
-    count: 355,
-    main: [
-      [0.04, 0.54, "cupcake", 0.3, 0.313, 0.09],
-      [-0.39, 0.57, "peppermint", 0.203, 0.275, -0.23],
-      [0.47, 0.51, "cupcake", 0.147, 0.213, 0.35],
-      [0.43, 0.21, "peppermint", 0.143, 0.208, 0.08],
-      [-0.38, -0.5, "cupcake", 0.15, 0.21, -0.15],
+    landmarks: [
+      major(candyBoard.bakery, "cupcake", [0.197, 0.221, 0.174], 0.12, {
+        showcase: true,
+      }),
+      major(candyBoard.arch, "peppermint", [0.148, 0.172, 0.12], 0.72, {
+        showcase: true,
+        lift: 0.042,
+      }),
+      major([0.49, 0.49], "bonbon", [0.124, 0.163, 0.111], 0.18),
+      major([-0.4, 0.18], "berry", [0.079, 0.084, 0.077], 0.25),
     ],
-    districts: [
-      [-0.54, 0.38, 0.2, 0.22, 0.059, confection],
-      [0.16, 0.7, 0.32, 0.14, 0.052, confection],
-      [0.53, -0.04, 0.24, 0.25, 0.069, confection],
-      [-0.52, -0.21, 0.25, 0.23, 0.064, confection],
-      [0.24, -0.5, 0.33, 0.19, 0.072, confection],
-      [-0.09, -0.27, 0.32, 0.15, 0.044, ["berry", "berry", "peppermint"]],
+    groups: [
+      [[-0.43, 0.32], 0.067, 0.066, 8, 0.055, ["berry", "bonbon"]],
+      [[-0.21, 0.16], 0.07, 0.097, 7, 0.047, ["berry"]],
+      [[0.3, -0.36], 0.107, 0.072, 8, 0.052, ["berry", "bonbon"]],
     ],
   },
   "ringed-gas-giant": {
-    count: 90,
-    main: [
-      [-0.18, 0.75, "ring-satellite", 0.25, 0.25, 0.22, -0.25, 0.085],
-      [0.35, 0.54, "balloon", 0.183, 0.229, -0.12, -0.19, 0.075],
-      [-0.47, 0.48, "cloud-buoy", 0.178, 0.2, 0.14, -0.14, 0.09],
-      [0.45, -0.3, "ring-satellite", 0.125, 0.17, -0.42, -0.14, 0.065],
+    landmarks: [
+      major(gasBoard.sail, "ring-satellite", [0.244, 0.169, 0.175], 0.04, {
+        showcase: true,
+        lift: 0.087,
+        tilt: -0.22,
+        drift: true,
+      }),
+      major(gasBoard.balloon, "balloon", [0.132, 0.161, 0.124], -0.15, {
+        showcase: true,
+        lift: 0.057,
+        tilt: -0.12,
+      }),
     ],
-    districts: [
-      [-0.55, 0.39, 0.19, 0.24, 0.083, aerostat, 0.05],
-      [0.36, 0.66, 0.22, 0.13, 0.084, aerostat, 0.085],
-      [0.58, -0.11, 0.19, 0.29, 0.083, aerostat, 0.07],
-      [-0.48, -0.29, 0.24, 0.2, 0.072, aerostat, 0.065],
-      [0.08, -0.62, 0.3, 0.16, 0.081, aerostat, 0.068],
-    ],
+    groups: [],
   },
   "crystal-geode": {
-    count: 420,
-    main: [
-      [0.23, 0.51, "crystal-grotto", 0.27, 0.33, Math.PI - 0.36, 0.34],
-      [-0.37, 0.56, "crystal-cluster", 0.191, 0.28, 0.26],
-      [0.59, 0.28, "crystal-cluster", 0.139, 0.21, -0.28],
-      [-0.36, -0.3, "crystal-grotto", 0.119, 0.19, Math.PI + 0.2, 0.56],
-      [0.32, -0.47, "crystal-cluster", 0.15, 0.22, 0.2],
+    landmarks: [
+      major(
+        geodeBoard.grotto,
+        "crystal-grotto",
+        [0.192, 0.228, 0.155],
+        Math.PI - 0.34,
+        { showcase: true, tilt: 0.33, lift: -0.017 },
+      ),
+      major(geodeBoard.ridge, "crystal-cluster", [0.105, 0.152, 0.087], 0.42, {
+        showcase: true,
+      }),
+      orbLandmark(
+        ...geodeBoard.turquoise,
+        "ore-flowers",
+        [0.129, 0.106, 0.113],
+        "#8eeeee",
+        { castsShadow: true, lift: -0.018, turn: 0.51 },
+      ),
+      major([0.49, 0.28], "crystal-cluster", [0.082, 0.134, 0.07], -0.29),
     ],
-    districts: [
-      [0.27, 0.42, 0.22, 0.23, 0.05, minerals],
-      [-0.49, 0.39, 0.24, 0.2, 0.055, minerals],
-      [0.24, 0.71, 0.27, 0.14, 0.041, minerals],
-      [0.6, -0.04, 0.2, 0.25, 0.06, minerals],
-      [-0.51, -0.3, 0.26, 0.21, 0.061, minerals],
-      [0.18, -0.52, 0.34, 0.21, 0.057, minerals],
-      [-0.13, 0.06, 0.28, 0.18, 0.043, minerals],
+    groups: [
+      [[-0.5, 0.51], 0.113, 0.074, 8, 0.04, ["crystal-cluster", "ore-flowers"]],
+      [[0.5, 0.3], 0.092, 0.088, 8, 0.046, ["crystal-cluster"]],
+      [[0.31, 0.69], 0.102, 0.063, 5, 0.043, ["ore-flowers"]],
     ],
   },
 };
 
-const tints = [
-  "#ffffff",
-  "#eef7f0",
-  "#e4f1e6",
-  "#f4eadc",
-  "#e8d9ce",
-  "#d8e7f6",
-  "#fcf2df",
-  "#f1e9f7",
-  "#ddeae2",
-];
+const tints = ["#ffffff", "#eef7f0", "#f4eadc", "#d8e7f6", "#f1e9f7"];
 
 export function layoutOrbMiniatures(themeId: string, seed: number) {
-  const layout = layouts[themeId];
-  if (!layout) return [];
-  const showcaseShapes = new Set(
-    [...new Set(layout.main.map(([, , shape]) => shape))].slice(0, 2),
-  );
-  const landmarks: OrbLandmark[] = layout.main.map(
-    ([x, y, shape, size, height, turn, tilt = -0.09, lift = -0.014], index) => {
-      const showcase = showcaseShapes.delete(shape);
-      const width = size * (showcase ? 0.59 : 0.65);
-      const modelHeight = height * (showcase ? 0.71 : 0.69);
-      // Preserve the bridge's bank-to-bank length while slimming its deck.
-      const length =
-        index === 0 && shape === "root-bridge" ? size * 0.78 : width;
-      return orbLandmark(x, y, shape, [length, modelHeight, width], "#ffffff", {
-        lift,
-        turn,
-        tilt,
-        castsShadow: true,
-        // Keep the complete models on the two main sites. Their repeats
-        // read as the same type of object at a smaller scale.
-        ...(showcase ? { showcase: true } : {}),
-        ...(shape === "manta" || shape === "ring-satellite"
-          ? { drift: true }
-          : {}),
-      });
-    },
-  );
-
-  const remaining = layout.count - landmarks.length;
-  for (let index = 0; index < remaining; index++) {
-    const district = index % layout.districts.length;
-    const [cx, cy, width, height, baseSize, shapes, lift] =
-      layout.districts[district];
-    const n = Math.floor(index / layout.districts.length);
-    const fraction = (index + 0.5) / remaining;
-    const angle =
-      n * 2.399963 + district + (orbVariation(index, seed + 1) - 0.5) * 0.48;
-    const distance =
-      Math.sqrt(fraction) * (0.84 + orbVariation(index, seed + 2) * 0.16);
-    let x = cx + Math.cos(angle) * width * distance;
-    let y = cy + Math.sin(angle) * height * distance;
-    let radius = Math.hypot(x, y);
-    if (radius > 0.93) {
-      radius = (1.86 - radius) / radius;
-      x *= radius;
-      y *= radius;
+  const layout = layouts[themeId as LandingOrbThemeId];
+  if (!Object.hasOwn(layouts, themeId)) return [];
+  const landmarks = [...layout.landmarks];
+  for (const [
+    group,
+    [[cx, cy], width, height, count, size, shapes],
+  ] of layout.groups.entries()) {
+    for (let n = 0; n < count; n++) {
+      const index = group * 29 + n;
+      const angle = n * 2.399963 + group + orbVariation(index, seed + 1) * 0.42;
+      const distance = Math.sqrt((n + 0.5) / count);
+      const x = cx + Math.cos(angle) * width * distance;
+      const y = cy + Math.sin(angle) * height * distance;
+      const scale = size * (0.76 + orbVariation(index, seed + 2) * 0.51);
+      const shape =
+        shapes[Math.floor(orbVariation(index, seed + 3) * shapes.length)];
+      landmarks.push(
+        orbLandmark(
+          x,
+          y,
+          shape,
+          [scale, scale * (0.84 + orbVariation(index, seed + 4) * 0.47), scale],
+          tints[Math.floor(orbVariation(index, seed + 5) * tints.length)],
+          {
+            lift: -0.004,
+            turn: orbVariation(index, seed + 6) * Math.PI * 2,
+            tilt: (orbVariation(index, seed + 7) - 0.5) * 0.19,
+          },
+        ),
+      );
     }
-    const nearestMain = Math.min(
-      ...layout.main.map(([mx, my]) => Math.hypot(mx - x, my - y)),
-    );
-    // Protect the silhouettes. Shrubs, fragments, and instruments around
-    // landmarks stay lower than those along the outer edges of the cluster.
-    const spread = 0.39 + orbVariation(index, seed + 3) * 0.83;
-    const medium = (n === 5 || n === 12 || n === 21) && nearestMain > 0.15;
-    const size =
-      baseSize * spread * (nearestMain < 0.12 ? 0.7 : medium ? 1.74 : 1);
-    const heightScale = 0.79 + orbVariation(index, seed + 4) * 0.76;
-    const shape =
-      shapes[Math.floor(orbVariation(index, seed + 5) * shapes.length)];
-    const aspectX = 0.91 + orbVariation(index, seed + 9) * 0.18;
-    const aspectZ = 0.91 + orbVariation(index, seed + 10) * 0.18;
-    const naturalTilt = -0.19 + (orbVariation(index, seed + 11) - 0.5) * 0.14;
-    landmarks.push(
-      orbLandmark(
-        x,
-        y,
-        shape,
-        [size * aspectX, size * heightScale, size * aspectZ],
-        tints[Math.floor(orbVariation(index, seed + 6) * tints.length)],
-        {
-          lift: (lift ?? 0) * (0.75 + 0.5 * orbVariation(index, seed + 7)),
-          turn: orbVariation(index, seed + 8) * Math.PI * 2,
-          tilt: naturalTilt,
-          ...(shape === "circuit-chip" && index % 13 === 0
-            ? { light: true }
-            : {}),
-        },
-      ),
-    );
   }
   return landmarks;
 }

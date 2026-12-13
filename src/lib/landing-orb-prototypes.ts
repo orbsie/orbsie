@@ -8,14 +8,14 @@ import {
 import { sampleLandingOrbSurface } from "./landing-orb-themes";
 import { mixOrbColor, orbRamp, type OrbTerrain } from "./landing-orb-art-types";
 
-const fernIslands = [
-  [0.32, 0.47, 0.29, 0.27],
-  [-0.45, 0.21, 0.31, 0.16],
-  [0.12, -0.41, 0.52, 0.17],
-  [0.7, 0.1, 0.13, 0.23],
-  [-0.07, 0.76, 0.26, 0.13],
-  [-0.57, -0.53, 0.19, 0.12],
-] as const;
+import {
+  fernBoard,
+  geodeBoard,
+  neonBoard,
+  orbBoardWeight,
+  orbEllipseDistance,
+  orbStroke,
+} from "./landing-orb-composition";
 
 const fern: OrbTerrain = {
   sky: ["#91b9ce", "#c4e5df", "#fbefcf"],
@@ -30,12 +30,18 @@ const fern: OrbTerrain = {
   },
   surface(x, y, z, theme) {
     const old = sampleLandingOrbSurface(theme, x, y, z);
+    const front = orbBoardWeight(z);
     let distance = 3;
-    if (z > 0)
-      for (const [cx, cy, w, h] of fernIslands)
-        distance = Math.min(distance, Math.hypot((x - cx) / w, (y - cy) / h));
-    const shore = (orbNoise(x, y, z, 22, theme.seed + 30) - 0.5) * 0.2;
-    const land = Math.max(1 - distance + shore, old.elevation - 0.5);
+    if (front > 0)
+      for (const island of fernBoard.islands)
+        distance = Math.min(distance, orbEllipseDistance(x, y, island));
+
+    const shore = (orbNoise(x, y, z, 22, theme.seed + 30) - 0.5) * 0.13;
+    const cut = front * orbStroke(x, y, fernBoard.cut, 0.061, 0.107);
+    const authoredLand = 1 - distance + shore;
+    const land =
+      Math.max((authoredLand + 1) * front - 1, old.elevation - 0.57) -
+      0.62 * cut;
 
     const [wx, wy, wz] = orbDomainWarp(x, y, z, 6.5, 0.11, theme.seed + 11);
     const grain = orbSurfaceGrain(x, y, z, theme.seed);
@@ -45,7 +51,11 @@ const fern: OrbTerrain = {
 
     const shallows = orbRamp(land + (vegetation - 0.5) * 0.17, -0.58, -0.06);
     const deepSea = mixOrbColor([16, 66, 114], [32, 118, 158], waterRipples);
-    const sea = mixOrbColor(deepSea, [92, 206, 184], shallows);
+    const sea = mixOrbColor(
+      mixOrbColor(deepSea, [82, 201, 179], shallows),
+      [15, 62, 83],
+      0.9 * cut,
+    );
 
     const foamMask =
       orbRamp(land, -0.105, -0.055) *
@@ -67,7 +77,18 @@ const fern: OrbTerrain = {
     const cliffRock = mixOrbColor([112, 108, 98], [164, 154, 136], grain);
     const rockyExposure =
       orbRamp(ridge, 0.62, 0.88) * orbRamp(land, 0.16, 0.56) * 0.58;
-    const highland = mixOrbColor(lushTurf, cliffRock, rockyExposure);
+    const ledge = orbRamp(land, 0.068, 0.12) * (1 - orbRamp(land, 0.15, 0.2));
+    const path =
+      front * orbStroke(x, y, fernBoard.path, 0.01, 0.023) * greenery;
+    const falls = front * orbStroke(x, y, fernBoard.falls, 0.01, 0.024);
+    const pool =
+      front *
+      (1 - orbRamp(orbEllipseDistance(x, y, fernBoard.pool), 0.45, 1.1));
+    const highland = mixOrbColor(
+      mixOrbColor(lushTurf, cliffRock, rockyExposure),
+      [206, 192, 150],
+      ledge * 0.84 + path * 0.79,
+    );
 
     const wetness = 1 - orbRamp(land, -0.05, 0.06);
     const roughness =
@@ -82,13 +103,34 @@ const fern: OrbTerrain = {
             (0.42 + ridge * 0.38 + vegetation * 0.2) * 0.35,
         );
 
+    // Broad, level shelves support the two exposed ends and the cottage.
+    const bankDistance = Math.min(
+      orbEllipseDistance(x, y, fernBoard.bridgeBanks[0]),
+      orbEllipseDistance(x, y, fernBoard.bridgeBanks[1]),
+    );
+    const bank = front * (1 - orbRamp(bankDistance, 0.68, 1.14));
+    const cottageShelf =
+      front *
+      (1 -
+        orbRamp(
+          Math.hypot(x - fernBoard.cottage[0], y - fernBoard.cottage[1]),
+          0.102,
+          0.166,
+        ));
+    const terraced =
+      1 +
+      0.046 * orbRamp(land, -0.048, 0.13) +
+      0.027 * orbRamp(land, 0.19, 0.4) -
+      falls * 0.007;
+    const supportedBank = terraced + (1.058 - terraced) * bank;
+
     return {
-      // Preserve authored island radius profile for bridge & cottage footings.
-      radius:
-        1 +
-        0.043 * orbRamp(land, -0.075, 0.16) +
-        0.032 * orbRamp(land, 0.28, 0.86),
-      color: mixOrbColor(coast, highland, greenery),
+      radius: supportedBank + (1.073 - supportedBank) * cottageShelf,
+      color: mixOrbColor(
+        mixOrbColor(coast, highland, greenery),
+        [186, 239, 229],
+        falls * (0.65 + waterRipples * 0.26) + pool * 0.64,
+      ),
       bump:
         0.24 +
         waterRipples * 0.045 * wetness +
@@ -107,59 +149,68 @@ const circuitry: OrbTerrain = {
   metalness: 0.42,
   hasEmissive: true,
   surface(x, y, z, theme) {
-    const sample = sampleLandingOrbSurface(theme, x, y, z);
     const [wx, wy, wz] = orbDomainWarp(x, y, z, 5.5, 0.06, theme.seed + 19);
     const ceramic = orbFbm(wx, wy, wz, 10.5, theme.seed + 42, 3);
     const grain = orbSurfaceGrain(x, y, z, theme.seed);
-    const busLines = orbRidged(x, y, z, 14, theme.seed + 83, 3);
-    const microTrace = orbRidged(wx, wy, wz, 28, theme.seed + 127, 2);
-    const exposed = orbRamp(orbNoise(x, y, z, 30, theme.seed + 67), 0.64, 0.85);
-    const glowingTrace =
-      orbRamp(busLines, 0.78, 0.94) * orbRamp(ceramic + sample.elevation * 0.3, 0.32, 0.75);
-    const copperPad =
-      orbRamp(microTrace, 0.72, 0.9) * (1 - glowingTrace) * 0.48;
+    const engraving = orbRidged(wx, wy, wz, 28, theme.seed + 127, 2);
+    const front = orbBoardWeight(z);
 
-    const anodized = mixOrbColor(
-      [24, 58, 92],
-      [88, 168, 162],
-      orbRamp(ceramic + sample.elevation * 0.52, 0.12, 0.95),
+    let trace = 0;
+    let copper = 0;
+    if (front > 0) {
+      for (const path of neonBoard.traces) {
+        const metal = orbStroke(x, y, path, 0.01, 0.04);
+        // The trace and copper shoulders are the same route at two widths.
+        trace = Math.max(trace, orbRamp(metal, 0.63, 0.96) * front);
+        copper = Math.max(copper, orbRamp(metal, 0, 0.58) * front);
+      }
+    }
+    let socket = 0;
+    for (const [sx, sy] of neonBoard.sockets) {
+      const distance = Math.hypot(x - sx, y - sy);
+      socket = Math.max(
+        socket,
+        1 - orbRamp(Math.abs(distance - 0.049), 0.004, 0.017),
+      );
+    }
+    const [rx, ry] = neonBoard.reactor;
+    const baseRadius = Math.hypot(x - rx, y - ry);
+    const reactor = front * (1 - orbRamp(baseRadius, 0.129, 0.177));
+    const outerRim =
+      front * (1 - orbRamp(Math.abs(baseRadius - 0.148), 0.006, 0.019));
+    const panels = orbRamp(engraving, 0.67, 0.89) * 0.34;
+    const substrate = mixOrbColor([14, 23, 46], [45, 75, 88], ceramic);
+    const board = mixOrbColor(substrate, [24, 38, 62], panels);
+    const brushed = mixOrbColor(board, [129, 114, 151], outerRim * 0.9);
+    const foil = mixOrbColor(
+      brushed,
+      [185, 118, 71],
+      copper * 0.92 + socket * front * 0.84,
     );
-    const brushed = mixOrbColor(anodized, [188, 212, 198], exposed * 0.26);
-    const metallic = mixOrbColor(brushed, [196, 152, 96], copperPad);
-    const grooved = mixOrbColor(
-      metallic,
-      [18, 40, 68],
-      orbRamp(grain, 0.28, 0.72) * 0.22 + (1 - busLines) * 0.14,
-    );
-    const finalColor = mixOrbColor(grooved, [120, 255, 232], glowingTrace * 0.72);
-
+    const light = trace * (0.65 + grain * 0.21);
     return {
-      radius: 1 + 0.023 * (ceramic - 0.5) + 0.033 * sample.elevation,
-      color: finalColor,
+      radius:
+        1 +
+        0.014 * (ceramic - 0.5) +
+        reactor * 0.021 +
+        copper * 0.006 +
+        socket * front * 0.006,
+      color: mixOrbColor(foil, [75, 233, 208], light),
       bump:
-        0.36 +
-        grain * 0.14 +
-        exposed * 0.06 +
-        busLines * 0.18 +
-        microTrace * 0.08,
-      roughness:
-        0.24 +
-        (1 - exposed) * 0.18 +
-        grain * 0.1 -
-        copperPad * 0.08 -
-        glowingTrace * 0.1,
-      metalness: 0.36 + exposed * 0.28 + copperPad * 0.22 - glowingTrace * 0.2,
-      ao: 0.72 + 0.28 * orbRamp(busLines * 0.6 + ceramic * 0.4, 0.15, 0.82),
-      emissive: [
-        glowingTrace * 44,
-        glowingTrace * 228,
-        glowingTrace * 212,
-      ],
+        0.32 +
+        grain * 0.1 +
+        copper * 0.12 +
+        socket * 0.17 +
+        outerRim * 0.16 -
+        panels * 0.16,
+      roughness: 0.47 + grain * 0.12 - copper * 0.21 - outerRim * 0.12,
+      metalness: 0.29 + copper * 0.29 + outerRim * 0.23,
+      ao: 0.85 + ceramic * 0.12 - panels * 0.18,
+      emissive: [light * 38, light * 168, light * 153],
     };
   },
 };
 
-const geodeCenter = [0.29, 0.4] as const;
 const geode: OrbTerrain = {
   sky: ["#a4b0dc", "#dedff2", "#f9e9db"],
   fill: "#d8bcfa",
@@ -169,58 +220,73 @@ const geode: OrbTerrain = {
     const j = sampleLandingOrbSurface(theme, x, y, z);
     const [wx, wy, wz] = orbDomainWarp(x, y, z, 7.5, 0.08, theme.seed + 29);
     const shelf = orbFbm(wx, wy, wz, 13, theme.seed + 49, 3);
-    const dist =
-      Math.hypot((x - geodeCenter[0]) / 0.46, (y - geodeCenter[1]) / 0.37) /
-      (0.89 + 0.22 * shelf);
-    const opening = z > 0 ? 1 - orbRamp(dist, 0.76, 1.06) : 0;
-    const rim = z > 0 ? 1 - orbRamp(Math.abs(dist - 1), 0.035, 0.17) : 0;
-    const agateBand =
-      z > 0
-        ? Math.sin(dist * 34 + shelf * 5.2) * 0.5 + 0.5
-        : 0;
+    const front = orbBoardWeight(z);
+    const [cx, cy, width, height] = geodeBoard.cavity;
+    const angle = Math.atan2((y - cy) / height, (x - cx) / width);
+    // Angular sectors make the agate wall fold in and out around the opening.
+    const facetsOfRim =
+      1 + 0.068 * Math.cos(angle * 5) + 0.038 * Math.sin(angle * 8);
+    const dist = orbEllipseDistance(x, y, geodeBoard.cavity) / facetsOfRim;
+    const opening = front * (1 - orbRamp(dist, 0.58, 0.96));
+    const wall =
+      front * orbRamp(dist, 0.46, 0.74) * (1 - orbRamp(dist, 0.95, 1.04));
+    const rim = front * (1 - orbRamp(Math.abs(dist - 1.01), 0.018, 0.15));
+    const agateBand = orbRamp(Math.sin(dist * 51 + shelf * 3.6), 0.18, 0.81);
+    const seam = front * orbStroke(x, y, geodeBoard.seam, 0.013, 0.043);
     const grain = orbSurfaceGrain(x, y, z, theme.seed);
     const facets = orbRidged(wx, wy, wz, 22, theme.seed + 41, 3);
     const crags = orbRidged(x, y, z, 11, theme.seed + 87, 3);
 
     const stone = mixOrbColor(
-      [104, 96, 128],
-      [218, 194, 178],
-      orbRamp(j.elevation * 0.38 + shelf * 0.46 + crags * 0.32 + grain * 0.25, 0.15, 0.88),
+      [52, 52, 70],
+      [149, 131, 135],
+      orbRamp(
+        j.elevation * 0.23 + shelf * 0.46 + crags * 0.28 + grain * 0.19,
+        0.12,
+        0.86,
+      ),
     );
-    const rimColor = mixOrbColor([236, 218, 240], [180, 152, 206], agateBand);
-    const luster = orbRamp(facets * 0.64 + grain * 0.36, 0.54, 0.84);
-    const crystal = mixOrbColor(
-      [68, 40, 126],
-      [194, 140, 232],
-      orbRamp(facets * 0.72 + shelf * 0.34, 0.2, 0.96),
-    );
-    const mineral = mixOrbColor(crystal, [224, 240, 255], luster * 0.58);
-    const coreGlow = opening * orbRamp(1 - dist, 0.2, 0.85) * (0.45 + luster * 0.55);
-
+    const rimColor = mixOrbColor([62, 53, 76], [208, 175, 189], agateBand);
+    const luster = orbRamp(facets * 0.72 + grain * 0.28, 0.54, 0.84);
+    const crystal = mixOrbColor([37, 18, 62], [126, 70, 157], luster * 0.78);
+    const turquoise =
+      front *
+      (1 -
+        orbRamp(
+          Math.hypot(x - geodeBoard.turquoise[0], y - geodeBoard.turquoise[1]),
+          0.045,
+          0.17,
+        ));
+    const mineral = mixOrbColor(crystal, [56, 140, 148], turquoise * 0.82);
+    const coreGlow = opening * luster * 0.26 + turquoise * 0.18;
     return {
-      radius: 1 - opening * 0.101 + rim * 0.035 + j.elevation * 0.028,
+      radius:
+        1 -
+        opening * 0.122 -
+        wall * 0.02 +
+        rim * 0.034 +
+        seam * 0.022 +
+        j.elevation * 0.023,
       color: mixOrbColor(
-        mixOrbColor(stone, rimColor, rim * 0.54),
-        mineral,
-        opening,
+        mixOrbColor(stone, rimColor, Math.max(rim, wall * 0.81)),
+        mixOrbColor(mineral, [147, 95, 172], seam * 0.76),
+        Math.max(opening, seam * 0.86),
       ),
       bump:
-        0.22 +
-        (grain * 0.24 + crags * 0.22) * (1 - opening) +
-        (facets * 0.34 + luster * 0.16) * opening +
-        rim * agateBand * 0.12,
+        0.2 +
+        (grain * 0.18 + crags * 0.2) * (1 - opening) +
+        (facets * 0.32 + luster * 0.16) * opening +
+        rim * agateBand * 0.16 +
+        seam * 0.14,
       roughness:
-        (0.86 + grain * 0.08) * (1 - opening) * (1 - rim * 0.45) +
-        (0.14 + (1 - luster) * 0.18) * opening +
-        0.42 * rim * (1 - opening),
-      metalness: 0.02 + opening * (0.12 + luster * 0.14),
-      ao:
-        (0.76 + 0.24 * crags) * (1 - opening) +
-        (0.55 + 0.45 * orbRamp(dist, 0.18, 0.86)) * opening,
+        (0.82 + grain * 0.08) * (1 - opening) * (1 - rim * 0.26) +
+        (0.23 + (1 - luster) * 0.17) * opening,
+      metalness: 0.02 + (opening + seam * 0.28) * (0.11 + luster * 0.12),
+      ao: (0.77 + 0.21 * crags) * (1 - opening) + 0.48 * opening,
       emissive: [
-        coreGlow * 76,
-        coreGlow * 42,
-        coreGlow * 138,
+        coreGlow * 66,
+        coreGlow * (45 + 70 * turquoise),
+        coreGlow * 136,
       ],
     };
   },
