@@ -202,7 +202,7 @@ async function submit(label, text, button, selected, afterRevision = -1) {
   await expect(
     page.getByRole("status", { name: "Latest creation update" }),
   ).toHaveText(
-    /^(?:Game(?: scene)? saved\.|Generation complete\. Changes are applied\.)/,
+    /^(?:Game(?: scene)? saved\.|Scene saved\.|Generation complete\. Changes are applied\.)/,
     { timeout: 90_000 },
   );
   await expect(
@@ -233,6 +233,9 @@ async function submit(label, text, button, selected, afterRevision = -1) {
       { timeout: 45_000 },
     )
     .toBe(true);
+  entry.completionStatus = await page
+    .getByRole("status", { name: "Latest creation update" })
+    .innerText();
   entry.projectId = saved.id;
   entry.revision = saved.revision;
   entry.elapsedMs = Math.round(performance.now() - started);
