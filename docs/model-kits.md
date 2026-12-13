@@ -1,6 +1,6 @@
 # Editable model kits
 
-A model kit places original landmarks and optional dressing in a single `build_model_kit` authoring record. The compiler expands it into ordinary entity reservations, browser Manifold recipes and named surface assignments. Each landmark or dressing piece becomes an independently editable entity. The project stores the expanded entities and their recipes, and the player uses the existing baked GLB and surface packages.
+A model kit places original landmarks and optional dressing in a single `build_model_kit` authoring record. The compiler expands it into ordinary entity reservations, browser Manifold recipes, contact anchors and named surface assignments. Each landmark or dressing piece becomes an independently editable entity. The project stores the expanded entities and their recipes, and the player uses the existing baked GLB and surface packages.
 
 ## Author a kit
 
@@ -47,7 +47,7 @@ Use `lantern-lock` for slate, hammered copper and an amber lens. `sunbaked-relay
 
 The compiler checks the rotated and scaled envelopes against each optional protected rectangle and its clearance. Use the rectangles for routes, spawn areas, and around gameplay colliders. The check includes overhangs and treats each rectangle as extending vertically through the scene. Parts within the same kit must have 0.04 m separation along at least one axis. Place gameplay floors, barriers and triggers with the existing scene and game commands. Kits generate visual geometry with collision disabled.
 
-Order dressing sites by priority. `normal` uses every site. `reduced` keeps the first site and every fourth site thereafter. Landmark and retained dressing IDs and recipes match across densities. A kit admits up to six landmarks, 12 dressing sites, 12 protected rectangles, 14 expanded objects, 104 recipe nodes and 48 expanded commands. Every part ID within a kit must be unique. The emitted scene IDs join the kit ID and the part ID, for example `lock-tower`. Use a distinct kit ID and check the emitted IDs against the current scene before adding another kit.
+Order dressing sites by priority. `normal` uses every site. `reduced` keeps the first site and every fourth site thereafter. Landmark and retained dressing IDs and recipes match across densities. A kit admits up to six landmarks, 12 dressing sites, 12 protected rectangles, 14 expanded objects, 104 recipe nodes and 68 expanded commands. Every part ID within a kit must be unique. The emitted scene IDs join the kit ID and the part ID, for example `lock-tower`. Use a distinct kit ID and check the emitted IDs against the current scene before adding another kit.
 
 ## Edit and verify
 
@@ -63,3 +63,5 @@ The workload fixture places five dressing pieces around the three landmarks. The
 | Lantern Lock, reduced   |       5 |     1,580 |              9 |   120,840 |               378,021 |
 | Sunbaked Relay, normal  |       8 |     1,796 |             12 |   139,328 |               215,085 |
 | Sunbaked Relay, reduced |       5 |     1,580 |              9 |   120,856 |               215,085 |
+
+An isolated Three.js WebGL probe rendered the same fixture at 1280 × 800 in Chrome 159.0.8154.58 with SwiftShader. The probe used the project's Manifold evaluator, GLB decoder, meter-based UVs, and local surface maps. With captures disabled and after ten warmup frames, both styles drew 12 calls per frame in normal mode and 9 in reduced mode, with 1,796 and 1,580 triangles respectively. The renderer reported eight versus five geometries and 34 versus 25 texture handles. The two unique surfaces decode to 1,572,864 source pixel bytes in each mode. Across 30 sampled frames per mode, the 95th percentile animation-frame interval was 16.8 ms in normal mode and 16.7 ms in reduced mode. These measurements cover the isolated kit on a software GPU. Full-scene Play and device timings require separate measurement.

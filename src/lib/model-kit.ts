@@ -17,7 +17,7 @@ export const MODEL_KIT_LIMITS = {
   protectedAreas: 12,
   entities: 14,
   recipeNodes: 104,
-  commands: 48,
+  commands: 68,
   placementGap: 0.04,
 } as const;
 
@@ -86,7 +86,7 @@ type Vec3 = [number, number, number];
 type Bounds = { min: Vec3; max: Vec3 };
 export type ModelKitCommand = Extract<
   Command,
-  { type: "reserve_entity" | "set_geometry" | "set_surface" }
+  { type: "reserve_entity" | "set_geometry" | "set_anchor" | "set_surface" }
 >;
 export type ModelKitPart = {
   id: string;
@@ -218,10 +218,6 @@ export function compileModelKit(input: ModelKitSpec): CompiledModelKit {
           color: shape.color,
           stage: "seed",
           assetPolicy: "new-only",
-          anchors: shape.contacts.map(({ name, position: [x, y, z] }) => ({
-            name,
-            position: [x * scale, y * scale, z * scale],
-          })),
         },
       },
       {
@@ -235,6 +231,15 @@ export function compileModelKit(input: ModelKitSpec): CompiledModelKit {
         },
       },
     );
+    for (const {
+      name,
+      position: [x, y, z],
+    } of shape.contacts)
+      commands.push({
+        type: "set_anchor",
+        id,
+        anchor: { name, position: [x * scale, y * scale, z * scale] },
+      });
     for (const { slot, surface } of shape.surfaceSlots)
       commands.push({ type: "set_surface", id, slot, surface: { ...surface } });
   }

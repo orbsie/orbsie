@@ -20,7 +20,6 @@ import {
   blankProject,
   parseModelCommandForProcessing,
   projectSchema,
-  type Command,
 } from "../src/lib/protocol";
 import {
   prepareAssignedSurfaceMaterialSpans,
@@ -60,7 +59,7 @@ function projectApplier() {
     get project() {
       return project;
     },
-    apply(command: Command) {
+    apply(command: unknown) {
       const sequence = cursor.sequence + 1;
       ({ project, cursor } = applyOperation(
         project,
@@ -124,10 +123,14 @@ describe("model kits", () => {
     );
     expect(normal.costs.entities).toBe(8);
     expect(reduced.costs.entities).toBe(5);
-    expect(normal.costs.commands).toBe(27);
-    expect(reduced.costs.commands).toBe(18);
+    expect(normal.costs.commands).toBe(36);
+    expect(reduced.costs.commands).toBe(24);
     const state = projectApplier();
-    for (const command of normal.commands) state.apply(command);
+    for (const command of normal.commands) {
+      state.apply(
+        parseModelCommandForProcessing(command, false, true, state.project),
+      );
+    }
     const saved = projectSchema.parse(
       JSON.parse(JSON.stringify(state.project)),
     );
