@@ -163,6 +163,7 @@ import {
 } from "@/lib/static-model-export-eligibility";
 import {
   exportGenerationDiagnostics,
+  readGenerationDiagnostics,
   recordStartupDiagnostic,
 } from "@/lib/generation-diagnostics-client";
 import { parcelTransitionController } from "@/lib/parcel-transition";
@@ -777,6 +778,9 @@ function CampaignBuildProgress({
 
 export default function Orbsie() {
   const s = useOrb();
+  useEffect(() => {
+    readGenerationDiagnostics();
+  }, []);
   const [countdownHud] = useState(createGameCountdownHud);
   const [cameraControlsHost, setCameraControlsHost] =
     useState<HTMLDivElement | null>(null);

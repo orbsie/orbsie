@@ -39,6 +39,7 @@ import {
 } from "./cloud-generated-models";
 import { assertModelingCommand } from "./modeling-policy";
 import { buildBrowserModel } from "./browser-modeling-connection";
+import { BrowserModelAssetSizeBudgetError } from "./browser-modeling-glb";
 import {
   canonicalBrowserProceduralSource,
   hashBrowserProceduralSource,
@@ -3530,6 +3531,7 @@ export const useOrb = create<State>((setState, getState) => ({
           : "free";
     const diagnostic = beginClientGenerationDiagnostic({
       runId,
+      projectId: project.id,
       provider: diagnosticProvider,
       quality: connection.quality,
       reasoningEffort:
@@ -3926,13 +3928,19 @@ export const useOrb = create<State>((setState, getState) => ({
               error,
             });
             setState({ modelingFeedback: feedback });
-            if (feedback.error.startsWith("[browser-modeling-kernel]"))
+            const protocolSubreason =
+              error instanceof BrowserModelAssetSizeBudgetError
+                ? "generated-asset-size-budget"
+                : feedback.error.startsWith("[browser-modeling-kernel]")
+                  ? "model-geometry-rejected"
+                  : undefined;
+            if (protocolSubreason)
               sceneFailure = safeSceneFailureDetails({
                 code: "INVALID_SCENE_PROTOCOL",
                 commandType: "set_geometry",
                 operation: cursor.sequence + 1,
                 issues: [],
-                protocolSubreason: "model-geometry-rejected",
+                protocolSubreason,
               });
           }
           throw error;

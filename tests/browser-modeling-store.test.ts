@@ -24,6 +24,8 @@ import { fixtureEntities } from "../src/lib/fixtures";
 import { useOrb } from "../src/lib/store";
 import { blankProject, commandSchema } from "../src/lib/protocol";
 import { assertModelingCommand } from "../src/lib/modeling-policy";
+import { BrowserModelAssetSizeBudgetError } from "../src/lib/browser-modeling-glb";
+import { readGenerationDiagnostics } from "../src/lib/generation-diagnostics-client";
 
 const browserMetadata = {
   version: 1,
@@ -180,6 +182,35 @@ it("carries a bounded browser build rejection into the next correction request",
     recipe: browserJob.recipe,
   });
   expect(useOrb.getState().modelingFeedback).toBeUndefined();
+});
+
+it("reports asset budget failures with a typed reason and retains the editable geometry", async () => {
+  const scene = useOrb.getState().project;
+  const failure = new BrowserModelAssetSizeBudgetError();
+  failure.message = "Private fixture geometry detail";
+  mocks.browserBuild.mockRejectedValueOnce(failure);
+  relay(browserJob);
+
+  await useOrb.getState().run("Build the selected shape");
+
+  expect(useOrb.getState().project).toEqual(scene);
+  expect(useOrb.getState().error).toContain(
+    "more geometry than one object can save",
+  );
+  const diagnostic = readGenerationDiagnostics().findLast(
+    (entry) => entry.kind === "generation",
+  );
+  expect(diagnostic).toMatchObject({
+    terminal: {
+      reason: "parser-failure",
+      sceneFailure: {
+        commandType: "set_geometry",
+        operation: 1,
+        protocolSubreason: "generated-asset-size-budget",
+      },
+    },
+  });
+  expect(JSON.stringify(diagnostic)).not.toContain(failure.message);
 });
 
 it("does not leak feedback when loading another project or resetting local data", async () => {
