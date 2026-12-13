@@ -49,7 +49,7 @@ function request(signal?: AbortSignal) {
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
-      provider: "gateway",
+      provider: "openrouter",
       model: "openai/gpt-5.6-luna",
       key: "synthetic-provider-key",
       prompt: "Make a garden",

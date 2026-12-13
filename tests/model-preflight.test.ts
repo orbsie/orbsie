@@ -34,19 +34,29 @@ it("checks the exact provider model without sending credentials", async () => {
 });
 it("rejects unavailable or non-language choices without inference", async () => {
   const fetcher = vi.fn<typeof fetch>(async () =>
-    Response.json({ data: [{ id: "image/model", type: "image" }] }),
+    Response.json({
+      data: [
+        {
+          id: "image/model",
+          architecture: {
+            input_modalities: ["text"],
+            output_modalities: ["image"],
+          },
+        },
+      ],
+    }),
   );
   vi.stubGlobal("fetch", fetcher);
   await expect(
     requireGenerationModel(
-      "gateway",
+      "openrouter",
       "image/model",
       new AbortController().signal,
     ),
   ).rejects.toMatchObject({ status: 400 });
   await expect(
     requireGenerationModel(
-      "gateway",
+      "openrouter",
       "missing/model",
       new AbortController().signal,
     ),
@@ -59,21 +69,21 @@ it("fails clearly when catalog verification is unavailable", async () => {
     vi.fn<typeof fetch>(async () => new Response("", { status: 503 })),
   );
   await expect(
-    requireGenerationModel("gateway", "a/model", new AbortController().signal),
+    requireGenerationModel("openrouter", "a/model", new AbortController().signal),
   ).rejects.toMatchObject({ status: 503 });
 });
-it("asks for OpenRouter before looking up a Gateway DeepSeek selection", async () => {
+it("rejects Gateway before looking up a model", async () => {
   const upstream = vi.spyOn(globalThis, "fetch");
   try {
     await expect(
       requireGenerationModel(
         "gateway",
-        "deepseek/deepseek-v4.1-flash-1017",
+        "other/model",
         AbortSignal.timeout(1000),
       ),
     ).rejects.toMatchObject({
       status: 400,
-      message: "Connect OpenRouter to build with DeepSeek.",
+      message: "Connect OpenRouter to build.",
     });
     expect(upstream).not.toHaveBeenCalled();
   } finally {

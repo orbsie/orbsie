@@ -62,6 +62,7 @@ const ledgerHandle = z.object({
 const start = z
   .object({
     action: z.literal("start"),
+    provider: z.literal("openrouter").optional(),
     model: modelId,
     key: z.string().min(10).max(1024),
     prompt: userPrompt,
@@ -76,6 +77,7 @@ const start = z
   .refine(({ scope, resume }) => !(scope && resume));
 const scene = z.object({
   action: z.literal("generate"),
+  provider: z.literal("openrouter").optional(),
   handle: ledgerHandle,
   key: z.string().min(10).max(1024),
   prompt: z.string().min(1).max(20_000),
@@ -212,7 +214,6 @@ export async function POST(request: Request) {
   }
   try {
     checkOrigin(request);
-    await ensureCatalogRelease();
     const parsed = requestSchema.safeParse(
       await boundedJSON(request, 4 * 1024 * 1024),
     );
@@ -221,6 +222,7 @@ export async function POST(request: Request) {
         400,
         "Check the campaign request and its current revision.",
       );
+    await ensureCatalogRelease();
     const data = parsed.data;
     const identity = await resolveCampaignRunIdentity(request);
     trialCookie = identity.trialCookie;

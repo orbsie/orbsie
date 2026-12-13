@@ -24,10 +24,7 @@ vi.mock("../src/lib/server/trial", async () => ({
 
 import { afterEach, expect, it, vi } from "vitest";
 import { blankProject } from "../src/lib/protocol";
-import {
-  GATEWAY_FREE_MODEL,
-  OPENROUTER_FREE_MODEL,
-} from "../src/lib/server/free-provider-config";
+import { OPENROUTER_FREE_MODEL } from "../src/lib/server/free-provider-config";
 import { SceneReviewExecutionError } from "../src/lib/server/scene-review-execution";
 import { REVIEW_CORRECTION_GEOMETRY_ERROR } from "../src/lib/authoring-review-response";
 import { POST } from "../src/app/api/generate/review/route";
@@ -45,7 +42,7 @@ function setup() {
   vi.stubEnv("BETTER_AUTH_URL", "https://orbsie.test");
   vi.stubEnv("BETTER_AUTH_SECRET", "synthetic-review-secret");
   vi.stubEnv("DATABASE_URL", "synthetic");
-  vi.stubEnv("AI_GATEWAY_API_KEY_FREE", "synthetic-free-key");
+  vi.stubEnv("OPENROUTER_API_KEY_FREE", "synthetic-free-key");
   deps.preflight.mockResolvedValue({
     id: "openai/gpt-6-luna",
     capabilities: {
@@ -110,49 +107,45 @@ function request(body: Record<string, unknown>, clientRunId?: string) {
   });
 }
 
-it.each([
-  ["gateway", GATEWAY_FREE_MODEL],
-  ["openrouter", OPENROUTER_FREE_MODEL],
-])(
-  "preflights and admits free review on %s without charging the trial again",
-  async (provider, model) => {
-    setup();
-    vi.stubEnv("FREE_GENERATION_PROVIDER", provider);
-    vi.stubEnv("OPENROUTER_API_KEY_FREE", "synthetic-free-key");
-    const response = await POST(
-      request({ model: "client/override", key: "client-key-override" }),
-    );
-    expect(response.status).toBe(200);
-    expect(response.headers.get("X-Orbsie-Review-Failure-Kind")).toBeNull();
-    expect(await response.json()).toMatchObject({
-      scope: "structural-only",
-      remainingCalls: 0,
-      digest: "b".repeat(64),
-    });
-    expect(deps.trialIdentity).toHaveBeenCalledOnce();
-    expect(deps.preflight).toHaveBeenCalledWith(
+it("preflights and admits free review through OpenRouter without charging the trial again", async () => {
+  const provider = "openrouter";
+  const model = OPENROUTER_FREE_MODEL;
+  setup();
+  vi.stubEnv("FREE_GENERATION_PROVIDER", provider);
+  vi.stubEnv("OPENROUTER_API_KEY_FREE", "synthetic-free-key");
+  const response = await POST(
+    request({ model: "client/override", key: "client-key-override" }),
+  );
+  expect(response.status).toBe(200);
+  expect(response.headers.get("X-Orbsie-Review-Failure-Kind")).toBeNull();
+  expect(await response.json()).toMatchObject({
+    scope: "structural-only",
+    remainingCalls: 0,
+    digest: "b".repeat(64),
+  });
+  expect(deps.trialIdentity).toHaveBeenCalledOnce();
+  expect(deps.preflight).toHaveBeenCalledWith(
+    provider,
+    model,
+    expect.any(AbortSignal),
+  );
+  expect(deps.admit).toHaveBeenCalledWith(
+    expect.objectContaining({
+      provider: "free",
+      model,
+      trialIdentity: expect.objectContaining({
+        identityHash: "a".repeat(64),
+      }),
+    }),
+  );
+  expect(deps.execute).toHaveBeenCalledWith(
+    expect.objectContaining({
       provider,
       model,
-      expect.any(AbortSignal),
-    );
-    expect(deps.admit).toHaveBeenCalledWith(
-      expect.objectContaining({
-        provider: "free",
-        model,
-        trialIdentity: expect.objectContaining({
-          identityHash: "a".repeat(64),
-        }),
-      }),
-    );
-    expect(deps.execute).toHaveBeenCalledWith(
-      expect.objectContaining({
-        provider,
-        model,
-        key: "synthetic-free-key",
-      }),
-    );
-  },
-);
+      key: "synthetic-free-key",
+    }),
+  );
+});
 
 it("emits correlated allowlisted review admission and terminal diagnostics", async () => {
   setup();

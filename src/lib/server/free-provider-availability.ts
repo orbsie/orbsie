@@ -1,7 +1,6 @@
 import { createHash } from "node:crypto";
 import { freeProviderConfig } from "./free-provider-config";
 
-const GATEWAY_CREDITS_URL = "https://ai-gateway.vercel.sh/v1/credits";
 const OPENROUTER_KEY_URL = "https://openrouter.ai/api/v1/key";
 export const FREE_PROVIDER_CREDITS_TIMEOUT_MS = 2_500;
 export const FREE_PROVIDER_CREDITS_CACHE_MS = 10_000;
@@ -15,7 +14,6 @@ type AvailabilityCache = {
 type DiagnosticReason =
   | "missing_key"
   | "upstream_http_failure"
-  | "malformed_credits_body"
   | "malformed_openrouter_body"
   | "nonpositive_balance"
   | "free_tier_key"
@@ -30,16 +28,12 @@ type JsonKind =
 type CreditsBodySchema = {
   jsonKind: JsonKind;
   keys?: string[];
-  balanceKind?: JsonKind;
   dataKeys?: string[];
-  creditsKeys?: string[];
   isFreeTierKind?: JsonKind;
   isManagementKeyKind?: JsonKind;
   limitKind?: JsonKind;
   limitRemainingKind?: JsonKind;
 };
-
-type FreeProviderConfig = NonNullable<ReturnType<typeof freeProviderConfig>>;
 
 type AvailabilityDiagnostic = {
   event: "free_provider_credits_probe";
@@ -59,11 +53,7 @@ type JsonProbeResult =
 
 const MAX_SCHEMA_KEYS_PER_OBJECT = 8;
 const MAX_SCHEMA_KEY_LENGTH = 32;
-const MAX_BALANCE_STRING_LENGTH = 512;
 const ASCII_IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/;
-const DECIMAL_BALANCE = /^-?(?:0|[1-9]\d*)(?:\.\d+)?$/;
-
-type ParsedBalance = { valid: true; value: number } | { valid: false };
 
 function diagnostic(
   reason: DiagnosticReason,
@@ -127,24 +117,6 @@ function safeProperty(value: unknown, key: string): unknown {
   }
 }
 
-function creditsBodySchema(value: unknown): CreditsBodySchema {
-  const kind = jsonKind(value);
-  if (kind !== "object") return { jsonKind: kind };
-
-  const keys = boundedIdentifierKeys(value) ?? [];
-  const schema: CreditsBodySchema = { jsonKind: kind, keys };
-  if (safeHasOwn(value, "balance")) {
-    schema.balanceKind = jsonKind(safeProperty(value, "balance"));
-  }
-  for (const name of ["data", "credits"] as const) {
-    const nestedKeys = boundedIdentifierKeys(safeProperty(value, name));
-    if (nestedKeys !== undefined) {
-      schema[name === "data" ? "dataKeys" : "creditsKeys"] = nestedKeys;
-    }
-  }
-  return schema;
-}
-
 function openRouterBodySchema(value: unknown): CreditsBodySchema {
   const kind = jsonKind(value);
   if (kind !== "object") return { jsonKind: kind };
@@ -187,25 +159,6 @@ function openRouterBodySchema(value: unknown): CreditsBodySchema {
   return schema;
 }
 
-function parseCreditsBalance(value: unknown): ParsedBalance {
-  if (typeof value === "number") {
-    return Number.isFinite(value) ? { valid: true, value } : { valid: false };
-  }
-  if (
-    typeof value !== "string" ||
-    value.length === 0 ||
-    value.length > MAX_BALANCE_STRING_LENGTH ||
-    !DECIMAL_BALANCE.test(value)
-  ) {
-    return { valid: false };
-  }
-
-  const parsed = Number(value);
-  return Number.isFinite(parsed)
-    ? { valid: true, value: parsed }
-    : { valid: false };
-}
-
 export function createFreeProviderAvailability(
   options: {
     fetcher?: typeof fetch;
@@ -226,7 +179,6 @@ export function createFreeProviderAvailability(
   function logDiagnostic(event: AvailabilityDiagnostic, identity = "") {
     // Log only changes in probe state so repeated requests do not flood logs.
     const schemaSignature =
-      event.reason === "malformed_credits_body" ||
       event.reason === "malformed_openrouter_body"
         ? JSON.stringify(event.schema)
         : "";
@@ -255,7 +207,7 @@ export function createFreeProviderAvailability(
       return cached.available;
     if (pending?.fingerprint === fingerprint) return pending.promise;
 
-    const promise = checkProvider(config!, fetcher, timeoutMs).then((result) => {
+    const promise = checkOpenRouterKey(key, fetcher, timeoutMs).then((result) => {
       logDiagnostic(result.diagnostic, fingerprint);
       if (pending?.promise === promise) {
         cached = {
@@ -272,75 +224,12 @@ export function createFreeProviderAvailability(
   };
 }
 
-async function checkProvider(
-  config: FreeProviderConfig,
-  fetcher: typeof fetch,
-  timeoutMs: number,
-): Promise<ProbeResult> {
-  // The caller has already rejected a missing key.
-  const key = config.key;
-  if (!key) return { available: false, diagnostic: diagnostic("missing_key") };
-  return config.provider === "openrouter"
-    ? checkOpenRouterKey(key, fetcher, timeoutMs)
-    : checkCredits(key, fetcher, timeoutMs);
-}
-
-async function checkCredits(
-  key: string,
-  fetcher: typeof fetch,
-  timeoutMs: number,
-): Promise<ProbeResult> {
-  const result = await probeJson(
-    GATEWAY_CREDITS_URL,
-    key,
-    fetcher,
-    timeoutMs,
-    "malformed_credits_body",
-  );
-  if (!result.ok) return { available: false, diagnostic: result.diagnostic };
-
-  const { body } = result;
-  if (typeof body !== "object" || body === null || !("balance" in body)) {
-    return {
-      available: false,
-      diagnostic: diagnostic(
-        "malformed_credits_body",
-        undefined,
-        creditsBodySchema(body),
-      ),
-    };
-  }
-  const parsedBalance = parseCreditsBalance(
-    (body as { balance?: unknown }).balance,
-  );
-  if (!parsedBalance.valid) {
-    return {
-      available: false,
-      diagnostic: diagnostic(
-        "malformed_credits_body",
-        undefined,
-        creditsBodySchema(body),
-      ),
-    };
-  }
-  if (parsedBalance.value <= 0) {
-    return { available: false, diagnostic: diagnostic("nonpositive_balance") };
-  }
-  return { available: true, diagnostic: diagnostic("available") };
-}
-
 async function checkOpenRouterKey(
   key: string,
   fetcher: typeof fetch,
   timeoutMs: number,
 ): Promise<ProbeResult> {
-  const result = await probeJson(
-    OPENROUTER_KEY_URL,
-    key,
-    fetcher,
-    timeoutMs,
-    "malformed_openrouter_body",
-  );
+  const result = await probeOpenRouterKey(key, fetcher, timeoutMs);
   if (!result.ok) return { available: false, diagnostic: result.diagnostic };
 
   const { body } = result;
@@ -377,19 +266,17 @@ async function checkOpenRouterKey(
   return { available: true, diagnostic: diagnostic("available") };
 }
 
-async function probeJson(
-  url: string,
+async function probeOpenRouterKey(
   key: string,
   fetcher: typeof fetch,
   timeoutMs: number,
-  malformedReason: "malformed_credits_body" | "malformed_openrouter_body",
 ): Promise<JsonProbeResult> {
   const controller = new AbortController();
   let timeout: ReturnType<typeof setTimeout> | undefined;
   const request = (async (): Promise<JsonProbeResult> => {
     let response: Response;
     try {
-      response = await fetcher(url, {
+      response = await fetcher(OPENROUTER_KEY_URL, {
         method: "GET",
         headers: { Authorization: `Bearer ${key}` },
         cache: "no-store",
@@ -410,7 +297,7 @@ async function probeJson(
     } catch {
       return {
         ok: false,
-        diagnostic: diagnostic(malformedReason, undefined, {
+        diagnostic: diagnostic("malformed_openrouter_body", undefined, {
           jsonKind: "unreadable",
         }),
       };

@@ -9,10 +9,10 @@
     "start": "next start --hostname 0.0.0.0",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "prebuild": "node scripts/build-player.mjs && npm run build:procedural-worker && npm run build:chatgpt-host",
+    "prebuild": "node scripts/build-player.mjs && npm run build:procedural-worker",
     "db:migrate": "node --env-file=.env.local scripts/migrate.mjs",
     "format": "prettier --write src scripts tests next.config.ts",
-    "predev": "node scripts/build-player.mjs && npm run build:procedural-worker && npm run build:chatgpt-host",
+    "predev": "node scripts/build-player.mjs && npm run build:procedural-worker",
     "build:procedural-worker": "node scripts/build-procedural-worker.mjs",
     "build:chatgpt-host": "node scripts/build-chatgpt-host.mjs .orbsie/chatgpt-host"
   },

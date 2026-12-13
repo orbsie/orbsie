@@ -6,18 +6,13 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function setKey() {
-  vi.stubEnv("FREE_GENERATION_PROVIDER", "gateway");
-  vi.stubEnv("AI_GATEWAY_API_KEY_FREE", "private-synthetic-shared-key");
-}
-
 function setOpenRouterKey(key = "private-synthetic-openrouter-key") {
   vi.stubEnv("FREE_GENERATION_PROVIDER", "openrouter");
   vi.stubEnv("OPENROUTER_API_KEY_FREE", key);
 }
 
 it("allows a positive balance and caches concurrent and recent checks", async () => {
-  setKey();
+  setOpenRouterKey();
   let resolveResponse!: (response: Response) => void;
   const diagnostics: unknown[] = [];
   const fetcher = vi.fn(
@@ -35,14 +30,21 @@ it("allows a positive balance and caches concurrent and recent checks", async ()
     string,
     RequestInit,
   ];
-  expect(url).toBe("https://ai-gateway.vercel.sh/v1/credits");
+  expect(url).toBe("https://openrouter.ai/api/v1/key");
   expect(new Headers(options.headers).get("Authorization")).toBe(
-    "Bearer private-synthetic-shared-key",
+    "Bearer private-synthetic-openrouter-key",
   );
   expect(options.cache).toBe("no-store");
   expect(options.redirect).toBe("error");
 
-  resolveResponse(Response.json({ balance: 0.25 }));
+  resolveResponse(Response.json({
+    data: {
+      is_free_tier: false,
+      is_management_key: false,
+      limit: 2,
+      limit_remaining: 0.25,
+    },
+  }));
   expect(await Promise.all([first, second])).toEqual([true, true]);
   expect(await available()).toBe(true);
   expect(fetcher).toHaveBeenCalledOnce();
@@ -151,109 +153,8 @@ it.each([
   expect(JSON.stringify(diagnostics)).not.toContain("PRIVATE_");
 });
 
-it("separates provider cache entries even when the inference key matches", async () => {
-  const sharedKey = "private-synthetic-shared-key";
-  setKey();
-  vi.stubEnv("AI_GATEWAY_API_KEY_FREE", sharedKey);
-  vi.stubEnv("OPENROUTER_API_KEY_FREE", sharedKey);
-  const fetcher = vi.fn(async (input: Parameters<typeof fetch>[0]) =>
-    String(input) === "https://openrouter.ai/api/v1/key"
-      ? Response.json({
-          data: {
-            is_free_tier: false,
-            is_management_key: false,
-            limit: 2,
-            limit_remaining: 1,
-          },
-        })
-      : Response.json({ balance: 1 }),
-  );
-  const available = createFreeProviderAvailability({ fetcher });
-
-  expect(await available()).toBe(true);
-  vi.stubEnv("FREE_GENERATION_PROVIDER", "openrouter");
-  expect(await available()).toBe(true);
-  expect(fetcher).toHaveBeenCalledTimes(2);
-});
-
-it.each([
-  ["zero", { balance: 0 }],
-  ["negative", { balance: -0.0045 }],
-  ["whitespace", { balance: " 0.25" }],
-  ["missing", { credits: 0.25 }],
-])("fails closed for a %s balance response", async (_name, body) => {
-  setKey();
-  const available = createFreeProviderAvailability({
-    fetcher: vi.fn(async () => Response.json(body)),
-  });
-
-  expect(await available()).toBe(false);
-});
-
-it.each([
-  ["positive", "0.25", true, "available"],
-  ["zero", "0", false, "nonpositive_balance"],
-  ["negative", "-0.0045", false, "nonpositive_balance"],
-])(
-  "handles a %s decimal-string balance without logging its value",
-  async (_name, balance, expected, reason) => {
-    setKey();
-    const diagnostics: unknown[] = [];
-    const available = createFreeProviderAvailability({
-      fetcher: vi.fn(async () => Response.json({ balance })),
-      logger: (event) => diagnostics.push(event),
-    });
-
-    expect(await available()).toBe(expected);
-    expect(diagnostics).toEqual([
-      { event: "free_provider_credits_probe", reason },
-    ]);
-    expect(JSON.stringify(diagnostics)).not.toContain(balance);
-  },
-);
-
-it.each([
-  ["empty", ""],
-  ["leading whitespace", " 0.25"],
-  ["trailing whitespace", "0.25 "],
-  ["plus sign", "+0.25"],
-  ["leading decimal point", ".25"],
-  ["trailing decimal point", "1."],
-  ["leading zero", "00.25"],
-  ["exponent notation", "1e3"],
-  ["NaN", "NaN"],
-  ["infinity", "Infinity"],
-  ["invalid text", "not-a-number"],
-  ["nonfinite decimal", "9".repeat(309)],
-  ["overlength decimal", "9".repeat(513)],
-])(
-  "fails closed for a %s balance string without logging its value",
-  async (_name, balance) => {
-    setKey();
-    const diagnostics: unknown[] = [];
-    const available = createFreeProviderAvailability({
-      fetcher: vi.fn(async () => Response.json({ balance })),
-      logger: (event) => diagnostics.push(event),
-    });
-
-    expect(await available()).toBe(false);
-    expect(diagnostics).toEqual([
-      {
-        event: "free_provider_credits_probe",
-        reason: "malformed_credits_body",
-        schema: {
-          jsonKind: "object",
-          keys: ["balance"],
-          balanceKind: "string",
-        },
-      },
-    ]);
-    if (balance) expect(JSON.stringify(diagnostics)).not.toContain(balance);
-  },
-);
-
 it("fails closed on an unreadable or rejected credit request", async () => {
-  setKey();
+  setOpenRouterKey();
   const diagnostics: unknown[] = [];
   const malformed = createFreeProviderAvailability({
     fetcher: vi.fn(async () => new Response("not json", { status: 200 })),
@@ -276,7 +177,7 @@ it("fails closed on an unreadable or rejected credit request", async () => {
   expect(diagnostics).toEqual([
     {
       event: "free_provider_credits_probe",
-      reason: "malformed_credits_body",
+      reason: "malformed_openrouter_body",
       schema: { jsonKind: "unreadable" },
     },
     { event: "free_provider_credits_probe", reason: "fetch_error" },
@@ -288,36 +189,21 @@ it("fails closed on an unreadable or rejected credit request", async () => {
   ]);
 });
 
-it("bounds malformed body schema keys and never logs body values", async () => {
-  setKey();
+it("logs only documented OpenRouter field names and kinds", async () => {
+  setOpenRouterKey();
   const diagnostics: unknown[] = [];
-  const longIdentifier = "x".repeat(40);
-  const data = Object.fromEntries(
-    Array.from({ length: 10 }, (_, index) => [
-      `nested${index}`,
-      `value${index}`,
-    ]),
-  );
-  const credits = Object.fromEntries(
-    Array.from({ length: 10 }, (_, index) => [
-      `credit${index}`,
-      `value${index}`,
-    ]),
-  );
   const available = createFreeProviderAvailability({
     fetcher: vi.fn(async () =>
       Response.json({
-        balance: "PRIVATE_BALANCE_VALUE",
-        data: { ...data, "user-input": "PRIVATE_USER_VALUE" },
-        credits: { ...credits, token: "PRIVATE_TOKEN_VALUE" },
-        "bad-key": "PRIVATE_IGNORED_VALUE",
-        [longIdentifier]: "PRIVATE_LONG_KEY_VALUE",
-        ...Object.fromEntries(
-          Array.from({ length: 10 }, (_, index) => [
-            `field${index}`,
-            `PRIVATE_FIELD_VALUE_${index}`,
-          ]),
-        ),
+        data: {
+          label: "PRIVATE_LABEL",
+          is_free_tier: false,
+          is_management_key: false,
+          limit: 5,
+          limit_remaining: { PRIVATE_KEY: "PRIVATE_VALUE" },
+          PRIVATE_EXTRA_FIELD: "PRIVATE_UNEXPECTED_VALUE",
+        },
+        PRIVATE_OUTER_FIELD: "PRIVATE_OUTER_VALUE",
       }),
     ),
     logger: (event) => diagnostics.push(event),
@@ -327,86 +213,20 @@ it("bounds malformed body schema keys and never logs body values", async () => {
   expect(diagnostics).toEqual([
     {
       event: "free_provider_credits_probe",
-      reason: "malformed_credits_body",
+      reason: "malformed_openrouter_body",
       schema: {
         jsonKind: "object",
-        balanceKind: "string",
-        keys: [
-          "balance",
-          "data",
-          "credits",
-          "x".repeat(32),
-          "field0",
-          "field1",
-          "field2",
-          "field3",
-        ],
-        dataKeys: [
-          "nested0",
-          "nested1",
-          "nested2",
-          "nested3",
-          "nested4",
-          "nested5",
-          "nested6",
-          "nested7",
-        ],
-        creditsKeys: [
-          "credit0",
-          "credit1",
-          "credit2",
-          "credit3",
-          "credit4",
-          "credit5",
-          "credit6",
-          "credit7",
-        ],
+        keys: ["data"],
+        dataKeys: ["label", "is_free_tier", "is_management_key", "limit", "limit_remaining"],
+        isFreeTierKind: "boolean",
+        isManagementKeyKind: "boolean",
+        limitKind: "number",
+        limitRemainingKind: "object",
       },
     },
   ]);
-  const serializedDiagnostics = JSON.stringify(diagnostics);
-  for (const secret of [
-    "PRIVATE_BALANCE_VALUE",
-    "PRIVATE_USER_VALUE",
-    "PRIVATE_TOKEN_VALUE",
-    "PRIVATE_IGNORED_VALUE",
-    "PRIVATE_LONG_KEY_VALUE",
-    "PRIVATE_FIELD_VALUE_0",
-    "private-synthetic-shared-key",
-  ]) {
-    expect(serializedDiagnostics).not.toContain(secret);
-  }
+  expect(JSON.stringify(diagnostics)).not.toContain("PRIVATE_");
 });
-
-it.each([
-  ["string", "PRIVATE_BALANCE_VALUE"],
-  ["null", null],
-  ["object", { PRIVATE_OBJECT_KEY: "PRIVATE_OBJECT_VALUE" }],
-])(
-  "reports malformed balance fields by %s kind only",
-  async (kind, balance) => {
-    setKey();
-    const diagnostics: unknown[] = [];
-    const available = createFreeProviderAvailability({
-      fetcher: vi.fn(async () => Response.json({ balance })),
-      logger: (event) => diagnostics.push(event),
-    });
-
-    expect(await available()).toBe(false);
-    expect(diagnostics).toEqual([
-      {
-        event: "free_provider_credits_probe",
-        reason: "malformed_credits_body",
-        schema: {
-          jsonKind: "object",
-          keys: ["balance"],
-          balanceKind: kind,
-        },
-      },
-    ]);
-    expect(JSON.stringify(diagnostics)).not.toContain("PRIVATE_");
-  },
-);
 
 it.each([
   ["array", ["PRIVATE_ARRAY_VALUE"]],
@@ -415,7 +235,7 @@ it.each([
 ])(
   "reports only the top-level %s kind for non-object JSON",
   async (kind, body) => {
-    setKey();
+    setOpenRouterKey();
     const diagnostics: unknown[] = [];
     const available = createFreeProviderAvailability({
       fetcher: vi.fn(async () => Response.json(body)),
@@ -426,7 +246,7 @@ it.each([
     expect(diagnostics).toEqual([
       {
         event: "free_provider_credits_probe",
-        reason: "malformed_credits_body",
+        reason: "malformed_openrouter_body",
         schema: { jsonKind: kind },
       },
     ]);
@@ -435,7 +255,7 @@ it.each([
 );
 
 it("logs missing keys once per state transition without calling the provider", async () => {
-  vi.stubEnv("AI_GATEWAY_API_KEY_FREE", "");
+  vi.stubEnv("OPENROUTER_API_KEY_FREE", "");
   const diagnostics: unknown[] = [];
   const fetcher = vi.fn();
   const available = createFreeProviderAvailability({
@@ -452,10 +272,17 @@ it("logs missing keys once per state transition without calling the provider", a
 });
 
 it("logs nonpositive balances without including the balance or key", async () => {
-  setKey();
+  setOpenRouterKey();
   const diagnostics: unknown[] = [];
   const available = createFreeProviderAvailability({
-    fetcher: vi.fn(async () => Response.json({ balance: 0 })),
+    fetcher: vi.fn(async () => Response.json({
+        data: {
+          is_free_tier: false,
+          is_management_key: false,
+          limit: 2,
+          limit_remaining: 0,
+        },
+      })),
     logger: (event) => diagnostics.push(event),
   });
 
@@ -467,12 +294,12 @@ it("logs nonpositive balances without including the balance or key", async () =>
     },
   ]);
   expect(JSON.stringify(diagnostics)).not.toContain(
-    "private-synthetic-shared-key",
+    "private-synthetic-openrouter-key",
   );
 });
 
 it("suppresses repeated diagnostic states and records an HTTP status change", async () => {
-  setKey();
+  setOpenRouterKey();
   const diagnostics: unknown[] = [];
   const fetcher = vi
     .fn<() => Promise<Response>>()
@@ -510,7 +337,7 @@ it("suppresses repeated diagnostic states and records an HTTP status change", as
 });
 
 it("aborts and returns unavailable when the credits request exceeds its timeout", async () => {
-  setKey();
+  setOpenRouterKey();
   vi.useFakeTimers();
   let signal: AbortSignal | undefined;
   const diagnostics: unknown[] = [];

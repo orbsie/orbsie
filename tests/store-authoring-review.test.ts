@@ -698,7 +698,7 @@ describe("automatic assembly fit repair", () => {
 describe("store browser authoring review loop", () => {
   const extended = {
     ...connection,
-    provider: "gateway" as const,
+    provider: "openrouter" as const,
     model: "deepseek/deepseek-v4.1-flash-1017",
     key: "synthetic",
     authoringReviewProfile: "extended" as const,

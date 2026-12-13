@@ -1,5 +1,14 @@
 # Development checkpoint
 
+## OpenRouter-only scope and one-shot authoring proposal — 2026-12-13
+
+The owner deferred ChatGPT and requested OpenRouter-only connections plus a comprehensive one-shot games/models and follow-up plan. Source now removes ChatGPT/Gateway choices, clears the legacy startup preference, rejects retired connections before client requests, disables hosted login/generation/review regardless of old flags, and rejects Gateway API generation/review/catalog requests. Authenticated legacy cancel/logout cleanup remains available. Sponsored generation uses OpenRouter only and fails closed on stale Gateway configuration. Normal build/dev no longer builds the ChatGPT host. Saved project formats remain unchanged. These changes are local, not deployed.
+
+Updated `prompt.md`, README and the release ledger to defer provider-specific launch gates. The proposed implementation sequence, source findings, acceptance metrics, budgets and GA gates are in `docs/one-shot-authoring-plan.md`. This proposal does not authorize broader model spending.
+
+Validation: optimized build/typecheck and 192-file standalone source rebuild passed. Targeted client connection/OAuth/follow-up/review tests passed, including 67 review/store tests after moving historical Gateway fixtures to OpenRouter. Server policy and affected route suites passed 168 tests across 14 green suites; 14 PostgreSQL integration tests were skipped without an isolated test DB. `scripts/verify-openrouter-only.mjs` passed desktop and 390px browser checks against both development and optimized builds with stale hosted config/preference fixtures. Synthetic OAuth success and cancellation preserved drafts and made no model calls. The disabled ChatGPT private HTTP suite has 19 failures and one unhandled error from oversized legacy modeling instructions; the worker reproduced them on untouched `c8071e3d`. No full-suite, real OAuth, live model, physical-device or deployment acceptance is claimed.
+
+
 ## Finish dictation reliably after Stop
 
 Released `785f9f67` on `dpl_9Xb6Et8bKTrXSCBwLjVgUKp1dFjJ`. Stop clears

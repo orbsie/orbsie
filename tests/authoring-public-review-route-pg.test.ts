@@ -73,7 +73,7 @@ async function seedCompletedRun(
   project: ReturnType<typeof blankProject>,
   cookie: string,
   seedModel = model,
-  provider: AuthoringProvider = "gateway",
+  provider: AuthoringProvider = "openrouter",
   seedTrialIdentity?: TrialIdentity,
   reviewProfile?: "extended",
   prompt = "  Make   a garden ",
@@ -135,7 +135,7 @@ beforeAll(async () => {
   vi.stubEnv("BETTER_AUTH_URL", "https://orbsie.test");
   vi.stubEnv("ORBSIE_AUTHORING_REVIEW", "1");
   vi.stubEnv("ORBSIE_EXTENDED_AUTHORING", "1");
-  vi.stubEnv("AI_GATEWAY_API_KEY_FREE", "synthetic-free-key");
+  vi.stubEnv("OPENROUTER_API_KEY_FREE", "synthetic-free-key");
   vi.stubEnv("DATABASE_URL", databaseUrl ?? "synthetic");
   if (!pool) return;
   state.database.mockReturnValue({
@@ -502,7 +502,7 @@ it.runIf(process.env.RUN_AUTHORING_LEDGER_DATABASE_TEST === "1")(
       project,
       cookie,
       model,
-      "gateway",
+      "openrouter",
       undefined,
       "extended",
     );
@@ -512,7 +512,7 @@ it.runIf(process.env.RUN_AUTHORING_LEDGER_DATABASE_TEST === "1")(
     const providerFetch = vi.fn(
       async (input: RequestInfo | URL, init?: RequestInit) => {
         const url = String(input);
-        if (url === "https://ai-gateway.vercel.sh/v1/models")
+        if (url === "https://openrouter.ai/api/v1/models")
           return Response.json({
             data: [
               {
@@ -523,7 +523,7 @@ it.runIf(process.env.RUN_AUTHORING_LEDGER_DATABASE_TEST === "1")(
               },
             ],
           });
-        if (url === "https://ai-gateway.vercel.sh/v1/chat/completions") {
+        if (url === "https://openrouter.ai/api/v1/chat/completions") {
           providerStarted.resolve(init?.signal as AbortSignal);
           await releaseProvider.promise;
           init?.signal?.throwIfAborted();
@@ -553,7 +553,7 @@ it.runIf(process.env.RUN_AUTHORING_LEDGER_DATABASE_TEST === "1")(
     vi.stubGlobal("fetch", providerFetch);
     try {
       const input = {
-        provider: "gateway",
+        provider: "openrouter",
         model,
         key: "synthetic-provider-key",
         prompt: "Make a garden",
@@ -1007,7 +1007,7 @@ it.runIf(process.env.RUN_AUTHORING_LEDGER_DATABASE_TEST === "1")(
       project,
       cookie,
       model,
-      "gateway",
+      "openrouter",
       undefined,
       "extended",
     );
@@ -1052,7 +1052,7 @@ it.runIf(process.env.RUN_AUTHORING_LEDGER_DATABASE_TEST === "1")(
     );
     vi.stubGlobal("fetch", fetcher);
     const input = {
-      provider: "gateway",
+      provider: "openrouter",
       model,
       key: "synthetic-provider-key",
       prompt: "Make a garden",
@@ -1208,7 +1208,7 @@ it.runIf(process.env.RUN_AUTHORING_LEDGER_DATABASE_TEST === "1")(
       "fetch",
       vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
         const url = String(input);
-        if (url === "https://ai-gateway.vercel.sh/v1/models")
+        if (url === "https://openrouter.ai/api/v1/models")
           return Response.json({
             data: [
               {
@@ -1219,7 +1219,7 @@ it.runIf(process.env.RUN_AUTHORING_LEDGER_DATABASE_TEST === "1")(
               },
             ],
           });
-        if (url === "https://ai-gateway.vercel.sh/v1/chat/completions") {
+        if (url === "https://openrouter.ai/api/v1/chat/completions") {
           providerCalls.push(String(init?.body));
           return Response.json({
             choices: [
@@ -1299,7 +1299,7 @@ it.runIf(process.env.RUN_AUTHORING_LEDGER_DATABASE_TEST === "1")(
       "fetch",
       vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
         const url = String(input);
-        if (url === "https://ai-gateway.vercel.sh/v1/models")
+        if (url === "https://openrouter.ai/api/v1/models")
           return Response.json({
             data: [
               {
@@ -1310,7 +1310,7 @@ it.runIf(process.env.RUN_AUTHORING_LEDGER_DATABASE_TEST === "1")(
               },
             ],
           });
-        if (url === "https://ai-gateway.vercel.sh/v1/chat/completions") {
+        if (url === "https://openrouter.ai/api/v1/chat/completions") {
           providerCalls.push(String(init?.body));
           return Response.json(
             {
@@ -1328,7 +1328,7 @@ it.runIf(process.env.RUN_AUTHORING_LEDGER_DATABASE_TEST === "1")(
     const body = {
       runId: initial.runId,
       phase: "review",
-      provider: "gateway",
+      provider: "openrouter",
       model: nonRecommendedModel,
       key: "synthetic-provider-key",
       prompt: "Make a garden",

@@ -9,6 +9,7 @@ import {
   HttpError,
 } from "@/lib/server/auth";
 import { createChatGPTHostManager } from "@/lib/server/chatgpt-host-manager";
+import { CHATGPT_CONNECTOR_ENABLED } from "@/lib/server/chatgpt-connector-policy";
 import { ChatGPTHostStaleError } from "@/lib/server/chatgpt-host-service";
 import {
   ChatGPTDurableServiceError,
@@ -181,6 +182,7 @@ export async function POST(request: Request) {
   let terminalDiagnostic = false;
   try {
     if (
+      !CHATGPT_CONNECTOR_ENABLED ||
       process.env.ORBSIE_CHATGPT_HOSTED !== "1" ||
       process.env.ORBSIE_CHATGPT_GENERATION !== "1"
     )

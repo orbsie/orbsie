@@ -27,7 +27,7 @@ vi.mock("@/lib/server/authoring-run-admission", () => ({
 
 import { afterEach, expect, it, vi } from "vitest";
 import { blankProject } from "../src/lib/protocol";
-import { GATEWAY_FREE_MODEL } from "../src/lib/server/free-provider-config";
+import { OPENROUTER_FREE_MODEL } from "../src/lib/server/free-provider-config";
 import { POST } from "../src/app/api/generate/route";
 
 afterEach(() => {
@@ -38,11 +38,11 @@ afterEach(() => {
 });
 
 function request(
-  provider: "free" | "gateway" = "free",
+  provider: "free" | "openrouter" = "free",
   extra: Record<string, unknown> = {},
 ) {
   vi.stubEnv("BETTER_AUTH_URL", "https://orbsie.test");
-  vi.stubEnv("AI_GATEWAY_API_KEY_FREE", "synthetic-shared-key");
+  vi.stubEnv("OPENROUTER_API_KEY_FREE", "synthetic-shared-key");
   vi.stubEnv("DATABASE_URL", "synthetic");
   vi.stubEnv("BETTER_AUTH_SECRET", "synthetic-secret-value");
   return new Request("https://orbsie.test/api/generate", {
@@ -97,7 +97,7 @@ it("keeps the legacy one-call route when review admission is disabled", async ()
 it("admits an enabled free run before inference and reports reviewed image capability", async () => {
   setup();
   deps.preflight.mockResolvedValueOnce({
-    id: GATEWAY_FREE_MODEL,
+    id: OPENROUTER_FREE_MODEL,
     capabilities: {
       imageInput: { supported: true, source: "catalog" },
     },
@@ -125,8 +125,8 @@ it("admits an enabled free run before inference and reports reviewed image capab
   );
   expect(deps.generate).toHaveBeenCalledWith(
     expect.objectContaining({
-      provider: "gateway",
-      model: GATEWAY_FREE_MODEL,
+      provider: "openrouter",
+      model: OPENROUTER_FREE_MODEL,
       lifecycle: expect.any(Object),
     }),
   );
@@ -152,12 +152,12 @@ it("links an enabled API run to the existing session without charging free quota
     lifecycle: { onComplete: vi.fn(), onFailure: vi.fn() },
     fail: vi.fn(),
   });
-  const response = await POST(request("gateway", { authoringReview: true }));
+  const response = await POST(request("openrouter", { authoringReview: true }));
   expect(response.status).toBe(200);
   await response.text();
   expect(deps.claim).not.toHaveBeenCalled();
   expect(deps.admit).toHaveBeenCalledWith(
-    expect.objectContaining({ provider: "gateway" }),
+    expect.objectContaining({ provider: "openrouter" }),
   );
   expect(response.headers.get("X-Orbsie-Authoring-Run-Id")).toBe(
     "22222222-2222-4222-8222-222222222222",

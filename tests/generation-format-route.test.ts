@@ -23,10 +23,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { generationRequest } from "../src/lib/generation-connection";
 import { generationFeedbackForFailure } from "../src/lib/generation-feedback";
 import { blankProject } from "../src/lib/protocol";
-import {
-  GATEWAY_FREE_MODEL,
-  OPENROUTER_FREE_MODEL,
-} from "../src/lib/server/free-provider-config";
+import { OPENROUTER_FREE_MODEL } from "../src/lib/server/free-provider-config";
 import { HttpError } from "../src/lib/server/auth";
 import { GenerationProviderError } from "../src/lib/server/generation";
 import { POST } from "../src/app/api/generate/route";
@@ -39,12 +36,12 @@ afterEach(() => {
 });
 
 function request(
-  provider: "free" | "openrouter" | "gateway",
+  provider: "free" | "openrouter",
   extra: Record<string, unknown> = {},
   extraHeaders: Record<string, string> = {},
 ) {
   vi.stubEnv("BETTER_AUTH_URL", "https://orbsie.test");
-  vi.stubEnv("AI_GATEWAY_API_KEY_FREE", "private-synthetic-shared-key");
+  vi.stubEnv("OPENROUTER_API_KEY_FREE", "private-synthetic-shared-key");
   vi.stubEnv("DATABASE_URL", "synthetic");
   vi.stubEnv("BETTER_AUTH_SECRET", "synthetic");
   return new Request("https://orbsie.test/api/generate", {
@@ -91,25 +88,14 @@ function setup(model = modelWith()) {
   deps.generate.mockResolvedValue(new ReadableStream<Uint8Array>());
 }
 
-it.each([
-  { provider: "gateway", advertised: true, enabled: "1", expected: true },
-  { provider: "gateway", advertised: false, enabled: "1", expected: false },
-  { provider: "gateway", advertised: true, enabled: "0", expected: false },
-  { provider: "free", advertised: true, enabled: "1", expected: false },
-  { provider: "openrouter", advertised: true, enabled: "1", expected: false },
-] as const)(
-  "gates catalog tools for $provider with $advertised and $enabled",
-  async ({ provider, advertised, enabled, expected }) => {
-    const model = modelWith();
-    model.capabilities.tools.supported = advertised;
-    setup(model);
-    vi.stubEnv("FREE_GENERATION_PROVIDER", "gateway");
-    vi.stubEnv("ORBSIE_GATEWAY_CATALOG_TOOLS", enabled);
+it.each(["free", "openrouter"] as const)(
+  "does not expose Gateway catalog tools on the %s route",
+  async (provider) => {
+    setup();
+    vi.stubEnv("ORBSIE_GATEWAY_CATALOG_TOOLS", "1");
     const response = await POST(request(provider, { catalogTools: true }));
     expect(response.status).toBe(200);
-    expect(deps.generate).toHaveBeenCalledWith(
-      expect.objectContaining({ catalogTools: expected }),
-    );
+    expect(deps.generate.mock.calls[0][0]).not.toHaveProperty("catalogTools");
   },
 );
 
@@ -135,14 +121,13 @@ it.each([
   {
     provider: "free" as const,
     enabled: "1",
-    format: "ndjson",
+    format: "json-object",
     expected: false,
   },
 ])(
   "gates the one-stream plan for $provider with $format and flag $enabled",
   async ({ provider, enabled, format, expected }) => {
     setup(modelWith(true, true));
-    vi.stubEnv("FREE_GENERATION_PROVIDER", "gateway");
     vi.stubEnv("ORBSIE_AUTHORING_PLAN", enabled);
     if (format === "json-schema-strict")
       vi.stubEnv(
@@ -182,7 +167,7 @@ it("returns a fresh request ID and keeps the client run as correlation only", as
   setup();
   const clientRunId = "33333333-3333-4333-8333-333333333333";
   const response = await POST(
-    request("gateway", {}, { "x-orbsie-client-run-id": clientRunId }),
+    request("openrouter", {}, { "x-orbsie-client-run-id": clientRunId }),
   );
   expect(response.status).toBe(200);
   expect(response.headers.get("x-orbsie-request-id")).toMatch(
@@ -209,7 +194,7 @@ it("records a provider rejection with its bounded HTTP status", async () => {
   deps.generate.mockRejectedValueOnce(
     new GenerationProviderError(402, "private provider body"),
   );
-  const response = await POST(request("gateway"));
+  const response = await POST(request("openrouter"));
   expect(response.status).toBe(402);
   expect(response.headers.get("x-orbsie-request-id")).toMatch(
     /^[0-9a-f-]{36}$/,
@@ -237,7 +222,7 @@ it("records model-admission failure without treating it as a provider body", asy
   deps.preflight.mockRejectedValueOnce(
     new HttpError(503, "private catalog detail"),
   );
-  const response = await POST(request("gateway"));
+  const response = await POST(request("openrouter"));
   expect(response.status).toBe(503);
   expect(events).toContainEqual(
     expect.objectContaining({
@@ -269,42 +254,39 @@ it("keeps unsupported and unknown models on NDJSON", async () => {
   );
 
   deps.generate.mockClear();
-  setup(modelWith(true, true));
-  await POST(request("gateway"));
+  setup(modelWith());
+  await POST(request("openrouter"));
   expect(deps.generate).toHaveBeenCalledWith(
     expect.objectContaining({ outputFormat: "ndjson" }),
   );
 });
 
-it.each([
-  ["gateway", GATEWAY_FREE_MODEL, "ndjson"],
-  ["openrouter", OPENROUTER_FREE_MODEL, "json-object"],
-])(
-  "uses %s preflight and format selection before claiming a trial",
-  async (provider, model, outputFormat) => {
-    setup(modelWith(true, true));
-    vi.stubEnv("FREE_GENERATION_PROVIDER", provider);
-    vi.stubEnv("OPENROUTER_API_KEY_FREE", "synthetic-openrouter-key");
-    const response = await POST(request("free"));
-    expect(response.status).toBe(200);
-    expect(deps.preflight).toHaveBeenCalledWith(
+it("uses OpenRouter preflight and format selection before claiming a trial", async () => {
+  const provider = "openrouter";
+  const model = OPENROUTER_FREE_MODEL;
+  const outputFormat = "json-object";
+  setup(modelWith(true, true));
+  vi.stubEnv("FREE_GENERATION_PROVIDER", provider);
+  vi.stubEnv("OPENROUTER_API_KEY_FREE", "synthetic-openrouter-key");
+  const response = await POST(request("free"));
+  expect(response.status).toBe(200);
+  expect(deps.preflight).toHaveBeenCalledWith(
+    provider,
+    model,
+    expect.any(AbortSignal),
+  );
+  expect(deps.claim).toHaveBeenCalledOnce();
+  expect(deps.generate).toHaveBeenCalledWith(
+    expect.objectContaining({
       provider,
       model,
-      expect.any(AbortSignal),
-    );
-    expect(deps.claim).toHaveBeenCalledOnce();
-    expect(deps.generate).toHaveBeenCalledWith(
-      expect.objectContaining({
-        provider,
-        model,
-        outputFormat,
-      }),
-    );
-    expect(deps.preflight.mock.invocationCallOrder[0]).toBeLessThan(
-      deps.claim.mock.invocationCallOrder[0],
-    );
-  },
-);
+      outputFormat,
+    }),
+  );
+  expect(deps.preflight.mock.invocationCallOrder[0]).toBeLessThan(
+    deps.claim.mock.invocationCallOrder[0],
+  );
+});
 
 it("applies only an exact operator override", async () => {
   vi.stubEnv(
@@ -322,22 +304,6 @@ it("applies only an exact operator override", async () => {
   await POST(request("openrouter", { model: "openai/gpt-6-astra" }));
   expect(deps.generate).toHaveBeenCalledWith(
     expect.objectContaining({ outputFormat: "ndjson" }),
-  );
-});
-
-it("passes the strict Gateway operator assertion through the route", async () => {
-  vi.stubEnv(
-    "ORBSIE_GENERATION_FORMAT_OVERRIDES",
-    '{"gateway:openai/gpt-5.6-luna":"json-schema-strict"}',
-  );
-  setup(modelWith(false, false));
-  const response = await POST(request("gateway"));
-  expect(response.status).toBe(200);
-  expect(deps.generate).toHaveBeenCalledWith(
-    expect.objectContaining({
-      provider: "gateway",
-      outputFormat: "json-schema-strict",
-    }),
   );
 });
 

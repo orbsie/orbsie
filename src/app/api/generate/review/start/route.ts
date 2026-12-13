@@ -37,7 +37,7 @@ export const maxDuration = 30;
 const reviewStartRequestSchema = z
   .object({
     priorRunId: z.string().uuid(),
-    provider: z.enum(["free", "openrouter", "gateway"]),
+    provider: z.enum(["free", "openrouter"]),
     model: z.string().min(1).max(150).optional(),
     key: z.string().max(1024).optional(),
     prompt: z.string().min(1).max(4000),
@@ -88,12 +88,12 @@ export async function POST(request: Request) {
         "Authoring review is temporarily unavailable. Retry shortly.",
       );
 
-    await ensureCatalogRelease();
     const parsed = reviewStartRequestSchema.safeParse(
       await boundedJSON(request, 512 * 1024),
     );
     if (!parsed.success)
       throw new HttpError(400, "Check your connection and world data.");
+    await ensureCatalogRelease();
     const input = parsed.data;
     const reviewProfile = readAuthoringReviewProfile(
       request,

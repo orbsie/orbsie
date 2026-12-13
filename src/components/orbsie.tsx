@@ -156,7 +156,7 @@ import {
   recordStartupDiagnostic,
 } from "@/lib/generation-diagnostics-client";
 import { parcelTransitionController } from "@/lib/parcel-transition";
-import ChatGPTConnection, {
+import {
   parseChatGPTSnapshot,
   parseChatGPTModels,
   type ChatGPTModelOption,
@@ -172,7 +172,6 @@ import {
 import { GraphicsGuidance } from "./graphics-guidance";
 import {
   clearChatGPTStartupPreference,
-  readChatGPTStartupPreference,
   writeChatGPTStartupPreference,
   type ChatGPTStartupPreference,
 } from "../lib/chatgpt-startup-preference";
@@ -893,6 +892,8 @@ export default function Orbsie() {
   const [backgroundReview, setBackgroundReview] = useState(false);
   const [disconnectingProvider, setDisconnectingProvider] = useState(false);
   const setConnection = useCallback((next: Connection, restoring = false) => {
+    if (next.provider !== "openrouter")
+      next = { provider: "openrouter", model: "", key: "" };
     connectionVersion.current++;
     if (!restoring) {
       chatGPTRestoreRequest.current?.abort();
@@ -2142,39 +2143,9 @@ export default function Orbsie() {
   );
 
   const retryChatGPTStartupRestore = useCallback(() => {
-    const preference = readChatGPTStartupPreference();
-    if (!preference) {
-      setChatGPTRestoreStatus("idle");
-      return;
-    }
-    if (chatGPTStartupNeedsConfig) {
-      restoreChatGPTStartupConfig(
-        preference,
-        connectionVersion.current,
-        activeProvider.current,
-      );
-      return;
-    }
-    if (chatGPTStartupNeedsSession) {
-      restoreChatGPTStartupSession(
-        preference,
-        connectionVersion.current,
-        activeProvider.current,
-      );
-      return;
-    }
-    beginChatGPTStartupRestore(
-      preference,
-      connectionVersion.current,
-      activeProvider.current,
-    );
-  }, [
-    beginChatGPTStartupRestore,
-    chatGPTStartupNeedsConfig,
-    chatGPTStartupNeedsSession,
-    restoreChatGPTStartupConfig,
-    restoreChatGPTStartupSession,
-  ]);
+    // Historical restore UI cannot reactivate a suspended connector.
+    setChatGPTRestoreStatus("idle");
+  }, []);
 
   const useChatGPT = (
     model: string,
@@ -2669,7 +2640,10 @@ export default function Orbsie() {
     const initialAccountGeneration = accountGeneration.current;
     const initialConnectionVersion = connectionVersion.current;
     const initialProvider = activeProvider.current;
-    const startupPreference = readChatGPTStartupPreference();
+    // Retire the old preference without touching saved worlds or conversations.
+    clearChatGPTStartupPreference();
+    // Keep legacy restore machinery dormant while the connector is deferred.
+    const startupPreference = null as ChatGPTStartupPreference | null;
     if (startupPreference) {
       setChatGPTPreferredTier(startupPreference.tier);
       setChatGPTStartupNeedsConfig(true);
@@ -2798,7 +2772,11 @@ export default function Orbsie() {
             tier: startupPreference!.tier,
             durationMs: performance.now() - configStartedAt,
           });
-        setCapabilities(c);
+        setCapabilities({
+          ...c,
+          chatgptHosted: false,
+          chatgptGeneration: false,
+        });
         if (startupCurrent && (!c.accounts || !c.chatgptHosted)) {
           setChatGPTStartupNeedsConfig(false);
           setChatGPTStartupNeedsSession(true);
@@ -5512,22 +5490,6 @@ export default function Orbsie() {
                     </span>
                   </label>
                 )}
-              {capabilities.chatgptHosted ? (
-                <ChatGPTConnection
-                  signedIn={Boolean(user)}
-                  ensureProviderSession={ensureProviderSession}
-                  startRequest={chatGPTStartRequest}
-                  onStartRequestConsumed={consumeChatGPTStartRequest}
-                  generationEnabled={capabilities.chatgptGeneration}
-                  onUseChatGPT={useChatGPT}
-                  onDisconnect={disconnectChatGPT}
-                />
-              ) : (
-                <p className="fine-print">
-                  ChatGPT connection is unavailable here — OpenRouter and
-                  Gateway use their own billing.
-                </p>
-              )}
               {trial.enabled &&
                 trial.remaining > 0 &&
                 s.generationErrorCode !== "FREE_PROVIDER_UNAVAILABLE" && (
@@ -5576,26 +5538,9 @@ export default function Orbsie() {
                 </div>
               ) : (
                 <>
-                  <label>
-                    Provider
-                    <select
-                      aria-label="Provider"
-                      value={connection.provider}
-                      disabled={oauthBusy}
-                      onChange={(e) =>
-                        setConnection({
-                          ...connection,
-                          provider: e.target.value,
-                          model: "",
-                          key: "",
-                          effort: undefined,
-                        })
-                      }
-                    >
-                      <option value="openrouter">OpenRouter</option>
-                      <option value="gateway">Vercel AI Gateway</option>
-                    </select>
-                  </label>
+                  <p>
+                    <strong>OpenRouter</strong>
+                  </p>
                   {connection.provider === "openrouter" && (
                     <button
                       type="button"
@@ -6312,26 +6257,9 @@ export default function Orbsie() {
               {!user && (
                 <>
                   <p className="fine-print">
-                    Or connect a provider to keep creating
+                    Connect OpenRouter to keep creating
                   </p>
                   <div className="connection-choice">
-                    {capabilities.chatgptHosted && (
-                      <button
-                        type="button"
-                        disabled={oauthBusy || busy}
-                        onClick={() => {
-                          setChatGPTStartRequest((request) => request + 1);
-                          setModal("settings");
-                        }}
-                      >
-                        <ProviderLogo provider="chatgpt" />
-                        <strong>Connect ChatGPT</strong>
-                        <span>
-                          Use your ChatGPT subscription in this browser.
-                        </span>
-                        <ArrowUpRight />
-                      </button>
-                    )}
                     <button
                       type="button"
                       disabled={oauthBusy || busy}
@@ -6347,25 +6275,6 @@ export default function Orbsie() {
                       <ProviderLogo provider="openrouter" />
                       <strong>Connect with OpenRouter</strong>
                       <span>OpenRouter OAuth — their billing.</span>
-                      <ArrowUpRight />
-                    </button>
-                    <button
-                      type="button"
-                      disabled={oauthBusy || busy}
-                      onClick={() => {
-                        setConnection({
-                          ...connection,
-                          provider: "gateway",
-                          model: "",
-                          key: "",
-                          effort: undefined,
-                        });
-                        setModal("settings");
-                      }}
-                    >
-                      <ProviderLogo provider="gateway" />
-                      <strong>Connect Vercel AI Gateway</strong>
-                      <span>Bring your Vercel AI Gateway API key.</span>
                       <ArrowUpRight />
                     </button>
                   </div>

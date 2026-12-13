@@ -52,6 +52,10 @@ vi.mock(
   "@/lib/server/chatgpt-scene-stream",
   () => import("../src/lib/server/chatgpt-scene-stream"),
 );
+vi.mock("@/lib/server/chatgpt-connector-policy", () => ({
+  CHATGPT_CONNECTOR_ENABLED: true,
+}));
+
 import { POST } from "../src/app/api/chatgpt/generate/route";
 import { ChatGPTHostStaleError } from "../src/lib/server/chatgpt-host-service";
 const payload = () => ({

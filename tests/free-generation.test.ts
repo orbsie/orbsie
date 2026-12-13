@@ -58,10 +58,7 @@ import { POST } from "../src/app/api/generate/route";
 import { requireGenerationModel } from "../src/lib/server/model-preflight";
 import { GET as getTrial } from "../src/app/api/trial/route";
 import { TrialExhausted } from "../src/lib/server/trial";
-import {
-  GATEWAY_FREE_MODEL,
-  OPENROUTER_FREE_MODEL,
-} from "../src/lib/server/free-provider-config";
+import { OPENROUTER_FREE_MODEL } from "../src/lib/server/free-provider-config";
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
@@ -75,7 +72,7 @@ afterEach(() => {
   meshPreflight.validate.mockReset().mockResolvedValue({ status: "valid" });
 });
 function request(extra = {}) {
-  vi.stubEnv("AI_GATEWAY_API_KEY_FREE", "private-synthetic-shared-key");
+  vi.stubEnv("OPENROUTER_API_KEY_FREE", "private-synthetic-openrouter-key");
   vi.stubEnv("DATABASE_URL", "synthetic");
   vi.stubEnv("BETTER_AUTH_SECRET", "synthetic");
   vi.stubEnv("BETTER_AUTH_URL", "https://orbsie.test");
@@ -358,84 +355,61 @@ it("retries a connected OpenRouter DeepSeek cutoff without charging free prompts
     });
   }
 });
-it.each([
-  {
-    provider: "gateway",
-    endpoint: "https://ai-gateway.vercel.sh/v1/chat/completions",
-    model: GATEWAY_FREE_MODEL,
-    key: "private-synthetic-shared-key",
-  },
-  {
-    provider: "openrouter",
-    endpoint: "https://openrouter.ai/api/v1/chat/completions",
-    model: OPENROUTER_FREE_MODEL,
-    key: "private-synthetic-openrouter-key",
-  },
-])(
-  "forces the sponsored $provider connection despite client overrides, with bounded output",
-  async ({ provider, endpoint, model, key }) => {
-    vi.stubEnv("FREE_GENERATION_PROVIDER", provider);
-    vi.stubEnv("OPENROUTER_API_KEY_FREE", "private-synthetic-openrouter-key");
-    vi.stubEnv("ORBSIE_GENERATION_MAX_TOKENS", "10000");
-    const upstream = vi.fn(
-      async (_url: string, _options?: RequestInit) =>
-        new Response(
-          'data: {"choices":[{"delta":{"content":"{\\"type\\":\\"commit_revision\\",\\"message\\":\\"Ready\\"}\\n"}}]}\n\n',
-        ),
-    );
-    vi.stubGlobal("fetch", upstream);
-    const response = await POST(
-      request({
-        key: "attacker-key",
-        model: "expensive-other-model",
-        maxTokens: 100000,
-        // Unknown client fields cannot enable or disable this server policy.
-        reasoning: { effort: "none" },
-      }),
-    );
-    expect(response.status).toBe(200);
-    expect(quota.claim).toHaveBeenCalledOnce();
-    expect(upstream).toHaveBeenCalledOnce();
-    const [url, options] = upstream.mock.calls[0] as unknown as [
-      string,
-      RequestInit,
-    ];
-    expect(url).toBe(endpoint);
-    expect(new Headers(options.headers).get("Authorization")).toBe(
-      `Bearer ${key}`,
-    );
-    const body = JSON.parse(options.body as string);
-    expect(body).toMatchObject({
-      model,
-      max_tokens: provider === "openrouter" ? 393_216 : 4096,
-    });
-    if (provider === "openrouter") {
-      expect(body.reasoning).toEqual({ effort: "xhigh" });
-      expect(body.provider).toEqual({
-        ignore: ["Krea"],
-        require_parameters: true,
-      });
-      expect(body.messages[0].content).toContain(
-        "COMPLETE THE CORE IN THIS PASS",
-      );
-    } else {
-      expect(body.reasoning).toEqual({ effort: "low" });
-      expect(body.provider?.require_parameters).toBeUndefined();
-      expect(body.messages[0].content).not.toContain(
-        "COMPLETE THE CORE IN THIS PASS",
-      );
-    }
-    expect(
-      JSON.parse(JSON.parse(options.body as string).messages[1].content)
-        .browserModeling,
-    ).toBe(false);
-    expect(response.headers.get("X-Orbsie-Trial-Remaining")).toBe("2");
-    expect(await response.text()).not.toContain("private-synthetic");
-    expect(JSON.stringify([...response.headers])).not.toContain(
-      "private-synthetic",
-    );
-  },
-);
+it("forces the sponsored OpenRouter connection despite client overrides, with bounded output", async () => {
+  const endpoint = "https://openrouter.ai/api/v1/chat/completions";
+  const model = OPENROUTER_FREE_MODEL;
+  const key = "private-synthetic-openrouter-key";
+  vi.stubEnv("ORBSIE_GENERATION_MAX_TOKENS", "10000");
+  const upstream = vi.fn(
+    async (_url: string, _options?: RequestInit) =>
+      new Response(
+        'data: {"choices":[{"delta":{"content":"{\\"type\\":\\"commit_revision\\",\\"message\\":\\"Ready\\"}\\n"}}]}\n\n',
+      ),
+  );
+  vi.stubGlobal("fetch", upstream);
+  const response = await POST(
+    request({
+      key: "attacker-key",
+      model: "expensive-other-model",
+      maxTokens: 100000,
+      // Unknown client fields cannot enable or disable this server policy.
+      reasoning: { effort: "none" },
+    }),
+  );
+  expect(response.status).toBe(200);
+  expect(quota.claim).toHaveBeenCalledOnce();
+  expect(upstream).toHaveBeenCalledOnce();
+  const [url, options] = upstream.mock.calls[0] as unknown as [
+    string,
+    RequestInit,
+  ];
+  expect(url).toBe(endpoint);
+  expect(new Headers(options.headers).get("Authorization")).toBe(
+    `Bearer ${key}`,
+  );
+  const body = JSON.parse(options.body as string);
+  expect(body).toMatchObject({
+    model,
+    max_tokens: 393_216,
+  });
+  expect(body.reasoning).toEqual({ effort: "xhigh" });
+  expect(body.provider).toEqual({
+    ignore: ["Krea"],
+    require_parameters: true,
+  });
+  expect(body.messages[0].content).toContain(
+    "COMPLETE THE CORE IN THIS PASS",
+  );
+  expect(
+    JSON.parse(JSON.parse(options.body as string).messages[1].content)
+      .browserModeling,
+  ).toBe(false);
+  expect(response.headers.get("X-Orbsie-Trial-Remaining")).toBe("2");
+  expect(await response.text()).not.toContain("private-synthetic");
+  expect(JSON.stringify([...response.headers])).not.toContain(
+    "private-synthetic",
+  );
+});
 it("forwards an explicitly advertised browser capability to the shared provider", async () => {
   const upstream = vi.fn(
     async (_url: string, _options?: RequestInit) =>
@@ -823,7 +797,7 @@ it("leaves anonymous BYOK outside the shared quota", async () => {
 });
 it("fails closed before upstream calls when the private credential is unavailable", async () => {
   const req = request();
-  vi.stubEnv("AI_GATEWAY_API_KEY_FREE", "");
+  vi.stubEnv("OPENROUTER_API_KEY_FREE", "");
   const upstream = vi.fn();
   vi.stubGlobal("fetch", upstream);
   expect((await POST(req)).status).toBe(503);
@@ -854,7 +828,7 @@ it("does not admit free generation when the shared provider has no credits", asy
 
 it("does not advertise free prompts when the shared provider has no credits", async () => {
   quota.providerAvailable.mockResolvedValueOnce(false);
-  vi.stubEnv("AI_GATEWAY_API_KEY_FREE", "private-synthetic-shared-key");
+  vi.stubEnv("OPENROUTER_API_KEY_FREE", "private-synthetic-openrouter-key");
   vi.stubEnv("DATABASE_URL", "synthetic");
   vi.stubEnv("BETTER_AUTH_SECRET", "synthetic");
   vi.stubEnv("BETTER_AUTH_URL", "https://orbsie.test");

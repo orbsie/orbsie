@@ -31,10 +31,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { blankProject } from "../src/lib/protocol";
 import { HttpError } from "../src/lib/server/auth";
 import { TrialExhausted } from "../src/lib/server/trial";
-import {
-  GATEWAY_FREE_MODEL,
-  OPENROUTER_FREE_MODEL,
-} from "../src/lib/server/free-provider-config";
+import { OPENROUTER_FREE_MODEL } from "../src/lib/server/free-provider-config";
 import { POST } from "../src/app/api/generate/review/start/route";
 
 const PRIOR_RUN_ID = "11111111-1111-4111-8111-111111111111";
@@ -54,10 +51,10 @@ function setup() {
   vi.stubEnv("BETTER_AUTH_URL", "https://orbsie.test");
   vi.stubEnv("BETTER_AUTH_SECRET", "synthetic-review-secret");
   vi.stubEnv("DATABASE_URL", "synthetic");
-  vi.stubEnv("AI_GATEWAY_API_KEY_FREE", "synthetic-free-key");
+  vi.stubEnv("OPENROUTER_API_KEY_FREE", "synthetic-free-key");
   vi.stubGlobal("fetch", vi.fn());
   deps.preflight.mockResolvedValue({
-    id: GATEWAY_FREE_MODEL,
+    id: OPENROUTER_FREE_MODEL,
     capabilities: {
       imageInput: { supported: true, source: "catalog" },
     },
@@ -75,7 +72,7 @@ function setup() {
 }
 
 function request(
-  provider: "free" | "openrouter" | "gateway" = "free",
+  provider: "free" | "openrouter" = "free",
   extra: Record<string, unknown> = {},
   options: {
     origin?: string;
@@ -111,7 +108,7 @@ function request(
   );
 }
 
-it("resumes the existing Gateway run with its remaining calls and original deadline", async () => {
+it("resumes the existing OpenRouter run with its remaining calls and original deadline", async () => {
   setup();
   const expiresAt = 1_800_000_000_000;
   deps.resume.mockResolvedValueOnce({
@@ -124,7 +121,7 @@ it("resumes the existing Gateway run with its remaining calls and original deadl
   const selected = "tree";
   const response = await POST(
     request(
-      "gateway",
+      "openrouter",
       { selected, browserModeling: true },
       { profile: "extended" },
     ),
@@ -142,8 +139,8 @@ it("resumes the existing Gateway run with its remaining calls and original deadl
   expect(deps.resume).toHaveBeenCalledWith(
     expect.objectContaining({
       priorRunId: PRIOR_RUN_ID,
-      provider: "gateway",
-      model: GATEWAY_FREE_MODEL,
+      provider: "openrouter",
+      model: OPENROUTER_FREE_MODEL,
       prompt: "Make a garden",
       browserModeling: true,
       selected,
@@ -154,7 +151,7 @@ it("resumes the existing Gateway run with its remaining calls and original deadl
   expect(globalThis.fetch).not.toHaveBeenCalled();
 });
 
-it.each(["free", "openrouter", "gateway"] as const)(
+it.each(["free", "openrouter"] as const)(
   "gates Extended recovery before preflight for %s when access is unavailable",
   async (provider) => {
     setup();
@@ -176,7 +173,7 @@ it.each([409, 410])(
       new HttpError(status, "Extended review unavailable."),
     );
     const response = await POST(
-      request("gateway", {}, { profile: "extended" }),
+      request("openrouter", {}, { profile: "extended" }),
     );
 
     expect(response.status).toBe(status);
@@ -188,96 +185,90 @@ it.each([409, 410])(
   },
 );
 
-it.each([
-  ["gateway", GATEWAY_FREE_MODEL],
-  ["openrouter", OPENROUTER_FREE_MODEL],
-])(
-  "starts a free review through %s from the failed run without inference",
-  async (provider, model) => {
-    setup();
-    vi.stubEnv("FREE_GENERATION_PROVIDER", provider);
-    vi.stubEnv("OPENROUTER_API_KEY_FREE", "synthetic-free-key");
-    deps.preflight.mockResolvedValue({
-      id: model,
-      capabilities: { imageInput: { supported: true } },
-    });
-    const response = await POST(
-      request("free", { model: "client/override", key: "client-key-override" }),
-    );
+it("starts a free review through OpenRouter from the failed run without inference", async () => {
+  const provider = "openrouter";
+  const model = OPENROUTER_FREE_MODEL;
+  setup();
+  vi.stubEnv("FREE_GENERATION_PROVIDER", provider);
+  vi.stubEnv("OPENROUTER_API_KEY_FREE", "synthetic-free-key");
+  deps.preflight.mockResolvedValue({
+    id: model,
+    capabilities: { imageInput: { supported: true } },
+  });
+  const response = await POST(
+    request("free", { model: "client/override", key: "client-key-override" }),
+  );
 
-    expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({
-      runId: NEW_RUN_ID,
-      reviewImageSupported: true,
-    });
-    expect(response.headers.get("Cache-Control")).toBe("no-store");
-    expect(response.headers.get("Set-Cookie")).toBe("orbsie_trial=synthetic");
-    expect(response.headers.get("X-Orbsie-Trial-Remaining")).toBe("2");
-    expect(response.headers.get("X-Orbsie-Request-Id")).toMatch(
-      /^[0-9a-f-]{36}$/i,
-    );
-    expect(deps.preflight).toHaveBeenCalledWith(
-      provider,
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual({
+    runId: NEW_RUN_ID,
+    reviewImageSupported: true,
+  });
+  expect(response.headers.get("Cache-Control")).toBe("no-store");
+  expect(response.headers.get("Set-Cookie")).toBe("orbsie_trial=synthetic");
+  expect(response.headers.get("X-Orbsie-Trial-Remaining")).toBe("2");
+  expect(response.headers.get("X-Orbsie-Request-Id")).toMatch(
+    /^[0-9a-f-]{36}$/i,
+  );
+  expect(deps.preflight).toHaveBeenCalledWith(
+    provider,
+    model,
+    expect.any(AbortSignal),
+  );
+  expect(deps.admit).toHaveBeenCalledWith(
+    expect.objectContaining({
+      priorRunId: PRIOR_RUN_ID,
+      provider: "free",
       model,
-      expect.any(AbortSignal),
-    );
-    expect(deps.admit).toHaveBeenCalledWith(
-      expect.objectContaining({
-        priorRunId: PRIOR_RUN_ID,
-        provider: "free",
-        model,
-        prompt: "Make a garden",
-        trialIdentity: expect.objectContaining({
-          identityHash: "a".repeat(64),
-        }),
+      prompt: "Make a garden",
+      trialIdentity: expect.objectContaining({
+        identityHash: "a".repeat(64),
       }),
-    );
-    expect(globalThis.fetch).not.toHaveBeenCalled();
-  },
-);
+    }),
+  );
+  expect(globalThis.fetch).not.toHaveBeenCalled();
+});
 
-it.each(["openrouter", "gateway"] as const)(
-  "starts a linked %s review with the preflight model ID",
-  async (provider) => {
-    setup();
-    deps.preflight.mockResolvedValueOnce({
-      id: "provider/canonical-model",
-      capabilities: {
-        imageInput: { supported: false, source: "catalog" },
-      },
-    });
-    deps.admit.mockResolvedValueOnce({
-      runId: NEW_RUN_ID,
-      trialRemaining: null,
-    });
+it("starts a linked OpenRouter review with the preflight model ID", async () => {
+  const provider = "openrouter";
+  setup();
+  deps.preflight.mockResolvedValueOnce({
+    id: "provider/canonical-model",
+    capabilities: {
+      imageInput: { supported: false, source: "catalog" },
+    },
+  });
+  deps.admit.mockResolvedValueOnce({
+    runId: NEW_RUN_ID,
+    trialRemaining: null,
+  });
 
-    const response = await POST(request(provider, { browserModeling: true }));
+  const response = await POST(request(provider, { browserModeling: true }));
 
-    expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({
-      runId: NEW_RUN_ID,
-      reviewImageSupported: false,
-    });
-    expect(response.headers.get("X-Orbsie-Trial-Remaining")).toBeNull();
-    expect(response.headers.get("Set-Cookie")).toBeNull();
-    expect(deps.preflight).toHaveBeenCalledWith(
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual({
+    runId: NEW_RUN_ID,
+    reviewImageSupported: false,
+  });
+  expect(response.headers.get("X-Orbsie-Trial-Remaining")).toBeNull();
+  expect(response.headers.get("Set-Cookie")).toBeNull();
+  expect(deps.preflight).toHaveBeenCalledWith(
+    provider,
+    "requested/model",
+    expect.any(AbortSignal),
+  );
+  expect(deps.admit).toHaveBeenCalledWith(
+    expect.objectContaining({
       provider,
-      "requested/model",
-      expect.any(AbortSignal),
-    );
-    expect(deps.admit).toHaveBeenCalledWith(
-      expect.objectContaining({
-        provider,
-        model: "provider/canonical-model",
-        browserModeling: true,
-      }),
-    );
-    expect(deps.admit).not.toHaveBeenCalledWith(
-      expect.objectContaining({ trialIdentity: expect.anything() }),
-    );
-    expect(globalThis.fetch).not.toHaveBeenCalled();
-  },
-);
+      model: "provider/canonical-model",
+      browserModeling: true,
+    }),
+  );
+  expect(deps.admit).not.toHaveBeenCalledWith(
+    expect.objectContaining({ trialIdentity: expect.anything() }),
+  );
+  expect(globalThis.fetch).not.toHaveBeenCalled();
+});
 
 it("rejects disabled authoring review before preflight or admission", async () => {
   setup();
@@ -321,7 +312,7 @@ it("rejects query parameters and invalid linked credentials", async () => {
   const withQuery = await POST(
     request("free", {}, { path: "/api/generate/review/start?run=prior" }),
   );
-  const missingKey = await POST(request("gateway", { key: "short" }));
+  const missingKey = await POST(request("openrouter", { key: "short" }));
 
   expect(withQuery.status).toBe(400);
   expect(missingKey.status).toBe(400);

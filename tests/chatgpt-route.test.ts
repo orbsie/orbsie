@@ -60,6 +60,10 @@ vi.mock("@/lib/server/chatgpt-durable-service", () => ({
   ChatGPTDurableServiceError: mocks.DurableServiceError,
 }));
 
+vi.mock("@/lib/server/chatgpt-connector-policy", () => ({
+  CHATGPT_CONNECTOR_ENABLED: true,
+}));
+
 import { GET, POST } from "../src/app/api/chatgpt/[action]/route";
 import { ChatGPTHostStaleError } from "../src/lib/server/chatgpt-host-service";
 

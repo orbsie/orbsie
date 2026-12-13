@@ -1,7 +1,6 @@
 import { catalogModels } from "../model-catalog";
 import { modelSupportsGeneration } from "../model-capabilities";
 import { HttpError } from "./auth";
-import { requiresOpenRouter } from "./deepseek-generation";
 
 /** Public metadata only: never forward a user's credential to catalog requests. */
 export async function requireGenerationModel(
@@ -9,14 +8,12 @@ export async function requireGenerationModel(
   modelId: string,
   signal: AbortSignal,
 ) {
-  if (requiresOpenRouter(provider, modelId))
-    throw new HttpError(400, "Connect OpenRouter to build with DeepSeek.");
+  if (provider !== "openrouter")
+    throw new HttpError(400, "Connect OpenRouter to build.");
   let models;
   try {
     const response = await fetch(
-      provider === "openrouter"
-        ? "https://openrouter.ai/api/v1/models"
-        : "https://ai-gateway.vercel.sh/v1/models",
+      "https://openrouter.ai/api/v1/models",
       {
         next: { revalidate: 3600 },
         signal: AbortSignal.any([signal, AbortSignal.timeout(10000)]),

@@ -65,6 +65,10 @@ vi.mock("@/lib/server/authoring-run-admission", () => ({
   authoringReviewConfigured: deps.configured,
 }));
 
+vi.mock("@/lib/server/chatgpt-connector-policy", () => ({
+  CHATGPT_CONNECTOR_ENABLED: true,
+}));
+
 import { POST } from "../src/app/api/chatgpt/review/start/route";
 
 const PRIOR_RUN_ID = "11111111-1111-4111-8111-111111111111";

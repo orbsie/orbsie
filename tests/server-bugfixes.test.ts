@@ -383,12 +383,16 @@ describe("Bug #9: /api/chatgpt/cancel clears durable intent even when remote hos
   afterEach(() => {
     vi.unstubAllEnvs();
     vi.restoreAllMocks();
+    vi.doUnmock("@/lib/server/chatgpt-connector-policy");
     vi.resetModules();
   });
 
   it("calls durable.cancelIntent before throwing 502 on remote cancel failure", async () => {
     vi.stubEnv("ORBSIE_CHATGPT_HOSTED", "1");
     vi.stubEnv("BETTER_AUTH_URL", "https://orbsie.test");
+    vi.doMock("@/lib/server/chatgpt-connector-policy", () => ({
+      CHATGPT_CONNECTOR_ENABLED: true,
+    }));
     const cancelIntent = vi.fn(async () => undefined);
     const disconnect = vi.fn(async () => true);
 

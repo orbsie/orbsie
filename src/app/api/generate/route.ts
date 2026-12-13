@@ -139,10 +139,9 @@ export async function POST(request: Request) {
     ReturnType<typeof createGenerationObservation> | undefined;
   try {
     checkOrigin(request);
-    await ensureCatalogRelease();
     const parsed = z
       .object({
-        provider: z.enum(["openrouter", "gateway", "free"]),
+        provider: z.enum(["openrouter", "free"]),
         model: z.string().max(150).optional(),
         key: z.string().max(1024).optional(),
         prompt: z.string().min(1).max(4000),
@@ -161,6 +160,7 @@ export async function POST(request: Request) {
       .safeParse(await boundedJSON(request, 512 * 1024));
     if (!parsed.success)
       throw new HttpError(400, "Check your connection and world data.");
+    await ensureCatalogRelease();
     if (parsed.data.authoringReview && !authoringReviewConfigured())
       throw new HttpError(
         503,
@@ -183,7 +183,7 @@ export async function POST(request: Request) {
     const maxTokens = generationMaxTokens(free);
     const { provider, model, key } = parsed.data;
     let connection: {
-      provider: "gateway" | "openrouter";
+      provider: "openrouter";
       model: string;
       key: string;
     };
@@ -361,12 +361,6 @@ export async function POST(request: Request) {
       surfaceSlotEditing,
       signal: generationSignal,
       outputFormat,
-      catalogTools:
-        !free &&
-        connection.provider === "gateway" &&
-        process.env.ORBSIE_GATEWAY_CATALOG_TOOLS !== "0" &&
-        parsed.data.authoringReview !== true &&
-        catalogModel.capabilities?.tools?.supported === true,
       authoringPlan,
       authoringNotes: request.headers.get(AUTHORING_NOTES_HEADER) === "1",
       authoringCheckpoints:

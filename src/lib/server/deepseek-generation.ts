@@ -10,12 +10,5 @@ export function deepSeekOutputLimit(
     : undefined;
 }
 
-export function requiresOpenRouter(
-  provider: "gateway" | "openrouter",
-  model: string,
-) {
-  return provider !== "openrouter" && model.startsWith("deepseek/");
-}
-
 export const DEEPSEEK_MAX_REASONING_EFFORT = "xhigh" as const;
 export const DEEPSEEK_REQUEST_DEADLINE_MS = 295_000;

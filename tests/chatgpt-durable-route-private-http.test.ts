@@ -78,6 +78,10 @@ vi.mock("../src/lib/server/authoring-run-admission", () => ({
   authoringReviewConfigured: state.authoringConfigured,
 }));
 
+vi.mock("@/lib/server/chatgpt-connector-policy", () => ({
+  CHATGPT_CONNECTOR_ENABLED: true,
+}));
+
 import { startChatGPTHostServer } from "../scripts/chatgpt-host-server";
 import { GET, POST } from "../src/app/api/chatgpt/[action]/route";
 import { POST as GENERATE } from "../src/app/api/chatgpt/generate/route";

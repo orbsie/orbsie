@@ -55,16 +55,7 @@ export async function GET(request: Request) {
     ...(process.env.ORBSIE_GROUNDED_AUTHORING_PROGRESS === "1"
       ? { groundedAuthoringProgress: true }
       : {}),
-    ...(process.env.ORBSIE_CHATGPT_HOSTED === "1" &&
-    process.env.DATABASE_URL &&
-    process.env.BETTER_AUTH_SECRET
-      ? { chatgptHosted: true }
-      : {}),
-    ...(process.env.ORBSIE_CHATGPT_HOSTED === "1" &&
-    process.env.ORBSIE_CHATGPT_GENERATION === "1" &&
-    process.env.DATABASE_URL &&
-    process.env.BETTER_AUTH_SECRET
-      ? { chatgptGeneration: true }
-      : {}),
+    chatgptHosted: false,
+    chatgptGeneration: false,
   });
 }

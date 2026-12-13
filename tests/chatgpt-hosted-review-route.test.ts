@@ -44,6 +44,10 @@ vi.mock("@/lib/server/authoring-run-admission", () => ({
   authoringReviewConfigured: state.configured,
 }));
 
+vi.mock("@/lib/server/chatgpt-connector-policy", () => ({
+  CHATGPT_CONNECTOR_ENABLED: true,
+}));
+
 import { blankProject } from "../src/lib/protocol";
 import { authoringReviewDiagnosticFailureKinds } from "../src/lib/server/authoring-review-observability";
 import { POST } from "../src/app/api/chatgpt/review/route";

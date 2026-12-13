@@ -1,8 +1,6 @@
 import type { CampaignFollowUpScope } from "./campaign-authoring-plan";
 import { CATALOG_PLAYBACK_STREAM_HEADER } from "./asset-playback-catalog";
 import { PARAMETRIC_ASSEMBLY_STREAM_HEADER } from "./parametric-assembly-templates";
-import type { ModelingFeedback } from "./modeling-feedback";
-import type { GenerationFeedback } from "./generation-feedback";
 import { validatedClientRunId } from "./generation-observability";
 import { AUTHORING_NOTES_HEADER } from "./authoring-activity";
 import {
@@ -30,9 +28,7 @@ export type GenerationConnection = {
 
 export function isGenerationReady(connection: GenerationConnection): boolean {
   if (connection.provider === "free") return true;
-  if (connection.provider === "chatgpt-hosted")
-    return Boolean(connection.model.trim() && connection.effort?.trim());
-  if (!["openrouter", "gateway"].includes(connection.provider)) return false;
+  if (connection.provider !== "openrouter") return false;
   return Boolean(connection.key.trim() && connection.model.trim());
 }
 
@@ -58,57 +54,10 @@ export function generationRequest(
   payload: object,
   options: { clientRunId?: string; authoringNotes?: boolean } = {},
 ): { url: string; init: RequestInit } {
-  const hosted = connection.provider === "chatgpt-hosted";
-  if (
-    !hosted &&
-    !["free", "openrouter", "gateway"].includes(connection.provider)
-  )
-    throw Error("Choose a supported AI connection.");
-  if (!isGenerationReady(connection) && connection.provider !== "free")
-    throw Error("Choose a complete AI connection.");
-  if (hosted) {
-    const source = payload as Record<string, unknown>;
-    const hostedPayload = {
-      model: connection.model,
-      effort: connection.effort,
-      prompt: source.prompt,
-      project: source.project,
-      ...(typeof source.selected === "string"
-        ? { selected: source.selected }
-        : {}),
-      ...(source.modelingFeedback
-        ? { modelingFeedback: source.modelingFeedback as ModelingFeedback }
-        : {}),
-      ...(source.generationFeedback
-        ? {
-            generationFeedback: source.generationFeedback as GenerationFeedback,
-          }
-        : {}),
-      browserModeling: source.browserModeling === true,
-      localModeling: false,
-      authoringReview: source.authoringReview === true,
-    };
-    return {
-      url: "/api/chatgpt/generate",
-      init: {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...(validatedClientRunId(options.clientRunId)
-            ? {
-                "X-Orbsie-Client-Run-Id": validatedClientRunId(
-                  options.clientRunId,
-                )!,
-              }
-            : {}),
-        },
-        credentials: "same-origin",
-        redirect: "error",
-        cache: "no-store",
-        body: JSON.stringify(hostedPayload),
-      },
-    };
-  }
+  if (!["free", "openrouter"].includes(connection.provider))
+    throw Error("Choose a supported AI connection: OpenRouter.");
+  if (!isGenerationReady(connection))
+    throw Error("Choose a complete OpenRouter connection.");
   return {
     url: "/api/generate",
     init: {

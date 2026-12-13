@@ -24,7 +24,7 @@ const input = {
 describe("authoring review request", () => {
   it("builds a review-only API start request from the saved binding", () => {
     const request = authoringReviewStartRequest(
-      { provider: "gateway", model: "openai/gpt-5.6-luna", key: "api-key" },
+      { provider: "openrouter", model: "openai/gpt-5.6-luna", key: "api-key" },
       {
         priorRunId: runId,
         prompt: input.prompt,
@@ -52,46 +52,37 @@ describe("authoring review request", () => {
       selected: "tree-id",
       browserModeling: true,
       localModeling: false,
-      provider: "gateway",
+      provider: "openrouter",
       model: "openai/gpt-5.6-luna",
       key: "api-key",
     });
   });
 
-  it("keeps hosted start requests free of provider credentials", () => {
-    const request = authoringReviewStartRequest(
-      {
-        provider: "chatgpt-hosted",
-        model: "gpt-6-astra",
+  it.each(["chatgpt-hosted", "gateway"])(
+    "rejects retired %s review and continuation before constructing a request",
+    (provider) => {
+      const connection = {
+        provider,
+        model: "test-model",
         effort: "low",
-        key: "stale-key-must-not-leak",
-      },
-      {
-        priorRunId: runId,
-        prompt: input.prompt,
-        project,
-        browserModeling: false,
-      },
-      clientRunId,
-    );
-    expect(request.url).toBe("/api/chatgpt/review/start");
-    const body = JSON.parse(request.init.body as string);
-    expect(body).toMatchObject({
-      priorRunId: runId,
-      prompt: input.prompt,
-      model: "gpt-6-astra",
-      effort: "low",
-      browserModeling: false,
-      localModeling: false,
-    });
-    expect(body).not.toHaveProperty("provider");
-    expect(body).not.toHaveProperty("key");
-    expect(request.init.body).not.toContain("stale-key-must-not-leak");
-  });
+        key: "private-key",
+      };
+      expect(() =>
+        authoringReviewRequest(connection, input, clientRunId),
+      ).toThrow("complete");
+      expect(() =>
+        authoringReviewStartRequest(
+          connection,
+          { ...input, priorRunId: runId },
+          clientRunId,
+        ),
+      ).toThrow("complete");
+    },
+  );
 
   it("preserves API provider authority and client correlation", () => {
     const request = authoringReviewRequest(
-      { provider: "gateway", model: "openai/gpt-5.6-luna", key: "api-key" },
+      { provider: "openrouter", model: "openai/gpt-5.6-luna", key: "api-key" },
       input,
       clientRunId,
     );
@@ -107,7 +98,7 @@ describe("authoring review request", () => {
     expect(body).toMatchObject({
       runId,
       phase: "review",
-      provider: "gateway",
+      provider: "openrouter",
       model: "openai/gpt-5.6-luna",
       key: "api-key",
       prompt: input.prompt,
@@ -153,30 +144,6 @@ describe("authoring review request", () => {
     expect(projectSchema.parse(body.project)).toEqual(scene);
   });
 
-  it("never sends a provider key or client provider override to ChatGPT", () => {
-    const request = authoringReviewRequest(
-      {
-        provider: "chatgpt-hosted",
-        model: "gpt-6-astra",
-        effort: "low",
-        key: "stale-key-must-not-leak",
-      },
-      { ...input, phase: "final-review" },
-      clientRunId,
-    );
-    expect(request.url).toBe("/api/chatgpt/review");
-    const body = JSON.parse(request.init.body as string);
-    expect(body).toMatchObject({
-      runId,
-      phase: "final-review",
-      model: "gpt-6-astra",
-      effort: "low",
-    });
-    expect(body).not.toHaveProperty("provider");
-    expect(body).not.toHaveProperty("key");
-    expect(request.init.body).not.toContain("stale-key-must-not-leak");
-  });
-
   it("omits stale credentials for a free run", () => {
     const request = authoringReviewRequest(
       { provider: "free", model: "old-model", key: "stale-key" },
@@ -218,7 +185,6 @@ describe("authoring review request", () => {
       ).gameplayPlans,
     ).toEqual(gameplayPlans);
     for (const connection of [
-      { ...extended, provider: "gateway" },
       { ...extended, authoringReviewProfile: undefined },
     ])
       expect(

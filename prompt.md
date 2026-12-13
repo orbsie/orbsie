@@ -1,5 +1,9 @@
 # Build Orbsie
 
+## Current owner scope — 2026-12-13
+
+OpenRouter is the only AI connector for the current release, including sponsored generation. Remove ChatGPT and Vercel AI Gateway from the available connection and generation paths. Defer their integration and acceptance gates; this supersedes conflicting provider requirements below. Preserve existing saved worlds, editable assets, account/cloud storage, publishing, and offline exports. ChatGPT cleanup/revocation may remain available for old connections. The proposed next quality roadmap is [one-shot authoring and follow-up](docs/one-shot-authoring-plan.md); it is a proposal, not authorization to expand live-test spending.
+
 - Provider connection must not require a separate Orbsie email/password login. ChatGPT authorization, OpenRouter OAuth, and Vercel AI Gateway key connection must be reachable directly from a signed-out browser while preserving the draft. Establish any required secure browser session transparently; do not equate that session with verified provider identity. Orbsie email/password signup is optional. Verify fresh-browser connection, cancellation/failure, session isolation, refresh, and optional later account linking without credential exposure or data loss.
 
 - Owner capacity rule: stop all subagents and running tests if a reliable Codex usage-limit signal shows less than 20% of the Codex allowance remaining, or the owner reports that threshold. Read quota through local Codex App Server account/rateLimits/read (local helper: `/home/marcos/.cache/orbsie/read-codex-quota.py`); use 100 minus usedPercent for the codex bucket. Recheck the live value instead of relying on a recorded percentage. An unbounded goal token budget is not quota evidence.

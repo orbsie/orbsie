@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import { checkOrigin, getAuth, HttpError } from "@/lib/server/auth";
 import type { readChatGPTHost } from "@/lib/server/chatgpt-host-registry";
 import { createChatGPTHostManager } from "@/lib/server/chatgpt-host-manager";
+import { CHATGPT_CONNECTOR_ENABLED } from "@/lib/server/chatgpt-connector-policy";
 import { ChatGPTHostStaleError } from "@/lib/server/chatgpt-host-service";
 import {
   ChatGPTDurableServiceError,
@@ -289,9 +290,6 @@ async function run(
   context: RouteContext,
 ) {
   const routeDeadlineAt = Date.now() + maxDuration * 1000;
-  if (process.env.ORBSIE_CHATGPT_HOSTED !== "1")
-    return json({ error: "Not found." }, 404);
-
   let action: string;
   try {
     action = (await context.params).action;
@@ -299,6 +297,10 @@ async function run(
     return json({ error: "Not found." }, 404);
   }
   if (!actions.has(action)) return json({ error: "Not found." }, 404);
+  const connectorEnabled =
+    CHATGPT_CONNECTOR_ENABLED && process.env.ORBSIE_CHATGPT_HOSTED === "1";
+  if (!connectorEnabled && action !== "cancel" && action !== "logout")
+    return json({ error: "Not found." }, 404);
   const expected = ["status", "models"].includes(action) ? "GET" : "POST";
   if (method !== expected) return json({ error: "Method not allowed." }, 405);
 
@@ -321,6 +323,20 @@ async function run(
     artifactDirectory: resolve(process.cwd(), ".orbsie/chatgpt-host"),
   });
   const durable = createChatGPTDurableService({ manager });
+
+  if (!connectorEnabled) {
+    if (action === "logout") {
+      const { hosts } = await durable.disconnect(identity);
+      await manager.disconnectCapturedHosts(hosts);
+    } else {
+      try {
+        await durable.cancelIntent(identity);
+      } finally {
+        await manager.disconnect(identity);
+      }
+    }
+    return json(disconnected());
+  }
 
   if (action === "models") {
     const durableModels = await durable.models(

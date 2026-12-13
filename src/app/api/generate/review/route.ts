@@ -87,7 +87,7 @@ const reviewRequestSchema = z
   .object({
     runId: z.string().uuid(),
     phase: z.enum(["review", "final-review"]),
-    provider: z.enum(["free", "openrouter", "gateway"]),
+    provider: z.enum(["free", "openrouter"]),
     model: z.string().max(150).optional(),
     key: z.string().max(1024).optional(),
     prompt: z.string().min(1).max(4000),
@@ -184,7 +184,7 @@ export async function DELETE(request: Request) {
     if (!parsed.success) throw new HttpError(400, "Invalid review request.");
     const owner = await resolveAuthoringRequestIdentity({
       request,
-      provider: "gateway",
+      provider: "openrouter",
     });
     if ("runId" in parsed.data)
       await stopExtendedAuthoringRun(parsed.data.runId, owner.identityHash);
@@ -233,12 +233,12 @@ export async function POST(request: Request) {
         503,
         "Authoring review is temporarily unavailable. Retry shortly.",
       );
-    await ensureCatalogRelease();
     const parsed = reviewRequestSchema.safeParse(
       await boundedJSON(request, 512 * 1024),
     );
     if (!parsed.success)
       throw new HttpError(400, "Check your connection and world data.");
+    await ensureCatalogRelease();
     const input = parsed.data;
     const reviewProfile = request.headers.has("X-Orbsie-Authoring-Profile")
       ? readAuthoringReviewProfile(request, input.provider, true)
