@@ -1,4 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
+import { compileModelKit, modelKitSpecSchema } from "../src/lib/model-kit";
 import {
   generateCommands,
   systemPromptForCapabilities,
@@ -160,9 +161,17 @@ it("advertises compiled records only on compatible output formats and browser ca
   ).not.toContain("build_game_system");
 });
 
-it("does not duplicate a repeated compiled kit after output-cap compaction", async () => {
+it("does not charge a repeated compiled kit against the command limit after compaction", async () => {
+  const kitSize = compileModelKit(modelKitSpecSchema.parse(kit)).costs.commands;
+  const sceneUpdates = Array.from({ length: 249 - kitSize }, () => ({
+    type: "set_environment",
+    sky: "#aabbcc",
+  }));
   const replies = [
-    { records: [{ type: "build_model_kit", kit }], finish: "length" },
+    {
+      records: [{ type: "build_model_kit", kit }, ...sceneUpdates],
+      finish: "length",
+    },
     {
       records: [
         { type: "build_model_kit", kit },
@@ -199,6 +208,9 @@ it("does not duplicate a repeated compiled kit after output-cap compaction", asy
   expect(
     records.filter((record) => record.type === "reserve_entity"),
   ).toHaveLength(1);
+  expect(records.filter(({ type }) => type === "set_environment")).toHaveLength(
+    sceneUpdates.length,
+  );
   expect(records.at(-1)).toMatchObject({ type: "commit_revision" });
   expect(claim).toHaveBeenCalledOnce();
   expect(fetcher).toHaveBeenCalledTimes(2);

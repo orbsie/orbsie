@@ -4,7 +4,7 @@ import {
   isGameCreationRequest,
   needsGameplayVerification,
 } from "../src/lib/authoring-game-intent";
-import { blankProject, type Project } from "../src/lib/protocol";
+import { blankProject, projectSchema, type Project } from "../src/lib/protocol";
 import { generateCommands } from "../src/lib/server/generation";
 
 const project = (): Project => ({
@@ -39,6 +39,39 @@ const project = (): Project => ({
 });
 afterEach(() => vi.unstubAllGlobals());
 
+async function runResume(
+  commands: unknown[],
+  saved = project(),
+  prompt = "Continue building",
+) {
+  const content = JSON.stringify({ commands });
+  const fetcher = vi.fn(async (_url: string, _init: RequestInit) => {
+    return new Response(
+      `data: ${JSON.stringify({ choices: [{ delta: { content }, finish_reason: "stop" }] })}\n\ndata: [DONE]\n\n`,
+    );
+  });
+  vi.stubGlobal("fetch", fetcher);
+  const stream = await generateCommands({
+    provider: "openai",
+    model: "gpt-6-astra",
+    key: "synthetic-resume-key",
+    prompt,
+    project: saved,
+    signal: new AbortController().signal,
+    authoringPlan: true,
+    authoringCheckpoints: true,
+    authoringResume: { completedStepIds: ["core"] },
+    outputFormat: "json-object",
+  });
+  const output = (await new Response(stream).text())
+    .trim()
+    .split("\n")
+    .map((line) => JSON.parse(line));
+  expect(fetcher).toHaveBeenCalledOnce();
+  const body = JSON.parse(String(fetcher.mock.calls[0][1].body));
+  return { output, body };
+}
+
 describe("saved build continuation", () => {
   it.each([
     { ids: ["missing"] },
@@ -60,53 +93,51 @@ describe("saved build continuation", () => {
       }),
     ).toThrow();
   });
-  it("preserves the existing plan and emits only newly completed steps", async () => {
-    const records = [
+  it("forwards a corrected checklist report and skips previously completed steps", async () => {
+    const { output, body } = await runResume([
+      { type: "authoring_step", version: 1, stepId: "core" },
       {
         type: "reserve_entity",
         entity: { id: "trim", label: "Trim", position: [0, 0, 0] },
       },
+      { type: "authoring_step", version: 1, stepId: "polish" },
       { type: "set_geometry", id: "trim", geometry: { kind: "crystal" } },
-      { type: "authoring_step", version: 1, stepId: "core" },
+      { type: "authoring_step", version: 1, stepId: "polish" },
       { type: "authoring_step", version: 1, stepId: "polish" },
       { type: "commit_revision", message: "Detail added." },
-    ];
-    const content = JSON.stringify({ commands: records });
-    const fetcher = vi.fn(
-      async () =>
-        new Response(
-          `data: ${JSON.stringify({ choices: [{ delta: { content }, finish_reason: "stop" }] })}\n\ndata: [DONE]\n\n`,
-        ),
-    );
-    vi.stubGlobal("fetch", fetcher);
-    const stream = await generateCommands({
-      provider: "openai",
-      model: "gpt-6-astra",
-      key: "synthetic-resume-key",
-      prompt: "Continue building",
-      project: project(),
-      signal: new AbortController().signal,
-      authoringPlan: true,
-      authoringCheckpoints: true,
-      authoringResume: { completedStepIds: ["core"] },
-      outputFormat: "json-object",
+    ]);
+    expect(output.map(({ type, stepId }) => stepId ?? type)).toEqual([
+      "reserve_entity",
+      "polish",
+      "set_geometry",
+      "polish",
+      "commit_revision",
+    ]);
+    expect(body.messages[0].content).toContain('Completed step IDs: ["core"]');
+  });
+
+  it("continues the whole plan when the original prompt names multiple saved objects", async () => {
+    const saved = projectSchema.parse({
+      ...project(),
+      entities: [
+        { id: "core", label: "Gate" },
+        { id: "beacon", label: "Beacon" },
+      ].map((entity) => ({
+        ...entity,
+        position: [0, 0, 0],
+        stage: "ready",
+        geometry: { kind: "crystal" },
+      })),
     });
-    const text = await new Response(stream).text();
-    const output = text
-      .trim()
-      .split("\n")
-      .map((line) => JSON.parse(line));
-    expect(output.filter((record) => record.type === "authoring_step")).toEqual(
-      [{ type: "authoring_step", version: 1, stepId: "polish" }],
+    const { output, body } = await runResume(
+      [{ type: "commit_revision", message: "Detail retained." }],
+      saved,
+      "Continue the saved plan.\n\nMake the Gate taller and paint the Beacon red.",
     );
     expect(output.at(-1)).toMatchObject({ type: "commit_revision" });
-    expect(fetcher).toHaveBeenCalledOnce();
-    const body = JSON.parse(
-      String(
-        (fetcher.mock.calls[0] as unknown as [string, RequestInit])[1].body,
-      ),
+    expect(JSON.parse(body.messages[1].content)).not.toHaveProperty(
+      "editScope",
     );
-    expect(body.messages[0].content).toContain('Completed step IDs: ["core"]');
   });
 });
 

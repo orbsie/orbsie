@@ -576,7 +576,9 @@ export function buildProviderMessages({
   );
   const scope =
     outputContinuation?.scope ??
-    deriveAuthoringEditScope(prompt, selected, project);
+    deriveAuthoringEditScope(prompt, selected, project, {
+      continuingPlan: authoringResume !== undefined,
+    });
   const userText = JSON.stringify({
     instruction: prompt,
     ...(scope.kind === "selected"
@@ -1159,6 +1161,7 @@ export async function generateCommands({
         working = project,
         count = 0,
         lastCommandType = "";
+      let providerRecordCount = 0;
       let missingCommit = false;
       let providerFinishGraceExpired = false;
       let commandTypeUnderValidation: ReturnType<typeof safeSceneCommandType>;
@@ -1193,9 +1196,10 @@ export async function generateCommands({
       let acceptedCampaignPlan: unknown;
       let outputAttempts = 0;
       let additionalRounds = 0;
-      const completedSteps = new Set<string>(
+      const resumedCompletedSteps = new Set<string>(
         resumedAuthoring?.completedStepIds,
       );
+      const reportedStepSequences = new Map<string, number>();
       const acceptedCommands = claimCompaction
         ? new Map<string, number>()
         : undefined;
@@ -1226,8 +1230,13 @@ export async function generateCommands({
         observation?.noteOutputBytes(bytes.byteLength);
         emitToEditor(bytes);
       }
-      function countSceneRecord() {
-        if (++count > MAX_SCENE_RECORDS)
+      function countSceneRecord(fromProvider: boolean) {
+        // Replayed expansions can consume no scene slots, but their provider
+        // records still count toward the amount of input processed.
+        if (
+          ++count > MAX_SCENE_RECORDS ||
+          (fromProvider && ++providerRecordCount > MAX_SCENE_RECORDS)
+        )
           throw Error(
             "This turn reached its scene update limit. Continue from the saved world.",
           );
@@ -1346,7 +1355,7 @@ export async function generateCommands({
               ? undefined
               : repairTerminalCommit(line);
           if (!repaired) {
-            countSceneRecord();
+            countSceneRecord(!compiledAssembly);
             malformedCommandText = line;
             capturePrivateGenerationRejection({
               subreason: "json",
@@ -1369,7 +1378,7 @@ export async function generateCommands({
           }
           return;
         }
-        countSceneRecord();
+        countSceneRecord(!compiledAssembly);
         activeCommandInput = input;
         commandTypeUnderValidation = safeSceneCommandType(
           objectRecord(input)?.type,
@@ -1386,7 +1395,7 @@ export async function generateCommands({
           const kit = candidate.type === "build_model_kit";
           const creating = building || system || kit;
           const field = system ? "recipe" : kit ? "kit" : "assembly";
-          let commands: ModelCommand[];
+          const pendingCommands: ModelCommand[] = [];
           try {
             if (
               (!system && !browserModeling) ||
@@ -1398,7 +1407,7 @@ export async function generateCommands({
                 (Object.keys(candidate).length !== 2 || !(field in candidate)))
             )
               throw Error("Unsupported assembly record.");
-            commands = system
+            let commands: ModelCommand[] = system
               ? [
                   {
                     type: "set_game",
@@ -1415,8 +1424,6 @@ export async function generateCommands({
               commands = commands.filter(
                 ({ type }) => type !== "record_parametric_assembly",
               );
-            if (count - 1 + commands.length > MAX_SCENE_RECORDS)
-              throw Error("The assembly exceeds the remaining scene budget.");
             // Validate the whole structural expansion before streaming any child.
             let draft = working;
             let draftCursor = cursor;
@@ -1440,6 +1447,11 @@ export async function generateCommands({
                 : undefined;
               if (acceptedRound !== undefined && acceptedRound < providerRound)
                 continue;
+              pendingCommands.push(command);
+              if (count - 1 + pendingCommands.length > MAX_SCENE_RECORDS)
+                throw Error(
+                  "The expansion exceeds the remaining scene budget.",
+                );
               assertAuthoringEditCommand(editScope, draft, validated);
               assertModelingCommand(validated, localModeling, browserModeling);
               const applied = applyModelOperation(
@@ -1488,7 +1500,7 @@ export async function generateCommands({
             });
           }
           count -= 1;
-          for (const command of commands)
+          for (const command of pendingCommands)
             await emit(JSON.stringify(command), true);
           return;
         }
@@ -1543,17 +1555,24 @@ export async function generateCommands({
         ) {
           const step = authoringStepRecordSchema.safeParse(input);
           if (!structuredOutput && !step.success) ndjsonRecoveryBlocked = true;
+          if (step.success && resumedCompletedSteps.has(step.data.stepId)) {
+            activeCommandInput = undefined;
+            return;
+          }
           if (
             step.success &&
             cursor.sequence > 0 &&
             acceptedPlan?.steps.some(({ id }) => id === step.data.stepId)
           ) {
-            if (!completedSteps.has(step.data.stepId)) {
+            const { stepId } = step.data;
+            // A report can be retried after a scene update. The editor owns
+            // checkpoint validation and may have declined the earlier report.
+            if (reportedStepSequences.get(stepId) !== cursor.sequence) {
               const bytes = encoder.encode(JSON.stringify(step.data) + "\n");
               observation?.noteOutputBytes(bytes.byteLength);
               emitToEditor(bytes);
+              reportedStepSequences.set(stepId, cursor.sequence);
             }
-            completedSteps.add(step.data.stepId);
           } else {
             sawInvalidAuthoringStep = true;
           }
@@ -2141,6 +2160,7 @@ export async function generateCommands({
             (firstRoundFailed || !hasCompleteCutoffCommit()) &&
             !providerFinishGraceExpired &&
             !refusalSeen &&
+            providerRecordCount < MAX_SCENE_RECORDS &&
             count < MAX_SCENE_RECORDS
           ) {
             streamSignal.throwIfAborted();
@@ -2163,7 +2183,11 @@ export async function generateCommands({
                 acceptedCommands: cursor.sequence,
                 plan: acceptedPlan,
                 outstandingStepIds: acceptedPlan?.steps
-                  .filter(({ id }) => !completedSteps.has(id))
+                  .filter(
+                    ({ id }) =>
+                      !resumedCompletedSteps.has(id) &&
+                      !reportedStepSequences.has(id),
+                  )
                   .map(({ id }) => id),
                 acceptedCampaignPlan,
               },
@@ -2283,6 +2307,7 @@ export async function generateCommands({
             finishReason === "length") &&
           !refusalSeen &&
           !streamSignal.aborted &&
+          providerRecordCount < MAX_SCENE_RECORDS &&
           count < MAX_SCENE_RECORDS &&
           (!pendingCommit || (incomplete && firstRoundFailed)) &&
           continuationPhase,
@@ -2495,7 +2520,7 @@ export async function generateCommands({
             availableCommands: MAX_SCENE_RECORDS - count,
           });
           for (const command of surfaces) {
-            countSceneRecord();
+            countSceneRecord(false);
             commandTypeUnderValidation = command.type;
             activeCommandInput = command;
             applyAndEnqueue(command);
