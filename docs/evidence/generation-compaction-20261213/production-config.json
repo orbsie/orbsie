@@ -1,0 +1,11 @@
+{
+  "generationMaxTokens": 32768,
+  "generationContinuations": true,
+  "freeGenerationModel": "openai/gpt-6-astra",
+  "freeGenerationReasoningEffort": "low",
+  "chatgptHosted": false,
+  "chatgptGeneration": false,
+  "authoringPlan": true,
+  "authoringCheckpoints": true,
+  "authoringReview": true
+}

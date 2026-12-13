@@ -13,7 +13,16 @@
     "passed": true,
     "offlineZipSha256": "838d651ea22f903cb9dbdadce6f0eab65b98045947890c7de14b1a4c00b39aa6"
   },
-  "compactionBrowser": "pending",
+  "compactionBrowser": {
+    "passed": true,
+    "source": "dcfe1913",
+    "syntheticProviderCalls": 6,
+    "paidCalls": 0,
+    "cases": [
+      "two compactions then playable committed game",
+      "two compactions then manual continuation pause; prior saved revision survives reload"
+    ]
+  },
   "freeGenerationRegressionUpdates": {
     "passed": true,
     "tests": 42,
@@ -21,5 +30,12 @@
   },
   "reviewRouteTrialRegressionTests": 140,
   "activityAndLimitsTests": 57,
-  "typecheck": "passed"
+  "typecheck": "passed",
+  "production": {
+    "source": "3abbc4958803188329d74a7711cecdf0c6bf814e",
+    "deploymentId": "dpl_HjrAS3g1useucZ89hV5mzxNhuoFo",
+    "origin": "https://orbsie.com",
+    "smoke": "passed",
+    "config": "32768 / continuations enabled / Astra low / subscription disconnected"
+  }
 }

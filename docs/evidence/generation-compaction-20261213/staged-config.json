@@ -1,0 +1,16 @@
+{
+  "source": "3abbc495",
+  "deploymentId": "dpl_HjrAS3g1useucZ89hV5mzxNhuoFo",
+  "deploymentUrl": "https://orbsie-fexmu8uxa-grappeggias-projects.vercel.app",
+  "config": {
+    "generationMaxTokens": 32768,
+    "generationContinuations": true,
+    "freeGenerationModel": "openai/gpt-6-astra",
+    "freeGenerationReasoningEffort": "low",
+    "chatgptHosted": false,
+    "chatgptGeneration": false,
+    "authoringPlan": true,
+    "authoringCheckpoints": true,
+    "authoringReview": true
+  }
+}

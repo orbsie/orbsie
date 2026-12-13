@@ -1,0 +1,72 @@
+{
+  "evidence": "browser against the real local generation route with a synthetic OpenRouter SSE provider",
+  "source": "dcfe1913cfca595ca08284416bbbd1e4b9750ae4",
+  "checkoutSource": "3abbc4958803188329d74a7711cecdf0c6bf814e",
+  "origin": "http://127.0.0.1:3193",
+  "model": "openai/gpt-6-astra",
+  "maxTokens": 32768,
+  "paidProviderCalls": 0,
+  "cases": [
+    {
+      "id": "complete",
+      "baselines": 1,
+      "requests": 1,
+      "blocked": 0,
+      "pageErrors": 0,
+      "projectId": "4d43266b-08bd-4b20-b3d3-07554efee013",
+      "initialRevision": 9,
+      "requestId": "c78284b1-9a9a-4240-96fe-bba0a164324e",
+      "compactionAttempts": [
+        1,
+        2
+      ],
+      "visibleUpdates": [
+        "Generation complete. Changes are applied.",
+        "Waiting for a response…",
+        "Continuing the build from its current state…",
+        "The new shape for Indigo maze wall appeared in the preview.",
+        "Continuing the build from its current state…",
+        "The new shape for Amber Watcher appeared in the preview.",
+        "Game saved. Verified controls, input-driven collection, score, input-driven win, second round, character movement, loss, and round still in progress."
+      ],
+      "savedRevision": 20,
+      "playback": {
+        "reloaded": true,
+        "winScore": 3,
+        "restartScore": 0,
+        "exportedSha256": "d1705333c988d65fe3092b1de1ff6f624905fa1a5a99b2e7713209f50503286b"
+      },
+      "elapsedMs": 7976
+    },
+    {
+      "id": "exhausted",
+      "baselines": 1,
+      "requests": 1,
+      "blocked": 0,
+      "pageErrors": 0,
+      "projectId": "30f8787e-93fc-4adc-b7b1-4f034180d91a",
+      "initialRevision": 9,
+      "requestId": "a596091c-5cc6-46f9-b761-c35d90528203",
+      "compactionAttempts": [
+        1,
+        2
+      ],
+      "savedRevision": 9,
+      "pause": "Build paused at the output limit. Continue building when you’re ready.",
+      "previousScenePreserved": true,
+      "visibleUpdates": [
+        "Generation complete. Changes are applied.",
+        "Waiting for a response…",
+        "Continuing the build from its current state…",
+        "The new shape for Indigo maze wall appeared in the preview.",
+        "Continuing the build from its current state…",
+        "The new shape for Amber Watcher appeared in the preview.",
+        "Build paused at the output limit. Continue building when you’re ready."
+      ],
+      "elapsedMs": 5785
+    }
+  ],
+  "buildId": "yWJqySUr8-91JJgUCrGIT",
+  "providerCalls": 6,
+  "passed": true
+}
