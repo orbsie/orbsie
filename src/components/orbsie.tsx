@@ -413,6 +413,10 @@ export function createCloudGenerationJournal({
       )
         throw Error("The verified version could not be synchronized.");
       if (!current()) throw Error("The scene review is stale.");
+      const expectedSnapshotToken = await serializedProjectToken(
+        committed(projectSchema.parse(project)),
+      );
+      if (!current()) throw Error("The scene review is stale.");
       const response = await fetch("/api/projects", {
         method: "PUT",
         credentials: "same-origin",
@@ -434,16 +438,21 @@ export function createCloudGenerationJournal({
       if (
         !response.ok ||
         result.revision !== project.revision ||
-        !/^[a-f0-9]{64}$/.test(result.snapshotToken ?? "")
+        result.snapshotToken !== expectedSnapshotToken
       )
         throw Error("The verified version could not be synchronized.");
-      await rememberCloudBaseline(
+      const remembered = await rememberCloudBaseline(
         project,
         accountId,
         result.revision,
         result.snapshotToken,
         current,
       );
+      if (!remembered || !current()) throw Error("The scene review is stale.");
+      lastJournalAcknowledgement = {
+        revision: result.revision,
+        snapshotToken: result.snapshotToken,
+      };
     },
   };
 }
@@ -741,7 +750,11 @@ export default function Orbsie() {
   const playProject = renderedProject(s);
   const campaign = useCampaignPlayback(s.project, s.playing, "editor");
   const campaignProgress = campaign.progress;
-  const campaignGuidance = activeCampaignGuidance(s);
+  const campaignGuidance =
+    activeCampaignGuidance(s) ??
+    (!campaignProgress && playProject.game?.instructions
+      ? [playProject.game.instructions]
+      : undefined);
   const intermission = campaignProgress?.status === "intermission";
   const campaignComplete = campaignProgress?.status === "completed";
   const nextLevel = campaignProgress?.nextLevel;

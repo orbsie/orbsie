@@ -1,3 +1,4 @@
+import { freeProviderConfig } from "@/lib/server/free-provider-config";
 import { generationMaxTokens } from "@/lib/server/generation-limits";
 import { getAuth, isAdminEmail } from "@/lib/server/auth";
 import {
@@ -18,6 +19,9 @@ export async function GET(request: Request) {
   }
   return Response.json({
     generationMaxTokens: generationMaxTokens(),
+    generationContinuations:
+      process.env.ORBSIE_GENERATION_CONTINUATIONS !== "0",
+    freeGenerationModel: freeProviderConfig()?.model ?? null,
     accounts: !!(process.env.DATABASE_URL && process.env.BETTER_AUTH_SECRET),
     publishing: !!(
       process.env.DATABASE_URL &&

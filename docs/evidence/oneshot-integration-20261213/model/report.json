@@ -1,0 +1,25 @@
+{
+  "mode": "fixture-provider-real-editor-worker",
+  "procedural": false,
+  "shape": "radial-array",
+  "requests": 3,
+  "pageErrors": [],
+  "blocked": [],
+  "checks": {
+    "firstCommittedMs": 1101,
+    "followUpCommittedMs": 3365,
+    "targetedEdit": {
+      "before": "07fb1fb085929975d88fa0b6be28e1830a3d93815fdd339637f6e801714ce9a9",
+      "after": "22c7cba8e9cd41a7be7fe75d920b6928e19239d3e16cf659d02b22f52c6b6da2"
+    },
+    "arcEditedWithoutChangingSourcePart": true,
+    "exactGeometryUndoRedo": true,
+    "overlappingRadialCopiesPreserveFinishedObject": true,
+    "bakedCompositionCopies": 8,
+    "bakedExport": true,
+    "standaloneReadyMs": 6283,
+    "standaloneRendering": true,
+    "reload": true
+  },
+  "status": "passed"
+}

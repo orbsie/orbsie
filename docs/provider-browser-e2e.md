@@ -1,5 +1,8 @@
 # Provider browser E2E harness
 
+Current scope (2026-12-13): OpenRouter is the only connector. New live validation uses DeepSeek `deepseek/deepseek-v4.1-flash-1017`, at most two routine calls (three for separately scoped review acceptance), at most 4,096 output tokens per call, zero automatic retries, and any narrower credential restriction. Historical Luna/Gateway/ChatGPT instructions below are retained evidence, not current authorization. The new bounded create/edit/game harness is `scripts/verify-oneshot-live.mjs`; require the candidate to advertise its enforced limits before running.
+
+
 The `chatgpt-hosted` acceptance mode is implemented under [the browser-only contract](hosted-chatgpt-acceptance.md). The `chatgpt-local` branch and companion instructions below are historical and do not satisfy the current product requirement. Do not run them as a substitute for hosted subscription consent or generation. The hosted mode verifies an already-consented owner session before any inference; its existence does not itself establish live acceptance.
 
 Current owner authorization: live tests call Luna only. The harness requires `gpt-6-luna` for ChatGPT or `openai/gpt-6-luna` for remote providers and rejects other IDs before browser/provider startup. This restriction does not apply to end users. Existing credential-specific caps remain in force. Historical Astra reports below describe past runs.

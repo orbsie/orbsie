@@ -3,6 +3,7 @@ import { deriveAuthoringEditScope } from "../src/lib/authoring-edit-scope";
 import {
   AssetPolicyError,
   deriveAssetPolicy,
+  deriveScopedAssetPolicy,
   enforceAssetPolicy,
 } from "../src/lib/asset-policy";
 import {
@@ -573,4 +574,30 @@ it("applies new-only policy to a validated multipart addition without changing t
       editScope,
     ),
   ).toThrow(/completed original geometry/);
+});
+
+it("applies original-geometry policy to nearby additions without replacing the placement reference", () => {
+  const project = { ...blankProject(), entities: [entity("tree")] };
+  const prompt = "Build a new original model beside it.";
+  const scope = deriveAuthoringEditScope(prompt, "tree", project);
+  const policy = deriveScopedAssetPolicy(prompt, scope, project);
+  expect(policy.scope).toBe("project");
+  expect(policy.requestAssetPolicy).toBe("new-only");
+  expect(policy.selectedEntityId).toBeUndefined();
+  expect(() =>
+    enforceAssetPolicy(
+      project,
+      { type: "commit_revision", message: "Done." },
+      policy,
+      scope,
+    ),
+  ).not.toThrow();
+  expect(() =>
+    enforceAssetPolicy(
+      project,
+      { type: "set_geometry", id: "fresh-part", geometry: assetGeometry },
+      policy,
+      scope,
+    ),
+  ).toThrow();
 });

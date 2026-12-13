@@ -1,0 +1,752 @@
+{
+  "evidence": "deterministic fixtures",
+  "providerCalls": 0,
+  "games": [
+    {
+      "id": "platformer",
+      "prompt": "Build a rooftop platformer. Jump across to the balcony, then collect its beacon to win. The red vent ends the run.",
+      "projectId": "00000000-0000-4000-8000-000000000000",
+      "revision": 10,
+      "seed": 403,
+      "digest": "7b9e04aae9477de69e9ed6447f48fa704590718f74edf194403b6b8117fe4e4c",
+      "verification": [
+        {
+          "id": "beacon-route",
+          "frames": 60,
+          "checks": [
+            {
+              "type": "input-response",
+              "status": "passed"
+            },
+            {
+              "type": "jump",
+              "status": "passed"
+            },
+            {
+              "type": "traverse",
+              "status": "passed",
+              "traversal": {
+                "completed": 1,
+                "total": 1
+              }
+            },
+            {
+              "type": "collect-after-input",
+              "status": "passed",
+              "neutralCollected": false
+            },
+            {
+              "type": "score",
+              "status": "passed"
+            },
+            {
+              "type": "input-dependent-win",
+              "status": "passed",
+              "neutralWin": {
+                "frames": 90
+              }
+            },
+            {
+              "type": "restart-replay",
+              "status": "passed"
+            }
+          ]
+        },
+        {
+          "id": "vent-hit",
+          "frames": 8,
+          "checks": [
+            {
+              "type": "outcome",
+              "status": "passed"
+            },
+            {
+              "type": "score",
+              "status": "passed"
+            }
+          ]
+        },
+        {
+          "id": "walk-below",
+          "frames": 62,
+          "checks": [
+            {
+              "type": "outcome",
+              "status": "passed"
+            },
+            {
+              "type": "score",
+              "status": "passed"
+            }
+          ]
+        }
+      ],
+      "serializedReplayMatched": true,
+      "browser": {
+        "requests": 1,
+        "projectId": "021c69d5-d4de-49e6-b667-246b53015af3",
+        "revision": 10,
+        "seed": 42,
+        "exportDigest": "fa3148fa51586dc97e93e81cd2474725673ad78084ce0f4f3919d02a255e3979",
+        "renderer": "Canvas2D",
+        "editor": {
+          "premature": {
+            "status": "playing",
+            "score": 0,
+            "collected": []
+          },
+          "win": {
+            "status": "won",
+            "score": 5,
+            "collected": [
+              "beacon"
+            ]
+          },
+          "replay": {
+            "status": "won",
+            "score": 5,
+            "collected": [
+              "beacon"
+            ]
+          },
+          "loss": {
+            "status": "lost",
+            "score": 0,
+            "collected": []
+          },
+          "restart": {
+            "score": 0,
+            "collected": []
+          }
+        },
+        "offlinePlayer": {
+          "premature": {
+            "status": "playing",
+            "score": 0,
+            "collected": []
+          },
+          "win": {
+            "status": "won",
+            "score": 5,
+            "collected": [
+              "beacon"
+            ]
+          },
+          "replay": {
+            "status": "won",
+            "score": 5,
+            "collected": [
+              "beacon"
+            ]
+          },
+          "loss": {
+            "status": "lost",
+            "score": 0,
+            "collected": []
+          },
+          "restart": {
+            "score": 0,
+            "collected": []
+          }
+        }
+      }
+    },
+    {
+      "id": "key-door",
+      "prompt": "Build a small archive puzzle game. Win only after the player finds the brass key, unlocks the gate and reaches the vault. A red alarm pad ends the round.",
+      "projectId": "00000000-0000-4000-8000-000000000001",
+      "revision": 3,
+      "seed": 404,
+      "digest": "893e57ad9c58984f43d30398041720753920b27293f2d4faaef45da8f1999e9b",
+      "verification": [
+        {
+          "id": "open-the-gate",
+          "frames": 38,
+          "checks": [
+            {
+              "type": "input-response",
+              "status": "passed"
+            },
+            {
+              "type": "collect-after-input",
+              "status": "passed",
+              "neutralCollected": false
+            },
+            {
+              "type": "score",
+              "status": "passed"
+            },
+            {
+              "type": "input-dependent-win",
+              "status": "passed",
+              "neutralWin": {
+                "frames": 80
+              }
+            },
+            {
+              "type": "restart-replay",
+              "status": "passed"
+            },
+            {
+              "type": "grid-blocker",
+              "status": "passed",
+              "blocker": {
+                "status": "passed",
+                "reason": "blocks-target",
+                "reachedAfterChange": true
+              }
+            }
+          ],
+          "route": {
+            "status": "passed",
+            "completed": 2,
+            "total": 2
+          }
+        },
+        {
+          "id": "gate-before-key",
+          "frames": 42,
+          "checks": [
+            {
+              "type": "outcome",
+              "status": "passed"
+            },
+            {
+              "type": "score",
+              "status": "passed"
+            }
+          ]
+        },
+        {
+          "id": "alarm",
+          "frames": 1,
+          "checks": [
+            {
+              "type": "outcome",
+              "status": "passed"
+            },
+            {
+              "type": "score",
+              "status": "passed"
+            }
+          ]
+        }
+      ],
+      "serializedReplayMatched": true,
+      "browser": {
+        "requests": 1,
+        "projectId": "4cd218dc-66af-4f32-b1a8-955ac4cc5ef6",
+        "revision": 3,
+        "seed": 42,
+        "exportDigest": "933f761cb639db1c5a6bf846166297b15779f5cff464ac930daad94ad922636c",
+        "renderer": "Canvas2D",
+        "editor": {
+          "premature": {
+            "status": "playing",
+            "score": 0,
+            "collected": []
+          },
+          "win": {
+            "status": "won",
+            "score": 1,
+            "collected": [
+              "archive-r1-c2"
+            ]
+          },
+          "replay": {
+            "status": "won",
+            "score": 1,
+            "collected": [
+              "archive-r1-c2"
+            ]
+          },
+          "loss": {
+            "status": "lost",
+            "score": 0,
+            "collected": []
+          },
+          "restart": {
+            "score": 0,
+            "collected": []
+          }
+        },
+        "offlinePlayer": {
+          "premature": {
+            "status": "playing",
+            "score": 0,
+            "collected": []
+          },
+          "win": {
+            "status": "won",
+            "score": 1,
+            "collected": [
+              "archive-r1-c2"
+            ]
+          },
+          "replay": {
+            "status": "won",
+            "score": 1,
+            "collected": [
+              "archive-r1-c2"
+            ]
+          },
+          "loss": {
+            "status": "lost",
+            "score": 0,
+            "collected": []
+          },
+          "restart": {
+            "score": 0,
+            "collected": []
+          }
+        }
+      }
+    },
+    {
+      "id": "wave-survival",
+      "prompt": "Build a lighthouse survival game where you must brace the shield to win. Withstand two crests before the shield fails.",
+      "projectId": "00000000-0000-4000-8000-000000000002",
+      "revision": 8,
+      "seed": 405,
+      "digest": "7a75fcba03661a3dc17fe3b43338bf281af9bb8a7a49fb55be85402e9c407aa6",
+      "verification": [
+        {
+          "id": "both-crests",
+          "frames": 174,
+          "checks": [
+            {
+              "type": "input-response",
+              "status": "passed"
+            },
+            {
+              "type": "module-state",
+              "status": "passed"
+            },
+            {
+              "type": "score",
+              "status": "passed"
+            },
+            {
+              "type": "input-dependent-win",
+              "status": "passed",
+              "neutralWin": {
+                "frames": 174
+              }
+            },
+            {
+              "type": "restart-replay",
+              "status": "passed"
+            }
+          ]
+        },
+        {
+          "id": "unbraced",
+          "frames": 174,
+          "checks": [
+            {
+              "type": "outcome",
+              "status": "passed"
+            },
+            {
+              "type": "score",
+              "status": "passed"
+            },
+            {
+              "type": "module-state",
+              "status": "passed"
+            }
+          ]
+        }
+      ],
+      "serializedReplayMatched": true,
+      "difficulty": {
+        "shield": [
+          2,
+          1
+        ],
+        "verification": [
+          {
+            "id": "single-shield",
+            "frames": 174,
+            "checks": [
+              {
+                "type": "outcome",
+                "status": "passed"
+              },
+              {
+                "type": "module-state",
+                "status": "passed"
+              },
+              {
+                "type": "score",
+                "status": "passed"
+              },
+              {
+                "type": "restart-replay",
+                "status": "passed"
+              }
+            ]
+          },
+          {
+            "id": "both-crests",
+            "frames": 174,
+            "checks": [
+              {
+                "type": "input-dependent-win",
+                "status": "passed",
+                "neutralWin": {
+                  "frames": 87
+                }
+              },
+              {
+                "type": "module-state",
+                "status": "passed"
+              },
+              {
+                "type": "score",
+                "status": "passed"
+              },
+              {
+                "type": "restart-replay",
+                "status": "passed"
+              }
+            ]
+          }
+        ]
+      },
+      "browser": {
+        "requests": 1,
+        "projectId": "d34f2282-ccaf-4800-a48a-2f31ff378e99",
+        "revision": 8,
+        "seed": 42,
+        "exportDigest": "2888ed6e3b47bc04ee1fc32bc5a206277c2756c04ba8162d6db58ac123c2a0f4",
+        "renderer": "Canvas2D",
+        "editor": {
+          "win": {
+            "status": "won",
+            "score": 2,
+            "collected": [],
+            "modules": {
+              "shield": {
+                "type": "health",
+                "value": 2
+              }
+            }
+          },
+          "replay": {
+            "status": "won",
+            "score": 2,
+            "collected": [],
+            "modules": {
+              "shield": {
+                "type": "health",
+                "value": 2
+              }
+            }
+          },
+          "loss": {
+            "status": "lost",
+            "score": 2,
+            "collected": [],
+            "modules": {
+              "shield": {
+                "type": "health",
+                "value": 0
+              }
+            }
+          },
+          "restart": {
+            "score": 0,
+            "collected": [],
+            "modules": {
+              "shield": {
+                "type": "health",
+                "value": 2
+              }
+            }
+          }
+        },
+        "offlinePlayer": {
+          "win": {
+            "status": "won",
+            "score": 2,
+            "collected": [],
+            "modules": {
+              "shield": {
+                "type": "health",
+                "value": 2
+              }
+            }
+          },
+          "replay": {
+            "status": "won",
+            "score": 2,
+            "collected": [],
+            "modules": {
+              "shield": {
+                "type": "health",
+                "value": 2
+              }
+            }
+          },
+          "loss": {
+            "status": "lost",
+            "score": 2,
+            "collected": [],
+            "modules": {
+              "shield": {
+                "type": "health",
+                "value": 0
+              }
+            }
+          },
+          "restart": {
+            "score": 0,
+            "collected": [],
+            "modules": {
+              "shield": {
+                "type": "health",
+                "value": 2
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "inventory-management",
+      "prompt": "Build a market logistics game. You must pick up two cargo crates and deliver them to the market to win. Close the shipment after four seconds.",
+      "projectId": "00000000-0000-4000-8000-000000000003",
+      "revision": 8,
+      "seed": 406,
+      "digest": "31abeae04cce482d20619ef1e4dd8f24d148af48b4cce21097ea5a7ecf5be67d",
+      "verification": [
+        {
+          "id": "ship-two-crates",
+          "frames": 65,
+          "checks": [
+            {
+              "type": "input-response",
+              "status": "passed"
+            },
+            {
+              "type": "collect-after-input",
+              "status": "passed",
+              "neutralCollected": false
+            },
+            {
+              "type": "collect-after-input",
+              "status": "passed",
+              "neutralCollected": false
+            },
+            {
+              "type": "module-state",
+              "status": "passed"
+            },
+            {
+              "type": "score",
+              "status": "passed"
+            },
+            {
+              "type": "input-dependent-win",
+              "status": "passed",
+              "neutralWin": {
+                "frames": 240
+              }
+            },
+            {
+              "type": "restart-replay",
+              "status": "passed"
+            }
+          ]
+        },
+        {
+          "id": "early-delivery",
+          "frames": 20,
+          "checks": [
+            {
+              "type": "outcome",
+              "status": "passed"
+            },
+            {
+              "type": "score",
+              "status": "passed"
+            },
+            {
+              "type": "module-state",
+              "status": "passed"
+            }
+          ]
+        },
+        {
+          "id": "market-closed",
+          "frames": 240,
+          "checks": [
+            {
+              "type": "outcome",
+              "status": "passed"
+            },
+            {
+              "type": "score",
+              "status": "passed"
+            }
+          ]
+        }
+      ],
+      "serializedReplayMatched": true,
+      "browser": {
+        "requests": 1,
+        "projectId": "4a86cdd6-a0bb-4fac-ae39-1df1c4ffe32d",
+        "revision": 8,
+        "seed": 42,
+        "exportDigest": "cd36ac9d8a0b025254a3b568ba84cf99693bf98c6e04bac3fd3dfe3c7211d6b2",
+        "renderer": "Canvas2D",
+        "editor": {
+          "premature": {
+            "status": "playing",
+            "score": 0,
+            "collected": [],
+            "modules": {
+              "stock": {
+                "type": "inventory",
+                "items": {
+                  "crate": 0
+                }
+              }
+            }
+          },
+          "win": {
+            "status": "won",
+            "score": 8,
+            "collected": [
+              "west",
+              "east"
+            ],
+            "modules": {
+              "stock": {
+                "type": "inventory",
+                "items": {
+                  "crate": 0
+                }
+              }
+            }
+          },
+          "replay": {
+            "status": "won",
+            "score": 8,
+            "collected": [
+              "west",
+              "east"
+            ],
+            "modules": {
+              "stock": {
+                "type": "inventory",
+                "items": {
+                  "crate": 0
+                }
+              }
+            }
+          },
+          "loss": {
+            "status": "lost",
+            "score": 0,
+            "collected": [],
+            "modules": {
+              "stock": {
+                "type": "inventory",
+                "items": {
+                  "crate": 0
+                }
+              }
+            }
+          },
+          "restart": {
+            "score": 0,
+            "collected": [],
+            "modules": {
+              "stock": {
+                "type": "inventory",
+                "items": {
+                  "crate": 0
+                }
+              }
+            }
+          }
+        },
+        "offlinePlayer": {
+          "premature": {
+            "status": "playing",
+            "score": 0,
+            "collected": [],
+            "modules": {
+              "stock": {
+                "type": "inventory",
+                "items": {
+                  "crate": 0
+                }
+              }
+            }
+          },
+          "win": {
+            "status": "won",
+            "score": 8,
+            "collected": [
+              "west",
+              "east"
+            ],
+            "modules": {
+              "stock": {
+                "type": "inventory",
+                "items": {
+                  "crate": 0
+                }
+              }
+            }
+          },
+          "replay": {
+            "status": "won",
+            "score": 8,
+            "collected": [
+              "west",
+              "east"
+            ],
+            "modules": {
+              "stock": {
+                "type": "inventory",
+                "items": {
+                  "crate": 0
+                }
+              }
+            }
+          },
+          "loss": {
+            "status": "lost",
+            "score": 0,
+            "collected": [],
+            "modules": {
+              "stock": {
+                "type": "inventory",
+                "items": {
+                  "crate": 0
+                }
+              }
+            }
+          },
+          "restart": {
+            "score": 0,
+            "collected": [],
+            "modules": {
+              "stock": {
+                "type": "inventory",
+                "items": {
+                  "crate": 0
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "browserPassed": true
+}

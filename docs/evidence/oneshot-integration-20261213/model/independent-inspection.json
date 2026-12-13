@@ -1,0 +1,42 @@
+{
+  "sourceCommit": "38e9030d3b862042f585942b6e740ee2c3d2c657",
+  "includesUncommittedIntegration": true,
+  "candidateBuildId": "uN_1_cbQuaZQRjplc2nDy",
+  "artifact": "world.zip",
+  "projectId": "24f4b3b0-3760-4d12-bbf1-0f654a40188f",
+  "projectRevision": 7,
+  "recipeRevision": 1,
+  "modelSha256": "22c7cba8e9cd41a7be7fe75d920b6928e19239d3e16cf659d02b22f52c6b6da2",
+  "modelBytes": 8964,
+  "connectedComponents": 8,
+  "triangleCount": 96,
+  "componentDimensionsMeters": [
+    0.3599998950958252,
+    0.8500000238418579,
+    0.6000000238418579
+  ],
+  "componentAnglesDegrees": [
+    0,
+    34.28571348133522,
+    68.57142886273186,
+    102.85714306158144,
+    137.14285710423502,
+    171.42857082261207,
+    205.71428628994553,
+    240.00000042548572
+  ],
+  "minimumComponentClearanceMeters": 0.5742473868933877,
+  "boundsMeters": {
+    "min": [
+      -2.3059862763840266,
+      0,
+      -2.3960950111909205
+    ],
+    "max": [
+      2.33,
+      0.85,
+      2.1619546181365425
+    ]
+  },
+  "objectYOffsetMeters": 1.5
+}

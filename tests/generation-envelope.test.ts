@@ -1337,7 +1337,7 @@ describe("structured generation envelopes", () => {
     });
   });
 
-  it("uses maximum thinking and the core-first prompt at the full OpenRouter budget", async () => {
+  it("clamps the provider maximum to the server-owned OpenRouter budget", async () => {
     const fetcher = vi.fn(async () =>
       responseFor(JSON.stringify(commit) + "\n"),
     );
@@ -1350,7 +1350,7 @@ describe("structured generation envelopes", () => {
     });
     await new Response(stream).text();
     expect(bodyOf(fetcher)).toMatchObject({
-      max_tokens: 393_216,
+      max_tokens: 10000,
       reasoning: { effort: "xhigh" },
       stream_options: { include_usage: true },
     });
@@ -3016,7 +3016,10 @@ describe("structured generation envelopes", () => {
           project: expect.objectContaining({
             id: options.project.id,
             revision: 55,
-            entities: [{ ...savedTree, geometry: refine.geometry }, savedMarker],
+            entities: [
+              { ...savedTree, geometry: refine.geometry },
+              savedMarker,
+            ],
           }),
         }),
       );
@@ -3468,7 +3471,11 @@ describe("structured generation envelopes", () => {
     const cancelSpy = vi.fn();
     const silent = new ReadableStream<Uint8Array>({
       start(controller) {
-        controller.enqueue(encoder.encode('{"type":"authoring_note","version":1,"message":"Planning the scene…"}\n'));
+        controller.enqueue(
+          encoder.encode(
+            '{"type":"authoring_note","version":1,"message":"Planning the scene…"}\n',
+          ),
+        );
       },
       cancel: cancelSpy,
     });
@@ -3476,7 +3483,9 @@ describe("structured generation envelopes", () => {
     const reader = wrapped.getReader();
     const first = await reader.read();
     expect(first.done).toBe(false);
-    expect(new TextDecoder().decode(first.value)).toContain("Planning the scene…");
+    expect(new TextDecoder().decode(first.value)).toContain(
+      "Planning the scene…",
+    );
     const keepalive = await reader.read();
     expect(keepalive.done).toBe(false);
     expect(new TextDecoder().decode(keepalive.value)).toBe("\n");
@@ -3510,4 +3519,74 @@ describe("structured generation envelopes", () => {
     // Keepalive fired only after the line terminated, never splitting the JSON line.
     expect(lines.length).toBeGreaterThan(2);
   });
+});
+
+it("does not claim or send an automatic continuation when the operator disables it", async () => {
+  vi.stubEnv("ORBSIE_GENERATION_CONTINUATIONS", "0");
+  const fetcher = vi.fn(async () =>
+    responseFor(JSON.stringify(reservation) + "\n"),
+  );
+  vi.stubGlobal("fetch", fetcher);
+  const claim = vi.fn(async () => true);
+  const records = await recordsOf(
+    await generateCommands({
+      ...generationOptions("ndjson"),
+      model: OPENROUTER_FREE_MODEL,
+      claimGenerationContinuation: claim,
+    }),
+  );
+  expect(fetcher).toHaveBeenCalledOnce();
+  expect(claim).not.toHaveBeenCalled();
+  expect(records.some(({ type }) => type === "commit_revision")).toBe(false);
+});
+
+it("rejects an unrelated selected-edit command without committing or retrying", async () => {
+  const project = projectSchema.parse({
+    ...blankProject(),
+    revision: 2,
+    entities: [
+      {
+        ...reservation.entity,
+        stage: "ready",
+        geometry: { kind: "rock", detail: "refined" },
+      },
+      {
+        ...reservation.entity,
+        id: "marker",
+        label: "Marker",
+        stage: "ready",
+        geometry: { kind: "rock", detail: "refined" },
+      },
+    ],
+  });
+  const fetcher = vi.fn(async () =>
+    responseFor(
+      [
+        { type: "set_material", id: "tree-0", color: "#ff0000" },
+        { type: "set_material", id: "marker", color: "#ff0000" },
+        commit,
+      ]
+        .map((value) => JSON.stringify(value))
+        .join("\n") + "\n",
+    ),
+  );
+  vi.stubGlobal("fetch", fetcher);
+  const claim = vi.fn(async () => true);
+  const onComplete = vi.fn();
+  const records = await recordsOf(
+    await generateCommands({
+      ...generationOptions("ndjson"),
+      model: OPENROUTER_FREE_MODEL,
+      project,
+      prompt: "Paint this red.",
+      selected: "tree-0",
+      claimGenerationContinuation: claim,
+      lifecycle: { onComplete },
+    }),
+  );
+  expect(records.some(({ type }) => type === "commit_revision")).toBe(false);
+  expect(records.some(({ id }) => id === "marker")).toBe(false);
+  expect(fetcher).toHaveBeenCalledOnce();
+  expect(claim).not.toHaveBeenCalled();
+  expect(onComplete).not.toHaveBeenCalled();
 });

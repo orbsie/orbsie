@@ -1,6 +1,6 @@
 # OpenRouter-only authoring and GA plan
 
-Proposed 2026-12-13, against source `c8071e3d` plus the OpenRouter-only change in this worktree. This is a proposed roadmap, not a claim that its acceptance gates pass.
+Proposed 2026-12-13 and subsequently authorized for implementation by the owner. The source, deterministic acceptance and outstanding release gates are tracked in [implementation status](one-shot-authoring-status.md). Acceptance targets below are not observed quality rates.
 
 ## Product contract and scope
 
@@ -111,4 +111,4 @@ The former B01/B02/B06 ChatGPT gates and Gateway portions of the provider matrix
 
 Before launch, reconcile source commit, generated player/worker bytes, production config/schema, and evidence; verify no retired-provider route can run inference despite stale environment flags. Confirm error/latency/cost alerts, quota exhaustion behavior, account recovery/deletion procedures, backup restore, and rollback ownership using the existing infrastructure. These operational checks are verification work until an actual missing implementation is found.
 
-No deployment or new live inference is part of this proposal. The immediate next implementation milestone is P1's baseline plus P2's persisted, verifiable contract—not a broad expansion of features before measuring where current one-shot and follow-up journeys fail.
+The owner subsequently authorized implementation and E2E testing. Existing narrow DeepSeek test budgets still apply. Source implementation and deterministic evidence do not substitute for live quality, real OAuth, physical devices, or operational acceptance.

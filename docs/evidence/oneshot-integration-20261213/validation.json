@@ -1,0 +1,27 @@
+{
+  "buildId": "6iuHDlPGd6W65JOloi3f2",
+  "broadSuite": {
+    "passedTests": 3369,
+    "skippedTests": 59,
+    "passedFiles": 303,
+    "skippedFiles": 6,
+    "excluded": [
+      "tests/*blender*",
+      "tests/generated-geometry.test.ts",
+      "tests/chatgpt-durable-route-private-http.test.ts",
+      "tests/chatgpt-scene-stream.test.ts"
+    ],
+    "seconds": 95.32
+  },
+  "additionalCloudContractRegressions": {
+    "newDistinctPassedTests": 4,
+    "combinedJournalClientSuitePassedTests": 17
+  },
+  "optimizedBuild": "passed",
+  "portableSourceRebuild": {
+    "status": "passed",
+    "sourceFiles": 195,
+    "networkInstalls": 0
+  },
+  "liveInferenceCalls": 0
+}

@@ -167,6 +167,7 @@ async function stream(
   records: readonly unknown[],
   prompt = "Paint this blue",
   selected = "deck",
+  provider: "openrouter" | "free" = "openrouter",
 ) {
   const fetch = vi.fn<typeof globalThis.fetch>(
     async () =>
@@ -178,7 +179,15 @@ async function stream(
   vi.stubGlobal("fetch", fetch);
   const run = useOrb
     .getState()
-    .run(prompt, connection, undefined, undefined, selected);
+    .run(
+      prompt,
+      provider === "free"
+        ? { ...connection, provider, model: "", key: "" }
+        : connection,
+      undefined,
+      undefined,
+      selected,
+    );
   // An edit can wait up to 1.5 seconds for the optional renderer capture.
   await vi.advanceTimersByTimeAsync(1_500);
   const result = await run;
@@ -381,5 +390,34 @@ describe("production store follow-up contracts", () => {
       ).toBe(true);
       expect(storage.get("orbsie-draft")).toMatchObject({ project: before });
     },
+  );
+});
+
+it("persists the same mandatory plan for a sponsored OpenRouter edit without another request", async () => {
+  const before = projectFixture();
+  await openFixture(before);
+  await stream(
+    [
+      proposal(changedFinish),
+      {
+        type: "set_material",
+        id: "deck",
+        color: changeColor,
+        materialRole: "primary",
+      },
+      commit,
+    ],
+    "Paint this blue",
+    "deck",
+    "free",
+  );
+  const saved = useOrb.getState().project;
+  expect(
+    saved.authoring?.plan.requirements.find(({ id }) => id === "deck-color"),
+  ).toMatchObject({ color: changeColor, role: "primary" });
+  expect(
+    saved.authoring?.plan.requirements.find(({ id }) => id === "sign-color"),
+  ).toEqual(
+    before.authoring?.plan.requirements.find(({ id }) => id === "sign-color"),
   );
 });

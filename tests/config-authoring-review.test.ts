@@ -26,3 +26,15 @@ describe("authoring review configuration", () => {
     expect((await (await GET(request)).json()).authoringReview).toBe(true);
   });
 });
+
+it("advertises the enforced continuation setting and sponsored model without credentials", async () => {
+  vi.stubEnv("ORBSIE_GENERATION_CONTINUATIONS", "0");
+  vi.stubEnv("FREE_GENERATION_PROVIDER", "openrouter");
+  vi.stubEnv("OPENROUTER_API_KEY_FREE", "private-test-value");
+  const config = await (
+    await GET(new Request("https://orbsie.test/api/config"))
+  ).json();
+  expect(config.generationContinuations).toBe(false);
+  expect(config.freeGenerationModel).toBe("deepseek/deepseek-v4.1-flash-1017");
+  expect(JSON.stringify(config)).not.toContain("private-test-value");
+});

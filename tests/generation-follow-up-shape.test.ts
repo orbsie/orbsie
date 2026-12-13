@@ -1,4 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
+import { followUpShapeInspectionInstructions } from "../src/lib/server/custom-part-shape-inspection";
 import { modelCapabilities } from "../src/lib/model-capabilities";
 import { blankProject, projectSchema, type Project } from "../src/lib/protocol";
 import { createSceneBinding } from "../src/lib/scene-binding";
@@ -250,17 +251,9 @@ it("omits first-pass measurements without a single ready custom-part target or o
       geometry: { kind: "rock" },
     })),
   });
-  const selectedNewOnly = projectSchema.parse({
-    ...project,
-    entities: project.entities.map((entity) =>
-      entity.id === target.id ? { ...entity, assetPolicy: "new-only" } : entity,
-    ),
-  });
   const cases = [
-    [blankProject(), {}],
-    [selectedNewOnly, { prompt: "Round the Marked Dial." }],
+    [blankProject(), { selected: undefined }],
     [oldWorld, {}],
-    [project, { selected: "missing" }],
     [
       project,
       {
@@ -278,13 +271,6 @@ it("omits first-pass measurements without a single ready custom-part target or o
       },
     ],
     [project, { selected: undefined, prompt: "Create a lake nearby." }],
-    [
-      project,
-      {
-        selected: undefined,
-        prompt: "Adjust the Amber Lantern and the Marked Dial.",
-      },
-    ],
     [project, { provider: "gateway" as const }],
     [project, { model: "openai/gpt-6-astra" }],
   ] as const;
@@ -341,12 +327,16 @@ it("retains the multimodal request shape when a revision-bound image is supplied
 it("keeps the baseline text and scene when measured context would exceed the provider size limit", async () => {
   const project = fixture();
   const fetcher = mockProvider();
-  await new Response(
-    await request(project, { selected: "no-such-object", prompt: "Tune." }),
-  ).text();
-  const baselineBytes = Buffer.byteLength(
-    String(fetcher.mock.calls[0][1]?.body),
+  await new Response(await request(project, { prompt: "Tune." })).text();
+  const baseline = JSON.parse(String(fetcher.mock.calls[0][1]?.body));
+  baseline.messages[0].content = baseline.messages[0].content.replace(
+    ` ${followUpShapeInspectionInstructions}`,
+    "",
   );
+  const baselineContext = JSON.parse(baseline.messages[1].content);
+  delete baselineContext.customPartShapeInspection;
+  baseline.messages[1].content = JSON.stringify(baselineContext);
+  const baselineBytes = Buffer.byteLength(JSON.stringify(baseline));
   // The instruction and asset policy both include the same multibyte text.
   // The route has its own input limits.
   const prompt =
@@ -406,4 +396,18 @@ it("honors cancellation during measurement before requesting inference", async (
   controller.abort(new Error("Stop requested"));
   await expect(pending).rejects.toThrow("Stop requested");
   expect(fetcher).not.toHaveBeenCalled();
+});
+
+it("rejects stale selections and ambiguous named edits before model dispatch", async () => {
+  for (const options of [
+    { selected: "missing" },
+    {
+      selected: undefined,
+      prompt: "Adjust the Amber Lantern and the Marked Dial.",
+    },
+  ]) {
+    const fetcher = mockProvider();
+    await expect(request(fixture(), options)).rejects.toThrow();
+    expect(fetcher).not.toHaveBeenCalled();
+  }
 });

@@ -1,5 +1,16 @@
 # Development checkpoint
 
+## One-shot authoring implementation and integration — 2026-12-13
+
+The owner authorized building the roadmap, sustained iteration and E2E game testing. OpenRouter-only source is integrated with persisted measurable requirements, scoped atomic follow-ups, editable recipe parameter/graph patches, independent input-dependent win and reset/replay checks, Play instructions, and server-enforced output ceilings. Ordinary follow-ups retain old requirements; explicit redesign can replace them. Sponsored OpenRouter prompts can use the same one-stream plan without an additional model call. Cloud finalization now promotes the locally verified contract with an exact snapshot receipt and no automatic generation retry after metadata-sync failure.
+
+Deterministic evidence: six baseline journeys, all sixteen scoped browser checks (including ten edits, Undo/Redo/reload/export), four actual game families in editor/ZIP with win/loss/restart/second win, browser Manifold edit and exact GLB parity, and WebKit emulated mobile play. The software-rendered 160-entity benchmark retained a resource plateau across six return trips but missed provisional latency targets; native warm-up could not retain its WebGL context. These are fixtures and emulation, not live model quality or physical-phone proof.
+
+Integration source freeze passed 3,369 tests/303 files (59 tests in six optional-integration suites skipped), four further cloud-contract regressions, optimized build `6iuHDlPGd6W65JOloi3f2` and the 195-file portable source rebuild. Earlier scope regressions were fixed. Native Blender and two retired ChatGPT helper suites are excluded for the recorded namespace/instruction-size limitations. An isolated production-environment acceptance deployment can use the existing server-owned DeepSeek credential without exporting it; use a separate alias, max two calls, 4,096 output tokens, review off and automatic continuations off. The public production alias has not yet changed in this task.
+
+[Implementation/gates](one-shot-authoring-status.md), [baseline/prompts](evidence/oneshot-20261213/README.md), [scoped evidence](evidence/scoped-followups-20261213/README.md), [game/model evidence](evidence/oneshot-integration-20261213/README.md), [mobile/performance](evidence/oneshot-mobile-performance-20261213/README.md). Preserve the existing narrower key-specific and quota rules.
+
+
 ## OpenRouter-only scope and one-shot authoring proposal — 2026-12-13
 
 The owner deferred ChatGPT and requested OpenRouter-only connections plus a comprehensive one-shot games/models and follow-up plan. Source now removes ChatGPT/Gateway choices, clears the legacy startup preference, rejects retired connections before client requests, disables hosted login/generation/review regardless of old flags, and rejects Gateway API generation/review/catalog requests. Authenticated legacy cancel/logout cleanup remains available. Sponsored generation uses OpenRouter only and fails closed on stale Gateway configuration. Normal build/dev no longer builds the ChatGPT host. Saved project formats remain unchanged. These changes are local, not deployed.

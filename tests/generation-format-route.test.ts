@@ -122,7 +122,7 @@ it.each([
     provider: "free" as const,
     enabled: "1",
     format: "json-object",
-    expected: false,
+    expected: true,
   },
 ])(
   "gates the one-stream plan for $provider with $format and flag $enabled",

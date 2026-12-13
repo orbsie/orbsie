@@ -2,7 +2,7 @@
 
 ## Scope change — 2026-12-13
 
-The owner has deferred ChatGPT and made this release OpenRouter-only. B01, B02, B06, and Gateway-specific acceptance are no longer launch blockers. OpenRouter OAuth, reliability/recovery, quality, physical devices, performance, publication continuity, and the final freeze remain open. The OpenRouter-only implementation is local until promoted; the production evidence below describes the prior deployed scope. The December 3 source commit `c8071e3d` also postdates the recorded December 2 release. See [the proposed quality roadmap](one-shot-authoring-plan.md).
+The owner has deferred ChatGPT and made this release OpenRouter-only. B01, B02, B06, and Gateway-specific acceptance are no longer launch blockers. OpenRouter OAuth, reliability/recovery, quality, physical devices, performance, publication continuity, and the final freeze remain open. The OpenRouter-only implementation is local until promoted; the production evidence below describes the prior deployed scope. The December 3 source commit `c8071e3d` also postdates the recorded December 2 release. The owner subsequently authorized implementation and E2E testing; see [implementation status](one-shot-authoring-status.md) and the [quality roadmap](one-shot-authoring-plan.md).
 
 ## Historical release evidence
 

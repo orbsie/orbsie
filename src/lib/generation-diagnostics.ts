@@ -36,6 +36,7 @@ export const sceneProtocolSubreasons = [
   "strict-schema-rejected",
   "unsupported-command",
   "asset-policy-rejected",
+  "edit-scope-rejected",
   "modeling-policy-rejected",
   "model-geometry-rejected",
   "command-apply-rejected",

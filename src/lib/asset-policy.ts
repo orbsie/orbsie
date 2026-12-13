@@ -169,6 +169,24 @@ export function deriveAssetPolicy(
   return context;
 }
 
+/** A selection used only as a placement reference must not become a replacement target. */
+export function deriveScopedAssetPolicy(
+  prompt: string,
+  scope: AuthoringEditScope,
+  project: Pick<Project, "entities">,
+): AssetPolicyContext {
+  const placementOnly =
+    scope.kind === "selected" &&
+    scope.allowStandaloneAdditions &&
+    scope.entityIds.size === 0 &&
+    scope.groupIds.size === 0;
+  return deriveAssetPolicy(
+    prompt,
+    scope.kind === "selected" && !placementOnly ? scope.targetId : undefined,
+    project,
+  );
+}
+
 function targetEntity(project: Pick<Project, "entities">, id: string) {
   return project.entities.find((entity) => entity.id === id);
 }

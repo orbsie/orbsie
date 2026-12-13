@@ -94,6 +94,8 @@ export function generationFailureCopy(
         return "The model sent a progress or scene record in the wrong format. Your last working scene is safe.";
       if (sceneFailure?.protocolSubreason === "invalid-authoring-plan")
         return "The model sent a plan that could not be used for this edit. Your last working scene is safe.";
+      if (sceneFailure?.protocolSubreason === "edit-scope-rejected")
+        return "The model tried to change something outside this edit. Your last working scene is safe.";
       if (sceneFailure?.protocolSubreason === "invalid-authoring-step")
         return "The model reported a build checkpoint before changing the scene. Your last working scene is safe.";
       if (sceneFailure?.protocolSubreason === "model-geometry-rejected")
@@ -254,15 +256,17 @@ export function generationFeedbackInstruction(
         : " Write one complete authoring record or scene command per line in authoring order, without an enclosing object or array."
       : "";
   const authoringInstruction =
-    protocolSubreason === "notes-only" ||
-    protocolSubreason === "plan-only" ||
-    protocolSubreason === "plan-only-budget-unavailable"
-      ? " Start with the first scene command, skip optional progress notes, and finish the edit."
-      : protocolSubreason === "invalid-authoring-plan"
-        ? " Start with a scene command for a small edit. For a larger build, send one valid authoring_plan followed by scene commands."
-        : protocolSubreason === "invalid-authoring-step"
-          ? " Send scene commands for an accepted plan step before its authoring_step checkpoint."
-          : "";
+    protocolSubreason === "edit-scope-rejected"
+      ? " Change only the authorized targets and fields. Preserve unrelated objects, game rules and environment; do not expand the edit scope."
+      : protocolSubreason === "notes-only" ||
+          protocolSubreason === "plan-only" ||
+          protocolSubreason === "plan-only-budget-unavailable"
+        ? " Start with the first scene command, skip optional progress notes, and finish the edit."
+        : protocolSubreason === "invalid-authoring-plan"
+          ? " Start with a scene command for a small edit. For a larger build, send one valid authoring_plan followed by scene commands."
+          : protocolSubreason === "invalid-authoring-step"
+            ? " Send scene commands for an accepted plan step before its authoring_step checkpoint."
+            : "";
   const retryInstruction =
     options.smallerCorePassOnLength && finishReason === "length"
       ? " For this retry, produce a smaller complete core pass: keep only essential requested objects and commands, omit optional details and decoration, preserve enough output for commit_revision, and emit the commit as soon as the core is complete."

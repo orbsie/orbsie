@@ -4,7 +4,17 @@ import {
   sceneAnchorInstructions,
   sceneCopyInstructions,
 } from "../modeling-policy";
-import { deriveAssetPolicy, enforceAssetPolicy } from "../asset-policy";
+import {
+  deriveAssetPolicy,
+  deriveScopedAssetPolicy,
+  enforceAssetPolicy,
+} from "../asset-policy";
+import {
+  deriveAuthoringEditScope,
+  assertAuthoringEditCommand,
+  assertAuthoringEditResult,
+  AuthoringEditScopeError,
+} from "../authoring-edit-scope";
 import {
   compileParametricAssembly,
   reviseParametricAssembly,
@@ -74,7 +84,11 @@ import { generationRejectedValuesEvent } from "./generation-rejected-values";
 import { createManifoldPreflight } from "./manifold-preflight";
 import { repairTerminalCommit } from "./repair-terminal-commit";
 import { DEEPSEEK_FLASH_1017_MODEL } from "./free-provider-config";
-import { DEEPSEEK_MAX_REASONING_EFFORT } from "./deepseek-generation";
+import {
+  DEEPSEEK_MAX_REASONING_EFFORT,
+  limitProviderOutputTokens,
+} from "./deepseek-generation";
+import { generationMaxTokens } from "./generation-limits";
 import {
   findSurfaceMaterial,
   shortlistSurfaceMaterials,
@@ -192,7 +206,7 @@ export const authoringPromptSections = {
   objectContacts: `OBJECT CONTACTS: To trigger game rules when two authored objects meet or separate, use {type:"object-contact",firstId:"cart",secondId:"sensor",phase:"enter"} or phase:"exit". Both IDs must be distinct ready entities with geometry. The pair is unordered. Use a ready visual sensor at the right height and size for the moving actor. These events follow world-space bounds and sweep between continuous movement samples, so a thin sensor can detect a fast cart. Teleports from set_position only observe endpoints. An overlap enters once and can exit once when the objects physically separate. Hiding an object disarms its sensors. Existing collision triggers remain for contacts with the player. Use the same object-contact record as a verification check to witness either phase in the game trace.`,
   countdowns: `COUNTDOWNS: For time limits or effects that begin on a player action, use {type:"start_countdown",name:"repair",seconds:3} in that rule. Use a rule with trigger {type:"countdown",name:"repair"} for expiry. {type:"cancel_countdown",name:"repair"} cancels it if still running. Starting the same name again gives it a fresh duration. Seconds range from 0.05 to 3600. Use up to 16 distinct names, each with an expiry rule. Ordinary timer triggers still measure time since round start. Give players visible feedback when a countdown is armed, cancelled, or expires. In a verification case, {type:"countdown-expirations",name:"repair",count:1} counts delivered expirations in the current round, and count:0 can check the cancellation path. Verify the relevant objective or loss, as well as the timer event.`,
   traversalChecks: `TRAVERSAL VERIFICATION: When a route matters, include {type:"traverse",waypoints:[{type:"land",entityId:"lift"},{type:"ride",entityId:"lift",minMeters:0.5},{type:"bounce",entityId:"spring"},{type:"touch",entityId:"exit"}]} among a case's checks. Adapt the one to eight ordered waypoints to the actual route. Each waypoint needs a physical observation on a later frame than the preceding one. Land and bounce need descending contacts with ready platforms. Ride means an uninterrupted neutral-input segment where the same support physically carries the player by at least minMeters (0.05 to 100). Give the trace enough idle frames aboard a moving platform. For a requested jump route use segments holding jump from a reachable support and include {type:"jump"}. Use landing waypoints as well when the route requires separate supports. Teleports do not count. Touch works with continuous or grid movement. Land, ride, and bounce require continuous movement. Include normal controls, applicable outcome, and restart checks too.`,
-  gamePlaytest: `GAME VERIFICATION: For a game or a gameplay change, turn the user's essential mechanics into observable checks. Put verification:{version:1,cases:[{id:"finish",segments:[{frames:60,held:["right"]}],checks:[{type:"input-response"},{type:"outcome",outcome:"won"},{type:"score",comparison:"gte",value:5},{type:"restart"}]}]} on the final commit_revision, adapting this example to the real spawn, rules and requested thresholds. Each case starts fresh. Include input-response on a case where player input changes movement or the game state, restart, and a trace for each authored win or loss. Verify meaningful score changes when rules change score, plus any requested pickups ({type:"collect",entityId}) or progression ({type:"variable",name,comparison,value}). Score and variable comparisons are eq, gte or lte. For endless games check the requested scoring, collection or progression instead of adding an ending. Use up to four short cases and 1500 total frames at 60 Hz. Held controls are up, down, left, right and jump. A segment can also click one ready target ID on its first frame. Empty held waits. Describe the scene in the commit message and let Orbsie report what actually passed. For grid collection or travel games, prefer gridRoute:{targets:["pickup-id","exit-id"]} in a case instead of segments. List each distinct ready target in visit order, up to 12. Orbsie finds and replays real moves on the scene and still evaluates all checks. Include optional clickTargets, a unique subset of targets, to click an authored switch or other ready click target after the player reaches it on the route. Orbsie checks that the click can be delivered and replans from the resulting scene. Use optional settleFrames for a delayed outcome. Use input segments for precise timing, jump actions or other sequences outside a grid route. For a pickup the player must earn, use {type:"collect-after-input",entityId:"key"}; leave the spawn outside its contact bounds. If a grid obstacle must block access, use {type:"grid-blocker",entityId:"gate",targetId:"objective"}. Seal alternate routes with solid geometry. Orbsie checks that the closed obstacle prevents access, removing it permits access, and the actual run reaches the target after it hides or moves. Optionally set fromId to measure from a checkpoint instead of the spawn.`,
+  gamePlaytest: `GAME VERIFICATION: For a game or a gameplay change, turn the user's essential mechanics into observable checks. Put verification:{version:1,cases:[{id:"finish",segments:[{frames:60,held:["right"]}],checks:[{type:"input-response"},{type:"outcome",outcome:"won"},{type:"score",comparison:"gte",value:5},{type:"restart"}]}]} on the final commit_revision, adapting this example to the real spawn, rules and requested thresholds. Each case starts fresh. Include input-response on a case where player input changes movement or the game state, restart-replay, and a trace for each authored win or loss. For a win earned through player action, include {type:"input-dependent-win",neutralFrames:600}; choose a neutral observation horizon at least as long as the successful trace, up to 900 frames, so waiting alone cannot win. Use {type:"restart-replay"} to reset and replay the same input trace, checking equivalent terminal state. For an ordered puzzle, add a separate wrong-order trace with {type:"outcome",outcome:"playing"}. Verify meaningful score changes when rules change score, plus any requested pickups ({type:"collect",entityId}) or progression ({type:"variable",name,comparison,value}). Score and variable comparisons are eq, gte or lte. For endless games check the requested scoring, collection or progression instead of adding an ending. Use up to four short cases and 1500 total frames at 60 Hz. Held controls are up, down, left, right and jump. A segment can also click one ready target ID on its first frame. Empty held waits. Describe the scene in the commit message and let Orbsie report what actually passed. For grid collection or travel games, prefer gridRoute:{targets:["pickup-id","exit-id"]} in a case instead of segments. List each distinct ready target in visit order, up to 12. Orbsie finds and replays real moves on the scene and still evaluates all checks. Include optional clickTargets, a unique subset of targets, to click an authored switch or other ready click target after the player reaches it on the route. Orbsie checks that the click can be delivered and replans from the resulting scene. Use optional settleFrames for a delayed outcome. Use input segments for precise timing, jump actions or other sequences outside a grid route. For a pickup the player must earn, use {type:"collect-after-input",entityId:"key"}; leave the spawn outside its contact bounds. If a grid obstacle must block access, use {type:"grid-blocker",entityId:"gate",targetId:"objective"}. Seal alternate routes with solid geometry. Orbsie checks that the closed obstacle prevents access, removing it permits access, and the actual run reaches the target after it hides or moves. Optionally set fromId to measure from a checkpoint instead of the spawn.`,
   attachments: sceneAnchorInstructions,
   copies: sceneCopyInstructions,
   transformAnimation: `TRANSFORM ANIMATION: In set_game rules use {type:"animate_transform",entityId:"ready-id",channel:"rotation",mode:"once",keyframes:[{seconds:0,value:[0,0,0],easing:"ease-in-out"},{seconds:1,value:[0,1.57,0]}]} for timed poses such as a rotating door, rising platform, or expanding prop. Targets must be ready entities. Use 2–16 keys starting at zero, at least 1/60 second apart, on up to 24 entities. Position values are absolute world coordinates. Rotation uses local XYZ radians and can make full turns. Scale uses positive local factors from 0.01 to 64. Easing on each key applies to the segment that follows. Match the initial key to the intended starting pose, including any group transforms. Channels run together. Use once to hold the final pose, ping-pong to reverse, and loop when endpoint poses match. A new position track replaces path or steering on the same target. Stop all active tracks with stop_motion. Maintain clearances through the whole motion and exercise the moving geometry in gameplay verification when it affects a route.`,
@@ -233,9 +247,9 @@ function promptNeedsGameplayGuidance(
 ) {
   return Boolean(
     project.game ||
-      project.campaign ||
-      campaignPlanInstruction ||
-      GAMEPLAY_INTENT_PATTERN.test(prompt),
+    project.campaign ||
+    campaignPlanInstruction ||
+    GAMEPLAY_INTENT_PATTERN.test(prompt),
   );
 }
 
@@ -250,7 +264,7 @@ function authoringPlanInstructionForFormat(
     outputFormat === "ndjson"
       ? "For a multi-step build, you may begin with one authoring_plan object as the first non-note NDJSON line. Follow it with ordinary scene commands in dependency order."
       : "For a multi-step build, you may place one authoring_plan object inside the root commands array as its first non-note entry, never as a bare top-level object or extra root key. Follow it with ordinary scene commands in dependency order inside commands.";
-  return `${placement} A plan is optional for small edits. Describe the core object, world or game with concrete editable targets, compact step summaries and observable requirements. Declare must-have object IDs in ready-entities requirements. Mark discretionary detail as visual. Prioritize the first valid reservation and functional core. For objects, plan the dominant silhouette, named editable parts and their attachment order. Capture requested sizes, clearances and finishes as observable requirements. Reserve independent parts before sending their geometry so the browser can build adjacent parts together. Use a cheap coarse shape when it shows the intended form sooner, then refine with stable entity and recipe node IDs. For a game, attach one bounded verification suite to a gameplay requirement. Use the same checks and 60 Hz segments as GAME VERIFICATION. Make it cover the first playable core, including responsive controls, its objective and restart. The final commit may omit a duplicate suite and include new checks for mechanics added after the core. Only one gameplay requirement may carry a proof. A legacy playtest is an alternative to verification. Plan schema: ${authoringPlanSchemaJSON}`;
+  return `${placement} A plan is optional for small edits. Describe the core object, world or game with concrete editable targets, compact step summaries and observable requirements. Declare must-have object IDs in ready-entities requirements. Mark discretionary polish optional:true. Persist the design purpose, named parts and constraints in design. Use entity-dimensions, entity-material and ready-entity-count requirements for measurable user requests, with ready-entities for required IDs. A mandatory visual criterion remains unverified until an independent visual check; do not claim completion from a ready mesh alone. Record explicit unmeasurable requested appearance as visual, and mark discretionary visual polish optional:true. Prioritize the first valid reservation and functional core. For objects, plan the dominant silhouette, named editable parts and their attachment order. Capture requested sizes, clearances and finishes as observable requirements. Reserve independent parts before sending their geometry so the browser can build adjacent parts together. Use a cheap coarse shape when it shows the intended form sooner, then refine with stable entity and recipe node IDs. For a game, attach one bounded verification suite to a gameplay requirement. Use the same checks and 60 Hz segments as GAME VERIFICATION. Make it cover the first playable core, including responsive controls, its objective and restart. The final commit may omit a duplicate suite and include new checks for mechanics added after the core. Only one gameplay requirement may carry a proof. A legacy playtest is an alternative to verification. Plan schema: ${authoringPlanSchemaJSON}`;
 }
 
 function authoringCheckpointInstructionForFormat(
@@ -327,7 +341,7 @@ export function systemPromptForCapabilities(
 ) {
   const editableRecipeInstruction =
     recipePatches && browserModeling
-      ? "For a scoped edit to a ready browser-manifold model with a direct recipe, prefer patch_model_recipe with the scene entity id, expectedRevision equal to the current recipe revision, and replacements containing one to eight complete definitions of existing recipe nodes. Preserve each node id. The edit keeps the other nodes, output, transforms, collision and tint. Use a full set_geometry for additions or removals of graph nodes or if the saved job has a procedural authoring source."
+      ? "For a scoped edit to a ready browser-manifold model with a direct recipe, prefer patch_model_recipe with the scene entity id, expectedRevision equal to the current recipe revision, and a bounded patch: parameters [{id,path,value}] changes an existing scalar such as radius, count or size.0; replacements supplies complete existing node definitions; additions/removals/output can rewire the graph atomically. Use at most eight total patch actions. Preserve surviving IDs and all unrelated nodes, transforms, collision and tint. The final graph must be reachable and acyclic. Use set_geometry if the saved job has a procedural authoring source."
       : "";
   const assemblyInstruction =
     browserModeling &&
@@ -509,8 +523,21 @@ export function buildProviderMessages({
     prompt,
     surfaceSlotEditing,
   );
+  const scope = deriveAuthoringEditScope(prompt, selected, project);
   const userText = JSON.stringify({
     instruction: prompt,
+    ...(scope.kind === "selected"
+      ? {
+          editScope: {
+            targetId: scope.targetId,
+            intent: scope.intent,
+            entityIds: [...scope.entityIds],
+            groupIds: [...scope.groupIds],
+            environmentFields: [...scope.environmentFields],
+            rule: "Change only authorized targets and fields. Preserve all unrelated objects, game rules and environment. Do not expand the selection or rewrite the whole world.",
+          },
+        }
+      : {}),
     recentConversation: authoringHistory(project, prompt),
     localModeling,
     browserModeling,
@@ -593,7 +620,7 @@ export async function generateCommands({
   project,
   selected,
   signal,
-  maxTokens = 10000,
+  maxTokens: requestedMaxTokens,
   localModeling = false,
   browserModeling = false,
   modelingFeedback,
@@ -657,6 +684,17 @@ export async function generateCommands({
   reasoningEffort?: "low" | "medium" | "high" | "xhigh";
   keepaliveIntervalMs?: number;
 }) {
+  const maxTokens = limitProviderOutputTokens(
+    provider,
+    model,
+    Math.min(
+      generationMaxTokens(),
+      requestedMaxTokens ?? generationMaxTokens(),
+    ),
+  );
+  // Operators can disable every automatic continuation for a bounded acceptance run.
+  if (process.env.ORBSIE_GENERATION_CONTINUATIONS === "0")
+    claimGenerationContinuation = undefined;
   const observation = observability;
   const consumerAbort = new AbortController();
   const streamSignal = AbortSignal.any([signal, consumerAbort.signal]);
@@ -669,7 +707,12 @@ export async function generateCommands({
         });
   if (validatedReviewImage && capabilities?.imageInput?.supported !== true)
     throw new UnsupportedReviewImageError();
-  const assetPolicy = deriveAssetPolicy(prompt, selected, project);
+  const editScope = deriveAuthoringEditScope(prompt, selected, project);
+  selected = editScope.kind === "selected" ? editScope.targetId : undefined;
+  const assetPolicy = deriveScopedAssetPolicy(prompt, editScope, project);
+  // Selected edits are one transaction; a rejected later command must not
+  // promote an earlier fragment as a recoverable checkpoint.
+  if (editScope.kind === "selected") authoringCheckpoints = false;
   const requestedShape =
     provider === "openrouter" &&
     model.startsWith("deepseek/") &&
@@ -1057,6 +1100,7 @@ export async function generateCommands({
       function applyAndEnqueue(command: ModelCommand, deferCommit = false) {
         let applied: ReturnType<typeof applyModelOperation>;
         try {
+          assertAuthoringEditCommand(editScope, working, command);
           applied = applyModelOperation(
             working,
             {
@@ -1070,7 +1114,15 @@ export async function generateCommands({
             },
             cursor,
           );
+          assertAuthoringEditResult(editScope, applied.project, {
+            final: command.type === "commit_revision",
+          });
         } catch (error) {
+          if (error instanceof AuthoringEditScopeError)
+            throw new SceneProtocolError(finishReason, {
+              message: error.message,
+              protocolSubreason: "edit-scope-rejected",
+            });
           if (error instanceof z.ZodError) throw error;
           capturePrivateGenerationRejection({
             subreason: "command-apply-rejected",
@@ -1218,7 +1270,13 @@ export async function generateCommands({
             let draftCursor = cursor;
             const draftPolicy = { ...assetPolicy };
             for (const command of commands) {
-              const validated = enforceAssetPolicy(draft, command, draftPolicy);
+              const validated = enforceAssetPolicy(
+                draft,
+                command,
+                draftPolicy,
+                editScope,
+              );
+              assertAuthoringEditCommand(editScope, draft, validated);
               assertModelingCommand(validated, localModeling, browserModeling);
               const applied = applyModelOperation(
                 draft,
@@ -1233,10 +1291,16 @@ export async function generateCommands({
                 },
                 draftCursor,
               );
+              assertAuthoringEditResult(editScope, applied.project);
               draft = applied.project;
               draftCursor = applied.cursor;
             }
           } catch (error) {
+            if (error instanceof AuthoringEditScopeError)
+              throw new SceneProtocolError(finishReason, {
+                message: error.message,
+                protocolSubreason: "edit-scope-rejected",
+              });
             capturePrivateGenerationRejection({
               subreason: "parametric-assembly",
               text: line,
@@ -1410,7 +1474,7 @@ export async function generateCommands({
             protocolSubreason: "unsupported-command",
           });
         try {
-          command = enforceAssetPolicy(working, parsed, assetPolicy);
+          command = enforceAssetPolicy(working, parsed, assetPolicy, editScope);
         } catch (error) {
           if (error instanceof z.ZodError) throw error;
           throw new SceneProtocolError(finishReason, {
@@ -1418,12 +1482,16 @@ export async function generateCommands({
           });
         }
         try {
+          assertAuthoringEditCommand(editScope, working, command);
           assertModelingCommand(command, localModeling, browserModeling);
         } catch (error) {
           if (error instanceof z.ZodError) throw error;
           throw new SceneProtocolError(finishReason, {
             message: error instanceof Error ? error.message : undefined,
-            protocolSubreason: "modeling-policy-rejected",
+            protocolSubreason:
+              error instanceof AuthoringEditScopeError
+                ? "edit-scope-rejected"
+                : "modeling-policy-rejected",
           });
         }
         if (pendingCommit)
@@ -1897,8 +1965,9 @@ export async function generateCommands({
           deepSeekCorePass &&
           !(
             firstRoundError instanceof SceneProtocolError &&
-            firstRoundError.protocolSubreason ===
-              "parametric-assembly-revision-rejected"
+            (firstRoundError.protocolSubreason ===
+              "parametric-assembly-revision-rejected" ||
+              firstRoundError.protocolSubreason === "edit-scope-rejected")
           ) &&
           !validatedReviewImage &&
           !providerFinishGraceExpired &&
@@ -2122,9 +2191,7 @@ export async function generateCommands({
             draft: working,
             prompt,
             selected,
-            scopedToSelected:
-              assetPolicy.requestAssetPolicy === "new-only" &&
-              assetPolicy.scope === "selected",
+            scopedToSelected: editScope.kind === "selected",
             surfaceSlotEditing,
             uniformProcedural,
             explicitSurfaces,

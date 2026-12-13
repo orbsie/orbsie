@@ -23,12 +23,11 @@ function checkpoint(): GenerationRun {
   };
 }
 
-it("restores a scoped interrupted edit and its continuation instruction", () => {
+it("restarts an uncommitted selected edit with the original scoped instruction", () => {
   const run = checkpoint();
   const input = recoveredGenerationInput(run);
   expect(input.selected).toBe(run.selected);
-  expect(input.prompt).toContain("Preserve completed objects");
-  expect(input.prompt.endsWith(run.prompt)).toBe(true);
+  expect(input.prompt).toBe(run.prompt);
 });
 
 it("preserves every original instruction in a maximum-length prompt", () => {
@@ -81,4 +80,12 @@ it("rejects recovery snapshots with different identity, revision or unfinished e
       generationRunSchema.safeParse({ ...run, recoveryCheckpoint: invalid })
         .success,
     ).toBe(false);
+});
+
+it("retains continuation wording for a legacy edit with a committed checkpoint", () => {
+  const run = checkpoint();
+  run.checkpoint = { ...run.checkpoint, revision: 3 };
+  expect(recoveredGenerationInput(run).prompt).toContain(
+    "Preserve completed objects",
+  );
 });

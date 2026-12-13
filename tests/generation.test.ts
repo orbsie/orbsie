@@ -125,9 +125,9 @@ it("keeps prompt finishes and fresh-create rankings ahead of a selected surface"
   expect(fresh.surfaceMaterials).toEqual(shortlistSurfaceMaterials(prompt));
   expect(fresh).not.toHaveProperty("selectedEntityId");
   expect(fresh).not.toHaveProperty("selectedSurface");
-  const stale = materialRequest(project, prompt, "missing").payload;
-  expect(stale.surfaceMaterials).toEqual(fresh.surfaceMaterials);
-  expect(stale).not.toHaveProperty("selectedSurface");
+  expect(() => materialRequest(project, prompt, "missing")).toThrow(
+    "The selected object is no longer available",
+  );
 });
 
 it("bounds selected slot context and prioritizes the named slot using its exact ID", () => {
@@ -577,6 +577,8 @@ for (const provider of ["openrouter", "gateway"] as const) {
           "assemblyConnections",
           "instancesAndPatterns",
           "surfaceAssignments",
+          "stylizedFigure",
+          "architecturalLantern",
         ]);
       else expect(context.editableModelingBlocks).toBeUndefined();
       expect(request.messages[0].content).toContain(

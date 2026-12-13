@@ -284,14 +284,15 @@ it("restores the last committed project and UI history after a failed edit", asy
   expect(failed.history).toEqual([earlier]);
   expect(failed.future).toEqual([redoEntry]);
   expect(db.values.get("orbsie-draft")?.project).toEqual(project);
-  expect(failed.error).toBe(
-    "The model returned a scene change that could not be applied. Your last working scene is safe.",
-  );
+  expect(failed.error).toBe("New parts must belong to the selected model.");
   expect(failed.generationRecovery).toEqual({
     projectId: project.id,
     prompt: "Make the selected tree pink",
     selected: "tree-0",
     checkpoint: project,
+    feedback: expect.objectContaining({
+      protocolSubreason: "edit-scope-rejected",
+    }),
   });
 
   // A later selection alone must not make the failed request recover against
@@ -463,7 +464,7 @@ it("retains safe server diagnostics for an explicit retry without automatic call
 
 it.each([
   {
-    name: "scene application",
+    name: "scope boundary",
     rejected: {
       type: "set_game",
       game: {
@@ -476,14 +477,13 @@ it.each([
         ],
       },
     },
-    copy: "The model added game rules that refer to missing objects.",
+    copy: "This selected edit tried to change the world’s game rules.",
     feedback: {
       code: "INVALID_SCENE_PROTOCOL",
       issues: [],
-      protocolSubreason: "command-apply-rejected",
-      applicationReason: "missing-game-entity",
+      protocolSubreason: "edit-scope-rejected",
     },
-    correction: "Reference only IDs of ready objects.",
+    correction: "Change only the authorized targets and fields.",
   },
   {
     name: "command schema",
@@ -501,7 +501,7 @@ it.each([
   },
 ])(
   "retains editor $name feedback for an explicit retry from the saved scene",
-  async ({ rejected, copy, feedback, correction }) => {
+  async ({ name, rejected, copy, feedback, correction }) => {
     const project = readyProject({ revision: 7 });
     await orb.getState().load(project);
     await orb.getState().save();
@@ -536,7 +536,11 @@ it.each([
     const failed = orb.getState();
     const recovery = failed.generationRecovery!;
     expect(fetcher).toHaveBeenCalledOnce();
-    expect(failed.error).toBe(`${copy} Your last working scene is safe.`);
+    expect(failed.error).toBe(
+      name === "scope boundary"
+        ? copy
+        : `${copy} Your last working scene is safe.`,
+    );
     expect(failed.project).toEqual(project);
     expect(db.values.get("orbsie-draft")?.project).toEqual(project);
     expect(recovery).toMatchObject({

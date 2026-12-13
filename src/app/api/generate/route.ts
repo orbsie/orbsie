@@ -278,7 +278,6 @@ export async function POST(request: Request) {
     });
     const continuationIdentity = free && deepSeek ? identity : undefined;
     const authoringPlan =
-      (!free || parsed.data.authoringReview === true) &&
       parsed.data.authoringPlan === true &&
       process.env.ORBSIE_AUTHORING_PLAN === "1" &&
       (outputFormat === "ndjson" || outputFormat === "json-object");

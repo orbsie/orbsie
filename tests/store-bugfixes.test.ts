@@ -61,12 +61,17 @@ import {
   toCampaignManifest,
 } from "../src/lib/campaign-authoring-plan";
 import { fixtureEntities } from "../src/lib/fixtures";
-import { blankProject, projectSchema, type Project } from "../src/lib/protocol";
+import {
+  blankProject,
+  committed,
+  projectSchema,
+  type Project,
+} from "../src/lib/protocol";
 import { useOrb } from "../src/lib/store";
+import { projectSnapshotToken } from "../src/lib/server/project-snapshot-token";
 
 const AUTHORING_RUN_ID = "11111111-1111-4111-8111-111111111111";
 const VALID_TOKEN = "a".repeat(64);
-const NEXT_TOKEN = "b".repeat(64);
 
 const extendedConnection = {
   provider: "openrouter" as const,
@@ -197,8 +202,11 @@ describe("Bug #5: cloud generation journal account header binding", () => {
     const project = useOrb.getState().project;
     const rememberCloudBaseline = vi.fn(async () => true);
     const setConflict = vi.fn();
-    const calls: Array<{ url: string; method: string; accountHeader: string | null }> =
-      [];
+    const calls: Array<{
+      url: string;
+      method: string;
+      accountHeader: string | null;
+    }> = [];
 
     mocks.startRun.mockImplementation(
       async ({ project: current, runId, prompt, selected }) => ({
@@ -241,7 +249,9 @@ describe("Bug #5: cloud generation journal account header binding", () => {
             snapshotToken:
               body.project.revision === project.revision
                 ? VALID_TOKEN
-                : NEXT_TOKEN,
+                : projectSnapshotToken(
+                    JSON.parse(JSON.stringify(committed(body.project))),
+                  ),
           });
         }
         throw Error(`Unexpected fetch: ${method} ${url}`);
@@ -251,7 +261,10 @@ describe("Bug #5: cloud generation journal account header binding", () => {
     const journal = createCloudGenerationJournal({
       accountId,
       originProjectId: project.id,
-      originBaseline: { revision: project.revision, snapshotToken: VALID_TOKEN },
+      originBaseline: {
+        revision: project.revision,
+        snapshotToken: VALID_TOKEN,
+      },
       isAccountCurrent: () => true,
       setConflict,
       rememberCloudBaseline,
@@ -261,15 +274,23 @@ describe("Bug #5: cloud generation journal account header binding", () => {
 
     // First begin(): uploads models + PUT /api/projects
     await journal.begin(project, "run-1", "First prompt");
-    expect(mocks.upload).toHaveBeenLastCalledWith(project, expect.any(Function), {
-      accountId,
-    });
+    expect(mocks.upload).toHaveBeenLastCalledWith(
+      project,
+      expect.any(Function),
+      {
+        accountId,
+      },
+    );
 
     // Second begin() with different runId: uploads models + GET /api/projects?id=... + PUT /api/projects
     await journal.begin(project, "run-2", "Review correction");
-    expect(mocks.upload).toHaveBeenLastCalledWith(project, expect.any(Function), {
-      accountId,
-    });
+    expect(mocks.upload).toHaveBeenLastCalledWith(
+      project,
+      expect.any(Function),
+      {
+        accountId,
+      },
+    );
 
     // promoteVerified(): uploads models with accountId + signal, and PUT /api/projects
     const promoted = { ...project, revision: project.revision + 1 };
@@ -336,7 +357,8 @@ describe("Bug #8: fencing active extended runs before aborting", () => {
   }
 
   it("fences the server before aborting when set({ project }) replaces the project", async () => {
-    const { reviewStarted, stopAcknowledged, fetcher } = setupActiveExtendedRun();
+    const { reviewStarted, stopAcknowledged, fetcher } =
+      setupActiveExtendedRun();
     const pending = useOrb
       .getState()
       .run("Refine this scene", extendedConnection);
@@ -360,7 +382,8 @@ describe("Bug #8: fencing active extended runs before aborting", () => {
   });
 
   it("fences the server before aborting when resetLocalData() runs", async () => {
-    const { reviewStarted, stopAcknowledged, fetcher } = setupActiveExtendedRun();
+    const { reviewStarted, stopAcknowledged, fetcher } =
+      setupActiveExtendedRun();
     const pending = useOrb
       .getState()
       .run("Refine this scene", extendedConnection);
@@ -385,7 +408,8 @@ describe("Bug #8: fencing active extended runs before aborting", () => {
   });
 
   it("fences the server before aborting when load() opens another project", async () => {
-    const { reviewStarted, stopAcknowledged, fetcher } = setupActiveExtendedRun();
+    const { reviewStarted, stopAcknowledged, fetcher } =
+      setupActiveExtendedRun();
     const pending = useOrb
       .getState()
       .run("Refine this scene", extendedConnection);
@@ -409,7 +433,8 @@ describe("Bug #8: fencing active extended runs before aborting", () => {
   });
 
   it("fences the server before aborting when a concurrent run() supersedes an active extended run", async () => {
-    const { reviewStarted, stopAcknowledged, fetcher } = setupActiveExtendedRun();
+    const { reviewStarted, stopAcknowledged, fetcher } =
+      setupActiveExtendedRun();
     const firstRun = useOrb
       .getState()
       .run("Refine this scene", extendedConnection);
@@ -660,4 +685,55 @@ describe("Bug #11: redo() clears dangling selected entity ID", () => {
 
     expect(useOrb.getState().selected).toBe("tree-0");
   });
+});
+
+it("carries the exact promoted snapshot into the next same-revision cloud save and rejects a false receipt", async () => {
+  const original = useOrb.getState().project;
+  const remember = vi.fn(async () => true);
+  const payloads: Array<{ project: Project; baseSnapshotToken: string }> = [];
+  let forged = false;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (_url, init) => {
+      const payload = JSON.parse(String(init?.body));
+      payloads.push(payload);
+      return Response.json({
+        revision: payload.project.revision,
+        snapshotToken: forged
+          ? "f".repeat(64)
+          : projectSnapshotToken(
+              JSON.parse(
+                JSON.stringify(committed(projectSchema.parse(payload.project))),
+              ),
+            ),
+      });
+    }),
+  );
+  const journal = createCloudGenerationJournal({
+    accountId: "account",
+    originProjectId: original.id,
+    originBaseline: { revision: original.revision, snapshotToken: VALID_TOKEN },
+    isAccountCurrent: () => true,
+    setConflict: vi.fn(),
+    rememberCloudBaseline: remember,
+  });
+  const first = {
+    ...original,
+    title: "First saved contract",
+    revision: original.revision + 1,
+  };
+  useOrb.setState({ project: first });
+  await journal.promoteVerified(first, new AbortController().signal);
+  const second = { ...first, title: "Same revision with final build checks" };
+  useOrb.setState({ project: second });
+  await journal.promoteVerified(second, new AbortController().signal);
+  expect(payloads[1].baseSnapshotToken).toBe(
+    projectSnapshotToken(JSON.parse(JSON.stringify(committed(first)))),
+  );
+  expect(remember).toHaveBeenCalledTimes(2);
+  forged = true;
+  await expect(
+    journal.promoteVerified(second, new AbortController().signal),
+  ).rejects.toThrow("could not be synchronized");
+  expect(remember).toHaveBeenCalledTimes(2);
 });

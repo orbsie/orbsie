@@ -1,6 +1,18 @@
 "use client";
 
 import {
+  reconcileAuthoringPlan,
+  AuthoringContractConflictError,
+} from "./authoring-contract-followup";
+import {
+  deriveAuthoringEditScope,
+  assertAuthoringEditCommand,
+  assertAuthoringEditResult,
+  AuthoringEditScopeError,
+  type AuthoringEditScope,
+} from "./authoring-edit-scope";
+
+import {
   activeCampaignEditView,
   readCampaignEditSelection,
   type CampaignEditSelection,
@@ -34,6 +46,7 @@ import { evaluateBrowserProceduralInWorker } from "./browser-procedural-queue";
 import type { BrowserModelRecipe } from "./browser-modeling";
 import {
   deriveAssetPolicy,
+  deriveScopedAssetPolicy,
   enforceAssetPolicy,
   type AssetPolicyContext,
 } from "./asset-policy";
@@ -150,6 +163,7 @@ import {
 } from "./generation-diagnostics-client";
 import {
   generationDiagnostic,
+  SceneProtocolError,
   safeSceneFailureDetails,
   sceneFailureDetailsForRecord,
   type SceneFailureDetails,
@@ -2672,6 +2686,16 @@ export const useOrb = create<State>((setState, getState) => ({
             seen: new Set(),
           };
           let working = reviewedWithFinding;
+          const correctionScope = deriveAuthoringEditScope(
+            continuation.prompt,
+            continuation.selected,
+            reviewedWithFinding,
+          );
+          assetPolicy = deriveScopedAssetPolicy(
+            continuation.prompt,
+            correctionScope,
+            reviewedWithFinding,
+          );
           for (const input of result.corrections) {
             if (!currentAt()) throw Error("The scene review is stale.");
             const modelCommand = enforceAssetPolicy(
@@ -2683,7 +2707,9 @@ export const useOrb = create<State>((setState, getState) => ({
                 working,
               ),
               assetPolicy,
+              correctionScope,
             );
+            assertAuthoringEditCommand(correctionScope, working, modelCommand);
             assertModelingCommand(
               modelCommand,
               false,
@@ -2713,6 +2739,9 @@ export const useOrb = create<State>((setState, getState) => ({
               command,
             };
             const applied = applyOperation(working, envelope, cursor);
+            assertAuthoringEditResult(correctionScope, applied.project, {
+              final: command.type === "commit_revision",
+            });
             working = applied.project;
             cursor = applied.cursor;
             if (!stageCorrections && journal && durableRun) {
@@ -3050,13 +3079,28 @@ export const useOrb = create<State>((setState, getState) => ({
     const ruleRestartsBeforeGeneration = getState().ruleRestartCount;
     baseline = before;
     const initial = before.entities.length === 0;
-    const selected = initial
+    let selected = initial
       ? undefined
       : requestSelection === undefined
         ? stateBeforeRun.selected
         : (requestSelection ?? undefined);
+    let editScope: AuthoringEditScope;
+    try {
+      editScope = deriveAuthoringEditScope(prompt, selected, before);
+      selected = editScope.kind === "selected" ? editScope.targetId : undefined;
+    } catch (error) {
+      controller.abort();
+      if (active === controller) active = undefined;
+      setState({
+        error:
+          error instanceof AuthoringEditScopeError
+            ? error.message
+            : "This edit could not be scoped safely.",
+      });
+      return;
+    }
     const campaignPlan = before.campaign?.plan;
-    let assetPolicy = deriveAssetPolicy(prompt, selected, before);
+    let assetPolicy = deriveScopedAssetPolicy(prompt, editScope, before);
     const browserModeling = browserModelingAvailable();
     const reviewEnabled =
       (connection as GenerationConnection & { authoringReview?: boolean })
@@ -3561,16 +3605,26 @@ export const useOrb = create<State>((setState, getState) => ({
     let lastAppliedCommand: Command["type"] | undefined;
     const planRequested =
       connection.authoringPlan === true &&
-      (connection.provider === "openrouter" ||
-        connection.provider === "gateway");
+      (connection.provider === "openrouter" || connection.provider === "free");
     const checkpointsRequested =
       planRequested &&
       connection.authoringCheckpoints === true &&
+      !before.authoring?.plan &&
+      !resumedPlan &&
+      editScope.kind !== "selected" &&
       !journal &&
       !reviewEnabled;
     const buildPlan: { current?: AuthoringPlan } = {};
     const completionPlan = () =>
-      resumedPlan ?? buildPlan.current ?? before.authoring?.plan;
+      reconcileAuthoringPlan({
+        prior: before.authoring?.plan ?? resumedPlan,
+        proposed: buildPlan.current,
+        scope:
+          editScope.kind === "selected"
+            ? { ...editScope, protectedEntityIds: editScope.sharedGeometryIds }
+            : { kind: editScope.redesign ? "redesign" : "project" },
+        existingEntityIds: before.entities.map(({ id }) => id),
+      });
     const plannedGameplay = () =>
       completionPlan()?.requirements.find(
         (entry) =>
@@ -3660,10 +3714,21 @@ export const useOrb = create<State>((setState, getState) => ({
     const noteSceneCommandRejection = (error: unknown, input: unknown) => {
       if (
         reviewStarted ||
-        !(error instanceof SceneApplicationError || error instanceof ZodError)
+        !(
+          error instanceof SceneApplicationError ||
+          error instanceof ZodError ||
+          error instanceof AuthoringEditScopeError
+        )
       )
         return;
-      const details = generationDiagnostic(error, cursor.sequence + 1);
+      const details = generationDiagnostic(
+        error instanceof AuthoringEditScopeError
+          ? new SceneProtocolError(null, {
+              protocolSubreason: "edit-scope-rejected",
+            })
+          : error,
+        cursor.sequence + 1,
+      );
       if (!details) return;
       const rejection = {
         error: "Scene rejected.",
@@ -3714,7 +3779,9 @@ export const useOrb = create<State>((setState, getState) => ({
             connection.provider !== "chatgpt-hosted",
           ),
           assetPolicy,
+          editScope,
         );
+        assertAuthoringEditCommand(editScope, s.project, modelCommand);
         assertModelingCommand(modelCommand, false, browserModeling);
       } catch (error) {
         if (!(error instanceof EditorCatalogLookupError)) applyFailure = true;
@@ -3804,7 +3871,11 @@ export const useOrb = create<State>((setState, getState) => ({
       };
       let result: ReturnType<typeof applyOperation>;
       try {
+        assertAuthoringEditCommand(editScope, s.project, modelCommand);
         result = applyOperation(s.project, envelope, cursor);
+        assertAuthoringEditResult(editScope, result.project, {
+          final: command.type === "commit_revision",
+        });
       } catch (error) {
         // A parsed command can still fail against the current scene (for
         // example, a setter targeting an object that no longer exists). Keep
@@ -4138,6 +4209,7 @@ export const useOrb = create<State>((setState, getState) => ({
     const savePlannedStep = async (record: unknown) => {
       if (
         !checkpointsRequested ||
+        before.authoring?.plan !== undefined ||
         !buildPlan.current ||
         lastAppliedCommand === "commit_revision" ||
         !currentAt()
@@ -4147,6 +4219,7 @@ export const useOrb = create<State>((setState, getState) => ({
       if (!step.success) return;
       const snapshot = getState().project;
       const previous = baseline ?? before;
+      if (editScope.kind === "selected") return;
       const candidate = prepareAuthoringCheckpoint({
         plan: completionPlan()!,
         stepId: step.data.stepId,
@@ -4466,8 +4539,31 @@ export const useOrb = create<State>((setState, getState) => ({
           getState().draftHistory[project.id],
           finalizedProject,
         );
+      let cloudSyncFailed = false;
+      const cloudSyncCopy =
+        "Your world and build checks are saved on this device, but the account copy could not be updated. Save to your account to retry.";
+      if (journal?.promoteVerified && baseline?.authoring?.progress) {
+        try {
+          await journal.promoteVerified(baseline, signal);
+          if (
+            !currentAt(finalizedRevision) ||
+            getState().project !== finalizedProject
+          )
+            return;
+        } catch {
+          if (
+            !currentAt(finalizedRevision) ||
+            getState().project !== finalizedProject
+          )
+            return;
+          // A completed prompt must not be replayed because metadata sync failed.
+          cloudSyncFailed = true;
+        }
+      }
       markExperience(project.id, "generationComplete", experienceToken);
-      finishRunExperience(kind === "failed" ? "error" : "success");
+      finishRunExperience(
+        kind === "failed" || cloudSyncFailed ? "error" : "success",
+      );
       const savedReview = getState().interruptedReviewContinuation;
       const pendingExtendedReview =
         reviewIncomplete &&
@@ -4491,9 +4587,14 @@ export const useOrb = create<State>((setState, getState) => ({
             : undefined,
         interruptedReviewContinuation: pendingExtendedReview,
       });
-      publishActivity(kind, message, getState().project.revision);
+      publishActivity(
+        cloudSyncFailed ? "failed" : kind,
+        cloudSyncFailed ? cloudSyncCopy : message,
+        getState().project.revision,
+      );
       setState({
         building: false,
+        ...(cloudSyncFailed ? { error: cloudSyncCopy } : {}),
         notice:
           backgroundReviewStatus === "active"
             ? "Refinement is continuing in the background."
@@ -4507,9 +4608,14 @@ export const useOrb = create<State>((setState, getState) => ({
         generationRecovery: recovery,
         modelingFeedback: undefined,
       });
-      diagnostic.terminal({ reason: "completed" });
+      diagnostic.terminal(
+        cloudSyncFailed
+          ? { reason: "completion-record-failure", failureCode: "unknown" }
+          : { reason: "completed" },
+      );
       settleWithoutRenderer();
-      return kind === "completed" &&
+      return !cloudSyncFailed &&
+        kind === "completed" &&
         currentAt(finalizedRevision) &&
         getState().project === finalizedProject &&
         getState().saved
@@ -4569,7 +4675,7 @@ export const useOrb = create<State>((setState, getState) => ({
           ),
         applyCorrections: async ({ project: reviewed, result }) => {
           extendedReviewSignal?.throwIfAborted();
-          assetPolicy = deriveAssetPolicy(prompt, selected, reviewed);
+          assetPolicy = deriveScopedAssetPolicy(prompt, editScope, reviewed);
           const correctionRunId = crypto.randomUUID();
           if (!stageCorrections) {
             // World and game review still journal each correction segment.
@@ -4869,6 +4975,8 @@ export const useOrb = create<State>((setState, getState) => ({
               project.entities.map(({ id }) => id),
             );
             buildPlan.current = plan;
+            // Reject contradictory obligations before applying the first scene update.
+            completionPlan();
             endInitialWait();
             publishActivity(
               "waiting",
@@ -5440,6 +5548,9 @@ export const useOrb = create<State>((setState, getState) => ({
         error instanceof Error &&
         error.message === REVIEW_CORRECTION_GEOMETRY_ERROR;
       const catalogMissing = error instanceof EditorCatalogLookupError;
+      const localEditFailure =
+        error instanceof AuthoringContractConflictError ||
+        error instanceof AuthoringEditScopeError;
       const failureReason: GenerationStreamFailureReason | undefined =
         signal.aborted
           ? undefined
@@ -5455,6 +5566,7 @@ export const useOrb = create<State>((setState, getState) => ({
                   (providerFinishReason === "length"
                     ? "output-limit"
                     : applyFailure ||
+                        localEditFailure ||
                         parserFailure ||
                         error instanceof ZodError ||
                         error instanceof SyntaxError
@@ -5479,7 +5591,7 @@ export const useOrb = create<State>((setState, getState) => ({
           reason,
           failureCode: catalogMissing
             ? "host-unavailable"
-            : applyFailure && !journalFailure
+            : localEditFailure || (applyFailure && !journalFailure)
               ? "invalid-input"
               : generationFailureCode(reason),
           finishReason: providerFinishReason,
@@ -5493,7 +5605,12 @@ export const useOrb = create<State>((setState, getState) => ({
       ) {
         finishRunExperience("error");
         if (!reviewStarted)
-          publishActivity("failed", "This request could not be completed.");
+          publishActivity(
+            "failed",
+            localEditFailure
+              ? error.message
+              : "This request could not be completed.",
+          );
         const checkpoint = baseline ?? before;
         const buildHistory = getState().draftHistory[checkpoint.id];
         const buildRecovery = localBuildRecovery(buildHistory, checkpoint);
@@ -5592,23 +5709,25 @@ export const useOrb = create<State>((setState, getState) => ({
               ? { runId, recovery }
               : undefined,
           interruptedReviewContinuation,
-          error: correctionRejected
-            ? REVIEW_CORRECTION_GEOMETRY_ERROR
-            : reviewStarted ||
-                interruptedReviewContinuation?.reviewProfile === "extended"
-              ? (reviewFailureCopy ??
-                "Scene saved, but review could not finish. Your world is safe.")
-              : buildRecovery
-                ? "Build paused at a checkpoint saved on this device. Continue building when you’re ready."
-                : stale
-                  ? "Generation stopped after the account changed. Your last working scene is safe."
-                  : catalogMissing
-                    ? "A catalog model could not be loaded. Your last working scene is safe."
-                    : generationFailureCopy(
-                        failureReason ?? "parser-failure",
-                        sceneFailure?.application?.reason,
-                        sceneFailure,
-                      ),
+          error: localEditFailure
+            ? error.message
+            : correctionRejected
+              ? REVIEW_CORRECTION_GEOMETRY_ERROR
+              : reviewStarted ||
+                  interruptedReviewContinuation?.reviewProfile === "extended"
+                ? (reviewFailureCopy ??
+                  "Scene saved, but review could not finish. Your world is safe.")
+                : buildRecovery
+                  ? "Build paused at a checkpoint saved on this device. Continue building when you’re ready."
+                  : stale
+                    ? "Generation stopped after the account changed. Your last working scene is safe."
+                    : catalogMissing
+                      ? "A catalog model could not be loaded. Your last working scene is safe."
+                      : generationFailureCopy(
+                          failureReason ?? "parser-failure",
+                          sceneFailure?.application?.reason,
+                          sceneFailure,
+                        ),
         });
         if (reviewStarted)
           publishActivity(

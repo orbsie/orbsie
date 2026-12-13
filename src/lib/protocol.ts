@@ -61,7 +61,8 @@ import {
   browserModelRecipeSchema,
   pruneUnusedModelRecipeNodes,
   recoverBrowserModelRecipeOutput,
-  replaceBrowserModelRecipeNodes,
+  patchBrowserModelRecipe,
+  browserModelRecipePatchFieldsSchema,
 } from "./browser-modeling";
 import { browserProceduralSourceSchema } from "./browser-procedural";
 import {
@@ -985,7 +986,7 @@ const modelRecipePatchCommandSchema = z
     type: z.literal("patch_model_recipe"),
     id: z.string().regex(/^[\w-]{1,80}$/),
     expectedRevision: z.number().int().min(0).max(2_147_483_647),
-    replacements: z.array(browserModelNodeSchema).min(1).max(8),
+    ...browserModelRecipePatchFieldsSchema.shape,
   })
   .strict();
 type ModelRecipePatchCommand = z.infer<typeof modelRecipePatchCommandSchema>;
@@ -1044,9 +1045,9 @@ function lowerModelRecipePatch(
 
   let recipe;
   try {
-    recipe = replaceBrowserModelRecipeNodes(
+    recipe = patchBrowserModelRecipe(
       geometry.job.recipe,
-      command.replacements,
+      command,
       command.expectedRevision,
     );
   } catch (error) {

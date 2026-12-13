@@ -1,3 +1,9 @@
+import { reviewMaxTokens } from "./generation-limits";
+import {
+  deriveAuthoringEditScope,
+  assertAuthoringEditCommand,
+  assertAuthoringEditResult,
+} from "../authoring-edit-scope";
 import { modelingSceneSnapshot } from "./modeling-agent-context";
 import { z } from "zod";
 import {
@@ -14,6 +20,7 @@ import {
 } from "../modeling-policy";
 import {
   deriveAssetPolicy,
+  deriveScopedAssetPolicy,
   enforceAssetPolicy,
   normalizeGeneratedGeometryAssetPolicy,
 } from "../asset-policy";
@@ -76,6 +83,7 @@ import {
 import {
   DEEPSEEK_MAX_REASONING_EFFORT,
   deepSeekOutputLimit,
+  limitProviderOutputTokens,
 } from "./deepseek-generation";
 
 const MAX_REVIEW_RESPONSE_BYTES = 512 * 1024;
@@ -818,7 +826,11 @@ async function reviewFromProvider(
     stream: streamReview,
     ...(streamReview ? { stream_options: { include_usage: true } } : {}),
     ...(effort ? { reasoning: { effort } } : {}),
-    max_tokens: input.maxTokens ?? deepSeekLimit ?? DEFAULT_REVIEW_MAX_TOKENS,
+    max_tokens: limitProviderOutputTokens(
+      apiProvider,
+      input.model,
+      reviewMaxTokens(input.maxTokens),
+    ),
     messages: providerMessages(
       measured ? enrichedInstruction : instruction,
       measured ?? reviewData.baseline,
@@ -1128,7 +1140,16 @@ async function applyCorrections(
       provenance,
       corrections: [] as readonly ModelCommand[],
     };
-  const policy = deriveAssetPolicy(input.prompt, input.selected, input.project);
+  const editScope = deriveAuthoringEditScope(
+    input.prompt,
+    input.selected,
+    input.project,
+  );
+  const policy = deriveScopedAssetPolicy(
+    input.prompt,
+    editScope,
+    input.project,
+  );
   let project = input.project;
   let cursor: Cursor = {
     runId: crypto.randomUUID(),
@@ -1155,7 +1176,9 @@ async function applyCorrections(
         project,
         candidate as unknown as ModelCommand,
         policy,
+        editScope,
       );
+      assertAuthoringEditCommand(editScope, project, command);
       assertModelingCommand(command, false, input.browserModeling);
       const applied = applyModelOperation(
         project,
@@ -1170,6 +1193,7 @@ async function applyCorrections(
         },
         cursor,
       );
+      assertAuthoringEditResult(editScope, applied.project);
       project = applied.project;
       cursor = applied.cursor;
       updateSceneProvenance(provenance, command, project);
@@ -1192,6 +1216,7 @@ async function applyCorrections(
       },
       cursor,
     );
+    assertAuthoringEditResult(editScope, applied.project, { final: true });
     project = applied.project;
     corrections.push(commit);
     return { project, provenance, corrections };
@@ -1254,11 +1279,24 @@ export async function executeSceneReview(
     );
   }
   ensureActive(input.signal);
-  const assetPolicy = deriveAssetPolicy(
-    input.prompt,
-    input.selected,
-    input.project,
-  );
+  // A review may confirm an intentionally removed selection. Keep its ID as
+  // evidence; any attempted correction still has to resolve a valid write scope.
+  const removedSelection =
+    input.selected !== undefined &&
+    ![...input.project.entities, ...(input.project.groups ?? [])].some(
+      ({ id }) => id === input.selected,
+    );
+  const editScope = removedSelection
+    ? undefined
+    : deriveAuthoringEditScope(input.prompt, input.selected, input.project);
+  if (editScope)
+    input = {
+      ...input,
+      selected: editScope.kind === "selected" ? editScope.targetId : undefined,
+    };
+  const assetPolicy = editScope
+    ? deriveScopedAssetPolicy(input.prompt, editScope, input.project)
+    : deriveAssetPolicy(input.prompt, input.selected, input.project);
   const outputFormat = outputFormatFor(input) ?? "ndjson";
   const instruction = reviewPrompt(input, scope, assetPolicy, outputFormat);
   const content = await reviewContent(input, scope, reviewedBinding);
