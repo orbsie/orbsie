@@ -173,7 +173,7 @@ async function openContext() {
       if (
         bypass &&
         request.method() === "GET" &&
-        /^\/(?:assets|materials|player|modeling|api\/generated-models)(?:\/|$)/.test(
+        /^\/(?:assets|models|materials|player|modeling|api\/generated-models)(?:\/|$)/.test(
           url.pathname,
         )
       ) {
