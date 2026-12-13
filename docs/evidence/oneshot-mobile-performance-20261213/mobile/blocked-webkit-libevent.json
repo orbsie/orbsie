@@ -1,0 +1,72 @@
+{
+  "status": "blocked",
+  "startedAt": "2026-12-13T20:12:49.337Z",
+  "sourceCommit": "b75ee2d380a5741bbe7b8eab88f9ebc31eb26a28",
+  "evidenceClass": "Playwright WebKit touch emulation; not physical iOS Safari",
+  "physicalIosSafari": false,
+  "viewport": {
+    "width": 390,
+    "height": 844,
+    "deviceScaleFactor": 3,
+    "touchEmulation": true
+  },
+  "browser": {
+    "engine": "WebKit",
+    "engineVersion": "pending launch",
+    "executable": "~/.cache/ms-playwright/webkit-2359/pw_run.sh"
+  },
+  "editor": {
+    "url": "http://127.0.0.1:3179/",
+    "buildSourceCommit": "38e9030d",
+    "status": "not-started",
+    "signedOut": false,
+    "signedOutEvidence": null,
+    "rendererAvailability": null,
+    "rendererContexts": [],
+    "layout": null
+  },
+  "player": {
+    "status": "not-started",
+    "fixture": "docs/evidence/provider-e2e/gateway-reload-recovery/gateway/world.zip",
+    "fixtureSha256": "6bde327ef0c63ca558ed35d5a74e26e55098077006f3b065c5effa7261da084b",
+    "rendererContexts": [],
+    "renderer": null,
+    "layout": {},
+    "checks": {},
+    "currentPlayerFiles": {
+      "runtime.js": {
+        "bytes": 2494858,
+        "sha256": "e919f349897ff1a636a721e8af1dd1fa844b0b9a7e8a0f7445756c6c592fec2b"
+      },
+      "runtime.css": {
+        "bytes": 11620,
+        "sha256": "01b7dae3d971157568390268eaefe2c3494847ae28035b6668f75518eb877246"
+      },
+      "generated-geometry-worker.js": {
+        "bytes": 851301,
+        "sha256": "cf6aefd0db08de89b80b1c838601114d60b6a84e49ad484bb14a46371dcfab17"
+      },
+      "asset-geometry-worker.js": {
+        "bytes": 452305,
+        "sha256": "bcfce6373d98a11ff49cfaee35b8095703467b2e6808124c81869ebb870e7ec3"
+      }
+    }
+  },
+  "network": {
+    "generationRequests": [],
+    "externalRequests": [],
+    "blockedWrites": []
+  },
+  "errors": {
+    "page": [],
+    "console": [],
+    "failedRequests": [],
+    "httpResponses": []
+  },
+  "cleanup": {
+    "localServerClosed": true,
+    "temporaryFilesRemoved": true
+  },
+  "blocker": "browserType.launch: Target page, context or browser has been closed\nBrowser logs:\n\n<launching> ~/.cache/ms-playwright/webkit-2359/pw_run.sh --inspector-pipe --headless --no-startup-window\n<launched> pid=1777794\n[pid=1777794][err] ~/.cache/ms-playwright/webkit-2359/minibrowser-wpe/bin/MiniBrowser: error while loading shared libraries: libevent-2.1.so.7: cannot open shared object file: No such file or directory\nCall log:\n\u001b[2m  - <launching> ~/.cache/ms-playwright/webkit-2359/pw_run.sh --inspector-pipe --headless --no-startup-window\u001b[22m\n\u001b[2m  - <launched> pid=1777794\u001b[22m\n\u001b[2m  - [pid=1777794][err] ~/.cache/ms-playwright/webkit-2359/minibrowser-wpe/bin/MiniBrowser: error while loading shared libraries: libevent-2.1.so.7: cannot open shared object f",
+  "finishedAt": "2026-12-13T20:12:49.557Z"
+}

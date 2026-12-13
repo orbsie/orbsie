@@ -1,0 +1,75 @@
+{
+  "passed": false,
+  "runId": "2026-12-13T20-13-15-951Z",
+  "scope": "160 ready entities; six repeated outer-cluster travel and home reentry cycles",
+  "entities": 160,
+  "residentCap": 48,
+  "cycleCount": 6,
+  "selectedId": "outer-visible-00",
+  "warmup": {},
+  "cycles": [],
+  "providerCalls": 0,
+  "externalRequests": [],
+  "pageErrors": [],
+  "consoleErrors": [
+    "THREE.WebGLProgram: Shader Error 0 - VALIDATE_STATUS false\n\nMaterial Name: EquirectangularToCubeUV\nMaterial Type: ShaderMaterial\n\nProgram Info Log: \n\n",
+    "THREE.WebGLProgram: Shader Error 1282 - VALIDATE_STATUS false\n\nMaterial Name: PMREMGGXConvolution\nMaterial Type: ShaderMaterial\n\nProgram Info Log: \n\n",
+    "THREE.WebGLProgram: Shader Error 1282 - VALIDATE_STATUS false\n\nMaterial Name: \nMaterial Type: MeshStandardMaterial\n\nProgram Info Log: \n\n",
+    "THREE.WebGLProgram: Shader Error 1282 - VALIDATE_STATUS false\n\nMaterial Name: \nMaterial Type: PointsMaterial\n\nProgram Info Log: \n\n"
+  ],
+  "limitations": [
+    "The fixture bundles production-mode shared renderer components and uses 160 small custom boxes with reduced motion.",
+    "rAF measures browser callback cadence; input and update timings end in renderer callbacks and exclude GPU completion and display scanout.",
+    "Input and transform samples run at the settled destination after travel. Transform timing starts after local validation and excludes provider, network and geometry decoding.",
+    "CDP measures the tab's JS heap, with garbage collection requested only at the two settled endpoints. GPU and other process allocations are outside this measurement.",
+    "Desktop hardware and the direct Canvas2D path provide fixture observations. Representative laptop and physical-phone checks are separate."
+  ],
+  "assumptions": [
+    "The opt-in fixture appends 40 outer-cluster entities (30 visible and 10 nearby) to the unchanged 120-entity default scene.",
+    "One warm traversal forms both home and outer residents before the six measured return checks.",
+    "Settled WebGL resource growth tolerance over the warm home baseline is +8 geometries, +2 textures, and +2 programs."
+  ],
+  "runtime": {
+    "sourceCommit": "b75ee2d380a5741bbe7b8eab88f9ebc31eb26a28",
+    "browser": {
+      "name": "Chromium",
+      "version": "153.0.8010.12",
+      "mode": "native",
+      "headless": false
+    },
+    "node": "v22.22.0",
+    "platform": "linux 6.8.0-146-generic",
+    "architecture": "x64",
+    "hardware": {
+      "cpuModel": "AMD EPYC 9755 128-Core Emb Processor",
+      "logicalCpuCount": 256,
+      "hostVisibleMemoryGiB": 122.84
+    },
+    "browserPage": {
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/153.0.0.0 Safari/537.36",
+      "hardwareConcurrency": 80,
+      "deviceMemoryGiB": 32,
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "devicePixelRatio": 1,
+      "renderer": "webgl"
+    }
+  },
+  "webgl": {
+    "renderer": "webgl",
+    "cycles": [],
+    "heap": {
+      "supported": false,
+      "samples": []
+    },
+    "rendererDetails": {
+      "contextVersion": null,
+      "debugRenderer": "unavailable"
+    }
+  },
+  "error": "Expected a native GPU renderer, saw unavailable.",
+  "stack": "AssertionError [ERR_ASSERTION]: Expected a native GPU renderer, saw unavailable.\n    at file://scripts/measure-growing-world-runtime.mjs:588:12",
+  "evidenceDirectory": "<scratch>/product-performance-candidate/160-entity-native-2026-12-13T20-13-15-951Z"
+}
