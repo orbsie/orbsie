@@ -1247,6 +1247,7 @@ interface State {
   project: Project;
   phase: Phase;
   playing: boolean;
+  playbackEpoch: number;
   roundProject?: Project;
   checkedBuild?: Project;
   awaitingCheckedBuild?: boolean;
@@ -1341,6 +1342,7 @@ type GenerationUiCheckpoint = Pick<
   State,
   | "phase"
   | "playing"
+  | "playbackEpoch"
   | "selected"
   | "score"
   | "won"
@@ -1351,6 +1353,13 @@ type GenerationUiCheckpoint = Pick<
   | "history"
   | "future"
 >;
+
+function shouldPreservePlayback(state: State, before: GenerationUiCheckpoint) {
+  return (
+    Boolean(state.roundProject) || state.playbackEpoch !== before.playbackEpoch
+  );
+}
+
 type LeaseStorage = Pick<Storage, "getItem" | "setItem">;
 type DraftLease = { owner: string; expiresAt: number };
 const LEASE_MS = 45000;
@@ -1546,6 +1555,7 @@ export const useOrb = create<State>((setState, getState) => ({
   project: blankProject(),
   phase: "landing",
   playing: false,
+  playbackEpoch: 0,
   building: false,
   history: [],
   future: [],
@@ -1601,6 +1611,8 @@ export const useOrb = create<State>((setState, getState) => ({
         campaignPlayback: undefined,
       };
     const state = getState();
+    if (patch.playing !== undefined && patch.playing !== state.playing)
+      patch = { ...patch, playbackEpoch: state.playbackEpoch + 1 };
     if (
       !(patch.playing ?? state.playing) &&
       ("selected" in patch ||
@@ -1623,6 +1635,7 @@ export const useOrb = create<State>((setState, getState) => ({
     if (state.playing && state.roundProject === checked) return true;
     setState({
       playing: true,
+      playbackEpoch: state.playbackEpoch + 1,
       roundProject: checked,
       selected: undefined,
       score: [],
@@ -2114,10 +2127,12 @@ export const useOrb = create<State>((setState, getState) => ({
       run && baseline?.revision === run.initialRevision
         ? run.recovery
         : undefined;
+    const restorePlayback = recovery && !shouldPreservePlayback(s, recovery);
+    const selected = restorePlayback ? recovery.selected : s.selected;
     const recoverySelected =
-      recovery?.selected &&
-      committedWorld.entities.some((entity) => entity.id === recovery.selected)
-        ? recovery.selected
+      selected &&
+      committedWorld.entities.some((entity) => entity.id === selected)
+        ? selected
         : undefined;
     void removePersistedInterruptedReviewContinuation(s.project.id);
     setState({
@@ -2144,18 +2159,19 @@ export const useOrb = create<State>((setState, getState) => ({
           },
         ].slice(-24),
       }),
-      ...(recovery && !s.roundProject
+      ...(recovery && {
+        selected: recoverySelected,
+        history: recovery.history,
+        future: recovery.future,
+      }),
+      ...(restorePlayback
         ? {
-            selected: recoverySelected,
-            playing: recovery.playing,
             score: recovery.score,
             won: recovery.won,
             lost: recovery.lost,
             gameScore: recovery.gameScore,
             ruleRestartCount: recovery.ruleRestartCount,
             reset: recovery.reset,
-            history: recovery.history,
-            future: recovery.future,
           }
         : {}),
       ...(buildRecovery &&
@@ -3105,6 +3121,7 @@ export const useOrb = create<State>((setState, getState) => ({
       phase: stateBeforeRun.phase,
       selected: stateBeforeRun.selected,
       playing: stateBeforeRun.playing,
+      playbackEpoch: stateBeforeRun.playbackEpoch,
       score: stateBeforeRun.score,
       won: stateBeforeRun.won,
       lost: stateBeforeRun.lost,
@@ -5838,14 +5855,21 @@ export const useOrb = create<State>((setState, getState) => ({
                   reviewImageSupported,
                 }
               : undefined;
+        const currentUi = getState();
         const restoreUi =
-          checkpoint.revision > before.revision || getState().roundProject
-            ? getState()
-            : preservedUiState;
+          checkpoint.revision > before.revision ? currentUi : preservedUiState;
+        const restorePlayback = shouldPreservePlayback(
+          currentUi,
+          preservedUiState,
+        )
+          ? currentUi
+          : restoreUi;
         const recoverySelected =
-          restoreUi.selected &&
-          checkpoint.entities.some((entity) => entity.id === restoreUi.selected)
-            ? restoreUi.selected
+          restorePlayback.selected &&
+          checkpoint.entities.some(
+            (entity) => entity.id === restorePlayback.selected,
+          )
+            ? restorePlayback.selected
             : undefined;
         const reviewFailureCopy = savedAuthoringReviewFailureCopy(
           error,
@@ -5881,13 +5905,12 @@ export const useOrb = create<State>((setState, getState) => ({
           project: checkpoint,
           ...(buildRecovery ? { saved: true } : {}),
           selected: recoverySelected,
-          playing: restoreUi.playing,
-          score: restoreUi.score,
-          won: restoreUi.won,
-          lost: restoreUi.lost,
-          gameScore: restoreUi.gameScore,
-          ruleRestartCount: restoreUi.ruleRestartCount,
-          reset: restoreUi.reset,
+          score: restorePlayback.score,
+          won: restorePlayback.won,
+          lost: restorePlayback.lost,
+          gameScore: restorePlayback.gameScore,
+          ruleRestartCount: restorePlayback.ruleRestartCount,
+          reset: restorePlayback.reset,
           history:
             buildRecovery &&
             buildHistory &&

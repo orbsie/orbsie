@@ -26,6 +26,7 @@ vi.mock("idb-keyval", () => ({
 }));
 
 import { blankProject, commandSchema, type Command } from "../src/lib/protocol";
+import { renderedProject } from "../src/lib/campaign-world";
 import { fixtureEntities } from "../src/lib/fixtures";
 import { selectableAuthoringActivityEntity, useOrb } from "../src/lib/store";
 import {
@@ -921,6 +922,78 @@ describe("store authoring activity", () => {
         ),
     ).toBe(false);
   });
+
+  it.each([
+    { ending: "Stop", mode: "Edit" },
+    { ending: "stream failure", mode: "Edit" },
+    { ending: "Stop", mode: "Play" },
+    { ending: "stream failure", mode: "Play" },
+  ])(
+    "keeps $mode after $ending rolls back a follow-up",
+    async ({ ending, mode }) => {
+      const checked = useOrb.getState().project;
+      useOrb.setState({ checkedBuild: checked });
+      expect(useOrb.getState().playCheckedBuild()).toBe(true);
+      const target = checked.entities[0]!.id;
+      const finishStream = deferred<void>();
+      let cancelled = false;
+      const encoder = new TextEncoder();
+      vi.stubGlobal(
+        "fetch",
+        vi.fn<typeof fetch>(
+          async () =>
+            new Response(
+              new ReadableStream({
+                start(controller) {
+                  controller.enqueue(
+                    encoder.encode(
+                      `${JSON.stringify({
+                        type: "set_label",
+                        id: target,
+                        label: "Uncommitted label",
+                      })}\n`,
+                    ),
+                  );
+                  void finishStream.promise.then(() => {
+                    if (!cancelled) controller.close();
+                  });
+                },
+                cancel() {
+                  cancelled = true;
+                },
+              }),
+            ),
+        ),
+      );
+
+      const run = useOrb.getState().run("Rename this object", connection);
+      await vi.waitFor(() =>
+        expect(useOrb.getState().project.revision).toBe(checked.revision + 1),
+      );
+      const activeReset = useOrb.getState().reset + 1;
+      useOrb.getState().set({ gameScore: 4, won: true, reset: activeReset });
+      if (mode === "Edit")
+        useOrb.getState().set({ playing: false, selected: target });
+      if (ending === "Stop") useOrb.getState().stop();
+      finishStream.resolve();
+      await run;
+
+      const scene = useOrb.getState();
+      expect(scene.project).toEqual(checked);
+      expect(scene.building).toBe(false);
+      expect(scene.playing).toBe(mode === "Play");
+      expect(scene.roundProject).toBe(mode === "Play" ? checked : undefined);
+      expect(renderedProject(scene)).toBe(
+        mode === "Play" ? checked : scene.project,
+      );
+      expect(scene.selected).toBe(mode === "Edit" ? target : undefined);
+      expect(scene).toMatchObject({
+        gameScore: 4,
+        won: true,
+        reset: activeReset,
+      });
+    },
+  );
 
   it("classifies invalid streamed commands as client validation failures", async () => {
     vi.stubGlobal(
