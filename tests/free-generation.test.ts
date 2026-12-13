@@ -88,9 +88,14 @@ function request(extra = {}) {
   });
 }
 
-it.each(["free", "extended"] as const)(
-  "sends revision-bound shape evidence through the %s DeepSeek generation route",
-  async (profile) => {
+it.each([
+  { profile: "free", configured: "10000", allowance: 4096 },
+  { profile: "free", configured: "512", allowance: 512 },
+  { profile: "extended", configured: "10000", allowance: 4096 },
+  { profile: "extended", configured: "512", allowance: 512 },
+] as const)(
+  "sends revision-bound shape evidence through $profile DeepSeek under the $allowance-token cap",
+  async ({ profile, configured, allowance }) => {
     const extended = profile === "extended";
     vi.stubEnv("BETTER_AUTH_URL", "https://orbsie.test");
     vi.stubEnv("DATABASE_URL", "synthetic");
@@ -98,6 +103,7 @@ it.each(["free", "extended"] as const)(
     vi.stubEnv("FREE_GENERATION_PROVIDER", "openrouter");
     vi.stubEnv("OPENROUTER_API_KEY_FREE", "private-synthetic-openrouter-key");
     vi.stubEnv("ORBSIE_GENERATION_FORMAT_OVERRIDES", "");
+    vi.stubEnv("ORBSIE_GENERATION_MAX_TOKENS", configured);
     const onComplete = vi.fn();
     if (extended) {
       vi.stubEnv("ORBSIE_AUTHORING_REVIEW", "1");
@@ -171,7 +177,7 @@ it.each(["free", "extended"] as const)(
     const submitted = JSON.parse(body);
     expect(submitted).toMatchObject({
       model: OPENROUTER_FREE_MODEL,
-      max_tokens: 393_216,
+      max_tokens: allowance,
       reasoning: { effort: "xhigh" },
     });
     const payload = JSON.parse(submitted.messages[1].content);
@@ -188,11 +194,15 @@ it.each(["free", "extended"] as const)(
   },
 );
 
-it.each(["stop", "length"])(
-  "uses at most one quota-reserved follow-up after a thinking-only DeepSeek cutoff (%s)",
-  async (finish) => {
+it.each([
+  { finish: "stop", cap: 4096 },
+  { finish: "length", cap: 512 },
+])(
+  "uses at most one quota-reserved DeepSeek follow-up under $cap tokens ($finish)",
+  async ({ finish, cap }) => {
     vi.stubEnv("FREE_GENERATION_PROVIDER", "openrouter");
     vi.stubEnv("OPENROUTER_API_KEY_FREE", "private-synthetic-openrouter-key");
+    vi.stubEnv("ORBSIE_GENERATION_MAX_TOKENS", String(cap));
     const frame = (delta: object, finish_reason: string) =>
       new Response(
         `data: ${JSON.stringify({ choices: [{ delta, finish_reason }] })}\n\n`,
@@ -218,7 +228,7 @@ it.each(["stop", "length"])(
     expect(upstream).toHaveBeenCalledTimes(2);
     for (const [, options] of upstream.mock.calls) {
       expect(JSON.parse(String(options?.body))).toMatchObject({
-        max_tokens: 393_216,
+        max_tokens: cap,
         reasoning: { effort: "xhigh" },
       });
     }
@@ -324,37 +334,41 @@ it.each([
   },
 );
 
-it("retries a connected OpenRouter DeepSeek cutoff without charging free prompts", async () => {
-  const commit = { type: "commit_revision", message: "Ready" };
-  const upstream = vi
-    .fn(
-      async (_url: string, _options?: RequestInit) =>
-        new Response(
-          `data: ${JSON.stringify({ choices: [{ delta: { content: JSON.stringify(commit) }, finish_reason: "stop" }] })}\n\n`,
-        ),
-    )
-    .mockResolvedValueOnce(
-      new Response('data: {"choices":[{"finish_reason":"length"}]}\n\n'),
+it.each([512, 4096, 10000])(
+  "keeps each connected DeepSeek call within %i tokens without charging free prompts",
+  async (cap) => {
+    vi.stubEnv("ORBSIE_GENERATION_MAX_TOKENS", String(cap));
+    const commit = { type: "commit_revision", message: "Ready" };
+    const upstream = vi
+      .fn(
+        async (_url: string, _options?: RequestInit) =>
+          new Response(
+            `data: ${JSON.stringify({ choices: [{ delta: { content: JSON.stringify(commit) }, finish_reason: "stop" }] })}\n\n`,
+          ),
+      )
+      .mockResolvedValueOnce(
+        new Response('data: {"choices":[{"finish_reason":"length"}]}\n\n'),
+      );
+    vi.stubGlobal("fetch", upstream);
+    const response = await POST(
+      request({
+        provider: "openrouter",
+        key: "private-synthetic-openrouter-key",
+        model: OPENROUTER_FREE_MODEL,
+      }),
     );
-  vi.stubGlobal("fetch", upstream);
-  const response = await POST(
-    request({
-      provider: "openrouter",
-      key: "private-synthetic-openrouter-key",
-      model: OPENROUTER_FREE_MODEL,
-    }),
-  );
-  expect(JSON.parse((await response.text()).trim())).toEqual(commit);
-  expect(quota.claim).not.toHaveBeenCalled();
-  expect(quota.claimContinuation).not.toHaveBeenCalled();
-  expect(upstream).toHaveBeenCalledTimes(2);
-  for (const [, options] of upstream.mock.calls) {
-    expect(JSON.parse(String(options?.body))).toMatchObject({
-      max_tokens: 393_216,
-      reasoning: { effort: "xhigh" },
-    });
-  }
-});
+    expect(JSON.parse((await response.text()).trim())).toEqual(commit);
+    expect(quota.claim).not.toHaveBeenCalled();
+    expect(quota.claimContinuation).not.toHaveBeenCalled();
+    expect(upstream).toHaveBeenCalledTimes(2);
+    for (const [, options] of upstream.mock.calls) {
+      expect(JSON.parse(String(options?.body))).toMatchObject({
+        max_tokens: cap,
+        reasoning: { effort: "xhigh" },
+      });
+    }
+  },
+);
 it("forces the sponsored OpenRouter connection despite client overrides, with bounded output", async () => {
   const endpoint = "https://openrouter.ai/api/v1/chat/completions";
   const model = OPENROUTER_FREE_MODEL;
@@ -390,16 +404,14 @@ it("forces the sponsored OpenRouter connection despite client overrides, with bo
   const body = JSON.parse(options.body as string);
   expect(body).toMatchObject({
     model,
-    max_tokens: 393_216,
+    max_tokens: 4096,
   });
   expect(body.reasoning).toEqual({ effort: "xhigh" });
   expect(body.provider).toEqual({
     ignore: ["Krea"],
     require_parameters: true,
   });
-  expect(body.messages[0].content).toContain(
-    "COMPLETE THE CORE IN THIS PASS",
-  );
+  expect(body.messages[0].content).toContain("COMPLETE THE CORE IN THIS PASS");
   expect(
     JSON.parse(JSON.parse(options.body as string).messages[1].content)
       .browserModeling,
@@ -409,6 +421,16 @@ it("forces the sponsored OpenRouter connection despite client overrides, with bo
   expect(JSON.stringify([...response.headers])).not.toContain(
     "private-synthetic",
   );
+});
+it("rejects an invalid server budget before admitting or sending a free request", async () => {
+  vi.stubEnv("ORBSIE_GENERATION_MAX_TOKENS", "10001");
+  const upstream = vi.fn();
+  vi.stubGlobal("fetch", upstream);
+  const response = await POST(request());
+  expect(response.status).toBe(500);
+  expect(requireGenerationModel).not.toHaveBeenCalled();
+  expect(quota.claim).not.toHaveBeenCalled();
+  expect(upstream).not.toHaveBeenCalled();
 });
 it("forwards an explicitly advertised browser capability to the shared provider", async () => {
   const upstream = vi.fn(
@@ -497,7 +519,7 @@ it.each([
       const continuation = JSON.parse(String(upstream.mock.calls[1][1]?.body));
       expect(continuation).toMatchObject({
         model: OPENROUTER_FREE_MODEL,
-        max_tokens: 393_216,
+        max_tokens: 4096,
       });
       expect(continuation.messages.at(-1).content).toContain('"id":"rocket"');
     }
@@ -630,7 +652,7 @@ it.each(["rejected-command", "output-limit", "content-filter"] as const)(
     expect(upstream).toHaveBeenCalledTimes(2);
     const continuation = JSON.parse(String(upstream.mock.calls[1][1]?.body));
     const context = JSON.parse(continuation.messages.at(-1).content);
-    expect(continuation.max_tokens).toBe(393_216);
+    expect(continuation.max_tokens).toBe(4096);
     expect(context).toMatchObject({
       reason,
       project: { entities: [reserved.entity] },
