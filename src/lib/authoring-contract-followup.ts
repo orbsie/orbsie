@@ -239,8 +239,12 @@ export function reconcileAuthoringPlan(input: {
       added,
     );
     const { design: _proposedDesign, ...scopedProposal } = proposal;
+    const intent =
+      scope.kind === "project" && proposal.intent === "game"
+        ? "game"
+        : (prior ?? scopedProposal).intent;
     return compileAuthoringPlan(
-      { ...(prior ?? scopedProposal), requirements, steps },
+      { ...(prior ?? scopedProposal), intent, requirements, steps },
       [
         ...existingEntityIds,
         ...(prior?.requirements.flatMap(authoringRequirementTargets) ?? []),

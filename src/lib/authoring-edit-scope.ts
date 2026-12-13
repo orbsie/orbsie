@@ -1,4 +1,5 @@
 import { applyArtDirectionPatch } from "./art-direction";
+import { isGameCreationClarification } from "./authoring-game-intent";
 import type { GameProgram } from "./game-program";
 import type { Entity, Group, ModelCommand, Project } from "./protocol";
 
@@ -262,6 +263,8 @@ export function deriveAuthoringEditScope(
     !worldPreservation.test(instruction)
   )
     return projectScope(true);
+  if (!project.game && isGameCreationClarification(instruction))
+    return projectScope();
 
   const nodes = [...project.entities, ...(project.groups ?? [])];
   const selection = nodes.find(({ id }) => id === selected);
