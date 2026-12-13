@@ -81,6 +81,7 @@ type VerificationCheckResult = {
   status: "passed" | "failed" | "inconclusive";
   traversal?: { completed: number; total: number };
   neutralCollected?: boolean;
+  neutralWin?: { frames: number; wonAt?: number };
   blocker?: ReturnType<typeof measureGridBlocker> & {
     reachedAfterChange: boolean;
   };
@@ -498,6 +499,17 @@ async function verifyGameScenarios(
     (project.game?.modules ?? []).map((module) => [module.id, module]),
   );
   let blockerMeasurementTime = 0;
+  let remainingProbeFrames = MAX_VERIFICATION_FRAMES;
+  const canAdvanceProbe = () => {
+    signal.throwIfAborted();
+    if (
+      remainingProbeFrames <= 0 ||
+      performance.now() - begin > VERIFICATION_BUDGET_MS
+    )
+      return false;
+    remainingProbeFrames--;
+    return true;
+  };
   let availableRouteFrames =
     MAX_VERIFICATION_FRAMES -
     parsedPlan.cases.reduce(
@@ -533,6 +545,16 @@ async function verifyGameScenarios(
     const needsNeutralCollections = scenario.checks.some(
       ({ type }) => type === "collect-after-input",
     );
+    const neutralWinFrames = scenario.checks.reduce(
+      (max, check) =>
+        check.type === "input-dependent-win"
+          ? Math.max(max, check.neutralFrames)
+          : max,
+      0,
+    );
+    const needsReplay = scenario.checks.some(
+      ({ type }) => type === "restart-replay",
+    );
     const blockerChecks = new Map<number, BlockerTrack>();
     scenario.checks.forEach((check, index) => {
       if (check.type === "grid-blocker")
@@ -545,7 +567,10 @@ async function verifyGameScenarios(
     const blockers = [...blockerChecks.values()];
     const needsNeutralBlockers = blockers.some(({ check }) => !check.fromId);
     const baselineSession =
-      needsInputResponse || needsNeutralCollections || needsNeutralBlockers
+      needsInputResponse ||
+      needsNeutralCollections ||
+      needsNeutralBlockers ||
+      neutralWinFrames > 0
         ? createSession()
         : undefined;
     baselineSession?.sync(project.id, project.game, 0, options.entry);
@@ -801,6 +826,9 @@ async function verifyGameScenarios(
         : [];
     });
     let frames = 0;
+    let baselineFrames = 0;
+    let neutralWonAt: number | undefined;
+    const replay: { held: readonly GameSessionInput[]; click?: string }[] = [];
     let inputResponded = false;
     const objectContacts = new Set<string>();
     let caseInconclusive = Boolean(
@@ -890,12 +918,15 @@ async function verifyGameScenarios(
                 return true;
               }
             : undefined;
-        const baselineAdvanced =
-          !baseline ||
-          (frames > 1 &&
-            !needsNeutralCollections &&
-            (!needsInputResponse || inputResponded)) ||
-          advanceRuntimeWorld(
+        let baselineAdvanced = true;
+        if (
+          baseline &&
+          (frames === 1 ||
+            needsNeutralCollections ||
+            (needsInputResponse && !inputResponded))
+        ) {
+          baselineFrames = frames;
+          baselineAdvanced = advanceRuntimeWorld(
             project,
             scene,
             baseline,
@@ -903,6 +934,9 @@ async function verifyGameScenarios(
             frames,
             takeNeutralBlockerSample,
           );
+        }
+        if (baselineSession?.state?.status === "won")
+          neutralWonAt ??= baselineFrames;
         if (baseline && baselineAdvanced && needsNeutralCollections)
           for (const id of baseline.collections) neutralCollections.add(id);
         const candidateAdvanced = advanceRuntimeWorld(
@@ -944,6 +978,7 @@ async function verifyGameScenarios(
           caseInconclusive = true;
           break;
         }
+        if (needsReplay) replay.push({ held, click: pendingClick?.id });
         if (pendingClick) {
           // The callback may reject a target hidden earlier in this tick, or
           // no callback may run if a reset cleared the queue first.
@@ -1019,8 +1054,26 @@ async function verifyGameScenarios(
     }
 
     let restartVerified = false;
+    let replayStatus: VerificationCheckResult["status"] = "inconclusive";
     const observedState = candidateSession.state;
     const observedCollections = [...candidate.collections];
+    if (baseline && neutralWinFrames) {
+      const targetFrames = Math.max(neutralWinFrames, frames);
+      while (
+        baselineFrames < targetFrames &&
+        baseline.session.state?.status === "playing" &&
+        canAdvanceProbe()
+      ) {
+        if (
+          !advanceRuntimeWorld(project, scene, baseline, [], ++baselineFrames)
+        )
+          break;
+        if (baselineFrames % 12 === 0)
+          await new Promise<void>((resolve) => setTimeout(resolve, 0));
+      }
+      if (baseline.session.state?.status === "won")
+        neutralWonAt ??= baselineFrames;
+    }
     const incompleteRoute = route && route.status !== "passed";
     const needsRouteClick = routeInput?.targets
       .slice(route?.completed ?? 0)
@@ -1028,16 +1081,18 @@ async function verifyGameScenarios(
     if (
       initialState &&
       observedState &&
-      scenario.checks.some(({ type }) => type === "restart")
+      (needsReplay || scenario.checks.some(({ type }) => type === "restart"))
     ) {
       const generation = candidateSession.resetGeneration;
       const previousPlayer = candidate.player;
+      const previousPhysics = needsReplay ? physicsPoses() : undefined;
       candidateSession.sync(project.id, project.game, 1, options.entry);
       const physicsReady =
         !project.game?.physics || (await candidateSession.preparePhysics());
       signal.throwIfAborted();
       candidate.player = startPlayer(project);
       candidate.collections = [];
+      candidate.heldInputs = undefined;
       restartVerified =
         physicsReady &&
         !candidateSession.error &&
@@ -1047,6 +1102,73 @@ async function verifyGameScenarios(
         candidate.player !== previousPlayer &&
         sameState(candidate.player, initialPlayer) &&
         candidate.collections.length === 0;
+      if (needsReplay) {
+        replayStatus =
+          !restartVerified || observedState.status === "playing"
+            ? "failed"
+            : "passed";
+        const replayTraversal = traversal && {
+          contacts: traversal.contacts,
+          observe() {},
+        };
+        for (
+          let frame = 1;
+          replayStatus === "passed" && frame <= replay.length;
+          frame++
+        ) {
+          if (!canAdvanceProbe()) {
+            replayStatus = "inconclusive";
+            break;
+          }
+          const { held, click } = replay[frame - 1];
+          let clickDelivered = !click;
+          if (click) candidateSession.queueClick(click);
+          const advanced = advanceRuntimeWorld(
+            project,
+            scene,
+            candidate,
+            held,
+            frame,
+            undefined,
+            click
+              ? (id) => {
+                  const entity = project.entities.find(
+                    ({ id: target }) => target === id,
+                  );
+                  clickDelivered =
+                    id === click &&
+                    Boolean(
+                      entity &&
+                      isReadyRenderable(
+                        candidateSession.effectiveEntity(entity),
+                      ),
+                    );
+                  return clickDelivered;
+                }
+              : undefined,
+            replayTraversal,
+          );
+          if (
+            !advanced ||
+            !clickDelivered ||
+            (frame < replay.length &&
+              candidateSession.state?.status !== "playing")
+          ) {
+            replayStatus = "failed";
+            break;
+          }
+          if (frame % 12 === 0)
+            await new Promise<void>((resolve) => setTimeout(resolve, 0));
+        }
+        if (
+          replayStatus === "passed" &&
+          (!sameState(candidateSession.state, observedState) ||
+            !sameState(candidate.player, previousPlayer) ||
+            !sameState(candidate.collections, observedCollections) ||
+            !sameState(physicsPoses(), previousPhysics))
+        )
+          replayStatus = "failed";
+      }
     }
     const checkStatuses = scenario.checks.map((check, index) => {
       const state = observedState;
@@ -1060,6 +1182,32 @@ async function verifyGameScenarios(
                 ? "passed"
                 : "failed";
           break;
+        case "input-dependent-win": {
+          const neutralTarget = Math.max(check.neutralFrames, frames);
+          status =
+            !state ||
+            !baselineSession ||
+            baselineSession.error ||
+            needsRouteClick ||
+            (incompleteRoute && state.status === "playing")
+              ? "inconclusive"
+              : state.status !== "won" ||
+                  (neutralWonAt !== undefined && neutralWonAt <= neutralTarget)
+                ? "failed"
+                : baselineFrames >= neutralTarget ||
+                    baselineSession.state?.status === "lost" ||
+                    (neutralWonAt !== undefined && neutralWonAt > neutralTarget)
+                  ? "passed"
+                  : "inconclusive";
+          return {
+            type: check.type,
+            status,
+            neutralWin: {
+              frames: baselineFrames,
+              ...(neutralWonAt !== undefined && { wonAt: neutralWonAt }),
+            },
+          };
+        }
         case "input-response":
           status = inputResponded ? "passed" : "failed";
           break;
@@ -1185,6 +1333,9 @@ async function verifyGameScenarios(
               ? "passed"
               : "failed";
           break;
+        case "restart-replay":
+          status = replayStatus;
+          break;
         case "jump":
           status = jumpWitnessed ? "passed" : "failed";
           break;
@@ -1215,7 +1366,9 @@ async function verifyGameScenarios(
       options.onWon &&
       observedState?.status === "won" &&
       scenario.checks.some(
-        (check) => check.type === "outcome" && check.outcome === "won",
+        (check) =>
+          (check.type === "outcome" && check.outcome === "won") ||
+          check.type === "input-dependent-win",
       ) &&
       checkStatuses.every(({ status }) => status === "passed") &&
       (!route || route.status === "passed")

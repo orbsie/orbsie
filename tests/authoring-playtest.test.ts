@@ -18,6 +18,179 @@ import { createSceneBinding } from "../src/lib/scene-binding";
 
 afterEach(() => vi.restoreAllMocks());
 
+it("checks for neutral wins through the requested horizon after a fast keyboard win", async () => {
+  const project = projectSchema.parse({
+    ...blankProject(),
+    game: {
+      rules: [
+        {
+          id: "jump-to-win",
+          trigger: { type: "input", action: "jump" },
+          actions: [{ type: "win" }],
+        },
+        {
+          id: "unintended-wait-to-win",
+          trigger: { type: "timer", seconds: 0.25 },
+          actions: [{ type: "win" }],
+        },
+      ],
+    },
+  });
+  const plan: GameVerificationPlan = {
+    version: 1,
+    cases: [
+      {
+        id: "jump",
+        segments: [{ held: ["jump"], frames: 1 }],
+        checks: [
+          { type: "outcome", outcome: "won" },
+          { type: "input-dependent-win", neutralFrames: 35 },
+          { type: "restart-replay" },
+        ],
+      },
+    ],
+  };
+  const probe = (candidate: typeof project) =>
+    runGameVerification(candidate, plan, AbortSignal.timeout(3000));
+  const bypass = await probe(project);
+  expect(bypass.status).toBe("failed");
+  expect(bypass.cases[0].checks).toEqual([
+    { type: "outcome", status: "passed" },
+    {
+      type: "input-dependent-win",
+      status: "failed",
+      neutralWin: { frames: 15, wonAt: 15 },
+    },
+    { type: "restart-replay", status: "passed" },
+  ]);
+  const game = project.game!;
+  const repaired = await probe({
+    ...project,
+    game: { ...game, rules: game.rules.slice(0, 1) },
+  });
+  expect(repaired.status).toBe("passed");
+  expect(repaired.cases[0].checks[1]).toEqual({
+    type: "input-dependent-win",
+    status: "passed",
+    neutralWin: { frames: 35 },
+  });
+
+  const originalPlan: GameVerificationPlan = {
+    ...plan,
+    cases: [
+      {
+        ...plan.cases[0],
+        checks: [
+          { type: "input-response" },
+          { type: "outcome", outcome: "won" },
+          { type: "restart-replay" },
+        ],
+      },
+    ],
+  };
+  expect(
+    missingGameVerificationCoverage(
+      game,
+      originalPlan,
+      "Build a game where you must reach the beacon to win.",
+    ),
+  ).toEqual(["input-driven win"]);
+  expect(
+    missingGameVerificationCoverage(
+      game,
+      originalPlan,
+      "Create an autoplay game that can win without player input.",
+    ),
+  ).toEqual([]);
+});
+
+it("plays a wrong-order route without awarding victory and replays the ordered click win after reset", async () => {
+  const project = projectSchema.parse({
+    ...blankProject(),
+    entities: ["amber", "blue"].map((id) => ({
+      id,
+      label: id,
+      stage: "ready",
+      position: [0, 0.9, 0],
+      geometry: { kind: "crystal", detail: "refined" },
+    })),
+    game: {
+      variables: [{ name: "armed", initial: 0 }],
+      rules: [
+        {
+          id: "arm",
+          trigger: { type: "click", entityId: "amber" },
+          actions: [{ type: "set_variable", name: "armed", value: 1 }],
+        },
+        {
+          id: "finish",
+          trigger: { type: "click", entityId: "blue" },
+          conditions: [
+            {
+              operand: { type: "variable", name: "armed" },
+              comparison: "eq",
+              value: 1,
+            },
+          ],
+          actions: [{ type: "win" }],
+        },
+      ],
+    },
+  });
+  const plan: GameVerificationPlan = {
+    version: 1,
+    cases: [
+      {
+        id: "right-order",
+        segments: [
+          { held: [], frames: 1, click: "amber" },
+          { held: [], frames: 1, click: "blue" },
+        ],
+        checks: [
+          { type: "outcome", outcome: "won" },
+          { type: "restart" },
+          { type: "restart-replay" },
+        ],
+      },
+      {
+        id: "wrong-order",
+        segments: [
+          { held: [], frames: 1, click: "blue" },
+          { held: [], frames: 1, click: "amber" },
+        ],
+        checks: [{ type: "outcome", outcome: "playing" }],
+      },
+    ],
+  };
+  const run = (candidate: typeof project) =>
+    runGameVerification(candidate, plan, AbortSignal.timeout(3000));
+  expect((await run(project)).status).toBe("passed");
+  const game = project.game!;
+  const bypass = await run({
+    ...project,
+    game: {
+      ...game,
+      rules: game.rules.map((rule) => ({ ...rule, conditions: [] })),
+    },
+  });
+  expect(bypass.cases[1].checks).toEqual([
+    { type: "outcome", status: "failed" },
+  ]);
+  const queueClick = GameSession.prototype.queueClick;
+  vi.spyOn(GameSession.prototype, "queueClick").mockImplementation(function (
+    this: GameSession,
+    id,
+  ) {
+    if (this.resetGeneration === 0) queueClick.call(this, id);
+  });
+  const droppedReplay = await run(project);
+  expect(droppedReplay.cases[0].checks).toEqual([
+    { type: "outcome", status: "passed" },
+    { type: "restart", status: "passed" },
+    { type: "restart-replay", status: "failed" },
+  ]);
+});
+
 it("requires a jump-route proof to exercise jumping and observes a launch only from a support", async () => {
   const game = { variables: [], rules: [] };
   const route: GameVerificationPlan = {

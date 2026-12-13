@@ -18,6 +18,7 @@ const caseId = z.string().regex(/^[a-z][a-z0-9-]{0,39}$/);
 const entityId = z.string().regex(/^[\w-]{1,80}$/);
 export const MAX_VERIFICATION_FRAMES = 1500;
 export const MAX_GRID_ROUTE_FRAMES = 900;
+const MAX_NEUTRAL_WIN_FRAMES = 900;
 const numericExpectation = {
   comparison: z.enum(["eq", "gte", "lte"]),
   value: z
@@ -40,7 +41,11 @@ const checkSchema = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("jump") }),
   z.strictObject({
     type: z.literal("outcome"),
-    outcome: z.enum(["won", "lost"]),
+    outcome: z.enum(["won", "lost", "playing"]),
+  }),
+  z.strictObject({
+    type: z.literal("input-dependent-win"),
+    neutralFrames: z.number().int().min(1).max(MAX_NEUTRAL_WIN_FRAMES),
   }),
   z.strictObject({ type: z.literal("score"), ...numericExpectation }),
   z.strictObject({
@@ -96,6 +101,7 @@ const checkSchema = z.discriminatedUnion("type", [
     count: z.number().int().min(0).max(GAME_PROGRAM_LIMITS.maxNumericValue),
   }),
   z.strictObject({ type: z.literal("restart") }),
+  z.strictObject({ type: z.literal("restart-replay") }),
 ]);
 
 const gridVerificationRouteSchema = z
@@ -165,7 +171,10 @@ export function gameVerificationCheckLabel(check: GameVerificationCheck) {
     case "jump":
       return "jumping";
     case "outcome":
+      if (check.outcome === "playing") return "round still in progress";
       return check.outcome === "won" ? "win" : "loss";
+    case "input-dependent-win":
+      return "input-driven win";
     case "score":
       return "score";
     case "collect":
@@ -190,6 +199,8 @@ export function gameVerificationCheckLabel(check: GameVerificationCheck) {
       return "checkpoint recovery";
     case "restart":
       return "restart";
+    case "restart-replay":
+      return "second round";
   }
 }
 
@@ -207,6 +218,10 @@ const openEnded =
 const jumpingTraversal =
   /\b(?:jump|hop|leap)(?:s|ing|ed|ped|ping)?\s+(?:up|over|onto|across|between)\b/i;
 const noJumping = /\b(?:no|without|never)\s+(?:player\s+)?(?:jump|hop|leap)/i;
+const actionToWin =
+  /\b(?:win by\s+(?:collecting|reaching|jumping|pressing|clicking|defeating|delivering|placing|solving)|(?:player|you) must .{1,160}? to win|win only (?:after|when)\s+(?:the player|you))\b/i;
+const autonomousWin =
+  /\b(?:autoplay|auto-play|autonomous|without (?:player )?input|win by (?:waiting|doing nothing))\b/i;
 
 /** Check scope against the authored program as well as the proposed traces. */
 export function missingGameVerificationCoverage(
@@ -219,7 +234,16 @@ export function missingGameVerificationCoverage(
   const actions = program.rules.flatMap(({ actions }) => actions);
   if (!checks.some(({ type }) => type === "input-response"))
     missing.push("controls");
-  if (!checks.some(({ type }) => type === "restart")) missing.push("restart");
+  if (
+    !checks.some(({ type }) => type === "restart" || type === "restart-replay")
+  )
+    missing.push("restart");
+  if (
+    actionToWin.test(prompt) &&
+    !autonomousWin.test(prompt) &&
+    !checks.some(({ type }) => type === "input-dependent-win")
+  )
+    missing.push("input-driven win");
   if (
     jumpingTraversal.test(prompt) &&
     !noJumping.test(prompt) &&
@@ -238,7 +262,9 @@ export function missingGameVerificationCoverage(
     if (
       actions.some(({ type }) => type === action) &&
       !checks.some(
-        (check) => check.type === "outcome" && check.outcome === outcome,
+        (check) =>
+          (check.type === "outcome" && check.outcome === outcome) ||
+          (check.type === "input-dependent-win" && outcome === "won"),
       )
     )
       missing.push(label);
