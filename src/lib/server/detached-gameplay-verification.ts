@@ -43,7 +43,7 @@ function summarizeSuite(
                   : undefined,
             }),
         checks: checks.map((check, index) => {
-          const { status, traversal, neutralCollected, blocker } =
+          const { status, traversal, neutralCollected, neutralWin, blocker } =
             observed[index];
           return {
             ...(includeTrace || check.type !== "traverse"
@@ -55,6 +55,7 @@ function summarizeSuite(
             observed: status,
             traversal,
             neutralCollected,
+            neutralWin,
             blocker,
           };
         }),
