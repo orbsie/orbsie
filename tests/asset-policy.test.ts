@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { deriveAuthoringEditScope } from "../src/lib/authoring-edit-scope";
 import {
   AssetPolicyError,
   deriveAssetPolicy,
@@ -517,4 +518,59 @@ it("limits anchor mutations to the selected object in original-geometry scope", 
       /scoped to tree/,
     );
   }
+});
+
+it("applies new-only policy to a validated multipart addition without changing the stable target obligation", () => {
+  const project: Project = {
+    ...blankProject(),
+    entities: [entity("tree"), entity("other")],
+  };
+  const prompt =
+    "Replace this with a brand-new original model and add a handle component";
+  const editScope = deriveAuthoringEditScope(prompt, "tree", project);
+  const policy = deriveAssetPolicy(prompt, "tree", project);
+  const wrapper = {
+    type: "create_group",
+    group: {
+      id: "parts",
+      label: "Parts",
+      position: [0, 0, 0],
+      scale: [1, 1, 1],
+    },
+  } satisfies Command;
+  expect(enforceAssetPolicy(project, wrapper, policy, editScope)).toEqual(
+    wrapper,
+  );
+  const staged = { ...project, groups: [wrapper.group], revision: 1 };
+  const reserve = {
+    type: "reserve_entity",
+    entity: { ...entity("handle"), parentId: "parts" },
+  } satisfies Command;
+  expect(enforceAssetPolicy(staged, reserve, policy, editScope)).toMatchObject({
+    entity: { assetPolicy: "new-only" },
+  });
+  expect(() =>
+    enforceAssetPolicy(
+      staged,
+      { ...reserve, entity: { ...reserve.entity, geometry: assetGeometry } },
+      policy,
+      editScope,
+    ),
+  ).toThrow(/cannot use a catalog asset/);
+  expect(() =>
+    enforceAssetPolicy(
+      staged,
+      { ...reserve, entity: { ...reserve.entity, parentId: undefined } },
+      policy,
+      editScope,
+    ),
+  ).toThrow(/belong to the selected model/);
+  expect(() =>
+    enforceAssetPolicy(
+      staged,
+      { type: "commit_revision", message: "Finished" },
+      policy,
+      editScope,
+    ),
+  ).toThrow(/completed original geometry/);
 });

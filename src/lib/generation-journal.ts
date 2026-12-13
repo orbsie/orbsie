@@ -22,10 +22,15 @@ export const generationRunSchema = z
   })
   .superRefine((run, context) => {
     const recovery = run.recoveryCheckpoint;
+    const stagedSelection =
+      run.state === "running" &&
+      run.selected !== undefined &&
+      recovery?.revision === run.baseRevision &&
+      run.checkpoint.revision >= run.baseRevision;
     if (
       recovery &&
       (recovery.id !== run.checkpoint.id ||
-        recovery.revision !== run.checkpoint.revision ||
+        (!stagedSelection && recovery.revision !== run.checkpoint.revision) ||
         recovery.entities.some((entity) => entity.stage !== "ready"))
     )
       context.addIssue({
@@ -43,16 +48,19 @@ export function recoveredGenerationProject(run: GenerationRun) {
 }
 
 export function recoveredGenerationInput(run: GenerationRun) {
+  const project = recoveredGenerationProject(run);
+  const retrySelectionFromStart =
+    run.selected !== undefined && project.revision === run.baseRevision;
   const continuation = `Continue this request from the recovered world. Preserve completed objects and finish only what remains: ${run.prompt}`;
   return {
     prompt:
       run.state === "complete"
         ? ""
-        : continuation.length <= 4000
+        : !retrySelectionFromStart && continuation.length <= 4000
           ? continuation
           : run.prompt,
-    selected: recoveredGenerationProject(run).entities.some(
-      (entity) => entity.id === run.selected,
+    selected: [...project.entities, ...(project.groups ?? [])].some(
+      ({ id }) => id === run.selected,
     )
       ? run.selected
       : undefined,

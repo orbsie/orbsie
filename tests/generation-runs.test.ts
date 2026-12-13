@@ -670,3 +670,93 @@ it("refuses an out-of-sequence legacy journal even when its length matches", asy
     status: 409,
   });
 });
+
+it("keeps validated selected edits staged until the final command commits", async () => {
+  const entities = fixtureEntities().slice(0, 2);
+  const starting = { ...project, entities };
+  row.starting_snapshot = starting;
+  row.checkpoint = starting;
+  row.recovery_checkpoint = starting;
+  row.prompt = "Recolor this red";
+  row.selected = entities[0].id;
+  const patch = {
+    ...op(),
+    command: { type: "set_material", id: row.selected, color: "#992211" },
+  };
+  const staged = await appendGenerationRun("owner", {
+    runId: id,
+    envelope: patch,
+  });
+  expect(staged.sequence).toBe(1);
+  expect(staged.checkpoint.entities[0].color).toBe("#992211");
+  expect(staged.recoveryCheckpoint).toEqual(starting);
+  expect(
+    await appendGenerationRun("owner", { runId: id, envelope: patch }),
+  ).toEqual(staged);
+  expect(operations).toHaveLength(1);
+  expect(await readGenerationRun("owner", id)).toMatchObject({
+    sequence: 0,
+    checkpoint: starting,
+    recoveryCheckpoint: starting,
+  });
+  expect(await replayGenerationRun("owner", id, 0)).toMatchObject({
+    operations: [],
+    nextSequence: 0,
+  });
+  const saved = await appendGenerationRun("owner", {
+    runId: id,
+    envelope: {
+      ...op(2),
+      command: { type: "commit_revision", message: "Recolored." },
+    },
+  });
+  expect(saved.state).toBe("complete");
+  expect(saved.recoveryCheckpoint).toEqual(saved.checkpoint);
+  expect(saved.checkpoint.entities[1]).toEqual(starting.entities[1]);
+  expect((await replayGenerationRun("owner", id, 0)).operations).toHaveLength(
+    2,
+  );
+});
+
+it("interrupts and hides the whole staged selection when a later operation violates scope", async () => {
+  const entities = fixtureEntities().slice(0, 2);
+  const starting = { ...project, entities };
+  row.starting_snapshot = starting;
+  row.checkpoint = starting;
+  row.recovery_checkpoint = starting;
+  row.prompt = "Recolor this red";
+  row.selected = entities[0].id;
+  await appendGenerationRun("owner", {
+    runId: id,
+    envelope: {
+      ...op(),
+      command: { type: "set_material", id: row.selected, color: "#992211" },
+    },
+  });
+  await expect(
+    appendGenerationRun("owner", {
+      runId: id,
+      envelope: {
+        ...op(2),
+        command: { type: "set_material", id: entities[1].id, color: "#994411" },
+      },
+    }),
+  ).rejects.toThrow(/outside the selection/);
+  expect(operations).toHaveLength(1);
+  expect(await readGenerationRun("owner", id)).toMatchObject({
+    state: "interrupted",
+    sequence: 0,
+    checkpoint: starting,
+    recoveryCheckpoint: starting,
+  });
+  expect((await replayGenerationRun("owner", id, 0)).operations).toEqual([]);
+  await expect(
+    appendGenerationRun("owner", {
+      runId: id,
+      envelope: {
+        ...op(2),
+        command: { type: "commit_revision", message: "Recolored." },
+      },
+    }),
+  ).rejects.toThrow(/run has ended/);
+});

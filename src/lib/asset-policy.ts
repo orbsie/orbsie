@@ -1,6 +1,10 @@
 import { z } from "zod";
 import type { AssetRequestPolicy } from "./asset-catalog";
 import { isAssetId } from "./asset-playback-catalog";
+import {
+  assertAuthoringEditCommand,
+  type AuthoringEditScope,
+} from "./authoring-edit-scope";
 import type { Entity, ModelCommand, Project } from "./protocol";
 
 export const assetRequestPolicySchema = z.enum(["catalog-allowed", "new-only"]);
@@ -246,10 +250,47 @@ function rejectCatalogAsset(id: string): never {
  * neither side needs to trust the model's asset-policy field.
  */
 export function enforceAssetPolicy(
+  project: Project,
+  command: ModelCommand,
+  context: AssetPolicyContext,
+  editScope: AuthoringEditScope | undefined,
+): ModelCommand;
+export function enforceAssetPolicy(
   project: Pick<Project, "entities">,
   command: ModelCommand,
   context: AssetPolicyContext,
+): ModelCommand;
+export function enforceAssetPolicy(
+  project: Pick<Project, "entities">,
+  command: ModelCommand,
+  context: AssetPolicyContext,
+  editScope?: AuthoringEditScope,
 ): ModelCommand {
+  if (editScope) {
+    assertAuthoringEditCommand(editScope, project as Project, command);
+    if (context.scope === "selected" && editScope.kind === "selected") {
+      const writesOriginal =
+        command.type === "set_surface_decal"
+          ? command.id === context.selectedEntityId ||
+            command.targetId === context.selectedEntityId
+          : command.type === "align_anchors"
+            ? command.source.id === context.selectedEntityId
+            : "id" in command && command.id === context.selectedEntityId;
+      if (!writesOriginal && command.type !== "commit_revision") {
+        // The edit scope has already checked ownership. Apply original-only
+        // restrictions to explicitly requested parts of the replacement and
+        // leave the stable selected entity's commit obligation in place.
+        return enforceAssetPolicy(project, command, {
+          ...context,
+          scope: "project",
+          explicitNewRequest: false,
+          requestAssetPolicy: context.explicitNewRequest
+            ? "new-only"
+            : "catalog-allowed",
+        });
+      }
+    }
+  }
   if (command.type === "set_surface_decal") {
     if (
       context.requestAssetPolicy === "new-only" &&

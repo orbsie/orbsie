@@ -8,6 +8,13 @@ import {
 } from "../protocol";
 import { projectPlaybackEntities } from "../campaign-world";
 import {
+  assertAuthoringEditCommand,
+  assertAuthoringEditResult,
+  AuthoringEditScopeError,
+  deriveAuthoringEditScope,
+  type AuthoringEditScope,
+} from "../authoring-edit-scope";
+import {
   generationRunSchema,
   journalEnvelopeSchema,
 } from "../generation-journal";
@@ -42,6 +49,8 @@ type Row = {
   base_revision: number;
   expired?: boolean;
   cloudBaselineCurrent?: boolean;
+  editScope?: AuthoringEditScope;
+  scopeError?: AuthoringEditScopeError;
 };
 function equal(a: unknown, b: unknown): boolean {
   if (a === b) return true;
@@ -64,13 +73,22 @@ function bounded(project: Project) {
   if (Buffer.byteLength(JSON.stringify(project)) > 500 * 1024)
     throw new HttpError(413, "Generation checkpoint exceeds its size budget.");
 }
-function view(row: Row) {
+function pendingSelectedEdit(row: Row) {
+  return (
+    row.state !== "complete" &&
+    (row.editScope?.kind === "selected" || row.scopeError !== undefined)
+  );
+}
+
+function view(row: Row, acknowledgeStaged = false) {
+  const hideStaged =
+    pendingSelectedEdit(row) && !(acknowledgeStaged && row.state === "running");
   return generationRunSchema.parse({
     id: row.id,
     projectId: row.orb_id,
-    sequence: row.sequence,
+    sequence: hideStaged ? 0 : row.sequence,
     state: row.state,
-    checkpoint: row.checkpoint,
+    checkpoint: hideStaged ? row.recovery_checkpoint : row.checkpoint,
     recoveryCheckpoint: row.recovery_checkpoint ?? undefined,
     prompt: row.prompt,
     ...(row.selected ? { selected: row.selected } : {}),
@@ -137,6 +155,17 @@ async function assets(c: PoolClient, owner: string, project: Project) {
 }
 /** Rebuild old runs from their durable journal, preserving every finished revision. */
 async function ensureRecoveryCheckpoint(c: PoolClient, row: Row) {
+  if (pendingSelectedEdit(row)) {
+    const baseline = committed(projectSchema.parse(row.starting_snapshot));
+    if (!equal(JSON.parse(JSON.stringify(baseline)), row.recovery_checkpoint)) {
+      await c.query(
+        "UPDATE generation_runs SET recovery_checkpoint=$2 WHERE id=$1",
+        [row.id, JSON.stringify(baseline)],
+      );
+      row.recovery_checkpoint = baseline;
+    }
+    return;
+  }
   if (row.recovery_checkpoint) return;
   let raw = projectSchema.parse(row.starting_snapshot);
   let recovery = committed(raw);
@@ -183,6 +212,20 @@ async function locked(c: PoolClient, owner: string, id: string): Promise<Row> {
   );
   if (!result.rows[0]) throw new HttpError(404, "Generation run not found.");
   const row = result.rows[0] as Row;
+  if (row.selected && row.state !== "complete") {
+    try {
+      row.editScope = deriveAuthoringEditScope(
+        row.prompt,
+        row.selected,
+        row.starting_snapshot,
+      );
+    } catch (error) {
+      if (!(error instanceof AuthoringEditScopeError)) throw error;
+      // Older runs can have a missing or ambiguous selection. Allow their
+      // starting scene to be recovered while rejecting additional writes.
+      row.scopeError = error;
+    }
+  }
   if (row.state === "running" && row.expired) {
     await c.query(
       "UPDATE generation_runs SET state='interrupted',updated_at=now() WHERE id=$1",
@@ -226,6 +269,18 @@ export function supersededGenerationRuns(
 }
 export async function startGenerationRun(owner: string, input: unknown) {
   const value = startRunSchema.parse(input);
+  let selection = value.selected;
+  try {
+    const scope = deriveAuthoringEditScope(
+      value.prompt,
+      selection,
+      value.project,
+    );
+    if (scope.kind === "selected") selection = scope.targetId;
+  } catch (error) {
+    if (!(error instanceof AuthoringEditScopeError)) throw error;
+    throw new HttpError(409, error.message);
+  }
   assertBrowserProceduralIntegrity(value.project);
   bounded(value.project);
   return transaction(async (c) => {
@@ -241,7 +296,7 @@ export async function startGenerationRun(owner: string, input: unknown) {
       if (
         !equal(row.starting_snapshot, value.project) ||
         row.prompt !== value.prompt ||
-        (row.selected ?? undefined) !== value.selected
+        (row.selected ?? undefined) !== selection
       )
         throw new HttpError(
           409,
@@ -303,7 +358,7 @@ export async function startGenerationRun(owner: string, input: unknown) {
         value.project.revision,
         JSON.stringify(value.project),
         value.prompt,
-        value.selected ?? null,
+        selection ?? null,
         JSON.stringify(committed(value.project)),
       ],
     );
@@ -325,7 +380,7 @@ export async function appendGenerationRun(owner: string, input: unknown) {
           409,
           "Operation identity conflicts with a saved operation.",
         );
-      return view(row);
+      return view(row, true);
     }
     if (row.state !== "running")
       return {
@@ -342,14 +397,32 @@ export async function appendGenerationRun(owner: string, input: unknown) {
       );
     if (row.sequence >= 256)
       throw new HttpError(413, "Generation operation limit reached.");
+    const complete = envelope.command.type === "commit_revision";
     let project: Project;
     try {
+      if (row.scopeError) throw row.scopeError;
+      if (row.editScope)
+        assertAuthoringEditCommand(
+          row.editScope,
+          row.checkpoint,
+          envelope.command,
+        );
       project = applyOperation(row.checkpoint, envelope, {
         runId: row.id,
         sequence: row.sequence,
         seen: new Set(),
       }).project;
-    } catch {
+      if (row.editScope)
+        assertAuthoringEditResult(row.editScope, project, { final: complete });
+    } catch (error) {
+      if (error instanceof AuthoringEditScopeError) {
+        await c.query(
+          "UPDATE generation_runs SET state='interrupted',updated_at=now() WHERE id=$1",
+          [runId],
+        );
+        row.state = "interrupted";
+        return { error: new HttpError(409, error.message), run: view(row) };
+      }
       throw new HttpError(
         409,
         "Generation operation does not match the saved checkpoint.",
@@ -357,10 +430,10 @@ export async function appendGenerationRun(owner: string, input: unknown) {
     }
     assertBrowserProceduralIntegrity(project);
     bounded(project);
-    const recovery = committed(
-      project,
-      row.recovery_checkpoint ?? row.starting_snapshot,
-    );
+    const recovery =
+      pendingSelectedEdit(row) && !complete
+        ? row.recovery_checkpoint!
+        : committed(project, row.recovery_checkpoint ?? row.starting_snapshot);
     bounded(recovery);
     await assets(c, owner, project);
     await c.query(
@@ -378,11 +451,11 @@ export async function appendGenerationRun(owner: string, input: unknown) {
         runId,
         envelope.sequence,
         JSON.stringify(project),
-        envelope.command.type === "commit_revision" ? "complete" : "running",
+        complete ? "complete" : "running",
         JSON.stringify(recovery),
       ],
     );
-    return { run: view(result.rows[0]) };
+    return { run: view({ ...result.rows[0], editScope: row.editScope }, true) };
   }).then((result) => {
     if ("error" in result) throw result.error;
     return "run" in result ? result.run : result;
@@ -433,6 +506,8 @@ export async function replayGenerationRun(
   z.number().int().min(0).max(256).parse(afterSequence);
   return transaction(async (c) => {
     const row = await locked(c, owner, id);
+    if (pendingSelectedEdit(row))
+      return { run: view(row), operations: [], nextSequence: 0 };
     const result = await c.query(
       "SELECT envelope FROM generation_operations WHERE run_id=$1 AND sequence>$2 ORDER BY sequence LIMIT 50",
       [id, afterSequence],
