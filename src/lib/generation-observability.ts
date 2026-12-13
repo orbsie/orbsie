@@ -17,6 +17,7 @@ const BUILD_PATTERN =
   /^(?:[a-f0-9]{7,64}|local(?:[._-][A-Za-z0-9._-]{1,64})?)$/i;
 
 export const generationObservationProviders = [
+  "openai",
   "openrouter",
   "gateway",
   "chatgpt",

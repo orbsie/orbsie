@@ -1,7 +1,7 @@
 import { DEEPSEEK_FLASH_1017_MODEL } from "./free-provider-config";
 
 export function isDeepSeekFlash1017(
-  provider: "gateway" | "openrouter",
+  provider: "gateway" | "openrouter" | "openai",
   model: string,
 ): boolean {
   return provider === "openrouter" && model === DEEPSEEK_FLASH_1017_MODEL;
@@ -9,7 +9,7 @@ export function isDeepSeekFlash1017(
 
 /** Published completion caps for the admitted Flash 1017 model on each API. */
 export function deepSeekOutputLimit(
-  provider: "gateway" | "openrouter",
+  provider: "gateway" | "openrouter" | "openai",
   model: string,
 ): number | undefined {
   return isDeepSeekFlash1017(provider, model) ? 393_216 : undefined;
@@ -17,7 +17,7 @@ export function deepSeekOutputLimit(
 
 /** A provider's capacity may further restrict an admitted output allowance. */
 export function limitProviderOutputTokens(
-  provider: "gateway" | "openrouter",
+  provider: "gateway" | "openrouter" | "openai",
   model: string,
   allowance: number,
 ): number {

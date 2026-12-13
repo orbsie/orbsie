@@ -35,6 +35,7 @@ type ClientDiagnosticCommandCounts = Partial<
   Record<ClientDiagnosticCommandType, number>
 >;
 const diagnosticProviders = new Set<GenerationObservationProvider>([
+  "openai",
   "openrouter",
   "gateway",
   "chatgpt",
