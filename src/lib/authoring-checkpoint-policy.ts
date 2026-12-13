@@ -1,4 +1,10 @@
 import { z } from "zod";
+import {
+  evaluateAuthoringContract,
+  isAuthoringEntityReady,
+  outstandingAuthoringRequirements,
+  type AuthoringGameplayWitness,
+} from "./authoring-contract";
 import { compileAuthoringPlan, type AuthoringPlan } from "./authoring-plan";
 import type { AuthoringPlaytestInput } from "./authoring-playtest-input";
 import type { GameVerificationPlan } from "./game-verification-plan";
@@ -69,17 +75,6 @@ function changedIds<T extends { id: string }>(
   return changed;
 }
 
-function isAuthoringEntityReady(entity: Project["entities"][number]): boolean {
-  const geometry = entity.geometry;
-  return (
-    entity.stage === "ready" &&
-    geometry?.detail === "refined" &&
-    (geometry.kind !== "generated" ||
-      (geometry.model !== undefined &&
-        /^[a-f0-9]{64}$/.test(geometry.model.sha256)))
-  );
-}
-
 function isReadySnapshot(project: Project): boolean {
   return project.entities.every(isAuthoringEntityReady);
 }
@@ -90,29 +85,15 @@ function hasGameplayProof(requirement: GameplayRequirement) {
   );
 }
 
-function requirementEntitiesReady(
-  targets: readonly string[],
-  project: Project,
-) {
-  return targets.every((id) =>
-    project.entities.some(
-      (entity) => entity.id === id && isAuthoringEntityReady(entity),
-    ),
-  );
-}
-
-/** Return structural and gameplay requirements that still need work.
- * Visual requirements remain advisory and are deliberately omitted. */
 export function unfinishedAuthoringRequirements(
   plan: AuthoringPlan,
   project: Project,
-  gameplayVerified: boolean,
+  gameplay?: AuthoringGameplayWitness,
 ): AuthoringPlan["requirements"] {
-  return plan.requirements.filter((requirement) => {
-    if (requirement.kind === "ready-entities")
-      return !requirementEntitiesReady(requirement.targets, project);
-    return requirement.kind === "gameplay" && !gameplayVerified;
-  });
+  return outstandingAuthoringRequirements(
+    plan,
+    evaluateAuthoringContract(plan, project, gameplay),
+  );
 }
 
 /**
@@ -204,14 +185,16 @@ export function prepareAuthoringCheckpoint(input: {
     const stepGameplay = stepRequirements.filter(
       (entry): entry is GameplayRequirement => entry.kind === "gameplay",
     );
+    const outstanding = unfinishedAuthoringRequirements(plan, project);
     if (
-      stepRequirements.some(
+      outstanding.some(
         (entry) =>
-          entry.kind === "ready-entities" &&
-          !requirementEntitiesReady(entry.targets, project),
+          entry.kind !== "visual" &&
+          entry.kind !== "gameplay" &&
+          step.requirements.includes(entry.id),
       ) ||
       (gameChanged && stepGameplay.length === 0) ||
-      (stepGameplay.length > 0 && !project.game)
+      (stepGameplay.some(({ optional }) => !optional) && !project.game)
     )
       return undefined;
 
@@ -239,20 +222,18 @@ export function prepareAuthoringCheckpoint(input: {
     // milestones provisional when their gameplay requirements need more.
     if (
       (project.game && !proofRequirement) ||
-      coveredGameplay.some((entry) => entry !== proofRequirement)
+      coveredGameplay.some(
+        (entry) => !entry.optional && entry !== proofRequirement,
+      )
     )
       return undefined;
 
-    const remainingRequirementIds = plan.requirements
-      .filter((requirement) => {
-        if (requirement.kind === "visual") return true;
-        if (requirement.kind === "ready-entities")
-          return !requirementEntitiesReady(requirement.targets, project);
-        return (
+    const remainingRequirementIds = outstanding
+      .filter(
+        (requirement) =>
           requirement !== proofRequirement ||
-          !coveredRequirements.has(requirement.id)
-        );
-      })
+          !coveredRequirements.has(requirement.id),
+      )
       .map(({ id }) => id);
 
     return {

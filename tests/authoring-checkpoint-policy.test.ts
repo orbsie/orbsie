@@ -5,7 +5,14 @@ import {
   prepareAuthoringCheckpoint,
   unfinishedAuthoringRequirements,
 } from "../src/lib/authoring-checkpoint-policy";
-import { blankProject, projectSchema, type Project } from "../src/lib/protocol";
+import {
+  applyOperation,
+  blankProject,
+  projectSchema,
+  type Project,
+} from "../src/lib/protocol";
+import { evaluateAuthoringContract } from "../src/lib/authoring-contract";
+import { decodeWorld, encodeWorld } from "../src/lib/export";
 import {
   AuthoringPlanError,
   compileAuthoringPlan,
@@ -658,26 +665,36 @@ describe("unfinishedAuthoringRequirements", () => {
     ],
   };
 
-  it("returns unready structural and unverified gameplay requirements, not visual advice", () => {
-    const ready = readyProject();
-    expect(unfinishedAuthoringRequirements(plan, ready, true)).toEqual([
-      plan.requirements[0],
-    ]);
-    expect(unfinishedAuthoringRequirements(plan, ready, false)).toEqual([
-      plan.requirements[0],
-      plan.requirements[2],
-    ]);
-
-    const coarse = projectSchema.parse({
-      ...ready,
-      entities: ready.entities.map((entity) => ({
-        ...entity,
-        stage: "coarse",
-      })),
+  it("returns mandatory structural, visual and gameplay requirements that still need proof", () => {
+    const ready = projectSchema.parse({
+      ...readyProject(),
+      game: { spawn: [0, 0.42, 0], variables: [], rules: [] },
     });
-    expect(unfinishedAuthoringRequirements(plan, coarse, true)).toEqual([
-      plan.requirements[0],
-    ]);
+    const gameplay = {
+      projectId: ready.id,
+      revision: ready.revision,
+      requirementId: "playable",
+    };
+    expect(unfinishedAuthoringRequirements(plan, ready, gameplay)).toEqual(
+      plan.requirements.slice(0, 2),
+    );
+    expect(unfinishedAuthoringRequirements(plan, ready)).toEqual(
+      plan.requirements,
+    );
+    expect(
+      unfinishedAuthoringRequirements(
+        plan,
+        { ...ready, revision: ready.revision + 1 },
+        gameplay,
+      ),
+    ).toEqual(plan.requirements);
+    expect(
+      unfinishedAuthoringRequirements(
+        plan,
+        { ...ready, id: "copied-world" },
+        gameplay,
+      ),
+    ).toEqual(plan.requirements);
   });
 
   it("requires generated geometry to be refined and baked", () => {
@@ -710,9 +727,9 @@ describe("unfinishedAuthoringRequirements", () => {
         },
       ],
     };
-    expect(
-      unfinishedAuthoringRequirements(generatedPlan, generated, true),
-    ).toEqual(generatedPlan.requirements);
+    expect(unfinishedAuthoringRequirements(generatedPlan, generated)).toEqual(
+      generatedPlan.requirements,
+    );
 
     const baked = projectSchema.parse({
       ...generated,
@@ -732,8 +749,177 @@ describe("unfinishedAuthoringRequirements", () => {
         },
       })),
     });
-    expect(unfinishedAuthoringRequirements(generatedPlan, baked, true)).toEqual(
-      [],
+    expect(unfinishedAuthoringRequirements(generatedPlan, baked)).toEqual([]);
+  });
+});
+
+describe("saved authoring contract", () => {
+  const contract = compileAuthoringPlan(
+    {
+      type: "authoring_plan",
+      version: 1,
+      intent: "object",
+      design: { purpose: "A two-metre green platform", parts: ["Platform"] },
+      requirements: [
+        {
+          id: "count",
+          kind: "ready-entity-count",
+          targets: ["orb", "spare"],
+          count: 1,
+        },
+        {
+          id: "width",
+          kind: "entity-dimensions",
+          target: "orb",
+          axis: "x",
+          min: 1.99,
+          max: 2.01,
+        },
+        {
+          id: "finish",
+          kind: "entity-material",
+          target: "orb",
+          color: "#6EAD60",
+          role: "primary",
+        },
+        {
+          id: "render",
+          kind: "visual",
+          summary: "A crisp silhouette",
+          optional: true,
+        },
+      ],
+      steps: [
+        {
+          id: "shape",
+          summary: "Build the platform",
+          targets: ["orb", "spare"],
+          dependsOn: [],
+          requirements: ["count", "width", "finish", "render"],
+        },
+      ],
+    },
+    [],
+  );
+
+  function platform(): Project {
+    const project = readyProject();
+    return projectSchema.parse({
+      ...project,
+      groups: [
+        { id: "frame", label: "Frame", position: [0, 0, 0], scale: [2, 1, 1] },
+      ],
+      entities: [
+        {
+          ...project.entities[0],
+          materialRole: "primary",
+          parentId: "frame",
+          geometry: { kind: "platform", detail: "refined" },
+        },
+      ],
+    });
+  }
+
+  it("round-trips in existing project, copy and player link formats with optional polish recorded", () => {
+    const project = platform();
+    expect(project.authoring).toBeUndefined();
+    const progress = evaluateAuthoringContract(contract, project);
+    expect(progress).toMatchObject({
+      projectId: project.id,
+      revision: project.revision,
+      status: "verified",
+      results: [
+        { requirementId: "count", status: "verified", observed: { count: 1 } },
+        { requirementId: "width", status: "verified", observed: { meters: 2 } },
+        {
+          requirementId: "finish",
+          status: "verified",
+          observed: { color: "#6ead60", role: "primary" },
+        },
+        { requirementId: "render", status: "unverified" },
+      ],
+    });
+    const saved = { ...project, authoring: { plan: contract, progress } };
+    expect(projectSchema.parse(JSON.parse(JSON.stringify(saved)))).toEqual(
+      saved,
     );
+    expect(decodeWorld(encodeWorld(saved)).authoring).toEqual(saved.authoring);
+    expect(
+      projectSchema.parse({ ...saved, id: "another-world" }).authoring,
+    ).toEqual({ plan: contract });
+  });
+
+  it("clears stale evidence on a scoped edit and verifies the unaffected requirements again", () => {
+    const project = platform();
+    const next = applyOperation(
+      {
+        ...project,
+        authoring: {
+          plan: contract,
+          progress: evaluateAuthoringContract(contract, project),
+        },
+      },
+      {
+        version: 1,
+        projectId: project.id,
+        runId: "run",
+        sequence: 1,
+        operationId: "edit-1",
+        baseRevision: project.revision,
+        command: {
+          type: "set_material",
+          id: "orb",
+          color: "#d94626",
+          materialRole: "primary",
+        },
+      },
+      { runId: "run", sequence: 0, seen: new Set() },
+    ).project;
+    expect(next.authoring).toEqual({ plan: contract });
+    expect(evaluateAuthoringContract(contract, next)).toMatchObject({
+      status: "partial",
+      results: [
+        { requirementId: "count", status: "verified" },
+        { requirementId: "width", status: "verified" },
+        {
+          requirementId: "finish",
+          status: "unmet",
+          observed: { color: "#d94626" },
+        },
+        { requirementId: "render", status: "unverified" },
+      ],
+    });
+  });
+
+  it("rejects impossible measures and claimed proof in a model plan", () => {
+    for (const requirement of [
+      { id: "count", kind: "ready-entity-count", targets: ["orb"], count: 2 },
+      {
+        id: "width",
+        kind: "entity-dimensions",
+        target: "orb",
+        axis: "x",
+        min: 3,
+        max: 2,
+      },
+      { id: "finish", kind: "entity-material", target: "orb" },
+      {
+        id: "render",
+        kind: "visual",
+        summary: "A crisp silhouette",
+        status: "verified",
+      },
+    ])
+      expect(() =>
+        compileAuthoringPlan(
+          {
+            ...contract,
+            requirements: contract.requirements.map((entry) =>
+              entry.id === requirement.id ? requirement : entry,
+            ),
+          },
+          [],
+        ),
+      ).toThrow(AuthoringPlanError);
   });
 });

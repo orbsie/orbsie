@@ -1,16 +1,62 @@
 import { z } from "zod";
 import { authoringPlaytestInputSchema } from "./authoring-playtest-input";
+import { materialRoleSchema } from "./art-direction";
 import { gameVerificationPlanSchema } from "./game-verification-plan";
 
 const planId = z.string().regex(/^[a-z][a-z0-9-]{0,39}$/);
 const entityId = z.string().regex(/^[\w-]{1,80}$/);
 const summary = z.string().trim().min(1).max(100);
+const optional = z
+  .literal(true)
+  .optional()
+  .describe(
+    "Discretionary polish that is not necessary to fulfill the request.",
+  );
+const targets = z.array(entityId).min(1).max(24);
+const meters = z.number().finite().min(0).max(1_000_000);
+const hexColor = z.string().regex(/^#[0-9a-f]{6}$/i);
 
 const requirement = z.discriminatedUnion("kind", [
   z.strictObject({
     id: planId,
     kind: z.literal("ready-entities"),
-    targets: z.array(entityId).min(1).max(24),
+    targets,
+    optional,
+  }),
+  z.strictObject({
+    id: planId,
+    kind: z.literal("ready-entity-count"),
+    targets,
+    count: z
+      .number()
+      .int()
+      .min(0)
+      .max(24)
+      .describe("Exact number of ready entities among the listed IDs."),
+    optional,
+  }),
+  z.strictObject({
+    id: planId,
+    kind: z.literal("entity-dimensions"),
+    target: entityId,
+    axis: z
+      .enum(["x", "y", "z"])
+      .describe(
+        "Axis of the static scene-space bounding box, measured in metres.",
+      ),
+    min: meters,
+    max: meters,
+    optional,
+  }),
+  z.strictObject({
+    id: planId,
+    kind: z.literal("entity-material"),
+    target: entityId,
+    color: hexColor.optional().describe("Authored color on the entity record."),
+    role: materialRoleSchema
+      .optional()
+      .describe("Authored palette role on the entity record."),
+    optional,
   }),
   z.strictObject({
     id: planId,
@@ -18,11 +64,13 @@ const requirement = z.discriminatedUnion("kind", [
     summary,
     playtest: authoringPlaytestInputSchema.optional(),
     verification: gameVerificationPlanSchema.optional(),
+    optional,
   }),
   z.strictObject({
     id: planId,
     kind: z.literal("visual"),
     summary,
+    optional,
   }),
 ]);
 
@@ -30,6 +78,17 @@ export const authoringPlanSchema = z.strictObject({
   type: z.literal("authoring_plan"),
   version: z.literal(1),
   intent: z.enum(["object", "world", "game"]),
+  design: z
+    .strictObject({
+      purpose: summary,
+      style: summary.optional(),
+      scale: summary.optional(),
+      parts: z.array(summary).max(12).optional(),
+      controls: z.array(summary).max(8).optional(),
+      objective: summary.optional(),
+      constraints: z.array(summary).max(8).optional(),
+    })
+    .optional(),
   requirements: z.array(requirement).min(1).max(12),
   steps: z
     .array(
@@ -46,6 +105,7 @@ export const authoringPlanSchema = z.strictObject({
 });
 
 export type AuthoringPlan = z.infer<typeof authoringPlanSchema>;
+export type AuthoringRequirement = AuthoringPlan["requirements"][number];
 
 export function isAuthoringPlanRecord(value: unknown) {
   return (
@@ -67,6 +127,14 @@ function unique(values: readonly string[]) {
   return new Set(values).size === values.length;
 }
 
+export function authoringRequirementTargets(
+  entry: AuthoringRequirement,
+): readonly string[] {
+  if ("targets" in entry) return entry.targets;
+  if ("target" in entry) return [entry.target];
+  return [];
+}
+
 /** Order dependency-closed steps. A proposal carries no authority to mutate
  * the scene, mark work complete, or choose the budget for the run. */
 export function compileAuthoringPlan(
@@ -85,7 +153,10 @@ export function compileAuthoringPlan(
         : count,
     0,
   );
-  if (offeredProofs > (plan.intent === "game" ? 1 : 0))
+  if (
+    offeredProofs > (plan.intent === "game" ? 1 : 0) ||
+    plan.requirements.every(({ optional }) => optional)
+  )
     throw new AuthoringPlanError();
   const requirements = new Set(plan.requirements.map(({ id }) => id));
   const steps = new Map(plan.steps.map((step) => [step.id, step]));
@@ -111,12 +182,16 @@ export function compileAuthoringPlan(
   }
   if (
     covered.size !== requirements.size ||
-    plan.requirements.some(
-      (entry) =>
-        entry.kind === "ready-entities" &&
-        (!unique(entry.targets) ||
-          entry.targets.some((target) => !knownTargets.has(target))),
-    )
+    plan.requirements.some((entry) => {
+      const targets = authoringRequirementTargets(entry);
+      return (
+        !unique(targets) ||
+        targets.some((target) => !knownTargets.has(target)) ||
+        (entry.kind === "ready-entity-count" && entry.count > targets.length) ||
+        (entry.kind === "entity-dimensions" && entry.min > entry.max) ||
+        (entry.kind === "entity-material" && !entry.color && !entry.role)
+      );
+    })
   )
     throw new AuthoringPlanError();
 

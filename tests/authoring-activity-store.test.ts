@@ -1037,6 +1037,119 @@ describe("store authoring activity", () => {
     expect(useOrb.getState().saved).toBe(true);
   });
 
+  it.each([false, true])(
+    "saves actual measurements and restores an open required visual criterion (optional=%s)",
+    async (optional) => {
+      await useOrb.getState().load(blankProject());
+      const plan = {
+        type: "authoring_plan",
+        version: 1,
+        intent: "object",
+        design: { purpose: "A one-metre platform", parts: ["Platform"] },
+        requirements: [
+          {
+            id: "size",
+            kind: "entity-dimensions",
+            target: "deck",
+            axis: "x",
+            min: 0.99,
+            max: 1.01,
+          },
+          {
+            id: "silhouette",
+            kind: "visual",
+            summary: "A distinctive silhouette",
+            ...(optional ? { optional: true } : {}),
+          },
+        ],
+        steps: [
+          {
+            id: "deck",
+            summary: "Build the platform",
+            targets: ["deck"],
+            dependsOn: [],
+            requirements: ["size", "silhouette"],
+          },
+        ],
+      };
+      const records = [
+        plan,
+        {
+          type: "reserve_entity",
+          entity: { id: "deck", label: "Platform", position: [0, 0, 0] },
+        },
+        {
+          type: "set_geometry",
+          id: "deck",
+          geometry: { kind: "platform", detail: "refined" },
+        },
+        { type: "commit_revision", message: "Everything is complete." },
+      ];
+      vi.stubGlobal(
+        "fetch",
+        vi.fn<typeof fetch>(async () =>
+          rawResponse(
+            records.map((record) => JSON.stringify(record)).join("\n") + "\n",
+          ),
+        ),
+      );
+
+      const generation = await useOrb
+        .getState()
+        .run("Build a platform with a distinctive silhouette", {
+          provider: "openrouter",
+          model: "openai/gpt-6-luna",
+          key: "synthetic-fixture",
+          authoringPlan: true,
+        });
+
+      const { project, authoringActivity } = useOrb.getState();
+      expect(project.authoring).toMatchObject({
+        plan,
+        progress: {
+          revision: project.revision,
+          status: optional ? "verified" : "partial",
+          results: [
+            {
+              requirementId: "size",
+              status: "verified",
+              observed: { meters: 1 },
+            },
+            { requirementId: "silhouette", status: "unverified" },
+          ],
+        },
+      });
+      expect(authoringActivity.at(-1)?.kind).toBe(
+        optional ? "completed" : "failed",
+      );
+      expect(
+        project.messages.some(({ text }) => text === "Everything is complete."),
+      ).toBe(false);
+      if (optional)
+        expect(generation).toEqual({
+          projectId: project.id,
+          revision: project.revision,
+        });
+      else {
+        expect(generation).toBeUndefined();
+        expect(authoringActivity.at(-1)?.message).toContain("Still to verify");
+      }
+      const library = mocks.db.get("orbsie-library") as Record<
+        string,
+        typeof project
+      >;
+      await useOrb.getState().load(blankProject());
+      await useOrb.getState().load(library[project.id]);
+      expect(useOrb.getState().project.authoring).toEqual(project.authoring);
+      if (optional)
+        expect(useOrb.getState().generationRecovery).toBeUndefined();
+      else
+        expect(useOrb.getState().generationRecovery?.prompt).toContain(
+          "outstanding requirements",
+        );
+    },
+  );
+
   it("classifies a thrown reader as transport failure without exposing detail", async () => {
     const body = new ReadableStream<Uint8Array>({
       start(controller) {

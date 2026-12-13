@@ -11,6 +11,10 @@ import {
   materialRoleSchema,
 } from "./art-direction";
 import { authoringPlaytestInputSchema } from "./authoring-playtest-input";
+import {
+  authoringContractSchema,
+  withoutStaleAuthoringProgress,
+} from "./authoring-contract";
 import { gameVerificationPlanSchema } from "./game-verification-plan";
 import {
   buildGridLayout,
@@ -586,6 +590,7 @@ export const projectSchema = z
     revision: z.number().int().min(0),
     ...worldSceneFields,
     campaign: campaignDataSchema.optional(),
+    authoring: authoringContractSchema.optional(),
     messages: z
       .array(
         z.object({
@@ -597,6 +602,7 @@ export const projectSchema = z
       .max(500),
   })
   .overwrite(restoreLinkedGeometry)
+  .overwrite(withoutStaleAuthoringProgress)
   .superRefine(validateWorldScene)
   .superRefine((project, context) => {
     const campaign = project.campaign;
@@ -1862,7 +1868,7 @@ export function applyOperation(
       }
     }
   }
-  const next: Project = {
+  const next: Project = withoutStaleAuthoringProgress({
     ...project,
     ...(groups === undefined ? {} : { groups }),
     ...(levelLayouts === undefined ? {} : { levelLayouts }),
@@ -1871,7 +1877,7 @@ export function applyOperation(
     messages,
     game,
     revision: project.revision + 1,
-  };
+  });
   projectSchema.parse(next);
   return {
     project: next,
@@ -1943,7 +1949,7 @@ export function applyModelOperation(
       throw Error(
         "Use a browser-manifold recipe or clear named surface assignments before replacing this geometry with browser-procedural source.",
       );
-    const next: Project = {
+    const next: Project = withoutStaleAuthoringProgress({
       ...project,
       // Keep the shadow ready while the browser resolves and bakes the source.
       entities: replaceSceneGeometry(
@@ -1953,7 +1959,7 @@ export function applyModelOperation(
         command.assetPolicy,
       ),
       revision: project.revision + 1,
-    };
+    });
     projectSchema.parse(next);
     return {
       project: next,

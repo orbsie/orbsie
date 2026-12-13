@@ -160,6 +160,11 @@ import type { GenerationStreamFailureReason } from "./generation-observability";
 import { CHATGPT_STALE_CONNECTION_CODE } from "./chatgpt-connection-errors";
 import { beginAuthoringDraws } from "./authoring-progress";
 import {
+  evaluateAuthoringContract,
+  outstandingAuthoringRequirements,
+  withoutStaleAuthoringProgress,
+} from "./authoring-contract";
+import {
   compileAuthoringPlan,
   isAuthoringPlanRecord,
   type AuthoringPlan,
@@ -168,7 +173,6 @@ import {
   authoringStepRecordSchema,
   isAuthoringStepRecord,
   prepareAuthoringCheckpoint,
-  unfinishedAuthoringRequirements,
 } from "./authoring-checkpoint-policy";
 import {
   localBuildContinuation,
@@ -1076,27 +1080,70 @@ export type GenerationRecovery = {
   feedback?: GenerationFeedback;
   localBuildCheckpoint?: boolean;
 };
+function matchingLocalBuildResume(
+  history: LocalHistory | undefined,
+  project: Project,
+): LocalBuildResume | undefined {
+  if (
+    history?.buildResume &&
+    history.project.id === project.id &&
+    history.project.revision === project.revision &&
+    JSON.stringify(history.project) === JSON.stringify(project)
+  )
+    return history.buildResume;
+}
+
 function localBuildRecovery(
   history: LocalHistory | undefined,
   project: Project,
 ): GenerationRecovery | undefined {
-  const resume = history?.buildResume;
-  if (
-    !resume ||
-    history.project.id !== project.id ||
-    history.project.revision !== project.revision ||
-    JSON.stringify(history.project) !== JSON.stringify(project)
-  )
-    return;
+  const resume = matchingLocalBuildResume(history, project);
+  if (resume) {
+    return {
+      projectId: project.id,
+      checkpoint: project,
+      prompt: localBuildContinuation(resume),
+      selected:
+        resume.selected &&
+        project.entities.some(({ id }) => id === resume.selected)
+          ? resume.selected
+          : undefined,
+      localBuildCheckpoint: true,
+    };
+  }
+  const contract = project.authoring;
+  if (!contract || contract.progress?.status === "verified") return;
+  const outstanding = new Set(
+    contract.progress
+      ? outstandingAuthoringRequirements(contract.plan, contract.progress).map(
+          ({ id }) => id,
+        )
+      : contract.plan.requirements
+          .filter(({ optional }) => !optional)
+          .map(({ id }) => id),
+  );
+  if (!outstanding.size) return;
+  const steps = contract.plan.steps
+    .filter(({ requirements }) =>
+      requirements.some((id) => outstanding.has(id)),
+    )
+    .map(({ summary }) => summary);
+  const originalRequest = project.messages.findLast(
+    ({ role }) => role === "user",
+  )?.text;
+  const prompt = [
+    "Continue this partially built scene. Preserve the saved work and complete the outstanding requirements.",
+    contract.plan.design?.purpose,
+    steps.join(" / "),
+    originalRequest,
+  ]
+    .filter(Boolean)
+    .join("\n\n")
+    .slice(0, 4000);
   return {
     projectId: project.id,
     checkpoint: project,
-    prompt: localBuildContinuation(resume),
-    selected:
-      resume.selected &&
-      project.entities.some(({ id }) => id === resume.selected)
-        ? resume.selected
-        : undefined,
+    prompt,
     localBuildCheckpoint: true,
   };
 }
@@ -1543,14 +1590,13 @@ export const useOrb = create<State>((setState, getState) => ({
       }
       const snapshot = committed(capturedProject, capturedBaseline);
       const lastHistory = captured.draftHistory[snapshot.id];
+      const buildResume = matchingLocalBuildResume(lastHistory, snapshot);
       const history = readLocalHistory(
         {
           project: snapshot,
           history: captured.history,
           future: captured.future,
-          ...(lastHistory && localBuildRecovery(lastHistory, snapshot)
-            ? { buildResume: lastHistory.buildResume }
-            : {}),
+          ...(buildResume ? { buildResume } : {}),
         },
         snapshot,
       )!;
@@ -1878,7 +1924,11 @@ export const useOrb = create<State>((setState, getState) => ({
       writer && !play
         ? await restorePersistedInterruptedReviewContinuation(parsedProject)
         : undefined;
-    if (interruptedReviewContinuation || buildRecovery) saved = true;
+    if (
+      interruptedReviewContinuation ||
+      matchingLocalBuildResume(history, parsedProject)
+    )
+      saved = true;
     if (
       epoch !== loadEpoch ||
       getState().project !== startingProject ||
@@ -1926,7 +1976,7 @@ export const useOrb = create<State>((setState, getState) => ({
           }
         : {
             error: buildRecovery
-              ? "A build checkpoint was saved on this device. Continue when you’re ready."
+              ? "Some build requirements are still open. Continue when you’re ready."
               : "",
           }),
     });
@@ -2038,7 +2088,9 @@ export const useOrb = create<State>((setState, getState) => ({
             future: recovery.future,
           }
         : {}),
-      ...(buildRecovery && buildHistory
+      ...(buildRecovery &&
+      buildHistory &&
+      matchingLocalBuildResume(buildHistory, committedWorld)
         ? {
             history: buildHistory.history,
             future: buildHistory.future,
@@ -2063,7 +2115,10 @@ export const useOrb = create<State>((setState, getState) => ({
     const s = getState();
     if (s.readOnly || s.building || !s.history.length) return;
     void removePersistedInterruptedReviewContinuation(s.project.id);
-    const project = { ...s.history.at(-1)!, revision: s.project.revision + 1 };
+    const project = withoutStaleAuthoringProgress({
+      ...s.history.at(-1)!,
+      revision: s.project.revision + 1,
+    });
     setState({
       project,
       future: [s.project, ...s.future].slice(0, HISTORY_LIMIT),
@@ -2082,7 +2137,10 @@ export const useOrb = create<State>((setState, getState) => ({
     const s = getState();
     if (s.readOnly || s.building || !s.future.length) return;
     void removePersistedInterruptedReviewContinuation(s.project.id);
-    const project = { ...s.future[0], revision: s.project.revision + 1 };
+    const project = withoutStaleAuthoringProgress({
+      ...s.future[0],
+      revision: s.project.revision + 1,
+    });
     const editView = !s.playing
       ? activeCampaignEditView({ ...s, project })
       : undefined;
@@ -2975,10 +3033,14 @@ export const useOrb = create<State>((setState, getState) => ({
         ? blankProject()
         : committed(stateBeforeRun.project, baseline);
     const priorBuildHistory = stateBeforeRun.draftHistory[before.id];
-    const resumedBuild =
-      localBuildRecovery(priorBuildHistory, before)?.prompt === prompt
-        ? priorBuildHistory?.buildResume
-        : undefined;
+    const resumesBuild =
+      localBuildRecovery(priorBuildHistory, before)?.prompt === prompt;
+    const resumedBuild = resumesBuild
+      ? matchingLocalBuildResume(priorBuildHistory, before)
+      : undefined;
+    const resumedPlan = resumesBuild
+      ? (before.authoring?.plan ?? resumedBuild?.plan)
+      : undefined;
     const retryFeedback = generationFeedbackMatchesProject(
       generationFeedback,
       before.id,
@@ -3507,7 +3569,8 @@ export const useOrb = create<State>((setState, getState) => ({
       !journal &&
       !reviewEnabled;
     const buildPlan: { current?: AuthoringPlan } = {};
-    const completionPlan = () => buildPlan.current ?? resumedBuild?.plan;
+    const completionPlan = () =>
+      resumedPlan ?? buildPlan.current ?? before.authoring?.plan;
     const plannedGameplay = () =>
       completionPlan()?.requirements.find(
         (entry) =>
@@ -3720,6 +3783,15 @@ export const useOrb = create<State>((setState, getState) => ({
         if (!journalCurrent() || !writerCurrent()) return false;
         s = getState();
       } else command = commandSchema.parse(modelCommand);
+      if (
+        command.type === "commit_revision" &&
+        completionPlan() &&
+        !reviewStarted
+      )
+        command = {
+          ...command,
+          message: "Scene updated. Checking the build requirements.",
+        };
       diagnostic.noteCommand(command.type);
       const envelope = {
         version: 1 as const,
@@ -3786,7 +3858,14 @@ export const useOrb = create<State>((setState, getState) => ({
       if (command.type === "commit_revision") {
         committedPlaytest = command.playtest ?? committedPlaytest;
         committedVerification = command.verification ?? committedVerification;
-        if (!previewOnly) baseline = committed(result.project, baseline);
+        if (!previewOnly) {
+          // A recoverable core carries its design before optional review or playback.
+          // Journal acknowledgement still uses the canonical command-only scene.
+          const plan = completionPlan();
+          if (plan && !journal)
+            result.project = { ...result.project, authoring: { plan } };
+          baseline = committed(result.project, baseline);
+        }
       }
       cursor = result.cursor;
       lastAppliedCommand = command.type;
@@ -4069,7 +4148,7 @@ export const useOrb = create<State>((setState, getState) => ({
       const snapshot = getState().project;
       const previous = baseline ?? before;
       const candidate = prepareAuthoringCheckpoint({
-        plan: buildPlan.current,
+        plan: completionPlan()!,
         stepId: step.data.stepId,
         completedStepIds,
         previous,
@@ -4107,8 +4186,24 @@ export const useOrb = create<State>((setState, getState) => ({
           )
             return;
         }
+        const plan = completionPlan()!;
+        const proof = plan.requirements.find(
+          (entry) =>
+            entry.kind === "gameplay" && (entry.playtest || entry.verification),
+        );
+        const progress = evaluateAuthoringContract(
+          plan,
+          candidate.project,
+          (candidate.playtest || candidate.verification) && proof
+            ? {
+                projectId: candidate.project.id,
+                revision: candidate.project.revision,
+                requirementId: proof.id,
+              }
+            : undefined,
+        );
         const history = {
-          project: candidate.project,
+          project: { ...candidate.project, authoring: { plan, progress } },
           history: [...preservedUiState.history, before].slice(-HISTORY_LIMIT),
           future: [],
           buildResume: localBuildResumeSchema.parse({
@@ -4117,9 +4212,12 @@ export const useOrb = create<State>((setState, getState) => ({
             sequence: cursor.sequence,
             prompt: resumedBuild?.prompt ?? prompt,
             selected,
-            plan: buildPlan.current,
+            plan,
             completedStepIds: candidate.completedStepIds,
-            remainingRequirementIds: candidate.remainingRequirementIds,
+            remainingRequirementIds: outstandingAuthoringRequirements(
+              plan,
+              progress,
+            ).map(({ id }) => id),
           }),
         };
         const saved = await withDraftWriteLock(project.id, () =>
@@ -4341,6 +4439,7 @@ export const useOrb = create<State>((setState, getState) => ({
         !getState().saved
       )
         throw Error("The reviewed scene could not be saved.");
+      baseline = getState().recovered ?? finalizedProject;
       let recovery: GenerationRecovery | undefined;
       if (buildResume) {
         const saved = getState();
@@ -4362,6 +4461,11 @@ export const useOrb = create<State>((setState, getState) => ({
           }
         }
       }
+      if (!backgroundReviewStatus)
+        recovery ??= localBuildRecovery(
+          getState().draftHistory[project.id],
+          finalizedProject,
+        );
       markExperience(project.id, "generationComplete", experienceToken);
       finishRunExperience(kind === "failed" ? "error" : "success");
       const savedReview = getState().interruptedReviewContinuation;
@@ -5043,7 +5147,22 @@ export const useOrb = create<State>((setState, getState) => ({
         const playtest =
           declaredPlaytest ??
           (verification.length ? undefined : committedPlaytest);
-        const candidate = getState().project;
+        let candidate = getState().project;
+        if (plan && candidate.entities.some(({ stage }) => stage !== "ready")) {
+          const displayed = new Map(
+            candidate.entities
+              .filter(({ stage }) => stage === "ready")
+              .map((entity) => [entity.id, entity]),
+          );
+          const checkpoint = committed(candidate, baseline);
+          candidate = {
+            ...checkpoint,
+            entities: checkpoint.entities.map(
+              (entity) => displayed.get(entity.id) ?? entity,
+            ),
+          };
+          setState({ project: candidate });
+        }
         const gameplayRequired = needsGameplayVerification(
           prompt,
           before,
@@ -5185,24 +5304,81 @@ export const useOrb = create<State>((setState, getState) => ({
           }
           appendAuthoringMessage(candidate.revision, gameplayMessage);
         }
-        const remaining = plan
-          ? unfinishedAuthoringRequirements(plan, candidate, gameplayPassed)
-          : [];
+        const gameplayRequirements =
+          plan?.requirements.filter(({ kind }) => kind === "gameplay") ?? [];
+        const provenRequirement =
+          testRequirement ??
+          (gameplayRequirements.length === 1
+            ? gameplayRequirements[0]
+            : undefined);
+        const progress =
+          plan &&
+          evaluateAuthoringContract(
+            plan,
+            candidate,
+            gameplayPassed && provenRequirement
+              ? {
+                  projectId: candidate.id,
+                  revision: candidate.revision,
+                  requirementId: provenRequirement.id,
+                }
+              : undefined,
+          );
+        const remaining =
+          plan && progress
+            ? outstandingAuthoringRequirements(plan, progress)
+            : [];
         const remainingIds = remaining.map(({ id }) => id);
-        const missingEntities = new Set(
+        const missingStructure = new Set(
           remaining
-            .filter(({ kind }) => kind === "ready-entities")
+            .filter(({ kind }) => kind !== "gameplay" && kind !== "visual")
             .map(({ id }) => id),
         );
         const unfinishedSteps =
           plan?.steps.filter(({ requirements }) =>
-            requirements.some((id) => missingEntities.has(id)),
+            requirements.some((id) => missingStructure.has(id)),
           ) ?? [];
-        const structuralMessage = unfinishedSteps.length
-          ? `Scene saved. Still to complete ${list(unfinishedSteps.slice(0, 3).map(({ summary }) => `“${authoringEntityLabel(summary)}”`))}${unfinishedSteps.length > 3 ? " and other steps" : ""}.`
+        const visualRequirements = remaining.flatMap((entry) =>
+          entry.kind === "visual" ? [entry.summary] : [],
+        );
+        const pendingGameplay = remaining.flatMap((entry) =>
+          entry.kind === "gameplay" ? [entry.summary] : [],
+        );
+        const pendingChecks = [
+          ...visualRequirements,
+          ...(gameplayPassed || !gameplayMessage ? pendingGameplay : []),
+        ];
+        const openItems = [
+          ...(unfinishedSteps.length
+            ? [
+                `Still to complete ${list(unfinishedSteps.slice(0, 3).map(({ summary }) => `“${authoringEntityLabel(summary)}”`))}${unfinishedSteps.length > 3 ? " and other steps" : ""}.`,
+              ]
+            : []),
+          ...(pendingChecks.length
+            ? [
+                `Still to verify ${list(pendingChecks.slice(0, 3).map((summary) => `“${authoringEntityLabel(summary)}”`))}${pendingChecks.length > 3 ? " and other requirements" : ""}.`,
+              ]
+            : []),
+        ];
+        const partialMessage = openItems.length
+          ? `Scene saved. ${openItems.join(" ")}`
           : undefined;
-        if (structuralMessage)
-          appendAuthoringMessage(candidate.revision, structuralMessage);
+        if (partialMessage)
+          appendAuthoringMessage(candidate.revision, partialMessage);
+        else if (
+          progress?.status === "verified" &&
+          !gameplayMessage &&
+          !reviewIncomplete &&
+          !reviewPartial
+        )
+          appendAuthoringMessage(
+            candidate.revision,
+            "Scene saved. The required build checks passed.",
+          );
+        if (plan && progress)
+          setState({
+            project: { ...getState().project, authoring: { plan, progress } },
+          });
         let resume: LocalBuildResume | undefined;
         if (
           plan &&
@@ -5237,8 +5413,8 @@ export const useOrb = create<State>((setState, getState) => ({
             ? "Scene saved, but review could not finish."
             : reviewPartial
               ? reviewFindingCopy(reviewRemainingIssue!, reviewKeptPrevious)
-              : structuralMessage
-                ? structuralMessage
+              : partialMessage
+                ? partialMessage
                 : gameplayMessage
                   ? gameplayMessage
                   : reviewEnabled
@@ -5399,11 +5575,15 @@ export const useOrb = create<State>((setState, getState) => ({
           ruleRestartCount: restoreUi.ruleRestartCount,
           reset: restoreUi.reset,
           history:
-            buildRecovery && buildHistory
+            buildRecovery &&
+            buildHistory &&
+            matchingLocalBuildResume(buildHistory, checkpoint)
               ? buildHistory.history
               : restoreUi.history,
           future:
-            buildRecovery && buildHistory
+            buildRecovery &&
+            buildHistory &&
+            matchingLocalBuildResume(buildHistory, checkpoint)
               ? buildHistory.future
               : restoreUi.future,
           generationRecovery: recovery,
