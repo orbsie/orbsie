@@ -107,6 +107,37 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+it.each(["ndjson", "json-object"] as const)(
+  "asks for a first-entry build plan in %s and still accepts valid unplanned output",
+  async (outputFormat) => {
+    const commands = [reserve, finishTower, commit];
+    const content =
+      outputFormat === "ndjson"
+        ? ndjson(...commands)
+        : JSON.stringify({ commands });
+    const fetcher = mockProvider(providerRound(content, "stop"));
+    const records = await run({
+      authoringPlan: true,
+      authoringCheckpoints: true,
+      outputFormat,
+    });
+    const guidance = requestBody(fetcher, 0).messages[0].content;
+    expect(guidance).toContain(
+      "New games and multi-step worlds or detailed models must begin with one compact authoring_plan",
+    );
+    expect(guidance).toContain(
+      outputFormat === "ndjson"
+        ? "first non-note NDJSON line"
+        : "first non-note entry",
+    );
+    expect(guidance).toContain("A plan is optional for small edits.");
+    expect(guidance).toContain("After finishing a whole planned step");
+    expect(records.map(({ type }) => type)).toEqual(
+      commands.map(({ type }) => type),
+    );
+  },
+);
+
 describe("output-limit compaction", () => {
   it("compacts Astra NDJSON twice and keeps each accepted reservation and checkpoint once", async () => {
     const fetcher = mockProvider(
@@ -182,7 +213,7 @@ describe("output-limit compaction", () => {
         "user",
       ]);
       expect(body.messages[0].content).not.toContain(
-        "may begin with one authoring_plan",
+        "must begin with one compact authoring_plan",
       );
       const input = JSON.parse(body.messages[1].content);
       expect(input).toMatchObject({

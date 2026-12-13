@@ -40,7 +40,7 @@ export { gameModuleEditSchema, gameModuleSchema } from "./game-modules";
  */
 
 export const GAME_PROGRAM_LIMITS = Object.freeze({
-  maxInstructionsLength: 240,
+  maxInstructionsLength: 512,
   maxVariables: 32,
   maxRules: 64,
   maxConditionsPerRule: 8,

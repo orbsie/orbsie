@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { GAME_PROGRAM_LIMITS } from "../src/lib/game-program";
+import { LEVEL_PHYSICS } from "../src/lib/level-connectivity";
 import { blankProject } from "../src/lib/protocol";
 import {
   authoringPromptSections,
@@ -73,11 +75,28 @@ describe("creative and playable authoring prompt", () => {
     const prompt = systemPromptForCapabilities();
     expect(prompt).toContain("Write a short game.instructions");
     expect(prompt).toContain(
+      `at most ${GAME_PROGRAM_LIMITS.maxInstructionsLength} characters`,
+    );
+    expect(prompt).toContain(
       "including the goal and any required order or action",
     );
     expect(prompt).toContain(
       "Keep these instructions current when mechanics change",
     );
+  });
+
+  it("explains stair clearance without changing the requested controller mode", () => {
+    const prompt = systemPromptForCapabilities();
+    expect(prompt).toContain("elevation change divided by N+1");
+    expect(prompt).toContain("clear edge-to-edge span divided by N");
+    expect(prompt).toContain(
+      `each riser must be at most ${LEVEL_PHYSICS.walkStepUpMax} m and each tread at least ${LEVEL_PHYSICS.walkStepMinTread} m`,
+    );
+    expect(prompt).toContain(
+      `${LEVEL_PHYSICS.jumpStepUpMax} m per riser and ${LEVEL_PHYSICS.jumpStepMinTread} m per tread`,
+    );
+    expect(prompt).toContain("split the climb with an intermediate landing");
+    expect(prompt).toContain("Preserve the requested movement mode");
   });
 
   it("preserves identity for edits while allowing requested removal", () => {

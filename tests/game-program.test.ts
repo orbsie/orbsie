@@ -219,6 +219,21 @@ describe("game program schema and references", () => {
     }
   });
 
+  it("preserves multi-step instructions within the 512-character limit", () => {
+    for (const length of [263, 512]) {
+      const instructions = `${"Collect both passes. Then return to dispatch.".padEnd(length - 1, " Remember the gate switch.")}.`;
+      expect(
+        gameProgramSchema.parse({ ...emptyProgram, instructions }).instructions,
+      ).toBe(instructions);
+    }
+    expect(
+      gameProgramSchema.safeParse({
+        ...emptyProgram,
+        instructions: "x".repeat(513),
+      }).success,
+    ).toBe(false);
+  });
+
   it("accepts an optional bounded world-space spawn", () => {
     expect(
       gameProgramSchema.parse({
