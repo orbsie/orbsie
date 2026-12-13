@@ -1,0 +1,212 @@
+{
+  "evidence": "Optimized local Next app, synthetic NDJSON and Chromium browser input",
+  "run": "baseline",
+  "source": "6e5fdfb05f13d86a5bf8950051fbf361c9d92579",
+  "buildId": "57tR1l2EdWG3L3LnSr6Dh",
+  "origin": "http://127.0.0.1:3196",
+  "host": {
+    "platform": "linux",
+    "release": "6.8.0-146-generic",
+    "cpu": "AMD EPYC 9755 128-Core Emb Processor"
+  },
+  "prompts": {
+    "playable": "build pacman in 3d",
+    "model": "model a maze-chase courier figurine, no gameplay"
+  },
+  "paidModelCalls": 0,
+  "modelCostUsd": 0,
+  "providerTokens": null,
+  "browserRequests": [
+    {
+      "case": "bare-static",
+      "requestId": "delight-bare-static-1",
+      "records": [
+        "authoring_plan",
+        "reserve_entity",
+        "set_geometry",
+        "reserve_entity",
+        "set_geometry",
+        "reserve_entity",
+        "set_geometry",
+        "reserve_entity",
+        "set_geometry",
+        "commit_revision"
+      ],
+      "bytes": 2178,
+      "prompt": "build pacman in 3d",
+      "projectId": "aba533d8-f650-4bd1-95d6-384db12789c3",
+      "inputRevision": 0,
+      "inputEntities": [],
+      "http": 200,
+      "ended": true
+    },
+    {
+      "case": "explicit-model",
+      "requestId": "delight-explicit-model-1",
+      "records": [
+        "authoring_plan",
+        "reserve_entity",
+        "set_geometry",
+        "reserve_entity",
+        "set_geometry",
+        "reserve_entity",
+        "set_geometry",
+        "reserve_entity",
+        "set_geometry",
+        "commit_revision"
+      ],
+      "bytes": 2178,
+      "prompt": "model a maze-chase courier figurine, no gameplay",
+      "projectId": "fa8e5eca-461f-4039-bb89-606b727f5a06",
+      "inputRevision": 0,
+      "inputEntities": [],
+      "http": 200,
+      "ended": true
+    },
+    {
+      "case": "explicit-model",
+      "requestId": "delight-explicit-model-2",
+      "records": [
+        "set_label",
+        "commit_revision"
+      ],
+      "bytes": 148,
+      "prompt": "On the selected piece, change its label to Lattice Courier.",
+      "projectId": "fa8e5eca-461f-4039-bb89-606b727f5a06",
+      "inputRevision": 9,
+      "selected": "lantern-runner-figurine",
+      "inputEntities": [
+        "lantern-runner-figurine",
+        "mint-light",
+        "peach-light",
+        "violet-light"
+      ],
+      "http": 200,
+      "ended": true
+    },
+    {
+      "case": "two-stage",
+      "requestId": "delight-two-stage-1",
+      "records": [
+        "authoring_plan",
+        "build_grid_layout",
+        "reserve_entity",
+        "set_geometry",
+        "reserve_entity",
+        "set_geometry",
+        "reserve_entity",
+        "set_geometry",
+        "reserve_entity",
+        "set_geometry",
+        "set_transform",
+        "set_behavior",
+        "set_transform",
+        "set_behavior",
+        "set_transform",
+        "set_behavior",
+        "set_game",
+        "authoring_step",
+        "reserve_entity",
+        "set_geometry",
+        "reserve_entity",
+        "set_geometry",
+        "reserve_entity",
+        "set_geometry",
+        "reserve_entity",
+        "set_geometry",
+        "reserve_entity",
+        "set_geometry",
+        "set_environment",
+        "authoring_step",
+        "commit_revision"
+      ],
+      "bytes": 7862,
+      "prompt": "build pacman in 3d",
+      "projectId": "3c543796-0ab3-44cd-a75d-4158ff7db233",
+      "inputRevision": 0,
+      "inputEntities": [],
+      "http": 200,
+      "ended": true
+    }
+  ],
+  "unexpectedLocalApiRequests": [],
+  "blockedExternalRequests": [],
+  "pageErrors": [],
+  "forcedCanvasFallbackErrors": 4,
+  "chromium": "153.0.8010.12",
+  "staticBare": {
+    "requestId": "delight-bare-static-1",
+    "expected": "A static response cannot satisfy the playable interpretation.",
+    "completion": "Generation complete. Changes are applied.",
+    "elapsedMs": 2287,
+    "savedIntent": "object",
+    "entities": 4,
+    "playable": false,
+    "falseStaticCompletion": true
+  },
+  "model": {
+    "projectId": "fa8e5eca-461f-4039-bb89-606b727f5a06",
+    "intent": "object",
+    "sourceRevision": 9,
+    "counts": {
+      "entities": 4,
+      "readyEntities": 4,
+      "groups": 0,
+      "solid": 0,
+      "modeledParts": 7
+    },
+    "targetId": "lantern-runner-figurine",
+    "labelEdit": "Lattice Courier",
+    "retainedGeometrySha256": "7f5839201e92f17dcb1cd94f0a2624747899556e8a8535d554bd04f133193ede",
+    "unchangedOtherEntities": true,
+    "undoRedoReload": true
+  },
+  "playable": {
+    "projectId": "3c543796-0ab3-44cd-a75d-4158ff7db233",
+    "coreRevision": 16,
+    "detailRevision": 27,
+    "finalRevision": 28,
+    "coreCounts": {
+      "entities": 9,
+      "readyEntities": 9,
+      "groups": 1,
+      "solid": 5,
+      "modeledParts": 11
+    },
+    "finalCounts": {
+      "entities": 14,
+      "readyEntities": 14,
+      "groups": 1,
+      "solid": 5,
+      "modeledParts": 16
+    },
+    "firstControllableMs": 3263,
+    "firstPlacementReportedMs": 2403,
+    "firstKeyToObservedFrameMs": 71,
+    "activeRoundBeforeDetail": 16,
+    "activeRoundAfterDetail": 27,
+    "scoreAfterDetail": 1,
+    "coreWinMs": 9455,
+    "completedMs": 22194,
+    "elapsedIncludesHarnessGateAndPlay": true,
+    "preCorePlayEnabled": true,
+    "coreWinBeforeDetail": true,
+    "repeatedWinAcrossDetail": false,
+    "neutralMs": 1016,
+    "neutralUnmovedAndIncomplete": true,
+    "blockedEast": true,
+    "loss": "Amber Watcher collision in the west passage",
+    "reloaded": true,
+    "reloadedWinAndReset": true
+  },
+  "archive": {
+    "generatedAssets": [],
+    "materialPackages": 0,
+    "sameSavedProjectWithoutConversation": true,
+    "zipBytes": 1770344,
+    "sha256": "2278d1886292b5eba461707ca385044566d22489abb33ac46b3f0f221d00baeb",
+    "files": 205
+  },
+  "passed": false,
+  "error": "AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n+ actual - expected\n\n+ 'a97bab7e44da635c91e09f4004fe9e72c54815ca81d686e490bd0556bbbec5f7'\n- '375c43525881f2fa7e46f32acf20b7663692286dc2fda6f7eb766859a87e1062'\n"
+}
