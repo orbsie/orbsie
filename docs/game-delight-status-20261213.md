@@ -1,16 +1,30 @@
 # Game and model delight implementation
 
-Active work from source `6e5fdfb0`, December 13, 2026. The owner requested completion of the pending detailed-games improvements. Direct OpenAI Astra low, 65,536 output tokens, lower operator caps and bounded compaction remain the production contract. The owner subsequently authorized eight fresh Astra-low calls: six creations and two follow-ups, each capped at16,384 output tokens with no retries, reviews or automatic continuations. These run on an isolated test deployment; production keeps65,536 and compaction. Results are pending.
+December 13, 2026. The implementation is integrated locally; final production release evidence is pending. Astra uses direct OpenAI, with a 65,536-token production ceiling and bounded compaction. The separate eight-call live allowance is exhausted. Every audited request used Astra low, the regular service tier, a 16,384-token ceiling and one provider round. There were no model retries, reviews or continuations in that benchmark.
 
-| Task | Implementation and acceptance |
+| Area | Implemented and tested |
 | --- | --- |
-| D1 Baseline | Product lane captures source-bound bare game vs explicit figurine intent, playable latency and browser evidence on the prior build. |
-| D2 Playable checkpoints | Core lane adds frozen checked playback, restores saved step cursor and protects recovery. Lead server resume/genre work is `1df40efe`; 187 tests pass. Signed-in journal binding is a separate integration check. |
-| D3 Game systems | Bounded recipe compiler for collection/blockers, patrol/pursuit, checkpoint/inventory and switch rescue. Lead integrates canonical compile records, existing typed runtime, scopes and budgets. |
-| D4 Model kits | Original editable Manifold landmarks, two material styles and normal/reduced dressing; protected corridors and measured geometry workload. Lead integrates compiler records without runtime code generation. |
-| D5 Feedback | Exact gate visibility, health and pursuit transitions drive optional shared feedback; mute/reduced-motion/reset and standalone parity required. |
-| D6 Review and edits | Retain independent input/restart/counterfactual proof, stale revision and selected-edit guards. Targeted regressions and final composed artifact tests required. |
-| D7 Play while finishing | Same core lane; current round stays on checked revision, deliberate switch to latest, named queued scope retained. |
-| D8 Distribution | Product lane prepares source-bound optimized browser, reload and disconnected ZIP evidence. Lead owns integration, source rebuild, production promotion and smoke. Physical Android/iOS and independent visual scores require actual external evidence and will not be claimed from emulation. |
+| Intent and first playable section | Bare game requests cannot succeed as static figurines. Local gameplay checks gate Play. A checked section remains playable while details arrive. |
+| Recovery | Stop, truncation and quota refusal retain the checked scene through reload. Account continuation verifies the owner, current cloud base, exact journal prefix or separately bound accepted review draft. Explicit Edit remains Edit after rollback. |
+| Composed game systems | Bounded collection, switches, blockers, patrol/pursuit, checkpoint and inventory recipes compile into existing editable game rules. Scope and command budgets remain enforced. Replayed kits do not consume the space needed for a final commit. |
+| Detailed editable models | Two original landmark-kit styles, normal/reduced dressing, stable part IDs, surface assignments and protected corridors. Oversized GLBs use lossless position/normal indexing before the existing byte cap. |
+| Feedback and timing | Gate, health and pursuit events drive optional cues. Mute, readable cues, reduced motion and reset work in the editor and standalone player. Keyframe tracks and countdown deadlines now share the active clock; physics remains bounded. |
+| Follow-ups | Captured selection and named edit scope survive queued edits/reload. Both live follow-ups changed only the requested property. |
+| Automatic diagnostics | Failed builds upload a strict content-free report; private retrieval works by request/run/session. New typed geometry error stages identify worker, mesh, storage and schema failures. Opt-in server trace finalization retains observed prefixes after response closure; deployed disconnect behavior still needs host acceptance. |
+| Distribution | Optimized fixture passed keyboard, emulated touch, reload, interruption, downloaded-player and source-rebuilt-player win/restart. The original live theatre also won/restarted through trusted pointer input without network access. |
 
-The separately requested [input/output control proposal](input-output-control-plan-20261213.md) is complete as a plan (`4a927055`); its new custom action/remapping roadmap is not silently included in this release's implementation claims.
+## Live results
+
+Six fresh creations produced three saved scenes and three failures. The clockwork theatre completed its local checks, reopened, exported and independently won/restarted. The tea stall saved a verified gameplay core while retaining an unfinished visual criterion. The courier figurine saved editable parts with visual criteria still open. Its teal lantern follow-up preserved shape and unrelated objects; the theatre timing follow-up preserved every other rule and scene property.
+
+The night market was rejected because its 263-character instructions exceeded the previous 240-character limit. The deliberate new limit is512; the exact captured command now passes offline, but its aborted response had no final commit. The roof garden supplied1 m of stair run where2.6 m was required. The compiler correctly retains that safety check; generation guidance now states the constraints explicitly. The fresh Little Prince still failed during geometry preparation. Its report was automatically retrieved, but the old server implementation lost the in-flight geometry on cancellation, so its exact cause remains unknown.
+
+[Original eight-call evidence](evidence/game-delight-20261213/live/report.json) · [last gameplay follow-up](evidence/game-delight-20261213/live-followup/report.json) · [audited provider parameters](evidence/game-delight-20261213/live/provider-parameters.json) · [fixture evidence](evidence/game-delight-20261213/README.md).
+
+The live harness initially reported false export mismatches from comparing optional JavaScript properties against decoded JSON. Independent comparison verified the original theatre archive differs only in intentionally omitted chat. The raw reports are retained. The rebuilt-runtime replay additionally proves the curtain reaches its exact authored endpoint before winning: [before](evidence/game-delight-20261213/clockwork-original/report.json), [after](evidence/game-delight-20261213/clockwork-rebuilt/report.json).
+
+## Remaining acceptance gates
+
+This is not a GA certification. Little Prince's specific geometry failure remains unresolved, and a fresh diagnostic reproduction would require separate spending authorization. The benchmark does not establish broad one-shot reliability or independently verified visual quality. Physical Android/iOS, hardware performance, and the later portable Blender release requirements remain separate gates. Software-rendered latency outliers are retained in the reports.
+
+The separately requested [input/output control proposal](input-output-control-plan-20261213.md) is a plan. Custom Q/A/W/S/E/D action remapping is not implemented by these changes. The [ten landing-orb investigation](landing-orb-detail-plan-20261213.md) is also a separate visual proposal.

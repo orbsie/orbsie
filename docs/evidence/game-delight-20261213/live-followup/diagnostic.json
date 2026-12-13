@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "kind": "generation",
+  "runId": "915d3520-8b7f-4d72-a195-ebf40349e3e2",
+  "requestId": "b193a165-ecf1-42f6-82b8-94f7a71dcef0",
+  "sessionId": "tiny-cove-ua5fa48k9i7relzlvywjcd9tq8",
+  "provider": "free",
+  "renderer": "webgl",
+  "coarseCapabilities": {
+    "touch": false,
+    "coarsePointer": false,
+    "online": true
+  },
+  "startedAt": "2026-12-13T23:08:22.166Z",
+  "durationMs": 13921,
+  "phases": [
+    {
+      "phase": "admission",
+      "elapsedMs": 0
+    },
+    {
+      "phase": "provider-start",
+      "elapsedMs": 24
+    },
+    {
+      "phase": "response-headers",
+      "elapsedMs": 10996
+    },
+    {
+      "phase": "first-byte",
+      "elapsedMs": 11001
+    },
+    {
+      "phase": "apply",
+      "elapsedMs": 11003
+    },
+    {
+      "phase": "first-valid-command",
+      "elapsedMs": 11008
+    },
+    {
+      "phase": "commit",
+      "elapsedMs": 12902
+    },
+    {
+      "phase": "finalization",
+      "elapsedMs": 13921
+    }
+  ],
+  "initialRevision": 0,
+  "inputBytes": 14801,
+  "outputBytes": 4863,
+  "commandCount": 2,
+  "commandCounts": {
+    "set_game": 1,
+    "commit_revision": 1
+  },
+  "lastCommittedRevision": 2,
+  "terminal": {
+    "reason": "completed"
+  }
+}

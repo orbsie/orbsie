@@ -1,0 +1,66 @@
+[
+  {
+    "requestId": "a0da9064-f99a-46ac-8e51-3bdf365572fa",
+    "round": 1,
+    "model": "gpt-6-astra",
+    "maxCompletionTokens": 16384,
+    "reasoningEffort": "low",
+    "serviceTier": "default"
+  },
+  {
+    "requestId": "a7d9546c-34c8-4229-b573-88b999ccecae",
+    "round": 1,
+    "model": "gpt-6-astra",
+    "maxCompletionTokens": 16384,
+    "reasoningEffort": "low",
+    "serviceTier": "default"
+  },
+  {
+    "requestId": "e1bc9313-eba7-45e9-9a22-8a81a2685439",
+    "round": 1,
+    "model": "gpt-6-astra",
+    "maxCompletionTokens": 16384,
+    "reasoningEffort": "low",
+    "serviceTier": "default"
+  },
+  {
+    "requestId": "b6e706b4-2201-4a30-a955-78237f68c023",
+    "round": 1,
+    "model": "gpt-6-astra",
+    "maxCompletionTokens": 16384,
+    "reasoningEffort": "low",
+    "serviceTier": "default"
+  },
+  {
+    "requestId": "9f990eeb-2718-4086-bdb6-c07ace09847b",
+    "round": 1,
+    "model": "gpt-6-astra",
+    "maxCompletionTokens": 16384,
+    "reasoningEffort": "low",
+    "serviceTier": "default"
+  },
+  {
+    "requestId": "9ed9c959-1ce2-40a5-863f-5d9a12b6c77b",
+    "round": 1,
+    "model": "gpt-6-astra",
+    "maxCompletionTokens": 16384,
+    "reasoningEffort": "low",
+    "serviceTier": "default"
+  },
+  {
+    "requestId": "76a79dfa-3157-456a-bda9-3b7d36f46217",
+    "round": 1,
+    "model": "gpt-6-astra",
+    "maxCompletionTokens": 16384,
+    "reasoningEffort": "low",
+    "serviceTier": "default"
+  },
+  {
+    "requestId": "b193a165-ecf1-42f6-82b8-94f7a71dcef0",
+    "round": 1,
+    "model": "gpt-6-astra",
+    "maxCompletionTokens": 16384,
+    "reasoningEffort": "low",
+    "serviceTier": "default"
+  }
+]

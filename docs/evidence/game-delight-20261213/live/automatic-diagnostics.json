@@ -1,0 +1,161 @@
+[
+  {
+    "requestId": "a0da9064-f99a-46ac-8e51-3bdf365572fa",
+    "reports": [
+      {
+        "receivedAt": "2026-12-13T22:49:56.910Z",
+        "report": {
+          "runId": "a711806e-ac09-4600-bfa5-c1fa86d1aaf9",
+          "phases": [
+            {
+              "phase": "admission",
+              "elapsedMs": 0
+            },
+            {
+              "phase": "provider-start",
+              "elapsedMs": 71
+            },
+            {
+              "phase": "response-headers",
+              "elapsedMs": 26764
+            },
+            {
+              "phase": "first-byte",
+              "elapsedMs": 26772
+            },
+            {
+              "phase": "apply",
+              "elapsedMs": 28244
+            },
+            {
+              "phase": "first-valid-command",
+              "elapsedMs": 28249
+            },
+            {
+              "phase": "finalization",
+              "elapsedMs": 48947
+            }
+          ],
+          "version": 1,
+          "provider": "free",
+          "renderer": "webgl",
+          "terminal": {
+            "reason": "parser-failure",
+            "failureCode": "parser",
+            "sceneFailure": {
+              "code": "INVALID_SCENE_UPDATE",
+              "issues": [
+                {
+                  "code": "too_big",
+                  "path": [
+                    "game",
+                    "?"
+                  ]
+                }
+              ],
+              "operation": 22,
+              "commandType": "set_game"
+            }
+          },
+          "requestId": "a0da9064-f99a-46ac-8e51-3bdf365572fa",
+          "sessionId": "pearly-reef-uboxt280gkpb2gsul3cb1nz9pd",
+          "startedAt": "2026-12-13T22:49:07.407Z",
+          "durationMs": 48948,
+          "inputBytes": 814,
+          "outputBytes": 8958,
+          "commandCount": 19,
+          "commandCounts": {
+            "set_surface": 1,
+            "set_geometry": 6,
+            "reserve_entity": 6,
+            "set_environment": 1,
+            "duplicate_entity": 1,
+            "build_grid_layout": 1,
+            "set_surface_decal": 3
+          },
+          "initialRevision": 0,
+          "coarseCapabilities": {
+            "touch": false,
+            "online": true,
+            "coarsePointer": false
+          }
+        }
+      }
+    ]
+  },
+  {
+    "requestId": "a7d9546c-34c8-4229-b573-88b999ccecae",
+    "reports": [
+      {
+        "receivedAt": "2026-12-13T22:50:48.055Z",
+        "report": {
+          "runId": "38165883-bf5b-4145-af28-5ab2da9569a6",
+          "phases": [
+            {
+              "phase": "admission",
+              "elapsedMs": 0
+            },
+            {
+              "phase": "provider-start",
+              "elapsedMs": 71
+            },
+            {
+              "phase": "response-headers",
+              "elapsedMs": 39605
+            },
+            {
+              "phase": "first-byte",
+              "elapsedMs": 39606
+            },
+            {
+              "phase": "apply",
+              "elapsedMs": 41350
+            },
+            {
+              "phase": "first-valid-command",
+              "elapsedMs": 41358
+            },
+            {
+              "phase": "finalization",
+              "elapsedMs": 45361
+            }
+          ],
+          "version": 1,
+          "provider": "free",
+          "renderer": "webgl",
+          "terminal": {
+            "reason": "parser-failure",
+            "failureCode": "parser",
+            "sceneFailure": {
+              "code": "INVALID_SCENE_PROTOCOL",
+              "issues": [],
+              "operation": 3,
+              "application": {
+                "reason": "invalid-level-layout",
+                "levelLayoutIssue": "steep-connector"
+              },
+              "commandType": "build_level_layout",
+              "protocolSubreason": "command-apply-rejected"
+            }
+          },
+          "requestId": "a7d9546c-34c8-4229-b573-88b999ccecae",
+          "sessionId": "calm-arch-u3ewbf4ffusjpioq049eqdpzj9",
+          "startedAt": "2026-12-13T22:50:02.333Z",
+          "durationMs": 45362,
+          "inputBytes": 742,
+          "outputBytes": 2494,
+          "commandCount": 1,
+          "commandCounts": {
+            "set_environment": 1
+          },
+          "initialRevision": 0,
+          "coarseCapabilities": {
+            "touch": false,
+            "online": true,
+            "coarsePointer": false
+          }
+        }
+      }
+    ]
+  }
+]

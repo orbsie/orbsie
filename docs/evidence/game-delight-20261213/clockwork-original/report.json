@@ -1,0 +1,353 @@
+{
+  "status": "passed",
+  "kind": "unmodified-live-archive-loopback-replay",
+  "archiveSha256": "b805d6922da9646b93eadbd90d6d34f1b40837cf0c07c64b5cfc6a1571b7f127",
+  "runtimeSha256": "9e2a4a3a613d4ba619bd41bec72244cec252b0f455740e2a7166011dca613184",
+  "sceneId": "ed4a72d2-0f57-4f68-8225-a90ae406c3e5",
+  "revision": 19,
+  "sameSceneAndGame": true,
+  "omittedEditorMessages": 3,
+  "verifiedBundledGlbs": 8,
+  "viewport": {
+    "width": 1280,
+    "height": 840
+  },
+  "pixels": {
+    "cage": [
+      673,
+      209
+    ],
+    "cue": [
+      687,
+      191
+    ],
+    "switch": [
+      862,
+      313
+    ],
+    "curtain": [
+      835,
+      244
+    ],
+    "wash": [
+      801,
+      318
+    ]
+  },
+  "interactions": [
+    {
+      "name": "curtain",
+      "witness": "too-early-before-rescue",
+      "x": 835,
+      "y": 244,
+      "elapsedMs": 1567,
+      "before": {
+        "projectId": "ed4a72d2-0f57-4f68-8225-a90ae406c3e5",
+        "revision": 19,
+        "renderer": "webgl",
+        "status": "playing",
+        "score": 0,
+        "reset": 0,
+        "cageVisible": true,
+        "curtain": [
+          0,
+          1.65,
+          -1.4
+        ]
+      }
+    },
+    {
+      "name": "switch",
+      "witness": "too-early-before-rescue",
+      "x": 862,
+      "y": 313,
+      "elapsedMs": 1581,
+      "before": {
+        "projectId": "ed4a72d2-0f57-4f68-8225-a90ae406c3e5",
+        "revision": 19,
+        "renderer": "webgl",
+        "status": "playing",
+        "score": 0,
+        "reset": 0,
+        "cageVisible": true,
+        "curtain": [
+          0,
+          1.65,
+          -1.4
+        ]
+      }
+    },
+    {
+      "name": "cage",
+      "witness": "rescue",
+      "x": 673,
+      "y": 209,
+      "elapsedMs": 6643,
+      "before": {
+        "projectId": "ed4a72d2-0f57-4f68-8225-a90ae406c3e5",
+        "revision": 19,
+        "renderer": "webgl",
+        "status": "playing",
+        "score": 0,
+        "reset": 0,
+        "cageVisible": true,
+        "curtain": [
+          0,
+          1.65,
+          -1.4
+        ]
+      }
+    },
+    {
+      "name": "switch",
+      "witness": "wrong-timing-red-cue",
+      "x": 862,
+      "y": 313,
+      "elapsedMs": 6951,
+      "before": {
+        "projectId": "ed4a72d2-0f57-4f68-8225-a90ae406c3e5",
+        "revision": 19,
+        "renderer": "webgl",
+        "status": "playing",
+        "score": 1,
+        "reset": 0,
+        "cageVisible": false,
+        "curtain": [
+          0,
+          1.65,
+          -1.4
+        ]
+      }
+    },
+    {
+      "name": "switch",
+      "witness": "green-cue",
+      "x": 862,
+      "y": 313,
+      "elapsedMs": 9076,
+      "before": {
+        "projectId": "ed4a72d2-0f57-4f68-8225-a90ae406c3e5",
+        "revision": 19,
+        "renderer": "webgl",
+        "status": "playing",
+        "score": 1,
+        "reset": 0,
+        "cageVisible": false,
+        "curtain": [
+          0,
+          1.65,
+          -1.4
+        ]
+      }
+    },
+    {
+      "name": "curtain",
+      "witness": "too-early-before-gold",
+      "x": 835,
+      "y": 244,
+      "elapsedMs": 9126,
+      "before": {
+        "projectId": "ed4a72d2-0f57-4f68-8225-a90ae406c3e5",
+        "revision": 19,
+        "renderer": "webgl",
+        "status": "playing",
+        "score": 2,
+        "reset": 0,
+        "cageVisible": false,
+        "curtain": [
+          0,
+          1.65,
+          -1.4
+        ]
+      }
+    },
+    {
+      "name": "curtain",
+      "witness": "golden-wash",
+      "x": 835,
+      "y": 244,
+      "elapsedMs": 11324,
+      "before": {
+        "projectId": "ed4a72d2-0f57-4f68-8225-a90ae406c3e5",
+        "revision": 19,
+        "renderer": "webgl",
+        "status": "playing",
+        "score": 2,
+        "reset": 0,
+        "cageVisible": false,
+        "curtain": [
+          0,
+          1.65,
+          -1.4
+        ]
+      }
+    }
+  ],
+  "externalRequests": 0,
+  "failedArchiveReads": [],
+  "pageErrors": 0,
+  "chromium": "153.0.8010.12",
+  "muted": true,
+  "initial": {
+    "frame": {
+      "projectId": "ed4a72d2-0f57-4f68-8225-a90ae406c3e5",
+      "revision": 19,
+      "renderer": "webgl",
+      "status": "playing",
+      "score": 0,
+      "reset": 0,
+      "cageVisible": true,
+      "curtain": [
+        0,
+        1.65,
+        -1.4
+      ]
+    },
+    "cue": [
+      172,
+      65,
+      65
+    ],
+    "wash": [
+      35,
+      61,
+      88
+    ]
+  },
+  "neutral": {
+    "frame": {
+      "projectId": "ed4a72d2-0f57-4f68-8225-a90ae406c3e5",
+      "revision": 19,
+      "renderer": "webgl",
+      "status": "playing",
+      "score": 0,
+      "reset": 0,
+      "cageVisible": true,
+      "curtain": [
+        0,
+        1.65,
+        -1.4
+      ]
+    },
+    "cue": [
+      167,
+      61,
+      62
+    ]
+  },
+  "wrongTiming": {
+    "cue": [
+      167,
+      61,
+      62
+    ],
+    "frame": {
+      "projectId": "ed4a72d2-0f57-4f68-8225-a90ae406c3e5",
+      "revision": 19,
+      "renderer": "webgl",
+      "status": "playing",
+      "score": 1,
+      "reset": 0,
+      "cageVisible": false,
+      "curtain": [
+        0,
+        1.65,
+        -1.4
+      ]
+    },
+    "wash": [
+      35,
+      61,
+      88
+    ]
+  },
+  "timedSwitch": {
+    "cue": [
+      123,
+      171,
+      160
+    ],
+    "frame": {
+      "projectId": "ed4a72d2-0f57-4f68-8225-a90ae406c3e5",
+      "revision": 19,
+      "renderer": "webgl",
+      "status": "playing",
+      "score": 2,
+      "reset": 0,
+      "cageVisible": false,
+      "curtain": [
+        0,
+        1.65,
+        -1.4
+      ]
+    }
+  },
+  "earlyCurtain": {
+    "projectId": "ed4a72d2-0f57-4f68-8225-a90ae406c3e5",
+    "revision": 19,
+    "renderer": "webgl",
+    "status": "playing",
+    "score": 2,
+    "reset": 0,
+    "cageVisible": false,
+    "curtain": [
+      0,
+      1.65,
+      -1.4
+    ]
+  },
+  "win": {
+    "wash": [
+      211,
+      192,
+      149
+    ],
+    "frame": {
+      "projectId": "ed4a72d2-0f57-4f68-8225-a90ae406c3e5",
+      "revision": 19,
+      "renderer": "webgl",
+      "status": "won",
+      "score": 3,
+      "reset": 0,
+      "cageVisible": false,
+      "curtain": [
+        0,
+        2.6868283758236746,
+        -1.4
+      ]
+    }
+  },
+  "curtainMotion": {
+    "authoredEndY": 2.94,
+    "initialY": 1.65,
+    "winningY": 2.6868283758236746,
+    "afterWinY": 2.6868283758236746,
+    "completedAtWin": false
+  },
+  "restart": {
+    "frame": {
+      "projectId": "ed4a72d2-0f57-4f68-8225-a90ae406c3e5",
+      "revision": 19,
+      "renderer": "webgl",
+      "status": "playing",
+      "score": 0,
+      "reset": 1,
+      "cageVisible": true,
+      "curtain": [
+        0,
+        1.65,
+        -1.4
+      ]
+    },
+    "cue": [
+      179,
+      69,
+      68
+    ],
+    "wash": [
+      35,
+      61,
+      88
+    ]
+  }
+}

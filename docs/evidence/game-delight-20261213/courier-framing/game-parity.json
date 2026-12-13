@@ -1,0 +1,12 @@
+{
+  "externalRequests": 0,
+  "pageErrors": 0,
+  "phase": {
+    "playing": true,
+    "status": "playing",
+    "reset": 1,
+    "revision": 19,
+    "renderer": "webgl"
+  },
+  "status": "passed"
+}

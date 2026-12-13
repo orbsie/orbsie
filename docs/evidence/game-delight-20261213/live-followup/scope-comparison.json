@@ -1,0 +1,11 @@
+{
+  "sameProject": true,
+  "beforeRevision": 0,
+  "afterRevision": 2,
+  "target": "beat-on / beatEnd / seconds",
+  "previousSeconds": 1.2,
+  "savedSeconds": 2.4,
+  "entitiesMaterialsTransformsAndWorldPreserved": true,
+  "otherRulesAndControlsPreserved": true,
+  "onlyRequestedChange": true
+}

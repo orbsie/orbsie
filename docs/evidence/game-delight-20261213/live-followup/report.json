@@ -1,0 +1,55 @@
+{
+  "evidence": "direct-openai-live-gameplay-followup",
+  "harnessSource": "29b56999efd250e61c4e21b0cdf975145848c5bd",
+  "appOrigin": "https://orbsie-delight-check-20261213.vercel.app",
+  "budget": {
+    "freeGenerationProvider": "openai",
+    "freeGenerationModel": "gpt-6-astra",
+    "freeGenerationReasoningEffort": "low",
+    "generationMaxTokens": 16384,
+    "authoringReview": false,
+    "generationContinuations": false
+  },
+  "prompt": "Change only the game's beat-on rule so its beatEnd countdown lasts 2.4 seconds instead of 1.2 seconds. Preserve every other rule, control, object, material and transform.",
+  "plannedSlot": 8,
+  "stage": "finished",
+  "blockedGenerationRequests": 0,
+  "status": "captured",
+  "source": {
+    "archive": "clockwork-theatre-world.zip",
+    "sha256": "b805d6922da9646b93eadbd90d6d34f1b40837cf0c07c64b5cfc6a1571b7f127",
+    "projectId": "ed4a72d2-0f57-4f68-8225-a90ae406c3e5",
+    "revision": 19
+  },
+  "configConfirmed": true,
+  "sponsoredRemainingBefore": 71,
+  "importedProject": {
+    "id": "ab750986-e594-459a-bc6c-d37985980bc0",
+    "revision": 0,
+    "sessionId": "tiny-cove-ua5fa48k9i7relzlvywjcd9tq8"
+  },
+  "request": {
+    "number": 8,
+    "id": "clockwork-beat-timing",
+    "kind": "gameplay",
+    "startedAt": "2026-12-13T23:08:22.207Z",
+    "runId": "915d3520-8b7f-4d72-a195-ebf40349e3e2",
+    "projectId": "ab750986-e594-459a-bc6c-d37985980bc0",
+    "requestId": "b193a165-ecf1-42f6-82b8-94f7a71dcef0"
+  },
+  "httpStatus": 200,
+  "headersMs": 11802,
+  "elapsedMs": 15618,
+  "transportTerminal": "completed",
+  "comparison": {
+    "sameProject": true,
+    "beforeRevision": 0,
+    "afterRevision": 2,
+    "target": "beat-on / beatEnd / seconds",
+    "previousSeconds": 1.2,
+    "savedSeconds": 2.4,
+    "entitiesMaterialsTransformsAndWorldPreserved": true,
+    "otherRulesAndControlsPreserved": true,
+    "onlyRequestedChange": true
+  }
+}

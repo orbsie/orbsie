@@ -1,0 +1,36 @@
+{
+  "synthetic": true,
+  "stage": "protected-validation",
+  "status": 202,
+  "report": {
+    "version": 1,
+    "runId": "03ecab97-818b-4637-a49e-55d7e5818978",
+    "requestId": "881f8cef-d0e3-4c81-a5da-c69409ae922f",
+    "provider": "openai",
+    "renderer": "software",
+    "coarseCapabilities": {
+      "touch": false,
+      "coarsePointer": false,
+      "online": true
+    },
+    "startedAt": "2026-12-13T22:49:33.467Z",
+    "durationMs": 250,
+    "phases": [
+      {
+        "phase": "finalization",
+        "elapsedMs": 250
+      }
+    ],
+    "initialRevision": 0,
+    "inputBytes": 0,
+    "outputBytes": 0,
+    "commandCount": 0,
+    "commandCounts": {},
+    "terminal": {
+      "reason": "parser-failure",
+      "failureCode": "parser"
+    }
+  },
+  "privateRetrieval": "exact-match",
+  "receivedAt": "2026-12-13T22:49:34.199Z"
+}

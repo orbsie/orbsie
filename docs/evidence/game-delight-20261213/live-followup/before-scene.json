@@ -1,0 +1,1560 @@
+{
+  "version": 1,
+  "id": "ab750986-e594-459a-bc6c-d37985980bc0",
+  "title": "Make a small clockwork theatre where I r…",
+  "seed": 42,
+  "revision": 0,
+  "entities": [
+    {
+      "id": "stage",
+      "label": "Clockwork theatre stage and proscenium",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "color": "#83354e",
+      "materialRole": "primary",
+      "geometry": {
+        "kind": "generated",
+        "collision": "none",
+        "job": {
+          "backend": "browser-manifold",
+          "recipe": {
+            "version": 1,
+            "revision": 0,
+            "output": "theatre",
+            "nodes": [
+              {
+                "id": "floor",
+                "kind": "box",
+                "size": [
+                  6.8,
+                  0.16,
+                  4.2
+                ]
+              },
+              {
+                "id": "floor-position",
+                "kind": "transform",
+                "input": "floor",
+                "position": [
+                  0,
+                  0.08,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "id": "floor-oak",
+                "kind": "material",
+                "input": "floor-position",
+                "color": "#77533f",
+                "roughness": 0.82,
+                "metalness": 0
+              },
+              {
+                "id": "post",
+                "kind": "box",
+                "size": [
+                  0.35,
+                  3.6,
+                  0.5
+                ]
+              },
+              {
+                "id": "left",
+                "kind": "transform",
+                "input": "post",
+                "position": [
+                  -3,
+                  1.8,
+                  -1.5
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "id": "right",
+                "kind": "transform",
+                "input": "post",
+                "position": [
+                  3,
+                  1.8,
+                  -1.5
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "id": "beam",
+                "kind": "box",
+                "size": [
+                  6.35,
+                  0.4,
+                  0.55
+                ]
+              },
+              {
+                "id": "beam-position",
+                "kind": "transform",
+                "input": "beam",
+                "position": [
+                  0,
+                  3.45,
+                  -1.5
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "id": "frame",
+                "kind": "boolean",
+                "operation": "union",
+                "operands": [
+                  "left",
+                  "right",
+                  "beam-position"
+                ]
+              },
+              {
+                "id": "frame-brass",
+                "kind": "material",
+                "input": "frame",
+                "color": "#d9ad63",
+                "roughness": 0.32,
+                "metalness": 0.75
+              },
+              {
+                "id": "theatre",
+                "kind": "boolean",
+                "operation": "union",
+                "operands": [
+                  "floor-oak",
+                  "frame-brass"
+                ]
+              }
+            ]
+          }
+        },
+        "model": {
+          "version": 1,
+          "sha256": "ba268eaedd31bd3e542d1a42173b580c96ec955afcba210a9a05eb7879e68c50",
+          "bytes": 6748,
+          "bounds": {
+            "min": [
+              -3.4,
+              0,
+              -2.1
+            ],
+            "max": [
+              3.4,
+              3.6500000000000004,
+              2.1
+            ]
+          },
+          "createdAt": "2026-12-13T22:51:12.404Z",
+          "source": "browser-manifold",
+          "kernelVersion": "3.3.2"
+        },
+        "detail": "refined"
+      },
+      "stage": "ready"
+    },
+    {
+      "id": "drummer",
+      "label": "Captive brass drummer",
+      "position": [
+        -2,
+        0.16,
+        0.4
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "color": "#d9ad63",
+      "materialRole": "accent",
+      "geometry": {
+        "kind": "generated",
+        "collision": "none",
+        "job": {
+          "backend": "browser-manifold",
+          "recipe": {
+            "version": 1,
+            "revision": 0,
+            "output": "figure",
+            "nodes": [
+              {
+                "id": "body",
+                "kind": "revolve",
+                "profile": [
+                  [
+                    0,
+                    0
+                  ],
+                  [
+                    0.36,
+                    0
+                  ],
+                  [
+                    0.32,
+                    0.16
+                  ],
+                  [
+                    0.23,
+                    0.4
+                  ],
+                  [
+                    0.3,
+                    0.95
+                  ],
+                  [
+                    0.18,
+                    1.08
+                  ],
+                  [
+                    0,
+                    1.08
+                  ]
+                ],
+                "segments": 24
+              },
+              {
+                "id": "uniform",
+                "kind": "material",
+                "input": "body",
+                "color": "#355775",
+                "roughness": 0.55,
+                "metalness": 0.2
+              },
+              {
+                "id": "head",
+                "kind": "sphere",
+                "radius": 0.23,
+                "segments": 24
+              },
+              {
+                "id": "head-position",
+                "kind": "transform",
+                "input": "head",
+                "position": [
+                  0,
+                  1.27,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "id": "brass-face",
+                "kind": "material",
+                "input": "head-position",
+                "color": "#d9ad63",
+                "roughness": 0.3,
+                "metalness": 0.7
+              },
+              {
+                "id": "hat",
+                "kind": "revolve",
+                "profile": [
+                  [
+                    0,
+                    1.43
+                  ],
+                  [
+                    0.3,
+                    1.43
+                  ],
+                  [
+                    0.3,
+                    1.49
+                  ],
+                  [
+                    0.22,
+                    1.49
+                  ],
+                  [
+                    0.22,
+                    1.78
+                  ],
+                  [
+                    0,
+                    1.78
+                  ]
+                ],
+                "segments": 24
+              },
+              {
+                "id": "hat-finish",
+                "kind": "material",
+                "input": "hat",
+                "color": "#83354e",
+                "roughness": 0.65,
+                "metalness": 0.1
+              },
+              {
+                "id": "drum",
+                "kind": "cylinder",
+                "radius": 0.34,
+                "depth": 0.35,
+                "axis": "y",
+                "segments": 24
+              },
+              {
+                "id": "drum-position",
+                "kind": "transform",
+                "input": "drum",
+                "position": [
+                  0,
+                  0.7,
+                  0.35
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "id": "drum-finish",
+                "kind": "material",
+                "input": "drum-position",
+                "color": "#e8cc91",
+                "roughness": 0.5,
+                "metalness": 0.3
+              },
+              {
+                "id": "left-arm",
+                "kind": "tube",
+                "path": [
+                  [
+                    -0.24,
+                    0.97,
+                    0
+                  ],
+                  [
+                    -0.42,
+                    0.88,
+                    0.25
+                  ],
+                  [
+                    -0.2,
+                    0.94,
+                    0.43
+                  ]
+                ],
+                "radius": 0.065,
+                "segments": 12
+              },
+              {
+                "id": "right-arm",
+                "kind": "mirror",
+                "input": "left-arm",
+                "normal": [
+                  1,
+                  0,
+                  0
+                ]
+              },
+              {
+                "id": "arms",
+                "kind": "material",
+                "input": "left-arm",
+                "color": "#d9ad63",
+                "roughness": 0.3,
+                "metalness": 0.65
+              },
+              {
+                "id": "other-arm",
+                "kind": "material",
+                "input": "right-arm",
+                "color": "#d9ad63",
+                "roughness": 0.3,
+                "metalness": 0.65
+              },
+              {
+                "id": "stick",
+                "kind": "tube",
+                "path": [
+                  [
+                    -0.22,
+                    0.94,
+                    0.42
+                  ],
+                  [
+                    -0.05,
+                    0.84,
+                    0.53
+                  ]
+                ],
+                "radius": 0.023,
+                "segments": 8
+              },
+              {
+                "id": "other-stick",
+                "kind": "mirror",
+                "input": "stick",
+                "normal": [
+                  1,
+                  0,
+                  0
+                ]
+              },
+              {
+                "id": "figure",
+                "kind": "boolean",
+                "operation": "union",
+                "operands": [
+                  "uniform",
+                  "brass-face",
+                  "hat-finish",
+                  "drum-finish",
+                  "arms",
+                  "other-arm",
+                  "stick",
+                  "other-stick"
+                ]
+              }
+            ]
+          }
+        },
+        "model": {
+          "version": 1,
+          "sha256": "31742477f835dc7d471766a85c03c1fd6aa5348bf9e458c20d7be66223061552",
+          "bytes": 99156,
+          "bounds": {
+            "min": [
+              -0.4838448166847229,
+              0,
+              -0.35999999940395355
+            ],
+            "max": [
+              0.4838448166847229,
+              1.780000001192093,
+              0.69
+            ]
+          },
+          "createdAt": "2026-12-13T22:51:17.097Z",
+          "source": "browser-manifold",
+          "kernelVersion": "3.3.2"
+        },
+        "detail": "refined"
+      },
+      "stage": "ready"
+    },
+    {
+      "id": "cage",
+      "label": "Click to release the drummer",
+      "position": [
+        -2,
+        0.16,
+        0.8
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "color": "#d9ad63",
+      "materialRole": "accent",
+      "geometry": {
+        "kind": "generated",
+        "collision": "none",
+        "job": {
+          "backend": "browser-manifold",
+          "recipe": {
+            "version": 1,
+            "revision": 0,
+            "output": "bars",
+            "nodes": [
+              {
+                "id": "bar",
+                "kind": "box",
+                "size": [
+                  0.06,
+                  2,
+                  0.07
+                ]
+              },
+              {
+                "id": "first",
+                "kind": "transform",
+                "input": "bar",
+                "position": [
+                  -0.65,
+                  1,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "id": "row",
+                "kind": "linear-array",
+                "input": "first",
+                "count": 5,
+                "offset": [
+                  0.325,
+                  0,
+                  0
+                ]
+              },
+              {
+                "id": "rail",
+                "kind": "box",
+                "size": [
+                  1.5,
+                  0.12,
+                  0.15
+                ]
+              },
+              {
+                "id": "top",
+                "kind": "transform",
+                "input": "rail",
+                "position": [
+                  0,
+                  1.96,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "id": "bottom",
+                "kind": "transform",
+                "input": "rail",
+                "position": [
+                  0,
+                  0.06,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "id": "bars",
+                "kind": "boolean",
+                "operation": "union",
+                "operands": [
+                  "row",
+                  "top",
+                  "bottom"
+                ]
+              }
+            ]
+          }
+        },
+        "model": {
+          "version": 1,
+          "sha256": "9b47850c99bbcce2fed1dfc31bfbccf5217721f463ee87162ccc283d2bba8581",
+          "bytes": 14640,
+          "bounds": {
+            "min": [
+              -0.75,
+              0,
+              -0.075
+            ],
+            "max": [
+              0.75,
+              2.02,
+              0.075
+            ]
+          },
+          "createdAt": "2026-12-13T22:51:18.500Z",
+          "source": "browser-manifold",
+          "kernelVersion": "3.3.2"
+        },
+        "detail": "refined"
+      },
+      "stage": "ready"
+    },
+    {
+      "id": "cue",
+      "label": "Drummer beat lamp — green means NOW",
+      "position": [
+        -2,
+        2.35,
+        0.4
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "color": "#df665f",
+      "geometry": {
+        "kind": "generated",
+        "collision": "none",
+        "job": {
+          "backend": "browser-manifold",
+          "recipe": {
+            "version": 1,
+            "revision": 0,
+            "output": "beat",
+            "nodes": [
+              {
+                "id": "beat",
+                "kind": "sphere",
+                "radius": 0.22,
+                "segments": 24
+              }
+            ]
+          }
+        },
+        "model": {
+          "version": 1,
+          "sha256": "4e63c761f60c84f3cdcb66ad3ad6fa32353a7b560d61dc47838dc7e975d2bb8d",
+          "bytes": 25064,
+          "bounds": {
+            "min": [
+              -0.22,
+              -0.22,
+              -0.22
+            ],
+            "max": [
+              0.22,
+              0.22,
+              0.22
+            ]
+          },
+          "createdAt": "2026-12-13T22:51:18.943Z",
+          "source": "browser-manifold",
+          "kernelVersion": "3.3.2"
+        },
+        "detail": "refined"
+      },
+      "stage": "ready"
+    },
+    {
+      "id": "switch",
+      "label": "Beat-timed lighting switch",
+      "position": [
+        1.9,
+        0.16,
+        1.1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "color": "#d9ad63",
+      "materialRole": "accent",
+      "geometry": {
+        "kind": "generated",
+        "collision": "none",
+        "job": {
+          "backend": "browser-manifold",
+          "recipe": {
+            "version": 1,
+            "revision": 0,
+            "output": "switch",
+            "nodes": [
+              {
+                "id": "stand",
+                "kind": "revolve",
+                "profile": [
+                  [
+                    0,
+                    0
+                  ],
+                  [
+                    0.4,
+                    0
+                  ],
+                  [
+                    0.4,
+                    0.12
+                  ],
+                  [
+                    0.14,
+                    0.2
+                  ],
+                  [
+                    0.14,
+                    0.75
+                  ],
+                  [
+                    0.35,
+                    0.83
+                  ],
+                  [
+                    0.35,
+                    0.95
+                  ],
+                  [
+                    0,
+                    0.95
+                  ]
+                ],
+                "segments": 24
+              },
+              {
+                "id": "button",
+                "kind": "sphere",
+                "radius": 0.24,
+                "segments": 24
+              },
+              {
+                "id": "button-position",
+                "kind": "transform",
+                "input": "button",
+                "position": [
+                  0,
+                  1,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0
+                ],
+                "scale": [
+                  1,
+                  0.6,
+                  1
+                ]
+              },
+              {
+                "id": "switch",
+                "kind": "boolean",
+                "operation": "union",
+                "operands": [
+                  "stand",
+                  "button-position"
+                ]
+              }
+            ]
+          }
+        },
+        "model": {
+          "version": 1,
+          "sha256": "3577c652548d0fd69027d1607cfa186294fec5d475b4cf35da23888e92a7756e",
+          "bytes": 48636,
+          "bounds": {
+            "min": [
+              -0.3999999985098839,
+              0,
+              -0.3999999985098839
+            ],
+            "max": [
+              0.3999999985098839,
+              1.144,
+              0.3999999985098839
+            ]
+          },
+          "createdAt": "2026-12-13T22:51:20.135Z",
+          "source": "browser-manifold",
+          "kernelVersion": "3.3.2"
+        },
+        "detail": "refined"
+      },
+      "stage": "ready"
+    },
+    {
+      "id": "curtain",
+      "label": "Final velvet curtain — click after the golden lighting change",
+      "position": [
+        0,
+        1.65,
+        -1.4
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "color": "#83354e",
+      "materialRole": "primary",
+      "geometry": {
+        "kind": "generated",
+        "collision": "none",
+        "job": {
+          "backend": "browser-manifold",
+          "recipe": {
+            "version": 1,
+            "revision": 0,
+            "output": "velvet",
+            "nodes": [
+              {
+                "id": "cloth",
+                "kind": "box",
+                "size": [
+                  5.55,
+                  2.94,
+                  0.18
+                ]
+              },
+              {
+                "id": "fold",
+                "kind": "cylinder",
+                "radius": 0.14,
+                "depth": 2.94,
+                "axis": "y",
+                "segments": 16
+              },
+              {
+                "id": "first-fold",
+                "kind": "transform",
+                "input": "fold",
+                "position": [
+                  -2.5,
+                  0,
+                  0.08
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "id": "folds",
+                "kind": "linear-array",
+                "input": "first-fold",
+                "count": 11,
+                "offset": [
+                  0.5,
+                  0,
+                  0
+                ]
+              },
+              {
+                "id": "cloth-folded",
+                "kind": "boolean",
+                "operation": "union",
+                "operands": [
+                  "cloth",
+                  "folds"
+                ]
+              },
+              {
+                "id": "velvet",
+                "kind": "material",
+                "input": "cloth-folded",
+                "color": "#83354e",
+                "roughness": 0.95,
+                "metalness": 0
+              }
+            ]
+          }
+        },
+        "model": {
+          "version": 1,
+          "sha256": "6ddf05045b3d23b561b393e47f8484a37acc1d487b8c49429d02bdbea94a6ff1",
+          "bytes": 30420,
+          "bounds": {
+            "min": [
+              -2.775,
+              -1.47,
+              -0.09
+            ],
+            "max": [
+              2.775,
+              1.47,
+              0.22000000000000003
+            ]
+          },
+          "createdAt": "2026-12-13T22:51:21.526Z",
+          "source": "browser-manifold",
+          "kernelVersion": "3.3.2"
+        },
+        "detail": "refined"
+      },
+      "stage": "ready"
+    },
+    {
+      "id": "wash",
+      "label": "Stage lighting wash — blue to gold",
+      "position": [
+        0,
+        0.19,
+        -0.45
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "color": "#355775",
+      "materialRole": "secondary",
+      "geometry": {
+        "kind": "generated",
+        "collision": "none",
+        "job": {
+          "backend": "browser-manifold",
+          "recipe": {
+            "version": 1,
+            "revision": 0,
+            "output": "light-pool",
+            "nodes": [
+              {
+                "id": "light-pool",
+                "kind": "cylinder",
+                "radius": 1.25,
+                "depth": 0.03,
+                "axis": "y",
+                "segments": 48
+              }
+            ]
+          }
+        },
+        "model": {
+          "version": 1,
+          "sha256": "f465e2b83a22a39be5ca11f09b0a12b26c1f531937d01d059e11d062ba5b970e",
+          "bytes": 16664,
+          "bounds": {
+            "min": [
+              -1.25,
+              -0.015,
+              -1.25
+            ],
+            "max": [
+              1.25,
+              0.015,
+              1.25
+            ]
+          },
+          "createdAt": "2026-12-13T22:51:22.043Z",
+          "source": "browser-manifold",
+          "kernelVersion": "3.3.2"
+        },
+        "detail": "refined"
+      },
+      "stage": "ready"
+    },
+    {
+      "id": "gear",
+      "label": "Brass theatre clockwork wheel",
+      "position": [
+        0,
+        3.8,
+        -1.3
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "color": "#d9ad63",
+      "materialRole": "accent",
+      "geometry": {
+        "kind": "generated",
+        "collision": "none",
+        "job": {
+          "backend": "browser-manifold",
+          "recipe": {
+            "version": 1,
+            "revision": 0,
+            "output": "gear",
+            "nodes": [
+              {
+                "id": "rim",
+                "kind": "cylinder",
+                "radius": 0.5,
+                "depth": 0.16,
+                "axis": "z",
+                "segments": 32
+              },
+              {
+                "id": "bore",
+                "kind": "cylinder",
+                "radius": 0.31,
+                "depth": 0.3,
+                "axis": "z",
+                "segments": 32
+              },
+              {
+                "id": "ring",
+                "kind": "boolean",
+                "operation": "subtract",
+                "operands": [
+                  "rim",
+                  "bore"
+                ]
+              },
+              {
+                "id": "tooth",
+                "kind": "box",
+                "size": [
+                  0.17,
+                  0.17,
+                  0.16
+                ]
+              },
+              {
+                "id": "tooth-position",
+                "kind": "transform",
+                "input": "tooth",
+                "position": [
+                  0,
+                  0.51,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "id": "teeth",
+                "kind": "radial-array",
+                "input": "tooth-position",
+                "center": [
+                  0,
+                  0,
+                  0
+                ],
+                "axis": "z",
+                "count": 12,
+                "sweepDegrees": 360,
+                "orientation": "rotate-with-array"
+              },
+              {
+                "id": "gear",
+                "kind": "boolean",
+                "operation": "union",
+                "operands": [
+                  "ring",
+                  "teeth"
+                ]
+              }
+            ]
+          }
+        },
+        "model": {
+          "version": 1,
+          "sha256": "551086592c7963b36d68441842c68b085bd04e0e7a9875eacdd363501d50411e",
+          "bytes": 38508,
+          "bounds": {
+            "min": [
+              -0.595,
+              -0.595,
+              -0.08
+            ],
+            "max": [
+              0.595,
+              0.595,
+              0.08
+            ]
+          },
+          "createdAt": "2026-12-13T22:51:23.626Z",
+          "source": "browser-manifold",
+          "kernelVersion": "3.3.2"
+        },
+        "detail": "refined"
+      },
+      "stage": "ready"
+    }
+  ],
+  "environment": {
+    "sky": "#22283e",
+    "ground": "#383447",
+    "water": "#59bdbb",
+    "artDirection": {
+      "palette": {
+        "primary": "#83354e",
+        "secondary": "#355775",
+        "accent": "#d9ad63",
+        "neutral": "#343447",
+        "hazard": "#df665f",
+        "goal": "#9ce6cb"
+      },
+      "lighting": {
+        "keyColor": "#ffe3ba",
+        "keyIntensity": 1.3,
+        "ambient": 0.65,
+        "horizon": "#41415d"
+      },
+      "camera": "showcase",
+      "feedback": {
+        "score": {
+          "color": "#d9ad63",
+          "tone": "chime"
+        },
+        "win": {
+          "color": "#9ce6cb",
+          "tone": "success"
+        }
+      }
+    }
+  },
+  "game": {
+    "instructions": "Click/tap the brass cage to rescue the drummer. His beat lamp turns green every few seconds: click the right-hand switch while green. Wait for the stage wash to turn gold, then click the final curtain. Restart to replay.",
+    "variables": [
+      {
+        "name": "rescued",
+        "initial": 0
+      },
+      {
+        "name": "beat",
+        "initial": 0
+      },
+      {
+        "name": "lighting",
+        "initial": 0
+      },
+      {
+        "name": "opened",
+        "initial": 0
+      }
+    ],
+    "rules": [
+      {
+        "id": "clockwork",
+        "trigger": {
+          "type": "start"
+        },
+        "conditions": [],
+        "actions": [
+          {
+            "type": "animate_transform",
+            "entityId": "gear",
+            "channel": "rotation",
+            "mode": "loop",
+            "keyframes": [
+              {
+                "seconds": 0,
+                "value": [
+                  0,
+                  0,
+                  0
+                ],
+                "easing": "linear"
+              },
+              {
+                "seconds": 8,
+                "value": [
+                  0,
+                  0,
+                  6.283185
+                ],
+                "easing": "linear"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "rescue",
+        "trigger": {
+          "type": "click",
+          "entityId": "cage"
+        },
+        "conditions": [
+          {
+            "operand": {
+              "type": "variable",
+              "name": "rescued"
+            },
+            "comparison": "eq",
+            "value": 0
+          }
+        ],
+        "actions": [
+          {
+            "type": "set_variable",
+            "name": "rescued",
+            "value": 1
+          },
+          {
+            "type": "set_visibility",
+            "entityId": "cage",
+            "visible": false
+          },
+          {
+            "type": "add_score",
+            "amount": 1
+          },
+          {
+            "type": "start_countdown",
+            "name": "nextBeat",
+            "seconds": 2
+          }
+        ]
+      },
+      {
+        "id": "beat-on",
+        "trigger": {
+          "type": "countdown",
+          "name": "nextBeat"
+        },
+        "conditions": [
+          {
+            "operand": {
+              "type": "variable",
+              "name": "lighting"
+            },
+            "comparison": "eq",
+            "value": 0
+          }
+        ],
+        "actions": [
+          {
+            "type": "set_variable",
+            "name": "beat",
+            "value": 1
+          },
+          {
+            "type": "set_color",
+            "entityId": "cue",
+            "color": "#9ce6cb"
+          },
+          {
+            "type": "animate_transform",
+            "entityId": "drummer",
+            "channel": "rotation",
+            "mode": "once",
+            "keyframes": [
+              {
+                "seconds": 0,
+                "value": [
+                  0,
+                  0,
+                  0
+                ],
+                "easing": "ease-in-out"
+              },
+              {
+                "seconds": 0.2,
+                "value": [
+                  0.12,
+                  0,
+                  0
+                ],
+                "easing": "ease-in-out"
+              },
+              {
+                "seconds": 0.4,
+                "value": [
+                  0,
+                  0,
+                  0
+                ],
+                "easing": "linear"
+              }
+            ]
+          },
+          {
+            "type": "start_countdown",
+            "name": "beatEnd",
+            "seconds": 1.2
+          }
+        ]
+      },
+      {
+        "id": "beat-off",
+        "trigger": {
+          "type": "countdown",
+          "name": "beatEnd"
+        },
+        "conditions": [
+          {
+            "operand": {
+              "type": "variable",
+              "name": "lighting"
+            },
+            "comparison": "eq",
+            "value": 0
+          }
+        ],
+        "actions": [
+          {
+            "type": "set_variable",
+            "name": "beat",
+            "value": 0
+          },
+          {
+            "type": "set_color",
+            "entityId": "cue",
+            "color": "#df665f"
+          },
+          {
+            "type": "start_countdown",
+            "name": "nextBeat",
+            "seconds": 2
+          }
+        ]
+      },
+      {
+        "id": "timed-switch",
+        "trigger": {
+          "type": "click",
+          "entityId": "switch"
+        },
+        "conditions": [
+          {
+            "operand": {
+              "type": "variable",
+              "name": "rescued"
+            },
+            "comparison": "eq",
+            "value": 1
+          },
+          {
+            "operand": {
+              "type": "variable",
+              "name": "beat"
+            },
+            "comparison": "eq",
+            "value": 1
+          },
+          {
+            "operand": {
+              "type": "variable",
+              "name": "lighting"
+            },
+            "comparison": "eq",
+            "value": 0
+          }
+        ],
+        "actions": [
+          {
+            "type": "set_variable",
+            "name": "lighting",
+            "value": 1
+          },
+          {
+            "type": "cancel_countdown",
+            "name": "beatEnd"
+          },
+          {
+            "type": "set_color",
+            "entityId": "switch",
+            "color": "#9ce6cb"
+          },
+          {
+            "type": "add_score",
+            "amount": 1
+          },
+          {
+            "type": "start_countdown",
+            "name": "lightingChange",
+            "seconds": 1.5
+          }
+        ]
+      },
+      {
+        "id": "golden-light",
+        "trigger": {
+          "type": "countdown",
+          "name": "lightingChange"
+        },
+        "conditions": [],
+        "actions": [
+          {
+            "type": "set_color",
+            "entityId": "wash",
+            "color": "#ffe4a1"
+          },
+          {
+            "type": "set_color",
+            "entityId": "cue",
+            "color": "#ffe4a1"
+          },
+          {
+            "type": "set_variable",
+            "name": "lighting",
+            "value": 2
+          }
+        ]
+      },
+      {
+        "id": "curtain-call",
+        "trigger": {
+          "type": "click",
+          "entityId": "curtain"
+        },
+        "conditions": [
+          {
+            "operand": {
+              "type": "variable",
+              "name": "lighting"
+            },
+            "comparison": "eq",
+            "value": 2
+          },
+          {
+            "operand": {
+              "type": "variable",
+              "name": "opened"
+            },
+            "comparison": "eq",
+            "value": 0
+          }
+        ],
+        "actions": [
+          {
+            "type": "set_variable",
+            "name": "opened",
+            "value": 1
+          },
+          {
+            "type": "animate_transform",
+            "entityId": "curtain",
+            "channel": "scale",
+            "mode": "once",
+            "keyframes": [
+              {
+                "seconds": 0,
+                "value": [
+                  1,
+                  1,
+                  1
+                ],
+                "easing": "ease-in-out"
+              },
+              {
+                "seconds": 1.2,
+                "value": [
+                  1,
+                  0.12,
+                  1
+                ],
+                "easing": "linear"
+              }
+            ]
+          },
+          {
+            "type": "animate_transform",
+            "entityId": "curtain",
+            "channel": "position",
+            "mode": "once",
+            "keyframes": [
+              {
+                "seconds": 0,
+                "value": [
+                  0,
+                  1.65,
+                  -1.4
+                ],
+                "easing": "ease-in-out"
+              },
+              {
+                "seconds": 1.2,
+                "value": [
+                  0,
+                  2.94,
+                  -1.4
+                ],
+                "easing": "linear"
+              }
+            ]
+          },
+          {
+            "type": "add_score",
+            "amount": 1
+          },
+          {
+            "type": "start_countdown",
+            "name": "applause",
+            "seconds": 1.3
+          }
+        ]
+      },
+      {
+        "id": "encore",
+        "trigger": {
+          "type": "countdown",
+          "name": "applause"
+        },
+        "conditions": [],
+        "actions": [
+          {
+            "type": "win"
+          }
+        ]
+      }
+    ]
+  },
+  "messages": []
+}

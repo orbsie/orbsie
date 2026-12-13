@@ -1,0 +1,1057 @@
+{
+  "evidence": "direct-openai-live-browser",
+  "harnessSource": "f6b4fe384af9c68f513b9defc31d41d110d674f9",
+  "appOrigin": "https://orbsie-delight-check-20261213.vercel.app",
+  "maxRequests": 8,
+  "maxCreationRequests": 6,
+  "maxFollowUpRequests": 2,
+  "budget": {
+    "freeGenerationProvider": "openai",
+    "freeGenerationModel": "gpt-6-astra",
+    "freeGenerationReasoningEffort": "low",
+    "generationMaxTokens": 16384,
+    "authoringReview": false,
+    "generationContinuations": false
+  },
+  "prompts": [
+    {
+      "id": "night-market",
+      "kind": "game",
+      "prompt": "Build a 3D night-market maze chase where a lantern cart gathers three stamped passes. Two market inspectors behave differently, and closing a stall shutter changes your safest return route.",
+      "expected": "Three input-earned passes, distinct inspectors, shutter changes the route, win, loss and replay."
+    },
+    {
+      "id": "roof-garden",
+      "kind": "game",
+      "prompt": "Make a roof garden courier game where wind lifts crates between terraces, a spring ledge crosses the gap, and I must deliver two seeds to different beds.",
+      "expected": "Ride a lift, use the spring ledge, deliver to distinct beds, recover from a fall, and replay."
+    },
+    {
+      "id": "clockwork-theatre",
+      "kind": "game",
+      "prompt": "Make a small clockwork theatre where I rescue a drummer, use his cue to time a switch, and open the final curtain after a lighting change.",
+      "expected": "Rescuing the drummer changes puzzle state, timing controls access, a muted player can read the cue, and the round can be restarted."
+    },
+    {
+      "id": "tidepool-tea",
+      "kind": "game",
+      "prompt": "Create a tiny tidepool tea stall. Gather sea herbs, brew two teas for distinct visitors, and improve the stove between waves.",
+      "expected": "Input changes inventory, the two recipes serve distinct visitors, an upgrade affects the next wave, and restarting resets state."
+    },
+    {
+      "id": "courier-model",
+      "kind": "model",
+      "prompt": "Model a small arcade maze-chase courier figurine with a translucent lantern and no gameplay.",
+      "expected": "Editable original figurine with a distinctive silhouette and an independently editable translucent lantern."
+    },
+    {
+      "id": "little-prince",
+      "kind": "world",
+      "prompt": "build the littler prince world, with him turning on and off the lights. make it very detailed.",
+      "expected": "Detailed world that saves and reopens, with working light switching and no failed generated geometry."
+    },
+    {
+      "id": "lantern-appearance",
+      "kind": "appearance",
+      "prompt": "Change only this selected lantern to teal (#00bfa6). Preserve its translucency, shape, transforms, and all other objects.",
+      "expected": "The selected lantern changes to teal and its geometry and unrelated scene remain unchanged."
+    },
+    {
+      "id": "grid-step-timing",
+      "kind": "gameplay",
+      "prompt": "Set the time between grid steps to 0.22 seconds. Preserve all other controls, rules, routes, and objects.",
+      "expected": "Only the existing grid step timing changes to 0.22 seconds and gameplay remains available."
+    }
+  ],
+  "results": [
+    {
+      "id": "night-market",
+      "kind": "game",
+      "status": "failed",
+      "request": {
+        "number": 1,
+        "id": "night-market",
+        "kind": "game",
+        "startedAt": "2026-12-13T22:49:07.486Z",
+        "runId": "a711806e-ac09-4600-bfa5-c1fa86d1aaf9",
+        "projectId": "c5812fe6-15b9-4c33-acc2-62a26438e6e1",
+        "requestId": "a0da9064-f99a-46ac-8e51-3bdf365572fa"
+      },
+      "httpStatus": 200,
+      "headersMs": 27517,
+      "diagnostic": {
+        "schemaVersion": 1,
+        "kind": "generation",
+        "runId": "a711806e-ac09-4600-bfa5-c1fa86d1aaf9",
+        "requestId": "a0da9064-f99a-46ac-8e51-3bdf365572fa",
+        "sessionId": "pearly-reef-uboxt280gkpb2gsul3cb1nz9pd",
+        "provider": "free",
+        "renderer": "webgl",
+        "coarseCapabilities": {
+          "touch": false,
+          "coarsePointer": false,
+          "online": true
+        },
+        "startedAt": "2026-12-13T22:49:07.407Z",
+        "durationMs": 48948,
+        "phases": [
+          {
+            "phase": "admission",
+            "elapsedMs": 0
+          },
+          {
+            "phase": "provider-start",
+            "elapsedMs": 71
+          },
+          {
+            "phase": "response-headers",
+            "elapsedMs": 26764
+          },
+          {
+            "phase": "first-byte",
+            "elapsedMs": 26772
+          },
+          {
+            "phase": "apply",
+            "elapsedMs": 28244
+          },
+          {
+            "phase": "first-valid-command",
+            "elapsedMs": 28249
+          },
+          {
+            "phase": "finalization",
+            "elapsedMs": 48947
+          }
+        ],
+        "initialRevision": 0,
+        "inputBytes": 814,
+        "outputBytes": 8958,
+        "commandCount": 19,
+        "commandCounts": {
+          "set_environment": 1,
+          "build_grid_layout": 1,
+          "set_surface_decal": 3,
+          "reserve_entity": 6,
+          "set_geometry": 6,
+          "set_surface": 1,
+          "duplicate_entity": 1
+        },
+        "terminal": {
+          "reason": "parser-failure",
+          "sceneFailure": {
+            "code": "INVALID_SCENE_UPDATE",
+            "operation": 22,
+            "issues": [
+              {
+                "code": "too_big",
+                "path": [
+                  "game",
+                  "?"
+                ]
+              }
+            ],
+            "commandType": "set_game"
+          },
+          "failureCode": "parser"
+        }
+      },
+      "transportTerminal": "parser-failure",
+      "elapsedMs": 50457,
+      "sessionId": "pearly-reef-uboxt280gkpb2gsul3cb1nz9pd",
+      "screenshot": "night-market-editor.png"
+    },
+    {
+      "id": "roof-garden",
+      "kind": "game",
+      "status": "failed",
+      "request": {
+        "number": 2,
+        "id": "roof-garden",
+        "kind": "game",
+        "startedAt": "2026-12-13T22:50:02.412Z",
+        "runId": "38165883-bf5b-4145-af28-5ab2da9569a6",
+        "projectId": "39a9e210-e937-4943-b9a7-e7a671fb7525",
+        "requestId": "a7d9546c-34c8-4229-b573-88b999ccecae"
+      },
+      "httpStatus": 200,
+      "headersMs": 40851,
+      "diagnostic": {
+        "schemaVersion": 1,
+        "kind": "generation",
+        "runId": "38165883-bf5b-4145-af28-5ab2da9569a6",
+        "requestId": "a7d9546c-34c8-4229-b573-88b999ccecae",
+        "sessionId": "calm-arch-u3ewbf4ffusjpioq049eqdpzj9",
+        "provider": "free",
+        "renderer": "webgl",
+        "coarseCapabilities": {
+          "touch": false,
+          "coarsePointer": false,
+          "online": true
+        },
+        "startedAt": "2026-12-13T22:50:02.333Z",
+        "durationMs": 45362,
+        "phases": [
+          {
+            "phase": "admission",
+            "elapsedMs": 0
+          },
+          {
+            "phase": "provider-start",
+            "elapsedMs": 71
+          },
+          {
+            "phase": "response-headers",
+            "elapsedMs": 39605
+          },
+          {
+            "phase": "first-byte",
+            "elapsedMs": 39606
+          },
+          {
+            "phase": "apply",
+            "elapsedMs": 41350
+          },
+          {
+            "phase": "first-valid-command",
+            "elapsedMs": 41358
+          },
+          {
+            "phase": "finalization",
+            "elapsedMs": 45361
+          }
+        ],
+        "initialRevision": 0,
+        "inputBytes": 742,
+        "outputBytes": 2494,
+        "commandCount": 1,
+        "commandCounts": {
+          "set_environment": 1
+        },
+        "terminal": {
+          "reason": "parser-failure",
+          "sceneFailure": {
+            "code": "INVALID_SCENE_PROTOCOL",
+            "operation": 3,
+            "issues": [],
+            "protocolSubreason": "command-apply-rejected",
+            "commandType": "build_level_layout",
+            "application": {
+              "reason": "invalid-level-layout",
+              "levelLayoutIssue": "steep-connector"
+            }
+          },
+          "failureCode": "parser"
+        }
+      },
+      "transportTerminal": "parser-failure",
+      "elapsedMs": 46869,
+      "sessionId": "calm-arch-u3ewbf4ffusjpioq049eqdpzj9",
+      "screenshot": "roof-garden-editor.png"
+    },
+    {
+      "id": "clockwork-theatre",
+      "kind": "game",
+      "status": "scene-captured",
+      "request": {
+        "number": 3,
+        "id": "clockwork-theatre",
+        "kind": "game",
+        "startedAt": "2026-12-13T22:50:54.794Z",
+        "runId": "bebee8ac-8261-4f0e-9316-2fb526a1fd9e",
+        "projectId": "ed4a72d2-0f57-4f68-8225-a90ae406c3e5",
+        "requestId": "e1bc9313-eba7-45e9-9a22-8a81a2685439"
+      },
+      "httpStatus": 200,
+      "headersMs": 13419,
+      "diagnostic": {
+        "schemaVersion": 1,
+        "kind": "generation",
+        "runId": "bebee8ac-8261-4f0e-9316-2fb526a1fd9e",
+        "requestId": "e1bc9313-eba7-45e9-9a22-8a81a2685439",
+        "sessionId": "cosmic-islet-ue1qgdk9sujejmf0uhzmhqn17p",
+        "provider": "free",
+        "renderer": "webgl",
+        "coarseCapabilities": {
+          "touch": false,
+          "coarsePointer": false,
+          "online": true
+        },
+        "startedAt": "2026-12-13T22:50:54.018Z",
+        "durationMs": 40252,
+        "phases": [
+          {
+            "phase": "admission",
+            "elapsedMs": 0
+          },
+          {
+            "phase": "provider-start",
+            "elapsedMs": 766
+          },
+          {
+            "phase": "response-headers",
+            "elapsedMs": 11837
+          },
+          {
+            "phase": "first-byte",
+            "elapsedMs": 11842
+          },
+          {
+            "phase": "apply",
+            "elapsedMs": 11844
+          },
+          {
+            "phase": "first-valid-command",
+            "elapsedMs": 11851
+          },
+          {
+            "phase": "commit",
+            "elapsedMs": 39464
+          },
+          {
+            "phase": "finalization",
+            "elapsedMs": 40251
+          }
+        ],
+        "initialRevision": 0,
+        "inputBytes": 712,
+        "outputBytes": 13668,
+        "commandCount": 19,
+        "commandCounts": {
+          "set_environment": 1,
+          "reserve_entity": 8,
+          "set_geometry": 8,
+          "set_game": 1,
+          "commit_revision": 1
+        },
+        "lastCommittedRevision": 19,
+        "terminal": {
+          "reason": "completed"
+        }
+      },
+      "transportTerminal": "completed",
+      "elapsedMs": 42555,
+      "sceneFile": "clockwork-theatre-scene.json",
+      "revision": 19,
+      "entityCount": 8,
+      "editableRecipes": 8,
+      "game": true,
+      "authoring": {
+        "status": "no-saved-plan"
+      },
+      "sessionId": "cosmic-islet-ue1qgdk9sujejmf0uhzmhqn17p",
+      "screenshot": "clockwork-theatre-editor.png",
+      "reload": true,
+      "playback": {
+        "source": "independent-movement-probe",
+        "initial": {
+          "renderer": "webgl",
+          "playing": true,
+          "revision": 19,
+          "player": {
+            "position": [
+              0,
+              0.4687563499890432,
+              5
+            ],
+            "velocityY": -0.7890000001341104
+          },
+          "contacts": [],
+          "platformContactCounts": {},
+          "bounceContactCounts": {},
+          "collected": [],
+          "score": 0,
+          "status": "playing",
+          "reset": 0
+        },
+        "neutral": {
+          "renderer": "webgl",
+          "playing": true,
+          "revision": 19,
+          "player": {
+            "position": [
+              0,
+              0.42,
+              5
+            ],
+            "velocityY": 0
+          },
+          "contacts": [],
+          "platformContactCounts": {},
+          "bounceContactCounts": {},
+          "collected": [],
+          "score": 0,
+          "status": "playing",
+          "reset": 0
+        },
+        "input": [
+          {
+            "keys": [
+              "ArrowUp"
+            ],
+            "frames": 24,
+            "frame": {
+              "renderer": "webgl",
+              "playing": true,
+              "revision": 19,
+              "player": {
+                "position": [
+                  -0.9445740574675394,
+                  0.42,
+                  3.5582729765862413
+                ],
+                "velocityY": 0
+              },
+              "contacts": [],
+              "platformContactCounts": {},
+              "bounceContactCounts": {},
+              "collected": [],
+              "score": 0,
+              "status": "playing",
+              "reset": 0
+            }
+          },
+          {
+            "keys": [
+              "ArrowRight"
+            ],
+            "frames": 24,
+            "frame": {
+              "renderer": "webgl",
+              "playing": true,
+              "revision": 19,
+              "player": {
+                "position": [
+                  -0.4547415297071203,
+                  0.42,
+                  3.2373501592205183
+                ],
+                "velocityY": 0
+              },
+              "contacts": [],
+              "platformContactCounts": {},
+              "bounceContactCounts": {},
+              "collected": [],
+              "score": 0,
+              "status": "playing",
+              "reset": 0
+            }
+          },
+          {
+            "keys": [
+              "ArrowDown"
+            ],
+            "frames": 24,
+            "frame": {
+              "renderer": "webgl",
+              "playing": true,
+              "revision": 19,
+              "player": {
+                "position": [
+                  -0.19169004004702092,
+                  0.42,
+                  3.638852231179808
+                ],
+                "velocityY": 0
+              },
+              "contacts": [],
+              "platformContactCounts": {},
+              "bounceContactCounts": {},
+              "collected": [],
+              "score": 0,
+              "status": "playing",
+              "reset": 0
+            }
+          },
+          {
+            "keys": [
+              "ArrowLeft"
+            ],
+            "frames": 24,
+            "frame": {
+              "renderer": "webgl",
+              "playing": true,
+              "revision": 19,
+              "player": {
+                "position": [
+                  -0.4593580880198807,
+                  0.42,
+                  3.814219890953208
+                ],
+                "velocityY": 0
+              },
+              "contacts": [],
+              "platformContactCounts": {},
+              "bounceContactCounts": {},
+              "collected": [],
+              "score": 0,
+              "status": "playing",
+              "reset": 0
+            }
+          },
+          {
+            "keys": [
+              "Space"
+            ],
+            "frames": 16,
+            "frame": {
+              "renderer": "webgl",
+              "playing": true,
+              "revision": 19,
+              "player": {
+                "position": [
+                  -0.4593580880198807,
+                  0.8280000000000001,
+                  3.814219890953208
+                ],
+                "velocityY": 4.800000000000001
+              },
+              "contacts": [],
+              "platformContactCounts": {},
+              "bounceContactCounts": {},
+              "collected": [],
+              "score": 0,
+              "status": "playing",
+              "reset": 0
+            }
+          }
+        ],
+        "beforeRestart": {
+          "renderer": "webgl",
+          "playing": true,
+          "revision": 19,
+          "player": {
+            "position": [
+              -0.4593580880198807,
+              0.8280000000000001,
+              3.814219890953208
+            ],
+            "velocityY": 4.800000000000001
+          },
+          "contacts": [],
+          "platformContactCounts": {},
+          "bounceContactCounts": {},
+          "collected": [],
+          "score": 0,
+          "status": "playing",
+          "reset": 0
+        },
+        "restarted": {
+          "renderer": "webgl",
+          "playing": true,
+          "revision": 19,
+          "player": {
+            "position": [
+              0,
+              0.428,
+              5
+            ],
+            "velocityY": -1.2
+          },
+          "contacts": [],
+          "platformContactCounts": {},
+          "bounceContactCounts": {},
+          "collected": [],
+          "score": 0,
+          "status": "playing",
+          "reset": 1
+        },
+        "movementObserved": true
+      },
+      "export": {
+        "archive": "clockwork-theatre-world.zip",
+        "matches": false,
+        "sha256": "b805d6922da9646b93eadbd90d6d34f1b40837cf0c07c64b5cfc6a1571b7f127",
+        "standaloneIncluded": true
+      }
+    },
+    {
+      "id": "tidepool-tea",
+      "kind": "game",
+      "status": "scene-captured",
+      "request": {
+        "number": 4,
+        "id": "tidepool-tea",
+        "kind": "game",
+        "startedAt": "2026-12-13T22:51:49.582Z",
+        "runId": "e6322f79-14b3-4758-9275-0bb051a1664f",
+        "projectId": "78757383-d827-496c-af6c-28067b3bce68",
+        "requestId": "b6e706b4-2201-4a30-a955-78237f68c023"
+      },
+      "httpStatus": 200,
+      "headersMs": 13763,
+      "diagnostic": {
+        "schemaVersion": 1,
+        "kind": "generation",
+        "runId": "e6322f79-14b3-4758-9275-0bb051a1664f",
+        "requestId": "b6e706b4-2201-4a30-a955-78237f68c023",
+        "sessionId": "velvet-islet-u74qd13w7zrwh923tyoijkut0o",
+        "provider": "free",
+        "renderer": "webgl",
+        "coarseCapabilities": {
+          "touch": false,
+          "coarsePointer": false,
+          "online": true
+        },
+        "startedAt": "2026-12-13T22:51:49.493Z",
+        "durationMs": 49914,
+        "phases": [
+          {
+            "phase": "admission",
+            "elapsedMs": 0
+          },
+          {
+            "phase": "provider-start",
+            "elapsedMs": 83
+          },
+          {
+            "phase": "response-headers",
+            "elapsedMs": 13593
+          },
+          {
+            "phase": "first-byte",
+            "elapsedMs": 13600
+          },
+          {
+            "phase": "apply",
+            "elapsedMs": 14152
+          },
+          {
+            "phase": "first-valid-command",
+            "elapsedMs": 14157
+          },
+          {
+            "phase": "commit",
+            "elapsedMs": 49194
+          },
+          {
+            "phase": "finalization",
+            "elapsedMs": 49913
+          }
+        ],
+        "initialRevision": 0,
+        "inputBytes": 686,
+        "outputBytes": 18188,
+        "commandCount": 22,
+        "commandCounts": {
+          "reserve_entity": 8,
+          "set_geometry": 8,
+          "set_surface": 2,
+          "set_surface_decal": 1,
+          "set_environment": 1,
+          "set_game": 1,
+          "commit_revision": 1
+        },
+        "lastCommittedRevision": 22,
+        "terminal": {
+          "reason": "completed"
+        }
+      },
+      "transportTerminal": "completed",
+      "elapsedMs": 50708,
+      "sceneFile": "tidepool-tea-scene.json",
+      "revision": 22,
+      "entityCount": 9,
+      "editableRecipes": 6,
+      "game": true,
+      "authoring": {
+        "intent": "game",
+        "status": "partial",
+        "proofRevision": 22,
+        "outstandingRequirementIds": [
+          "coastal-character"
+        ],
+        "gameplay": [
+          {
+            "id": "tea-service",
+            "status": "verified"
+          }
+        ]
+      },
+      "sessionId": "velvet-islet-u74qd13w7zrwh923tyoijkut0o",
+      "screenshot": "tidepool-tea-editor.png",
+      "reload": false,
+      "playback": {
+        "status": "probe-incomplete"
+      },
+      "export": {
+        "status": "export-incomplete"
+      }
+    },
+    {
+      "id": "courier-model",
+      "kind": "model",
+      "status": "scene-captured",
+      "request": {
+        "number": 5,
+        "id": "courier-model",
+        "kind": "model",
+        "startedAt": "2026-12-13T22:53:25.754Z",
+        "runId": "02250377-c7d1-4160-af64-0a98f191b3e9",
+        "projectId": "576d7bb6-371d-4e58-af6e-f9b1a7939420",
+        "requestId": "9f990eeb-2718-4086-bdb6-c07ace09847b"
+      },
+      "httpStatus": 200,
+      "headersMs": 16455,
+      "diagnostic": {
+        "schemaVersion": 1,
+        "kind": "generation",
+        "runId": "02250377-c7d1-4160-af64-0a98f191b3e9",
+        "requestId": "9f990eeb-2718-4086-bdb6-c07ace09847b",
+        "sessionId": "amber-pebble-u56c065wvwfisdh6wszfjwsxeo",
+        "provider": "free",
+        "renderer": "webgl",
+        "coarseCapabilities": {
+          "touch": false,
+          "coarsePointer": false,
+          "online": true
+        },
+        "startedAt": "2026-12-13T22:53:25.296Z",
+        "durationMs": 37933,
+        "phases": [
+          {
+            "phase": "admission",
+            "elapsedMs": 0
+          },
+          {
+            "phase": "provider-start",
+            "elapsedMs": 449
+          },
+          {
+            "phase": "response-headers",
+            "elapsedMs": 15285
+          },
+          {
+            "phase": "first-byte",
+            "elapsedMs": 15293
+          },
+          {
+            "phase": "apply",
+            "elapsedMs": 15826
+          },
+          {
+            "phase": "first-valid-command",
+            "elapsedMs": 15833
+          },
+          {
+            "phase": "commit",
+            "elapsedMs": 37890
+          },
+          {
+            "phase": "finalization",
+            "elapsedMs": 37933
+          }
+        ],
+        "initialRevision": 0,
+        "inputBytes": 619,
+        "outputBytes": 10030,
+        "commandCount": 11,
+        "commandCounts": {
+          "reserve_entity": 4,
+          "set_geometry": 4,
+          "set_surface": 1,
+          "set_environment": 1,
+          "commit_revision": 1
+        },
+        "lastCommittedRevision": 11,
+        "terminal": {
+          "reason": "completed"
+        }
+      },
+      "transportTerminal": "completed",
+      "elapsedMs": 39373,
+      "sceneFile": "courier-model-scene.json",
+      "revision": 11,
+      "entityCount": 4,
+      "editableRecipes": 4,
+      "game": false,
+      "authoring": {
+        "intent": "object",
+        "status": "partial",
+        "proofRevision": 11,
+        "outstandingRequirementIds": [
+          "character-read",
+          "lantern-finish"
+        ],
+        "gameplay": []
+      },
+      "sessionId": "amber-pebble-u56c065wvwfisdh6wszfjwsxeo",
+      "screenshot": "courier-model-editor.png",
+      "reload": true,
+      "export": {
+        "archive": "courier-model-world.zip",
+        "matches": false,
+        "sha256": "3dac74ba82c9139587a3def42cf762f01d89b64c2f8581b649b80d3be4cb090f",
+        "standaloneIncluded": true
+      }
+    },
+    {
+      "id": "little-prince",
+      "kind": "world",
+      "status": "failed",
+      "request": {
+        "number": 6,
+        "id": "little-prince",
+        "kind": "world",
+        "startedAt": "2026-12-13T22:54:18.927Z",
+        "runId": "24d19a42-c152-493a-8a4d-75e6754f3bd0",
+        "projectId": "f3caa2c6-9f92-4a18-9361-8523a98bb171",
+        "requestId": "9ed9c959-1ce2-40a5-863f-5d9a12b6c77b"
+      },
+      "httpStatus": 200,
+      "headersMs": 21420,
+      "diagnostic": {
+        "schemaVersion": 1,
+        "kind": "generation",
+        "runId": "24d19a42-c152-493a-8a4d-75e6754f3bd0",
+        "requestId": "9ed9c959-1ce2-40a5-863f-5d9a12b6c77b",
+        "sessionId": "quiet-pond-uefl8czglbrww4ytdr0lhg206p",
+        "provider": "free",
+        "renderer": "webgl",
+        "coarseCapabilities": {
+          "touch": false,
+          "coarsePointer": false,
+          "online": true
+        },
+        "startedAt": "2026-12-13T22:54:18.314Z",
+        "durationMs": 31098,
+        "phases": [
+          {
+            "phase": "admission",
+            "elapsedMs": 0
+          },
+          {
+            "phase": "provider-start",
+            "elapsedMs": 602
+          },
+          {
+            "phase": "response-headers",
+            "elapsedMs": 19332
+          },
+          {
+            "phase": "first-byte",
+            "elapsedMs": 19333
+          },
+          {
+            "phase": "apply",
+            "elapsedMs": 21186
+          },
+          {
+            "phase": "first-valid-command",
+            "elapsedMs": 21192
+          },
+          {
+            "phase": "finalization",
+            "elapsedMs": 31097
+          }
+        ],
+        "initialRevision": 0,
+        "inputBytes": 624,
+        "outputBytes": 5005,
+        "commandCount": 10,
+        "commandCounts": {
+          "set_environment": 1,
+          "reserve_entity": 9
+        },
+        "terminal": {
+          "reason": "parser-failure",
+          "failureCode": "invalid-input"
+        }
+      },
+      "transportTerminal": "parser-failure",
+      "elapsedMs": 34102,
+      "sessionId": "quiet-pond-uefl8czglbrww4ytdr0lhg206p",
+      "screenshot": "little-prince-editor.png"
+    },
+    {
+      "id": "lantern-appearance",
+      "kind": "appearance",
+      "status": "scene-captured",
+      "request": {
+        "number": 7,
+        "id": "lantern-appearance",
+        "kind": "appearance",
+        "startedAt": "2026-12-13T22:54:55.845Z",
+        "runId": "f038b8e9-e3f2-456d-b159-0bc1cbb80157",
+        "projectId": "576d7bb6-371d-4e58-af6e-f9b1a7939420",
+        "requestId": "76a79dfa-3157-456a-bda9-3b7d36f46217"
+      },
+      "httpStatus": 200,
+      "headersMs": 8122,
+      "diagnostic": {
+        "schemaVersion": 1,
+        "kind": "generation",
+        "runId": "f038b8e9-e3f2-456d-b159-0bc1cbb80157",
+        "requestId": "76a79dfa-3157-456a-bda9-3b7d36f46217",
+        "sessionId": "amber-pebble-u56c065wvwfisdh6wszfjwsxeo",
+        "provider": "free",
+        "renderer": "webgl",
+        "coarseCapabilities": {
+          "touch": false,
+          "coarsePointer": false,
+          "online": true
+        },
+        "startedAt": "2026-12-13T22:54:53.527Z",
+        "durationMs": 8343,
+        "phases": [
+          {
+            "phase": "admission",
+            "elapsedMs": 0
+          },
+          {
+            "phase": "provider-start",
+            "elapsedMs": 2292
+          },
+          {
+            "phase": "response-headers",
+            "elapsedMs": 7942
+          },
+          {
+            "phase": "first-byte",
+            "elapsedMs": 7945
+          },
+          {
+            "phase": "apply",
+            "elapsedMs": 7945
+          },
+          {
+            "phase": "first-valid-command",
+            "elapsedMs": 7948
+          },
+          {
+            "phase": "commit",
+            "elapsedMs": 8304
+          },
+          {
+            "phase": "finalization",
+            "elapsedMs": 8343
+          }
+        ],
+        "initialRevision": 11,
+        "inputBytes": 79201,
+        "outputBytes": 240,
+        "commandCount": 2,
+        "commandCounts": {
+          "set_material": 1,
+          "commit_revision": 1
+        },
+        "lastCommittedRevision": 13,
+        "terminal": {
+          "reason": "completed"
+        }
+      },
+      "transportTerminal": "completed",
+      "elapsedMs": 8896,
+      "sceneFile": "lantern-appearance-scene.json",
+      "revision": 13,
+      "entityCount": 4,
+      "editableRecipes": 4,
+      "game": false,
+      "authoring": {
+        "intent": "object",
+        "status": "partial",
+        "proofRevision": 13,
+        "outstandingRequirementIds": [
+          "character-read",
+          "lantern-finish"
+        ],
+        "gameplay": []
+      },
+      "sessionId": "amber-pebble-u56c065wvwfisdh6wszfjwsxeo",
+      "screenshot": "lantern-appearance-editor.png",
+      "edit": {
+        "target": "lantern",
+        "targetShapePreserved": true,
+        "targetHasTeal": true,
+        "scopePreserved": true
+      },
+      "reload": true,
+      "export": {
+        "archive": "lantern-appearance-world.zip",
+        "matches": false,
+        "sha256": "f91eeaf2ea8e33b60b1accd989ada3b3726c8b4e8a940d292f6733d340131dac",
+        "standaloneIncluded": true
+      }
+    },
+    {
+      "id": "grid-step-timing",
+      "kind": "gameplay",
+      "status": "skipped",
+      "failure": "no-eligible-creation"
+    }
+  ],
+  "reservedRequests": [
+    {
+      "number": 1,
+      "id": "night-market",
+      "kind": "game",
+      "startedAt": "2026-12-13T22:49:07.486Z",
+      "runId": "a711806e-ac09-4600-bfa5-c1fa86d1aaf9",
+      "projectId": "c5812fe6-15b9-4c33-acc2-62a26438e6e1",
+      "requestId": "a0da9064-f99a-46ac-8e51-3bdf365572fa"
+    },
+    {
+      "number": 2,
+      "id": "roof-garden",
+      "kind": "game",
+      "startedAt": "2026-12-13T22:50:02.412Z",
+      "runId": "38165883-bf5b-4145-af28-5ab2da9569a6",
+      "projectId": "39a9e210-e937-4943-b9a7-e7a671fb7525",
+      "requestId": "a7d9546c-34c8-4229-b573-88b999ccecae"
+    },
+    {
+      "number": 3,
+      "id": "clockwork-theatre",
+      "kind": "game",
+      "startedAt": "2026-12-13T22:50:54.794Z",
+      "runId": "bebee8ac-8261-4f0e-9316-2fb526a1fd9e",
+      "projectId": "ed4a72d2-0f57-4f68-8225-a90ae406c3e5",
+      "requestId": "e1bc9313-eba7-45e9-9a22-8a81a2685439"
+    },
+    {
+      "number": 4,
+      "id": "tidepool-tea",
+      "kind": "game",
+      "startedAt": "2026-12-13T22:51:49.582Z",
+      "runId": "e6322f79-14b3-4758-9275-0bb051a1664f",
+      "projectId": "78757383-d827-496c-af6c-28067b3bce68",
+      "requestId": "b6e706b4-2201-4a30-a955-78237f68c023"
+    },
+    {
+      "number": 5,
+      "id": "courier-model",
+      "kind": "model",
+      "startedAt": "2026-12-13T22:53:25.754Z",
+      "runId": "02250377-c7d1-4160-af64-0a98f191b3e9",
+      "projectId": "576d7bb6-371d-4e58-af6e-f9b1a7939420",
+      "requestId": "9f990eeb-2718-4086-bdb6-c07ace09847b"
+    },
+    {
+      "number": 6,
+      "id": "little-prince",
+      "kind": "world",
+      "startedAt": "2026-12-13T22:54:18.927Z",
+      "runId": "24d19a42-c152-493a-8a4d-75e6754f3bd0",
+      "projectId": "f3caa2c6-9f92-4a18-9361-8523a98bb171",
+      "requestId": "9ed9c959-1ce2-40a5-863f-5d9a12b6c77b"
+    },
+    {
+      "number": 7,
+      "id": "lantern-appearance",
+      "kind": "appearance",
+      "startedAt": "2026-12-13T22:54:55.845Z",
+      "runId": "f038b8e9-e3f2-456d-b159-0bc1cbb80157",
+      "projectId": "576d7bb6-371d-4e58-af6e-f9b1a7939420",
+      "requestId": "76a79dfa-3157-456a-bda9-3b7d36f46217"
+    }
+  ],
+  "blockedRequests": 0,
+  "status": "incomplete",
+  "stage": "finished",
+  "configConfirmed": true,
+  "authoringSupport": {
+    "plan": true,
+    "checkpoints": true
+  },
+  "sponsoredRemainingBefore": 78
+}
