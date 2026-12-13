@@ -1,49 +1,51 @@
 import Module from "manifold-3d";
+import { Matrix4 } from "three";
 import { beforeAll, describe, expect, it } from "vitest";
+import { measureAssemblySolidPair } from "../src/lib/assembly-solid-kernel";
 import {
+  BROWSER_MANIFOLD_KERNEL_VERSION,
   parseBrowserModelRecipe,
+  patchBrowserModelRecipe,
   type BrowserModelRecipe,
 } from "../src/lib/browser-modeling";
-import {
-  evaluateBrowserModelRecipe,
-  type BrowserModelKernel,
-} from "../src/lib/browser-modeling-kernel";
+import { evaluateManifoldBrowserModelRecipe } from "../src/lib/browser-modeling-manifold";
 import { bakeBrowserModelGLB } from "../src/lib/browser-modeling-glb";
+import { bundleGeneratedAssets } from "../src/lib/generated-bundle";
 import { generatedGLBBounds } from "../src/lib/generated-glb";
+import {
+  describeGeneratedModel,
+  generatedModelPath,
+} from "../src/lib/generated-models";
 import { modelingBuildingBlocks as blocks } from "../src/lib/modeling-building-blocks";
-import { modelCommandSchemaForCapabilities } from "../src/lib/protocol";
+import { inspectObjectMesh } from "../src/lib/object-mesh-inspection";
+import {
+  blankProject,
+  modelCommandSchemaForCapabilities,
+  projectSchema,
+} from "../src/lib/protocol";
 
-let kernel: BrowserModelKernel;
+let manifold: Awaited<ReturnType<typeof Module>>;
 beforeAll(async () => {
-  const wasm = await Module();
-  wasm.setup();
-  const { Manifold } = wasm;
-  kernel = {
-    cube: Manifold.cube,
-    sphere: Manifold.sphere,
-    cylinder: Manifold.cylinder,
-    extrude: Manifold.extrude,
-    revolve: Manifold.revolve,
-    compose: (parts) =>
-      Manifold.compose(parts as ReturnType<typeof Manifold.cube>[]),
-    mesh: (vertices, indices) =>
-      Manifold.ofMesh(
-        new wasm.Mesh({
-          numProp: 3,
-          vertProperties: vertices,
-          triVerts: indices,
-        }),
-      ),
-  };
+  manifold = await Module();
+  manifold.setup();
 });
 
 function evaluate(recipe: BrowserModelRecipe) {
-  return evaluateBrowserModelRecipe(parseBrowserModelRecipe(recipe), kernel);
+  return evaluateManifoldBrowserModelRecipe(
+    parseBrowserModelRecipe(recipe),
+    manifold,
+  );
 }
 
 function solid(recipe: BrowserModelRecipe) {
   const mesh = evaluate(recipe);
-  return kernel.mesh(mesh.vertices, mesh.indices);
+  return manifold.Manifold.ofMesh(
+    new manifold.Mesh({
+      numProp: 3,
+      vertProperties: mesh.vertices,
+      triVerts: mesh.indices,
+    }),
+  );
 }
 
 const { sleeve, pin } = blocks.assemblyConnections.parts;
@@ -83,13 +85,15 @@ describe("editable modeling building blocks", () => {
   it("adds a through-hole with a count-only edit and preserves the stock bounds", () => {
     const recipe = blocks.instancesAndPatterns.cutRecipe;
     const original = solid(recipe);
-    const revised = solid({
-      ...recipe,
-      revision: recipe.revision + 1,
-      nodes: recipe.nodes.map((node) =>
-        node.kind === "linear-array" ? { ...node, count: 4 } : node,
+    const revised = solid(
+      patchBrowserModelRecipe(
+        recipe,
+        {
+          parameters: [{ id: "cut-pattern", path: "count", value: 4 }],
+        },
+        recipe.revision,
       ),
-    });
+    );
     const holeVolume =
       (24 / 2) * 0.09 ** 2 * Math.sin((2 * Math.PI) / 24) * 0.2;
     try {
@@ -128,6 +132,169 @@ describe("editable modeling building blocks", () => {
       shaft.delete();
       receiver.delete();
     }
+  });
+
+  it("measures changed mechanical clearance from the generated solid pair", () => {
+    const edited = patchBrowserModelRecipe(
+      sleeve.recipe,
+      {
+        parameters: [{ id: "through-bore", path: "radius", value: 0.225 }],
+      },
+      sleeve.recipe.revision,
+    );
+    expect(edited.nodes.filter(({ id }) => id !== "through-bore")).toEqual(
+      sleeve.recipe.nodes.filter(({ id }) => id !== "through-bore"),
+    );
+    const pinMesh = evaluate(pin.recipe);
+    const pairs = [sleeve.recipe, edited].map((recipe) => {
+      const sleeveMesh = evaluate(recipe);
+      return measureAssemblySolidPair(
+        manifold,
+        {
+          positions: sleeveMesh.vertices,
+          indices: sleeveMesh.indices,
+          matrix: new Matrix4().makeTranslation(...sleeve.position).elements,
+        },
+        {
+          positions: pinMesh.vertices,
+          indices: pinMesh.indices,
+          matrix: new Matrix4().makeTranslation(...pin.position).elements,
+        },
+      );
+    });
+    for (const [index, result] of pairs.entries()) {
+      expect(result.status).toBe("separated");
+      if (result.status !== "separated")
+        throw Error("Expected a measurable pin clearance.");
+      expect(result.gapMeters).toBeCloseTo(
+        [0.01, 0.025][index] * Math.cos(Math.PI / 32),
+        5,
+      );
+    }
+  });
+
+  it("extends the curved section and preserves its profiles", () => {
+    const recipe = blocks.profilesAndPaths.recipe;
+    const edited = patchBrowserModelRecipe(
+      recipe,
+      {
+        parameters: [{ id: "bent-section", path: "path.2.0", value: 0.95 }],
+      },
+      recipe.revision,
+    );
+    expect(edited.nodes[0]).toEqual({
+      ...recipe.nodes[0],
+      path: [
+        [0, 0, 0],
+        [0, 0.8, 0],
+        [0.95, 1.3, 0],
+      ],
+    });
+    const before = generatedGLBBounds(
+      bakeBrowserModelGLB(evaluate(recipe), { color: "#5a6c6e" }),
+    );
+    const after = generatedGLBBounds(
+      bakeBrowserModelGLB(evaluate(edited), { color: "#5a6c6e" }),
+    );
+    expect(after.max[0] - before.max[0]).toBeGreaterThan(0.35);
+    // Interpolation also moves samples between the two fixed path knots.
+    expect(Math.abs(after.min[0] - before.min[0])).toBeLessThan(0.025);
+  });
+
+  it("updates both arms of a sculpted figure through their shared source", () => {
+    const recipe = blocks.stylizedFigure.recipe;
+    const edited = patchBrowserModelRecipe(
+      recipe,
+      {
+        parameters: [{ id: "arm-right-raw", path: "path.2.0", value: 0.5 }],
+      },
+      recipe.revision,
+    );
+    const before = evaluate(recipe);
+    const after = evaluate(edited);
+    expect(after.bounds.max[0]).toBeGreaterThan(before.bounds.max[0] + 0.1);
+    expect(after.bounds.min[0]).toBeLessThan(before.bounds.min[0] - 0.1);
+    expect(after.bounds.max[1]).toBe(before.bounds.max[1]);
+    expect(after.bounds.min[1]).toBe(before.bounds.min[1]);
+    expect(edited.nodes.filter(({ id }) => id !== "arm-right-raw")).toEqual(
+      recipe.nodes.filter(({ id }) => id !== "arm-right-raw"),
+    );
+    expect(
+      inspectObjectMesh(after.vertices, after.indices, true)?.silhouette
+        .threeQuarter,
+    ).not.toBe(
+      inspectObjectMesh(before.vertices, before.indices, true)?.silhouette
+        .threeQuarter,
+    );
+  });
+
+  it("counts the added ribs and round-trips the edited source and exact GLB", async () => {
+    const recipe = blocks.instancesAndPatterns.recipe;
+    const edited = patchBrowserModelRecipe(
+      recipe,
+      {
+        parameters: [{ id: "rib-row", path: "count", value: 4 }],
+      },
+      recipe.revision,
+    );
+    const original = evaluate(recipe);
+    const mesh = evaluate(edited);
+    const before = inspectObjectMesh(original.vertices, original.indices)!;
+    const after = inspectObjectMesh(mesh.vertices, mesh.indices)!;
+    expect([before.connectedComponents, after.connectedComponents]).toEqual([
+      6, 8,
+    ]);
+    expect(after.triangleCount).toBe(8 * 12);
+    expect(after.dimensionsMeters[0] - before.dimensionsMeters[0]).toBeCloseTo(
+      0.5,
+      5,
+    );
+    expect(after.dimensionsMeters.slice(1)).toEqual(
+      before.dimensionsMeters.slice(1),
+    );
+
+    const appearance = { color: "#596876" };
+    const glb = bakeBrowserModelGLB(mesh, appearance);
+    const metadata = await describeGeneratedModel(glb, {
+      source: "browser-manifold",
+      kernelVersion: BROWSER_MANIFOLD_KERNEL_VERSION,
+      bounds: mesh.bounds,
+    });
+    const saved = JSON.stringify({
+      ...blankProject(),
+      entities: [
+        {
+          id: "ribs",
+          label: "Staggered ribs",
+          position: [0, 0, 0],
+          color: appearance.color,
+          stage: "ready",
+          geometry: {
+            kind: "generated",
+            detail: "refined",
+            job: { backend: "browser-manifold", recipe: edited },
+            model: metadata,
+          },
+        },
+      ],
+    });
+    const restored = projectSchema.parse(JSON.parse(saved));
+    const geometry = restored.entities[0].geometry;
+    if (
+      geometry?.kind !== "generated" ||
+      !("backend" in geometry.job) ||
+      geometry.job.backend !== "browser-manifold"
+    )
+      throw Error("Expected a saved browser recipe.");
+    expect(geometry.job.recipe).toEqual(edited);
+    expect(
+      bakeBrowserModelGLB(evaluate(geometry.job.recipe), appearance),
+    ).toEqual(glb);
+    const files = await bundleGeneratedAssets(restored, async () => ({
+      glb,
+      metadata,
+    }));
+    expect(files[generatedModelPath(metadata.sha256)]).toEqual(glb);
   });
 
   it("targets a distinct assembly entity with each surface role", () => {

@@ -430,7 +430,16 @@ try {
             type: "patch_model_recipe",
             id: "arch",
             expectedRevision: invalidMeshEdit ? 1 : 0,
-            replacements: [nextGeometry.job.recipe.nodes.at(-1)],
+            ...(radialArray
+              ? {
+                  parameters: [
+                    { id: "ring", path: "sweepDegrees", value: dimension },
+                    ...(invalidMeshEdit
+                      ? []
+                      : [{ id: "ring", path: "count", value: 8 }]),
+                  ],
+                }
+              : { replacements: [nextGeometry.job.recipe.nodes.at(-1)] }),
           }
         : {
             type: "set_geometry",
@@ -535,7 +544,7 @@ try {
     .locator("#prompt")
     .fill(
       radialArray
-        ? "Spread the same instruments across a wider arc"
+        ? "Spread eight of the same instruments across a wider arc"
         : pathArray
           ? "Extend the route while keeping the same markers"
           : deformation
@@ -682,6 +691,7 @@ try {
     assert.deepEqual(after.job.recipe.nodes[2], {
       ...before.job.recipe.nodes[2],
       sweepDegrees: 240,
+      count: 8,
     });
     assert(after.model.bounds.max[2] - before.model.bounds.max[2] > 1);
     report.checks.arcEditedWithoutChangingSourcePart = true;
@@ -743,7 +753,7 @@ try {
       .locator("#prompt")
       .fill(
         radialArray
-          ? "Fit all six instruments into a two-degree arc"
+          ? "Fit all eight instruments into a two-degree arc"
           : pathArray
             ? "Fit the three marker copies in thirty centimeters"
             : deformation
@@ -856,7 +866,7 @@ try {
     );
     assert.equal(gltf.meshes[0].primitives.length, 1);
     const primitive = gltf.meshes[0].primitives[0];
-    const copies = radialArray ? 6 : pathArray ? 3 : 12;
+    const copies = radialArray ? 8 : pathArray ? 3 : 12;
     assert.equal(
       gltf.accessors[primitive.indices].count,
       copies * 12 * 3,

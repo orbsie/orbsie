@@ -3,6 +3,7 @@ import {
   browserModelRecipeLimits,
   browserModelRecipeSchema,
   parseBrowserModelRecipe,
+  patchBrowserModelRecipe,
   replaceBrowserModelRecipeNode,
   replaceBrowserModelRecipeNodes,
 } from "../src/lib/browser-modeling";
@@ -37,6 +38,178 @@ const archRecipe = {
     },
   ],
 } as const;
+
+describe("scoped browser recipe patches", () => {
+  it("changes nested parameters and validates coordinated edits once", () => {
+    const recipe = parseBrowserModelRecipe(archRecipe);
+    const edit = patchBrowserModelRecipe(
+      recipe,
+      {
+        parameters: [
+          { id: "outer", path: "size.0", value: 8 },
+          { id: "opening", path: "radius", value: 1.5 },
+          { id: "opening-placement", path: "position.1", value: -0.75 },
+        ],
+      },
+      3,
+    );
+    expect(edit).toEqual({
+      ...archRecipe,
+      revision: 4,
+      nodes: [
+        { ...archRecipe.nodes[0], size: [8, 4, 2] },
+        { ...archRecipe.nodes[1], radius: 1.5 },
+        { ...archRecipe.nodes[2], position: [0, -0.75, 0] },
+        archRecipe.nodes[3],
+      ],
+    });
+    expect(recipe).toEqual(archRecipe);
+  });
+
+  it("inserts a part into the graph and removes it in a later patch", () => {
+    const recipe = parseBrowserModelRecipe(archRecipe);
+    const finish = {
+      id: "stone-finish",
+      kind: "material",
+      input: "arch",
+      color: "#879493",
+      roughness: 0.8,
+      metalness: 0,
+    };
+    const detailed = patchBrowserModelRecipe(
+      recipe,
+      {
+        additions: [finish],
+        output: "stone-finish",
+      },
+      3,
+    );
+    expect(detailed).toEqual({
+      ...recipe,
+      revision: 4,
+      output: "stone-finish",
+      nodes: [...recipe.nodes, finish],
+    });
+    expect(
+      patchBrowserModelRecipe(
+        detailed,
+        {
+          removals: ["stone-finish"],
+          output: "arch",
+        },
+        4,
+      ),
+    ).toEqual({ ...recipe, revision: 5 });
+  });
+
+  it.each([
+    ["id", "different"],
+    ["kind", "sphere"],
+    ["input", "outer"],
+    ["operands.0", "opening"],
+    ["size.length", 1],
+    ["size.3", 1],
+    ["size.00", 1],
+    ["size.0", "1"],
+    ["size.0", 0],
+    ["size.0", Infinity],
+    ["size.constructor.prototype.polluted", true],
+    ["__proto__.polluted", true],
+    ["revision", 99],
+  ])("rejects invalid or graph-changing parameter path %s", (path, value) => {
+    const recipe = parseBrowserModelRecipe(archRecipe);
+    const id =
+      path === "input"
+        ? "opening-placement"
+        : path.startsWith("operands")
+          ? "arch"
+          : "outer";
+    expect(() =>
+      patchBrowserModelRecipe(
+        recipe,
+        {
+          parameters: [{ id, path, value }],
+        },
+        3,
+      ),
+    ).toThrow();
+    expect(recipe).toEqual(archRecipe);
+  });
+
+  it("rejects stale, empty, conflicting, and over-budget patches", () => {
+    const recipe = parseBrowserModelRecipe(archRecipe);
+    const parameter = { id: "opening", path: "radius", value: 1.5 };
+    expect(() =>
+      patchBrowserModelRecipe(recipe, { parameters: [parameter] }, 2),
+    ).toThrow(/stale/);
+    expect(() => patchBrowserModelRecipe(recipe, {}, 3)).toThrow(
+      /between 1 and 8/,
+    );
+    expect(() =>
+      patchBrowserModelRecipe(
+        recipe,
+        {
+          parameters: Array(8).fill(parameter),
+          output: "arch",
+        },
+        3,
+      ),
+    ).toThrow(/between 1 and 8/);
+    expect(() =>
+      patchBrowserModelRecipe(
+        recipe,
+        { parameters: [parameter, parameter] },
+        3,
+      ),
+    ).toThrow(/conflicting/);
+    expect(() =>
+      patchBrowserModelRecipe(
+        recipe,
+        {
+          parameters: [parameter],
+          replacements: [recipe.nodes[1]],
+        },
+        3,
+      ),
+    ).toThrow(/conflicting/);
+    expect(() =>
+      patchBrowserModelRecipe(
+        recipe,
+        {
+          additions: [recipe.nodes[1]],
+          removals: ["opening"],
+        },
+        3,
+      ),
+    ).toThrow(/already exists/);
+  });
+
+  it("rejects cycles, orphan nodes, and dangling references after topology edits", () => {
+    const recipe = parseBrowserModelRecipe(archRecipe);
+    expect(() =>
+      patchBrowserModelRecipe(recipe, { removals: ["outer"] }, 3),
+    ).toThrow(/does not exist/);
+    expect(() =>
+      patchBrowserModelRecipe(
+        recipe,
+        {
+          additions: [{ id: "unused", kind: "box", size: [1, 1, 1] }],
+        },
+        3,
+      ),
+    ).toThrow(/unreachable/);
+    expect(() =>
+      patchBrowserModelRecipe(
+        recipe,
+        {
+          replacements: [{ ...archRecipe.nodes[2], input: "arch" }],
+        },
+        3,
+      ),
+    ).toThrow(/cycle/i);
+    expect(recipe).toEqual(archRecipe);
+  });
+});
 
 describe("browser modeling recipe contract", () => {
   it("accepts a centered arch subtraction with canonical units", () => {

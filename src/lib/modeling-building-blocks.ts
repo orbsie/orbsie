@@ -4,7 +4,7 @@ import type { ModelCommand } from "./protocol";
 // These are editable source examples. Only the recipe and command values go on the wire.
 export const modelingBuildingBlocks = {
   coordinates:
-    "Y up. Recipe points and parent-local positions are XYZ meters, rotations are XYZ radians, and scale is unitless. Adapt dimensions and IDs to the requested design.",
+    "Y up. Recipe points and parent-local positions are XYZ meters, rotations are XYZ radians, and scale is unitless. Name recipe nodes for their function. Group related copies with a shared source and keep independently movable, anchored parts as separate entities.",
   profilesAndPaths: {
     edit: "Move the centerline control points to shape the smooth bend. Each matching pair sets the full section width and depth. Each rollDegrees entry turns its section about the tangent at that control point. Use an ellipse for a rounded tube or a rounded rectangle for broad faces and soft corners.",
     recipe: {
@@ -119,7 +119,7 @@ export const modelingBuildingBlocks = {
     },
   },
   instancesAndPatterns: {
-    edit: "The row repeats one rib at a center-to-center pitch of 0.5 m. The explicit transforms stagger two copies of the row. Leave a positive surface gap between every copy. For repeated holes or slots, subtract an array of separated cutters from the stock. Extend the cutters past both faces for through-cuts. Change the cutter profile, count, or spacing without replacing the rest of the recipe.",
+    edit: "The row repeats one rib at a center-to-center pitch of 0.5 m. The explicit transforms stagger two copies of the row. Leave a positive surface gap between every copy. For repeated holes or slots, subtract an array of separated cutters from the stock. Extend the cutters past both faces for through-cuts. A recipe parameter edit such as {id:'cut-pattern',path:'count',value:4} adds a hole. The offset.0 field sets the pitch along X.",
     recipe: {
       version: 1,
       revision: 0,
