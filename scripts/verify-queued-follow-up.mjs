@@ -10,12 +10,13 @@ if (screenshots) await mkdir(screenshots, { recursive: true });
 const opening = "Build a lantern with a separate handle.";
 const active = "Give the lantern a new copper finish.";
 const queued = "Make this part turquoise.";
+const queuedByName = "Make the Lantern body turquoise.";
 const unfinished = "A separate draft I am still typing";
-const stopped = "Change the lantern again.";
-const failing = "Polish the lantern edges next.";
+const stopped = "Make this part slightly darker.";
+const failing = "Polish this part’s edges.";
 const removeQueued = "Keep the current lantern design.";
 const removeBody = "Remove the lantern body.";
-const interruptedByReload = "Polish the lantern while keeping its handle.";
+const interruptedByReload = "Polish this part while keeping its silhouette.";
 const box = (id, label, x) => [
   {
     type: "reserve_entity",
@@ -76,6 +77,7 @@ async function withEditor(mobile, action) {
     { type: "set_material", id: "body", color: "#49a5a2" },
     commit("The selected part is turquoise."),
   ]);
+  responses.set(queuedByName, responses.get(queued));
   const held = new Map();
   function hold(prompt, commands) {
     let release;
@@ -330,25 +332,17 @@ try {
   );
   await withEditor(
     false,
-    async ({
-      page,
-      prompt,
-      requests,
-      select,
-      card,
-      send,
-      hold,
-      editPaused,
-    }) => {
+    async ({ page, prompt, requests, select, card, send, hold }) => {
       const release = hold(interruptedByReload, [
         commit("The interrupted edit is complete."),
       ]);
       await select("Lantern body");
       await send(interruptedByReload);
       await expect.poll(() => requests.length).toBe(2);
-      await prompt.fill(queued);
+      await select("Lantern handle");
+      await prompt.fill(queuedByName);
       await prompt.press("Enter");
-      await expect(card).toContainText(`Lantern body · ${queued}`);
+      await expect(card).toContainText(`Lantern body · ${queuedByName}`);
       const session = new URL(page.url()).searchParams.get("session");
       assert(session);
       await page.reload();
@@ -357,17 +351,17 @@ try {
         page.getByText("The lantern is ready.", { exact: true }),
       ).toBeVisible();
       await expect(card).toContainText("Follow-up paused");
-      await expect(card).toContainText(`Lantern body · ${queued}`);
+      await expect(card).toContainText(`Lantern body · ${queuedByName}`);
       assert.equal(new URL(page.url()).searchParams.get("session"), session);
       assert.equal(requests.length, 2);
       if (screenshots)
         await page.screenshot({ path: join(screenshots, "after-reload.png") });
-      await editPaused();
+      await select("Lantern handle");
       await expect(page.locator(".selection-chip")).toContainText(
-        "Lantern body",
+        "Lantern handle",
       );
       await page
-        .getByRole("button", { name: "Change this", exact: true })
+        .getByRole("button", { name: "Apply paused follow-up", exact: true })
         .click();
       await expect.poll(() => requests.length).toBe(3);
       assert.equal(requests[2].selected, "body");
@@ -375,6 +369,9 @@ try {
       await expect(
         page.getByText("The selected part is turquoise.", { exact: true }),
       ).toBeVisible();
+      await expect(page.locator(".selection-chip")).toContainText(
+        "Lantern handle",
+      );
       await page.reload();
       await expect(
         page.getByText("The selected part is turquoise.", { exact: true }),
@@ -382,7 +379,7 @@ try {
       await expect(card).toHaveCount(0);
       assert.equal(requests.length, 3);
       cases.push(
-        "reload restores the queued prompt and target as a paused draft",
+        "reload restores the named scope and explicit Apply sends it once with a different selection",
       );
     },
   );
