@@ -280,7 +280,7 @@ export function GameplayFeedback({
           style={{
             position: "absolute",
             top: "44%",
-            insetInlineStart: "calc(12px + env(safe-area-inset-left, 0px))",
+            insetInlineEnd: "calc(12px + env(safe-area-inset-right, 0px))",
             zIndex: 2,
             width: 44,
             height: 44,

@@ -2308,7 +2308,7 @@ kbd {
 .is-landing .world-loading {
   color: #486e65;
 }
-.is-workspace .scene-caption {
+.is-workspace .scene-caption:not([data-building="true"]) {
   display: none;
 }
 

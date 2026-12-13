@@ -1,0 +1,6 @@
+{
+  "at": "2026-12-13T22:38:18.593Z",
+  "migration": "generation-diagnostics-schema.sql",
+  "transaction": "committed",
+  "indexes": 4
+}

@@ -5443,7 +5443,10 @@ export default function Orbsie() {
       {!landing && (
         <>
           {(!s.playing || !campaignProgress) && (
-            <div className="scene-caption">
+            <div
+              className="scene-caption"
+              data-building={nextBuildStep ? "true" : undefined}
+            >
               <Sun size={15} />
               {nextBuildStep
                 ? `Still building: ${authoringEntityLabel(nextBuildStep.summary)}`

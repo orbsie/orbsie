@@ -273,7 +273,7 @@ describe("strict scene wire schema", () => {
   it.each([
     { localModeling: false, recipePatches: false, maxBytes: 142_000 },
     { localModeling: false, recipePatches: true, maxBytes: 180_000 },
-    { localModeling: true, recipePatches: true, maxBytes: 180_000 },
+    { localModeling: true, recipePatches: true, maxBytes: 185_000 },
   ])(
     "projects bounded closed presence wrappers with local modeling $localModeling and recipe edits $recipePatches",
     ({ localModeling, recipePatches, maxBytes }) => {
@@ -290,6 +290,8 @@ describe("strict scene wire schema", () => {
       expect(encoded).not.toContain('"$schema"');
       expect(encoded).not.toContain('"allOf"');
       // Recipe patches expand both inserted and replacement node definitions.
+      // The full local schema also includes typed gate/health/pursuit feedback
+      // bindings (183,450 bytes); retain a narrow growth guard for that variant.
       expect(Buffer.byteLength(encoded)).toBeLessThan(maxBytes);
       expect(encoded.length).toBeGreaterThan(23_992);
 
