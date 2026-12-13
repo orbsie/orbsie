@@ -116,7 +116,11 @@ describe("opening orb composition", () => {
         ),
       ).toBe(true);
       expect(landmarks.filter(({ castsShadow }) => castsShadow)).toHaveLength(
-        theme.hasRings ? 2 : theme.id === "neon-circuitry" ? 5 : 4,
+        theme.id === "ringed-gas-giant"
+          ? 2
+          : theme.id === "neon-circuitry"
+            ? 5
+            : 4,
       );
       primary.add(landmarks[0].shape);
     }
