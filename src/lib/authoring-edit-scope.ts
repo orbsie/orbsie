@@ -16,6 +16,7 @@ type Intent = "material" | "geometry" | "general";
 type SceneNode = Entity | Group;
 type GameRule = GameProgram["rules"][number];
 type ScopedGameAction = GameRule["actions"][number]["type"];
+type GameOutcome = "win" | "lose";
 type EnvironmentField =
   "sky" | "ground" | "water" | "lighting" | "palette" | "camera";
 type Selection = {
@@ -33,6 +34,7 @@ type Selection = {
   allowBehavior: boolean;
   allowCollider: boolean;
   gameActions: ReadonlySet<ScopedGameAction>;
+  gameOutcomes: ReadonlySet<GameOutcome>;
   environmentFields: ReadonlySet<EnvironmentField>;
   sharedGeometryIds: ReadonlySet<string>;
 };
@@ -123,6 +125,8 @@ const nextToSelection =
   /\b(?:beside|near|next to|alongside|elsewhere|separate)\b/i;
 const attachToSelection =
   /\b(?:onto|(?:to|on|inside|of)\s+(?:this|it|the selected))\b/i;
+const addOutcomeTrigger =
+  /^(?:please\s+)?(?:add|create|set up)\s+(?:(?:a|an|the|new)\s+)*(finish|win|victory|loss|lose|defeat)\s+trigger\b/i;
 const decalRequest = /\b(?:decals?|stickers?|badge|logo|painted mark)\b/i;
 const duplicateRequest = /^(?:please\s+)?(?:duplicate|copy|clone)\b/i;
 const removeTarget = /^(?:please\s+)?(?:remove|delete|erase)\s+(?:the\s+)?/i;
@@ -356,6 +360,7 @@ export function deriveAuthoringEditScope(
   const standaloneClauses = descriptiveClauses.filter(
     (clause) =>
       createStandalone.test(clause) &&
+      !addOutcomeTrigger.test(clause) &&
       !attachToSelection.test(clause.replace(/\bnext to\b/gi, "near")) &&
       (nextToSelection.test(clause) ||
         (hasExistingEdit && !addPart.test(clause))),
@@ -410,6 +415,30 @@ export function deriveAuthoringEditScope(
     ),
   );
   const gameActions = new Set<ScopedGameAction>();
+  const gameOutcomes = new Set<GameOutcome>();
+  const target = nodes.find(({ id }) => id === targetId)!;
+  for (const clause of descriptiveClauses) {
+    const request = clause.match(addOutcomeTrigger);
+    if (!request) continue;
+    const qualifier = clause.slice(request[0].length).trim();
+    if (qualifier) {
+      const owner = words(
+        qualifier.match(/^(?:on|to|for)\s+(.+)$/i)?.[1] ?? "",
+      );
+      const namedOwner = owner.replace(/^the\s+/, "");
+      if (
+        !owner ||
+        (!/^(?:(?:this|the selected)(?: (?:object|model|entity))?|it)$/.test(
+          owner,
+        ) &&
+          matchingNameLength(namedOwner, target) !== namedOwner.length)
+      )
+        continue;
+    }
+    gameOutcomes.add(
+      /^(?:loss|lose|defeat)$/i.test(request[1]) ? "lose" : "win",
+    );
+  }
   if (intent !== "material") {
     if (
       descriptiveClauses.some((clause) =>
@@ -459,6 +488,7 @@ export function deriveAuthoringEditScope(
         /\b(?:collider|collision)\b/i.test(clause),
       ),
     gameActions,
+    gameOutcomes,
     environmentFields,
     sharedGeometryIds,
   };
@@ -666,7 +696,8 @@ function gameAllowed(
   after: Project["game"],
 ) {
   if (sameValue(before, after)) return true;
-  if (!before || !after) return false;
+  if (!after || (!before && !after.rules.length)) return false;
+  const original = before ?? { variables: [], rules: [] };
   const invariant = ({ physics, rules: _rules, ...program }: GameProgram) => ({
     ...program,
     physics:
@@ -687,13 +718,31 @@ function gameAllowed(
           }
         : physics,
   });
-  return (
-    sameValue(invariant(before), invariant(after)) &&
-    before.rules.length === after.rules.length &&
-    before.rules.every((rule, index) =>
+  if (
+    !sameValue(invariant(original), invariant(after)) ||
+    original.rules.length > after.rules.length ||
+    !original.rules.every((rule, index) =>
       permitsRuleEdit(scope, rule, after.rules[index]),
     )
-  );
+  )
+    return false;
+
+  // New terminal rules must follow an interaction with the exact target.
+  const remaining = new Set(scope.gameOutcomes);
+  return after.rules
+    .slice(original.rules.length)
+    .every(({ trigger, actions, conditions }) => {
+      const outcome = actions[0]?.type;
+      return (
+        scope.entityIds.has(scope.targetId) &&
+        "entityId" in trigger &&
+        trigger.entityId === scope.targetId &&
+        !conditions.length &&
+        actions.length === 1 &&
+        (outcome === "win" || outcome === "lose") &&
+        remaining.delete(outcome)
+      );
+    });
 }
 
 export function assertAuthoringEditCommand(

@@ -158,6 +158,88 @@ describe("revision-bound selected follow-ups", () => {
     ).toThrow(/shape or behavior/);
   });
 
+  it("appends only one requested terminal interaction on the selected object", () => {
+    const baseline = world();
+    const rule = {
+      id: "finish-lantern",
+      trigger: { type: "click", entityId: "lantern" },
+      conditions: [],
+      actions: [{ type: "win" }],
+    } satisfies NonNullable<Project["game"]>["rules"][number];
+    const run = transaction(
+      baseline,
+      "Make this pink and add a finish trigger",
+    );
+    const original = baseline.game!;
+    function edit(game: NonNullable<Project["game"]>) {
+      return run.apply({ type: "set_game", game });
+    }
+    expect(() => edit({ ...original, rules: [rule] })).toThrow(/game rules/);
+    expect(() =>
+      edit({
+        ...original,
+        rules: [...original.rules, { ...rule, trigger: { type: "start" } }],
+      }),
+    ).toThrow(/game rules/);
+    expect(() =>
+      edit({
+        ...original,
+        rules: [
+          ...original.rules,
+          { ...rule, trigger: { type: "click", entityId: "pedestal" } },
+        ],
+      }),
+    ).toThrow(/game rules/);
+    expect(() =>
+      edit({
+        ...original,
+        rules: [...original.rules, rule, { ...rule, id: "other-finish" }],
+      }),
+    ).toThrow(/game rules/);
+    expect(() =>
+      edit({
+        ...original,
+        rules: [...original.rules, { ...rule, actions: [{ type: "lose" }] }],
+      }),
+    ).toThrow(/game rules/);
+    expect(() =>
+      edit({
+        ...original,
+        rules: [...original.rules, rule],
+        spawn: [12, 0, 0],
+      }),
+    ).toThrow(/game rules/);
+    expect(() =>
+      run.apply({
+        type: "reserve_entity",
+        entity: object("surprise", "Surprise"),
+      }),
+    ).toThrow(AuthoringEditScopeError);
+    const requested = { ...original, rules: [...original.rules, rule] };
+    expect(edit(requested).game).toEqual(requested);
+    expect(run.apply(commit).entities).toEqual(baseline.entities);
+
+    const plain = transaction(baseline, "Make this pink");
+    expect(() => plain.apply({ type: "set_game", game: requested })).toThrow(
+      /game rules/,
+    );
+    const otherTarget = transaction(
+      baseline,
+      "Add a finish trigger on the Stone Stand",
+    );
+    expect(() =>
+      otherTarget.apply({ type: "set_game", game: requested }),
+    ).toThrow(/game rules/);
+
+    const noGame = { ...baseline, game: undefined };
+    const first = transaction(noGame, "Add a loss trigger");
+    const loss = { ...rule, actions: [{ type: "lose" } as const] };
+    expect(
+      first.apply({ type: "set_game", game: { variables: [], rules: [loss] } })
+        .game?.rules,
+    ).toEqual([loss]);
+  });
+
   it("checks collateral changes again against the original scene", () => {
     const baseline = world();
     const { scope } = transaction(baseline, "Make it wider");
