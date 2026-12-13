@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import {
   assertModelingCommand,
   modelingInstructions,
@@ -14,6 +15,7 @@ import {
   assertAuthoringEditCommand,
   assertAuthoringEditResult,
   AuthoringEditScopeError,
+  type AuthoringEditScope,
 } from "../authoring-edit-scope";
 import {
   compileParametricAssembly,
@@ -410,6 +412,7 @@ const MAX_PROVIDER_REQUEST_BYTES = 512 * 1024;
 const MAX_SELECTED_SURFACE_SLOTS = 4;
 const MAX_REJECTED_COMMAND_CONTEXT_BYTES = 24 * 1024;
 const MAX_SCENE_RECORDS = 250;
+const MAX_ADDITIONAL_GENERATION_ROUNDS = 2;
 const MAX_SCENE_COMMAND_CHARS = 100_000;
 const MAX_PROVIDER_EVENT_CHARS = 200_000;
 const PROVIDER_FINISH_GRACE_MS = 1_000;
@@ -426,6 +429,19 @@ type ProviderMessage = {
         | { type: "image_url"; image_url: { url: string } }
       )[];
 };
+
+type OutputContinuationContext = {
+  scope: AuthoringEditScope;
+  recipePatches: boolean;
+  acceptedCommands: number;
+  plan?: AuthoringPlan;
+  outstandingStepIds?: string[];
+  acceptedCampaignPlan?: unknown;
+};
+
+type ClaimContinuation = (
+  signal: AbortSignal,
+) => Promise<boolean | { remainingReviewCalls: number }>;
 
 function providerCatalogShortlist(
   project: Project,
@@ -493,6 +509,7 @@ export function buildProviderMessages({
   assetCatalog = providerCatalogShortlist(project, assetPolicy, observability),
   reviewImage,
   customPartShapeInspection,
+  outputContinuation,
 }: {
   prompt: string;
   project: Project;
@@ -515,6 +532,7 @@ export function buildProviderMessages({
   assetCatalog?: readonly AssetPromptMetadata[];
   reviewImage?: SceneReviewImage;
   customPartShapeInspection?: Awaited<ReturnType<typeof inspectFollowUpShape>>;
+  outputContinuation?: OutputContinuationContext;
   observability?: GenerationObservation;
 }): ProviderMessage[] {
   const selectedSurface = selectedSurfaceContext(
@@ -523,7 +541,9 @@ export function buildProviderMessages({
     prompt,
     surfaceSlotEditing,
   );
-  const scope = deriveAuthoringEditScope(prompt, selected, project);
+  const scope =
+    outputContinuation?.scope ??
+    deriveAuthoringEditScope(prompt, selected, project);
   const userText = JSON.stringify({
     instruction: prompt,
     ...(scope.kind === "selected"
@@ -538,7 +558,17 @@ export function buildProviderMessages({
           },
         }
       : {}),
-    recentConversation: authoringHistory(project, prompt),
+    ...(outputContinuation
+      ? {
+          continuation: {
+            reason: "output-limit",
+            acceptedCommands: outputContinuation.acceptedCommands,
+            plan: outputContinuation.plan,
+            outstandingStepIds: outputContinuation.outstandingStepIds,
+            campaignPlan: outputContinuation.acceptedCampaignPlan,
+          },
+        }
+      : { recentConversation: authoringHistory(project, prompt) }),
     localModeling,
     browserModeling,
     assetPolicy,
@@ -574,11 +604,15 @@ export function buildProviderMessages({
       role: "system",
       content: [
         deepSeekCorePass ? deepSeekCoreInstruction : "",
+        outputContinuation
+          ? "Resume from project, the authoritative scene after all accepted commands. Use the original instruction and any accepted plan to assess what is still missing. Preserve accepted work, reuse existing IDs, and emit only changes still needed to finish. Do not resend accepted reservations, commands, or plans. Finish with one commit_revision."
+          : "",
         systemPromptForCapabilities(
           localModeling,
           browserModeling,
           outputFormat,
-          browserModeling && hasEditableModelRecipes(project),
+          outputContinuation?.recipePatches ??
+            (browserModeling && hasEditableModelRecipes(project)),
           surfaceSlotEditing,
           streamAssemblyParameters,
           includeGameplayGuidance,
@@ -641,6 +675,7 @@ export async function generateCommands({
   prepareBackgroundReview = false,
   campaignPlan,
   claimGenerationContinuation,
+  claimOutputContinuation,
   reasoningEffort,
   keepaliveIntervalMs = STREAM_KEEPALIVE_INTERVAL_MS,
 }: {
@@ -678,9 +713,9 @@ export async function generateCommands({
   prepareBackgroundReview?: boolean;
   campaignPlan?: CampaignPlanCapture;
   /** Reserve inference capacity before continuing a validated draft. */
-  claimGenerationContinuation?: (
-    signal: AbortSignal,
-  ) => Promise<boolean | { remainingReviewCalls: number }>;
+  claimGenerationContinuation?: ClaimContinuation;
+  /** Reserve inference capacity for each output-limit continuation. */
+  claimOutputContinuation?: ClaimContinuation;
   reasoningEffort?: "low" | "medium" | "high" | "xhigh";
   keepaliveIntervalMs?: number;
 }) {
@@ -693,8 +728,12 @@ export async function generateCommands({
     ),
   );
   // Operators can disable every automatic continuation for a bounded acceptance run.
-  if (process.env.ORBSIE_GENERATION_CONTINUATIONS === "0")
+  if (process.env.ORBSIE_GENERATION_CONTINUATIONS === "0") {
     claimGenerationContinuation = undefined;
+    claimOutputContinuation = undefined;
+  }
+  const claimCompaction =
+    provider === "openrouter" ? claimOutputContinuation : undefined;
   const observation = observability;
   const consumerAbort = new AbortController();
   const streamSignal = AbortSignal.any([signal, consumerAbort.signal]);
@@ -1068,6 +1107,17 @@ export async function generateCommands({
           : undefined;
       let acceptedPlan: AuthoringPlan | undefined;
       let campaignPlanAccepted = false;
+      let acceptedCampaignPlan: unknown;
+      let outputAttempts = 0;
+      let additionalRounds = 0;
+      const completedSteps = new Set<string>();
+      const acceptedCommands = claimCompaction
+        ? new Map<string, number>()
+        : undefined;
+      const commandDigest = (command: ModelCommand) =>
+        createHash("sha256")
+          .update(JSON.stringify(command))
+          .digest("base64url");
       let sawAuthoringNote = false;
       let sawInvalidAuthoringNote = false;
       let sawInvalidAuthoringStep = false;
@@ -1154,6 +1204,7 @@ export async function generateCommands({
         working = applied.project;
         latestProject = working;
         cursor = applied.cursor;
+        acceptedCommands?.set(commandDigest(command), providerRound);
         updateSceneProvenance(provenance, command, working);
         lastCommandType = command.type;
         observation?.noteCommand();
@@ -1335,6 +1386,7 @@ export async function generateCommands({
               throw Error("Invalid campaign plan position.");
             campaignPlan.accept(candidate.plan);
             campaignPlanAccepted = true;
+            acceptedCampaignPlan = candidate.plan;
           } catch {
             throw new SceneProtocolError(finishReason, {
               protocolSubreason: "campaign-plan-invalid",
@@ -1379,9 +1431,12 @@ export async function generateCommands({
             cursor.sequence > 0 &&
             acceptedPlan?.steps.some(({ id }) => id === step.data.stepId)
           ) {
-            const bytes = encoder.encode(JSON.stringify(step.data) + "\n");
-            observation?.noteOutputBytes(bytes.byteLength);
-            emitToEditor(bytes);
+            if (!outputAttempts || !completedSteps.has(step.data.stepId)) {
+              const bytes = encoder.encode(JSON.stringify(step.data) + "\n");
+              observation?.noteOutputBytes(bytes.byteLength);
+              emitToEditor(bytes);
+            }
+            completedSteps.add(step.data.stepId);
           } else {
             sawInvalidAuthoringStep = true;
           }
@@ -1502,6 +1557,14 @@ export async function generateCommands({
         if (command.type === "commit_revision") {
           pendingCommit = command;
           repairedPendingCommit = repairedLine;
+          activeCommandInput = undefined;
+          commandTypeUnderValidation = undefined;
+          return;
+        }
+        const acceptedRound = outputAttempts
+          ? acceptedCommands?.get(commandDigest(command))
+          : undefined;
+        if (acceptedRound !== undefined && acceptedRound < providerRound) {
           activeCommandInput = undefined;
           commandTypeUnderValidation = undefined;
           return;
@@ -1818,6 +1881,13 @@ export async function generateCommands({
             throw error;
           }
         } else if (records.trim()) {
+          if (claimCompaction && finishReason === "length") {
+            try {
+              JSON.parse(records);
+            } catch {
+              throw new TruncatedSceneStreamError(finishReason);
+            }
+          }
           await emit(records);
         }
         if (!requireStop) return;
@@ -1833,7 +1903,7 @@ export async function generateCommands({
       }
       function hasCompleteCutoffCommit() {
         return Boolean(
-          deepSeekCorePass &&
+          (deepSeekCorePass || claimCompaction) &&
           pendingCommit &&
           !repairedPendingCommit &&
           !refusalSeen,
@@ -1909,6 +1979,124 @@ export async function generateCommands({
             firstRoundError = error;
           }
         }
+
+        async function readContinuation(body: ReadableStream<Uint8Array>) {
+          continued = true;
+          records = "";
+          pendingCommit = undefined;
+          repairedPendingCommit = false;
+          sawAuthoringNote = false;
+          sawInvalidAuthoringStep = false;
+          commandTypeUnderValidation = undefined;
+          activeCommandInput = undefined;
+          malformedCommandText = undefined;
+          modelBuildError = undefined;
+          completedEnvelopeCommands.length = 0;
+          if (structuredOutput) envelopeDecoder = newEnvelopeDecoder();
+          try {
+            finishReason = await readProviderRound(body);
+            await finishProviderRound(true);
+            firstRoundFailed = false;
+            firstRoundError = undefined;
+          } catch (error) {
+            firstRoundFailed = true;
+            firstRoundError = error;
+          }
+        }
+
+        async function continueAtOutputLimit() {
+          if (!claimCompaction) return;
+          const pause = () => {
+            const message = encoder.encode(
+              JSON.stringify({
+                type: "generation_continuation_paused",
+                version: 1,
+                attempts: outputAttempts,
+              }) + "\n",
+            );
+            observation?.noteOutputBytes(message.byteLength);
+            emitToEditor(message);
+          };
+          while (
+            finishReason === "length" &&
+            (!firstRoundFailed ||
+              firstRoundError instanceof TruncatedSceneStreamError) &&
+            (firstRoundFailed || !hasCompleteCutoffCommit()) &&
+            !providerFinishGraceExpired &&
+            !refusalSeen &&
+            count < MAX_SCENE_RECORDS
+          ) {
+            streamSignal.throwIfAborted();
+            if (additionalRounds >= MAX_ADDITIONAL_GENERATION_ROUNDS)
+              return pause();
+            const compactedMessages = buildProviderMessages({
+              ...messageOptions,
+              project: working,
+              reviewImage: undefined,
+              assemblyFit: undefined,
+              modelingFeedback: undefined,
+              generationFeedback: undefined,
+              authoringPlan: authoringPlan && count === 0 && !acceptedPlan,
+              campaignPlanInstruction: campaignPlanAccepted
+                ? undefined
+                : campaignPlan?.instruction,
+              outputContinuation: {
+                scope: editScope,
+                recipePatches,
+                acceptedCommands: cursor.sequence,
+                plan: acceptedPlan,
+                outstandingStepIds: acceptedPlan?.steps
+                  .filter(({ id }) => !completedSteps.has(id))
+                  .map(({ id }) => id),
+                acceptedCampaignPlan,
+              },
+            });
+            const compactedBody = JSON.stringify({
+              ...requestBody,
+              messages: compactedMessages,
+            });
+            if (
+              encoder.encode(compactedBody).byteLength >
+              MAX_PROVIDER_REQUEST_BYTES
+            )
+              return pause();
+
+            const admitted = await claimCompaction(streamSignal).catch(
+              () => false,
+            );
+            streamSignal.throwIfAborted();
+            if (!admitted) return pause();
+            additionalRounds++;
+            outputAttempts++;
+            observation?.phase("output-limit-continuation");
+            const message = encoder.encode(
+              JSON.stringify({
+                type: "generation_compaction",
+                version: 1,
+                attempt: outputAttempts,
+                ...(typeof admitted === "object"
+                  ? { remainingReviewCalls: admitted.remainingReviewCalls }
+                  : {}),
+              }) + "\n",
+            );
+            observation?.noteOutputBytes(message.byteLength);
+            emitToEditor(message);
+            finishReason = null;
+            const followUp = await fetchProvider(compactedBody, streamSignal);
+            if (!followUp.ok || !followUp.body) {
+              await captureRejectedProviderResponse(
+                followUp,
+                captureResponse("json"),
+              );
+              throw new ProviderStreamError(
+                { code: followUp.status },
+                finishReason,
+              );
+            }
+            await readContinuation(followUp.body);
+          }
+        }
+        await continueAtOutputLimit();
         const incomplete =
           !(firstRoundError instanceof ProviderStreamError) &&
           (finishReason === "length" ||
@@ -1962,6 +2150,8 @@ export async function generateCommands({
                 : undefined;
         const canContinue = Boolean(
           claimGenerationContinuation &&
+          additionalRounds < MAX_ADDITIONAL_GENERATION_ROUNDS &&
+          !(claimCompaction && finishReason === "length") &&
           deepSeekCorePass &&
           !(
             firstRoundError instanceof SceneProtocolError &&
@@ -2039,6 +2229,7 @@ export async function generateCommands({
             ).catch(() => false);
             streamSignal.throwIfAborted();
             if (admitted) {
+              additionalRounds++;
               if (planOnlyStop) planOnlyRecovery = "admitted";
               if (failure) {
                 const values = generationRejectedValuesEvent(
@@ -2075,20 +2266,8 @@ export async function generateCommands({
                   finishReason,
                 );
               }
-              continued = true;
-              records = "";
-              pendingCommit = undefined;
-              repairedPendingCommit = false;
-              sawAuthoringNote = false;
-              sawInvalidAuthoringStep = false;
-              commandTypeUnderValidation = undefined;
-              activeCommandInput = undefined;
-              malformedCommandText = undefined;
-              modelBuildError = undefined;
-              if (structuredOutput) envelopeDecoder = newEnvelopeDecoder();
-              finishReason = await readProviderRound(followUp.body);
-              await finishProviderRound(true);
-              firstRoundFailed = false;
+              await readContinuation(followUp.body);
+              await continueAtOutputLimit();
             } else {
               if (planOnlyStop) planOnlyRecovery = "budget-unavailable";
               observation?.phase(
