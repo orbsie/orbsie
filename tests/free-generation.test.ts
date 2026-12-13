@@ -93,6 +93,10 @@ function request(extra = {}) {
   });
 }
 
+function compactionNotice(attempt: 1 | 2) {
+  return { type: "generation_compaction", version: 1, attempt };
+}
+
 it.each([
   {
     profile: "free",
@@ -210,28 +214,25 @@ it.each([
 );
 
 it.each([
-  { finish: "stop", cap: 4096 },
-  { finish: "length", cap: 512 },
+  { denySecondClaim: false, cap: 4096 },
+  { denySecondClaim: true, cap: 512 },
 ])(
-  "uses at most one quota-reserved DeepSeek follow-up under $cap tokens ($finish)",
-  async ({ finish, cap }) => {
+  "bounds quota-reserved Flash continuations at $cap tokens when the second claim is denied: $denySecondClaim",
+  async ({ denySecondClaim, cap }) => {
     vi.stubEnv("FREE_GENERATION_PROVIDER", "openrouter");
     vi.stubEnv("OPENROUTER_API_KEY_FREE", "private-synthetic-openrouter-key");
     vi.stubEnv("ORBSIE_GENERATION_MAX_TOKENS", String(cap));
-    const frame = (delta: object, finish_reason: string) =>
+    if (denySecondClaim)
+      quota.claimContinuation
+        .mockResolvedValueOnce(true)
+        .mockResolvedValueOnce(false);
+    const frame = (delta: object) =>
       new Response(
-        `data: ${JSON.stringify({ choices: [{ delta, finish_reason }] })}\n\n`,
+        `data: ${JSON.stringify({ choices: [{ delta, finish_reason: "length" }] })}\n\n`,
       );
-    const commit = { type: "commit_revision", message: "Ready" };
     const upstream = vi
-      .fn(async (_url: string, _options?: RequestInit) => frame({}, "length"))
-      .mockResolvedValueOnce(frame({ reasoning: "Planning" }, "length"))
-      .mockResolvedValueOnce(
-        frame(
-          finish === "stop" ? { content: JSON.stringify(commit) } : {},
-          finish,
-        ),
-      );
+      .fn(async (_url: string, _options?: RequestInit) => frame({}))
+      .mockResolvedValueOnce(frame({ reasoning: "Planning" }));
     vi.stubGlobal("fetch", upstream);
     const response = await POST(request());
     const records = (await response.text())
@@ -239,18 +240,31 @@ it.each([
       .split("\n")
       .map((line) => JSON.parse(line));
     expect(quota.claim).toHaveBeenCalledOnce();
-    expect(quota.claimContinuation).toHaveBeenCalledOnce();
-    expect(upstream).toHaveBeenCalledTimes(2);
+    expect(quota.claimContinuation).toHaveBeenCalledTimes(2);
+    expect(upstream).toHaveBeenCalledTimes(denySecondClaim ? 2 : 3);
+    expect(quota.claimContinuation.mock.invocationCallOrder[0]).toBeLessThan(
+      upstream.mock.invocationCallOrder[1],
+    );
+    if (!denySecondClaim)
+      expect(quota.claimContinuation.mock.invocationCallOrder[1]).toBeLessThan(
+        upstream.mock.invocationCallOrder[2],
+      );
     for (const [, options] of upstream.mock.calls) {
       expect(JSON.parse(String(options?.body))).toMatchObject({
         max_tokens: cap,
         reasoning: { effort: "low" },
       });
     }
-    expect(records).toHaveLength(1);
-    expect(records[0]).toMatchObject(
-      finish === "stop" ? commit : { failure: "output-limit" },
-    );
+    expect(records.slice(0, -1)).toEqual([
+      compactionNotice(1),
+      ...(denySecondClaim ? [] : [compactionNotice(2)]),
+      {
+        type: "generation_continuation_paused",
+        version: 1,
+        attempts: denySecondClaim ? 1 : 2,
+      },
+    ]);
+    expect(records.at(-1)).toMatchObject({ failure: "output-limit" });
   },
 );
 
@@ -372,7 +386,11 @@ it.each([512, 4096, 16_384])(
         model: DEEPSEEK_FLASH_1017_MODEL,
       }),
     );
-    expect(JSON.parse((await response.text()).trim())).toEqual(commit);
+    const records = (await response.text())
+      .trim()
+      .split("\n")
+      .map((line) => JSON.parse(line));
+    expect(records).toEqual([compactionNotice(1), commit]);
     expect(quota.claim).not.toHaveBeenCalled();
     expect(quota.claimContinuation).not.toHaveBeenCalled();
     expect(upstream).toHaveBeenCalledTimes(2);
@@ -741,15 +759,30 @@ it.each(["rejected-command", "output-limit", "content-filter"] as const)(
     const context = JSON.parse(continuation.messages.at(-1).content);
     expect(continuation.max_tokens).toBe(32_768);
     expect(context).toMatchObject({
-      reason,
       project: { entities: [reserved.entity] },
     });
-    if (reason === "rejected-command")
+    if (reason === "output-limit") {
+      expect(continuation.messages).toHaveLength(2);
       expect(context).toMatchObject({
+        instruction: "A tiny orb",
+        continuation: { reason: "output-limit", acceptedCommands: 1 },
+      });
+      expect(context).not.toHaveProperty("recentConversation");
+      expect(context).not.toHaveProperty("rejectedCommand");
+      expect(records).toEqual([
+        reserved,
+        compactionNotice(1),
+        repaired,
+        commit,
+      ]);
+    } else {
+      expect(context).toMatchObject({
+        reason: "rejected-command",
         validationFailure: { code: "INVALID_SCENE_UPDATE", operation: 2 },
         rejectedCommand: invalid,
       });
-    expect(records).toEqual([reserved, repaired, commit]);
+      expect(records).toEqual([reserved, repaired, commit]);
+    }
   },
 );
 it.each([
