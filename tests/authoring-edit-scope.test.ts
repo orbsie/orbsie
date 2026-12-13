@@ -400,6 +400,64 @@ describe("revision-bound selected follow-ups", () => {
     expect(scoped.apply(recolor).entities[0].color).toBe(recolor.color);
   });
 
+  it("asks for a target when a definite named object is missing", () => {
+    const baseline = world();
+    baseline.entities[0].label = "Lantern body";
+    baseline.entities[1].label = "Lantern stand";
+    for (const prompt of [
+      "Paint the Observatory sundial red.",
+      "Paint the observatory sundial red.",
+      'Paint "Observatory sundial" red.',
+      "Paint this red and the Observatory sundial blue.",
+    ]) {
+      expect(() =>
+        deriveAuthoringEditScope(prompt, "lantern", baseline),
+      ).toThrow("The named object could not be found.");
+    }
+    expect(
+      deriveAuthoringEditScope(
+        "Paint the Lantern stand cobalt blue.",
+        "lantern",
+        baseline,
+      ),
+    ).toMatchObject({ targetId: "pedestal" });
+    expect(
+      deriveAuthoringEditScope(
+        "Paint this copper and keep its shape unchanged.",
+        "lantern",
+        baseline,
+      ),
+    ).toMatchObject({ targetId: "lantern" });
+  });
+
+  it("continues to accept named recipe parts and local shape details", () => {
+    const baseline = world();
+    baseline.entities[0].geometry = {
+      kind: "generated",
+      collision: "none",
+      detail: "refined",
+      job: {
+        backend: "browser-manifold",
+        recipe: {
+          version: 1,
+          revision: 0,
+          output: "observatory-lens",
+          nodes: [{ id: "observatory-lens", kind: "box", size: [1, 1, 1] }],
+        },
+      },
+    };
+    for (const prompt of [
+      "Make the observatory lens wider.",
+      "Round the top of this lantern.",
+      "Polish the outer shell.",
+      "Make the surface a matte black.",
+    ]) {
+      expect(
+        deriveAuthoringEditScope(prompt, "lantern", baseline),
+      ).toMatchObject({ targetId: "lantern" });
+    }
+  });
+
   it("does not mistake a color in a shape creation request for a recolor", () => {
     const baseline = world();
     const selected = transaction(
@@ -419,8 +477,11 @@ describe("revision-bound selected follow-ups", () => {
         "Build a garden beside the Lantern",
         undefined,
         baseline,
-      ).kind,
-    ).toBe("project");
+      ),
+    ).toMatchObject({ kind: "project" });
+    expect(
+      deriveAuthoringEditScope("Create a separate garden", undefined, baseline),
+    ).not.toHaveProperty("redesign");
   });
 
   it("allows explicitly named environment fields and explicitly whole-world edits", () => {
@@ -437,8 +498,8 @@ describe("revision-bound selected follow-ups", () => {
         "Rebuild the entire world from scratch",
         "lantern",
         baseline,
-      ).kind,
-    ).toBe("project");
+      ),
+    ).toMatchObject({ kind: "project", redesign: true });
     expect(
       deriveAuthoringEditScope(
         "Do not replace the whole world. Make this red",

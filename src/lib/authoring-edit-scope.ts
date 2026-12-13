@@ -37,7 +37,13 @@ type Selection = {
 };
 
 export type AuthoringEditScope = (
-  { kind: "project"; intent: "general"; selectedId?: undefined } | Selection
+  | {
+      kind: "project";
+      intent: "general";
+      selectedId?: undefined;
+      redesign?: true;
+    }
+  | Selection
 ) & {
   projectId: string;
   baseRevision: number;
@@ -114,7 +120,58 @@ const decalRequest = /\b(?:decals?|stickers?|badge|logo|painted mark)\b/i;
 const duplicateRequest = /^(?:please\s+)?(?:duplicate|copy|clone)\b/i;
 const removeTarget = /^(?:please\s+)?(?:remove|delete|erase)\s+(?:the\s+)?/i;
 const directEditTarget =
-  /^(?:please\s+)?(?:recolou?r|colou?r|paint|tint|change|adjust|polish|make|resize|reshape|scale|move|rotate|remove|delete|erase|duplicate|copy|clone|replace|rebuild|redesign|remake|regenerate|round|flatten|stretch|widen|shorten|enlarge|shrink)\s+(?:the\s+)?/i;
+  /^(?:please\s+)?(?:recolou?r|colou?r|paint|tint|change|adjust|polish|make|resize|reshape|scale|move|rotate|remove|delete|erase|duplicate|copy|clone|replace|rebuild|redesign|remake|regenerate|round|flatten|stretch|widen|shorten|enlarge|shrink)\s+(?:(the)\s+)?/i;
+const selectedReference = /^(?:this|it|selected)(?:\s|$)/;
+const localDetail =
+  /^(?:(?:left|right|upper|lower|front|rear|back|inner|outer|middle|center|central|top|bottom|rounded|flat)\s+)*(?:object|model|group|shape|geometry|mesh|surfaces?|colou?r|finish|texture|material|dimensions?|profile|silhouette|body|bases?|caps?|stem|trunk|branch(?:es)?|top|sides?|edges?|rim|shell|frame|openings?|corners?|handles?|lids?|rings?|legs?|supports?|panels?|inserts?|petals?|ribbons?|faces?|feet|foot|tip|underside|height|width|depth|diameter|radius|rotation|position|scale)(?=$|\s+(?:of|on|to|into|with|by|along|around|over|again|more|less|darker|lighter|slightly|a|an|wider|narrower|bigger|smaller|higher|taller|shorter|thicker|thinner|longer|deeper|shallower|\d+)\b)/;
+const existingSurfaceDetail =
+  /^(?:atlas strip|(?:\w+\s+)?grain)(?=$|\s+(?:to|by|along|around|\d+)\b)/;
+
+function isSelectedDetail(value: string, node: SceneNode) {
+  const geometry = "geometry" in node ? node.geometry : undefined;
+  const partNames =
+    geometry?.kind === "generated"
+      ? ("backend" in geometry.job
+          ? geometry.job.recipe.nodes
+          : geometry.job.parts
+        ).map(({ id }) => id)
+      : [];
+  const namedDetails = [
+    ...partNames,
+    ...(node.anchors ?? []).map(({ name }) => name),
+  ];
+  if (
+    namedDetails.some((name) => {
+      const normalized = words(name);
+      return value === normalized || value.startsWith(`${normalized} `);
+    })
+  )
+    return true;
+  if (
+    "color" in node &&
+    (node.surface || node.surfaceSlots?.length) &&
+    existingSurfaceDetail.test(value)
+  )
+    return true;
+
+  // Unnamed mesh parts can still be addressed by a familiar feature name.
+  // Strip the requested finish before matching that name.
+  const firstSpace = value.indexOf(" ");
+  const modifier =
+    firstSpace >= 0
+      ? value.slice(firstSpace + 1).match(materialRequest)?.index
+      : undefined;
+  const subject =
+    modifier !== undefined
+      ? value.slice(0, firstSpace + 1 + modifier).trimEnd()
+      : value;
+  return (
+    localDetail.test(subject) ||
+    (firstSpace >= 0 &&
+      materialRequest.test(value.slice(0, firstSpace)) &&
+      localDetail.test(subject.slice(firstSpace + 1)))
+  );
+}
 
 function words(value: string) {
   return (
@@ -125,14 +182,19 @@ function words(value: string) {
   );
 }
 
-function startsWithName(value: string, node: SceneNode) {
-  return [node.label, node.id].some((name) => {
-    const normalized = words(name);
-    return (
-      normalized.length >= 2 &&
-      (value === normalized || value.startsWith(`${normalized} `))
-    );
-  });
+function nameMatchLength(value: string, name: string) {
+  const normalized = words(name);
+  return normalized.length >= 2 &&
+    (value === normalized || value.startsWith(`${normalized} `))
+    ? normalized.length
+    : 0;
+}
+
+function matchingNameLength(value: string, node: SceneNode) {
+  return Math.max(
+    nameMatchLength(value, node.label),
+    nameMatchLength(value, node.id),
+  );
 }
 
 function treeIds(project: Project, id: string) {
@@ -161,11 +223,12 @@ export function deriveAuthoringEditScope(
 ): AuthoringEditScope {
   const base = { projectId: project.id, baseRevision: project.revision };
   const instruction = prompt.trim();
-  const projectScope = (): AuthoringEditScope => {
+  const projectScope = (redesign?: true): AuthoringEditScope => {
     const scope: AuthoringEditScope = {
       ...base,
       kind: "project",
       intent: "general",
+      ...(redesign && { redesign }),
     };
     baselines.set(scope, structuredClone(project));
     return scope;
@@ -175,10 +238,11 @@ export function deriveAuthoringEditScope(
     !instruction.includes("?") &&
     !worldPreservation.test(instruction)
   )
-    return projectScope();
+    return projectScope(true);
 
   const nodes = [...project.entities, ...(project.groups ?? [])];
-  if (selected !== undefined && !nodes.some(({ id }) => id === selected))
+  const selection = nodes.find(({ id }) => id === selected);
+  if (selected !== undefined && !selection)
     throw new AuthoringEditScopeError(
       "ambiguous-target",
       "The selected object is no longer available. Select an existing object and try again.",
@@ -192,17 +256,25 @@ export function deriveAuthoringEditScope(
   let refersToSelection = false;
   let previousDirectEdit = false;
   for (const clause of clauses) {
-    const action = clause.match(directEditTarget)?.[0];
-    const subject = words(
-      action
-        ? clause.slice(action.length)
-        : previousDirectEdit
-          ? clause.replace(/^the\s+/i, "")
-          : "",
-    );
-    previousDirectEdit = action !== undefined;
-    if (/^(?:this|it|selected)(?:\s|$)/.test(subject)) refersToSelection = true;
-    const matches = nodes.filter((node) => startsWithName(subject, node));
+    const action = clause.match(directEditTarget);
+    const continuedTarget = previousDirectEdit && /^the\s+/i.test(clause);
+    const rawSubject = action
+      ? clause.slice(action[0].length)
+      : previousDirectEdit
+        ? clause.replace(/^the\s+/i, "")
+        : "";
+    const subject = words(rawSubject);
+    previousDirectEdit = action !== null;
+    const relative = selectedReference.test(subject);
+    if (relative) refersToSelection = true;
+    const nameMatches = nodes.map((node) => ({
+      id: node.id,
+      length: matchingNameLength(subject, node),
+    }));
+    const longest = Math.max(0, ...nameMatches.map(({ length }) => length));
+    const matches = longest
+      ? nameMatches.filter(({ length }) => length === longest)
+      : [];
     if (matches.length > 1) {
       throw new AuthoringEditScopeError(
         "ambiguous-target",
@@ -213,6 +285,22 @@ export function deriveAuthoringEditScope(
     const field = clause.match(directEnvironment)?.[1]?.toLowerCase() as
       EnvironmentField | undefined;
     if (field && matches.length === 0) environmentFields.add(field);
+    if (
+      selection &&
+      (action?.[1] || continuedTarget || /^["“]/.test(rawSubject)) &&
+      !matches.length &&
+      !field &&
+      !relative &&
+      subject &&
+      !/^(?:entire|whole)\s+(?:world|scene|game)(?:$|\s+s\s+(?:lighting|camera|palette)\b)/.test(
+        subject,
+      ) &&
+      !isSelectedDetail(subject, selection)
+    )
+      throw new AuthoringEditScopeError(
+        "ambiguous-target",
+        "The named object could not be found. Select an existing object or name a part of the selection.",
+      );
   }
   if (named.size > 1)
     throw new AuthoringEditScopeError(
@@ -269,7 +357,7 @@ export function deriveAuthoringEditScope(
     for (const node of nodes)
       if (
         (entityIds.has(node.id) || groupIds.has(node.id)) &&
-        startsWithName(subject, node)
+        matchingNameLength(subject, node) > 0
       )
         removalIds.add(node.id);
     if (/^(?:this|it|selected)(?:\s|$)/.test(subject)) removalIds.add(targetId);
