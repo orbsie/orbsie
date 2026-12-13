@@ -261,3 +261,11 @@ describe("generation retry feedback", () => {
     expect(JSON.stringify(providerFeedback)).not.toContain("provider-secret");
   });
 });
+
+it("explains a bounded generated asset rejection without exposing raw geometry", () => {
+  expect(
+    generationFailureCopy("parser-failure", undefined, {
+      protocolSubreason: "generated-asset-size-budget",
+    }),
+  ).toContain("separate editable parts");
+});

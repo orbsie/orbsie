@@ -39,6 +39,7 @@ export const sceneProtocolSubreasons = [
   "edit-scope-rejected",
   "modeling-policy-rejected",
   "model-geometry-rejected",
+  "generated-asset-size-budget",
   "command-apply-rejected",
   "parametric-assembly-revision-rejected",
   "command-after-commit",

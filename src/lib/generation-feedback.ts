@@ -98,6 +98,8 @@ export function generationFailureCopy(
         return "The model tried to change something outside this edit. Your last working scene is safe.";
       if (sceneFailure?.protocolSubreason === "invalid-authoring-step")
         return "The model reported a build checkpoint before changing the scene. Your last working scene is safe.";
+      if (sceneFailure?.protocolSubreason === "generated-asset-size-budget")
+        return "This model has more geometry than one object can save. Ask for fewer tiny details or separate editable parts. Your last working scene is safe.";
       if (sceneFailure?.protocolSubreason === "model-geometry-rejected")
         return "The generated geometry could not be built. Your last working scene is safe.";
       if (applicationReason === "missing-level-layout")
