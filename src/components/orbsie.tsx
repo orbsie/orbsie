@@ -505,6 +505,17 @@ type FollowUp = FollowUpDraft & {
     | { status: "ready" | "sending"; revision: number }
   );
 
+type PendingConnectionSubmission =
+  | { kind: "campaign" }
+  | {
+      kind: "free";
+      text: string;
+      selected: string | null;
+      retrying: boolean;
+      queued?: FollowUp;
+      isCurrent: () => boolean;
+    };
+
 function parseAccountUser(value: unknown): AccountUser | null {
   if (!value || typeof value !== "object") return null;
   const user = value as Record<string, unknown>;
@@ -936,6 +947,12 @@ export default function Orbsie() {
   const [modal, setModal] = useState<"settings" | "share" | "account" | null>(
     null,
   );
+  const [pendingConnectionSubmission, setPendingConnectionSubmission] =
+    useState<PendingConnectionSubmission | null>(null);
+  const closeDialog = () => {
+    setPendingConnectionSubmission(null);
+    setModal(null);
+  };
   const importFile = useRef<HTMLInputElement>(null);
   const importRequest = useRef<AbortController | null>(null);
   const [connection, setConnectionState] = useState<Connection>({
@@ -3305,11 +3322,13 @@ export default function Orbsie() {
       retrying = false,
       queued,
       campaignResume = false,
+      useFreeAccess = false,
     }: {
       selectedOverride?: string | null;
       retrying?: boolean;
       queued?: FollowUp;
       campaignResume?: boolean;
+      useFreeAccess?: boolean;
     } = {},
   ) => {
     const current = useOrb.getState();
@@ -3357,7 +3376,12 @@ export default function Orbsie() {
       campaignResume ||
       Boolean(current.project.campaign?.plan) ||
       classifyBuildScope(instruction) === "campaign";
-    if (wantsCampaign && !isCampaignConnectionReady(connection)) {
+    const requestedConnection = useFreeAccess
+      ? { provider: "free", model: "", key: "" }
+      : connection;
+    if (wantsCampaign && !isCampaignConnectionReady(requestedConnection)) {
+      if (queued) setFollowUp({ ...queued, status: "paused" });
+      setPendingConnectionSubmission({ kind: "campaign" });
       setModalNotice(
         "Connect the OpenAI API or DeepSeek through OpenRouter to build or revise a multi-level game.",
       );
@@ -3379,26 +3403,58 @@ export default function Orbsie() {
         ? { ...queued, status: "sending" as const }
         : undefined;
     const composerChanged = () =>
-      !retrying &&
+      (!retrying || useFreeAccess) &&
       !sending &&
       !campaignResume &&
       textarea.current?.value !== text;
+    const editContextChanged = () => {
+      const latest = useOrb.getState();
+      return (
+        latest.project !== current.project ||
+        latest.phase !== current.phase ||
+        (!queued && latest.selected !== current.selected)
+      );
+    };
+    const rememberFreeSubmission = () => {
+      const paused = queued && { ...queued, status: "paused" as const };
+      if (paused) setFollowUp(paused);
+      setPendingConnectionSubmission({
+        kind: "free",
+        text,
+        selected:
+          selectedOverride === undefined
+            ? (current.selected ?? null)
+            : selectedOverride,
+        retrying,
+        queued: paused,
+        isCurrent: () =>
+          originalWorld() &&
+          !editContextChanged() &&
+          (paused
+            ? followUpRef.current === paused && canApplyFollowUp(paused)
+            : textarea.current?.value === text),
+      });
+    };
     if (sending) setFollowUp(sending);
     let saved: Awaited<ReturnType<typeof current.run>> = undefined;
     try {
       if (rendererAvailabilityRef.current !== "ready") return;
       let selectedConnection: Connection & { authoringReview?: boolean } = {
-        ...connection,
+        ...requestedConnection,
         renderer: rendererMode,
       };
       let authoringReview = authoringReviewEligibleForConnection(
         capabilities.authoringReview,
-        connection,
+        requestedConnection,
         reviewAllowanceAvailable,
       );
-      if (!isGenerationReady(connection)) {
-        if (!canUseImplicitFree(connection.provider, explicitOpenAI)) {
-          if (connection.provider === "openai")
+      if (useFreeAccess || !isGenerationReady(requestedConnection)) {
+        if (
+          !useFreeAccess &&
+          !canUseImplicitFree(requestedConnection.provider, explicitOpenAI)
+        ) {
+          rememberFreeSubmission();
+          if (requestedConnection.provider === "openai")
             setModalNotice(connectionNoticeCopy("openai-key-unverified"));
           setModal("settings");
           return;
@@ -3408,6 +3464,7 @@ export default function Orbsie() {
           rendererAvailabilityRef.current !== "ready" ||
           !originalWorld() ||
           composerChanged() ||
+          (useFreeAccess && editContextChanged()) ||
           connectionVersion.current !== selectedConnectionVersion
         )
           return;
@@ -3425,7 +3482,12 @@ export default function Orbsie() {
               { signedIn: Boolean(user) },
             ),
           );
-          setModal(user || !capabilities.accounts ? "settings" : "account");
+          if (user || !capabilities.accounts) {
+            rememberFreeSubmission();
+            setModal("settings");
+          } else {
+            setModal("account");
+          }
           return;
         }
         selectedConnection = {
@@ -3519,6 +3581,7 @@ export default function Orbsie() {
           connectionVersion.current !== selectedConnectionVersion ||
           rendererAvailabilityRef.current !== "ready" ||
           composerChanged() ||
+          (useFreeAccess && editContextChanged()) ||
           (campaignResume && useOrb.getState().project !== requestProject)
         )
           return;
@@ -3688,6 +3751,30 @@ export default function Orbsie() {
         else setFollowUp({ ...next, status: "paused" });
       }
     }
+  };
+  const chooseFreeAccess = () => {
+    if (submission.current.checking) return;
+    const pending = pendingConnectionSubmission;
+    const ready = pending?.kind === "free" && pending.isCurrent();
+    setExplicitOpenAI(false);
+    setOpenAIKeyDraft("");
+    setConnection({ provider: "openai", model: "", key: "" });
+    closeDialog();
+    if (pending?.kind !== "free" || !ready) return;
+
+    const queued = pending.queued && {
+      ...pending.queued,
+      status: "ready" as const,
+      revision: useOrb.getState().project.revision,
+      connectionVersion: connectionVersion.current,
+    };
+    if (queued) setFollowUp(queued);
+    void submit(pending.text, {
+      selectedOverride: pending.selected,
+      retrying: pending.retrying,
+      queued,
+      useFreeAccess: true,
+    });
   };
   const resumeCampaign = () => {
     const { project } = useOrb.getState();
@@ -5741,16 +5828,16 @@ export default function Orbsie() {
         ref={dialog}
         className={modal === "share" ? "modal share-modal" : "modal"}
         aria-label={modal === "share" ? "Share Orb" : undefined}
-        onCancel={() => setModal(null)}
+        onCancel={closeDialog}
         onClick={(e) => {
-          if (e.target === e.currentTarget) setModal(null);
+          if (e.target === e.currentTarget) closeDialog();
         }}
       >
         <div className="modal-inner">
           <button
             className="modal-close icon-button"
             aria-label="Close dialog"
-            onClick={() => setModal(null)}
+            onClick={closeDialog}
           >
             <X size={19} />
           </button>
@@ -5817,22 +5904,14 @@ export default function Orbsie() {
                     </span>
                   </label>
                 )}
-              {trial.enabled &&
+              {pendingConnectionSubmission?.kind !== "campaign" &&
+                trial.enabled &&
                 trial.remaining > 0 &&
                 s.generationErrorCode !== "FREE_PROVIDER_UNAVAILABLE" && (
                   <button
                     className="primary full"
                     disabled={oauthBusy}
-                    onClick={() => {
-                      setExplicitOpenAI(false);
-                      setOpenAIKeyDraft("");
-                      setConnection({
-                        provider: "openai",
-                        model: "",
-                        key: "",
-                      });
-                      setModal(null);
-                    }}
+                    onClick={chooseFreeAccess}
                   >
                     Use free access · {freeAllowancePercent}% left
                   </button>
@@ -6116,8 +6195,13 @@ export default function Orbsie() {
               {connection.provider !== "chatgpt-hosted" && (
                 <button
                   className="primary full"
-                  disabled={oauthBusy || !isGenerationReady(connection)}
-                  onClick={() => setModal(null)}
+                  disabled={
+                    oauthBusy ||
+                    (pendingConnectionSubmission?.kind === "campaign"
+                      ? !isCampaignConnectionReady(connection)
+                      : !isGenerationReady(connection))
+                  }
+                  onClick={closeDialog}
                 >
                   Continue with this connection
                   <ArrowUpRight size={16} />
