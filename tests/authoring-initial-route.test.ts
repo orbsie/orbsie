@@ -2,6 +2,7 @@ const deps = vi.hoisted(() => ({
   preflight: vi.fn(),
   generate: vi.fn(),
   claim: vi.fn(),
+  claimContinuation: vi.fn(),
   identity: vi.fn(),
   configured: vi.fn(() => false),
   admit: vi.fn(),
@@ -17,6 +18,7 @@ vi.mock("../src/lib/server/generation", async () => ({
 vi.mock("@/lib/server/trial", async () => ({
   ...(await vi.importActual("@/lib/server/trial")),
   claimTrial: deps.claim,
+  claimTrialContinuation: deps.claimContinuation,
   trialIdentity: deps.identity,
   trialProviderAvailable: vi.fn(async () => true),
 }));
@@ -163,4 +165,71 @@ it("links an enabled API run to the existing session without charging free quota
     "22222222-2222-4222-8222-222222222222",
   );
   expect(response.headers.get("X-Orbsie-Review-Image-Supported")).toBe("0");
+});
+
+it.each(["free", "openrouter"] as const)(
+  "charges %s review-bound compaction to its reserved run slots",
+  async (provider) => {
+    setup();
+    deps.configured.mockReturnValue(true);
+    const continuation = vi.fn(async () => ({ remainingReviewCalls: 2 }));
+    deps.admit.mockResolvedValue({
+      runId: "22222222-2222-4222-8222-222222222222",
+      trialRemaining: provider === "free" ? 1 : null,
+      lifecycle: { onComplete: vi.fn(), onFailure: vi.fn() },
+      claimInitialContinuation: continuation,
+      fail: vi.fn(),
+    });
+    const response = await POST(request(provider, { authoringReview: true }));
+    expect(response.status).toBe(200);
+    await response.text();
+    const options = deps.generate.mock.calls[0][0];
+    expect(options.claimOutputContinuation).toBe(continuation);
+    expect(options.claimGenerationContinuation).toBeUndefined();
+    await expect(
+      options.claimOutputContinuation(new AbortController().signal),
+    ).resolves.toEqual({ remainingReviewCalls: 2 });
+    expect(deps.claim).not.toHaveBeenCalled();
+    expect(deps.claimContinuation).not.toHaveBeenCalled();
+  },
+);
+
+it("fails closed when a review admission offers no continuation authority", async () => {
+  setup();
+  deps.configured.mockReturnValue(true);
+  deps.admit.mockResolvedValue({
+    runId: "22222222-2222-4222-8222-222222222222",
+    trialRemaining: 1,
+    lifecycle: { onComplete: vi.fn(), onFailure: vi.fn() },
+    fail: vi.fn(),
+  });
+  const response = await POST(request("free", { authoringReview: true }));
+  await response.text();
+  await expect(
+    deps.generate.mock.calls[0][0].claimOutputContinuation(
+      new AbortController().signal,
+    ),
+  ).resolves.toBe(false);
+  expect(deps.claimContinuation).not.toHaveBeenCalled();
+});
+
+it("charges each unreviewed sponsored continuation to the shared allowance", async () => {
+  setup();
+  deps.claim.mockResolvedValue(2);
+  deps.claimContinuation
+    .mockResolvedValueOnce(true)
+    .mockResolvedValueOnce(false);
+  const response = await POST(request("free"));
+  await response.text();
+  const options = deps.generate.mock.calls[0][0];
+  const signal = new AbortController().signal;
+  await expect(options.claimOutputContinuation(signal)).resolves.toBe(true);
+  await expect(options.claimOutputContinuation(signal)).resolves.toBe(false);
+  expect(deps.claim).toHaveBeenCalledOnce();
+  expect(deps.claimContinuation).toHaveBeenNthCalledWith(
+    1,
+    deps.identity.mock.results[0].value,
+    signal,
+  );
+  expect(deps.claimContinuation).toHaveBeenCalledTimes(2);
 });

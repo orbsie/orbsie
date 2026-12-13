@@ -8,7 +8,7 @@ import { z } from "zod";
 import { generationMaxTokens } from "@/lib/server/generation-limits";
 import {
   boundedDeepSeekReasoningEffort,
-  DEEPSEEK_REQUEST_DEADLINE_MS,
+  DEEPSEEK_REQUEST_DEADLINE_MS as GENERATION_REQUEST_DEADLINE_MS,
   isDeepSeekFlash1017,
   limitProviderOutputTokens,
 } from "@/lib/server/deepseek-generation";
@@ -80,7 +80,7 @@ export async function POST(request: Request) {
     withGenerationRequestId(response, requestId);
   let generationSignal = AbortSignal.any([
     request.signal,
-    AbortSignal.timeout(175000),
+    AbortSignal.timeout(GENERATION_REQUEST_DEADLINE_MS),
   ]);
   const routeFailure = (error?: unknown) => {
     const timedOut =
@@ -219,7 +219,7 @@ export async function POST(request: Request) {
           Math.max(
             0,
             Math.floor(
-              DEEPSEEK_REQUEST_DEADLINE_MS - (performance.now() - started),
+              GENERATION_REQUEST_DEADLINE_MS - (performance.now() - started),
             ),
           ),
         ),
@@ -277,7 +277,8 @@ export async function POST(request: Request) {
       requestedOutputTokens,
       ...(reasoningEffort ? { reasoningEffort } : {}),
     });
-    const continuationIdentity = free && deepSeek ? identity : undefined;
+    const continuationIdentity =
+      free && deepSeek && !authoringAdmission ? identity : undefined;
     const authoringPlan =
       parsed.data.authoringPlan === true &&
       process.env.ORBSIE_AUTHORING_PLAN === "1" &&
@@ -313,7 +314,7 @@ export async function POST(request: Request) {
                 },
                 expiresAt,
                 remainingTimeMs:
-                  (deepSeek ? DEEPSEEK_REQUEST_DEADLINE_MS : 175_000) -
+                  GENERATION_REQUEST_DEADLINE_MS -
                   (performance.now() - started),
                 signal: completion.signal,
               }).catch(() => undefined);
@@ -375,9 +376,16 @@ export async function POST(request: Request) {
           ? request.headers.get(EXTENDED_REPAIR_HEADER) === "1"
             ? authoringAdmission?.claimInitialRepair
             : undefined
-          : deepSeek && !free
+          : deepSeek && !free && !authoringAdmission
             ? async () => true
             : undefined,
+      claimOutputContinuation: authoringAdmission
+        ? (authoringAdmission.claimInitialContinuation ?? (async () => false))
+        : free
+          ? identity
+            ? (signal) => claimTrialContinuation(identity!, signal)
+            : async () => false
+          : async () => true,
       observability: providerObservation,
       lifecycle,
       prepareBackgroundReview,
