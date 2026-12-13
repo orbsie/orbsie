@@ -721,6 +721,7 @@ export async function generateCommands({
   reviewImage,
   capabilities,
   observability,
+  retainTrace,
   lifecycle,
   prepareBackgroundReview = false,
   campaignPlan,
@@ -758,6 +759,8 @@ export async function generateCommands({
   reviewImage?: unknown;
   /** Internal server observation; never supplied by the public request body. */
   observability?: GenerationObservation;
+  /** Keep opt-in output capture alive after the HTTP response is closed. */
+  retainTrace?: (persist: () => Promise<void>) => void;
   /** Internal completion authority; public routes do not provide this hook. */
   lifecycle?: AuthoringLifecycleHooks;
   /** Capture server-owned bake and gameplay evidence for a consented review. */
@@ -1027,14 +1030,38 @@ export async function generateCommands({
       throw error;
     }
   }
-  const captureResponse = (format: "sse" | "json") =>
-    createRawProviderOutput({
+  const outputCaptures: NonNullable<
+    ReturnType<typeof createRawProviderOutput>
+  >[] = [];
+  const captureResponse = (
+    format: "sse" | "json" | "ndjson",
+    stage?: "scene-output",
+  ) => {
+    const capture = createRawProviderOutput({
       requestId: observation?.requestId,
       source: "generation",
-      round: providerRound,
+      round: stage === "scene-output" ? 1 : providerRound,
       format,
+      stage,
       secrets: [key],
     });
+    if (capture) outputCaptures.push(capture);
+    return capture;
+  };
+  if (retainTrace && observation) {
+    try {
+      retainTrace(async () => {
+        // Normal completion already stored the full capture. If the response
+        // ended early, finish the observed prefix even if reading is stalled.
+        await Promise.all([
+          ...inputCaptures,
+          ...outputCaptures.map((capture) => capture.finish(false)),
+        ]);
+      });
+    } catch {
+      // A host without post-response support still has ordinary stream cleanup.
+    }
+  }
   let response: Response;
   try {
     let firstRequest = serializedRequestBody;
@@ -1123,14 +1150,7 @@ export async function generateCommands({
         return;
       }
       const encoder = new TextEncoder();
-      const editorCapture = createRawProviderOutput({
-        requestId: observation?.requestId,
-        source: "generation",
-        stage: "scene-output",
-        round: 1,
-        format: "ndjson",
-        secrets: [key],
-      });
+      const editorCapture = captureResponse("ndjson", "scene-output");
       let lastEditorWriteAt = performance.now();
       let streamClosed = false;
       const emitToEditor = (bytes: Uint8Array) => {

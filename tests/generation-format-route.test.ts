@@ -3,6 +3,12 @@ const deps = vi.hoisted(() => ({
   generate: vi.fn(),
   claim: vi.fn(async () => 2),
   identity: vi.fn(() => ({ cookie: "synthetic-cookie", buckets: [] })),
+  afterResponse: vi.fn(),
+}));
+
+vi.mock("next/server", async (original) => ({
+  ...(await original<typeof import("next/server")>()),
+  after: deps.afterResponse,
 }));
 
 vi.mock("../src/lib/server/model-preflight", () => ({
@@ -90,6 +96,30 @@ function setup(model = modelWith()) {
   deps.preflight.mockResolvedValue(model);
   deps.generate.mockResolvedValue(new ReadableStream<Uint8Array>());
 }
+
+it.each(["0", "1"])(
+  "registers post-response capture only with private tracing set to %s",
+  async (enabled) => {
+    setup();
+    vi.stubEnv("ORBSIE_RAW_PROVIDER_LOGS", enabled);
+    const persist = vi.fn(async () => {});
+    deps.generate.mockImplementationOnce(async ({ retainTrace }) => {
+      retainTrace?.(persist);
+      return new ReadableStream({
+        start(controller) {
+          controller.close();
+        },
+      });
+    });
+    const response = await POST(request("openrouter"));
+    expect(response.status).toBe(200);
+    await response.text();
+    expect(persist).not.toHaveBeenCalled();
+    if (enabled === "1")
+      expect(deps.afterResponse).toHaveBeenCalledExactlyOnceWith(persist);
+    else expect(deps.afterResponse).not.toHaveBeenCalled();
+  },
+);
 
 it.each(["free", "openrouter"] as const)(
   "does not expose Gateway catalog tools on the %s route",

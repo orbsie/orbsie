@@ -136,6 +136,104 @@ it("correlates exact API generation and review boundaries under one request ID e
   });
 });
 
+it("retains redacted output prefixes when the response ends before the provider reader unwinds", async () => {
+  const key = "private-test-credential";
+  const command =
+    JSON.stringify({
+      type: "reserve_entity",
+      entity: { id: "lantern", label: key, position: [0, 0, 0] },
+    }) + "\n";
+  const deltas = `data: ${JSON.stringify({ choices: [{ delta: { content: command } }] })}\n\n`;
+  vi.stubGlobal(
+    "fetch",
+    async () =>
+      new Response(
+        new ReadableStream({
+          start(controller) {
+            controller.enqueue(new TextEncoder().encode(deltas));
+          },
+          cancel: () => new Promise<void>(() => undefined),
+        }),
+      ),
+  );
+  const retainTrace = vi.fn<(persist: () => Promise<void>) => void>();
+  const reader = (
+    await generateCommands({
+      provider: "openrouter",
+      model: "provider/test",
+      key,
+      prompt: "Build a lantern",
+      project: blankProject(),
+      signal: new AbortController().signal,
+      outputFormat: "ndjson",
+      observability: createGenerationObservation({
+        layer: "route",
+        requestId,
+        sink() {},
+      }),
+      retainTrace,
+    })
+  ).getReader();
+  try {
+    const { value } = await reader.read();
+    expect(retainTrace).toHaveBeenCalledOnce();
+    expect(
+      query.mock.calls.some(([, params]) => params[10] === "provider-output"),
+    ).toBe(false);
+    // Next can finish the response before the async generation loop runs cleanup.
+    await retainTrace.mock.calls[0][0]();
+    const outputs = query.mock.calls
+      .map(([, params]) => params)
+      .filter(
+        (params) =>
+          params[10] === "provider-output" || params[10] === "scene-output",
+      );
+    expect(outputs).toHaveLength(2);
+    const provider = outputs.find(
+      (params) => params[10] === "provider-output",
+    )!;
+    const scene = outputs.find((params) => params[10] === "scene-output")!;
+    expect(provider.slice(1, 9)).toEqual([
+      requestId,
+      "generation",
+      1,
+      "sse",
+      deltas.length,
+      deltas.length,
+      false,
+      false,
+    ]);
+    expect(scene.slice(1, 9)).toEqual([
+      requestId,
+      "generation",
+      1,
+      "ndjson",
+      value!.byteLength,
+      value!.byteLength,
+      false,
+      false,
+    ]);
+    expect(provider[9]).toEqual(
+      Buffer.from(deltas.replaceAll(key, "*".repeat(key.length))),
+    );
+    expect(scene[9]).toEqual(
+      Buffer.from(
+        new TextDecoder().decode(value).replaceAll(key, "*".repeat(key.length)),
+      ),
+    );
+    await reader.cancel();
+    await retainTrace.mock.calls[0][0]();
+    expect(
+      query.mock.calls.filter(
+        ([, params]) =>
+          params[10] === "provider-output" || params[10] === "scene-output",
+      ),
+    ).toHaveLength(2);
+  } finally {
+    await reader.cancel();
+  }
+});
+
 it("captures hosted inputs and deltas before translating them to editor commands", async () => {
   const request = {
     model: "gpt-5.6-luna",

@@ -9,6 +9,7 @@ import { PARAMETRIC_ASSEMBLY_STREAM_HEADER } from "@/lib/parametric-assembly-tem
 import { ensureCatalogRelease } from "@/lib/server/catalog-release";
 import { requireGenerationModel } from "../../../lib/server/model-preflight";
 import { z } from "zod";
+import { after } from "next/server";
 import { generationMaxTokens } from "@/lib/server/generation-limits";
 import {
   boundedDeepSeekReasoningEffort,
@@ -420,6 +421,8 @@ export async function POST(request: Request) {
             : async () => false
           : async () => true,
       observability: providerObservation,
+      retainTrace:
+        process.env.ORBSIE_RAW_PROVIDER_LOGS === "1" ? after : undefined,
       lifecycle,
       prepareBackgroundReview,
       ...(reasoningEffort ? { reasoningEffort } : {}),
