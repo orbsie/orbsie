@@ -5604,13 +5604,6 @@ export const useOrb = create<State>((setState, getState) => ({
         getState().project.id === project.id
       ) {
         finishRunExperience("error");
-        if (!reviewStarted)
-          publishActivity(
-            "failed",
-            localEditFailure
-              ? error.message
-              : "This request could not be completed.",
-          );
         const checkpoint = baseline ?? before;
         const buildHistory = getState().draftHistory[checkpoint.id];
         const buildRecovery = localBuildRecovery(buildHistory, checkpoint);
@@ -5729,6 +5722,12 @@ export const useOrb = create<State>((setState, getState) => ({
                           sceneFailure,
                         ),
         });
+        if (!reviewStarted)
+          publishActivity(
+            "failed",
+            getState().error ??
+              generationFailureCopy(failureReason ?? "stream-error"),
+          );
         if (reviewStarted)
           publishActivity(
             "failed",

@@ -1184,6 +1184,9 @@ describe("store authoring activity", () => {
     expect(useOrb.getState().error).toContain(
       "Your last working scene is safe.",
     );
+    expect(useOrb.getState().authoringActivity.at(-1)?.message).toBe(
+      "The provider response was interrupted. Your last working scene is safe.",
+    );
     expect(JSON.stringify(readGenerationDiagnostics())).not.toContain(
       "private reader detail",
     );
@@ -1207,6 +1210,9 @@ describe("store authoring activity", () => {
       reason: "output-limit",
       failureCode: "output-limit",
     });
+    expect(useOrb.getState().authoringActivity.at(-1)?.message).toBe(
+      "The model reached its output limit before finishing. Your last working scene is safe.",
+    );
   });
 
   it("maps provider quota responses, including HTTP 429", async () => {
@@ -1296,7 +1302,7 @@ describe("store authoring activity", () => {
     const activity = useOrb.getState().authoringActivity;
     expect(activity.at(-1)?.kind).toBe("failed");
     expect(activity.at(-1)?.message).toBe(
-      "This request could not be completed.",
+      "The model returned a scene change that could not be applied. Your last working scene is safe.",
     );
     expect(
       activity.some((event) => event.message.includes("private worker")),

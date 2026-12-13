@@ -1,0 +1,67 @@
+{
+  "correlation": "Recent sequential creation/review/follow-up requests match the report timing and behavior; device-local project and client diagnostics were unavailable, so project identity is unconfirmed.",
+  "events": [
+    {
+      "timestamp": "2026-12-13T21:09:48.364Z",
+      "event": "terminal",
+      "layer": "provider",
+      "requestId": "52561b59-f958-4ff4-abb3-ed4cd9e1a9e4",
+      "clientRunId": "dd12de39-61a5-4cc9-b80b-f4b1a7d759dc",
+      "provider": "free",
+      "model": "openai/gpt-6-astra",
+      "requestedOutputTokens": 4096,
+      "reasoningEffort": "low",
+      "failureCode": "output-limit",
+      "finishReason": "length",
+      "durationMs": 45158,
+      "commandCount": 10,
+      "outputBytes": 6081
+    },
+    {
+      "timestamp": "2026-12-13T21:09:48.378Z",
+      "event": "terminal",
+      "layer": "route",
+      "requestId": "52561b59-f958-4ff4-abb3-ed4cd9e1a9e4",
+      "clientRunId": "dd12de39-61a5-4cc9-b80b-f4b1a7d759dc",
+      "failureCode": "output-limit",
+      "durationMs": 46190,
+      "commandCount": 0,
+      "outputBytes": 6272
+    },
+    {
+      "timestamp": "2026-12-13T21:08:28.575Z",
+      "event": "terminal",
+      "layer": "route",
+      "requestId": "698536d3-f626-410b-8ae1-75575979abf8",
+      "clientRunId": "1a26fd39-a4cd-400a-b579-805ba13f6f7b",
+      "durationMs": 6840,
+      "commandCount": 0,
+      "outputBytes": 0
+    },
+    {
+      "timestamp": "2026-12-13T21:08:21.014Z",
+      "event": "terminal",
+      "layer": "provider",
+      "requestId": "bf04555f-956b-40b4-8311-6131738fd539",
+      "clientRunId": "1a26fd39-a4cd-400a-b579-805ba13f6f7b",
+      "provider": "free",
+      "model": "openai/gpt-6-astra",
+      "requestedOutputTokens": 4096,
+      "reasoningEffort": "low",
+      "finishReason": "stop",
+      "durationMs": 17812,
+      "commandCount": 6,
+      "outputBytes": 2368
+    },
+    {
+      "timestamp": "2026-12-13T21:08:21.014Z",
+      "event": "terminal",
+      "layer": "route",
+      "requestId": "bf04555f-956b-40b4-8311-6131738fd539",
+      "clientRunId": "1a26fd39-a4cd-400a-b579-805ba13f6f7b",
+      "durationMs": 18604,
+      "commandCount": 0,
+      "outputBytes": 2369
+    }
+  ]
+}

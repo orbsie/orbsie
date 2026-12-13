@@ -1,5 +1,13 @@
 # Development checkpoint
 
+## 16,384-token default and model-to-game clarification — 2026-12-13
+
+Implementation in progress: the owner requested a 16,384-token default across generation profiles. Explicit smaller caps still apply, and review budgets remain separate. The active app is OpenRouter-funded; the subscription connector is not enabled. No additional paid test is authorized or performed.
+
+The reported two-prompt case is “build pacman in 3d” followed by “I mean a full pacman game.” The supplied session is device-local and unavailable in the test browser. Recent production requests show an initial successful build/review followed by output-limit/length after 45.2 provider seconds under 4,096 tokens (request `52561b59-f958-4ff4-abb3-ed4cd9e1a9e4`); no project ID was logged, so correlation is probable rather than proven. The higher product ceiling addresses that failure category. Independent exact-prompt fixtures also reproduce selected-model scoping and object-plan reconciliation defects before geometry application. Explicit full-game clarifications now allow project-wide construction from a non-game model and retain earlier design requirements while promoting plan intent to game. The chat now uses the same sanitized detailed failure copy as the error banner instead of hiding output-limit or transport failures behind a generic message.
+
+The parallel [detailed games plan](detailed-games-plan-20261213.md) is complete: independently verified playable core, compact reusable game systems, original editable art kits, measured game feel and presentation, scoped repair and benchmark gates. It is a proposal, not an implementation claim. Integration build, deterministic browser conversion and release verification are underway. [Sanitized recent production evidence](evidence/pacman-followup-20261213/recent-production-terminals.json).
+
 ## Astra low and one-shot authoring release — 2026-12-13
 
 Astra low (`openai/gpt-6-astra`, reasoning `low`) is live at **https://orbsie.com**, source `11493794`, deployment `dpl_EunmE5Y6VojxFkCgC5rmtVezfibo`. Sponsored prompts and fresh OpenRouter connections default to Astra; explicit saved choices stay unchanged. ChatGPT and Gateway generation are disabled. Production config confirms Astra/low, plan/checkpoints enabled, existing review enabled, and retired connectors false. Production smoke, player/worker hashes and all three live-generated material files passed. The default and checkpoint environment settings are persisted for future production builds.
