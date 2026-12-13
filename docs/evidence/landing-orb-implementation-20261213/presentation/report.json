@@ -1,0 +1,1739 @@
+{
+  "url": "http://127.0.0.1:3147",
+  "servedCommit": "ec28c658",
+  "requestedGpu": "native ANGLE Vulkan",
+  "artVersion": "v11",
+  "scope": "Chromium desktop and Chromium touch emulation with intercepted read-only requests",
+  "cases": [
+    {
+      "name": "wide-rings",
+      "theme": "ringed-gas-giant",
+      "requestedViewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "touchEmulated": false,
+      "screenshots": [
+        "wide-rings-opening.png"
+      ],
+      "artResponses": [
+        {
+          "path": "/landing-art/v11/ringed-gas-giant-surface.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/ringed-gas-giant-orm.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/ringed-gas-giant-normal.webp",
+          "status": 200
+        }
+      ],
+      "blockedWrites": [],
+      "pageErrors": [],
+      "landing": {
+        "renderer": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA NVIDIA GeForce RTX 5080 (0x00002C02)), NVIDIA)",
+        "firstObservedWebGLDrawMs": 2523.3999999910593,
+        "images": [
+          {
+            "path": "/landing-art/v11/ringed-gas-giant-surface.webp",
+            "width": 2048,
+            "height": 1024
+          },
+          {
+            "path": "/landing-art/v11/ringed-gas-giant-normal.webp",
+            "width": 2048,
+            "height": 1024
+          },
+          {
+            "path": "/landing-art/v11/ringed-gas-giant-orm.webp",
+            "width": 2048,
+            "height": 1024
+          }
+        ],
+        "presentationChanges": [
+          {
+            "atMs": 2453,
+            "tier": "high",
+            "surface": "procedural"
+          },
+          {
+            "atMs": 3083.3999999910593,
+            "tier": "high",
+            "surface": "base"
+          },
+          {
+            "atMs": 3179.0999999940395,
+            "tier": "high",
+            "surface": "detail"
+          }
+        ],
+        "live": {
+          "Texture": 12,
+          "Buffer": 43,
+          "Framebuffer": 5,
+          "Renderbuffer": 0,
+          "Program": 7
+        },
+        "tier": "high",
+        "surface": "detail",
+        "size": {
+          "backingWidth": 1440,
+          "backingHeight": 900,
+          "dpr": 1
+        },
+        "viewport": {
+          "width": 1440,
+          "height": 900,
+          "scrollWidth": 1440
+        },
+        "composer": {
+          "x": 470,
+          "y": 545.5,
+          "width": 500,
+          "height": 133,
+          "top": 545.5,
+          "right": 970,
+          "bottom": 678.5,
+          "left": 470
+        },
+        "firstContentfulPaintMs": 2088,
+        "assets": [
+          {
+            "path": "/landing-art/v11/ringed-gas-giant-surface.webp",
+            "encodedBytes": 51154,
+            "transferBytes": 51454,
+            "finishedMs": 2752.699999988079
+          },
+          {
+            "path": "/landing-art/v11/ringed-gas-giant-normal.webp",
+            "encodedBytes": 231484,
+            "transferBytes": 231784,
+            "finishedMs": 3175.199999988079
+          },
+          {
+            "path": "/landing-art/v11/ringed-gas-giant-orm.webp",
+            "encodedBytes": 27026,
+            "transferBytes": 27326,
+            "finishedMs": 3171.7999999970198
+          }
+        ],
+        "routeTransferBytes": 1246769,
+        "samples": {
+          "browserFrames": 60,
+          "webGLDrawnFrames": 60,
+          "frameIntervalP50Ms": 16.699999999999818,
+          "frameIntervalP95Ms": 16.700000000000728,
+          "submittedDrawsP50": 11,
+          "submittedTrianglesP50": 79912
+        }
+      },
+      "budgetObservation": {
+        "actualTier": "high",
+        "totalMapBytes": 309664,
+        "meetsEncodedBytes": true,
+        "meetsDraws": true,
+        "meetsTriangles": true
+      },
+      "passed": true
+    },
+    {
+      "name": "desktop-geode",
+      "theme": "crystal-geode",
+      "requestedViewport": {
+        "width": 1080,
+        "height": 760
+      },
+      "touchEmulated": false,
+      "screenshots": [
+        "desktop-geode-opening.png"
+      ],
+      "artResponses": [
+        {
+          "path": "/landing-art/v11/crystal-geode-compact-surface.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/crystal-geode-compact-orm.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/crystal-geode-compact-emissive.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/crystal-geode-compact-normal.webp",
+          "status": 200
+        }
+      ],
+      "blockedWrites": [],
+      "pageErrors": [],
+      "landing": {
+        "renderer": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA NVIDIA GeForce RTX 5080 (0x00002C02)), NVIDIA)",
+        "firstObservedWebGLDrawMs": 768.5,
+        "images": [
+          {
+            "path": "/landing-art/v11/crystal-geode-compact-surface.webp",
+            "width": 1024,
+            "height": 512
+          },
+          {
+            "path": "/landing-art/v11/crystal-geode-compact-normal.webp",
+            "width": 1024,
+            "height": 512
+          },
+          {
+            "path": "/landing-art/v11/crystal-geode-compact-orm.webp",
+            "width": 1024,
+            "height": 512
+          },
+          {
+            "path": "/landing-art/v11/crystal-geode-compact-emissive.webp",
+            "width": 1024,
+            "height": 512
+          }
+        ],
+        "presentationChanges": [
+          {
+            "atMs": 736.6999999880791,
+            "tier": "compact",
+            "surface": "procedural"
+          },
+          {
+            "atMs": 995.5,
+            "tier": "compact",
+            "surface": "base"
+          },
+          {
+            "atMs": 1133.699999988079,
+            "tier": "compact",
+            "surface": "detail"
+          }
+        ],
+        "live": {
+          "Texture": 10,
+          "Buffer": 37,
+          "Framebuffer": 4,
+          "Renderbuffer": 0,
+          "Program": 4
+        },
+        "tier": "compact",
+        "surface": "detail",
+        "size": {
+          "backingWidth": 1080,
+          "backingHeight": 760,
+          "dpr": 1
+        },
+        "viewport": {
+          "width": 1080,
+          "height": 760,
+          "scrollWidth": 1080
+        },
+        "composer": {
+          "x": 290,
+          "y": 450.296875,
+          "width": 500,
+          "height": 133,
+          "top": 450.296875,
+          "right": 790,
+          "bottom": 583.296875,
+          "left": 290
+        },
+        "firstContentfulPaintMs": 180,
+        "assets": [
+          {
+            "path": "/landing-art/v11/crystal-geode-compact-surface.webp",
+            "encodedBytes": 73342,
+            "transferBytes": 73642,
+            "finishedMs": 863.3999999910593
+          },
+          {
+            "path": "/landing-art/v11/crystal-geode-compact-normal.webp",
+            "encodedBytes": 161960,
+            "transferBytes": 162260,
+            "finishedMs": 1054.8999999910593
+          },
+          {
+            "path": "/landing-art/v11/crystal-geode-compact-orm.webp",
+            "encodedBytes": 40298,
+            "transferBytes": 40598,
+            "finishedMs": 1051.8999999910593
+          },
+          {
+            "path": "/landing-art/v11/crystal-geode-compact-emissive.webp",
+            "encodedBytes": 2308,
+            "transferBytes": 2608,
+            "finishedMs": 1054.3999999910593
+          }
+        ],
+        "routeTransferBytes": 1215313,
+        "samples": {
+          "browserFrames": 60,
+          "webGLDrawnFrames": 60,
+          "frameIntervalP50Ms": 16.699999999999818,
+          "frameIntervalP95Ms": 16.700000000000273,
+          "submittedDrawsP50": 8,
+          "submittedTrianglesP50": 21290
+        }
+      },
+      "budgetObservation": {
+        "actualTier": "compact",
+        "totalMapBytes": 277908,
+        "meetsEncodedBytes": true,
+        "meetsDraws": true,
+        "meetsTriangles": true
+      },
+      "passed": true
+    },
+    {
+      "name": "small-neon",
+      "theme": "neon-circuitry",
+      "requestedViewport": {
+        "width": 320,
+        "height": 568
+      },
+      "touchEmulated": true,
+      "screenshots": [
+        "small-neon-opening.png"
+      ],
+      "artResponses": [
+        {
+          "path": "/landing-art/v11/neon-circuitry-compact-surface.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/neon-circuitry-compact-normal.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/neon-circuitry-compact-emissive.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/neon-circuitry-compact-orm.webp",
+          "status": 200
+        }
+      ],
+      "blockedWrites": [],
+      "pageErrors": [],
+      "landing": {
+        "renderer": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA NVIDIA GeForce RTX 5080 (0x00002C02)), NVIDIA)",
+        "firstObservedWebGLDrawMs": 531.7999999970198,
+        "images": [
+          {
+            "path": "/landing-art/v11/neon-circuitry-compact-surface.webp",
+            "width": 1024,
+            "height": 512
+          },
+          {
+            "path": "/landing-art/v11/neon-circuitry-compact-normal.webp",
+            "width": 1024,
+            "height": 512
+          },
+          {
+            "path": "/landing-art/v11/neon-circuitry-compact-orm.webp",
+            "width": 1024,
+            "height": 512
+          },
+          {
+            "path": "/landing-art/v11/neon-circuitry-compact-emissive.webp",
+            "width": 1024,
+            "height": 512
+          }
+        ],
+        "presentationChanges": [
+          {
+            "atMs": 509.40000000596046,
+            "tier": "compact",
+            "surface": "procedural"
+          },
+          {
+            "atMs": 658.7000000029802,
+            "tier": "compact",
+            "surface": "base"
+          },
+          {
+            "atMs": 760.4000000059605,
+            "tier": "compact",
+            "surface": "detail"
+          }
+        ],
+        "live": {
+          "Texture": 10,
+          "Buffer": 37,
+          "Framebuffer": 4,
+          "Renderbuffer": 0,
+          "Program": 4
+        },
+        "tier": "compact",
+        "surface": "detail",
+        "size": {
+          "backingWidth": 480,
+          "backingHeight": 900,
+          "dpr": 2
+        },
+        "viewport": {
+          "width": 320,
+          "height": 568,
+          "scrollWidth": 320
+        },
+        "composer": {
+          "x": 16,
+          "y": 416.5,
+          "width": 288,
+          "height": 127,
+          "top": 416.5,
+          "right": 304,
+          "bottom": 543.5,
+          "left": 16
+        },
+        "firstContentfulPaintMs": 180,
+        "assets": [
+          {
+            "path": "/landing-art/v11/neon-circuitry-compact-surface.webp",
+            "encodedBytes": 26388,
+            "transferBytes": 26688,
+            "finishedMs": 590.9000000059605
+          },
+          {
+            "path": "/landing-art/v11/neon-circuitry-compact-normal.webp",
+            "encodedBytes": 149710,
+            "transferBytes": 150010,
+            "finishedMs": 757.9000000059605
+          },
+          {
+            "path": "/landing-art/v11/neon-circuitry-compact-orm.webp",
+            "encodedBytes": 51512,
+            "transferBytes": 51812,
+            "finishedMs": 758
+          },
+          {
+            "path": "/landing-art/v11/neon-circuitry-compact-emissive.webp",
+            "encodedBytes": 3348,
+            "transferBytes": 3648,
+            "finishedMs": 757.6000000089407
+          }
+        ],
+        "routeTransferBytes": 1168363,
+        "samples": {
+          "browserFrames": 60,
+          "webGLDrawnFrames": 60,
+          "frameIntervalP50Ms": 16.699999999999818,
+          "frameIntervalP95Ms": 16.700000000000273,
+          "submittedDrawsP50": 10,
+          "submittedTrianglesP50": 21372
+        }
+      },
+      "budgetObservation": {
+        "actualTier": "compact",
+        "totalMapBytes": 230958,
+        "meetsEncodedBytes": true,
+        "meetsDraws": true,
+        "meetsTriangles": true
+      },
+      "passed": true
+    },
+    {
+      "name": "small-geode",
+      "theme": "crystal-geode",
+      "requestedViewport": {
+        "width": 320,
+        "height": 568
+      },
+      "touchEmulated": true,
+      "screenshots": [
+        "small-geode-opening.png"
+      ],
+      "artResponses": [
+        {
+          "path": "/landing-art/v11/crystal-geode-compact-surface.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/crystal-geode-compact-emissive.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/crystal-geode-compact-normal.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/crystal-geode-compact-orm.webp",
+          "status": 200
+        }
+      ],
+      "blockedWrites": [],
+      "pageErrors": [],
+      "landing": {
+        "renderer": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA NVIDIA GeForce RTX 5080 (0x00002C02)), NVIDIA)",
+        "firstObservedWebGLDrawMs": 602.2999999970198,
+        "images": [
+          {
+            "path": "/landing-art/v11/crystal-geode-compact-surface.webp",
+            "width": 1024,
+            "height": 512
+          },
+          {
+            "path": "/landing-art/v11/crystal-geode-compact-normal.webp",
+            "width": 1024,
+            "height": 512
+          },
+          {
+            "path": "/landing-art/v11/crystal-geode-compact-orm.webp",
+            "width": 1024,
+            "height": 512
+          },
+          {
+            "path": "/landing-art/v11/crystal-geode-compact-emissive.webp",
+            "width": 1024,
+            "height": 512
+          }
+        ],
+        "presentationChanges": [
+          {
+            "atMs": 576.7999999970198,
+            "tier": "compact",
+            "surface": "procedural"
+          },
+          {
+            "atMs": 707.2999999970198,
+            "tier": "compact",
+            "surface": "base"
+          },
+          {
+            "atMs": 768.0999999940395,
+            "tier": "compact",
+            "surface": "detail"
+          }
+        ],
+        "live": {
+          "Texture": 10,
+          "Buffer": 37,
+          "Framebuffer": 4,
+          "Renderbuffer": 0,
+          "Program": 4
+        },
+        "tier": "compact",
+        "surface": "detail",
+        "size": {
+          "backingWidth": 480,
+          "backingHeight": 900,
+          "dpr": 2
+        },
+        "viewport": {
+          "width": 320,
+          "height": 568,
+          "scrollWidth": 320
+        },
+        "composer": {
+          "x": 16,
+          "y": 416.5,
+          "width": 288,
+          "height": 127,
+          "top": 416.5,
+          "right": 304,
+          "bottom": 543.5,
+          "left": 16
+        },
+        "firstContentfulPaintMs": 140,
+        "assets": [
+          {
+            "path": "/landing-art/v11/crystal-geode-compact-surface.webp",
+            "encodedBytes": 73342,
+            "transferBytes": 73642,
+            "finishedMs": 640
+          },
+          {
+            "path": "/landing-art/v11/crystal-geode-compact-normal.webp",
+            "encodedBytes": 161960,
+            "transferBytes": 162260,
+            "finishedMs": 762.2000000029802
+          },
+          {
+            "path": "/landing-art/v11/crystal-geode-compact-emissive.webp",
+            "encodedBytes": 2308,
+            "transferBytes": 2608,
+            "finishedMs": 755.0999999940395
+          },
+          {
+            "path": "/landing-art/v11/crystal-geode-compact-orm.webp",
+            "encodedBytes": 40298,
+            "transferBytes": 40598,
+            "finishedMs": 761.9000000059605
+          }
+        ],
+        "routeTransferBytes": 1215313,
+        "samples": {
+          "browserFrames": 60,
+          "webGLDrawnFrames": 60,
+          "frameIntervalP50Ms": 16.699999999999818,
+          "frameIntervalP95Ms": 16.799999999999955,
+          "submittedDrawsP50": 8,
+          "submittedTrianglesP50": 21290
+        }
+      },
+      "budgetObservation": {
+        "actualTier": "compact",
+        "totalMapBytes": 277908,
+        "meetsEncodedBytes": true,
+        "meetsDraws": true,
+        "meetsTriangles": true
+      },
+      "passed": true
+    },
+    {
+      "name": "small-rings",
+      "theme": "ringed-gas-giant",
+      "requestedViewport": {
+        "width": 320,
+        "height": 568
+      },
+      "touchEmulated": true,
+      "screenshots": [
+        "small-rings-opening.png"
+      ],
+      "artResponses": [
+        {
+          "path": "/landing-art/v11/ringed-gas-giant-compact-surface.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/ringed-gas-giant-compact-normal.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/ringed-gas-giant-compact-orm.webp",
+          "status": 200
+        }
+      ],
+      "blockedWrites": [],
+      "pageErrors": [],
+      "landing": {
+        "renderer": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA NVIDIA GeForce RTX 5080 (0x00002C02)), NVIDIA)",
+        "firstObservedWebGLDrawMs": 551.8999999910593,
+        "images": [
+          {
+            "path": "/landing-art/v11/ringed-gas-giant-compact-surface.webp",
+            "width": 1024,
+            "height": 512
+          },
+          {
+            "path": "/landing-art/v11/ringed-gas-giant-compact-normal.webp",
+            "width": 1024,
+            "height": 512
+          },
+          {
+            "path": "/landing-art/v11/ringed-gas-giant-compact-orm.webp",
+            "width": 1024,
+            "height": 512
+          }
+        ],
+        "presentationChanges": [
+          {
+            "atMs": 529.5,
+            "tier": "compact",
+            "surface": "procedural"
+          },
+          {
+            "atMs": 686.5,
+            "tier": "compact",
+            "surface": "base"
+          },
+          {
+            "atMs": 794,
+            "tier": "compact",
+            "surface": "detail"
+          }
+        ],
+        "live": {
+          "Texture": 10,
+          "Buffer": 43,
+          "Framebuffer": 4,
+          "Renderbuffer": 0,
+          "Program": 6
+        },
+        "tier": "compact",
+        "surface": "detail",
+        "size": {
+          "backingWidth": 480,
+          "backingHeight": 900,
+          "dpr": 2
+        },
+        "viewport": {
+          "width": 320,
+          "height": 568,
+          "scrollWidth": 320
+        },
+        "composer": {
+          "x": 16,
+          "y": 416.5,
+          "width": 288,
+          "height": 127,
+          "top": 416.5,
+          "right": 304,
+          "bottom": 543.5,
+          "left": 16
+        },
+        "firstContentfulPaintMs": 88,
+        "assets": [
+          {
+            "path": "/landing-art/v11/ringed-gas-giant-compact-surface.webp",
+            "encodedBytes": 21650,
+            "transferBytes": 21950,
+            "finishedMs": 616.7999999970198
+          },
+          {
+            "path": "/landing-art/v11/ringed-gas-giant-compact-normal.webp",
+            "encodedBytes": 63372,
+            "transferBytes": 63672,
+            "finishedMs": 790.5
+          },
+          {
+            "path": "/landing-art/v11/ringed-gas-giant-compact-orm.webp",
+            "encodedBytes": 10702,
+            "transferBytes": 11002,
+            "finishedMs": 791.3999999910593
+          }
+        ],
+        "routeTransferBytes": 1032829,
+        "samples": {
+          "browserFrames": 60,
+          "webGLDrawnFrames": 60,
+          "frameIntervalP50Ms": 16.699999999999818,
+          "frameIntervalP95Ms": 16.700000000000273,
+          "submittedDrawsP50": 9,
+          "submittedTrianglesP50": 39580
+        }
+      },
+      "budgetObservation": {
+        "actualTier": "compact",
+        "totalMapBytes": 95724,
+        "meetsEncodedBytes": true,
+        "meetsDraws": true,
+        "meetsTriangles": true
+      },
+      "passed": true
+    },
+    {
+      "name": "landscape-rings",
+      "theme": "ringed-gas-giant",
+      "requestedViewport": {
+        "width": 568,
+        "height": 320
+      },
+      "touchEmulated": true,
+      "screenshots": [
+        "landscape-rings-opening.png"
+      ],
+      "artResponses": [
+        {
+          "path": "/landing-art/v11/ringed-gas-giant-compact-surface.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/ringed-gas-giant-compact-orm.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/ringed-gas-giant-compact-normal.webp",
+          "status": 200
+        }
+      ],
+      "blockedWrites": [],
+      "pageErrors": [],
+      "landing": {
+        "renderer": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA NVIDIA GeForce RTX 5080 (0x00002C02)), NVIDIA)",
+        "firstObservedWebGLDrawMs": 476.1000000089407,
+        "images": [
+          {
+            "path": "/landing-art/v11/ringed-gas-giant-compact-surface.webp",
+            "width": 1024,
+            "height": 512
+          },
+          {
+            "path": "/landing-art/v11/ringed-gas-giant-compact-normal.webp",
+            "width": 1024,
+            "height": 512
+          },
+          {
+            "path": "/landing-art/v11/ringed-gas-giant-compact-orm.webp",
+            "width": 1024,
+            "height": 512
+          }
+        ],
+        "presentationChanges": [
+          {
+            "atMs": 459.79999999701977,
+            "tier": "compact",
+            "surface": "procedural"
+          },
+          {
+            "atMs": 649.2999999970198,
+            "tier": "compact",
+            "surface": "base"
+          },
+          {
+            "atMs": 669.6000000089407,
+            "tier": "compact",
+            "surface": "detail"
+          }
+        ],
+        "live": {
+          "Texture": 10,
+          "Buffer": 43,
+          "Framebuffer": 4,
+          "Renderbuffer": 0,
+          "Program": 6
+        },
+        "tier": "compact",
+        "surface": "detail",
+        "size": {
+          "backingWidth": 852,
+          "backingHeight": 480,
+          "dpr": 2
+        },
+        "viewport": {
+          "width": 568,
+          "height": 320,
+          "scrollWidth": 568
+        },
+        "composer": {
+          "x": 16,
+          "y": 141,
+          "width": 536,
+          "height": 127,
+          "top": 141,
+          "right": 552,
+          "bottom": 268,
+          "left": 16
+        },
+        "firstContentfulPaintMs": 100,
+        "assets": [
+          {
+            "path": "/landing-art/v11/ringed-gas-giant-compact-surface.webp",
+            "encodedBytes": 21650,
+            "transferBytes": 21950,
+            "finishedMs": 500.6000000089407
+          },
+          {
+            "path": "/landing-art/v11/ringed-gas-giant-compact-normal.webp",
+            "encodedBytes": 63372,
+            "transferBytes": 63672,
+            "finishedMs": 668.4000000059605
+          },
+          {
+            "path": "/landing-art/v11/ringed-gas-giant-compact-orm.webp",
+            "encodedBytes": 10702,
+            "transferBytes": 11002,
+            "finishedMs": 667.4000000059605
+          }
+        ],
+        "routeTransferBytes": 1032829,
+        "samples": {
+          "browserFrames": 60,
+          "webGLDrawnFrames": 60,
+          "frameIntervalP50Ms": 16.699999999999818,
+          "frameIntervalP95Ms": 16.700000000000273,
+          "submittedDrawsP50": 9,
+          "submittedTrianglesP50": 39580
+        }
+      },
+      "budgetObservation": {
+        "actualTier": "compact",
+        "totalMapBytes": 95724,
+        "meetsEncodedBytes": true,
+        "meetsDraws": true,
+        "meetsTriangles": true
+      },
+      "passed": true
+    },
+    {
+      "name": "live-motion",
+      "theme": "ringed-gas-giant",
+      "requestedViewport": {
+        "width": 390,
+        "height": 844
+      },
+      "touchEmulated": true,
+      "screenshots": [
+        "live-motion-webgl-normal-0ms.png",
+        "live-motion-webgl-normal-3000ms.png",
+        "live-motion-webgl-normal-8000ms.png",
+        "live-motion-webgl-live-reduced.png",
+        "live-motion-canvas2d-live-reduced.png"
+      ],
+      "artResponses": [
+        {
+          "path": "/landing-art/v11/ringed-gas-giant-compact-surface.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/ringed-gas-giant-compact-orm.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/ringed-gas-giant-compact-normal.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/ringed-gas-giant-portrait-1024.webp",
+          "status": 200
+        }
+      ],
+      "blockedWrites": [],
+      "pageErrors": [],
+      "opening": {
+        "renderer": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA NVIDIA GeForce RTX 5080 (0x00002C02)), NVIDIA)",
+        "firstObservedWebGLDrawMs": 838.3999999910593,
+        "images": [
+          {
+            "path": "/landing-art/v11/ringed-gas-giant-compact-surface.webp",
+            "width": 1024,
+            "height": 512
+          },
+          {
+            "path": "/landing-art/v11/ringed-gas-giant-compact-normal.webp",
+            "width": 1024,
+            "height": 512
+          },
+          {
+            "path": "/landing-art/v11/ringed-gas-giant-compact-orm.webp",
+            "width": 1024,
+            "height": 512
+          }
+        ],
+        "presentationChanges": [
+          {
+            "atMs": 816.5,
+            "tier": "compact",
+            "surface": "procedural"
+          },
+          {
+            "atMs": 880.5999999940395,
+            "tier": "compact",
+            "surface": "base"
+          },
+          {
+            "atMs": 1053.3999999910593,
+            "tier": "compact",
+            "surface": "detail"
+          }
+        ],
+        "live": {
+          "Texture": 10,
+          "Buffer": 43,
+          "Framebuffer": 4,
+          "Renderbuffer": 0,
+          "Program": 6
+        },
+        "tier": "compact",
+        "surface": "detail",
+        "size": {
+          "backingWidth": 585,
+          "backingHeight": 1266,
+          "dpr": 2
+        },
+        "viewport": {
+          "width": 390,
+          "height": 844,
+          "scrollWidth": 390
+        },
+        "composer": {
+          "x": 16,
+          "y": 611.6875,
+          "width": 358,
+          "height": 127,
+          "top": 611.6875,
+          "right": 374,
+          "bottom": 738.6875,
+          "left": 16
+        },
+        "firstContentfulPaintMs": 732,
+        "assets": [
+          {
+            "path": "/landing-art/v11/ringed-gas-giant-compact-surface.webp",
+            "encodedBytes": 21650,
+            "transferBytes": 21950,
+            "finishedMs": 873.7000000029802
+          },
+          {
+            "path": "/landing-art/v11/ringed-gas-giant-compact-normal.webp",
+            "encodedBytes": 63372,
+            "transferBytes": 63672,
+            "finishedMs": 1052.0999999940395
+          },
+          {
+            "path": "/landing-art/v11/ringed-gas-giant-compact-orm.webp",
+            "encodedBytes": 10702,
+            "transferBytes": 11002,
+            "finishedMs": 1051.2000000029802
+          }
+        ],
+        "routeTransferBytes": 1032829,
+        "samples": {
+          "browserFrames": 1,
+          "webGLDrawnFrames": 1,
+          "frameIntervalP50Ms": 16.699999999999818,
+          "frameIntervalP95Ms": 16.699999999999818,
+          "submittedDrawsP50": 9,
+          "submittedTrianglesP50": 39580
+        }
+      },
+      "motion": {
+        "webgl-normal": [
+          {
+            "elapsedMs": 0,
+            "sha256": "8a554637f5b00ac1b1b1f7722581a72fbb39e11a38911fbdb29f122b18ea8eaa"
+          },
+          {
+            "elapsedMs": 3000,
+            "sha256": "0472e478d2a31f0694a7a8618ed55f5f63777530462fcc57ba6dbd5cfc5f8ab8"
+          },
+          {
+            "elapsedMs": 8002,
+            "sha256": "c0b497d182565fe2d73eb635a9a21470f66e51bba9c1879976245e8550e86554"
+          }
+        ],
+        "webgl-live-reduced": [
+          {
+            "elapsedMs": 0,
+            "sha256": "bcd77b5dbcd24da75f61c8ab6306d370da9ab70419d08451b55419becb528d49"
+          },
+          {
+            "elapsedMs": 551,
+            "sha256": "bcd77b5dbcd24da75f61c8ab6306d370da9ab70419d08451b55419becb528d49"
+          }
+        ],
+        "canvas2d-live-reduced": [
+          {
+            "elapsedMs": 0,
+            "sha256": "a06731027a3a99128eb76f3aa0bf8fc98e1142ce240a18db3cffb9d5ed33d809"
+          },
+          {
+            "elapsedMs": 551,
+            "sha256": "a06731027a3a99128eb76f3aa0bf8fc98e1142ce240a18db3cffb9d5ed33d809"
+          }
+        ],
+        "canvas2d-live-normal": [
+          {
+            "elapsedMs": 0,
+            "sha256": "a002252514e9d5262ce0eb1043acfbd278aa6b2d4654cfe68694d49ecc0a0030"
+          },
+          {
+            "elapsedMs": 552,
+            "sha256": "94bed1a593c579b92e97b8b3c38634e0068d649614324ef6ff1c1b905349fd4d"
+          }
+        ]
+      },
+      "landing": {
+        "renderer": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA NVIDIA GeForce RTX 5080 (0x00002C02)), NVIDIA)",
+        "firstObservedWebGLDrawMs": 838.3999999910593,
+        "images": [
+          {
+            "path": "/landing-art/v11/ringed-gas-giant-compact-surface.webp",
+            "width": 1024,
+            "height": 512
+          },
+          {
+            "path": "/landing-art/v11/ringed-gas-giant-compact-normal.webp",
+            "width": 1024,
+            "height": 512
+          },
+          {
+            "path": "/landing-art/v11/ringed-gas-giant-compact-orm.webp",
+            "width": 1024,
+            "height": 512
+          }
+        ],
+        "presentationChanges": [
+          {
+            "atMs": 816.5,
+            "tier": "compact",
+            "surface": "procedural"
+          },
+          {
+            "atMs": 880.5999999940395,
+            "tier": "compact",
+            "surface": "base"
+          },
+          {
+            "atMs": 1053.3999999910593,
+            "tier": "compact",
+            "surface": "detail"
+          }
+        ],
+        "live": {
+          "Texture": 10,
+          "Buffer": 43,
+          "Framebuffer": 4,
+          "Renderbuffer": 0,
+          "Program": 6
+        },
+        "tier": "compact",
+        "surface": "detail",
+        "size": {
+          "backingWidth": 585,
+          "backingHeight": 1266,
+          "dpr": 2
+        },
+        "viewport": {
+          "width": 390,
+          "height": 844,
+          "scrollWidth": 390
+        },
+        "composer": {
+          "x": 16,
+          "y": 611.6875,
+          "width": 358,
+          "height": 127,
+          "top": 611.6875,
+          "right": 374,
+          "bottom": 738.6875,
+          "left": 16
+        },
+        "firstContentfulPaintMs": 732,
+        "assets": [
+          {
+            "path": "/landing-art/v11/ringed-gas-giant-compact-surface.webp",
+            "encodedBytes": 21650,
+            "transferBytes": 21950,
+            "finishedMs": 873.7000000029802
+          },
+          {
+            "path": "/landing-art/v11/ringed-gas-giant-compact-normal.webp",
+            "encodedBytes": 63372,
+            "transferBytes": 63672,
+            "finishedMs": 1052.0999999940395
+          },
+          {
+            "path": "/landing-art/v11/ringed-gas-giant-compact-orm.webp",
+            "encodedBytes": 10702,
+            "transferBytes": 11002,
+            "finishedMs": 1051.2000000029802
+          }
+        ],
+        "routeTransferBytes": 1032829,
+        "samples": {
+          "browserFrames": 60,
+          "webGLDrawnFrames": 60,
+          "frameIntervalP50Ms": 16.69999999999891,
+          "frameIntervalP95Ms": 16.799999999999272,
+          "submittedDrawsP50": 9,
+          "submittedTrianglesP50": 39580
+        }
+      },
+      "budgetObservation": {
+        "actualTier": "compact",
+        "totalMapBytes": 95724,
+        "meetsEncodedBytes": true,
+        "meetsDraws": true,
+        "meetsTriangles": true
+      },
+      "software": {
+        "renderer": "Canvas2D",
+        "images": [
+          {
+            "path": "/landing-art/v11/ringed-gas-giant-compact-surface.webp",
+            "width": 1024,
+            "height": 512
+          },
+          {
+            "path": "/landing-art/v11/ringed-gas-giant-compact-normal.webp",
+            "width": 1024,
+            "height": 512
+          },
+          {
+            "path": "/landing-art/v11/ringed-gas-giant-compact-orm.webp",
+            "width": 1024,
+            "height": 512
+          },
+          {
+            "path": "/landing-art/v11/ringed-gas-giant-portrait-1024.webp",
+            "width": 1024,
+            "height": 1024
+          }
+        ],
+        "presentationChanges": [
+          {
+            "atMs": 816.5,
+            "tier": "compact",
+            "surface": "procedural"
+          },
+          {
+            "atMs": 880.5999999940395,
+            "tier": "compact",
+            "surface": "base"
+          },
+          {
+            "atMs": 1053.3999999910593,
+            "tier": "compact",
+            "surface": "detail"
+          }
+        ],
+        "tier": null,
+        "surface": null,
+        "size": {
+          "backingWidth": 585,
+          "backingHeight": 1266,
+          "dpr": 2
+        },
+        "viewport": {
+          "width": 390,
+          "height": 844,
+          "scrollWidth": 390
+        },
+        "composer": {
+          "x": 16,
+          "y": 611.6875,
+          "width": 358,
+          "height": 127,
+          "top": 611.6875,
+          "right": 374,
+          "bottom": 738.6875,
+          "left": 16
+        },
+        "firstContentfulPaintMs": 732,
+        "assets": [
+          {
+            "path": "/landing-art/v11/ringed-gas-giant-compact-surface.webp",
+            "encodedBytes": 21650,
+            "transferBytes": 21950,
+            "finishedMs": 873.7000000029802
+          },
+          {
+            "path": "/landing-art/v11/ringed-gas-giant-compact-normal.webp",
+            "encodedBytes": 63372,
+            "transferBytes": 63672,
+            "finishedMs": 1052.0999999940395
+          },
+          {
+            "path": "/landing-art/v11/ringed-gas-giant-compact-orm.webp",
+            "encodedBytes": 10702,
+            "transferBytes": 11002,
+            "finishedMs": 1051.2000000029802
+          },
+          {
+            "path": "/landing-art/v11/ringed-gas-giant-portrait-1024.webp",
+            "encodedBytes": 110352,
+            "transferBytes": 110652,
+            "finishedMs": 12616
+          }
+        ],
+        "routeTransferBytes": 1143481,
+        "samples": {
+          "browserFrames": 0,
+          "webGLDrawnFrames": 0,
+          "frameIntervalP50Ms": null,
+          "frameIntervalP95Ms": null,
+          "submittedDrawsP50": null,
+          "submittedTrianglesP50": null
+        }
+      },
+      "passed": true
+    },
+    {
+      "name": "failed-texture",
+      "theme": "neon-circuitry",
+      "requestedViewport": {
+        "width": 390,
+        "height": 844
+      },
+      "touchEmulated": true,
+      "screenshots": [
+        "failed-texture-opening.png"
+      ],
+      "artResponses": [
+        {
+          "path": "/landing-art/v11/neon-circuitry-compact-surface.webp",
+          "status": 404
+        }
+      ],
+      "blockedWrites": [],
+      "pageErrors": [],
+      "landing": {
+        "renderer": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA NVIDIA GeForce RTX 5080 (0x00002C02)), NVIDIA)",
+        "firstObservedWebGLDrawMs": 496.90000000596046,
+        "images": [],
+        "presentationChanges": [
+          {
+            "atMs": 481.40000000596046,
+            "tier": "compact",
+            "surface": "procedural"
+          }
+        ],
+        "live": {
+          "Texture": 6,
+          "Buffer": 37,
+          "Framebuffer": 4,
+          "Renderbuffer": 0,
+          "Program": 5
+        },
+        "tier": "compact",
+        "surface": "procedural",
+        "size": {
+          "backingWidth": 585,
+          "backingHeight": 1266,
+          "dpr": 2
+        },
+        "viewport": {
+          "width": 390,
+          "height": 844,
+          "scrollWidth": 390
+        },
+        "composer": {
+          "x": 16,
+          "y": 611.6875,
+          "width": 358,
+          "height": 127,
+          "top": 611.6875,
+          "right": 374,
+          "bottom": 738.6875,
+          "left": 16
+        },
+        "firstContentfulPaintMs": 88,
+        "assets": [
+          {
+            "path": "/landing-art/v11/neon-circuitry-compact-surface.webp",
+            "encodedBytes": 41,
+            "transferBytes": 341,
+            "finishedMs": 537
+          }
+        ],
+        "routeTransferBytes": 936546,
+        "samples": {
+          "browserFrames": 60,
+          "webGLDrawnFrames": 60,
+          "frameIntervalP50Ms": 16.699999999999818,
+          "frameIntervalP95Ms": 16.800000000000182,
+          "submittedDrawsP50": 10,
+          "submittedTrianglesP50": 21372
+        }
+      },
+      "budgetObservation": {
+        "actualTier": "compact",
+        "totalMapBytes": 41,
+        "meetsEncodedBytes": true,
+        "meetsDraws": true,
+        "meetsTriangles": true
+      },
+      "passed": true
+    },
+    {
+      "name": "workspace-cycles",
+      "theme": "crystal-geode",
+      "requestedViewport": {
+        "width": 390,
+        "height": 844
+      },
+      "touchEmulated": true,
+      "screenshots": [
+        "workspace-cycles-opening.png"
+      ],
+      "artResponses": [
+        {
+          "path": "/landing-art/v11/crystal-geode-compact-surface.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/crystal-geode-compact-emissive.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/crystal-geode-compact-orm.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/crystal-geode-compact-normal.webp",
+          "status": 200
+        }
+      ],
+      "blockedWrites": [],
+      "pageErrors": [],
+      "landing": {
+        "renderer": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA NVIDIA GeForce RTX 5080 (0x00002C02)), NVIDIA)",
+        "firstObservedWebGLDrawMs": 466.20000000298023,
+        "images": [
+          {
+            "path": "/landing-art/v11/crystal-geode-compact-surface.webp",
+            "width": 1024,
+            "height": 512
+          },
+          {
+            "path": "/landing-art/v11/crystal-geode-compact-normal.webp",
+            "width": 1024,
+            "height": 512
+          },
+          {
+            "path": "/landing-art/v11/crystal-geode-compact-orm.webp",
+            "width": 1024,
+            "height": 512
+          },
+          {
+            "path": "/landing-art/v11/crystal-geode-compact-emissive.webp",
+            "width": 1024,
+            "height": 512
+          }
+        ],
+        "presentationChanges": [
+          {
+            "atMs": 449.20000000298023,
+            "tier": "compact",
+            "surface": "procedural"
+          },
+          {
+            "atMs": 487.6000000089407,
+            "tier": "compact",
+            "surface": "base"
+          },
+          {
+            "atMs": 547.3000000119209,
+            "tier": "compact",
+            "surface": "detail"
+          }
+        ],
+        "live": {
+          "Texture": 10,
+          "Buffer": 37,
+          "Framebuffer": 4,
+          "Renderbuffer": 0,
+          "Program": 4
+        },
+        "tier": "compact",
+        "surface": "detail",
+        "size": {
+          "backingWidth": 585,
+          "backingHeight": 1266,
+          "dpr": 2
+        },
+        "viewport": {
+          "width": 390,
+          "height": 844,
+          "scrollWidth": 390
+        },
+        "composer": {
+          "x": 16,
+          "y": 611.6875,
+          "width": 358,
+          "height": 127,
+          "top": 611.6875,
+          "right": 374,
+          "bottom": 738.6875,
+          "left": 16
+        },
+        "firstContentfulPaintMs": 64,
+        "assets": [
+          {
+            "path": "/landing-art/v11/crystal-geode-compact-surface.webp",
+            "encodedBytes": 73342,
+            "transferBytes": 73642,
+            "finishedMs": 482.70000000298023
+          },
+          {
+            "path": "/landing-art/v11/crystal-geode-compact-normal.webp",
+            "encodedBytes": 161960,
+            "transferBytes": 162260,
+            "finishedMs": 545.9000000059605
+          },
+          {
+            "path": "/landing-art/v11/crystal-geode-compact-emissive.webp",
+            "encodedBytes": 2308,
+            "transferBytes": 2608,
+            "finishedMs": 544.5
+          },
+          {
+            "path": "/landing-art/v11/crystal-geode-compact-orm.webp",
+            "encodedBytes": 40298,
+            "transferBytes": 40598,
+            "finishedMs": 545.6000000089407
+          }
+        ],
+        "routeTransferBytes": 1215313,
+        "samples": {
+          "browserFrames": 60,
+          "webGLDrawnFrames": 60,
+          "frameIntervalP50Ms": 16.699999999999818,
+          "frameIntervalP95Ms": 16.799999999999727,
+          "submittedDrawsP50": 8,
+          "submittedTrianglesP50": 21290
+        }
+      },
+      "budgetObservation": {
+        "actualTier": "compact",
+        "totalMapBytes": 277908,
+        "meetsEncodedBytes": true,
+        "meetsDraws": true,
+        "meetsTriangles": true
+      },
+      "cycles": [
+        {
+          "cycle": 0,
+          "usedHeapBytes": 14415948,
+          "documents": 2,
+          "nodes": 161,
+          "jsEventListeners": 386,
+          "live": {
+            "Texture": 10,
+            "Buffer": 37,
+            "Framebuffer": 4,
+            "Renderbuffer": 0,
+            "Program": 4
+          },
+          "retainedArtImageNodes": 4,
+          "sameCanvas": true
+        },
+        {
+          "cycle": 1,
+          "usedHeapBytes": 17052952,
+          "documents": 2,
+          "nodes": 158,
+          "jsEventListeners": 387,
+          "live": {
+            "Texture": 12,
+            "Buffer": 176,
+            "Framebuffer": 5,
+            "Renderbuffer": 0,
+            "Program": 7
+          },
+          "retainedArtImageNodes": 8,
+          "sameCanvas": true
+        },
+        {
+          "cycle": 2,
+          "usedHeapBytes": 17685020,
+          "documents": 2,
+          "nodes": 158,
+          "jsEventListeners": 387,
+          "live": {
+            "Texture": 12,
+            "Buffer": 176,
+            "Framebuffer": 5,
+            "Renderbuffer": 0,
+            "Program": 7
+          },
+          "retainedArtImageNodes": 8,
+          "sameCanvas": true
+        },
+        {
+          "cycle": 3,
+          "usedHeapBytes": 17858148,
+          "documents": 2,
+          "nodes": 158,
+          "jsEventListeners": 387,
+          "live": {
+            "Texture": 12,
+            "Buffer": 176,
+            "Framebuffer": 5,
+            "Renderbuffer": 0,
+            "Program": 7
+          },
+          "retainedArtImageNodes": 8,
+          "sameCanvas": true
+        },
+        {
+          "cycle": 4,
+          "usedHeapBytes": 18176312,
+          "documents": 2,
+          "nodes": 158,
+          "jsEventListeners": 387,
+          "live": {
+            "Texture": 12,
+            "Buffer": 176,
+            "Framebuffer": 5,
+            "Renderbuffer": 0,
+            "Program": 7
+          },
+          "retainedArtImageNodes": 8,
+          "sameCanvas": true
+        },
+        {
+          "cycle": 5,
+          "usedHeapBytes": 18339096,
+          "documents": 2,
+          "nodes": 158,
+          "jsEventListeners": 387,
+          "live": {
+            "Texture": 12,
+            "Buffer": 176,
+            "Framebuffer": 5,
+            "Renderbuffer": 0,
+            "Program": 7
+          },
+          "retainedArtImageNodes": 8,
+          "sameCanvas": true
+        }
+      ],
+      "passed": true
+    },
+    {
+      "name": "descent-context-loss",
+      "theme": "fern-archipelago",
+      "requestedViewport": {
+        "width": 390,
+        "height": 844
+      },
+      "touchEmulated": true,
+      "screenshots": [
+        "descent-context-loss-opening.png",
+        "descent-context-loss-canvas2d-workspace.png",
+        "descent-context-loss-canvas2d-return.png"
+      ],
+      "artResponses": [
+        {
+          "path": "/landing-art/v11/fern-archipelago-compact-surface.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/fern-archipelago-compact-normal.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/fern-archipelago-compact-orm.webp",
+          "status": 200
+        },
+        {
+          "path": "/landing-art/v11/fern-archipelago-portrait-1024.webp",
+          "status": 200
+        }
+      ],
+      "blockedWrites": [],
+      "pageErrors": [],
+      "landing": {
+        "renderer": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA NVIDIA GeForce RTX 5080 (0x00002C02)), NVIDIA)",
+        "firstObservedWebGLDrawMs": 592.3999999910593,
+        "images": [
+          {
+            "path": "/landing-art/v11/fern-archipelago-compact-surface.webp",
+            "width": 1024,
+            "height": 512
+          },
+          {
+            "path": "/landing-art/v11/fern-archipelago-compact-normal.webp",
+            "width": 1024,
+            "height": 512
+          },
+          {
+            "path": "/landing-art/v11/fern-archipelago-compact-orm.webp",
+            "width": 1024,
+            "height": 512
+          }
+        ],
+        "presentationChanges": [
+          {
+            "atMs": 570.5,
+            "tier": "compact",
+            "surface": "procedural"
+          },
+          {
+            "atMs": 674.7000000029802,
+            "tier": "compact",
+            "surface": "base"
+          },
+          {
+            "atMs": 710.3999999910593,
+            "tier": "compact",
+            "surface": "detail"
+          }
+        ],
+        "live": {
+          "Texture": 10,
+          "Buffer": 48,
+          "Framebuffer": 4,
+          "Renderbuffer": 0,
+          "Program": 5
+        },
+        "tier": "compact",
+        "surface": "detail",
+        "size": {
+          "backingWidth": 585,
+          "backingHeight": 1266,
+          "dpr": 2
+        },
+        "viewport": {
+          "width": 390,
+          "height": 844,
+          "scrollWidth": 390
+        },
+        "composer": {
+          "x": 16,
+          "y": 611.6875,
+          "width": 358,
+          "height": 127,
+          "top": 611.6875,
+          "right": 374,
+          "bottom": 738.6875,
+          "left": 16
+        },
+        "firstContentfulPaintMs": 36,
+        "assets": [
+          {
+            "path": "/landing-art/v11/fern-archipelago-compact-surface.webp",
+            "encodedBytes": 64200,
+            "transferBytes": 64500,
+            "finishedMs": 612.2999999970198
+          },
+          {
+            "path": "/landing-art/v11/fern-archipelago-compact-normal.webp",
+            "encodedBytes": 39806,
+            "transferBytes": 40106,
+            "finishedMs": 708.2000000029802
+          },
+          {
+            "path": "/landing-art/v11/fern-archipelago-compact-orm.webp",
+            "encodedBytes": 16386,
+            "transferBytes": 16686,
+            "finishedMs": 709
+          }
+        ],
+        "routeTransferBytes": 1057497,
+        "samples": {
+          "browserFrames": 60,
+          "webGLDrawnFrames": 60,
+          "frameIntervalP50Ms": 16.699999999999818,
+          "frameIntervalP95Ms": 16.700000000000273,
+          "submittedDrawsP50": 8,
+          "submittedTrianglesP50": 37076
+        }
+      },
+      "budgetObservation": {
+        "actualTier": "compact",
+        "totalMapBytes": 120392,
+        "meetsEncodedBytes": true,
+        "meetsDraws": true,
+        "meetsTriangles": true
+      },
+      "duringDescentLoss": {
+        "contextLossRequestedMs": 3682.8999999910593,
+        "composer": {
+          "x": 16,
+          "y": 611.6875,
+          "width": 358,
+          "height": 127,
+          "top": 611.6875,
+          "right": 374,
+          "bottom": 738.6875,
+          "left": 16
+        }
+      },
+      "passed": true
+    }
+  ],
+  "browser": "153.0.8010.12",
+  "passed": true,
+  "runs": [
+    {
+      "harness": "627ccd6d",
+      "durationMs": 107217,
+      "allScenarios": true
+    },
+    {
+      "harness": "df3054dd",
+      "durationMs": 45131,
+      "scenarios": [
+        "live-motion",
+        "workspace-cycles",
+        "descent-context-loss"
+      ]
+    }
+  ]
+}
