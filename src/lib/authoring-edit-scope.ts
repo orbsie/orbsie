@@ -1,4 +1,5 @@
 import { applyArtDirectionPatch } from "./art-direction";
+import type { GameProgram } from "./game-program";
 import type { Entity, Group, ModelCommand, Project } from "./protocol";
 
 export class AuthoringEditScopeError extends Error {
@@ -13,6 +14,8 @@ export class AuthoringEditScopeError extends Error {
 
 type Intent = "material" | "geometry" | "general";
 type SceneNode = Entity | Group;
+type GameRule = GameProgram["rules"][number];
+type ScopedGameAction = GameRule["actions"][number]["type"];
 type EnvironmentField =
   "sky" | "ground" | "water" | "lighting" | "palette" | "camera";
 type Selection = {
@@ -28,6 +31,7 @@ type Selection = {
   allowDecals: boolean;
   allowBehavior: boolean;
   allowCollider: boolean;
+  gameActions: ReadonlySet<ScopedGameAction>;
   environmentFields: ReadonlySet<EnvironmentField>;
   sharedGeometryIds: ReadonlySet<string>;
 };
@@ -92,8 +96,10 @@ const worldPreservation =
   /\b(?:except|preserve|keep|leave|retain|unchanged|instead|do not|don't|only change)\b/i;
 const materialRequest =
   /\b(?:recolou?r|colou?r|palette|tint|textures?|materials?|finish|paint|glossy|matte|shiny|roughness|metalness|brass|bronze|copper|ceramic|chrome|metallic|marble|wooden|red|orange|yellow|green|teal|blue|pink|purple|white|black|grey|gray|beige|[a-f0-9]{6})\b/i;
+const materialAction =
+  /^(?:please\s+)?(?:recolou?r|colou?r|paint|tint|texture|polish|change|set|make|give|apply|swap|switch|refinish)\b/i;
 const shapeRequest =
-  /\b(?:reshape|remodel|resize|rebuild|replace|sculpt|curve|round|flatten|stretch|rotate|move|shift|scale|extrude|widen|shorten|lengthen|enlarge|shrink|larger|smaller|bigger|taller|shorter|wider|narrower|thicker|thinner|giant|dimensions?|diameter|radius|height|width|shape|geometry|mesh)\b/i;
+  /\b(?:reshape|remodel|resize|rebuild|replace|sculpt|curve|curved|round|rounded|taper|tapering|flatten|stretch|rotate|move|shift|scale|extrude|widen|shorten|lengthen|enlarge|shrink|larger|smaller|bigger|taller|shorter|wider|narrower|thicker|thinner|giant|dimensions?|diameter|radius|height|width|shape|geometry|mesh)\b/i;
 const newIdentity =
   /\b(?:turn|convert)\b[^.!?]{0,90}\binto\b|\bmake\s+(?:this|it|the selected (?:object|model))\s+(?:an?|into)\b/i;
 const preserveShape =
@@ -106,7 +112,7 @@ const decalRequest = /\b(?:decals?|stickers?|badge|logo|painted mark)\b/i;
 const duplicateRequest = /^(?:please\s+)?(?:duplicate|copy|clone)\b/i;
 const removeTarget = /^(?:please\s+)?(?:remove|delete|erase)\s+(?:the\s+)?/i;
 const directEditTarget =
-  /^(?:please\s+)?(?:recolou?r|colou?r|paint|tint|change|make|resize|reshape|scale|move|rotate|remove|delete|erase|duplicate|copy|clone|replace|rebuild|redesign|remake|regenerate|round|flatten|stretch|widen|shorten|enlarge|shrink)\s+(?:the\s+)?/i;
+  /^(?:please\s+)?(?:recolou?r|colou?r|paint|tint|change|adjust|polish|make|resize|reshape|scale|move|rotate|remove|delete|erase|duplicate|copy|clone|replace|rebuild|redesign|remake|regenerate|round|flatten|stretch|widen|shorten|enlarge|shrink)\s+(?:the\s+)?/i;
 
 function words(value: string) {
   return (
@@ -153,12 +159,7 @@ export function deriveAuthoringEditScope(
 ): AuthoringEditScope {
   const base = { projectId: project.id, baseRevision: project.revision };
   const instruction = prompt.trim();
-  if (
-    selected === undefined ||
-    (wholeWorldRequest.test(instruction) &&
-      !instruction.includes("?") &&
-      !worldPreservation.test(instruction))
-  ) {
+  const projectScope = (): AuthoringEditScope => {
     const scope: AuthoringEditScope = {
       ...base,
       kind: "project",
@@ -166,56 +167,74 @@ export function deriveAuthoringEditScope(
     };
     baselines.set(scope, structuredClone(project));
     return scope;
-  }
+  };
+  if (
+    wholeWorldRequest.test(instruction) &&
+    !instruction.includes("?") &&
+    !worldPreservation.test(instruction)
+  )
+    return projectScope();
 
   const nodes = [...project.entities, ...(project.groups ?? [])];
-  const selection = nodes.find(({ id }) => id === selected);
-  if (!selection)
+  if (selected !== undefined && !nodes.some(({ id }) => id === selected))
     throw new AuthoringEditScopeError(
       "ambiguous-target",
       "The selected object is no longer available. Select an existing object and try again.",
     );
-  const tree = treeIds(project, selected);
+
   const clauses = instruction
     .split(/[.!?;\n]|\b(?:and then|then|and|but)\b/i)
     .map((clause) => clause.trim());
   const named = new Set<string>();
   const environmentFields = new Set<EnvironmentField>();
+  let refersToSelection = false;
+  let previousDirectEdit = false;
   for (const clause of clauses) {
     const action = clause.match(directEditTarget)?.[0];
-    const subject = action ? words(clause.slice(action.length)) : "";
+    const subject = words(
+      action
+        ? clause.slice(action.length)
+        : previousDirectEdit
+          ? clause.replace(/^the\s+/i, "")
+          : "",
+    );
+    previousDirectEdit = action !== undefined;
+    if (/^(?:this|it|selected)(?:\s|$)/.test(subject)) refersToSelection = true;
     const matches = nodes.filter((node) => startsWithName(subject, node));
-    const exact = matches.find(({ id }) => words(id) === subject);
-    if (exact) named.add(exact.id);
-    else if (matches.length > 1) {
+    if (matches.length > 1) {
       throw new AuthoringEditScopeError(
         "ambiguous-target",
         "More than one object matches the request. Select the exact object and try again.",
       );
-    } else if (matches.length === 1) named.add(matches[0].id);
+    }
+    if (matches.length === 1) named.add(matches[0].id);
     const field = clause.match(directEnvironment)?.[1]?.toLowerCase() as
       EnvironmentField | undefined;
     if (field && matches.length === 0) environmentFields.add(field);
   }
-  if (
-    [...named].some((id) => !tree.entityIds.has(id) && !tree.groupIds.has(id))
-  )
+  if (named.size > 1)
     throw new AuthoringEditScopeError(
       "ambiguous-target",
-      "The request names an object outside the selection. Select the object you want to edit and try again.",
+      "The request names multiple objects. Select one object to edit.",
     );
-  const targetId = named.size === 1 ? [...named][0] : selected;
-  const groupIds = new Set<string>();
-  const entityIds = new Set<string>();
-  for (const id of named.size ? named : [selected]) {
-    const target = id === selected ? tree : treeIds(project, id);
-    for (const group of target.groupIds) groupIds.add(group);
-    for (const entity of target.entityIds) entityIds.add(entity);
+  const namedTarget = [...named][0];
+  const targetId = namedTarget ?? selected;
+  if (targetId === undefined) return projectScope();
+  if (selected && namedTarget && refersToSelection) {
+    const selection = treeIds(project, selected);
+    if (
+      !selection.entityIds.has(namedTarget) &&
+      !selection.groupIds.has(namedTarget)
+    )
+      throw new AuthoringEditScopeError(
+        "ambiguous-target",
+        "The request refers to the selection and names another object. Select one object to edit.",
+      );
   }
+  const { groupIds, entityIds } = treeIds(project, targetId);
 
-  // Words narrow an edit and enable specific operations. They cannot expand
-  // the target write set. Material-only edits also receive a structural check.
-  const material = materialRequest.test(instruction);
+  // Identify bounded intent from affirmative edit clauses, never incidental
+  // color words in requests to build or reshape an object.
   const preserve =
     preserveShape.test(instruction) || appearanceOnly.test(instruction);
   const descriptiveClauses = clauses.filter(
@@ -223,6 +242,9 @@ export function deriveAuthoringEditScope(
       !/^(?:keep|preserve|retain|without|do not|don't|never|avoid)\b/i.test(
         clause,
       ),
+  );
+  const material = descriptiveClauses.some(
+    (clause) => materialAction.test(clause) && materialRequest.test(clause),
   );
   const shape = descriptiveClauses.some(
     (clause) => shapeRequest.test(clause) || newIdentity.test(clause),
@@ -259,11 +281,30 @@ export function deriveAuthoringEditScope(
       ),
     ),
   );
+  const gameActions = new Set<ScopedGameAction>();
+  if (intent !== "material") {
+    if (
+      descriptiveClauses.some((clause) =>
+        /\b(?:award|grant|give|earn|increase|reduce|change|set)\b[^.!?]{0,45}\b(?:points|score)\b/i.test(
+          clause,
+        ),
+      )
+    )
+      gameActions.add("add_score");
+    if (
+      descriptiveClauses.some((clause) =>
+        /\b(?:animate|animation|move along|motion path)\b/i.test(clause),
+      )
+    ) {
+      gameActions.add("animate_transform");
+      gameActions.add("move_path");
+    }
+  }
   const scope: AuthoringEditScope = {
     ...base,
     kind: "selected",
     intent,
-    selectedId: selected,
+    selectedId: selected ?? targetId,
     targetId,
     entityIds,
     groupIds,
@@ -288,6 +329,7 @@ export function deriveAuthoringEditScope(
       descriptiveClauses.some((clause) =>
         /\b(?:collider|collision)\b/i.test(clause),
       ),
+    gameActions,
     environmentFields,
     sharedGeometryIds,
   };
@@ -448,31 +490,70 @@ function environmentAllowed(
   );
 }
 
+function permitsRuleEdit(scope: Selection, before: GameRule, after: GameRule) {
+  if (sameValue(before, after)) return true;
+  const { actions: oldActions, ...oldRule } = before;
+  const { actions: newActions, ...newRule } = after;
+  if (!sameValue(oldRule, newRule) || oldActions.length !== newActions.length)
+    return false;
+  const trigger = before.trigger;
+  const targetIds =
+    "entityId" in trigger
+      ? [trigger.entityId]
+      : trigger.type === "object-contact"
+        ? [trigger.firstId, trigger.secondId]
+        : [];
+  if (!targetIds.length || targetIds.some((id) => !scope.entityIds.has(id)))
+    return false;
+
+  return oldActions.every((action, index) => {
+    const next = newActions[index];
+    return (
+      sameValue(action, next) ||
+      (action.type === next.type &&
+        scope.gameActions.has(next.type) &&
+        (!("entityId" in next) ||
+          ("entityId" in action &&
+            next.entityId === action.entityId &&
+            scope.entityIds.has(next.entityId))))
+    );
+  });
+}
+
 function gameAllowed(
   scope: Selection,
   before: Project["game"],
   after: Project["game"],
 ) {
   if (sameValue(before, after)) return true;
-  if (!scope.allowCollider || !before?.physics || !after?.physics) return false;
-  const invariant = ({
-    physics,
-    ...program
-  }: NonNullable<Project["game"]>) => ({
+  if (!before || !after) return false;
+  const invariant = ({ physics, rules: _rules, ...program }: GameProgram) => ({
     ...program,
-    physics: {
-      ...physics!,
-      bodies: physics!.bodies.map((body) => {
-        if (!scope.entityIds.has(body.id) || !body.collider) return body;
-        const { collider, ...fixed } = body;
-        return {
-          ...fixed,
-          collider: { shape: collider.shape, friction: collider.friction },
-        };
-      }),
-    },
+    physics:
+      physics && scope.allowCollider
+        ? {
+            ...physics,
+            bodies: physics.bodies.map((body) => {
+              if (!scope.entityIds.has(body.id) || !body.collider) return body;
+              const { collider, ...fixed } = body;
+              return {
+                ...fixed,
+                collider: {
+                  shape: collider.shape,
+                  friction: collider.friction,
+                },
+              };
+            }),
+          }
+        : physics,
   });
-  return sameValue(invariant(before), invariant(after));
+  return (
+    sameValue(invariant(before), invariant(after)) &&
+    before.rules.length === after.rules.length &&
+    before.rules.every((rule, index) =>
+      permitsRuleEdit(scope, rule, after.rules[index]),
+    )
+  );
 }
 
 export function assertAuthoringEditCommand(

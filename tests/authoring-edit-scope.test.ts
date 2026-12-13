@@ -315,13 +315,31 @@ describe("revision-bound selected follow-ups", () => {
 
   it("rejects ambiguous named targets and honors a named descendant", () => {
     const baseline = world();
+    for (const selected of ["lantern", undefined]) {
+      const scope = deriveAuthoringEditScope(
+        "Recolor the Stone Stand blue",
+        selected,
+        baseline,
+      );
+      expect(scope).toMatchObject({ kind: "selected", targetId: "pedestal" });
+      expect(() =>
+        assertAuthoringEditCommand(scope, baseline, recolor),
+      ).toThrow(AuthoringEditScopeError);
+    }
     expect(() =>
       deriveAuthoringEditScope(
-        "Recolor the Stone Stand blue",
+        "Make this red and recolor the Stone Stand blue",
         "lantern",
         baseline,
       ),
-    ).toThrow(/outside the selection/);
+    ).toThrow(/another object/);
+    expect(() =>
+      deriveAuthoringEditScope(
+        "Adjust the Lantern and the Stone Stand",
+        "lantern",
+        baseline,
+      ),
+    ).toThrow(/multiple objects/);
     baseline.groups = [group("assembly")];
     baseline.entities.forEach((entity) => {
       entity.parentId = "assembly";
@@ -331,6 +349,29 @@ describe("revision-bound selected follow-ups", () => {
       AuthoringEditScopeError,
     );
     expect(scoped.apply(recolor).entities[0].color).toBe(recolor.color);
+  });
+
+  it("does not mistake a color in a shape creation request for a recolor", () => {
+    const baseline = world();
+    const selected = transaction(
+      baseline,
+      "Create an organic study with an orange ribbon tapering to a rounded tip.",
+    );
+    expect(selected.scope.intent).not.toBe("material");
+    expect(() =>
+      selected.apply({
+        type: "set_geometry",
+        id: "lantern",
+        geometry: { kind: "arch", detail: "refined" },
+      }),
+    ).not.toThrow();
+    expect(
+      deriveAuthoringEditScope(
+        "Build a garden beside the Lantern",
+        undefined,
+        baseline,
+      ).kind,
+    ).toBe("project");
   });
 
   it("allows explicitly named environment fields and explicitly whole-world edits", () => {
