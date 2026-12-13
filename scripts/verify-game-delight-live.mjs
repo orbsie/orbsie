@@ -86,7 +86,7 @@ const scopeScene = ({
   authoring,
   surfaceMaterialIndex,
   ...scene
-}) => scene;
+}) => JSON.parse(JSON.stringify(scene));
 
 class Halt extends Error {}
 
