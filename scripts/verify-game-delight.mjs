@@ -118,6 +118,7 @@ const report = {
   unexpectedLocalApiRequests: [],
   blockedExternalRequests: [],
   diagnosticReports: [],
+  captureFailures: [],
   pageErrors: [],
   forcedCanvasFallbackErrors: 0,
 };
@@ -429,6 +430,19 @@ function tabOptions(phone) {
   };
 }
 
+async function capture(page, name) {
+  const path = join(output, `${name}.png`);
+  try {
+    await page.screenshot({ path, animations: "disabled", timeout: 8000 });
+  } catch {
+    try {
+      await page.screenshot({ path, animations: "disabled", timeout: 8000 });
+    } catch (error) {
+      report.captureFailures.push({ name, reason: error.name });
+    }
+  }
+}
+
 async function contextFor(
   name,
   { phone = false, standalone = false, webgl = false } = {},
@@ -648,7 +662,7 @@ async function staticIntent(page, scenario) {
     assert(!report.staticBare.falseStaticCompletion);
     assert.match(completion, /gameplay|playable/i);
   }
-  await page.screenshot({ path: join(output, "bare-static-response.png") });
+  await capture(page, "bare-static-response");
 }
 
 function sceneCounts(project) {
@@ -677,7 +691,7 @@ async function explicitModel(page) {
   const original = project.entities.find(({ id }) => id === figureId);
   assert.equal(original.label, "Lantern Runner Figurine");
   assert(original.geometry.parts.length > 1);
-  await page.screenshot({ path: join(output, "editable-figurine.png") });
+  await capture(page, "editable-figurine");
   await button(page, "Show objects").click();
   await page.getByText(original.label, { exact: true }).click();
   await expect(button(page, "Clear selected object")).toBeVisible();
@@ -953,7 +967,7 @@ async function compactCompiler(page) {
   await walk("ArrowDown", [3, 0.42, 2]);
   for (const x of [4, 5, 6, 7]) await walk("ArrowRight", [x, 0.42, 2]);
   await expect(page.getByText("Final score: 1", { exact: true })).toBeVisible();
-  await page.screenshot({ path: join(output, "compiled-gate-win.png") });
+  await capture(page, "compiled-gate-win");
   await button(page, "One more adventure").click();
   await expect.poll(position).toEqual(compactSpawn);
   assert.equal((await read(page)).gameScore, 0);
@@ -988,7 +1002,7 @@ async function completed(page, scenario) {
   const coreWinMs = ms(submitted);
   assert.equal(scenario.requests[0].ended, undefined);
   assert(!scenario.requests[0].records.includes("commit_revision"));
-  await page.screenshot({ path: join(output, "core-win-stream-open.png") });
+  await capture(page, "core-win-stream-open");
   await restart(page, "One more adventure");
   const sampledMoveMs = await inputLatency(page, () =>
     keyMove(page, "ArrowUp"),
@@ -1073,7 +1087,7 @@ async function completed(page, scenario) {
   await restart(page, "One more adventure");
   report.playable.reloaded = true;
   report.playable.reloadedWinAndReset = true;
-  await page.screenshot({ path: join(output, "final-desktop-restarted.png") });
+  await capture(page, "final-desktop-restarted");
   await button(page, "Share Orb").click();
   const [download] = await Promise.all([
     page.waitForEvent("download", { timeout }),
@@ -1278,7 +1292,7 @@ async function offlinePlayback(name, { phone = false, webgl = false } = {}) {
     }
     if (!phone) await stage(page).focus();
     const timing = await frameTiming(page);
-    await page.screenshot({ path: join(output, name + "-start.png") });
+    await capture(page, name + "-start");
     const firstKeyToObservedFrameMs = await inputLatency(page, () =>
       phone ? touchMove(page, "Forward") : keyMove(page, winKeys[0]),
     );
@@ -1306,7 +1320,7 @@ async function offlinePlayback(name, { phone = false, webgl = false } = {}) {
       .toBe(baseline ? 3 : 0);
     if (!baseline)
       await expect(page.locator("[data-gameplay-cue]")).toHaveText("Game won");
-    await page.screenshot({ path: join(output, name + "-win.png") });
+    await capture(page, name + "-win");
     await restart(page, "Play again");
     if (!baseline)
       await expect(page.locator("[data-gameplay-cue]")).toBeHidden();
