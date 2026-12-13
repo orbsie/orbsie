@@ -37,12 +37,6 @@ export async function storeGenerationIncident(
         [GENERATION_INCIDENT_RETENTION_DAYS],
       );
 
-      const existing = await client.query(
-        "SELECT 1 FROM public.orbsie_generation_incidents WHERE run_id = $1",
-        [report.runId],
-      );
-      if (existing.rowCount) return "accepted";
-
       const result = await client.query<{
         total: number;
         recent: number;
@@ -69,7 +63,7 @@ export async function storeGenerationIncident(
       await client.query(
         `INSERT INTO public.orbsie_generation_incidents
          (run_id, request_id, session_id, visitor_hash, network_hash, report)
-       VALUES ($1, $2, $3, $4, $5, $6)`,
+       VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (run_id) DO NOTHING`,
         [
           report.runId,
           report.requestId ?? null,

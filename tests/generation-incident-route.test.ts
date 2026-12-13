@@ -212,6 +212,7 @@ describe.skipIf(!databaseUrl)("diagnostic ingestion against PostgreSQL", () => {
       ],
     );
     expect((await submit(report(), { ...network, cookie })).status).toBe(429);
+    expect((await submit(source, { ...network, cookie })).status).toBe(429);
     await pool.query(
       `INSERT INTO public.orbsie_generation_incidents (run_id, received_at, visitor_hash, network_hash, report)
        SELECT gen_random_uuid(), now(), $1, $2, '{}'::jsonb FROM generate_series(1, $3)`,
