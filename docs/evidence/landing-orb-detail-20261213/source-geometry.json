@@ -1,0 +1,326 @@
+[
+  {
+    "id": "fern-archipelago",
+    "instances": 705,
+    "compactInstances": 700,
+    "batches": 7,
+    "landmarkDraws": 7,
+    "landmarkTriangles": 54550,
+    "shadowTrianglesUpperBound": 19782,
+    "mainModels": [
+      {
+        "shape": "root-bridge",
+        "triangles": 10964,
+        "draws": 1
+      },
+      {
+        "shape": "wood-cottage",
+        "triangles": 7430,
+        "draws": 1
+      }
+    ],
+    "surfaceTriangles": 24320,
+    "surfaceBuildMs": 57.51009600000003,
+    "cloud": true,
+    "rings": false,
+    "publicFileBytes": {
+      "surface": 147524,
+      "normal": 122872,
+      "orm": 50754,
+      "portrait-1024": 129982,
+      "portrait-2048": 333386
+    }
+  },
+  {
+    "id": "deep-sea-currents",
+    "instances": 195,
+    "compactInstances": 189,
+    "batches": 9,
+    "landmarkDraws": 11,
+    "landmarkTriangles": 27591,
+    "shadowTrianglesUpperBound": 18555,
+    "mainModels": [
+      {
+        "shape": "pressure-dome",
+        "triangles": 12455,
+        "draws": 2
+      },
+      {
+        "shape": "manta",
+        "triangles": 4420,
+        "draws": 2
+      }
+    ],
+    "surfaceTriangles": 24320,
+    "surfaceBuildMs": 34.65764899999999,
+    "cloud": true,
+    "rings": false,
+    "publicFileBytes": {
+      "surface": 114108,
+      "normal": 568666,
+      "orm": 53866,
+      "emissive": 23776,
+      "portrait-1024": 173582,
+      "portrait-2048": 479968
+    }
+  },
+  {
+    "id": "ice-fractures",
+    "instances": 240,
+    "compactInstances": 229,
+    "batches": 11,
+    "landmarkDraws": 12,
+    "landmarkTriangles": 20738,
+    "shadowTrianglesUpperBound": 9038,
+    "mainModels": [
+      {
+        "shape": "ice-observatory",
+        "triangles": 7320,
+        "draws": 2
+      },
+      {
+        "shape": "frost-spires",
+        "triangles": 880,
+        "draws": 1
+      }
+    ],
+    "surfaceTriangles": 24320,
+    "surfaceBuildMs": 32.60043300000001,
+    "cloud": true,
+    "rings": false,
+    "publicFileBytes": {
+      "surface": 277748,
+      "normal": 668248,
+      "orm": 305638,
+      "portrait-1024": 129480,
+      "portrait-2048": 335384
+    }
+  },
+  {
+    "id": "desert-canyons",
+    "instances": 175,
+    "compactInstances": 165,
+    "batches": 11,
+    "landmarkDraws": 11,
+    "landmarkTriangles": 25408,
+    "shadowTrianglesUpperBound": 15896,
+    "mainModels": [
+      {
+        "shape": "sand-monument",
+        "triangles": 9748,
+        "draws": 1
+      },
+      {
+        "shape": "dune-ruin",
+        "triangles": 4776,
+        "draws": 1
+      }
+    ],
+    "surfaceTriangles": 24320,
+    "surfaceBuildMs": 35.68675299999995,
+    "cloud": false,
+    "rings": false,
+    "publicFileBytes": {
+      "surface": 164812,
+      "normal": 646290,
+      "orm": 102848,
+      "portrait-1024": 131260,
+      "portrait-2048": 317604
+    }
+  },
+  {
+    "id": "molten-cracks",
+    "instances": 195,
+    "compactInstances": 179,
+    "batches": 10,
+    "landmarkDraws": 11,
+    "landmarkTriangles": 19390,
+    "shadowTrianglesUpperBound": 10742,
+    "mainModels": [
+      {
+        "shape": "lava-forge",
+        "triangles": 7284,
+        "draws": 2
+      },
+      {
+        "shape": "basalt-cluster",
+        "triangles": 2344,
+        "draws": 1
+      }
+    ],
+    "surfaceTriangles": 24320,
+    "surfaceBuildMs": 27.943092999999976,
+    "cloud": true,
+    "rings": false,
+    "publicFileBytes": {
+      "surface": 227248,
+      "normal": 722810,
+      "orm": 172786,
+      "emissive": 99796,
+      "portrait-1024": 167036,
+      "portrait-2048": 431674
+    }
+  },
+  {
+    "id": "lunar-impact",
+    "instances": 320,
+    "compactInstances": 307,
+    "batches": 11,
+    "landmarkDraws": 15,
+    "landmarkTriangles": 32122,
+    "shadowTrianglesUpperBound": 17622,
+    "mainModels": [
+      {
+        "shape": "lunar-lander",
+        "triangles": 8544,
+        "draws": 3
+      },
+      {
+        "shape": "habitat",
+        "triangles": 6872,
+        "draws": 3
+      }
+    ],
+    "surfaceTriangles": 24320,
+    "surfaceBuildMs": 51.89002300000004,
+    "cloud": false,
+    "rings": false,
+    "publicFileBytes": {
+      "surface": 87342,
+      "normal": 759324,
+      "orm": 80708,
+      "portrait-1024": 114214,
+      "portrait-2048": 289764
+    }
+  },
+  {
+    "id": "neon-circuitry",
+    "instances": 595,
+    "compactInstances": 588,
+    "batches": 9,
+    "landmarkDraws": 13,
+    "landmarkTriangles": 39116,
+    "shadowTrianglesUpperBound": 12560,
+    "mainModels": [
+      {
+        "shape": "neon-core",
+        "triangles": 5036,
+        "draws": 3
+      },
+      {
+        "shape": "relay",
+        "triangles": 4268,
+        "draws": 3
+      }
+    ],
+    "surfaceTriangles": 24320,
+    "surfaceBuildMs": 34.56196799999998,
+    "cloud": false,
+    "rings": false,
+    "publicFileBytes": {
+      "surface": 412120,
+      "normal": 533404,
+      "orm": 240296,
+      "emissive": 79778,
+      "portrait-1024": 214356,
+      "portrait-2048": 537562
+    }
+  },
+  {
+    "id": "candy-strata",
+    "instances": 355,
+    "compactInstances": 322,
+    "batches": 10,
+    "landmarkDraws": 10,
+    "landmarkTriangles": 45680,
+    "shadowTrianglesUpperBound": 20390,
+    "mainModels": [
+      {
+        "shape": "cupcake",
+        "triangles": 10448,
+        "draws": 1
+      },
+      {
+        "shape": "peppermint",
+        "triangles": 7614,
+        "draws": 1
+      }
+    ],
+    "surfaceTriangles": 24320,
+    "surfaceBuildMs": 29.890686999999957,
+    "cloud": false,
+    "rings": false,
+    "publicFileBytes": {
+      "surface": 226820,
+      "normal": 626744,
+      "orm": 211268,
+      "portrait-1024": 139642,
+      "portrait-2048": 362862
+    }
+  },
+  {
+    "id": "ringed-gas-giant",
+    "instances": 90,
+    "compactInstances": 62,
+    "batches": 8,
+    "landmarkDraws": 8,
+    "landmarkTriangles": 43924,
+    "shadowTrianglesUpperBound": 28308,
+    "mainModels": [
+      {
+        "shape": "ring-satellite",
+        "triangles": 13300,
+        "draws": 1
+      },
+      {
+        "shape": "balloon",
+        "triangles": 13816,
+        "draws": 1
+      }
+    ],
+    "surfaceTriangles": 24320,
+    "surfaceBuildMs": 27.410425000000032,
+    "cloud": true,
+    "rings": true,
+    "publicFileBytes": {
+      "surface": 112524,
+      "normal": 293962,
+      "orm": 67122,
+      "portrait-1024": 159524,
+      "portrait-2048": 404632
+    }
+  },
+  {
+    "id": "crystal-geode",
+    "instances": 420,
+    "compactInstances": 402,
+    "batches": 8,
+    "landmarkDraws": 10,
+    "landmarkTriangles": 26048,
+    "shadowTrianglesUpperBound": 8934,
+    "mainModels": [
+      {
+        "shape": "crystal-grotto",
+        "triangles": 4924,
+        "draws": 2
+      },
+      {
+        "shape": "crystal-cluster",
+        "triangles": 3200,
+        "draws": 2
+      }
+    ],
+    "surfaceTriangles": 24320,
+    "surfaceBuildMs": 36.70838600000002,
+    "cloud": false,
+    "rings": false,
+    "publicFileBytes": {
+      "surface": 229480,
+      "normal": 632402,
+      "orm": 115898,
+      "emissive": 6590,
+      "portrait-1024": 143176,
+      "portrait-2048": 363888
+    }
+  }
+]

@@ -1,0 +1,1359 @@
+[
+  {
+    "url": "https://orbsie.com/",
+    "browser": "159.0.8154.58",
+    "lane": "desktop",
+    "nativeRequested": true,
+    "generationRequestsBlocked": 0,
+    "cases": [
+      {
+        "id": "fern-archipelago",
+        "http": 200,
+        "frameSample": {
+          "count": 18,
+          "p50Ms": 16.700000000000045,
+          "p95Ms": 16.700000000000045,
+          "callsP50": 14,
+          "submittedTrianglesP50": 111436
+        },
+        "webglRenderer": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA NVIDIA GeForce RTX 5080 (0x00002C02)), NVIDIA)",
+        "canvas": {
+          "width": 1440,
+          "height": 900,
+          "cssWidth": 1440,
+          "cssHeight": 900
+        },
+        "layout": {
+          "width": 1440,
+          "height": 900,
+          "dpr": 1,
+          "composer": {
+            "x": 493,
+            "y": 567.5,
+            "width": 454,
+            "height": 44,
+            "top": 567.5,
+            "right": 947,
+            "bottom": 611.5,
+            "left": 493
+          }
+        },
+        "firstContentfulPaintMs": 548,
+        "artResources": [
+          {
+            "path": "/landing-art/v10/fern-archipelago-surface.webp",
+            "encodedBodySize": 147524,
+            "transferSize": 147824,
+            "durationMs": 19.099999994039536,
+            "responseStatus": 200
+          },
+          {
+            "path": "/landing-art/v10/fern-archipelago-orm.webp",
+            "encodedBodySize": 50754,
+            "transferSize": 51054,
+            "durationMs": 14.699999988079071,
+            "responseStatus": 200
+          },
+          {
+            "path": "/landing-art/v10/fern-archipelago-normal.webp",
+            "encodedBodySize": 122872,
+            "transferSize": 123172,
+            "durationMs": 21.899999991059303,
+            "responseStatus": 200
+          }
+        ],
+        "routeTransferBytes": 1269670,
+        "errors": []
+      },
+      {
+        "id": "deep-sea-currents",
+        "http": 200,
+        "frameSample": {
+          "count": 18,
+          "p50Ms": 16.700000000000045,
+          "p95Ms": 33.399999999999864,
+          "callsP50": 20,
+          "submittedTrianglesP50": 83250
+        },
+        "webglRenderer": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA NVIDIA GeForce RTX 5080 (0x00002C02)), NVIDIA)",
+        "canvas": {
+          "width": 1440,
+          "height": 900,
+          "cssWidth": 1440,
+          "cssHeight": 900
+        },
+        "layout": {
+          "width": 1440,
+          "height": 900,
+          "dpr": 1,
+          "composer": {
+            "x": 493,
+            "y": 567.5,
+            "width": 454,
+            "height": 44,
+            "top": 567.5,
+            "right": 947,
+            "bottom": 611.5,
+            "left": 493
+          }
+        },
+        "firstContentfulPaintMs": 172,
+        "artResources": [
+          {
+            "path": "/landing-art/v10/deep-sea-currents-surface.webp",
+            "encodedBodySize": 114108,
+            "transferSize": 114408,
+            "durationMs": 20.5,
+            "responseStatus": 200
+          },
+          {
+            "path": "/landing-art/v10/deep-sea-currents-emissive.webp",
+            "encodedBodySize": 23776,
+            "transferSize": 24076,
+            "durationMs": 21.299999997019768,
+            "responseStatus": 200
+          },
+          {
+            "path": "/landing-art/v10/deep-sea-currents-normal.webp",
+            "encodedBodySize": 568666,
+            "transferSize": 568966,
+            "durationMs": 65.79999999701977,
+            "responseStatus": 200
+          },
+          {
+            "path": "/landing-art/v10/deep-sea-currents-orm.webp",
+            "encodedBodySize": 53866,
+            "transferSize": 54166,
+            "durationMs": 69.40000000596046,
+            "responseStatus": 200
+          }
+        ],
+        "routeTransferBytes": 1709546,
+        "errors": []
+      },
+      {
+        "id": "ice-fractures",
+        "http": 200,
+        "frameSample": {
+          "count": 18,
+          "p50Ms": 16.699999999999818,
+          "p95Ms": 16.700000000000045,
+          "callsP50": 21,
+          "submittedTrianglesP50": 66880
+        },
+        "webglRenderer": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA NVIDIA GeForce RTX 5080 (0x00002C02)), NVIDIA)",
+        "canvas": {
+          "width": 1440,
+          "height": 900,
+          "cssWidth": 1440,
+          "cssHeight": 900
+        },
+        "layout": {
+          "width": 1440,
+          "height": 900,
+          "dpr": 1,
+          "composer": {
+            "x": 493,
+            "y": 567.5,
+            "width": 454,
+            "height": 44,
+            "top": 567.5,
+            "right": 947,
+            "bottom": 611.5,
+            "left": 493
+          }
+        },
+        "firstContentfulPaintMs": 208,
+        "artResources": [
+          {
+            "path": "/landing-art/v10/ice-fractures-surface.webp",
+            "encodedBodySize": 277748,
+            "transferSize": 278048,
+            "durationMs": 62,
+            "responseStatus": 200
+          },
+          {
+            "path": "/landing-art/v10/ice-fractures-orm.webp",
+            "encodedBodySize": 305638,
+            "transferSize": 305938,
+            "durationMs": 62.79999999701977,
+            "responseStatus": 200
+          },
+          {
+            "path": "/landing-art/v10/ice-fractures-normal.webp",
+            "encodedBodySize": 668248,
+            "transferSize": 668548,
+            "durationMs": 87.3999999910593,
+            "responseStatus": 200
+          }
+        ],
+        "routeTransferBytes": 2200464,
+        "errors": []
+      },
+      {
+        "id": "desert-canyons",
+        "http": 200,
+        "frameSample": {
+          "count": 18,
+          "p50Ms": 16.700000000000045,
+          "p95Ms": 16.799999999999955,
+          "callsP50": 18,
+          "submittedTrianglesP50": 71640
+        },
+        "webglRenderer": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA NVIDIA GeForce RTX 5080 (0x00002C02)), NVIDIA)",
+        "canvas": {
+          "width": 1440,
+          "height": 900,
+          "cssWidth": 1440,
+          "cssHeight": 900
+        },
+        "layout": {
+          "width": 1440,
+          "height": 900,
+          "dpr": 1,
+          "composer": {
+            "x": 493,
+            "y": 567.5,
+            "width": 454,
+            "height": 44,
+            "top": 567.5,
+            "right": 947,
+            "bottom": 611.5,
+            "left": 493
+          }
+        },
+        "firstContentfulPaintMs": 104,
+        "artResources": [
+          {
+            "path": "/landing-art/v10/desert-canyons-surface.webp",
+            "encodedBodySize": 164812,
+            "transferSize": 165112,
+            "durationMs": 17.299999997019768,
+            "responseStatus": 200
+          },
+          {
+            "path": "/landing-art/v10/desert-canyons-normal.webp",
+            "encodedBodySize": 646290,
+            "transferSize": 646590,
+            "durationMs": 66.29999999701977,
+            "responseStatus": 200
+          },
+          {
+            "path": "/landing-art/v10/desert-canyons-orm.webp",
+            "encodedBodySize": 102848,
+            "transferSize": 103148,
+            "durationMs": 23.299999997019768,
+            "responseStatus": 200
+          }
+        ],
+        "routeTransferBytes": 1862780,
+        "errors": []
+      },
+      {
+        "id": "molten-cracks",
+        "http": 200,
+        "frameSample": {
+          "count": 18,
+          "p50Ms": 16.700000000000045,
+          "p95Ms": 166.70000000000005,
+          "callsP50": 20,
+          "submittedTrianglesP50": 67236
+        },
+        "webglRenderer": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA NVIDIA GeForce RTX 5080 (0x00002C02)), NVIDIA)",
+        "canvas": {
+          "width": 1440,
+          "height": 900,
+          "cssWidth": 1440,
+          "cssHeight": 900
+        },
+        "layout": {
+          "width": 1440,
+          "height": 900,
+          "dpr": 1,
+          "composer": {
+            "x": 493,
+            "y": 567.5,
+            "width": 454,
+            "height": 44,
+            "top": 567.5,
+            "right": 947,
+            "bottom": 611.5,
+            "left": 493
+          }
+        },
+        "firstContentfulPaintMs": 104,
+        "artResources": [
+          {
+            "path": "/landing-art/v10/molten-cracks-surface.webp",
+            "encodedBodySize": 227248,
+            "transferSize": 227548,
+            "durationMs": 335.6000000089407,
+            "responseStatus": 200
+          },
+          {
+            "path": "/landing-art/v10/molten-cracks-orm.webp",
+            "encodedBodySize": 172786,
+            "transferSize": 173086,
+            "durationMs": 219.90000000596046,
+            "responseStatus": 200
+          },
+          {
+            "path": "/landing-art/v10/molten-cracks-emissive.webp",
+            "encodedBodySize": 99796,
+            "transferSize": 100096,
+            "durationMs": 233.20000000298023,
+            "responseStatus": 200
+          },
+          {
+            "path": "/landing-art/v10/molten-cracks-normal.webp",
+            "encodedBodySize": 722810,
+            "transferSize": 723110,
+            "durationMs": 315.40000000596046,
+            "responseStatus": 200
+          }
+        ],
+        "routeTransferBytes": 2171770,
+        "errors": []
+      },
+      {
+        "id": "lunar-impact",
+        "http": 200,
+        "frameSample": {
+          "count": 18,
+          "p50Ms": 16.699999999999818,
+          "p95Ms": 133.39999999999998,
+          "callsP50": 27,
+          "submittedTrianglesP50": 80080
+        },
+        "webglRenderer": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA NVIDIA GeForce RTX 5080 (0x00002C02)), NVIDIA)",
+        "canvas": {
+          "width": 1440,
+          "height": 900,
+          "cssWidth": 1440,
+          "cssHeight": 900
+        },
+        "layout": {
+          "width": 1440,
+          "height": 900,
+          "dpr": 1,
+          "composer": {
+            "x": 493,
+            "y": 567.5,
+            "width": 454,
+            "height": 44,
+            "top": 567.5,
+            "right": 947,
+            "bottom": 611.5,
+            "left": 493
+          }
+        },
+        "firstContentfulPaintMs": 160,
+        "artResources": [
+          {
+            "path": "/landing-art/v10/lunar-impact-surface.webp",
+            "encodedBodySize": 87342,
+            "transferSize": 87642,
+            "durationMs": 104.20000000298023,
+            "responseStatus": 200
+          },
+          {
+            "path": "/landing-art/v10/lunar-impact-orm.webp",
+            "encodedBodySize": 80708,
+            "transferSize": 81008,
+            "durationMs": 108.40000000596046,
+            "responseStatus": 200
+          },
+          {
+            "path": "/landing-art/v10/lunar-impact-normal.webp",
+            "encodedBodySize": 759324,
+            "transferSize": 759624,
+            "durationMs": 254.40000000596046,
+            "responseStatus": 200
+          }
+        ],
+        "routeTransferBytes": 1876204,
+        "errors": []
+      },
+      {
+        "id": "neon-circuitry",
+        "http": 200,
+        "frameSample": {
+          "count": 18,
+          "p50Ms": 16.699999999999818,
+          "p95Ms": 150,
+          "callsP50": 23,
+          "submittedTrianglesP50": 82012
+        },
+        "webglRenderer": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA NVIDIA GeForce RTX 5080 (0x00002C02)), NVIDIA)",
+        "canvas": {
+          "width": 1440,
+          "height": 900,
+          "cssWidth": 1440,
+          "cssHeight": 900
+        },
+        "layout": {
+          "width": 1440,
+          "height": 900,
+          "dpr": 1,
+          "composer": {
+            "x": 493,
+            "y": 567.5,
+            "width": 454,
+            "height": 44,
+            "top": 567.5,
+            "right": 947,
+            "bottom": 611.5,
+            "left": 493
+          }
+        },
+        "firstContentfulPaintMs": 108,
+        "artResources": [
+          {
+            "path": "/landing-art/v10/neon-circuitry-surface.webp",
+            "encodedBodySize": 412120,
+            "transferSize": 412420,
+            "durationMs": 447.1000000089407,
+            "responseStatus": 200
+          },
+          {
+            "path": "/landing-art/v10/neon-circuitry-emissive.webp",
+            "encodedBodySize": 79778,
+            "transferSize": 80078,
+            "durationMs": 127.3999999910593,
+            "responseStatus": 200
+          },
+          {
+            "path": "/landing-art/v10/neon-circuitry-normal.webp",
+            "encodedBodySize": 533404,
+            "transferSize": 533704,
+            "durationMs": 257.3999999910593,
+            "responseStatus": 200
+          },
+          {
+            "path": "/landing-art/v10/neon-circuitry-orm.webp",
+            "encodedBodySize": 240296,
+            "transferSize": 240596,
+            "durationMs": 310.79999999701977,
+            "responseStatus": 200
+          }
+        ],
+        "routeTransferBytes": 2214728,
+        "errors": []
+      },
+      {
+        "id": "candy-strata",
+        "http": 200,
+        "frameSample": {
+          "count": 18,
+          "p50Ms": 16.700000000000045,
+          "p95Ms": 16.700000000000045,
+          "callsP50": 16,
+          "submittedTrianglesP50": 96406
+        },
+        "webglRenderer": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA NVIDIA GeForce RTX 5080 (0x00002C02)), NVIDIA)",
+        "canvas": {
+          "width": 1440,
+          "height": 900,
+          "cssWidth": 1440,
+          "cssHeight": 900
+        },
+        "layout": {
+          "width": 1440,
+          "height": 900,
+          "dpr": 1,
+          "composer": {
+            "x": 493,
+            "y": 567.5,
+            "width": 454,
+            "height": 44,
+            "top": 567.5,
+            "right": 947,
+            "bottom": 611.5,
+            "left": 493
+          }
+        },
+        "firstContentfulPaintMs": 120,
+        "artResources": [
+          {
+            "path": "/landing-art/v10/candy-strata-surface.webp",
+            "encodedBodySize": 226820,
+            "transferSize": 227120,
+            "durationMs": 177.80000001192093,
+            "responseStatus": 200
+          },
+          {
+            "path": "/landing-art/v10/candy-strata-normal.webp",
+            "encodedBodySize": 626744,
+            "transferSize": 627044,
+            "durationMs": 147.20000000298023,
+            "responseStatus": 200
+          },
+          {
+            "path": "/landing-art/v10/candy-strata-orm.webp",
+            "encodedBodySize": 211268,
+            "transferSize": 211568,
+            "durationMs": 177.40000000596046,
+            "responseStatus": 200
+          }
+        ],
+        "routeTransferBytes": 2013662,
+        "errors": []
+      },
+      {
+        "id": "ringed-gas-giant",
+        "http": 200,
+        "frameSample": {
+          "count": 18,
+          "p50Ms": 16.700000000000045,
+          "p95Ms": 33.30000000000007,
+          "callsP50": 19,
+          "submittedTrianglesP50": 110360
+        },
+        "webglRenderer": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA NVIDIA GeForce RTX 5080 (0x00002C02)), NVIDIA)",
+        "canvas": {
+          "width": 1440,
+          "height": 900,
+          "cssWidth": 1440,
+          "cssHeight": 900
+        },
+        "layout": {
+          "width": 1440,
+          "height": 900,
+          "dpr": 1,
+          "composer": {
+            "x": 493,
+            "y": 567.5,
+            "width": 454,
+            "height": 44,
+            "top": 567.5,
+            "right": 947,
+            "bottom": 611.5,
+            "left": 493
+          }
+        },
+        "firstContentfulPaintMs": 180,
+        "artResources": [
+          {
+            "path": "/landing-art/v10/ringed-gas-giant-surface.webp",
+            "encodedBodySize": 112524,
+            "transferSize": 112824,
+            "durationMs": 42.80000001192093,
+            "responseStatus": 200
+          },
+          {
+            "path": "/landing-art/v10/ringed-gas-giant-normal.webp",
+            "encodedBodySize": 293962,
+            "transferSize": 294262,
+            "durationMs": 35.70000000298023,
+            "responseStatus": 200
+          },
+          {
+            "path": "/landing-art/v10/ringed-gas-giant-orm.webp",
+            "encodedBodySize": 67122,
+            "transferSize": 67422,
+            "durationMs": 49.3999999910593,
+            "responseStatus": 200
+          }
+        ],
+        "routeTransferBytes": 1422438,
+        "errors": []
+      },
+      {
+        "id": "crystal-geode",
+        "http": 200,
+        "frameSample": {
+          "count": 18,
+          "p50Ms": 16.600000000000023,
+          "p95Ms": 16.800000000000182,
+          "callsP50": 18,
+          "submittedTrianglesP50": 65318
+        },
+        "webglRenderer": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA NVIDIA GeForce RTX 5080 (0x00002C02)), NVIDIA)",
+        "canvas": {
+          "width": 1440,
+          "height": 900,
+          "cssWidth": 1440,
+          "cssHeight": 900
+        },
+        "layout": {
+          "width": 1440,
+          "height": 900,
+          "dpr": 1,
+          "composer": {
+            "x": 493,
+            "y": 567.5,
+            "width": 454,
+            "height": 44,
+            "top": 567.5,
+            "right": 947,
+            "bottom": 611.5,
+            "left": 493
+          }
+        },
+        "firstContentfulPaintMs": 132,
+        "artResources": [
+          {
+            "path": "/landing-art/v10/crystal-geode-surface.webp",
+            "encodedBodySize": 229480,
+            "transferSize": 229780,
+            "durationMs": 140.40000000596046,
+            "responseStatus": 200
+          },
+          {
+            "path": "/landing-art/v10/crystal-geode-normal.webp",
+            "encodedBodySize": 632402,
+            "transferSize": 632702,
+            "durationMs": 195,
+            "responseStatus": 200
+          },
+          {
+            "path": "/landing-art/v10/crystal-geode-orm.webp",
+            "encodedBodySize": 115898,
+            "transferSize": 116198,
+            "durationMs": 115,
+            "responseStatus": 200
+          },
+          {
+            "path": "/landing-art/v10/crystal-geode-emissive.webp",
+            "encodedBodySize": 6590,
+            "transferSize": 6890,
+            "durationMs": 115.79999999701977,
+            "responseStatus": 200
+          }
+        ],
+        "routeTransferBytes": 1933500,
+        "errors": []
+      }
+    ]
+  },
+  {
+    "url": "https://orbsie.com/",
+    "browser": "159.0.8154.58",
+    "lane": "mobile",
+    "nativeRequested": true,
+    "generationRequestsBlocked": 0,
+    "cases": [
+      {
+        "id": "fern-archipelago",
+        "http": 200,
+        "frameSample": {
+          "count": 18,
+          "p50Ms": 16.699999999999818,
+          "p95Ms": 16.799999999999955,
+          "callsP50": 14,
+          "submittedTrianglesP50": 111436
+        },
+        "webglRenderer": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA NVIDIA GeForce RTX 5080 (0x00002C02)), NVIDIA)",
+        "canvas": {
+          "width": 585,
+          "height": 1266,
+          "cssWidth": 390,
+          "cssHeight": 844
+        },
+        "layout": {
+          "width": 390,
+          "height": 844,
+          "dpr": 2,
+          "composer": {
+            "x": 39,
+            "y": 633.6875,
+            "width": 312,
+            "height": 44,
+            "top": 633.6875,
+            "right": 351,
+            "bottom": 677.6875,
+            "left": 39
+          }
+        },
+        "firstContentfulPaintMs": 564,
+        "artResources": [
+          {
+            "path": "/landing-art/v10/fern-archipelago-surface.webp",
+            "encodedBodySize": 147524,
+            "transferSize": 147824,
+            "durationMs": 26.100000008940697,
+            "responseStatus": 200
+          },
+          {
+            "path": "/landing-art/v10/fern-archipelago-normal.webp",
+            "encodedBodySize": 122872,
+            "transferSize": 123172,
+            "durationMs": 36.3999999910593,
+            "responseStatus": 200
+          },
+          {
+            "path": "/landing-art/v10/fern-archipelago-orm.webp",
+            "encodedBodySize": 50754,
+            "transferSize": 51054,
+            "durationMs": 41.8999999910593,
+            "responseStatus": 200
+          }
+        ],
+        "routeTransferBytes": 1269980,
+        "errors": []
+      },
+      {
+        "id": "deep-sea-currents",
+        "http": 200,
+        "frameSample": {
+          "count": 18,
+          "p50Ms": 16.699999999999818,
+          "p95Ms": 16.800000000000182,
+          "callsP50": 20,
+          "submittedTrianglesP50": 83250
+        },
+        "webglRenderer": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA NVIDIA GeForce RTX 5080 (0x00002C02)), NVIDIA)",
+        "canvas": {
+          "width": 585,
+          "height": 1266,
+          "cssWidth": 390,
+          "cssHeight": 844
+        },
+        "layout": {
+          "width": 390,
+          "height": 844,
+          "dpr": 2,
+          "composer": {
+            "x": 39,
+            "y": 633.6875,
+            "width": 312,
+            "height": 44,
+            "top": 633.6875,
+            "right": 351,
+            "bottom": 677.6875,
+            "left": 39
+          }
+        },
+        "firstContentfulPaintMs": 96,
+        "artResources": [
+          {
+            "path": "/landing-art/v10/deep-sea-currents-surface.webp",
+            "encodedBodySize": 114108,
+            "transferSize": 114408,
+            "durationMs": 26.700000002980232,
+            "responseStatus": 200
+          },
+          {
+            "path": "/landing-art/v10/deep-sea-currents-normal.webp",
+            "encodedBodySize": 568666,
+            "transferSize": 568966,
+            "durationMs": 229.90000000596046,
+            "responseStatus": 200
+          },
+          {
+            "path": "/landing-art/v10/deep-sea-currents-orm.webp",
+            "encodedBodySize": 53866,
+            "transferSize": 54166,
+            "durationMs": 32.599999994039536,
+            "responseStatus": 200
+          },
+          {
+            "path": "/landing-art/v10/deep-sea-currents-emissive.webp",
+            "encodedBodySize": 23776,
+            "transferSize": 24076,
+            "durationMs": 37.20000000298023,
+            "responseStatus": 200
+          }
+        ],
+        "routeTransferBytes": 1709546,
+        "errors": []
+      },
+      {
+        "id": "ice-fractures",
+        "http": 200,
+        "frameSample": {
+          "count": 18,
+          "p50Ms": 16.699999999999818,
+          "p95Ms": 16.799999999999955,
+          "callsP50": 21,
+          "submittedTrianglesP50": 66880
+        },
+        "webglRenderer": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA NVIDIA GeForce RTX 5080 (0x00002C02)), NVIDIA)",
+        "canvas": {
+          "width": 585,
+          "height": 1266,
+          "cssWidth": 390,
+          "cssHeight": 844
+        },
+        "layout": {
+          "width": 390,
+          "height": 844,
+          "dpr": 2,
+          "composer": {
+            "x": 39,
+            "y": 633.6875,
+            "width": 312,
+            "height": 44,
+            "top": 633.6875,
+            "right": 351,
+            "bottom": 677.6875,
+            "left": 39
+          }
+        },
+        "firstContentfulPaintMs": 160,
+        "artResources": [
+          {
+            "path": "/landing-art/v10/ice-fractures-surface.webp",
+            "encodedBodySize": 277748,
+            "transferSize": 278048,
+            "durationMs": 40.5,
+            "responseStatus": 200
+          },
+          {
+            "path": "/landing-art/v10/ice-fractures-normal.webp",
+            "encodedBodySize": 668248,
+            "transferSize": 668548,
+            "durationMs": 103.69999998807907,
+            "responseStatus": 200
+          },
+          {
+            "path": "/landing-art/v10/ice-fractures-orm.webp",
+            "encodedBodySize": 305638,
+            "transferSize": 305938,
+            "durationMs": 148.79999999701977,
+            "responseStatus": 200
+          }
+        ],
+        "routeTransferBytes": 2200464,
+        "errors": []
+      },
+      {
+        "id": "desert-canyons",
+        "http": 200,
+        "frameSample": {
+          "count": 18,
+          "p50Ms": 16.699999999999932,
+          "p95Ms": 16.799999999999955,
+          "callsP50": 18,
+          "submittedTrianglesP50": 71640
+        },
+        "webglRenderer": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA NVIDIA GeForce RTX 5080 (0x00002C02)), NVIDIA)",
+        "canvas": {
+          "width": 585,
+          "height": 1266,
+          "cssWidth": 390,
+          "cssHeight": 844
+        },
+        "layout": {
+          "width": 390,
+          "height": 844,
+          "dpr": 2,
+          "composer": {
+            "x": 39,
+            "y": 633.6875,
+            "width": 312,
+            "height": 44,
+            "top": 633.6875,
+            "right": 351,
+            "bottom": 677.6875,
+            "left": 39
+          }
+        },
+        "firstContentfulPaintMs": 156,
+        "artResources": [
+          {
+            "path": "/landing-art/v10/desert-canyons-surface.webp",
+            "encodedBodySize": 164812,
+            "transferSize": 165112,
+            "durationMs": 25.900000005960464,
+            "responseStatus": 200
+          },
+          {
+            "path": "/landing-art/v10/desert-canyons-normal.webp",
+            "encodedBodySize": 646290,
+            "transferSize": 646590,
+            "durationMs": 24.299999997019768,
+            "responseStatus": 200
+          },
+          {
+            "path": "/landing-art/v10/desert-canyons-orm.webp",
+            "encodedBodySize": 102848,
+            "transferSize": 103148,
+            "durationMs": 34.5,
+            "responseStatus": 200
+          }
+        ],
+        "routeTransferBytes": 1862780,
+        "errors": []
+      },
+      {
+        "id": "molten-cracks",
+        "http": 200,
+        "frameSample": {
+          "count": 18,
+          "p50Ms": 16.700000000000045,
+          "p95Ms": 16.799999999999955,
+          "callsP50": 19,
+          "submittedTrianglesP50": 67236
+        },
+        "webglRenderer": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA NVIDIA GeForce RTX 5080 (0x00002C02)), NVIDIA)",
+        "canvas": {
+          "width": 585,
+          "height": 1266,
+          "cssWidth": 390,
+          "cssHeight": 844
+        },
+        "layout": {
+          "width": 390,
+          "height": 844,
+          "dpr": 2,
+          "composer": {
+            "x": 39,
+            "y": 633.6875,
+            "width": 312,
+            "height": 44,
+            "top": 633.6875,
+            "right": 351,
+            "bottom": 677.6875,
+            "left": 39
+          }
+        },
+        "firstContentfulPaintMs": 112,
+        "artResources": [
+          {
+            "path": "/landing-art/v10/molten-cracks-surface.webp",
+            "encodedBodySize": 227248,
+            "transferSize": 227548,
+            "durationMs": 17.299999997019768,
+            "responseStatus": 200
+          },
+          {
+            "path": "/landing-art/v10/molten-cracks-orm.webp",
+            "encodedBodySize": 172786,
+            "transferSize": 173086,
+            "durationMs": 22,
+            "responseStatus": 200
+          },
+          {
+            "path": "/landing-art/v10/molten-cracks-normal.webp",
+            "encodedBodySize": 722810,
+            "transferSize": 723110,
+            "durationMs": 49.099999994039536,
+            "responseStatus": 200
+          },
+          {
+            "path": "/landing-art/v10/molten-cracks-emissive.webp",
+            "encodedBodySize": 99796,
+            "transferSize": 100096,
+            "durationMs": 19.099999994039536,
+            "responseStatus": 200
+          }
+        ],
+        "routeTransferBytes": 2171770,
+        "errors": []
+      },
+      {
+        "id": "lunar-impact",
+        "http": 200,
+        "frameSample": {
+          "count": 18,
+          "p50Ms": 16.700000000000045,
+          "p95Ms": 16.799999999999955,
+          "callsP50": 27,
+          "submittedTrianglesP50": 80080
+        },
+        "webglRenderer": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA NVIDIA GeForce RTX 5080 (0x00002C02)), NVIDIA)",
+        "canvas": {
+          "width": 585,
+          "height": 1266,
+          "cssWidth": 390,
+          "cssHeight": 844
+        },
+        "layout": {
+          "width": 390,
+          "height": 844,
+          "dpr": 2,
+          "composer": {
+            "x": 39,
+            "y": 633.6875,
+            "width": 312,
+            "height": 44,
+            "top": 633.6875,
+            "right": 351,
+            "bottom": 677.6875,
+            "left": 39
+          }
+        },
+        "firstContentfulPaintMs": 116,
+        "artResources": [
+          {
+            "path": "/landing-art/v10/lunar-impact-surface.webp",
+            "encodedBodySize": 87342,
+            "transferSize": 87642,
+            "durationMs": 19,
+            "responseStatus": 200
+          },
+          {
+            "path": "/landing-art/v10/lunar-impact-orm.webp",
+            "encodedBodySize": 80708,
+            "transferSize": 81008,
+            "durationMs": 23.400000005960464,
+            "responseStatus": 200
+          },
+          {
+            "path": "/landing-art/v10/lunar-impact-normal.webp",
+            "encodedBodySize": 759324,
+            "transferSize": 759624,
+            "durationMs": 33.20000000298023,
+            "responseStatus": 200
+          }
+        ],
+        "routeTransferBytes": 1876204,
+        "errors": []
+      },
+      {
+        "id": "neon-circuitry",
+        "http": 200,
+        "frameSample": {
+          "count": 18,
+          "p50Ms": 16.700000000000045,
+          "p95Ms": 16.700000000000045,
+          "callsP50": 23,
+          "submittedTrianglesP50": 82012
+        },
+        "webglRenderer": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA NVIDIA GeForce RTX 5080 (0x00002C02)), NVIDIA)",
+        "canvas": {
+          "width": 585,
+          "height": 1266,
+          "cssWidth": 390,
+          "cssHeight": 844
+        },
+        "layout": {
+          "width": 390,
+          "height": 844,
+          "dpr": 2,
+          "composer": {
+            "x": 39,
+            "y": 633.6875,
+            "width": 312,
+            "height": 44,
+            "top": 633.6875,
+            "right": 351,
+            "bottom": 677.6875,
+            "left": 39
+          }
+        },
+        "firstContentfulPaintMs": 152,
+        "artResources": [
+          {
+            "path": "/landing-art/v10/neon-circuitry-surface.webp",
+            "encodedBodySize": 412120,
+            "transferSize": 412420,
+            "durationMs": 59.400000005960464,
+            "responseStatus": 200
+          },
+          {
+            "path": "/landing-art/v10/neon-circuitry-emissive.webp",
+            "encodedBodySize": 79778,
+            "transferSize": 80078,
+            "durationMs": 13.599999994039536,
+            "responseStatus": 200
+          },
+          {
+            "path": "/landing-art/v10/neon-circuitry-normal.webp",
+            "encodedBodySize": 533404,
+            "transferSize": 533704,
+            "durationMs": 29.5,
+            "responseStatus": 200
+          },
+          {
+            "path": "/landing-art/v10/neon-circuitry-orm.webp",
+            "encodedBodySize": 240296,
+            "transferSize": 240596,
+            "durationMs": 39.5,
+            "responseStatus": 200
+          }
+        ],
+        "routeTransferBytes": 2214728,
+        "errors": []
+      },
+      {
+        "id": "candy-strata",
+        "http": 200,
+        "frameSample": {
+          "count": 18,
+          "p50Ms": 16.699999999999932,
+          "p95Ms": 16.799999999999955,
+          "callsP50": 16,
+          "submittedTrianglesP50": 96406
+        },
+        "webglRenderer": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA NVIDIA GeForce RTX 5080 (0x00002C02)), NVIDIA)",
+        "canvas": {
+          "width": 585,
+          "height": 1266,
+          "cssWidth": 390,
+          "cssHeight": 844
+        },
+        "layout": {
+          "width": 390,
+          "height": 844,
+          "dpr": 2,
+          "composer": {
+            "x": 39,
+            "y": 633.6875,
+            "width": 312,
+            "height": 44,
+            "top": 633.6875,
+            "right": 351,
+            "bottom": 677.6875,
+            "left": 39
+          }
+        },
+        "firstContentfulPaintMs": 104,
+        "artResources": [
+          {
+            "path": "/landing-art/v10/candy-strata-surface.webp",
+            "encodedBodySize": 226820,
+            "transferSize": 227120,
+            "durationMs": 67.20000000298023,
+            "responseStatus": 200
+          },
+          {
+            "path": "/landing-art/v10/candy-strata-normal.webp",
+            "encodedBodySize": 626744,
+            "transferSize": 627044,
+            "durationMs": 49.5,
+            "responseStatus": 200
+          },
+          {
+            "path": "/landing-art/v10/candy-strata-orm.webp",
+            "encodedBodySize": 211268,
+            "transferSize": 211568,
+            "durationMs": 35,
+            "responseStatus": 200
+          }
+        ],
+        "routeTransferBytes": 2013662,
+        "errors": []
+      },
+      {
+        "id": "ringed-gas-giant",
+        "http": 200,
+        "frameSample": {
+          "count": 18,
+          "p50Ms": 16.699999999999818,
+          "p95Ms": 16.700000000000045,
+          "callsP50": 19,
+          "submittedTrianglesP50": 110360
+        },
+        "webglRenderer": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA NVIDIA GeForce RTX 5080 (0x00002C02)), NVIDIA)",
+        "canvas": {
+          "width": 585,
+          "height": 1266,
+          "cssWidth": 390,
+          "cssHeight": 844
+        },
+        "layout": {
+          "width": 390,
+          "height": 844,
+          "dpr": 2,
+          "composer": {
+            "x": 39,
+            "y": 633.6875,
+            "width": 312,
+            "height": 44,
+            "top": 633.6875,
+            "right": 351,
+            "bottom": 677.6875,
+            "left": 39
+          }
+        },
+        "firstContentfulPaintMs": 140,
+        "artResources": [
+          {
+            "path": "/landing-art/v10/ringed-gas-giant-surface.webp",
+            "encodedBodySize": 112524,
+            "transferSize": 112824,
+            "durationMs": 38.400000005960464,
+            "responseStatus": 200
+          },
+          {
+            "path": "/landing-art/v10/ringed-gas-giant-orm.webp",
+            "encodedBodySize": 67122,
+            "transferSize": 67422,
+            "durationMs": 19.099999994039536,
+            "responseStatus": 200
+          },
+          {
+            "path": "/landing-art/v10/ringed-gas-giant-normal.webp",
+            "encodedBodySize": 293962,
+            "transferSize": 294262,
+            "durationMs": 92.79999999701977,
+            "responseStatus": 200
+          }
+        ],
+        "routeTransferBytes": 1422438,
+        "errors": []
+      },
+      {
+        "id": "crystal-geode",
+        "http": 200,
+        "frameSample": {
+          "count": 18,
+          "p50Ms": 16.700000000000045,
+          "p95Ms": 16.799999999999955,
+          "callsP50": 18,
+          "submittedTrianglesP50": 65318
+        },
+        "webglRenderer": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA NVIDIA GeForce RTX 5080 (0x00002C02)), NVIDIA)",
+        "canvas": {
+          "width": 585,
+          "height": 1266,
+          "cssWidth": 390,
+          "cssHeight": 844
+        },
+        "layout": {
+          "width": 390,
+          "height": 844,
+          "dpr": 2,
+          "composer": {
+            "x": 39,
+            "y": 633.6875,
+            "width": 312,
+            "height": 44,
+            "top": 633.6875,
+            "right": 351,
+            "bottom": 677.6875,
+            "left": 39
+          }
+        },
+        "firstContentfulPaintMs": 136,
+        "artResources": [
+          {
+            "path": "/landing-art/v10/crystal-geode-surface.webp",
+            "encodedBodySize": 229480,
+            "transferSize": 229780,
+            "durationMs": 68.5,
+            "responseStatus": 200
+          },
+          {
+            "path": "/landing-art/v10/crystal-geode-normal.webp",
+            "encodedBodySize": 632402,
+            "transferSize": 632702,
+            "durationMs": 66.1000000089407,
+            "responseStatus": 200
+          },
+          {
+            "path": "/landing-art/v10/crystal-geode-orm.webp",
+            "encodedBodySize": 115898,
+            "transferSize": 116198,
+            "durationMs": 15.799999997019768,
+            "responseStatus": 200
+          },
+          {
+            "path": "/landing-art/v10/crystal-geode-emissive.webp",
+            "encodedBodySize": 6590,
+            "transferSize": 6890,
+            "durationMs": 69.20000000298023,
+            "responseStatus": 200
+          }
+        ],
+        "routeTransferBytes": 1933500,
+        "errors": []
+      }
+    ]
+  },
+  {
+    "url": "https://orbsie.com/",
+    "browser": "159.0.8154.58",
+    "lane": "fallback",
+    "nativeRequested": false,
+    "generationRequestsBlocked": 0,
+    "cases": [
+      {
+        "id": "fern-archipelago",
+        "http": 200,
+        "frameSample": {
+          "count": 18,
+          "p50Ms": 16.700000000000045,
+          "p95Ms": 33.40000000000009,
+          "callsP50": null,
+          "submittedTrianglesP50": null
+        },
+        "webglRenderer": "Canvas2D",
+        "canvas": {
+          "width": 585,
+          "height": 1266,
+          "cssWidth": 390,
+          "cssHeight": 844
+        },
+        "layout": {
+          "width": 390,
+          "height": 844,
+          "dpr": 2,
+          "composer": {
+            "x": 39,
+            "y": 633.6875,
+            "width": 312,
+            "height": 44,
+            "top": 633.6875,
+            "right": 351,
+            "bottom": 677.6875,
+            "left": 39
+          }
+        },
+        "firstContentfulPaintMs": 772,
+        "artResources": [
+          {
+            "path": "/landing-art/v10/fern-archipelago-portrait-1024.webp",
+            "encodedBodySize": 129982,
+            "transferSize": 130282,
+            "durationMs": 135.29999999701977,
+            "responseStatus": 200
+          }
+        ],
+        "routeTransferBytes": 1078212,
+        "errors": [
+          "THREE.WebGLRenderer: Error creating WebGL context."
+        ]
+      },
+      {
+        "id": "ringed-gas-giant",
+        "http": 200,
+        "frameSample": {
+          "count": 18,
+          "p50Ms": 16.700000000000045,
+          "p95Ms": 50,
+          "callsP50": null,
+          "submittedTrianglesP50": null
+        },
+        "webglRenderer": "Canvas2D",
+        "canvas": {
+          "width": 585,
+          "height": 1266,
+          "cssWidth": 390,
+          "cssHeight": 844
+        },
+        "layout": {
+          "width": 390,
+          "height": 844,
+          "dpr": 2,
+          "composer": {
+            "x": 39,
+            "y": 633.6875,
+            "width": 312,
+            "height": 44,
+            "top": 633.6875,
+            "right": 351,
+            "bottom": 677.6875,
+            "left": 39
+          }
+        },
+        "firstContentfulPaintMs": 156,
+        "artResources": [
+          {
+            "path": "/landing-art/v10/ringed-gas-giant-portrait-1024.webp",
+            "encodedBodySize": 159524,
+            "transferSize": 159824,
+            "durationMs": 127.20000000298023,
+            "responseStatus": 200
+          }
+        ],
+        "routeTransferBytes": 1107754,
+        "errors": [
+          "THREE.WebGLRenderer: Error creating WebGL context."
+        ]
+      }
+    ]
+  }
+]
