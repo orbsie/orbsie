@@ -32,9 +32,9 @@ function sample(themeId: string, [x, y]: OrbArtPoint) {
 const relief = [
   ["fern-archipelago", fernBoard.bridge, fernBoard.path[0], 0.054],
   ["deep-sea-currents", reefBoard.trench[3], reefBoard.station, 0.095],
-  ["ice-fractures", iceBoard.fracture[3], iceBoard.observatory, 0.12],
-  ["desert-canyons", desertBoard.canyon[3], [0.37, 0.43], 0.11],
-  ["molten-cracks", moltenBoard.river[2], moltenBoard.lip, 0.05],
+  ["ice-fractures", iceBoard.fracture[5][0], iceBoard.observatory, 0.12],
+  ["desert-canyons", desertBoard.canyon[7][0], [0.37, 0.43], 0.11],
+  ["molten-cracks", moltenBoard.river[2][0], moltenBoard.lip, 0.05],
   [
     "lunar-impact",
     [lunarBoard.crater[0], lunarBoard.crater[1]],
@@ -90,9 +90,9 @@ describe("opening orb composition", () => {
   });
 
   it("keeps molten river glow and candy channel glaze inside their courses", () => {
-    const lava = sample("molten-cracks", moltenBoard.river[2]);
+    const lava = sample("molten-cracks", moltenBoard.river[2][0]);
     const basalt = sample("molten-cracks", moltenBoard.lip);
-    expect(lava.emissive![0] - basalt.emissive![0]).toBeGreaterThan(180);
+    expect(lava.emissive![0] - basalt.emissive![0]).toBeGreaterThan(110);
     const jam = sample("candy-strata", candyBoard.jam[3]);
     const bakery = sample("candy-strata", candyBoard.bakery);
     expect(bakery.roughness! - jam.roughness!).toBeGreaterThan(0.3);

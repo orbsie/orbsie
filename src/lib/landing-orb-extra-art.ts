@@ -15,6 +15,7 @@ import {
   lunarBoard,
   moltenBoard,
   orbBoardWeight,
+  orbCourse,
   orbEllipseDistance,
   orbStroke,
   reefBoard,
@@ -86,6 +87,9 @@ const deepSea: OrbTerrain = {
   },
 };
 
+const glacierFault = orbCourse(iceBoard.fracture);
+const iceSplits = iceBoard.branches.map(orbCourse);
+
 const iceFractures: OrbTerrain = {
   sky: ["#9ce0f3", "#d1f5fa", "#fff8e8"],
   fill: "#bdeaf1",
@@ -104,20 +108,41 @@ const iceFractures: OrbTerrain = {
     const snow = orbFbm(x, y, z, 24, theme.seed + 43, 2);
     const grain = orbSurfaceGrain(x, y, z, theme.seed);
     const front = orbBoardWeight(z);
-    const crevasse = front * orbStroke(x, y, iceBoard.fracture, 0.016, 0.073);
-    const tributary =
-      front *
-      Math.max(
-        orbStroke(x, y, iceBoard.branches[0], 0.008, 0.049),
-        orbStroke(x, y, iceBoard.branches[1], 0.008, 0.044),
-      );
+    const facets = orbRidged(wx, wy, wz, 19, theme.seed + 61, 2);
+    const chip = (snow - 0.5) * 0.039 + (facets - 0.5) * 0.025;
+    const cross = front > 0 ? glacierFault(x + chip, y - chip * 0.42) : 2;
+    const distance = Math.abs(cross);
+    const crevasse = front * (1 - orbRamp(distance, 0.16, 1.06));
+    let tributary = 0;
+    if (front > 0) {
+      for (const split of iceSplits) {
+        const splitDistance = Math.abs(split(x + chip * 0.48, y - chip * 0.4));
+        tributary = Math.max(
+          tributary,
+          front * (1 - orbRamp(splitDistance, 0.13, 1)),
+        );
+      }
+    }
     const shoulder =
-      front * orbStroke(x, y, iceBoard.fracture, 0.054, 0.105) * (1 - crevasse);
+      front *
+      orbRamp(distance, 0.47, 0.89) *
+      (1 - orbRamp(distance, 1.0, 1.38));
     const shelf =
       front *
       (1 - orbRamp(orbEllipseDistance(x, y, iceBoard.shelf), 0.61, 1.12));
     const ridge = front * orbStroke(x, y, iceBoard.crest, 0.022, 0.114);
-    const facets = orbRidged(wx, wy, wz, 19, theme.seed + 61, 2);
+    const shadowFace = 1 - orbRamp(cross, -0.36, 0.38);
+    const darkFloor = front * (1 - orbRamp(Math.abs(cross + 0.19), 0.08, 0.43));
+    const frozenWall = mixOrbColor(
+      [72, 141, 183],
+      [147, 219, 232],
+      facets * 0.7 + shadowFace * 0.3,
+    );
+    const crevasseColor = mixOrbColor(
+      frozenWall,
+      [30, 73, 125],
+      darkFloor * (0.71 + ice * 0.29),
+    );
     const powder = orbRamp(
       snow * 0.48 + ice * 0.42 + sample.pattern * 0.2,
       0.23,
@@ -134,37 +159,44 @@ const iceFractures: OrbTerrain = {
       [232, 247, 249],
       orbRamp(facets, 0.58, 0.83),
     );
-    const fracture = Math.max(crevasse, tributary * 0.88);
+    const fracture = Math.max(crevasse, tributary * 0.76);
+    const fracturedSnow = mixOrbColor(
+      mixOrbColor(snowColor, shelfColor, shelf * 0.8),
+      ridgeColor,
+      ridge * 0.78,
+    );
     return {
       radius:
         1 +
         (ice - 0.5) * 0.046 +
         shelf * 0.046 +
         ridge * (0.037 + facets * 0.015) +
-        shoulder * 0.016 -
-        crevasse * 0.064 -
-        tributary * 0.03,
+        shoulder * (0.009 + shadowFace * 0.011) -
+        Math.max(crevasse * 0.072, tributary * 0.04),
       color: mixOrbColor(
         mixOrbColor(
-          mixOrbColor(snowColor, shelfColor, shelf * 0.8),
-          ridgeColor,
-          ridge * 0.78,
+          fracturedSnow,
+          [183, 221, 235],
+          shoulder * shadowFace * 0.29,
         ),
-        [15, 55, 103],
+        crevasseColor,
         fracture * 0.92,
       ),
       bump:
         0.19 +
         grain * 0.16 +
         snow * 0.12 +
-        ridge * facets * 0.33 -
+        ridge * facets * 0.33 +
+        shoulder * facets * 0.12 -
         fracture * 0.11,
       roughness: 0.57 + powder * 0.27 - fracture * 0.31 - ridge * 0.17,
       metalness: 0.025,
-      ao: 0.84 + powder * 0.13 - fracture * 0.29,
+      ao: 0.84 + powder * 0.13 - darkFloor * 0.24 - fracture * 0.11,
     };
   },
 };
+
+const sandstoneGorge = orbCourse(desertBoard.canyon);
 
 const desertCanyons: OrbTerrain = {
   sky: ["#ffd19a", "#ffdfa9", "#fff0ca"],
@@ -178,11 +210,27 @@ const desertCanyons: OrbTerrain = {
     const sand = orbFbm(x, y, z, 30, theme.seed + 9, 2);
     const front = orbBoardWeight(z);
     const mesaDist =
-      orbEllipseDistance(x, y, desertBoard.mesa) + (sandstone - 0.5) * 0.22;
+      orbEllipseDistance(x, y, desertBoard.mesa) +
+      (sandstone - 0.5) * 0.29 +
+      (sand - 0.5) * 0.11;
     const mesa = front * (1 - orbRamp(mesaDist, 0.48, 1.16));
-    const canyon = front * orbStroke(x, y, desertBoard.canyon, 0.023, 0.132);
-    const canyonBank =
-      front * orbStroke(x, y, desertBoard.canyon, 0.104, 0.171);
+    const eroded = (sandstone - 0.5) * 0.061 + (sand - 0.5) * 0.021;
+    const cross = front > 0 ? sandstoneGorge(x + eroded, y - eroded * 0.61) : 2;
+    const distance = Math.abs(cross);
+    const canyon = front * (1 - orbRamp(distance, 0.21, 1.08));
+    const steepSide = 1 - orbRamp(cross, -0.38, 0.28);
+    const lowerBench = front * (1 - orbRamp(distance, 0.46, 0.56));
+    const upperBench = front * (1 - orbRamp(distance, 0.73, 0.93));
+    const wall =
+      front *
+      orbRamp(distance, 0.19, 0.48) *
+      (1 - orbRamp(distance, 0.96, 1.19));
+    const strata = orbRamp(
+      Math.sin((mesa - canyon + sandstone * 0.19) * 17),
+      0.06,
+      0.62,
+    );
+    const mesaWalls = mesa * (1 - mesa) * (2.2 + sandstone * 1.65);
     const templeSite =
       front *
       (1 -
@@ -191,11 +239,6 @@ const desertCanyons: OrbTerrain = {
           0.078,
           0.172,
         ));
-    const strata = orbRamp(Math.sin((mesa - canyon) * 16), 0.06, 0.69);
-    const ledge = Math.max(
-      mesa * (1 - mesa) * 3.5,
-      canyonBank * (1 - canyon) * 0.92,
-    );
     const path = front * orbStroke(x, y, desertBoard.steps, 0.009, 0.025);
     const pool =
       orbEllipseDistance(x, y, desertBoard.pool) + (sandstone - 0.5) * 0.2;
@@ -207,9 +250,19 @@ const desertCanyons: OrbTerrain = {
       [244, 199, 132],
       0.24 + sand * 0.48 + sample.pattern * 0.18,
     );
-    const band = mixOrbColor([136, 65, 50], [221, 154, 96], strata);
-    const rock = mixOrbColor(dune, band, ledge * 0.91);
-    const gorge = mixOrbColor(rock, [81, 57, 67], canyon * 0.94);
+    const band = mixOrbColor([141, 75, 55], [226, 159, 105], strata);
+    const rock = mixOrbColor(dune, band, Math.max(mesaWalls, wall) * 0.82);
+    const floor = mixOrbColor(
+      [113, 79, 67],
+      [169, 119, 86],
+      sandstone * 0.75 + grain * 0.24,
+    );
+    const shadow = wall * steepSide * (0.51 + 0.38 * strata);
+    const gorge = mixOrbColor(
+      mixOrbColor(rock, floor, canyon * 0.88),
+      [91, 65, 67],
+      shadow * 0.69,
+    );
     const coast = mixOrbColor(gorge, [108, 124, 66], oasisBank * 0.82);
     return {
       radius:
@@ -217,7 +270,9 @@ const desertCanyons: OrbTerrain = {
         sample.elevation * 0.026 +
         mesa * 0.071 +
         templeSite * 0.026 -
-        canyon * 0.064 -
+        canyon * 0.054 -
+        lowerBench * 0.012 -
+        upperBench * 0.012 * (0.4 + steepSide * 0.6) -
         water * 0.016,
       color: mixOrbColor(
         mixOrbColor(coast, [228, 184, 124], path * 0.57),
@@ -226,14 +281,20 @@ const desertCanyons: OrbTerrain = {
       ),
       bump:
         0.19 +
-        (grain * 0.22 + sand * 0.13 + ledge * strata * 0.22 + path * 0.12) *
+        (grain * 0.22 +
+          sand * 0.13 +
+          (wall + mesaWalls) * strata * 0.15 +
+          path * 0.12) *
           (1 - water * 0.85),
       roughness: 0.14 * water + (0.82 + grain * 0.12) * (1 - water),
       metalness: 0.02,
-      ao: 0.91 - canyon * 0.26 + mesa * 0.06,
+      ao: 0.91 - canyon * 0.16 - shadow * 0.17 + mesa * 0.06,
     };
   },
 };
+
+const lavaBed = orbCourse(moltenBoard.river);
+const lavaForks = moltenBoard.forks.map(orbCourse);
 
 const moltenCracks: OrbTerrain = {
   sky: ["#ffc2a0", "#ffd4ac", "#fff0d4"],
@@ -261,23 +322,55 @@ const moltenCracks: OrbTerrain = {
       front *
       (1 - orbRamp(Math.abs(basinDistance - 1), 0.05, 0.23)) *
       (0.51 + 0.49 * orbRamp(x + y, 0.41, 0.76));
-    const river = front * orbStroke(x, y, moltenBoard.river, 0.024, 0.081);
-    const tributary =
+    const eddy = (slag - 0.5) * 0.048 + (fissures - 0.5) * 0.027;
+    const cross = front > 0 ? lavaBed(x + eddy, y - eddy * 0.71) : 2;
+    const distance = Math.abs(cross);
+    const river = front * (1 - orbRamp(distance, 0.21, 1.05));
+    let fork = 0;
+    if (front > 0) {
+      for (const channel of lavaForks) {
+        const forkDistance = Math.abs(
+          channel(x + eddy * 0.72, y - eddy * 0.34),
+        );
+        fork = Math.max(fork, front * (1 - orbRamp(forkDistance, 0.16, 0.97)));
+      }
+    }
+    const cooledEdges =
       front *
-      Math.max(
-        orbStroke(x, y, moltenBoard.forks[0], 0.01, 0.049),
-        orbStroke(x, y, moltenBoard.forks[1], 0.01, 0.044),
-      );
+      orbRamp(distance, 0.47, 0.78) *
+      (1 - orbRamp(distance, 0.92, 1.4));
     const seams = orbRamp(fissures, 0.86, 0.97) * (0.37 - front * 0.29);
-    const lava = Math.max(river, tributary * 0.84, basin * 0.74, seams);
-    const hotCore = orbRamp(lava * (0.86 + slag * 0.19), 0.48, 0.98);
+    const brokenCrust = orbRamp(
+      slag * 0.75 + fissures * 0.36 + grain * 0.2,
+      0.46,
+      0.85,
+    );
+    const melt = Math.max(
+      river,
+      fork * 0.69,
+      basin * (0.42 + 0.24 * fissures),
+      seams,
+    );
+    const lava = melt * (1 - brokenCrust * 0.44);
+    const hotFlow =
+      front *
+      (1 - orbRamp(Math.abs(cross - (fissures - 0.45) * 0.52), 0.09, 0.55));
+    const hotCore = orbRamp(
+      lava * 0.67 + hotFlow * 0.29 - brokenCrust * 0.08,
+      0.19,
+      0.84,
+    );
     const crust = mixOrbColor(
       [30, 24, 33],
       [104, 70, 67],
       slag * 0.72 + grain * 0.24,
     );
-    const basalt = mixOrbColor(crust, [29, 27, 37], lip * 0.82);
-    const lavaColor = mixOrbColor([184, 45, 21], [255, 187, 60], hotCore);
+    const basalt = mixOrbColor(
+      crust,
+      [29, 27, 37],
+      lip * 0.82 + cooledEdges * 0.53,
+    );
+    const lavaColor = mixOrbColor([173, 40, 26], [255, 161, 63], hotCore);
     return {
       radius:
         1 +
@@ -285,17 +378,23 @@ const moltenCracks: OrbTerrain = {
         (slag - 0.5) * 0.025 +
         lip * 0.058 -
         basin * 0.046 -
-        river * 0.047 -
-        tributary * 0.021,
+        Math.max(river * 0.055, fork * 0.021) +
+        cooledEdges * (0.006 + fissures * 0.014),
       color: mixOrbColor(basalt, lavaColor, lava * 0.98),
-      bump: 0.19 + grain * 0.23 + slag * 0.15 + lip * 0.16 - lava * 0.13,
+      bump:
+        0.19 +
+        grain * 0.23 +
+        slag * 0.15 +
+        lip * 0.16 -
+        lava * 0.13 +
+        cooledEdges * 0.12,
       roughness: 0.9 - lava * 0.65 - lip * 0.13,
       metalness: 0.03 + lip * 0.06,
-      ao: 0.78 + slag * 0.19 - basin * 0.23,
+      ao: 0.78 + slag * 0.19 - basin * 0.23 - cooledEdges * 0.11,
       emissive: [
-        lava * 206,
-        lava * (44 + hotCore * 113),
-        lava * (10 + hotCore * 26),
+        lava * (116 + hotCore * 79),
+        lava * (29 + hotCore * 85),
+        lava * (6 + hotCore * 21),
       ],
     };
   },
