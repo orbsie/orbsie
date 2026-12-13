@@ -62,6 +62,7 @@ import { DEEPSEEK_FLASH_1017_MODEL } from "../src/lib/server/free-provider-confi
 beforeEach(() => {
   // Continuation and provider-specific fixtures explicitly use Flash.
   vi.stubEnv("ORBSIE_FREE_GENERATION_MODEL", DEEPSEEK_FLASH_1017_MODEL);
+  vi.stubEnv("ORBSIE_GENERATION_MAX_TOKENS", undefined);
 });
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -93,9 +94,9 @@ function request(extra = {}) {
 }
 
 it.each([
-  { profile: "free", configured: "10000", allowance: 4096 },
+  { profile: "free", configured: undefined, allowance: 16_384 },
   { profile: "free", configured: "512", allowance: 512 },
-  { profile: "extended", configured: "10000", allowance: 4096 },
+  { profile: "extended", configured: undefined, allowance: 16_384 },
   { profile: "extended", configured: "512", allowance: 512 },
 ] as const)(
   "sends revision-bound shape evidence through $profile DeepSeek under the $allowance-token cap",
@@ -338,7 +339,7 @@ it.each([
   },
 );
 
-it.each([512, 4096, 10000])(
+it.each([512, 4096, 16_384])(
   "keeps each connected DeepSeek call within %i tokens without charging free prompts",
   async (cap) => {
     vi.stubEnv("ORBSIE_GENERATION_MAX_TOKENS", String(cap));
@@ -410,7 +411,7 @@ it("forces an explicitly configured sponsored Flash connection despite client ov
   const body = JSON.parse(options.body as string);
   expect(body).toMatchObject({
     model,
-    max_tokens: 4096,
+    max_tokens: 10_000,
   });
   expect(body.reasoning).toEqual({ effort: "low" });
   expect(body.provider).toEqual({
@@ -430,47 +431,58 @@ it("forces an explicitly configured sponsored Flash connection despite client ov
     expect.objectContaining({
       layer: "provider",
       reasoningEffort: "low",
-      requestedOutputTokens: 4096,
+      requestedOutputTokens: 10_000,
     }),
   );
   expect(JSON.stringify([...response.headers])).not.toContain(
     "private-synthetic",
   );
 });
-it("defaults sponsored generation to Astra at low effort despite client overrides", async () => {
-  vi.stubEnv("ORBSIE_FREE_GENERATION_MODEL", undefined);
-  vi.stubEnv("ORBSIE_GENERATION_MAX_TOKENS", "10000");
-  const content = JSON.stringify({ type: "commit_revision", message: "Ready" });
-  const event = JSON.stringify({
-    choices: [{ delta: { content }, finish_reason: "stop" }],
-  });
-  const upstream = vi.fn(
-    async (_url: string, _options?: RequestInit) =>
-      new Response(`data: ${event}\n\ndata: [DONE]\n\n`),
-  );
-  vi.stubGlobal("fetch", upstream);
-  const response = await POST(
-    request({
-      key: "attacker-key",
-      model: DEEPSEEK_FLASH_1017_MODEL,
-      reasoning: { effort: "high" },
-    }),
-  );
-  expect(response.status).toBe(200);
-  expect(await response.text()).toContain("commit_revision");
-  expect(quota.claim).toHaveBeenCalledOnce();
-  expect(upstream).toHaveBeenCalledOnce();
-  const [url, options] = upstream.mock.calls[0];
-  expect(url).toBe("https://openrouter.ai/api/v1/chat/completions");
-  expect(new Headers(options?.headers).get("Authorization")).toBe(
-    "Bearer private-synthetic-openrouter-key",
-  );
-  expect(JSON.parse(String(options?.body))).toMatchObject({
-    model: "openai/gpt-6-astra",
-    max_tokens: 4096,
-    reasoning: { effort: "low" },
-  });
-});
+it.each([
+  { configured: undefined, allowance: 16_384 },
+  { configured: "4096", allowance: 4_096 },
+  { configured: "512", allowance: 512 },
+])(
+  "uses Astra at low effort with the $allowance-token sponsored budget despite client overrides",
+  async ({ configured, allowance }) => {
+    vi.stubEnv("ORBSIE_FREE_GENERATION_MODEL", undefined);
+    vi.stubEnv("ORBSIE_GENERATION_MAX_TOKENS", configured);
+    const content = JSON.stringify({
+      type: "commit_revision",
+      message: "Ready",
+    });
+    const event = JSON.stringify({
+      choices: [{ delta: { content }, finish_reason: "stop" }],
+    });
+    const upstream = vi.fn(
+      async (_url: string, _options?: RequestInit) =>
+        new Response(`data: ${event}\n\ndata: [DONE]\n\n`),
+    );
+    vi.stubGlobal("fetch", upstream);
+    const response = await POST(
+      request({
+        key: "attacker-key",
+        model: DEEPSEEK_FLASH_1017_MODEL,
+        maxTokens: 100000,
+        reasoning: { effort: "high" },
+      }),
+    );
+    expect(response.status).toBe(200);
+    expect(await response.text()).toContain("commit_revision");
+    expect(quota.claim).toHaveBeenCalledOnce();
+    expect(upstream).toHaveBeenCalledOnce();
+    const [url, options] = upstream.mock.calls[0];
+    expect(url).toBe("https://openrouter.ai/api/v1/chat/completions");
+    expect(new Headers(options?.headers).get("Authorization")).toBe(
+      "Bearer private-synthetic-openrouter-key",
+    );
+    expect(JSON.parse(String(options?.body))).toMatchObject({
+      model: "openai/gpt-6-astra",
+      max_tokens: allowance,
+      reasoning: { effort: "low" },
+    });
+  },
+);
 
 it("rejects a disallowed sponsored model before admission or provider calls", async () => {
   vi.stubEnv("ORBSIE_FREE_GENERATION_MODEL", "openai/gpt-6-luna");
@@ -487,7 +499,7 @@ it("rejects a disallowed sponsored model before admission or provider calls", as
 });
 
 it("rejects an invalid server budget before admitting or sending a free request", async () => {
-  vi.stubEnv("ORBSIE_GENERATION_MAX_TOKENS", "10001");
+  vi.stubEnv("ORBSIE_GENERATION_MAX_TOKENS", "16385");
   const upstream = vi.fn();
   vi.stubGlobal("fetch", upstream);
   const response = await POST(request());
@@ -583,7 +595,7 @@ it.each([
       const continuation = JSON.parse(String(upstream.mock.calls[1][1]?.body));
       expect(continuation).toMatchObject({
         model: DEEPSEEK_FLASH_1017_MODEL,
-        max_tokens: 4096,
+        max_tokens: 16_384,
       });
       expect(continuation.messages.at(-1).content).toContain('"id":"rocket"');
     }
@@ -716,7 +728,7 @@ it.each(["rejected-command", "output-limit", "content-filter"] as const)(
     expect(upstream).toHaveBeenCalledTimes(2);
     const continuation = JSON.parse(String(upstream.mock.calls[1][1]?.body));
     const context = JSON.parse(continuation.messages.at(-1).content);
-    expect(continuation.max_tokens).toBe(4096);
+    expect(continuation.max_tokens).toBe(16_384);
     expect(context).toMatchObject({
       reason,
       project: { entities: [reserved.entity] },

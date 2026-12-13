@@ -1337,7 +1337,8 @@ describe("structured generation envelopes", () => {
     });
   });
 
-  it("uses low effort when the OpenRouter output budget is clamped to 10,000 tokens", async () => {
+  it("uses low effort when the OpenRouter output budget is clamped to 16,384 tokens", async () => {
+    vi.stubEnv("ORBSIE_GENERATION_MAX_TOKENS", undefined);
     const fetcher = vi.fn(async () =>
       responseFor(JSON.stringify(commit) + "\n"),
     );
@@ -1351,7 +1352,7 @@ describe("structured generation envelopes", () => {
     });
     await new Response(stream).text();
     expect(bodyOf(fetcher)).toMatchObject({
-      max_tokens: 10000,
+      max_tokens: 16_384,
       reasoning: { effort: "low" },
       stream_options: { include_usage: true },
     });

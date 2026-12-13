@@ -11,22 +11,28 @@ import { DEEPSEEK_FLASH_1017_MODEL } from "../src/lib/server/free-provider-confi
 
 afterEach(() => vi.unstubAllEnvs());
 describe("server-owned generation output budgets", () => {
-  it("applies the ceiling for the admitted generation profile", () => {
-    vi.stubEnv("ORBSIE_GENERATION_MAX_TOKENS", "");
-    expect(generationMaxTokens()).toBe(10000);
-    expect(generationMaxTokens("free")).toBe(4096);
-    expect(generationMaxTokens("extended")).toBe(4096);
-    expect(generationMaxTokens("campaign")).toBe(4096);
-  });
-  it("limits all generation profiles for restricted credentials", () => {
-    vi.stubEnv("ORBSIE_GENERATION_MAX_TOKENS", "512");
-    for (const profile of ["standard", "free", "extended", "campaign"] as const)
-      expect(generationMaxTokens(profile)).toBe(512);
-    vi.stubEnv("ORBSIE_GENERATION_MAX_TOKENS", "9000");
-    expect(generationMaxTokens()).toBe(9000);
-    expect(generationMaxTokens("free")).toBe(4096);
-  });
-  it.each(["0", "-1", "512x", "1.5", "10001", "Infinity", " 512"])(
+  it.each([
+    [undefined, 16_384],
+    ["", 16_384],
+    ["512", 512],
+    ["4096", 4_096],
+    ["10000", 10_000],
+    ["16384", 16_384],
+  ] as const)(
+    "applies the %s configuration to every generation profile",
+    (configured, expected) => {
+      vi.stubEnv("ORBSIE_GENERATION_MAX_TOKENS", configured);
+      expect(generationMaxTokens()).toBe(expected);
+      for (const profile of [
+        "standard",
+        "free",
+        "extended",
+        "campaign",
+      ] as const)
+        expect(generationMaxTokens(profile)).toBe(expected);
+    },
+  );
+  it.each(["0", "-1", "512x", "1.5", "16385", "Infinity", " 512"])(
     "rejects invalid configuration %s instead of using a larger fallback",
     (value) => {
       vi.stubEnv("ORBSIE_GENERATION_MAX_TOKENS", value);
@@ -35,7 +41,7 @@ describe("server-owned generation output budgets", () => {
     },
   );
   it("bounds explicit review budgets and allows narrower allowances", () => {
-    vi.stubEnv("ORBSIE_GENERATION_MAX_TOKENS", "10000");
+    vi.stubEnv("ORBSIE_GENERATION_MAX_TOKENS", undefined);
     expect(reviewMaxTokens()).toBe(4096);
     expect(reviewMaxTokens(9000)).toBe(8192);
     expect(reviewMaxTokens(1024)).toBe(1024);
@@ -44,7 +50,7 @@ describe("server-owned generation output budgets", () => {
     expect(reviewMaxTokens(8192)).toBe(512);
   });
   it("uses the provider ceiling only as a further constraint", () => {
-    for (const allowance of [512, 4096, 10_000]) {
+    for (const allowance of [512, 4096, 10_000, 16_384]) {
       expect(
         limitProviderOutputTokens(
           "openrouter",
