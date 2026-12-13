@@ -11,6 +11,7 @@ import {
   startGenerationRun,
   appendGenerationRun,
   readGenerationRun,
+  readGenerationCheckpoint,
   replayGenerationRun,
   latestGenerationRun,
   cancelGenerationRun,
@@ -24,6 +25,16 @@ async function handle(request: Request, method: string) {
     let run;
     if (method === "GET") {
       const params = new URL(request.url).searchParams;
+      if (params.has("checkpointSequence")) {
+        const checkpoint = await readGenerationCheckpoint(
+          user.id,
+          runIdSchema.parse({ runId: params.get("runId") }).runId,
+          Number(params.get("checkpointSequence")),
+        );
+        return Response.json(checkpoint, {
+          headers: { "Cache-Control": "private, no-store" },
+        });
+      }
       if (params.has("runId") && params.has("afterSequence")) {
         const result = await replayGenerationRun(
           user.id,

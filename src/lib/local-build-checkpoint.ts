@@ -1,7 +1,12 @@
 import { createStore } from "idb-keyval";
 import { z } from "zod";
 import { authoringPlanSchema } from "./authoring-plan";
-import type { GenerationRun } from "./generation-journal";
+import { computeProjectSnapshotToken } from "./cloud-save-continuation";
+import {
+  recoveredGenerationProject,
+  type GenerationCheckpoint,
+  type GenerationRun,
+} from "./generation-journal";
 import type { Project } from "./protocol";
 
 const checkpointId = z.string().regex(/^[a-z][a-z0-9-]{0,39}$/);
@@ -63,18 +68,62 @@ export function assertCloudBuildResume(
     !run.cloudBaselineCurrent ||
     run.baseRevision !== remote.revision ||
     run.id !== resume.runId ||
+    run.selected !== undefined ||
     run.projectId !== project.id ||
     run.checkpoint.id !== project.id ||
+    project.revision !== remote.revision + resume.sequence ||
     run.sequence < resume.sequence ||
     run.checkpoint.revision < project.revision ||
     (run.state === "complete" &&
-      (!resume.finalPartial ||
-        run.sequence !== resume.sequence ||
-        run.checkpoint.revision !== project.revision))
+      run.sequence === resume.sequence &&
+      !resume.finalPartial)
   )
     throw Error(
       "This build’s account checkpoint changed. Open the latest account world before continuing.",
     );
+}
+
+/** Resolve the ready account scene at the local cursor, even if the journal advanced. */
+export async function cloudBuildRecoveryProject(
+  resume: CloudBuildResume,
+  project: Project,
+  run: GenerationRun,
+  readCheckpoint: (
+    runId: string,
+    sequence: number,
+  ) => Promise<GenerationCheckpoint>,
+) {
+  const checkpoint =
+    run.sequence === resume.sequence
+      ? recoveredGenerationProject(run)
+      : await readCheckpoint(resume.runId, resume.sequence).then((proof) => {
+          if (
+            proof.runId !== resume.runId ||
+            proof.sequence !== resume.sequence ||
+            proof.projectId !== project.id ||
+            proof.baseRevision !== resume.cloud.baseRevision ||
+            proof.baseSnapshotToken !== resume.cloud.baseSnapshotToken
+          )
+            throw Error(
+              "The saved build no longer matches its account checkpoint.",
+            );
+          return proof.checkpoint;
+        });
+  if (checkpoint.id !== project.id || checkpoint.revision !== project.revision)
+    throw Error("The saved build no longer matches its account checkpoint.");
+  // The editor adds its transcript and verification records after acknowledgement.
+  const sceneToken = ({
+    messages: _messages,
+    authoring: _authoring,
+    ...scene
+  }: Project) => computeProjectSnapshotToken(JSON.parse(JSON.stringify(scene)));
+  const [savedToken, accountToken] = await Promise.all([
+    sceneToken(project),
+    sceneToken(checkpoint),
+  ]);
+  if (savedToken !== accountToken)
+    throw Error("The saved build no longer matches its account checkpoint.");
+  return checkpoint;
 }
 
 export function localBuildContinuation(resume: LocalBuildResume) {

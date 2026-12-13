@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   append: vi.fn(),
   cancel: vi.fn(),
   persist: vi.fn(),
+  verifyGame: vi.fn(),
 }));
 
 vi.mock("idb-keyval", () => ({
@@ -16,6 +17,9 @@ vi.mock("idb-keyval", () => ({
 vi.mock("../src/lib/cloud-generation-journal", () => ({
   appendCloudGenerationOperation: mocks.append,
   cancelCloudGenerationRun: mocks.cancel,
+}));
+vi.mock("../src/lib/game-verification-browser", () => ({
+  verifyGameInBackground: mocks.verifyGame,
 }));
 vi.mock("../src/lib/local-build-checkpoint", async (importOriginal) => ({
   ...(await importOriginal<
@@ -37,6 +41,7 @@ import {
 import {
   applyOperation,
   blankProject,
+  committed,
   projectSchema,
   type Envelope,
   type Project,
@@ -44,6 +49,7 @@ import {
 import { useOrb, type GenerationJournalConnection } from "../src/lib/store";
 import {
   assertCloudBuildResume,
+  cloudBuildRecoveryProject,
   type LocalBuildResume,
   type LocalBuildDraft,
 } from "../src/lib/local-build-checkpoint";
@@ -109,6 +115,7 @@ function stubGeneration(records: readonly unknown[]) {
 
 function accountJournal(rejectPromotion: boolean) {
   let acknowledged: GenerationRun;
+  const acknowledgedProjects = new Map<number, Project>();
   let cloudSnapshot: Project | undefined;
   let localAtPromotion: Project | undefined;
   const journal = {
@@ -154,14 +161,21 @@ function accountJournal(rejectPromotion: boolean) {
       ...acknowledged,
       sequence: result.cursor.sequence,
       checkpoint: result.project,
+      recoveryCheckpoint: committed(
+        result.project,
+        acknowledged.recoveryCheckpoint ?? acknowledged.checkpoint,
+      ),
       state:
         envelope.command.type === "commit_revision" ? "complete" : "running",
     });
+    acknowledgedProjects.set(acknowledged.sequence, acknowledged.checkpoint);
     return acknowledged;
   });
   return {
     journal,
     checkpoint: () => acknowledged,
+    acknowledgedProject: (sequence: number) =>
+      acknowledgedProjects.get(sequence)!,
     cloud: () => cloudSnapshot,
     local: () => localAtPromotion,
   };
@@ -172,6 +186,7 @@ beforeEach(() => {
   mocks.database.clear();
   mocks.append.mockReset();
   mocks.cancel.mockReset().mockResolvedValue(undefined);
+  mocks.verifyGame.mockReset();
   mocks.persist
     .mockReset()
     .mockImplementation(
@@ -404,6 +419,253 @@ describe("cloud authoring contract persistence", () => {
         { ...run, state: "complete" },
       ),
     ).not.toThrow();
+  });
+
+  it("reloads a checked core after Stop during verification of a completed account journal", async () => {
+    await useOrb.getState().load(blankProject());
+    const proof = {
+      version: 1,
+      cases: [
+        {
+          id: "finish",
+          segments: [{ frames: 12, held: ["jump"] }],
+          checks: [
+            { type: "input-response" },
+            { type: "score", comparison: "eq", value: 4 },
+            { type: "outcome", outcome: "won" },
+            { type: "restart" },
+          ],
+        },
+      ],
+    };
+    const core = platformPlan();
+    const plan = {
+      ...core,
+      intent: "game",
+      requirements: [
+        ...core.requirements,
+        {
+          id: "playable",
+          kind: "gameplay",
+          summary: "Jump to finish",
+          verification: proof,
+        },
+        { id: "lamp", kind: "ready-entities", targets: ["lamp"] },
+      ],
+      steps: [
+        { ...core.steps[0], requirements: ["width", "playable"] },
+        {
+          id: "lamp",
+          summary: "Add the signal lamp",
+          targets: ["lamp"],
+          dependsOn: ["build"],
+          requirements: ["lamp"],
+        },
+      ],
+    };
+    const buildPart = (id: string) => [
+      {
+        type: "reserve_entity",
+        entity: { id, label: id, position: [0, 0, 0] },
+      },
+      {
+        type: "set_geometry",
+        id,
+        geometry: { kind: "platform", detail: "refined" },
+      },
+    ];
+    const finish = { type: "commit_revision", message: "The world is ready." };
+    const firstFetch = stubGeneration([
+      plan,
+      ...buildPart("platform"),
+      {
+        type: "set_game",
+        game: {
+          variables: [],
+          rules: [
+            {
+              id: "jump-to-finish",
+              trigger: { type: "input", action: "jump" },
+              conditions: [],
+              actions: [{ type: "add_score", amount: 4 }, { type: "win" }],
+            },
+          ],
+        },
+      },
+      { type: "authoring_step", version: 1, stepId: "build" },
+      ...buildPart("lamp"),
+      finish,
+    ]);
+    const passed = {
+      status: "passed",
+      cases: [
+        {
+          id: "finish",
+          checks: Array.from({ length: 4 }, () => ({ status: "passed" })),
+        },
+      ],
+    };
+    let releaseVerification!: (value: unknown) => void;
+    const gate = new Promise((resolve) => {
+      releaseVerification = resolve;
+    });
+    mocks.verifyGame
+      .mockResolvedValue(passed)
+      .mockReturnValueOnce(Promise.resolve(passed))
+      .mockReturnValueOnce(gate);
+    const account = accountJournal(false);
+    const cloud = {
+      accountId: "fixture-owner",
+      baseRevision: 0,
+      baseSnapshotToken: "a".repeat(64),
+    };
+    const runConnection = { ...connection, authoringCheckpoints: true };
+    const run = useOrb
+      .getState()
+      .run("Build a game with a one-metre platform and a lamp", runConnection, {
+        ...account.journal,
+        accountId: cloud.accountId,
+        checkpointBase: () => cloud,
+      });
+    await vi.waitFor(() => expect(mocks.verifyGame).toHaveBeenCalledTimes(2));
+    const checked = useOrb.getState().checkedBuild!;
+    expect(checked.entities.map(({ id }) => id)).toEqual(["platform"]);
+    expect(account.checkpoint()).toMatchObject({
+      state: "complete",
+      sequence: 6,
+    });
+    expect(useOrb.getState().project.entities.map(({ id }) => id)).toEqual([
+      "platform",
+      "lamp",
+    ]);
+    expect(mocks.database.get("orbsie-draft")).toMatchObject({
+      project: checked,
+    });
+    useOrb.getState().stop();
+    releaseVerification(passed);
+    await run;
+    expect(firstFetch).toHaveBeenCalledTimes(1);
+    expect(account.journal.promoteVerified).not.toHaveBeenCalled();
+    expect(await useOrb.getState().openLocalOrb(checked.id, () => true)).toBe(
+      true,
+    );
+    const recovery = useOrb.getState().generationRecovery!;
+    const resume = recovery.cloudBuildResume!;
+    expect(resume.sequence).toBe(3);
+    assertCloudBuildResume(
+      resume,
+      checked,
+      cloud.accountId,
+      { revision: 0, snapshotToken: cloud.baseSnapshotToken },
+      account.checkpoint(),
+    );
+    const readPrefix = async (runId: string, sequence: number) => ({
+      runId,
+      sequence,
+      projectId: checked.id,
+      baseRevision: 0,
+      baseSnapshotToken: cloud.baseSnapshotToken,
+      checkpoint: account.acknowledgedProject(sequence),
+    });
+    await expect(
+      cloudBuildRecoveryProject(
+        resume,
+        checked,
+        account.checkpoint(),
+        readPrefix,
+      ),
+    ).resolves.toMatchObject({
+      revision: checked.revision,
+      entities: checked.entities,
+    });
+    await expect(
+      cloudBuildRecoveryProject(
+        resume,
+        { ...checked, title: "Different scene" },
+        account.checkpoint(),
+        readPrefix,
+      ),
+    ).rejects.toThrow("no longer matches its account checkpoint");
+    const resumedFetch = stubGeneration([...buildPart("lamp"), finish]);
+    const resumed = accountJournal(false);
+    const completed = useOrb.getState().run(recovery.prompt, runConnection, {
+      ...resumed.journal,
+      accountId: cloud.accountId,
+      checkpointBase: () => cloud,
+    });
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(await completed).toMatchObject({ projectId: checked.id });
+    expect(resumedFetch).toHaveBeenCalledTimes(1);
+    expect(useOrb.getState().project.entities.map(({ id }) => id)).toEqual([
+      "platform",
+      "lamp",
+    ]);
+  });
+
+  it("recovers the ready account checkpoint when final partial promotion fails with seeds in the journal", async () => {
+    await useOrb.getState().load(blankProject());
+    const { resume } = interruptedAccountBuild();
+    const account = accountJournal(true);
+    stubGeneration([
+      resume.plan,
+      {
+        type: "reserve_entity",
+        entity: { id: "platform", label: "Platform", position: [0, 0, 0] },
+      },
+      {
+        type: "set_geometry",
+        id: "platform",
+        geometry: { kind: "platform", detail: "refined" },
+      },
+      { type: "authoring_step", version: 1, stepId: "build" },
+      {
+        type: "reserve_entity",
+        entity: { id: "seed", label: "Seed", position: [2, 0, 0] },
+      },
+      { type: "commit_revision", message: "Still needs visual confirmation." },
+    ]);
+    const run = useOrb.getState().run(
+      "Build a one-metre platform",
+      { ...connection, authoringCheckpoints: true },
+      {
+        ...account.journal,
+        accountId: resume.cloud.accountId,
+        checkpointBase: () => resume.cloud,
+      },
+    );
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(await run).toBeUndefined();
+    expect(account.journal.promoteVerified).toHaveBeenCalledTimes(1);
+    const saved = useOrb.getState().project;
+    expect(await useOrb.getState().openLocalOrb(saved.id, () => true)).toBe(
+      true,
+    );
+    const restored = useOrb.getState().generationRecovery?.cloudBuildResume!;
+    const journal = account.checkpoint();
+    expect(journal.checkpoint.entities.map(({ id }) => id)).toEqual([
+      "platform",
+      "seed",
+    ]);
+    expect(restored).toMatchObject({ finalPartial: true, sequence: 4 });
+    assertCloudBuildResume(
+      restored,
+      saved,
+      resume.cloud.accountId,
+      {
+        revision: 0,
+        snapshotToken: resume.cloud.baseSnapshotToken,
+      },
+      journal,
+    );
+    const readPrefix = vi.fn();
+    const checkpoint = await cloudBuildRecoveryProject(
+      restored,
+      saved,
+      journal,
+      readPrefix,
+    );
+    expect(checkpoint.entities).toEqual(saved.entities);
+    expect(readPrefix).not.toHaveBeenCalled();
   });
 
   it.each(["verified", "partial", "cloud-failure"] as const)(

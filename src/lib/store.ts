@@ -722,7 +722,8 @@ function refinementCandidateFingerprint(project: Project) {
 async function runAuthoringReviewWorkflow(options: {
   project: () => Project;
   isCurrent: (revision?: number) => boolean;
-  isSaved: () => boolean;
+  canReview: () => boolean;
+  reviewingPreview?: boolean;
   initialEvidence?: AuthoringReviewEvidence;
   reviewSlots?: number;
   deadline?: AbortSignal;
@@ -767,8 +768,14 @@ async function runAuthoringReviewWorkflow(options: {
   let reviewed = options.project();
   if (!options.isCurrent(reviewed.revision))
     throw Error("The scene review is stale.");
-  if (!options.isSaved()) return { incomplete: true };
-  options.publish("Inspecting the saved scene…", reviewed.revision, true);
+  if (!options.canReview()) return { incomplete: true };
+  options.publish(
+    options.reviewingPreview
+      ? "Inspecting the scene preview…"
+      : "Inspecting the saved scene…",
+    reviewed.revision,
+    true,
+  );
   const capture = async (
     project: Project,
     trackedAssemblyPairs?: readonly AssemblyFitPairIds[],
@@ -2666,7 +2673,7 @@ export const useOrb = create<State>((setState, getState) => ({
       const workflow = await runAuthoringReviewWorkflow({
         project: () => committed(getState().project, baseline),
         isCurrent: currentAt,
-        isSaved: () => getState().saved,
+        canReview: () => getState().saved,
         initialEvidence: firstEvidence,
         ...(extended
           ? { deadline: signal, reviewSlots: remainingExtendedCalls }
@@ -3783,6 +3790,8 @@ export const useOrb = create<State>((setState, getState) => ({
     };
     let authoredRules = false;
     let completedStepIds = resumedBuild?.completedStepIds ?? [];
+    const holdsBuildCheckpoint = () =>
+      resumedBuild !== undefined || completedStepIds.length > 0;
     let streamEnded = false;
     let streamErrorRecord = false;
     let streamFailure: GenerationStreamFailureReason | undefined;
@@ -4050,7 +4059,7 @@ export const useOrb = create<State>((setState, getState) => ({
           const plan = completionPlan();
           if (plan && !journal)
             result.project = { ...result.project, authoring: { plan } };
-          if (!checkpointsRequested || !completedStepIds.length)
+          if (!holdsBuildCheckpoint())
             baseline = committed(result.project, baseline);
         }
       }
@@ -4309,7 +4318,11 @@ export const useOrb = create<State>((setState, getState) => ({
         );
       if (command.type === "reserve_entity")
         noteReservation(project.id, command.entity.id, experienceToken);
-      if (!previewOnly && command.type === "commit_revision")
+      if (
+        !previewOnly &&
+        command.type === "commit_revision" &&
+        !holdsBuildCheckpoint()
+      )
         await getState().save();
       return !signal.aborted && active === controller;
     };
@@ -4633,16 +4646,18 @@ export const useOrb = create<State>((setState, getState) => ({
       const finalizedProject = getState().project;
       const finalizedRevision = finalizedProject.revision;
       let recovery: GenerationRecovery | undefined;
-      if (buildResume) {
+      if (buildResume || holdsBuildCheckpoint()) {
         const state = getState();
         const snapshot = committed(finalizedProject, baseline);
+        const prior = state.draftHistory[project.id];
+        const resume = buildResume ?? matchingLocalBuildResume(prior, snapshot);
         const history = {
           project: snapshot,
           history: state.history,
           future: state.future,
-          buildResume,
+          ...(resume && { buildResume: resume }),
         };
-        const previous = state.draftHistory[project.id]?.project ?? before;
+        const previous = prior?.project ?? before;
         const current = () =>
           currentAt(finalizedRevision) &&
           getState().project === finalizedProject;
@@ -4650,7 +4665,8 @@ export const useOrb = create<State>((setState, getState) => ({
           persistLocalBuildCheckpoint(previous, history, signal, current),
         );
         if (!current()) return;
-        if (!saved) throw Error("The partial build could not be saved.");
+        if (!saved) throw Error("The build could not be saved.");
+        baseline = snapshot;
         recovery = localBuildRecovery(history, snapshot);
         setState((state) => ({
           saved: true,
@@ -4768,12 +4784,16 @@ export const useOrb = create<State>((setState, getState) => ({
         return false;
       }
       const accepted = committed(getState().project, baseline);
+      const acceptedCursor = cursor;
+      const reviewingPreview = holdsBuildCheckpoint();
       if (extendedReviewSignal && journal && !journal.promoteVerified) {
         reviewIncomplete = true;
         return false;
       }
       const stageCorrections =
-        !!extendedReviewSignal || stageObjectCorrections(accepted, journal);
+        reviewingPreview ||
+        !!extendedReviewSignal ||
+        stageObjectCorrections(accepted, journal);
       if (getState().saved)
         setState({ reviewAvailableRevision: getState().project.revision });
       const outcome = await runAuthoringReviewWorkflow({
@@ -4783,7 +4803,8 @@ export const useOrb = create<State>((setState, getState) => ({
           ? { reviewSlots: remainingReviewCalls }
           : {}),
         isCurrent: currentAt,
-        isSaved: () => getState().saved,
+        canReview: () => reviewingPreview || getState().saved,
+        reviewingPreview,
         capture: reviewEvidence,
         onCaptureFailure: noteReviewCaptureFailure,
         request: requestReview,
@@ -4860,11 +4881,13 @@ export const useOrb = create<State>((setState, getState) => ({
         ...(stageCorrections
           ? {
               discardCandidate: () => {
-                setState({ project: accepted, saved: true });
+                if (reviewingPreview) cursor = acceptedCursor;
+                setState({ project: accepted, saved: !reviewingPreview });
                 return accepted;
               },
               acceptCandidate: async (candidate) => {
                 extendedReviewSignal?.throwIfAborted();
+                if (reviewingPreview) return;
                 await journal?.promoteVerified?.(
                   candidate,
                   extendedReviewSignal ?? signal,
@@ -5640,6 +5663,14 @@ export const useOrb = create<State>((setState, getState) => ({
             ? outstandingAuthoringRequirements(plan, progress)
             : [];
         const remainingIds = remaining.map(({ id }) => id);
+        if (
+          holdsBuildCheckpoint() &&
+          baseline &&
+          hasCheckedGameplay(baseline) &&
+          gameplayRequired &&
+          !gameplayPassed
+        )
+          throw Error("The updated gameplay did not pass verification.");
         const missingStructure = new Set(
           remaining
             .filter(({ kind }) => kind !== "gameplay" && kind !== "visual")
@@ -5692,6 +5723,10 @@ export const useOrb = create<State>((setState, getState) => ({
           });
         let resume: LocalBuildResume | undefined;
         const cloud = cloudCheckpointBase();
+        if (holdsBuildCheckpoint() && journal && remainingIds.length && !cloud)
+          throw Error(
+            "The updated build could not be bound to its account checkpoint.",
+          );
         if (
           plan &&
           remainingIds.length &&
@@ -5821,6 +5856,9 @@ export const useOrb = create<State>((setState, getState) => ({
         const checkpoint = baseline ?? before;
         const buildHistory = getState().draftHistory[checkpoint.id];
         const buildRecovery = localBuildRecovery(buildHistory, checkpoint);
+        const heldBuildRecovery = holdsBuildCheckpoint()
+          ? buildRecovery
+          : undefined;
         const savedReview = getState().interruptedReviewContinuation;
         const interruptedReviewContinuation =
           savedReview?.reviewProfile === "extended" &&
@@ -5879,7 +5917,8 @@ export const useOrb = create<State>((setState, getState) => ({
             : undefined,
         );
         const savedRecovery =
-          reviewStarted ||
+          heldBuildRecovery ??
+          (reviewStarted ||
           interruptedReviewContinuation?.reviewProfile === "extended"
             ? undefined
             : (buildRecovery ?? {
@@ -5888,7 +5927,7 @@ export const useOrb = create<State>((setState, getState) => ({
                 ...(recoverySelected ? { selected: recoverySelected } : {}),
                 checkpoint,
                 ...(failureFeedback ? { feedback: failureFeedback } : {}),
-              });
+              }));
         const recovery =
           pausedAtOutputLimit && savedRecovery
             ? { ...savedRecovery, pausedAtOutputLimit: true as const }
@@ -5935,35 +5974,38 @@ export const useOrb = create<State>((setState, getState) => ({
           ...(pausedAtOutputLimit ? { notice: pauseMessage } : {}),
           error: pausedAtOutputLimit
             ? ""
-            : localEditFailure
-              ? error.message
-              : correctionRejected
-                ? REVIEW_CORRECTION_GEOMETRY_ERROR
-                : reviewStarted ||
-                    interruptedReviewContinuation?.reviewProfile === "extended"
-                  ? (reviewFailureCopy ??
-                    "Scene saved, but review could not finish. Your world is safe.")
-                  : buildRecovery
-                    ? "Build paused at a checkpoint saved on this device. Continue building when you’re ready."
-                    : stale
-                      ? "Generation stopped after the account changed. Your last working scene is safe."
-                      : catalogMissing
-                        ? "A catalog model could not be loaded. Your last working scene is safe."
-                        : generationFailureCopy(
-                            failureReason ?? "parser-failure",
-                            sceneFailure?.application?.reason,
-                            sceneFailure,
-                          ),
+            : heldBuildRecovery
+              ? "Build paused at a checkpoint saved on this device. Continue building when you’re ready."
+              : localEditFailure
+                ? error.message
+                : correctionRejected
+                  ? REVIEW_CORRECTION_GEOMETRY_ERROR
+                  : reviewStarted ||
+                      interruptedReviewContinuation?.reviewProfile ===
+                        "extended"
+                    ? (reviewFailureCopy ??
+                      "Scene saved, but review could not finish. Your world is safe.")
+                    : buildRecovery
+                      ? "Build paused at a checkpoint saved on this device. Continue building when you’re ready."
+                      : stale
+                        ? "Generation stopped after the account changed. Your last working scene is safe."
+                        : catalogMissing
+                          ? "A catalog model could not be loaded. Your last working scene is safe."
+                          : generationFailureCopy(
+                              failureReason ?? "parser-failure",
+                              sceneFailure?.application?.reason,
+                              sceneFailure,
+                            ),
         });
         if (pausedAtOutputLimit)
           publishActivity("paused", pauseMessage, checkpoint.revision);
-        else if (!reviewStarted)
+        else if (!reviewStarted || heldBuildRecovery)
           publishActivity(
             "failed",
             getState().error ??
               generationFailureCopy(failureReason ?? "stream-error"),
           );
-        if (reviewStarted)
+        if (reviewStarted && !heldBuildRecovery)
           publishActivity(
             "failed",
             correctionRejected

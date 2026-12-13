@@ -3,6 +3,7 @@ const repo = vi.hoisted(() => ({
   startGenerationRun: vi.fn(),
   appendGenerationRun: vi.fn(),
   readGenerationRun: vi.fn(),
+  readGenerationCheckpoint: vi.fn(),
   latestGenerationRun: vi.fn(),
   cancelGenerationRun: vi.fn(),
 }));
@@ -37,6 +38,19 @@ it("scopes latest recovery lookup to authenticated owner and disables caching", 
   );
   expect(repo.latestGenerationRun).toHaveBeenCalledWith("owner", "world");
   expect(response.headers.get("cache-control")).toBe("private, no-store");
+});
+it("returns an owner-scoped committed checkpoint at an explicit sequence", async () => {
+  const id = "11111111-1111-4111-8111-111111111111";
+  repo.readGenerationCheckpoint.mockResolvedValue({ runId: id, sequence: 2 });
+  const response = await GET(
+    new Request(
+      `https://orbsie.test/api/generation-runs?runId=${id}&checkpointSequence=2`,
+    ),
+  );
+  expect(response.status).toBe(200);
+  expect(response.headers.get("cache-control")).toBe("private, no-store");
+  expect(repo.readGenerationCheckpoint).toHaveBeenCalledWith("owner", id, 2);
+  expect(repo.readGenerationRun).not.toHaveBeenCalled();
 });
 it("rejects oversized streamed append without calling the repository", async () => {
   const response = await PUT(

@@ -42,6 +42,28 @@ export const generationRunSchema = z
   });
 export type GenerationRun = z.infer<typeof generationRunSchema>;
 
+export const generationCheckpointSequenceSchema = z
+  .number()
+  .int()
+  .min(1)
+  .max(256);
+export const generationCheckpointSchema = z
+  .strictObject({
+    runId: z.uuid(),
+    projectId: z.string().min(1).max(80),
+    sequence: generationCheckpointSequenceSchema,
+    baseRevision: z.number().int().nonnegative(),
+    baseSnapshotToken: z.string().regex(/^[a-f0-9]{64}$/),
+    checkpoint: projectSchema,
+  })
+  .refine(
+    ({ projectId, sequence, baseRevision, checkpoint }) =>
+      checkpoint.id === projectId &&
+      checkpoint.revision === baseRevision + sequence &&
+      checkpoint.entities.every(({ stage }) => stage === "ready"),
+  );
+export type GenerationCheckpoint = z.infer<typeof generationCheckpointSchema>;
+
 /** Restore the original edit scope without exceeding the provider prompt limit. */
 export function recoveredGenerationProject(run: GenerationRun) {
   return run.recoveryCheckpoint ?? committed(run.checkpoint);

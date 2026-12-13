@@ -15,6 +15,8 @@ import {
   type AuthoringEditScope,
 } from "../authoring-edit-scope";
 import {
+  generationCheckpointSchema,
+  generationCheckpointSequenceSchema,
   generationRunSchema,
   journalEnvelopeSchema,
 } from "../generation-journal";
@@ -24,6 +26,7 @@ import {
 } from "../generated-models";
 import { assertBrowserProceduralIntegrity } from "./browser-procedural-integrity";
 import { database, HttpError } from "./auth";
+import { projectSnapshotToken } from "./project-snapshot-token";
 export const startRunSchema = z
   .object({
     project: projectSchema,
@@ -167,18 +170,36 @@ async function ensureRecoveryCheckpoint(c: PoolClient, row: Row) {
     return;
   }
   if (row.recovery_checkpoint) return;
+  const { raw, recovery } = await rebuildCheckpoint(c, row, row.sequence);
+  if (!equal(JSON.parse(JSON.stringify(raw)), row.checkpoint))
+    throw new HttpError(
+      409,
+      "Generation recovery journal does not match its checkpoint.",
+    );
+  await c.query(
+    "UPDATE generation_runs SET recovery_checkpoint=$2 WHERE id=$1",
+    [row.id, JSON.stringify(recovery)],
+  );
+  row.recovery_checkpoint = recovery;
+}
+
+async function rebuildCheckpoint(c: PoolClient, row: Row, sequence: number) {
   let raw = projectSchema.parse(row.starting_snapshot);
   let recovery = committed(raw);
   const result = await c.query(
-    "SELECT envelope FROM generation_operations WHERE run_id=$1 ORDER BY sequence LIMIT 257",
-    [row.id],
+    "SELECT envelope FROM generation_operations WHERE run_id=$1 AND sequence<=$2 ORDER BY sequence LIMIT 257",
+    [row.id, sequence],
   );
-  if (result.rows.length !== row.sequence || result.rows.length > 256)
+  if (result.rows.length !== sequence || result.rows.length > 256)
     throw new HttpError(409, "Generation recovery journal is incomplete.");
   const seen = new Set<string>();
   for (let index = 0; index < result.rows.length; index++) {
     const envelope = journalEnvelopeSchema.parse(result.rows[index].envelope);
-    if (envelope.projectId !== row.orb_id || envelope.sequence !== index + 1)
+    if (
+      envelope.projectId !== row.orb_id ||
+      envelope.sequence !== index + 1 ||
+      seen.has(envelope.operationId)
+    )
       throw new HttpError(
         409,
         "Generation recovery journal is out of sequence.",
@@ -192,17 +213,8 @@ async function ensureRecoveryCheckpoint(c: PoolClient, row: Row) {
     recovery = committed(raw, recovery);
     bounded(recovery);
   }
-  if (!equal(JSON.parse(JSON.stringify(raw)), row.checkpoint))
-    throw new HttpError(
-      409,
-      "Generation recovery journal does not match its checkpoint.",
-    );
   bounded(recovery);
-  await c.query(
-    "UPDATE generation_runs SET recovery_checkpoint=$2 WHERE id=$1",
-    [row.id, JSON.stringify(recovery)],
-  );
-  row.recovery_checkpoint = recovery;
+  return { raw, recovery };
 }
 
 async function locked(c: PoolClient, owner: string, id: string): Promise<Row> {
@@ -483,16 +495,56 @@ export async function cancelGenerationRun(owner: string, id: string) {
 export async function latestGenerationRun(owner: string, projectId: string) {
   z.string().min(1).max(80).parse(projectId);
   return transaction(async (c) => {
-    const result = await c.query(
-      "SELECT id FROM generation_runs WHERE owner_id=$1 AND orb_id=$2 ORDER BY created_at DESC,id DESC LIMIT 1",
-      [owner, projectId],
-    );
-    if (!result.rows[0])
+    const id = await latestRunId(c, owner, projectId);
+    if (!id)
       throw new HttpError(
         404,
         "No saved generation run exists for this world.",
       );
-    return view(await locked(c, owner, result.rows[0].id));
+    return view(await locked(c, owner, id));
+  });
+}
+
+async function latestRunId(c: PoolClient, owner: string, projectId: string) {
+  const result = await c.query<{ id: string }>(
+    "SELECT id FROM generation_runs WHERE owner_id=$1 AND orb_id=$2 ORDER BY created_at DESC,id DESC LIMIT 1",
+    [owner, projectId],
+  );
+  return result.rows[0]?.id;
+}
+
+/** A local checked build can resume an exact prefix of its current account journal. */
+export async function readGenerationCheckpoint(
+  owner: string,
+  id: string,
+  sequence: number,
+) {
+  runIdSchema.parse({ runId: id });
+  generationCheckpointSequenceSchema.parse(sequence);
+  return transaction(async (c) => {
+    const row = await locked(c, owner, id);
+    if (
+      !row.cloudBaselineCurrent ||
+      row.selected !== null ||
+      sequence > row.sequence ||
+      (await latestRunId(c, owner, row.orb_id)) !== id
+    )
+      throw new HttpError(
+        409,
+        "This account build checkpoint is no longer current.",
+      );
+    const checkpoint =
+      sequence === row.sequence && row.recovery_checkpoint
+        ? row.recovery_checkpoint
+        : (await rebuildCheckpoint(c, row, sequence)).recovery;
+    return generationCheckpointSchema.parse({
+      runId: id,
+      projectId: row.orb_id,
+      sequence,
+      baseRevision: row.base_revision,
+      baseSnapshotToken: projectSnapshotToken(row.starting_snapshot),
+      checkpoint,
+    });
   });
 }
 

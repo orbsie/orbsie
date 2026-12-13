@@ -11,13 +11,17 @@ import {
   supersededGenerationRuns,
   appendGenerationRun,
   readGenerationRun,
+  readGenerationCheckpoint,
   replayGenerationRun,
   cancelGenerationRun,
 } from "../src/lib/server/generation-runs";
+import { projectSnapshotToken } from "../src/lib/server/project-snapshot-token";
 const id = "11111111-1111-4111-8111-111111111111";
 const project = blankProject();
 let row: any;
 let operations: any[];
+let latest: string;
+let cloudRevision: number;
 beforeEach(() => {
   row = {
     id,
@@ -33,15 +37,25 @@ beforeEach(() => {
     expired: false,
   };
   operations = [];
+  latest = id;
+  cloudRevision = 0;
   db.query.mockReset();
   db.release.mockClear();
   db.query.mockImplementation(async (sql: string, args: any[] = []) => {
     if (sql.startsWith("SELECT *,"))
       return { rows: args[1] === "owner" ? [structuredClone(row)] : [] };
     if (sql.startsWith("SELECT revision,snapshot FROM orbs"))
-      return { rows: [{ revision: 0, snapshot: row.starting_snapshot }] };
+      return {
+        rows: [{ revision: cloudRevision, snapshot: row.starting_snapshot }],
+      };
+    if (sql.startsWith("SELECT id FROM generation_runs"))
+      return { rows: [{ id: latest }] };
     if (sql.includes("ORDER BY sequence LIMIT 257"))
-      return { rows: operations.map((envelope) => ({ envelope })) };
+      return {
+        rows: operations
+          .filter((envelope) => envelope.sequence <= args[1])
+          .map((envelope) => ({ envelope })),
+      };
     if (sql.includes("ORDER BY sequence LIMIT 50"))
       return {
         rows: operations
@@ -111,6 +125,74 @@ it("rejects cross-owner reads and appends without exposing a checkpoint", async 
     appendGenerationRun("other", { runId: id, envelope: op() }),
   ).rejects.toMatchObject({ status: 404 });
   expect(operations).toHaveLength(0);
+});
+
+it("rebuilds a committed prefix of a completed run and binds it to the exact cloud base", async () => {
+  const prefix = await appendGenerationRun("owner", {
+    runId: id,
+    envelope: op(),
+  });
+  const late = await appendGenerationRun("owner", {
+    runId: id,
+    envelope: {
+      ...op(2),
+      command: {
+        type: "reserve_entity",
+        entity: { id: "seed", label: "Seed", position: [0, 0, 0] },
+      },
+    },
+  });
+  const complete = await appendGenerationRun("owner", {
+    runId: id,
+    envelope: {
+      ...op(3),
+      command: { type: "commit_revision", message: "World commit" },
+    },
+  });
+  expect(complete.state).toBe("complete");
+  expect(late.checkpoint.entities.map(({ id }) => id)).toEqual(["seed"]);
+  await expect(readGenerationCheckpoint("owner", id, 1)).resolves.toEqual({
+    runId: id,
+    projectId: project.id,
+    sequence: 1,
+    baseRevision: 0,
+    baseSnapshotToken: projectSnapshotToken(project),
+    checkpoint: prefix.recoveryCheckpoint,
+  });
+  await expect(readGenerationCheckpoint("owner", id, 2)).resolves.toMatchObject(
+    { checkpoint: { revision: 2, entities: [] } },
+  );
+  await expect(readGenerationCheckpoint("owner", id, 3)).resolves.toMatchObject(
+    { checkpoint: { revision: 3, entities: [] } },
+  );
+  await expect(readGenerationCheckpoint("other", id, 1)).rejects.toMatchObject({
+    status: 404,
+  });
+  await expect(readGenerationCheckpoint("owner", id, 4)).rejects.toMatchObject({
+    status: 409,
+  });
+  cloudRevision = 1;
+  await expect(readGenerationCheckpoint("owner", id, 1)).rejects.toMatchObject({
+    status: 409,
+  });
+  cloudRevision = 0;
+  latest = "a-new-run";
+  await expect(readGenerationCheckpoint("owner", id, 1)).rejects.toMatchObject({
+    status: 409,
+  });
+});
+
+it("does not expose an incomplete or selected historical journal prefix", async () => {
+  await appendGenerationRun("owner", { runId: id, envelope: op() });
+  await appendGenerationRun("owner", { runId: id, envelope: op(2) });
+  operations.shift();
+  await expect(readGenerationCheckpoint("owner", id, 1)).rejects.toMatchObject({
+    status: 409,
+  });
+  row.selected = "another-object";
+  await expect(readGenerationCheckpoint("owner", id, 2)).rejects.toMatchObject({
+    status: 409,
+  });
 });
 it("durably appends once and acknowledges an identical retry", async () => {
   const first = await appendGenerationRun("owner", {

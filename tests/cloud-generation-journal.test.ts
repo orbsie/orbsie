@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { blankProject, type Envelope } from "../src/lib/protocol";
 import {
   appendCloudGenerationOperation,
+  readCloudGenerationCheckpoint,
   readCloudGenerationRun,
   startCloudGenerationRun,
   settleCloudGenerationRecovery,
@@ -63,6 +64,31 @@ it("rejects a response for another run", async () => {
   fetcher.mockResolvedValue(Response.json({ run: { ...run, id: "other" } }));
   await expect(readCloudGenerationRun(run.id)).rejects.toThrow(
     "different generation run",
+  );
+});
+it("checks the historical checkpoint identity and sequence in the authenticated response", async () => {
+  const runId = "11111111-1111-4111-8111-111111111111";
+  const result = {
+    runId,
+    sequence: 1,
+    projectId: project.id,
+    baseRevision: 0,
+    baseSnapshotToken: "1".repeat(64),
+    checkpoint: { ...project, revision: 1 },
+  };
+  fetcher
+    .mockResolvedValueOnce(Response.json(result))
+    .mockResolvedValueOnce(Response.json(result));
+  await expect(readCloudGenerationCheckpoint(runId, 1)).resolves.toEqual(
+    result,
+  );
+  expect(fetcher.mock.calls[0][0]).toContain("checkpointSequence=1");
+  expect(fetcher.mock.calls[0][1]).toMatchObject({
+    credentials: "same-origin",
+    cache: "no-store",
+  });
+  await expect(readCloudGenerationCheckpoint(runId, 2)).rejects.toThrow(
+    "different generation checkpoint",
   );
 });
 it("preserves ownership errors without activating a checkpoint", async () => {

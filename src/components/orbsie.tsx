@@ -103,6 +103,7 @@ import {
 } from "@/lib/generation-journal";
 import {
   latestCloudGenerationRun,
+  readCloudGenerationCheckpoint,
   settleCloudGenerationRecovery,
   startCloudGenerationRun,
 } from "@/lib/cloud-generation-journal";
@@ -117,6 +118,7 @@ import {
 import { deriveAuthoringEditScope } from "@/lib/authoring-edit-scope";
 import {
   assertCloudBuildResume,
+  cloudBuildRecoveryProject,
   type CloudBuildResume,
 } from "@/lib/local-build-checkpoint";
 import {
@@ -1653,14 +1655,12 @@ export default function Orbsie() {
     if (options.buildResume) {
       const resume = options.buildResume;
       assertCloudBuildResume(resume, project, accountId, baseline, run);
-      if (
-        run.sequence === resume.sequence &&
-        (await createSceneBinding(run.checkpoint)).digest !==
-          localBinding.digest
-      )
-        throw Error(
-          "The saved build no longer matches its account checkpoint.",
-        );
+      await cloudBuildRecoveryProject(
+        resume,
+        savedProject,
+        run,
+        readCloudGenerationCheckpoint,
+      );
       if (!stillCurrent())
         throw Error(
           "The account or saved scene changed during cloud recovery.",
@@ -3845,7 +3845,8 @@ export default function Orbsie() {
       !recovery ||
       recovery.projectId !== current.project.id ||
       current.building ||
-      submission.current.checking
+      submission.current.checking ||
+      rendererAvailabilityRef.current !== "ready"
     )
       return;
     const selectedId =
@@ -5662,7 +5663,7 @@ export default function Orbsie() {
                   <button
                     type="button"
                     className="toast-action retry"
-                    disabled={s.building}
+                    disabled={s.building || rendererAvailability !== "ready"}
                     onClick={retryFailedGeneration}
                   >
                     {canContinueBuild ? "Continue building" : "Try again"}

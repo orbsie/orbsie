@@ -1,4 +1,5 @@
 import {
+  generationCheckpointSchema,
   generationRunSchema,
   journalEnvelopeSchema,
   type GenerationRun,
@@ -14,10 +15,7 @@ export class GenerationJournalError extends Error {
     super(message);
   }
 }
-async function readResponse(
-  response: Response,
-  signal?: AbortSignal,
-): Promise<GenerationRun> {
+async function readJournalResponse(response: Response) {
   const reader = response.body?.getReader();
   if (!reader)
     throw new GenerationJournalError(
@@ -50,16 +48,22 @@ async function readResponse(
           : "Cloud recovery is unavailable.",
         response.status,
       );
-    const run = result?.run;
-    await resolveEditorCatalogForProjects(
-      [run?.checkpoint, run?.recoveryCheckpoint],
-      signal,
-    );
-    return generationRunSchema.parse(run);
+    return result;
   } finally {
     if (!done) await reader.cancel().catch(() => undefined);
     reader.releaseLock();
   }
+}
+async function readResponse(
+  response: Response,
+  signal?: AbortSignal,
+): Promise<GenerationRun> {
+  const run = (await readJournalResponse(response))?.run;
+  await resolveEditorCatalogForProjects(
+    [run?.checkpoint, run?.recoveryCheckpoint],
+    signal,
+  );
+  return generationRunSchema.parse(run);
 }
 async function request(method: string, body: unknown, signal?: AbortSignal) {
   const response = await fetch("/api/generation-runs", {
@@ -133,6 +137,31 @@ export async function readCloudGenerationRun(
       "Cloud recovery returned a different generation run.",
     );
   return run;
+}
+
+export async function readCloudGenerationCheckpoint(
+  runId: string,
+  sequence: number,
+) {
+  const params = new URLSearchParams({
+    runId,
+    checkpointSequence: String(sequence),
+  });
+  const signal = AbortSignal.timeout(30000);
+  const response = await fetch(`/api/generation-runs?${params}`, {
+    credentials: "same-origin",
+    redirect: "error",
+    cache: "no-store",
+    signal,
+  });
+  const result = await readJournalResponse(response);
+  await resolveEditorCatalogForProjects([result?.checkpoint], signal);
+  const checkpoint = generationCheckpointSchema.parse(result);
+  if (checkpoint.runId !== runId || checkpoint.sequence !== sequence)
+    throw new GenerationJournalError(
+      "Cloud recovery returned a different generation checkpoint.",
+    );
+  return checkpoint;
 }
 export async function cancelCloudGenerationRun(runId: string) {
   const run = await request("PATCH", { runId });
