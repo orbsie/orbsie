@@ -1,0 +1,15 @@
+# Direct OpenAI API funding
+
+The owner selected direct OpenAI API usage on December 13, 2026 and reports activating the ChatGPT Pro API-credit benefit. This is API organization billing, separate from ChatGPT's message allowance and the Sign in with ChatGPT plan-use grant. The current official benefit lists $200 monthly API credits for eligible $200 Pro subscriptions, prorated for the first billing cycle. The account owner must link an eligible paid subscription to an API organization they own. [OpenAI credit guide](https://developers.openai.com/api/docs/guides/chatgpt-api-credits)
+
+Production setup:
+
+- Store `OPENAI_API_KEY` as a **sensitive production environment variable** in Vercel. Use a project service-account key from the API organization receiving the credit grant. Never use a `NEXT_PUBLIC_` variable, commit the key, or include it in a project/export.
+- Set `FREE_GENERATION_PROVIDER=openai` and `ORBSIE_FREE_GENERATION_MODEL=gpt-6-astra`. Keep `ORBSIE_GENERATION_MAX_TOKENS=65536`. Explicit lower operator limits still apply; reviews keep their separate output allowance.
+- Generation and review use the direct OpenAI Chat Completions endpoint with native model IDs, `max_completion_tokens`, low reasoning and the regular service tier. Astra's published API contract supports this endpoint, text/image input, streaming and structured output. [Astra model](https://developers.openai.com/api/docs/models/gpt-6-astra), [Chat Completions](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create)
+- Initial generation retains bounded scene compaction at the output cap. It claims capacity before each continuation, permits two additional calls, preserves a final review slot where applicable, and offers manual continuation when exhausted. The existing overall deadline remains in force. Campaign stages retain their own admitted-call budgets.
+- An explicitly selected OpenAI connection never falls back to another provider or the sponsored key. A user's personal API key stays in tab memory; it is sent only to Orbsie's relevant API routes and then the fixed OpenAI API origin. OpenAI background review is not enabled in this release.
+
+The server's availability probe checks model access with a read-only catalog request. It does **not** verify credit-grant activation, remaining balance, inference permission, or successful generation. The owner can inspect grants at [organization credit grants](https://platform.openai.com/settings/organization/billing/credit-grants). OpenAI applies free API credits before purchased credits; when those free credits expire or run out, any purchased balance can fund later requests. This deployment does not enable Auto Recharge or purchase credits.
+
+The supplied production key passed model access for Astra, Sol and Luna without model inference. Release validation and deployment evidence will distinguish deterministic fixtures from actual provider generation; no new live inference allowance was granted by this configuration change.

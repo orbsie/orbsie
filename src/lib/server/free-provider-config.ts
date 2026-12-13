@@ -1,8 +1,9 @@
 import { OPENROUTER_ASTRA_MODEL } from "../model-modes";
+import { OPENAI_DEFAULT_MODEL } from "../openai-model-catalog";
 
 export const DEEPSEEK_FLASH_1017_MODEL = "deepseek/deepseek-v4.1-flash-1017";
 export const OPENROUTER_FREE_MODEL = OPENROUTER_ASTRA_MODEL;
-export const OPENAI_FREE_MODEL = "gpt-6-astra";
+export const OPENAI_FREE_MODEL = OPENAI_DEFAULT_MODEL;
 
 export function freeProviderConfig(): {
   provider: "openrouter" | "openai";

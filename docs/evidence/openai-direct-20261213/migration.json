@@ -1,0 +1,20 @@
+{
+  "migration": "openai-provider-schema.sql",
+  "applied": true,
+  "verifiedAt": "2026-12-13T22:00:05.162Z",
+  "authoringConstraints": [
+    {
+      "conname": "orbsie_authoring_runs_provider_check",
+      "definition": "CHECK ((provider = ANY (ARRAY['free'::text, 'openrouter'::text, 'openai'::text, 'gateway'::text, 'chatgpt'::text])))"
+    },
+    {
+      "conname": "orbsie_authoring_runs_review_profile_check",
+      "definition": "CHECK ((((review_profile = 'standard'::text) AND ((remaining_review_slots >= 0) AND (remaining_review_slots <= 3))) OR ((review_profile = 'extended'::text) AND (provider = ANY (ARRAY['gateway'::text, 'openrouter'::text, 'openai'::text])) AND (recovered_from_run_id IS NULL) AND ((remaining_review_slots >= 0) AND (remaining_review_slots <= 9)))))"
+    }
+  ],
+  "campaignProviderColumn": {
+    "is_nullable": "NO",
+    "column_default": "'openrouter'::text"
+  },
+  "inferenceRequests": 0
+}

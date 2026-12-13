@@ -1338,7 +1338,7 @@ describe("structured generation envelopes", () => {
   });
 
   it.each([
-    { configured: undefined, allowance: 32_768, effort: "xhigh" },
+    { configured: undefined, allowance: 65_536, effort: "xhigh" },
     { configured: "16384", allowance: 16_384, effort: "low" },
   ])(
     "clamps the OpenRouter output budget to $allowance with $effort effort",
@@ -1381,7 +1381,7 @@ describe("structured generation envelopes", () => {
     await expect(recordsOf(stream)).resolves.toEqual([commit]);
     expect(bodyOf(fetcher)).toMatchObject({
       model: "openai/gpt-6-astra",
-      max_tokens: 32_768,
+      max_tokens: 65_536,
       reasoning: { effort: "low" },
     });
   });

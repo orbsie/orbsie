@@ -12,13 +12,14 @@ import { DEEPSEEK_FLASH_1017_MODEL } from "../src/lib/server/free-provider-confi
 afterEach(() => vi.unstubAllEnvs());
 describe("server-owned generation output budgets", () => {
   it.each([
-    [undefined, 32_768],
-    ["", 32_768],
+    [undefined, 65_536],
+    ["", 65_536],
     ["512", 512],
     ["4096", 4_096],
     ["10000", 10_000],
     ["16384", 16_384],
     ["32768", 32_768],
+    ["65536", 65_536],
   ] as const)(
     "applies the %s configuration to every generation profile",
     (configured, expected) => {
@@ -33,7 +34,7 @@ describe("server-owned generation output budgets", () => {
         expect(generationMaxTokens(profile)).toBe(expected);
     },
   );
-  it.each(["0", "-1", "512x", "1.5", "32769", "Infinity", " 512"])(
+  it.each(["0", "-1", "512x", "1.5", "65537", "Infinity", " 512"])(
     "rejects invalid configuration %s instead of using a larger fallback",
     (value) => {
       vi.stubEnv("ORBSIE_GENERATION_MAX_TOKENS", value);
@@ -51,7 +52,7 @@ describe("server-owned generation output budgets", () => {
     expect(reviewMaxTokens(8192)).toBe(512);
   });
   it("uses the provider ceiling only as a further constraint", () => {
-    for (const allowance of [512, 4096, 10_000, 16_384, 32_768]) {
+    for (const allowance of [512, 4096, 10_000, 16_384, 32_768, 65_536]) {
       expect(
         limitProviderOutputTokens(
           "openrouter",

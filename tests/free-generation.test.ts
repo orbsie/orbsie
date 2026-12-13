@@ -101,14 +101,14 @@ it.each([
   {
     profile: "free",
     configured: undefined,
-    allowance: 32_768,
+    allowance: 65_536,
     effort: "xhigh",
   },
   { profile: "free", configured: "512", allowance: 512, effort: "low" },
   {
     profile: "extended",
     configured: undefined,
-    allowance: 32_768,
+    allowance: 65_536,
     effort: "xhigh",
   },
   { profile: "extended", configured: "512", allowance: 512, effort: "low" },
@@ -467,7 +467,7 @@ it("forces an explicitly configured sponsored Flash connection despite client ov
   );
 });
 it.each([
-  { configured: undefined, allowance: 32_768 },
+  { configured: undefined, allowance: 65_536 },
   { configured: "16384", allowance: 16_384 },
   { configured: "4096", allowance: 4_096 },
   { configured: "512", allowance: 512 },
@@ -528,7 +528,7 @@ it("rejects a disallowed sponsored model before admission or provider calls", as
 });
 
 it("rejects an invalid server budget before admitting or sending a free request", async () => {
-  vi.stubEnv("ORBSIE_GENERATION_MAX_TOKENS", "32769");
+  vi.stubEnv("ORBSIE_GENERATION_MAX_TOKENS", "65537");
   const upstream = vi.fn();
   vi.stubGlobal("fetch", upstream);
   const response = await POST(request());
@@ -624,7 +624,7 @@ it.each([
       const continuation = JSON.parse(String(upstream.mock.calls[1][1]?.body));
       expect(continuation).toMatchObject({
         model: DEEPSEEK_FLASH_1017_MODEL,
-        max_tokens: 32_768,
+        max_tokens: 65_536,
       });
       expect(continuation.messages.at(-1).content).toContain('"id":"rocket"');
     }
@@ -757,7 +757,7 @@ it.each(["rejected-command", "output-limit", "content-filter"] as const)(
     expect(upstream).toHaveBeenCalledTimes(2);
     const continuation = JSON.parse(String(upstream.mock.calls[1][1]?.body));
     const context = JSON.parse(continuation.messages.at(-1).content);
-    expect(continuation.max_tokens).toBe(32_768);
+    expect(continuation.max_tokens).toBe(65_536);
     expect(context).toMatchObject({
       project: { entities: [reserved.entity] },
     });

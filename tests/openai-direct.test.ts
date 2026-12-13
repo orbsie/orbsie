@@ -213,7 +213,7 @@ describe("direct OpenAI model discovery", () => {
 });
 
 describe("direct OpenAI completions", () => {
-  it("keeps the native 32,768-token wire request across two bounded compactions", async () => {
+  it("keeps the native 65,536-token wire request across two bounded compactions", async () => {
     const reserve = {
       type: "reserve_entity",
       entity: {
@@ -272,7 +272,7 @@ describe("direct OpenAI completions", () => {
     expect(fetcher).toHaveBeenCalledTimes(3);
     for (const [index, call] of fetcher.mock.calls.entries()) {
       const body = payload(fetcher, index);
-      expectNativeRequest(call, body, 32_768, true);
+      expectNativeRequest(call, body, 65_536, true);
       expect(body).toMatchObject({
         response_format: { type: "json_object" },
         stream_options: { include_usage: true },
@@ -334,13 +334,11 @@ describe("direct OpenAI completions", () => {
       issues: [],
       corrections: [],
     });
-    const fetcher = vi
-      .fn<typeof fetch>()
-      .mockResolvedValueOnce(
-        Response.json({
-          choices: [{ finish_reason: "stop", message: { content } }],
-        }),
-      );
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(
+      Response.json({
+        choices: [{ finish_reason: "stop", message: { content } }],
+      }),
+    );
     vi.stubGlobal("fetch", fetcher);
     const result = await executeSceneReview({
       provider: "openai",
