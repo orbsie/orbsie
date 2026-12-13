@@ -1,0 +1,10 @@
+{
+  "origin": "http://127.0.0.1:3179",
+  "capturedAt": "2026-12-13T20:25:55.066936+00:00",
+  "sourceHead": "50ca4ff7d7a8ecdbc873a30300cb4f65d7d9cee5",
+  "trackedDiffSha256": "e26bb20f098613178883179ff04f0614923eb74b06b002c014fc86f9a391cdd8",
+  "trackedDiffCommand": "git diff --no-ext-diff --binary HEAD --",
+  "nextBuildId": "6iuHDlPGd6W65JOloi3f2",
+  "node": "v22.22.0",
+  "platform": "Linux-6.8.0-146-generic-x86_64-with-glibc2.43"
+}

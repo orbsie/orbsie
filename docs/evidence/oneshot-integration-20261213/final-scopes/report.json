@@ -1,0 +1,229 @@
+{
+  "origin": "http://127.0.0.1:3179",
+  "evidence": "local browser fixtures",
+  "liveModelCalls": 0,
+  "cases": [
+    {
+      "name": "Paint this copper and keep its shape unchanged.",
+      "passed": true,
+      "revision": 13,
+      "untouchedSha256": "961bcd8c981167cbe3f21fea374a7289f9fdf6d8e277c3412e8d8294264e2ff5",
+      "elapsedMs": 3677
+    },
+    {
+      "name": "Make this 20 percent wider.",
+      "passed": true,
+      "revision": 15,
+      "untouchedSha256": "961bcd8c981167cbe3f21fea374a7289f9fdf6d8e277c3412e8d8294264e2ff5",
+      "elapsedMs": 2369
+    },
+    {
+      "name": "Reshape this as a cylinder.",
+      "passed": true,
+      "revision": 17,
+      "untouchedSha256": "961bcd8c981167cbe3f21fea374a7289f9fdf6d8e277c3412e8d8294264e2ff5",
+      "elapsedMs": 1785
+    },
+    {
+      "name": "Paint this blue and keep the mesh unchanged.",
+      "passed": true,
+      "revision": 19,
+      "untouchedSha256": "961bcd8c981167cbe3f21fea374a7289f9fdf6d8e277c3412e8d8294264e2ff5",
+      "elapsedMs": 1953
+    },
+    {
+      "name": "Make this 30 percent taller.",
+      "passed": true,
+      "revision": 21,
+      "untouchedSha256": "961bcd8c981167cbe3f21fea374a7289f9fdf6d8e277c3412e8d8294264e2ff5",
+      "elapsedMs": 1105
+    },
+    {
+      "name": "Reshape this as a sphere.",
+      "passed": true,
+      "revision": 23,
+      "untouchedSha256": "961bcd8c981167cbe3f21fea374a7289f9fdf6d8e277c3412e8d8294264e2ff5",
+      "elapsedMs": 646
+    },
+    {
+      "name": "Paint this purple and keep the shape unchanged.",
+      "passed": true,
+      "revision": 25,
+      "untouchedSha256": "961bcd8c981167cbe3f21fea374a7289f9fdf6d8e277c3412e8d8294264e2ff5",
+      "elapsedMs": 976
+    },
+    {
+      "name": "Resize this to make the depth 15 percent larger.",
+      "passed": true,
+      "revision": 27,
+      "untouchedSha256": "961bcd8c981167cbe3f21fea374a7289f9fdf6d8e277c3412e8d8294264e2ff5",
+      "elapsedMs": 850
+    },
+    {
+      "name": "Reshape this as a box.",
+      "passed": true,
+      "revision": 29,
+      "untouchedSha256": "961bcd8c981167cbe3f21fea374a7289f9fdf6d8e277c3412e8d8294264e2ff5",
+      "elapsedMs": 877
+    },
+    {
+      "name": "Paint this teal and leave everything else unchanged.",
+      "passed": true,
+      "revision": 31,
+      "untouchedSha256": "961bcd8c981167cbe3f21fea374a7289f9fdf6d8e277c3412e8d8294264e2ff5",
+      "elapsedMs": 1995
+    },
+    {
+      "name": "Undo and redo preserve exact scene content",
+      "passed": true,
+      "elapsedMs": 1013,
+      "sceneSha256": "ddc46aa869f32da105ced46d8aa5cdbd7579915366763586519bef50286914f0"
+    },
+    {
+      "name": "Reload and independent ZIP preserve and play the finished scene",
+      "passed": true,
+      "elapsedMs": 11494,
+      "zipSha256": "dd815417f9ebf3fa0346d856a32590754bcfed3169800103cb805ef8d4417b92",
+      "finalScore": 3,
+      "restartScore": 0
+    },
+    {
+      "name": "A uniquely named object takes precedence over the current selection",
+      "passed": true,
+      "elapsedMs": 2135,
+      "revision": 35,
+      "requestTarget": "stand"
+    },
+    {
+      "name": "A mixed-scope response rolls back both edits",
+      "passed": true,
+      "elapsedMs": 7962,
+      "revision": 35,
+      "sceneSha256": "03471beabad994be2e2e31a2ec5929cab547848da61c175ec6185fe291665727",
+      "liveExportSceneSha256": "03471beabad994be2e2e31a2ec5929cab547848da61c175ec6185fe291665727"
+    },
+    {
+      "name": "An ambiguous name preserves the scene and submits no provider request",
+      "passed": true,
+      "elapsedMs": 1480,
+      "revision": 35,
+      "sceneSha256": "03471beabad994be2e2e31a2ec5929cab547848da61c175ec6185fe291665727"
+    },
+    {
+      "name": "An explicitly named missing object preserves the current selection",
+      "passed": true,
+      "elapsedMs": 3102,
+      "revision": 35,
+      "sceneSha256": "03471beabad994be2e2e31a2ec5929cab547848da61c175ec6185fe291665727"
+    }
+  ],
+  "projectId": "f09f12a0-1eb2-41d8-9b98-6a20f2207d83",
+  "sessionId": "velvet-maple-ue8tzvwlg88osko5eadua5w1oj",
+  "initialRevision": 11,
+  "mixedResponse": {
+    "rejected": true,
+    "before": {
+      "revision": 35,
+      "sceneSha256": "03471beabad994be2e2e31a2ec5929cab547848da61c175ec6185fe291665727"
+    },
+    "after": {
+      "revision": 35,
+      "sceneSha256": "03471beabad994be2e2e31a2ec5929cab547848da61c175ec6185fe291665727"
+    }
+  },
+  "requests": [
+    {
+      "prompt": "Build an editable lantern on a stand with two trail markers. Make jumping win a short game at three points.",
+      "projectId": "f09f12a0-1eb2-41d8-9b98-6a20f2207d83",
+      "revision": 0,
+      "provider": "free"
+    },
+    {
+      "prompt": "Paint this copper and keep its shape unchanged.",
+      "selected": "lantern",
+      "projectId": "f09f12a0-1eb2-41d8-9b98-6a20f2207d83",
+      "revision": 11,
+      "provider": "free"
+    },
+    {
+      "prompt": "Make this 20 percent wider.",
+      "selected": "lantern",
+      "projectId": "f09f12a0-1eb2-41d8-9b98-6a20f2207d83",
+      "revision": 13,
+      "provider": "free"
+    },
+    {
+      "prompt": "Reshape this as a cylinder.",
+      "selected": "lantern",
+      "projectId": "f09f12a0-1eb2-41d8-9b98-6a20f2207d83",
+      "revision": 15,
+      "provider": "free"
+    },
+    {
+      "prompt": "Paint this blue and keep the mesh unchanged.",
+      "selected": "lantern",
+      "projectId": "f09f12a0-1eb2-41d8-9b98-6a20f2207d83",
+      "revision": 17,
+      "provider": "free"
+    },
+    {
+      "prompt": "Make this 30 percent taller.",
+      "selected": "lantern",
+      "projectId": "f09f12a0-1eb2-41d8-9b98-6a20f2207d83",
+      "revision": 19,
+      "provider": "free"
+    },
+    {
+      "prompt": "Reshape this as a sphere.",
+      "selected": "lantern",
+      "projectId": "f09f12a0-1eb2-41d8-9b98-6a20f2207d83",
+      "revision": 21,
+      "provider": "free"
+    },
+    {
+      "prompt": "Paint this purple and keep the shape unchanged.",
+      "selected": "lantern",
+      "projectId": "f09f12a0-1eb2-41d8-9b98-6a20f2207d83",
+      "revision": 23,
+      "provider": "free"
+    },
+    {
+      "prompt": "Resize this to make the depth 15 percent larger.",
+      "selected": "lantern",
+      "projectId": "f09f12a0-1eb2-41d8-9b98-6a20f2207d83",
+      "revision": 25,
+      "provider": "free"
+    },
+    {
+      "prompt": "Reshape this as a box.",
+      "selected": "lantern",
+      "projectId": "f09f12a0-1eb2-41d8-9b98-6a20f2207d83",
+      "revision": 27,
+      "provider": "free"
+    },
+    {
+      "prompt": "Paint this teal and leave everything else unchanged.",
+      "selected": "lantern",
+      "projectId": "f09f12a0-1eb2-41d8-9b98-6a20f2207d83",
+      "revision": 29,
+      "provider": "free"
+    },
+    {
+      "prompt": "Paint the Lantern stand cobalt blue.",
+      "selected": "stand",
+      "projectId": "f09f12a0-1eb2-41d8-9b98-6a20f2207d83",
+      "revision": 33,
+      "provider": "free"
+    },
+    {
+      "prompt": "Paint this lantern pink and leave the stand unchanged.",
+      "selected": "lantern",
+      "projectId": "f09f12a0-1eb2-41d8-9b98-6a20f2207d83",
+      "revision": 35,
+      "provider": "free"
+    }
+  ],
+  "unexpected": [],
+  "pageErrors": [],
+  "passed": true
+}
