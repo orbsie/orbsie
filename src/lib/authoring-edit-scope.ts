@@ -95,9 +95,11 @@ const wholeWorldRequest =
 const worldPreservation =
   /\b(?:except|preserve|keep|leave|retain|unchanged|instead|do not|don't|only change)\b/i;
 const materialRequest =
-  /\b(?:recolou?r|colou?r|palette|tint|textures?|materials?|finish|paint|glossy|matte|shiny|roughness|metalness|brass|bronze|copper|ceramic|chrome|metallic|marble|wooden|red|orange|yellow|green|teal|blue|pink|purple|white|black|grey|gray|beige|[a-f0-9]{6})\b/i;
+  /\b(?:recolou?r|colou?r|palette|tint|textures?|materials?|finish|paint|glossy|matte|shiny|roughness|metalness|brass|bronze|copper|ceramic|chrome|metallic|marble|wooden|red|orange|yellow|green|teal|blue|pink|purple|white|black|grey|gray|beige)\b|#[a-f0-9]{6}\b/i;
+const directMaterialAction =
+  /^(?:please\s+)?(?:recolou?r|colou?r|paint|tint|texture|refinish)\b/i;
 const materialAction =
-  /^(?:please\s+)?(?:recolou?r|colou?r|paint|tint|texture|polish|change|set|make|give|apply|swap|switch|refinish)\b/i;
+  /^(?:please\s+)?(?:recolou?r|colou?r|paint|tint|texture|polish|change|set|make|give|turn|apply|swap|switch|refinish)\b/i;
 const shapeRequest =
   /\b(?:reshape|remodel|resize|rebuild|replace|sculpt|curve|curved|round|rounded|taper|tapering|flatten|stretch|rotate|move|shift|scale|extrude|widen|shorten|lengthen|enlarge|shrink|larger|smaller|bigger|taller|shorter|wider|narrower|thicker|thinner|giant|dimensions?|diameter|radius|height|width|shape|geometry|mesh)\b/i;
 const newIdentity =
@@ -244,10 +246,14 @@ export function deriveAuthoringEditScope(
       ),
   );
   const material = descriptiveClauses.some(
-    (clause) => materialAction.test(clause) && materialRequest.test(clause),
+    (clause) =>
+      directMaterialAction.test(clause) ||
+      (materialAction.test(clause) && materialRequest.test(clause)),
   );
   const shape = descriptiveClauses.some(
-    (clause) => shapeRequest.test(clause) || newIdentity.test(clause),
+    (clause) =>
+      !directMaterialAction.test(clause) &&
+      (shapeRequest.test(clause) || newIdentity.test(clause)),
   );
   const intent =
     preserve || (material && !shape)

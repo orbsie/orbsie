@@ -109,6 +109,55 @@ describe("revision-bound selected follow-ups", () => {
     expect(baseline.revision).toBe(9);
   });
 
+  it("allows an explicit score adjustment on an existing selected rule only", () => {
+    const baseline = world();
+    const existing = baseline.game!.rules[0];
+    baseline.game!.rules = [
+      existing,
+      {
+        ...existing,
+        id: "selected-award",
+        trigger: { type: "click", entityId: "lantern" },
+      },
+    ];
+    const game = {
+      ...baseline.game!,
+      rules: [
+        existing,
+        {
+          ...baseline.game!.rules[1],
+          actions: [{ type: "add_score", amount: 5 } as const],
+        },
+      ],
+    };
+    const run = transaction(
+      baseline,
+      "Change this Lantern to award five points",
+    );
+    expect(() =>
+      run.apply({
+        type: "set_game",
+        game: { ...game, rules: [...game.rules].reverse() },
+      }),
+    ).toThrow(/game rules/);
+    expect(run.apply({ type: "set_game", game }).game).toEqual(game);
+    const material = transaction(
+      baseline,
+      "Paint this round rock red and leave the rules alone",
+    );
+    expect(material.scope.intent).toBe("material");
+    expect(() => material.apply({ type: "set_game", game })).toThrow(
+      /game rules/,
+    );
+    expect(() =>
+      material.apply({
+        type: "set_geometry",
+        id: "lantern",
+        geometry: { kind: "mushroom", detail: "refined" },
+      }),
+    ).toThrow(/shape or behavior/);
+  });
+
   it("checks collateral changes again against the original scene", () => {
     const baseline = world();
     const { scope } = transaction(baseline, "Make it wider");
