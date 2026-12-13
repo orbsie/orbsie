@@ -30,6 +30,7 @@ vi.mock("../src/lib/local-build-checkpoint", async (importOriginal) => ({
 
 import { compileAuthoringPlan } from "../src/lib/authoring-plan";
 import { evaluateAuthoringContract } from "../src/lib/authoring-contract";
+import { createSceneBinding } from "../src/lib/scene-binding";
 import {
   clearGenerationDiagnostics,
   readGenerationDiagnostics,
@@ -44,12 +45,16 @@ import {
   committed,
   projectSchema,
   type Envelope,
+  type Command,
   type Project,
 } from "../src/lib/protocol";
 import { useOrb, type GenerationJournalConnection } from "../src/lib/store";
 import {
   assertCloudBuildResume,
+  assertPendingAccountBuildBase,
+  assertPendingAccountBuildSnapshot,
   cloudBuildRecoveryProject,
+  localBuildContinuation,
   type LocalBuildResume,
   type LocalBuildDraft,
 } from "../src/lib/local-build-checkpoint";
@@ -602,7 +607,7 @@ describe("cloud authoring contract persistence", () => {
     ]);
   });
 
-  it("recovers the ready account checkpoint when final partial promotion fails with seeds in the journal", async () => {
+  it("recovers the last ready account geometry when partial promotion fails with provisional geometry in the journal", async () => {
     await useOrb.getState().load(blankProject());
     const { resume } = interruptedAccountBuild();
     const account = accountJournal(true);
@@ -618,6 +623,12 @@ describe("cloud authoring contract persistence", () => {
         geometry: { kind: "platform", detail: "refined" },
       },
       { type: "authoring_step", version: 1, stepId: "build" },
+      { type: "set_material", id: "platform", color: "#442266" },
+      {
+        type: "set_geometry",
+        id: "platform",
+        geometry: { kind: "platform", detail: "coarse" },
+      },
       {
         type: "reserve_entity",
         entity: { id: "seed", label: "Seed", position: [2, 0, 0] },
@@ -646,7 +657,11 @@ describe("cloud authoring contract persistence", () => {
       "platform",
       "seed",
     ]);
-    expect(restored).toMatchObject({ finalPartial: true, sequence: 4 });
+    expect(restored).toMatchObject({ finalPartial: true, sequence: 6 });
+    expect(saved.entities[0]).toMatchObject({
+      color: "#442266",
+      stage: "ready",
+    });
     assertCloudBuildResume(
       restored,
       saved,
@@ -666,6 +681,267 @@ describe("cloud authoring contract persistence", () => {
     );
     expect(checkpoint.entities).toEqual(saved.entities);
     expect(readPrefix).not.toHaveBeenCalled();
+  });
+
+  it.each(["promoted", "promotion failed"] as const)(
+    "keeps accepted review corrections and the pending visual requirement when %s",
+    async (outcome) => {
+      await useOrb.getState().load(blankProject());
+      const { resume } = interruptedAccountBuild();
+      const account = accountJournal(outcome === "promotion failed");
+      const initial = [
+        resume.plan,
+        {
+          type: "reserve_entity",
+          entity: { id: "platform", label: "Platform", position: [0, 0, 0] },
+        },
+        {
+          type: "set_geometry",
+          id: "platform",
+          geometry: { kind: "platform", detail: "refined" },
+        },
+        { type: "authoring_step", version: 1, stepId: "build" },
+        {
+          type: "commit_revision",
+          message: "The platform is ready for review.",
+        },
+      ];
+      const color = "#336688";
+      const correction: Command = {
+        type: "set_material",
+        id: "platform",
+        color,
+      };
+      const fetcher = vi.fn<typeof fetch>(async (request, init) => {
+        if (request === "/api/generate")
+          return new Response(
+            initial.map((record) => JSON.stringify(record)).join("\n") + "\n",
+            {
+              headers: {
+                "Content-Type": "application/x-ndjson",
+                "X-Orbsie-Authoring-Run-Id":
+                  "11111111-1111-4111-8111-111111111111",
+              },
+            },
+          );
+        expect(request).toBe("/api/generate/review");
+        const body = JSON.parse(String(init?.body));
+        const reviewed = projectSchema.parse(body.project);
+        const revising = body.phase === "review";
+        const commands: Command[] = revising
+          ? [
+              correction,
+              {
+                type: "commit_revision",
+                message: "Review correction applied.",
+              },
+            ]
+          : [];
+        const cursor = {
+          runId: crypto.randomUUID(),
+          sequence: 0,
+          seen: new Set<string>(),
+        };
+        let bound = { project: reviewed, cursor };
+        for (const command of commands) {
+          bound = applyOperation(
+            bound.project,
+            {
+              version: 1,
+              runId: cursor.runId,
+              sequence: bound.cursor.sequence + 1,
+              projectId: reviewed.id,
+              operationId: crypto.randomUUID(),
+              baseRevision: bound.project.revision,
+              command,
+            },
+            bound.cursor,
+          );
+        }
+        const { revision, digest } = await createSceneBinding(bound.project);
+        return Response.json({
+          review: {
+            version: 1,
+            projectId: reviewed.id,
+            reviewedRevision: reviewed.revision,
+            scope: "structural-only",
+            verdict: revising ? "revise" : "accept",
+            summary: revising
+              ? "Adjust the platform color."
+              : "The correction passes.",
+            issues: revising
+              ? [
+                  {
+                    summary: "Use a darker platform color.",
+                    entityIds: ["platform"],
+                  },
+                ]
+              : [],
+            corrections: revising ? [correction] : [],
+          },
+          corrections: commands,
+          binding: { revision, digest },
+          revision,
+          digest,
+          scope: "structural-only",
+          remainingCalls: revising ? 1 : 0,
+        });
+      });
+      vi.stubGlobal("fetch", fetcher);
+      const reviewConnection = {
+        ...connection,
+        authoringCheckpoints: true,
+        authoringReview: true,
+      };
+      const run = useOrb
+        .getState()
+        .run("Build a one-metre platform", reviewConnection, {
+          ...account.journal,
+          accountId: resume.cloud.accountId,
+          checkpointBase: () => resume.cloud,
+        });
+      await vi.advanceTimersByTimeAsync(1500);
+      expect(await run).toBeUndefined();
+      expect(fetcher).toHaveBeenCalledTimes(3);
+      expect(account.journal.begin).toHaveBeenCalledTimes(1);
+      expect(account.checkpoint()).toMatchObject({
+        state: "complete",
+        sequence: 3,
+      });
+      const saved = useOrb.getState().project;
+      expect(saved.entities[0]?.color).toBe(color);
+      expect(saved.revision).toBe(5);
+      expect(account.journal.promoteVerified).toHaveBeenCalledExactlyOnceWith(
+        saved,
+        expect.any(AbortSignal),
+      );
+      expect(account.cloud()?.entities[0]?.color === color).toBe(
+        outcome === "promoted",
+      );
+      expect(await useOrb.getState().openLocalOrb(saved.id, () => true)).toBe(
+        true,
+      );
+      const recovery = useOrb.getState().generationRecovery!;
+      expect(recovery.cloudBuildResume).toBeUndefined();
+      const pending = recovery.pendingAccountSave!;
+      expect(pending).toMatchObject({
+        cloud: resume.cloud,
+        sourceRunId: account.checkpoint().id,
+        sourceSequence: 3,
+      });
+      expect(recovery.prompt).toContain("Build a one-metre platform");
+      expect(
+        useOrb.getState().draftHistory[saved.id].buildResume
+          ?.remainingRequirementIds,
+      ).toEqual(["silhouette"]);
+      await expect(
+        assertPendingAccountBuildSnapshot(
+          pending,
+          saved,
+          resume.cloud.accountId,
+        ),
+      ).resolves.toBeUndefined();
+      await expect(
+        assertPendingAccountBuildSnapshot(
+          pending,
+          { ...saved, title: "Changed" },
+          resume.cloud.accountId,
+        ),
+      ).rejects.toThrow();
+      await expect(
+        assertPendingAccountBuildSnapshot(pending, saved, "other-user"),
+      ).rejects.toThrow();
+      const base = {
+        revision: 0,
+        snapshotToken: resume.cloud.baseSnapshotToken,
+      };
+      expect(() =>
+        assertPendingAccountBuildBase(
+          pending,
+          saved,
+          base,
+          account.checkpoint(),
+        ),
+      ).not.toThrow();
+      expect(() =>
+        assertPendingAccountBuildBase(
+          pending,
+          saved,
+          { ...base, snapshotToken: "b".repeat(64) },
+          account.checkpoint(),
+        ),
+      ).toThrow();
+      expect(() =>
+        assertPendingAccountBuildBase(pending, saved, base, {
+          ...account.checkpoint(),
+          id: crypto.randomUUID(),
+        }),
+      ).toThrow();
+      await useOrb.getState().run(recovery.prompt, connection);
+      expect(useOrb.getState().error).toMatch(/sign in/i);
+      expect(fetcher).toHaveBeenCalledTimes(3);
+    },
+  );
+
+  it("trims a clipped continuation and protects the exact empty checkpoint across a refusal", async () => {
+    const { resume } = interruptedAccountBuild();
+    const project = projectSchema.parse({
+      ...blankProject(),
+      revision: 1,
+      title: "The saved sky",
+    });
+    project.authoring = {
+      plan: resume.plan,
+      progress: evaluateAuthoringContract(resume.plan, project),
+    };
+    const characterBudget = localBuildContinuation({
+      ...resume,
+      prompt: "x".repeat(4000),
+    })
+      .split("\n\n")
+      .at(-1)!.length;
+    const buildResume = {
+      ...resume,
+      sequence: 1,
+      prompt:
+        "x".repeat(characterBudget - 1) +
+        " " +
+        "y".repeat(4000 - characterBudget),
+    };
+    mocks.database.set("orbsie-history", {
+      [project.id]: { project, buildResume, history: [], future: [] },
+    });
+    await useOrb.getState().load(project);
+    const recovery = useOrb.getState().generationRecovery!;
+    expect(recovery.prompt.length).toBe(3999);
+    expect(recovery.prompt).toBe(recovery.prompt.trim());
+    const fetcher = vi.fn<typeof fetch>(async () =>
+      Response.json(
+        { error: "No allowance remains", code: "FREE_LIMIT_REACHED" },
+        { status: 429 },
+      ),
+    );
+    vi.stubGlobal("fetch", fetcher);
+    await useOrb.getState().run(recovery.prompt, connection);
+    expect(fetcher).not.toHaveBeenCalled();
+    const { journal } = accountJournal(false);
+    const run = useOrb.getState().run(
+      recovery.prompt,
+      { ...connection, authoringCheckpoints: true },
+      {
+        ...journal,
+        accountId: resume.cloud.accountId,
+        checkpointBase: () => resume.cloud,
+      },
+    );
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(await run).toBeUndefined();
+    expect(journal.begin.mock.calls[0][0]).toEqual(project);
+    expect(useOrb.getState().project.title).toBe("The saved sky");
+    expect(useOrb.getState().generationRecovery?.cloudBuildResume).toEqual(
+      recovery.cloudBuildResume,
+    );
+    expect(fetcher).toHaveBeenCalledTimes(1);
   });
 
   it.each(["verified", "partial", "cloud-failure"] as const)(

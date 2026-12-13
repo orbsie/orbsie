@@ -198,9 +198,11 @@ import {
   localBuildContinuation,
   localBuildResumeSchema,
   persistLocalBuildCheckpoint,
+  preparePendingAccountBuildSave,
   type CloudBuildBinding,
   type CloudBuildResume,
   type LocalBuildResume,
+  type PendingAccountBuildSave,
 } from "./local-build-checkpoint";
 
 const generationErrorCodes = new Set([
@@ -1112,6 +1114,7 @@ export type GenerationRecovery = {
   feedback?: GenerationFeedback;
   localBuildCheckpoint?: boolean;
   cloudBuildResume?: CloudBuildResume;
+  pendingAccountSave?: PendingAccountBuildSave;
   pausedAtOutputLimit?: true;
 };
 function matchingLocalBuildResume(
@@ -1151,6 +1154,9 @@ function localBuildRecovery(
           cloud: resume.cloud,
         },
       }),
+      ...(resume.pendingAccountSave && {
+        pendingAccountSave: resume.pendingAccountSave,
+      }),
     };
   }
   const contract = project.authoring;
@@ -1181,7 +1187,8 @@ function localBuildRecovery(
   ]
     .filter(Boolean)
     .join("\n\n")
-    .slice(0, 4000);
+    .slice(0, 4000)
+    .trimEnd();
   return {
     projectId: project.id,
     checkpoint: project,
@@ -3151,7 +3158,7 @@ export const useOrb = create<State>((setState, getState) => ({
         : committed(stateBeforeRun.project, baseline);
     const priorBuildHistory = stateBeforeRun.draftHistory[before.id];
     const resumesBuild =
-      localBuildRecovery(priorBuildHistory, before)?.prompt === prompt;
+      localBuildRecovery(priorBuildHistory, before)?.prompt === prompt.trim();
     const resumedBuild = resumesBuild
       ? matchingLocalBuildResume(priorBuildHistory, before)
       : undefined;
@@ -3161,10 +3168,10 @@ export const useOrb = create<State>((setState, getState) => ({
     const journalPrompt = resumesBuild
       ? "Continue the saved authoring plan and complete its outstanding build steps."
       : prompt;
-    if (
-      resumedBuild?.cloud &&
-      journal?.accountId !== resumedBuild.cloud.accountId
-    ) {
+    const buildOwner =
+      resumedBuild?.cloud?.accountId ??
+      resumedBuild?.pendingAccountSave?.cloud.accountId;
+    if (buildOwner && journal?.accountId !== buildOwner) {
       abortActiveRun();
       setState({
         error: "Sign in to the account that started this build to continue.",
@@ -3182,7 +3189,7 @@ export const useOrb = create<State>((setState, getState) => ({
       : undefined;
     const ruleRestartsBeforeGeneration = getState().ruleRestartCount;
     baseline = before;
-    const initial = before.entities.length === 0;
+    const initial = !resumesBuild && before.entities.length === 0;
     let selected =
       initial || resumesBuild
         ? undefined
@@ -4777,6 +4784,7 @@ export const useOrb = create<State>((setState, getState) => ({
         ? { projectId: finalizedProject.id, revision: finalizedRevision }
         : undefined;
     };
+    let acceptedPreviewRevision: number | undefined;
     const runAuthoringReview = async () => {
       if (!reviewEnabled) return true;
       if (!authoringRunId) {
@@ -4887,7 +4895,10 @@ export const useOrb = create<State>((setState, getState) => ({
               },
               acceptCandidate: async (candidate) => {
                 extendedReviewSignal?.throwIfAborted();
-                if (reviewingPreview) return;
+                if (reviewingPreview) {
+                  acceptedPreviewRevision = candidate.revision;
+                  return;
+                }
                 await journal?.promoteVerified?.(
                   candidate,
                   extendedReviewSignal ?? signal,
@@ -5480,12 +5491,18 @@ export const useOrb = create<State>((setState, getState) => ({
           (verification.length ? undefined : committedPlaytest);
         let candidate = getState().project;
         if (plan && candidate.entities.some(({ stage }) => stage !== "ready")) {
+          const journalRecovery =
+            durableRun?.id === cursor.runId &&
+            durableRun.sequence === cursor.sequence &&
+            durableRun.recoveryCheckpoint?.revision === candidate.revision
+              ? durableRun.recoveryCheckpoint
+              : undefined;
           const displayed = new Map(
             candidate.entities
               .filter(({ stage }) => stage === "ready")
               .map((entity) => [entity.id, entity]),
           );
-          const checkpoint = committed(candidate, baseline);
+          const checkpoint = committed(candidate, journalRecovery ?? baseline);
           candidate = {
             ...checkpoint,
             entities: checkpoint.entities.map(
@@ -5723,7 +5740,35 @@ export const useOrb = create<State>((setState, getState) => ({
           });
         let resume: LocalBuildResume | undefined;
         const cloud = cloudCheckpointBase();
-        if (holdsBuildCheckpoint() && journal && remainingIds.length && !cloud)
+        let pendingAccountSave: PendingAccountBuildSave | undefined;
+        if (
+          !cloud &&
+          journal &&
+          durableRun &&
+          acceptedPreviewRevision === candidate.revision &&
+          remainingIds.length
+        ) {
+          const cloudBase = journal.checkpointBase?.(durableRun);
+          const finalized = getState().project;
+          if (cloudBase)
+            pendingAccountSave = await preparePendingAccountBuildSave(
+              committed(finalized, baseline),
+              durableRun,
+              cloudBase,
+            );
+          if (
+            !currentAt(finalized.revision) ||
+            getState().project !== finalized
+          )
+            return;
+        }
+        if (
+          holdsBuildCheckpoint() &&
+          journal &&
+          remainingIds.length &&
+          !cloud &&
+          !pendingAccountSave
+        )
           throw Error(
             "The updated build could not be bound to its account checkpoint.",
           );
@@ -5731,7 +5776,7 @@ export const useOrb = create<State>((setState, getState) => ({
           plan &&
           remainingIds.length &&
           (checkpointsRequested || resumedBuild) &&
-          (!journal || cloud)
+          (!journal || cloud || pendingAccountSave)
         ) {
           const outstanding = new Set(remainingIds);
           const done = new Set<string>();
@@ -5753,6 +5798,7 @@ export const useOrb = create<State>((setState, getState) => ({
             remainingRequirementIds: remainingIds,
             finalPartial: true,
             cloud,
+            pendingAccountSave,
           });
           if (parsed.success) resume = parsed.data;
         }

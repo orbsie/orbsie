@@ -10,6 +10,18 @@ import {
 import type { Project } from "./protocol";
 
 const checkpointId = z.string().regex(/^[a-z][a-z0-9-]{0,39}$/);
+const snapshotToken = z.string().regex(/^[a-f0-9]{64}$/);
+const cloudBuildBindingSchema = z.strictObject({
+  accountId: z.string().min(1).max(256),
+  baseRevision: z.number().int().nonnegative(),
+  baseSnapshotToken: snapshotToken,
+});
+const pendingAccountSaveSchema = z.strictObject({
+  cloud: cloudBuildBindingSchema,
+  sourceRunId: z.uuid(),
+  sourceSequence: z.number().int().min(1).max(250),
+  localSnapshotToken: snapshotToken,
+});
 export const localBuildResumeSchema = z
   .strictObject({
     version: z.literal(1),
@@ -24,14 +36,13 @@ export const localBuildResumeSchema = z
     completedStepIds: z.array(checkpointId).max(12),
     remainingRequirementIds: z.array(checkpointId).max(12),
     finalPartial: z.literal(true).optional(),
-    cloud: z
-      .strictObject({
-        accountId: z.string().min(1).max(256),
-        baseRevision: z.number().int().nonnegative(),
-        baseSnapshotToken: z.string().regex(/^[a-f0-9]{64}$/),
-      })
-      .optional(),
+    cloud: cloudBuildBindingSchema.optional(),
+    pendingAccountSave: pendingAccountSaveSchema.optional(),
   })
+  .refine(
+    ({ pendingAccountSave, finalPartial, cloud }) =>
+      !pendingAccountSave || (finalPartial && !cloud),
+  )
   .refine((resume) =>
     resume.finalPartial
       ? resume.remainingRequirementIds.length > 0
@@ -40,6 +51,7 @@ export const localBuildResumeSchema = z
 
 export type LocalBuildResume = z.infer<typeof localBuildResumeSchema>;
 export type CloudBuildBinding = NonNullable<LocalBuildResume["cloud"]>;
+export type PendingAccountBuildSave = z.infer<typeof pendingAccountSaveSchema>;
 export type CloudBuildResume = Pick<
   LocalBuildResume,
   "runId" | "sequence" | "finalPartial"
@@ -52,6 +64,74 @@ export type LocalBuildDraft = {
   future: Project[];
   buildResume: LocalBuildResume;
 };
+
+function localSnapshotToken(project: Project) {
+  return computeProjectSnapshotToken(JSON.parse(JSON.stringify(project)));
+}
+
+/** An accepted preview can be saved through the original account CAS without claiming a journal cursor for it. */
+export async function preparePendingAccountBuildSave(
+  project: Project,
+  source: GenerationRun,
+  cloud: CloudBuildBinding,
+): Promise<PendingAccountBuildSave | undefined> {
+  if (
+    source.state !== "complete" ||
+    source.selected !== undefined ||
+    !source.cloudBaselineCurrent ||
+    source.baseRevision !== cloud.baseRevision ||
+    source.projectId !== project.id ||
+    source.checkpoint.id !== project.id ||
+    source.checkpoint.revision !== source.baseRevision + source.sequence ||
+    project.revision <= source.checkpoint.revision
+  )
+    return;
+  return pendingAccountSaveSchema.parse({
+    cloud,
+    sourceRunId: source.id,
+    sourceSequence: source.sequence,
+    localSnapshotToken: await localSnapshotToken(project),
+  });
+}
+
+export async function assertPendingAccountBuildSnapshot(
+  save: PendingAccountBuildSave,
+  project: Project,
+  accountId: string,
+) {
+  if (
+    save.cloud.accountId !== accountId ||
+    (await localSnapshotToken(project)) !== save.localSnapshotToken
+  )
+    throw Error(
+      "The corrected build no longer matches its saved account draft.",
+    );
+}
+
+export function assertPendingAccountBuildBase(
+  save: PendingAccountBuildSave,
+  project: Pick<Project, "id" | "revision">,
+  remote: { revision: number; snapshotToken: string },
+  run: GenerationRun,
+) {
+  if (
+    save.cloud.baseRevision !== remote.revision ||
+    save.cloud.baseSnapshotToken !== remote.snapshotToken ||
+    run.state !== "complete" ||
+    run.selected !== undefined ||
+    !run.cloudBaselineCurrent ||
+    run.baseRevision !== remote.revision ||
+    run.id !== save.sourceRunId ||
+    run.sequence !== save.sourceSequence ||
+    run.projectId !== project.id ||
+    run.checkpoint.id !== project.id ||
+    run.checkpoint.revision !== remote.revision + run.sequence ||
+    project.revision <= run.checkpoint.revision
+  )
+    throw Error(
+      "This build’s account checkpoint changed. Open the latest account world before continuing.",
+    );
+}
 
 /** Admit a resume only from the same account save and its original journal run. */
 export function assertCloudBuildResume(
@@ -149,7 +229,9 @@ export function localBuildContinuation(resume: LocalBuildResume) {
   const targetDetail = targets.length
     ? ` Keep these planned entity IDs when finishing their geometry: ${targets.join(", ")}.`
     : "";
-  return `${prefix}${detail}${targetDetail}\n\n${resume.prompt}`.slice(0, 4000);
+  return `${prefix}${detail}${targetDetail}\n\n${resume.prompt}`
+    .slice(0, 4000)
+    .trimEnd();
 }
 
 let useStore: ReturnType<typeof createStore> | undefined;

@@ -118,8 +118,11 @@ import {
 import { deriveAuthoringEditScope } from "@/lib/authoring-edit-scope";
 import {
   assertCloudBuildResume,
+  assertPendingAccountBuildBase,
+  assertPendingAccountBuildSnapshot,
   cloudBuildRecoveryProject,
   type CloudBuildResume,
+  type PendingAccountBuildSave,
 } from "@/lib/local-build-checkpoint";
 import {
   computeProjectSnapshotToken,
@@ -1521,6 +1524,7 @@ export default function Orbsie() {
     options: {
       allowMissing?: boolean;
       buildResume?: CloudBuildResume;
+      pendingAccountSave?: PendingAccountBuildSave;
       continuation?: NonNullable<
         ReturnType<typeof useOrb.getState>["interruptedReviewContinuation"]
       >;
@@ -1534,6 +1538,10 @@ export default function Orbsie() {
         state.project.revision === project.revision &&
         (!options.buildResume ||
           state.generationRecovery?.cloudBuildResume === options.buildResume) &&
+        (!options.pendingAccountSave ||
+          (state.project === project &&
+            state.generationRecovery?.pendingAccountSave ===
+              options.pendingAccountSave)) &&
         (!options.continuation ||
           state.interruptedReviewContinuation === options.continuation)
       );
@@ -1563,9 +1571,17 @@ export default function Orbsie() {
     };
 
     const localBinding = await assertCurrentScene();
+    const savedProject = committed(project);
+    if (options.pendingAccountSave)
+      await assertPendingAccountBuildSnapshot(
+        options.pendingAccountSave,
+        savedProject,
+        accountId,
+      );
     const current = useOrb.getState();
     if (
       options.allowMissing &&
+      !options.pendingAccountSave &&
       !current.saved &&
       project.revision === 0 &&
       project.entities.length === 0 &&
@@ -1593,7 +1609,8 @@ export default function Orbsie() {
     if (
       response.status === 404 &&
       options.allowMissing &&
-      !options.buildResume
+      !options.buildResume &&
+      !options.pendingAccountSave
     ) {
       await assertCurrentScene(localBinding.digest);
       return null;
@@ -1632,7 +1649,6 @@ export default function Orbsie() {
       revision: remote.revision as number,
       snapshotToken: remote.snapshotToken,
     };
-    const savedProject = committed(project);
     if (sameSnapshot(parsedSnapshot.data, savedProject)) {
       await assertCurrentScene(localBinding.digest);
       await rememberCloudBaseline(
@@ -1652,6 +1668,15 @@ export default function Orbsie() {
       throw Error("The cloud recovery checkpoint could not be verified.");
     }
     await assertCurrentScene(localBinding.digest);
+    if (options.pendingAccountSave) {
+      assertPendingAccountBuildBase(
+        options.pendingAccountSave,
+        savedProject,
+        baseline,
+        run,
+      );
+      return baseline;
+    }
     if (options.buildResume) {
       const resume = options.buildResume;
       assertCloudBuildResume(resume, project, accountId, baseline, run);
@@ -3309,11 +3334,15 @@ export default function Orbsie() {
     if (!queued && !campaignResume) dictation.cancel();
     const instruction = text.trim();
     if (!instruction) return;
-    const localCloudResume =
-      retrying && current.generationRecovery?.prompt === instruction
-        ? current.generationRecovery.cloudBuildResume
+    const continuedBuild =
+      current.generationRecovery?.prompt === instruction
+        ? current.generationRecovery
         : undefined;
-    if (localCloudResume && user?.id !== localCloudResume.cloud.accountId) {
+    const localCloudResume = continuedBuild?.cloudBuildResume;
+    const pendingAccountSave = continuedBuild?.pendingAccountSave;
+    const buildOwner =
+      localCloudResume?.cloud.accountId ?? pendingAccountSave?.cloud.accountId;
+    if (buildOwner && user?.id !== buildOwner) {
       current.set({
         error: "Sign in to the account that started this build to continue.",
       });
@@ -3455,13 +3484,22 @@ export default function Orbsie() {
           ? selectedCandidate
           : undefined;
       let baselineOverride: CloudBaseline | null | undefined;
-      if (user && (selectedConnection.authoringReview || localCloudResume)) {
+      if (
+        user &&
+        (selectedConnection.authoringReview ||
+          localCloudResume ||
+          pendingAccountSave)
+      ) {
         try {
           baselineOverride = await resolveCloudJournalBaseline(
             requestProject,
             user.id,
             accountVersion,
-            { allowMissing: true, buildResume: localCloudResume },
+            {
+              allowMissing: true,
+              buildResume: localCloudResume,
+              pendingAccountSave,
+            },
           );
         } catch (error) {
           if (originalWorld() && sequence === submission.current.sequence) {
