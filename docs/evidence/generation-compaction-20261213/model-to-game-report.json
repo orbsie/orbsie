@@ -1,0 +1,159 @@
+{
+  "evidence": "deterministic provider fixture",
+  "harnessSource": "dcfe1913cfca595ca08284416bbbd1e4b9750ae4",
+  "renderer": "Canvas2D",
+  "modelCalls": 0,
+  "prompts": [
+    "build pacman in 3d",
+    "I mean a full pacman game"
+  ],
+  "requests": [
+    {
+      "journey": "successful-conversion",
+      "stage": 0,
+      "prompt": "build pacman in 3d",
+      "projectId": "abcdf51a-c149-490b-96f1-dd9d894fde32",
+      "inputRevision": 0,
+      "commands": [
+        "authoring_plan",
+        "reserve_entity",
+        "set_geometry",
+        "reserve_entity",
+        "set_geometry",
+        "reserve_entity",
+        "set_geometry",
+        "reserve_entity",
+        "set_geometry",
+        "commit_revision"
+      ],
+      "elapsedMs": 3498,
+      "savedRevision": 9
+    },
+    {
+      "journey": "successful-conversion",
+      "stage": 1,
+      "prompt": "I mean a full pacman game",
+      "projectId": "abcdf51a-c149-490b-96f1-dd9d894fde32",
+      "inputRevision": 9,
+      "commands": [
+        "authoring_plan",
+        "build_grid_layout",
+        "reserve_entity",
+        "set_geometry",
+        "set_transform",
+        "set_behavior",
+        "set_transform",
+        "set_behavior",
+        "set_transform",
+        "set_behavior",
+        "set_game",
+        "commit_revision"
+      ],
+      "elapsedMs": 2607,
+      "savedRevision": 20
+    },
+    {
+      "journey": "output-limit-recovery",
+      "stage": 0,
+      "prompt": "build pacman in 3d",
+      "projectId": "adf0d2bd-f3db-480d-bbba-abe7586d255c",
+      "inputRevision": 0,
+      "commands": [
+        "authoring_plan",
+        "reserve_entity",
+        "set_geometry",
+        "reserve_entity",
+        "set_geometry",
+        "reserve_entity",
+        "set_geometry",
+        "reserve_entity",
+        "set_geometry",
+        "commit_revision"
+      ],
+      "elapsedMs": 4242,
+      "savedRevision": 9
+    },
+    {
+      "journey": "output-limit-recovery",
+      "stage": 1,
+      "prompt": "I mean a full pacman game",
+      "projectId": "adf0d2bd-f3db-480d-bbba-abe7586d255c",
+      "inputRevision": 9,
+      "commands": [
+        "authoring_plan",
+        "build_grid_layout",
+        "reserve_entity",
+        "set_geometry",
+        "output-limit"
+      ]
+    }
+  ],
+  "unexpectedRequests": [],
+  "stage": "output-limit-recovery",
+  "success": {
+    "projectId": "abcdf51a-c149-490b-96f1-dd9d894fde32",
+    "seed": 42,
+    "revision": 20,
+    "intent": "game",
+    "savedDesign": {
+      "purpose": "Convert the display into a short original maze chase.",
+      "parts": [
+        "Lantern runner figurine",
+        "Three ceramic lights"
+      ],
+      "controls": [
+        "Arrow keys or WASD move one tile"
+      ],
+      "objective": "Collect all three ceramic lights and avoid the watcher.",
+      "constraints": [
+        "Preserve the figurine and the three existing light IDs"
+      ]
+    },
+    "retainedEntityIds": [
+      "lantern-runner-figurine",
+      "mint-light",
+      "peach-light",
+      "violet-light"
+    ],
+    "completion": "Game saved. Verified controls, input-driven collection, score, input-driven win, second round, character movement, loss, and round still in progress.",
+    "editor": {
+      "keyboardRoute": [
+        "ArrowUp",
+        "ArrowRight",
+        "ArrowRight"
+      ],
+      "blockedDirectEast": true,
+      "wins": 2,
+      "replayedAfterRestart": true,
+      "winScore": 3,
+      "loss": "west passage watcher collision",
+      "restartScore": 0
+    },
+    "zipSha256": "838d651ea22f903cb9dbdadce6f0eab65b98045947890c7de14b1a4c00b39aa6",
+    "offline": {
+      "keyboardRoute": [
+        "ArrowUp",
+        "ArrowRight",
+        "ArrowRight"
+      ],
+      "blockedDirectEast": true,
+      "wins": 2,
+      "replayedAfterRestart": true,
+      "winScore": 3,
+      "loss": "west passage watcher collision",
+      "restartScore": 0
+    }
+  },
+  "failureRecovery": {
+    "visibleStatus": "The model reached its output limit before finishing. Your last working scene is safe.",
+    "preservedRevision": 9,
+    "retainedEntityIds": [
+      "lantern-runner-figurine",
+      "mint-light",
+      "peach-light",
+      "violet-light"
+    ],
+    "elapsedMs": 2875
+  },
+  "passed": true
+}

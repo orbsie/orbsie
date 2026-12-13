@@ -1,0 +1,18 @@
+{
+  "source": "dcfe1913",
+  "evidence": "deterministic; no paid inference",
+  "generationRouteLedgerTests": 88,
+  "generationEditorTests": 190,
+  "ledgerDatabaseTestsSeparate": 96,
+  "sourceRebuild": {
+    "passed": true,
+    "files": 195
+  },
+  "optimizedBuild": "passed",
+  "modelToGame": {
+    "passed": true,
+    "offlineZipSha256": "838d651ea22f903cb9dbdadce6f0eab65b98045947890c7de14b1a4c00b39aa6"
+  },
+  "compactionBrowser": "pending",
+  "freeGenerationRegressionUpdates": "pending"
+}

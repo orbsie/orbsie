@@ -333,6 +333,17 @@ async function runEditor(failedConversion) {
       )
       .toBe(true);
     verifyConverted(modelSnapshot, conversion);
+    assert.equal(
+      conversion.authoring.plan.design.purpose,
+      "Convert the display into a short original maze chase.",
+    );
+    assert.deepEqual(conversion.authoring.plan.design.controls, [
+      "Arrow keys or WASD move one tile",
+    ]);
+    assert.equal(
+      conversion.authoring.plan.design.objective,
+      "Collect all three ceramic lights and avoid the watcher.",
+    );
     report.requests.at(-1).elapsedMs = clock() - followUpStarted;
     report.requests.at(-1).savedRevision = conversion.revision;
     report.success = {
