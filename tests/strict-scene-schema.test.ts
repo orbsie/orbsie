@@ -4,8 +4,10 @@ import {
   strictSceneCommandJSONSchemaForCapabilities,
 } from "../src/lib/server/strict-scene-schema";
 import {
+  blankProject,
   commandSchema,
   parseModelCommandForProcessing,
+  projectSchema,
 } from "../src/lib/protocol";
 
 function absent() {
@@ -268,21 +270,198 @@ describe("strict scene wire schema", () => {
       ).toBe(false);
   });
 
-  it("projects every optional property into a closed presence wrapper", () => {
-    const schema = strictSceneCommandJSONSchemaForCapabilities(false, true);
-    const encoded = JSON.stringify(schema);
-    expect(encoded).not.toContain('"oneOf"');
-    expect(encoded).not.toContain('"prefixItems"');
-    expect(encoded).not.toContain('"default"');
-    expect(encoded).not.toContain('"$schema"');
-    expect(encoded).not.toContain('"allOf"');
-    // Include expanded recipes, custom part PBR properties, grid verification, gameplay modules, art direction, and connected layouts.
-    expect(encoded.length).toBeLessThan(142_000);
-    expect(encoded.length).toBeGreaterThan(23_992);
+  it.each([
+    { localModeling: false, recipePatches: false, maxBytes: 142_000 },
+    { localModeling: false, recipePatches: true, maxBytes: 180_000 },
+    { localModeling: true, recipePatches: true, maxBytes: 180_000 },
+  ])(
+    "projects bounded closed presence wrappers with local modeling $localModeling and recipe edits $recipePatches",
+    ({ localModeling, recipePatches, maxBytes }) => {
+      const schema = strictSceneCommandJSONSchemaForCapabilities(
+        localModeling,
+        true,
+        recipePatches,
+        recipePatches,
+      );
+      const encoded = JSON.stringify(schema);
+      expect(encoded).not.toContain('"oneOf"');
+      expect(encoded).not.toContain('"prefixItems"');
+      expect(encoded).not.toContain('"default"');
+      expect(encoded).not.toContain('"$schema"');
+      expect(encoded).not.toContain('"allOf"');
+      // Recipe patches expand both inserted and replacement node definitions.
+      expect(Buffer.byteLength(encoded)).toBeLessThan(maxBytes);
+      expect(encoded.length).toBeGreaterThan(23_992);
 
-    const stats = auditSchema(schema);
-    expect(stats.properties).toBeLessThan(5_000);
-    expect(stats.maxDepth).toBeLessThanOrEqual(10);
+      const stats = auditSchema(schema);
+      expect(stats.properties).toBeLessThan(5_000);
+      expect(stats.maxDepth).toBeLessThanOrEqual(10);
+    },
+  );
+
+  it("decodes an atomic recipe patch with scalar parameters and topology changes", () => {
+    const originalPart = { id: "pedestal", kind: "box", size: [1, 2, 3] };
+    const stem = { id: "stem", kind: "box", size: [0.4, 1.2, 0.4] };
+    const project = projectSchema.parse({
+      ...blankProject(),
+      entities: [
+        {
+          id: "fixture",
+          label: "Fixture",
+          stage: "ready",
+          position: [0, 0, 0],
+          color: "#aa6644",
+          geometry: {
+            kind: "generated",
+            detail: "refined",
+            job: {
+              backend: "browser-manifold",
+              recipe: {
+                version: 1,
+                revision: 7,
+                output: "model",
+                nodes: [
+                  originalPart,
+                  stem,
+                  { id: "old-rim", kind: "sphere", radius: 0.15 },
+                  {
+                    id: "model",
+                    kind: "compose",
+                    inputs: ["pedestal", "stem", "old-rim"],
+                  },
+                ],
+              },
+            },
+          },
+        },
+      ],
+    });
+    const replacement = {
+      id: "model",
+      kind: "compose",
+      inputs: ["pedestal", "stem", "new-rim"],
+    };
+    const profile = [
+      [0.2, 0],
+      [0.4, 0],
+      [0.4, 1],
+      [0.2, 1],
+    ];
+    const rim = { id: "new-rim", kind: "revolve", profile, segments: 16 };
+    const finish = {
+      id: "finished",
+      kind: "material",
+      input: "model",
+      color: "#556677",
+      roughness: 0.4,
+      metalness: 0.6,
+    };
+    const parameters = [{ id: "pedestal", path: "size.0", value: 2 }];
+    const target = {
+      type: "patch_model_recipe",
+      id: "fixture",
+      expectedRevision: 7,
+    };
+    const command = decodeStrictSceneCommand(
+      {
+        ...target,
+        replacements: present([replacement]),
+        parameters: present(parameters),
+        additions: present([
+          {
+            ...rim,
+            profile: profile.map(([item0, item1]) => ({ item0, item1 })),
+          },
+          finish,
+        ]),
+        removals: present(["old-rim"]),
+        output: present("finished"),
+      },
+      false,
+      true,
+      true,
+    );
+    expect(command).toEqual({
+      ...target,
+      replacements: [replacement],
+      parameters,
+      additions: [rim, finish],
+      removals: ["old-rim"],
+      output: "finished",
+    });
+    expect(
+      parseModelCommandForProcessing(command, false, true, project),
+    ).toMatchObject({
+      type: "set_geometry",
+      id: "fixture",
+      geometry: {
+        job: {
+          recipe: {
+            revision: 8,
+            output: "finished",
+            nodes: [
+              { ...originalPart, size: [2, 2, 3] },
+              stem,
+              replacement,
+              rim,
+              finish,
+            ],
+          },
+        },
+      },
+    });
+    const overBudget = decodeStrictSceneCommand(
+      {
+        ...target,
+        parameters: present(Array(8).fill(parameters[0])),
+        output: present("model"),
+      },
+      false,
+      true,
+      true,
+    );
+    expect(() =>
+      parseModelCommandForProcessing(overBudget, false, true, project),
+    ).toThrow(/between 1 and 8 edits/);
+  });
+
+  it("keeps strict recipe parameters and optional wrappers bounded", () => {
+    const patch = {
+      type: "patch_model_recipe",
+      id: "fixture",
+      expectedRevision: 7,
+    };
+    const decode = (actions: Record<string, unknown>) =>
+      decodeStrictSceneCommand({ ...patch, ...actions }, false, true, true);
+    const scalar = { id: "rim", path: "radius", value: 0.75 };
+    const parameters = [
+      scalar,
+      { id: "rim", path: "axis", value: "y" },
+      { id: "path", path: "closed", value: true },
+    ];
+    expect(
+      decode({ parameters: present(parameters), additions: absent() }),
+    ).toEqual({ ...patch, parameters });
+    for (const actions of [
+      { parameters: [scalar] },
+      { parameters: present([]) },
+      { parameters: present(Array(9).fill(scalar)) },
+      { parameters: present([{ ...scalar, path: "radius[0]" }]) },
+      { parameters: present([{ ...scalar, value: null }]) },
+      { parameters: present([{ ...scalar, value: Infinity }]) },
+      { additions: { present: false, value: [] } },
+      { removals: present(["invalid/id"]) },
+      { output: { present: true } },
+    ])
+      expect(() => decode(actions)).toThrow();
+    expect(() =>
+      decodeStrictSceneCommand(
+        { ...patch, parameters: present([scalar]) },
+        false,
+        true,
+        false,
+      ),
+    ).toThrow();
   });
 
   it("decodes a scoped art direction patch with explicit clears", () => {

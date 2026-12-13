@@ -553,6 +553,36 @@ function withAbsentRecipeNodeOptionals(node: unknown) {
   return node;
 }
 
+function withRecipePatchOptionals(command: JSONSchema): JSONSchema {
+  const patch = { ...command };
+  for (const field of [
+    "replacements",
+    "parameters",
+    "additions",
+    "removals",
+    "output",
+  ]) {
+    if (!hasOwn(patch, field)) patch[field] = { present: false };
+  }
+  // The original strict patch command required a bare replacements array.
+  if (Array.isArray(patch.replacements))
+    patch.replacements = { present: true, value: patch.replacements };
+
+  for (const field of ["replacements", "additions"]) {
+    const wrapper = patch[field];
+    if (
+      isRecord(wrapper) &&
+      wrapper.present === true &&
+      Array.isArray(wrapper.value)
+    )
+      patch[field] = {
+        ...wrapper,
+        value: wrapper.value.map(withAbsentRecipeNodeOptionals),
+      };
+  }
+  return patch;
+}
+
 function withAbsentGridClicks(scenario: unknown) {
   if (
     isRecord(scenario) &&
@@ -687,15 +717,8 @@ export function decodeStrictSceneCommand(
         };
     }
   }
-  if (
-    isRecord(wire) &&
-    wire.type === "patch_model_recipe" &&
-    Array.isArray(wire.replacements)
-  )
-    wire = {
-      ...wire,
-      replacements: wire.replacements.map(withAbsentRecipeNodeOptionals),
-    };
+  if (isRecord(wire) && wire.type === "patch_model_recipe")
+    wire = withRecipePatchOptionals(wire);
   if (
     isRecord(wire) &&
     wire.type === "commit_revision" &&
