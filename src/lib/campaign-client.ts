@@ -30,6 +30,7 @@ import {
 } from "./game-campaign";
 import type { GameProgramState } from "./game-program";
 import { gameVerificationPlanSchema } from "./game-verification-plan";
+import { isOpenAIAuthoringModel } from "./model-modes";
 import {
   readGeneratedModel,
   sameGeneratedProvenance,
@@ -58,7 +59,11 @@ type CommitRequest = {
 export type CampaignClientInput = {
   project: Project;
   prompt: string;
-  connection: { model: string; key: string };
+  connection: {
+    provider?: "openai" | "openrouter";
+    model: string;
+    key: string;
+  };
   signal: AbortSignal;
   getProject: () => Project;
   commit: (request: CommitRequest) => boolean | Promise<boolean>;
@@ -93,14 +98,21 @@ type Coordinate =
   | { stage: "generate"; levelIndex: number }
   | { stage: "repair"; levelIndex: number; repairAttempt: 1 | 2 };
 
-const handleSchema = z.strictObject({
-  runId: z.uuid(),
-  projectId: z.string().min(1).max(80),
-  model: z.string().min(10).max(150).startsWith("deepseek/"),
-  baseRevision: z.number().int().nonnegative(),
-  baseDigest: z.string().regex(/^[0-9a-f]{64}$/),
-  requestFingerprint: z.string().regex(/^[0-9a-f]{64}$/),
-});
+const handleSchema = z
+  .strictObject({
+    runId: z.uuid(),
+    projectId: z.string().min(1).max(80),
+    provider: z.enum(["openai", "openrouter"]).optional(),
+    model: z.string().min(1).max(150),
+    baseRevision: z.number().int().nonnegative(),
+    baseDigest: z.string().regex(/^[0-9a-f]{64}$/),
+    requestFingerprint: z.string().regex(/^[0-9a-f]{64}$/),
+  })
+  .refine(({ model, provider }) =>
+    provider === "openai"
+      ? isOpenAIAuthoringModel(model)
+      : model.length >= 10 && model.startsWith("deepseek/"),
+  );
 type Handle = z.infer<typeof handleSchema>;
 
 const startResponse = z.strictObject({
@@ -215,11 +227,14 @@ async function startCampaign(
   options: { scope?: CampaignFollowUpScope; resume?: string } = {},
 ) {
   const { scope, resume } = options;
+  const { provider, model, key } = input.connection;
   const started = startResponse.parse(
     await campaignPost(
       {
         action: "start",
-        ...input.connection,
+        ...(provider && { provider }),
+        model,
+        key,
         project: input.project,
         prompt: input.prompt,
         resume,
@@ -232,7 +247,8 @@ async function startCampaign(
   if (
     handle.projectId !== input.project.id ||
     handle.baseRevision !== input.project.revision ||
-    handle.model !== input.connection.model
+    handle.model !== model ||
+    (handle.provider ?? "openrouter") !== (provider ?? "openrouter")
   )
     throw new Error("The campaign allowance did not match this project.");
   return started;
@@ -264,6 +280,7 @@ async function requestStage(
       {
         action: "generate",
         handle,
+        ...(handle.provider && { provider: handle.provider }),
         key,
         project: draft,
         prompt: scope ? prompt : `${prompt}\n\n${sharedAssetInstructions}`,
@@ -370,7 +387,11 @@ async function cancelCampaign(handle: Handle, signal?: AbortSignal) {
   try {
     const timeout = AbortSignal.timeout(5000);
     const response = await campaignFetch(
-      { action: "cancel", handle },
+      {
+        action: "cancel",
+        handle,
+        ...(handle.provider && { provider: handle.provider }),
+      },
       signal ? AbortSignal.any([signal, timeout]) : timeout,
       true,
     );
@@ -452,7 +473,14 @@ async function finishCampaign(
 ) {
   return finishResponse.parse(
     await campaignPost(
-      { action: "finish", handle, project, followUp, baseProject },
+      {
+        action: "finish",
+        handle,
+        ...(handle.provider && { provider: handle.provider }),
+        project,
+        followUp,
+        baseProject,
+      },
       signal,
     ),
   );

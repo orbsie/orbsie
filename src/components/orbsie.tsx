@@ -119,6 +119,8 @@ import {
   writeCloudSaveAcknowledgement,
 } from "@/lib/cloud-save-continuation";
 import {
+  canUseImplicitFree,
+  isCampaignConnectionReady,
   isGenerationReady,
   type GenerationConnection,
 } from "@/lib/generation-connection";
@@ -167,7 +169,9 @@ import {
   modelQualityOptions,
   modelForCatalog,
   isCurrentCatalogRequest,
+  openAIModelCatalogRequest,
   parseCatalogModels,
+  parseOpenAIModelCatalog,
   selectedModelQuality,
 } from "../lib/model-quality-presets";
 import { GraphicsGuidance } from "./graphics-guidance";
@@ -191,19 +195,25 @@ const World = dynamic(() => import("./world"), {
 });
 type Connection = GenerationConnection;
 type RendererAvailability = "initializing" | "ready" | "unavailable";
-type ProviderLogoKind = "chatgpt" | "openrouter" | "gateway";
+type ProviderLogoKind = "chatgpt" | "openai" | "openrouter" | "gateway";
 type ChatGPTRestoreStatus =
   "idle" | "restoring" | "transient" | "reconnect" | "selection-required";
 
 const providerLogoSources: Record<ProviderLogoKind, string> = {
   chatgpt: "/providers/openai.svg",
+  openai: "/providers/openai.svg",
   openrouter: "/providers/openrouter.svg",
   gateway: "/providers/vercel.svg",
 };
 
 function providerLogoKind(provider: string): ProviderLogoKind | undefined {
   if (provider === "chatgpt-hosted") return "chatgpt";
-  if (provider === "openrouter" || provider === "gateway") return provider;
+  if (
+    provider === "openai" ||
+    provider === "openrouter" ||
+    provider === "gateway"
+  )
+    return provider;
   return undefined;
 }
 
@@ -897,17 +907,33 @@ export default function Orbsie() {
   const importFile = useRef<HTMLInputElement>(null);
   const importRequest = useRef<AbortController | null>(null);
   const [connection, setConnectionState] = useState<Connection>({
-    provider: "openrouter",
+    provider: "openai",
     model: "",
     key: "",
   });
   const activeProvider = useRef(connection.provider);
+  const [explicitOpenAI, setExplicitOpenAI] = useState(false);
+  const [openAIKeyDraft, setOpenAIKeyDraft] = useState("");
+  const openAIValidationRequest = useRef<AbortController | null>(null);
   const connectionVersion = useRef(0);
   const [backgroundReview, setBackgroundReview] = useState(false);
   const [disconnectingProvider, setDisconnectingProvider] = useState(false);
   const setConnection = useCallback((next: Connection, restoring = false) => {
-    if (next.provider !== "openrouter")
-      next = { provider: "openrouter", model: "", key: "" };
+    if (next.provider !== "openai" && next.provider !== "openrouter")
+      next = { provider: "openai", model: "", key: "" };
+    const providerChanged = activeProvider.current !== next.provider;
+    if (providerChanged || (next.provider === "openai" && !next.key)) {
+      openAIValidationRequest.current?.abort();
+      openAIValidationRequest.current = null;
+      modelCatalogRequest.current?.abort();
+      modelCatalogRequest.current = null;
+      setModels([]);
+      setModelsProvider("");
+      setModelCatalogLoading(false);
+      setModelCatalogError(false);
+      if (providerChanged) setOpenAIKeyDraft("");
+    }
+    activeProvider.current = next.provider;
     connectionVersion.current++;
     if (!restoring) {
       chatGPTRestoreRequest.current?.abort();
@@ -1242,7 +1268,9 @@ export default function Orbsie() {
   const [modelCatalogLoading, setModelCatalogLoading] = useState(false);
   const [modelCatalogError, setModelCatalogError] = useState(false);
   const [modelSearch, setModelSearch] = useState("");
-  const visibleModels = models.filter((model) =>
+  const visibleModels = (
+    modelsProvider === connection.provider ? models : []
+  ).filter((model) =>
     `${model.name} ${model.id}`
       .toLowerCase()
       .includes(modelSearch.trim().toLowerCase()),
@@ -1409,6 +1437,7 @@ export default function Orbsie() {
   useEffect(
     () => () => {
       modelCatalogRequest.current?.abort();
+      openAIValidationRequest.current?.abort();
       chatGPTModelsRequest.current?.abort();
       chatGPTRestoreRequest.current?.abort();
       chatGPTStartupSessionRequest.current?.abort();
@@ -1634,8 +1663,15 @@ export default function Orbsie() {
     clearChatGPTStartupPreference();
     connectionVersion.current++;
     accountGeneration.current++;
-    if (connection.provider === "chatgpt-hosted")
-      setConnection({ provider: "openrouter", model: "", key: "" });
+    if (
+      connection.provider === "openai" ||
+      connection.provider === "chatgpt-hosted"
+    ) {
+      if (connection.provider === "openai" && useOrb.getState().building)
+        s.stop();
+      setOpenAIKeyDraft("");
+      setConnection({ provider: "openai", model: "", key: "" });
+    }
     setCloudBaseline(null);
     setCloudProjects([]);
     setConflict(null);
@@ -1703,7 +1739,7 @@ export default function Orbsie() {
 
   const loadProviderModels = useCallback(
     (provider: string, force = false) => {
-      if (provider !== "openrouter" && provider !== "gateway") return;
+      if (provider !== "openrouter") return;
       const showCatalog = (catalog: CatalogModel[]) => {
         setModelsProvider(provider);
         setModels(catalog);
@@ -1789,6 +1825,71 @@ export default function Orbsie() {
     },
     [modelCatalogCache],
   );
+
+  const validateOpenAIConnection = async () => {
+    if (activeProvider.current !== "openai" || s.building) return;
+    const key = openAIKeyDraft.trim();
+    const controller = new AbortController();
+    openAIValidationRequest.current?.abort();
+    openAIValidationRequest.current = controller;
+    const generation = accountGeneration.current;
+    const current = () =>
+      isCurrentCatalogRequest(
+        controller,
+        openAIValidationRequest.current,
+        generation,
+        accountGeneration.current,
+        "openai",
+        activeProvider.current,
+      );
+    setExplicitOpenAI(true);
+    setModalNotice("");
+    setModelCatalogLoading(true);
+    setModelCatalogError(false);
+    try {
+      const response = await fetch(
+        "/api/models",
+        openAIModelCatalogRequest(key, controller.signal),
+      );
+      if (!response.ok) throw Error("Key verification failed.");
+      const result = await response.json();
+      if (!current()) return;
+      const catalog = parseOpenAIModelCatalog(result?.models);
+      if (!catalog) throw Error("Model catalog invalid.");
+      if (!catalog.length) {
+        setModalNotice("This OpenAI API key has no available Orbsie models.");
+        return;
+      }
+      const model = modelForCatalog("openai", "", catalog);
+      setConnection({ provider: "openai", model, key, effort: "low" });
+      setOpenAIKeyDraft("");
+      setModelsProvider("openai");
+      setModels(catalog);
+      setModalNotice(
+        model
+          ? "OpenAI API key verified."
+          : "OpenAI API key verified. Choose an available model.",
+      );
+    } catch {
+      if (!current()) return;
+      setModelCatalogError(true);
+      setModalNotice(
+        "Could not verify the OpenAI API key. Check your key and API access, then try again.",
+      );
+    } finally {
+      if (current()) {
+        openAIValidationRequest.current = null;
+        setModelCatalogLoading(false);
+      }
+    }
+  };
+  const chooseOpenAI = () => {
+    setExplicitOpenAI(true);
+    if (connection.provider !== "openai") {
+      setModalNotice("");
+      setConnection({ provider: "openai", model: "", key: "" });
+    }
+  };
 
   const loadChatGPTModels = useCallback(
     (force = false) => {
@@ -2296,9 +2397,11 @@ export default function Orbsie() {
   const qualityProviderLabel =
     connection.provider === "chatgpt-hosted"
       ? "ChatGPT"
-      : connection.provider === "openrouter"
-        ? "OpenRouter"
-        : "AI Gateway";
+      : connection.provider === "openai"
+        ? "OpenAI API"
+        : connection.provider === "openrouter"
+          ? "OpenRouter"
+          : "AI Gateway";
   const reviewAllowanceAvailable = trial.enabled && trial.remaining > 0;
   const selectQuality = (
     option: ReturnType<typeof modelQualityOptions>[number],
@@ -3137,14 +3240,9 @@ export default function Orbsie() {
       campaignResume ||
       Boolean(current.project.campaign?.plan) ||
       classifyBuildScope(instruction) === "campaign";
-    if (
-      wantsCampaign &&
-      (connection.provider !== "openrouter" ||
-        !connection.model.startsWith("deepseek/") ||
-        !isGenerationReady(connection))
-    ) {
+    if (wantsCampaign && !isCampaignConnectionReady(connection)) {
       setModalNotice(
-        "Connect DeepSeek through OpenRouter to build or revise a multi-level game.",
+        "Connect the OpenAI API or DeepSeek through OpenRouter to build or revise a multi-level game.",
       );
       setModal("settings");
       return;
@@ -3182,7 +3280,9 @@ export default function Orbsie() {
         reviewAllowanceAvailable,
       );
       if (!isGenerationReady(connection)) {
-        if (connection.provider === "chatgpt-hosted") {
+        if (!canUseImplicitFree(connection.provider, explicitOpenAI)) {
+          if (connection.provider === "openai")
+            setModalNotice(connectionNoticeCopy("openai-key-unverified"));
           setModal("settings");
           return;
         }
@@ -3383,7 +3483,8 @@ export default function Orbsie() {
           ...selectedConnection,
           ...(providerFailure === "PROVIDER_AUTH_REJECTED" ? { key: "" } : {}),
         });
-        setOAuthMessage(useOrb.getState().error);
+        if (selectedConnection.provider === "openrouter")
+          setOAuthMessage(useOrb.getState().error);
         setModalNotice(
           connectionNoticeCopy(
             providerFailure === "PROVIDER_AUTH_REJECTED"
@@ -3710,7 +3811,9 @@ export default function Orbsie() {
               ? "AI Gateway"
               : continuation.provider === "chatgpt-hosted"
                 ? "ChatGPT"
-                : "OpenRouter";
+                : continuation.provider === "openai"
+                  ? "OpenAI API"
+                  : "OpenRouter";
           current.set({
             error: `Reconnect ${providerName} with the original model and settings to resume this review.`,
           });
@@ -5016,9 +5119,11 @@ export default function Orbsie() {
                   )}
                   {connection.provider === "chatgpt-hosted"
                     ? "Choose ChatGPT model"
-                    : trial.enabled
-                      ? `Free · ${freeAllowancePercent}% left`
-                      : "Connect provider"}
+                    : connection.provider === "openai" && explicitOpenAI
+                      ? "Connect OpenAI API"
+                      : trial.enabled
+                        ? `Free · ${freeAllowancePercent}% left`
+                        : "Connect provider"}
                   <ChevronDown size={12} />
                 </button>
               )}
@@ -5136,12 +5241,16 @@ export default function Orbsie() {
               {isGenerationReady(connection) && connection.provider !== "free"
                 ? connection.provider === "chatgpt-hosted"
                   ? `ChatGPT · ${selectedQuality ?? "Custom model"}`
-                  : "AI key added"
+                  : connection.provider === "openai"
+                    ? "OpenAI API connected"
+                    : "AI key added"
                 : connection.provider === "chatgpt-hosted"
                   ? "Choose ChatGPT model"
-                  : trial.enabled
-                    ? `Free · ${freeAllowancePercent}% left`
-                    : "Connect to keep creating"}
+                  : connection.provider === "openai" && explicitOpenAI
+                    ? "Connect OpenAI API"
+                    : trial.enabled
+                      ? `Free · ${freeAllowancePercent}% left`
+                      : "Connect to keep creating"}
             </div>
           )}
         </section>
@@ -5512,8 +5621,10 @@ export default function Orbsie() {
                     className="primary full"
                     disabled={oauthBusy}
                     onClick={() => {
+                      setExplicitOpenAI(false);
+                      setOpenAIKeyDraft("");
                       setConnection({
-                        provider: "openrouter",
+                        provider: "openai",
                         model: "",
                         key: "",
                       });
@@ -5553,9 +5664,89 @@ export default function Orbsie() {
                 </div>
               ) : (
                 <>
-                  <p>
-                    <strong>OpenRouter</strong>
-                  </p>
+                  <div
+                    className="model-modes"
+                    role="group"
+                    aria-label="AI provider"
+                  >
+                    <button
+                      type="button"
+                      aria-pressed={connection.provider === "openai"}
+                      disabled={oauthBusy || s.building}
+                      onClick={chooseOpenAI}
+                    >
+                      <strong>OpenAI API</strong>
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={connection.provider === "openrouter"}
+                      disabled={oauthBusy || s.building}
+                      onClick={() => {
+                        if (connection.provider !== "openrouter") {
+                          setModalNotice("");
+                          setConnection({
+                            provider: "openrouter",
+                            model: "",
+                            key: "",
+                          });
+                        }
+                      }}
+                    >
+                      <strong>OpenRouter</strong>
+                    </button>
+                  </div>
+                  {connection.provider === "openai" && (
+                    <>
+                      <p className="fine-print">
+                        Requests use your OpenAI API account. Available API
+                        credits apply to eligible requests. Usage follows OpenAI
+                        API billing.
+                      </p>
+                      <label>
+                        OpenAI API key
+                        <input
+                          type="password"
+                          autoComplete="off"
+                          maxLength={512}
+                          value={openAIKeyDraft}
+                          disabled={s.building}
+                          placeholder={
+                            connection.key
+                              ? "Enter a replacement key"
+                              : "Kept in memory for this tab only"
+                          }
+                          onChange={(event) => {
+                            setExplicitOpenAI(true);
+                            setOpenAIKeyDraft(event.target.value);
+                            setModalNotice("");
+                            setConnection({
+                              provider: "openai",
+                              model: "",
+                              key: "",
+                            });
+                          }}
+                        />
+                      </label>
+                      <button
+                        type="button"
+                        className="text-button"
+                        disabled={
+                          modelCatalogLoading ||
+                          s.building ||
+                          openAIKeyDraft.trim().length < 10
+                        }
+                        onClick={() => void validateOpenAIConnection()}
+                      >
+                        {modelCatalogLoading
+                          ? "Checking API key…"
+                          : "Check API key"}
+                      </button>
+                      <p className="fine-print">
+                        Orbsie keeps your key in tab memory and sends it through
+                        its server to OpenAI for API requests.
+                      </p>
+                    </>
+                  )}
                   {connection.provider === "openrouter" && (
                     <button
                       type="button"
@@ -5567,7 +5758,7 @@ export default function Orbsie() {
                       {oauthBusy ? "Connecting…" : "Connect with OpenRouter"}
                     </button>
                   )}
-                  {oauthMessage && (
+                  {connection.provider === "openrouter" && oauthMessage && (
                     <p className="fine-print" role="status">
                       {oauthMessage}
                     </p>
@@ -5578,9 +5769,9 @@ export default function Orbsie() {
                     aria-label="Creation quality"
                   >
                     {modelModesForProvider(connection.provider).map((mode) => {
-                      const available = models.some(
-                        (model) => model.id === mode.id,
-                      );
+                      const available =
+                        modelsProvider === connection.provider &&
+                        models.some((model) => model.id === mode.id);
                       return (
                         <button
                           key={mode.id}
@@ -5695,25 +5886,28 @@ export default function Orbsie() {
                       )}
                     </div>
                   </details>
-                  <label>
-                    API key
-                    <input
-                      type="password"
-                      autoComplete="off"
-                      value={connection.key}
-                      disabled={oauthBusy}
-                      onChange={(e) =>
-                        setConnection({ ...connection, key: e.target.value })
-                      }
-                      placeholder="Kept in memory for this tab only"
-                    />
-                  </label>
-                  <p className="fine-print">
-                    {capabilities.durableBackgroundReview &&
-                    connection.provider === "openrouter"
-                      ? "Your key stays in this tab unless you enable background refinement. Orbsie sends it to OpenRouter for model calls."
-                      : "Your key stays in this tab and is sent through Orbsie to your provider."}
-                  </p>
+                  {connection.provider === "openrouter" && (
+                    <label>
+                      API key
+                      <input
+                        type="password"
+                        autoComplete="off"
+                        value={connection.key}
+                        disabled={oauthBusy}
+                        onChange={(e) =>
+                          setConnection({ ...connection, key: e.target.value })
+                        }
+                        placeholder="Kept in memory for this tab only"
+                      />
+                    </label>
+                  )}
+                  {connection.provider === "openrouter" && (
+                    <p className="fine-print">
+                      {capabilities.durableBackgroundReview
+                        ? "Your key stays in this tab unless you enable background refinement. Orbsie sends it to OpenRouter for model calls."
+                        : "Your key stays in this tab and is sent through Orbsie to your provider."}
+                    </p>
+                  )}
                 </>
               )}
               {connection.provider !== "chatgpt-hosted" && (
@@ -5726,45 +5920,50 @@ export default function Orbsie() {
                   <ArrowUpRight size={16} />
                 </button>
               )}
-              {connection.key && connection.provider !== "chatgpt-hosted" && (
-                <button
-                  className="text-button"
-                  disabled={oauthBusy || disconnectingProvider}
-                  onClick={async () => {
-                    setDisconnectingProvider(true);
-                    setModalNotice("");
-                    try {
-                      if (
-                        connection.provider === "openrouter" &&
-                        capabilities.durableBackgroundReview
-                      ) {
-                        const response = await fetch("/api/generate/review", {
-                          method: "DELETE",
-                          headers: { "Content-Type": "application/json" },
-                          body: JSON.stringify({ disconnectOpenRouter: true }),
-                          keepalive: true,
-                          signal: AbortSignal.timeout(5_000),
+              {(connection.key ||
+                (connection.provider === "openai" && openAIKeyDraft)) &&
+                connection.provider !== "chatgpt-hosted" && (
+                  <button
+                    className="text-button"
+                    disabled={oauthBusy || disconnectingProvider}
+                    onClick={async () => {
+                      setDisconnectingProvider(true);
+                      setModalNotice("");
+                      try {
+                        if (
+                          connection.provider === "openrouter" &&
+                          capabilities.durableBackgroundReview
+                        ) {
+                          const response = await fetch("/api/generate/review", {
+                            method: "DELETE",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({
+                              disconnectOpenRouter: true,
+                            }),
+                            keepalive: true,
+                            signal: AbortSignal.timeout(5_000),
+                          });
+                          if (!response.ok) throw Error();
+                        }
+                        s.stop();
+                        setOpenAIKeyDraft("");
+                        setConnection({
+                          provider: connection.provider,
+                          model: "",
+                          key: "",
                         });
-                        if (!response.ok) throw Error();
+                      } catch {
+                        setModalNotice(
+                          "Background builds could not be stopped. Try disconnecting again.",
+                        );
+                      } finally {
+                        setDisconnectingProvider(false);
                       }
-                      s.stop();
-                      setConnection({
-                        provider: "openrouter",
-                        model: "",
-                        key: "",
-                      });
-                    } catch {
-                      setModalNotice(
-                        "Background builds could not be stopped. Try disconnecting again.",
-                      );
-                    } finally {
-                      setDisconnectingProvider(false);
-                    }
-                  }}
-                >
-                  Disconnect and clear key
-                </button>
-              )}
+                    }}
+                  >
+                    Disconnect and clear key
+                  </button>
+                )}
               <div className="local-data-row">
                 <span className="fine-print">
                   Content-free troubleshooting history stays on this device.
@@ -6200,8 +6399,9 @@ export default function Orbsie() {
                           throw Error("Sign-out failed. Please try again.");
                         clearAccountState();
                         setUser(null);
+                        setExplicitOpenAI(false);
                         setConnection({
-                          provider: "openrouter",
+                          provider: "openai",
                           model: "",
                           key: "",
                         });
@@ -6272,9 +6472,24 @@ export default function Orbsie() {
               {!user && (
                 <>
                   <p className="fine-print">
-                    Connect OpenRouter to keep creating
+                    Connect an AI provider to keep creating
                   </p>
                   <div className="connection-choice">
+                    <button
+                      type="button"
+                      disabled={busy || s.building}
+                      onClick={() => {
+                        chooseOpenAI();
+                        setModal("settings");
+                      }}
+                    >
+                      <ProviderLogo provider="openai" />
+                      <strong>Connect OpenAI API</strong>
+                      <span>
+                        Use your OpenAI API account and eligible API credits.
+                      </span>
+                      <ArrowUpRight />
+                    </button>
                     <button
                       type="button"
                       disabled={oauthBusy || busy}

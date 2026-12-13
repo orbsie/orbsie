@@ -49,9 +49,7 @@ export function authoringReviewStartRequest(
     !!connection.model &&
     !input.restartReview;
   if (
-    !["free", "openrouter", "gateway", "chatgpt-hosted"].includes(
-      connection.provider,
-    ) ||
+    !["free", "openai", "openrouter"].includes(connection.provider) ||
     (!inspect && !isGenerationReady(connection))
   )
     throw Error("Choose a complete AI connection.");
@@ -59,7 +57,6 @@ export function authoringReviewStartRequest(
     throw Error("The authoring review run is unavailable.");
   const validatedClientId = validatedClientRunId(clientRunId);
   if (!validatedClientId) throw Error("The authoring request is unavailable.");
-  const hosted = connection.provider === "chatgpt-hosted";
   const body = {
     priorRunId: input.priorRunId,
     prompt: input.prompt,
@@ -67,20 +64,18 @@ export function authoringReviewStartRequest(
     ...(input.selected ? { selected: input.selected } : {}),
     browserModeling: input.browserModeling,
     localModeling: false,
-    ...(hosted
-      ? { model: connection.model, effort: connection.effort }
-      : connection.provider === "free"
-        ? { provider: "free" }
-        : inspect
-          ? { provider: connection.provider, model: connection.model }
-          : {
-              provider: connection.provider,
-              model: connection.model,
-              key: connection.key,
-            }),
+    ...(connection.provider === "free"
+      ? { provider: "free" }
+      : inspect
+        ? { provider: connection.provider, model: connection.model }
+        : {
+            provider: connection.provider,
+            model: connection.model,
+            key: connection.key,
+          }),
   };
   return {
-    url: hosted ? "/api/chatgpt/review/start" : "/api/generate/review/start",
+    url: "/api/generate/review/start",
     init: {
       method: "POST",
       headers: {
@@ -113,9 +108,7 @@ export function authoringReviewRequest(
   clientRunId: string,
 ): { url: string; init: RequestInit } {
   if (
-    !["free", "openrouter", "gateway", "chatgpt-hosted"].includes(
-      connection.provider,
-    ) ||
+    !["free", "openai", "openrouter"].includes(connection.provider) ||
     !isGenerationReady(connection)
   )
     throw Error("Choose a complete AI connection.");
@@ -123,7 +116,6 @@ export function authoringReviewRequest(
     throw Error("The authoring review run is unavailable.");
   const validatedClientId = validatedClientRunId(clientRunId);
   if (!validatedClientId) throw Error("The authoring request is unavailable.");
-  const hosted = connection.provider === "chatgpt-hosted";
   const body = {
     runId: input.runId,
     phase: input.phase,
@@ -137,23 +129,21 @@ export function authoringReviewRequest(
       ? { structuralObservations: input.structuralObservations }
       : {}),
     ...(input.feedback ? { feedback: input.feedback } : {}),
-    ...(connection.provider === "openrouter" &&
+    ...(isExtendedAuthoringProvider(connection.provider) &&
     connection.authoringReviewProfile === "extended" &&
     input.gameplayPlans?.length
       ? { gameplayPlans: input.gameplayPlans }
       : {}),
-    ...(hosted
-      ? { model: connection.model, effort: connection.effort }
-      : connection.provider === "free"
-        ? { provider: "free" }
-        : {
-            provider: connection.provider,
-            model: connection.model,
-            key: connection.key,
-          }),
+    ...(connection.provider === "free"
+      ? { provider: "free" }
+      : {
+          provider: connection.provider,
+          model: connection.model,
+          key: connection.key,
+        }),
   };
   return {
-    url: hosted ? "/api/chatgpt/review" : "/api/generate/review",
+    url: "/api/generate/review",
     init: {
       method: "POST",
       headers: {

@@ -3,7 +3,9 @@ import {
   type ChatGPTPresetModel,
 } from "./chatgpt-model-presets";
 import {
+  isOpenAIAuthoringModel,
   modelModesForProvider,
+  OPENAI_ASTRA_MODEL,
   OPENROUTER_ASTRA_MODEL,
   type CatalogModel,
 } from "./model-modes";
@@ -25,14 +27,39 @@ export function modelForCatalog(
 ): string {
   if (selected) return selected;
   const preferred =
-    provider === "openrouter"
-      ? OPENROUTER_ASTRA_MODEL
-      : modelModesForProvider(provider).find(
-          ({ label }) => label === "Balanced",
-        )?.id;
+    provider === "openai"
+      ? OPENAI_ASTRA_MODEL
+      : provider === "openrouter"
+        ? OPENROUTER_ASTRA_MODEL
+        : modelModesForProvider(provider).find(
+            ({ label }) => label === "Balanced",
+          )?.id;
   return preferred && catalog.some(({ id }) => id === preferred)
     ? preferred
     : "";
+}
+
+export function openAIModelCatalogRequest(
+  key: string,
+  signal: AbortSignal,
+): RequestInit {
+  const credential = key.trim();
+  if (credential.length < 10 || credential.length > 512)
+    throw Error("Enter your OpenAI API key.");
+  return {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ provider: "openai", key: credential }),
+    signal,
+    credentials: "same-origin",
+    redirect: "error",
+    cache: "no-store",
+  };
+}
+
+export function parseOpenAIModelCatalog(value: unknown) {
+  const catalog = parseCatalogModels(value);
+  return catalog?.filter(({ id }) => isOpenAIAuthoringModel(id)) ?? null;
 }
 
 export function isCurrentCatalogRequest(

@@ -997,6 +997,52 @@ describe("saved campaign continuation", () => {
 });
 
 describe("campaign browser authoring", () => {
+  it("uses direct OpenAI on every campaign request with a provider-bound handle", async () => {
+    const run = fixture();
+    const input = run.input();
+    const connection = {
+      provider: "openai" as const,
+      model: "gpt-6-sol",
+      key: "synthetic-openai-campaign-key",
+    };
+    const handle = {
+      ...fixtureHandle(input.project, "c1"),
+      provider: connection.provider,
+      model: connection.model,
+    };
+    run.setStart(() =>
+      Response.json({
+        handle,
+        expiresAt: new Date(Date.now() + 60_000).toISOString(),
+        remainingCalls: 10,
+      }),
+    );
+    expect(
+      await createCampaignFromPrompt({ ...input, connection }),
+    ).toMatchObject({ status: "complete" });
+    expect(run.requests[0]).toMatchObject({ action: "start", ...connection });
+    for (const request of run.requests.slice(1))
+      expect(request).toMatchObject({ handle, provider: "openai" });
+    expect(run.requests.at(-1)).toMatchObject({ action: "finish" });
+    expect(run.requests.at(-1)).not.toHaveProperty("key");
+  });
+
+  it("rejects an OpenRouter campaign handle for direct OpenAI", async () => {
+    const run = fixture();
+    expect(
+      await createCampaignFromPrompt({
+        ...run.input(),
+        connection: {
+          provider: "openai",
+          model: "gpt-6-astra",
+          key: "synthetic-openai-campaign-key",
+        },
+      }),
+    ).toMatchObject({ status: "failed", failure: { reason: "admission" } });
+    expect(run.events).toEqual(["start"]);
+    expect(run.commit).not.toHaveBeenCalled();
+  });
+
   it("builds one stage per claim, persists the source mesh, and carries the earned pass", async () => {
     const run = fixture();
     const result = await createCampaignFromPrompt(run.input());

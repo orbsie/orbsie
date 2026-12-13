@@ -2,6 +2,7 @@ export type ConnectionNotice =
   | "free-exhausted"
   | "free-unavailable"
   | "offline"
+  | "openai-key-unverified"
   | "provider-key-rejected"
   | "provider-access-denied"
   | "provider-payment"
@@ -18,6 +19,8 @@ const copy = {
     "The free provider couldn't complete this request. Your prompt is back in the chat; connect a provider to continue.",
   offline:
     "You're offline. Your draft is saved on this device — try again when you reconnect.",
+  "openai-key-unverified":
+    "Check your OpenAI API key and choose an available model to continue. Your prompt is still here.",
   "provider-key-rejected":
     "Your provider rejected your API key. Check the key in your connection settings and try again.",
   "provider-access-denied":

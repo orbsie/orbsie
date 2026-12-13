@@ -104,6 +104,7 @@ import {
 } from "./game-verification-plan";
 import {
   generationRequest,
+  isCampaignConnectionReady,
   isGenerationReady,
   type GenerationConnection,
 } from "./generation-connection";
@@ -244,6 +245,7 @@ type PersistedInterruptedReviewContinuation = {
 
 const continuationProviders = [
   "free",
+  "openai",
   "openrouter",
   "gateway",
   "chatgpt-hosted",
@@ -1076,6 +1078,7 @@ export function authoringReviewEligibleForConnection(
 ) {
   if (!configured) return false;
   if (connection.provider === "free") return freeAllowanceAvailable;
+  if (connection.provider === "openai") return isGenerationReady(connection);
   return (
     isGenerationReady(connection) ||
     (connection.provider !== "chatgpt-hosted" && freeAllowanceAvailable)
@@ -3011,6 +3014,12 @@ export const useOrb = create<State>((setState, getState) => ({
     requestSelection,
   ) {
     const stateBeforeRun = getState();
+    if (connection.provider === "openai" && !isGenerationReady(connection)) {
+      setState({
+        error: "Check your OpenAI API key and choose an available model.",
+      });
+      return;
+    }
     const resumingCampaign = connection.campaignResume === true;
     if (
       resumingCampaign &&
@@ -3128,16 +3137,12 @@ export const useOrb = create<State>((setState, getState) => ({
       campaignPlan ||
       classifyBuildScope(prompt) === "campaign";
     if (campaignRequested) {
-      if (
-        connection.provider !== "openrouter" ||
-        !connection.model.startsWith("deepseek/") ||
-        !connection.key.trim()
-      ) {
+      if (!isCampaignConnectionReady(connection)) {
         controller.abort();
         active = undefined;
         setState({
           error:
-            "Connect DeepSeek through OpenRouter to build or revise a multi-level game.",
+            "Connect the OpenAI API or DeepSeek through OpenRouter to build or revise a multi-level game.",
         });
         return;
       }
@@ -3252,7 +3257,14 @@ export const useOrb = create<State>((setState, getState) => ({
         const input = {
           project,
           prompt,
-          connection,
+          connection: {
+            provider:
+              connection.provider === "openai"
+                ? ("openai" as const)
+                : ("openrouter" as const),
+            model: connection.model,
+            key: connection.key,
+          },
           signal,
           getProject: () => getState().project,
           commit,
@@ -3428,7 +3440,8 @@ export const useOrb = create<State>((setState, getState) => ({
     const diagnosticProvider =
       connection.provider === "chatgpt-hosted"
         ? "chatgpt"
-        : connection.provider === "openrouter" ||
+        : connection.provider === "openai" ||
+            connection.provider === "openrouter" ||
             connection.provider === "gateway" ||
             connection.provider === "free"
           ? connection.provider
@@ -3607,7 +3620,9 @@ export const useOrb = create<State>((setState, getState) => ({
     let lastAppliedCommand: Command["type"] | undefined;
     const planRequested =
       connection.authoringPlan === true &&
-      (connection.provider === "openrouter" || connection.provider === "free");
+      (connection.provider === "openai" ||
+        connection.provider === "openrouter" ||
+        connection.provider === "free");
     const checkpointsRequested =
       planRequested &&
       connection.authoringCheckpoints === true &&

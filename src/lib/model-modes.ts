@@ -1,5 +1,6 @@
 import type { ModelCapabilities } from "./model-capabilities";
 export const OPENROUTER_ASTRA_MODEL = "openai/gpt-6-astra";
+export const OPENAI_ASTRA_MODEL = "gpt-6-astra";
 export const modelModes = [
   {
     label: "Quality",
@@ -20,17 +21,42 @@ export const modelModes = [
     description: "Lower cost",
   },
 ] as const;
+const openAIModelModes = [
+  {
+    label: "Quality",
+    id: OPENAI_ASTRA_MODEL,
+    name: "Astra",
+    description: "Complex worlds",
+  },
+  {
+    label: "Balanced",
+    id: "gpt-6-sol",
+    name: "Sol",
+    description: "Everyday creation",
+  },
+  {
+    label: "Budget",
+    id: "gpt-6-luna",
+    name: "Luna",
+    description: "Lower cost",
+  },
+] as const;
+export function isOpenAIAuthoringModel(id: string) {
+  return openAIModelModes.some((mode) => mode.id === id);
+}
 // Catalog namespaces differ; these IDs are submitted unchanged to each provider.
 const gatewayModelModes = modelModes.map((mode) => ({
   ...mode,
   id: mode.label === "Budget" ? "zai/glm-5.3-flash" : mode.id,
 }));
 export function modelModesForProvider(provider: string) {
+  if (provider === "openai") return openAIModelModes;
   return provider === "gateway" ? gatewayModelModes : modelModes;
 }
 export function isRecommendedModel(id: string) {
   return (
     modelModes.some((mode) => mode.id === id) ||
+    isOpenAIAuthoringModel(id) ||
     gatewayModelModes.some((mode) => mode.id === id)
   );
 }

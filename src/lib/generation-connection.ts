@@ -3,6 +3,7 @@ import { CATALOG_PLAYBACK_STREAM_HEADER } from "./asset-playback-catalog";
 import { PARAMETRIC_ASSEMBLY_STREAM_HEADER } from "./parametric-assembly-templates";
 import { validatedClientRunId } from "./generation-observability";
 import { AUTHORING_NOTES_HEADER } from "./authoring-activity";
+import { isOpenAIAuthoringModel } from "./model-modes";
 import {
   EXTENDED_DURABLE_HEADER,
   EXTENDED_REPAIR_HEADER,
@@ -28,8 +29,31 @@ export type GenerationConnection = {
 
 export function isGenerationReady(connection: GenerationConnection): boolean {
   if (connection.provider === "free") return true;
+  if (connection.provider === "openai")
+    return (
+      connection.key.trim().length >= 10 &&
+      isOpenAIAuthoringModel(connection.model)
+    );
   if (connection.provider !== "openrouter") return false;
   return Boolean(connection.key.trim() && connection.model.trim());
+}
+
+export function isCampaignConnectionReady(
+  connection: GenerationConnection,
+): boolean {
+  return (
+    isGenerationReady(connection) &&
+    (connection.provider === "openai" ||
+      (connection.provider === "openrouter" &&
+        connection.model.startsWith("deepseek/")))
+  );
+}
+
+/** An unfinished OpenAI connection never falls back to the trial allowance. */
+export function canUseImplicitFree(provider: string, explicitOpenAI: boolean) {
+  return (
+    provider === "openrouter" || (provider === "openai" && !explicitOpenAI)
+  );
 }
 
 /** Loopback validation retained for the historical Blender transport. */
@@ -54,14 +78,21 @@ export function generationRequest(
   payload: object,
   options: { clientRunId?: string; authoringNotes?: boolean } = {},
 ): { url: string; init: RequestInit } {
-  if (!["free", "openrouter"].includes(connection.provider))
-    throw Error("Choose a supported AI connection: OpenRouter.");
+  if (!["free", "openai", "openrouter"].includes(connection.provider))
+    throw Error("Choose a supported AI connection: OpenAI API or OpenRouter.");
   if (!isGenerationReady(connection))
-    throw Error("Choose a complete OpenRouter connection.");
+    throw Error("Choose a complete AI connection.");
   return {
     url: "/api/generate",
     init: {
       method: "POST",
+      ...(connection.provider === "openai"
+        ? {
+            credentials: "same-origin" as const,
+            redirect: "error" as const,
+            cache: "no-store" as const,
+          }
+        : {}),
       headers: {
         "Content-Type": "application/json",
         [CATALOG_PLAYBACK_STREAM_HEADER]: "1",
