@@ -1,6 +1,6 @@
 # Free prompts
 
-Orbsie uses OpenRouter for sponsored generation. Leave `FREE_GENERATION_PROVIDER` unset or set it to `openrouter`, and put a funded OpenRouter inference key in the sensitive server variable `OPENROUTER_API_KEY_FREE`. Use a dedicated key with a spend cap when available. Orbsie pins `deepseek/deepseek-v4.1-flash-1017` for creation, edits, and authoring review. An invalid provider setting, missing key, or failed availability check disables sponsored generation.
+Orbsie uses OpenRouter for sponsored generation. Leave `FREE_GENERATION_PROVIDER` unset or set it to `openrouter`, and put a funded OpenRouter inference key in the sensitive server variable `OPENROUTER_API_KEY_FREE`. Use a dedicated key with a spend cap when available. The default model for creation, edits, and authoring review is GPT-6 Astra (`openai/gpt-6-astra`) at low reasoning effort. Operators can set `ORBSIE_FREE_GENERATION_MODEL=deepseek/deepseek-v4.1-flash-1017` to use DeepSeek. An invalid provider or model setting, missing key, or failed availability check disables sponsored generation.
 
 `GET /api/trial` returns `{enabled,remaining,limit}` and sets a signed, HTTP-only visitor cookie with `SameSite=Lax` and `Secure` on HTTPS when sponsored access is available. `POST /api/generate` accepts `provider:"free"`. The server chooses the model and key and caps the serialized project at 60,000 characters.
 

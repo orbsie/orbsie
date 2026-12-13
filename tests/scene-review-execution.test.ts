@@ -207,6 +207,35 @@ function expectCode(
 }
 
 describe("executeSceneReview", () => {
+  it("defaults Astra review to low reasoning effort without a stored preference", async () => {
+    const project = blankProject();
+    const fetcher = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        Response.json({
+          choices: [
+            {
+              finish_reason: "stop",
+              message: { content: JSON.stringify(reviewFor(project)) },
+            },
+          ],
+        }),
+      );
+    const result = await executeSceneReview(
+      inputFor(project, {
+        provider: "openrouter",
+        model: "openai/gpt-6-astra",
+        effort: undefined,
+      }),
+    );
+    expect(result.review.verdict).toBe("accept");
+    expect(JSON.parse(String(fetcher.mock.calls[0][1]?.body))).toMatchObject({
+      model: "openai/gpt-6-astra",
+      max_tokens: 4096,
+      reasoning: { effort: "low" },
+    });
+  });
+
   it("requests low effort within the bounded OpenRouter review allowance", async () => {
     const project = blankProject();
     const fetcher = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(

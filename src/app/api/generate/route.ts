@@ -1,5 +1,6 @@
 import { AUTHORING_NOTES_HEADER } from "@/lib/authoring-activity";
 import { CATALOG_PLAYBACK_STREAM_HEADER } from "@/lib/asset-playback-catalog";
+import { isRecommendedModel } from "@/lib/model-modes";
 import { PARAMETRIC_ASSEMBLY_STREAM_HEADER } from "@/lib/parametric-assembly-templates";
 import { ensureCatalogRelease } from "@/lib/server/catalog-release";
 import { requireGenerationModel } from "../../../lib/server/model-preflight";
@@ -262,9 +263,11 @@ export async function POST(request: Request) {
       if (authoringAdmission.trialRemaining !== null)
         remaining = authoringAdmission.trialRemaining;
     }
-    const deepSeekReasoningEffort = deepSeek
+    const reasoningEffort = deepSeek
       ? boundedDeepSeekReasoningEffort(requestedOutputTokens)
-      : undefined;
+      : isRecommendedModel(connection.model)
+        ? "low"
+        : undefined;
     providerObservation = createGenerationObservation({
       layer: "provider",
       requestId,
@@ -272,9 +275,7 @@ export async function POST(request: Request) {
       provider,
       admittedModel: admittedModelId,
       requestedOutputTokens,
-      ...(deepSeekReasoningEffort
-        ? { reasoningEffort: deepSeekReasoningEffort }
-        : {}),
+      ...(reasoningEffort ? { reasoningEffort } : {}),
     });
     const continuationIdentity = free && deepSeek ? identity : undefined;
     const authoringPlan =
@@ -380,9 +381,7 @@ export async function POST(request: Request) {
       observability: providerObservation,
       lifecycle,
       prepareBackgroundReview,
-      ...(deepSeekReasoningEffort
-        ? { reasoningEffort: deepSeekReasoningEffort }
-        : {}),
+      ...(reasoningEffort ? { reasoningEffort } : {}),
     });
     return respond(
       new Response(

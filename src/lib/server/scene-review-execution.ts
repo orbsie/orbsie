@@ -60,7 +60,7 @@ import {
 import { objectReviewEvidenceInstructions } from "../object-review-evidence";
 import { modelingBuildingBlocks } from "../modeling-building-blocks";
 import { shortlistSurfaceMaterials } from "../surface-materials";
-import { openrouterProviderRouting } from "../model-modes";
+import { isRecommendedModel, openrouterProviderRouting } from "../model-modes";
 import type { ModelCapabilities } from "../model-capabilities";
 import type { createChatGPTGeneration } from "./chatgpt-generation";
 import { CHATGPT_GENERATION_INSTRUCTION_MAX_BYTES } from "./chatgpt-generation-policy";
@@ -813,7 +813,7 @@ async function reviewFromProvider(
   );
   const effort = deepSeek
     ? boundedDeepSeekReasoningEffort(maxTokens, input.effort)
-    : input.effort;
+    : (input.effort ?? (isRecommendedModel(input.model) ? "low" : undefined));
   const baseRouting =
     apiProvider === "openrouter"
       ? openrouterProviderRouting(input.model)

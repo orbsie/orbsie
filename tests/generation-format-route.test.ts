@@ -23,7 +23,10 @@ import { afterEach, expect, it, vi } from "vitest";
 import { generationRequest } from "../src/lib/generation-connection";
 import { generationFeedbackForFailure } from "../src/lib/generation-feedback";
 import { blankProject } from "../src/lib/protocol";
-import { OPENROUTER_FREE_MODEL } from "../src/lib/server/free-provider-config";
+import {
+  DEEPSEEK_FLASH_1017_MODEL,
+  OPENROUTER_FREE_MODEL,
+} from "../src/lib/server/free-provider-config";
 import { HttpError } from "../src/lib/server/auth";
 import { GenerationProviderError } from "../src/lib/server/generation";
 import { POST } from "../src/app/api/generate/route";
@@ -281,6 +284,7 @@ it("uses OpenRouter preflight and format selection before claiming a trial", asy
       provider,
       model,
       outputFormat,
+      reasoningEffort: "low",
     }),
   );
   expect(deps.preflight.mock.invocationCallOrder[0]).toBeLessThan(
@@ -349,15 +353,15 @@ it.each([true, false])(
     deps.preflight
       .mockResolvedValueOnce({
         ...modelWith(true, false),
-        id: OPENROUTER_FREE_MODEL,
+        id: DEEPSEEK_FLASH_1017_MODEL,
       })
       .mockResolvedValueOnce({
         ...modelWith(jsonObject, false),
-        id: OPENROUTER_FREE_MODEL,
+        id: DEEPSEEK_FLASH_1017_MODEL,
       });
     const connection = {
       provider: "openrouter",
-      model: OPENROUTER_FREE_MODEL,
+      model: DEEPSEEK_FLASH_1017_MODEL,
       key: "synthetic-provider-key",
     };
     const project = blankProject();

@@ -10,7 +10,7 @@ import {
   blankProject,
   projectSchema,
 } from "../src/lib/protocol";
-import { OPENROUTER_FREE_MODEL } from "../src/lib/server/free-provider-config";
+import { DEEPSEEK_FLASH_1017_MODEL } from "../src/lib/server/free-provider-config";
 import type { GameVerificationPlan } from "../src/lib/game-verification-plan";
 import {
   createGenerationObservation,
@@ -265,7 +265,7 @@ it.each(["ndjson", "json-object"] as const)(
     vi.stubGlobal("fetch", fetcher);
     const stream = await generateCommands({
       ...generationOptions(format),
-      model: OPENROUTER_FREE_MODEL,
+      model: DEEPSEEK_FLASH_1017_MODEL,
       authoringPlan: true,
       authoringNotes: true,
     });
@@ -379,7 +379,7 @@ it("shows a shared source recipe once and gives DeepSeek both stable object iden
   vi.stubGlobal("fetch", fetcher);
   const stream = await generateCommands({
     ...generationOptions("ndjson"),
-    model: OPENROUTER_FREE_MODEL,
+    model: DEEPSEEK_FLASH_1017_MODEL,
     project,
     prompt: "Turn both linked objects into archways.",
   });
@@ -430,7 +430,7 @@ it("relays DeepSeek alignment of named anchors saved in an earlier prompt", asyn
   vi.stubGlobal("fetch", fetcher);
   const stream = await generateCommands({
     ...generationOptions("ndjson"),
-    model: OPENROUTER_FREE_MODEL,
+    model: DEEPSEEK_FLASH_1017_MODEL,
     prompt: "Fit the existing part to the frame socket.",
     project,
   });
@@ -821,7 +821,7 @@ describe("structured generation envelopes", () => {
     const records = await recordsOf(
       await generateCommands({
         ...generationOptions("ndjson"),
-        model: OPENROUTER_FREE_MODEL,
+        model: DEEPSEEK_FLASH_1017_MODEL,
         prompt:
           "Build a hexagonal countryside with a village windmill and a winding river tile.",
       }),
@@ -857,7 +857,7 @@ describe("structured generation envelopes", () => {
     const records = await recordsOf(
       await generateCommands({
         ...generationOptions("ndjson"),
-        model: OPENROUTER_FREE_MODEL,
+        model: DEEPSEEK_FLASH_1017_MODEL,
         prompt:
           "Build a dungeon with a stone doorway, stone stairs, and a wooden treasure chest.",
       }),
@@ -883,7 +883,7 @@ describe("structured generation envelopes", () => {
     const records = await recordsOf(
       await generateCommands({
         ...generationOptions("ndjson"),
-        model: OPENROUTER_FREE_MODEL,
+        model: DEEPSEEK_FLASH_1017_MODEL,
         prompt: "Build a moonbase with a landing pad and a rover.",
       }),
     );
@@ -937,13 +937,13 @@ describe("structured generation envelopes", () => {
         layer: "provider",
         requestId: "11111111-1111-4111-8111-111111111111",
         provider: "openrouter",
-        admittedModel: OPENROUTER_FREE_MODEL,
+        admittedModel: DEEPSEEK_FLASH_1017_MODEL,
         sink: (event) => events.push(event),
       });
       const rows = await recordsOf(
         await generateCommands({
           ...generationOptions(format),
-          model: OPENROUTER_FREE_MODEL,
+          model: DEEPSEEK_FLASH_1017_MODEL,
           prompt: "Place wooden footbridges and a fly agaric.",
           observability: observation,
         }),
@@ -1259,7 +1259,7 @@ describe("structured generation envelopes", () => {
 
     await generateCommands({
       ...generationOptions("ndjson"),
-      model: OPENROUTER_FREE_MODEL,
+      model: DEEPSEEK_FLASH_1017_MODEL,
       maxTokens: 4096,
       generationFeedback: {
         version: 1,
@@ -1302,7 +1302,7 @@ describe("structured generation envelopes", () => {
     const stream = await generateCommands({
       ...generationOptions("ndjson"),
       provider: "gateway",
-      model: OPENROUTER_FREE_MODEL,
+      model: DEEPSEEK_FLASH_1017_MODEL,
       maxTokens: 4096,
       prompt:
         "Make a tile garden game with two seeds and a reachable greenhouse.",
@@ -1345,7 +1345,7 @@ describe("structured generation envelopes", () => {
     const stream = await generateCommands({
       ...generationOptions("ndjson"),
       provider: "openrouter",
-      model: OPENROUTER_FREE_MODEL,
+      model: DEEPSEEK_FLASH_1017_MODEL,
       maxTokens: 393_216,
       reasoningEffort: "xhigh",
     });
@@ -1358,6 +1358,25 @@ describe("structured generation envelopes", () => {
     expect(bodyOf(fetcher).messages[0].content).toContain(
       "COMPLETE THE CORE IN THIS PASS",
     );
+  });
+
+  it("generates with low reasoning effort for Astra at the sponsored allowance", async () => {
+    const fetcher = vi.fn(async () =>
+      responseFor(JSON.stringify(commit) + "\n"),
+    );
+    vi.stubGlobal("fetch", fetcher);
+    const stream = await generateCommands({
+      ...generationOptions("ndjson"),
+      provider: "openrouter",
+      model: "openai/gpt-6-astra",
+      maxTokens: 4096,
+    });
+    await expect(recordsOf(stream)).resolves.toEqual([commit]);
+    expect(bodyOf(fetcher)).toMatchObject({
+      model: "openai/gpt-6-astra",
+      max_tokens: 4096,
+      reasoning: { effort: "low" },
+    });
   });
 
   it.each(["ndjson", "json-object"] as const)(
@@ -1374,7 +1393,7 @@ describe("structured generation envelopes", () => {
       vi.stubGlobal("fetch", fetcher);
       const stream = await generateCommands({
         ...generationOptions(format),
-        model: OPENROUTER_FREE_MODEL,
+        model: DEEPSEEK_FLASH_1017_MODEL,
         claimGenerationContinuation: claim,
       });
       await expect(recordsOf(stream)).resolves.toEqual([commit]);
@@ -1391,7 +1410,7 @@ describe("structured generation envelopes", () => {
     );
     const stream = await generateCommands({
       ...generationOptions("json-object"),
-      model: OPENROUTER_FREE_MODEL,
+      model: DEEPSEEK_FLASH_1017_MODEL,
     });
     const output = await recordsOf(stream);
     expect(output).toHaveLength(1);
@@ -1944,7 +1963,7 @@ describe("structured generation envelopes", () => {
       const output = recordsOf(
         await generateCommands({
           ...generationOptions(format),
-          model: OPENROUTER_FREE_MODEL,
+          model: DEEPSEEK_FLASH_1017_MODEL,
           signal: abort.signal,
           claimGenerationContinuation: claim,
           lifecycle: { onComplete, onFailure },
@@ -2038,7 +2057,7 @@ describe("structured generation envelopes", () => {
     const output = recordsOf(
       await generateCommands({
         ...generationOptions("json-object"),
-        model: OPENROUTER_FREE_MODEL,
+        model: DEEPSEEK_FLASH_1017_MODEL,
         signal: abort.signal,
         claimGenerationContinuation: claim,
         lifecycle: { onComplete, onFailure },
@@ -2251,7 +2270,7 @@ describe("structured generation envelopes", () => {
       const output = recordsOf(
         await generateCommands({
           ...generationOptions(format),
-          model: OPENROUTER_FREE_MODEL,
+          model: DEEPSEEK_FLASH_1017_MODEL,
           signal: abort.signal,
           claimGenerationContinuation: claim,
           lifecycle: { onComplete },
@@ -2315,7 +2334,7 @@ describe("structured generation envelopes", () => {
       const output = recordsOf(
         await generateCommands({
           ...generationOptions("ndjson"),
-          ...(deepSeek && { model: OPENROUTER_FREE_MODEL }),
+          ...(deepSeek && { model: DEEPSEEK_FLASH_1017_MODEL }),
           signal: abort.signal,
         }),
       );
@@ -2358,7 +2377,9 @@ describe("structured generation envelopes", () => {
       const output = recordsOf(
         await generateCommands({
           ...generationOptions("ndjson"),
-          ...(finishReason === "length" && { model: OPENROUTER_FREE_MODEL }),
+          ...(finishReason === "length" && {
+            model: DEEPSEEK_FLASH_1017_MODEL,
+          }),
           signal: abort.signal,
           lifecycle: { onComplete, onFailure },
           observability: createGenerationObservation({
@@ -2423,7 +2444,7 @@ describe("structured generation envelopes", () => {
       const records = await recordsOf(
         await generateCommands({
           ...generationOptions(format),
-          model: OPENROUTER_FREE_MODEL,
+          model: DEEPSEEK_FLASH_1017_MODEL,
           claimGenerationContinuation: claim,
           lifecycle: { onComplete },
           observability: createGenerationObservation({
@@ -2567,7 +2588,7 @@ describe("structured generation envelopes", () => {
           ...generationOptions("ndjson"),
           ...(authoringNotes && {
             authoringNotes,
-            model: OPENROUTER_FREE_MODEL,
+            model: DEEPSEEK_FLASH_1017_MODEL,
           }),
           lifecycle: { onComplete },
         }),
@@ -2624,7 +2645,7 @@ describe("structured generation envelopes", () => {
     const records = await recordsOf(
       await generateCommands({
         ...generationOptions("json-object"),
-        ...(deepSeek && { model: OPENROUTER_FREE_MODEL }),
+        ...(deepSeek && { model: DEEPSEEK_FLASH_1017_MODEL }),
         lifecycle: { onFailure },
       }),
     );
@@ -2885,7 +2906,7 @@ describe("structured generation envelopes", () => {
       const records = await recordsOf(
         await generateCommands({
           ...generationOptions("json-object"),
-          model: OPENROUTER_FREE_MODEL,
+          model: DEEPSEEK_FLASH_1017_MODEL,
           authoringNotes: true,
           claimGenerationContinuation: claim,
           lifecycle: { onComplete, onFailure },
@@ -2942,7 +2963,7 @@ describe("structured generation envelopes", () => {
     const options = generationOptions(format);
     return {
       ...options,
-      model: OPENROUTER_FREE_MODEL,
+      model: DEEPSEEK_FLASH_1017_MODEL,
       project: projectSchema.parse({
         ...options.project,
         revision: 53,
@@ -3311,7 +3332,7 @@ describe("structured generation envelopes", () => {
     const records = await recordsOf(
       await generateCommands({
         ...options,
-        model: OPENROUTER_FREE_MODEL,
+        model: DEEPSEEK_FLASH_1017_MODEL,
         project: { ...options.project, revision: 53 },
         authoringNotes: true,
         claimGenerationContinuation: claim,
@@ -3349,7 +3370,7 @@ describe("structured generation envelopes", () => {
       const records = await recordsOf(
         await generateCommands({
           ...generationOptions("json-object"),
-          model: OPENROUTER_FREE_MODEL,
+          model: DEEPSEEK_FLASH_1017_MODEL,
           authoringNotes: true,
           claimGenerationContinuation: claim,
           lifecycle: { onComplete, onFailure },
@@ -3386,7 +3407,7 @@ describe("structured generation envelopes", () => {
       const records = await recordsOf(
         await generateCommands({
           ...generationOptions(format),
-          model: OPENROUTER_FREE_MODEL,
+          model: DEEPSEEK_FLASH_1017_MODEL,
           authoringNotes: true,
           claimGenerationContinuation: claim,
         }),
@@ -3442,7 +3463,7 @@ describe("structured generation envelopes", () => {
     });
     const stream = await generateCommands({
       ...generationOptions("json-object"),
-      model: OPENROUTER_FREE_MODEL,
+      model: DEEPSEEK_FLASH_1017_MODEL,
       authoringNotes: true,
       reasoningEffort: "medium",
       keepaliveIntervalMs: 15,
@@ -3532,7 +3553,7 @@ it("does not claim or send an automatic continuation when the operator disables 
   const records = await recordsOf(
     await generateCommands({
       ...generationOptions("ndjson"),
-      model: OPENROUTER_FREE_MODEL,
+      model: DEEPSEEK_FLASH_1017_MODEL,
       claimGenerationContinuation: claim,
     }),
   );
@@ -3577,7 +3598,7 @@ it("rejects an unrelated selected-edit command without committing or retrying", 
   const records = await recordsOf(
     await generateCommands({
       ...generationOptions("ndjson"),
-      model: OPENROUTER_FREE_MODEL,
+      model: DEEPSEEK_FLASH_1017_MODEL,
       project,
       prompt: "Paint this red.",
       selected: "tree-0",
