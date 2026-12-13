@@ -9,6 +9,7 @@ import {
   landingOrbGeometry,
   landingOrbLandmarkBatches,
   orbLandmarkGeometry,
+  orbLandmarkMatrix,
 } from "../src/lib/landing-orb-geometry";
 import {
   applyLandingOrbCamera,
@@ -40,6 +41,7 @@ describe("landing orb framing", () => {
   it.each([
     [390, 844],
     [320, 568],
+    [568, 320],
     [844, 390],
     [1440, 900],
   ])(
@@ -55,7 +57,7 @@ describe("landing orb framing", () => {
       const frame = landingOrbOpeningFrame(width, height, true);
       const projection = projectLandingOrb(camera, width, height, 0);
       expect(projection.x).toBeCloseTo(width / 2);
-      expect(projection.y).toBeCloseTo(height * 0.44);
+      expect(projection.y).toBeCloseTo(height / 2 - frame.shiftY);
       expect(projection.radius).toBeCloseTo(frame.radius);
       const level = ORB_RING_BANDS.at(-1)![1];
 
@@ -79,11 +81,105 @@ describe("landing orb framing", () => {
       }
 
       if (width === 390) expect(projection.radius * 2).toBeGreaterThan(220);
+      if (width === 568) expect(projection.radius * 2).toBeGreaterThan(100);
 
       // In the authored opening, the foreground half crosses below center.
       const [, y, z] = landingOrbRingPoint(level, Math.PI * 1.5);
       expect(z).toBeGreaterThan(0);
       expect(y).toBeLessThan(0);
+    },
+  );
+
+  it.each([
+    [320, 568],
+    [568, 320],
+    [1440, 900],
+  ])(
+    "keeps the authored sail, balloon and foreground ring clear at %i by %i",
+    (width, height) => {
+      const theme = LANDING_ORB_THEMES.find(
+        (entry) => entry.id === "ringed-gas-giant",
+      )!;
+      const art = landingOrbArt(theme)!;
+      const camera = new THREE.PerspectiveCamera(
+        ORB_LANDING_FOV,
+        width / height,
+        0.1,
+        250,
+      );
+      applyLandingOrbCamera(camera, width, height, true, 0, destination);
+      const projection = projectLandingOrb(camera, width, height, 0);
+      const axisZ = new THREE.Vector3(0, 0, 1);
+      const rolled = new THREE.Vector3();
+      const screen = new THREE.Vector3();
+      const bounds = (
+        points: THREE.Vector3[],
+        roll: number,
+        portrait: boolean,
+      ) => {
+        const box = new THREE.Box2();
+        const pixel = new THREE.Vector2();
+        for (const point of points) {
+          rolled.copy(point).applyAxisAngle(axisZ, roll);
+          if (portrait)
+            pixel.set(
+              projection.x + (rolled.x * projection.radius) / 3,
+              projection.y - (rolled.y * projection.radius) / 3,
+            );
+          else {
+            screen.copy(rolled).project(camera);
+            pixel.set(
+              ((1 + screen.x) * width) / 2,
+              ((1 - screen.y) * height) / 2,
+            );
+          }
+          box.expandByPoint(pixel);
+        }
+        return box;
+      };
+      const landmarks = art.landmarks
+        .filter(({ showcase }) => showcase)
+        .map((landmark) => {
+          const mesh = orbLandmarkGeometry(landmark.shape, false, true);
+          const transform = orbLandmarkMatrix(landmark, theme, art);
+          const position = mesh.getAttribute("position");
+          const points = Array.from({ length: position.count }, (_, index) =>
+            new THREE.Vector3()
+              .fromBufferAttribute(position, index)
+              .applyMatrix4(transform),
+          );
+          mesh.dispose();
+          return { shape: landmark.shape, points };
+        });
+      const ring = Array.from(
+        { length: 120 },
+        (_, index) =>
+          new THREE.Vector3(
+            ...landingOrbRingPoint(
+              ORB_RING_BANDS.at(-1)![1],
+              (Math.PI * index) / 60,
+            ),
+          ),
+      );
+      for (const portrait of [false, true]) {
+        for (const roll of [-0.09, -0.045, 0, 0.045, 0.09]) {
+          for (const { shape, points } of landmarks) {
+            const box = bounds(points, roll, portrait);
+            expect(box.min.y).toBeGreaterThanOrEqual(8);
+            expect(box.min.x).toBeGreaterThan(8);
+            expect(box.max.x).toBeLessThan(width - 8);
+            if (shape === "ring-satellite" && width === 320 && roll === 0)
+              expect(box.getSize(new THREE.Vector2()).x).toBeGreaterThan(40);
+          }
+          const ringBox = bounds(ring, roll, portrait);
+          expect(ringBox.min.x).toBeGreaterThan(12);
+          expect(ringBox.max.x).toBeLessThan(width - 12);
+          if (width === 568) {
+            expect(ringBox.max.y).toBeLessThan(137);
+            expect(ringBox.getSize(new THREE.Vector2()).x).toBeGreaterThan(140);
+          }
+        }
+      }
     },
   );
 

@@ -18,6 +18,14 @@ export const ORB_RING_BANDS = [
   [4.43, 4.66, "#d2c4e3", "#b4a4ca", 0.6],
 ] as const;
 const outerRing = ORB_RING_BANDS.at(-1)![1];
+const maxLandingRoll = 0.09;
+
+// Authored gas landmarks extend beyond the globe. These opening bounds include
+// each model's highest vertices and the full range of idle roll.
+const gasLandmarkTop = [
+  { height: 3.82, depth: 1.83 }, // Sail satellite
+  { height: 2.57, depth: 2.82 }, // Weather balloon
+] as const;
 
 export function landingOrbPortraitExtent(hasRings = false) {
   return hasRings ? 4.85 : 3.65;
@@ -150,28 +158,63 @@ export function landingOrbOpeningFrame(
   const sphereDistance =
     ORB_PLANET_RADIUS * Math.hypot(1, focalPixels / radius);
   let distance = sphereDistance;
+  let centerY = h * 0.44;
   if (hasRings) {
+    const landscape = w > h;
+    const shortLandscape = landscape && h <= 600;
+    const inset = Math.min(16, h * 0.035);
+    // On short landscape screens the composer is anchored above a 52 px
+    // footer and its normal body is about 128 px tall. Fit the foreground ring
+    // above that panel, with room for the sail at the top of the canvas.
+    const bottom = shortLandscape ? Math.max(h * 0.37, h - 188) : h - inset;
+    centerY = shortLandscape
+      ? MathUtils.lerp(inset, bottom, 0.6)
+      : landscape
+        ? h * 0.46
+        : centerY;
     const horizontal = w / 2 - Math.min(16, w * 0.045);
-    const vertical = h * 0.41;
-    const edgeA = landingOrbRingPoint(outerRing, 0);
-    const edgeB = landingOrbRingPoint(outerRing, Math.PI / 2);
-    // For each edge of the safe area, bound the maximum of z ± focal * x/y.
-    // The sine and cosine coefficients include the near side of the ring.
-    for (const [axis, halfSize] of [
-      [0, horizontal],
-      [1, vertical],
-    ] as const) {
-      const k = focalPixels / halfSize;
+    const above = Math.max(1, centerY - inset);
+    const below = Math.max(1, bottom - centerY);
+
+    for (const { height: top, depth } of gasLandmarkTop)
+      distance = Math.max(distance, depth + (focalPixels * top) / above);
+
+    // The sine and cosine coefficients bound each edge of the ring envelope,
+    // including perspective on the near side and the opening roll.
+    const [, , baseRoll] = ORB_RING_ROTATION;
+    const ringTilt = ORB_RING_ROTATION[0];
+    const projectedMinor = outerRing * Math.cos(ringTilt);
+    const nearDepth = outerRing * Math.sin(ringTilt);
+    for (const roll of [-maxLandingRoll, 0, maxLandingRoll]) {
+      const sin = Math.sin(baseRoll + roll);
+      const cos = Math.cos(baseRoll + roll);
+      const xScale = focalPixels / horizontal;
+      const aboveScale = focalPixels / above;
+      const belowScale = focalPixels / below;
       distance = Math.max(
         distance,
-        Math.hypot(k * edgeA[axis], edgeB[2] + k * edgeB[axis]),
-        Math.hypot(k * edgeA[axis], edgeB[2] - k * edgeB[axis]),
+        Math.hypot(
+          xScale * outerRing * cos,
+          nearDepth - xScale * projectedMinor * sin,
+        ),
+        Math.hypot(
+          xScale * outerRing * cos,
+          nearDepth + xScale * projectedMinor * sin,
+        ),
+        Math.hypot(
+          aboveScale * outerRing * sin,
+          nearDepth + aboveScale * projectedMinor * cos,
+        ),
+        Math.hypot(
+          belowScale * outerRing * sin,
+          nearDepth - belowScale * projectedMinor * cos,
+        ),
       );
     }
   }
   return {
     distance,
-    shiftY: h * 0.06,
+    shiftY: h / 2 - centerY,
     radius:
       (focalPixels * ORB_PLANET_RADIUS) /
       Math.sqrt(distance ** 2 - ORB_PLANET_RADIUS ** 2),
@@ -292,5 +335,5 @@ export class LandingOrbMotion {
 export const landingOrbMotion = new LandingOrbMotion();
 
 export function landingOrbRoll(activeSeconds: number) {
-  return Math.sin(activeSeconds * 0.28) * 0.09;
+  return Math.sin(activeSeconds * 0.28) * maxLandingRoll;
 }
