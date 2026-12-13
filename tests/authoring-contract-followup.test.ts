@@ -27,12 +27,13 @@ function selected(
 function planWith(
   requirements: AuthoringRequirement[],
   steps?: AuthoringPlan["steps"],
+  intent: AuthoringPlan["intent"] = "object",
 ): AuthoringPlan {
   return compileAuthoringPlan(
     {
       type: "authoring_plan",
       version: 1,
-      intent: "object",
+      intent,
       requirements,
       steps: steps ?? [
         {
@@ -387,5 +388,104 @@ describe("authoring contracts after follow-ups", () => {
       merge(prior, proposed, selected("material", ["gate"])),
     ).toThrow(AuthoringContractConflictError);
     expect(prior.requirements).toHaveLength(12);
+  });
+
+  it.each(["selected", "project"] as const)(
+    "adds either kind of gameplay witness to the same pending goal during a %s follow-up",
+    (kind) => {
+      const base = previousPlan();
+      const prior = {
+        ...base,
+        requirements: base.requirements.map((entry) => {
+          if (entry.kind !== "gameplay") return entry;
+          const { playtest: _previous, ...goal } = entry;
+          return goal;
+        }),
+      };
+      const witnesses = [
+        {
+          playtest: {
+            expected: "won",
+            segments: [{ frames: 35, held: ["right"] }],
+          },
+        },
+        {
+          verification: {
+            version: 1,
+            cases: [
+              {
+                id: "portal-test",
+                segments: [{ frames: 35, held: ["right"] }],
+                checks: [
+                  { type: "input-response" },
+                  { type: "outcome", outcome: "won" },
+                  { type: "restart" },
+                ],
+              },
+            ],
+          },
+        },
+      ] satisfies Pick<
+        Extract<AuthoringRequirement, { kind: "gameplay" }>,
+        "playtest" | "verification"
+      >[];
+      for (const witness of witnesses) {
+        const proposed = planWith(
+          [
+            prior.requirements[0],
+            {
+              id: "new-route",
+              kind: "gameplay",
+              summary: "Open the portal",
+              optional: true,
+              ...witness,
+            },
+          ],
+          undefined,
+          "game",
+        );
+        const next = merge(
+          prior,
+          proposed,
+          kind === "selected" ? selected("material") : { kind },
+        )!;
+        expect(next).toEqual({
+          ...prior,
+          requirements: prior.requirements.map((entry) =>
+            entry.id === "route" ? { ...entry, ...witness } : entry,
+          ),
+        });
+      }
+    },
+  );
+
+  it("keeps the saved witness for an existing goal and rejects a second proof for a different goal", () => {
+    const prior = previousPlan();
+    const proposalFor = (summary: string) =>
+      planWith(
+        [
+          {
+            id: "new-route",
+            kind: "gameplay",
+            summary,
+            playtest: {
+              expected: "won",
+              segments: [{ frames: 45, held: ["left"] }],
+            },
+          },
+        ],
+        undefined,
+        "game",
+      );
+    for (const scope of [selected("material"), { kind: "project" }] as const)
+      expect(merge(prior, proposalFor("Open the portal"), scope)).toEqual(
+        prior,
+      );
+    expect(() =>
+      merge(prior, proposalFor("Reach the gate"), { kind: "project" }),
+    ).toThrow(AuthoringContractConflictError);
+    expect(
+      merge(prior, proposalFor("Reach the gate"), selected("material")),
+    ).toEqual(prior);
   });
 });

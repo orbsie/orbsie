@@ -104,6 +104,27 @@ function mergeRequirements(
       aliases.set(entry.id, exact.id);
       continue;
     }
+    if (entry.kind === "gameplay") {
+      const matchingGoals = requirements.filter(
+        (old) => old.kind === "gameplay" && old.summary === entry.summary,
+      );
+      const witness = entry.verification
+        ? { verification: entry.verification }
+        : entry.playtest
+          ? { playtest: entry.playtest }
+          : undefined;
+      if (witness && matchingGoals.length > 1)
+        throw new AuthoringContractConflictError(
+          "More than one saved gameplay check has this goal. The proposed test needs a single requirement.",
+        );
+      const goal = matchingGoals[0];
+      if (goal?.kind === "gameplay") {
+        if (witness && !goal.verification && !goal.playtest)
+          requirements[requirements.indexOf(goal)] = { ...goal, ...witness };
+        aliases.set(entry.id, goal.id);
+        continue;
+      }
+    }
     if (scope.kind === "selected" && !canReplace) continue;
     const matches = requirements.filter((old) => sameSlot(old, entry));
     if (!canReplace && matches.length) continue;
