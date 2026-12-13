@@ -1,0 +1,11 @@
+{
+  "origin": "http://127.0.0.1:3179",
+  "prompt": "Build a grid puzzle where I step around a divider, collect two chips and reach a dock.",
+  "webglProject": "silver-moss-u2r3ol9dgmxqcwde4dw8obqvy",
+  "canvasProject": "quiet-arch-u3ml1sixx8fhn5rk9li024ecil",
+  "editorWebGL": "keyboard",
+  "editorCanvas2D": "touch",
+  "archive": "offline WebGL keyboard",
+  "simulatedVerification": "passed",
+  "liveProviderCalls": 0
+}

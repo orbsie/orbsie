@@ -1,12 +1,17 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 import { createServer } from "node:http";
+import { join } from "node:path";
 import { chromium, expect } from "@playwright/test";
 import { strFromU8, unzipSync } from "fflate";
 
 const origin = new URL(process.env.TEST_URL ?? "http://127.0.0.1:3165").origin;
 const useKeyframes = process.argv.includes("--keyframes");
+const screenshots = process.env.ORBSIE_TRAVERSAL_SCREENSHOTS;
+if (screenshots) await mkdir(screenshots, { recursive: true });
+const prompt =
+  "Build a game where the player rides the ferry, jumps onto the spring, bounces to the beacon, and wins three points on contact.";
 const platform = (id, label, position, scale, color) => [
   {
     type: "reserve_entity",
@@ -151,6 +156,7 @@ const browser = await chromium.launch({
 });
 const errors = [];
 const cases = [];
+const sessions = {};
 let server;
 
 async function contextFor(software = false) {
@@ -209,6 +215,12 @@ async function playRoute(page, editor, renderer) {
   await expect(page.getByText("Final score: 3", { exact: true })).toBeVisible();
   const finished = await read();
   assert(finished.bounceContactCounts.spring > 0);
+  if (screenshots) {
+    const stage = editor ? `editor-${renderer}` : "zip";
+    await page.screenshot({
+      path: join(screenshots, `platformer-${stage}-won.png`),
+    });
+  }
   await page
     .getByRole("button", {
       name: editor ? "One more adventure" : "Play again",
@@ -260,11 +272,7 @@ async function editor(software = false, teleport = false) {
     await expect(
       page.locator("[data-renderer-availability=ready]"),
     ).toBeVisible({ timeout: 25_000 });
-    await page
-      .locator("#prompt")
-      .fill(
-        "Build a game where the player rides the ferry, jumps onto the spring, bounces to the beacon, and wins three points on contact.",
-      );
+    await page.locator("#prompt").fill(prompt);
     await page.getByRole("button", { name: "Create", exact: true }).click();
     const latest = page.getByRole("status", { name: "Latest creation update" });
     if (teleport) {
@@ -274,12 +282,20 @@ async function editor(software = false, teleport = false) {
       );
       cases.push("teleport rejected as ride even when score and win pass");
       assert.equal(generated, 1);
+      if (screenshots)
+        await page.screenshot({
+          path: join(screenshots, "platformer-teleport-rejected.png"),
+        });
       return;
     }
     await expect(latest).toContainText(
       "Game saved. Verified controls, jumping, traversal, score, win, and restart.",
       { timeout: 25_000 },
     );
+    await page.waitForURL((url) => url.searchParams.has("session"));
+    sessions[software ? "canvas2d" : "webgl"] = new URL(
+      page.url(),
+    ).searchParams.get("session");
     await page.getByRole("button", { name: "Play", exact: true }).click();
     await playRoute(page, true, software ? "software" : "webgl");
     cases.push(software ? "Canvas2D editor" : "WebGL editor");
@@ -385,6 +401,8 @@ try {
     JSON.stringify(
       {
         origin,
+        prompt,
+        sessions,
         motion: useKeyframes ? "keyframes" : "path",
         cases,
         providerCalls: 0,

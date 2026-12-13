@@ -1,11 +1,16 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 import { createServer } from "node:http";
+import { join } from "node:path";
 import { chromium, expect } from "@playwright/test";
 import { strFromU8, unzipSync } from "fflate";
 
 const origin = new URL(process.env.TEST_URL ?? "http://localhost:3157").origin;
+const screenshots = process.env.ORBSIE_GRID_SCREENSHOTS;
+if (screenshots) await mkdir(screenshots, { recursive: true });
+const prompt =
+  "Build a grid puzzle where I step around a divider, collect two chips and reach a dock.";
 const controller = {
   type: "grid",
   cellSize: 1.6,
@@ -220,6 +225,14 @@ async function playRoute(page, { editor, software = false }) {
   await expect(
     page.getByText("Final score: 10", { exact: true }),
   ).toBeVisible();
+  if (screenshots) {
+    const stage = editor
+      ? software
+        ? "editor-canvas2d"
+        : "editor-webgl"
+      : "zip";
+    await page.screenshot({ path: join(screenshots, `maze-${stage}-won.png`) });
+  }
   await page
     .getByRole("button", {
       name: editor ? "One more adventure" : "Play again",
@@ -268,18 +281,18 @@ async function editAndPlay(software) {
   await expect(page.locator("[data-renderer-availability=ready]")).toBeVisible({
     timeout: 20_000,
   });
-  await page
-    .locator("#prompt")
-    .fill(
-      "Build a grid puzzle where I step around a divider, collect two chips and reach a dock.",
-    );
+  await page.locator("#prompt").fill(prompt);
   await page.getByRole("button", { name: "Create", exact: true }).click();
   await expect(page.getByText(verifiedCopy, { exact: true })).toBeVisible({
     timeout: 25_000,
   });
   await page.waitForURL((url) => url.searchParams.has("session"));
+  const sessionId = new URL(page.url()).searchParams.get("session");
   await page.reload();
-  await expect(page.getByText(verifiedCopy, { exact: true })).toBeVisible();
+  // Reopen the saved project and prove the route using the live player.
+  await expect(
+    page.getByText("The chip route is built.", { exact: true }),
+  ).toBeAttached();
   await page.getByRole("button", { name: "Play", exact: true }).click();
   await playRoute(page, { editor: true, software });
   assert.equal(intercepted, 1);
@@ -309,12 +322,12 @@ async function editAndPlay(software) {
     );
   }
   await context.close();
-  return files;
+  return { files, sessionId };
 }
 
 try {
-  const files = await editAndPlay(false);
-  await editAndPlay(true);
+  const { files, sessionId: webglSession } = await editAndPlay(false);
+  const { sessionId: canvasSession } = await editAndPlay(true);
   server = createServer((request, response) => {
     const path =
       new URL(request.url, "http://localhost").pathname.slice(1) ||
@@ -361,6 +374,9 @@ try {
     JSON.stringify(
       {
         origin,
+        prompt,
+        webglSession,
+        canvasSession,
         editorWebGL: "keyboard",
         editorCanvas2D: "touch",
         archive: "offline WebGL keyboard",

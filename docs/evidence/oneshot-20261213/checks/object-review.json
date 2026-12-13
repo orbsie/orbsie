@@ -1,0 +1,286 @@
+{
+  "passed": true,
+  "scope": "deterministic browser authoring review loop with real canvas capture",
+  "liveModelCalls": 0,
+  "renderers": {
+    "webgl": {
+      "renderer": "webgl",
+      "finalVerdict": "accept",
+      "requestKinds": [
+        "initial",
+        "review",
+        "final-review",
+        "follow-up",
+        "follow-up-review"
+      ],
+      "initialRevision": 5,
+      "correctedRevision": 8,
+      "requestScopes": [
+        "visual+structural",
+        "visual+structural"
+      ],
+      "captureBytes": [
+        15826,
+        15974
+      ],
+      "captureDigests": [
+        "1b9aef2c4a6089ccec3eaa7623c5ae0f10a86c8829e25fe871b5e09d0b4d3c3f",
+        "583565494ab5db5b6768642c286d2c091890fef2586b96ea560819b8072b369e"
+      ],
+      "firstInspection": {
+        "projectId": "16609916-f2bc-4dc4-b4b0-e4ff6f8c2e91",
+        "revision": 5,
+        "basis": "baked-model-local",
+        "candidateCount": 1,
+        "objects": [
+          {
+            "entityId": "lantern",
+            "sha256": "8fb9af8351cd2235ad2aeacc4da9a614f917dacd490afe6fd306d18437a84226",
+            "dimensionsMeters": [
+              4,
+              3,
+              1
+            ],
+            "triangleCount": 112,
+            "connectedComponents": 1,
+            "silhouette": {
+              "front": "00ffffffe7c3c300",
+              "right": "1818181818181818",
+              "top": "000000ffff000000"
+            },
+            "materialSlotIds": []
+          }
+        ]
+      },
+      "correctedInspection": {
+        "projectId": "16609916-f2bc-4dc4-b4b0-e4ff6f8c2e91",
+        "revision": 8,
+        "basis": "baked-model-local",
+        "candidateCount": 1,
+        "objects": [
+          {
+            "entityId": "lantern",
+            "sha256": "6b3b8f841a33197310d0a4e8d602e750834d4ba77a43089dca56b59802786019",
+            "dimensionsMeters": [
+              5,
+              3,
+              1
+            ],
+            "triangleCount": 104,
+            "connectedComponents": 1,
+            "silhouette": {
+              "front": "0000ffffe7c30000",
+              "right": "1818181818181818",
+              "top": "000000ffff000000"
+            },
+            "materialSlotIds": []
+          }
+        ]
+      },
+      "followUpEdit": {
+        "entityId": "lantern",
+        "nodeId": "hole",
+        "requestRevision": 1,
+        "savedRevision": 2,
+        "beforeSha256": "6b3b8f841a33197310d0a4e8d602e750834d4ba77a43089dca56b59802786019",
+        "afterSha256": "4a6fbaed33bd78b7aeda6354be04ca39286c0557f0d69dd4e8ef30ce25a702fb",
+        "unchangedEntityIds": [
+          "stand"
+        ]
+      },
+      "pageErrors": [],
+      "consoleErrors": [],
+      "requestFailures": [
+        {
+          "url": "http://127.0.0.1:3187/api/generate",
+          "failure": "net::ERR_ABORTED"
+        }
+      ],
+      "unexpectedRequests": []
+    }
+  },
+  "secondCorrection": {},
+  "partialReview": {},
+  "failedReview": {
+    "resume": {
+      "renderer": "software",
+      "mode": "resume",
+      "projectId": "cfb3eb65-b1d5-47ae-ae18-755f99995731",
+      "revision": 5,
+      "entityIds": [
+        "lantern",
+        "stand"
+      ],
+      "requestKinds": [
+        "initial",
+        "review",
+        "review-start",
+        "review"
+      ],
+      "creationRequests": 1,
+      "resumedStarts": 1,
+      "userPromptCount": 1,
+      "playPreserved": true,
+      "firstInspection": {
+        "projectId": "cfb3eb65-b1d5-47ae-ae18-755f99995731",
+        "revision": 5,
+        "basis": "baked-model-local",
+        "candidateCount": 1,
+        "objects": [
+          {
+            "entityId": "lantern",
+            "sha256": "8fb9af8351cd2235ad2aeacc4da9a614f917dacd490afe6fd306d18437a84226",
+            "dimensionsMeters": [
+              4,
+              3,
+              1
+            ],
+            "triangleCount": 112,
+            "connectedComponents": 1,
+            "silhouette": {
+              "front": "00ffffffe7c3c300",
+              "right": "1818181818181818",
+              "top": "000000ffff000000"
+            },
+            "materialSlotIds": []
+          }
+        ]
+      },
+      "resumedInspection": {
+        "projectId": "cfb3eb65-b1d5-47ae-ae18-755f99995731",
+        "revision": 5,
+        "basis": "baked-model-local",
+        "candidateCount": 1,
+        "objects": [
+          {
+            "entityId": "lantern",
+            "sha256": "8fb9af8351cd2235ad2aeacc4da9a614f917dacd490afe6fd306d18437a84226",
+            "dimensionsMeters": [
+              4,
+              3,
+              1
+            ],
+            "triangleCount": 112,
+            "connectedComponents": 1,
+            "silhouette": {
+              "front": "00ffffffe7c3c300",
+              "right": "1818181818181818",
+              "top": "000000ffff000000"
+            },
+            "materialSlotIds": []
+          }
+        ]
+      }
+    }
+  },
+  "signedInJournal": {},
+  "stagedObjectReview": {
+    "rejected": {
+      "renderer": "software",
+      "savedRevision": 5,
+      "requestKinds": [
+        "initial",
+        "review",
+        "final-review"
+      ],
+      "firstInspection": {
+        "projectId": "79d4dec3-8d4f-4ec4-bddf-5dbf6d6917e5",
+        "revision": 5,
+        "basis": "baked-model-local",
+        "candidateCount": 1,
+        "objects": [
+          {
+            "entityId": "lantern",
+            "sha256": "8fb9af8351cd2235ad2aeacc4da9a614f917dacd490afe6fd306d18437a84226",
+            "dimensionsMeters": [
+              4,
+              3,
+              1
+            ],
+            "triangleCount": 112,
+            "connectedComponents": 1,
+            "silhouette": {
+              "front": "00ffffffe7c3c300",
+              "right": "1818181818181818",
+              "top": "000000ffff000000"
+            },
+            "materialSlotIds": []
+          }
+        ]
+      },
+      "candidateInspection": {
+        "projectId": "79d4dec3-8d4f-4ec4-bddf-5dbf6d6917e5",
+        "revision": 8,
+        "basis": "baked-model-local",
+        "candidateCount": 1,
+        "objects": [
+          {
+            "entityId": "lantern",
+            "sha256": "6b3b8f841a33197310d0a4e8d602e750834d4ba77a43089dca56b59802786019",
+            "dimensionsMeters": [
+              5,
+              3,
+              1
+            ],
+            "triangleCount": 104,
+            "connectedComponents": 1,
+            "silhouette": {
+              "front": "0000ffffe7c30000",
+              "right": "1818181818181818",
+              "top": "000000ffff000000"
+            },
+            "materialSlotIds": []
+          }
+        ]
+      },
+      "rejectedCandidateRestoredAfterReload": true
+    },
+    "kept": {
+      "renderer": "webgl",
+      "savedRevision": 5,
+      "requestKinds": [
+        "initial",
+        "review",
+        "follow-up",
+        "follow-up-review"
+      ],
+      "firstInspection": {
+        "projectId": "651e2ab1-cf55-4080-8442-6e5286d8c739",
+        "revision": 5,
+        "basis": "baked-model-local",
+        "candidateCount": 1,
+        "objects": [
+          {
+            "entityId": "lantern",
+            "sha256": "8fb9af8351cd2235ad2aeacc4da9a614f917dacd490afe6fd306d18437a84226",
+            "dimensionsMeters": [
+              4,
+              3,
+              1
+            ],
+            "triangleCount": 112,
+            "connectedComponents": 1,
+            "silhouette": {
+              "front": "00ffffffe7c3c300",
+              "right": "1818181818181818",
+              "top": "000000ffff000000"
+            },
+            "materialSlotIds": []
+          }
+        ]
+      },
+      "keptVersion": true,
+      "followUpEdit": {
+        "entityId": "lantern",
+        "nodeId": "hole",
+        "requestRevision": 0,
+        "savedRevision": 1,
+        "beforeSha256": "8fb9af8351cd2235ad2aeacc4da9a614f917dacd490afe6fd306d18437a84226",
+        "afterSha256": "f487ab2d2ac45c2d420d1d234f45f13c65886d86ca12bddf581f7d4a36fd770e",
+        "unchangedEntityIds": [
+          "stand"
+        ]
+      }
+    }
+  }
+}

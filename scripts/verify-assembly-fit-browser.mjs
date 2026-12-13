@@ -1,8 +1,12 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict";
+import { mkdir } from "node:fs/promises";
+import { join } from "node:path";
 import { chromium, expect } from "@playwright/test";
 
 const origin = new URL(process.env.TEST_URL ?? "http://localhost:3147").origin;
+const screenshots = process.env.ORBSIE_ASSEMBLY_SCREENSHOTS;
+if (screenshots) await mkdir(screenshots, { recursive: true });
 const prompts = [
   "Build a bored sleeve and pin for this assembly fixture",
   "Move the pin 0.32 meters along its local x axis",
@@ -130,6 +134,13 @@ try {
     await expect(
       page.getByText(responses[index].at(-1).message, { exact: true }),
     ).toBeVisible({ timeout: 30_000 });
+    if (screenshots && index < 3)
+      await page.screenshot({
+        path: join(
+          screenshots,
+          `assembly-${["initial", "shifted", "restored"][index]}.png`,
+        ),
+      });
   }
   assert.equal(requests.length, prompts.length);
   assert(requests.every(({ provider }) => provider === "free"));
@@ -153,10 +164,26 @@ try {
           .sha256,
       );
     }
-    return { revision: assemblyFit.revision, parts, result };
+    return {
+      revision: assemblyFit.revision,
+      parts: Object.fromEntries(
+        parts.map(({ entityId, ...witness }) => [entityId, witness]),
+      ),
+      result,
+    };
   });
-  assert.deepEqual(results[0].parts, results[1].parts);
-  assert.deepEqual(results[1].parts, results[2].parts);
+  const [initial, shifted, restored] = results;
+  assert.deepEqual(initial.parts, restored.parts);
+  assert.deepEqual(initial.parts.sleeve, shifted.parts.sleeve);
+  assert.equal(initial.parts.pin.sha256, shifted.parts.pin.sha256);
+  const originalMatrix = initial.parts.pin.worldMatrix;
+  const shiftedMatrix = shifted.parts.pin.worldMatrix;
+  assert.deepEqual(originalMatrix.slice(0, 12), shiftedMatrix.slice(0, 12));
+  for (let axis = 0; axis < 3; axis++) {
+    const expectedTranslation =
+      originalMatrix[12 + axis] + 0.32 * originalMatrix[axis];
+    assert(Math.abs(shiftedMatrix[12 + axis] - expectedTranslation) < 1e-6);
+  }
   assert(
     results[0].revision < results[1].revision &&
       results[1].revision < results[2].revision,
@@ -172,7 +199,19 @@ try {
   );
   assert(results[1].result.overlapVolumeCubicMeters > 0.01);
   assert.deepEqual(errors, []);
-  console.log(JSON.stringify({ origin, results, providerCalls: 0 }, null, 2));
+  console.log(
+    JSON.stringify(
+      {
+        origin,
+        prompts,
+        projectId: requests[1].project.id,
+        results,
+        providerCalls: 0,
+      },
+      null,
+      2,
+    ),
+  );
 } finally {
   await browser.close();
 }

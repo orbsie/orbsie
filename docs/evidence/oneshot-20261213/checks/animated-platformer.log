@@ -1,0 +1,17 @@
+{
+  "origin": "http://127.0.0.1:3179",
+  "prompt": "Build a game where the player rides the ferry, jumps onto the spring, bounces to the beacon, and wins three points on contact.",
+  "sessions": {
+    "webgl": "misty-nova-ued2dftu9ydo3xahthwd6tcdf6",
+    "canvas2d": "mint-nova-u9yuo8u8z53l2gclmekqwml93"
+  },
+  "motion": "keyframes",
+  "cases": [
+    "WebGL editor",
+    "animated GLB transform clips",
+    "Canvas2D editor",
+    "teleport rejected as ride even when score and win pass",
+    "offline ZIP player"
+  ],
+  "providerCalls": 0
+}

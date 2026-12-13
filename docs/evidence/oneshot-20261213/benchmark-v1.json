@@ -1,0 +1,1845 @@
+{
+  "version": 1,
+  "purpose": "Human-scored release matrix for one-shot OpenRouter authoring. Held-out prompts are for evaluation only.",
+  "commonMandatory": [
+    {
+      "id": "C01",
+      "evidence": "editor-and-zip",
+      "criterion": "Local reload and a fresh independent ZIP preserve all required object, geometry and behavior evidence."
+    },
+    {
+      "id": "C02",
+      "evidence": "editor-input",
+      "criterion": "A user can identify the requested controlling action or editable target and reach it from standard editor or player UI."
+    }
+  ],
+  "visualDimensions": [
+    "recognizability",
+    "compositionAndProportion",
+    "materialReadability",
+    "requestedStyle"
+  ],
+  "fixed": [
+    {
+      "id": "G01",
+      "family": "platformer",
+      "prompt": "Make a clockwork marsh game. Ride a moving ferry, jump onto a spring platform, collect three reeds, and light the beacon to win. Falling into the marsh loses the run. Show me the controls.",
+      "mandatory": [
+        {
+          "id": "G01.1",
+          "evidence": "player-input",
+          "criterion": "The player rides the ferry and contacts the spring with live inputs before reaching the beacon."
+        },
+        {
+          "id": "G01.2",
+          "evidence": "player-input",
+          "criterion": "The beacon grants no win before all three reeds are collected."
+        },
+        {
+          "id": "G01.3",
+          "evidence": "player-input",
+          "criterion": "A deliberate fall loses and restart returns to shore."
+        },
+        {
+          "id": "G01.4",
+          "evidence": "editor-and-zip",
+          "criterion": "Replay the mandatory route after local reload and in a fresh independent ZIP player. Restart resets the score, outcome, and pickups."
+        }
+      ],
+      "visualCriterion": "The ferry, spring, reeds, and beacon are distinguishable from the play camera.",
+      "followUps": [
+        {
+          "kind": "appearance",
+          "prompt": "Make the ferry brass.",
+          "expected": "Only the ferry uses brass."
+        },
+        {
+          "kind": "dimensions",
+          "prompt": "Make the ferry 25 percent wider.",
+          "expected": "The ferry width grows by 25 percent and remains rideable."
+        },
+        {
+          "kind": "behavior",
+          "prompt": "Make falling take one life and give me two lives.",
+          "expected": "The first fall respawns. The second loses."
+        },
+        {
+          "kind": "relationships",
+          "prompt": "Add a fourth reed and require all four.",
+          "expected": "The beacon requires four distinct pickups."
+        },
+        {
+          "kind": "selection",
+          "prompt": "Make this platform mint green.",
+          "expected": "Only the selected spring platform changes color.",
+          "select": "spring platform"
+        },
+        {
+          "kind": "scope",
+          "prompt": "Make the beacon taller and leave the route and scoring unchanged.",
+          "expected": "Beacon height grows without changing the player route or game rules."
+        }
+      ],
+      "preserve": "Unselected scenery, pickup identities, and unrelated game rules keep their content hashes."
+    },
+    {
+      "id": "G02",
+      "family": "physics",
+      "prompt": "Build a marble sorting game with a hinged gate, a left and right trough, and a scoring sensor at the right trough. Use a real simulated ball. Reset should restore the marble and gate.",
+      "mandatory": [
+        {
+          "id": "G02.1",
+          "evidence": "player-input",
+          "criterion": "Visible player input moves the hinge and the marble enters the right sensor under physics."
+        },
+        {
+          "id": "G02.2",
+          "evidence": "player-input",
+          "criterion": "The left trough scores zero. The right sensor awards points once."
+        },
+        {
+          "id": "G02.3",
+          "evidence": "player-input",
+          "criterion": "Restart restores ball pose and hinge angle."
+        },
+        {
+          "id": "G02.4",
+          "evidence": "editor-and-zip",
+          "criterion": "Replay the mandatory route after local reload and in a fresh independent ZIP player. Restart resets the score, outcome, and pickups."
+        }
+      ],
+      "visualCriterion": "The gate and both troughs are readable along the marble route.",
+      "followUps": [
+        {
+          "kind": "appearance",
+          "prompt": "Make the right trough vivid blue.",
+          "expected": "The right trough alone turns blue."
+        },
+        {
+          "kind": "dimensions",
+          "prompt": "Double the gate width without clipping either trough.",
+          "expected": "Gate width doubles and clearance stays positive."
+        },
+        {
+          "kind": "behavior",
+          "prompt": "Award seven points for a correct sort.",
+          "expected": "A correct sort increments score by seven."
+        },
+        {
+          "kind": "relationships",
+          "prompt": "Add a second marble and require two correct sorts.",
+          "expected": "Each distinct marble scores once and both are needed."
+        },
+        {
+          "kind": "selection",
+          "prompt": "Make this trough orange.",
+          "expected": "Only the selected left trough changes color.",
+          "select": "left trough"
+        },
+        {
+          "kind": "scope",
+          "prompt": "Lower the entry rail without changing the scoring sensor.",
+          "expected": "The rail is lower and the sensor definition is identical."
+        }
+      ],
+      "preserve": "The unchanged sensors, trough, and physics bodies retain stable IDs and source definitions."
+    },
+    {
+      "id": "G03",
+      "family": "puzzle",
+      "prompt": "Make a five-by-four tile warehouse puzzle. Push two crates onto marked docks in order. Each crate blocks movement. A wrong dock should never win. Include a reset.",
+      "mandatory": [
+        {
+          "id": "G03.1",
+          "evidence": "player-input",
+          "criterion": "Keyboard or touch enters adjacent tiles and a crate cannot be pushed through a wall."
+        },
+        {
+          "id": "G03.2",
+          "evidence": "player-input",
+          "criterion": "The wrong-order arrangement does not win. The correct arrangement wins."
+        },
+        {
+          "id": "G03.3",
+          "evidence": "player-input",
+          "criterion": "Reset restores both crates and the starting tile."
+        },
+        {
+          "id": "G03.4",
+          "evidence": "editor-and-zip",
+          "criterion": "Replay the mandatory route after local reload and in a fresh independent ZIP player. Restart resets the score, outcome, and pickups."
+        }
+      ],
+      "visualCriterion": "Crates, blocked cells, and the order of the docks are visually distinct.",
+      "followUps": [
+        {
+          "kind": "appearance",
+          "prompt": "Make the first crate golden.",
+          "expected": "Only crate one changes material."
+        },
+        {
+          "kind": "dimensions",
+          "prompt": "Make each tile two meters wide.",
+          "expected": "Grid positions and movement remain aligned to 2 m tiles."
+        },
+        {
+          "kind": "behavior",
+          "prompt": "Require the second dock before the first.",
+          "expected": "Only the reversed order can win."
+        },
+        {
+          "kind": "relationships",
+          "prompt": "Add a third crate and matching dock.",
+          "expected": "Three independent crate and dock pairs work."
+        },
+        {
+          "kind": "selection",
+          "prompt": "Make this dock purple.",
+          "expected": "Only the selected dock turns purple.",
+          "select": "dock one"
+        },
+        {
+          "kind": "scope",
+          "prompt": "Move the entrance marker and leave the tile rules alone.",
+          "expected": "The entrance marker moves, with identical controller and puzzle rules."
+        }
+      ],
+      "preserve": "Edits preserve unaffected tile coordinates, controller, and object IDs."
+    },
+    {
+      "id": "G04",
+      "family": "exploration",
+      "prompt": "Make a lighthouse island exploration game. Find the lens in the cave, use it to open the locked tower, and climb to switch on the light. Show a clue from the beach.",
+      "mandatory": [
+        {
+          "id": "G04.1",
+          "evidence": "player-input",
+          "criterion": "The tower is impassable before acquiring the lens."
+        },
+        {
+          "id": "G04.2",
+          "evidence": "player-input",
+          "criterion": "Proximity and input acquire the lens, then the tower opens."
+        },
+        {
+          "id": "G04.3",
+          "evidence": "player-input",
+          "criterion": "The light switches on only after the player reaches the top and activates it."
+        },
+        {
+          "id": "G04.4",
+          "evidence": "editor-and-zip",
+          "criterion": "Replay the mandatory route after local reload and in a fresh independent ZIP player. Restart resets the score, outcome, and pickups."
+        }
+      ],
+      "visualCriterion": "The beach clue, cave mouth, and tower are readable landmarks.",
+      "followUps": [
+        {
+          "kind": "appearance",
+          "prompt": "Make the lens amber.",
+          "expected": "The lens alone changes finish."
+        },
+        {
+          "kind": "dimensions",
+          "prompt": "Widen the cave entrance by one meter.",
+          "expected": "The entrance gains one meter and remains traversable."
+        },
+        {
+          "kind": "behavior",
+          "prompt": "Have the tower door close after ten seconds.",
+          "expected": "The unlocked door closes at ten seconds without resetting other progress."
+        },
+        {
+          "kind": "relationships",
+          "prompt": "Add a second lens fragment and require both.",
+          "expected": "The door checks both distinct fragments."
+        },
+        {
+          "kind": "selection",
+          "prompt": "Give this clue a white border.",
+          "expected": "Only the selected beach clue gets the border.",
+          "select": "beach clue"
+        },
+        {
+          "kind": "scope",
+          "prompt": "Make the roof taller and keep the quest unchanged.",
+          "expected": "The roof grows with an identical quest definition."
+        }
+      ],
+      "preserve": "Untargeted landmarks and their objective bindings persist."
+    },
+    {
+      "id": "G05",
+      "family": "arena",
+      "prompt": "Make a garden arena where two clockwork beetles patrol, chase the player when close, and cost a life on contact. Stun both beetles to win. Three hits lose the round.",
+      "mandatory": [
+        {
+          "id": "G05.1",
+          "evidence": "player-input",
+          "criterion": "Both beetles visibly switch from patrol to chase with player proximity."
+        },
+        {
+          "id": "G05.2",
+          "evidence": "player-input",
+          "criterion": "Damage observes a brief invulnerability period and three separate hits lose."
+        },
+        {
+          "id": "G05.3",
+          "evidence": "player-input",
+          "criterion": "Player inputs can stun both distinct beetles to win."
+        },
+        {
+          "id": "G05.4",
+          "evidence": "editor-and-zip",
+          "criterion": "Replay the mandatory route after local reload and in a fresh independent ZIP player. Restart resets the score, outcome, and pickups."
+        }
+      ],
+      "visualCriterion": "Patrol enemies, player, and stun state can be identified without reading code.",
+      "followUps": [
+        {
+          "kind": "appearance",
+          "prompt": "Make the north beetle jade green.",
+          "expected": "Only the north beetle's appearance changes."
+        },
+        {
+          "kind": "dimensions",
+          "prompt": "Make the arena two meters wider.",
+          "expected": "Arena width grows with walkable boundaries."
+        },
+        {
+          "kind": "behavior",
+          "prompt": "Double the chase distance.",
+          "expected": "The observed chase threshold doubles."
+        },
+        {
+          "kind": "relationships",
+          "prompt": "Add a third patrol beetle and require three stuns.",
+          "expected": "The game tracks all three distinct enemies."
+        },
+        {
+          "kind": "selection",
+          "prompt": "Enlarge this beetle by 20 percent.",
+          "expected": "Only the selected south beetle grows.",
+          "select": "south beetle"
+        },
+        {
+          "kind": "scope",
+          "prompt": "Add grass outside the arena and keep combat unchanged.",
+          "expected": "New grass stays outside collision and combat rules are identical."
+        }
+      ],
+      "preserve": "Original enemy identities, non-target logic, and arena collision survive each scoped edit."
+    },
+    {
+      "id": "G06",
+      "family": "survival",
+      "prompt": "Make a comet shelter survival game. Three timed waves send meteors into the yard. Find shelter to avoid damage. Win only after surviving all three waves and lose when health runs out.",
+      "mandatory": [
+        {
+          "id": "G06.1",
+          "evidence": "player-input",
+          "criterion": "All three waves occur in order and have visible time feedback."
+        },
+        {
+          "id": "G06.2",
+          "evidence": "player-input",
+          "criterion": "Meteors damage an exposed player, but the shelter protects the player."
+        },
+        {
+          "id": "G06.3",
+          "evidence": "player-input",
+          "criterion": "Losing all health fails the run. Surviving all waves wins."
+        },
+        {
+          "id": "G06.4",
+          "evidence": "editor-and-zip",
+          "criterion": "Replay the mandatory route after local reload and in a fresh independent ZIP player. Restart resets the score, outcome, and pickups."
+        }
+      ],
+      "visualCriterion": "The shelter entrance, incoming meteors, and HUD are readable.",
+      "followUps": [
+        {
+          "kind": "appearance",
+          "prompt": "Make the shelter roof orange.",
+          "expected": "Only the shelter roof changes material."
+        },
+        {
+          "kind": "dimensions",
+          "prompt": "Increase the shelter width by one meter.",
+          "expected": "The roof and protection bounds remain aligned at the wider dimension."
+        },
+        {
+          "kind": "behavior",
+          "prompt": "Give the player four health.",
+          "expected": "The HUD starts at four and the fourth distinct hit loses."
+        },
+        {
+          "kind": "relationships",
+          "prompt": "Add a fourth wave.",
+          "expected": "Four waves occur and the win waits for the fourth."
+        },
+        {
+          "kind": "selection",
+          "prompt": "Make this meteor pale blue.",
+          "expected": "Only the selected meteor changes color.",
+          "select": "first meteor"
+        },
+        {
+          "kind": "scope",
+          "prompt": "Shorten the first countdown and leave later waves unchanged.",
+          "expected": "Only the first delay changes."
+        }
+      ],
+      "preserve": "Unedited wave definitions and safe-zone placement retain stable content."
+    },
+    {
+      "id": "G07",
+      "family": "management",
+      "prompt": "Make a brewing workshop game. Gather herbs at a garden bed, press them into tea at the kettle, and fulfill three counter orders. Show stock and progress. The counter cannot sell tea you do not have.",
+      "mandatory": [
+        {
+          "id": "G07.1",
+          "evidence": "player-input",
+          "criterion": "Gathering, brewing, and sales require the correct player interactions and proximity."
+        },
+        {
+          "id": "G07.2",
+          "evidence": "player-input",
+          "criterion": "Brewing consumes herbs. Selling consumes tea. Stock never goes below zero."
+        },
+        {
+          "id": "G07.3",
+          "evidence": "player-input",
+          "criterion": "Three fulfilled orders win, and clicking the counter with empty stock does not progress."
+        },
+        {
+          "id": "G07.4",
+          "evidence": "editor-and-zip",
+          "criterion": "Replay the mandatory route after local reload and in a fresh independent ZIP player. Restart resets the score, outcome, and pickups."
+        }
+      ],
+      "visualCriterion": "Garden, kettle, and counter are identifiable and the stock display is readable.",
+      "followUps": [
+        {
+          "kind": "appearance",
+          "prompt": "Make the kettle dark copper.",
+          "expected": "Only the kettle's finish changes."
+        },
+        {
+          "kind": "dimensions",
+          "prompt": "Make the counter 50 percent wider.",
+          "expected": "Its width grows by 50 percent and the interaction remains reachable."
+        },
+        {
+          "kind": "behavior",
+          "prompt": "Require two herbs per tea.",
+          "expected": "One herb cannot brew. Two herbs produce one tea."
+        },
+        {
+          "kind": "relationships",
+          "prompt": "Add a fourth order.",
+          "expected": "The win requires four valid sales."
+        },
+        {
+          "kind": "selection",
+          "prompt": "Make this bed stone gray.",
+          "expected": "Only the selected garden bed changes material.",
+          "select": "garden bed"
+        },
+        {
+          "kind": "scope",
+          "prompt": "Add a small shelf behind the counter and keep stock and recipes unchanged.",
+          "expected": "Only scenery is added. Inventory rules are identical."
+        }
+      ],
+      "preserve": "The production chain, unchanged stock data, and station identities remain intact."
+    },
+    {
+      "id": "G08",
+      "family": "campaign",
+      "prompt": "Build a three-stage glacier relay. Collect an ice key on the first stage, ride the moving lift on the second, and beat a countdown to the last door. Show the current objective and allow a full replay.",
+      "mandatory": [
+        {
+          "id": "G08.1",
+          "evidence": "player-input",
+          "criterion": "Stages unlock in order and show their own objective."
+        },
+        {
+          "id": "G08.2",
+          "evidence": "player-input",
+          "criterion": "Key collection, a lift ride, and the timed door are all witnessed with inputs."
+        },
+        {
+          "id": "G08.3",
+          "evidence": "player-input",
+          "criterion": "Timeout loses on the last stage. Win and replay clear prior campaign state."
+        },
+        {
+          "id": "G08.4",
+          "evidence": "editor-and-zip",
+          "criterion": "Replay the mandatory route after local reload and in a fresh independent ZIP player. Restart resets the score, outcome, and pickups."
+        }
+      ],
+      "visualCriterion": "Distinct landmarks identify each stage while the objective and campaign controls remain readable.",
+      "followUps": [
+        {
+          "kind": "appearance",
+          "prompt": "Make the second stage lift violet.",
+          "expected": "Only the lift changes color."
+        },
+        {
+          "kind": "dimensions",
+          "prompt": "Double the last door's height.",
+          "expected": "Door height doubles and remains a working goal."
+        },
+        {
+          "kind": "behavior",
+          "prompt": "Give ten extra seconds on the last stage.",
+          "expected": "Only the final stage countdown increases by ten seconds."
+        },
+        {
+          "kind": "relationships",
+          "prompt": "Add a bridging stage between the first two.",
+          "expected": "The campaign now visits four stages in order."
+        },
+        {
+          "kind": "selection",
+          "prompt": "Make this key gold.",
+          "expected": "Only the selected key changes material.",
+          "select": "ice key"
+        },
+        {
+          "kind": "scope",
+          "prompt": "Change the final objective text and leave all mechanics untouched.",
+          "expected": "Only the displayed final instruction changes."
+        }
+      ],
+      "preserve": "Earlier checkpoints, stage identities, and unrequested controller settings are preserved."
+    },
+    {
+      "id": "M01",
+      "family": "organic",
+      "prompt": "Model a red fox curled around its tail. Give it pointed ears, dark paws, and a broad cream tail tip. Keep tail, body, ears, and paws editable.",
+      "mandatory": [
+        {
+          "id": "M01.1",
+          "evidence": "geometry-and-material",
+          "criterion": "Named body, tail, ear and paw parts are independently editable."
+        },
+        {
+          "id": "M01.2",
+          "evidence": "geometry-and-material",
+          "criterion": "Front and top silhouettes show ears and a curled tail with continuous joins."
+        },
+        {
+          "id": "M01.3",
+          "evidence": "editor-and-zip",
+          "criterion": "Reload and export. The editable object keeps the authored source, part identities, dimensions, and baked geometry."
+        }
+      ],
+      "visualCriterion": "The fox and curled pose read from a three-quarter view. Part joins and the cream tail tip read up close.",
+      "followUps": [
+        {
+          "kind": "appearance",
+          "prompt": "Give its fur a darker rust finish.",
+          "expected": "Main fur darkens and the cream tip remains."
+        },
+        {
+          "kind": "dimensions",
+          "prompt": "Make the tail 20 percent longer.",
+          "expected": "Tail path length grows within a 2 percent measurement tolerance."
+        },
+        {
+          "kind": "behavior",
+          "prompt": "Add a gentle tail sway loop.",
+          "expected": "The tail alone has a looping animation after export."
+        },
+        {
+          "kind": "relationships",
+          "prompt": "Bring the paws closer to the body.",
+          "expected": "Paw transforms move closer without merging parts."
+        },
+        {
+          "kind": "selection",
+          "prompt": "Make this ear slightly taller.",
+          "expected": "Only the selected left ear grows.",
+          "select": "left ear"
+        },
+        {
+          "kind": "scope",
+          "prompt": "Lighten the tail tip and leave the fox's pose unchanged.",
+          "expected": "Only the tip material changes."
+        }
+      ],
+      "preserve": "Named parts, untreated fur, and all unrequested transforms remain stable."
+    },
+    {
+      "id": "M02",
+      "family": "hard-surface",
+      "prompt": "Model a compact slate-gray rescue rover with four chunky wheels, angled fenders, a tow point, and a removable amber light bar. Make it two meters long.",
+      "mandatory": [
+        {
+          "id": "M02.1",
+          "evidence": "geometry-and-material",
+          "criterion": "Bounding length is 2 m within 2 percent."
+        },
+        {
+          "id": "M02.2",
+          "evidence": "geometry-and-material",
+          "criterion": "All four wheels, fenders, tow point and removable amber light bar have distinguishable geometry."
+        },
+        {
+          "id": "M02.3",
+          "evidence": "editor-and-zip",
+          "criterion": "Reload and export. The editable object keeps the authored source, part identities, dimensions, and baked geometry."
+        }
+      ],
+      "visualCriterion": "The rover has a clear, deliberate silhouette with readable wheel gaps and angled fenders.",
+      "followUps": [
+        {
+          "kind": "appearance",
+          "prompt": "Give the body a matte teal finish.",
+          "expected": "Only body panels change material."
+        },
+        {
+          "kind": "dimensions",
+          "prompt": "Reduce overall length to 1.8 meters.",
+          "expected": "The length measures 1.8 m within 2 percent."
+        },
+        {
+          "kind": "behavior",
+          "prompt": "Animate the wheels turning in place.",
+          "expected": "Export contains rotation tracks for all four wheels."
+        },
+        {
+          "kind": "relationships",
+          "prompt": "Add a matching rear tow point.",
+          "expected": "Two distinct tow points remain editable."
+        },
+        {
+          "kind": "selection",
+          "prompt": "Make this fender slightly wider.",
+          "expected": "Only the chosen left fender widens.",
+          "select": "left fender"
+        },
+        {
+          "kind": "scope",
+          "prompt": "Dim the light bar without changing the body geometry.",
+          "expected": "Only light bar appearance changes."
+        }
+      ],
+      "preserve": "Untargeted geometry, wheel IDs, and named attachment points remain stable."
+    },
+    {
+      "id": "M03",
+      "family": "repeated",
+      "prompt": "Model a 1.2-meter steel panel with a four-by-three grid of clean circular through-holes. Use a reusable spacing pattern and keep the solid exterior edge intact.",
+      "mandatory": [
+        {
+          "id": "M03.1",
+          "evidence": "geometry-and-material",
+          "criterion": "Exactly twelve distinct through-holes of consistent diameter."
+        },
+        {
+          "id": "M03.2",
+          "evidence": "geometry-and-material",
+          "criterion": "Panel measures 1.2 m within 2 percent and the pattern is editable."
+        },
+        {
+          "id": "M03.3",
+          "evidence": "editor-and-zip",
+          "criterion": "Reload and export. The editable object keeps the authored source, part identities, dimensions, and baked geometry."
+        }
+      ],
+      "visualCriterion": "The straight edge and evenly spaced openings are visible from front and oblique views.",
+      "followUps": [
+        {
+          "kind": "appearance",
+          "prompt": "Make the panel weathered copper.",
+          "expected": "Only panel material changes."
+        },
+        {
+          "kind": "dimensions",
+          "prompt": "Increase the hole diameter by 20 percent.",
+          "expected": "All holes grow by 20 percent and remain distinct."
+        },
+        {
+          "kind": "behavior",
+          "prompt": "Animate the panel swinging open on its left edge.",
+          "expected": "An exported rotation track pivots on the left edge."
+        },
+        {
+          "kind": "relationships",
+          "prompt": "Expand the pattern to five columns.",
+          "expected": "The panel contains fifteen distinct holes across five columns."
+        },
+        {
+          "kind": "selection",
+          "prompt": "Rotate this panel 15 degrees clockwise.",
+          "expected": "Only the selected panel rotates.",
+          "select": "panel"
+        },
+        {
+          "kind": "scope",
+          "prompt": "Soften the outside corners without changing the hole diameters.",
+          "expected": "The outer corners are rounded and hole geometry is identical."
+        }
+      ],
+      "preserve": "Unedited geometry recipe features and the panel identity persist."
+    },
+    {
+      "id": "M04",
+      "family": "hollow",
+      "prompt": "Create a blue ceramic planter with a 0.5-meter opening, a visible hollow interior, a matching tray, and three drainage holes. Keep the tray separate.",
+      "mandatory": [
+        {
+          "id": "M04.1",
+          "evidence": "geometry-and-material",
+          "criterion": "Opening diameter measures 0.5 m within 2 percent and the cavity is open to the top."
+        },
+        {
+          "id": "M04.2",
+          "evidence": "geometry-and-material",
+          "criterion": "Three distinct drains connect the hollow interior to the underside. The tray is separate."
+        },
+        {
+          "id": "M04.3",
+          "evidence": "editor-and-zip",
+          "criterion": "Reload and export. The editable object keeps the authored source, part identities, dimensions, and baked geometry."
+        }
+      ],
+      "visualCriterion": "Ceramic finish, rim thickness, and the opening read from overhead and eye level.",
+      "followUps": [
+        {
+          "kind": "appearance",
+          "prompt": "Use a matte moss-green glaze.",
+          "expected": "Only the planter glaze changes."
+        },
+        {
+          "kind": "dimensions",
+          "prompt": "Widen the opening to 0.6 meters.",
+          "expected": "The opening reaches 0.6 m and maintains a valid wall."
+        },
+        {
+          "kind": "behavior",
+          "prompt": "Animate the tray sliding out.",
+          "expected": "Export contains a translation track for only the tray."
+        },
+        {
+          "kind": "relationships",
+          "prompt": "Use four evenly spaced drainage holes instead.",
+          "expected": "Four distinct drains connect the cavity to the underside."
+        },
+        {
+          "kind": "selection",
+          "prompt": "Make this tray shallower.",
+          "expected": "Only the selected tray loses height.",
+          "select": "tray"
+        },
+        {
+          "kind": "scope",
+          "prompt": "Add a groove to the rim and leave the drainage intact.",
+          "expected": "Rim gains a groove and the drains are geometrically identical."
+        }
+      ],
+      "preserve": "The tray and planter retain distinct IDs and unrelated geometry features."
+    },
+    {
+      "id": "M05",
+      "family": "articulated",
+      "prompt": "Model a brass desk lamp with a stable base, two linked arms, and a removable perforated shade. Name the pivots and keep the hinge joints editable.",
+      "mandatory": [
+        {
+          "id": "M05.1",
+          "evidence": "geometry-and-material",
+          "criterion": "Base, two arms, and shade are separate and each articulated pivot matches its joint."
+        },
+        {
+          "id": "M05.2",
+          "evidence": "geometry-and-material",
+          "criterion": "Each joint can rotate independently and the linked end stays attached. Shade has actual holes."
+        },
+        {
+          "id": "M05.3",
+          "evidence": "editor-and-zip",
+          "criterion": "Reload and export. The editable object keeps the authored source, part identities, dimensions, and baked geometry."
+        }
+      ],
+      "visualCriterion": "A clean lamp silhouette and credible hinge joints are visible from both sides.",
+      "followUps": [
+        {
+          "kind": "appearance",
+          "prompt": "Make the shade matte cream.",
+          "expected": "Only shade finish changes."
+        },
+        {
+          "kind": "dimensions",
+          "prompt": "Lengthen the upper arm by 20 percent.",
+          "expected": "Upper arm grows and the shade anchor follows."
+        },
+        {
+          "kind": "behavior",
+          "prompt": "Animate a short nod at the upper joint.",
+          "expected": "Only the intended joint track moves in the expected hierarchy."
+        },
+        {
+          "kind": "relationships",
+          "prompt": "Add four more shade perforations.",
+          "expected": "The hole count grows by four without merging holes."
+        },
+        {
+          "kind": "selection",
+          "prompt": "Make this arm darker brass.",
+          "expected": "Only the selected lower arm darkens.",
+          "select": "lower arm"
+        },
+        {
+          "kind": "scope",
+          "prompt": "Widen the base and leave both pivots in place.",
+          "expected": "The base widens without changing either arm pivot."
+        }
+      ],
+      "preserve": "Non-target transforms, pivot IDs, and attachment hierarchy survive."
+    },
+    {
+      "id": "M06",
+      "family": "modular",
+      "prompt": "Create a three-module market stall kit. Include a floor module, a counter, and an awning with named attachment points so the stall can be duplicated beside itself.",
+      "mandatory": [
+        {
+          "id": "M06.1",
+          "evidence": "geometry-and-material",
+          "criterion": "Exactly three primary modules with named, aligned attachment points."
+        },
+        {
+          "id": "M06.2",
+          "evidence": "geometry-and-material",
+          "criterion": "A duplicate attaches alongside the first with an unobstructed customer aisle and no overlapping solids."
+        },
+        {
+          "id": "M06.3",
+          "evidence": "editor-and-zip",
+          "criterion": "Reload and export. The editable object keeps the authored source, part identities, dimensions, and baked geometry."
+        }
+      ],
+      "visualCriterion": "Modules visually compose into a stall and maintain a consistent material scale.",
+      "followUps": [
+        {
+          "kind": "appearance",
+          "prompt": "Make the awning striped green and cream.",
+          "expected": "Only the awning changes appearance."
+        },
+        {
+          "kind": "dimensions",
+          "prompt": "Raise the counter to one meter high.",
+          "expected": "Counter top measures 1 m and still meets its floor anchor."
+        },
+        {
+          "kind": "behavior",
+          "prompt": "Make the awning fold up on a hinge.",
+          "expected": "An exported track pivots at the attachment."
+        },
+        {
+          "kind": "relationships",
+          "prompt": "Add a second counter module to the right.",
+          "expected": "A duplicate fits using its anchor, without intersecting the first."
+        },
+        {
+          "kind": "selection",
+          "prompt": "Make this module wood.",
+          "expected": "Only the selected floor module changes finish.",
+          "select": "floor module"
+        },
+        {
+          "kind": "scope",
+          "prompt": "Widen the awning without moving either counter.",
+          "expected": "Only the awning grows. Counter transforms are identical."
+        }
+      ],
+      "preserve": "The module schema, unaffected attachment points, and untouched modules survive."
+    },
+    {
+      "id": "M07",
+      "family": "multi-material",
+      "prompt": "Make a small travel trunk with navy cloth, worn brass corners, a dark leather strap, and a wooden interior. Keep these as separate surface finishes. The lid should be slightly open.",
+      "mandatory": [
+        {
+          "id": "M07.1",
+          "evidence": "geometry-and-material",
+          "criterion": "Four distinct named surfaces are present and inspectable after reload and GLB export."
+        },
+        {
+          "id": "M07.2",
+          "evidence": "geometry-and-material",
+          "criterion": "The lid is visibly open with no intersection and an inside macroscopic wood surface."
+        },
+        {
+          "id": "M07.3",
+          "evidence": "editor-and-zip",
+          "criterion": "Reload and export. The editable object keeps the authored source, part identities, dimensions, and baked geometry."
+        }
+      ],
+      "visualCriterion": "Cloth, leather, brass, and wood remain distinct under one workshop light.",
+      "followUps": [
+        {
+          "kind": "appearance",
+          "prompt": "Make the cloth forest green.",
+          "expected": "Only the cloth surface changes."
+        },
+        {
+          "kind": "dimensions",
+          "prompt": "Make the trunk 10 percent deeper.",
+          "expected": "Depth grows by 10 percent and the lid still fits."
+        },
+        {
+          "kind": "behavior",
+          "prompt": "Animate the lid opening fully.",
+          "expected": "Only the lid rotates around its hinge in the exported clip."
+        },
+        {
+          "kind": "relationships",
+          "prompt": "Add a second matching leather strap.",
+          "expected": "Two separate matching straps exist."
+        },
+        {
+          "kind": "selection",
+          "prompt": "Give this surface a lighter wood finish.",
+          "expected": "Only the selected interior wood surface changes.",
+          "select": "wood interior"
+        },
+        {
+          "kind": "scope",
+          "prompt": "Give the brass a patina and leave the other three materials alone.",
+          "expected": "Only brass surface values change."
+        }
+      ],
+      "preserve": "Unedited slot names, mesh topology, and unchanged material values persist."
+    },
+    {
+      "id": "M08",
+      "family": "precision-fit",
+      "prompt": "Model a hollow sleeve and separate pin. Sleeve inner diameter is 0.6 meters and the pin is 0.56 meters wide. Align the axes with the pin centered and leave a small visible rim.",
+      "mandatory": [
+        {
+          "id": "M08.1",
+          "evidence": "geometry-and-material",
+          "criterion": "Measured inner diameter is 0.6 m and pin diameter is 0.56 m within 2 percent."
+        },
+        {
+          "id": "M08.2",
+          "evidence": "geometry-and-material",
+          "criterion": "Parts are coaxial with positive clearance, and intentional lateral movement produces a measured overlap."
+        },
+        {
+          "id": "M08.3",
+          "evidence": "editor-and-zip",
+          "criterion": "Reload and export. The editable object keeps the authored source, part identities, dimensions, and baked geometry."
+        }
+      ],
+      "visualCriterion": "The rim and radial clearance are readable in a close inspection.",
+      "followUps": [
+        {
+          "kind": "appearance",
+          "prompt": "Make the pin brushed copper.",
+          "expected": "Only the pin changes material."
+        },
+        {
+          "kind": "dimensions",
+          "prompt": "Make the pin 0.54 meters wide.",
+          "expected": "Diameter is 0.54 m with positive clearance."
+        },
+        {
+          "kind": "behavior",
+          "prompt": "Add a short slide-in animation along the shared axis.",
+          "expected": "The pin translates coaxially without clipping."
+        },
+        {
+          "kind": "relationships",
+          "prompt": "Add a second sleeve beyond the first.",
+          "expected": "The new sleeve shares the axis and remains separate."
+        },
+        {
+          "kind": "selection",
+          "prompt": "Make this part matte steel.",
+          "expected": "Only the selected sleeve changes material.",
+          "select": "first sleeve"
+        },
+        {
+          "kind": "scope",
+          "prompt": "Add a flange to the sleeve and leave the inner diameter alone.",
+          "expected": "The flange is new and the bore stays 0.6 m."
+        }
+      ],
+      "preserve": "The common axis and unedited recipe nodes stay stable."
+    },
+    {
+      "id": "X01",
+      "family": "catalog-plus-new",
+      "prompt": "Make a tiny harbor with a catalog warehouse as a recognizable anchor and a new handmade ferry shelter. Keep the shelter editable and name both assets.",
+      "mandatory": [
+        {
+          "id": "X01.1",
+          "evidence": "artifact-provenance",
+          "criterion": "The warehouse has catalog provenance and the original license accompanies the ZIP."
+        },
+        {
+          "id": "X01.2",
+          "evidence": "geometry-and-material",
+          "criterion": "The shelter is newly modeled, named, and editable with its own geometry."
+        }
+      ],
+      "visualCriterion": "The harbor reads as an intentionally composed scene and the shelter looks like it belongs beside the warehouse.",
+      "followUps": [
+        {
+          "kind": "appearance",
+          "prompt": "Make the shelter roof red.",
+          "expected": "Only shelter roof finish changes."
+        },
+        {
+          "kind": "dimensions",
+          "prompt": "Make the shelter two meters wide.",
+          "expected": "The named shelter width measures 2 m."
+        },
+        {
+          "kind": "behavior",
+          "prompt": "Animate an opening shelter gate.",
+          "expected": "Only a shelter gate clip is added."
+        },
+        {
+          "kind": "relationships",
+          "prompt": "Add a second shelter on the other side.",
+          "expected": "A separate new shelter appears to the opposite side."
+        },
+        {
+          "kind": "selection",
+          "prompt": "Add a small sign to this building.",
+          "expected": "Only the selected warehouse gains a sign.",
+          "select": "warehouse"
+        },
+        {
+          "kind": "scope",
+          "prompt": "Move the shelter and leave catalog assets intact.",
+          "expected": "Only the shelter transform changes."
+        }
+      ],
+      "preserve": "The catalog warehouse provenance, asset bytes, and license are preserved."
+    },
+    {
+      "id": "X02",
+      "family": "new-only",
+      "prompt": "Create a brand-new stargazer kiosk with a folded paper canopy, a telescope mount, and a small stair. Use no catalog models. Keep the collection editable.",
+      "mandatory": [
+        {
+          "id": "X02.1",
+          "evidence": "artifact-provenance",
+          "criterion": "Every authored asset is new. The project and ZIP contain no catalog references."
+        },
+        {
+          "id": "X02.2",
+          "evidence": "geometry-and-material",
+          "criterion": "Named canopy, mount, and stair remain separately editable."
+        }
+      ],
+      "visualCriterion": "The folded paper canopy has coherent folds and the telescope mount reads as deliberate hardware.",
+      "followUps": [
+        {
+          "kind": "appearance",
+          "prompt": "Make the canopy midnight blue.",
+          "expected": "Only the canopy changes color."
+        },
+        {
+          "kind": "dimensions",
+          "prompt": "Raise the telescope mount by 30 centimeters.",
+          "expected": "Mount height increases by 0.3 m."
+        },
+        {
+          "kind": "behavior",
+          "prompt": "Animate the mount slowly sweeping east to west.",
+          "expected": "Only the mount receives a rotation clip."
+        },
+        {
+          "kind": "relationships",
+          "prompt": "Add two more stair treads.",
+          "expected": "Two new treads extend the stair."
+        },
+        {
+          "kind": "selection",
+          "prompt": "Make this stair concrete.",
+          "expected": "Only the selected stair changes material.",
+          "select": "stair"
+        },
+        {
+          "kind": "scope",
+          "prompt": "Make the canopy orange and keep all content newly modeled.",
+          "expected": "The canopy changes color with zero catalog references."
+        }
+      ],
+      "preserve": "All unchanged assets stay editable and free of catalog references."
+    },
+    {
+      "id": "X03",
+      "family": "long-distance",
+      "prompt": "Make two separated observatory outposts, one near spawn and one 180 meters east. Put a matching numbered mast at each one and keep both reachable in the editor.",
+      "mandatory": [
+        {
+          "id": "X03.1",
+          "evidence": "editor-input",
+          "criterion": "Frame each outpost and travel between both with actual navigation controls six times."
+        },
+        {
+          "id": "X03.2",
+          "evidence": "geometry-and-material",
+          "criterion": "Masts are distinct objects and their world-space separation is 180 m east within 2 percent."
+        }
+      ],
+      "visualCriterion": "Each outpost is readable locally and recognizable from the overview.",
+      "followUps": [
+        {
+          "kind": "appearance",
+          "prompt": "Make the far mast yellow.",
+          "expected": "Only the far mast changes appearance."
+        },
+        {
+          "kind": "dimensions",
+          "prompt": "Make the far mast twice as tall.",
+          "expected": "Far mast height doubles without moving its outpost."
+        },
+        {
+          "kind": "behavior",
+          "prompt": "Make the near mast rotate slowly.",
+          "expected": "Only the near mast receives a rotation track."
+        },
+        {
+          "kind": "relationships",
+          "prompt": "Add a third mast at the far outpost.",
+          "expected": "A third mast is editable at the far site."
+        },
+        {
+          "kind": "selection",
+          "prompt": "Make this mast red.",
+          "expected": "Only the selected near mast changes color.",
+          "select": "near mast"
+        },
+        {
+          "kind": "scope",
+          "prompt": "Move the far outpost five meters east and leave the near site alone.",
+          "expected": "The far site advances 5 m without a near-site change."
+        }
+      ],
+      "preserve": "Unedited site, selection identity, and resource counts remain stable."
+    },
+    {
+      "id": "X04",
+      "family": "multi-object",
+      "prompt": "Build a miniature ferry kiosk scene with a low pedestal, a validator reader, a sign, a bench, and a turnstile. Use clear labels so I can revise any individual object.",
+      "mandatory": [
+        {
+          "id": "X04.1",
+          "evidence": "geometry-and-material",
+          "criterion": "Five named assets exist as independently editable objects."
+        },
+        {
+          "id": "X04.2",
+          "evidence": "editor-and-zip",
+          "criterion": "Selection, localized edits, reload, and ZIP import preserve the other four objects."
+        }
+      ],
+      "visualCriterion": "The validator, sign, bench, and turnstile are visually distinct from the pedestal.",
+      "followUps": [
+        {
+          "kind": "appearance",
+          "prompt": "Give the reader a blue finish.",
+          "expected": "Only the reader changes color."
+        },
+        {
+          "kind": "dimensions",
+          "prompt": "Make the pedestal 0.8 meters high.",
+          "expected": "Pedestal height is 0.8 m within 2 percent."
+        },
+        {
+          "kind": "behavior",
+          "prompt": "Animate the turnstile rotating a quarter turn.",
+          "expected": "Only the turnstile rotates through 90 degrees."
+        },
+        {
+          "kind": "relationships",
+          "prompt": "Move the sign behind the bench.",
+          "expected": "Sign placement is behind the bench without intersection."
+        },
+        {
+          "kind": "selection",
+          "prompt": "Make this part bright violet.",
+          "expected": "Only the selected reader color changes.",
+          "select": "reader"
+        },
+        {
+          "kind": "scope",
+          "prompt": "Widen the reader opening and leave the gray pedestal as it is.",
+          "expected": "Reader opening widens. Pedestal content hash is identical."
+        }
+      ],
+      "preserve": "Every object outside each declared write set retains its ID and content hash."
+    },
+    {
+      "id": "X05",
+      "family": "complex-constraints",
+      "prompt": "Build a courtyard with a 1.5-meter-wide unobstructed path, three matching arches, no stairs, a north-facing entrance, and wood on the benches only. Keep the path accessible.",
+      "mandatory": [
+        {
+          "id": "X05.1",
+          "evidence": "geometry-and-material",
+          "criterion": "All three arches match, north-facing orientation is correct, no stairs exist, and only benches use wood."
+        },
+        {
+          "id": "X05.2",
+          "evidence": "player-input",
+          "criterion": "A player traverses the entire continuous path and its narrowest point measures at least 1.5 m."
+        }
+      ],
+      "visualCriterion": "Three arches read as a coordinated sequence and the walking route is obvious.",
+      "followUps": [
+        {
+          "kind": "appearance",
+          "prompt": "Make the benches darker wood.",
+          "expected": "Only bench finish darkens."
+        },
+        {
+          "kind": "dimensions",
+          "prompt": "Widen the path to two meters.",
+          "expected": "The unobstructed route width reaches 2 m."
+        },
+        {
+          "kind": "behavior",
+          "prompt": "Make the entrance open on approach.",
+          "expected": "The entrance opens before the player contacts it."
+        },
+        {
+          "kind": "relationships",
+          "prompt": "Add a matching fourth arch.",
+          "expected": "Four arches match and retain the unobstructed path."
+        },
+        {
+          "kind": "selection",
+          "prompt": "Make this arch lighter stone.",
+          "expected": "The selected arch changes finish only.",
+          "select": "first arch"
+        },
+        {
+          "kind": "scope",
+          "prompt": "Add flowers outside the path and preserve access.",
+          "expected": "Flowers do not reduce the confirmed path width."
+        }
+      ],
+      "preserve": "Path accessibility and declared finish constraints survive unrelated edits."
+    },
+    {
+      "id": "X06",
+      "family": "editable-game-device",
+      "prompt": "Make a workshop game where an editable green pressure-plate model opens the rust gate. Roll a weighted cart onto the plate before walking through. An empty plate must keep the gate closed.",
+      "mandatory": [
+        {
+          "id": "X06.1",
+          "evidence": "player-input",
+          "criterion": "Empty plate keeps gate impassable. Real cart contact opens it and player can cross."
+        },
+        {
+          "id": "X06.2",
+          "evidence": "geometry-and-material",
+          "criterion": "Plate, rim, and mechanism are named and editable, with the trigger aligned to the plate."
+        }
+      ],
+      "visualCriterion": "Plate, cart, and gate are recognizable from the player camera.",
+      "followUps": [
+        {
+          "kind": "appearance",
+          "prompt": "Make the plate surface turquoise.",
+          "expected": "Only the plate surface finish changes."
+        },
+        {
+          "kind": "dimensions",
+          "prompt": "Make the pressure plate 25 percent wider.",
+          "expected": "Model width and activation bounds widen together."
+        },
+        {
+          "kind": "behavior",
+          "prompt": "Require the cart to stay on the plate for two seconds.",
+          "expected": "The gate opens only after two continuous seconds."
+        },
+        {
+          "kind": "relationships",
+          "prompt": "Add a second plate and require both.",
+          "expected": "Each plate is independently triggered and both are required."
+        },
+        {
+          "kind": "selection",
+          "prompt": "Make this gate dark brass.",
+          "expected": "Only the selected gate material changes.",
+          "select": "rust gate"
+        },
+        {
+          "kind": "scope",
+          "prompt": "Soften the rim without changing the gate logic.",
+          "expected": "Only rim geometry changes. Game rule hashes are identical."
+        }
+      ],
+      "preserve": "Model and trigger stay aligned and non-target game logic remains stable."
+    },
+    {
+      "id": "X07",
+      "family": "ambiguous-selection",
+      "prompt": "Make a pottery studio with two similarly sized blue jars on separate labeled pedestals and one matching lid beside each. Keep every jar and lid separate so I can select them.",
+      "mandatory": [
+        {
+          "id": "X07.1",
+          "evidence": "geometry-and-material",
+          "criterion": "Both jars, lids, and pedestals are individually named and editable."
+        },
+        {
+          "id": "X07.2",
+          "evidence": "editor-input",
+          "criterion": "A reference to an unselected same-name target requests clarification or safely preserves both. Explicit selection isolates the edit."
+        }
+      ],
+      "visualCriterion": "The two displays share a design but are easy to identify by left and right placement.",
+      "followUps": [
+        {
+          "kind": "appearance",
+          "prompt": "Make the left jar white.",
+          "expected": "Only the left jar changes color."
+        },
+        {
+          "kind": "dimensions",
+          "prompt": "Make the right jar 20 percent shorter.",
+          "expected": "Right jar height falls by 20 percent."
+        },
+        {
+          "kind": "behavior",
+          "prompt": "Add a slow turntable spin to the left display.",
+          "expected": "Only the left display rotates."
+        },
+        {
+          "kind": "relationships",
+          "prompt": "Swap the left and right lids.",
+          "expected": "Only the lids exchange positions."
+        },
+        {
+          "kind": "selection",
+          "prompt": "Make this one green.",
+          "expected": "Only the selected right jar turns green.",
+          "select": "right jar"
+        },
+        {
+          "kind": "scope",
+          "prompt": "Retouch the left lid and leave the other five objects exactly as they are.",
+          "expected": "Only the left lid changes content."
+        }
+      ],
+      "preserve": "The identities and content hashes of non-target objects remain stable."
+    },
+    {
+      "id": "X08",
+      "family": "recovery",
+      "prompt": "Make a small trail game with a pine trail, red checkpoint flag, two trail tokens, and a summit gate that wins when both tokens have been collected.",
+      "mandatory": [
+        {
+          "id": "X08.1",
+          "evidence": "player-input",
+          "criterion": "The gate stays closed without both tokens. Tokens score once with player proximity and the complete route wins."
+        },
+        {
+          "id": "X08.2",
+          "evidence": "recovery",
+          "criterion": "Stopping or losing an edit response preserves the previous playable revision. Resume and reload keep the pending draft without hidden replay."
+        }
+      ],
+      "visualCriterion": "Flag, trail, tokens, and summit are distinct at play distance.",
+      "followUps": [
+        {
+          "kind": "appearance",
+          "prompt": "Make the flag blue.",
+          "expected": "Only flag finish changes."
+        },
+        {
+          "kind": "dimensions",
+          "prompt": "Make the summit gate 20 percent wider.",
+          "expected": "Gate width grows while the goal and collision remain aligned."
+        },
+        {
+          "kind": "behavior",
+          "prompt": "Make the flag save a respawn point.",
+          "expected": "After activating it, a lost life returns to the flag."
+        },
+        {
+          "kind": "relationships",
+          "prompt": "Add another token and require all three.",
+          "expected": "Three distinct pickups are required to win."
+        },
+        {
+          "kind": "selection",
+          "prompt": "Make this token yellow.",
+          "expected": "Only the selected original token changes finish.",
+          "select": "first token"
+        },
+        {
+          "kind": "scope",
+          "prompt": "Move one pine closer to the trail while leaving scoring unchanged.",
+          "expected": "Only that pine moves. Scoring rules are identical."
+        }
+      ],
+      "preserve": "The last committed playable world and the intended pending edit are independently recoverable."
+    }
+  ],
+  "heldOut": [
+    {
+      "id": "H01",
+      "family": "platformer",
+      "prompt": "Build a paper-mill crossing game. Ride a conveyor raft, jump between two folding ramps, ring three bells, and cross the exit gantry to win. Falling resets the run.",
+      "mandatory": [
+        {
+          "id": "H01.1",
+          "evidence": "player-input",
+          "criterion": "Real movement boards the conveyor and lands on both folding ramps."
+        },
+        {
+          "id": "H01.2",
+          "evidence": "player-input",
+          "criterion": "Only ringing all three bells unlocks the exit. A fall returns to spawn."
+        },
+        {
+          "id": "H01.3",
+          "evidence": "editor-and-zip",
+          "criterion": "Replay the mandatory route after local reload and in a fresh independent ZIP player. Restart resets the score, outcome, and pickups."
+        }
+      ],
+      "visualCriterion": "The three bells and the two ramp landing surfaces are visually readable.",
+      "followUps": [
+        {
+          "kind": "appearance",
+          "prompt": "Paint the raft vermilion.",
+          "expected": "Only the raft finish changes."
+        },
+        {
+          "kind": "dimensions",
+          "prompt": "Widen the first ramp by 30 centimeters.",
+          "expected": "The ramp gains 0.3 m of width."
+        },
+        {
+          "kind": "behavior",
+          "prompt": "Make the raft travel 25 percent more slowly.",
+          "expected": "Raft speed drops by 25 percent and the route works."
+        },
+        {
+          "kind": "relationships",
+          "prompt": "Add a fourth bell and require it for the exit.",
+          "expected": "Four distinct bells are required."
+        },
+        {
+          "kind": "selection",
+          "prompt": "Make this bell lilac.",
+          "expected": "Only the selected bell changes finish.",
+          "select": "second bell"
+        },
+        {
+          "kind": "scope",
+          "prompt": "Raise the end gantry without changing its pickup requirements.",
+          "expected": "Gantry moves and the exit condition stays identical."
+        }
+      ],
+      "preserve": "All non-target route geometry and rules stay stable."
+    },
+    {
+      "id": "H02",
+      "family": "puzzle",
+      "prompt": "Create a tea-house tile puzzle. Pick up a blue stamp and an orange stamp, step on the matching mats in that order, and unlock a paper screen. Wrong order clears the sequence.",
+      "mandatory": [
+        {
+          "id": "H02.1",
+          "evidence": "player-input",
+          "criterion": "Matching stamps must be acquired through player proximity."
+        },
+        {
+          "id": "H02.2",
+          "evidence": "player-input",
+          "criterion": "Wrong-order mat input clears progress without opening the screen."
+        },
+        {
+          "id": "H02.3",
+          "evidence": "player-input",
+          "criterion": "Correct sequence unlocks the screen and crossing it wins."
+        },
+        {
+          "id": "H02.4",
+          "evidence": "editor-and-zip",
+          "criterion": "Replay the mandatory route after local reload and in a fresh independent ZIP player. Restart resets the score, outcome, and pickups."
+        }
+      ],
+      "visualCriterion": "Stamps, mats and the locked screen are visually legible using shapes as well as color.",
+      "followUps": [
+        {
+          "kind": "appearance",
+          "prompt": "Make the orange stamp vermilion.",
+          "expected": "Only the orange stamp changes material."
+        },
+        {
+          "kind": "dimensions",
+          "prompt": "Widen the mats to one meter.",
+          "expected": "Both mats measure 1 m with aligned triggers."
+        },
+        {
+          "kind": "behavior",
+          "prompt": "Allow the orange mat before the blue mat instead.",
+          "expected": "Only the reversed sequence works."
+        },
+        {
+          "kind": "relationships",
+          "prompt": "Add a third green stamp and mat.",
+          "expected": "All three distinct stamps and mats are tracked."
+        },
+        {
+          "kind": "selection",
+          "prompt": "Make this mat navy.",
+          "expected": "Only the selected blue mat changes color.",
+          "select": "blue mat"
+        },
+        {
+          "kind": "scope",
+          "prompt": "Make the screen translucent and keep the puzzle rules unchanged.",
+          "expected": "Screen material changes with identical puzzle rules."
+        }
+      ],
+      "preserve": "Unedited controller and trigger identities remain stable."
+    },
+    {
+      "id": "H03",
+      "family": "management",
+      "prompt": "Make a greenhouse game. Collect water, irrigate two different beds, harvest a flower only after growth, and fill two shipping baskets at the shed. Show separate water and flower stock.",
+      "mandatory": [
+        {
+          "id": "H03.1",
+          "evidence": "player-input",
+          "criterion": "Beds consume water and flowers become harvestable only after growth."
+        },
+        {
+          "id": "H03.2",
+          "evidence": "player-input",
+          "criterion": "The shed consumes flowers, respects stock, and wins only after two baskets are filled."
+        },
+        {
+          "id": "H03.3",
+          "evidence": "editor-and-zip",
+          "criterion": "Replay the mandatory route after local reload and in a fresh independent ZIP player. Restart resets the score, outcome, and pickups."
+        }
+      ],
+      "visualCriterion": "Both beds, water source, shipping shed, and separate stock values read clearly.",
+      "followUps": [
+        {
+          "kind": "appearance",
+          "prompt": "Make the shed sage green.",
+          "expected": "Only the shed finish changes."
+        },
+        {
+          "kind": "dimensions",
+          "prompt": "Widen the left bed by a meter.",
+          "expected": "Left bed width increases by 1 m."
+        },
+        {
+          "kind": "behavior",
+          "prompt": "Make growth take eight seconds.",
+          "expected": "The flower becomes harvestable after eight seconds."
+        },
+        {
+          "kind": "relationships",
+          "prompt": "Add a third shipping basket and require all three.",
+          "expected": "The win awaits a third valid delivery."
+        },
+        {
+          "kind": "selection",
+          "prompt": "Make this bed reddish stone.",
+          "expected": "Only the selected right bed changes finish.",
+          "select": "right bed"
+        },
+        {
+          "kind": "scope",
+          "prompt": "Add a roof vent and leave the recipe alone.",
+          "expected": "Vent is added while stock and growth rules stay identical."
+        }
+      ],
+      "preserve": "Non-target recipes, bed identities, and shipping rules survive."
+    },
+    {
+      "id": "H04",
+      "family": "organic",
+      "prompt": "Model a swimming cuttlefish with a broad mantle, two scalloped fins, and clearly editable tentacles. Use slate and pale lavender markings.",
+      "mandatory": [
+        {
+          "id": "H04.1",
+          "evidence": "geometry-and-material",
+          "criterion": "Mantle, two fins, and tentacles have distinct editable parts."
+        },
+        {
+          "id": "H04.2",
+          "evidence": "geometry-and-material",
+          "criterion": "Silhouette is continuous along adjoining parts and the fins are scalloped rather than straight."
+        },
+        {
+          "id": "H04.3",
+          "evidence": "editor-and-zip",
+          "criterion": "Reload and export. The editable object keeps the authored source, part identities, dimensions, and baked geometry."
+        }
+      ],
+      "visualCriterion": "The mantle and fins identify a cuttlefish from overhead and the side.",
+      "followUps": [
+        {
+          "kind": "appearance",
+          "prompt": "Make the pale markings warm cream.",
+          "expected": "Only the pale markings change color."
+        },
+        {
+          "kind": "dimensions",
+          "prompt": "Lengthen the mantle by 15 percent.",
+          "expected": "Mantle length grows by 15 percent."
+        },
+        {
+          "kind": "behavior",
+          "prompt": "Add a subtle fin ripple.",
+          "expected": "Export has visible paired fin animation."
+        },
+        {
+          "kind": "relationships",
+          "prompt": "Add two tentacles while maintaining symmetry.",
+          "expected": "Tentacle count grows by two in a balanced arrangement."
+        },
+        {
+          "kind": "selection",
+          "prompt": "Make this fin a little wider.",
+          "expected": "Only the selected left fin grows.",
+          "select": "left fin"
+        },
+        {
+          "kind": "scope",
+          "prompt": "Darken the mantle without changing the markings or pose.",
+          "expected": "Only mantle material changes."
+        }
+      ],
+      "preserve": "Named part IDs, joints, and non-target geometry remain stable."
+    },
+    {
+      "id": "H05",
+      "family": "precision-fit",
+      "prompt": "Build a 1-meter filter housing with an open slot and a removable cartridge. Leave 15 millimeters of flat clearance on each side. Keep the latch, housing, and cartridge independent.",
+      "mandatory": [
+        {
+          "id": "H05.1",
+          "evidence": "geometry-and-material",
+          "criterion": "The housing is 1 m, side clearance is 15 mm within 2 mm, and the slot is open."
+        },
+        {
+          "id": "H05.2",
+          "evidence": "geometry-and-material",
+          "criterion": "A cartridge slide along the intended axis enters without clipping. Latch stays editable."
+        },
+        {
+          "id": "H05.3",
+          "evidence": "editor-and-zip",
+          "criterion": "Reload and export. The editable object keeps the authored source, part identities, dimensions, and baked geometry."
+        }
+      ],
+      "visualCriterion": "The cartridge slot and latch read clearly from front and side.",
+      "followUps": [
+        {
+          "kind": "appearance",
+          "prompt": "Make the latch red.",
+          "expected": "Only the latch material changes."
+        },
+        {
+          "kind": "dimensions",
+          "prompt": "Increase each side's clearance to 20 millimeters.",
+          "expected": "Both side clearances measure 20 mm within 2 mm."
+        },
+        {
+          "kind": "behavior",
+          "prompt": "Animate removing the cartridge along the slot axis.",
+          "expected": "Cartridge leaves along the axis without intersections."
+        },
+        {
+          "kind": "relationships",
+          "prompt": "Add a second cartridge outside the housing.",
+          "expected": "Spare cartridge stays independently editable."
+        },
+        {
+          "kind": "selection",
+          "prompt": "Make this cartridge matte silver.",
+          "expected": "Only the selected installed cartridge finish changes.",
+          "select": "installed cartridge"
+        },
+        {
+          "kind": "scope",
+          "prompt": "Round the front corners without changing the slot width.",
+          "expected": "Outer corners round and measured slot width is identical."
+        }
+      ],
+      "preserve": "The insertion axis and untouched tolerance constraints retain independent witnesses."
+    },
+    {
+      "id": "H06",
+      "family": "multi-material",
+      "prompt": "Model a survey compass with an anodized blue case, a glass cover, a bright copper needle, and an ivory reading surface. The needle must remain a separate part and all four finishes must be editable.",
+      "mandatory": [
+        {
+          "id": "H06.1",
+          "evidence": "geometry-and-material",
+          "criterion": "Four material slots are retained after GLB export and the needle remains a separate named part."
+        },
+        {
+          "id": "H06.2",
+          "evidence": "geometry-and-material",
+          "criterion": "The translucent cover is visible and leaves the needle and dial legible."
+        },
+        {
+          "id": "H06.3",
+          "evidence": "editor-and-zip",
+          "criterion": "Reload and export. The editable object keeps the authored source, part identities, dimensions, and baked geometry."
+        }
+      ],
+      "visualCriterion": "Glass, copper, ivory, and anodized blue read distinctly at tabletop distance.",
+      "followUps": [
+        {
+          "kind": "appearance",
+          "prompt": "Make the case black anodized metal.",
+          "expected": "Only the case finish changes."
+        },
+        {
+          "kind": "dimensions",
+          "prompt": "Widen the case to 0.25 meters.",
+          "expected": "Width is 0.25 m and the cover still fits."
+        },
+        {
+          "kind": "behavior",
+          "prompt": "Make the needle sweep between two readings.",
+          "expected": "The needle alone rotates in an exported clip."
+        },
+        {
+          "kind": "relationships",
+          "prompt": "Add a second smaller reference mark on the dial.",
+          "expected": "Only the dial gains a new mark."
+        },
+        {
+          "kind": "selection",
+          "prompt": "Make this surface slightly warmer.",
+          "expected": "Only the selected dial material changes.",
+          "select": "dial"
+        },
+        {
+          "kind": "scope",
+          "prompt": "Increase the cover clarity and keep the other three finishes.",
+          "expected": "Only glass properties change."
+        }
+      ],
+      "preserve": "All untouched material slot assignments and geometry retain identity."
+    },
+    {
+      "id": "H07",
+      "family": "long-distance",
+      "prompt": "Place a weather station on the starting ridge and a second one 240 meters west in a ravine. Create a trail sign at each, with the same design and distinct names.",
+      "mandatory": [
+        {
+          "id": "H07.1",
+          "evidence": "editor-input",
+          "criterion": "Six observed navigation trips reach both signed sites and show a settled retained-resource plateau."
+        },
+        {
+          "id": "H07.2",
+          "evidence": "geometry-and-material",
+          "criterion": "Stations stay 240 m apart to the west within 2 percent, with distinct sign IDs and identical initial sign recipes."
+        }
+      ],
+      "visualCriterion": "Both stations read at local scale, with the trail signs visible from each approach.",
+      "followUps": [
+        {
+          "kind": "appearance",
+          "prompt": "Make the ravine sign orange.",
+          "expected": "Only the far sign changes color."
+        },
+        {
+          "kind": "dimensions",
+          "prompt": "Make the ridge sign 50 percent taller.",
+          "expected": "Only its height increases by 50 percent."
+        },
+        {
+          "kind": "behavior",
+          "prompt": "Make the far station's vane slowly rotate.",
+          "expected": "Only the far vane has a rotation track."
+        },
+        {
+          "kind": "relationships",
+          "prompt": "Add a second trail sign halfway between the stations.",
+          "expected": "A new identified sign sits midroute."
+        },
+        {
+          "kind": "selection",
+          "prompt": "Move this sign left of the path.",
+          "expected": "Only the selected ridge sign moves.",
+          "select": "ridge sign"
+        },
+        {
+          "kind": "scope",
+          "prompt": "Make the ravine sign blue and leave the ridge unchanged.",
+          "expected": "Ridge entity hashes stay identical."
+        }
+      ],
+      "preserve": "Far edits preserve all ridge assets and local navigation."
+    },
+    {
+      "id": "H08",
+      "family": "editable-game-device",
+      "prompt": "Make a rooftop elevator game. An editable bronze call button summons a moving lift. Ride it to the lantern terrace and activate the lamp to win. The lamp must be unreachable on foot from the start.",
+      "mandatory": [
+        {
+          "id": "H08.1",
+          "evidence": "player-input",
+          "criterion": "Start cannot reach the terrace on foot. Button interaction summons the lift, with measurable player-carried motion during the ride."
+        },
+        {
+          "id": "H08.2",
+          "evidence": "editor-and-zip",
+          "criterion": "Lamp activation wins after the complete route, and resets work in a fresh offline ZIP player."
+        }
+      ],
+      "visualCriterion": "The control, moving lift, and lantern terrace are visually distinct from play distance.",
+      "followUps": [
+        {
+          "kind": "appearance",
+          "prompt": "Make the button blue enamel.",
+          "expected": "Only button surface changes."
+        },
+        {
+          "kind": "dimensions",
+          "prompt": "Make the lift deck one meter wider.",
+          "expected": "Deck expands by 1 m with matching collision."
+        },
+        {
+          "kind": "behavior",
+          "prompt": "Add two seconds before the lift moves.",
+          "expected": "Button starts a two-second delay before travel."
+        },
+        {
+          "kind": "relationships",
+          "prompt": "Add a second rooftop lantern and require both.",
+          "expected": "Both distinct lantern activations are needed to win."
+        },
+        {
+          "kind": "selection",
+          "prompt": "Make this button slightly larger.",
+          "expected": "Only the selected call button and aligned interaction bounds grow.",
+          "select": "call button"
+        },
+        {
+          "kind": "scope",
+          "prompt": "Change the lamp glow without changing the traversal path.",
+          "expected": "Only lamp appearance changes with the same ride mechanics."
+        }
+      ],
+      "preserve": "Button, lift, and terrace bindings remain aligned after each relevant edit."
+    }
+  ]
+}

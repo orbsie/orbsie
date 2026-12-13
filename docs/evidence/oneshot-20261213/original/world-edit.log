@@ -1,0 +1,12 @@
+{
+  "origin": "http://127.0.0.1:3187",
+  "cases": [
+    "single slot, stable target, saved revision, composer draft",
+    "stop pauses the queued request",
+    "failed response pauses without discarding text",
+    "removing a queued follow-up prevents its dispatch",
+    "mobile queue and deleted target",
+    "reload restores the queued prompt and target as a paused draft"
+  ],
+  "providerCalls": 0
+}
