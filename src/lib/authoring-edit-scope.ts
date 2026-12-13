@@ -244,6 +244,7 @@ export function deriveAuthoringEditScope(
   prompt: string,
   selected: string | undefined,
   project: Project,
+  { continuingPlan = false }: { continuingPlan?: boolean } = {},
 ): AuthoringEditScope {
   const base = { projectId: project.id, baseRevision: project.revision };
   const instruction = prompt.trim();
@@ -257,6 +258,7 @@ export function deriveAuthoringEditScope(
     baselines.set(scope, structuredClone(project));
     return scope;
   };
+  if (continuingPlan) return projectScope();
   if (
     wholeWorldRequest.test(instruction) &&
     !instruction.includes("?") &&

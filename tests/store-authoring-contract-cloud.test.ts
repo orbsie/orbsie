@@ -4,6 +4,7 @@ const mocks = vi.hoisted(() => ({
   database: new Map<string, unknown>(),
   append: vi.fn(),
   cancel: vi.fn(),
+  persist: vi.fn(),
 }));
 
 vi.mock("idb-keyval", () => ({
@@ -15,6 +16,12 @@ vi.mock("idb-keyval", () => ({
 vi.mock("../src/lib/cloud-generation-journal", () => ({
   appendCloudGenerationOperation: mocks.append,
   cancelCloudGenerationRun: mocks.cancel,
+}));
+vi.mock("../src/lib/local-build-checkpoint", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("../src/lib/local-build-checkpoint")
+  >()),
+  persistLocalBuildCheckpoint: mocks.persist,
 }));
 
 import { compileAuthoringPlan } from "../src/lib/authoring-plan";
@@ -35,6 +42,11 @@ import {
   type Project,
 } from "../src/lib/protocol";
 import { useOrb, type GenerationJournalConnection } from "../src/lib/store";
+import {
+  assertCloudBuildResume,
+  type LocalBuildResume,
+  type LocalBuildDraft,
+} from "../src/lib/local-build-checkpoint";
 
 const connection = {
   provider: "openrouter" as const,
@@ -159,7 +171,27 @@ beforeEach(() => {
   vi.useFakeTimers();
   mocks.database.clear();
   mocks.append.mockReset();
-  mocks.cancel.mockReset();
+  mocks.cancel.mockReset().mockResolvedValue(undefined);
+  mocks.persist
+    .mockReset()
+    .mockImplementation(
+      async (
+        _previous,
+        next: LocalBuildDraft,
+        signal: AbortSignal,
+        isCurrent: () => boolean,
+      ) => {
+        if (signal.aborted || !isCurrent()) return false;
+        mocks.database.set("orbsie-draft", structuredClone(next));
+        mocks.database.set("orbsie-history", {
+          [next.project.id]: structuredClone(next),
+        });
+        mocks.database.set("orbsie-library", {
+          [next.project.id]: structuredClone(next.project),
+        });
+        return true;
+      },
+    );
   clearGenerationDiagnostics();
 });
 
@@ -170,6 +202,210 @@ afterEach(() => {
 });
 
 describe("cloud authoring contract persistence", () => {
+  function interruptedAccountBuild() {
+    const plan = platformPlan(true);
+    const project = projectSchema.parse({
+      ...blankProject(),
+      revision: 2,
+      entities: [
+        {
+          id: "platform",
+          label: "Platform",
+          position: [0, 0, 0],
+          geometry: { kind: "platform", detail: "refined" },
+          stage: "ready",
+        },
+      ],
+    });
+    project.authoring = {
+      plan,
+      progress: evaluateAuthoringContract(plan, project),
+    };
+    const resume = {
+      version: 1,
+      runId: crypto.randomUUID(),
+      sequence: 2,
+      prompt: "Build a platform. Make the platform silhouette crisp.",
+      plan,
+      completedStepIds: ["build"],
+      remainingRequirementIds: ["silhouette"],
+      cloud: {
+        accountId: "fixture-owner",
+        baseRevision: 0,
+        baseSnapshotToken: "a".repeat(64),
+      },
+    } satisfies LocalBuildResume;
+    return { project, resume };
+  }
+
+  it.each(["an allowance refusal", "a lost response"])(
+    "keeps the same account checkpoint after reload and %s",
+    async (interruption) => {
+      const { project, resume } = interruptedAccountBuild();
+      mocks.database.set("orbsie-history", {
+        [project.id]: { project, buildResume: resume, history: [], future: [] },
+      });
+      await useOrb.getState().load(project);
+      const restored = useOrb.getState().generationRecovery!;
+      expect(restored.cloudBuildResume).toMatchObject({
+        runId: resume.runId,
+        sequence: resume.sequence,
+        cloud: resume.cloud,
+      });
+      const fetch = vi.fn(async () => {
+        if (interruption === "a lost response")
+          throw Error("Fixture connection lost.");
+        return Response.json(
+          { error: "No allowance remains", code: "FREE_LIMIT_REACHED" },
+          { status: 429 },
+        );
+      });
+      vi.stubGlobal("fetch", fetch);
+      const { journal } = accountJournal(false);
+      const runConnection = { ...connection, authoringCheckpoints: true };
+      await useOrb.getState().run(restored.prompt, runConnection, {
+        ...journal,
+        accountId: "different-owner",
+        checkpointBase: () => resume.cloud,
+      });
+      expect(journal.begin).not.toHaveBeenCalled();
+      expect(fetch).not.toHaveBeenCalled();
+      const run = useOrb.getState().run(restored.prompt, runConnection, {
+        ...journal,
+        accountId: resume.cloud.accountId,
+        checkpointBase: () => resume.cloud,
+      });
+      await vi.advanceTimersByTimeAsync(1500);
+      expect(await run).toBeUndefined();
+      expect(journal.begin).toHaveBeenCalledTimes(1);
+      expect(journal.begin.mock.calls[0][0]).toEqual(project);
+      expect(journal.begin.mock.calls[0][3]).toBeUndefined();
+      expect(fetch).toHaveBeenCalledTimes(1);
+      expect(useOrb.getState().project).toEqual(project);
+      expect(useOrb.getState().generationRecovery?.cloudBuildResume).toEqual(
+        restored.cloudBuildResume,
+      );
+    },
+  );
+
+  it("saves an acknowledged account milestone while rolling back a damaged detail record", async () => {
+    await useOrb.getState().load(blankProject());
+    const { resume } = interruptedAccountBuild();
+    const { journal, checkpoint } = accountJournal(false);
+    const fetch = stubGeneration([
+      resume.plan,
+      {
+        type: "reserve_entity",
+        entity: { id: "platform", label: "Platform", position: [0, 0, 0] },
+      },
+      {
+        type: "set_geometry",
+        id: "platform",
+        geometry: { kind: "platform", detail: "refined" },
+      },
+      { type: "authoring_step", version: 1, stepId: "build" },
+      {
+        type: "reserve_entity",
+        entity: {
+          id: "provisional",
+          label: "Provisional",
+          position: [3, 0, 0],
+        },
+      },
+      { error: "Fixture connection lost.", failure: "stream-error" },
+    ]);
+    const build = useOrb.getState().run(
+      "Build a one-metre platform",
+      {
+        ...connection,
+        authoringCheckpoints: true,
+      },
+      {
+        ...journal,
+        accountId: resume.cloud.accountId,
+        checkpointBase: () => resume.cloud,
+      },
+    );
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(await build).toBeUndefined();
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(journal.promoteVerified).not.toHaveBeenCalled();
+    expect(checkpoint().checkpoint.entities.map(({ id }) => id)).toEqual([
+      "platform",
+      "provisional",
+    ]);
+    const checked = useOrb.getState().project;
+    expect(checked.entities.map(({ id }) => id)).toEqual(["platform"]);
+    expect(
+      useOrb.getState().generationRecovery?.cloudBuildResume,
+    ).toMatchObject({
+      runId: checkpoint().id,
+      cloud: resume.cloud,
+      sequence: 2,
+    });
+    expect(mocks.persist).toHaveBeenCalledTimes(1);
+    await useOrb.getState().load(checked);
+    expect(
+      useOrb.getState().generationRecovery?.cloudBuildResume,
+    ).toMatchObject({
+      runId: checkpoint().id,
+      cloud: resume.cloud,
+      sequence: 2,
+    });
+  });
+
+  it("refuses a stale account token, another journal run, or a superseding completed run", () => {
+    const { project, resume } = interruptedAccountBuild();
+    const account = resume.cloud.accountId;
+    const baseline = {
+      revision: 0,
+      snapshotToken: resume.cloud.baseSnapshotToken,
+    };
+    const run = generationRunSchema.parse({
+      id: resume.runId,
+      projectId: project.id,
+      sequence: 2,
+      state: "interrupted",
+      checkpoint: project,
+      prompt: resume.prompt,
+      baseRevision: 0,
+      cloudBaselineCurrent: true,
+    });
+    expect(() =>
+      assertCloudBuildResume(resume, project, account, baseline, run),
+    ).not.toThrow();
+    expect(() =>
+      assertCloudBuildResume(
+        resume,
+        project,
+        account,
+        { ...baseline, snapshotToken: "b".repeat(64) },
+        run,
+      ),
+    ).toThrow();
+    expect(() =>
+      assertCloudBuildResume(resume, project, account, baseline, {
+        ...run,
+        id: crypto.randomUUID(),
+      }),
+    ).toThrow();
+    expect(() =>
+      assertCloudBuildResume(resume, project, account, baseline, {
+        ...run,
+        state: "complete",
+      }),
+    ).toThrow();
+    expect(() =>
+      assertCloudBuildResume(
+        { ...resume, finalPartial: true },
+        project,
+        account,
+        baseline,
+        { ...run, state: "complete" },
+      ),
+    ).not.toThrow();
+  });
+
   it.each(["verified", "partial", "cloud-failure"] as const)(
     "preserves the local final build and reports a %s cloud outcome",
     async (outcome) => {
@@ -293,12 +529,10 @@ describe("cloud authoring contract persistence", () => {
         requirements: [...step.requirements, "finish"],
       })),
     };
-    await useOrb
-      .getState()
-      .load({
-        ...before,
-        authoring: { plan, progress: evaluateAuthoringContract(plan, before) },
-      });
+    await useOrb.getState().load({
+      ...before,
+      authoring: { plan, progress: evaluateAuthoringContract(plan, before) },
+    });
     const color = "#224488";
     const proposal = {
       ...priorPlan,

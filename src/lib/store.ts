@@ -197,6 +197,8 @@ import {
   localBuildContinuation,
   localBuildResumeSchema,
   persistLocalBuildCheckpoint,
+  type CloudBuildBinding,
+  type CloudBuildResume,
   type LocalBuildResume,
 } from "./local-build-checkpoint";
 
@@ -1033,6 +1035,7 @@ export type GenerationJournalConnection = {
     prompt: string,
     selected?: string,
   ) => Promise<GenerationRun>;
+  checkpointBase?: (run: GenerationRun) => CloudBuildBinding | undefined;
   promoteVerified?: (project: Project, signal: AbortSignal) => Promise<void>;
 };
 
@@ -1100,6 +1103,7 @@ export type GenerationRecovery = {
   checkpoint: Project;
   feedback?: GenerationFeedback;
   localBuildCheckpoint?: boolean;
+  cloudBuildResume?: CloudBuildResume;
   pausedAtOutputLimit?: true;
 };
 function matchingLocalBuildResume(
@@ -1131,6 +1135,14 @@ function localBuildRecovery(
           ? resume.selected
           : undefined,
       localBuildCheckpoint: true,
+      ...(resume.cloud && {
+        cloudBuildResume: {
+          runId: resume.runId,
+          sequence: resume.sequence,
+          finalPartial: resume.finalPartial,
+          cloud: resume.cloud,
+        },
+      }),
     };
   }
   const contract = project.authoring;
@@ -3121,6 +3133,19 @@ export const useOrb = create<State>((setState, getState) => ({
     const resumedPlan = resumesBuild
       ? (before.authoring?.plan ?? resumedBuild?.plan)
       : undefined;
+    const journalPrompt = resumesBuild
+      ? "Continue the saved authoring plan and complete its outstanding build steps."
+      : prompt;
+    if (
+      resumedBuild?.cloud &&
+      journal?.accountId !== resumedBuild.cloud.accountId
+    ) {
+      abortActiveRun();
+      setState({
+        error: "Sign in to the account that started this build to continue.",
+      });
+      return;
+    }
     const undoBaseline = resumedBuild
       ? priorBuildHistory.history
       : [...preservedUiState.history, before].slice(-HISTORY_LIMIT);
@@ -3141,7 +3166,9 @@ export const useOrb = create<State>((setState, getState) => ({
           : (requestSelection ?? undefined);
     let editScope: AuthoringEditScope;
     try {
-      editScope = deriveAuthoringEditScope(prompt, selected, before);
+      editScope = deriveAuthoringEditScope(prompt, selected, before, {
+        continuingPlan: resumesBuild,
+      });
       selected = editScope.kind === "selected" ? editScope.targetId : undefined;
     } catch (error) {
       controller.abort();
@@ -3170,25 +3197,27 @@ export const useOrb = create<State>((setState, getState) => ({
       connection.authoringCheckpoints === true &&
       (!before.authoring?.plan || resumedBuild !== undefined) &&
       editScope.kind !== "selected" &&
-      !journal;
+      (!journal || Boolean(journal.checkpointBase));
     const project = resumingCampaign
       ? before
       : {
           ...before,
           title: initial ? draftTitleFromPrompt(prompt) : before.title,
-          messages: [
-            ...before.messages,
-            {
-              role: "user" as const,
-              text: prompt,
-              ...(selected && !campaignPlan ? { entityId: selected } : {}),
-            },
-          ],
+          messages: resumesBuild
+            ? before.messages
+            : [
+                ...before.messages,
+                {
+                  role: "user" as const,
+                  text: prompt,
+                  ...(selected && !campaignPlan ? { entityId: selected } : {}),
+                },
+              ],
         };
     const campaignRequested =
       resumingCampaign ||
       campaignPlan ||
-      classifyBuildScope(prompt) === "campaign";
+      (!resumesBuild && classifyBuildScope(prompt) === "campaign");
     if (campaignRequested) {
       if (!isCampaignConnectionReady(connection)) {
         controller.abort();
@@ -4266,6 +4295,12 @@ export const useOrb = create<State>((setState, getState) => ({
       (revision === undefined || getState().project.revision === revision) &&
       writerCurrent() &&
       journalCurrent();
+    const cloudCheckpointBase = () =>
+      durableRun?.id === cursor.runId &&
+      durableRun.sequence === cursor.sequence &&
+      durableRun.cloudBaselineCurrent
+        ? journal?.checkpointBase?.(durableRun)
+        : undefined;
     const savePlannedStep = async (record: unknown) => {
       const plan = completionPlan();
       if (
@@ -4288,6 +4323,8 @@ export const useOrb = create<State>((setState, getState) => ({
         project: snapshot,
       });
       if (!candidate) return;
+      const cloud = cloudCheckpointBase();
+      if (journal && !cloud) return;
       const current = () =>
         currentAt(snapshot.revision) && getState().project === snapshot;
       try {
@@ -4349,6 +4386,7 @@ export const useOrb = create<State>((setState, getState) => ({
               plan,
               progress,
             ).map(({ id }) => id),
+            cloud,
           }),
         };
         const saved = await withDraftWriteLock(project.id, () =>
@@ -4761,7 +4799,7 @@ export const useOrb = create<State>((setState, getState) => ({
                 durableRun = await journal.begin(
                   committed(getState().project, baseline),
                   correctionRunId,
-                  prompt,
+                  journalPrompt,
                   selected,
                 );
                 if (!currentAt(reviewed.revision)) return undefined;
@@ -4830,7 +4868,7 @@ export const useOrb = create<State>((setState, getState) => ({
           durableRun = await journal.begin(
             project,
             cursor.runId,
-            prompt,
+            journalPrompt,
             selected,
           );
         } catch (error) {
@@ -5628,11 +5666,12 @@ export const useOrb = create<State>((setState, getState) => ({
             project: { ...getState().project, authoring: { plan, progress } },
           });
         let resume: LocalBuildResume | undefined;
+        const cloud = cloudCheckpointBase();
         if (
           plan &&
           remainingIds.length &&
           (checkpointsRequested || resumedBuild) &&
-          !journal
+          (!journal || cloud)
         ) {
           const outstanding = new Set(remainingIds);
           const done = new Set<string>();
@@ -5645,7 +5684,7 @@ export const useOrb = create<State>((setState, getState) => ({
           }
           const parsed = localBuildResumeSchema.safeParse({
             version: 1,
-            runId,
+            runId: cursor.runId,
             sequence: cursor.sequence,
             prompt: resumedBuild?.prompt ?? prompt,
             selected,
@@ -5653,6 +5692,7 @@ export const useOrb = create<State>((setState, getState) => ({
             completedStepIds: [...done],
             remainingRequirementIds: remainingIds,
             finalPartial: true,
+            cloud,
           });
           if (parsed.success) resume = parsed.data;
         }

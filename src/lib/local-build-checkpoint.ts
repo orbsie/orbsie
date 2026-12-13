@@ -1,6 +1,7 @@
 import { createStore } from "idb-keyval";
 import { z } from "zod";
 import { authoringPlanSchema } from "./authoring-plan";
+import type { GenerationRun } from "./generation-journal";
 import type { Project } from "./protocol";
 
 const checkpointId = z.string().regex(/^[a-z][a-z0-9-]{0,39}$/);
@@ -18,6 +19,13 @@ export const localBuildResumeSchema = z
     completedStepIds: z.array(checkpointId).max(12),
     remainingRequirementIds: z.array(checkpointId).max(12),
     finalPartial: z.literal(true).optional(),
+    cloud: z
+      .strictObject({
+        accountId: z.string().min(1).max(256),
+        baseRevision: z.number().int().nonnegative(),
+        baseSnapshotToken: z.string().regex(/^[a-f0-9]{64}$/),
+      })
+      .optional(),
   })
   .refine((resume) =>
     resume.finalPartial
@@ -26,12 +34,48 @@ export const localBuildResumeSchema = z
   );
 
 export type LocalBuildResume = z.infer<typeof localBuildResumeSchema>;
+export type CloudBuildBinding = NonNullable<LocalBuildResume["cloud"]>;
+export type CloudBuildResume = Pick<
+  LocalBuildResume,
+  "runId" | "sequence" | "finalPartial"
+> & {
+  cloud: CloudBuildBinding;
+};
 export type LocalBuildDraft = {
   project: Project;
   history: Project[];
   future: Project[];
   buildResume: LocalBuildResume;
 };
+
+/** Admit a resume only from the same account save and its original journal run. */
+export function assertCloudBuildResume(
+  resume: CloudBuildResume,
+  project: Pick<Project, "id" | "revision">,
+  accountId: string,
+  remote: { revision: number; snapshotToken: string },
+  run: GenerationRun,
+) {
+  if (
+    resume.cloud.accountId !== accountId ||
+    resume.cloud.baseRevision !== remote.revision ||
+    resume.cloud.baseSnapshotToken !== remote.snapshotToken ||
+    !run.cloudBaselineCurrent ||
+    run.baseRevision !== remote.revision ||
+    run.id !== resume.runId ||
+    run.projectId !== project.id ||
+    run.checkpoint.id !== project.id ||
+    run.sequence < resume.sequence ||
+    run.checkpoint.revision < project.revision ||
+    (run.state === "complete" &&
+      (!resume.finalPartial ||
+        run.sequence !== resume.sequence ||
+        run.checkpoint.revision !== project.revision))
+  )
+    throw Error(
+      "This build’s account checkpoint changed. Open the latest account world before continuing.",
+    );
+}
 
 export function localBuildContinuation(resume: LocalBuildResume) {
   const done = new Set(resume.completedStepIds);

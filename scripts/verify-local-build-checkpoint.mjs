@@ -275,8 +275,22 @@ try {
     );
     await context.route("**/api/models", (route) =>
       route.fulfill({
-        json: { models: [{ id: "openai/gpt-6-luna", name: "Luna" }] },
+        json: {
+          models: [
+            {
+              id: "gpt-6-astra",
+              name: "Astra",
+              inputPrice: null,
+              cachedInputPrice: null,
+              outputPrice: null,
+              qualityRank: 1,
+            },
+          ],
+        },
       }),
+    );
+    await context.route("**/api/auth/get-session", (route) =>
+      route.fulfill({ json: null }),
     );
     await interceptGeneration(context, fixture);
     const page = await context.newPage();
@@ -284,10 +298,27 @@ try {
     await page.goto(url.href);
     return page;
   };
-  const ready = (page) =>
-    expect(page.locator('[data-renderer-availability="ready"]')).toBeVisible({
+  const ready = async (page) => {
+    await expect(
+      page.locator('[data-renderer-availability="ready"]'),
+    ).toBeVisible({
       timeout: 25000,
     });
+    await page
+      .getByRole("button", { name: "Connections", exact: true })
+      .click();
+    const dialog = page.getByRole("dialog");
+    await dialog
+      .getByLabel("OpenAI API key", { exact: true })
+      .fill("synthetic-fixture-key");
+    await dialog
+      .getByRole("button", { name: "Check API key", exact: true })
+      .click();
+    await dialog
+      .getByRole("button", { name: "Continue with this connection" })
+      .click();
+    await expect(dialog).toBeHidden();
+  };
 
   const page = await openPage();
   await ready(page);
