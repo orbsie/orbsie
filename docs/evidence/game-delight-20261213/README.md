@@ -16,3 +16,11 @@ The pinned source is `6e5fdfb05f13d86a5bf8950051fbf361c9d92579` and the optimize
 The neutral run stayed at spawn with zero score for 1,016 ms while the watcher moved. The east wall held against keyboard movement, and entering the west passage caused a loss. These are single-run software measurements. Completion includes deliberate fixture waits and actual play.
 
 The baseline runner reached the archive rebuild and then stopped at its original byte-identical JavaScript assertion. The source rebuild had run by that point. The updated harness records both byte hashes and tests the rebuilt player through actual input. The baseline contains no standalone replay evidence.
+
+## Initial integration
+
+Optimized source `508e90d5f091f1f1b07dce401c359056a63ce455`, build `zQO6SGvQJA3SMWsDrC_fJ`, correctly described the deliberately static reply to the bare request as a draft that still needed gameplay rules. The explicit figurine remained editable. The staged maze disabled Play before proof, reached a controllable core at 2,580 ms and won at 4,797 ms with detail withheld. Its active round stayed at revision 16 with score one as the kit advanced the saved project to revision 41. The old round could finish and the player explicitly switched to revision 42.
+
+The archive exactly matched revision 42 with conversation omitted and contained five verified GLB hashes and two packed surface materials. Its downloaded player and the rebuilt runtime each won and restarted. Desktop Canvas2D, touch emulation and ANGLE SwiftShader reached the same score-three win. They displayed the reduced-motion victory cue with the sound control muted. The scene could be played while the phone camera cropped the outer sides of the maze. One-pass idle animation-frame p95 values were 33.4 ms for desktop Canvas2D, 16.7 ms for emulated phone Canvas2D and 100 ms for SwiftShader, with ninety intervals per sample and screenshots taken separately.
+
+The initial run stopped when the desktop editor's conversation panel captured clicks intended for the mute control. The control was clickable in the standalone player. The integration report retains the failing browser step and the completed checks. [Integration browser report](integration-report.json)

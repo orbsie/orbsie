@@ -2,9 +2,10 @@
 // Build the exact checkout with npm run build, then run:
 // node scripts/verify-game-delight.mjs baseline|candidate NEW_EVIDENCE_DIR
 // ORBSIE_DELIGHT_BUILD_ROOT can point to a separate optimized checkout.
+// ORBSIE_DELIGHT_RECOVERY_ONLY=1 runs just the candidate recovery scenarios.
 import assert from "node:assert/strict";
 import { execFileSync, spawn as spawnProcess } from "node:child_process";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import {
   mkdir,
@@ -60,9 +61,17 @@ assert(
   "Pass baseline or candidate and a new evidence directory.",
 );
 const baseline = run === "baseline";
+const recoveryOnly = process.env.ORBSIE_DELIGHT_RECOVERY_ONLY === "1";
+assert(
+  !baseline || !recoveryOnly,
+  "The recovery subset requires a candidate build.",
+);
 const output = resolve(directory);
 const origin = "http://127.0.0.1:3196";
 const timeout = 25_000;
+const hasDiagnosticTransport =
+  !baseline &&
+  existsSync(join(build, "src/app/api/generation-diagnostics/route.ts"));
 const expect = playwrightExpect.configure({ timeout });
 const git = (...args) =>
   execFileSync("git", ["-C", build, ...args], { encoding: "utf8" }).trim();
@@ -95,6 +104,7 @@ const report = {
   evidence:
     "Optimized local Next app, synthetic NDJSON and Chromium browser input",
   run,
+  recoveryOnly,
   capturedAt: new Date().toISOString(),
   source,
   buildId: (await readFile(join(build, ".next/BUILD_ID"), "utf8")).trim(),
@@ -138,7 +148,7 @@ const checkpoint = (project) => project?.authoring?.progress;
 const stop = (page) => button(page, "Stop");
 const continued = (page) => button(page, "Continue building");
 let details = baselineDetailRecords;
-let compiledSystems;
+let compiledSystems, incidentSchema, incidentMaxBytes;
 const deferred = () => Promise.withResolvers();
 const scenarios = new Map();
 let nextProcess, nextClosed, isolated, browser, files;
@@ -192,7 +202,7 @@ const fixture = createServer(async (request, response) => {
     return response.writeHead(404).end();
   const row = {
     case: scenario.name,
-    requestId: `delight-${scenario.name}-${scenario.requests.length + 1}`,
+    requestId: randomUUID(),
     records: [],
     bytes: 0,
   };
@@ -289,6 +299,11 @@ async function compileFixtures() {
       contents: `
         export { compileModelKit } from "./src/lib/model-kit";
         export { compileGameSystemRecipe } from "./src/lib/game-system-recipes";
+        ${
+          hasDiagnosticTransport
+            ? 'export { generationIncidentSchema, GENERATION_INCIDENT_MAX_BYTES } from "./src/lib/generation-incident";'
+            : ""
+        }
       `,
       resolveDir: build,
     },
@@ -300,6 +315,8 @@ async function compileFixtures() {
     packages: "external",
   });
   const compilers = await import(pathToFileURL(modulePath));
+  incidentSchema = compilers.generationIncidentSchema;
+  incidentMaxBytes = compilers.GENERATION_INCIDENT_MAX_BYTES;
   const [{ kit }, ...later] = detailRecords;
   const { commands, costs } = compilers.compileModelKit(kit);
   details = [...commands, ...later];
@@ -498,8 +515,11 @@ async function contextFor(
       try {
         const request = route.request();
         assert.equal(request.method(), "POST");
+        const headers = await request.allHeaders();
+        assert.match(headers["content-type"], /^application\/json\b/i);
+        assert.equal(headers.authorization, undefined);
         const payload = request.postData();
-        assert(payload && Buffer.byteLength(payload) <= 64 * 1024);
+        assert(payload && Buffer.byteLength(payload) <= incidentMaxBytes);
         for (const prompt of [
           barePrompt,
           modelPrompt,
@@ -507,19 +527,14 @@ async function contextFor(
           compactPrompt,
         ])
           assert(!payload.includes(prompt));
-        const body = JSON.parse(payload);
-        const unsafe =
-          /^(prompt|promptText|apiKey|key|credential|accessToken|refreshToken|authorization|project|scene|entities|messages|stack|raw|providerBody)$/i;
-        const inspect = (value) => {
-          if (!value || typeof value !== "object") return;
-          for (const [key, child] of Object.entries(value)) {
-            assert(!unsafe.test(key));
-            inspect(child);
-          }
-        };
-        inspect(body);
+        const body = incidentSchema.parse(JSON.parse(payload));
         row.sanitized = true;
         row.bytes = Buffer.byteLength(payload);
+        row.version = body.version;
+        row.reason = body.terminal.reason;
+        row.failureCode = body.terminal.failureCode;
+        row.httpStatus = body.terminal.httpStatus;
+        row.requestId = body.requestId;
         row.topLevelFields = Object.keys(body).sort();
         return route.fulfill({ status: 204 });
       } catch {
@@ -570,6 +585,20 @@ async function withEditor(name, mode, journey) {
       ui: await status(page)
         .textContent({ timeout: 750 })
         .catch(() => undefined),
+      renderer: await page
+        .locator("[data-renderer-availability]")
+        .first()
+        .getAttribute("data-renderer-availability", { timeout: 750 })
+        .catch(() => undefined),
+      toast: await page
+        .locator(".toast-copy")
+        .first()
+        .textContent({ timeout: 750 })
+        .catch(() => undefined),
+      dialog: await page
+        .getByRole("dialog")
+        .isVisible()
+        .catch(() => false),
       frame: await read(page).catch(() => undefined),
     };
     await page
@@ -713,15 +742,26 @@ const atSpawn = {
 async function verifyNeutral(page) {
   await expect.poll(() => roundState(page)).toEqual(atSpawn);
   const first = await read(page);
+  const initialWatcherZ = first.entities.find(({ id }) => id === ghostId)
+    ?.position[2];
+  assert.equal(typeof initialWatcherZ, "number");
+  await page.waitForFunction(
+    ({ id, initial }) => {
+      const watcher = window
+        .__ORBSIE_GAMEPLAY_READ__?.()
+        ?.entities.find((entity) => entity.id === id);
+      return (
+        watcher !== undefined && Math.abs(watcher.position[2] - initial) > 0.05
+      );
+    },
+    { id: ghostId, initial: initialWatcherZ },
+  );
   await page.waitForFunction(
     (start) => window.__ORBSIE_GAMEPLAY_READ__?.()?.atMs - start >= 1000,
     first.atMs,
   );
   assert.deepEqual(await roundState(page), atSpawn);
   const last = await read(page);
-  const watcher = (frame) =>
-    frame.entities.find(({ id }) => id === ghostId)?.position[2];
-  assert(Math.abs(watcher(last) - watcher(first)) > 0.02);
   return Math.round(last.atMs - first.atMs);
 }
 
@@ -801,6 +841,12 @@ async function startCore(page, scenario, submitTime) {
   await expect(stage(page)).toBeFocused();
   await expect.poll(() => roundState(page)).toEqual(atSpawn);
   const firstControllableMs = ms(submitTime);
+  if (!baseline)
+    await expect(
+      page.getByText("Still building: Add the canal landmarks", {
+        exact: true,
+      }),
+    ).toBeVisible();
   assert.equal(scenario.requests[0].ended, undefined);
   return {
     project,
@@ -886,7 +932,13 @@ async function compactCompiler(page) {
     await keyMove(page, key);
     await expect.poll(position).toEqual(expected);
   };
-  for (const x of [2, 3, 3]) await walk("ArrowRight", [x, 0.42, 2]);
+  const proveClosedGate = async () => {
+    for (const x of [2, 3]) await walk("ArrowRight", [x, 0.42, 2]);
+    await keyMove(page, "ArrowRight");
+    await page.waitForTimeout(220);
+    assert.deepEqual(await position(), [3, 0.42, 2]);
+  };
+  await proveClosedGate();
   assert.equal((await read(page)).status, "playing");
   await walk("ArrowUp", [3, 0.42, 1]);
   await expect
@@ -901,7 +953,7 @@ async function compactCompiler(page) {
   await expect.poll(position).toEqual(compactSpawn);
   assert.equal((await read(page)).gameScore, 0);
   await expect(cue).toBeHidden();
-  for (const x of [2, 3, 3]) await walk("ArrowRight", [x, 0.42, 2]);
+  await proveClosedGate();
   report.compactCompiler = {
     revision: project.revision,
     case: compactPrompt,
@@ -938,6 +990,7 @@ async function completed(page, scenario) {
   );
   await expect.poll(async () => (await read(page))?.gameScore).toBe(1);
   const beforeDetail = await read(page);
+  assert.equal(beforeDetail.revision, core.project.revision);
   scenario.advanceDetail.resolve();
   await expect
     .poll(
@@ -1068,6 +1121,15 @@ async function interrupted(page, scenario) {
   if (scenario.mode === "stopped") await stop(page).click();
   else scenario.advanceDetail.resolve();
   await expect(continued(page)).toBeVisible();
+  if (hasDiagnosticTransport && scenario.mode !== "stopped")
+    await expect
+      .poll(() =>
+        report.diagnosticReports.some(
+          ({ case: name, reason, sanitized }) =>
+            name === scenario.name && reason === "parser-failure" && sanitized,
+        ),
+      )
+      .toBe(true);
   await expect.poll(() => saved(page)).toEqual(core);
   assert.equal(scenario.requests.length, 1);
   assert(
@@ -1076,6 +1138,9 @@ async function interrupted(page, scenario) {
     ),
   );
   await page.reload();
+  await expect(
+    page.locator("[data-renderer-availability=ready]"),
+  ).toBeVisible();
   await expect(continued(page)).toBeVisible();
   await expect.poll(() => saved(page)).toEqual(core);
   const result = {
@@ -1093,9 +1158,22 @@ async function interrupted(page, scenario) {
     await page.waitForTimeout(500);
     assert.equal(scenario.requests.length, 2);
     assert.equal(scenario.requests[1].http, 429);
+    if (hasDiagnosticTransport)
+      await expect
+        .poll(() =>
+          report.diagnosticReports.some(
+            ({ case: name, httpStatus, failureCode, sanitized }) =>
+              name === scenario.name &&
+              httpStatus === 429 &&
+              failureCode === "quota" &&
+              sanitized,
+          ),
+        )
+        .toBe(true);
     await expect.poll(() => saved(page)).toEqual(core);
     result.deniedRequests = 1;
     result.additionalAttempts = scenario.requests.length - 2;
+    result.retryObservationMs = 500;
     return;
   }
   await expect(status(page)).toContainText("Game saved. Verified", { timeout });
@@ -1142,9 +1220,16 @@ function rebuildArchive() {
           stdio: "pipe",
           env: { PATH: process.env.PATH },
         });
+        const names = [
+          "runtime.js",
+          "runtime.css",
+          "generated-geometry-worker.js",
+          "asset-geometry-worker.js",
+        ];
+        if (Object.hasOwn(files, "rigid-body.js")) names.push("rigid-body.js");
         const rebuilt = Object.fromEntries(
           await Promise.all(
-            ["runtime.js", "runtime.css"].map(async (name) => [
+            names.map(async (name) => [
               name,
               new Uint8Array(await readFile(join(target, name))),
             ]),
@@ -1272,30 +1357,27 @@ try {
     ],
   });
   report.chromium = browser.version();
-  await withEditor("bare-static", "static", staticIntent);
-  await withEditor("explicit-model", "model", explicitModel);
-  await withEditor("two-stage", "complete", completed);
-  const rebuilt = await rebuildArchive();
-  await offlinePlayback("offline-keyboard");
-  if (!baseline) {
-    await offlinePlayback("offline-touch", { phone: true });
-    await offlinePlayback("offline-webgl", { webgl: true });
-    files = { ...files, ...rebuilt };
-    await offlinePlayback("rebuilt-keyboard");
-    await withEditor("compact-game", "compact", compactCompiler);
+  if (!recoveryOnly) {
+    await withEditor("bare-static", "static", staticIntent);
+    await withEditor("explicit-model", "model", explicitModel);
+    await withEditor("two-stage", "complete", completed);
+    const rebuilt = await rebuildArchive();
+    await offlinePlayback("offline-keyboard");
+    if (!baseline) {
+      await offlinePlayback("offline-touch", { phone: true });
+      await offlinePlayback("offline-webgl", { webgl: true });
+      files = { ...files, ...rebuilt };
+      await offlinePlayback("rebuilt-keyboard");
+      await withEditor("compact-game", "compact", compactCompiler);
+    }
+  }
+  if (!baseline)
     for (const mode of ["stopped", "truncated", "denial"])
       await withEditor(mode, mode, interrupted);
-  }
   assert.deepEqual(report.unexpectedLocalApiRequests, []);
   assert.deepEqual(report.blockedExternalRequests, []);
   assert.deepEqual(report.pageErrors, []);
   assert(report.diagnosticReports.every(({ sanitized }) => sanitized));
-  if (existsSync(join(build, "src/app/api/generation-diagnostics/route.ts")))
-    assert(
-      report.diagnosticReports.some(
-        ({ case: name }) => name === "truncated" || name === "denial",
-      ),
-    );
   report.passed = true;
 } catch (error) {
   report.passed = false;
