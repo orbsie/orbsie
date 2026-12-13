@@ -18,6 +18,15 @@ import {
   type SceneReviewCaptureErrorCode,
 } from "./scene-review-capture";
 
+import {
+  currentGenerationIncident,
+  generationIncidentBuildId,
+  generationIncidentSchema,
+  generationSessionIdForProject,
+  validatedGenerationSessionId,
+} from "./generation-incident";
+import { createGenerationIncidentOutbox } from "./generation-incident-outbox";
+
 export const CLIENT_GENERATION_DIAGNOSTIC_VERSION = 1 as const;
 export const CLIENT_GENERATION_DIAGNOSTIC_STORAGE_KEY =
   "orbsie-generation-diagnostics-v1";
@@ -98,6 +107,7 @@ let loaded = false;
 let loadedStorage: Storage | undefined;
 let clearGeneration = 0;
 let entries: ClientDiagnosticEntry[] = [];
+let outbox: ReturnType<typeof createGenerationIncidentOutbox> | undefined;
 
 export type ClientDiagnosticRenderer = "webgl" | "software" | "unknown";
 export type ClientDiagnosticQuality = "Quality" | "Balanced" | "Budget";
@@ -143,6 +153,7 @@ export type ClientGenerationDiagnostic = {
   buildId?: string;
   runId: string;
   requestId?: string;
+  sessionId?: string;
   provider: GenerationObservationProvider;
   quality?: ClientDiagnosticQuality;
   reasoningEffort?: "low" | "medium" | "high";
@@ -185,6 +196,7 @@ export type ClientDiagnosticEntry =
 
 export type BeginClientGenerationDiagnosticOptions = {
   runId: string;
+  projectId?: string;
   provider: GenerationObservationProvider;
   quality?: ClientDiagnosticQuality;
   reasoningEffort?: "low" | "medium" | "high";
@@ -507,6 +519,7 @@ function sanitizeEntry(value: unknown): ClientDiagnosticEntry | undefined {
   }
 
   const terminal = value.terminal;
+  const sessionId = validatedGenerationSessionId(value.sessionId);
   const reviewCaptureFailure = safeReviewCaptureFailure(
     value.reviewCaptureFailure,
   );
@@ -520,6 +533,7 @@ function sanitizeEntry(value: unknown): ClientDiagnosticEntry | undefined {
     ...(value.buildId ? { buildId: value.buildId } : {}),
     runId: value.runId,
     ...(value.requestId ? { requestId: value.requestId } : {}),
+    ...(sessionId ? { sessionId } : {}),
     provider: value.provider,
     ...(value.quality ? { quality: value.quality } : {}),
     ...(value.reasoningEffort
@@ -606,37 +620,61 @@ function notify() {
   }
 }
 
-function load() {
-  const storage = browserStorage();
-  if (loaded && storage === loadedStorage) return;
-  loaded = true;
-  loadedStorage = storage;
-  let raw: string | null = null;
+function incidentForEntry(entry: ClientDiagnosticEntry) {
+  if (
+    entry.kind !== "generation" ||
+    !entry.terminal ||
+    !currentGenerationIncident(entry.startedAt)
+  )
+    return undefined;
+
+  const { kind, schemaVersion, inProgress, buildId, ...fields } = entry;
+  const incident = generationIncidentSchema.safeParse({
+    ...fields,
+    version: schemaVersion,
+    runId: validatedClientRunId(entry.runId),
+    requestId: validatedGenerationRequestId(entry.requestId),
+    buildId: generationIncidentBuildId(buildId),
+  });
+  return incident.success ? incident.data : undefined;
+}
+
+function storedEntries(storage: Storage | undefined) {
   try {
-    raw = storage?.getItem(CLIENT_GENERATION_DIAGNOSTIC_STORAGE_KEY) ?? null;
-  } catch {
-    return;
-  }
-  if (!raw || byteLength(raw) > GENERATION_DIAGNOSTIC_MAX_BYTES) return;
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    if (!parsed || typeof parsed !== "object") return;
-    const rawEntries = (parsed as Record<string, unknown>).entries;
+    const raw = storage?.getItem(CLIENT_GENERATION_DIAGNOSTIC_STORAGE_KEY);
+    if (!raw || byteLength(raw) > GENERATION_DIAGNOSTIC_MAX_BYTES) return [];
+    const parsed = JSON.parse(raw);
     if (
-      (parsed as Record<string, unknown>).schemaVersion !==
-        CLIENT_GENERATION_DIAGNOSTIC_VERSION ||
-      !Array.isArray(rawEntries)
+      parsed?.schemaVersion !== CLIENT_GENERATION_DIAGNOSTIC_VERSION ||
+      !Array.isArray(parsed.entries)
     )
-      return;
-    entries = boundedEntries(
-      rawEntries.flatMap((entry) => {
+      return [];
+    return boundedEntries(
+      parsed.entries.flatMap((entry: unknown) => {
         const sanitized = sanitizeEntry(entry);
         return sanitized ? [sanitized] : [];
       }),
     );
   } catch {
-    entries = [];
+    return [];
   }
+}
+
+function load() {
+  const storage = browserStorage();
+  if (loaded && storage === loadedStorage) return;
+  loaded = true;
+  loadedStorage = storage;
+  entries = storedEntries(storage);
+  if (typeof window === "undefined") return;
+  outbox = createGenerationIncidentOutbox(
+    storage,
+    entries.flatMap((entry) => {
+      const incident = incidentForEntry(entry);
+      return incident ? [incident] : [];
+    }),
+  );
+  outbox.schedule();
 }
 
 function persist() {
@@ -662,6 +700,7 @@ function persist() {
 
 export function readGenerationDiagnostics(): readonly ClientDiagnosticEntry[] {
   load();
+  outbox?.schedule();
   return JSON.parse(JSON.stringify(entries)) as ClientDiagnosticEntry[];
 }
 
@@ -674,6 +713,9 @@ export function clearGenerationDiagnostics() {
   const storage = browserStorage();
   clearGeneration += 1;
   entries = [];
+  if (typeof window !== "undefined" && (!loaded || loadedStorage !== storage))
+    outbox = createGenerationIncidentOutbox(storage, []);
+  outbox?.clear();
   // Keep the in-memory clear authoritative for this storage instance even if
   // persistence is unavailable. A later browser-storage replacement (as can
   // happen after a test or a new document) is still loaded by load().
@@ -732,6 +774,10 @@ function append(entry: ClientDiagnosticEntry) {
   } else entries = [...entries, sanitized];
   entries = boundedEntries(entries);
   persist();
+  if (outbox) {
+    const incident = incidentForEntry(sanitized);
+    if (incident) outbox.add(incident);
+  }
 }
 
 export function recordStartupDiagnostic(options: {
@@ -770,6 +816,7 @@ export function beginClientGenerationDiagnostic(
     startedAt = currentTimestamp();
   }
   const provider = safeProvider(options.provider);
+  const sessionId = generationSessionIdForProject(options.projectId);
   const buildId = clientBuildId();
   const quality = safeQuality(options.quality);
   const reasoningEffort =
@@ -803,6 +850,7 @@ export function beginClientGenerationDiagnostic(
     runId,
     ...(buildId ? { buildId } : {}),
     ...(requestId ? { requestId } : {}),
+    ...(sessionId ? { sessionId } : {}),
     provider,
     ...(quality ? { quality } : {}),
     ...(reasoningEffort ? { reasoningEffort } : {}),
@@ -884,6 +932,7 @@ export function beginClientGenerationDiagnostic(
         runId,
         ...(buildId ? { buildId } : {}),
         ...(requestId ? { requestId } : {}),
+        ...(sessionId ? { sessionId } : {}),
         provider,
         ...(quality ? { quality } : {}),
         ...(reasoningEffort ? { reasoningEffort } : {}),

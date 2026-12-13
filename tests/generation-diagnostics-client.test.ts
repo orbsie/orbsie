@@ -8,6 +8,9 @@ import {
   recordStartupDiagnostic,
 } from "../src/lib/generation-diagnostics-client";
 
+import { orbSessionId } from "../src/lib/orb-session";
+import { GENERATION_INCIDENT_OUTBOX_KEY } from "../src/lib/generation-incident-outbox";
+
 const runId = "22222222-2222-4222-8222-222222222222";
 const requestId = "11111111-1111-4111-8111-111111111111";
 
@@ -325,5 +328,167 @@ describe("browser generation diagnostics", () => {
     expect(
       window.localStorage.getItem(CLIENT_GENERATION_DIAGNOSTIC_STORAGE_KEY),
     ).toBeNull();
+  });
+});
+
+describe("automatic generation failure reports", () => {
+  const projectId = "44444444-4444-4444-8444-444444444444";
+
+  function browserWithFetch(storage = memoryStorage()) {
+    const fetch = vi.fn(
+      async (_url: string, _options: RequestInit) =>
+        new Response(null, { status: 202 }),
+    );
+    vi.stubGlobal("window", { localStorage: storage, fetch });
+    return { storage, fetch };
+  }
+
+  it("posts one content-free terminal report with a session and keeps the local download", async () => {
+    const { fetch } = browserWithFetch();
+    const diagnostic = beginClientGenerationDiagnostic({
+      projectId,
+      runId,
+      provider: "openai",
+    });
+    diagnostic.requestId(requestId);
+    diagnostic.noteInputBytes(155);
+    diagnostic.noteOutputBytes(65);
+    diagnostic.terminal({
+      reason: "parser-failure",
+      failureCode: "parser",
+      sceneFailure: {
+        code: "INVALID_SCENE_UPDATE",
+        operation: 3,
+        commandType: "set_geometry",
+        issues: [{ code: "invalid_type", path: ["geometry", "private-label"] }],
+      },
+      ...{
+        prompt: "private prompt",
+        error: "private error",
+        key: "private key",
+      },
+    });
+    diagnostic.terminal({ reason: "transport-error" });
+    readGenerationDiagnostics();
+    readGenerationDiagnostics();
+
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+    const [url, options] = fetch.mock.calls[0];
+    expect(url).toBe("/api/generation-diagnostics");
+    expect(options).toMatchObject({
+      method: "POST",
+      keepalive: true,
+      referrerPolicy: "no-referrer",
+    });
+    const body = String(options.body);
+    expect(JSON.parse(body)).toMatchObject({
+      sessionId: orbSessionId(projectId),
+      runId,
+      requestId,
+      inputBytes: 155,
+      outputBytes: 65,
+      terminal: {
+        reason: "parser-failure",
+        sceneFailure: {
+          operation: 3,
+          commandType: "set_geometry",
+          issues: [{ code: "invalid_type", path: ["geometry", "?"] }],
+        },
+      },
+    });
+    expect(body).not.toContain("private");
+    expect(JSON.parse(exportGenerationDiagnostics()).entries).toHaveLength(1);
+    await vi.waitFor(() =>
+      expect(window.localStorage.getItem(GENERATION_INCIDENT_OUTBOX_KEY)).toBe(
+        "[]",
+      ),
+    );
+  });
+
+  it("keeps failed delivery independent of generation and retries on the next app load", async () => {
+    const { fetch, storage } = browserWithFetch();
+    fetch.mockRejectedValueOnce(Error("network failure"));
+    const diagnostic = beginClientGenerationDiagnostic({
+      projectId,
+      runId,
+      provider: "openai",
+    });
+    expect(() =>
+      diagnostic.terminal({ reason: "provider-error", failureCode: "timeout" }),
+    ).not.toThrow();
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+    expect(readGenerationDiagnostics()[0]).toMatchObject({
+      terminal: { reason: "provider-error" },
+    });
+    await Promise.resolve();
+    expect(fetch).toHaveBeenCalledTimes(1);
+
+    const resumed = browserWithFetch({ ...storage });
+    readGenerationDiagnostics();
+    await vi.waitFor(() => expect(resumed.fetch).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() =>
+      expect(storage.getItem(GENERATION_INCIDENT_OUTBOX_KEY)).toBe("[]"),
+    );
+
+    const reopened = browserWithFetch({ ...storage });
+    readGenerationDiagnostics();
+    await Promise.resolve();
+    expect(reopened.fetch).not.toHaveBeenCalled();
+  });
+
+  it("migrates recent local failures without guessing their session from the current URL", async () => {
+    const { fetch, storage } = browserWithFetch();
+    const report = {
+      schemaVersion: 1,
+      kind: "generation",
+      runId,
+      requestId,
+      provider: "free",
+      renderer: "unknown",
+      coarseCapabilities: { touch: false, coarsePointer: false, online: true },
+      startedAt: new Date().toISOString(),
+      phases: [],
+      durationMs: 10,
+      initialRevision: 0,
+      inputBytes: 1,
+      outputBytes: 2,
+      commandCount: 0,
+      commandCounts: {},
+      buildId: "local-private-tag",
+      prompt: "private local prompt",
+      terminal: { reason: "stream-error", message: "private stream error" },
+    };
+    storage.setItem(
+      CLIENT_GENERATION_DIAGNOSTIC_STORAGE_KEY,
+      JSON.stringify({
+        schemaVersion: 1,
+        entries: [report],
+      }),
+    );
+    Object.assign(window, {
+      location: {
+        href: `https://orbsie.test/?session=${orbSessionId(projectId)}`,
+      },
+    });
+
+    expect(readGenerationDiagnostics()).toHaveLength(1);
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+    const body = String(fetch.mock.calls[0][1].body);
+    expect(JSON.parse(body)).toMatchObject({ runId, requestId });
+    expect(JSON.parse(body)).not.toHaveProperty("sessionId");
+    expect(body).not.toContain("private");
+  });
+
+  it("does not upload successful, stopped, or superseded runs", async () => {
+    const { fetch } = browserWithFetch();
+    for (const reason of ["completed", "client-abort", "stale-run"] as const) {
+      beginClientGenerationDiagnostic({
+        runId: crypto.randomUUID(),
+        provider: "openai",
+      }).terminal({ reason });
+    }
+    expect(readGenerationDiagnostics()).toHaveLength(3);
+    await Promise.resolve();
+    expect(fetch).not.toHaveBeenCalled();
   });
 });
