@@ -12,7 +12,7 @@ import {
 import { database } from "./auth";
 import {
   DEEPSEEK_REQUEST_DEADLINE_MS,
-  deepSeekOutputLimit,
+  isDeepSeekFlash1017,
 } from "./deepseek-generation";
 import { DEEPSEEK_FLASH_1017_MODEL } from "./free-provider-config";
 import {
@@ -1442,7 +1442,7 @@ export async function admitAuthoringReview(input: AdmitAuthoringReviewInput) {
             expectedSlots,
             AUTHORING_RUN_TTL_MS / 60_000,
             input.provider === "openrouter" &&
-            deepSeekOutputLimit(input.provider, input.model)
+            isDeepSeekFlash1017(input.provider, input.model)
               ? DEEPSEEK_EXTENDED_REVIEW_LEASE_SECONDS
               : EXTENDED_REVIEW_LEASE_SECONDS,
             foregroundClaimsInitialJob,

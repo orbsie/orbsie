@@ -1,13 +1,29 @@
 import { DEEPSEEK_FLASH_1017_MODEL } from "./free-provider-config";
 
+export function isDeepSeekFlash1017(
+  provider: "gateway" | "openrouter",
+  model: string,
+): boolean {
+  return provider === "openrouter" && model === DEEPSEEK_FLASH_1017_MODEL;
+}
+
 /** Published completion caps for the admitted Flash 1017 model on each API. */
 export function deepSeekOutputLimit(
   provider: "gateway" | "openrouter",
   model: string,
 ): number | undefined {
-  return provider === "openrouter" && model === DEEPSEEK_FLASH_1017_MODEL
-    ? 393_216
-    : undefined;
+  return isDeepSeekFlash1017(provider, model) ? 393_216 : undefined;
+}
+
+/** A provider's capacity may further restrict an admitted output allowance. */
+export function limitProviderOutputTokens(
+  provider: "gateway" | "openrouter",
+  model: string,
+  allowance: number,
+): number {
+  if (!Number.isSafeInteger(allowance) || allowance < 1)
+    throw new Error("Invalid provider output token allowance.");
+  return Math.min(allowance, deepSeekOutputLimit(provider, model) ?? allowance);
 }
 
 export const DEEPSEEK_MAX_REASONING_EFFORT = "xhigh" as const;

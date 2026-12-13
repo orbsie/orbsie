@@ -8,7 +8,8 @@ import { generationMaxTokens } from "@/lib/server/generation-limits";
 import {
   DEEPSEEK_MAX_REASONING_EFFORT,
   DEEPSEEK_REQUEST_DEADLINE_MS,
-  deepSeekOutputLimit,
+  isDeepSeekFlash1017,
+  limitProviderOutputTokens,
 } from "@/lib/server/deepseek-generation";
 import {
   EXTENDED_DURABLE_HEADER,
@@ -180,7 +181,9 @@ export async function POST(request: Request) {
       throw new HttpError(400, "Check your connection and world data.");
     const formatOverrides = parseGenerationFormatOverrides();
     const free = parsed.data.provider === "free";
-    const maxTokens = generationMaxTokens(free);
+    const maxTokens = generationMaxTokens(
+      free ? "free" : reviewProfile === "extended" ? "extended" : "standard",
+    );
     const { provider, model, key } = parsed.data;
     let connection: {
       provider: "openrouter";
@@ -202,11 +205,13 @@ export async function POST(request: Request) {
         throw new HttpError(400, "Check your connection and world data.");
       connection = { provider, model, key };
     }
-    const deepSeekLimit = deepSeekOutputLimit(
+    const deepSeek = isDeepSeekFlash1017(connection.provider, connection.model);
+    const requestedOutputTokens = limitProviderOutputTokens(
       connection.provider,
       connection.model,
+      maxTokens,
     );
-    if (deepSeekLimit) {
+    if (deepSeek) {
       generationSignal = AbortSignal.any([
         request.signal,
         AbortSignal.timeout(
@@ -257,10 +262,7 @@ export async function POST(request: Request) {
       if (authoringAdmission.trialRemaining !== null)
         remaining = authoringAdmission.trialRemaining;
     }
-    const requestedOutputTokens =
-      deepSeekLimit ??
-      (reviewProfile === "extended" ? Math.min(4096, maxTokens) : maxTokens);
-    const deepSeekReasoningEffort = deepSeekLimit
+    const deepSeekReasoningEffort = deepSeek
       ? DEEPSEEK_MAX_REASONING_EFFORT
       : undefined;
     providerObservation = createGenerationObservation({
@@ -274,7 +276,7 @@ export async function POST(request: Request) {
         ? { reasoningEffort: deepSeekReasoningEffort }
         : {}),
     });
-    const continuationIdentity = free && deepSeekLimit ? identity : undefined;
+    const continuationIdentity = free && deepSeek ? identity : undefined;
     const authoringPlan =
       (!free || parsed.data.authoringReview === true) &&
       parsed.data.authoringPlan === true &&
@@ -311,7 +313,7 @@ export async function POST(request: Request) {
                 },
                 expiresAt,
                 remainingTimeMs:
-                  (deepSeekLimit ? DEEPSEEK_REQUEST_DEADLINE_MS : 175_000) -
+                  (deepSeek ? DEEPSEEK_REQUEST_DEADLINE_MS : 175_000) -
                   (performance.now() - started),
                 signal: completion.signal,
               }).catch(() => undefined);
@@ -332,8 +334,7 @@ export async function POST(request: Request) {
           }
         : admission?.lifecycle;
     let validatedReviewImage:
-      | ReturnType<typeof validateSceneReviewImage>
-      | undefined;
+      ReturnType<typeof validateSceneReviewImage> | undefined;
     if (admittedReviewImageInput && parsed.data.reviewImage !== undefined) {
       try {
         validatedReviewImage = validateSceneReviewImage(
@@ -374,7 +375,7 @@ export async function POST(request: Request) {
           ? request.headers.get(EXTENDED_REPAIR_HEADER) === "1"
             ? authoringAdmission?.claimInitialRepair
             : undefined
-          : deepSeekLimit && !free
+          : deepSeek && !free
             ? async () => true
             : undefined,
       observability: providerObservation,

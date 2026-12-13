@@ -7,8 +7,9 @@ import {
   compileCampaignPlan,
   type CampaignPlan,
 } from "../campaign-authoring-plan";
-import { deepSeekOutputLimit } from "./deepseek-generation";
+import { limitProviderOutputTokens } from "./deepseek-generation";
 import { generateCommands } from "./generation";
+import { generationMaxTokens } from "./generation-limits";
 import { createGenerationObservation } from "./generation-observability";
 import { materializeInitialAuthoringGeometry } from "./initial-authoring-geometry";
 import type { requireGenerationModel } from "./model-preflight";
@@ -43,12 +44,17 @@ export async function generateCampaignStage({
 }) {
   let plan: CampaignPlan | undefined;
   let completion: SceneCompletion | undefined;
+  const maxTokens = limitProviderOutputTokens(
+    "openrouter",
+    model,
+    generationMaxTokens("campaign"),
+  );
   const observation = createGenerationObservation({
     layer: "provider",
     requestId: crypto.randomUUID(),
     provider: "openrouter",
     admittedModel: model,
-    requestedOutputTokens: deepSeekOutputLimit("openrouter", model),
+    requestedOutputTokens: maxTokens,
   });
   const records = await generateCommands({
     provider: "openrouter",
@@ -56,7 +62,7 @@ export async function generateCampaignStage({
     model,
     outputFormat: "json-object",
     observability: observation,
-    maxTokens: deepSeekOutputLimit("openrouter", model),
+    maxTokens,
     capabilities,
     browserModeling: true,
     surfaceSlotEditing: true,
