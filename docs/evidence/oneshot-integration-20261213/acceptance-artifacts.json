@@ -1,0 +1,65 @@
+{
+  "deployment": "dpl_2KsPZNJYyb3bo848stB24haWUem5",
+  "sourceCommit": "67b985d2",
+  "origin": "https://orbsie-oneshot-20261213-grappeggias-projects.vercel.app",
+  "modelCalls": 0,
+  "artifacts": [
+    {
+      "path": "player/runtime.js",
+      "status": 200,
+      "bytes": 2497811,
+      "sha256": "ef1f8b326e497c7e3e55591a9df0dbf9d5df077d0d05fb9bd7418bb186e66ccc",
+      "matchesSourceBuild": true
+    },
+    {
+      "path": "player/runtime.css",
+      "status": 200,
+      "bytes": 11620,
+      "sha256": "01b7dae3d971157568390268eaefe2c3494847ae28035b6668f75518eb877246",
+      "matchesSourceBuild": true
+    },
+    {
+      "path": "player/generated-geometry-worker.js",
+      "status": 200,
+      "bytes": 851301,
+      "sha256": "cf6aefd0db08de89b80b1c838601114d60b6a84e49ad484bb14a46371dcfab17",
+      "matchesSourceBuild": true
+    },
+    {
+      "path": "player/asset-standalone-worker.js",
+      "status": 200,
+      "bytes": 415585,
+      "sha256": "ed4d5b16caa1d7652dc129f49a0b07a66d55168dffdbfb934ce0036b6abf447e",
+      "matchesSourceBuild": true
+    },
+    {
+      "path": "player/source.json",
+      "status": 200,
+      "bytes": 2640903,
+      "sha256": "88a79ea6d5d1ce9175c4621ea0d91592ef7d8e8cf58f91dec12db7b234896fa2",
+      "matchesSourceBuild": true
+    },
+    {
+      "path": "modeling/worker.js",
+      "status": 200,
+      "bytes": 536886,
+      "sha256": "c0e074d0a710559bbfd019178963a60343978a368a6f0587fef90b4d10129e79",
+      "matchesSourceBuild": true
+    },
+    {
+      "path": "modeling/procedural-worker.js",
+      "status": 200,
+      "bytes": 508137,
+      "sha256": "0d8f962b03b71a0069edac4108d7dfe8c09b47ce8546fc3874e24444c33d6eb2",
+      "matchesSourceBuild": true
+    },
+    {
+      "path": "modeling/game-verification-worker.js",
+      "status": 200,
+      "bytes": 715351,
+      "sha256": "a87cce0f88b7dcf7712ba4dc234989c49fae725fa3e523493a3353791e577295",
+      "matchesSourceBuild": true
+    }
+  ],
+  "passed": true
+}

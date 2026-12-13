@@ -12,6 +12,7 @@ import { unzipSync, strFromU8 } from "fflate";
 import { storageSnapshot } from "./lib/browser-storage-snapshot.mjs";
 
 const free = process.env.ORBSIE_LIVE_FREE === "1";
+const createOnly = process.env.ORBSIE_LIVE_CREATE_ONLY === "1";
 const app = new URL(process.env.TEST_URL ?? "http://127.0.0.1:3190");
 const output = process.argv[2];
 const local =
@@ -29,7 +30,11 @@ if (
   );
 }
 
-const model = "deepseek/deepseek-v4.1-flash-1017";
+const model = process.env.ORBSIE_LIVE_EXPECTED_MODEL;
+assert(
+  ["openai/gpt-6-astra", "deepseek/deepseek-v4.1-flash-1017"].includes(model),
+  "Explicitly set ORBSIE_LIVE_EXPECTED_MODEL to the authorized model.",
+);
 const targetLabel = "Decorative Gear";
 const targetColor = "#00bfa6";
 const prompt = `Build Clockwork Courier, a polished tiny top-down grid puzzle. Use arrow keys/WASD, press mode, 1.6m cells, spawn [0,0.42,0]. Put a blue collectible key at [0,0,-1.6], a locked brass gate at [1.6,0,-1.6], and a purple delivery dock at [3.2,0,0]. Collecting the key opens the gate and gives 5 points; touching the dock with the key wins. The direct east cell [1.6,0,0] must be blocked by a low wall so the winning route is Up, Right, Right, Down. Keep a safe clear path at [3.2,0,-1.6]. No input alone may win. Include readable instructions and clean restart. Use simple original geometry, a small flat floor, and one separate decorative gear labeled ${targetLabel} off the route. Start the decorative gear bronze. Commit a fully playable game with a verification suite.`;
@@ -43,8 +48,11 @@ const report = {
   mode: free ? "sponsored" : "local-connected",
   model,
   outputCap: 4096,
-  maxGenerationRequests: 2,
-  prompts: [prompt, editPrompt],
+  maxGenerationRequests: createOnly ? 1 : 2,
+  runScope: createOnly
+    ? "creation-and-playback"
+    : "creation-follow-up-and-playback",
+  prompts: createOnly ? [prompt] : [prompt, editPrompt],
   requests: [],
   blockedGenerationRequests: 0,
   status: "running",
@@ -83,6 +91,7 @@ function withoutAppearance(entity) {
 
 const digest = (bytes) => createHash("sha256").update(bytes).digest("hex");
 let key, keyDigest, browser, page, server, expectedRequest;
+let automationCookies = [];
 let safeToCapture = false;
 await mkdir(output, { mode: 0o700 });
 const saveReport = () =>
@@ -140,10 +149,26 @@ async function submit(label, text, button, selected, afterRevision = -1) {
   const requestId = response.headers()["x-orbsie-request-id"];
   if (/^[a-f\d-]{36}$/i.test(requestId ?? "")) entry.requestId = requestId;
   // Chromium can release the NDJSON body after the editor consumes the commit.
-  const records = await response
+  let records = await response
     .text()
     .then(recordsOf)
     .catch(() => undefined);
+  if (!records) {
+    const captured = await page.evaluate(
+      (index) => window.__ORBSIE_ACCEPTANCE_STREAMS__?.[index]?.text,
+      report.requests.length - 1,
+    );
+    if (captured && (!key || !captured.includes(key))) {
+      records = recordsOf(captured);
+      entry.responseBodyRecovered = true;
+    }
+  }
+  if (records && (!key || !JSON.stringify(records).includes(key)))
+    await writeFile(
+      join(output, `${label}-commands.json`),
+      JSON.stringify(records, null, 2) + "\n",
+      { mode: 0o600 },
+    );
   const diagnostic = records?.findLast(
     ({ code }) => typeof code === "string",
   )?.code;
@@ -266,10 +291,39 @@ try {
   }
 
   report.stage = "server-preflight";
+  if (process.env.ORBSIE_LIVE_AUTOMATION_COOKIES) {
+    automationCookies = JSON.parse(
+      await readFile(process.env.ORBSIE_LIVE_AUTOMATION_COOKIES, "utf8"),
+    );
+    assert(
+      free &&
+        Array.isArray(automationCookies) &&
+        automationCookies.length === 1 &&
+        automationCookies.every(
+          (cookie) =>
+            cookie.name === "_vercel_jwt" &&
+            cookie.domain === app.hostname &&
+            cookie.path === "/" &&
+            cookie.secure === true &&
+            /^[A-Za-z0-9_.-]+$/.test(cookie.value),
+        ),
+      "Automation access must be the Vercel cookie for this exact acceptance origin.",
+    );
+    report.protectedAccess = "vercel-automation-cookie";
+  }
   let config;
   try {
     const response = await fetch(new URL("/api/config", app), {
       redirect: "error",
+      ...(automationCookies.length
+        ? {
+            headers: {
+              Cookie: automationCookies
+                .map(({ name, value }) => `${name}=${value}`)
+                .join("; "),
+            },
+          }
+        : {}),
       signal: AbortSignal.timeout(10_000),
     });
     if (response.ok) config = await response.json();
@@ -280,13 +334,16 @@ try {
     config?.generationMaxTokens !== 4096 ||
     config.authoringReview !== false ||
     config.generationContinuations !== false ||
-    (free && config.freeGenerationModel !== model)
+    (free &&
+      (config.freeGenerationModel !== model ||
+        config.freeGenerationReasoningEffort !== "low"))
   )
     throw new Blocked("acceptance-server-budget-not-confirmed");
   report.serverBudget = {
     outputCap: 4096,
     authoringReview: false,
     generationContinuations: false,
+    reasoningEffort: config.freeGenerationReasoningEffort,
   };
 
   report.stage = "launch";
@@ -304,6 +361,7 @@ try {
     serviceWorkers: "block",
     viewport: { width: 1280, height: 840 },
   });
+  if (automationCookies.length) await context.addCookies(automationCookies);
   if (free) {
     report.stage = "sponsored-preflight";
     let trial;
@@ -323,7 +381,7 @@ try {
     if (
       trial?.enabled !== true ||
       !Number.isSafeInteger(trial.remaining) ||
-      trial.remaining < 2
+      trial.remaining < report.maxGenerationRequests
     )
       throw new Blocked("sponsored-provider-or-allowance-unavailable");
     if (trial.model !== undefined && trial.model !== model)
@@ -338,6 +396,53 @@ try {
     window.__ORBSIE_GAMEPLAY_READ_REQUESTED__ = true;
   };
   await context.addInitScript(enableObservation);
+  await context.addInitScript(
+    ({ generateURL }) => {
+      window.__ORBSIE_ACCEPTANCE_STREAMS__ = [];
+      const original = window.fetch.bind(window);
+      window.fetch = async (input, init) => {
+        const response = await original(input, init);
+        const url = new URL(
+          typeof input === "string" || input instanceof URL
+            ? String(input)
+            : input.url,
+          location.href,
+        ).href;
+        if (
+          url === generateURL &&
+          (init?.method ??
+            (input instanceof Request ? input.method : "GET")) === "POST"
+        ) {
+          const captured = { text: "", done: false, interrupted: false };
+          window.__ORBSIE_ACCEPTANCE_STREAMS__.push(captured);
+          const reader = response.clone().body?.getReader();
+          void (async () => {
+            let bytes = 0;
+            const decoder = new TextDecoder();
+            try {
+              while (reader) {
+                const next = await reader.read();
+                if (next.done) break;
+                bytes += next.value.byteLength;
+                if (bytes > 1024 * 1024) {
+                  await reader.cancel();
+                  break;
+                }
+                captured.text += decoder.decode(next.value, { stream: true });
+              }
+              captured.text += decoder.decode();
+            } catch {
+              captured.interrupted = true;
+            } finally {
+              captured.done = true;
+            }
+          })();
+        }
+        return response;
+      };
+    },
+    { generateURL },
+  );
   await context.route("**/api/generate**", async (route) => {
     const request = route.request();
     let body;
@@ -426,45 +531,50 @@ try {
   );
   await page.getByRole("button", { name: "Edit", exact: true }).click();
 
-  report.stage = "select-gear";
-  await page.getByRole("button", { name: "Show objects", exact: true }).click();
-  await page
-    .locator("#object-finder")
-    .getByRole("button", { name: /^Decorative Gear\b/i })
-    .click();
-  await expect(page.locator(".selection-chip")).toContainText(targetLabel, {
-    ignoreCase: true,
-  });
-  const edited = await submit(
-    "recolor",
-    editPrompt,
-    "Change this",
-    gear.id,
-    created.revision,
-  );
-  const updated = edited.entities.find(({ id }) => id === gear.id);
-  assert.equal(updated?.color.toLowerCase(), targetColor);
-  assert.equal(updated.geometry?.tint?.toLowerCase(), targetColor);
-  assert.deepEqual(withoutAppearance(updated), withoutAppearance(gear));
-  const untouched = (project) => ({
-    ...scene(project),
-    entities: scene(project).entities.filter(({ id }) => id !== gear.id),
-  });
-  assert.deepEqual(untouched(edited), untouched(created));
-  report.scopedMaterialOnly = true;
-  report.gameSha256 = digest(JSON.stringify(created.game));
-  await page.screenshot({ path: join(output, "editor-recolored.png") });
+  let edited = created;
+  if (!createOnly) {
+    report.stage = "select-gear";
+    await page
+      .getByRole("button", { name: "Show objects", exact: true })
+      .click();
+    await page
+      .locator("#object-finder")
+      .getByRole("button", { name: /^Decorative Gear\b/i })
+      .click();
+    await expect(page.locator(".selection-chip")).toContainText(targetLabel, {
+      ignoreCase: true,
+    });
+    edited = await submit(
+      "recolor",
+      editPrompt,
+      "Change this",
+      gear.id,
+      created.revision,
+    );
+    const updated = edited.entities.find(({ id }) => id === gear.id);
+    assert.equal(updated?.color.toLowerCase(), targetColor);
+    assert.equal(updated.geometry?.tint?.toLowerCase(), targetColor);
+    assert.deepEqual(withoutAppearance(updated), withoutAppearance(gear));
+    const untouched = (project) => ({
+      ...scene(project),
+      entities: scene(project).entities.filter(({ id }) => id !== gear.id),
+    });
+    assert.deepEqual(untouched(edited), untouched(created));
+    report.scopedMaterialOnly = true;
+    report.gameSha256 = digest(JSON.stringify(created.game));
+    await page.screenshot({ path: join(output, "editor-recolored.png") });
 
-  report.stage = "history";
-  await page
-    .getByRole("button", { name: "Undo last change", exact: true })
-    .click();
-  await waitForScene(created);
-  await page
-    .getByRole("button", { name: "Redo last change", exact: true })
-    .click();
-  await waitForScene(edited);
-  report.undoRedo = true;
+    report.stage = "history";
+    await page
+      .getByRole("button", { name: "Undo last change", exact: true })
+      .click();
+    await waitForScene(created);
+    await page
+      .getByRole("button", { name: "Redo last change", exact: true })
+      .click();
+    await waitForScene(edited);
+    report.undoRedo = true;
+  } else report.followUp = "not-run-creation-only-budget";
 
   report.stage = "reload";
   const session = new URL(page.url()).searchParams.get("session");
@@ -556,7 +666,7 @@ try {
   );
   assert.equal(external, 0);
   assert.deepEqual(report.errors, []);
-  assert.equal(report.requests.length, 2);
+  assert.equal(report.requests.length, report.maxGenerationRequests);
   assert.equal(report.blockedGenerationRequests, 0);
   report.status = "passed";
   report.stage = "complete";

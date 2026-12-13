@@ -1,4 +1,8 @@
-import { freeProviderConfig } from "@/lib/server/free-provider-config";
+import { boundedDeepSeekReasoningEffort } from "@/lib/server/deepseek-generation";
+import {
+  DEEPSEEK_FLASH_1017_MODEL,
+  freeProviderConfig,
+} from "@/lib/server/free-provider-config";
 import { generationMaxTokens } from "@/lib/server/generation-limits";
 import { getAuth, isAdminEmail } from "@/lib/server/auth";
 import {
@@ -17,11 +21,18 @@ export async function GET(request: Request) {
       admin = false;
     }
   }
+  const free = freeProviderConfig();
+  const outputAllowance = generationMaxTokens();
   return Response.json({
-    generationMaxTokens: generationMaxTokens(),
+    generationMaxTokens: outputAllowance,
     generationContinuations:
       process.env.ORBSIE_GENERATION_CONTINUATIONS !== "0",
-    freeGenerationModel: freeProviderConfig()?.model ?? null,
+    freeGenerationModel: free?.model ?? null,
+    freeGenerationReasoningEffort: free
+      ? free.model === DEEPSEEK_FLASH_1017_MODEL
+        ? boundedDeepSeekReasoningEffort(outputAllowance)
+        : "low"
+      : null,
     accounts: !!(process.env.DATABASE_URL && process.env.BETTER_AUTH_SECRET),
     publishing: !!(
       process.env.DATABASE_URL &&

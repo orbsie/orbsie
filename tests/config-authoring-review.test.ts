@@ -35,6 +35,26 @@ it("advertises the enforced continuation setting and sponsored model without cre
     await GET(new Request("https://orbsie.test/api/config"))
   ).json();
   expect(config.generationContinuations).toBe(false);
-  expect(config.freeGenerationModel).toBe("deepseek/deepseek-v4.1-flash-1017");
+  expect(config.freeGenerationModel).toBe("openai/gpt-6-astra");
+  expect(config.freeGenerationReasoningEffort).toBe("low");
   expect(JSON.stringify(config)).not.toContain("private-test-value");
+});
+
+it("reports the admitted override effort and fails closed for invalid model configuration", async () => {
+  vi.stubEnv("FREE_GENERATION_PROVIDER", "openrouter");
+  vi.stubEnv(
+    "ORBSIE_FREE_GENERATION_MODEL",
+    "deepseek/deepseek-v4.1-flash-1017",
+  );
+  vi.stubEnv("ORBSIE_GENERATION_MAX_TOKENS", "4096");
+  const request = new Request("https://orbsie.test/api/config");
+  const deepseek = await (await GET(request)).json();
+  expect(deepseek.freeGenerationModel).toBe(
+    "deepseek/deepseek-v4.1-flash-1017",
+  );
+  expect(deepseek.freeGenerationReasoningEffort).toBe("low");
+  vi.stubEnv("ORBSIE_FREE_GENERATION_MODEL", "unknown/model");
+  const invalid = await (await GET(request)).json();
+  expect(invalid.freeGenerationModel).toBeNull();
+  expect(invalid.freeGenerationReasoningEffort).toBeNull();
 });

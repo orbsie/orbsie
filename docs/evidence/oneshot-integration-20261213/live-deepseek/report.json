@@ -1,0 +1,37 @@
+{
+  "evidenceType": "live-provider-browser",
+  "harnessSource": "345cbe00240c4b30d041cd3e1de3478d0d86fbc2",
+  "mode": "sponsored",
+  "model": "deepseek/deepseek-v4.1-flash-1017",
+  "outputCap": 4096,
+  "maxGenerationRequests": 2,
+  "prompts": [
+    "Build Clockwork Courier, a polished tiny top-down grid puzzle. Use arrow keys/WASD, press mode, 1.6m cells, spawn [0,0.42,0]. Put a blue collectible key at [0,0,-1.6], a locked brass gate at [1.6,0,-1.6], and a purple delivery dock at [3.2,0,0]. Collecting the key opens the gate and gives 5 points; touching the dock with the key wins. The direct east cell [1.6,0,0] must be blocked by a low wall so the winning route is Up, Right, Right, Down. Keep a safe clear path at [3.2,0,-1.6]. No input alone may win. Include readable instructions and clean restart. Use simple original geometry, a small flat floor, and one separate decorative gear labeled Decorative Gear off the route. Start the decorative gear bronze. Commit a fully playable game with a verification suite.",
+    "Paint this decorative gear teal (#00bfa6). Keep its shape and transforms unchanged. Leave every other object and all game rules unchanged."
+  ],
+  "requests": [
+    {
+      "number": 1,
+      "label": "create",
+      "startedAt": "2026-12-13T20:30:00.702Z",
+      "httpStatus": 200,
+      "requestId": "29830fcc-376f-4448-a1f7-060fafe2d3b7",
+      "responseBodyUnavailable": true
+    }
+  ],
+  "blockedGenerationRequests": 0,
+  "status": "failed",
+  "stage": "create",
+  "errors": [],
+  "protectedAccess": "vercel-automation-cookie",
+  "serverBudget": {
+    "outputCap": 4096,
+    "authoringReview": false,
+    "generationContinuations": false
+  },
+  "sponsored": {
+    "model": "deepseek/deepseek-v4.1-flash-1017",
+    "remainingBefore": 2
+  },
+  "failure": "create-failed"
+}
