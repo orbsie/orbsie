@@ -98,6 +98,12 @@ import {
 } from "../surface-materials";
 import { completeGenerationSurfaces } from "./complete-generation-surfaces";
 import { isRecommendedModel, openrouterProviderRouting } from "../model-modes";
+import { isOpenAIModel } from "../openai-model-catalog";
+import {
+  OPENAI_CHAT_COMPLETIONS_URL,
+  openAICompletionParameters,
+  validOpenAIAPIKey,
+} from "./openai-api";
 import {
   generationDiagnostic,
   safeSceneCommandType,
@@ -127,7 +133,10 @@ import {
   decodeStrictSceneCommand,
   StrictSceneSchemaError,
 } from "./strict-scene-schema";
-import type { GenerationOutputFormat } from "./generation-output-format";
+import {
+  resolveGenerationOutputFormat,
+  type GenerationOutputFormat,
+} from "./generation-output-format";
 import type { ModelCapabilities } from "../model-capabilities";
 import {
   ReviewImageValidationError,
@@ -660,7 +669,9 @@ export async function generateCommands({
   modelingFeedback,
   assemblyFit,
   generationFeedback,
-  outputFormat = "ndjson",
+  outputFormat = provider === "openai"
+    ? resolveGenerationOutputFormat({ provider, model })
+    : "ndjson",
   authoringPlan = false,
   authoringCheckpoints = false,
   authoringNotes = false,
@@ -679,7 +690,7 @@ export async function generateCommands({
   reasoningEffort,
   keepaliveIntervalMs = STREAM_KEEPALIVE_INTERVAL_MS,
 }: {
-  provider: "openrouter" | "gateway";
+  provider: "openai" | "openrouter" | "gateway";
   model: string;
   key: string;
   prompt: string;
@@ -719,6 +730,9 @@ export async function generateCommands({
   reasoningEffort?: "low" | "medium" | "high" | "xhigh";
   keepaliveIntervalMs?: number;
 }) {
+  const directOpenAI = provider === "openai";
+  if (directOpenAI && !validOpenAIAPIKey(key)) throw providerFailure(401);
+  if (directOpenAI && !isOpenAIModel(model)) throw providerFailure(404);
   const maxTokens = limitProviderOutputTokens(
     provider,
     model,
@@ -733,7 +747,9 @@ export async function generateCommands({
     claimOutputContinuation = undefined;
   }
   const claimCompaction =
-    provider === "openrouter" ? claimOutputContinuation : undefined;
+    provider === "openrouter" || directOpenAI
+      ? claimOutputContinuation
+      : undefined;
   const observation = observability;
   const consumerAbort = new AbortController();
   const streamSignal = AbortSignal.any([signal, consumerAbort.signal]);
@@ -780,8 +796,9 @@ export async function generateCommands({
     streamSignal,
     () => ({ project: latestProject, provenance, initialReview }),
   );
-  const endpoint =
-    provider === "openrouter"
+  const endpoint = directOpenAI
+    ? OPENAI_CHAT_COMPLETIONS_URL
+    : provider === "openrouter"
       ? "https://openrouter.ai/api/v1/chat/completions"
       : "https://ai-gateway.vercel.sh/v1/chat/completions";
   const providerRouting =
@@ -856,22 +873,29 @@ export async function generateCommands({
   const requestBody = {
     model,
     stream: true,
-    max_tokens: maxTokens,
-    ...(deepSeekCorePass
-      ? {
-          reasoning: {
-            effort: boundedDeepSeekReasoningEffort(maxTokens, reasoningEffort),
-          },
-        }
-      : isRecommendedModel(model)
-        ? { reasoning: { effort: "low" } }
-        : {}),
+    ...(directOpenAI
+      ? openAICompletionParameters(maxTokens)
+      : {
+          max_tokens: maxTokens,
+          ...(deepSeekCorePass
+            ? {
+                reasoning: {
+                  effort: boundedDeepSeekReasoningEffort(
+                    maxTokens,
+                    reasoningEffort,
+                  ),
+                },
+              }
+            : isRecommendedModel(model)
+              ? { reasoning: { effort: "low" } }
+              : {}),
+        }),
     ...(openRouterRoutingWithRequiredParameters
       ? { provider: openRouterRoutingWithRequiredParameters }
       : {}),
     ...(responseFormat ? { response_format: responseFormat } : {}),
     ...(catalogSession ? { tools: catalogToolDefinitions } : {}),
-    ...(catalogSession || deepSeekCorePass
+    ...(catalogSession || deepSeekCorePass || directOpenAI
       ? { stream_options: { include_usage: true } }
       : {}),
     messages,
@@ -925,20 +949,26 @@ export async function generateCommands({
     reviewImage: validatedReviewImage,
     outputFormat,
   });
-  function fetchProvider(body: string, requestSignal: AbortSignal) {
+  async function fetchProvider(body: string, requestSignal: AbortSignal) {
     captureInput("provider-input", ++providerRound, body);
-    return fetch(endpoint, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${key}`,
-        "Content-Type": "application/json",
-        ...(provider === "openrouter"
-          ? { "HTTP-Referer": "https://orbsie.com", "X-Title": "Orbsie" }
-          : {}),
-      },
-      body,
-      signal: requestSignal,
-    });
+    try {
+      return await fetch(endpoint, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${key}`,
+          "Content-Type": "application/json",
+          ...(provider === "openrouter"
+            ? { "HTTP-Referer": "https://orbsie.com", "X-Title": "Orbsie" }
+            : {}),
+        },
+        body,
+        signal: requestSignal,
+        ...(directOpenAI ? { cache: "no-store", redirect: "error" } : {}),
+      });
+    } catch (error) {
+      if (directOpenAI && !requestSignal.aborted) throw providerFailure(502);
+      throw error;
+    }
   }
   const captureResponse = (format: "sse" | "json") =>
     createRawProviderOutput({

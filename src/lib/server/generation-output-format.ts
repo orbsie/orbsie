@@ -1,7 +1,8 @@
 import type { ModelCapabilities } from "../model-capabilities";
+import { isOpenAIModel } from "../openai-model-catalog";
 export type GenerationOutputFormat =
   "ndjson" | "json-object" | "json-schema" | "json-schema-strict";
-type Provider = "openrouter" | "gateway";
+type Provider = "openai" | "openrouter" | "gateway";
 
 const MAX_OVERRIDE_BYTES = 4096;
 const MAX_OVERRIDE_COUNT = 32;
@@ -49,7 +50,9 @@ export function parseGenerationFormatOverrides(
     const model = separator > 0 ? key.slice(separator + 1) : "";
     if (
       key.length > MAX_OVERRIDE_KEY_LENGTH ||
-      (provider !== "openrouter" && provider !== "gateway") ||
+      (provider !== "openai" &&
+        provider !== "openrouter" &&
+        provider !== "gateway") ||
       model.length === 0 ||
       model.length > MAX_OVERRIDE_MODEL_LENGTH ||
       /[\u0000-\u0020\u007f]/.test(model) ||
@@ -79,6 +82,7 @@ export function resolveGenerationOutputFormat({
     `${provider}:${model}`,
   );
   if (selectedOverride) return selectedOverride;
+  if (provider === "openai" && isOpenAIModel(model)) return "json-object";
 
   // Gateway format auto-selection stays conservative until its metadata and
   // acceptance establish a supported structured request shape.

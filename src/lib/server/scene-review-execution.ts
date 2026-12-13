@@ -61,6 +61,12 @@ import { objectReviewEvidenceInstructions } from "../object-review-evidence";
 import { modelingBuildingBlocks } from "../modeling-building-blocks";
 import { shortlistSurfaceMaterials } from "../surface-materials";
 import { isRecommendedModel, openrouterProviderRouting } from "../model-modes";
+import { isOpenAIModel } from "../openai-model-catalog";
+import {
+  OPENAI_CHAT_COMPLETIONS_URL,
+  openAICompletionParameters,
+  validOpenAIAPIKey,
+} from "./openai-api";
 import type { ModelCapabilities } from "../model-capabilities";
 import type { createChatGPTGeneration } from "./chatgpt-generation";
 import { CHATGPT_GENERATION_INSTRUCTION_MAX_BYTES } from "./chatgpt-generation-policy";
@@ -122,7 +128,7 @@ export type HostedSceneReviewGenerator = ReturnType<
 
 export type SceneReviewExecutionInput = {
   requestId?: string;
-  provider: "openrouter" | "gateway" | "chatgpt";
+  provider: "openai" | "openrouter" | "gateway" | "chatgpt";
   model: string;
   /** Required for hosted execution; optional for API providers. */
   effort?: string;
@@ -194,10 +200,11 @@ function record(value: unknown): Record<string, unknown> | undefined {
 function validateInput(input: SceneReviewExecutionInput) {
   if (
     !input ||
-    !["openrouter", "gateway", "chatgpt"].includes(input.provider) ||
+    !["openai", "openrouter", "gateway", "chatgpt"].includes(input.provider) ||
     typeof input.model !== "string" ||
     input.model.length < 1 ||
     input.model.length > 256 ||
+    (input.provider === "openai" && !isOpenAIModel(input.model)) ||
     (input.effort !== undefined &&
       (typeof input.effort !== "string" ||
         input.effort.length < 1 ||
@@ -239,7 +246,9 @@ function validateInput(input: SceneReviewExecutionInput) {
     throw safeError("invalid-input", "The scene review feedback is too large.");
   if (
     input.provider !== "chatgpt" &&
-    (typeof input.key !== "string" || input.key.length === 0)
+    (typeof input.key !== "string" ||
+      input.key.length === 0 ||
+      (input.provider === "openai" && !validOpenAIAPIKey(input.key)))
   )
     throw safeError(
       "invalid-input",
@@ -798,9 +807,15 @@ async function reviewFromProvider(
   reviewData: ReviewContent,
   image: SceneReviewImage | undefined,
 ) {
-  const apiProvider = input.provider === "gateway" ? "gateway" : "openrouter";
-  const endpoint =
-    apiProvider === "openrouter"
+  const directOpenAI = input.provider === "openai";
+  const apiProvider = directOpenAI
+    ? "openai"
+    : input.provider === "gateway"
+      ? "gateway"
+      : "openrouter";
+  const endpoint = directOpenAI
+    ? OPENAI_CHAT_COMPLETIONS_URL
+    : apiProvider === "openrouter"
       ? "https://openrouter.ai/api/v1/chat/completions"
       : "https://ai-gateway.vercel.sh/v1/chat/completions";
   const outputFormat = outputFormatFor(input)!;
@@ -831,8 +846,12 @@ async function reviewFromProvider(
     model: input.model,
     stream: deepSeek,
     ...(deepSeek ? { stream_options: { include_usage: true } } : {}),
-    ...(effort ? { reasoning: { effort } } : {}),
-    max_tokens: maxTokens,
+    ...(directOpenAI
+      ? openAICompletionParameters(maxTokens)
+      : {
+          ...(effort ? { reasoning: { effort } } : {}),
+          max_tokens: maxTokens,
+        }),
     messages: providerMessages(
       measured ? enrichedInstruction : instruction,
       measured ?? reviewData.baseline,
@@ -866,6 +885,7 @@ async function reviewFromProvider(
       },
       body: serialized,
       signal: input.signal,
+      ...(directOpenAI ? { cache: "no-store", redirect: "error" } : {}),
     });
   } catch {
     await requestCapture;
