@@ -1337,7 +1337,37 @@ describe("structured generation envelopes", () => {
     });
   });
 
-  it("uses low effort when the OpenRouter output budget is clamped to 16,384 tokens", async () => {
+  it.each([
+    { configured: undefined, allowance: 32_768, effort: "xhigh" },
+    { configured: "16384", allowance: 16_384, effort: "low" },
+  ])(
+    "clamps the OpenRouter output budget to $allowance with $effort effort",
+    async ({ configured, allowance, effort }) => {
+      vi.stubEnv("ORBSIE_GENERATION_MAX_TOKENS", configured);
+      const fetcher = vi.fn(async () =>
+        responseFor(JSON.stringify(commit) + "\n"),
+      );
+      vi.stubGlobal("fetch", fetcher);
+      const stream = await generateCommands({
+        ...generationOptions("ndjson"),
+        provider: "openrouter",
+        model: DEEPSEEK_FLASH_1017_MODEL,
+        maxTokens: 393_216,
+        reasoningEffort: "xhigh",
+      });
+      await new Response(stream).text();
+      expect(bodyOf(fetcher)).toMatchObject({
+        max_tokens: allowance,
+        reasoning: { effort },
+        stream_options: { include_usage: true },
+      });
+      expect(bodyOf(fetcher).messages[0].content).toContain(
+        "COMPLETE THE CORE IN THIS PASS",
+      );
+    },
+  );
+
+  it("generates with low reasoning effort for Astra at the sponsored allowance", async () => {
     vi.stubEnv("ORBSIE_GENERATION_MAX_TOKENS", undefined);
     const fetcher = vi.fn(async () =>
       responseFor(JSON.stringify(commit) + "\n"),
@@ -1346,36 +1376,12 @@ describe("structured generation envelopes", () => {
     const stream = await generateCommands({
       ...generationOptions("ndjson"),
       provider: "openrouter",
-      model: DEEPSEEK_FLASH_1017_MODEL,
-      maxTokens: 393_216,
-      reasoningEffort: "xhigh",
-    });
-    await new Response(stream).text();
-    expect(bodyOf(fetcher)).toMatchObject({
-      max_tokens: 16_384,
-      reasoning: { effort: "low" },
-      stream_options: { include_usage: true },
-    });
-    expect(bodyOf(fetcher).messages[0].content).toContain(
-      "COMPLETE THE CORE IN THIS PASS",
-    );
-  });
-
-  it("generates with low reasoning effort for Astra at the sponsored allowance", async () => {
-    const fetcher = vi.fn(async () =>
-      responseFor(JSON.stringify(commit) + "\n"),
-    );
-    vi.stubGlobal("fetch", fetcher);
-    const stream = await generateCommands({
-      ...generationOptions("ndjson"),
-      provider: "openrouter",
       model: "openai/gpt-6-astra",
-      maxTokens: 4096,
     });
     await expect(recordsOf(stream)).resolves.toEqual([commit]);
     expect(bodyOf(fetcher)).toMatchObject({
       model: "openai/gpt-6-astra",
-      max_tokens: 4096,
+      max_tokens: 32_768,
       reasoning: { effort: "low" },
     });
   });

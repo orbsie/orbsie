@@ -12,12 +12,13 @@ import { DEEPSEEK_FLASH_1017_MODEL } from "../src/lib/server/free-provider-confi
 afterEach(() => vi.unstubAllEnvs());
 describe("server-owned generation output budgets", () => {
   it.each([
-    [undefined, 16_384],
-    ["", 16_384],
+    [undefined, 32_768],
+    ["", 32_768],
     ["512", 512],
     ["4096", 4_096],
     ["10000", 10_000],
     ["16384", 16_384],
+    ["32768", 32_768],
   ] as const)(
     "applies the %s configuration to every generation profile",
     (configured, expected) => {
@@ -32,7 +33,7 @@ describe("server-owned generation output budgets", () => {
         expect(generationMaxTokens(profile)).toBe(expected);
     },
   );
-  it.each(["0", "-1", "512x", "1.5", "16385", "Infinity", " 512"])(
+  it.each(["0", "-1", "512x", "1.5", "32769", "Infinity", " 512"])(
     "rejects invalid configuration %s instead of using a larger fallback",
     (value) => {
       vi.stubEnv("ORBSIE_GENERATION_MAX_TOKENS", value);
@@ -50,7 +51,7 @@ describe("server-owned generation output budgets", () => {
     expect(reviewMaxTokens(8192)).toBe(512);
   });
   it("uses the provider ceiling only as a further constraint", () => {
-    for (const allowance of [512, 4096, 10_000, 16_384]) {
+    for (const allowance of [512, 4096, 10_000, 16_384, 32_768]) {
       expect(
         limitProviderOutputTokens(
           "openrouter",
@@ -91,6 +92,7 @@ describe("DeepSeek reasoning effort by total output allowance", () => {
 
   it("keeps supported larger-budget settings and always enables reasoning", () => {
     expect(boundedDeepSeekReasoningEffort(16_385)).toBe("xhigh");
+    expect(boundedDeepSeekReasoningEffort(32_768)).toBe("xhigh");
     for (const requested of ["low", "medium", "high", "xhigh"])
       expect(boundedDeepSeekReasoningEffort(16_385, requested)).toBe(requested);
     expect(boundedDeepSeekReasoningEffort(16_385, "none")).toBe("xhigh");

@@ -20,7 +20,8 @@ function stage() {
 }
 
 it.each([
-  { configured: undefined, allowance: 16_384 },
+  { configured: undefined, allowance: 32_768 },
+  { configured: "16384", allowance: 16_384 },
   { configured: "10000", allowance: 10_000 },
   { configured: "4096", allowance: 4_096 },
   { configured: "512", allowance: 512 },

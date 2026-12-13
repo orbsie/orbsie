@@ -94,13 +94,23 @@ function request(extra = {}) {
 }
 
 it.each([
-  { profile: "free", configured: undefined, allowance: 16_384 },
-  { profile: "free", configured: "512", allowance: 512 },
-  { profile: "extended", configured: undefined, allowance: 16_384 },
-  { profile: "extended", configured: "512", allowance: 512 },
+  {
+    profile: "free",
+    configured: undefined,
+    allowance: 32_768,
+    effort: "xhigh",
+  },
+  { profile: "free", configured: "512", allowance: 512, effort: "low" },
+  {
+    profile: "extended",
+    configured: undefined,
+    allowance: 32_768,
+    effort: "xhigh",
+  },
+  { profile: "extended", configured: "512", allowance: 512, effort: "low" },
 ] as const)(
   "sends revision-bound shape evidence through $profile DeepSeek under the $allowance-token cap",
-  async ({ profile, configured, allowance }) => {
+  async ({ profile, configured, allowance, effort }) => {
     const extended = profile === "extended";
     vi.stubEnv("BETTER_AUTH_URL", "https://orbsie.test");
     vi.stubEnv("DATABASE_URL", "synthetic");
@@ -183,7 +193,7 @@ it.each([
     expect(submitted).toMatchObject({
       model: DEEPSEEK_FLASH_1017_MODEL,
       max_tokens: allowance,
-      reasoning: { effort: "low" },
+      reasoning: { effort },
     });
     const payload = JSON.parse(submitted.messages[1].content);
     expect(payload.customPartShapeInspection).toMatchObject({
@@ -439,7 +449,8 @@ it("forces an explicitly configured sponsored Flash connection despite client ov
   );
 });
 it.each([
-  { configured: undefined, allowance: 16_384 },
+  { configured: undefined, allowance: 32_768 },
+  { configured: "16384", allowance: 16_384 },
   { configured: "4096", allowance: 4_096 },
   { configured: "512", allowance: 512 },
 ])(
@@ -499,7 +510,7 @@ it("rejects a disallowed sponsored model before admission or provider calls", as
 });
 
 it("rejects an invalid server budget before admitting or sending a free request", async () => {
-  vi.stubEnv("ORBSIE_GENERATION_MAX_TOKENS", "16385");
+  vi.stubEnv("ORBSIE_GENERATION_MAX_TOKENS", "32769");
   const upstream = vi.fn();
   vi.stubGlobal("fetch", upstream);
   const response = await POST(request());
@@ -595,7 +606,7 @@ it.each([
       const continuation = JSON.parse(String(upstream.mock.calls[1][1]?.body));
       expect(continuation).toMatchObject({
         model: DEEPSEEK_FLASH_1017_MODEL,
-        max_tokens: 16_384,
+        max_tokens: 32_768,
       });
       expect(continuation.messages.at(-1).content).toContain('"id":"rocket"');
     }
@@ -728,7 +739,7 @@ it.each(["rejected-command", "output-limit", "content-filter"] as const)(
     expect(upstream).toHaveBeenCalledTimes(2);
     const continuation = JSON.parse(String(upstream.mock.calls[1][1]?.body));
     const context = JSON.parse(continuation.messages.at(-1).content);
-    expect(continuation.max_tokens).toBe(16_384);
+    expect(continuation.max_tokens).toBe(32_768);
     expect(context).toMatchObject({
       reason,
       project: { entities: [reserved.entity] },
