@@ -4,7 +4,12 @@ import {
   type BrowserModelRecipe,
 } from "./browser-modeling";
 import { evaluateBrowserModelRecipeInWorker } from "./browser-modeling-queue";
-import { bakeBrowserModelGLB } from "./browser-modeling-glb";
+import {
+  bakeBrowserModelGLB,
+  BrowserModelAssetSizeBudgetError,
+} from "./browser-modeling-glb";
+import { BrowserModelBuildError } from "./browser-modeling-errors";
+import { GeneratedGLBValidationError } from "./generated-glb";
 import type {
   BrowserModelEvaluation,
   BrowserModelMeshBounds,
@@ -96,14 +101,25 @@ export async function buildBrowserModel(
   input: BrowserModelRecipe,
   options: BrowserModelBuildOptions,
 ) {
-  const recipe = browserModelRecipeSchema.parse(input);
+  const validation = browserModelRecipeSchema.safeParse(input);
+  if (!validation.success)
+    throw new BrowserModelBuildError(
+      { stage: "model-source", code: "invalid-recipe" },
+      validation.error,
+    );
+  const recipe = validation.data;
   const signal = options.signal;
   signal?.throwIfAborted();
   const color = options.color;
   if (typeof color !== "string" || !/^#[0-9a-fA-F]{6}$/.test(color))
     throw Error("Invalid browser model color.");
 
-  const modelKey = await modelContentKey(recipe);
+  const modelKey = await modelContentKey(recipe).catch((error) => {
+    throw new BrowserModelBuildError(
+      { stage: "model-source", code: "digest" },
+      error,
+    );
+  });
   signal?.throwIfAborted();
   const bakeKey = `${modelKey}:${color.toLowerCase()}`;
   let baked = bakedModels.get(bakeKey);
@@ -122,10 +138,24 @@ export async function buildBrowserModel(
       signal?.throwIfAborted();
       evaluation = freshEvaluation;
     }
-    baked = {
-      glb: bakeBrowserModelGLB(evaluation, { color }),
-      bounds: evaluation.bounds,
-    };
+    try {
+      baked = {
+        glb: bakeBrowserModelGLB(evaluation, { color }),
+        bounds: evaluation.bounds,
+      };
+    } catch (error) {
+      if (error instanceof BrowserModelAssetSizeBudgetError) throw error;
+      throw new BrowserModelBuildError(
+        {
+          stage: "asset-bake",
+          code:
+            error instanceof GeneratedGLBValidationError
+              ? error.code
+              : "unknown",
+        },
+        error,
+      );
+    }
   }
 
   signal?.throwIfAborted();
@@ -135,6 +165,17 @@ export async function buildBrowserModel(
     source: "browser-manifold",
     kernelVersion: BROWSER_MANIFOLD_KERNEL_VERSION,
     bounds: baked.bounds,
+  }).catch((error) => {
+    throw new BrowserModelBuildError(
+      {
+        stage: "asset-storage",
+        code:
+          error instanceof Error && error.name === "QuotaExceededError"
+            ? "quota"
+            : "unknown",
+      },
+      error,
+    );
   });
   signal?.throwIfAborted();
   if (freshEvaluation)

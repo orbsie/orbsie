@@ -361,6 +361,11 @@ describe("automatic generation failure reports", () => {
         operation: 3,
         commandType: "set_geometry",
         issues: [{ code: "invalid_type", path: ["geometry", "private-label"] }],
+        modelingFailure: {
+          stage: "asset-bake",
+          code: "mesh-workload",
+          ...{ recipe: "private geometry" },
+        },
       },
       ...{
         prompt: "private prompt",
@@ -393,6 +398,7 @@ describe("automatic generation failure reports", () => {
           operation: 3,
           commandType: "set_geometry",
           issues: [{ code: "invalid_type", path: ["geometry", "?"] }],
+          modelingFailure: { stage: "asset-bake", code: "mesh-workload" },
         },
       },
     });

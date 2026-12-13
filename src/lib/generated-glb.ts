@@ -70,8 +70,21 @@ const documentSchema = z.object({
   scene: integer.default(0),
 });
 
-function requireValid(condition: unknown, message: string): asserts condition {
-  if (!condition) throw Error(`Invalid generated GLB: ${message}`);
+export class GeneratedGLBValidationError extends Error {
+  constructor(
+    message: string,
+    readonly code: "mesh-workload" | "invalid-glb" = "invalid-glb",
+  ) {
+    super(`Invalid generated GLB: ${message}`);
+  }
+}
+
+function requireValid(
+  condition: unknown,
+  message: string,
+  code?: GeneratedGLBValidationError["code"],
+): asserts condition {
+  if (!condition) throw new GeneratedGLBValidationError(message, code);
 }
 
 /** Validate a deliberately bounded static, untextured triangle subset before GLTFLoader allocates geometry. */
@@ -343,6 +356,7 @@ export function inspectGeneratedGLB(
       requireValid(
         vertices <= MAX_VERTICES && triangles <= MAX_TRIANGLES,
         "mesh workload",
+        "mesh-workload",
       );
     }
     return { vertices, triangles };
@@ -350,6 +364,7 @@ export function inspectGeneratedGLB(
   requireValid(
     meshCosts.reduce((sum, cost) => sum + cost.vertices, 0) <= MAX_VERTICES,
     "aggregate mesh workload",
+    "mesh-workload",
   );
   const parents = new Map<number, number>();
   for (const [id, node] of doc.nodes.entries()) {
@@ -464,6 +479,7 @@ export function inspectGeneratedGLB(
       requireValid(
         vertices <= MAX_VERTICES && triangles <= MAX_TRIANGLES,
         "instanced scene workload",
+        "mesh-workload",
       );
       node.children.forEach((child) => walk(child, world));
     }

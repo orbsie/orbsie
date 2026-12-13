@@ -1,5 +1,9 @@
 import { z } from "zod";
 import {
+  safeBrowserModelFailure,
+  type BrowserModelFailure,
+} from "./browser-modeling-errors";
+import {
   safeSceneApplicationDetail,
   SceneApplicationError,
   type SceneApplicationDetail,
@@ -582,6 +586,7 @@ export type SceneFailureDetails = {
   protocolSubreason?: SceneProtocolSubreason;
   commandType?: SceneCommandType;
   application?: SceneApplicationDetail;
+  modelingFailure?: BrowserModelFailure;
   stage?: ChatGPTGenerationStage;
   reason?: ChatGPTGenerationReason;
 };
@@ -604,6 +609,10 @@ export function safeSceneFailureDetails(
     return;
   const commandType = safeSceneCommandType(source.commandType);
   const application = safeSceneApplicationDetail(source.application);
+  const modelingFailure =
+    commandType === "set_geometry" || commandType === "patch_model_recipe"
+      ? safeBrowserModelFailure(source.modelingFailure)
+      : undefined;
   const stage = (chatGPTGenerationStages as readonly unknown[]).includes(
     source.stage,
   )
@@ -625,6 +634,7 @@ export function safeSceneFailureDetails(
         }),
     ...(commandType ? { commandType } : {}),
     ...(application ? { application } : {}),
+    ...(modelingFailure ? { modelingFailure } : {}),
     ...(stage ? { stage } : {}),
     ...(reason ? { reason } : {}),
   };

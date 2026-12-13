@@ -25,6 +25,8 @@ import { useOrb } from "../src/lib/store";
 import { blankProject, commandSchema } from "../src/lib/protocol";
 import { assertModelingCommand } from "../src/lib/modeling-policy";
 import { BrowserModelAssetSizeBudgetError } from "../src/lib/browser-modeling-glb";
+import { BrowserModelBuildError } from "../src/lib/browser-modeling-errors";
+import { BrowserModelWorkerError } from "../src/lib/browser-modeling-queue";
 import { readGenerationDiagnostics } from "../src/lib/generation-diagnostics-client";
 
 const browserMetadata = {
@@ -211,6 +213,64 @@ it("reports asset budget failures with a typed reason and retains the editable g
     },
   });
   expect(JSON.stringify(diagnostic)).not.toContain(failure.message);
+});
+
+it.each([
+  [
+    new BrowserModelBuildError(
+      { stage: "asset-bake", code: "mesh-workload" },
+      new Error("Private recipe detail"),
+    ),
+    { stage: "asset-bake", code: "mesh-workload" },
+  ],
+  [
+    new BrowserModelWorkerError("timeout", "Private worker detail"),
+    { stage: "manifold-worker", code: "timeout" },
+  ],
+])(
+  "records a safe stage and code for a prepared model failure",
+  async (rejection, modelingFailure) => {
+    const baseline = useOrb.getState().project;
+    mocks.browserBuild.mockRejectedValueOnce(rejection);
+    relay(browserJob);
+    await useOrb.getState().run("Build the selected shape");
+    expect(useOrb.getState().project).toEqual(baseline);
+    const report = readGenerationDiagnostics().findLast(
+      (entry) => entry.kind === "generation",
+    );
+    expect(report?.terminal).toMatchObject({
+      reason: "parser-failure",
+      sceneFailure: {
+        commandType: "set_geometry",
+        operation: 1,
+        modelingFailure,
+      },
+    });
+    expect(JSON.stringify(report)).not.toContain(rejection.message);
+    expect(JSON.stringify(report)).not.toContain(
+      JSON.stringify(browserJob.recipe),
+    );
+  },
+);
+
+it("retains sanitized paths when baked model metadata fails validation", async () => {
+  mocks.browserBuild.mockResolvedValueOnce({
+    ...browserMetadata,
+    sha256: "PRIVATE_INVALID_HASH",
+  });
+  relay(browserJob);
+  await useOrb.getState().run("Build the selected shape");
+  const report = readGenerationDiagnostics().findLast(
+    (entry) => entry.kind === "generation",
+  );
+  expect(report?.terminal?.sceneFailure).toMatchObject({
+    commandType: "set_geometry",
+    modelingFailure: { stage: "command-schema", code: "validation" },
+    issues: expect.arrayContaining([
+      expect.objectContaining({ path: ["geometry", "model", "sha256"] }),
+    ]),
+  });
+  expect(JSON.stringify(report)).not.toContain("PRIVATE_INVALID_HASH");
 });
 
 it("does not leak feedback when loading another project or resetting local data", async () => {

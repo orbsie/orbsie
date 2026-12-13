@@ -41,6 +41,11 @@ import { assertModelingCommand } from "./modeling-policy";
 import { buildBrowserModel } from "./browser-modeling-connection";
 import { BrowserModelAssetSizeBudgetError } from "./browser-modeling-glb";
 import {
+  BrowserModelBuildError,
+  browserModelWorkerFailure,
+  type BrowserModelFailure,
+} from "./browser-modeling-errors";
+import {
   canonicalBrowserProceduralSource,
   hashBrowserProceduralSource,
 } from "./browser-procedural";
@@ -169,7 +174,6 @@ import {
 import {
   generationDiagnostic,
   SceneProtocolError,
-  safeSceneFailureDetails,
   sceneFailureDetailsForRecord,
   type SceneFailureDetails,
 } from "./generation-diagnostics";
@@ -562,7 +566,14 @@ async function bakeAuthoringGeometry(
     | undefined;
   if (job.backend === "browser-procedural") {
     const source = canonicalBrowserProceduralSource(job.source);
-    const sourceHash = await hashBrowserProceduralSource(source);
+    const sourceHash = await hashBrowserProceduralSource(source).catch(
+      (error) => {
+        throw new BrowserModelBuildError(
+          { stage: "model-source", code: "digest" },
+          error,
+        );
+      },
+    );
     recipe = await evaluateBrowserProceduralInWorker(source, { signal });
     authoring = { source, sourceHash };
   } else recipe = job.recipe;
@@ -3836,13 +3847,18 @@ export const useOrb = create<State>((setState, getState) => ({
     let reviewContinuationRevision: number | undefined;
     const writerCurrent = () =>
       !getState().readOnly && activateWriter(project.id);
-    const noteSceneCommandRejection = (error: unknown, input: unknown) => {
+    const noteSceneCommandRejection = (
+      error: unknown,
+      input: unknown,
+      modelingFailure?: BrowserModelFailure,
+    ) => {
       if (
         reviewStarted ||
         !(
           error instanceof SceneApplicationError ||
           error instanceof ZodError ||
-          error instanceof AuthoringEditScopeError
+          error instanceof AuthoringEditScopeError ||
+          modelingFailure
         )
       )
         return;
@@ -3853,8 +3869,10 @@ export const useOrb = create<State>((setState, getState) => ({
             })
           : error,
         cursor.sequence + 1,
-      );
-      if (!details) return;
+      ) ?? {
+        code: "INVALID_SCENE_PROTOCOL",
+        diagnostic: { operation: cursor.sequence + 1, issues: [] },
+      };
       const rejection = {
         error: "Scene rejected.",
         ...details,
@@ -3864,6 +3882,7 @@ export const useOrb = create<State>((setState, getState) => ({
             input && typeof input === "object" && "type" in input
               ? input.type
               : undefined,
+          modelingFailure,
         },
       };
       sceneFailure = sceneFailureDetailsForRecord(rejection);
@@ -3951,6 +3970,35 @@ export const useOrb = create<State>((setState, getState) => ({
         } catch (error) {
           applyFailure = true;
           if (journalCurrent()) {
+            const geometryRejected =
+              error instanceof Error &&
+              error.message.startsWith("[browser-modeling-kernel]");
+            const protocolSubreason =
+              error instanceof BrowserModelAssetSizeBudgetError
+                ? "generated-asset-size-budget"
+                : geometryRejected
+                  ? "model-geometry-rejected"
+                  : undefined;
+            const modelingFailure: BrowserModelFailure =
+              error instanceof BrowserModelAssetSizeBudgetError
+                ? { stage: "asset-bake", code: "size-budget" }
+                : geometryRejected
+                  ? { stage: "manifold-worker", code: "geometry" }
+                  : error instanceof BrowserModelBuildError
+                    ? error.failure
+                    : error instanceof ZodError
+                      ? { stage: "command-schema", code: "validation" }
+                      : (browserModelWorkerFailure(error) ?? {
+                          stage: "model-preparation",
+                          code: "unknown",
+                        });
+            noteSceneCommandRejection(
+              protocolSubreason
+                ? new SceneProtocolError(null, { protocolSubreason })
+                : error,
+              input,
+              modelingFailure,
+            );
             const feedback = modelingFeedbackForFailure({
               projectId: project.id,
               entityId,
@@ -3961,20 +4009,6 @@ export const useOrb = create<State>((setState, getState) => ({
               error,
             });
             setState({ modelingFeedback: feedback });
-            const protocolSubreason =
-              error instanceof BrowserModelAssetSizeBudgetError
-                ? "generated-asset-size-budget"
-                : feedback.error.startsWith("[browser-modeling-kernel]")
-                  ? "model-geometry-rejected"
-                  : undefined;
-            if (protocolSubreason)
-              sceneFailure = safeSceneFailureDetails({
-                code: "INVALID_SCENE_PROTOCOL",
-                commandType: "set_geometry",
-                operation: cursor.sequence + 1,
-                issues: [],
-                protocolSubreason,
-              });
           }
           throw error;
         }
@@ -4012,7 +4046,14 @@ export const useOrb = create<State>((setState, getState) => ({
         // example, a setter targeting an object that no longer exists). Keep
         // that semantic validation failure distinct from a broken stream.
         applyFailure = true;
-        noteSceneCommandRejection(error, input);
+        noteSceneCommandRejection(
+          error,
+          input,
+          command.type === "set_geometry" &&
+            command.geometry.kind === "generated"
+            ? { stage: "scene-application", code: "validation" }
+            : undefined,
+        );
         throw error;
       }
       endInitialWait();

@@ -121,6 +121,22 @@ it("bounds the request and rejects private fields, invalid values and non-failur
         },
       },
     },
+    {
+      ...source,
+      terminal: {
+        ...source.terminal,
+        sceneFailure: {
+          code: "INVALID_SCENE_PROTOCOL",
+          operation: 3,
+          commandType: "set_geometry",
+          issues: [],
+          modelingFailure: {
+            stage: "asset-bake",
+            code: "private recipe details",
+          },
+        },
+      },
+    },
   ]) {
     expect((await submit(invalid)).status).toBe(400);
   }

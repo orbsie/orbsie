@@ -9,7 +9,8 @@ const mocks = vi.hoisted(() => ({
 vi.mock("../src/lib/browser-modeling-queue", () => ({
   evaluateBrowserModelRecipeInWorker: mocks.evaluate,
 }));
-vi.mock("../src/lib/browser-modeling-glb", () => ({
+vi.mock("../src/lib/browser-modeling-glb", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../src/lib/browser-modeling-glb")>()),
   bakeBrowserModelGLB: mocks.bake,
 }));
 vi.mock("../src/lib/generated-models", () => ({
@@ -233,7 +234,9 @@ describe("browser modeling connection", () => {
         });
       else mocks[stage].mockRejectedValueOnce(error);
       const options = { color: "#d18e5a" };
-      await expect(buildBrowserModel(recipe, options)).rejects.toThrow(error);
+      await expect(buildBrowserModel(recipe, options)).rejects.toThrow(
+        error.message,
+      );
       await expect(buildBrowserModel(recipe, options)).resolves.toBe(metadata);
       expect(mocks.evaluate).toHaveBeenCalledTimes(2);
       expect(mocks.bake).toHaveBeenCalledTimes(stage === "evaluate" ? 1 : 2);
@@ -250,6 +253,32 @@ describe("browser modeling connection", () => {
     expect(mocks.evaluate).toHaveBeenCalledOnce();
     expect(mocks.bake).toHaveBeenCalledOnce();
     expect(mocks.save).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps stable diagnostics for GLB workload and storage quota failures", async () => {
+    const { GeneratedGLBValidationError } =
+      await import("../src/lib/generated-glb");
+    const budget = new GeneratedGLBValidationError(
+      "mesh workload",
+      "mesh-workload",
+    );
+    mocks.bake.mockImplementationOnce(() => {
+      throw budget;
+    });
+    const options = { color: "#d18e5a" };
+    await expect(buildBrowserModel(recipe, options)).rejects.toMatchObject({
+      cause: budget,
+      failure: { stage: "asset-bake", code: "mesh-workload" },
+    });
+    const quota = new DOMException(
+      "Private storage error",
+      "QuotaExceededError",
+    );
+    mocks.save.mockRejectedValueOnce(quota);
+    await expect(buildBrowserModel(recipe, options)).rejects.toMatchObject({
+      cause: quota,
+      failure: { stage: "asset-storage", code: "quota" },
+    });
   });
 
   it("checks cancellation during storage and does not retain the aborted build", async () => {
