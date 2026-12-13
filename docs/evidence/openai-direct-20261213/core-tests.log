@@ -1,0 +1,9 @@
+
+ RUN  v4.1.11 /home/marcos/Disk-Combined-8TB/Projects/Personal/orbsie
+
+
+ Test Files  13 passed (13)
+      Tests  339 passed (339)
+   Start at  13:59:41
+   Duration  5.65s (transform 12.67s, setup 0ms, import 36.52s, tests 4.49s, environment 1ms)
+

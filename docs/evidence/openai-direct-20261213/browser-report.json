@@ -1,0 +1,77 @@
+{
+  "evidence": "real local OpenAI connector routes with a synthetic provider",
+  "source": "9b3f39e2feaf70265e6ba61d9d0c356e250f0030",
+  "checkoutSource": "9b3f39e2feaf70265e6ba61d9d0c356e250f0030",
+  "origin": "http://127.0.0.1:3194",
+  "paidProviderCalls": 0,
+  "maxCompletionTokens": 65536,
+  "openRouterRequests": 0,
+  "unexpectedBrowserRequests": 0,
+  "realGenerationRequests": 1,
+  "fixtureBaselines": 1,
+  "pageErrors": 0,
+  "buildId": "3jlWk8ZGPONmisyL1hRH7",
+  "rejectedKey": {
+    "status": 401,
+    "connected": false
+  },
+  "desktop": {
+    "model": "gpt-6-astra",
+    "offeredModels": [
+      "gpt-6-astra",
+      "gpt-6-luna"
+    ],
+    "draftRetained": true
+  },
+  "generation": {
+    "requestId": "3432c373-2560-487d-9753-a774a1ba1870",
+    "projectId": "2969d63b-61a3-4b4d-b603-dd93a29989f1",
+    "revision": 20,
+    "compactionAttempts": [
+      1,
+      2
+    ],
+    "verification": "Game saved. Verified controls, input-driven collection, score, input-driven win, second round, character movement, loss, and round still in progress."
+  },
+  "playback": {
+    "reloaded": true,
+    "connectionKeyClearedOnReload": true,
+    "blockedEast": true,
+    "winScore": 3,
+    "restartScore": 0,
+    "zipSha256": "4c9e253107524f3ee126326f99877bac4dc9b1de0528baf13b297a74e76fbf77"
+  },
+  "phone": {
+    "width": 390,
+    "model": "gpt-6-sol",
+    "offeredModels": [
+      "gpt-6-sol"
+    ],
+    "draftRetained": true
+  },
+  "providerFixtureCalls": 3,
+  "catalogRequests": [
+    {
+      "type": "catalog",
+      "account": "rejected",
+      "status": 401
+    },
+    {
+      "type": "catalog",
+      "account": "desktop",
+      "status": 200
+    },
+    {
+      "type": "catalog",
+      "account": "desktop",
+      "status": 200
+    },
+    {
+      "type": "catalog",
+      "account": "phone",
+      "status": 200
+    }
+  ],
+  "credentialsAbsentFromStorageExportAndLogs": true,
+  "passed": true
+}

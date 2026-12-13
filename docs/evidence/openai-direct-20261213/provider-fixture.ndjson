@@ -1,0 +1,8 @@
+{"type":"preload-ready"}
+{"type":"catalog","account":"rejected","status":401}
+{"type":"catalog","account":"desktop","status":200}
+{"type":"catalog","account":"desktop","status":200}
+{"type":"completion","round":1,"valid":true,"model":"gpt-6-astra","maxCompletionTokens":65536,"lowReasoning":true,"defaultServiceTier":true,"storeDisabled":true,"jsonObject":true,"openRouterFields":false,"compacted":false,"readyWall":false,"readyGhost":false,"collectible":false,"requestBytes":166216}
+{"type":"completion","round":2,"valid":true,"model":"gpt-6-astra","maxCompletionTokens":65536,"lowReasoning":true,"defaultServiceTier":true,"storeDisabled":true,"jsonObject":true,"openRouterFields":false,"compacted":true,"readyWall":true,"readyGhost":false,"collectible":false,"requestBytes":146711}
+{"type":"completion","round":3,"valid":true,"model":"gpt-6-astra","maxCompletionTokens":65536,"lowReasoning":true,"defaultServiceTier":true,"storeDisabled":true,"jsonObject":true,"openRouterFields":false,"compacted":true,"readyWall":true,"readyGhost":true,"collectible":true,"requestBytes":147310}
+{"type":"catalog","account":"phone","status":200}

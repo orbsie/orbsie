@@ -1,0 +1,19 @@
+{
+  "generationMaxTokens": 65536,
+  "generationContinuations": true,
+  "freeGenerationProvider": "openai",
+  "freeGenerationModel": "gpt-6-astra",
+  "freeGenerationReasoningEffort": "low",
+  "accounts": true,
+  "publishing": true,
+  "google": false,
+  "authoringReview": true,
+  "isAdmin": false,
+  "extendedAuthoring": true,
+  "durableBackgroundReview": true,
+  "authoringPlan": true,
+  "authoringCheckpoints": true,
+  "groundedAuthoringProgress": true,
+  "chatgptHosted": false,
+  "chatgptGeneration": false
+}
