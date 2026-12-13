@@ -1,6 +1,6 @@
 # Astra low release — December 13, 2026
 
-Astra low is live at https://orbsie.com. Source `f8f72600`, deployment `dpl_FSmrbmkf9RttYgH2CNBdTMS7STcy`. Sponsored prompts and new OpenRouter connections default to Astra; explicit existing choices are preserved. ChatGPT/Gateway inference remains disabled. Production smoke and exact runtime, worker and material bytes passed.
+Astra low is live at https://orbsie.com. Latest source `11493794`, deployment `dpl_EunmE5Y6VojxFkCgC5rmtVezfibo`. The initial live acceptance used source `f8f72600` on `dpl_FSmrbmkf9RttYgH2CNBdTMS7STcy`; the follow-up clarified test-plan instructions and the connection message. Sponsored prompts and new OpenRouter connections default to Astra; explicit existing choices are preserved. ChatGPT/Gateway inference remains disabled. Production smoke and exact runtime, worker and material bytes passed.
 
 ## Live attempts and retained replay
 
@@ -21,3 +21,5 @@ This proves one live generated game's basic mechanics and retained export, not a
 [Exact-artifact replay](astra-verification-diagnosis.json) confirmed that the verifier correctly rejected the generated test plan. Collecting the key hides the brass gate, so the planned `key → gate → dock` route stops when its gate target disappears. The permanent low wall also cannot satisfy a required passage check that expects it to open or move. The unchanged artifact passes independent explicit keyboard input, 180 neutral frames without a win, reset/replay, and a `key → dock` route checking the actual dynamic brass gate. The original incorrect permanent-wall assertion stays failed. Generation instructions now explicitly distinguish visible route targets and dynamic passage witnesses. No paid call was added to test that clarification.
 
 The clarified instructions passed 174 prompt/envelope checks and an optimized build; the retained real-game regression passed independently. Reproduce it with `npx vitest run tests/retained-astra-game.test.ts`. Repeat the zero-inference public export check with `node docs/evidence/oneshot-integration-20261213/astra-public-replay/replay.mjs NEW_OUTPUT_DIRECTORY`.
+
+[Final public release smoke](production-astra-final/report.json) and [persisted default/configuration](production-astra-final/config.json). Both scoped paid calls remain consumed.

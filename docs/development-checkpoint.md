@@ -2,7 +2,7 @@
 
 ## Astra low and one-shot authoring release — 2026-12-13
 
-Astra low (`openai/gpt-6-astra`, reasoning `low`) is live at **https://orbsie.com**, source `f8f72600`, deployment `dpl_FSmrbmkf9RttYgH2CNBdTMS7STcy`. Sponsored prompts and fresh OpenRouter connections default to Astra; explicit saved choices stay unchanged. ChatGPT and Gateway generation are disabled. Production config confirms Astra/low, plan/checkpoints enabled, existing review enabled, and retired connectors false. Production smoke, player/worker hashes and all three live-generated material files passed. The default and checkpoint environment settings are persisted for future production builds.
+Astra low (`openai/gpt-6-astra`, reasoning `low`) is live at **https://orbsie.com**, source `11493794`, deployment `dpl_EunmE5Y6VojxFkCgC5rmtVezfibo`. Sponsored prompts and fresh OpenRouter connections default to Astra; explicit saved choices stay unchanged. ChatGPT and Gateway generation are disabled. Production config confirms Astra/low, plan/checkpoints enabled, existing review enabled, and retired connectors false. Production smoke, player/worker hashes and all three live-generated material files passed. The default and checkpoint environment settings are persisted for future production builds.
 
 One-shot implementation includes persisted measurable requirements, scoped atomic follow-ups, editable recipe/graph patches, input-dependent win and reset/replay checks, Play instructions, server-enforced output ceilings, exact-snapshot cloud finalization and no inference replay for metadata-sync failure. Ordinary follow-ups preserve previous requirements; explicit redesign can replace them. Sponsored generation supports the one-stream plan.
 
@@ -12,7 +12,7 @@ The two authorized live calls are **consumed**. First DeepSeek reached the 4,096
 
 Deterministic evidence also covers sixteen scoped browser checks/ten edits, four game families winning/losing/restarting in editor and ZIP, browser Manifold editing with exact GLB parity, and WebKit emulated mobile play. Software-rendered performance plateaued in resources but missed provisional latency goals; physical-device and GA gates remain open.
 
-The requested [ChatGPT subscription plan](openai-subscription-plan-20261213.md) uses OpenAI's approved partner path. Registration, browser-runtime permission, credential lifecycle and enforceable output budgets remain external gates; no connector is re-enabled or intake submitted. [Implementation/gates](one-shot-authoring-status.md), [Astra evidence](evidence/oneshot-integration-20261213/astra-validation.json), [production](evidence/oneshot-integration-20261213/production-astra/report.json). Do not make additional live model calls without authorization; retain failed attempts.
+The requested [ChatGPT subscription plan](openai-subscription-plan-20261213.md) uses OpenAI's approved partner path. Registration, browser-runtime permission, credential lifecycle and enforceable output budgets remain external gates; no connector is re-enabled or intake submitted. [Implementation/gates](one-shot-authoring-status.md), [Astra evidence](evidence/oneshot-integration-20261213/astra-validation.json), [production](evidence/oneshot-integration-20261213/production-astra-final/report.json). Do not make additional live model calls without authorization; retain failed attempts.
 
 
 ## OpenRouter-only scope and one-shot authoring proposal — 2026-12-13

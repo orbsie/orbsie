@@ -19,5 +19,11 @@
     "retainedRealArtifactRegressionTests": 1,
     "build": "passed",
     "modelCalls": 0
+  },
+  "finalRelease": {
+    "sourceCommit": "11493794",
+    "build": "pcYfyCGBAGRdXmoNBGbdq",
+    "deployment": "dpl_EunmE5Y6VojxFkCgC5rmtVezfibo",
+    "smoke": "production-astra-final/report.json"
   }
 }
