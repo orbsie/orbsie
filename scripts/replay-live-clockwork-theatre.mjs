@@ -22,6 +22,10 @@ assert.equal(
   "b805d6922da9646b93eadbd90d6d34f1b40837cf0c07c64b5cfc6a1571b7f127",
 );
 const files = unzipSync(archive);
+const originalRuntimeSha256 = sha256(files["runtime.js"]);
+const replacementRuntime = process.env.ORBSIE_CLOCKWORK_RUNTIME_FILE;
+if (replacementRuntime)
+  files["runtime.js"] = await readFile(replacementRuntime);
 const project = JSON.parse(strFromU8(files["project.json"]));
 const { messages, ...editorScene } = scene;
 const { messages: archiveMessages, ...exportedScene } = project;
@@ -47,8 +51,11 @@ const pixels = {
 const viewport = { width: 1280, height: 840 };
 const report = {
   status: "running",
-  kind: "unmodified-live-archive-loopback-replay",
+  kind: replacementRuntime
+    ? "live-archive-with-rebuilt-runtime-loopback-replay"
+    : "unmodified-live-archive-loopback-replay",
   archiveSha256,
+  originalRuntimeSha256,
   runtimeSha256: sha256(files["runtime.js"]),
   sceneId: project.id,
   revision: project.revision,
@@ -317,6 +324,11 @@ try {
     afterWinY: (await frame()).curtain[1],
     completedAtWin: Math.abs(winningHeight - lastPosition[1]) <= 0.05,
   };
+  if (replacementRuntime)
+    assert.ok(
+      report.curtainMotion.completedAtWin,
+      "Curtain must finish before winning.",
+    );
   await screenshot("03-curtain-call-win");
 
   await page.getByRole("button", { name: "Play again" }).click();
