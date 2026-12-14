@@ -1,0 +1,374 @@
+{
+  "passed": true,
+  "variants": [
+    {
+      "tier": "mobile",
+      "assetId": "polyhaven.realistic.moon-rock-01",
+      "sha256": "d703100d40ac091076eb9cd1054ae729d085e3b6b29a7edfcf3065ece2dabf95",
+      "path": "/models/catalog/d703100d40ac091076eb9cd1054ae729d085e3b6b29a7edfcf3065ece2dabf95.glb",
+      "sizeBytes": 415084,
+      "decodedTextureBytes": 1572864,
+      "dimensions": [
+        [
+          256,
+          256
+        ],
+        [
+          512,
+          512
+        ],
+        [
+          256,
+          256
+        ]
+      ]
+    },
+    {
+      "tier": "standard",
+      "assetId": "polyhaven.realistic.moon-rock-01.standard",
+      "sha256": "efbc36a0602794eff7e7770dab6e7ca0dde9b4d832057bf6942069ea6fc45409",
+      "path": "/models/catalog/efbc36a0602794eff7e7770dab6e7ca0dde9b4d832057bf6942069ea6fc45409.glb",
+      "sizeBytes": 922532,
+      "decodedTextureBytes": 6291456,
+      "dimensions": [
+        [
+          512,
+          512
+        ],
+        [
+          1024,
+          1024
+        ],
+        [
+          512,
+          512
+        ]
+      ]
+    },
+    {
+      "tier": "hero",
+      "assetId": "polyhaven.realistic.moon-rock-01.hero",
+      "sha256": "1708fa79312ace07809ba5d95ebdd7d46ccdf50d2e57625e495db40fbeb2fab1",
+      "path": "/models/catalog/1708fa79312ace07809ba5d95ebdd7d46ccdf50d2e57625e495db40fbeb2fab1.glb",
+      "sizeBytes": 1084252,
+      "decodedTextureBytes": 18874368,
+      "dimensions": [
+        [
+          512,
+          512
+        ],
+        [
+          2048,
+          2048
+        ],
+        [
+          512,
+          512
+        ]
+      ]
+    }
+  ],
+  "modes": [
+    {
+      "mode": "editor-upgrade-and-release",
+      "requests": [
+        "/models/catalog/d703100d40ac091076eb9cd1054ae729d085e3b6b29a7edfcf3065ece2dabf95.glb",
+        "/models/catalog/efbc36a0602794eff7e7770dab6e7ca0dde9b4d832057bf6942069ea6fc45409.glb",
+        "/models/catalog/1708fa79312ace07809ba5d95ebdd7d46ccdf50d2e57625e495db40fbeb2fab1.glb"
+      ],
+      "compact": {
+        "rendered": {
+          "width": 512,
+          "geometry": "839c27fc-a50a-4425-92b2-ba6b361923c9",
+          "matrix": [
+            10,
+            0,
+            0,
+            0,
+            0,
+            10,
+            0,
+            0,
+            0,
+            0,
+            10,
+            0,
+            0,
+            0.02606769325211644,
+            0,
+            1
+          ],
+          "camera": [
+            0,
+            9.999999999999998,
+            17.320508075688775
+          ],
+          "gpuTextures": 4,
+          "radius": 0.10929141632845685
+        },
+        "observed": [
+          512
+        ],
+        "disposals": [],
+        "error": ""
+      },
+      "standard": {
+        "rendered": {
+          "width": 1024,
+          "geometry": "839c27fc-a50a-4425-92b2-ba6b361923c9",
+          "matrix": [
+            10,
+            0,
+            0,
+            0,
+            0,
+            10,
+            0,
+            0,
+            0,
+            0,
+            10,
+            0,
+            0,
+            0.02606769325211644,
+            0,
+            1
+          ],
+          "camera": [
+            0,
+            5.379444375946744,
+            9.317470975630416
+          ],
+          "gpuTextures": 7,
+          "radius": 0.10929141632845685
+        },
+        "observed": [
+          512,
+          1024
+        ],
+        "disposals": [],
+        "error": ""
+      },
+      "hero": {
+        "rendered": {
+          "width": 2048,
+          "geometry": "839c27fc-a50a-4425-92b2-ba6b361923c9",
+          "matrix": [
+            10,
+            0,
+            0,
+            0,
+            0,
+            10,
+            0,
+            0,
+            0,
+            0,
+            10,
+            0,
+            0,
+            0.02606769325211644,
+            0,
+            1
+          ],
+          "camera": [
+            0,
+            2.187118869522147,
+            3.7882010042049656
+          ],
+          "gpuTextures": 7,
+          "radius": 0.10929141632845685
+        },
+        "observed": [
+          512,
+          1024,
+          2048
+        ],
+        "disposals": [
+          1024,
+          512,
+          512
+        ],
+        "error": ""
+      },
+      "downgraded": {
+        "rendered": {
+          "width": 512,
+          "geometry": "839c27fc-a50a-4425-92b2-ba6b361923c9",
+          "matrix": [
+            10,
+            0,
+            0,
+            0,
+            0,
+            10,
+            0,
+            0,
+            0,
+            0,
+            10,
+            0,
+            0,
+            0.02606769325211644,
+            0,
+            1
+          ],
+          "camera": [
+            0,
+            9.999999999999996,
+            17.32050807568877
+          ],
+          "gpuTextures": 7,
+          "radius": 0.10929141632845685
+        },
+        "observed": [
+          512,
+          1024,
+          2048,
+          512
+        ],
+        "disposals": [
+          1024,
+          512,
+          512,
+          2048,
+          512,
+          512
+        ],
+        "error": ""
+      }
+    },
+    {
+      "mode": "close-mobile",
+      "requests": [
+        "/models/catalog/d703100d40ac091076eb9cd1054ae729d085e3b6b29a7edfcf3065ece2dabf95.glb"
+      ],
+      "displayed": {
+        "width": 512,
+        "geometry": "1082728b-433c-4dea-951a-e2667daf7ca5",
+        "matrix": [
+          10,
+          0,
+          0,
+          0,
+          0,
+          10,
+          0,
+          0,
+          0,
+          0,
+          10,
+          0,
+          0,
+          0.02606769325211644,
+          0,
+          1
+        ],
+        "camera": [
+          0,
+          2.0499999999999994,
+          3.5507041555161982
+        ],
+        "gpuTextures": 4,
+        "radius": 0.10929141632845685
+      }
+    },
+    {
+      "mode": "close-standard",
+      "requests": [
+        "/models/catalog/d703100d40ac091076eb9cd1054ae729d085e3b6b29a7edfcf3065ece2dabf95.glb",
+        "/models/catalog/efbc36a0602794eff7e7770dab6e7ca0dde9b4d832057bf6942069ea6fc45409.glb"
+      ],
+      "displayed": {
+        "width": 1024,
+        "geometry": "6986f688-c382-49fb-9139-bc25b486d88b",
+        "matrix": [
+          10,
+          0,
+          0,
+          0,
+          0,
+          10,
+          0,
+          0,
+          0,
+          0,
+          10,
+          0,
+          0,
+          0.02606769325211644,
+          0,
+          1
+        ],
+        "camera": [
+          0,
+          2.0499999999999994,
+          3.5507041555161982
+        ],
+        "gpuTextures": 7,
+        "radius": 0.10929141632845685
+      }
+    },
+    {
+      "mode": "close-hero",
+      "requests": [
+        "/models/catalog/d703100d40ac091076eb9cd1054ae729d085e3b6b29a7edfcf3065ece2dabf95.glb",
+        "/models/catalog/1708fa79312ace07809ba5d95ebdd7d46ccdf50d2e57625e495db40fbeb2fab1.glb"
+      ],
+      "displayed": {
+        "width": 2048,
+        "geometry": "6cd47680-29ce-4516-851c-9e4ceab8238b",
+        "matrix": [
+          10,
+          0,
+          0,
+          0,
+          0,
+          10,
+          0,
+          0,
+          0,
+          0,
+          10,
+          0,
+          0,
+          0.02606769325211644,
+          0,
+          1
+        ],
+        "camera": [
+          0,
+          2.0499999999999994,
+          3.5507041555161982
+        ],
+        "gpuTextures": 7,
+        "radius": 0.10929141632845685
+      },
+      "unmountDisposedHero": true
+    },
+    {
+      "mode": "offline-compact-software",
+      "requests": [
+        "/offline/models/catalog/d703100d40ac091076eb9cd1054ae729d085e3b6b29a7edfcf3065ece2dabf95.glb"
+      ],
+      "fullFamilyInZip": true,
+      "catalogInZip": true
+    }
+  ],
+  "externalRequests": [],
+  "pageErrors": [],
+  "sameCameraTextureDifferences": [
+    {
+      "left": "mobile",
+      "right": "standard",
+      "changedPixels": 6636,
+      "meanAbsoluteChannelDelta": 0.5967079772079772
+    },
+    {
+      "left": "standard",
+      "right": "hero",
+      "changedPixels": 108,
+      "meanAbsoluteChannelDelta": 0.2926965811965812
+    }
+  ]
+}

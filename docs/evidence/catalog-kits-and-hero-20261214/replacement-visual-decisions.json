@@ -1,0 +1,107 @@
+{
+  "schemaVersion": "orbsie.catalog-focal-review/v1",
+  "scope": "11 replacements for the initial 50",
+  "browserReportSha256": "6583662ad08ffd6db4cf2a92f84346242c1426e1387c706c78b79c3faf2db698",
+  "decisions": [
+    {
+      "id": "gobkit.dino.trex",
+      "sha256": "899d71cb521bc0de99eea33f3b4a5704e3c5aaab1251bae48d76d7cb778735f2",
+      "sourceArchiveSha256": "b950716a36d27b10f0b1b1bb2c79251b4e406e1d230d7e73bda39a8c64156253",
+      "focus": "Serrated mouth, tiny forelimbs and substantial tail read together in a low prehistoric encounter frame.",
+      "decision": "focal-appearance-accepted",
+      "reviewedViews": 2,
+      "reviewedSourcePoses": 2
+    },
+    {
+      "id": "gobkit.dino.stegosaurus",
+      "sha256": "5ad3c037edadf700dbb97bb14b469b063859276c3b32abe08345ee7348706e7f",
+      "sourceArchiveSha256": "b950716a36d27b10f0b1b1bb2c79251b4e406e1d230d7e73bda39a8c64156253",
+      "focus": "Back plates and tail spikes stay recognizable through the source walking pose.",
+      "decision": "focal-appearance-accepted",
+      "reviewedViews": 2,
+      "reviewedSourcePoses": 2
+    },
+    {
+      "id": "gobkit.dino.pterodactylus",
+      "sha256": "42acca1f40b20f7f9675b9919cac956366f6e1810dc5106c4a3274eccafe350f",
+      "sourceArchiveSha256": "b950716a36d27b10f0b1b1bb2c79251b4e406e1d230d7e73bda39a8c64156253",
+      "focus": "Long beak and near-triangular wings read as an overhead prehistoric figure.",
+      "decision": "focal-appearance-accepted",
+      "reviewedViews": 2,
+      "reviewedSourcePoses": 2
+    },
+    {
+      "id": "gobkit.animal007.scorpion",
+      "sha256": "07a8542dfcbf24a79fdbe3641f49bf5dbcb278f27dbca56e8321aee559f095c7",
+      "sourceArchiveSha256": "c7e57148db1c9b771c2978e3fa0cbbc521bbfcb5b22861bd3740e345ee043293",
+      "focus": "Tail, pincers and multi-leg body are readable in a low desert close-up.",
+      "decision": "focal-appearance-accepted",
+      "reviewedViews": 2,
+      "reviewedSourcePoses": 2
+    },
+    {
+      "id": "gobkit.birds.peacock",
+      "sha256": "fee9501102342fc020de97985169feec126d4d478d5ce538375929aad4be148b",
+      "sourceArchiveSha256": "7cf64f45a8c155918859c207773e4b53ef99103b9c4ebd32242c8400c3903cef",
+      "focus": "Layered tail plumage and high head crest support a formal garden centerpiece.",
+      "decision": "focal-appearance-accepted",
+      "reviewedViews": 2,
+      "reviewedSourcePoses": 2
+    },
+    {
+      "id": "gobkit.animal013.barnowl",
+      "sha256": "9bc5c2d1197cbcc5319a55d7538f6cbaeaae58671e048390f52d5ec2367725b2",
+      "sourceArchiveSha256": "077dc5bda43e6050a35c5efda08b8918b07d8b491cb70053bfaa7d1ca4e02868",
+      "focus": "Pale heart-shaped face and broad wings distinguish a woodland portrait.",
+      "decision": "focal-appearance-accepted",
+      "reviewedViews": 2,
+      "reviewedSourcePoses": 2
+    },
+    {
+      "id": "kenney.winter.nutcracker",
+      "sha256": "f352bdca7e1eb7cda55dd4e9c220b5fc8b08ab82346b30e37fb5a07c1cbeff51",
+      "sourceArchiveSha256": "fde4d514d7297388d98058e8933ff614e071886f7ce57f9aea4b00d7698dd769",
+      "focus": "Painted uniform, mouth and hat silhouette support a holiday display portrait.",
+      "decision": "focal-appearance-accepted",
+      "reviewedViews": 2,
+      "reviewedSourcePoses": 0
+    },
+    {
+      "id": "kenney.winter.tree-decorated-snow",
+      "sha256": "ba2bb95195baf556b626c7df61212623d3989a60d6be01c63708d42dac4e9ce8",
+      "sourceArchiveSha256": "fde4d514d7297388d98058e8933ff614e071886f7ce57f9aea4b00d7698dd769",
+      "focus": "Snow, warm decorations and tiered branches define a snowy village centerpiece.",
+      "decision": "focal-appearance-accepted",
+      "reviewedViews": 2,
+      "reviewedSourcePoses": 0
+    },
+    {
+      "id": "kenney.survival.workbench-anvil",
+      "sha256": "5ee49a601d4721de61c6328a0c02ec6fe132344dfbdb59a377b6f19b548445ae",
+      "sourceArchiveSha256": "c3586341b5932c87eb43d75d915434f47daed168b17ed36a03e8ca9977c7443e",
+      "focus": "Distinct anvil, timber work surface and braces support a workshop inspection shot.",
+      "decision": "focal-appearance-accepted",
+      "reviewedViews": 2,
+      "reviewedSourcePoses": 0
+    },
+    {
+      "id": "kenney.moonbase.satellite-dish-detailed",
+      "sha256": "143dd36b2c427e3201110967a18fd836bc7aa8002dbf3e44efa42c75fbb44ae5",
+      "sourceArchiveSha256": "d5d7cdf2635ed5a43a9187deaf409b6f47484e402321128341d3c3698e9ef4d9",
+      "focus": "Reflector ribs and dish mounting frame read against an open lunar skyline.",
+      "decision": "focal-appearance-accepted",
+      "reviewedViews": 2,
+      "reviewedSourcePoses": 0
+    },
+    {
+      "id": "kenney.nature.statue-ring",
+      "sha256": "5c62e4165f7a76436faa0b20e98b47d0a9e5021dcbf2a0eef0cdf0912180f02c",
+      "sourceArchiveSha256": "fa7974a0d342bfe63c38664ba9f8ec1a4aab8ea25f099bdc56870e33588c4d9d",
+      "focus": "Heavy pierced stone and worked edges form a landmark in a quiet ruins composition.",
+      "decision": "supporting-only",
+      "reviewedViews": 2,
+      "reviewedSourcePoses": 0,
+      "reason": "The plain beveled six-sided opening and plinth form a readable portal marker. Use architectural context or richer sculpted surfaces to support a focal close-up."
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "schemaVersion": "orbsie.catalog-focal-review/v1",
+  "scope": "final finalist",
+  "browserReportSha256": "18f56248bf92ef428c77c5e39e2138a8ba805049fc5ed554cfbdde51180565ab",
+  "decisions": [
+    {
+      "id": "kaykit.restaurant.kitchentable-sink-large-decorated",
+      "sha256": "7404c13fb9e90d9e02dbb6c2e9b54f4eda80ca36ae980177e5e975428f19dc66",
+      "sourceArchiveSha256": "5d2ebd136bfe116b78d5e931e0ceb14391fac3dee29e561d962b5fff90101d0a",
+      "focus": "Basin, dishes and rack form a distinct dishwashing station for a tight kitchen work-area shot.",
+      "decision": "focal-appearance-accepted",
+      "reviewedViews": 2,
+      "reviewedSourcePoses": 0
+    }
+  ]
+}

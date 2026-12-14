@@ -1,0 +1,14 @@
+{
+  "schemaVersion": "orbsie.catalog-stage-verification/v1",
+  "modelCount": 1,
+  "animationCount": 0,
+  "licenseCount": 1,
+  "reports": [
+    {
+      "id": "polyhaven.realistic.fern-02-cutout",
+      "sha256": "55d2c88173a5b2eba37d639a8f11b7a998185356aa8f3e3a3c38503c02141aca",
+      "sizeBytes": 12560,
+      "animated": false
+    }
+  ]
+}

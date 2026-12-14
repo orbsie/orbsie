@@ -56,6 +56,10 @@ if (command === "objects" && args.shift() === "describe") {
   const conditionArg = args.find((arg) => arg.startsWith("--if-generation-match="));
   const condition = conditionArg?.slice("--if-generation-match=".length);
   const source = args.at(-2); const destination = args.at(-1); const current = state.objects[destination];
+  if (process.env.MOCK_TRANSIENT_WRITE && destination.includes("/models/") && !state.transientWrite) {
+    state.transientWrite = true; fs.writeFileSync(stateFile, JSON.stringify(state));
+    process.stderr.write("503 service unavailable"); process.exit(1);
+  }
   if (condition === "0" && current) { process.stderr.write("ERROR: 412 conditionNotMet: ifGenerationMatch=0 failed\\n"); process.exit(1); }
   if (condition && condition !== "0" && (!current || current.generation !== condition)) { process.stderr.write("ERROR: 412 conditionNotMet: generation precondition failed\\n"); process.exit(1); }
   const bytes = fs.readFileSync(source);
@@ -427,3 +431,25 @@ it("requires all pinned detail payloads but counts and searches one canonical mo
   expect(collision.status).not.toBe(0);
   expect(collision.stderr).toContain("already assigned");
 }, 15_000);
+
+it("retries a transient create-only write and verifies the immutable existing bytes", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "orbsie-upload-transient-"));
+  temporary.push(directory);
+  const mock = await setupMock(directory);
+  const pack = await stagePack(directory, "upload");
+  await seedPack(mock.stateFile, pack);
+  const result = spawnSync(
+    process.execPath,
+    [join(root, "scripts/publish-catalog-objects.mjs"), pack.staged, bucket],
+    {
+      env: { ...mock.env, MOCK_TRANSIENT_WRITE: "1" },
+      encoding: "utf8",
+      timeout: 10000,
+    },
+  );
+  expect(result.status, result.stderr).toBe(0);
+  expect(
+    JSON.parse(await readFile(mock.stateFile, "utf8")).transientWrite,
+  ).toBe(true);
+  expect(result.stdout).toContain("Verified 2 immutable catalog objects");
+});

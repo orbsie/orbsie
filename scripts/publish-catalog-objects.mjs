@@ -119,8 +119,9 @@ function gcloudOnce(args, maxBuffer) {
   });
 }
 
-// Only read-back is retried: an interrupted create-only write is resolved by its
-// exact content hash. A digest mismatch is never retried or accepted.
+// Reads and create-only immutable writes may retry transient transport failures.
+// A retry cannot overwrite an object; every result is verified by exact hash.
+// Digest mismatches are never retried or accepted.
 async function gcloud(args, maxBuffer) {
   for (let attempt = 0; ; attempt++) {
     try {
@@ -131,7 +132,10 @@ async function gcloud(args, maxBuffer) {
         /\b(?:408|429|500|502|503|504)\b|timed? out|ECONNRESET|EAI_AGAIN|temporarily|service unavailable/i.test(
           `${error.message} ${error.stderr}`,
         );
-      if (args[0] !== "cat" || !transient || attempt >= 2) throw error;
+      const safeRetry =
+        args[0] === "cat" ||
+        (args[0] === "cp" && args.includes("--if-generation-match=0"));
+      if (!safeRetry || !transient || attempt >= 2) throw error;
       await new Promise((resolve) => setTimeout(resolve, 150 * (attempt + 1)));
     }
   }

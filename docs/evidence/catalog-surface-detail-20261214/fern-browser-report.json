@@ -1,0 +1,112 @@
+{
+  "passed": true,
+  "externalRequests": [],
+  "pageErrors": [],
+  "modes": [
+    {
+      "mode": "editor-webgl",
+      "pixels": {
+        "amber": 4558,
+        "magenta": 2714,
+        "fern": 712
+      },
+      "disposedTextures": 4
+    },
+    {
+      "mode": "standalone-software",
+      "pixels": {
+        "amber": 3501,
+        "magenta": 1876,
+        "fern": 1295
+      }
+    }
+  ],
+  "assets": [
+    {
+      "id": "fixture.cutout-emitter",
+      "path": "/models/catalog/b2b8d43f1d801ab05964ec79b726382334cd7af36b8e1e87a619ffb40a463fc7.glb",
+      "sizeBytes": 1456,
+      "sha256": "b2b8d43f1d801ab05964ec79b726382334cd7af36b8e1e87a619ffb40a463fc7",
+      "tags": [],
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 2,
+        "vertices": 6,
+        "materials": [
+          "Surface calibration card"
+        ],
+        "textureCount": 2,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [
+          -1,
+          0,
+          0
+        ],
+        "max": [
+          1,
+          2,
+          0
+        ],
+        "size": [
+          2,
+          2,
+          0
+        ]
+      },
+      "materialProfile": {
+        "schemaVersion": "orbsie.catalog-surface/v1",
+        "alphaCutoff": 0.5,
+        "emissiveMap": true
+      }
+    },
+    {
+      "id": "fixture.fern-02-cutout",
+      "path": "/models/catalog/55d2c88173a5b2eba37d639a8f11b7a998185356aa8f3e3a3c38503c02141aca.glb",
+      "sizeBytes": 12560,
+      "sha256": "55d2c88173a5b2eba37d639a8f11b7a998185356aa8f3e3a3c38503c02141aca",
+      "tags": [],
+      "sourceId": "poly-haven-fern-02",
+      "gltf": {
+        "version": "2.0",
+        "meshes": 1,
+        "nodes": 1,
+        "primitives": 1,
+        "triangles": 36,
+        "vertices": 108,
+        "materials": [
+          "Fern 02 rosette cutout"
+        ],
+        "textureCount": 1,
+        "embeddedTextures": true,
+        "animationCount": 0
+      },
+      "bounds": {
+        "min": [
+          -0.7666489481925964,
+          -0.00535754207521677,
+          -0.827458918094635
+        ],
+        "max": [
+          0.7678569555282593,
+          0.3841001093387604,
+          0.6699832081794739
+        ],
+        "size": [
+          1.5345059037208557,
+          0.38945765141397715,
+          1.4974421262741089
+        ]
+      },
+      "materialProfile": {
+        "schemaVersion": "orbsie.catalog-surface/v1",
+        "alphaCutoff": 0.42
+      }
+    }
+  ]
+}

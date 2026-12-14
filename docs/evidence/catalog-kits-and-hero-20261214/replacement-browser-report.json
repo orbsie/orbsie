@@ -1,0 +1,243 @@
+{
+  "origin": "http://127.0.0.1:3188",
+  "renderer": {
+    "width": 480,
+    "height": 360,
+    "closeViews": [
+      "front-three-quarter",
+      "rear-three-quarter"
+    ],
+    "motionAngles": [
+      0.23,
+      0.61
+    ]
+  },
+  "pages": [
+    {
+      "id": "gobkit-dino-pack-20261214",
+      "results": [
+        {
+          "id": "gobkit.dino.trex",
+          "sha256": "899d71cb521bc0de99eea33f3b4a5704e3c5aaab1251bae48d76d7cb778735f2",
+          "vertices": 1560,
+          "texture": [
+            512,
+            512
+          ],
+          "views": 2,
+          "motion": {
+            "clipId": "clip-1",
+            "clipName": "walk",
+            "samples": 2,
+            "maxDelta": 0.16354873776435852
+          },
+          "doubleSided": false,
+          "normalTexture": null,
+          "packedTexture": null,
+          "decodeMs": 30.3
+        },
+        {
+          "id": "gobkit.dino.stegosaurus",
+          "sha256": "5ad3c037edadf700dbb97bb14b469b063859276c3b32abe08345ee7348706e7f",
+          "vertices": 2946,
+          "texture": [
+            512,
+            512
+          ],
+          "views": 2,
+          "motion": {
+            "clipId": "clip-1",
+            "clipName": "walk",
+            "samples": 2,
+            "maxDelta": 0.19815809279680252
+          },
+          "doubleSided": false,
+          "normalTexture": null,
+          "packedTexture": null,
+          "decodeMs": 13.8
+        },
+        {
+          "id": "gobkit.dino.pterodactylus",
+          "sha256": "42acca1f40b20f7f9675b9919cac956366f6e1810dc5106c4a3274eccafe350f",
+          "vertices": 2274,
+          "texture": [
+            512,
+            512
+          ],
+          "views": 2,
+          "motion": {
+            "clipId": "clip-1",
+            "clipName": "walk",
+            "samples": 2,
+            "maxDelta": 0.2111070528626442
+          },
+          "doubleSided": false,
+          "normalTexture": null,
+          "packedTexture": null,
+          "decodeMs": 13.4
+        }
+      ]
+    },
+    {
+      "id": "gobkit-animal007-pack-20261214",
+      "results": [
+        {
+          "id": "gobkit.animal007.scorpion",
+          "sha256": "07a8542dfcbf24a79fdbe3641f49bf5dbcb278f27dbca56e8321aee559f095c7",
+          "vertices": 2160,
+          "texture": [
+            512,
+            512
+          ],
+          "views": 2,
+          "motion": {
+            "clipId": "clip-1",
+            "clipName": "walk",
+            "samples": 2,
+            "maxDelta": 0.2520597577095032
+          },
+          "doubleSided": false,
+          "normalTexture": null,
+          "packedTexture": null,
+          "decodeMs": 18
+        }
+      ]
+    },
+    {
+      "id": "gobkit-birds-pack-20261214",
+      "results": [
+        {
+          "id": "gobkit.birds.peacock",
+          "sha256": "fee9501102342fc020de97985169feec126d4d478d5ce538375929aad4be148b",
+          "vertices": 2202,
+          "texture": [
+            512,
+            512
+          ],
+          "views": 2,
+          "motion": {
+            "clipId": "clip-1",
+            "clipName": "walk",
+            "samples": 2,
+            "maxDelta": 0.12713515758514404
+          },
+          "doubleSided": false,
+          "normalTexture": null,
+          "packedTexture": null,
+          "decodeMs": 19.8
+        }
+      ]
+    },
+    {
+      "id": "gobkit-animal013-pack-20261214",
+      "results": [
+        {
+          "id": "gobkit.animal013.barnowl",
+          "sha256": "9bc5c2d1197cbcc5319a55d7538f6cbaeaae58671e048390f52d5ec2367725b2",
+          "vertices": 1560,
+          "texture": [
+            512,
+            512
+          ],
+          "views": 2,
+          "motion": {
+            "clipId": "clip-1",
+            "clipName": "walk",
+            "samples": 2,
+            "maxDelta": 0.16581203043460846
+          },
+          "doubleSided": false,
+          "normalTexture": null,
+          "packedTexture": null,
+          "decodeMs": 18.6
+        }
+      ]
+    },
+    {
+      "id": "kenney-holiday-kit-20261214",
+      "results": [
+        {
+          "id": "kenney.winter.nutcracker",
+          "sha256": "f352bdca7e1eb7cda55dd4e9c220b5fc8b08ab82346b30e37fb5a07c1cbeff51",
+          "vertices": 2436,
+          "texture": [
+            256,
+            256
+          ],
+          "views": 2,
+          "doubleSided": true,
+          "normalTexture": null,
+          "packedTexture": null,
+          "decodeMs": 24.3
+        },
+        {
+          "id": "kenney.winter.tree-decorated-snow",
+          "sha256": "ba2bb95195baf556b626c7df61212623d3989a60d6be01c63708d42dac4e9ce8",
+          "vertices": 2430,
+          "texture": [
+            256,
+            256
+          ],
+          "views": 2,
+          "doubleSided": true,
+          "normalTexture": null,
+          "packedTexture": null,
+          "decodeMs": 7.3
+        }
+      ]
+    },
+    {
+      "id": "kenney-survival-kit-20261214",
+      "results": [
+        {
+          "id": "kenney.survival.workbench-anvil",
+          "sha256": "5ee49a601d4721de61c6328a0c02ec6fe132344dfbdb59a377b6f19b548445ae",
+          "vertices": 894,
+          "texture": [
+            256,
+            256
+          ],
+          "views": 2,
+          "doubleSided": true,
+          "normalTexture": null,
+          "packedTexture": null,
+          "decodeMs": 24.6
+        }
+      ]
+    },
+    {
+      "id": "kenney-space-kit-20261214",
+      "results": [
+        {
+          "id": "kenney.moonbase.satellite-dish-detailed",
+          "sha256": "143dd36b2c427e3201110967a18fd836bc7aa8002dbf3e44efa42c75fbb44ae5",
+          "vertices": 1170,
+          "texture": null,
+          "views": 2,
+          "doubleSided": false,
+          "normalTexture": null,
+          "packedTexture": null,
+          "decodeMs": 15.9
+        }
+      ]
+    },
+    {
+      "id": "kenney-nature-kit-expansion-20261214",
+      "results": [
+        {
+          "id": "kenney.nature.statue-ring",
+          "sha256": "5c62e4165f7a76436faa0b20e98b47d0a9e5021dcbf2a0eef0cdf0912180f02c",
+          "vertices": 228,
+          "texture": null,
+          "views": 2,
+          "doubleSided": false,
+          "normalTexture": null,
+          "packedTexture": null,
+          "decodeMs": 14
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "external": []
+}

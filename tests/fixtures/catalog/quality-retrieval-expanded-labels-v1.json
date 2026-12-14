@@ -1,0 +1,1757 @@
+{
+  "schemaVersion": "orbsie.catalog-quality-retrieval-expanded-labels/v1",
+  "benchmarkVersion": "orbsie.catalog-quality-benchmark/v1",
+  "baselineLabelsSha256": "9d12a188c255136eec3371f9d2e3d083b696879b2c84d361bfbe353cef741515",
+  "baselineReleaseSha256": "3810cfa3e6164f6935b31c2cba2501a04326fc737bdfd233d2251d64d41f7196",
+  "combinedAdmissionAuditSha256": "7561990cb30a400355f540a6501e947312834dea5391ad1f78401376915fe38f",
+  "expandedSnapshotSha256": "223d2138a8c5900f25793cc12ba6908b81b43c78a0bd42a5078b36d43cf4dc42",
+  "expandedModelCount": 1528,
+  "labels": [
+    {
+      "caseId": "game-01-maze",
+      "roleId": "entrance",
+      "query": "marked spawn entrance",
+      "status": "accepted",
+      "acceptableIdGroups": [
+        ["kaykit.halloween.arch", "kaykit.dungeon.stone-doorway"],
+        ["kenney.platformer.sign", "kenney.platformer.arrow"]
+      ],
+      "reason": "Visible entrance geometry and a separate sign mesh."
+    },
+    {
+      "caseId": "game-01-maze",
+      "roleId": "hedges",
+      "query": "solid three-dimensional maze with branches and dead ends",
+      "status": "accepted",
+      "acceptableIdGroups": [
+        ["kenney.platformer.hedge"],
+        ["kenney.platformer.hedge-corner"]
+      ],
+      "reason": "A continuous straight span and L-corner share the same footing. Solid layout is authored."
+    },
+    {
+      "caseId": "game-01-maze",
+      "roleId": "keys",
+      "query": "three separately reachable brass keys",
+      "status": "accepted",
+      "acceptableIdGroups": [
+        ["kaykit.dungeon.metal-key", "kenney.platformer.key"]
+      ],
+      "reason": "Both provide a repeatable individual key mesh."
+    },
+    {
+      "caseId": "game-01-maze",
+      "roleId": "gate",
+      "query": "exit gate and threshold",
+      "status": "accepted",
+      "acceptableIdGroups": [
+        ["kaykit.dungeon.gated-wall", "kaykit.halloween.arch-gate"]
+      ],
+      "reason": "Each mesh includes a barred opening and a surrounding architectural threshold."
+    },
+    {
+      "caseId": "game-01-maze",
+      "roleId": "hud",
+      "query": "key count, countdown, result and restart controls",
+      "status": "runtime-or-capability-gap",
+      "reason": "HUD and countdown are authored interface and game state"
+    },
+    {
+      "caseId": "game-02-crystal-bounce",
+      "roleId": "islands",
+      "query": "separated floating terrain and spawn",
+      "status": "accepted",
+      "acceptableIdGroups": [
+        ["kenney.nature.platform-grass", "kenney.mini-forest.platform"]
+      ],
+      "reason": "Both are identifiable terrain platforms."
+    },
+    {
+      "caseId": "game-02-crystal-bounce",
+      "roleId": "mushrooms",
+      "query": "moving, bouncy mushroom platforms",
+      "status": "accepted",
+      "acceptableIdGroups": [
+        ["kenney.nature.mushroom-red", "assetquest.mushroom.fly-agaric-basic"]
+      ]
+    },
+    {
+      "caseId": "game-02-crystal-bounce",
+      "roleId": "crystals",
+      "query": "five turquoise pickups",
+      "status": "accepted",
+      "acceptableIdGroups": [["kenney.platformer.jewel"]],
+      "reason": "A standalone faceted blue gem can be tinted and instantiated as individual pickups."
+    },
+    {
+      "caseId": "game-02-crystal-bounce",
+      "roleId": "portal",
+      "query": "ring exit locked until five crystals",
+      "status": "accepted",
+      "acceptableIdGroups": [["kenney.moonbase.gate-simple"]],
+      "reason": "A complete plain hexagonal ring with a visible open center and base. The lock is authored."
+    },
+    {
+      "caseId": "game-02-crystal-bounce",
+      "roleId": "hud",
+      "query": "score, result and restart",
+      "status": "runtime-or-capability-gap",
+      "reason": "Score, result and restart are authored game UI"
+    },
+    {
+      "caseId": "game-03-lantern-delivery",
+      "roleId": "courier",
+      "query": "player with a stable hand grip",
+      "status": "accepted",
+      "acceptableIdGroups": [["kenney.mini-forest.character-archer"]],
+      "reason": "A staged animated humanoid with the inspected node-6 arm attachment and a combined pilot witness."
+    },
+    {
+      "caseId": "game-03-lantern-delivery",
+      "roleId": "lantern",
+      "query": "portable light with visible warm pool",
+      "status": "accepted",
+      "acceptableIdGroups": [
+        [
+          "kaykit.halloween.lantern-standing",
+          "kaykit.halloween.lantern-hanging"
+        ]
+      ],
+      "reason": "Visible handheld-sized silhouettes after measured scale adjustment. Light and carrying behavior are authored."
+    },
+    {
+      "caseId": "game-03-lantern-delivery",
+      "roleId": "brackets",
+      "query": "three ordered doorstep mounts",
+      "status": "component-only",
+      "componentIds": ["kenney.fantasy-town.overhang", "kaykit.halloween.post"],
+      "reason": "The trim pieces can inspire a mount. No exact numbered detachable doorstep bracket was established."
+    },
+    {
+      "caseId": "game-03-lantern-delivery",
+      "roleId": "clock",
+      "query": "start and finish landmark",
+      "status": "component-only",
+      "componentIds": ["kaykit.hexagon.village-bell-tower"],
+      "reason": "Tower landmark has no verified clock face"
+    },
+    {
+      "caseId": "game-03-lantern-delivery",
+      "roleId": "card",
+      "query": "delivery progress and restart controls",
+      "status": "runtime-or-capability-gap",
+      "reason": "Delivery-card progress and restart are authored game UI"
+    },
+    {
+      "caseId": "game-04-farm-crates",
+      "roleId": "rows",
+      "query": "two readable tilled beds with paths",
+      "status": "component-only",
+      "componentIds": ["kaykit.hexagon.grain-field"],
+      "reason": "Grain tile does not establish tilled rows and clear paths"
+    },
+    {
+      "caseId": "game-04-farm-crates",
+      "roleId": "pumpkins",
+      "query": "four individual carryable pumpkins",
+      "status": "accepted",
+      "acceptableIdGroups": [["kenney.food.pumpkin"]]
+    },
+    {
+      "caseId": "game-04-farm-crates",
+      "roleId": "crate",
+      "query": "wide receiving crate",
+      "status": "accepted",
+      "acceptableIdGroups": [
+        ["kenney.pirate.crate", "kenney.survival.box-large-open"]
+      ],
+      "reason": "Multiple visible open containers with a wood-like palette. Receiving geometry and logic require scene verification."
+    },
+    {
+      "caseId": "game-04-farm-crates",
+      "roleId": "gate",
+      "query": "latched hinged gate and passage",
+      "status": "accepted",
+      "acceptableIdGroups": [
+        ["kenney.nature.fence-gate", "kaykit.hexagon.farm-gate"]
+      ]
+    },
+    {
+      "caseId": "game-04-farm-crates",
+      "roleId": "barn",
+      "query": "weathered awning and delivery landmark",
+      "status": "unresolved",
+      "reason": "No weathered barn with awning verified"
+    },
+    {
+      "caseId": "game-05-orbital-repair",
+      "roleId": "modules",
+      "query": "two visually distinct walkable modules",
+      "status": "accepted",
+      "acceptableIdGroups": [
+        ["kenney.space.room-large", "kenney.space.room-wide"],
+        ["kenney.space.room-small"]
+      ],
+      "reason": "Distinct large and small room footprints from the same modular station kit."
+    },
+    {
+      "caseId": "game-05-orbital-repair",
+      "roleId": "cells",
+      "query": "two differentiated portable power cells",
+      "status": "unresolved",
+      "reason": "No identifiable power cell modeled for carrying was verified"
+    },
+    {
+      "caseId": "game-05-orbital-repair",
+      "roleId": "consoles",
+      "query": "matching colored sockets and lamps",
+      "status": "component-only",
+      "componentIds": [
+        "kenney.moonbase.desk-computer-screen",
+        "kaykit.space-base.outpost-lights"
+      ],
+      "reason": "Readable console and lamp shells without a verified matching cell socket."
+    },
+    {
+      "caseId": "game-05-orbital-repair",
+      "roleId": "door",
+      "query": "pressure door with two-side controls and collision",
+      "status": "component-only",
+      "componentIds": [
+        "kenney.conveyor.door-wide-closed",
+        "kenney.conveyor.door-wide-open",
+        "kenney.space.gate"
+      ],
+      "reason": "Station-compatible geometry exists. The pressure door panel and two operable controls still need composition and verification."
+    },
+    {
+      "caseId": "game-05-orbital-repair",
+      "roleId": "beacon",
+      "query": "amber finish landmark and success UI",
+      "status": "accepted",
+      "acceptableIdGroups": [
+        ["kenney.factory.warning-orange", "kaykit.space-base.outpost-lights"]
+      ],
+      "reason": "Orange identifiable beacon body or matching outpost light prop. Finish UI is authored."
+    },
+    {
+      "caseId": "game-06-ferry-checkpoints",
+      "roleId": "ferry",
+      "query": "drivable small ferry with visible bow",
+      "status": "component-only",
+      "componentIds": ["kenney.watercraft.boat-tug-c"],
+      "reason": "Compact tug geometry differs from a ferry"
+    },
+    {
+      "caseId": "game-06-ferry-checkpoints",
+      "roleId": "gates",
+      "query": "four two-buoy checkpoints with numbers",
+      "status": "accepted",
+      "acceptableIdGroups": [
+        ["kenney.watercraft.buoy", "kenney.watercraft.buoy-flag"]
+      ]
+    },
+    {
+      "caseId": "game-06-ferry-checkpoints",
+      "roleId": "pier",
+      "query": "start and finish docking landmark",
+      "status": "accepted",
+      "acceptableIdGroups": [["kenney.pirate.structure-platform-dock"]],
+      "reason": "Visible timber waterfront deck with mooring posts."
+    },
+    {
+      "caseId": "game-06-ferry-checkpoints",
+      "roleId": "water",
+      "query": "navigable basin and solid shoreline",
+      "status": "component-only",
+      "componentIds": [
+        "kaykit.hexagon.coast-tile",
+        "kaykit.hexagon.water-tile"
+      ],
+      "reason": "Individual tiles for constructing a basin"
+    },
+    {
+      "caseId": "game-06-ferry-checkpoints",
+      "roleId": "hud",
+      "query": "touch steering, throttle, timer and restart",
+      "status": "runtime-or-capability-gap",
+      "reason": "Touch controls, timing and restart are authored game UI"
+    },
+    {
+      "caseId": "game-07-vault-plates",
+      "roleId": "rooms",
+      "query": "three stone rooms and thresholds",
+      "status": "accepted",
+      "acceptableIdGroups": [
+        [
+          "kenney.crypt.room-large",
+          "kenney.crypt.room-small",
+          "kenney.crypt.room-wide"
+        ]
+      ],
+      "reason": "Stone room modules have distinct footprints and visible doorway openings."
+    },
+    {
+      "caseId": "game-07-vault-plates",
+      "roleId": "cubes",
+      "query": "two movable weighted cubes",
+      "status": "accepted",
+      "acceptableIdGroups": [
+        ["kaykit.dungeon.wood-crate", "kaykit.prototype.cube-prototype-small"]
+      ],
+      "reason": "Square crate or explicitly cubical mesh. Mass and movable behavior are authored."
+    },
+    {
+      "caseId": "game-07-vault-plates",
+      "roleId": "plates",
+      "query": "two floor plates with pressed positions",
+      "status": "component-only",
+      "componentIds": ["kaykit.prototype.floor"],
+      "reason": "Thin floor slab is a plausible visual starting point. No plate-specific pose or trigger is included."
+    },
+    {
+      "caseId": "game-07-vault-plates",
+      "roleId": "door",
+      "query": "final animated door and collision",
+      "status": "component-only",
+      "componentIds": [
+        "polyhaven.realistic.large-castle-door",
+        "kaykit.prototype.door-a"
+      ],
+      "reason": "New separated paneled door mesh, with hinge, traversability and matching swept collision to prove."
+    },
+    {
+      "caseId": "game-07-vault-plates",
+      "roleId": "plinth",
+      "query": "treasure and completion trigger",
+      "status": "accepted",
+      "acceptableIdGroups": [
+        ["kenney.nature.statue-block"],
+        ["kaykit.dungeon.treasure-chest"]
+      ],
+      "reason": "Square stone pedestal and separately selectable treasure geometry."
+    },
+    {
+      "caseId": "game-08-conveyor-sort",
+      "roleId": "belt",
+      "query": "moving and legible conveyor",
+      "status": "accepted",
+      "acceptableIdGroups": [
+        [
+          "kenney.conveyor.conveyor-long",
+          "kenney.conveyor.conveyor-long-sides",
+          "kenney.conveyor.conveyor-bars",
+          "kenney.conveyor.conveyor-sides"
+        ]
+      ]
+    },
+    {
+      "caseId": "game-08-conveyor-sort",
+      "roleId": "diverter",
+      "query": "switch-controlled junction with two routes",
+      "status": "unresolved",
+      "reason": "No belt diverter or splitter mesh verified"
+    },
+    {
+      "caseId": "game-08-conveyor-sort",
+      "roleId": "boxes",
+      "query": "six red and blue packages",
+      "status": "accepted",
+      "acceptableIdGroups": [
+        [
+          "kenney.conveyor.box-small",
+          "kenney.conveyor.box-large",
+          "kenney.conveyor.box-long",
+          "kenney.conveyor.box-wide",
+          "polyhaven.realistic.cardboard-box-01",
+          "kenney.factory.box-large",
+          "kenney.factory.box-long"
+        ]
+      ],
+      "reason": "Bounded shipping-package silhouettes. Color coding and the six instances are authored."
+    },
+    {
+      "caseId": "game-08-conveyor-sort",
+      "roleId": "bins",
+      "query": "visibly labeled red and blue bins",
+      "status": "accepted",
+      "acceptableIdGroups": [
+        ["kenney.pirate.crate", "kenney.survival.box-large-open"]
+      ],
+      "reason": "An open container can be instantiated and marked for each of the two streams."
+    },
+    {
+      "caseId": "game-08-conveyor-sort",
+      "roleId": "hud",
+      "query": "correct/incorrect counts, finish and restart",
+      "status": "runtime-or-capability-gap",
+      "reason": "Scores and restart are authored game UI"
+    },
+    {
+      "caseId": "game-09-frog-pond",
+      "roleId": "frog",
+      "query": "frog character with visible hop pose",
+      "status": "component-only",
+      "componentIds": ["gobkit.animal012.glassfrog"],
+      "reason": "The frog model and motion are visible. A distinct hop pose was not established by the inspected source clip."
+    },
+    {
+      "caseId": "game-09-frog-pond",
+      "roleId": "pads",
+      "query": "standable lily pad route across pond",
+      "status": "accepted",
+      "acceptableIdGroups": [["kenney.nature.lily-large"]],
+      "reason": "A broad lily pad with a clear colored flower. Standability is authored and tested at scene level."
+    },
+    {
+      "caseId": "game-09-frog-pond",
+      "roleId": "midges",
+      "query": "three collectible midges",
+      "status": "unresolved",
+      "reason": "No insect pickup mesh verified"
+    },
+    {
+      "caseId": "game-09-frog-pond",
+      "roleId": "landing",
+      "query": "finish platform ringed with reeds",
+      "status": "component-only",
+      "componentIds": ["kenney.nature.platform-grass"],
+      "reason": "Landable block only, reeds absent"
+    },
+    {
+      "caseId": "game-09-frog-pond",
+      "roleId": "hud",
+      "query": "hops, count, loss/win and replay",
+      "status": "runtime-or-capability-gap",
+      "reason": "Touch controls, counter and replay are authored game UI"
+    },
+    {
+      "caseId": "game-10-rail-junction",
+      "roleId": "track",
+      "query": "visibly connected route with two branching points",
+      "status": "component-only",
+      "componentIds": [
+        "kenney.railroad.track-detailed",
+        "kenney.railroad.railroad-curve"
+      ],
+      "reason": "Straight and curved tracks are now visible. A branching turn-out was not verified."
+    },
+    {
+      "caseId": "game-10-rail-junction",
+      "roleId": "wagon",
+      "query": "moving battery wagon with wheels",
+      "status": "component-only",
+      "componentIds": [
+        "kenney.railroad.train-carriage-box",
+        "kenney.railroad.train-electric-bullet-b"
+      ],
+      "reason": "Wheeled rolling stock exists. A battery wagon exterior and drive state are unverified."
+    },
+    {
+      "caseId": "game-10-rail-junction",
+      "roleId": "points",
+      "query": "two operable track points and clear state",
+      "status": "runtime-or-capability-gap",
+      "reason": "No operable rail-point asset"
+    },
+    {
+      "caseId": "game-10-rail-junction",
+      "roleId": "bay",
+      "query": "charging bay and visible energy pickup",
+      "status": "component-only",
+      "componentIds": ["kenney.moonbase.machine-generator"],
+      "reason": "Visible generator body to dress a charging station, without the requested station bay and energy pickup."
+    },
+    {
+      "caseId": "game-10-rail-junction",
+      "roleId": "depot",
+      "query": "blue destination plus wrong siding signal",
+      "status": "component-only",
+      "componentIds": ["kaykit.space-base.cargo-depot"],
+      "reason": "A cargo building lacks a rail entrance and siding signal"
+    },
+    {
+      "caseId": "game-11-tidepool-cleanup",
+      "roleId": "pools",
+      "query": "three distinct tidepools with traversable rock paths",
+      "status": "component-only",
+      "componentIds": [
+        "kaykit.hexagon.coast-tile",
+        "kenney.nature.rock-large-a"
+      ],
+      "reason": "Coast and rocks can dress individually authored tidepools"
+    },
+    {
+      "caseId": "game-11-tidepool-cleanup",
+      "roleId": "litter",
+      "query": "four identifiable pickable pieces",
+      "status": "accepted",
+      "acceptableIdGroups": [
+        ["kenney.food.can", "kaykit.prototype.can-a"],
+        ["kenney.food.carton"],
+        ["polyhaven.realistic.cardboard-box-01"],
+        ["kenney.survival.bottle"]
+      ],
+      "reason": "Four recognizable types of discarded packaging or bottle that can be made pickable."
+    },
+    {
+      "caseId": "game-11-tidepool-cleanup",
+      "roleId": "basket",
+      "query": "collection basket with count trigger",
+      "status": "accepted",
+      "acceptableIdGroups": [
+        [
+          "polyhaven.realistic.wicker-basket-02",
+          "kenney.mini-market.shopping-basket"
+        ]
+      ],
+      "reason": "Each presents an identifiable basket mouth. Counting is authored."
+    },
+    {
+      "caseId": "game-11-tidepool-cleanup",
+      "roleId": "ranger",
+      "query": "small crab character and return marker",
+      "status": "accepted",
+      "acceptableIdGroups": [
+        ["kenney.cube-pets.animal-crab"],
+        ["kenney.platformer.flag"]
+      ],
+      "reason": "A recognizable crab actor with separate marker geometry."
+    },
+    {
+      "caseId": "game-11-tidepool-cleanup",
+      "roleId": "flags",
+      "query": "cleanup flags and replay control",
+      "status": "runtime-or-capability-gap",
+      "reason": "Progress markers and replay require authored state and UI"
+    },
+    {
+      "caseId": "game-12-observatory-orbits",
+      "roleId": "rings",
+      "query": "three separately rotating brass rings",
+      "status": "unresolved",
+      "reason": "No three ring parts verified"
+    },
+    {
+      "caseId": "game-12-observatory-orbits",
+      "roleId": "symbols",
+      "query": "moon alignment indicators on rings",
+      "status": "unresolved",
+      "reason": "No moon-marked ring verified"
+    },
+    {
+      "caseId": "game-12-observatory-orbits",
+      "roleId": "iris",
+      "query": "paneled ceiling shutter with separate control",
+      "status": "runtime-or-capability-gap",
+      "reason": "No moving iris assembly verified"
+    },
+    {
+      "caseId": "game-12-observatory-orbits",
+      "roleId": "stars",
+      "query": "visible constellation behind the iris",
+      "status": "unresolved",
+      "reason": "No constellation backdrop verified"
+    },
+    {
+      "caseId": "game-12-observatory-orbits",
+      "roleId": "controls",
+      "query": "feedback and reset control",
+      "status": "runtime-or-capability-gap",
+      "reason": "Feedback and reset are authored game UI"
+    },
+    {
+      "caseId": "game-13-library-return",
+      "roleId": "tags",
+      "query": "three discoverable borrowing tags",
+      "status": "unresolved",
+      "reason": "No distinct borrowing tags verified"
+    },
+    {
+      "caseId": "game-13-library-return",
+      "roleId": "books",
+      "query": "three distinctly colored books",
+      "status": "accepted",
+      "acceptableIdGroups": [["kaykit.furniture.closed-book"]]
+    },
+    {
+      "caseId": "game-13-library-return",
+      "roleId": "shelves",
+      "query": "three labeled slots with single lamps",
+      "status": "component-only",
+      "componentIds": [
+        "polyhaven.realistic.wooden-bookshelf-worn",
+        "kaykit.furniture.table-lamp"
+      ],
+      "reason": "Shelf and lamp geometry lack three verified labeled slots"
+    },
+    {
+      "caseId": "game-13-library-return",
+      "roleId": "trolley",
+      "query": "start prop with book placements",
+      "status": "component-only",
+      "componentIds": ["polyhaven.realistic.hand-truck"],
+      "reason": "Two-wheel dolly differs from a book trolley with shelves"
+    },
+    {
+      "caseId": "game-13-library-return",
+      "roleId": "desk",
+      "query": "bell and completion feedback",
+      "status": "unresolved",
+      "reason": "No service bell mesh verified"
+    },
+    {
+      "caseId": "game-14-cliff-glider",
+      "roleId": "glider",
+      "query": "steerable wing and pilot viewpoint",
+      "status": "unresolved",
+      "reason": "No glider with a visibly appropriate wing verified"
+    },
+    {
+      "caseId": "game-14-cliff-glider",
+      "roleId": "cliff",
+      "query": "starting ledge and traversable air route",
+      "status": "component-only",
+      "componentIds": [
+        "kaykit.hexagon.wooded-mountain",
+        "polyhaven.realistic.rock-face-01"
+      ],
+      "reason": "Cliff dressing lacks a clear launch ledge"
+    },
+    {
+      "caseId": "game-14-cliff-glider",
+      "roleId": "hoops",
+      "query": "four ordered route hoops",
+      "status": "unresolved",
+      "reason": "No standalone aerial hoop verified"
+    },
+    {
+      "caseId": "game-14-cliff-glider",
+      "roleId": "shelf",
+      "query": "safe landing zone with windsock",
+      "status": "unresolved",
+      "reason": "No windsock verified"
+    },
+    {
+      "caseId": "game-14-cliff-glider",
+      "roleId": "feedback",
+      "query": "gate progress and win/loss replay",
+      "status": "runtime-or-capability-gap",
+      "reason": "Gate counters and win/loss replay are authored game UI"
+    },
+    {
+      "caseId": "world-01-prince-night-switch",
+      "roleId": "planet",
+      "query": "walkable detailed spherical planet with surface-aligned anchors",
+      "status": "runtime-or-capability-gap",
+      "reason": "No radial surface or surface anchors embedded in a catalog model"
+    },
+    {
+      "caseId": "world-01-prince-night-switch",
+      "roleId": "stargazer",
+      "query": "original articulated character with coat and scarf",
+      "status": "original-only",
+      "reason": "Requested original character with animated parts"
+    },
+    {
+      "caseId": "world-01-prince-night-switch",
+      "roleId": "rose",
+      "query": "rose and bell-jar garden landmark",
+      "status": "unresolved",
+      "reason": "No rose under bell jar mesh verified"
+    },
+    {
+      "caseId": "world-01-prince-night-switch",
+      "roleId": "hand-lantern",
+      "query": "lantern attached to the moving hand",
+      "status": "component-only",
+      "componentIds": [
+        "kaykit.halloween.lantern-standing",
+        "kaykit.halloween.lantern-hanging",
+        "kenney.winter.lantern-hanging"
+      ],
+      "reason": "Portable lantern shapes exist. The benchmark requests an original wearer and needs its own verified hand binding."
+    },
+    {
+      "caseId": "world-01-prince-night-switch",
+      "roleId": "post-lamp",
+      "query": "post lamp with reachable switch, emission and ground-light pool",
+      "status": "component-only",
+      "componentIds": [
+        "kaykit.halloween.post-lantern",
+        "kenney.winter.lantern"
+      ],
+      "reason": "A separate post-lantern shape is now available. Its actuator and rendered light pool must be composed and observed."
+    },
+    {
+      "caseId": "world-02-forest-exploration",
+      "roleId": "birch",
+      "query": "easily distinguished birch grove",
+      "status": "unresolved",
+      "reason": "No visibly identifiable birch tree verified"
+    },
+    {
+      "caseId": "world-02-forest-exploration",
+      "roleId": "conifers",
+      "query": "dark, taller conifer stands",
+      "status": "accepted",
+      "acceptableIdGroups": [
+        [
+          "kenney.nature.tree-pine-tall-a",
+          "kenney.mini-forest.tree-high",
+          "kenney.nature.tree-pine-tall-b"
+        ]
+      ],
+      "reason": "Readably coniferous treetops and separately available vertical profiles."
+    },
+    {
+      "caseId": "world-02-forest-exploration",
+      "roleId": "bridge",
+      "query": "walkable log bridge over a visible creek",
+      "status": "component-only",
+      "componentIds": [
+        "kenney.nature.bridge-wood",
+        "kenney.mini-forest.bridge",
+        "kenney.nature.bridge-center-wood-round"
+      ],
+      "reason": "Wooden spans exist. The requested simple log form and a traversable crossing are still unverified."
+    },
+    {
+      "caseId": "world-02-forest-exploration",
+      "roleId": "clearing",
+      "query": "discoverable amber mushroom clearing",
+      "status": "component-only",
+      "componentIds": [
+        "kenney.nature.mushroom-red",
+        "assetquest.mushroom.fly-agaric-basic"
+      ],
+      "reason": "Red mushrooms give geometry, amber finish and spatial clearing remain unverified"
+    },
+    {
+      "caseId": "world-02-forest-exploration",
+      "roleId": "deer",
+      "query": "animated deer with two-tree walking route",
+      "status": "accepted",
+      "acceptableIdGroups": [
+        ["gobkit.animal006.doe", "kenney.cube-pets.animal-deer"]
+      ],
+      "reason": "Both have a visible deer silhouette and publisher motion. The two-tree route is authored."
+    },
+    {
+      "caseId": "world-03-working-kitchen",
+      "roleId": "counter",
+      "query": "oak workbench and functional-height counter",
+      "status": "accepted",
+      "acceptableIdGroups": [
+        [
+          "kaykit.restaurant.kitchencounter-straight-a",
+          "kenney.furniture.kitchen-bar"
+        ]
+      ],
+      "reason": "Counter-height home or diner fixture geometry with worktop and visible cabinet panels."
+    },
+    {
+      "caseId": "world-03-working-kitchen",
+      "roleId": "cookware",
+      "query": "recognizable kettle and skillet",
+      "status": "component-only",
+      "componentIds": [
+        "kenney.food.frying-pan",
+        "polyhaven.realistic.brass-pan-01"
+      ],
+      "reason": "Skillet available, kettle unavailable"
+    },
+    {
+      "caseId": "world-03-working-kitchen",
+      "roleId": "prep",
+      "query": "cutting board with onion",
+      "status": "accepted",
+      "acceptableIdGroups": [
+        ["kenney.food.cutting-board", "kenney.food.cutting-board-round"],
+        ["kenney.food.onion", "polyhaven.realistic.yellow-onion"]
+      ]
+    },
+    {
+      "caseId": "world-03-working-kitchen",
+      "roleId": "cupboard",
+      "query": "hinged cupboard and one visible plate on a shelf",
+      "status": "component-only",
+      "componentIds": [
+        "kenney.furniture.bookcase-closed-doors",
+        "kaykit.restaurant.kitchencabinet",
+        "kenney.food.dinner-plate"
+      ],
+      "reason": "Closed cupboards and a plate are visible. Separately hinged cabinet faces and accessible shelves remain unverified."
+    },
+    {
+      "caseId": "world-03-working-kitchen",
+      "roleId": "pendant",
+      "query": "warm hanging lamp, switch and light pool",
+      "status": "component-only",
+      "componentIds": [
+        "kenney.furniture.lamp-square-ceiling",
+        "polyhaven.realistic.chinese-chandelier"
+      ],
+      "reason": "Hanging lamp geometry is available. Switch, warm emission and receiver pool require separately authored integration."
+    },
+    {
+      "caseId": "world-04-desert-ruin",
+      "roleId": "colonnade",
+      "query": "shaded row of sandstone columns",
+      "status": "accepted",
+      "acceptableIdGroups": [
+        [
+          "kaykit.dungeon.stone-pillar",
+          "kenney.building.column",
+          "kenney.building.column-wide"
+        ]
+      ]
+    },
+    {
+      "caseId": "world-04-desert-ruin",
+      "roleId": "arch",
+      "query": "broken but traversable archway",
+      "status": "component-only",
+      "componentIds": [
+        "kaykit.dungeon.ruined-wall",
+        "kenney.fantasy-town.wall-arch-top",
+        "kaykit.halloween.arch"
+      ],
+      "reason": "A ruin surface and complete or quarter arch forms exist separately. A broken but traversable arch assembly remains unverified."
+    },
+    {
+      "caseId": "world-04-desert-ruin",
+      "roleId": "wheel",
+      "query": "interactable stone wheel with visible rotation",
+      "status": "component-only",
+      "componentIds": [
+        "kenney.nature.statue-ring",
+        "kenney.fantasy-town.watermill"
+      ],
+      "reason": "Stone circular form and separate timber wheel, without a stone wheel mechanism."
+    },
+    {
+      "caseId": "world-04-desert-ruin",
+      "roleId": "gate",
+      "query": "lifting gate with matched collision",
+      "status": "accepted",
+      "acceptableIdGroups": [["kenney.castle.metal-gate"]],
+      "reason": "A separately modeled metal gate panel can be moved by the authored lifting behavior."
+    },
+    {
+      "caseId": "world-04-desert-ruin",
+      "roleId": "courtyard",
+      "query": "blue-tile courtyard with walkable floor",
+      "status": "accepted",
+      "acceptableIdGroups": [["kenney.winter.floor-stone"]],
+      "reason": "Repeated square stone surface tiles provide the visual geometry. A blue material and navigable surface are authored."
+    },
+    {
+      "caseId": "world-05-underwater-lab",
+      "roleId": "lab",
+      "query": "dry interior with visible sea through observation window",
+      "status": "component-only",
+      "componentIds": [
+        "kaykit.space-base.habitat",
+        "kenney.moonbase.corridor-corner-round-window"
+      ],
+      "reason": "Structure and modeled window band are useful. Transparent port glazing and submerged scenery remain separate."
+    },
+    {
+      "caseId": "world-05-underwater-lab",
+      "roleId": "airlock",
+      "query": "controllable inner door with handwheel",
+      "status": "component-only",
+      "componentIds": ["kenney.conveyor.door-wide-closed"],
+      "reason": "No handwheel or operable airlock binding"
+    },
+    {
+      "caseId": "world-05-underwater-lab",
+      "roleId": "kelp",
+      "query": "legible upright kelp silhouettes",
+      "status": "unresolved",
+      "reason": "No tall kelp verified"
+    },
+    {
+      "caseId": "world-05-underwater-lab",
+      "roleId": "fish",
+      "query": "visibly moving coordinated school",
+      "status": "accepted",
+      "acceptableIdGroups": [
+        [
+          "gobkit.animal006.bluetang",
+          "gobkit.animal008.parrotfish",
+          "gobkit.animal012.largemouthbass"
+        ]
+      ],
+      "reason": "Readable fish bodies with publisher clips. A coordinated path, separation and the swimming appearance require scene authoring."
+    },
+    {
+      "caseId": "world-05-underwater-lab",
+      "roleId": "beacon",
+      "query": "external beacon and indoor switch console",
+      "status": "accepted",
+      "acceptableIdGroups": [
+        ["kenney.factory.warning-orange", "kaykit.space-base.outpost-lights"],
+        ["kenney.moonbase.desk-computer-screen"]
+      ],
+      "reason": "Separate external beacon body and an interior console. The controllable light remains a runtime behavior."
+    },
+    {
+      "caseId": "world-06-village-market",
+      "roleId": "bread-stall",
+      "query": "canopy stall with bread",
+      "status": "accepted",
+      "acceptableIdGroups": [
+        ["kaykit.hexagon.market-canopy", "kaykit.hexagon.outdoor-market"],
+        ["kenney.food.bread", "kenney.food.loaf-baguette", "kenney.food.loaf"]
+      ]
+    },
+    {
+      "caseId": "world-06-village-market",
+      "roleId": "produce-stall",
+      "query": "canopy stall with pumpkins",
+      "status": "accepted",
+      "acceptableIdGroups": [
+        ["kaykit.hexagon.market-canopy", "kaykit.hexagon.outdoor-market"],
+        ["kenney.food.pumpkin"]
+      ]
+    },
+    {
+      "caseId": "world-06-village-market",
+      "roleId": "pottery-stall",
+      "query": "canopy stall with bowls",
+      "status": "accepted",
+      "acceptableIdGroups": [
+        ["kaykit.hexagon.market-canopy", "kaykit.hexagon.outdoor-market"],
+        ["kenney.food.bowl"]
+      ]
+    },
+    {
+      "caseId": "world-06-village-market",
+      "roleId": "well",
+      "query": "raised well square and a visible path onto it",
+      "status": "accepted",
+      "acceptableIdGroups": [["kaykit.hexagon.village-well"]]
+    },
+    {
+      "caseId": "world-06-village-market",
+      "roleId": "gate",
+      "query": "operable pedestrian gate with real collision",
+      "status": "accepted",
+      "acceptableIdGroups": [
+        ["kenney.nature.fence-gate", "kaykit.hexagon.farm-gate"]
+      ]
+    },
+    {
+      "caseId": "world-07-moon-base",
+      "roleId": "habitat",
+      "query": "walkable base with interior and hatch",
+      "status": "component-only",
+      "componentIds": ["kaykit.space-base.habitat"],
+      "reason": "Habitat geometry, a walkable inside and hatch are unverified"
+    },
+    {
+      "caseId": "world-07-moon-base",
+      "roleId": "pad",
+      "query": "marked landing pad with wayfinding",
+      "status": "accepted",
+      "acceptableIdGroups": [["kaykit.space-base.landing-pad"]]
+    },
+    {
+      "caseId": "world-07-moon-base",
+      "roleId": "rover",
+      "query": "steerable rover with wheels and seat mount",
+      "status": "component-only",
+      "componentIds": [
+        "kenney.moonbase.rover",
+        "kaykit.space-base.utility-truck"
+      ],
+      "reason": "The genuine rover silhouette is now available. Seat position, mount and steering behavior are still separate."
+    },
+    {
+      "caseId": "world-07-moon-base",
+      "roleId": "flags",
+      "query": "two separate survey poles",
+      "status": "accepted",
+      "acceptableIdGroups": [["kenney.platformer.flag", "kenney.castle.flag"]],
+      "reason": "Freestanding flag geometry can represent two independent survey points."
+    },
+    {
+      "caseId": "world-07-moon-base",
+      "roleId": "terrain",
+      "query": "traversable low-gravity lunar overlook",
+      "status": "accepted",
+      "acceptableIdGroups": [
+        [
+          "kaykit.space-base.curved-terrain",
+          "kaykit.space-base.mining-terrain",
+          "kaykit.space-base.terrain-slope"
+        ]
+      ]
+    },
+    {
+      "caseId": "world-08-rooftop-garden",
+      "roleId": "beds",
+      "query": "raised planters with layered plants",
+      "status": "accepted",
+      "acceptableIdGroups": [
+        ["polyhaven.realistic.planter-box-01"],
+        ["polyhaven.realistic.potted-plant-04", "kenney.nature.bush-detailed"]
+      ]
+    },
+    {
+      "caseId": "world-08-rooftop-garden",
+      "roleId": "paths",
+      "query": "walkable roof routes with safe railings",
+      "status": "component-only",
+      "componentIds": [
+        "quaternius.scifi.prop-rail-2",
+        "kenney.building.roof-flat-patch"
+      ],
+      "reason": "Rail and roof tiles are geometry ingredients, safe routes need their own witness"
+    },
+    {
+      "caseId": "world-08-rooftop-garden",
+      "roleId": "greenhouse",
+      "query": "structure with opening entry",
+      "status": "unresolved",
+      "reason": "No greenhouse shell and entrance verified"
+    },
+    {
+      "caseId": "world-08-rooftop-garden",
+      "roleId": "valve",
+      "query": "switchable valve with visible active state",
+      "status": "unresolved",
+      "reason": "No separately switchable valve verified"
+    },
+    {
+      "caseId": "world-08-rooftop-garden",
+      "roleId": "sprinklers",
+      "query": "two beds with visible water activity",
+      "status": "accepted",
+      "acceptableIdGroups": [["polyhaven.realistic.garden-sprinkler-01"]]
+    },
+    {
+      "caseId": "world-09-mountain-station",
+      "roleId": "trail",
+      "query": "continuous angled walking trail",
+      "status": "component-only",
+      "componentIds": [
+        "kaykit.hexagon.inclined-road",
+        "kaykit.hexagon.wooded-mountain"
+      ],
+      "reason": "Slope and backdrop differ from a continuous pedestrian trail"
+    },
+    {
+      "caseId": "world-09-mountain-station",
+      "roleId": "station",
+      "query": "terminus structure and visible cable infrastructure",
+      "status": "unresolved",
+      "reason": "No cable-car terminus verified"
+    },
+    {
+      "caseId": "world-09-mountain-station",
+      "roleId": "car",
+      "query": "suspended car following the cable",
+      "status": "unresolved",
+      "reason": "No cable-car cabin verified"
+    },
+    {
+      "caseId": "world-09-mountain-station",
+      "roleId": "bell",
+      "query": "hand bell with user-triggered swing or sound",
+      "status": "unresolved",
+      "reason": "No hand bell verified"
+    },
+    {
+      "caseId": "world-09-mountain-station",
+      "roleId": "cabin",
+      "query": "snowy cabin with separately controllable window light",
+      "status": "component-only",
+      "componentIds": [
+        "kaykit.hexagon.blue-roof-cottage",
+        "kenney.winter.cabin-window-a",
+        "kenney.winter.cabin-roof-chimney"
+      ],
+      "reason": "Cottage and snowy wood-cabin components are available. The separately controlled window light remains authored."
+    },
+    {
+      "caseId": "world-10-archive",
+      "roleId": "desk",
+      "query": "semicircular Deco reading desk",
+      "status": "component-only",
+      "componentIds": ["polyhaven.realistic.metal-office-desk"],
+      "reason": "Desk differs from requested semicircular Art Deco profile"
+    },
+    {
+      "caseId": "world-10-archive",
+      "roleId": "stacks",
+      "query": "rows of books with walkable aisles",
+      "status": "accepted",
+      "acceptableIdGroups": [
+        [
+          "kaykit.furniture.book-row",
+          "polyhaven.realistic.wooden-bookshelf-worn",
+          "kenney.furniture.bookcase-closed"
+        ]
+      ],
+      "reason": "Individual rows or open shelving with a usable starting face. Aisle arrangement is authored."
+    },
+    {
+      "caseId": "world-10-archive",
+      "roleId": "windows",
+      "query": "tall window silhouettes and directional light",
+      "status": "component-only",
+      "componentIds": [
+        "kaykit.dungeon.arched-window",
+        "kenney.conveyor.structure-window-wide"
+      ],
+      "reason": "Window pieces, tall proportions and directional interior light unverified"
+    },
+    {
+      "caseId": "world-10-archive",
+      "roleId": "ladder",
+      "query": "rolling ladder with clear range of motion",
+      "status": "component-only",
+      "componentIds": ["polyhaven.realistic.wooden-ladder"],
+      "reason": "Plain ladder with no wheeled assembly"
+    },
+    {
+      "caseId": "world-10-archive",
+      "roleId": "door",
+      "query": "relief door leading to walkable map room",
+      "status": "component-only",
+      "componentIds": ["polyhaven.realistic.large-castle-door"],
+      "reason": "A modeled door without a verified relief or interior passage"
+    },
+    {
+      "caseId": "world-11-night-tram",
+      "roleId": "street",
+      "query": "rain-darkened walkable street and curb",
+      "status": "accepted",
+      "acceptableIdGroups": [
+        [
+          "kenney.city-roads.road-straight",
+          "kaykit.city-builder.straight-road",
+          "kenney.city-roads.road-side"
+        ]
+      ]
+    },
+    {
+      "caseId": "world-11-night-tram",
+      "roleId": "shops",
+      "query": "cohesive shopfront strip",
+      "status": "accepted",
+      "acceptableIdGroups": [["kenney.office.building-e"]],
+      "reason": "A visually coherent stepped inline commercial row."
+    },
+    {
+      "caseId": "world-11-night-tram",
+      "roleId": "tram",
+      "query": "moving tram timed to stop at shelter",
+      "status": "accepted",
+      "acceptableIdGroups": [
+        [
+          "kenney.railroad.train-tram-classic",
+          "kenney.railroad.train-tram-modern"
+        ]
+      ],
+      "reason": "Both are identifiable trams. Route, station dwell and motion are independent."
+    },
+    {
+      "caseId": "world-11-night-tram",
+      "roleId": "shelter",
+      "query": "distinctive station shelter and boarding location",
+      "status": "component-only",
+      "componentIds": [
+        "kenney.office.detail-overhang-wide",
+        "kaykit.city-builder.park-bench"
+      ],
+      "reason": "Canopy and bench dress a station. A complete purpose-designed shelter was not verified."
+    },
+    {
+      "caseId": "world-11-night-tram",
+      "roleId": "door",
+      "query": "operable passenger door with readable lit interior",
+      "status": "component-only",
+      "componentIds": [
+        "kenney.railroad.train-tram-classic",
+        "kenney.railroad.train-tram-modern"
+      ],
+      "reason": "Matching tram shells exist. The passenger doors and lit inside were not established as separate parts."
+    },
+    {
+      "caseId": "world-12-paper-theater",
+      "roleId": "frame",
+      "query": "layered proscenium with visible borders",
+      "status": "component-only",
+      "componentIds": [
+        "kenney.building.wall-doorway-wide-round",
+        "kenney.winter.cabin-overhang-doorway"
+      ],
+      "reason": "Useful opening silhouettes without theatrical edging and a layered proscenium."
+    },
+    {
+      "caseId": "world-12-paper-theater",
+      "roleId": "flats",
+      "query": "overlapping painted forest silhouettes",
+      "status": "component-only",
+      "componentIds": ["kenney.nature.tree-default"],
+      "reason": "A solid tree differs from a cut-paper scenic flat"
+    },
+    {
+      "caseId": "world-12-paper-theater",
+      "roleId": "moon",
+      "query": "cut-paper moon on cable",
+      "status": "unresolved",
+      "reason": "No cut-paper moon with a cable verified"
+    },
+    {
+      "caseId": "world-12-paper-theater",
+      "roleId": "lever",
+      "query": "operable mechanism controlling the moon and light",
+      "status": "runtime-or-capability-gap",
+      "reason": "No operable lever and light mechanism in a catalog asset"
+    },
+    {
+      "caseId": "world-12-paper-theater",
+      "roleId": "backstage",
+      "query": "traversable rear path with visible supports",
+      "status": "component-only",
+      "componentIds": [
+        "kaykit.dungeon.plank-floor",
+        "kenney.building.column-thin"
+      ],
+      "reason": "Planks and supports can form a backstage path"
+    },
+    {
+      "caseId": "world-13-orchard-original",
+      "roleId": "trees",
+      "query": "original crooked autumn trees in branching rows",
+      "status": "original-only",
+      "reason": "Original elements specified for the whole orchard"
+    },
+    {
+      "caseId": "world-13-orchard-original",
+      "roleId": "fruit",
+      "query": "identifiable original pear shapes",
+      "status": "original-only",
+      "reason": "Original elements specified for the whole orchard"
+    },
+    {
+      "caseId": "world-13-orchard-original",
+      "roleId": "handcart",
+      "query": "original handcart at the path edge",
+      "status": "original-only",
+      "reason": "Original elements specified for the whole orchard"
+    },
+    {
+      "caseId": "world-13-orchard-original",
+      "roleId": "gate",
+      "query": "original hinged gate and latch hit area",
+      "status": "original-only",
+      "reason": "Original elements specified for the whole orchard"
+    },
+    {
+      "caseId": "world-13-orchard-original",
+      "roleId": "wall",
+      "query": "original low stone boundary with a real opening",
+      "status": "original-only",
+      "reason": "Original elements specified for the whole orchard"
+    },
+    {
+      "caseId": "world-14-dune-reflectors",
+      "roleId": "camp",
+      "query": "tent with clear entrance and anchored supports",
+      "status": "accepted",
+      "acceptableIdGroups": [
+        ["kenney.mini-forest.tent", "kenney.survival.tent-canvas"]
+      ],
+      "reason": "Identifiable tent silhouette, visible poles and open access from one side."
+    },
+    {
+      "caseId": "world-14-dune-reflectors",
+      "roleId": "dunes",
+      "query": "gently rolling navigable terrain",
+      "status": "component-only",
+      "componentIds": ["kaykit.space-base.curved-terrain"],
+      "reason": "Terrain geometry without a verified dune surface"
+    },
+    {
+      "caseId": "world-14-dune-reflectors",
+      "roleId": "flag",
+      "query": "high marker visible over the ridge",
+      "status": "accepted",
+      "acceptableIdGroups": [
+        [
+          "kenney.castle.flag-wide",
+          "kenney.castle.flag",
+          "kenney.platformer.flag"
+        ]
+      ],
+      "reason": "Freestanding marker geometry with readable pole and flag shape."
+    },
+    {
+      "caseId": "world-14-dune-reflectors",
+      "roleId": "reflectors",
+      "query": "one user-aimable and one fixed reflector",
+      "status": "component-only",
+      "componentIds": [
+        "kenney.moonbase.satellite-dish-detailed",
+        "kenney.moonbase.satellite-dish-large"
+      ],
+      "reason": "Dish geometry is a related visual starting point. Optical aiming and target illumination are separate."
+    },
+    {
+      "caseId": "world-14-dune-reflectors",
+      "roleId": "lights",
+      "query": "visible target response and independent tent lantern",
+      "status": "runtime-or-capability-gap",
+      "reason": "No reflector-to-target light response and separate lantern packaged"
+    },
+    {
+      "caseId": "hero-01-mechanical-closeup",
+      "roleId": "cage",
+      "query": "dark cast-iron open gearbox frame",
+      "status": "original-only",
+      "reason": "The benchmark explicitly requests an original gearbox. Existing components can serve as visual reference."
+    },
+    {
+      "caseId": "hero-01-mechanical-closeup",
+      "roleId": "pinion",
+      "query": "first identifiable gear and tooth silhouette",
+      "status": "original-only",
+      "reason": "The benchmark explicitly requests an original gearbox. Factory cog geometry is only a visual reference."
+    },
+    {
+      "caseId": "hero-01-mechanical-closeup",
+      "roleId": "driven-gear",
+      "query": "second meshing gear with larger diameter",
+      "status": "original-only",
+      "reason": "The benchmark explicitly requests an original gearbox and a new meshing counterpart."
+    },
+    {
+      "caseId": "hero-01-mechanical-closeup",
+      "roleId": "bearings",
+      "query": "coaxial bearing and shaft supports",
+      "status": "original-only",
+      "reason": "The original gearbox requirement covers the separate shaft supports."
+    },
+    {
+      "caseId": "hero-01-mechanical-closeup",
+      "roleId": "crank",
+      "query": "wooden grip on poseable crank about its true axis",
+      "status": "original-only",
+      "reason": "The original gearbox requirement covers its handle and pivot."
+    },
+    {
+      "caseId": "hero-02-pocket-lamp",
+      "roleId": "loop",
+      "query": "brass handle with proper joints",
+      "status": "component-only",
+      "componentIds": ["kaykit.halloween.lantern-hanging"],
+      "reason": "A hanging loop is visible on the integrated lamp. Independent brass loop geometry was not established."
+    },
+    {
+      "caseId": "hero-02-pocket-lamp",
+      "roleId": "diffuser",
+      "query": "frosted translucent-looking inner light body",
+      "status": "component-only",
+      "componentIds": ["kaykit.halloween.lantern-standing"],
+      "reason": "The amber panel is a visual reference for the diffuser. Its measured material and separate fit are unverified."
+    },
+    {
+      "caseId": "hero-02-pocket-lamp",
+      "roleId": "switch",
+      "query": "separately selectable knurled rotary control",
+      "status": "unresolved",
+      "reason": "No independent knurled switch verified"
+    },
+    {
+      "caseId": "hero-02-pocket-lamp",
+      "roleId": "body",
+      "query": "green painted main enclosure with cap seam",
+      "status": "component-only",
+      "componentIds": ["kaykit.halloween.lantern-standing"],
+      "reason": "A portable lantern shell is available but differs from the requested green close-up design and cap seam."
+    },
+    {
+      "caseId": "hero-02-pocket-lamp",
+      "roleId": "light-pool",
+      "query": "light output visible on both diffuser and ground",
+      "status": "runtime-or-capability-gap",
+      "reason": "Emitted light and visible pool are render and behavioral requirements"
+    },
+    {
+      "caseId": "hero-03-baker-mixer",
+      "roleId": "body",
+      "query": "enamel motor enclosure and base",
+      "status": "unresolved",
+      "reason": "No mixer motor enclosure verified"
+    },
+    {
+      "caseId": "hero-03-baker-mixer",
+      "roleId": "head",
+      "query": "articulated mixer head with hinge",
+      "status": "runtime-or-capability-gap",
+      "reason": "No articulated mixer head"
+    },
+    {
+      "caseId": "hero-03-baker-mixer",
+      "roleId": "bowl",
+      "query": "reflective bowl with readable wall thickness",
+      "status": "component-only",
+      "componentIds": ["kenney.food.bowl"],
+      "reason": "Bowl mesh lacks verified chrome/stainless finish and plausibly fitted dimensions"
+    },
+    {
+      "caseId": "hero-03-baker-mixer",
+      "roleId": "whisk",
+      "query": "visible wire whisk and attachment point",
+      "status": "component-only",
+      "componentIds": ["kenney.food.whisk"],
+      "reason": "Standalone kitchen whisk lacks a verified mixer attachment"
+    },
+    {
+      "caseId": "hero-03-baker-mixer",
+      "roleId": "controls",
+      "query": "head movement and interlocked motor switch",
+      "status": "runtime-or-capability-gap",
+      "reason": "Interlocked mixer motor behavior belongs to authored rules"
+    },
+    {
+      "caseId": "hero-04-cabin-door",
+      "roleId": "frame",
+      "query": "rounded structural frame and threshold",
+      "status": "accepted",
+      "acceptableIdGroups": [
+        ["kaykit.dungeon.stone-doorway", "kenney.building.wall-doorway-round"]
+      ]
+    },
+    {
+      "caseId": "hero-04-cabin-door",
+      "roleId": "leaf",
+      "query": "separate timber door with inset window",
+      "status": "component-only",
+      "componentIds": [
+        "polyhaven.realistic.large-castle-door",
+        "kaykit.prototype.door-a",
+        "kenney.castle.door"
+      ],
+      "reason": "Timber leaves and an arched insert now exist. An inset window as a separately fitted part remains unverified."
+    },
+    {
+      "caseId": "hero-04-cabin-door",
+      "roleId": "hinge",
+      "query": "iron straps and plausible pivot",
+      "status": "unresolved",
+      "reason": "No discrete iron hinge strap verified"
+    },
+    {
+      "caseId": "hero-04-cabin-door",
+      "roleId": "pull",
+      "query": "distinct copper handle and interaction target",
+      "status": "unresolved",
+      "reason": "No separate copper pull with a usable grip verified"
+    },
+    {
+      "caseId": "hero-04-cabin-door",
+      "roleId": "opening",
+      "query": "collision-aware traversable opening",
+      "status": "runtime-or-capability-gap",
+      "reason": "Collision-aware passage requires verified scene geometry and game inputs"
+    },
+    {
+      "caseId": "hero-05-scout-beetle",
+      "roleId": "shell",
+      "query": "separable paired shell plates",
+      "status": "original-only",
+      "reason": "Original clockwork beetle"
+    },
+    {
+      "caseId": "hero-05-scout-beetle",
+      "roleId": "legs",
+      "query": "six articulated leg chains with feet",
+      "status": "original-only",
+      "reason": "Original clockwork beetle"
+    },
+    {
+      "caseId": "hero-05-scout-beetle",
+      "roleId": "antennae",
+      "query": "two antennae with clear silhouette",
+      "status": "original-only",
+      "reason": "Original clockwork beetle"
+    },
+    {
+      "caseId": "hero-05-scout-beetle",
+      "roleId": "sensor",
+      "query": "distinct copper sensor assembly",
+      "status": "original-only",
+      "reason": "Original clockwork beetle"
+    },
+    {
+      "caseId": "hero-05-scout-beetle",
+      "roleId": "platform",
+      "query": "short walkable staging surface and motion control",
+      "status": "accepted",
+      "acceptableIdGroups": [
+        [
+          "quaternius.scifi.platform-simple",
+          "quaternius.scifi.platform-metal-2",
+          "kenney.building.floor-half"
+        ]
+      ]
+    },
+    {
+      "caseId": "hero-06-camera",
+      "roleId": "body",
+      "query": "leather camera housing with back detail",
+      "status": "original-only",
+      "reason": "Original bellows camera"
+    },
+    {
+      "caseId": "hero-06-camera",
+      "roleId": "front",
+      "query": "articulated lens board and braces",
+      "status": "original-only",
+      "reason": "Original bellows camera"
+    },
+    {
+      "caseId": "hero-06-camera",
+      "roleId": "bellows",
+      "query": "pleated expanding connector",
+      "status": "original-only",
+      "reason": "Original bellows camera"
+    },
+    {
+      "caseId": "hero-06-camera",
+      "roleId": "lens",
+      "query": "layered round lens with visible rim",
+      "status": "original-only",
+      "reason": "Original bellows camera"
+    },
+    {
+      "caseId": "hero-06-camera",
+      "roleId": "rail",
+      "query": "focusing rail and extension control",
+      "status": "original-only",
+      "reason": "Original bellows camera"
+    },
+    {
+      "caseId": "hero-07-enamel-kettle",
+      "roleId": "shell",
+      "query": "red enamel kettle body with hollow interior",
+      "status": "unresolved",
+      "reason": "No recognizable kettle body with hollow detail verified"
+    },
+    {
+      "caseId": "hero-07-enamel-kettle",
+      "roleId": "spout",
+      "query": "connected curved spout and lip",
+      "status": "unresolved",
+      "reason": "No kettle spout verified"
+    },
+    {
+      "caseId": "hero-07-enamel-kettle",
+      "roleId": "grip",
+      "query": "black insulating grip and saddles",
+      "status": "unresolved",
+      "reason": "No kettle grip assembly verified"
+    },
+    {
+      "caseId": "hero-07-enamel-kettle",
+      "roleId": "lid",
+      "query": "separately hinged lid",
+      "status": "component-only",
+      "componentIds": ["kenney.food.pot"],
+      "reason": "Cooking pot cannot attest a separately hinged kettle lid"
+    },
+    {
+      "caseId": "hero-07-enamel-kettle",
+      "roleId": "rim",
+      "query": "silver top and spout detail",
+      "status": "unresolved",
+      "reason": "No fitted metallic rim verified"
+    },
+    {
+      "caseId": "hero-08-potted-fern",
+      "roleId": "fronds",
+      "query": "layered curved fronds with visibly split leaflets",
+      "status": "component-only",
+      "componentIds": ["kenney.nature.plant-flat-tall"],
+      "reason": "Readable foliage shape, with split-fern leaflet silhouettes still unverified."
+    },
+    {
+      "caseId": "hero-08-potted-fern",
+      "roleId": "stems",
+      "query": "recognizable stems emerging from soil",
+      "status": "unresolved",
+      "reason": "No visible fern stem cluster verified"
+    },
+    {
+      "caseId": "hero-08-potted-fern",
+      "roleId": "pot",
+      "query": "worn terracotta pot with visible lip",
+      "status": "accepted",
+      "acceptableIdGroups": [["polyhaven.realistic.planter-pot-clay"]]
+    },
+    {
+      "caseId": "hero-08-potted-fern",
+      "roleId": "soil",
+      "query": "damp soil surface inside pot",
+      "status": "unresolved",
+      "reason": "No standalone damp-soil insert verified"
+    },
+    {
+      "caseId": "hero-08-potted-fern",
+      "roleId": "saucer",
+      "query": "ceramic base and supported ground contact",
+      "status": "component-only",
+      "componentIds": ["kenney.food.saucer"],
+      "reason": "A table saucer is a possible geometric stand-in, weathered ceramic pot base unverified"
+    },
+    {
+      "caseId": "hero-09-survey-drone",
+      "roleId": "body",
+      "query": "compact chassis with separate stand",
+      "status": "original-only",
+      "reason": "Original survey drone"
+    },
+    {
+      "caseId": "hero-09-survey-drone",
+      "roleId": "arms",
+      "query": "four hinged folding arms",
+      "status": "original-only",
+      "reason": "Original survey drone"
+    },
+    {
+      "caseId": "hero-09-survey-drone",
+      "roleId": "rotors",
+      "query": "four aligned rotary elements",
+      "status": "original-only",
+      "reason": "Original survey drone"
+    },
+    {
+      "caseId": "hero-09-survey-drone",
+      "roleId": "gimbal",
+      "query": "two-axis underslung camera mount",
+      "status": "original-only",
+      "reason": "Original survey drone"
+    },
+    {
+      "caseId": "hero-09-survey-drone",
+      "roleId": "controls",
+      "query": "distinct fold, spin and pan interactions",
+      "status": "runtime-or-capability-gap",
+      "reason": "Fold, spin and pan are runtime interactions"
+    },
+    {
+      "caseId": "hero-10-wooden-fox",
+      "roleId": "fox",
+      "query": "segmented wooden fox body and head",
+      "status": "original-only",
+      "reason": "Original fox automaton"
+    },
+    {
+      "caseId": "hero-10-wooden-fox",
+      "roleId": "tail",
+      "query": "attached rotating tail section",
+      "status": "original-only",
+      "reason": "Original fox automaton"
+    },
+    {
+      "caseId": "hero-10-wooden-fox",
+      "roleId": "linkage",
+      "query": "exposed rods between crank and moving parts",
+      "status": "original-only",
+      "reason": "Original fox automaton"
+    },
+    {
+      "caseId": "hero-10-wooden-fox",
+      "roleId": "crank",
+      "query": "separate side crank with handle",
+      "status": "original-only",
+      "reason": "Original fox automaton"
+    },
+    {
+      "caseId": "hero-10-wooden-fox",
+      "roleId": "base",
+      "query": "stable wooden base with metal fasteners",
+      "status": "component-only",
+      "componentIds": ["kenney.conveyor.floor-large"],
+      "reason": "Flat stand-in lacks wood and metal fasteners"
+    },
+    {
+      "caseId": "hero-11-reference-vase",
+      "roleId": "body",
+      "query": "original ribbed vessel with readable form",
+      "status": "original-only",
+      "reason": "Original geometry requested, catalog asset can only be a reference"
+    },
+    {
+      "caseId": "hero-11-reference-vase",
+      "roleId": "neck",
+      "query": "visibly bent neck shape",
+      "status": "original-only",
+      "reason": "Original geometry requested, catalog asset can only be a reference"
+    },
+    {
+      "caseId": "hero-11-reference-vase",
+      "roleId": "mouth",
+      "query": "open lip and believable wall thickness",
+      "status": "original-only",
+      "reason": "Original geometry requested, catalog asset can only be a reference"
+    },
+    {
+      "caseId": "hero-11-reference-vase",
+      "roleId": "finish",
+      "query": "asymmetric original indigo glaze",
+      "status": "original-only",
+      "reason": "Original finish requested, catalog asset can only be a reference"
+    },
+    {
+      "caseId": "hero-11-reference-vase",
+      "roleId": "turntable",
+      "query": "isolating presentation with complete orbit",
+      "status": "runtime-or-capability-gap",
+      "reason": "Orbit is supplied by the presentation/runtime"
+    },
+    {
+      "caseId": "hero-12-projection-clock",
+      "roleId": "case",
+      "query": "brushed brass housing with rear and side detail",
+      "status": "unresolved",
+      "reason": "No observatory clock case verified"
+    },
+    {
+      "caseId": "hero-12-projection-clock",
+      "roleId": "hands",
+      "query": "readable clock hands with silver hour hand",
+      "status": "unresolved",
+      "reason": "No independent hour-hand pieces verified"
+    },
+    {
+      "caseId": "hero-12-projection-clock",
+      "roleId": "star-plate",
+      "query": "separately rotating star disk with engraved positions",
+      "status": "unresolved",
+      "reason": "No engraved movable star disk verified"
+    },
+    {
+      "caseId": "hero-12-projection-clock",
+      "roleId": "lamp",
+      "query": "separate pointer lamp and visible light",
+      "status": "component-only",
+      "componentIds": ["kaykit.furniture.table-lamp"],
+      "reason": "Lamp concept, too large and without pointer mount"
+    },
+    {
+      "caseId": "hero-12-projection-clock",
+      "roleId": "controls",
+      "query": "distinct inputs for lamp toggle and star stepping",
+      "status": "runtime-or-capability-gap",
+      "reason": "Independent lamp toggle and step controls require authored rules"
+    }
+  ]
+}

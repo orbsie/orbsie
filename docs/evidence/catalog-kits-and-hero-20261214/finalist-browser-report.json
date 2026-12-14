@@ -1,0 +1,38 @@
+{
+  "origin": "http://127.0.0.1:3189",
+  "renderer": {
+    "width": 480,
+    "height": 360,
+    "closeViews": [
+      "front-three-quarter",
+      "rear-three-quarter"
+    ],
+    "motionAngles": [
+      0.23,
+      0.61
+    ]
+  },
+  "pages": [
+    {
+      "id": "kaykit-restaurant-bits-20261214",
+      "results": [
+        {
+          "id": "kaykit.restaurant.kitchentable-sink-large-decorated",
+          "sha256": "7404c13fb9e90d9e02dbb6c2e9b54f4eda80ca36ae980177e5e975428f19dc66",
+          "vertices": 7767,
+          "texture": [
+            256,
+            256
+          ],
+          "views": 2,
+          "doubleSided": false,
+          "normalTexture": null,
+          "packedTexture": null,
+          "decodeMs": 41.7
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "external": []
+}
