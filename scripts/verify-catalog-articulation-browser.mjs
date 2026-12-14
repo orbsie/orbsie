@@ -13,6 +13,11 @@ import {
 } from "../src/lib/catalog-provenance.ts";
 
 const sourcePath = process.argv[2];
+const nodeIndex = sourcePath
+  ? process.argv[3] === undefined
+    ? undefined
+    : Number(process.argv[3])
+  : 3;
 const bytes = sourcePath
   ? new Uint8Array(await readFile(sourcePath))
   : catalogArticulationFixture();
@@ -26,12 +31,32 @@ const record = {
   tags: [],
   ...(await inspectCatalogGlb(bytes, {
     runtimeProfile: "orbsie.catalog-articulation/v1",
+    ...(nodeIndex !== undefined ? { nodeIndices: [nodeIndex] } : {}),
   })),
 };
 const clip = sourcePath
   ? record.runtimeProfile.clips.find(({ name }) => /walk|run/i.test(name))
   : undefined;
 const scale = 5 / Math.max(...record.bounds.size);
+const attachment = record.runtimeProfile.nodes?.[0];
+const actionClip = sourcePath ? clip?.id : "clip-1";
+if (attachment && sourcePath) {
+  assert.equal(attachment.id, "node-6");
+  assert.equal(attachment.name, "arm-right");
+}
+const attachedLantern = attachment
+  ? {
+      id: "lantern",
+      label: "Attached lantern",
+      stage: "ready",
+      color: "#ffdd00",
+      geometry: { kind: "crystal", detail: "refined", tint: "#ffdd00" },
+      light: { color: "#ffd965", intensity: 0, distance: 4 },
+      position: sourcePath ? [-0.2903852, 0, 0.03044685] : [0, 1.85, 0.04],
+      scale: [0.12, 0.12, 0.12],
+      attachment: { parentEntityId: "ribbon", nodeId: attachment.id },
+    }
+  : undefined;
 const project = {
   version: 1,
   id: "b727008a-4309-48a9-b348-5897d5d38fb6",
@@ -53,13 +78,54 @@ const project = {
       geometry: {
         kind: "asset",
         assetId: id,
-        ...(sourcePath ? { animationClip: clip?.id, tint: "#fa12ad" } : {}),
+        ...(sourcePath
+          ? {
+              animationClip: attachment ? undefined : clip?.id,
+              tint: "#fa12ad",
+            }
+          : {}),
       },
     },
+    ...(attachedLantern ? [attachedLantern] : []),
   ],
+  ...(attachedLantern && actionClip
+    ? {
+        game: {
+          rules: [
+            {
+              id: "switch-motion",
+              trigger: { type: "input", action: "jump" },
+              actions: [
+                {
+                  type: "set_animation",
+                  entityId: "ribbon",
+                  clipId: actionClip,
+                  blendSeconds: 0.2,
+                },
+                { type: "set_light", entityId: "lantern", intensity: 2 },
+              ],
+            },
+          ],
+        },
+      }
+    : {}),
   environment: { sky: "#acc9e2", ground: "#344b45", water: "#70aabb" },
   messages: [],
 };
+const editorProject =
+  attachedLantern && sourcePath
+    ? {
+        ...project,
+        entities: project.entities.map((entity) =>
+          entity.id === "ribbon"
+            ? {
+                ...entity,
+                geometry: { ...entity.geometry, animationClip: actionClip },
+              }
+            : entity,
+        ),
+      }
+    : project;
 const packed = await packCatalogAssets(
   {
     schemaVersion: "orbsie.asset-catalog/v1",
@@ -95,7 +161,7 @@ import { installWorldPlaybackAssets } from "./src/lib/asset-playback-catalog";
 import "./src/player/player.css";
 const root = createRoot(document.getElementById("root"));
 installWorldPlaybackAssets(${JSON.stringify({ schemaVersion: "orbsie.asset-catalog/v1", assets: [record] })}, [${JSON.stringify(id)}]);
-await useOrb.getState().load(${JSON.stringify(project)});
+await useOrb.getState().load(${JSON.stringify(editorProject)});
 Object.assign(window, {
   fixtureError: () => useOrb.getState().error,
   fixturePause: () => {
@@ -226,27 +292,78 @@ try {
           .toBuffer({ resolveWithObject: true });
         let pixels = 0;
         let xSum = 0;
+        let amberPixels = 0;
+        let amberXSum = 0;
+        let amberYSum = 0;
         for (let i = 0; i < data.length; i += info.channels) {
           const [r, g, b] = data.subarray(i, i + 3);
           if (r > 55 && r > g * 1.55 && b > g * 1.25) {
             pixels++;
             xSum += (i / info.channels) % info.width;
           }
+          if (
+            attachedLantern &&
+            r > 90 &&
+            g > 65 &&
+            r > g * 0.9 &&
+            g > b * 2.5
+          ) {
+            amberPixels++;
+            amberXSum += (i / info.channels) % info.width;
+            amberYSum += Math.floor(i / (info.channels * info.width));
+          }
         }
         assert(
           pixels > 40,
           `${mode} rig must draw more than 40 magenta pixels, got ${pixels}`,
         );
-        return { pixels, x: xSum / pixels };
+        if (attachedLantern)
+          assert(
+            amberPixels > 20,
+            `${mode} lantern needs a visible amber mesh, got ${amberPixels}px`,
+          );
+        return {
+          pixels,
+          x: xSum / pixels,
+          ...(attachedLantern
+            ? {
+                lantern: {
+                  x: amberXSum / amberPixels,
+                  y: amberYSum / amberPixels,
+                  pixels: amberPixels,
+                },
+              }
+            : {}),
+        };
       };
-      const poses = [];
-      for (let sample = 0; sample < 8; sample++) poses.push(await silhouette());
+      const beforeInput = await silhouette();
+      if (mode === "offline-software" && attachedLantern) {
+        await page.getByRole("region", { name: "Gameplay area" }).focus();
+        await page.keyboard.press("Space");
+      }
+      const poses = [beforeInput];
+      for (let sample = 0; sample < 7; sample++) poses.push(await silhouette());
       const x = poses.map((pose) => pose.x);
       const motionPixels = Math.max(...x) - Math.min(...x);
       assert(
         motionPixels > (sourcePath ? 1 : 6),
         `${mode} skin must move on canvas, got ${motionPixels}px`,
       );
+      let attachmentMotionPixels;
+      if (attachedLantern) {
+        attachmentMotionPixels = Math.max(
+          ...poses.map(({ lantern }) =>
+            Math.hypot(
+              lantern.x - poses[0].lantern.x,
+              lantern.y - poses[0].lantern.y,
+            ),
+          ),
+        );
+        assert(
+          attachmentMotionPixels > 2,
+          `${mode} attachment must visibly follow its rig`,
+        );
+      }
       let pausedPixels;
       if (mode === "editor-webgl") {
         assert.equal(
@@ -274,6 +391,7 @@ try {
         mode,
         motionPixels,
         pausedPixels,
+        attachmentMotionPixels,
         visiblePixels: poses[0].pixels,
       });
     } finally {
