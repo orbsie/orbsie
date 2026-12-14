@@ -348,4 +348,105 @@ describe("asset retrieval index", () => {
       12,
     );
   });
+
+  it("matches common morphological inflections without admitting noise modifiers", () => {
+    const candidates: Candidate[] = [
+      {
+        id: "fixture.harbor.dock",
+        label: "Wooden dock platform with mooring posts",
+        keywords: ["harbor", "coastal"],
+        summary: "A timber dock.",
+        useFor: [],
+      },
+      {
+        id: "fixture.town.tower",
+        label: "Support tower",
+        keywords: ["landmark", "tower"],
+        summary: "A tall landmark tower.",
+        useFor: ["landmark"],
+      },
+    ];
+    const index = createAssetRetrievalIndex(candidates);
+
+    expect(index.search("start and finish docking landmark", 2)[0]?.id).toBe(
+      "fixture.harbor.dock",
+    );
+    expect(index.search("five red visible landmarks", 5)).toEqual([]);
+  });
+
+  it("keeps living cube-style animals out of geometric cube searches", () => {
+    const candidates: Candidate[] = [
+      {
+        id: "fixture.pets.cube-beaver",
+        label: "Cube beaver",
+        keywords: ["Beaver", "animated animal", "cube-shaped animal"],
+        summary: "A blocky beaver pet.",
+        useFor: [],
+      },
+      {
+        id: "fixture.props.wood-crate",
+        label: "Wood crate",
+        keywords: ["crate", "box"],
+        summary: "A solid wooden crate.",
+        useFor: [],
+      },
+    ];
+    const index = createAssetRetrievalIndex(candidates);
+
+    expect(index.search("two movable weighted cubes", 2)[0]?.id).toBe(
+      "fixture.props.wood-crate",
+    );
+    expect(index.search("beaver", 2)[0]?.id).toBe("fixture.pets.cube-beaver");
+  });
+
+  it("covers multi-role token matches and keeps directional expansions one-way", () => {
+    const candidates: Candidate[] = [
+      ...Array.from({ length: 6 }, (_, i) => ({
+        id: `fixture.char.${i}`,
+        label: `Character ${i}`,
+        keywords: ["character"],
+        summary: "",
+        useFor: [],
+      })),
+      {
+        id: "fixture.animal.crab",
+        label: "Crab",
+        keywords: ["crab", "animal"],
+        summary: "",
+        useFor: [],
+      },
+      {
+        id: "fixture.marker.flag",
+        label: "Flag",
+        keywords: ["flag"],
+        summary: "",
+        useFor: [],
+      },
+      {
+        id: "fixture.item.key",
+        label: "Metal key",
+        keywords: ["key"],
+        summary: "",
+        useFor: [],
+      },
+      {
+        id: "fixture.item.chest",
+        label: "Treasure chest",
+        keywords: ["treasure", "chest"],
+        summary: "",
+        useFor: [],
+      },
+    ];
+    const index = createAssetRetrievalIndex(candidates);
+
+    const rangerTop = index
+      .search("small crab character and return marker", 3)
+      .map(({ id }) => id);
+    expect(rangerTop).toEqual(
+      expect.arrayContaining(["fixture.animal.crab", "fixture.marker.flag"]),
+    );
+
+    const treasureTop = index.search("treasure", 3).map(({ id }) => id);
+    expect(treasureTop).toEqual(["fixture.item.chest"]);
+  });
 });

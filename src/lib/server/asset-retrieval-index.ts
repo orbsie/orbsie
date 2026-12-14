@@ -39,6 +39,212 @@ const STYLE_MODIFIERS = new Set([
   "stylized",
 ]);
 
+// Generic adjectives, numbers, colors, spatial qualifiers, and broad scene words
+// boost a matched object without admitting unrelated categories on their own.
+const NON_SUBJECT_MODIFIERS = new Set([
+  ...STYLE_MODIFIERS,
+  "one",
+  "two",
+  "three",
+  "four",
+  "five",
+  "six",
+  "seven",
+  "eight",
+  "nine",
+  "ten",
+  "small",
+  "medium",
+  "large",
+  "big",
+  "tiny",
+  "short",
+  "tall",
+  "long",
+  "wide",
+  "narrow",
+  "low",
+  "high",
+  "flat",
+  "half",
+  "full",
+  "double",
+  "single",
+  "open",
+  "closed",
+  "solid",
+  "plain",
+  "simple",
+  "straight",
+  "curved",
+  "round",
+  "rounded",
+  "square",
+  "dimensional",
+  "3d",
+  "new",
+  "old",
+  "dead",
+  "broken",
+  "empty",
+  "clear",
+  "visible",
+  "visibly",
+  "distinct",
+  "cohesive",
+  "coordinated",
+  "identifiable",
+  "separate",
+  "movable",
+  "walkable",
+  "traversable",
+  "pickable",
+  "playable",
+  "usable",
+  "working",
+  "active",
+  "locked",
+  "matched",
+  "matching",
+  "weighted",
+  "labeled",
+  "raised",
+  "layered",
+  "darkened",
+  "static",
+  "moving",
+  "animated",
+  "interactive",
+  "stable",
+  "structural",
+  "complete",
+  "completion",
+  "return",
+  "start",
+  "finish",
+  "end",
+  "side",
+  "front",
+  "back",
+  "top",
+  "bottom",
+  "center",
+  "left",
+  "right",
+  "inner",
+  "outer",
+  "near",
+  "far",
+  "red",
+  "blue",
+  "green",
+  "yellow",
+  "orange",
+  "amber",
+  "purple",
+  "pink",
+  "white",
+  "black",
+  "gray",
+  "grey",
+  "brown",
+  "teal",
+  "turquoise",
+  "cyan",
+  "gold",
+  "golden",
+  "silver",
+  "crimson",
+  "scarlet",
+  "pale",
+  "bright",
+  "dark",
+  "landmark",
+  "structure",
+  "piece",
+  "item",
+  "object",
+  "prop",
+  "part",
+  "strip",
+  "row",
+  "activity",
+  "trigger",
+  "control",
+  "motion",
+  "success",
+  "ui",
+  "gravity",
+  "ordinary",
+  "general",
+  "other",
+  "extra",
+  "several",
+  "many",
+  "real",
+  "actual",
+  "until",
+  "over",
+  "under",
+  "above",
+  "below",
+  "between",
+  "through",
+  "around",
+  "along",
+  "across",
+  "inside",
+  "outside",
+  "before",
+  "after",
+  "without",
+  "about",
+  "against",
+  "toward",
+  "towards",
+  "that",
+  "this",
+  "these",
+  "those",
+  "both",
+  "each",
+  "every",
+  "all",
+  "some",
+  "any",
+  "more",
+  "less",
+  "most",
+  "very",
+  "just",
+  "also",
+  "still",
+  "not",
+  "no",
+  "none",
+]);
+
+// Leading pack-style descriptors on character/animal labels should not claim
+// geometric object queries (e.g. "Cube beaver" is an animal, not a weighted cube).
+const LIVING_SUBJECT_TERMS = new Set([
+  "animal",
+  "pet",
+  "creature",
+  "character",
+  "wildlife",
+  "beaver",
+  "bee",
+  "bunny",
+  "cat",
+  "caterpillar",
+  "crab",
+  "dog",
+  "fox",
+  "frog",
+  "bird",
+  "fish",
+]);
+
 const STOP_WORDS = new Set([
   "a",
   "an",
@@ -76,6 +282,27 @@ function singularize(token: string): string {
   return token;
 }
 
+function morphologicalStems(token: string): string[] {
+  const stems: string[] = [];
+  if (token.length > 5 && token.endsWith("ing")) {
+    const base = token.slice(0, -3);
+    stems.push(base, `${base}e`);
+    if (base.length > 2 && base[base.length - 1] === base[base.length - 2]) {
+      stems.push(base.slice(0, -1));
+    }
+  } else if (token.length > 4 && token.endsWith("ed")) {
+    stems.push(token.slice(0, -2), token.slice(0, -1));
+  } else if (token.length > 6 && token.endsWith("able")) {
+    const base = token.slice(0, -4);
+    stems.push(base, `${base}e`);
+  } else if (token.length > 5 && token.endsWith("ar")) {
+    stems.push(`${token.slice(0, -2)}e`);
+  } else if (token.length > 5 && token.endsWith("en")) {
+    stems.push(token.slice(0, -2));
+  }
+  return stems.filter((stem) => stem.length >= 3 && stem !== token);
+}
+
 function tokenize(value: string): string[] {
   const plain = value
     .normalize("NFKD")
@@ -86,7 +313,7 @@ function tokenize(value: string): string[] {
     .filter((token) => token.length > 0 && !STOP_WORDS.has(token));
 }
 
-// Curated object names. Exact names retain their full ranking weight.
+// Curated symmetric object synonyms. Exact names retain their full ranking weight.
 const ASSET_ROLE_ALIASES = [
   ["sofa", "couch", "settee"],
   ["armchair", "easy chair"],
@@ -111,20 +338,74 @@ const ASSET_ROLE_ALIASES = [
   ["campfire", "fire pit", "firepit"],
   ["taxi", "taxicab"],
   ["intersection", "road junction", "crossroads"],
-  ["shopfront", "storefront"],
+  ["shopfront", "storefront", "shop row"],
   ["railway", "railroad"],
   ["space station", "orbital station"],
   ["trash can", "rubbish bin", "garbage can"],
+  ["crystal", "gem", "jewel"],
+  ["bin", "crate", "supply box"],
+  ["pier", "dock", "wharf", "jetty"],
+  ["plinth", "pedestal", "statue block"],
+  ["courtyard", "floor stone", "stone floor"],
+  ["street", "road straight", "straight road"],
+  ["curb", "road curb", "sidewalk"],
+  ["planter", "planter box", "flower bed"],
+  ["sprinkler", "garden sprinkler"],
+  ["maze", "hedge"],
+  ["amber", "orange"],
+  ["lantern", "lamp"],
 ] as const;
 
+// One-way hypernym/role expansions from broad query concepts to concrete catalog
+// terms without polluting reverse lookups (e.g. "treasure" stays focused on
+// chests rather than expanding back to all pickups).
+const QUERY_ROLE_EXPANSIONS: ReadonlyArray<
+  readonly [string, readonly string[]]
+> = [
+  ["pickup", ["jewel", "gem", "coin", "key", "star", "treasure"]],
+  ["litter", ["can", "bottle", "carton", "cardboard box"]],
+  ["cube", ["crate", "block"]],
+  ["beacon", ["warning", "outpost light", "signal light", "light"]],
+  ["portal", ["gate frame", "archway", "gate"]],
+  ["threshold", ["doorway", "archway", "gated wall", "arch gate"]],
+  ["frame", ["doorway", "archway", "gate frame"]],
+  ["marker", ["flag", "sign", "arrow", "buoy"]],
+  ["module", ["room", "corridor", "chamber"]],
+  ["platform", ["platform surface", "floor tile", "deck", "floor"]],
+  ["staging surface", ["platform surface", "floor tile", "platform"]],
+  ["floating terrain", ["platform", "island"]],
+  ["island", ["platform"]],
+  ["courier", ["character", "archer", "adventurer"]],
+  ["player", ["character", "archer", "adventurer", "hero"]],
+  ["fish", ["tang", "bluetang", "parrotfish", "bass", "trout", "salmon"]],
+  ["fish school", ["fish", "tang", "parrotfish", "bass"]],
+  ["school of fish", ["fish", "tang", "parrotfish", "bass"]],
+  ["overlook", ["terrain slope", "curved terrain", "terrain"]],
+  ["lunar", ["moon", "moonbase", "space base"]],
+  ["portable light", ["lantern", "lamp"]],
+  ["console", ["computer screen", "computer", "terminal"]],
+  ["lifting gate", ["metal gate", "iron gate", "portcullis"]],
+  ["exit gate", ["arch gate", "gated wall"]],
+  ["spawn entrance", ["archway", "doorway", "sign", "arrow"]],
+];
+
 const roleAliases = new Map<string, readonly string[]>();
+function addRoleAlias(from: string, toList: readonly string[]) {
+  const existing = roleAliases.get(from) ?? [];
+  const merged = [...new Set([...existing, ...toList.filter((a) => a !== from)])];
+  roleAliases.set(from, merged);
+}
 for (const names of ASSET_ROLE_ALIASES) {
-  const phrases = names.map((name) => tokenize(name).join(" "));
-  for (const phrase of phrases)
-    roleAliases.set(
-      phrase,
-      phrases.filter((alias) => alias !== phrase),
-    );
+  const phrases = names.map((name) => tokenize(name).join(" ")).filter(Boolean);
+  for (const phrase of phrases) addRoleAlias(phrase, phrases);
+}
+for (const [source, targets] of QUERY_ROLE_EXPANSIONS) {
+  const from = tokenize(source).join(" ");
+  if (!from) continue;
+  addRoleAlias(
+    from,
+    targets.map((name) => tokenize(name).join(" ")).filter(Boolean),
+  );
 }
 
 function queryRoleSegments(segments: readonly string[]): {
@@ -189,7 +470,7 @@ function addPosting(
   score: number,
   subject: boolean,
 ) {
-  const subjectMatch = subject && !STYLE_MODIFIERS.has(token);
+  const subjectMatch = subject && !NON_SUBJECT_MODIFIERS.has(token);
   let tokenPostings = postings.get(token);
   if (!tokenPostings) {
     tokenPostings = new Map();
@@ -215,7 +496,7 @@ function addPhrase(
   if (
     tokens.length === 0 ||
     tokens.length > MAX_PHRASE_TOKENS ||
-    tokens.every((token) => STYLE_MODIFIERS.has(token))
+    tokens.every((token) => NON_SUBJECT_MODIFIERS.has(token))
   )
     return;
   const key = tokens.join(" ");
@@ -249,14 +530,43 @@ export function createAssetRetrievalIndex<T extends AssetSearchCandidate>(
     // A label suffix can describe a variant without identifying the object.
     // Preserve its ranking weight after a subject match, such as "bush".
     const primaryLabel = candidate.label.split(/\s+\/\s+|\s+\(/, 1)[0];
-    const subjectTerms = new Set(tokenize(primaryLabel));
-    for (const token of tokenize(candidate.label))
-      addPosting(postings, token, candidateIndex, 24, subjectTerms.has(token));
+    const primaryTokens = tokenize(primaryLabel);
+    const allTagTokens = new Set([
+      ...primaryTokens,
+      ...candidate.keywords.flatMap((keyword) => tokenize(keyword)),
+    ]);
+    const isLivingCandidate = [...allTagTokens].some((token) =>
+      LIVING_SUBJECT_TERMS.has(token),
+    );
+    const headToken = [...primaryTokens]
+      .reverse()
+      .find((token) => !NON_SUBJECT_MODIFIERS.has(token));
+    const subjectTerms = new Set(primaryTokens);
+    for (const token of tokenize(candidate.label)) {
+      const isLeadingCubeOnAnimal =
+        isLivingCandidate && token === "cube" && headToken !== "cube";
+      const weight = token === headToken ? 28 : 22;
+      addPosting(
+        postings,
+        token,
+        candidateIndex,
+        isLeadingCubeOnAnimal ? 8 : weight,
+        subjectTerms.has(token) && !isLeadingCubeOnAnimal,
+      );
+    }
     addPhrase(phrases, candidate.label, candidateIndex, "label");
 
     for (const keyword of candidate.keywords) {
       for (const token of tokenize(keyword)) {
-        addPosting(postings, token, candidateIndex, 20, true);
+        const isCubeOnAnimal =
+          isLivingCandidate && token === "cube" && headToken !== "cube";
+        addPosting(
+          postings,
+          token,
+          candidateIndex,
+          isCubeOnAnimal ? 6 : 20,
+          !isCubeOnAnimal,
+        );
       }
       addPhrase(phrases, keyword, candidateIndex, "keyword");
     }
@@ -264,7 +574,15 @@ export function createAssetRetrievalIndex<T extends AssetSearchCandidate>(
     for (const value of candidate.useFor) {
       if (candidate.keywords.includes(value)) continue;
       for (const token of tokenize(value)) {
-        addPosting(postings, token, candidateIndex, 8, true);
+        const isCubeOnAnimal =
+          isLivingCandidate && token === "cube" && headToken !== "cube";
+        addPosting(
+          postings,
+          token,
+          candidateIndex,
+          isCubeOnAnimal ? 4 : 8,
+          !isCubeOnAnimal,
+        );
       }
       addPhrase(phrases, value, candidateIndex, "usage");
     }
@@ -339,19 +657,53 @@ export function createAssetRetrievalIndex<T extends AssetSearchCandidate>(
       }
     }
 
-    for (const term of terms) {
+    const termRoleMask = new Map<string, number>();
+    for (const role of roleSegments) {
+      const roleBit = 1 << Math.min(role.id, 30);
+      for (const token of role.tokens) {
+        termRoleMask.set(token, (termRoleMask.get(token) ?? 0) | roleBit);
+      }
+    }
+
+    function applyTokenPostings(
+      term: string,
+      subjectKey: string,
+      factor: number,
+      roleBits: number,
+      subjectOnly: boolean,
+    ) {
       const tokenPostings = postings.get(term);
-      if (!tokenPostings) continue;
+      if (!tokenPostings) return;
+      const weight = termWeight(term) * factor;
       for (const [candidateIndex, posting] of tokenPostings) {
+        if (subjectOnly && !posting.subject) continue;
         const match = matchFor(candidateIndex);
-        match.score += posting.score * termWeight(term);
-        if (posting.subject) match.subjectTerms.add(term);
+        match.score += posting.score * weight;
+        if (posting.subject) {
+          match.subjectTerms.add(subjectKey);
+          match.roleMask |= roleBits;
+        }
+      }
+    }
+
+    for (const term of terms) {
+      const roleBits = termRoleMask.get(term) ?? 0;
+      const exactPostings = postings.get(term);
+      if (exactPostings) {
+        applyTokenPostings(term, term, 1, roleBits, false);
+      }
+      if (!NON_SUBJECT_MODIFIERS.has(term) || !exactPostings) {
+        for (const stem of morphologicalStems(term)) {
+          if (stem === term || NON_SUBJECT_MODIFIERS.has(stem)) continue;
+          applyTokenPostings(stem, term, 0.85, roleBits, true);
+        }
       }
     }
 
     // Query phrases stay within explicit roles and are bounded by the token
     // cap and indexed phrase length.
     for (const role of roleSegments) {
+      const roleBit = 1 << Math.min(role.id, 30);
       for (let start = 0; start < role.tokens.length; start += 1) {
         const endLimit = Math.min(
           role.tokens.length,
@@ -366,19 +718,53 @@ export function createAssetRetrievalIndex<T extends AssetSearchCandidate>(
               phraseScore(posting) *
                 phraseWeight(role.tokens.slice(start, end)),
             );
-            match.roleMask |= 1 << role.id;
+            match.roleMask |= roleBit;
           }
           for (const alias of roleAliases.get(phrase) ?? []) {
+            const aliasTokens = alias.split(" ");
             for (const posting of phrases.get(alias) ?? []) {
               const match = matchFor(posting.candidateIndex);
               match.subjectTerms.add(phrase);
               match.exactSubject = Math.max(
                 match.exactSubject,
                 Math.floor(
-                  phraseScore(posting) * 0.7 * phraseWeight(alias.split(" ")),
+                  phraseScore(posting) * 0.7 * phraseWeight(aliasTokens),
                 ),
               );
-              match.roleMask |= 1 << role.id;
+              match.roleMask |= roleBit;
+            }
+            if (aliasTokens.length === 1) {
+              const aliasToken = aliasTokens[0];
+              if (!NON_SUBJECT_MODIFIERS.has(aliasToken)) {
+                applyTokenPostings(aliasToken, phrase, 0.7, roleBit, true);
+              }
+            } else {
+              const requiredLists = aliasTokens
+                .map((token) => postings.get(token))
+                .filter((list): list is Map<number, Posting> => Boolean(list));
+              if (requiredLists.length === aliasTokens.length) {
+                const [first, ...rest] = requiredLists;
+                const weight = phraseWeight(aliasTokens) * 0.65;
+                for (const [candidateIndex, firstPosting] of first) {
+                  if (
+                    !firstPosting.subject &&
+                    !rest.some((list) => list.get(candidateIndex)?.subject)
+                  )
+                    continue;
+                  if (!rest.every((list) => list.has(candidateIndex))) continue;
+                  const match = matchFor(candidateIndex);
+                  match.subjectTerms.add(phrase);
+                  match.score +=
+                    (firstPosting.score +
+                      rest.reduce(
+                        (sum, list) =>
+                          sum + (list.get(candidateIndex)?.score ?? 0),
+                        0,
+                      )) *
+                    weight;
+                  match.roleMask |= roleBit;
+                }
+              }
             }
           }
         }
