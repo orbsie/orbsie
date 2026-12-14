@@ -1,0 +1,81 @@
+{
+  "passed": true,
+  "origin": "https://orbsie.com",
+  "checkedAt": "2026-12-14T03:57:31.726Z",
+  "version": "2026-12-14.catalog-quality-c3",
+  "releaseSha256": "0d2369982117ba5239b986cebb3cdac7e40cee8fc33f457b7c49c921d71677f5",
+  "totalRecords": 1530,
+  "providerRequests": 0,
+  "models": [
+    {
+      "id": "kenney.mini-forest.character-archer",
+      "sha256": "5f6a75cbeb9360d98f1fdb785345b632ad767f45bebe8fdcdf28ee0349a5e4a2",
+      "bytes": 138140,
+      "status": 200
+    },
+    {
+      "id": "gobkit.animal006.bluetang",
+      "sha256": "39b7cf230fe35bcdc647efab682771cff23f50c20ae073bb55f975bd31943a3e",
+      "bytes": 97668,
+      "status": 200
+    },
+    {
+      "id": "polyhaven.realistic.moon-rock-01",
+      "sha256": "d703100d40ac091076eb9cd1054ae729d085e3b6b29a7edfcf3065ece2dabf95",
+      "bytes": 415084,
+      "status": 200
+    },
+    {
+      "id": "polyhaven.realistic.moon-rock-01.standard",
+      "sha256": "efbc36a0602794eff7e7770dab6e7ca0dde9b4d832057bf6942069ea6fc45409",
+      "bytes": 922532,
+      "status": 200
+    },
+    {
+      "id": "polyhaven.realistic.moon-rock-01.hero",
+      "sha256": "1708fa79312ace07809ba5d95ebdd7d46ccdf50d2e57625e495db40fbeb2fab1",
+      "bytes": 1084252,
+      "status": 200
+    },
+    {
+      "id": "polyhaven.realistic.fern-02-cutout",
+      "sha256": "55d2c88173a5b2eba37d639a8f11b7a998185356aa8f3e3a3c38503c02141aca",
+      "bytes": 12560,
+      "status": 200
+    }
+  ],
+  "licenses": [
+    {
+      "sourceId": "kenney-mini-forest-animation-20261214",
+      "spdx": "CC0-1.0",
+      "sha256": "0629109f3ab090d569835d035c5a1f90fc0b76727bec28b128a5b4c1d35dd8c2",
+      "bytes": 700
+    },
+    {
+      "sourceId": "gobkit-animal006-pack-20261214",
+      "spdx": "CC0-1.0",
+      "sha256": "52deb142b4d1ea19bd12359d71fdc8276ea2fe01f221c8fc282e940948f5aee6",
+      "bytes": 567
+    },
+    {
+      "sourceId": "poly-haven-moon-rock-01-detail",
+      "spdx": "CC0-1.0",
+      "sha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
+      "bytes": 7048
+    },
+    {
+      "sourceId": "poly-haven-fern-02-cutout-v1",
+      "spdx": "CC0-1.0",
+      "sha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
+      "bytes": 7048
+    }
+  ],
+  "configuration": {
+    "provider": "openai",
+    "model": "gpt-6-astra",
+    "reasoningEffort": "low",
+    "generationMaxTokens": 65536,
+    "generationContinuations": true,
+    "catalogLookupRounds": 3
+  }
+}

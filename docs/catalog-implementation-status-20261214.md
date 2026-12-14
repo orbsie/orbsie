@@ -1,6 +1,6 @@
 # Catalog implementation and acceptance
 
-The catalog implementation and twelve starter compositions are live in application source `cbee60f94a5f25a972860f3510e9bdc65418e37b`. The compatible app has been promoted; the catalog activation is in progress. This document separates reusable implementation from generated-game quality and device acceptance.
+The catalog implementation and twelve starter compositions are live in application source `cbee60f94a5f25a972860f3510e9bdc65418e37b` (`dpl_4eiN4chma93uPEpKusYFUuv5jNnH`, `https://orbsie.com`), and production catalog release `2026-12-14.catalog-quality-c3` (`0d2369982117ba5239b986cebb3cdac7e40cee8fc33f457b7c49c921d71677f5`, 1,530 total records) is active and hash-verified ([catalog-status.json](evidence/catalog-production-release-20261214/catalog-status.json), [catalog-public.json](evidence/catalog-production-release-20261214/catalog-public.json)). This document separates reusable implementation from generated-game quality and device acceptance.
 
 ## Implemented
 
