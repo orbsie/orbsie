@@ -1,6 +1,6 @@
 # Catalog wave-two static visual review
 
-I reviewed all **324 staged models across 972 contact views**, using the compact three-angle sheets and full-resolution crops for disputed parts. The evidence is in `.orbsie-catalog-20261214/staged/browser-review-324/` beside the repository. The SHA-256 of its `report.json` is `f85d3245cec7f3d7bfa1b24ca0605d4fd6e5921da7e06f536ab33aeda4a6bf4b`.
+I reviewed all **324 staged models across 972 contact views**, using the compact three-angle sheets and full-resolution crops for disputed parts. The final stage retains **250**. The evidence is in `.orbsie-catalog-20261214/staged/browser-review-324/` beside the repository. The SHA-256 of its `report.json` is `f85d3245cec7f3d7bfa1b24ca0605d4fd6e5921da7e06f536ab33aeda4a6bf4b`.
 
 Each GLB file matched its SHA-256 in the browser report and staged manifest. The reported embedded texture decoded on all 219 textured assets. The 105 untextured Furniture Kit and Space Kit models showed their coherent flat color palettes. I found no evident blank asset, widespread material loss or broken topology in the contact views. Spots that look blank in one angle, such as the shallow lunar ramp or edge-on flags, show their intended surfaces from the other angles. The browser report records zero page errors and zero external requests.
 
@@ -14,11 +14,13 @@ Each GLB file matched its SHA-256 in the browser report and staged manifest. The
 | Kenney Modular Dungeon Kit |       25 |                       19 | Through corridors, intersections, closed ends and rooms have different footprints. The draft withholds repeated room variations, the narrow staircase counterpart and the stair-wall filler.                                           |
 | Kenney Modular Space Kit   |       25 |                       17 | Different room modules and an open or barred gate form a matched station kit. The orange bars are baked geometry. The frame and raised scaffold are separately identifiable build pieces.                                              |
 | Kenney Pirate Kit          |       40 |                       31 | A washed-out green ghost ship, brown sailing ship, fortress wall, open gate and dock parts support harbor scenes. Medium ship, similarly bent palm and repeated rocks are already withheld.                                            |
-| Kenney Platformer Kit      |       39 |                       31 | Clear gold key, blue jewel, red heart, spring and arrow silhouettes help game wayfinding. Loose signpost heads and fully modeled props remain identifiable from rear views.                                                            |
+| Kenney Platformer Kit      |       39 |                       31 | Clear gold key, blue jewel, red heart, spring and arrow silhouettes help game wayfinding. Direction markers remain identifiable from several views.                                                                                    |
 | Kenney Space Kit           |       55 |                       42 | Pale lunar terrain, gold structures, a rover, cargo ships and ring architecture provide coherent scene dressing. The white/yellow/gray material palette is intact. Track bends are available as components.                            |
 | **Total**                  |  **324** |                  **251** | Ingestion draft membership before the independent recommendations below.                                                                                                                                                               |
 
 The draft dispositions come from `staged/review-approved-static-wave-two/status.json`, SHA-256 `562bb500424be64324c7d3082a5122fb028df53efcc467d8e3775a1398bf62c3`. It records a 665-model baseline shape screen and no exact normalized shape match for the wave-two cohort. The visual variant checks here address near matches and semantic redundancy beyond exact shape.
+
+The final dispositions in `staged/review-approved-static-wave-two-v2/status.json`, SHA-256 `fb3c9100bd3c1a27248496d266a111de1ffb362ab83ae086227b332f2559799e`, retain the straight Platformer hedge and withhold the alternate Castle stairs and trimmed Moonbase gate. The reviewed prop geometry is unchanged by the description corrections. Final counts differ from the draft for Castle (25), Platformer (32), and Space Kit (41).
 
 ## Independent changes
 

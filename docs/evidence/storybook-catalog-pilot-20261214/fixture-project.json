@@ -1,0 +1,435 @@
+{
+  "version": 1,
+  "id": "afdeceb1-5c6c-4d12-8427-0d8df5417ccc",
+  "title": "Night on the lantern planet",
+  "seed": 42,
+  "revision": 3,
+  "entities": [
+    {
+      "id": "planet",
+      "label": "Blue stone world",
+      "position": [0, 0, 0],
+      "scale": [1, 1, 1],
+      "color": "#285477",
+      "geometry": {
+        "kind": "custom",
+        "parts": [
+          {
+            "position": [0, 0, 0],
+            "scale": [3, 3, 3],
+            "color": "#285477",
+            "shape": "sphere"
+          }
+        ],
+        "detail": "refined"
+      },
+      "stage": "ready"
+    },
+    {
+      "id": "archer",
+      "label": "Forest stargazer",
+      "position": [-0.7400000000000001, 2.8585835653344125, -0.53],
+      "scale": [1.65, 1.65, 1.65],
+      "rotation": [
+        -0.17764351831588457, -0.022316688688703304, 0.24930252163781064
+      ],
+      "color": "#ffffff",
+      "geometry": {
+        "kind": "asset",
+        "animationClip": "clip-0",
+        "assetId": "kenney.mini-forest.character-archer",
+        "detail": "refined"
+      },
+      "stage": "ready"
+    },
+    {
+      "id": "hand-lantern",
+      "label": "Hand lantern",
+      "position": [-0.2903852, 0, 0.03044685],
+      "scale": [1, 1, 1],
+      "color": "#fb18d4",
+      "light": {
+        "color": "#f16cbc",
+        "intensity": 0.25,
+        "distance": 0.54
+      },
+      "geometry": {
+        "kind": "custom",
+        "parts": [
+          {
+            "position": [0, -0.055, 0],
+            "scale": [0.112, 0.114, 0.094],
+            "color": "#fb18d4",
+            "shape": "box"
+          },
+          {
+            "position": [0, -0.124, 0],
+            "scale": [0.128, 0.021, 0.108],
+            "color": "#714834",
+            "shape": "box"
+          },
+          {
+            "position": [0, 0.012, 0],
+            "scale": [0.128, 0.021, 0.108],
+            "color": "#714834",
+            "shape": "box"
+          }
+        ],
+        "detail": "refined"
+      },
+      "attachment": {
+        "parentEntityId": "archer",
+        "nodeId": "node-6"
+      },
+      "stage": "ready"
+    },
+    {
+      "id": "post",
+      "label": "Lantern post",
+      "position": [
+        0.6699999999999999, 2.8845623584869853, -0.47999999999999987
+      ],
+      "scale": [1, 1, 1],
+      "rotation": [
+        -0.16071755538995616, 0.018218165374586162, -0.22527087448901045
+      ],
+      "color": "#613e27",
+      "geometry": {
+        "kind": "custom",
+        "parts": [
+          {
+            "position": [0, 0.325, 0],
+            "scale": [0.09, 0.65, 0.09],
+            "color": "#613e27",
+            "shape": "box"
+          },
+          {
+            "position": [0, 0.69, 0.07],
+            "scale": [0.28, 0.09, 0.26],
+            "color": "#594835",
+            "shape": "box"
+          }
+        ],
+        "detail": "refined"
+      },
+      "stage": "ready"
+    },
+    {
+      "id": "post-lamp",
+      "label": "Warm lamp emitter",
+      "position": [0.8925, 3.4253401203384164, -0.4641],
+      "scale": [1, 1, 1],
+      "rotation": [
+        -0.13038701777539355, 0.016586801834695724, -0.25271577747387186
+      ],
+      "color": "#d8b378",
+      "light": {
+        "color": "#ffc173",
+        "intensity": 0,
+        "distance": 1.8
+      },
+      "geometry": {
+        "kind": "custom",
+        "parts": [
+          {
+            "position": [0, 0, -0.075],
+            "scale": [0.096, 0.093, 0.095],
+            "color": "#d8b378",
+            "shape": "sphere"
+          }
+        ],
+        "detail": "refined"
+      },
+      "stage": "ready"
+    },
+    {
+      "id": "lamp-switch",
+      "label": "Turquoise lamp switch",
+      "position": [0.8075, 3.0929768210504833, 0.4629666666666666],
+      "scale": [1, 1, 1],
+      "rotation": [
+        0.1438529809258811, -0.01830595533111431, -0.25272352368209616
+      ],
+      "color": "#09dddf",
+      "geometry": {
+        "kind": "custom",
+        "parts": [
+          {
+            "position": [0, 0, 0],
+            "scale": [0.25, 0.25, 0.15],
+            "color": "#09dddf",
+            "shape": "box"
+          },
+          {
+            "position": [0, -0.155, 0],
+            "scale": [0.1, 0.22, 0.1],
+            "color": "#514131",
+            "shape": "box"
+          }
+        ],
+        "detail": "refined"
+      },
+      "stage": "ready"
+    },
+    {
+      "id": "receiver",
+      "label": "Stone landing beside the lamp",
+      "position": [1.4765833333333334, 2.6602874200398388, -0.27495],
+      "scale": [1, 1, 1],
+      "rotation": [
+        -0.09014638382081576, 0.02325420719993547, -0.5046076701237101
+      ],
+      "color": "#8c8d91",
+      "geometry": {
+        "kind": "custom",
+        "parts": [
+          {
+            "position": [0, 0, 0],
+            "scale": [0.57, 0.06, 0.48],
+            "color": "#8c8d91",
+            "shape": "box"
+          },
+          {
+            "position": [0, 0.037, 0.17],
+            "scale": [0.047, 0.018, 0.047],
+            "color": "#ff28f8",
+            "shape": "box"
+          }
+        ],
+        "detail": "refined"
+      },
+      "stage": "ready"
+    },
+    {
+      "id": "reference",
+      "label": "Stone reference outside the lamp radius",
+      "position": [-1.4150199999999997, 2.704490924296105, 0.10179999999999999],
+      "scale": [1, 1, 1],
+      "rotation": [
+        0.03334062812528526, 0.008191010698433594, 0.4817705016143759
+      ],
+      "color": "#8c8d91",
+      "geometry": {
+        "kind": "custom",
+        "parts": [
+          {
+            "position": [0, 0, 0],
+            "scale": [0.57, 0.06, 0.48],
+            "color": "#8c8d91",
+            "shape": "box"
+          },
+          {
+            "position": [0, 0.037, 0.17],
+            "scale": [0.047, 0.018, 0.047],
+            "color": "#47f342",
+            "shape": "box"
+          }
+        ],
+        "detail": "refined"
+      },
+      "stage": "ready"
+    },
+    {
+      "id": "rose",
+      "label": "Rose on the first arc",
+      "position": [0, 2.257073723996528, -2.2542666666666666],
+      "scale": [1, 1, 1],
+      "rotation": [-0.7847759410146261, 0, 0],
+      "color": "#388354",
+      "geometry": {
+        "kind": "custom",
+        "parts": [
+          {
+            "position": [0, -0.12, 0],
+            "scale": [0.045, 0.33, 0.045],
+            "color": "#388354",
+            "shape": "box"
+          },
+          {
+            "position": [0, 0.055, 0],
+            "scale": [0.14, 0.1, 0.14],
+            "color": "#ea5156",
+            "shape": "sphere"
+          }
+        ],
+        "detail": "refined"
+      },
+      "behavior": {
+        "type": "collect"
+      },
+      "stage": "ready"
+    }
+  ],
+  "interactionPrefabs": [
+    {
+      "revision": 0,
+      "spec": {
+        "version": 1,
+        "id": "night",
+        "targetId": "post-lamp",
+        "triggerId": "lamp-switch",
+        "kind": "lamp",
+        "light": {
+          "color": "#ffc173",
+          "intensity": 17,
+          "distance": 1.8
+        },
+        "initialOn": false
+      }
+    }
+  ],
+  "environment": {
+    "sky": "#151a38",
+    "ground": "#e05029",
+    "water": "#4b74ad",
+    "artDirection": {
+      "lighting": {
+        "keyColor": "#b8c7eb",
+        "keyIntensity": 0.7,
+        "ambient": 0.6
+      }
+    }
+  },
+  "game": {
+    "instructions": "Tap the turquoise switch, watch the stargazer and walk around the little planet.",
+    "controller": {
+      "type": "planet",
+      "center": [0, 0, 0],
+      "radius": 3
+    },
+    "variables": [
+      {
+        "name": "pf_night_state",
+        "initial": 0
+      }
+    ],
+    "rules": [
+      {
+        "id": "walk-cycle",
+        "trigger": {
+          "type": "start"
+        },
+        "conditions": [],
+        "actions": [
+          {
+            "type": "set_animation",
+            "entityId": "archer",
+            "clipId": "clip-1",
+            "blendSeconds": 0.2
+          }
+        ]
+      },
+      {
+        "id": "rose-score",
+        "trigger": {
+          "type": "collect",
+          "entityId": "rose"
+        },
+        "conditions": [],
+        "actions": [
+          {
+            "type": "add_score",
+            "amount": 1
+          }
+        ]
+      },
+      {
+        "id": "pf_night_initial",
+        "trigger": {
+          "type": "start"
+        },
+        "conditions": [],
+        "actions": [
+          {
+            "type": "set_light",
+            "entityId": "post-lamp",
+            "intensity": 0
+          }
+        ]
+      },
+      {
+        "id": "pf_night_begin-off",
+        "trigger": {
+          "type": "click",
+          "entityId": "lamp-switch"
+        },
+        "conditions": [
+          {
+            "operand": {
+              "type": "variable",
+              "name": "pf_night_state"
+            },
+            "comparison": "eq",
+            "value": 1
+          }
+        ],
+        "actions": [
+          {
+            "type": "set_variable",
+            "name": "pf_night_state",
+            "value": 2
+          }
+        ]
+      },
+      {
+        "id": "pf_night_on",
+        "trigger": {
+          "type": "click",
+          "entityId": "lamp-switch"
+        },
+        "conditions": [
+          {
+            "operand": {
+              "type": "variable",
+              "name": "pf_night_state"
+            },
+            "comparison": "eq",
+            "value": 0
+          }
+        ],
+        "actions": [
+          {
+            "type": "set_light",
+            "entityId": "post-lamp",
+            "intensity": 17
+          },
+          {
+            "type": "set_variable",
+            "name": "pf_night_state",
+            "value": 1
+          }
+        ]
+      },
+      {
+        "id": "pf_night_off",
+        "trigger": {
+          "type": "click",
+          "entityId": "lamp-switch"
+        },
+        "conditions": [
+          {
+            "operand": {
+              "type": "variable",
+              "name": "pf_night_state"
+            },
+            "comparison": "eq",
+            "value": 2
+          }
+        ],
+        "actions": [
+          {
+            "type": "set_light",
+            "entityId": "post-lamp",
+            "intensity": 0
+          },
+          {
+            "type": "set_variable",
+            "name": "pf_night_state",
+            "value": 0
+          }
+        ]
+      }
+    ]
+  },
+  "messages": []
+}
