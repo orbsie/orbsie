@@ -1,7 +1,10 @@
 import { z } from "zod";
 import { authoringPlaytestInputSchema } from "./authoring-playtest-input";
 import { materialRoleSchema } from "./art-direction";
-import { gameVerificationPlanSchema } from "./game-verification-plan";
+import {
+  gameVerificationPlanSchema,
+  type GameVerificationPlan,
+} from "./game-verification-plan";
 
 const planId = z.string().regex(/^[a-z][a-z0-9-]{0,39}$/);
 const entityId = z.string().regex(/^[\w-]{1,80}$/);
@@ -135,6 +138,32 @@ export function authoringRequirementTargets(
   return [];
 }
 
+function withWorldInputResponse(plan: GameVerificationPlan) {
+  if (
+    plan.cases.some(({ checks }) =>
+      checks.some(({ type }) => type === "input-response"),
+    )
+  )
+    return plan;
+
+  // The verifier compares this trace against a second run without input.
+  for (const [index, test] of plan.cases.entries()) {
+    if (
+      !("segments" in test) ||
+      !test.segments.some(({ click, held }) => click || held.length)
+    )
+      continue;
+    const cases = [...plan.cases];
+    cases[index] = {
+      ...test,
+      checks: [...test.checks, { type: "input-response" }],
+    };
+    const checked = gameVerificationPlanSchema.safeParse({ ...plan, cases });
+    if (checked.success) return checked.data;
+  }
+  return plan;
+}
+
 /** Order dependency-closed steps. A proposal carries no authority to mutate
  * the scene, mark work complete, or choose the budget for the run. */
 export function compileAuthoringPlan(
@@ -154,7 +183,7 @@ export function compileAuthoringPlan(
     0,
   );
   if (
-    offeredProofs > (plan.intent === "game" ? 1 : 0) ||
+    offeredProofs > (plan.intent === "object" ? 0 : 1) ||
     plan.requirements.every(({ optional }) => optional)
   )
     throw new AuthoringPlanError();
@@ -209,5 +238,11 @@ export function compileAuthoringPlan(
     ordered.push(step);
   };
   for (const id of steps.keys()) visit(id);
+  if (plan.intent === "world") {
+    for (const entry of plan.requirements) {
+      if (entry.kind === "gameplay" && entry.verification)
+        entry.verification = withWorldInputResponse(entry.verification);
+    }
+  }
   return { ...plan, steps: ordered };
 }

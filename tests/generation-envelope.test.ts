@@ -18,6 +18,8 @@ import {
 } from "../src/lib/server/generation-observability";
 import { withDatabaseTransaction } from "../src/lib/server/trial";
 import { AUTHORING_NOTE_LIMIT } from "../src/lib/authoring-activity";
+import { compileAuthoringPlan } from "../src/lib/authoring-plan";
+import lanternWorldPlan from "./fixtures/interactive-lantern-world-plan.json";
 
 vi.mock("../src/lib/server/trial", () => ({
   withDatabaseTransaction: vi.fn(),
@@ -499,6 +501,27 @@ afterEach(() => {
 });
 
 describe("structured generation envelopes", () => {
+  it("relays the captured interactive world plan before its first scene command", async () => {
+    const fetcher = vi.fn(async () =>
+      responseFor(
+        JSON.stringify({ commands: [lanternWorldPlan, reservation, commit] }),
+      ),
+    );
+    vi.stubGlobal("fetch", fetcher);
+    const records = await recordsOf(
+      await generateCommands({
+        ...generationOptions("json-object"),
+        authoringPlan: true,
+      }),
+    );
+    expect(records).toEqual([
+      compileAuthoringPlan(lanternWorldPlan, []),
+      reservation,
+      commit,
+    ]);
+    expect(fetcher).toHaveBeenCalledOnce();
+  });
+
   const tolerantLayout = {
     type: "build_grid_layout",
     id: "layout",

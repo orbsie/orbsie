@@ -12,12 +12,18 @@ import {
   type Project,
 } from "../src/lib/protocol";
 import { evaluateAuthoringContract } from "../src/lib/authoring-contract";
+import { reconcileAuthoringPlan } from "../src/lib/authoring-contract-followup";
+import { runGameVerification } from "../src/lib/authoring-playtest";
 import { decodeWorld, encodeWorld } from "../src/lib/export";
+import { missingGameVerificationCoverage } from "../src/lib/game-verification-plan";
+import { localBuildResumeSchema } from "../src/lib/local-build-checkpoint";
 import {
   AuthoringPlanError,
+  authoringPlanSchema,
   compileAuthoringPlan,
   type AuthoringPlan,
 } from "../src/lib/authoring-plan";
+import lanternWorldPlan from "./fixtures/interactive-lantern-world-plan.json";
 
 const trace = {
   expected: "won" as const,
@@ -547,6 +553,13 @@ describe("prepareAuthoringCheckpoint", () => {
 });
 
 describe("authoring plan gameplay proofs", () => {
+  function lanternVerification(plan: AuthoringPlan) {
+    const toggle = plan.requirements.find(({ id }) => id === "light-toggle");
+    if (toggle?.kind !== "gameplay" || !toggle.verification)
+      throw new Error("Missing lantern verification");
+    return toggle.verification;
+  }
+
   const gamePlan = (
     requirements: AuthoringPlan["requirements"],
   ): AuthoringPlan => ({
@@ -591,7 +604,157 @@ describe("authoring plan gameplay proofs", () => {
     );
   });
 
-  it("rejects multiple offered proofs, both proof forms, and non-game proofs", () => {
+  it("keeps a world's interaction proof in the saved and reconciled contract", () => {
+    const expected = authoringPlanSchema.parse(lanternWorldPlan);
+    lanternVerification(expected).cases[0].checks.push({
+      type: "input-response",
+    });
+    const plan = compileAuthoringPlan(lanternWorldPlan, []);
+    expect(plan).toEqual(expected);
+    expect(compileAuthoringPlan(plan, [])).toEqual(plan);
+    const project = readyProject();
+    const progress = evaluateAuthoringContract(plan, project);
+    expect(progress.results).toContainEqual({
+      requirementId: "light-toggle",
+      status: "unverified",
+    });
+    const resume = localBuildResumeSchema.parse({
+      version: 1,
+      runId: "ea92b5de-1d7b-4c37-8fd5-99ae63b98789",
+      sequence: 6,
+      prompt: "Finish the lantern switch",
+      plan,
+      completedStepIds: ["sculpt"],
+      remainingRequirementIds: ["light-toggle"],
+    });
+    const proposal: AuthoringPlan = {
+      ...basePlan(),
+      requirements: [
+        { id: "visual", kind: "visual", summary: "A clear silhouette" },
+      ],
+      steps: [
+        {
+          id: "detail",
+          summary: "Refine the silhouette",
+          targets: ["prince"],
+          dependsOn: [],
+          requirements: ["visual"],
+        },
+      ],
+    };
+    const followup = reconcileAuthoringPlan({
+      prior: resume.plan,
+      proposed: proposal,
+      scope: { kind: "project" },
+      existingEntityIds: ["prince"],
+    });
+    expect(followup?.intent).toBe("world");
+    expect(followup?.requirements).toContainEqual(
+      plan.requirements.find(({ id }) => id === "light-toggle"),
+    );
+  });
+
+  it("requires a real response to the captured clicks without a win or loss", async () => {
+    const plan = compileAuthoringPlan(lanternWorldPlan, []);
+    const suite = lanternVerification(plan);
+    const previous = readyProject();
+    const click = { type: "click", entityId: "prince" };
+    const when = (value: number) => [
+      {
+        operand: { type: "variable", name: "lampOn" },
+        comparison: "eq",
+        value,
+      },
+    ];
+    const setLamp = (value: number) => [
+      { type: "set_variable", name: "lampOn", value },
+    ];
+    const rules = [
+      {
+        id: "begin-off",
+        trigger: click,
+        conditions: when(1),
+        actions: setLamp(2),
+      },
+      {
+        id: "switch-on",
+        trigger: click,
+        conditions: when(0),
+        actions: setLamp(1),
+      },
+      {
+        id: "finish-off",
+        trigger: click,
+        conditions: when(2),
+        actions: setLamp(0),
+      },
+    ];
+    const project = projectSchema.parse({
+      ...previous,
+      entities: [{ ...previous.entities[0], id: "prince" }],
+      game: { variables: [{ name: "lampOn", initial: 0 }], rules },
+    });
+    expect(
+      missingGameVerificationCoverage(
+        project.game!,
+        suite,
+        "Tap to toggle the lantern",
+      ),
+    ).toEqual([]);
+    expect(
+      (await runGameVerification(project, suite, AbortSignal.timeout(3000)))
+        .status,
+    ).toBe("passed");
+    const autonomous = projectSchema.parse({
+      ...project,
+      game: {
+        variables: project.game!.variables,
+        rules: [
+          {
+            id: "cosmetic-click",
+            trigger: click,
+            actions: [{ type: "add_variable", name: "lampOn", amount: 0 }],
+          },
+          { id: "auto-on", trigger: { type: "start" }, actions: setLamp(1) },
+          {
+            id: "auto-off",
+            trigger: { type: "timer", seconds: 4 / 60 },
+            actions: setLamp(0),
+          },
+        ],
+      },
+    });
+    const result = await runGameVerification(
+      autonomous,
+      suite,
+      AbortSignal.timeout(3000),
+    );
+    expect(result.status).toBe("failed");
+    expect(result.cases[0].checks).toEqual([
+      { type: "variable", status: "passed" },
+      { type: "outcome", status: "passed" },
+      { type: "input-response", status: "failed" },
+    ]);
+  });
+
+  it("keeps a full world verification suite within its check budget", () => {
+    const plan = authoringPlanSchema.parse(lanternWorldPlan);
+    const suite = lanternVerification(plan);
+    for (const test of suite.cases)
+      while (test.checks.length < 8) test.checks.push({ type: "restart" });
+    expect(compileAuthoringPlan(plan, [])).toEqual(plan);
+  });
+
+  it("rejects a second verification proof on a world", () => {
+    const plan = authoringPlanSchema.parse(lanternWorldPlan);
+    const toggle = plan.requirements.find(({ id }) => id === "light-toggle")!;
+    const second = { ...toggle, id: "second-proof" };
+    plan.requirements.push(second);
+    plan.steps.find(({ id }) => id === "switch")!.requirements.push(second.id);
+    expect(() => compileAuthoringPlan(plan, [])).toThrow(AuthoringPlanError);
+  });
+
+  it("rejects multiple offered proofs, both proof forms, and object proofs", () => {
     expect(() =>
       compileAuthoringPlan(
         gamePlan([

@@ -1,0 +1,105 @@
+{
+  "type": "authoring_plan",
+  "version": 1,
+  "intent": "world",
+  "design": {
+    "purpose": "A tiny Little Prince planet with a lantern he switches on and off at night.",
+    "style": "Quiet storybook miniature, midnight blue, sandy gold, green coat and golden scarf.",
+    "scale": "A spherical planet four meters across with a child-sized prince and tall lantern.",
+    "parts": [
+      "Spherical asteroid",
+      "Little Prince with blond hair and scarf",
+      "Bronze lantern frame",
+      "Switchable lantern glass",
+      "Distant stars"
+    ],
+    "controls": ["Click or tap the Little Prince to toggle his lantern."],
+    "constraints": [
+      "Keep the planet visibly spherical, not a flat island.",
+      "Open-ended nighttime scene; no win or loss.",
+      "Lantern brightness is represented by glass color, not a dynamic lighting simulation."
+    ]
+  },
+  "requirements": [
+    {
+      "id": "core",
+      "kind": "ready-entities",
+      "targets": ["planet", "prince", "lantern-frame", "lantern-glass", "stars"]
+    },
+    {
+      "id": "round-world",
+      "kind": "entity-dimensions",
+      "target": "planet",
+      "axis": "y",
+      "min": 3.95,
+      "max": 4.05
+    },
+    {
+      "id": "storybook",
+      "kind": "visual",
+      "summary": "A blond prince with golden scarf stands on a round little planet beneath a starry night."
+    },
+    {
+      "id": "light-toggle",
+      "kind": "gameplay",
+      "summary": "Tap the prince repeatedly to alternate the lantern between warm gold and dark blue.",
+      "verification": {
+        "version": 1,
+        "cases": [
+          {
+            "id": "switch-on",
+            "checks": [
+              {
+                "type": "variable",
+                "name": "lampOn",
+                "comparison": "eq",
+                "value": 1
+              },
+              { "type": "outcome", "outcome": "playing" }
+            ],
+            "segments": [{ "frames": 1, "held": [], "click": "prince" }]
+          },
+          {
+            "id": "switch-off",
+            "checks": [
+              {
+                "type": "variable",
+                "name": "lampOn",
+                "comparison": "eq",
+                "value": 0
+              },
+              { "type": "restart" }
+            ],
+            "segments": [
+              { "frames": 1, "held": [], "click": "prince" },
+              { "frames": 2, "held": [] },
+              { "frames": 1, "held": [], "click": "prince" }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "steps": [
+    {
+      "id": "sculpt",
+      "summary": "Build the round planet, attached prince, lantern and distant star field.",
+      "targets": [
+        "planet",
+        "prince",
+        "lantern-frame",
+        "lantern-glass",
+        "stars"
+      ],
+      "dependsOn": [],
+      "requirements": ["core", "round-world", "storybook"]
+    },
+    {
+      "id": "switch",
+      "summary": "Connect the prince to the lantern's reversible nighttime switch.",
+      "targets": ["prince", "lantern-glass"],
+      "dependsOn": ["sculpt"],
+      "requirements": ["light-toggle"]
+    }
+  ]
+}
