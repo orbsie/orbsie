@@ -1,4 +1,9 @@
 import {
+  catalogDetailBinding,
+  parseCatalogDetailFamily,
+  type CatalogDetailFamily,
+} from "./catalog-detail-family.mjs";
+import {
   MAX_CATALOG_SURFACE_BYTES,
   parseCatalogMaterialProfile,
   type CatalogMaterialProfile,
@@ -33,6 +38,7 @@ export interface PlaybackAsset {
   readonly tags: readonly string[];
   readonly runtimeProfile?: CatalogRuntimeProfile;
   readonly materialProfile?: CatalogMaterialProfile;
+  readonly detailFamily?: CatalogDetailFamily;
 }
 
 export const catalogAssetByteBudget =
@@ -187,6 +193,25 @@ export function parsePlaybackAsset(value: unknown): PlaybackAsset {
     }
   }
 
+  let detailFamily: CatalogDetailFamily | undefined;
+  if (value.detailFamily !== undefined) {
+    if (runtimeProfile || materialProfile) registryFail("invalid-asset");
+    try {
+      detailFamily = parseCatalogDetailFamily(value.detailFamily);
+    } catch {
+      registryFail("invalid-asset");
+    }
+    if (
+      !catalogDetailBinding(detailFamily, {
+        id,
+        path,
+        sizeBytes: sizeBytes as number,
+        sha256,
+      })
+    )
+      registryFail("invalid-asset");
+  }
+
   return Object.freeze({
     id: id as AssetId,
     path,
@@ -199,6 +224,7 @@ export function parsePlaybackAsset(value: unknown): PlaybackAsset {
     tags: Object.freeze(playbackTags),
     ...(runtimeProfile ? { runtimeProfile } : {}),
     ...(materialProfile ? { materialProfile } : {}),
+    ...(detailFamily ? { detailFamily } : {}),
   });
 }
 
@@ -210,7 +236,7 @@ const bundledPlaybackAssets =
 let playbackAssetsById = new Map<string, PlaybackAsset>(
   bundledPlaybackAssets.map((asset) => [
     asset.id as string,
-    asset.runtimeProfile || asset.materialProfile
+    asset.runtimeProfile || asset.materialProfile || asset.detailFamily
       ? parsePlaybackAsset(asset)
       : asset,
   ]),

@@ -1,3 +1,7 @@
+import {
+  catalogDetailBinding,
+  parseCatalogDetailFamily,
+} from "./catalog-detail-family.mjs";
 import { parseCatalogMaterialProfile } from "./catalog-material-profile.mjs";
 import { z } from "zod";
 import {
@@ -24,6 +28,18 @@ const materialProfile = z.unknown().transform((input, context) => {
     context.addIssue({
       code: "custom",
       message: "Invalid catalog material profile",
+    });
+    return z.NEVER;
+  }
+});
+
+const detailFamily = z.unknown().transform((input, context) => {
+  try {
+    return parseCatalogDetailFamily(input);
+  } catch {
+    context.addIssue({
+      code: "custom",
+      message: "Invalid catalog detail family",
     });
     return z.NEVER;
   }
@@ -65,6 +81,7 @@ export const catalogAssetSchema = z
     sha256,
     runtimeProfile: runtimeProfile.optional(),
     materialProfile: materialProfile.optional(),
+    detailFamily: detailFamily.optional(),
     gltf: z
       .object({
         version: z.literal("2.0"),
@@ -114,6 +131,20 @@ export const catalogAssetSchema = z
       message:
         "Catalog surface profiles require a compatible static textured asset.",
       path: ["materialProfile"],
+    },
+  )
+  .refine(
+    (asset) =>
+      !asset.detailFamily ||
+      (!asset.runtimeProfile &&
+        !asset.materialProfile &&
+        asset.gltf.embeddedTextures &&
+        asset.gltf.textureCount === 3 &&
+        catalogDetailBinding(asset.detailFamily, asset)?.tier === "mobile"),
+    {
+      message:
+        "Catalog detail families must bind to the compatible mobile asset.",
+      path: ["detailFamily"],
     },
   )
   .refine((asset) => asset.path === `/models/catalog/${asset.sha256}.glb`)
