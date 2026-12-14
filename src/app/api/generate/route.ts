@@ -166,6 +166,7 @@ export async function POST(request: Request) {
         assemblyFit: assemblyFitSchema.optional(),
         generationFeedback: generationFeedbackSchema.optional(),
         reviewImage: z.unknown().optional(),
+        catalogVisualReference: z.unknown().optional(),
         authoringReview: z.boolean().default(false),
         authoringPlan: z.boolean().optional(),
         authoringCheckpoints: z.boolean().optional(),

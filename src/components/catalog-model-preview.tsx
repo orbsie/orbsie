@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
+import type { CatalogArticulationInstance } from "@/lib/catalog-articulation";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import {
   addEditorPlaybackAssets,
@@ -39,6 +40,12 @@ export function CatalogModelPreview({
     "loading",
   );
   const [attempt, setAttempt] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const [clip, setClip] = useState(
+    asset.runtimeProfile?.defaultClip ?? asset.runtimeProfile?.clips[0]?.id,
+  );
+  const playback = useRef({ paused, clip });
+  playback.current = { paused, clip };
 
   useEffect(() => {
     if (!canvas.current || !viewport.current) return;
@@ -51,6 +58,9 @@ export function CatalogModelPreview({
     let observer: ResizeObserver | undefined;
     let material: THREE.MeshStandardMaterial | undefined;
     let release: (() => void) | undefined;
+    let articulation: CatalogArticulationInstance | undefined;
+    let ownedGeometry: THREE.BufferGeometry | undefined;
+    let animationFrame: number | undefined;
     const textures: THREE.Texture[] = [];
     const unavailable = () => {
       if (!controller.signal.aborted) setStatus("error");
@@ -68,7 +78,10 @@ export function CatalogModelPreview({
         return;
       }
       release = loaded.release;
-      const geometry = loaded.geometry;
+      articulation = loaded.articulation?.createInstance();
+      const geometry = articulation
+        ? (ownedGeometry = loaded.geometry.clone())
+        : loaded.geometry;
       geometry.computeBoundingBox();
       const bounds = geometry.boundingBox;
       if (!bounds || bounds.isEmpty()) throw Error("Empty catalog model.");
@@ -145,6 +158,37 @@ export function CatalogModelPreview({
       observer.observe(container);
       resize();
       setStatus("ready");
+      if (articulation) {
+        let lastTime = performance.now();
+        let activeSeconds = 0;
+        let sampledAt = -1;
+        let previousClip = playback.current.clip;
+        const tick = (now: number) => {
+          if (controller.signal.aborted) return;
+          const delta = Math.min(0.04, Math.max(0, (now - lastTime) / 1000));
+          lastTime = now;
+          const current = playback.current;
+          if (current.clip !== previousClip) {
+            activeSeconds = 0;
+            sampledAt = -1;
+            previousClip = current.clip;
+          }
+          if (!current.paused && !document.hidden) activeSeconds += delta;
+          const sample = Math.floor(activeSeconds * 30) / 30;
+          if (sample !== sampledAt) {
+            try {
+              articulation!.sample(geometry, current.clip, sample);
+              sampledAt = sample;
+              draw();
+            } catch {
+              unavailable();
+              return;
+            }
+          }
+          animationFrame = requestAnimationFrame(tick);
+        };
+        animationFrame = requestAnimationFrame(tick);
+      }
     }
 
     void load().catch(unavailable);
@@ -152,6 +196,9 @@ export function CatalogModelPreview({
       controller.abort();
       setView.current = null;
       element.removeEventListener("webglcontextlost", unavailable);
+      if (animationFrame !== undefined) cancelAnimationFrame(animationFrame);
+      articulation?.dispose();
+      ownedGeometry?.dispose();
       observer?.disconnect();
       controls?.dispose();
       textures.forEach((texture) => texture.dispose());
@@ -165,6 +212,27 @@ export function CatalogModelPreview({
 
   return (
     <div>
+      {Boolean(asset.runtimeProfile?.clips.length) && (
+        <div className={styles.angles}>
+          <label>
+            Animation{" "}
+            <select
+              aria-label="Preview animation"
+              value={clip ?? ""}
+              onChange={(event) => setClip(event.target.value)}
+            >
+              {asset.runtimeProfile?.clips.map((entry) => (
+                <option key={entry.id} value={entry.id}>
+                  {entry.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button type="button" onClick={() => setPaused((value) => !value)}>
+            {paused ? "Play animation" : "Pause animation"}
+          </button>
+        </div>
+      )}
       <div ref={viewport} className={styles.stage}>
         <canvas
           ref={canvas}
