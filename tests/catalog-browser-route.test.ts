@@ -6,9 +6,11 @@ import { deriveAssetPolicy, enforceAssetPolicy } from "../src/lib/asset-policy";
 import {
   catalogDraftInstruction,
   catalogDraftScopeKey,
+  catalogPartDraftInstruction,
   removeCatalogDraft,
 } from "../src/lib/catalog-draft";
 import { catalogReferenceFor } from "../src/lib/catalog-reference";
+import { CATALOG_ARTICULATION_PROFILE } from "../src/lib/catalog-runtime-profile.mjs";
 
 const origin = "http://localhost:3000";
 const tree = assetManifest.assets[0];
@@ -31,6 +33,62 @@ afterEach(() => {
 });
 
 describe("model catalog browser", () => {
+  it("drafts only admitted editable parts for placement, an existing asset, or a swap", () => {
+    const asset = {
+      ...tree,
+      runtimeProfile: {
+        schemaVersion: CATALOG_ARTICULATION_PROFILE,
+        kind: "articulated" as const,
+        clips: [],
+        parts: [
+          { id: "node-2", name: "Stem" },
+          { id: "node-3", name: "Canopy" },
+        ],
+      },
+    };
+    const reference = catalogReferenceFor(asset);
+    const tint = { partId: "node-3", tint: "#7570dd" };
+    const placement = catalogPartDraftInstruction(reference, tint);
+    expect(placement).toMatch(/^Place /);
+    expect(placement).toContain(tree.sha256);
+    expect(placement).toContain("“Canopy” (part node-3) #7570dd");
+    expect(
+      catalogPartDraftInstruction(reference, tint, {
+        id: "tree-1",
+        assetId: tree.id,
+      }),
+    ).toMatch(/^Edit .+ \(entity tree-1\)/);
+    const scale = catalogPartDraftInstruction(
+      reference,
+      {
+        partId: "node-2",
+        scale: [1, 1.25, 1],
+      },
+      { id: "shape-2" },
+    );
+    expect(scale).toMatch(
+      /^Replace the geometry of the selected object \(entity shape-2\)/,
+    );
+    expect(scale).toContain("“Stem” (part node-2) to [1, 1.25, 1]");
+    expect(scale).toContain(
+      "stable ID, transform and compatible working behavior",
+    );
+    expect(
+      catalogPartDraftInstruction(catalogReferenceFor(tree), tint),
+    ).toBeUndefined();
+    expect(
+      catalogPartDraftInstruction(reference, { ...tint, partId: "node-99" }),
+    ).toBeUndefined();
+    expect(
+      catalogPartDraftInstruction(reference, {
+        partId: "node-3",
+        scale: [1, 1, 9],
+      }),
+    ).toBeUndefined();
+    expect(
+      catalogPartDraftInstruction(reference, { ...tint, tint: "pink" }),
+    ).toBeUndefined();
+  });
   it("keeps legacy search semantics and pages the unfiltered gallery", async () => {
     const legacy = await search(request("search", { query: "pine", limit: 1 }));
     expect(legacy.status).toBe(200);

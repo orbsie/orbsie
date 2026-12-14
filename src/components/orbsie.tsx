@@ -142,8 +142,10 @@ import {
 import { committed, projectSchema, type Project } from "@/lib/protocol";
 import { resolveEditorCatalogForProjects } from "@/lib/editor-catalog";
 import { deriveAssetPolicy } from "@/lib/asset-policy";
+import { canTransformCatalogPart } from "@/lib/catalog-part-edits";
 import {
   catalogDraftInstruction,
+  catalogPartDraftInstruction,
   catalogDraftScopeKey,
   removeCatalogDraft,
   type CatalogDraftMode,
@@ -5950,6 +5952,21 @@ export default function Orbsie() {
         <CatalogDialog
           selectedLabel={selected?.label}
           allowReferenceCapture={!catalogCampaign && !s.building}
+          canScalePart={(asset) =>
+            canTransformCatalogPart(
+              {
+                id: selected?.id ?? "catalog-preview",
+                behavior: selected?.behavior,
+                geometry: {
+                  kind: "asset",
+                  assetId: asset.id,
+                  detail: "refined",
+                },
+              },
+              selected ? editProject.game : undefined,
+              asset,
+            )
+          }
           allowReuse={
             deriveAssetPolicy(
               catalogDraft.current
@@ -5960,18 +5977,40 @@ export default function Orbsie() {
             ).requestAssetPolicy !== "new-only"
           }
           onClose={() => setCatalogOpen(false)}
-          onDraft={(reference, mode, capture) => {
+          onDraft={(reference, choice) => {
+            const { mode } = choice;
             const previous = catalogDraft.current;
             const promptBeforeCatalog = previous
               ? removeCatalogDraft(prompt, previous.text)
               : prompt;
-            const text =
-              (promptBeforeCatalog ? "\n\n" : "") +
-              catalogDraftInstruction(reference, mode, selected?.id);
+            if (
+              mode !== "reference" &&
+              deriveAssetPolicy(promptBeforeCatalog, selected?.id, {
+                entities: editableEntities,
+              }).requestAssetPolicy === "new-only"
+            )
+              return "This draft requires original geometry.";
+            const modelDraft =
+              mode === "parts"
+                ? catalogPartDraftInstruction(
+                    reference,
+                    choice.patch,
+                    selected && {
+                      id: selected.id,
+                      assetId:
+                        selected.geometry?.kind === "asset"
+                          ? selected.geometry.assetId
+                          : undefined,
+                      linkedCopy: Boolean(selected.geometrySourceId),
+                    },
+                  )
+                : catalogDraftInstruction(reference, mode, selected?.id);
+            if (!modelDraft) return "Choose an editable model part and change.";
+            const text = (promptBeforeCatalog ? "\n\n" : "") + modelDraft;
             if (promptBeforeCatalog.length + text.length > 4000)
               return "Shorten your draft to make room for the model instruction.";
             let visualReference: CatalogVisualReference | undefined;
-            if (capture && mode === "reference") {
+            if (mode === "reference" && choice.capture) {
               const scope = {
                 projectId: s.project.id,
                 revision: s.project.revision,
@@ -5979,7 +6018,7 @@ export default function Orbsie() {
               };
               try {
                 visualReference = validateCatalogVisualReference(
-                  { version: 1, ...scope, ...capture },
+                  { version: 1, ...scope, ...choice.capture },
                   {
                     ...scope,
                     assetId: reference.variant.assetId,

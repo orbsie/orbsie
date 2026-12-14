@@ -466,6 +466,61 @@
   color: var(--green);
 }
 
+.partEditor {
+  min-width: 0;
+  margin: 0;
+  padding: 0.75rem;
+  border: 1px solid var(--catalog-line);
+  border-radius: 12px;
+  background: var(--catalog-surface);
+}
+
+.partEditor legend {
+  padding: 0 0.25rem;
+  font-weight: 700;
+}
+
+.partFields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+  margin-bottom: 0.75rem;
+}
+
+.partFields label {
+  min-width: 0;
+  display: grid;
+  gap: 0.25rem;
+  color: var(--catalog-text-muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.partFields select,
+.partFields input {
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+}
+
+.partFields select,
+.partFields input[type="color"] {
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--catalog-line);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 1rem;
+}
+
+.partFields input[type="range"] {
+  accent-color: var(--green);
+}
+
+.partEditor p {
+  margin: 0 0 0.6rem;
+}
+
 @media (max-width: 650px) {
   .dialog {
     width: calc(100% - 0.7rem);

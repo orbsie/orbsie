@@ -1,6 +1,45 @@
 import type { CatalogReference } from "./catalog-reference";
+import { catalogPartEditFieldsSchema } from "./catalog-part-edits";
 
-export type CatalogDraftMode = "model" | "reference";
+export type CatalogDraftMode = "model" | "reference" | "parts";
+
+export type CatalogPartPatch = { partId: string } & (
+  | { tint: string; scale?: never }
+  | { tint?: never; scale: [number, number, number] }
+);
+
+export function catalogPartDraftInstruction(
+  { variant, descriptive, capabilities }: CatalogReference,
+  patch: CatalogPartPatch,
+  target?: { id: string; assetId?: string; linkedCopy?: boolean },
+): string | undefined {
+  const { partId, ...edit } = patch;
+  const part = capabilities.runtimeProfile?.parts?.find(
+    ({ id }) => id === partId,
+  );
+  if (!part) return;
+  if (!catalogPartEditFieldsSchema.safeParse(edit).success) return;
+  const model = `“${descriptive.label}” (catalog asset ${variant.assetId}, SHA-256 ${variant.sha256})`;
+  const sameModel = target?.assetId === variant.assetId;
+  const change = edit.tint
+    ? `Tint “${part.name}” (part ${part.id}) ${edit.tint}.`
+    : edit.scale
+      ? `Set the local scale of “${part.name}” (part ${part.id}) to [${edit.scale.join(", ")}] along X, Y and Z.`
+      : undefined;
+  if (!change) return;
+  const location = target
+    ? sameModel
+      ? `Edit ${model} on the selected object (entity ${target.id}).`
+      : `Replace the geometry of the selected object (entity ${target.id}) with ${model}.`
+    : `Place ${model}.`;
+  const preservation = target
+    ? " Preserve the selected object's stable ID, transform and compatible working behavior."
+    : "";
+  const unique = target?.linkedCopy
+    ? " Make the selected object unique before editing its parts."
+    : "";
+  return `${location}${unique} ${change} Keep this part’s other settings and the other parts as they are.${preservation}`;
+}
 
 export function catalogDraftScopeKey(scope: {
   projectId: string;
@@ -31,7 +70,7 @@ export function removeCatalogDraft(
 
 export function catalogDraftInstruction(
   { variant, descriptive, measured }: CatalogReference,
-  mode: CatalogDraftMode,
+  mode: Exclude<CatalogDraftMode, "parts">,
   selectedId?: string,
 ): string {
   const { label, summary, style } = descriptive;

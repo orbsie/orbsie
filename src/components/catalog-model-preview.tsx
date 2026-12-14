@@ -17,6 +17,7 @@ import {
 } from "@/lib/asset-texture";
 import { applyCatalogReflections } from "@/lib/catalog-reflections";
 import type { CatalogVisualReference } from "@/lib/catalog-visual-reference";
+import type { CatalogPartPatch } from "@/lib/catalog-draft";
 import styles from "./catalog-browser.module.css";
 
 const views = [
@@ -121,10 +122,12 @@ export function CatalogModelPreview({
   asset,
   label,
   captureRef,
+  partEdit,
 }: {
   asset: PlaybackAsset;
   label: string;
   captureRef?: RefObject<(() => CatalogPreviewCapture) | null>;
+  partEdit?: CatalogPartPatch;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const viewport = useRef<HTMLDivElement>(null);
@@ -135,11 +138,12 @@ export function CatalogModelPreview({
   );
   const [attempt, setAttempt] = useState(0);
   const [paused, setPaused] = useState(false);
+  const [partPreviewFailed, setPartPreviewFailed] = useState(false);
   const [clip, setClip] = useState(
     asset.runtimeProfile?.defaultClip ?? asset.runtimeProfile?.clips[0]?.id,
   );
-  const playback = useRef({ paused, clip });
-  playback.current = { paused, clip };
+  const playback = useRef({ paused, clip, partEdit });
+  playback.current = { paused, clip, partEdit };
 
   useEffect(() => {
     if (!canvas.current || !viewport.current) return;
@@ -154,6 +158,8 @@ export function CatalogModelPreview({
     let release: (() => void) | undefined;
     let articulation: CatalogArticulationInstance | undefined;
     let ownedGeometry: THREE.BufferGeometry | undefined;
+    let partRig: CatalogArticulationInstance | undefined;
+    let partGeometry: THREE.BufferGeometry | undefined;
     let animationFrame: number | undefined;
     const textures: THREE.Texture[] = [];
     const unavailable = () => {
@@ -173,7 +179,8 @@ export function CatalogModelPreview({
         return;
       }
       release = loaded.release;
-      articulation = loaded.articulation?.createInstance();
+      const source = loaded.articulation;
+      articulation = source?.createInstance();
       const geometry = articulation
         ? (ownedGeometry = loaded.geometry.clone())
         : loaded.geometry;
@@ -229,6 +236,31 @@ export function CatalogModelPreview({
       const draw = () => gl.render(scene, camera);
       orbit.addEventListener("change", draw);
 
+      function showPartEdit(patch: CatalogPartPatch | undefined) {
+        // Swap only the private geometry and rig. Source textures, camera and
+        // playback time stay shared with the pristine catalog preview.
+        partRig?.dispose();
+        partGeometry?.dispose();
+        partRig = partGeometry = undefined;
+        mesh.geometry = geometry;
+        if (!patch || !source) {
+          setPartPreviewFailed(Boolean(patch));
+          return;
+        }
+        try {
+          partRig = source.createInstance({ partEdits: [patch] });
+          partGeometry = loaded.geometry.clone();
+          partRig.applyPartEdits(partGeometry, loaded.baseColorTexture);
+          mesh.geometry = partGeometry;
+          setPartPreviewFailed(false);
+        } catch {
+          partRig?.dispose();
+          partGeometry?.dispose();
+          partRig = partGeometry = undefined;
+          setPartPreviewFailed(true);
+        }
+      }
+
       let currentView = 0;
       setView.current = (index) => {
         currentView = index;
@@ -251,7 +283,10 @@ export function CatalogModelPreview({
         captureRef.current = () => ({
           assetId: asset.id,
           sha256: asset.sha256,
-          images: previewImages(gl, scene),
+          images:
+            partRig || playback.current.partEdit
+              ? []
+              : previewImages(gl, scene),
         });
       setStatus("ready");
       if (articulation) {
@@ -259,11 +294,23 @@ export function CatalogModelPreview({
         let activeSeconds = 0;
         let sampledAt = -1;
         let previousClip = playback.current.clip;
+        let queuedEdit: CatalogPartPatch | undefined;
+        let displayedEdit: CatalogPartPatch | undefined;
+        let applyEditAt = 0;
         const tick = (now: number) => {
           if (controller.signal.aborted) return;
           const delta = Math.min(0.04, Math.max(0, (now - lastTime) / 1000));
           lastTime = now;
           const current = playback.current;
+          if (current.partEdit !== queuedEdit) {
+            queuedEdit = current.partEdit;
+            applyEditAt = queuedEdit ? now + 75 : now;
+          }
+          if (queuedEdit !== displayedEdit && now >= applyEditAt) {
+            displayedEdit = queuedEdit;
+            showPartEdit(displayedEdit);
+            sampledAt = -1;
+          }
           if (current.clip !== previousClip) {
             activeSeconds = 0;
             sampledAt = -1;
@@ -273,12 +320,21 @@ export function CatalogModelPreview({
           const sample = Math.floor(activeSeconds * 30) / 30;
           if (sample !== sampledAt) {
             try {
-              articulation!.sample(geometry, current.clip, sample);
+              (partRig ?? articulation)!.sample(
+                mesh.geometry,
+                current.clip,
+                sample,
+              );
               sampledAt = sample;
               draw();
             } catch {
-              unavailable();
-              return;
+              if (!partRig) {
+                unavailable();
+                return;
+              }
+              showPartEdit(undefined);
+              setPartPreviewFailed(true);
+              draw();
             }
           }
           animationFrame = requestAnimationFrame(tick);
@@ -295,7 +351,9 @@ export function CatalogModelPreview({
       element.removeEventListener("webglcontextlost", unavailable);
       if (animationFrame !== undefined) cancelAnimationFrame(animationFrame);
       articulation?.dispose();
+      partRig?.dispose();
       ownedGeometry?.dispose();
+      partGeometry?.dispose();
       observer?.disconnect();
       controls?.dispose();
       textures.forEach((texture) => texture.dispose());
@@ -354,6 +412,9 @@ export function CatalogModelPreview({
           </div>
         )}
       </div>
+      {partEdit && partPreviewFailed && (
+        <p role="status">This part change could not be shown in the preview.</p>
+      )}
       <div className={styles.angles} aria-label="Preview angle" role="group">
         {views.map(({ label }, index) => (
           <button

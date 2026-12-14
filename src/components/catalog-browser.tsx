@@ -12,8 +12,9 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import type { CatalogDraftMode } from "@/lib/catalog-draft";
+import type { CatalogPartPatch } from "@/lib/catalog-draft";
 import type { CatalogPreviewCapture } from "./catalog-model-preview";
+import { CatalogPartEditor } from "./catalog-part-editor";
 import {
   CATALOG_STYLES,
   MAX_CATALOG_PREFERENCES,
@@ -25,6 +26,7 @@ import {
 import {
   CATALOG_ASSET_ID_PATTERN,
   MAX_CATALOG_ASSET_ID_LENGTH,
+  type PlaybackAsset,
 } from "@/lib/asset-playback-catalog";
 import type { CatalogInspection } from "@/lib/server/catalog-browser";
 import styles from "./catalog-browser.module.css";
@@ -99,8 +101,10 @@ async function requestCatalog<T>(
 
 type DraftAction = (
   reference: CatalogReference,
-  mode: CatalogDraftMode,
-  capture?: CatalogPreviewCapture,
+  choice:
+    | { mode: "model" }
+    | { mode: "reference"; capture?: CatalogPreviewCapture }
+    | { mode: "parts"; patch: CatalogPartPatch },
 ) => string | void;
 
 type BrowserProps = {
@@ -108,6 +112,7 @@ type BrowserProps = {
   selectedLabel?: string;
   allowReuse?: boolean;
   allowReferenceCapture?: boolean;
+  canScalePart?: (asset: PlaybackAsset) => boolean;
 };
 
 export function CatalogBrowser({
@@ -115,6 +120,7 @@ export function CatalogBrowser({
   selectedLabel,
   allowReuse = true,
   allowReferenceCapture = true,
+  canScalePart,
 }: BrowserProps) {
   const scopeId = useId();
   const [query, setQuery] = useState("");
@@ -132,8 +138,11 @@ export function CatalogBrowser({
   const [searchRetry, setSearchRetry] = useState(0);
   const [inspectRetry, setInspectRetry] = useState(0);
   const [actionError, setActionError] = useState("");
+  const [partEditorAsset, setPartEditorAsset] = useState<string>();
+  const [partPreview, setPartPreview] = useState<CatalogPartPatch>();
   const list = useRef<HTMLUListElement>(null);
   const captureRef = useRef<(() => CatalogPreviewCapture) | null>(null);
+  const partEditorButton = useRef<HTMLButtonElement>(null);
 
   useEffect(() => setPreferences(loadPreferences()), []);
 
@@ -173,6 +182,15 @@ export function CatalogBrowser({
     inspectKey && inspectState?.key === inspectKey
       ? inspectState.result
       : undefined;
+  const variantKey = chosen && `${chosen.id}:${chosen.sha256}`;
+  const [firstPart, ...otherParts] =
+    inspection?.reference.capabilities.runtimeProfile?.parts ?? [];
+  const editableParts =
+    firstPart && otherParts.length > 0
+      ? ([firstPart, ...otherParts] as const)
+      : undefined;
+  const editingParts =
+    allowReuse && editableParts && partEditorAsset === variantKey;
 
   useEffect(() => {
     const abort = new AbortController();
@@ -215,6 +233,7 @@ export function CatalogBrowser({
     setOffset(0);
     setChosenId(undefined);
     setActionError("");
+    setPartEditorAsset(undefined);
     list.current?.scrollTo({ top: 0 });
   }
 
@@ -222,6 +241,7 @@ export function CatalogBrowser({
     setOffset(nextOffset);
     setChosenId(undefined);
     setActionError("");
+    setPartEditorAsset(undefined);
     list.current?.scrollTo({ top: 0 });
   }
 
@@ -242,7 +262,7 @@ export function CatalogBrowser({
     } catch {}
   }
 
-  function draft(mode: CatalogDraftMode) {
+  function draft(mode: "model" | "reference") {
     if (!inspection) return;
     let captured: CatalogPreviewCapture | undefined;
     if (mode === "reference" && allowReferenceCapture) {
@@ -258,7 +278,9 @@ export function CatalogBrowser({
         // The description is still available when GPU capture fails.
       }
     }
-    setActionError(onDraft?.(inspection.reference, mode, captured) ?? "");
+    const choice =
+      mode === "reference" ? { mode, capture: captured } : { mode };
+    setActionError(onDraft?.(inspection.reference, choice) ?? "");
   }
 
   return (
@@ -349,6 +371,7 @@ export function CatalogBrowser({
                 preference={preferences.get(entry.id)}
                 onChoose={() => {
                   setActionError("");
+                  if (entry.id !== chosen?.id) setPartEditorAsset(undefined);
                   setChosenId(entry.id);
                 }}
               />
@@ -457,45 +480,89 @@ export function CatalogBrowser({
                 key={inspection.reference.variant.sha256}
                 asset={inspection.playback}
                 label={inspection.reference.descriptive.label}
+                partEdit={editingParts ? partPreview : undefined}
                 captureRef={
                   onDraft && allowReferenceCapture ? captureRef : undefined
                 }
               />
-              <CatalogModelFacts
-                inspection={inspection}
-                onBrowseSource={() =>
-                  chooseFilter(() =>
-                    setSource({
-                      id: inspection.source.id,
-                      title: inspection.source.title,
-                    }),
-                  )
-                }
-              />
+              {!editingParts && (
+                <CatalogModelFacts
+                  inspection={inspection}
+                  onBrowseSource={() =>
+                    chooseFilter(() =>
+                      setSource({
+                        id: inspection.source.id,
+                        title: inspection.source.title,
+                      }),
+                    )
+                  }
+                />
+              )}
               {onDraft && (
                 <div className={styles.actionArea}>
-                  <div className={styles.actions}>
-                    <button
-                      type="button"
-                      disabled={!allowReuse}
-                      onClick={() => draft("model")}
-                    >
-                      {selectedLabel
-                        ? "Draft model swap"
-                        : "Draft model placement"}
-                    </button>
-                    <button type="button" onClick={() => draft("reference")}>
-                      Use as visual reference
-                    </button>
-                  </div>
-                  <p>
-                    {allowReuse
-                      ? "Adds an instruction to your prompt."
-                      : "This draft requires original geometry."}{" "}
-                    Visual reference asks for a new model from scratch.
-                    {allowReferenceCapture &&
-                      " Preview views are included when available and supported by your AI connection."}
-                  </p>
+                  {editingParts && editableParts ? (
+                    <CatalogPartEditor
+                      parts={editableParts}
+                      allowScale={canScalePart?.(inspection.playback) ?? true}
+                      onPreview={setPartPreview}
+                      onDraft={(patch) =>
+                        setActionError(
+                          onDraft(inspection.reference, {
+                            mode: "parts",
+                            patch,
+                          }) ?? "",
+                        )
+                      }
+                      onClose={() => {
+                        setActionError("");
+                        setPartEditorAsset(undefined);
+                        window.requestAnimationFrame(() =>
+                          partEditorButton.current?.focus(),
+                        );
+                      }}
+                    />
+                  ) : (
+                    <>
+                      <div className={styles.actions}>
+                        <button
+                          type="button"
+                          disabled={!allowReuse}
+                          onClick={() => draft("model")}
+                        >
+                          {selectedLabel
+                            ? "Draft model swap"
+                            : "Draft model placement"}
+                        </button>
+                        {editableParts && (
+                          <button
+                            ref={partEditorButton}
+                            type="button"
+                            disabled={!allowReuse}
+                            onClick={() => {
+                              setActionError("");
+                              setPartEditorAsset(variantKey);
+                            }}
+                          >
+                            Edit its parts
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => draft("reference")}
+                        >
+                          Use as visual reference
+                        </button>
+                      </div>
+                      <p>
+                        {allowReuse
+                          ? "Adds an instruction to your prompt."
+                          : "This draft requires original geometry."}{" "}
+                        Visual reference asks for a new model from scratch.
+                        {allowReferenceCapture &&
+                          " Preview views are included when available and supported by your AI connection."}
+                      </p>
+                    </>
+                  )}
                   {actionError && <p role="alert">{actionError}</p>}
                 </div>
               )}
@@ -570,6 +637,7 @@ function CatalogModelFacts({
   onBrowseSource: () => void;
 }) {
   const { descriptive, measured, capabilities } = reference;
+  const parts = capabilities.runtimeProfile?.parts;
   const dimensions = measured.boundsMeters.size
     .map((value) => number.format(Number(value.toPrecision(3))))
     .join(" × ");
@@ -620,6 +688,12 @@ function CatalogModelFacts({
             <div>
               <dt>Source materials</dt>
               <dd>{measured.materials.join(", ")}</dd>
+            </div>
+          )}
+          {Boolean(parts?.length) && (
+            <div>
+              <dt>Editable parts</dt>
+              <dd>{parts?.map(({ name }) => name).join(", ")}</dd>
             </div>
           )}
           <div>
