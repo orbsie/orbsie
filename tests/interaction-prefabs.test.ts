@@ -345,24 +345,20 @@ describe("portable interaction prefabs", () => {
       compileInteractionPrefab(lamp, unsafelyEdited, { expectedRevision: 0 }),
     ).toThrow("namespace");
     const [proof] = sceneGameplayVerificationPlans(project);
-    const distinct = Array.from(
-      { length: MAX_SCENE_GAMEPLAY_SUITES - 1 },
-      (_, index) => ({
-        ...proof,
-        cases: proof.cases.map((entry) => ({
-          ...entry,
-          id: `${entry.id}-${index}`,
-        })),
-      }),
-    );
-    expect(sceneGameplayVerificationPlans(project, distinct)).toHaveLength(
-      MAX_SCENE_GAMEPLAY_SUITES,
-    );
+    const bindings = Array.from({ length: 8 }, (_, index) => ({
+      revision: 0,
+      spec: {
+        ...project.interactionPrefabs![0].spec,
+        targetId: `lamp-${index}`,
+      },
+    }));
+    const proposed = [proof, { ...proof, cases: proof.cases.slice(0, 1) }];
+    const savedProject = { interactionPrefabs: bindings };
+    const plans = sceneGameplayVerificationPlans(savedProject, proposed);
+    expect(plans).toHaveLength(MAX_SCENE_GAMEPLAY_SUITES);
+    expect(sceneGameplayVerificationPlans(savedProject, plans)).toEqual(plans);
     expect(() =>
-      sceneGameplayVerificationPlans(project, [
-        ...distinct,
-        { ...proof, cases: proof.cases.slice(0, 1) },
-      ]),
+      sceneGameplayVerificationPlans(savedProject, [...proposed, proof]),
     ).toThrow("verification budget");
   });
 

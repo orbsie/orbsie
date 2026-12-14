@@ -13,7 +13,9 @@ import {
 import type { ModelCommand, Project } from "./protocol";
 
 export const MAX_INTERACTION_PREFABS = 8;
-export const MAX_SCENE_GAMEPLAY_SUITES = 2 + MAX_INTERACTION_PREFABS;
+const MAX_PROPOSED_GAMEPLAY_SUITES = 2;
+export const MAX_SCENE_GAMEPLAY_SUITES =
+  MAX_PROPOSED_GAMEPLAY_SUITES + MAX_INTERACTION_PREFABS;
 
 const prefabRevision = z.number().int().min(0).max(2_147_483_647);
 const entityId = z.string().regex(/^[\w-]{1,80}$/);
@@ -171,13 +173,19 @@ export function sceneGameplayVerificationPlans(
   const saved = (project.interactionPrefabs ?? []).flatMap(({ spec }) =>
     spec.kind === "lamp" ? [lampVerification(spec)] : [],
   );
-  const plans = new Map<string, GameVerificationPlan>();
-  for (const plan of [...proposed, ...saved]) {
-    if (plan) plans.set(JSON.stringify(plan), plan);
-  }
-  if (plans.size > MAX_SCENE_GAMEPLAY_SUITES)
+  // A browser can return its copy of a saved suite. Use the authoritative
+  // reconstruction and keep the existing limit on independent proposals.
+  const savedKeys = new Set(saved.map((plan) => JSON.stringify(plan)));
+  const independent = proposed.filter(
+    (plan): plan is GameVerificationPlan =>
+      plan !== undefined && !savedKeys.has(JSON.stringify(plan)),
+  );
+  if (
+    independent.length > MAX_PROPOSED_GAMEPLAY_SUITES ||
+    independent.length + saved.length > MAX_SCENE_GAMEPLAY_SUITES
+  )
     throw Error("The scene exceeds its gameplay verification budget.");
-  return [...plans.values()];
+  return [...independent, ...saved];
 }
 
 /** Binds authored geometry to portable, editable rules and preserves other mechanics. */

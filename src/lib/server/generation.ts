@@ -2831,7 +2831,10 @@ export async function generateCommands({
             planned?.kind === "gameplay" ? planned.verification : undefined;
           const gameplayPlans = sceneGameplayVerificationPlans(working, [
             plannedVerification,
-            commit.verification,
+            JSON.stringify(commit.verification) ===
+            JSON.stringify(plannedVerification)
+              ? undefined
+              : commit.verification,
           ]);
           initialReview = {
             bakeColors,

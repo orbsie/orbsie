@@ -3772,7 +3772,9 @@ export const useOrb = create<State>((setState, getState) => ({
         planned?.kind === "gameplay" ? planned.verification : undefined;
       return sceneGameplayVerificationPlans(getState().project, [
         declared,
-        committedVerification,
+        JSON.stringify(committedVerification) === JSON.stringify(declared)
+          ? undefined
+          : committedVerification,
       ]);
     };
     type GameplayWitness = import("./game-verification-worker").GameplayWitness;
