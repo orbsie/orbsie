@@ -495,9 +495,12 @@ export async function POST(request: Request) {
           ? request.headers.get(EXTENDED_REPAIR_HEADER) === "1"
             ? authoringAdmission?.claimInitialRepair
             : undefined
-          : deepSeek && !free && !authoringAdmission
-            ? async () => true
-            : undefined,
+          : provider === "openai" &&
+              process.env.ORBSIE_GENERATION_CONTINUATIONS !== "0"
+            ? claimOutputContinuation
+            : deepSeek && !free && !authoringAdmission
+              ? async () => true
+              : undefined,
       claimOutputContinuation,
       ...(enableCatalogLookup
         ? {
