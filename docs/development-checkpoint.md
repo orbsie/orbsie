@@ -1,5 +1,9 @@
 # Development checkpoint
 
+## Catalog audit and improvement proposal — 2026-12-14
+
+Owner asked whether reusable models are broad/detailed enough and for a major improvement plan. [Audit and staged proposal](catalog-quality-plan-20261214.md) is complete; no implementation requested in this turn. Read-only production status confirmed release `2026-12-01.realistic-props-c2` / `3810cfa3e6164f6935b31c2cba2501a04326fc737bdfd233d2251d64d41f7196`: 123 bundled + 542 supplemental = 665 models, 552 textured, 123 with at least three maps, zero animated; median 176 triangles, p90 3,125. Source review found active catalog search/inspect still Gateway-gated, so direct OpenAI Astra only receives the automatic shortlist (up to 12). Static import merges parts and rejects skins/animations. Plan prioritizes OpenAI tool access, visual/semantic reference records, articulated/animated runtime profiles, coherent catalog expansion, typed interactive prefabs, and fixed-budget quality benchmarks. No product changes, downloads, tests, model calls or deployments for this audit. Latest reliable quota **19%**: owner rule requires subagents and tests stopped below 20%; audit proceeded directly with read-only inventory/source review and documentation. Read fresh quota before further execution.
+
 ## Interactive world plan rejection fixed and live — 2026-12-14
 
 **Production:** https://orbsie.com, source `b9c35a72cb3954fb618b5bfa5c0b21b8966c9537`, deployment `dpl_8Mscd1z8GVF53REW81ogWANqsgyt` (`orbsie-98fr8zqk2-grappeggias-projects.vercel.app`). Public browser smoke, exact player/worker hashes and config passed. Astra low remains direct OpenAI / 65,536 with compaction and checkpoints. [Release evidence](evidence/interactive-world-plan-20261214/production/report.json).
