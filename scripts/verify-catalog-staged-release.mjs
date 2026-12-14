@@ -1,3 +1,5 @@
+import { expandCatalogDetailAssets } from "../src/lib/catalog-detail-family.mjs";
+import { catalogDetailGeometrySha256 } from "../src/lib/catalog-detail-geometry.mjs";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFile, stat, writeFile } from "node:fs/promises";
@@ -40,58 +42,80 @@ for (const root of roots) {
     assert(!hashes.has(asset.sha256), `Repeated GLB ${asset.id}`);
     ids.add(asset.id);
     hashes.add(asset.sha256);
-    const modelPath = join(
-      root,
-      "objects/catalog/v1/models/sha256",
-      `${asset.sha256}.glb`,
-    );
-    assert.equal((await stat(modelPath)).size, asset.sizeBytes);
-    const bytes = await readFile(modelPath);
-    assert.equal(digest(bytes), asset.sha256);
-    const measured = await inspectCatalogGlb(
-      bytes,
-      asset.runtimeProfile
-        ? {
-            runtimeProfile: asset.runtimeProfile.schemaVersion,
-            defaultClip: asset.runtimeProfile.defaultClip,
-            editableNodeIndices: asset.runtimeProfile.parts?.map(({ id }) =>
-              Number(id.slice(5)),
-            ),
-            nodeIndices: asset.runtimeProfile.nodes?.map(({ id }) =>
-              Number(id.slice(5)),
-            ),
-          }
-        : asset.materialProfile
-          ? { materialProfile: asset.materialProfile.schemaVersion }
-          : undefined,
-    );
-    assert.deepEqual(
-      measured.gltf,
-      asset.gltf,
-      `GLB measurements differ: ${asset.id}`,
-    );
-    assert.deepEqual(
-      measured.runtimeProfile,
-      asset.runtimeProfile,
-      `Runtime measurements differ: ${asset.id}`,
-    );
-    assert.deepEqual(
-      measured.materialProfile,
-      asset.materialProfile,
-      `Material measurements differ: ${asset.id}`,
-    );
-    for (const key of ["min", "max", "size"])
-      measured.bounds[key].forEach((value, axis) =>
-        assert(
-          Math.abs(value - asset.bounds[key][axis]) < 0.00001,
-          `Bounds differ: ${asset.id}`,
-        ),
+    const physicalAssets = expandCatalogDetailAssets(asset);
+    for (const physical of physicalAssets) {
+      const variant = asset.detailFamily?.variants.find(
+        ({ assetId }) => assetId === physical.id,
       );
+      const modelPath = join(
+        root,
+        "objects/catalog/v1/models/sha256",
+        `${physical.sha256}.glb`,
+      );
+      assert.equal((await stat(modelPath)).size, physical.sizeBytes);
+      const bytes = await readFile(modelPath);
+      assert.equal(digest(bytes), physical.sha256);
+      if (asset.detailFamily)
+        assert.equal(
+          await catalogDetailGeometrySha256(bytes),
+          asset.detailFamily.geometrySha256,
+        );
+      const measured = await inspectCatalogGlb(
+        bytes,
+        variant
+          ? { detailTier: variant.tier }
+          : asset.runtimeProfile
+            ? {
+                runtimeProfile: asset.runtimeProfile.schemaVersion,
+                defaultClip: asset.runtimeProfile.defaultClip,
+                editableNodeIndices: asset.runtimeProfile.parts?.map(({ id }) =>
+                  Number(id.slice(5)),
+                ),
+                nodeIndices: asset.runtimeProfile.nodes?.map(({ id }) =>
+                  Number(id.slice(5)),
+                ),
+              }
+            : asset.materialProfile
+              ? { materialProfile: asset.materialProfile.schemaVersion }
+              : undefined,
+      );
+      if (variant)
+        assert.equal(measured.detailTextureBytes, variant.decodedTextureBytes);
+      assert.deepEqual(
+        measured.gltf,
+        asset.gltf,
+        `GLB measurements differ: ${asset.id}`,
+      );
+      assert.deepEqual(
+        measured.runtimeProfile,
+        asset.runtimeProfile,
+        `Runtime measurements differ: ${asset.id}`,
+      );
+      assert.deepEqual(
+        measured.materialProfile,
+        asset.materialProfile,
+        `Material measurements differ: ${asset.id}`,
+      );
+      for (const key of ["min", "max", "size"])
+        measured.bounds[key].forEach((value, axis) =>
+          assert(
+            Math.abs(value - asset.bounds[key][axis]) < 0.00001,
+            `Bounds differ: ${asset.id}`,
+          ),
+        );
+    }
     reports.push({
       id: asset.id,
       sha256: asset.sha256,
       sizeBytes: asset.sizeBytes,
       animated: Boolean(asset.runtimeProfile?.clips.length),
+      ...(asset.detailFamily
+        ? {
+            detailVariants: asset.detailFamily.variants.map(
+              ({ tier, sha256, sizeBytes }) => ({ tier, sha256, sizeBytes }),
+            ),
+          }
+        : {}),
     });
   }
 }

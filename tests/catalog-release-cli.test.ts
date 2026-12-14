@@ -332,3 +332,98 @@ it("retries a transient immutable model read before publishing the release point
     true,
   );
 });
+
+it("requires all pinned detail payloads but counts and searches one canonical model", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "orbsie-release-detail-"));
+  temporary.push(directory);
+  const mock = await setupMock(directory);
+  const pack = await stagePack(directory, "detail");
+  await seedPack(mock.stateFile, pack);
+  const manifestPath = join(pack.staged, "manifest-additions.json");
+  const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
+  const asset = manifest.assets[0];
+  asset.gltf.textureCount = 3;
+  asset.gltf.embeddedTextures = true;
+  const variants = [
+    {
+      tier: "mobile",
+      assetId: asset.id,
+      sha256: asset.sha256,
+      path: asset.path,
+      sizeBytes: asset.sizeBytes,
+      decodedTextureBytes: 1024,
+    },
+  ];
+  for (const tier of ["standard", "hero"]) {
+    const bytes = Buffer.from(`fixture ${tier} detail GLB`);
+    const hash = sha(bytes);
+    variants.push({
+      tier,
+      assetId: `${asset.id}.${tier}`,
+      sha256: hash,
+      path: `/models/catalog/${hash}.glb`,
+      sizeBytes: bytes.length,
+      decodedTextureBytes: 2048,
+    });
+    await writeFile(
+      join(pack.staged, "objects/catalog/v1/models/sha256", `${hash}.glb`),
+      bytes,
+    );
+    if (tier === "standard") {
+      const state = JSON.parse(await readFile(mock.stateFile, "utf8"));
+      state.objects[`${bucket}/catalog/v1/models/sha256/${hash}.glb`] = {
+        generation: "1",
+        bytes: bytes.toString("base64"),
+      };
+      await writeFile(mock.stateFile, JSON.stringify(state));
+    }
+  }
+  asset.detailFamily = {
+    schemaVersion: "orbsie.catalog-detail-family/v1",
+    geometrySha256: "a".repeat(64),
+    variants,
+  };
+  await writeFile(manifestPath, JSON.stringify(manifest));
+  const args = ["promote", bucket, "2026.12.detail", pack.staged];
+  const missing = run(args, mock.env);
+  expect(missing.status).not.toBe(0);
+  expect(JSON.parse(run(["status", bucket], mock.env).stdout).current).toBe(
+    null,
+  );
+  const hero = variants[2];
+  const state = JSON.parse(await readFile(mock.stateFile, "utf8"));
+  state.objects[`${bucket}/catalog/v1/models/sha256/${hero.sha256}.glb`] = {
+    generation: "1",
+    bytes: (
+      await readFile(
+        join(
+          pack.staged,
+          "objects/catalog/v1/models/sha256",
+          `${hero.sha256}.glb`,
+        ),
+      )
+    ).toString("base64"),
+  };
+  await writeFile(mock.stateFile, JSON.stringify(state));
+  const result = run(args, mock.env);
+  expect(result.status, result.stderr).toBe(0);
+  expect(result.stdout).toContain("Verified 4 immutable catalog objects");
+  expect(JSON.parse(run(["status", bucket], mock.env).stdout)).toMatchObject({
+    assets: 1,
+    searchIds: 1,
+  });
+
+  const conflicting = await stagePack(directory, "conflict");
+  const conflictPath = join(conflicting.staged, "manifest-additions.json");
+  const conflict = JSON.parse(await readFile(conflictPath, "utf8"));
+  conflict.assets[0].path = hero.path;
+  conflict.assets[0].sha256 = hero.sha256;
+  conflict.assets[0].sizeBytes = hero.sizeBytes;
+  await writeFile(conflictPath, JSON.stringify(conflict));
+  const collision = run(
+    ["promote", bucket, "2026.12.conflict", conflicting.staged],
+    mock.env,
+  );
+  expect(collision.status).not.toBe(0);
+  expect(collision.stderr).toContain("already assigned");
+}, 15_000);

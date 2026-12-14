@@ -1,3 +1,4 @@
+import { expandCatalogDetailAssets } from "../src/lib/catalog-detail-family.mjs";
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
@@ -69,9 +70,15 @@ function baseIndexes(baseManifest) {
   )
     fail("The checked-in base catalog manifest is invalid.");
   return {
-    assets: new Map(baseManifest.assets.map((asset) => [asset.id, asset])),
+    assets: new Map(
+      baseManifest.assets
+        .flatMap(expandCatalogDetailAssets)
+        .map((asset) => [asset.id, asset]),
+    ),
     assetPaths: new Map(
-      baseManifest.assets.map((asset) => [asset.path, asset]),
+      baseManifest.assets
+        .flatMap(expandCatalogDetailAssets)
+        .map((asset) => [asset.path, asset]),
     ),
     sources: new Map(
       baseManifest.sources.map((source) => [source.sourceId, source]),
@@ -91,10 +98,13 @@ function validateSnapshot(snapshot, baseManifest, expectedSha) {
     sources: baseSources,
     licensePaths: baseLicensePaths,
   } = baseIndexes(baseManifest);
-  const assetIds = new Set();
+  const assetIds = new Set(snapshot.assets.map(({ id }) => id));
+  if (assetIds.size !== snapshot.assets.length)
+    fail("Duplicate canonical catalog IDs.");
+  const physicalIds = new Set();
   const paths = new Set();
-  for (const asset of snapshot.assets) {
-    if (assetIds.has(asset.id) || paths.has(asset.path))
+  for (const asset of snapshot.assets.flatMap(expandCatalogDetailAssets)) {
+    if (physicalIds.has(asset.id) || paths.has(asset.path))
       fail(
         `Catalog release snapshot contains duplicate asset identity ${asset.id}.`,
       );
@@ -104,7 +114,7 @@ function validateSnapshot(snapshot, baseManifest, expectedSha) {
       fail(
         `Catalog release asset path ${asset.path} is already occupied by a base asset.`,
       );
-    assetIds.add(asset.id);
+    physicalIds.add(asset.id);
     paths.add(asset.path);
   }
 
@@ -172,8 +182,9 @@ function validateStagedPack(pack, baseManifest) {
   } = baseIndexes(baseManifest);
   const stagedIds = new Set();
   const stagedPaths = new Set();
-  for (const asset of pack.assets) {
+  for (const asset of pack.assets)
     validateWith(catalogAssetSchema, asset, "Staged catalog asset");
+  for (const asset of pack.assets.flatMap(expandCatalogDetailAssets)) {
     if (stagedIds.has(asset.id) || stagedPaths.has(asset.path))
       fail(
         `Staged catalog pack contains duplicate asset identity ${asset.id}.`,
@@ -503,7 +514,8 @@ function mergeApprovedHistory(current, pack, baseManifest) {
   );
   const base = baseIndexes(baseManifest);
   const assetPaths = new Map(base.assetPaths);
-  for (const asset of assets.values()) assetPaths.set(asset.path, asset);
+  for (const asset of [...assets.values()].flatMap(expandCatalogDetailAssets))
+    assetPaths.set(asset.path, asset);
   const licensePaths = new Map(
     [...base.licensePaths].map(([path, source]) => [path, source.sourceId]),
   );
@@ -531,11 +543,14 @@ function mergeApprovedHistory(current, pack, baseManifest) {
 
   for (const asset of pack.assets) {
     const prior = assets.get(asset.id);
-    const pathOwner = assetPaths.get(asset.path);
-    if (pathOwner && pathOwner.id !== asset.id)
-      fail(
-        `Staged asset path ${asset.path} is already assigned to ${pathOwner.id}.`,
-      );
+    for (const physical of expandCatalogDetailAssets(asset)) {
+      const pathOwner = assetPaths.get(physical.path);
+      if (pathOwner && pathOwner.id !== physical.id)
+        fail(
+          `Staged asset path ${physical.path} is already assigned to ${pathOwner.id}.`,
+        );
+      assetPaths.set(physical.path, physical);
+    }
     if (prior && !sameJson(prior, asset))
       fail(
         `Approved asset ${asset.id} is write-once and conflicts with the staged asset.`,
@@ -599,7 +614,6 @@ async function runPromote(bucket, version, stagedDirectories, baseManifest) {
   const packs = await Promise.all(
     roots.map((root) => readStagedPack(root, baseManifest)),
   );
-  await verifyStagedObjects(roots, bucket);
   const current = await readCurrent(bucket, baseManifest);
   const history = packs.reduce(
     (approved, pack) => mergeApprovedHistory(approved, pack, baseManifest),
@@ -613,6 +627,7 @@ async function runPromote(bucket, version, stagedDirectories, baseManifest) {
     },
     baseManifest,
   );
+  await verifyStagedObjects(roots, bucket);
   await publishImmutableSnapshot(bucket, release.bytes, release.sha);
   await compareAndSwapPointer(bucket, release.sha, current.generation);
   console.log(`Promoted catalog release ${version}: ${release.sha}`);

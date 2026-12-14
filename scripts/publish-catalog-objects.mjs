@@ -1,3 +1,5 @@
+import { catalogAssetSchema } from "../src/lib/catalog-release-format.mjs";
+import { expandCatalogDetailAssets } from "../src/lib/catalog-detail-family.mjs";
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
@@ -46,25 +48,28 @@ async function objectsForStage(root) {
     throw Error("Expected a staged, redistributable GCS catalog pack.");
 
   const objects = [
-    ...assets.map((asset) => {
-      if (
-        asset.storage !== "gcs" ||
-        !SHA256.test(asset.sha256) ||
-        asset.path !== `/models/catalog/${asset.sha256}.glb` ||
-        !Number.isSafeInteger(asset.sizeBytes) ||
-        asset.sizeBytes < 1 ||
-        asset.sizeBytes > MODEL_LIMIT
-      )
-        throw Error("A staged catalog model has invalid storage metadata.");
-      return {
-        root,
-        key: `catalog/v1/models/sha256/${asset.sha256}.glb`,
-        digest: asset.sha256,
-        sizeBytes: asset.sizeBytes,
-        limit: MODEL_LIMIT,
-        contentType: "model/gltf-binary",
-      };
-    }),
+    ...assets
+      .map((asset) => catalogAssetSchema.parse(asset))
+      .flatMap(expandCatalogDetailAssets)
+      .map((asset) => {
+        if (
+          asset.storage !== "gcs" ||
+          !SHA256.test(asset.sha256) ||
+          asset.path !== `/models/catalog/${asset.sha256}.glb` ||
+          !Number.isSafeInteger(asset.sizeBytes) ||
+          asset.sizeBytes < 1 ||
+          asset.sizeBytes > MODEL_LIMIT
+        )
+          throw Error("A staged catalog model has invalid storage metadata.");
+        return {
+          root,
+          key: `catalog/v1/models/sha256/${asset.sha256}.glb`,
+          digest: asset.sha256,
+          sizeBytes: asset.sizeBytes,
+          limit: MODEL_LIMIT,
+          contentType: "model/gltf-binary",
+        };
+      }),
     {
       root,
       key: `catalog/v1/licenses/sha256/${source.license.textSha256}.txt`,

@@ -1,0 +1,31 @@
+{
+  "schemaVersion": "orbsie.catalog-stage-verification/v1",
+  "modelCount": 1,
+  "animationCount": 0,
+  "licenseCount": 1,
+  "reports": [
+    {
+      "id": "polyhaven.realistic.moon-rock-01",
+      "sha256": "d703100d40ac091076eb9cd1054ae729d085e3b6b29a7edfcf3065ece2dabf95",
+      "sizeBytes": 415084,
+      "animated": false,
+      "detailVariants": [
+        {
+          "tier": "mobile",
+          "sha256": "d703100d40ac091076eb9cd1054ae729d085e3b6b29a7edfcf3065ece2dabf95",
+          "sizeBytes": 415084
+        },
+        {
+          "tier": "standard",
+          "sha256": "efbc36a0602794eff7e7770dab6e7ca0dde9b4d832057bf6942069ea6fc45409",
+          "sizeBytes": 922532
+        },
+        {
+          "tier": "hero",
+          "sha256": "1708fa79312ace07809ba5d95ebdd7d46ccdf50d2e57625e495db40fbeb2fab1",
+          "sizeBytes": 1084252
+        }
+      ]
+    }
+  ]
+}
