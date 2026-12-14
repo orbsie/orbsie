@@ -200,6 +200,7 @@
 
 .entries {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 4px;
   max-height: min(48dvh, 470px);
   overflow-y: auto;
@@ -371,7 +372,7 @@
 
 .metrics {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(0, 1fr));
   gap: 0.45rem;
   margin: 0.65rem 0;
 }

@@ -646,6 +646,12 @@ export function CatalogDialog({
       ref={dialog}
       aria-labelledby={title}
       className={styles.dialog}
+      onKeyDown={(event) => {
+        if (event.key !== "Escape" || event.nativeEvent.isComposing) return;
+        event.preventDefault();
+        event.stopPropagation();
+        onClose();
+      }}
       onCancel={(event) => {
         event.preventDefault();
         onClose();
