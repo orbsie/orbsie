@@ -1,10 +1,11 @@
 # Catalog implementation and acceptance
 
-The catalog implementation is integrated and a protected deployment is being checked. Production promotion is pending. This document separates reusable implementation from generated-game quality and device acceptance.
+The catalog implementation and twelve starter compositions are integrated. The final production build is being checked; production promotion is pending. This document separates reusable implementation from generated-game quality and device acceptance.
 
 ## Implemented
 
 - Direct OpenAI Astra can perform bounded catalog search, inspect exact measured models, and discover coherent scene kits before beginning its scene response. Lookup turns share the existing output, deadline and admission budget.
+- Twelve typed starter compositions expose compact measured layouts through scene-kit lookup. All twelve resolve against the exact reviewed model records and fit within the 8KiB tool result budget. Explicit user constraints and original-model requests remain authoritative.
 - The model browser provides exact-model placement, named-part edits and two actual rendered views for original-model reference. References are tied to the current project, revision, target and model hash. Original-only instructions remain authoritative.
 - Source animation, clip transitions, checked attachment nodes and isolated part edits work in the editor and disconnected player. Transforming collision-critical parts is withheld until adjusted collision proxies exist; tint remains supported.
 - Actual lights, persistent interaction templates, spherical traversal and radial placement support working interactive scenes. Character-route and shuttle templates implement authored two-point movement. They do not implement arbitrary free driving or a seated player avatar.
@@ -14,12 +15,13 @@ The catalog implementation is integrated and a protected deployment is being che
 
 The development catalog has **1,530 model records, 1,528 distinct model groups under the geometry audit, and 135 animated records**. Two duplicate shapes were already in the baseline; none of the new ordinary cohorts duplicate the baseline or one another under the recorded audit. Moon Rock 01 adds one family with three texture variants. Fern 02 adds one explicitly described 36-triangle card derivative.
 
-Independent close-up review accepted **50 of 62 candidates for stated focal roles**, including 17 animated models. This establishes local visual suitability, not a universal hero-detail tier or a blind preference result. The 12 scene guides use 51 exact-pinned models. Actual starter composition acceptance is being completed separately.
+Independent close-up review accepted **50 of 62 candidates for stated focal roles**, including 17 animated models. This establishes local visual suitability, not a universal hero-detail tier or a blind preference result. The 12 starter compositions use 51 exact-pinned models and 145 placed entities. Independent visual review accepted their final desktop WebGL layouts.
 
 - [Independent focal and kit review](catalog-kits-and-hero-review-20261214.md)
 - [Fourth-wave inventory and duplicate reconciliation](catalog-wave-four-visual-review-20261214.md)
 - [Surface and detail review](catalog-surface-detail-review-20261214.md)
 - [Development release](evidence/catalog-quality-20261214/dev-release.json)
+- [Starter composition review](catalog-starter-composition-review-20261214.md)
 
 ## Acceptance completed
 
@@ -32,6 +34,8 @@ On the integrated build, browser fixtures passed part color/proportion edits at 
 - [Integrated visual reference report](evidence/catalog-final-reference-20261214/report.json)
 
 Repeated eligible trees and textured crates reduced measured GPU draws from eight to two per frame including shadows, retaining selection and batch-lead removal. The bounded planar fixture reduced 144 to 112 triangles across the measured passes. These results are fixture-specific, not frame-rate measurements on a physical phone.
+
+The final starter batch passed 13 deterministic gameplay suites with 49 checks. Direct browser witnesses covered cave shutter movement/reset, visible workshop light changes in both directions, train/fish movement and reset, and maze collision, keyboard collection and restart. Cave traversal and every starter's independent ZIP, editor reload and physical-device performance remain separate acceptance work. Starter/tool integration passed52 checks, type checking passed, and the bounded live-validation harness passed10 offline fixtures with zero inference. [Starter report](evidence/catalog-scene-kit-starters-20261214/report.json), [bounded tool report](evidence/catalog-starter-tool-20261214/report.json)
 
 ## Open evidence and limits
 
