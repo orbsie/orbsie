@@ -203,6 +203,7 @@ export function validateGameRigidBodyEntities(
     }
     if (
       entity.parentId ||
+      entity.attachment ||
       entity.rotation?.some((component) => component !== 0) ||
       body.position.some(
         (coordinate, axis) => coordinate !== entity.position[axis],

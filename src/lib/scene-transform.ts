@@ -1,4 +1,9 @@
 import { Euler, Matrix4, Quaternion, Vector3 } from "three";
+import { isAssetId, requirePlaybackAsset } from "./asset-playback-catalog";
+import {
+  catalogArticulationNodeIndex,
+  MAX_CATALOG_ATTACHMENTS,
+} from "./catalog-runtime-profile.mjs";
 
 /** The largest supported scene graph dimensions. */
 export const MAX_SCENE_GROUPS = 128;
@@ -28,7 +33,15 @@ export interface SceneNodeTransform {
 export type SceneGroup = SceneNodeTransform;
 /** A surface decal is attached to a target even when the target has a group. */
 export interface SceneEntity extends SceneNodeTransform {
-  readonly geometry?: { readonly kind: string; readonly targetId?: string };
+  readonly geometry?: {
+    readonly kind: string;
+    readonly targetId?: string;
+    readonly assetId?: string;
+  };
+  readonly attachment?: {
+    readonly parentEntityId: string;
+    readonly nodeId: string;
+  };
   readonly stage?: "seed" | "coarse" | "ready";
   readonly behavior?: {
     readonly type: string;
@@ -73,11 +86,19 @@ export interface ResolvedSceneNode {
   readonly worldOrigin: Vec3;
 }
 
+export interface ResolvedCatalogAttachment {
+  readonly parent: SceneEntity;
+  readonly assetId: string;
+  readonly nodeIndex: number;
+  readonly restMatrix: Matrix4;
+}
+
 export interface ResolvedScene {
   readonly groups: ReadonlyMap<string, ResolvedSceneNode>;
   readonly entities: ReadonlyMap<string, ResolvedSceneNode>;
   readonly nodes: ReadonlyMap<string, ResolvedSceneNode>;
   readonly decalTargets: ReadonlyMap<string, SceneEntity>;
+  readonly attachments: ReadonlyMap<string, ResolvedCatalogAttachment>;
   get(id: string): ResolvedSceneNode | undefined;
 }
 
@@ -277,6 +298,44 @@ export function resolveSceneTransforms(input: SceneGraphInput): ResolvedScene {
     }
   }
 
+  const attachments = new Map<string, ResolvedCatalogAttachment>();
+  for (const entity of entities) {
+    const attachment = entity.attachment;
+    if (!attachment) continue;
+    if (attachments.size >= MAX_CATALOG_ATTACHMENTS)
+      fail(
+        `A world supports at most ${MAX_CATALOG_ATTACHMENTS} catalog attachments.`,
+      );
+    const parent = entityById.get(attachment.parentEntityId);
+    if (
+      entity.parentId ||
+      !parent ||
+      parent === entity ||
+      parent.attachment ||
+      parent.geometry?.kind !== "asset" ||
+      parent.stage !== "ready" ||
+      !isAssetId(parent.geometry.assetId) ||
+      entity.geometry?.kind === "decal"
+    )
+      fail(
+        `Object ${entity.id} needs one ready catalog parent for its attachment.`,
+      );
+    const nodeIndex = catalogArticulationNodeIndex(attachment.nodeId);
+    const node = requirePlaybackAsset(
+      parent.geometry.assetId,
+    ).runtimeProfile?.nodes?.find(({ id }) => id === attachment.nodeId);
+    if (!node || nodeIndex === undefined)
+      fail(
+        `Object ${entity.id} references an unavailable catalog attachment node.`,
+      );
+    attachments.set(entity.id, {
+      parent,
+      assetId: parent.geometry.assetId,
+      nodeIndex,
+      restMatrix: new Matrix4().fromArray([...node.restMatrix]),
+    });
+  }
+
   const depthState = new Map<string, "visiting" | "done">();
   const depths = new Map<string, number>();
   const groupDepth = (id: string): number => {
@@ -318,6 +377,7 @@ export function resolveSceneTransforms(input: SceneGraphInput): ResolvedScene {
   const resolvedEntities = new Map<string, ResolvedSceneNode>();
   const decalTargets = new Map<string, SceneEntity>();
   for (const entity of entities) {
+    if (attachments.has(entity.id)) continue;
     if (entity.geometry?.kind === "decal") {
       const targetId = entity.geometry.targetId;
       const target = targetId && entityById.get(targetId);
@@ -337,6 +397,16 @@ export function resolveSceneTransforms(input: SceneGraphInput): ResolvedScene {
       buildResolvedNode(entity, "entity", local, world),
     );
   }
+  for (const [id, attachment] of attachments) {
+    const entity = entityById.get(id)!;
+    const parent = resolvedEntities.get(attachment.parent.id)!;
+    const local = composeLocalMatrix(entity);
+    const world = parent.worldMatrix
+      .clone()
+      .multiply(attachment.restMatrix)
+      .multiply(local);
+    resolvedEntities.set(id, buildResolvedNode(entity, "entity", local, world));
+  }
   for (const [id, targetEntity] of decalTargets) {
     const entity = entityById.get(id)!;
     const target = resolvedEntities.get(targetEntity.id)!;
@@ -353,6 +423,7 @@ export function resolveSceneTransforms(input: SceneGraphInput): ResolvedScene {
     entities: resolvedEntities,
     nodes,
     decalTargets,
+    attachments,
     get: (id: string) => nodes.get(id),
   };
 }
@@ -417,23 +488,24 @@ export function computeAnchorAlignedLocalPosition(
   const target = scene.get(targetId);
   if (!source || !target) fail("Anchor alignment needs two existing nodes.");
   if (source === target) fail("A node cannot align an anchor to itself.");
-  const targetAttachment = scene.decalTargets.get(targetId);
-  for (
-    let ancestorId = targetAttachment?.id ?? target.parentId;
-    ancestorId !== null;
-  ) {
+  const parentIdFor = (id: string) =>
+    scene.attachments.get(id)?.parent.id ??
+    scene.decalTargets.get(id)?.id ??
+    scene.get(id)!.parentId;
+  for (let ancestorId = parentIdFor(targetId); ancestorId !== null;) {
     if (ancestorId === sourceId)
       fail("A moving group cannot align an anchor to one of its descendants.");
-    ancestorId = scene.get(ancestorId)!.parentId;
+    ancestorId = parentIdFor(ancestorId);
   }
 
   validateVec3(sourcePosition, "Source anchor position");
   validateVec3(targetPosition, "Target anchor position");
-  const sourceParentId =
-    scene.decalTargets.get(sourceId)?.id ?? source.parentId;
+  const sourceParentId = parentIdFor(sourceId);
   const parentWorld = sourceParentId
-    ? scene.get(sourceParentId)!.worldMatrix
+    ? scene.get(sourceParentId)!.worldMatrix.clone()
     : new Matrix4();
+  const socket = scene.attachments.get(sourceId);
+  if (socket) parentWorld.multiply(socket.restMatrix);
   for (const matrix of [source.worldMatrix, target.worldMatrix, parentWorld]) {
     const determinant = matrix.determinant();
     if (!Number.isFinite(determinant) || determinant === 0)

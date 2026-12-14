@@ -288,6 +288,7 @@ function canonicalEntity(
     scale: entity.scale,
     ...(entity.rotation === undefined ? {} : { rotation: entity.rotation }),
     ...(entity.parentId === undefined ? {} : { parentId: entity.parentId }),
+    ...(entity.attachment ? { attachment: entity.attachment } : {}),
     ...(entity.geometrySourceId === undefined
       ? {}
       : { geometrySourceId: entity.geometrySourceId }),

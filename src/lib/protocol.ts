@@ -77,8 +77,13 @@ import {
   CATALOG_ASSET_ID_PATTERN,
   MAX_CATALOG_ASSET_ID_LENGTH,
   isAssetId,
+  requirePlaybackAsset,
 } from "./asset-playback-catalog";
 import type { AssetRequestPolicy } from "./asset-catalog";
+import {
+  CATALOG_CLIP_ID_PATTERN,
+  CATALOG_NODE_ID_PATTERN,
+} from "./catalog-runtime-profile.mjs";
 import {
   assetRequestPolicySchema,
   normalizeGeneratedGeometryAssetPolicy,
@@ -207,10 +212,7 @@ const rampGeometrySchema = z
   );
 export const assetGeometrySchema = z.object({
   kind: z.literal("asset"),
-  animationClip: z
-    .string()
-    .regex(/^clip-[0-9]{1,2}$/)
-    .optional(),
+  animationClip: z.string().regex(CATALOG_CLIP_ID_PATTERN).optional(),
   assetId: z
     .string()
     .max(MAX_CATALOG_ASSET_ID_LENGTH)
@@ -331,6 +333,10 @@ const sceneAnchorsSchema = z
   });
 const sceneNodeIdSchema = z.string().regex(/^[\w-]{1,80}$/);
 const sceneParentIdSchema = sceneNodeIdSchema.nullable();
+const catalogAttachmentSchema = z.strictObject({
+  parentEntityId: sceneNodeIdSchema,
+  nodeId: z.string().regex(CATALOG_NODE_ID_PATTERN),
+});
 export const entitySchema = z.object({
   id: sceneNodeIdSchema,
   label: entityLabelSchema,
@@ -349,6 +355,7 @@ export const entitySchema = z.object({
     .optional(),
   geometry: geometrySchema.optional(),
   geometrySourceId: sceneNodeIdSchema.optional(),
+  attachment: catalogAttachmentSchema.optional(),
   behavior: behaviorSchema.optional(),
   assetPolicy: assetRequestPolicySchema.optional(),
   anchors: sceneAnchorsSchema.optional(),
@@ -426,6 +433,20 @@ function restoreLinkedGeometry<T extends WorldScene>(project: T): T {
   };
 }
 
+function entityCatalogHasClip(
+  entity: Entity | undefined,
+  clipId: string,
+): boolean {
+  const geometry = entity?.geometry;
+  return (
+    geometry?.kind === "asset" &&
+    isAssetId(geometry.assetId) &&
+    requirePlaybackAsset(geometry.assetId).runtimeProfile?.clips.some(
+      ({ id }) => id === clipId,
+    ) === true
+  );
+}
+
 function validateWorldScene(project: WorldScene, context: z.RefinementCtx) {
   if (project.entities.filter(({ light }) => light).length > MAX_ENTITY_LIGHTS)
     context.addIssue({
@@ -473,9 +494,29 @@ function validateWorldScene(project: WorldScene, context: z.RefinementCtx) {
           path: ["game", "rules", ruleIndex, "actions", actionIndex],
           message: "Light actions need an object with an authored local light.",
         });
+      if (
+        action.type === "set_animation" &&
+        !entityCatalogHasClip(entitiesById.get(action.entityId), action.clipId)
+      )
+        context.addIssue({
+          code: "custom",
+          path: ["game", "rules", ruleIndex, "actions", actionIndex],
+          message:
+            "Animation actions need a clip admitted for their catalog model.",
+        });
     }
   }
   for (const [index, entity] of project.entities.entries()) {
+    if (
+      entity.geometry?.kind === "asset" &&
+      entity.geometry.animationClip !== undefined &&
+      !entityCatalogHasClip(entity, entity.geometry.animationClip)
+    )
+      context.addIssue({
+        code: "custom",
+        path: ["entities", index, "geometry", "animationClip"],
+        message: "Choose a clip admitted for this catalog model.",
+      });
     if (
       entity.geometry?.kind === "ramp" &&
       !rampSupportSurface(scene.entities.get(entity.id)!.worldMatrix)
@@ -824,6 +865,7 @@ const setLabelCommandSchema = z
   .strict();
 const setTransformCommandSchema = z.object({
   type: z.literal("set_transform"),
+  attachment: catalogAttachmentSchema.nullable().optional(),
   id: z.string(),
   position: scenePosition.optional(),
   rotation: vector.optional(),
@@ -1912,6 +1954,24 @@ export function applyOperation(
         );
         interactionPrefabs = retained.length ? retained : undefined;
       }
+      if (
+        entities.some((entity) => entity.attachment?.parentEntityId === c.id)
+      ) {
+        const scene = resolveSceneTransforms({ groups, entities });
+        entities = entities.map((entity) => {
+          if (entity.attachment?.parentEntityId !== c.id) return entity;
+          const pose = computeKeepWorldLocalTRS(
+            scene.entities.get(entity.id)!.worldMatrix,
+          );
+          return {
+            ...entity,
+            position: mutableVector(pose.position),
+            rotation: mutableVector(pose.rotation),
+            scale: mutableVector(pose.scale),
+            attachment: undefined,
+          };
+        });
+      }
       entities = entities.filter(
         (entity) =>
           entity.id !== c.id &&
@@ -1923,6 +1983,15 @@ export function applyOperation(
     } else if (c.type === "set_geometry") {
       if (c.geometry.kind === "decal" || existing.geometry?.kind === "decal")
         throw Error("Use set_surface_decal to edit a decal's geometry.");
+      if (
+        existing.geometry?.kind === "asset" &&
+        (c.geometry.kind !== "asset" ||
+          c.geometry.assetId !== existing.geometry.assetId) &&
+        entities.some((entity) => entity.attachment?.parentEntityId === c.id)
+      )
+        throw Error(
+          "Detach the object's catalog attachments before replacing its model.",
+        );
       if (
         c.geometry.detail !== "refined" &&
         game &&
@@ -1967,6 +2036,16 @@ export function applyOperation(
             : entity;
         });
       } else {
+        const detachedTransform =
+          c.type === "set_transform" &&
+          c.attachment === null &&
+          existing.attachment
+            ? computeKeepWorldLocalTRS(
+                resolveSceneTransforms({ groups, entities }).entities.get(
+                  existing.id,
+                )!.worldMatrix,
+              )
+            : undefined;
         entities = entities.map((entity) =>
           entity !== existing
             ? entity
@@ -1974,9 +2053,21 @@ export function applyOperation(
               ? { ...entity, behavior: c.behavior, assetPolicy }
               : {
                   ...entity,
-                  position: c.position ?? entity.position,
+                  position: mutableVector(
+                    c.position ??
+                      detachedTransform?.position ??
+                      entity.position,
+                  ),
+                  ...(detachedTransform && {
+                    rotation: mutableVector(detachedTransform.rotation),
+                  }),
                   ...(c.rotation !== undefined && { rotation: c.rotation }),
-                  scale: c.scale ?? entity.scale,
+                  scale: mutableVector(
+                    c.scale ?? detachedTransform?.scale ?? entity.scale,
+                  ),
+                  ...(c.attachment !== undefined && {
+                    attachment: c.attachment ?? undefined,
+                  }),
                   assetPolicy,
                 },
         );

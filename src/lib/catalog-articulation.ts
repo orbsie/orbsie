@@ -31,15 +31,23 @@ interface CatalogMeshProjection {
   }[];
 }
 
+export interface CatalogClipBlend {
+  readonly clipId?: string;
+  readonly seconds: number;
+  readonly weight: number;
+}
+
 export interface CatalogArticulationInstance {
   readonly root: THREE.Object3D;
   readonly vertexCount: number;
   readonly animated: boolean;
+  readonly defaultClip?: string;
   readNodeMatrix(nodeIndex: number, target: THREE.Matrix4): boolean;
   sample(
     geometry: THREE.BufferGeometry,
     clip: string | undefined,
     activeSeconds: number,
+    blend?: CatalogClipBlend,
   ): void;
   dispose(): void;
 }
@@ -230,6 +238,7 @@ function poseInstance(
     const index = object.userData.orbsieCatalogNodeIndex;
     if (Number.isInteger(index)) nodes.set(index, object);
   });
+  root.updateMatrixWorld(true);
   const mixer = new THREE.AnimationMixer(root);
   const project = createProjector(root, parts, count);
   const clips = new Map(
@@ -238,25 +247,35 @@ function poseInstance(
   let disposed = false;
   let activeClip: string | undefined;
   let activeAction: THREE.AnimationAction | undefined;
+  let outgoingClip: string | undefined;
+  let outgoingAction: THREE.AnimationAction | undefined;
   let lastTarget: THREE.BufferGeometry | undefined;
   let lastTime = Number.NaN;
+  let lastOutgoingTime = Number.NaN;
+  let lastWeight = Number.NaN;
   let failed = false;
   return {
     root,
     vertexCount: count,
     animated: animations.length > 0,
+    defaultClip: asset.runtimeProfile?.defaultClip,
     readNodeMatrix(nodeIndex, target) {
       const node = nodes.get(nodeIndex);
       if (disposed || failed || !node) return false;
-      root.updateMatrixWorld(true);
       target.copy(node.matrixWorld);
       return true;
     },
-    sample(target, requestedClip, activeSeconds) {
+    sample(target, requestedClip, activeSeconds, blend) {
       if (disposed) return;
       const clipId = requestedClip ?? asset.runtimeProfile?.defaultClip;
       const clip = clipId === undefined ? undefined : clips.get(clipId);
-      if (clipId !== undefined && !clip)
+      const outgoingId = blend?.clipId !== clipId ? blend?.clipId : undefined;
+      const outgoing =
+        outgoingId === undefined ? undefined : clips.get(outgoingId);
+      if (
+        (clipId !== undefined && !clip) ||
+        (outgoingId !== undefined && !outgoing)
+      )
         invalidGeometry(
           `The selected animation clip is unavailable for ${asset.id}.`,
         );
@@ -264,18 +283,42 @@ function poseInstance(
         ? Math.max(0, activeSeconds)
         : 0;
       const time = clip ? seconds % clip.duration : 0;
-      if (
-        clipId === activeClip &&
-        (failed || (lastTarget === target && time === lastTime))
+      const outgoingTime =
+        outgoing && Number.isFinite(blend?.seconds)
+          ? Math.max(0, blend!.seconds) % outgoing.duration
+          : 0;
+      const weight =
+        !blend || blend.clipId === clipId
+          ? 1
+          : THREE.MathUtils.clamp(blend.weight, 0, 1);
+      if (clipId !== activeClip || outgoingId !== outgoingClip) {
+        failed = false;
+        mixer.stopAllAction();
+        activeAction = clip ? mixer.clipAction(clip).reset().play() : undefined;
+        outgoingAction = outgoing
+          ? mixer.clipAction(outgoing).reset().play()
+          : undefined;
+        activeClip = clipId;
+        outgoingClip = outgoingId;
+      } else if (
+        failed ||
+        (lastTarget === target &&
+          time === lastTime &&
+          outgoingTime === lastOutgoingTime &&
+          weight === lastWeight)
       )
         return;
-      if (clipId !== activeClip) {
-        failed = false;
-        activeAction?.stop();
-        activeAction = clip ? mixer.clipAction(clip).reset().play() : undefined;
-        activeClip = clipId;
+      if (activeAction) {
+        activeAction.time = time;
+        activeAction.setEffectiveWeight(weight);
       }
-      if (activeAction) mixer.setTime(time);
+      if (outgoingAction) {
+        outgoingAction.time = outgoingTime;
+        outgoingAction.setEffectiveWeight(1 - weight);
+      }
+      // Absolute channel times make the blend reproducible after pause, a
+      // skipped renderer frame, late loading or a checkpoint reload.
+      mixer.update(0);
       try {
         project(target);
       } catch (error) {
@@ -284,6 +327,8 @@ function poseInstance(
       }
       lastTarget = target;
       lastTime = time;
+      lastOutgoingTime = outgoingTime;
+      lastWeight = weight;
     },
     dispose() {
       if (disposed) return;

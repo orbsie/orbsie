@@ -25,6 +25,23 @@ import {
 } from "../src/lib/catalog-scene-clock";
 import { catalogArticulationFixture } from "./fixtures/catalog-articulation";
 
+import {
+  applyOperation,
+  blankProject,
+  projectSchema,
+} from "../src/lib/protocol";
+import {
+  createGameProgramState,
+  gameProgramSchema,
+  stepGameProgram,
+} from "../src/lib/game-program";
+import {
+  resolveRuntimeScene,
+  runtimeEntityMatrix,
+} from "../src/lib/scene-runtime";
+import { GameSession } from "../src/lib/game-session";
+import { catalogAnimationSample } from "../src/lib/catalog-animation-playback";
+
 const inspectionOptions = { runtimeProfile: CATALOG_ARTICULATION_PROFILE };
 const bytes = catalogArticulationFixture();
 const sha256 = createHash("sha256").update(bytes).digest("hex");
@@ -301,5 +318,255 @@ describe("catalog scene animation clock", () => {
     advanceCatalogSceneClock(world, { ...frame, reset: 1 });
     expect(catalogSceneSeconds(world)).toBe(0);
     expect(catalogPoseSampleTime(world, "first", 24_000)).toBe(0);
+  });
+});
+
+function attachedScene() {
+  installWorldPlaybackAssets(manifest, [assetId]);
+  return projectSchema.parse({
+    ...blankProject(),
+    groups: [
+      {
+        id: "stand",
+        label: "Stand",
+        position: [8, 0, 0],
+        scale: [2, 2, 2],
+        rotation: [0, Math.PI / 2, 0],
+      },
+    ],
+    entities: [
+      {
+        id: "rig",
+        label: "Rig",
+        parentId: "stand",
+        position: [0, 0, 2],
+        scale: [2, 1, 1],
+        stage: "ready",
+        geometry: {
+          kind: "asset",
+          assetId,
+          detail: "refined",
+          animationClip: "clip-0",
+        },
+      },
+      {
+        id: "lamp",
+        label: "Lantern",
+        position: [0.5, 1.4, 0],
+        stage: "ready",
+        light: { color: "#ffe7a0", intensity: 2, distance: 5 },
+        geometry: { kind: "crystal", detail: "refined" },
+        attachment: { parentEntityId: "rig", nodeId: "node-3" },
+      },
+    ],
+  });
+}
+
+describe("catalog clip changes and node attachments", () => {
+  it("crossfades the skin and its measured attachment in the same source space", async () => {
+    const project = attachedScene();
+    const scene = resolveRuntimeScene(project);
+    const lamp = project.entities[1];
+    const bind = runtimeEntityMatrix(scene, lamp, 0);
+    expect(bind.elements[12]).toBeCloseTo(12);
+    expect(bind.elements[13]).toBeCloseTo(2.8);
+    expect(bind.elements[14]).toBeCloseTo(-2);
+
+    const loader = new AssetGeometryLoader({ fetchBytes: async () => bytes });
+    const lease = await loader.load(assetId);
+    const rig = lease.articulation!.createInstance();
+    const geometry = lease.geometry.clone();
+    const session = new GameSession();
+    const unregister = session.registerCatalogRig("rig", assetId, rig);
+    rig.sample(geometry, "clip-0", 0.5, {
+      clipId: "clip-1",
+      seconds: 0.5,
+      weight: 0.5,
+    });
+    const pose = runtimeEntityMatrix(
+      scene,
+      lamp,
+      0,
+      undefined,
+      session.entityOverride,
+      session.catalogAttachmentPose,
+    );
+    // Source blend X = (1.6 - 1.2) / 2. The parent multiplies this by four
+    // before its 90-degree group rotation turns source X into negative Z.
+    expect(geometry.boundingBox!.max.x).toBeCloseTo(0.55);
+    expect(pose.elements[12]).toBeCloseTo(12);
+    expect(pose.elements[13]).toBeCloseTo(2.8);
+    expect(pose.elements[14]).toBeCloseTo(-2.8);
+    unregister();
+    const evicted = runtimeEntityMatrix(
+      scene,
+      lamp,
+      0,
+      undefined,
+      session.entityOverride,
+      session.catalogAttachmentPose,
+    );
+    expect(evicted.elements).toEqual(bind.elements);
+    session.dispose();
+    geometry.dispose();
+    rig.dispose();
+    lease.release();
+    loader.dispose();
+  });
+
+  it("records active-clock transitions, ignores repeated targets and resets them", () => {
+    const program = gameProgramSchema.parse({
+      rules: [
+        {
+          id: "left",
+          trigger: { type: "input", action: "left" },
+          actions: [
+            {
+              type: "set_animation",
+              entityId: "rig",
+              clipId: "clip-1",
+              blendSeconds: 0.5,
+            },
+          ],
+        },
+        {
+          id: "right",
+          trigger: { type: "input", action: "right" },
+          actions: [
+            {
+              type: "set_animation",
+              entityId: "rig",
+              clipId: "clip-0",
+              blendSeconds: 0.25,
+            },
+          ],
+        },
+        {
+          id: "reset",
+          trigger: { type: "input", action: "jump" },
+          actions: [{ type: "reset" }],
+        },
+      ],
+    });
+    const state = { ...createGameProgramState(program), elapsed: 2 };
+    const left = stepGameProgram(program, state, {
+      type: "input",
+      action: "left",
+    });
+    const override = left.entityOverrides.rig.catalogAnimation!;
+    expect(override.startedAt).toBe(2);
+    expect(catalogAnimationSample("clip-0", override, 2.25)).toEqual({
+      clip: "clip-1",
+      seconds: 0.25,
+      blend: { clipId: "clip-0", seconds: 2.25, weight: 0.5 },
+    });
+    expect(
+      stepGameProgram(program, left, { type: "input", action: "left" }),
+    ).toBe(left);
+    const right = stepGameProgram(
+      program,
+      { ...left, elapsed: 3 },
+      { type: "input", action: "right" },
+    );
+    expect(
+      catalogAnimationSample(
+        "clip-0",
+        right.entityOverrides.rig.catalogAnimation,
+        3.125,
+      ),
+    ).toEqual({
+      clip: "clip-0",
+      seconds: 0.125,
+      blend: { clipId: "clip-1", seconds: 1.125, weight: 0.5 },
+    });
+    const reset = stepGameProgram(program, right, {
+      type: "input",
+      action: "jump",
+    });
+    expect(reset.elapsed).toBe(0);
+    expect(reset.entityOverrides.rig).toBeUndefined();
+  });
+
+  it("validates node and clip access and bounds the number and depth of saved attachments", () => {
+    const project = attachedScene();
+    const [rig, lamp] = project.entities;
+    expect(
+      projectSchema.parse(JSON.parse(JSON.stringify(project))).entities[1]
+        .attachment,
+    ).toEqual(lamp.attachment);
+    const valid = (entities: typeof project.entities) =>
+      projectSchema.safeParse({ ...project, entities }).success;
+    expect(
+      valid([
+        rig,
+        { ...lamp, attachment: { parentEntityId: "rig", nodeId: "node-2" } },
+      ]),
+    ).toBe(false);
+    expect(
+      valid([
+        rig,
+        { ...lamp, attachment: { parentEntityId: "lamp", nodeId: "node-3" } },
+      ]),
+    ).toBe(false);
+    expect(valid([rig, { ...lamp, parentId: "stand" }])).toBe(false);
+    expect(
+      valid([
+        rig,
+        { ...lamp, id: "other-rig", geometry: rig.geometry },
+        {
+          ...lamp,
+          attachment: { parentEntityId: "other-rig", nodeId: "node-3" },
+        },
+      ]),
+    ).toBe(false);
+    expect(
+      valid([
+        rig,
+        ...Array.from({ length: 9 }, (_, index) => ({
+          ...lamp,
+          id: `lamp-${index}`,
+        })),
+      ]),
+    ).toBe(false);
+    if (rig.geometry?.kind !== "asset")
+      throw Error("Test rig has no catalog asset.");
+    expect(
+      valid([
+        { ...rig, geometry: { ...rig.geometry, animationClip: "clip-2" } },
+        lamp,
+      ]),
+    ).toBe(false);
+    const rule = {
+      id: "move",
+      trigger: { type: "start" },
+      actions: [{ type: "set_animation", entityId: "lamp", clipId: "clip-0" }],
+    };
+    expect(
+      projectSchema.safeParse({ ...project, game: { rules: [rule] } }).success,
+    ).toBe(false);
+  });
+
+  it("detaches the lantern at its bind position when its parent is removed", () => {
+    const project = attachedScene();
+    const before =
+      resolveRuntimeScene(project).entities.get("lamp")!.worldMatrix.elements;
+    const next = applyOperation(
+      project,
+      {
+        version: 1,
+        projectId: project.id,
+        runId: "catalog",
+        operationId: "remove-rig",
+        sequence: 1,
+        baseRevision: project.revision,
+        command: { type: "remove_entity", id: "rig" },
+      },
+      { runId: "catalog", sequence: 0, seen: new Set() },
+    ).project;
+    expect(next.entities.map(({ id }) => id)).toEqual(["lamp"]);
+    expect(next.entities[0].attachment).toBeUndefined();
+    const after =
+      resolveRuntimeScene(next).entities.get("lamp")!.worldMatrix.elements;
+    after.forEach((value, index) => expect(value).toBeCloseTo(before[index]));
   });
 });

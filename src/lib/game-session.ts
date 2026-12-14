@@ -17,7 +17,12 @@ import {
   type ObjectContactBounds,
 } from "./game-object-contact";
 import { worldContactBoundsForEntity } from "./gameplay";
-import { resolveRuntimeScene, runtimeEntityMatrix } from "./scene-runtime";
+import {
+  resolveRuntimeScene,
+  runtimeEntityMatrix,
+  type CatalogAttachmentPoseResolver,
+} from "./scene-runtime";
+import type { CatalogArticulationInstance } from "./catalog-articulation";
 import {
   createGameProgramState,
   gameProgramSchema,
@@ -202,6 +207,13 @@ export class GameSession {
   private generation = 0;
   private collisionTargetIds: ReadonlySet<string> = new Set();
   private readonly agentMotion = new GameAgentMotion();
+  private readonly catalogRigs = new Map<
+    string,
+    {
+      assetId: string;
+      rig: CatalogArticulationInstance;
+    }
+  >();
   private objectPairs: readonly ObjectPair[] = [];
   private readonly physicsContactPairs = new Map<string, ObjectPair>();
   private physics?: GameSessionRigidBody;
@@ -241,6 +253,7 @@ export class GameSession {
   }
 
   dispose(): void {
+    this.catalogRigs.clear();
     this.clearFeedback();
     this.physics?.dispose();
     this.physics = undefined;
@@ -249,6 +262,30 @@ export class GameSession {
     this.currentState = undefined;
     this.stopped = true;
   }
+
+  registerCatalogRig(
+    entityId: string,
+    assetId: string,
+    rig: CatalogArticulationInstance,
+  ): () => void {
+    const candidate = { assetId, rig };
+    this.catalogRigs.set(entityId, candidate);
+    return () => {
+      if (this.catalogRigs.get(entityId) === candidate)
+        this.catalogRigs.delete(entityId);
+    };
+  }
+
+  readonly catalogAttachmentPose: CatalogAttachmentPoseResolver = (
+    attachment,
+    target,
+  ) => {
+    const active = this.catalogRigs.get(attachment.parent.id);
+    return (
+      active?.assetId === attachment.assetId &&
+      active.rig.readNodeMatrix(attachment.nodeIndex, target)
+    );
+  };
 
   get collisionTargets(): ReadonlySet<string> {
     return this.collisionTargetIds;
@@ -642,7 +679,14 @@ export class GameSession {
         continue;
       const override = state.entityOverrides[entity.id];
       if (override?.visible === false) continue;
-      const matrix = runtimeEntityMatrix(scene, entity, time, override);
+      const matrix = runtimeEntityMatrix(
+        scene,
+        entity,
+        time,
+        override,
+        this.entityOverride,
+        this.catalogAttachmentPose,
+      );
       const bounds = worldContactBoundsForEntity(entity, matrix);
       if (bounds)
         objects.set(entity.id, {
@@ -740,6 +784,13 @@ export class GameSession {
       (this.currentState?.entityOverrides[entity.geometry.targetId]?.visible ===
         false ||
         this.collectionIds.has(entity.geometry.targetId))
+    )
+      return null;
+    const attachmentParentId = entity.attachment?.parentEntityId;
+    if (
+      attachmentParentId &&
+      (this.entityOverride(attachmentParentId)?.visible === false ||
+        this.collectionIds.has(attachmentParentId))
     )
       return null;
     if (!override) return entity;

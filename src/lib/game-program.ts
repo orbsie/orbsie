@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CATALOG_CLIP_ID_PATTERN } from "./catalog-runtime-profile.mjs";
 import { entityLightIntensitySchema } from "./entity-light";
 import {
   GAME_MODULE_LIMITS,
@@ -246,6 +247,12 @@ export const gameProgramActionSchema = z.discriminatedUnion("type", [
     type: z.literal("set_light"),
     entityId,
     intensity: entityLightIntensitySchema,
+  }),
+  z.strictObject({
+    type: z.literal("set_animation"),
+    entityId,
+    clipId: z.string().regex(CATALOG_CLIP_ID_PATTERN),
+    blendSeconds: z.number().finite().min(0).max(1).optional(),
   }),
   z.object({
     type: z.literal("set_visibility"),
@@ -651,10 +658,21 @@ export type GameProgramImpulse = { bodyId: string; impulse: GameProgramVec3 };
 export type GameProgramTransform = Partial<
   Record<TransformChannel, GameProgramVec3>
 >;
+export interface GameProgramCatalogClip {
+  readonly clipId: string;
+  readonly startedAt: number;
+}
+
+export interface GameProgramCatalogAnimation extends GameProgramCatalogClip {
+  readonly blendSeconds: number;
+  readonly previous?: GameProgramCatalogClip;
+}
+
 export type GameProgramEntityOverride = GameProgramTransform & {
   color?: string;
   visible?: boolean;
   lightIntensity?: number;
+  catalogAnimation?: GameProgramCatalogAnimation;
 };
 export type GameProgramAnimationState = {
   action: TransformAnimation;
@@ -744,6 +762,7 @@ function collectReferences(program: GameProgram) {
       if (
         action.type === "set_color" ||
         action.type === "set_light" ||
+        action.type === "set_animation" ||
         action.type === "apply_impulse" ||
         action.type === "set_visibility" ||
         action.type === "set_position" ||
@@ -1031,6 +1050,7 @@ export function stepGameProgram(
     if (
       previous.color === next.color &&
       previous.lightIntensity === next.lightIntensity &&
+      previous.catalogAnimation === next.catalogAnimation &&
       previous.visible === next.visible &&
       transformChannels.every((channel) =>
         samePosition(previous[channel], next[channel]),
@@ -1166,6 +1186,26 @@ export function stepGameProgram(
       case "set_light":
         setOverride(action.entityId, { lightIntensity: action.intensity });
         break;
+      case "set_animation": {
+        const previous = currentOverrides()[action.entityId]?.catalogAnimation;
+        if (previous?.clipId === action.clipId) break;
+        setOverride(action.entityId, {
+          catalogAnimation: {
+            clipId: action.clipId,
+            startedAt: elapsed,
+            blendSeconds: action.blendSeconds ?? 0.15,
+            ...(previous
+              ? {
+                  previous: {
+                    clipId: previous.clipId,
+                    startedAt: previous.startedAt,
+                  },
+                }
+              : {}),
+          },
+        });
+        break;
+      }
       case "set_color":
         setOverride(action.entityId, { color: action.color });
         break;
