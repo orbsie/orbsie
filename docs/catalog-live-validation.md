@@ -40,7 +40,7 @@ The browser must send the current editor and catalog protocol headers for the ex
 
 ## Evidence and accounting
 
-The report records request IDs and timings, saved scene revisions and hashes, reload equality, editor and standalone playback, and exact license, catalog variant and generated model bytes from each ZIP. The standalone player loads the extracted ZIP over loopback with external and API requests blocked.
+The report records request IDs and timings, saved scene revisions and hashes, reload equality, editor and standalone playback, and exact license, catalog variant and generated model bytes from each ZIP. An export without an approved catalog model leaves catalog acceptance incomplete. The standalone player loads the extracted ZIP over loopback with external and API requests blocked.
 
 The Maze witness drives the authored win trace with actual keyboard input, observes three or more unique collections, checks a playable restart, and observes a loss and another restart in the editor. The Prince witness samples radial position and local up through a continuous orbit, then measures two click-triggered lamp transitions in a fixed screen patch near the emitter. A missing keyboard route, offscreen switch, or ambiguous render response leaves acceptance incomplete. Review the screenshots and scene against the benchmark appearance and scoped-edit rubric. Browser evidence represents the headless Chromium environment.
 

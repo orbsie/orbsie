@@ -248,6 +248,11 @@ function matchesEditImage(image, previous) {
   );
 }
 
+function matchesWireValue(actual, saved) {
+  if (saved === undefined) return actual === undefined;
+  return isDeepStrictEqual(actual, JSON.parse(JSON.stringify(saved)));
+}
+
 function compactEntities(project) {
   return project.entities.map((entity) => {
     if (entity.geometrySourceId === undefined) return entity;
@@ -294,11 +299,11 @@ export function catalogLiveRequestMatches(body, headers, slot, previous) {
     previous &&
     body.project.id === previous.id &&
     body.project.revision === previous.revision &&
-    isDeepStrictEqual(body.project.entities, compactEntities(previous)) &&
-    isDeepStrictEqual(body.project.game, previous.game) &&
-    isDeepStrictEqual(body.project.groups, previous.groups) &&
-    isDeepStrictEqual(body.project.campaign, previous.campaign) &&
-    isDeepStrictEqual(body.project.environment, previous.environment),
+    matchesWireValue(body.project.entities, compactEntities(previous)) &&
+    matchesWireValue(body.project.game, previous.game) &&
+    matchesWireValue(body.project.groups, previous.groups) &&
+    matchesWireValue(body.project.campaign, previous.campaign) &&
+    matchesWireValue(body.project.environment, previous.environment),
   );
 }
 

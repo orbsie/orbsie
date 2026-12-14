@@ -22,7 +22,7 @@ const projectScene = ({
   authoring,
   surfaceMaterialIndex,
   ...scene
-}) => scene;
+}) => JSON.parse(JSON.stringify(scene));
 
 export function sameCatalogLiveScene(before, after) {
   return Boolean(

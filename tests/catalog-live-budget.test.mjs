@@ -257,7 +257,12 @@ describe("one-shot catalog live request gate", () => {
       ...request.body.project,
       revision: 2,
       entities: [
-        { id: "exit", geometry: { kind: "box" }, geometrySourceId: "gate" },
+        {
+          id: "exit",
+          geometry: { kind: "box" },
+          geometrySourceId: "gate",
+          materialRole: undefined,
+        },
       ],
       game: { controller: { type: "grid" } },
     };
@@ -391,6 +396,7 @@ describe("catalog live evidence", () => {
     const license = strToU8("license-fixture");
     const project = {
       revision: 1,
+      environment: { fog: undefined },
       entities: [
         { geometry: { kind: "asset", assetId: pin.id } },
         {

@@ -564,6 +564,7 @@ async function live() {
       result.reload &&
       result.editor.passed &&
       result.offline?.passed &&
+      result.export?.exactAssets.length > 0 &&
       result.edit?.status !== "scope-regression"
         ? "captured-needs-review"
         : "acceptance-incomplete";
