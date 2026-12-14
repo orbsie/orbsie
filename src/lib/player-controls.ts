@@ -5,7 +5,7 @@ const MOVEMENT_HELP = "W A S D / Arrow keys to move · Space to jump";
 export function playerSpaceControl(
   project: Pick<Project, "game">,
 ): "Jump" | "Action" | undefined {
-  if (!project.game?.controller) return "Jump";
+  if (project.game?.controller?.type !== "grid") return "Jump";
   if (
     project.game.rules.some(
       ({ trigger }) => trigger.type === "input" && trigger.action === "jump",
@@ -28,7 +28,7 @@ export function playerControlsHelp(
   let movement = touch
     ? "Use the controls below to move and jump"
     : MOVEMENT_HELP;
-  if (controller) {
+  if (controller?.type === "grid") {
     movement = touch
       ? "Tap the arrows to step"
       : "W A S D / Arrow keys to step";

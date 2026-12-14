@@ -29,6 +29,7 @@ export type DirectGroundJumpObservation =
       reason:
         | "no-game-program"
         | "grid-controller"
+        | "planet-controller"
         | "no-explicit-game-spawn"
         | "spawn-not-ground-level"
         | "no-ready-built-in-platform"
@@ -102,7 +103,9 @@ export function observeDirectGroundJump(
   project: Project,
 ): DirectGroundJumpObservation {
   if (!project.game) return skipped("no-game-program");
-  if (project.game.controller) return skipped("grid-controller");
+  const controller = project.game.controller;
+  if (controller?.type === "grid") return skipped("grid-controller");
+  if (controller?.type === "planet") return skipped("planet-controller");
   const spawn = project.game.spawn;
   if (!spawn) return skipped("no-explicit-game-spawn");
   const minGroundSpawnY = GROUND_CENTER_Y - PLAYER_HALF_HEIGHT;

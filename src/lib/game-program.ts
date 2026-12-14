@@ -309,6 +309,21 @@ const gridPlayerControllerSchema = z.strictObject({
 });
 export type GridPlayerController = z.infer<typeof gridPlayerControllerSchema>;
 
+const planetPlayerControllerSchema = z.strictObject({
+  type: z.literal("planet"),
+  center: position,
+  radius: z.number().min(1).max(128),
+});
+export type PlanetPlayerController = z.infer<
+  typeof planetPlayerControllerSchema
+>;
+
+const playerControllerSchema = z.discriminatedUnion("type", [
+  gridPlayerControllerSchema,
+  planetPlayerControllerSchema,
+]);
+export type PlayerController = z.infer<typeof playerControllerSchema>;
+
 export const gameProgramSchema = z
   .object({
     instructions: z
@@ -318,7 +333,7 @@ export const gameProgramSchema = z
       .max(GAME_PROGRAM_LIMITS.maxInstructionsLength)
       .optional(),
     spawn: position.optional(),
-    controller: gridPlayerControllerSchema.optional(),
+    controller: playerControllerSchema.optional(),
     physics: gameRigidBodySceneSchema.optional(),
     modules: z
       .array(gameModuleSchema)

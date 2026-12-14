@@ -1,5 +1,5 @@
 import type { GameSessionInput } from "./game-session";
-import type { GridPlayerController } from "./game-program";
+import type { PlayerController } from "./game-program";
 import type { PlayerInput } from "./gameplay";
 
 declare const ORBSIE_STANDALONE_PLAYER: boolean | undefined;
@@ -15,7 +15,7 @@ export const STANDALONE_MOVEMENT_HEADING =
 export function playerGameplayInput(
   isHeld: (action: GameSessionInput) => boolean,
   pressed: readonly GameSessionInput[],
-  controller: GridPlayerController | undefined,
+  controller: PlayerController | undefined,
   heading = DEFAULT_MOVEMENT_HEADING,
 ): PlayerInput {
   const right = isHeld("right");
@@ -24,7 +24,7 @@ export function playerGameplayInput(
   const up = isHeld("up");
   const x = Number(right) - Number(left);
   const z = Number(down) - Number(up);
-  if (controller) {
+  if (controller?.type === "grid") {
     const bothHorizontal = right && left;
     const bothVertical = down && up;
     const edges =
@@ -38,12 +38,15 @@ export function playerGameplayInput(
     return { x, z, jump: false, pressed: edges };
   }
   const magnitude = Math.hypot(x, z) || 1;
+  const jump = isHeld("jump") || pressed.includes("jump");
+  if (controller?.type === "planet")
+    return { x: x / magnitude, z: z / magnitude, jump };
   const cosHeading = Math.cos(heading);
   const sinHeading = Math.sin(heading);
   return {
     x: (x * cosHeading + z * sinHeading) / magnitude,
     z: (z * cosHeading - x * sinHeading) / magnitude,
-    jump: isHeld("jump") || pressed.includes("jump"),
+    jump,
   };
 }
 

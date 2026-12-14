@@ -1,10 +1,19 @@
-import { Matrix4 } from "three";
+import { Matrix4, Vector3 } from "three";
 import {
   GAME_PROGRAM_LIMITS,
   PLAYER_GROUND_CENTER_Y,
   type GridPlayerController,
+  type PlanetPlayerController,
+  type PlayerController,
 } from "./game-program";
 import type { GameSessionInput } from "./game-session";
+import {
+  planetPlayerFrame,
+  planetSurfaceSpawn,
+  traversePlanetArc,
+  type PlanetMotionFrame,
+  type PlanetPlayerState,
+} from "./planet-controller";
 import {
   composeTransformMatrix,
   resolveSceneTransforms,
@@ -40,6 +49,7 @@ export type PlayerState = {
   supportTop?: number;
   supportMatrix?: number[];
   grid?: GridPlayerState;
+  planet?: PlanetPlayerState;
 };
 
 export type PlayerInput = {
@@ -277,14 +287,16 @@ function normalizeContactBounds(bounds: ContactBoundsInput): ContactBounds {
 }
 
 /**
- * Shared start/reset location for both renderers. Explicit game spawns are
- * player-center positions in world space. Legacy authored games keep their
- * historical start; distant projects without a game program get a start just
- * beyond the positive-Z edge of their ready content.
+ * Shared start/reset location for both renderers. Planet spawns select a
+ * surface direction. Other explicit spawns set the world-space player center.
+ * Distant projects without a game program start just beyond the positive-Z
+ * edge of their ready content.
  */
 export function playerSpawnForProject(
   project: Pick<Project, "entities" | "groups" | "game">,
 ): Vec3 {
+  if (project.game?.controller?.type === "planet")
+    return planetSurfaceSpawn(project.game.controller, project.game.spawn);
   if (project.game)
     return project.game.spawn
       ? [...project.game.spawn]
@@ -890,6 +902,286 @@ export function isGameplayPlatform(entity: Entity) {
   );
 }
 
+type PlanetCollider = {
+  entity: Entity;
+  world: WorldBounds;
+  inverse: Matrix4;
+  min: Vec3;
+  max: Vec3;
+};
+
+type PlanetPose = {
+  position: Vector3;
+  frame: PlanetMotionFrame;
+};
+
+// Each frame advances less than the capsule diameter, even on a long fall.
+// This keeps thin, stationary bound faces from being skipped by one step.
+const MAX_PLANET_RADIAL_SPEED = 9;
+const PLANET_COLLISION_SEARCH_STEPS = 9;
+const CONTACT_AXIS_HALF_LENGTH =
+  PLAYER_HALF_HEIGHT - CONTACT_HORIZONTAL_TOLERANCE;
+
+function planetCollider(
+  entity: Entity,
+  time: number,
+  matrix?: Matrix4,
+): PlanetCollider | undefined {
+  const bounds = committedContactBounds(entity);
+  if (!bounds) return undefined;
+  const pose =
+    matrix ??
+    composeTransformMatrix({
+      ...entity,
+      position: movingEntityPosition(entity, time),
+    });
+  if (pose.determinant() === 0) return undefined;
+  const inverse = pose.clone().invert();
+  const m = inverse.elements;
+  const reach = [0, 1, 2].map(
+    (axis) =>
+      Math.hypot(m[axis], m[axis + 4], m[axis + 8]) *
+      CONTACT_HORIZONTAL_TOLERANCE,
+  );
+  return {
+    entity,
+    world: transformBounds(pose, bounds),
+    inverse,
+    min: bounds.min.map((value, axis) => value - reach[axis]) as Vec3,
+    max: bounds.max.map((value, axis) => value + reach[axis]) as Vec3,
+  };
+}
+
+function planetCapsuleTouches(collider: PlanetCollider, pose: PlanetPose) {
+  const { position, frame } = pose;
+  for (let axis = 0; axis < 3; axis++) {
+    const center = position.getComponent(axis);
+    if (
+      center + PLAYER_HALF_HEIGHT < collider.world.min[axis] ||
+      center - PLAYER_HALF_HEIGHT > collider.world.max[axis]
+    )
+      return false;
+  }
+
+  // Clip the radial capsule axis against a conservatively inflated local box.
+  // The transform preserves authored rotations and affine parent transforms.
+  const start = position
+    .clone()
+    .addScaledVector(frame.up, -CONTACT_AXIS_HALF_LENGTH)
+    .applyMatrix4(collider.inverse);
+  const end = position
+    .clone()
+    .addScaledVector(frame.up, CONTACT_AXIS_HALF_LENGTH)
+    .applyMatrix4(collider.inverse);
+  let enter = 0;
+  let exit = 1;
+  for (let axis = 0; axis < 3; axis++) {
+    const origin = start.getComponent(axis);
+    const direction = end.getComponent(axis) - origin;
+    const low = collider.min[axis];
+    const high = collider.max[axis];
+    if (Math.abs(direction) < 1e-12) {
+      if (origin < low || origin > high) return false;
+      continue;
+    }
+    const first = (low - origin) / direction;
+    const second = (high - origin) / direction;
+    enter = Math.max(enter, Math.min(first, second));
+    exit = Math.min(exit, Math.max(first, second));
+    if (enter > exit) return false;
+  }
+  return true;
+}
+
+function advancePlanetPose(
+  start: PlanetPose,
+  poseAt: (fraction: number) => PlanetPose,
+  solids: readonly PlanetCollider[],
+): { pose: PlanetPose; blockedBy?: string } {
+  const target = poseAt(1);
+  // A prop may be edited or animated into the avatar. Let it exit the
+  // existing overlap, while still preventing entry into any other blocker.
+  const entered = solids.filter(
+    (solid) =>
+      planetCapsuleTouches(solid, target) &&
+      !planetCapsuleTouches(solid, start),
+  );
+  if (entered.length === 0) return { pose: target };
+
+  let low = 0;
+  let high = 1;
+  let pose = start;
+  let hit = entered[0];
+  for (let i = 0; i < PLANET_COLLISION_SEARCH_STEPS; i++) {
+    const mid = (low + high) / 2;
+    const candidate = poseAt(mid);
+    const blocker = entered.find((solid) =>
+      planetCapsuleTouches(solid, candidate),
+    );
+    if (blocker) {
+      high = mid;
+      hit = blocker;
+    } else {
+      low = mid;
+      pose = candidate;
+    }
+  }
+  return { pose, blockedBy: hit.entity.id };
+}
+
+function stepPlanetGameplay(
+  state: PlayerState,
+  input: PlayerInput,
+  entities: Entity[],
+  collectedBefore: readonly string[],
+  time: number,
+  delta: number,
+  collisionTargets: ReadonlySet<string> | undefined,
+  worldMatrices: ReadonlyMap<string, Matrix4> | undefined,
+  controller: PlanetPlayerController,
+): GameplayStep {
+  const dt = Math.min(Math.max(delta, 0), 0.04);
+  const center = new Vector3(...controller.center);
+  const floor = controller.radius + PLAYER_HALF_HEIGHT;
+  const radius = Math.max(
+    floor,
+    new Vector3(...state.position).distanceTo(center),
+  );
+  const frame = planetPlayerFrame(state, controller);
+  const motionFrame = {
+    up: new Vector3(...frame.up),
+    forward: new Vector3(...frame.forward),
+    facing: new Vector3(...frame.facing),
+  };
+  const radialPose = (at: number): PlanetPose => ({
+    position: center.clone().addScaledVector(motionFrame.up, at),
+    frame: motionFrame,
+  });
+  const start = radialPose(radius);
+  const collect = entities.filter(
+    (entity) => entity.stage === "ready" && entity.behavior?.type === "collect",
+  );
+  const contactsTarget = (id: string) =>
+    collisionTargets === undefined || collisionTargets.has(id);
+  const isSolid = (entity: Entity) =>
+    entity.behavior?.type === "solid" && entity.geometry?.detail !== "coarse";
+  const colliders = entities.flatMap((entity) => {
+    const behavior = entity.behavior?.type;
+    if (
+      !isSolid(entity) &&
+      behavior !== "collect" &&
+      behavior !== "portal" &&
+      !contactsTarget(entity.id)
+    )
+      return [];
+    const collider = planetCollider(
+      entity,
+      time,
+      worldMatrices?.get(entity.id),
+    );
+    return collider ? [collider] : [];
+  });
+  const solids = colliders.filter(({ entity }) => isSolid(entity));
+
+  let radialVelocity = state.planet?.radialVelocity ?? 0;
+  const support = state.groundedOn
+    ? solids.find(({ entity }) => entity.id === state.groundedOn)
+    : undefined;
+  const grounded =
+    (radius <= floor + 1e-7 && radialVelocity <= 0) ||
+    (support !== undefined &&
+      planetCapsuleTouches(support, radialPose(radius - 0.002)));
+  const jumped = dt > 0 && input.jump && grounded;
+  radialVelocity = Math.max(
+    -MAX_PLANET_RADIAL_SPEED,
+    (jumped ? JUMP_SPEED : radialVelocity) - GRAVITY * dt,
+  );
+  const desiredRadius = Math.max(floor, radius + radialVelocity * dt);
+  const radial =
+    desiredRadius === radius
+      ? { pose: start }
+      : advancePlanetPose(
+          start,
+          (fraction) =>
+            radialPose(radius + (desiredRadius - radius) * fraction),
+          solids,
+        );
+  const newRadius = radial.pose.position.distanceTo(center);
+  const angle = (MOVE_SPEED * dt) / newRadius;
+  const walk =
+    angle && (input.x || input.z)
+      ? advancePlanetPose(
+          radial.pose,
+          (fraction) => {
+            const frame = traversePlanetArc(
+              motionFrame,
+              input.x,
+              input.z,
+              angle * fraction,
+            );
+            return {
+              position: center.clone().addScaledVector(frame.up, newRadius),
+              frame,
+            };
+          },
+          solids,
+        )
+      : { pose: radial.pose };
+
+  const descending = radialVelocity <= 0;
+  const landedOn =
+    descending && radial.blockedBy
+      ? solids.find(({ entity }) => entity.id === radial.blockedBy)
+      : undefined;
+  const standingOn =
+    landedOn &&
+    planetCapsuleTouches(landedOn, {
+      position: walk.pose.position
+        .clone()
+        .addScaledVector(walk.pose.frame.up, -0.002),
+      frame: walk.pose.frame,
+    })
+      ? landedOn.entity.id
+      : undefined;
+  const onSurface = descending && newRadius <= floor + 1e-7;
+  if (radial.blockedBy || onSurface) radialVelocity = 0;
+
+  const collected = new Set(collectedBefore);
+  const contacts = new Set<string>();
+  let touchingPortal = false;
+  for (const collider of colliders) {
+    const { id, behavior } = collider.entity;
+    if (collectedBefore.includes(id)) continue;
+    const atEnd = planetCapsuleTouches(collider, walk.pose);
+    const touched =
+      atEnd ||
+      radial.blockedBy === id ||
+      walk.blockedBy === id ||
+      planetCapsuleTouches(collider, radial.pose) ||
+      planetCapsuleTouches(collider, start);
+    if (touched && contactsTarget(id)) contacts.add(id);
+    if (touched && behavior?.type === "collect") collected.add(id);
+    if (atEnd && behavior?.type === "portal") touchingPortal = true;
+  }
+
+  return {
+    position: walk.pose.position.toArray(),
+    velocityY: 0,
+    groundedOn: standingOn,
+    planet: {
+      up: walk.pose.frame.up.toArray(),
+      forward: walk.pose.frame.forward.toArray(),
+      facing: walk.pose.frame.facing.toArray(),
+      radialVelocity,
+      grounded: onSurface || standingOn !== undefined,
+    },
+    collected: [...collected],
+    contacts: [...contacts],
+    ...(jumped ? { jumped: true } : {}),
+    won: touchingPortal && collect.every(({ id }) => collected.has(id)),
+  };
+}
+
 const RAMP_SEAM_TOLERANCE = 1e-6;
 
 export function stepGameplay(
@@ -901,9 +1193,21 @@ export function stepGameplay(
   delta: number,
   collisionTargets?: ReadonlySet<string>,
   worldMatrices?: ReadonlyMap<string, Matrix4>,
-  controller?: GridPlayerController,
+  controller?: PlayerController,
 ): GameplayStep {
-  if (controller)
+  if (controller?.type === "planet")
+    return stepPlanetGameplay(
+      state,
+      input,
+      entities,
+      collectedBefore,
+      time,
+      delta,
+      collisionTargets,
+      worldMatrices,
+      controller,
+    );
+  if (controller?.type === "grid")
     return stepGridGameplay(
       state,
       input,

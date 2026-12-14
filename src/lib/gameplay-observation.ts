@@ -22,6 +22,7 @@ export type GameplayObservation = {
     velocityY: number;
     groundedOn?: string;
     supportPosition?: Vec3;
+    planet?: PlayerState["planet"];
   };
   entities: GameplayObservationEntity[];
   contacts: string[];
@@ -104,6 +105,7 @@ export function publishGameplayObservation(
   const copyPlayer = (player: PlayerState) => ({
     position: [...player.position] as Vec3,
     velocityY: player.velocityY,
+    ...(player.planet && { planet: structuredClone(player.planet) }),
     ...(player.groundedOn ? { groundedOn: player.groundedOn } : {}),
     ...(player.supportPosition
       ? { supportPosition: [...player.supportPosition] as Vec3 }

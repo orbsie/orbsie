@@ -55,6 +55,22 @@ default. A distinct `fromId` selects a checkpoint the played run must
 contact while the passage is still closed. Search ceilings leave the
 requirement unverified.
 
+## Spherical worlds
+
+Set `game.controller` to `{ type: "planet", center: [0, 0, 0], radius: 4 }`
+to walk around a spherical surface. The radius is bounded to 1–128 units.
+The controller supplies radial support and gravity. Place matching visible
+terrain at the same center and radius. Use `solid` on surface obstacles and
+`collect` on pickups. Rotate props so their local up points outward from the
+center. Contacts use the props' transformed geometry bounds.
+
+An optional world-space `game.spawn` specifies the direction from the center
+to the starting surface point. Orbsie projects it onto the sphere and places
+the avatar above that point. With no spawn, play starts on the positive-Y pole.
+Movement and jumps use the avatar's local frame as it crosses the poles. Verify
+movement and interactions with ordinary input segments. Grid route search and
+flat-platform bounce proofs retain their existing controller requirements.
+
 ## Action-triggered countdowns
 
 Rules can use `start_countdown` to arm a named timer for 0.05–3,600 seconds.

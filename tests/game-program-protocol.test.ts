@@ -5,6 +5,7 @@ import {
   applyOperation,
   blankProject,
   committed,
+  commandSchema,
   projectSchema,
   type Command,
   type Cursor,
@@ -62,6 +63,27 @@ it("decodes grid settings and accepts older strict game commands", () => {
     type: "set_game",
     game: { variables: [], rules: [], controller: grid },
   });
+});
+
+it("keeps a planet controller through strict provider input and saved project reload", () => {
+  const planet = { type: "planet" as const, center: [10, -2, 8], radius: 4 };
+  const decoded = decodeStrictSceneCommand({
+    type: "set_game",
+    game: {
+      spawn: { present: false },
+      controller: { present: true, value: planet },
+      variables: [],
+      rules: [],
+    },
+  });
+  expect(decoded).toEqual({
+    type: "set_game",
+    game: { variables: [], rules: [], controller: planet },
+  });
+  const saved = committed(apply(world(), commandSchema.parse(decoded)));
+  expect(
+    projectSchema.parse(JSON.parse(JSON.stringify(saved))).game?.controller,
+  ).toEqual(planet);
 });
 
 it("keeps keyframe tracks through strict provider input, commit, and reload", () => {
