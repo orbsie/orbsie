@@ -65,10 +65,8 @@ import {
   type PlayerInputLatencySnapshot,
 } from "@/lib/player-input";
 import { useAssetGeometry } from "@/lib/use-asset-geometry";
-import {
-  advanceCatalogSceneClock,
-  catalogPoseSampleTime,
-} from "@/lib/catalog-scene-clock";
+import { advanceCatalogSceneClock } from "@/lib/catalog-scene-clock";
+import { sampleCatalogPresentation } from "@/lib/catalog-animation-playback";
 import { EntityLight } from "./entity-light";
 import { applyCatalogReflections } from "@/lib/catalog-reflections";
 import {
@@ -949,6 +947,7 @@ function Formation({
   visible,
   gameplayVisibility,
   catalogReflectionIntensity,
+  attachmentParent,
   expectedWorkspaceRenderFrame,
   completionRecords,
   recipeIdentity,
@@ -964,6 +963,7 @@ function Formation({
   visible: boolean;
   gameplayVisibility: GameplayRenderVisibility;
   catalogReflectionIntensity: number;
+  attachmentParent: boolean;
   expectedWorkspaceRenderFrame: WorkspaceRenderFrameRef;
   completionRecords: FormationCompletionRecords;
   recipeIdentity: string;
@@ -1060,6 +1060,13 @@ else if (uGameTintEnabled > 0.5) diffuseColor.rgb = uGameTint;`,
       : undefined,
     assetRecipe?.kind === "asset" ? assetRecipe.animationClip : undefined,
   );
+  const articulation = catalog?.articulation;
+  const catalogId =
+    assetRecipe?.kind === "asset" ? assetRecipe.assetId : undefined;
+  useLayoutEffect(() => {
+    if (articulation && catalogId)
+      return session.registerCatalogRig(entity.id, catalogId, articulation);
+  }, [articulation, catalogId, entity.id, session]);
   const generated = useGeneratedGeometry(
     assetRecipe?.kind === "generated" ? assetRecipe.model?.sha256 : undefined,
   );
@@ -1496,6 +1503,32 @@ else if (uGameTintEnabled > 0.5) diffuseColor.rgb = uGameTint;`,
   }, [material]);
   useEffect(() => () => particleMaterial.dispose(), [particleMaterial]);
   useEffect(() => () => material.dispose(), [material]);
+  useFrame(() => {
+    if (
+      !articulation?.animated ||
+      assetRecipe?.kind !== "asset" ||
+      entity.stage !== "ready" ||
+      !resourceMatchesRecipe ||
+      progress.current.value < 1 ||
+      (!visible && !attachmentParent) ||
+      (playing && !session.effectiveEntity(entity))
+    )
+      return;
+    try {
+      sampleCatalogPresentation(
+        session,
+        entity.id,
+        articulation,
+        geometry,
+        assetRecipe.animationClip,
+        playing,
+      );
+    } catch (error) {
+      useOrb
+        .getState()
+        .set({ error: `${entity.label}: ${(error as Error).message}` });
+    }
+  }, -0.5);
   useFrame(({ clock, camera, size }, dt) => {
     progress.current.value = Math.min(
       1,
@@ -1567,8 +1600,9 @@ else if (uGameTintEnabled > 0.5) diffuseColor.rgb = uGameTint;`,
         clock.elapsedTime,
         override,
         playing ? session.entityOverride : undefined,
+        session.catalogAttachmentPose,
       );
-      if (!playing && entity.geometry?.kind === "crystal")
+      if (!entity.attachment && !playing && entity.geometry?.kind === "crystal")
         pose.elements[13] +=
           Math.sin(clock.elapsedTime * 2 + entity.position[0]) * 0.13;
       if (bloom) pose.scale(new THREE.Vector3(1.35, 1.35, 1.35));
@@ -1576,7 +1610,7 @@ else if (uGameTintEnabled > 0.5) diffuseColor.rgb = uGameTint;`,
       group.current.matrixWorldNeedsUpdate = true;
     } else {
       target.set(...movingEntityPosition(effective, clock.elapsedTime));
-      if (!playing && entity.geometry?.kind === "crystal")
+      if (!entity.attachment && !playing && entity.geometry?.kind === "crystal")
         target.y += Math.sin(clock.elapsedTime * 2 + entity.position[0]) * 0.13;
       if (
         playing ||
@@ -1622,33 +1656,6 @@ else if (uGameTintEnabled > 0.5) diffuseColor.rgb = uGameTint;`,
           visual = detail.geometry;
       }
       if (mesh.current.geometry !== visual) mesh.current.geometry = visual;
-    }
-    if (
-      catalog?.articulation?.animated &&
-      assetRecipe?.kind === "asset" &&
-      complete &&
-      entity.stage === "ready" &&
-      resourceMatchesRecipe &&
-      group.current.visible &&
-      mesh.current?.visible
-    ) {
-      try {
-        const time = catalogPoseSampleTime(
-          session,
-          entity.id,
-          catalog.articulation.vertexCount,
-        );
-        if (time !== undefined)
-          catalog.articulation.sample(
-            geometry,
-            assetRecipe.animationClip,
-            time,
-          );
-      } catch (error) {
-        useOrb
-          .getState()
-          .set({ error: `${entity.label}: ${(error as Error).message}` });
-      }
     }
     if (
       playing &&
@@ -2365,6 +2372,8 @@ function Player({
               entity,
               clock.elapsedTime,
               session.entityOverride(entity.id),
+              session.entityOverride,
+              session.catalogAttachmentPose,
             ),
           ]),
         )
@@ -3182,6 +3191,7 @@ function Scene({
         candidates: residencyCandidates,
         focus: residencyFocus,
         visibleIds: residencyVisibleIds,
+        requiredFullIds: resolvedScene?.attachmentFormationIds,
         selectedId,
         previousResidentIds:
           previousResidentScope.current.projectId === projectId
@@ -3197,6 +3207,7 @@ function Scene({
       residencyCandidates,
       residencyFocus,
       residencyVisibleIds,
+      resolvedScene,
       selectedId,
     ],
   );
@@ -4075,7 +4086,12 @@ function Scene({
                 entity={e}
                 paletteColor={paletteColor}
                 expectedWorkspaceRenderFrame={expectedWorkspaceRenderFrame}
-                visible={visibleEntityIds?.has(e.id) ?? true}
+                visible={
+                  Boolean(e.attachment) || (visibleEntityIds?.has(e.id) ?? true)
+                }
+                attachmentParent={
+                  resolvedScene?.attachmentParentIds.has(e.id) ?? false
+                }
                 gameplayVisibility={gameplayVisibility}
                 catalogReflectionIntensity={lighting.catalogReflectionIntensity}
                 completionRecords={formationCompletionRecords.current}

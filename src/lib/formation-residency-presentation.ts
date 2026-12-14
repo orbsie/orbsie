@@ -146,6 +146,7 @@ export type FormationResidencyPresentationOptions = Readonly<{
   visibleIds?: ReadonlySet<string>;
   selectedId?: string;
   previousResidentIds?: ReadonlySet<string>;
+  requiredFullIds?: ReadonlySet<string>;
   maxResidents?: number;
   enabled?: boolean;
 }>;
@@ -182,6 +183,7 @@ export function selectFormationResidencyPresentation(
       candidate.worldCenter.every(Number.isFinite);
     if (
       !options.enabled ||
+      options.requiredFullIds?.has(candidate.id) ||
       candidate.stage !== "ready" ||
       candidate.completedRecipeIdentity !== candidate.recipeIdentity ||
       !hasFiniteCenter

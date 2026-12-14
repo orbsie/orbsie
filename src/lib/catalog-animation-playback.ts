@@ -39,7 +39,9 @@ export function sampleCatalogPresentation(
   const preview = catalogPoseSampleTime(session, entityId, rig.vertexCount);
   if (preview === undefined) return;
   const gameplay = playing ? session.state : undefined;
-  const elapsed = gameplay ? Math.floor(gameplay.elapsed * 30) / 30 : preview;
+  const elapsed = gameplay
+    ? Math.floor((session.catalogActiveSeconds ?? gameplay.elapsed) * 30) / 30
+    : preview;
   const sample = catalogAnimationSample(
     initialClip ?? rig.defaultClip,
     gameplay?.entityOverrides[entityId]?.catalogAnimation,

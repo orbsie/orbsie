@@ -36,10 +36,8 @@ import {
   paletteColorForEntity,
 } from "@/lib/art-direction";
 import { useAssetGeometry } from "@/lib/use-asset-geometry";
-import {
-  advanceCatalogSceneClock,
-  catalogPoseSampleTime,
-} from "@/lib/catalog-scene-clock";
+import { advanceCatalogSceneClock } from "@/lib/catalog-scene-clock";
+import { sampleCatalogPresentation } from "@/lib/catalog-animation-playback";
 import type { CatalogArticulationInstance } from "@/lib/catalog-articulation";
 import {
   MAX_ENTITY_LIGHTS,
@@ -398,10 +396,12 @@ function makeEntityGeometry(entity: Entity): SoftwareGeometryEntry {
 
 function SoftwareEntity({
   entity,
+  session,
   onChange,
   onAssetError,
 }: {
   entity: Entity;
+  session: GameSession;
   onChange: (
     id: string,
     entry: SoftwareGeometryEntry | undefined,
@@ -420,6 +420,12 @@ function SoftwareEntity({
       : undefined,
     recipe?.kind === "asset" ? recipe.animationClip : undefined,
   );
+  const articulation = catalog?.articulation;
+  const catalogId = recipe?.kind === "asset" ? recipe.assetId : undefined;
+  useLayoutEffect(() => {
+    if (articulation && catalogId)
+      return session.registerCatalogRig(entity.id, catalogId, articulation);
+  }, [articulation, catalogId, entity.id, session]);
   const generated = useGeneratedGeometry(
     recipe?.kind === "generated" ? recipe.model?.sha256 : undefined,
   );
@@ -1067,6 +1073,7 @@ export function softwareEntityMatrix(
       time,
       override,
       playing ? session.entityOverride : undefined,
+      session.catalogAttachmentPose,
     );
   const effective = playing
     ? (session.effectiveEntity(entity) ?? entity)
@@ -2189,27 +2196,6 @@ function drawScene(
   const faces: SoftwareFace[] = [];
   const markers: SoftwareMarker[] = [];
   const decalReceivers = softwareDecalReceivers(project.entities);
-  const localLights: SoftwarePointLight[] = [];
-  for (const entity of project.entities) {
-    if (
-      !entity.light ||
-      entity.stage !== "ready" ||
-      (entity.behavior?.type === "collect" && score.includes(entity.id))
-    )
-      continue;
-    const override = playing ? session.entityOverride(entity.id) : undefined;
-    const intensity = resolvedEntityLightIntensity(entity, override);
-    if (intensity <= 0) continue;
-    localLights.push({
-      position: new THREE.Vector3().setFromMatrixPosition(
-        softwareEntityMatrix(project, entity, time, session, playing),
-      ),
-      color: new THREE.Color(entity.light.color),
-      intensity,
-      distance: entity.light.distance,
-    });
-    if (localLights.length >= MAX_ENTITY_LIGHTS) break;
-  }
   const visibleEntityIds =
     settledWorkspace && !playing
       ? visibleEntitiesForSettledWorkspace(
@@ -2233,16 +2219,65 @@ function drawScene(
       return undefined;
     }
   })();
+  // Evaluate all admitted poses before drawing attached meshes or light pools.
+  for (const entity of project.entities) {
+    const entry = geometries.get(entity.id);
+    if (
+      !entry?.articulation?.animated ||
+      entity.stage !== "ready" ||
+      entity.geometry?.kind !== "asset" ||
+      !softwareGeometryMatchesEntity(entity, entry) ||
+      (playing && !session.effectiveEntity(entity)) ||
+      (!softwareEntityPassesVisibility(entity.id, visibleEntityIds) &&
+        !resolvedScene?.attachmentParentIds.has(entity.id))
+    )
+      continue;
+    try {
+      sampleCatalogPresentation(
+        session,
+        entity.id,
+        entry.articulation,
+        entry.geometry,
+        entity.geometry.animationClip,
+        playing,
+      );
+    } catch (error) {
+      useOrb
+        .getState()
+        .set({ error: `${entity.label}: ${(error as Error).message}` });
+    }
+  }
+  const localLights: SoftwarePointLight[] = [];
+  for (const entity of project.entities) {
+    if (
+      !entity.light ||
+      entity.stage !== "ready" ||
+      (playing && !session.effectiveEntity(entity)) ||
+      (entity.behavior?.type === "collect" && score.includes(entity.id))
+    )
+      continue;
+    const override = playing ? session.entityOverride(entity.id) : undefined;
+    const intensity = resolvedEntityLightIntensity(entity, override);
+    if (intensity <= 0) continue;
+    localLights.push({
+      position: new THREE.Vector3().setFromMatrixPosition(
+        softwareEntityMatrix(project, entity, time, session, playing),
+      ),
+      color: new THREE.Color(entity.light.color),
+      intensity,
+      distance: entity.light.distance,
+    });
+    if (localLights.length >= MAX_ENTITY_LIGHTS) break;
+  }
   let completedFullDraw = false;
   let proxyDrawChanged = false;
   const fullReadyEntityIds = new Set<string>();
   const pendingAuthoringEntities = new Map<string, Entity>();
   const paintedGeometryEntityIds = new Set<string>();
   for (const entity of project.entities) {
-    const visibleByBounds = softwareEntityPassesVisibility(
-      entity.id,
-      visibleEntityIds,
-    );
+    const visibleByBounds =
+      Boolean(entity.attachment) ||
+      softwareEntityPassesVisibility(entity.id, visibleEntityIds);
     const effective = playing ? session.effectiveEntity(entity) : entity;
     if (!effective) continue;
     if (
@@ -2279,30 +2314,6 @@ function drawScene(
       playing,
     );
     if (!visibleByBounds) continue;
-    if (
-      canDrawFull &&
-      entry?.articulation?.animated &&
-      entity.stage === "ready" &&
-      entity.geometry?.kind === "asset"
-    ) {
-      try {
-        const time = catalogPoseSampleTime(
-          session,
-          entity.id,
-          entry.articulation.vertexCount,
-        );
-        if (time !== undefined)
-          entry.articulation.sample(
-            entry.geometry,
-            entity.geometry.animationClip,
-            time,
-          );
-      } catch (error) {
-        useOrb
-          .getState()
-          .set({ error: `${entity.label}: ${(error as Error).message}` });
-      }
-    }
     const completion = completionRecords.get(entity.id);
     const passesGameplayFrustum =
       proxyOnly ||
@@ -2762,6 +2773,7 @@ export default function SoftwareWorld({
         proxyBoundsByEntity,
         focus: playing ? currentPlaybackFocus.focus : navigation.target,
         visibleIds: playing ? undefined : residencyVisibleIds,
+        requiredFullIds: resolveRuntimeScene(project).attachmentFormationIds,
         selectedId: selected,
         previousResidentIds: previousResidentIdsRef.current,
         enabled: residencyWorkspaceSettled && phase === "editing",
@@ -3288,6 +3300,8 @@ export default function SoftwareWorld({
                     entity,
                     now / 1000,
                     session.entityOverride(entity.id),
+                    session.entityOverride,
+                    session.catalogAttachmentPose,
                   ),
                 ]),
               )
@@ -4015,6 +4029,7 @@ export default function SoftwareWorld({
           <SoftwareEntity
             key={`${project.id}/${entity.id}`}
             entity={entity}
+            session={session}
             onChange={geometryChange}
             onAssetError={onAssetError}
           />

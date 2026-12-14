@@ -18,6 +18,7 @@ export type SoftwareFormationResidencyOptions = Readonly<{
   visibleIds?: ReadonlySet<string>;
   selectedId?: string;
   previousResidentIds?: ReadonlySet<string>;
+  requiredFullIds?: ReadonlySet<string>;
   enabled?: boolean;
 }>;
 
@@ -37,6 +38,7 @@ export function selectSoftwareFormationResidency(
     visibleIds: options.visibleIds,
     selectedId: options.selectedId,
     previousResidentIds: options.previousResidentIds,
+    requiredFullIds: options.requiredFullIds,
     enabled: options.enabled,
   });
 }

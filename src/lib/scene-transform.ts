@@ -99,6 +99,8 @@ export interface ResolvedScene {
   readonly nodes: ReadonlyMap<string, ResolvedSceneNode>;
   readonly decalTargets: ReadonlyMap<string, SceneEntity>;
   readonly attachments: ReadonlyMap<string, ResolvedCatalogAttachment>;
+  readonly attachmentParentIds: ReadonlySet<string>;
+  readonly attachmentFormationIds: ReadonlySet<string>;
   get(id: string): ResolvedSceneNode | undefined;
 }
 
@@ -418,12 +420,21 @@ export function resolveSceneTransforms(input: SceneGraphInput): ResolvedScene {
   const nodes = new Map<string, ResolvedSceneNode>();
   for (const [id, node] of resolvedGroups) nodes.set(id, node);
   for (const [id, node] of resolvedEntities) nodes.set(id, node);
+  const attachmentParentIds = new Set(
+    [...attachments.values()].map(({ parent }) => parent.id),
+  );
+  const attachmentFormationIds = new Set([
+    ...attachments.keys(),
+    ...attachmentParentIds,
+  ]);
   return {
     groups: resolvedGroups,
     entities: resolvedEntities,
     nodes,
     decalTargets,
     attachments,
+    attachmentParentIds,
+    attachmentFormationIds,
     get: (id: string) => nodes.get(id),
   };
 }

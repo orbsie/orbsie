@@ -191,6 +191,7 @@ export class GameSession {
   private restartToken: number | undefined;
   private hasSynced = false;
   private currentState: GameProgramState | undefined;
+  private catalogTerminalSeconds: number | undefined;
   private entry: GameProgramEntry | undefined;
   private checkpointEntry: GameSessionCheckpointEntry | undefined;
   private checkpointChanged = false;
@@ -260,6 +261,7 @@ export class GameSession {
     this.physicsPreparation = undefined;
     this.hasSynced = false;
     this.currentState = undefined;
+    this.catalogTerminalSeconds = undefined;
     this.stopped = true;
   }
 
@@ -289,6 +291,10 @@ export class GameSession {
 
   get collisionTargets(): ReadonlySet<string> {
     return this.collisionTargetIds;
+  }
+
+  get catalogActiveSeconds(): number | undefined {
+    return this.catalogTerminalSeconds ?? this.currentState?.elapsed;
   }
 
   get state(): GameProgramState | undefined {
@@ -457,6 +463,7 @@ export class GameSession {
     this.agentMotion.clear();
     this.objectSamples = undefined;
     this.objectEvents = NO_OBJECT_CONTACTS;
+    this.catalogTerminalSeconds = undefined;
     this.currentState = parsedProgram
       ? createGameProgramState(parsedProgram, this.entry)
       : undefined;
@@ -829,6 +836,8 @@ export class GameSession {
         impulses,
       );
       this.currentState = next;
+      if (next.status === "playing") this.catalogTerminalSeconds = undefined;
+      else this.catalogTerminalSeconds ??= next.elapsed;
       this.checkpointChanged ||=
         next.checkpointReached !== previous.checkpointReached;
       if (next.resetCount !== previous.resetCount) {
