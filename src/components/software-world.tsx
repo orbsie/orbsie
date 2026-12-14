@@ -82,6 +82,11 @@ import {
 } from "@/lib/landing-orb-presentation";
 import { createAssetDataTexture } from "@/lib/asset-texture";
 import { isAssetId } from "@/lib/asset-playback-catalog";
+import type { PlanetPlayerController } from "@/lib/game-program";
+import {
+  planetFollowCamera,
+  planetPlayerQuaternion,
+} from "@/lib/planet-controller";
 import {
   clearGridPressBuffer,
   gameplayEntityForVisualState,
@@ -1383,7 +1388,12 @@ function drawPlayer(
   camera: THREE.PerspectiveCamera,
   width: number,
   height: number,
+  controller?: PlanetPlayerController,
 ) {
+  if (controller) {
+    drawPlanetPlayer(ctx, state, camera, width, height, controller);
+    return;
+  }
   const matrix = new THREE.Matrix4().makeTranslation(...state.position);
   const point = projectPoint(
     new THREE.Vector3(0, 0.4, 0),
@@ -1403,6 +1413,46 @@ function drawPlayer(
   ctx.arc(point.x + 3, point.y - 2, 3, 0, Math.PI * 2);
   ctx.fillStyle = "#3a665c";
   ctx.fill();
+}
+
+function drawPlanetPlayer(
+  ctx: CanvasRenderingContext2D,
+  state: PlayerState,
+  camera: THREE.PerspectiveCamera,
+  width: number,
+  height: number,
+  controller: PlanetPlayerController,
+) {
+  const matrix = new THREE.Matrix4().compose(
+    new THREE.Vector3(...state.position),
+    new THREE.Quaternion(...planetPlayerQuaternion(state, controller)),
+    new THREE.Vector3(1, 1, 1),
+  );
+  const project = (x: number, y: number, z = 0) =>
+    projectPoint(new THREE.Vector3(x, y, z), matrix, camera, width, height);
+  const foot = project(0, -0.18);
+  const head = project(0, 0.18);
+  const center = project(0, 0);
+  const edge = project(0.22, 0);
+  const radius = Math.max(2, Math.hypot(edge.x - center.x, edge.y - center.y));
+
+  ctx.save();
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(foot.x, foot.y);
+  ctx.lineTo(head.x, head.y);
+  ctx.strokeStyle = "#3a665c";
+  ctx.lineWidth = radius * 2 + 2;
+  ctx.stroke();
+  ctx.strokeStyle = "#fff8db";
+  ctx.lineWidth = radius * 2;
+  ctx.stroke();
+  const crest = project(0, 0.5);
+  ctx.beginPath();
+  ctx.arc(crest.x, crest.y, radius * 0.38, 0, Math.PI * 2);
+  ctx.fillStyle = "#f1c071";
+  ctx.fill();
+  ctx.restore();
 }
 
 export function playableEntities(
@@ -2041,7 +2091,13 @@ function drawScene(
   }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, width, height);
-  const groundVisible = settledWorkspace && camera.position.y > 0;
+  const playing = useOrb.getState().playing;
+  const planetController =
+    playing && project.game?.controller?.type === "planet"
+      ? project.game.controller
+      : undefined;
+  const groundVisible =
+    !planetController && settledWorkspace && camera.position.y > 0;
   let lighting = lightingCache.get(project.environment);
   if (!lighting) {
     lighting = getWorldLighting(
@@ -2133,7 +2189,6 @@ function drawScene(
   const faces: SoftwareFace[] = [];
   const markers: SoftwareMarker[] = [];
   const decalReceivers = softwareDecalReceivers(project.entities);
-  const playing = useOrb.getState().playing;
   const localLights: SoftwarePointLight[] = [];
   for (const entity of project.entities) {
     if (
@@ -2440,7 +2495,7 @@ function drawScene(
           : "ready";
     reportAuthoringDraw(project.id, entity, appearance);
   }
-  if (playing) drawPlayer(ctx, player, camera, width, height);
+  if (playing) drawPlayer(ctx, player, camera, width, height, planetController);
   if (completedFullDraw || proxyDrawChanged) notifySceneReviewCaptureChanged();
   return {
     completedFullDraw,
@@ -3410,24 +3465,37 @@ export default function SoftwareWorld({
             navigationReadyNotified.current = true;
             onNavigationReadyRef.current?.();
           }
-          const pose = worldNavigationCameraPose(activeNavigation);
+          const planetController =
+            current.playing && projectNow.game?.controller?.type === "planet"
+              ? projectNow.game.controller
+              : undefined;
+          const planetPose = planetController
+            ? planetFollowCamera(playerRef.current, planetController)
+            : undefined;
+          const pose =
+            planetPose ?? worldNavigationCameraPose(activeNavigation);
           camera.position.set(...pose.position);
+          if (planetPose) camera.up.set(...planetPose.up);
+          else camera.up.set(0, 1, 0);
           camera.lookAt(...pose.target);
           let groundFar = 0;
-          try {
-            const aspect =
-              (canvas.clientWidth || 1) / Math.max(1, canvas.clientHeight || 1);
-            groundFar =
-              activeNavigation.distance +
-              worldTerrainGroundViewRadius(
-                activeNavigation.distance,
-                aspect,
-                activeNavigation.target[1],
-                activeNavigation.elevation,
-              );
-          } catch {
-            // Keep the navigation far plane if the viewport cannot be used by
-            // terrain selection; the renderer remains available regardless.
+          if (!planetPose) {
+            try {
+              const aspect =
+                (canvas.clientWidth || 1) /
+                Math.max(1, canvas.clientHeight || 1);
+              groundFar =
+                activeNavigation.distance +
+                worldTerrainGroundViewRadius(
+                  activeNavigation.distance,
+                  aspect,
+                  activeNavigation.target[1],
+                  activeNavigation.elevation,
+                );
+            } catch {
+              // Keep the navigation far plane if the viewport cannot be used by
+              // terrain selection; the renderer remains available regardless.
+            }
           }
           const far = Math.max(
             worldNavigationFarPlane(activeNavigation),

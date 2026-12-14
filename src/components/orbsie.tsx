@@ -5700,7 +5700,10 @@ export default function Orbsie() {
                 <kbd>W</kbd>
                 <kbd>A</kbd>
                 <kbd>S</kbd>
-                <kbd>D</kbd> {playProject.game?.controller ? "Step" : "Move"}
+                <kbd>D</kbd>{" "}
+                {playProject.game?.controller?.type === "grid"
+                  ? "Step"
+                  : "Move"}
                 {spaceControl && (
                   <>
                     {" "}

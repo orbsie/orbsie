@@ -247,6 +247,7 @@ export function applyLandingOrbCamera(
       progress,
     ),
   );
+  camera.up.set(0, 1, 0);
   camera.lookAt(
     previous[0],
     previous[1] - 0.35 * (1 - progress) * openingAmount,

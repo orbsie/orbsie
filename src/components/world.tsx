@@ -182,6 +182,10 @@ import {
   paletteColorForEntity,
   type CameraComposition,
 } from "@/lib/art-direction";
+import {
+  planetFollowCamera,
+  planetPlayerQuaternion,
+} from "@/lib/planet-controller";
 import { GENERATED_SURFACE_ATTRIBUTE } from "@/lib/generated-materials";
 import {
   clearGridPressBuffer,
@@ -2121,7 +2125,7 @@ function FormationProxy({
 function Player({
   session,
   countdownHud,
-  followPositionRef,
+  followStateRef,
   movementHeading,
   displayedGameplayRecipes,
   recipeByEntity,
@@ -2130,7 +2134,7 @@ function Player({
 }: {
   session: GameSession;
   countdownHud?: GameCountdownHudStore;
-  followPositionRef: { current: WorldNavigationVec3 };
+  followStateRef: { current: PlayerState };
   movementHeading: number;
   displayedGameplayRecipes: DisplayedGameplayRecipeRegistry;
   recipeByEntity: ReadonlyMap<string, string>;
@@ -2146,6 +2150,7 @@ function Player({
     velocityY: 0,
   }));
   const state = useRef<PlayerState>(initialPlayerState);
+  const flatFacing = useRef(0);
   const inputs = useRef(
     new PlayerInputTracker(
       onInputLatency ? { latencyTelemetry: true } : undefined,
@@ -2168,8 +2173,8 @@ function Player({
       position: playerSpawnForProject(renderedProject(useOrb.getState())),
       velocityY: 0,
     };
-    followPositionRef.current = state.current.position;
-  }, [followPositionRef, playing, projectId]);
+    followStateRef.current = state.current;
+  }, [followStateRef, playing, projectId]);
   useEffect(() => {
     const legacyPointerIds = new Map<string, number | string>();
     const key = (e: KeyboardEvent, down: boolean) => {
@@ -2304,7 +2309,7 @@ function Player({
         position: checkpoint ?? playerSpawnForProject(project),
         velocityY: 0,
       };
-      followPositionRef.current = state.current.position;
+      followStateRef.current = state.current;
       if (checkpoint) s.set({ score: session.acceptedCollections });
       else if (!campaign?.paused)
         s.set({
@@ -2316,7 +2321,7 @@ function Player({
       return true;
     };
     resetAvatar(restartReason === "rules-changed");
-    followPositionRef.current = state.current.position;
+    followStateRef.current = state.current;
     if (!s.playing || campaign?.paused || document.hidden) {
       inputs.current.clear();
       state.current = clearGridPressBuffer(state.current);
@@ -2387,14 +2392,16 @@ function Player({
           controller,
         )
       : settledGameplayFrame(state.current, collected);
-    const facingX = controller
-      ? result.position[0] - state.current.position[0]
-      : moveInput.x;
-    const facingZ = controller
-      ? result.position[2] - state.current.position[2]
-      : moveInput.z;
+    const facingX =
+      controller?.type === "grid"
+        ? result.position[0] - state.current.position[0]
+        : moveInput.x;
+    const facingZ =
+      controller?.type === "grid"
+        ? result.position[2] - state.current.position[2]
+        : moveInput.z;
     state.current = result;
-    followPositionRef.current = result.position;
+    followStateRef.current = result;
     if (stepPhysics) {
       const beforeContacts = session.resetGeneration;
       session.emitContacts(result.contacts);
@@ -2518,11 +2525,18 @@ function Player({
       onReady?.();
     }
     ref.current.position.set(...state.current.position);
-    if (!resetAfterEvents && (facingX || facingZ)) {
-      ref.current.rotation.y = Math.atan2(facingX, facingZ);
-      if (!controller)
-        ref.current.position.y +=
-          Math.abs(Math.sin(clock.elapsedTime * 10)) * 0.045;
+    if (controller?.type === "planet") {
+      ref.current.quaternion.set(
+        ...planetPlayerQuaternion(state.current, controller),
+      );
+    } else {
+      if (!resetAfterEvents && (facingX || facingZ)) {
+        flatFacing.current = Math.atan2(facingX, facingZ);
+        if (!controller)
+          ref.current.position.y +=
+            Math.abs(Math.sin(clock.elapsedTime * 10)) * 0.045;
+      }
+      ref.current.rotation.set(0, flatFacing.current, 0);
     }
   }, -1);
   return (
@@ -2959,7 +2973,14 @@ function Scene({
   const [initialPlayerPosition] = useState(() =>
     playerSpawnForProject(project),
   );
-  const playerPositionRef = useRef<WorldNavigationVec3>(initialPlayerPosition);
+  const playerStateRef = useRef<PlayerState>({
+    position: initialPlayerPosition,
+    velocityY: 0,
+  });
+  const planetController =
+    project.game?.controller?.type === "planet"
+      ? project.game.controller
+      : undefined;
   const initialPlaybackFocus = playbackFormationResidencyFocusCell(
     initialPlayerPosition,
   );
@@ -3707,7 +3728,7 @@ function Scene({
     expectedWorkspaceRenderFrame.current = gl.info.render.frame + 1;
     if (playing && phase === "editing") {
       const nextFocusCell = playbackFormationResidencyFocusCell(
-        playerPositionRef.current,
+        playerStateRef.current.position,
       );
       if (nextFocusCell.key !== playbackResidencyFocusKey.current) {
         playbackResidencyFocusKey.current = nextFocusCell.key;
@@ -3765,12 +3786,20 @@ function Scene({
       snapshot.progress >= 1 &&
       initialized.current;
     const activeNavigation = playViewActive
-      ? worldNavigationFollowState(navigation, playerPositionRef.current, {
-          width: size.width,
-          height: size.height,
-        })
+      ? worldNavigationFollowState(
+          navigation,
+          playerStateRef.current.position,
+          {
+            width: size.width,
+            height: size.height,
+          },
+        )
       : navigation;
-    if (playViewActive) {
+    const planetPose =
+      playViewActive && planetController
+        ? planetFollowCamera(playerStateRef.current, planetController)
+        : undefined;
+    if (playViewActive && !planetPose) {
       const terrainCell = worldTerrainChunkKeyAt(
         activeNavigation.target[0],
         activeNavigation.target[2],
@@ -3826,7 +3855,8 @@ function Scene({
         [scene.fog.near, scene.fog.far] = worldFogRange(
           activeNavigation.distance,
         );
-      const worldPose = worldNavigationCameraPose(activeNavigation);
+      const worldPose =
+        planetPose ?? worldNavigationCameraPose(activeNavigation);
       let nextRenderOrigin = selectRenderOrigin(
         activeNavigation.target,
         renderOrigin.current,
@@ -3839,10 +3869,12 @@ function Scene({
       renderOrigin.current = nextRenderOrigin;
       applyWebGLRenderOrigin(workspaceWorldFrame.current, nextRenderOrigin);
       camera.position.set(...pose.position);
+      if (planetPose) camera.up.set(...planetPose.up);
+      else camera.up.set(0, 1, 0);
       camera.lookAt(...pose.target);
       const perspectiveCamera = camera as THREE.PerspectiveCamera;
-      let activeTerrainFarPlane = terrainFarPlane;
-      if (playViewActive) {
+      let activeTerrainFarPlane = planetPose ? 0 : terrainFarPlane;
+      if (playViewActive && !planetPose) {
         try {
           activeTerrainFarPlane =
             activeNavigation.distance +
@@ -3999,11 +4031,13 @@ function Scene({
         <group ref={island} visible={false}>
           {/* The same terrain grounds the forming objects while the tangent
               frame levels out. Its full-size flat chunks carry into editing. */}
-          <WorkspaceTerrain
-            chunks={followTerrainChunks ?? terrainChunks}
-            color={environment.ground}
-            progress={progress}
-          />
+          {!(playing && planetController) && (
+            <WorkspaceTerrain
+              chunks={followTerrainChunks ?? terrainChunks}
+              color={environment.ground}
+              progress={progress}
+            />
+          )}
           {entities.map((e) => {
             const paletteColor = paletteColorForEntity(
               environment.artDirection,
@@ -4058,7 +4092,7 @@ function Scene({
           <Player
             session={session}
             countdownHud={countdownHud}
-            followPositionRef={playerPositionRef}
+            followStateRef={playerStateRef}
             movementHeading={
               environment.artDirection?.camera
                 ? navigation.heading
