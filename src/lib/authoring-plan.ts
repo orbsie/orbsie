@@ -8,7 +8,7 @@ import {
 
 const planId = z.string().regex(/^[a-z][a-z0-9-]{0,39}$/);
 const entityId = z.string().regex(/^[\w-]{1,80}$/);
-const summary = z.string().trim().min(1).max(100);
+const summary = z.string().trim().min(1).max(240);
 const optional = z
   .literal(true)
   .optional()

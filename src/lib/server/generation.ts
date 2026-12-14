@@ -715,6 +715,7 @@ export function buildProviderMessages({
         outputContinuation
           ? "Resume from project, the authoritative scene after all accepted commands. Use the original instruction and any accepted plan to assess what is still missing. Preserve accepted work, reuse existing IDs, and emit only changes still needed to finish. Do not resend accepted reservations, commands, or plans. Finish with one commit_revision."
           : "",
+        catalogInstruction,
         systemPromptForCapabilities(
           localModeling,
           browserModeling,
@@ -744,7 +745,6 @@ export function buildProviderMessages({
           ? authoringCheckpointInstructionForFormat(outputFormat)
           : "",
         authoringNotes ? authoringNoteInstructionForFormat(outputFormat) : "",
-        catalogInstruction,
       ]
         .filter(Boolean)
         .join(" "),
@@ -1064,7 +1064,10 @@ export async function generateCommands({
     deepSeekCorePass,
     catalogInstruction: useCatalogTools
       ? nativeCatalogLookups
-        ? catalogLookupInstruction(nativeCatalogLookups)
+        ? catalogLookupInstruction(
+            nativeCatalogLookups,
+            project.entities.length === 0,
+          )
         : catalogToolInstruction
       : undefined,
     assetCatalog,
