@@ -856,11 +856,15 @@ export async function generateCommands({
       requestedMaxTokens ?? generationMaxTokens(),
     ),
   );
-  // Operators can disable every automatic continuation for a bounded acceptance run.
+  // Disable automatic repairs/compaction. Catalog turns need their own explicit
+  // operator allowance when this legacy all-continuations switch is off.
   if (process.env.ORBSIE_GENERATION_CONTINUATIONS === "0") {
     claimGenerationContinuation = undefined;
     claimOutputContinuation = undefined;
+  }
+  if (catalogLookupRoundLimit() === 0) {
     claimCatalogContinuation = undefined;
+    catalogTools = false;
   }
   const claimCompaction =
     provider === "openrouter" || directOpenAI

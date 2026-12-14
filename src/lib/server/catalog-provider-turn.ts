@@ -11,7 +11,9 @@ export const MAX_CATALOG_HISTORY_BYTES = 32 * 1024;
 export function catalogLookupRoundLimit() {
   const configured = process.env.ORBSIE_CATALOG_LOOKUP_ROUNDS;
   if (configured === undefined || configured === "")
-    return MAX_CATALOG_LOOKUP_ROUNDS;
+    return process.env.ORBSIE_GENERATION_CONTINUATIONS === "0"
+      ? 0
+      : MAX_CATALOG_LOOKUP_ROUNDS;
   if (!/^\d+$/.test(configured)) return 0;
   return Math.min(MAX_CATALOG_LOOKUP_ROUNDS, Number(configured));
 }

@@ -1,3 +1,4 @@
+import { catalogLookupRoundLimit } from "@/lib/server/catalog-provider-turn";
 import { boundedDeepSeekReasoningEffort } from "@/lib/server/deepseek-generation";
 import {
   DEEPSEEK_FLASH_1017_MODEL,
@@ -25,6 +26,7 @@ export async function GET(request: Request) {
   const outputAllowance = generationMaxTokens();
   return Response.json({
     generationMaxTokens: outputAllowance,
+    catalogLookupRounds: catalogLookupRoundLimit(),
     generationContinuations:
       process.env.ORBSIE_GENERATION_CONTINUATIONS !== "0",
     freeGenerationProvider: free?.provider ?? null,

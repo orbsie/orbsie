@@ -726,3 +726,39 @@ describe("direct Astra catalog lookup", () => {
     },
   );
 });
+
+it("keeps legacy continuation-off runs tool-free unless catalog turns are explicitly bounded", async () => {
+  vi.stubEnv("ORBSIE_GENERATION_CONTINUATIONS", "0");
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(
+      providerResponse(envelope(commit), finished("stop")),
+    );
+  vi.stubGlobal("fetch", fetch);
+  await new Response(await generateNative()).text();
+  expect(nativeRequest(fetch, 1)).not.toHaveProperty("tools");
+  expect(fetch).toHaveBeenCalledOnce();
+});
+it("admits explicitly configured catalog lookups while keeping output compaction disabled", async () => {
+  vi.stubEnv("ORBSIE_GENERATION_CONTINUATIONS", "0");
+  vi.stubEnv("ORBSIE_CATALOG_LOOKUP_ROUNDS", "3");
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(searchBridge())
+    .mockResolvedValueOnce(
+      providerResponse(envelope(reserve), finished("length")),
+    );
+  vi.stubGlobal("fetch", fetch);
+  const catalogClaim = vi.fn(async () => true);
+  const compaction = vi.fn(async () => true);
+  const records = await nativeRecords(
+    await generateNative({
+      claimCatalogContinuation: catalogClaim,
+      claimOutputContinuation: compaction,
+    }),
+  );
+  expect(records.at(-1)).toMatchObject({ failure: "output-limit" });
+  expect(catalogClaim).toHaveBeenCalledOnce();
+  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(compaction).not.toHaveBeenCalled();
+});
