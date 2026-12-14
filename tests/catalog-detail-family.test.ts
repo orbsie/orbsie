@@ -28,7 +28,11 @@ import {
   packCatalogAssets,
   type CatalogProvenance,
 } from "../src/lib/catalog-provenance";
-import type { CatalogAsset } from "../src/lib/asset-catalog";
+import {
+  assetManifest,
+  installCatalogRelease,
+  type CatalogAsset,
+} from "../src/lib/asset-catalog";
 
 function family(id = "fixture.texture-rock") {
   const files = new Map<string, Uint8Array>();
@@ -101,6 +105,45 @@ function family(id = "fixture.texture-rock") {
 }
 
 describe("catalog detail families", () => {
+  it("reserves physical variant identities in the server catalog as well as playback", () => {
+    const { asset, variants } = family("fixture.server-detail-rock");
+    const source = assetManifest.sources[0];
+    const canonical = {
+      ...asset,
+      sourceId: source.sourceId,
+      promptSummary: "A texture detail fixture rock.",
+    };
+    installCatalogRelease({
+      version: "server-detail",
+      assets: [canonical],
+      sources: [source],
+      searchIds: [canonical.id],
+    });
+    const conflict = {
+      ...canonical,
+      id: variants[1].assetId,
+      path: "/models/catalog/" + "e".repeat(64) + ".glb",
+      sha256: "e".repeat(64),
+      detailFamily: undefined,
+    };
+    expect(() =>
+      installCatalogRelease({
+        version: "server-detail-conflict",
+        assets: [conflict],
+        sources: [source],
+        searchIds: [conflict.id],
+      }),
+    ).toThrow(/conflicting catalog/);
+    expect(() =>
+      installCatalogRelease({
+        version: "server-detail-batch-conflict",
+        assets: [canonical, conflict],
+        sources: [source],
+        searchIds: [canonical.id],
+      }),
+    ).toThrow(/conflicting catalog/);
+  });
+
   it("keeps variant IDs private to playback and emits byte-identical physical assets in world exports", async () => {
     const { asset, variants, files, manifest } = family();
     installWorldPlaybackAssets(manifest, [asset.id]);

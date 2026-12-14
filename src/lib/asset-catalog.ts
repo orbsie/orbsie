@@ -382,6 +382,10 @@ export function installCatalogRelease(input: {
   searchIds: readonly string[];
 }) {
   const nextAssets = new Map<string, CatalogAsset>();
+  const nextPhysicalIds = new Set<string>();
+  const knownPhysicalIds = new Map(
+    [...assetsByPath.values()].map((asset) => [asset.id, asset]),
+  );
   const nextPaths = new Set<string>();
   const nextSources = new Set<string>();
   const nextLicenses = new Set<string>();
@@ -411,13 +415,19 @@ export function installCatalogRelease(input: {
     )
       fail(`conflicting catalog asset ${asset.id}`);
     for (const variant of expandCatalogDetailAssets(asset)) {
+      const knownPhysical = knownPhysicalIds.get(variant.id);
       if (
+        nextPhysicalIds.has(variant.id) ||
+        (knownPhysical &&
+          (knownPhysical.path !== variant.path ||
+            knownPhysical.sha256 !== variant.sha256)) ||
         nextPaths.has(variant.path) ||
         (assetsByPath.has(variant.path) &&
           assetsByPath.get(variant.path)?.id !== variant.id)
       )
         fail(`conflicting catalog path ${variant.path}`);
       nextPaths.add(variant.path);
+      nextPhysicalIds.add(variant.id);
     }
     nextAssets.set(asset.id, asset);
     nextMetadata.set(asset.id, promptMetadata(asset));
