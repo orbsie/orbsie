@@ -60,6 +60,7 @@ export function catalogReferenceFor(
     capabilities: {
       recommendedCollider: asset.collision.recommended,
       embeddedCollider: asset.collision.embedded,
+      ...(asset.runtimeProfile ? { runtimeProfile: asset.runtimeProfile } : {}),
     },
   };
 }

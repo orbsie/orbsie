@@ -1,3 +1,7 @@
+import {
+  CATALOG_ARTICULATION_PROFILE,
+  CATALOG_RUNTIME_PROFILE_HEADER,
+} from "@/lib/catalog-runtime-profile.mjs";
 import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
@@ -525,6 +529,11 @@ export async function POST(request: Request) {
     ]);
     try {
       const candidate = await generateCampaignStage({
+        catalogRuntimeProfile:
+          request.headers.get(CATALOG_RUNTIME_PROFILE_HEADER) ===
+          CATALOG_ARTICULATION_PROFILE
+            ? CATALOG_ARTICULATION_PROFILE
+            : undefined,
         provider,
         key: data.key,
         model: binding.model,

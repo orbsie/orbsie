@@ -1,3 +1,7 @@
+import {
+  CATALOG_ARTICULATION_PROFILE,
+  CATALOG_RUNTIME_PROFILE_HEADER,
+} from "./catalog-runtime-profile.mjs";
 import type { CampaignFollowUpScope } from "./campaign-authoring-plan";
 import { CATALOG_PLAYBACK_STREAM_HEADER } from "./asset-playback-catalog";
 import { PARAMETRIC_ASSEMBLY_STREAM_HEADER } from "./parametric-assembly-templates";
@@ -96,6 +100,7 @@ export function generationRequest(
       headers: {
         "Content-Type": "application/json",
         [CATALOG_PLAYBACK_STREAM_HEADER]: "1",
+        [CATALOG_RUNTIME_PROFILE_HEADER]: CATALOG_ARTICULATION_PROFILE,
         ...(options.authoringNotes ? { [AUTHORING_NOTES_HEADER]: "1" } : {}),
         ...(isExtendedAuthoringProvider(connection.provider) &&
         connection.authoringReviewProfile === "extended"

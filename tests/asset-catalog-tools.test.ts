@@ -1,3 +1,4 @@
+import { deriveAssetPolicy } from "../src/lib/asset-policy";
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import {
@@ -7,7 +8,11 @@ import {
   installCatalogRelease,
   promptMetadataFor,
 } from "../src/lib/asset-catalog";
-import { activeCatalogSearchIndex } from "../src/lib/server/asset-generation-context";
+import { CATALOG_ARTICULATION_PROFILE } from "../src/lib/catalog-runtime-profile.mjs";
+import {
+  assetCatalogForGeneration,
+  activeCatalogSearchIndex,
+} from "../src/lib/server/asset-generation-context";
 import {
   CATALOG_TOOL_MAX_ARGUMENT_BYTES,
   catalogToolDefinitions,
@@ -84,6 +89,53 @@ function execute(
 }
 
 describe("bounded asset catalog tools", () => {
+  it("keeps animated records out of older client shortlists and tools", () => {
+    const animated = {
+      ...fixtureAsset("Animated", sourceA.sourceId),
+      runtimeProfile: {
+        schemaVersion: CATALOG_ARTICULATION_PROFILE,
+        kind: "skinned" as const,
+        clips: [{ id: "clip-0", name: "Walk", durationSeconds: 1 }],
+        defaultClip: "clip-0",
+      },
+      gltf: { ...baseAsset.gltf, animationCount: 1 },
+    };
+    const still = fixtureAsset("Static", sourceA.sourceId);
+    installFixtureRelease("catalog-capability", [animated, still]);
+    const policy = deriveAssetPolicy("blue widget");
+    expect(
+      assetCatalogForGeneration({ entities: [] }, policy).map(({ id }) => id),
+    ).not.toContain(animated.id);
+    expect(
+      assetCatalogForGeneration(
+        { entities: [] },
+        policy,
+        CATALOG_ARTICULATION_PROFILE,
+      ).map(({ id }) => id),
+    ).toContain(animated.id);
+    const old = createCatalogToolSession(
+      [promptMetadataFor(animated.id)],
+      [animated.id],
+    );
+    expect(execute(old, "inspect_asset", { assetId: animated.id })).toEqual({
+      error: "asset_not_available",
+    });
+    expect(
+      JSON.stringify(execute(old, "search_assets", { query: "blue widget" })),
+    ).not.toContain(animated.id);
+    const current = createCatalogToolSession(
+      [promptMetadataFor(animated.id)],
+      [],
+      { runtimeProfile: CATALOG_ARTICULATION_PROFILE },
+    );
+    expect(
+      execute(current, "inspect_asset", { assetId: animated.id }),
+    ).toMatchObject({
+      reference: {
+        capabilities: { runtimeProfile: { clips: [{ id: "clip-0" }] } },
+      },
+    });
+  });
   it("declares strict OpenAI Chat Completions tools and compact guidance", () => {
     expect(
       catalogToolDefinitions.map(({ function: tool }) => tool.name),

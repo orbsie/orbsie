@@ -4,7 +4,11 @@ import {
   type AssetPromptMetadata,
   type CatalogAsset,
 } from "../asset-catalog";
-import { activeCatalogSearchIndex } from "./asset-generation-context";
+import { catalogReferenceFor } from "../catalog-reference";
+import {
+  catalogAssetSupported,
+  activeCatalogSearchIndex,
+} from "./asset-generation-context";
 
 export const CATALOG_TOOL_MAX_ARGUMENT_BYTES = 4 * 1024;
 const MAX_RESULT_BYTES = 8 * 1024;
@@ -356,6 +360,7 @@ function inspectFacts(assetId: string) {
     },
     materialNames: materials,
     materialsTruncated: asset.gltf.materials.length > materials.length,
+    reference: catalogReferenceFor(asset),
   };
 }
 
@@ -363,16 +368,19 @@ function inspectFacts(assetId: string) {
 export function createCatalogToolSession(
   initialCandidates: readonly AssetPromptMetadata[],
   existingAssetIds: readonly string[] = [],
+  options: { runtimeProfile?: string } = {},
 ) {
   const release = activeCatalogRelease();
   const searchIndex = activeCatalogSearchIndex(release);
   const discovered = new Map<string, AssetPromptMetadata>();
   const inspectableIds = new Set<string>();
   for (const candidate of initialCandidates) {
-    if (findCatalogAsset(candidate.id)) inspectableIds.add(candidate.id);
+    if (catalogAssetSupported(candidate.id, options.runtimeProfile))
+      inspectableIds.add(candidate.id);
   }
   for (const assetId of existingAssetIds) {
-    if (findCatalogAsset(assetId)) inspectableIds.add(assetId);
+    if (catalogAssetSupported(assetId, options.runtimeProfile))
+      inspectableIds.add(assetId);
   }
 
   function search(args: SearchArguments): string {
@@ -390,7 +398,11 @@ export function createCatalogToolSession(
       args.limit ?? 6,
       (candidate) => {
         const asset = findCatalogAsset(candidate.id);
-        if (!asset) return false;
+        if (
+          !asset ||
+          !catalogAssetSupported(candidate.id, options.runtimeProfile)
+        )
+          return false;
         if (kitSourceId !== undefined && asset.sourceId !== kitSourceId)
           return false;
         const { maxSizeMeters } = args;

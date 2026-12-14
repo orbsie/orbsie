@@ -85,6 +85,7 @@ it("sends only a validated client run correlation header", () => {
     "Content-Type": "application/json",
     "X-Orbsie-Client-Run-Id": clientRunId,
     "X-Orbsie-Catalog-Playback": "1",
+    "X-Orbsie-Catalog-Runtime-Profile": "orbsie.catalog-articulation/v1",
   });
   const invalid = generationRequest(
     { provider: "free", model: "", key: "" },
@@ -94,5 +95,6 @@ it("sends only a validated client run correlation header", () => {
   expect(invalid.init.headers).toEqual({
     "Content-Type": "application/json",
     "X-Orbsie-Catalog-Playback": "1",
+    "X-Orbsie-Catalog-Runtime-Profile": "orbsie.catalog-articulation/v1",
   });
 });

@@ -1,3 +1,7 @@
+import {
+  CATALOG_ARTICULATION_PROFILE,
+  CATALOG_RUNTIME_PROFILE_HEADER,
+} from "./catalog-runtime-profile.mjs";
 import { z } from "zod";
 import {
   addEditorPlaybackAssets,
@@ -201,6 +205,7 @@ async function campaignFetch(
     headers: {
       "Content-Type": "application/json",
       [CATALOG_PLAYBACK_STREAM_HEADER]: "1",
+      [CATALOG_RUNTIME_PROFILE_HEADER]: CATALOG_ARTICULATION_PROFILE,
     },
     credentials: "same-origin",
     redirect: "error",

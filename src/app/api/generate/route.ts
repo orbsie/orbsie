@@ -1,4 +1,8 @@
 import {
+  CATALOG_ARTICULATION_PROFILE,
+  CATALOG_RUNTIME_PROFILE_HEADER,
+} from "@/lib/catalog-runtime-profile.mjs";
+import {
   authoringResumeSchema,
   validateAuthoringResume,
 } from "@/lib/authoring-resume";
@@ -407,6 +411,11 @@ export async function POST(request: Request) {
       capabilities: catalogModel.capabilities,
       reviewImage: validatedReviewImage,
       maxTokens: requestedOutputTokens,
+      catalogRuntimeProfile:
+        request.headers.get(CATALOG_RUNTIME_PROFILE_HEADER) ===
+        CATALOG_ARTICULATION_PROFILE
+          ? CATALOG_ARTICULATION_PROFILE
+          : undefined,
       streamCatalogPlayback:
         request.headers.get(CATALOG_PLAYBACK_STREAM_HEADER) === "1",
       streamAssemblyParameters:

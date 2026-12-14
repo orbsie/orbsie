@@ -38,7 +38,10 @@ import {
   authoringNoteSchema,
   isAuthoringNoteRecord,
 } from "../authoring-activity";
-import { assetCatalogForGeneration } from "./asset-generation-context";
+import {
+  catalogAssetSupported,
+  assetCatalogForGeneration,
+} from "./asset-generation-context";
 import type { AssetPromptMetadata } from "../asset-catalog";
 import {
   CATALOG_PLAYBACK_RECORD,
@@ -489,9 +492,10 @@ function providerCatalogShortlist(
   project: Project,
   policy: ReturnType<typeof deriveAssetPolicy>,
   observation?: GenerationObservation,
+  runtimeProfile?: string,
 ) {
   const started = performance.now();
-  const assets = assetCatalogForGeneration(project, policy);
+  const assets = assetCatalogForGeneration(project, policy, runtimeProfile);
   observation?.noteCatalogShortlist(assets.length, performance.now() - started);
   return assets;
 }
@@ -725,6 +729,7 @@ export async function generateCommands({
   authoringNotes = false,
   surfaceSlotEditing = false,
   catalogTools = false,
+  catalogRuntimeProfile,
   catalogLookupRounds = MAX_CATALOG_LOOKUP_ROUNDS,
   streamCatalogPlayback = false,
   streamAssemblyParameters = true,
@@ -762,6 +767,8 @@ export async function generateCommands({
   surfaceSlotEditing?: boolean;
   /** Server-owned capability and per-request ceiling for model-directed lookup. */
   catalogTools?: boolean;
+  /** Validated client playback capability; absent clients receive static assets. */
+  catalogRuntimeProfile?: string;
   catalogLookupRounds?: number;
   streamCatalogPlayback?: boolean;
   streamAssemblyParameters?: boolean;
@@ -918,6 +925,7 @@ export async function generateCommands({
     project,
     assetPolicy,
     observation,
+    catalogRuntimeProfile,
   );
   const catalogSession = useCatalogTools
     ? createCatalogToolSession(
@@ -925,6 +933,7 @@ export async function generateCommands({
         project.entities.flatMap(({ geometry }) =>
           geometry?.kind === "asset" ? [geometry.assetId] : [],
         ),
+        { runtimeProfile: catalogRuntimeProfile },
       )
     : undefined;
   const messageOptions = {
@@ -1299,6 +1308,17 @@ export async function generateCommands({
       function applyAndEnqueue(command: ModelCommand, deferCommit = false) {
         let applied: ReturnType<typeof applyModelOperation>;
         try {
+          if (
+            command.type === "set_geometry" &&
+            command.geometry.kind === "asset" &&
+            !catalogAssetSupported(
+              command.geometry.assetId,
+              catalogRuntimeProfile,
+            )
+          )
+            throw new Error(
+              "This model needs the current Orbsie player. Reload before using it.",
+            );
           assertAuthoringEditCommand(editScope, working, command);
           applied = applyModelOperation(
             working,
@@ -1728,6 +1748,17 @@ export async function generateCommands({
           });
         }
         try {
+          if (
+            command.type === "set_geometry" &&
+            command.geometry.kind === "asset" &&
+            !catalogAssetSupported(
+              command.geometry.assetId,
+              catalogRuntimeProfile,
+            )
+          )
+            throw new Error(
+              "This model needs the current Orbsie player. Reload before using it.",
+            );
           assertAuthoringEditCommand(editScope, working, command);
           assertModelingCommand(command, localModeling, browserModeling);
         } catch (error) {

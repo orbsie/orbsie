@@ -8,6 +8,7 @@ import {
   type AssetPromptMetadata,
 } from "../asset-catalog";
 import { deriveAssetPolicy, type AssetPolicyContext } from "../asset-policy";
+import { CATALOG_ARTICULATION_PROFILE } from "../catalog-runtime-profile.mjs";
 import type { Entity, Project } from "../protocol";
 import { createAssetRetrievalIndex } from "./asset-retrieval-index";
 
@@ -34,24 +35,43 @@ export function activeCatalogSearchIndex(
   return index;
 }
 
+export function catalogAssetSupported(
+  assetId: string,
+  runtimeProfile?: string,
+) {
+  const asset = findCatalogAsset(assetId);
+  return Boolean(
+    asset &&
+    (!asset.runtimeProfile || runtimeProfile === CATALOG_ARTICULATION_PROFILE),
+  );
+}
+
 export function searchCatalogAssets(
   query: string,
   limit = MAX_CATALOG_CANDIDATES,
+  runtimeProfile?: string,
 ) {
-  return activeCatalogSearchIndex().search(query, limit);
+  return activeCatalogSearchIndex().search(query, limit, (asset) =>
+    catalogAssetSupported(asset.id, runtimeProfile),
+  );
 }
 
 /** Supply relevant candidates and keep placement context for existing meshes. */
 export function assetCatalogForGeneration(
   project: Pick<Project, "entities">,
   policy: AssetPolicyContext,
+  runtimeProfile?: string,
 ): readonly AssetPromptMetadata[] {
   if (policy.requestAssetPolicy === "new-only") return [];
 
   const results = new Map<string, AssetPromptMetadata>();
   function addExisting(entity: Entity | undefined) {
     const geometry = entity?.geometry;
-    if (geometry?.kind !== "asset" || results.has(geometry.assetId))
+    if (
+      geometry?.kind !== "asset" ||
+      results.has(geometry.assetId) ||
+      !catalogAssetSupported(geometry.assetId, runtimeProfile)
+    )
       return false;
     results.set(geometry.assetId, promptMetadataFor(geometry.assetId));
     return true;
@@ -61,7 +81,11 @@ export function assetCatalogForGeneration(
     addExisting(
       project.entities.find(({ id }) => id === policy.selectedEntityId),
     );
-  for (const asset of searchCatalogAssets(policy.prompt)) {
+  for (const asset of searchCatalogAssets(
+    policy.prompt,
+    MAX_CATALOG_CANDIDATES,
+    runtimeProfile,
+  )) {
     if (results.size >= MAX_CATALOG_CANDIDATES) break;
     results.set(asset.id, asset);
   }

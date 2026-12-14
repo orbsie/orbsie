@@ -30,6 +30,7 @@ export async function generateCampaignStage({
   prompt,
   project,
   capturePlan,
+  catalogRuntimeProfile,
   selected,
   signal,
 }: {
@@ -42,6 +43,7 @@ export async function generateCampaignStage({
   prompt: string;
   project: Project;
   capturePlan: boolean;
+  catalogRuntimeProfile?: string;
   selected?: string;
   signal: AbortSignal;
 }) {
@@ -67,6 +69,7 @@ export async function generateCampaignStage({
     observability: observation,
     maxTokens,
     capabilities,
+    catalogRuntimeProfile,
     browserModeling: true,
     surfaceSlotEditing: true,
     authoringNotes: true,

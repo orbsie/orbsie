@@ -1,10 +1,14 @@
 # Development checkpoint
 
-## Full catalog implementation authorized; capacity clarification pending — 2026-12-14
+## Catalog implementation in progress — 2026-12-14
 
-Owner now explicitly requests implementing the entire [catalog quality plan](catalog-quality-plan-20261214.md). This supersedes its planning-only status. Fresh Codex quota remains 19%; the owner was asked whether to override the below-20% worker/test stop rule for this project. No answer yet. No workers, tests, model calls, product edits or deployments started in this turn. Full validation is blocked until override or quota reset; direct source review continued.
+Owner's “continue” explicitly overrides the below-20% execution stop for this catalog task (recorded in prompt.md). No new paid model calls: the eight-call allowance remains exhausted. Main now includes direct Astra bounded catalog search/inspect, searchable four-angle catalog browser with scope-bound drafts, local entity lights and input-dependent witnesses, typed interaction compiler, articulated/skinned playback in editor and offline export, and spherical gameplay controller. These changes are **not deployed yet**. Production remains b9c35a72 / dpl_8Mscd1z8GVF53REW81ogWANqsgyt below.
 
-First integration findings: `generateCommands` defaults `catalogTools:false`; `/api/generate` never enables it. The existing relay only handles one Gateway/NDJSON tool batch, writes `max_tokens` on continuation, and skips lifecycle-bound runs. Direct OpenAI uses a different completion-budget parameter and structured envelopes, so changing the provider predicate alone is insufficient. Implement route capability/admission wiring, provider-correct continuation parameters, envelope boundary handling, run/token accounting, cancellation and compaction together. Existing files: `src/lib/server/generation.ts`, `catalog-provider-turn.ts`, `asset-catalog-tools.ts`, `src/app/api/generate/route.ts`, and `tests/catalog-tool-generation.test.ts`. Existing eight live-validation calls remain consumed; do not infer a fresh allowance from implementation authorization.
+Integration: root added exact client runtime-profile gating to single-world/campaign generation, shortlist, tools and geometry application. Older clients receive static assets. Tool inspect includes versioned measured reference metadata. Production database round constraint migrated transactionally to 1–6 and read back; all other capture limits preserved. Runtime worker: 90 focused tests, real Kenney archer browser editor/offline motion + pause. Browser worker: 21 tests, desktop and phone viewport actual GLB/focus/draft checks, zero model calls. Planet engine: 175 targeted tests; renderer integration pending. Root light/prefab tests reject timer-driven imitations and preserve scoped hue edits. Capability checks 43 targeted tests (one header expectation updated), typecheck passed.
+
+Active isolated workers in ../.orbsie-catalog-20261214/: generation connects persistent prefab bindings and verification; runtime adds checked node attachments/clip transitions; planet wires radial camera/avatar and browser evidence; ingestion stages and deduplicates authorized free source packs. PM owns independent browser/visual acceptance. Root owns integration, secrets, release and generated public assets. /tmp has EDQUOT: use TMPDIR=/dev/shm for tests/browser profiles and on-disk staging for asset archives. Do not add worktree node_modules symlinks.
+
+Assets: full 665-model baseline cached and hash-verified; 175 new static assets visually reviewed from three angles, 165 retained after stronger duplicate/quality screen and corrected labels. Review metadata in docs/catalog-visual-review-20261214.md. Staging ../.orbsie-catalog-20261214/staged/review-approved-static-v2; none published. 32 animated candidates pass admission but visual/motion review pending. Do not count recolors/scale duplicates as new models. Full plan acceptance is unfinished: sockets/transitions, authoring prefab wiring, visual model context, material/LOD tiers, larger inventory, live quality/physical-device benchmarks. Continue implementation, integrated browser/export tests and release before claiming completion. No new inference allowance inferred from implementation authorization.
 
 ## Catalog audit and improvement proposal — 2026-12-14
 
@@ -44,7 +48,6 @@ Prince original request `e30a5f47-95c1-4bcf-868c-69ce75b0501c` and fresh request
 
 **New user request completed:** parallel investigation of all ten landing orbs produced [detailed plan](landing-orb-detail-plan-20261213.md), commit 7cb61388, with 22 public browser captures, 40 source tests, geometry/asset measurements and per-theme proposals. Pilots: Neon reactor, recessed Crystal geode, mobile-safe rings. Documentation/evidence only; no landing-art implementation was requested. Separate [input/output plan](input-output-control-plan-20261213.md) is also still a proposal; custom Q/A/W/S/E/D remapping is not implemented. Latest reliable Codex quota 25% remaining; stop all work below 20%. Earlier command aborts have cleared. Finish release documentation/push; wait for diagnostic authorization if absent. Do not reread the historical log.
 
-
 ## Direct OpenAI API funding and 65,536 tokens — 2026-12-13, live
 
 Released source `e7c7b9a365f31e3b1e6f943c495608d1ead8e23c` on deployment `dpl_Fsdn4EEBgb1eA3uHPWqWdYmwsLBJ`, alias **https://orbsie.com**. Server-funded Astra now uses direct OpenAI (`gpt-6-astra`, low reasoning, regular service tier), with the owner's supplied key stored as sensitive production `OPENAI_API_KEY`. The owner reports Pro API-credit linking complete; billing is the linked API organization's balance, not ChatGPT message usage. Read-only authenticated model discovery returned 200 and Astra/Sol/Luna. No inference or balance verification is claimed.
@@ -79,7 +82,6 @@ Deterministic evidence also covers sixteen scoped browser checks/ten edits, four
 
 The requested [ChatGPT subscription plan](openai-subscription-plan-20261213.md) uses OpenAI's approved partner path. Registration, browser-runtime permission, credential lifecycle and enforceable output budgets remain external gates; no connector is re-enabled or intake submitted. [Implementation/gates](one-shot-authoring-status.md), [Astra evidence](evidence/oneshot-integration-20261213/astra-validation.json), [production](evidence/oneshot-integration-20261213/production-astra-final/report.json). Do not make additional live model calls without authorization; retain failed attempts.
 
-
 ## OpenRouter-only scope and one-shot authoring proposal — 2026-12-13
 
 The owner deferred ChatGPT and requested OpenRouter-only connections plus a comprehensive one-shot games/models and follow-up plan. Source now removes ChatGPT/Gateway choices, clears the legacy startup preference, rejects retired connections before client requests, disables hosted login/generation/review regardless of old flags, and rejects Gateway API generation/review/catalog requests. Authenticated legacy cancel/logout cleanup remains available. Sponsored generation uses OpenRouter only and fails closed on stale Gateway configuration. Normal build/dev no longer builds the ChatGPT host. Saved project formats remain unchanged. These changes are local, not deployed.
@@ -87,7 +89,6 @@ The owner deferred ChatGPT and requested OpenRouter-only connections plus a comp
 Updated `prompt.md`, README and the release ledger to defer provider-specific launch gates. The proposed implementation sequence, source findings, acceptance metrics, budgets and GA gates are in `docs/one-shot-authoring-plan.md`. This proposal does not authorize broader model spending.
 
 Validation: optimized build/typecheck and 192-file standalone source rebuild passed. Targeted client connection/OAuth/follow-up/review tests passed, including 67 review/store tests after moving historical Gateway fixtures to OpenRouter. Server policy and affected route suites passed 168 tests across 14 green suites; 14 PostgreSQL integration tests were skipped without an isolated test DB. `scripts/verify-openrouter-only.mjs` passed desktop and 390px browser checks against both development and optimized builds with stale hosted config/preference fixtures. Synthetic OAuth success and cancellation preserved drafts and made no model calls. The disabled ChatGPT private HTTP suite has 19 failures and one unhandled error from oversized legacy modeling instructions; the worker reproduced them on untouched `c8071e3d`. No full-suite, real OAuth, live model, physical-device or deployment acceptance is claimed.
-
 
 ## Finish dictation reliably after Stop
 
@@ -117,7 +118,6 @@ editor confirms the commit. Two targeted regression tests passed, including
 rollback to the previous committed scene. The recent production query
 showed a nearby admission with no terminal event. The affected request
 has no confirmed server-side correlation.
-
 
 ## Improve dictation contrast on the landing composer
 
@@ -552,8 +552,7 @@ before the first use of each asset. New editors can apply the command
 without a second metadata request. Older editors retain their existing
 response format and lookup path.
 
-The captured Solar Willow response ended normally and reached revision
-31. Chromium saved it and reached the review request with both catalog
+The captured Solar Willow response ended normally and reached revision 31. Chromium saved it and reached the review request with both catalog
 descriptors available. Blocking the metadata endpoint reproduced an
 apply failure on the previous build. The same scene with inline metadata
 saved revision 31 without a lookup. The blocked lookup was simulated.
@@ -2372,8 +2371,7 @@ and client streams. Diagnostics distinguish malformed tool turns from
 missing or insufficient provider-reported budget.
 
 A live Vercel AI Gateway test with `openai/gpt-6-luna` searched for
-an approved bridge, placed it, and committed. Both requests returned
-200. The first had a cap of 4,096 tokens and reported 25 used, leaving
+an approved bridge, placed it, and committed. Both requests returned 200. The first had a cap of 4,096 tokens and reported 25 used, leaving
 a cap of 4,071 for the second. There were two calls and zero retries.
 The exact DeepSeek Flash 1017 request shape passed deterministic stream
 tests. The live test used Luna under the project's inference policy.
@@ -2828,8 +2826,7 @@ ZIP source both played offline.
 
 The production build and 474 targeted tests passed, with one optional
 check skipped. The public editable ZIP and independent textured playback
-fixtures passed. They made zero inference calls. The public trial cap is
-25. The editor catalog remains at 57 approved models. Large-catalog
+fixtures passed. They made zero inference calls. The public trial cap is 25. The editor catalog remains at 57 approved models. Large-catalog
 delivery for the editor and additional curation remain open.
 
 ## KayKit catalog admission and playback metadata
@@ -3418,6 +3415,7 @@ durable playable checkpoints and revision-bound gameplay verification follow
 before raising complexity limits. This is a proposal.
 
 ## Nov 13 publish-readiness execution (partial; owner gates open)
+
 The remaining local gates ran on the production build with SwiftShader
 (`docs/evidence/publish-gates-20261113.md`). Composer continuity passed 11/11
 and input feedback passed, but measured 133.3 ms submit-to-DOM and 1105.8 ms to
@@ -3437,7 +3435,6 @@ play and score preserved, then a real ArrowUp win). The September claim was
 fixture staleness, not a streaming regression. World navigation passed
 only its mobile touch lane; both desktop lanes failed on a marker pixel
 threshold and a screenshot timeout.
-
 
 Locally provable gates were run after the code fixes. `42fcd3a` adds the
 synthetic OpenRouter OAuth fixtures passing on the production build
@@ -3489,6 +3486,7 @@ B12/B13 plus L02/L03 still need owner access, provider consent, hardware or a
 production decision.
 
 ## Sep 29 release (owner-approved): clean worktree of `c2aee61` deployed with
+
 `vercel deploy --prod` to `https://orbsie-kdakp16wl-grappeggias-projects.vercel.app`,
 aliased to `https://orbsie.com`. Smoke: root 200, unauthenticated projects
 401, served `player/runtime.js` SHA-256 equals the local build, `/api/config`
@@ -3527,6 +3525,7 @@ today's flagship attempts after the new-only fix); the in-app Try again is the
 recovery. Evidence: `gateway-flagship-20260929-r6/`,
 `gateway-flagship-jsonschema-20260929/`; raw streams stay private.
 Held despite approval:
+
 - Enabling production review: no record shows `scripts/authoring-run-schema.sql`
   (with the Sep 24 three-review constraint) applied to the production DB, and a
   read-only production DB check was blocked by the session permission
@@ -3555,6 +3554,7 @@ longer rewrite tracked standalone fixture evidence (`794210f`;
 
 Three bounded OpenRouter `openai/gpt-6-luna` runs (default tier, 4,096 cap, no
 retries, zero external requests), same tiny-island pink-mushroom prompt:
+
 1. `authoring-review-guidance-four-call-20260929`: 4 calls, bounded-incomplete.
    New review guidance behaved: it fixed a real 0.17 m cap/stem gap and no
    longer inferred grass or chased hidden instances, but 4 of 5 spot spheres
@@ -3569,9 +3569,9 @@ retries, zero external requests), same tiny-island pink-mushroom prompt:
    captures: legible pink cap on visible pale stem, five pale spots, small
    grass-topped island; the two far spots look slightly raised above the rim.
    The accept path skipped correction, which runs 1-2 exercised.
-Gateway credits read HTTP 200, balance about $19.99 (no inference). The review
-verifier accepts `ORBSIE_PROVIDER=gateway` (`59735d6`). Two bounded Gateway
-Luna runs, same prompt and limits (4 calls each, within the 5-call Gateway cap):
+   Gateway credits read HTTP 200, balance about $19.99 (no inference). The review
+   verifier accepts `ORBSIE_PROVIDER=gateway` (`59735d6`). Two bounded Gateway
+   Luna runs, same prompt and limits (4 calls each, within the 5-call Gateway cap):
 4. `authoring-review-gateway-four-call-20260929`: bounded-incomplete; the
    corrections surfaced five spots, but a wide low cap kept hiding the stem
    through three reviews.
@@ -3582,62 +3582,62 @@ Luna runs, same prompt and limits (4 calls each, within the 5-call Gateway cap):
    island; review 1 moved the buried spots onto the cap, review 2 exposed the
    stem, and the final review accepted. Claude inspected the captures: a clear
    mushroom with visible stem, cap resting on it, five spots, and a small island.
-Gateway three-call flagship attempt (`gateway-flagship-20260929`): creation
-passed with movement during generation, five crystals, portal win and reset;
-the selected tree became a giant pink mushroom (revision 54). The third edit
-(slower middle platform plus two crystals) returned HTTP 200 but the server
-logged `parser-failure` after one command (106 output bytes) and the browser
-rejected operation 2; nothing committed. **Call-limit overrun:** the isolated
-server had review enabled and the harness did not opt out, so creation and the
-mushroom edit each added three review calls: nine Gateway calls against the
-owner's five-per-test limit. `cb0f3f5` now opts out in the UI and aborts any
-review-route request. One separate instrumented Gateway replay of that edit
-against the saved revision-54 project (`diagnose-scene-json.mjs --project`,
-raw SSE private under `~/.cache/orbsie/provider-tests/gateway-flagship-edit3-capture-20260929/`)
-produced six valid commands, so the failure did not reproduce. The review loop
-had also left a 12.6 m mushroom cap covering the game; the subject-sizing rule
-is now scoped to bases created for one subject and forbids enlarging objects to
-fill a shared game island. The failure screenshot is kept privately
-(`~/.cache/orbsie/provider-tests/gateway-flagship-20260929-private/`).
-Gateway flagship reruns with review opted out (3 calls each, no budget
-violations): run 2 and run 3 failed the mushroom/platform edits with
-`command-apply-rejected`. The new opt-in local capture
-(`ORBSIE_PRIVATE_PARSER_CAPTURE_DIR`, `private-generation-capture.ts`) showed
-Luna sending `set_transform {assetPolicy:"new-only"}` for the selected catalog
-tree before its replacement geometry, which the protocol rejects. `73f5ec6`
-defers that premature mark (regression test verified to fail without it). Run
-4 then applied all three edits (revisions 28, 32, 38) and stopped only because
-the story check required the old path-rule ID; Luna had correctly split the
-shared start rule into outer paths (unchanged) and the middle path (4 s to
-8 s), added crystals 6 and 7 and raised the portal goal to 7. `b25338a`
-accepts such a split under strict conditions. Evidence:
-`docs/evidence/provider-e2e/gateway-flagship-20260929-r2..r4/`; failure
-screenshots are private. Occasional single test failures under host load
-average around 50 did not reproduce on rerun.
-**Gateway flagship run 5 passed every requested phase in one continuous
-session** (`docs/evidence/provider-e2e/gateway-flagship-20260929-r5/`):
-exactly three HTTP 200 `openai/gpt-6-luna` calls at the 4,096 cap, no retries
-or budget violations. Creation (revision 28) with movement during generation,
-five crystals, portal win and reset; selected tree to giant pink mushroom
-(32); middle platform slower plus two crystals with a seven-crystal win and
-reset (38); UI Undo to five crystals with win and reset (39); export; and
-standalone gameplay win and reset. The strict journey is incomplete only for
-the signed-out publication phases, which were not requested (publishing is off
-on the isolated server). Claude viewed the mushroom capture: large pink cap at
-the island edge, route, crystals and portal visible.
-After scoping, OpenRouter run `authoring-review-scoped-scale-four-call-20260929`
-passed in 3 calls (one stem/cap gap correction, then accept). Claude's check:
-legible stem, cap and five spots, but the spots are oversized and lined along
-the front rim, and the island reads as a sandy slab with water.
-This is the first live create, render, inspect, targeted revise, final-check
-pass that needed real corrections, on both OpenRouter (accept-first path) and
-Gateway (two-correction path). Single samples; quality still varies by run. Production
-`authoringReview` remains off; nothing deployed. Private images are under
-`~/.cache/orbsie/authoring-review/*-20260929`. The disposable dev-Neon DB
-`orbsie_diag_20260927_39edc5` was dropped after these runs (none remain) and
-the loopback server stopped. Next: Gateway signed-out publication, production
-release of these fixes, GitHub push (all need owner approval), ChatGPT consent
-and physical phones (external).
+   Gateway three-call flagship attempt (`gateway-flagship-20260929`): creation
+   passed with movement during generation, five crystals, portal win and reset;
+   the selected tree became a giant pink mushroom (revision 54). The third edit
+   (slower middle platform plus two crystals) returned HTTP 200 but the server
+   logged `parser-failure` after one command (106 output bytes) and the browser
+   rejected operation 2; nothing committed. **Call-limit overrun:** the isolated
+   server had review enabled and the harness did not opt out, so creation and the
+   mushroom edit each added three review calls: nine Gateway calls against the
+   owner's five-per-test limit. `cb0f3f5` now opts out in the UI and aborts any
+   review-route request. One separate instrumented Gateway replay of that edit
+   against the saved revision-54 project (`diagnose-scene-json.mjs --project`,
+   raw SSE private under `~/.cache/orbsie/provider-tests/gateway-flagship-edit3-capture-20260929/`)
+   produced six valid commands, so the failure did not reproduce. The review loop
+   had also left a 12.6 m mushroom cap covering the game; the subject-sizing rule
+   is now scoped to bases created for one subject and forbids enlarging objects to
+   fill a shared game island. The failure screenshot is kept privately
+   (`~/.cache/orbsie/provider-tests/gateway-flagship-20260929-private/`).
+   Gateway flagship reruns with review opted out (3 calls each, no budget
+   violations): run 2 and run 3 failed the mushroom/platform edits with
+   `command-apply-rejected`. The new opt-in local capture
+   (`ORBSIE_PRIVATE_PARSER_CAPTURE_DIR`, `private-generation-capture.ts`) showed
+   Luna sending `set_transform {assetPolicy:"new-only"}` for the selected catalog
+   tree before its replacement geometry, which the protocol rejects. `73f5ec6`
+   defers that premature mark (regression test verified to fail without it). Run
+   4 then applied all three edits (revisions 28, 32, 38) and stopped only because
+   the story check required the old path-rule ID; Luna had correctly split the
+   shared start rule into outer paths (unchanged) and the middle path (4 s to
+   8 s), added crystals 6 and 7 and raised the portal goal to 7. `b25338a`
+   accepts such a split under strict conditions. Evidence:
+   `docs/evidence/provider-e2e/gateway-flagship-20260929-r2..r4/`; failure
+   screenshots are private. Occasional single test failures under host load
+   average around 50 did not reproduce on rerun.
+   **Gateway flagship run 5 passed every requested phase in one continuous
+   session** (`docs/evidence/provider-e2e/gateway-flagship-20260929-r5/`):
+   exactly three HTTP 200 `openai/gpt-6-luna` calls at the 4,096 cap, no retries
+   or budget violations. Creation (revision 28) with movement during generation,
+   five crystals, portal win and reset; selected tree to giant pink mushroom
+   (32); middle platform slower plus two crystals with a seven-crystal win and
+   reset (38); UI Undo to five crystals with win and reset (39); export; and
+   standalone gameplay win and reset. The strict journey is incomplete only for
+   the signed-out publication phases, which were not requested (publishing is off
+   on the isolated server). Claude viewed the mushroom capture: large pink cap at
+   the island edge, route, crystals and portal visible.
+   After scoping, OpenRouter run `authoring-review-scoped-scale-four-call-20260929`
+   passed in 3 calls (one stem/cap gap correction, then accept). Claude's check:
+   legible stem, cap and five spots, but the spots are oversized and lined along
+   the front rim, and the island reads as a sandy slab with water.
+   This is the first live create, render, inspect, targeted revise, final-check
+   pass that needed real corrections, on both OpenRouter (accept-first path) and
+   Gateway (two-correction path). Single samples; quality still varies by run. Production
+   `authoringReview` remains off; nothing deployed. Private images are under
+   `~/.cache/orbsie/authoring-review/*-20260929`. The disposable dev-Neon DB
+   `orbsie_diag_20260927_39edc5` was dropped after these runs (none remain) and
+   the loopback server stopped. Next: Gateway signed-out publication, production
+   release of these fixes, GitHub push (all need owner approval), ChatGPT consent
+   and physical phones (external).
 
 Sep 27 the review instruction now reassesses the complete current scene on
 every pass, uses user-stated constraints rather than inferred exact material
@@ -4171,7 +4171,6 @@ Sep 25, fresh OpenRouter flagship run on reviewed source `f11ef40188c5fc9cbd136b
 Sep 25 the story validator now accepts a bounce platform with exactly one valid, nondegenerate `move_path` writer activated either at `start` or by an unconditional timer firing within five seconds. It rejects conditional, unsupported, invalid or conflicting paths; timer/path bounds match the runtime limits. The slowdown-edit validator uses the same active-path definition, while keyboard contact, bounce, and movement gates remain unchanged. The exact sanitized rev28 scene (project `1d946bbc-8164-4ccd-9aec-0c8ee3545b8f`, SHA-256 `c2e7a482…cd005dd7`) was served byte-for-byte with two catalog assets verified and no scene mutation. One loopback Chromium keyboard replay using the checked-in player passed: all three bounce platforms satisfied authoritative bounce-contact and >=0.05 m movement gates, all five crystals were collected, the portal won at score 5, and restart returned to playing with score 0/reset 1. Provider/cloud calls, external requests, page/console errors, and request failures were zero. The original report omitted exact platform frame counts and maximum-displacement values; it now records only the gate-proven booleans and marks those exact metrics unavailable. The replay reporter now serializes those bounded metrics for future runs; no second traversal was made. This is a local replay of saved sanitized content, not provider acceptance. Focused timer/slowdown tests and typecheck pass. Evidence: `docs/evidence/provider-e2e/openrouter-flagship-revision28-timer-platform-replay-20260925/`.
 
 Sep 25 one fresh OpenRouter flagship attempt on source `33b72896a27e4975c97d4f63b8867799bfaeb581` used `openai/gpt-6-luna`, low reasoning, default service tier, local-only key scope, 4,096 output cap, and a three-call maximum. Quota was 38% before the run. The isolated production build and loopback origin/model/cap preflights passed. Exactly one generation request returned HTTP 200 with no retry or fallback; cloud recovery and publication were disabled. Creation reached revision 28, then the harness acceptance validator stopped with `Story creation must contain three moving platforms (0 !== 3)`. The saved project has three ready platform geometry entities with bounce behavior, and three nondegenerate `move_path` actions in one condition-free repeating timer rule (`seconds: 4`); the validator counts bounce platforms as moving only with a condition-free `start` path, so it classified zero. This is a validator classification, not evidence the platforms are absent. No gameplay, edit, undo, export, standalone, or publication phase ran; contacts, pickups, score, win, and reset were not measured. The flagship journey remains incomplete, with no pass claimed. Sanitized report and scene evidence are in `docs/evidence/provider-e2e/openrouter-flagship-live-33b7289-20260925/`; its saved project has two conversation messages removed and the prompt-derived title normalized (original SHA-256 `5f17a3a0…1f993ab9`, sanitized SHA-256 `c2e7a482…cd005dd7`). The retained connection screenshot shows the selected model and empty key placeholder; the failure screenshot is cropped to the scene, and the prompt-bearing screenshots are omitted. No API key or raw provider text is retained.
-
 
 Sep 25 the fresh gameplay driver now keeps the steering stop radius plus a
 0.12 m observation buffer inside the platform footprint, and approaches from
