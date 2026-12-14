@@ -1,6 +1,7 @@
 {
   "schemaVersion": "orbsie.catalog-starter-tool-check/v1",
   "catalogVersion": "2026-12-14.expanded-role-review",
+  "snapshotSha256": "223d2138a8c5900f25793cc12ba6908b81b43c78a0bd42a5078b36d43cf4dc42",
   "providerRequests": 0,
   "passed": true,
   "rows": [
@@ -41,7 +42,7 @@
     },
     {
       "id": "cave-expedition",
-      "bytes": 3187,
+      "bytes": 3186,
       "matched": true,
       "layout": true,
       "placements": 6
