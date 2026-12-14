@@ -274,6 +274,14 @@ export function createAssetRetrievalIndex<T extends AssetSearchCandidate>(
     }
   });
 
+  // Downweight ubiquitous kit words without suppressing exact IDs or compound
+  // subjects. Labels and rare object terms remain more useful than generic
+  // material/scene vocabulary repeated across a large source pack.
+  const termWeight = (term: string) =>
+    Math.log1p(candidates.length / (1 + (postings.get(term)?.size ?? 0)));
+  const phraseWeight = (tokens: readonly string[]) =>
+    tokens.reduce((sum, term) => sum + termWeight(term), 0) / tokens.length;
+
   function search(
     query: string,
     limit: number,
@@ -336,7 +344,7 @@ export function createAssetRetrievalIndex<T extends AssetSearchCandidate>(
       if (!tokenPostings) continue;
       for (const [candidateIndex, posting] of tokenPostings) {
         const match = matchFor(candidateIndex);
-        match.score += posting.score;
+        match.score += posting.score * termWeight(term);
         if (posting.subject) match.subjectTerms.add(term);
       }
     }
@@ -355,7 +363,8 @@ export function createAssetRetrievalIndex<T extends AssetSearchCandidate>(
             const match = matchFor(posting.candidateIndex);
             match.exactSubject = Math.max(
               match.exactSubject,
-              phraseScore(posting),
+              phraseScore(posting) *
+                phraseWeight(role.tokens.slice(start, end)),
             );
             match.roleMask |= 1 << role.id;
           }
@@ -365,7 +374,9 @@ export function createAssetRetrievalIndex<T extends AssetSearchCandidate>(
               match.subjectTerms.add(phrase);
               match.exactSubject = Math.max(
                 match.exactSubject,
-                Math.floor(phraseScore(posting) * 0.7),
+                Math.floor(
+                  phraseScore(posting) * 0.7 * phraseWeight(alias.split(" ")),
+                ),
               );
               match.roleMask |= 1 << role.id;
             }
@@ -398,10 +409,15 @@ export function createAssetRetrievalIndex<T extends AssetSearchCandidate>(
         for (const term of match.subjectTerms) {
           if (!coveredTerms.has(term)) novelty += 1;
         }
+        const newRoles = match.roleMask & ~coveredRoles;
+        const firstNewRole = newRoles
+          ? 31 - Math.clz32(newRoles & -newRoles)
+          : 32;
         const adjustedScore =
           (match.exactId ? 1_000_000 : 0) +
           (coverRoles
-            ? countBits(match.roleMask & ~coveredRoles) * ROLE_COVERAGE_BONUS
+            ? countBits(newRoles) * ROLE_COVERAGE_BONUS +
+              (newRoles ? 1000 / (firstNewRole + 1) : 0)
             : 0) +
           match.exactSubject +
           match.score +

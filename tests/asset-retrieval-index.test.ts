@@ -11,6 +11,29 @@ type Candidate = {
 };
 
 describe("asset retrieval index", () => {
+  it("prefers a distinguishing object term over a pack-wide finish tag", () => {
+    const panels = Array.from({ length: 20 }, (_, index) => ({
+      id: `fixture.panel.${index}`,
+      label: "Steel panel",
+      keywords: ["polished"],
+      summary: "",
+      useFor: [],
+    }));
+    const doorway = {
+      id: "fixture.frame.oak",
+      label: "Oak frame",
+      keywords: ["doorway"],
+      summary: "",
+      useFor: [],
+    };
+    expect(
+      createAssetRetrievalIndex([...panels, doorway]).search(
+        "polished doorway",
+        1,
+      )[0].id,
+    ).toBe(doorway.id);
+  });
+
   it("finds the textured Fly Agaric through hyphen and plural normalization", () => {
     const index = createAssetRetrievalIndex(assetPromptCatalog);
 
