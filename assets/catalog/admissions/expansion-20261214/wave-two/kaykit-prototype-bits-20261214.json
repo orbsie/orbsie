@@ -1,0 +1,300 @@
+{
+  "sourcePageUrl": "https://github.com/KayKit-Game-Assets/KayKit-Prototype-Bits-1.0/tree/bb159596f4f5106b663741d002c8eb45c80c0f41",
+  "downloadUrl": "https://codeload.github.com/KayKit-Game-Assets/KayKit-Prototype-Bits-1.0/zip/bb159596f4f5106b663741d002c8eb45c80c0f41",
+  "archiveSha256": "17985aed180fe2f658c526e92dc300f2fde72db09494433153c7e808c6137afe",
+  "licenseEntry": "KayKit-Prototype-Bits-1.0-bb159596f4f5106b663741d002c8eb45c80c0f41/addons/kaykit_prototype_bits/Assets/LICENSE.txt",
+  "licenseSha256": "1706d3369ecd7676320c03c25a898cc29fd1bb83bd3136646c45e6f400058887",
+  "sourceId": "kaykit-prototype-bits-20261214",
+  "namespace": "kaykit.prototype",
+  "title": "KayKit Prototype Bits",
+  "publisher": "KayKit",
+  "authorAttribution": "Kay Lousberg (www.kaylousberg.com)",
+  "version": "bb159596f4f5106b663741d002c8eb45c80c0f41",
+  "downloadedAt": "2026-12-14",
+  "modelRoot": "KayKit-Prototype-Bits-1.0-bb159596f4f5106b663741d002c8eb45c80c0f41/addons/kaykit_prototype_bits/Assets/gltf",
+  "storage": "gcs",
+  "format": "external-gltf",
+  "atlas": "prototypebits_texture.png",
+  "assets": [
+    {
+      "file": "Wall",
+      "id": "wall",
+      "label": "Wall",
+      "summary": "Wall for modular level prototyping.",
+      "tags": [
+        "Wall",
+        "prototype",
+        "testing",
+        "playground",
+        "low poly"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "Box_A",
+      "id": "box-a",
+      "label": "Open pale shipping box",
+      "summary": "Open pale shipping box for modular level prototyping.",
+      "tags": [
+        "Open pale shipping box",
+        "prototype",
+        "testing",
+        "playground",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "Can_A",
+      "id": "can-a",
+      "label": "Blue and white drink can",
+      "summary": "Blue and white drink can for modular level prototyping.",
+      "tags": [
+        "Blue and white drink can",
+        "prototype",
+        "testing",
+        "playground",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "Floor",
+      "id": "floor",
+      "label": "Floor",
+      "summary": "Floor for modular level prototyping.",
+      "tags": [
+        "Floor",
+        "prototype",
+        "testing",
+        "playground",
+        "low poly"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "Coin_A",
+      "id": "coin-a",
+      "label": "Gold platformer coin",
+      "summary": "Gold platformer coin for modular level prototyping.",
+      "tags": [
+        "Gold platformer coin",
+        "prototype",
+        "testing",
+        "playground",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "Door_A",
+      "id": "door-a",
+      "label": "Brown paneled wood door",
+      "summary": "Brown paneled wood door for modular level prototyping.",
+      "tags": [
+        "Brown paneled wood door",
+        "prototype",
+        "testing",
+        "playground",
+        "low poly"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "target",
+      "id": "target",
+      "label": "Target",
+      "summary": "Target for modular level prototyping.",
+      "tags": [
+        "Target",
+        "prototype",
+        "testing",
+        "playground",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "Barrel_A",
+      "id": "barrel-a",
+      "label": "Barrel A",
+      "summary": "Barrel A for modular level prototyping.",
+      "tags": [
+        "Barrel A",
+        "prototype",
+        "testing",
+        "playground",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "Pillar_A",
+      "id": "pillar-a",
+      "label": "Dark support post with yellow foot",
+      "summary": "Dark support post with yellow foot for modular level prototyping.",
+      "tags": [
+        "Dark support post with yellow foot",
+        "prototype",
+        "testing",
+        "playground",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "Dummy_Base",
+      "id": "dummy-base",
+      "label": "Yellow-and-gray test mannequin",
+      "summary": "Yellow-and-gray test mannequin for modular level prototyping.",
+      "tags": [
+        "Yellow-and-gray test mannequin",
+        "prototype",
+        "testing",
+        "playground",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "Pallet_Large",
+      "id": "pallet-large",
+      "label": "Wide wooden shipping pallet",
+      "summary": "Wide wooden shipping pallet for modular level prototyping.",
+      "tags": [
+        "Wide wooden shipping pallet",
+        "prototype",
+        "testing",
+        "playground",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "table_medium",
+      "id": "table-medium",
+      "label": "Blue utility table",
+      "summary": "Blue utility table for modular level prototyping.",
+      "tags": [
+        "Blue utility table",
+        "prototype",
+        "testing",
+        "playground",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "Primitive_Beam",
+      "id": "primitive-beam",
+      "label": "Rectangular yellow support beam",
+      "summary": "Rectangular yellow support beam for modular level prototyping.",
+      "tags": [
+        "Rectangular yellow support beam",
+        "prototype",
+        "testing",
+        "playground",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "Cube_Prototype_Small",
+      "id": "cube-prototype-small",
+      "label": "Beveled blue crate",
+      "summary": "Beveled blue crate for modular level prototyping.",
+      "tags": [
+        "Beveled blue crate",
+        "prototype",
+        "testing",
+        "playground",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "Box_B",
+      "id": "box-b",
+      "label": "Brown cardboard box",
+      "summary": "Brown cardboard box for modular level prototyping.",
+      "tags": [
+        "Brown cardboard box",
+        "prototype",
+        "testing",
+        "playground",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "table_medium_Decorated",
+      "id": "table-medium-decorated",
+      "label": "Utility table with debris",
+      "summary": "Utility table with debris for modular level prototyping.",
+      "tags": [
+        "Utility table with debris",
+        "prototype",
+        "testing",
+        "playground",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "Door_B",
+      "id": "door-b",
+      "label": "Red steel utility door",
+      "summary": "Red steel utility door for modular level prototyping.",
+      "tags": [
+        "Red steel utility door",
+        "prototype",
+        "testing",
+        "playground",
+        "low poly"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "Wall_Doorway",
+      "id": "wall-doorway",
+      "label": "Wall doorway",
+      "summary": "Wall doorway for modular level prototyping.",
+      "tags": [
+        "Wall doorway",
+        "prototype",
+        "testing",
+        "playground",
+        "low poly"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "Primitive_Doorway",
+      "id": "primitive-doorway",
+      "label": "Yellow modular doorway frame",
+      "summary": "Yellow modular doorway frame for modular level prototyping.",
+      "tags": [
+        "Yellow modular doorway frame",
+        "prototype",
+        "testing",
+        "playground",
+        "low poly"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "Pallet_Small_Decorated_A",
+      "id": "pallet-small-decorated-a",
+      "label": "Pallet of blue drums",
+      "summary": "Pallet of blue drums for modular level prototyping.",
+      "tags": [
+        "Pallet of blue drums",
+        "prototype",
+        "testing",
+        "playground",
+        "low poly"
+      ],
+      "collision": "box"
+    }
+  ]
+}

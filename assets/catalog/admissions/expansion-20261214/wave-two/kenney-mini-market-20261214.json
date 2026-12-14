@@ -1,0 +1,188 @@
+{
+  "sourcePageUrl": "https://kenney.nl/assets/mini-market",
+  "downloadUrl": "https://kenney.nl/download-link/6173736574732f6d696e692d73686f70",
+  "archiveSha256": "51f1fafb0f5efdc7aec3af57138665a12aee5610d47bf4108cd8d4bd044a57a2",
+  "licenseEntry": "License.txt",
+  "licenseSha256": "b51b02939e3d80a41b2012ea3010ea08c702a687fce848dab19caec7c7a5e10c",
+  "sourceId": "kenney-mini-market-20261214",
+  "namespace": "kenney.mini-market",
+  "title": "Kenney Mini Market",
+  "publisher": "Kenney",
+  "authorAttribution": "Kenney (www.kenney.nl)",
+  "version": "2.1",
+  "downloadedAt": "2026-12-14",
+  "modelRoot": "Models/GLB format",
+  "storage": "gcs",
+  "format": "external-glb",
+  "atlas": "Textures/colormap.png",
+  "assets": [
+    {
+      "file": "fence.glb",
+      "id": "fence",
+      "label": "Low steel checkout queue rail",
+      "summary": "Low steel checkout queue rail for a stylized supermarket.",
+      "tags": [
+        "Low steel checkout queue rail",
+        "market",
+        "grocery",
+        "store",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "freezer.glb",
+      "id": "freezer",
+      "label": "Chest freezer case",
+      "summary": "Chest freezer case for a stylized supermarket.",
+      "tags": [
+        "Chest freezer case",
+        "market",
+        "grocery",
+        "store",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "mannequin.glb",
+      "id": "mannequin",
+      "label": "Mannequin",
+      "summary": "Mannequin for a stylized supermarket.",
+      "tags": [
+        "Mannequin",
+        "market",
+        "grocery",
+        "store",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "hand-truck.glb",
+      "id": "hand-truck",
+      "label": "Hand truck",
+      "summary": "Hand truck for a stylized supermarket.",
+      "tags": [
+        "Hand truck",
+        "market",
+        "grocery",
+        "store",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "shelf-bags.glb",
+      "id": "shelf-bags",
+      "label": "Grocery shelf with bagged goods",
+      "summary": "Grocery shelf with bagged goods for a stylized supermarket.",
+      "tags": [
+        "Grocery shelf with bagged goods",
+        "market",
+        "grocery",
+        "store",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "wall-corner.glb",
+      "id": "wall-corner",
+      "label": "Wall corner",
+      "summary": "Wall corner for a stylized supermarket.",
+      "tags": [
+        "Wall corner",
+        "market",
+        "grocery",
+        "store",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "bottle-return.glb",
+      "id": "bottle-return",
+      "label": "Green bottle return station",
+      "summary": "Green bottle return station for a stylized supermarket.",
+      "tags": [
+        "Green bottle return station",
+        "market",
+        "grocery",
+        "store",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "clothing-rack.glb",
+      "id": "clothing-rack",
+      "label": "Clothing rack",
+      "summary": "Clothing rack for a stylized supermarket.",
+      "tags": [
+        "Clothing rack",
+        "market",
+        "grocery",
+        "store",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "display-bread.glb",
+      "id": "display-bread",
+      "label": "Bread basket display",
+      "summary": "Bread basket display for a stylized supermarket.",
+      "tags": [
+        "Bread basket display",
+        "market",
+        "grocery",
+        "store",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "shopping-basket.glb",
+      "id": "shopping-basket",
+      "label": "Shopping basket",
+      "summary": "Shopping basket for a stylized supermarket.",
+      "tags": [
+        "Shopping basket",
+        "market",
+        "grocery",
+        "store",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "freezers-standing.glb",
+      "id": "freezers-standing",
+      "label": "Upright supermarket freezer case",
+      "summary": "Upright supermarket freezer case for a stylized supermarket.",
+      "tags": [
+        "Upright supermarket freezer case",
+        "market",
+        "grocery",
+        "store",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "cash-register-self.glb",
+      "id": "cash-register-self",
+      "label": "Self-checkout register",
+      "summary": "Self-checkout register for a stylized supermarket.",
+      "tags": [
+        "Self-checkout register",
+        "market",
+        "grocery",
+        "store",
+        "stylized"
+      ],
+      "collision": "box"
+    }
+  ]
+}

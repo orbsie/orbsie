@@ -123,135 +123,150 @@ describe("catalog batch admission", () => {
     );
   });
 
-  it("requires a pinned three-view visual decision before writing a release-ready pack", async () => {
-    const root = await mkdtemp(join(tmpdir(), "catalog-admission-"));
-    try {
-      const model = modelFixture();
-      const license = Buffer.from("Creative Commons Zero (CC0)\n");
-      const archive = zipSync({
-        "models/model.glb": model,
-        "License.txt": license,
-      });
-      const zipPath = join(root, "source.zip");
-      await writeFile(zipPath, archive);
-      const record = join(root, "record.json");
-      await writeJson(record, {
-        sourceId: "reviewed-pack",
-        namespace: "reviewed.pack",
-        title: "Review fixture",
-        publisher: "Fixture Publisher",
-        authorAttribution: "Fixture Artist",
-        sourcePageUrl: "https://example.com/catalog",
-        downloadUrl: "https://example.com/assets.zip",
-        version: "1.0",
-        downloadedAt: "2026-12-14",
-        archiveSha256: sha(archive),
-        modelRoot: "models",
-        licenseEntry: "License.txt",
-        licenseSha256: sha(license),
-        storage: "gcs",
-        format: "original-glb",
-        assets: [
-          {
-            file: "model.glb",
-            id: "model",
-            label: "Quad",
-            summary: "A review fixture quad.",
-            tags: ["quad", "geometry"],
-            collision: "none",
-          },
-        ],
-      });
-      const candidate = join(root, "candidates");
-      const staged = run(
-        "stage-catalog-pack",
-        "--candidate",
-        record,
-        zipPath,
-        candidate,
-      );
-      expect(staged.status, staged.stderr).toBe(0);
-      await expect(
-        readFile(join(candidate, "manifest-additions.json")),
-      ).rejects.toThrow();
-      const base = join(root, "base.json");
-      const active = join(root, "active.json");
-      await writeJson(base, { assets: [] });
-      await writeJson(active, {
-        schemaVersion: "orbsie.catalog-release/v1",
-        version: "test-empty",
-        previous: null,
-        sources: [],
-        assets: [],
-        searchIds: [],
-      });
-      const evidence = join(root, "evidence");
-      await mkdir(evidence);
-      // The reviewed screenshot is supplied by the browser verifier in production.
-      const screenshot = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
-      await writeFile(join(evidence, "reviewed-pack.png"), screenshot);
-      const id = "reviewed.pack.model";
-      const result = { id, sha256: sha(model), vertices: 6, views: 1 };
-      const report = join(evidence, "report.json");
-      const decisions = join(root, "decisions.json");
-      const writeReview = async (views: number) => {
-        await writeJson(report, {
-          errors: [],
-          external: [],
-          pages: [{ id: "reviewed-pack", results: [{ ...result, views }] }],
+  it.each([
+    {
+      modelRoot: "models",
+      member: "models/model.glb",
+      cc0: "Creative Commons Zero (CC0)\n",
+    },
+    {
+      modelRoot: ".",
+      member: "model.glb",
+      cc0: "Gobkit example — CC0 1.0 Universal (Public Domain Dedication)\nhttps://creativecommons.org/publicdomain/zero/1.0/\n",
+    },
+  ])(
+    "requires pinned three-view evidence for a pack under $modelRoot",
+    async ({ modelRoot, member, cc0 }) => {
+      const root = await mkdtemp(join(tmpdir(), "catalog-admission-"));
+      try {
+        const model = modelFixture();
+        const license = Buffer.from(cc0);
+        const archive = zipSync({
+          [member]: model,
+          "License.txt": license,
         });
-        await writeJson(decisions, {
-          reviewer: "Test reviewer",
-          browserReportSha256: sha(await readFile(report)),
-          decisions: [
+        const zipPath = join(root, "source.zip");
+        await writeFile(zipPath, archive);
+        const record = join(root, "record.json");
+        await writeJson(record, {
+          sourceId: "reviewed-pack",
+          namespace: "reviewed.pack",
+          title: "Review fixture",
+          publisher: "Fixture Publisher",
+          authorAttribution: "Fixture Artist",
+          sourcePageUrl: "https://example.com/catalog",
+          downloadUrl: "https://example.com/assets.zip",
+          version: "1.0",
+          downloadedAt: "2026-12-14",
+          archiveSha256: sha(archive),
+          modelRoot,
+          licenseEntry: "License.txt",
+          licenseSha256: sha(license),
+          storage: "gcs",
+          format: "original-glb",
+          assets: [
             {
-              id,
-              sha256: sha(model),
-              evidenceSourceId: "reviewed-pack",
-              evidenceSha256: sha(screenshot),
-              decision: "approve",
-              notes: "Three faces verified.",
+              file: "model.glb",
+              id: "model",
+              label: "Quad",
+              summary: "A review fixture quad.",
+              tags: ["quad", "geometry"],
+              collision: "none",
             },
           ],
         });
-      };
-      const output = join(root, "approved");
-      await writeReview(1);
-      const denied = run(
-        "catalog-admission-batch",
-        "review",
-        base,
-        active,
-        output,
-        decisions,
-        evidence,
-        candidate,
-      );
-      expect(denied.status).toBe(1);
-      expect(denied.stderr).toMatch(/matching multi-angle/);
-      await writeReview(3);
-      const accepted = run(
-        "catalog-admission-batch",
-        "review",
-        base,
-        active,
-        output,
-        decisions,
-        evidence,
-        candidate,
-      );
-      expect(accepted.status, accepted.stderr).toBe(0);
-      const releasePack = JSON.parse(
-        await readFile(
-          join(output, "reviewed-pack", "manifest-additions.json"),
-          "utf8",
-        ),
-      );
-      expect(releasePack.assets).toHaveLength(1);
-      expect(releasePack.assets[0].sha256).toBe(sha(model));
-      expect(releasePack.source.archive.fileName).toBe(basename(zipPath));
-    } finally {
-      await rm(root, { recursive: true, force: true });
-    }
-  });
+        const candidate = join(root, "candidates");
+        const staged = run(
+          "stage-catalog-pack",
+          "--candidate",
+          record,
+          zipPath,
+          candidate,
+        );
+        expect(staged.status, staged.stderr).toBe(0);
+        await expect(
+          readFile(join(candidate, "manifest-additions.json")),
+        ).rejects.toThrow();
+        const base = join(root, "base.json");
+        const active = join(root, "active.json");
+        await writeJson(base, { assets: [] });
+        await writeJson(active, {
+          schemaVersion: "orbsie.catalog-release/v1",
+          version: "test-empty",
+          previous: null,
+          sources: [],
+          assets: [],
+          searchIds: [],
+        });
+        const evidence = join(root, "evidence");
+        await mkdir(evidence);
+        // The reviewed screenshot is supplied by the browser verifier in production.
+        const screenshot = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+        await writeFile(join(evidence, "reviewed-pack.png"), screenshot);
+        const id = "reviewed.pack.model";
+        const result = { id, sha256: sha(model), vertices: 6, views: 1 };
+        const report = join(evidence, "report.json");
+        const decisions = join(root, "decisions.json");
+        const writeReview = async (views: number) => {
+          await writeJson(report, {
+            errors: [],
+            external: [],
+            pages: [{ id: "reviewed-pack", results: [{ ...result, views }] }],
+          });
+          await writeJson(decisions, {
+            reviewer: "Test reviewer",
+            browserReportSha256: sha(await readFile(report)),
+            decisions: [
+              {
+                id,
+                sha256: sha(model),
+                evidenceSourceId: "reviewed-pack",
+                evidenceSha256: sha(screenshot),
+                decision: "approve",
+                notes: "Three faces verified.",
+              },
+            ],
+          });
+        };
+        const output = join(root, "approved");
+        await writeReview(1);
+        const denied = run(
+          "catalog-admission-batch",
+          "review",
+          base,
+          active,
+          output,
+          decisions,
+          evidence,
+          candidate,
+        );
+        expect(denied.status).toBe(1);
+        expect(denied.stderr).toMatch(/matching multi-angle/);
+        await writeReview(3);
+        const accepted = run(
+          "catalog-admission-batch",
+          "review",
+          base,
+          active,
+          output,
+          decisions,
+          evidence,
+          candidate,
+        );
+        expect(accepted.status, accepted.stderr).toBe(0);
+        const releasePack = JSON.parse(
+          await readFile(
+            join(output, "reviewed-pack", "manifest-additions.json"),
+            "utf8",
+          ),
+        );
+        expect(releasePack.assets).toHaveLength(1);
+        expect(releasePack.assets[0].sha256).toBe(sha(model));
+        expect(releasePack.assets[0].archiveEntry).toBe(member);
+        expect(releasePack.source.archive.fileName).toBe(basename(zipPath));
+      } finally {
+        await rm(root, { recursive: true, force: true });
+      }
+    },
+  );
 });

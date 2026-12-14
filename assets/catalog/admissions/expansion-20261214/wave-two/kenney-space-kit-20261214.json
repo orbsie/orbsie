@@ -1,0 +1,593 @@
+{
+  "sourcePageUrl": "https://kenney.nl/assets/space-kit",
+  "downloadUrl": "https://kenney.nl/download-link/6173736574732f73706163652d6b6974",
+  "archiveSha256": "d5d7cdf2635ed5a43a9187deaf409b6f47484e402321128341d3c3698e9ef4d9",
+  "licenseEntry": "License.txt",
+  "licenseSha256": "bd4e050e69d41351282c4d53f943cd4d80a80b968593e60653ba5292637941b7",
+  "sourceId": "kenney-space-kit-20261214",
+  "namespace": "kenney.moonbase",
+  "title": "Kenney Space Kit",
+  "publisher": "Kenney",
+  "authorAttribution": "Kenney (www.kenney.nl)",
+  "version": "2.0",
+  "downloadedAt": "2026-12-14",
+  "modelRoot": "Models/GLTF format",
+  "storage": "gcs",
+  "format": "original-glb",
+  "assets": [
+    {
+      "file": "rail.glb",
+      "id": "rail",
+      "label": "Yellow moonbase railing",
+      "summary": "Yellow moonbase railing for an exploration scene on a moonbase.",
+      "tags": [
+        "Yellow moonbase railing",
+        "moonbase",
+        "space exploration",
+        "sci-fi",
+        "low poly"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "rock.glb",
+      "id": "rock",
+      "label": "Pale lunar outcrop",
+      "summary": "Pale lunar outcrop for an exploration scene on a moonbase.",
+      "tags": [
+        "Pale lunar outcrop",
+        "moonbase",
+        "space exploration",
+        "sci-fi",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "alien.glb",
+      "id": "alien",
+      "label": "Alien",
+      "summary": "Alien for an exploration scene on a moonbase.",
+      "tags": [
+        "Alien",
+        "moonbase",
+        "space exploration",
+        "sci-fi",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "bones.glb",
+      "id": "bones",
+      "label": "Curved bone ribs",
+      "summary": "Curved bone ribs for an exploration scene on a moonbase.",
+      "tags": [
+        "Curved bone ribs",
+        "moonbase",
+        "space exploration",
+        "sci-fi",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "rover.glb",
+      "id": "rover",
+      "label": "Wheeled lunar rover",
+      "summary": "Wheeled lunar rover for an exploration scene on a moonbase.",
+      "tags": [
+        "Wheeled lunar rover",
+        "moonbase",
+        "space exploration",
+        "sci-fi",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "barrel.glb",
+      "id": "barrel",
+      "label": "Single yellow pressure tank",
+      "summary": "Single yellow pressure tank for an exploration scene on a moonbase.",
+      "tags": [
+        "Single yellow pressure tank",
+        "moonbase",
+        "space exploration",
+        "sci-fi",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "crater.glb",
+      "id": "crater",
+      "label": "Crater",
+      "summary": "Crater for an exploration scene on a moonbase.",
+      "tags": [
+        "Crater",
+        "moonbase",
+        "space exploration",
+        "sci-fi",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "stairs.glb",
+      "id": "stairs",
+      "label": "Stairs",
+      "summary": "Stairs for an exploration scene on a moonbase.",
+      "tags": [
+        "Stairs",
+        "moonbase",
+        "space exploration",
+        "sci-fi",
+        "low poly"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "barrels.glb",
+      "id": "barrels",
+      "label": "Grouped pressure tanks",
+      "summary": "Grouped pressure tanks for an exploration scene on a moonbase.",
+      "tags": [
+        "Grouped pressure tanks",
+        "moonbase",
+        "space exploration",
+        "sci-fi",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "corridor.glb",
+      "id": "corridor",
+      "label": "Corridor",
+      "summary": "Corridor for an exploration scene on a moonbase.",
+      "tags": [
+        "Corridor",
+        "moonbase",
+        "space exploration",
+        "sci-fi",
+        "low poly"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "structure.glb",
+      "id": "structure",
+      "label": "Open yellow moonbase support frame",
+      "summary": "Open yellow moonbase support frame for an exploration scene on a moonbase.",
+      "tags": [
+        "Open yellow moonbase support frame",
+        "moonbase",
+        "space exploration",
+        "sci-fi",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "astronautA.glb",
+      "id": "astronaut-a",
+      "label": "Static open-helmet space explorer",
+      "summary": "Static open-helmet space explorer for an exploration scene on a moonbase.",
+      "tags": [
+        "Static open-helmet space explorer",
+        "moonbase",
+        "space exploration",
+        "sci-fi",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "pipe_corner.glb",
+      "id": "pipe-corner",
+      "label": "Pipe corner",
+      "summary": "Pipe corner for an exploration scene on a moonbase.",
+      "tags": [
+        "Pipe corner",
+        "moonbase",
+        "space exploration",
+        "sci-fi",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "terrain_ramp.glb",
+      "id": "terrain-ramp",
+      "label": "Low wedge-shaped lunar ramp",
+      "summary": "Low wedge-shaped lunar ramp for an exploration scene on a moonbase.",
+      "tags": [
+        "Low wedge-shaped lunar ramp",
+        "moonbase",
+        "space exploration",
+        "sci-fi",
+        "low poly"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "craft_cargoA.glb",
+      "id": "craft-cargo-a",
+      "label": "Yellow flatbed cargo shuttle",
+      "summary": "Yellow flatbed cargo shuttle for an exploration scene on a moonbase.",
+      "tags": [
+        "Yellow flatbed cargo shuttle",
+        "moonbase",
+        "space exploration",
+        "sci-fi",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "rocket_baseA.glb",
+      "id": "rocket-base-a",
+      "label": "Rocket base A",
+      "summary": "Rocket base A for an exploration scene on a moonbase.",
+      "tags": [
+        "Rocket base A",
+        "moonbase",
+        "space exploration",
+        "sci-fi",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "supports_high.glb",
+      "id": "supports-high",
+      "label": "Supports high",
+      "summary": "Supports high for an exploration scene on a moonbase.",
+      "tags": [
+        "Supports high",
+        "moonbase",
+        "space exploration",
+        "sci-fi",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "turret_double.glb",
+      "id": "turret-double",
+      "label": "Turret double",
+      "summary": "Turret double for an exploration scene on a moonbase.",
+      "tags": [
+        "Turret double",
+        "moonbase",
+        "space exploration",
+        "sci-fi",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "hangar_roundA.glb",
+      "id": "hangar-round-a",
+      "label": "Closed circular moonbase shell",
+      "summary": "Closed circular moonbase shell for an exploration scene on a moonbase.",
+      "tags": [
+        "Closed circular moonbase shell",
+        "moonbase",
+        "space exploration",
+        "sci-fi",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "machine_barrel.glb",
+      "id": "machine-barrel",
+      "label": "Single machine tank with pipe",
+      "summary": "Single machine tank with pipe for an exploration scene on a moonbase.",
+      "tags": [
+        "Single machine tank with pipe",
+        "moonbase",
+        "space exploration",
+        "sci-fi",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "platform_corner.glb",
+      "id": "platform-corner",
+      "label": "Platform corner",
+      "summary": "Platform corner for an exploration scene on a moonbase.",
+      "tags": [
+        "Platform corner",
+        "moonbase",
+        "space exploration",
+        "sci-fi",
+        "low poly"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "monorail_trackCornerLarge.glb",
+      "id": "monorail-track-corner-large",
+      "label": "Large curved monorail track",
+      "summary": "Large curved monorail track for an exploration scene on a moonbase.",
+      "tags": [
+        "Large curved monorail track",
+        "moonbase",
+        "space exploration",
+        "sci-fi",
+        "low poly"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "gate_simple.glb",
+      "id": "gate-simple",
+      "label": "Plain hexagonal gate frame",
+      "summary": "Plain hexagonal gate frame for an exploration scene on a moonbase.",
+      "tags": [
+        "Plain hexagonal gate frame",
+        "moonbase",
+        "space exploration",
+        "sci-fi",
+        "low poly"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "rail_corner.glb",
+      "id": "rail-corner",
+      "label": "Rail corner",
+      "summary": "Rail corner for an exploration scene on a moonbase.",
+      "tags": [
+        "Rail corner",
+        "moonbase",
+        "space exploration",
+        "sci-fi",
+        "low poly"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "barrels_rail.glb",
+      "id": "barrels-rail",
+      "label": "Pressure tanks in a metal rack",
+      "summary": "Pressure tanks in a metal rack for an exploration scene on a moonbase.",
+      "tags": [
+        "Pressure tanks in a metal rack",
+        "moonbase",
+        "space exploration",
+        "sci-fi",
+        "low poly"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "craterLarge.glb",
+      "id": "crater-large",
+      "label": "Crater large",
+      "summary": "Crater large for an exploration scene on a moonbase.",
+      "tags": [
+        "Crater large",
+        "moonbase",
+        "space exploration",
+        "sci-fi",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "rock_crystals.glb",
+      "id": "rock-crystals",
+      "label": "Lunar crystal cluster",
+      "summary": "Lunar crystal cluster for an exploration scene on a moonbase.",
+      "tags": [
+        "Lunar crystal cluster",
+        "moonbase",
+        "space exploration",
+        "sci-fi",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "rocket_baseB.glb",
+      "id": "rocket-base-b",
+      "label": "Rocket base B",
+      "summary": "Rocket base B for an exploration scene on a moonbase.",
+      "tags": [
+        "Rocket base B",
+        "moonbase",
+        "space exploration",
+        "sci-fi",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "stairs_corner.glb",
+      "id": "stairs-corner",
+      "label": "Stairs corner",
+      "summary": "Stairs corner for an exploration scene on a moonbase.",
+      "tags": [
+        "Stairs corner",
+        "moonbase",
+        "space exploration",
+        "sci-fi",
+        "low poly"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "turret_single.glb",
+      "id": "turret-single",
+      "label": "Turret single",
+      "summary": "Turret single for an exploration scene on a moonbase.",
+      "tags": [
+        "Turret single",
+        "moonbase",
+        "space exploration",
+        "sci-fi",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "corridor_corner.glb",
+      "id": "corridor-corner",
+      "label": "Corridor corner",
+      "summary": "Corridor corner for an exploration scene on a moonbase.",
+      "tags": [
+        "Corridor corner",
+        "moonbase",
+        "space exploration",
+        "sci-fi",
+        "low poly"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "desk_chairArms.glb",
+      "id": "desk-chair-arms",
+      "label": "Desk chair arms",
+      "summary": "Desk chair arms for an exploration scene on a moonbase.",
+      "tags": [
+        "Desk chair arms",
+        "moonbase",
+        "space exploration",
+        "sci-fi",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "meteor_detailed.glb",
+      "id": "meteor-detailed",
+      "label": "Faceted peach lunar meteor",
+      "summary": "Faceted peach lunar meteor for an exploration scene on a moonbase.",
+      "tags": [
+        "Faceted peach lunar meteor",
+        "moonbase",
+        "space exploration",
+        "sci-fi",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "chimney_detailed.glb",
+      "id": "chimney-detailed",
+      "label": "Chimney detailed",
+      "summary": "Chimney detailed for an exploration scene on a moonbase.",
+      "tags": [
+        "Chimney detailed",
+        "moonbase",
+        "space exploration",
+        "sci-fi",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "structure_closed.glb",
+      "id": "structure-closed",
+      "label": "Paneled yellow lunar shelter frame",
+      "summary": "Paneled yellow lunar shelter frame for an exploration scene on a moonbase.",
+      "tags": [
+        "Paneled yellow lunar shelter frame",
+        "moonbase",
+        "space exploration",
+        "sci-fi",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "machine_barrelLarge.glb",
+      "id": "machine-barrel-large",
+      "label": "Large yellow machinery tank",
+      "summary": "Large yellow machinery tank for an exploration scene on a moonbase.",
+      "tags": [
+        "Large yellow machinery tank",
+        "moonbase",
+        "space exploration",
+        "sci-fi",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "pipe_cornerDiagonal.glb",
+      "id": "pipe-corner-diagonal",
+      "label": "Pipe corner diagonal",
+      "summary": "Pipe corner diagonal for an exploration scene on a moonbase.",
+      "tags": [
+        "Pipe corner diagonal",
+        "moonbase",
+        "space exploration",
+        "sci-fi",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "satelliteDish_detailed.glb",
+      "id": "satellite-dish-detailed",
+      "label": "Framed lunar satellite dish",
+      "summary": "Framed lunar satellite dish for an exploration scene on a moonbase.",
+      "tags": [
+        "Framed lunar satellite dish",
+        "moonbase",
+        "space exploration",
+        "sci-fi",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "rail_end.glb",
+      "id": "rail-end",
+      "label": "Rail end",
+      "summary": "Rail end for an exploration scene on a moonbase.",
+      "tags": [
+        "Rail end",
+        "moonbase",
+        "space exploration",
+        "sci-fi",
+        "low poly"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "craft_miner.glb",
+      "id": "craft-miner",
+      "label": "Yellow mining shuttle",
+      "summary": "Yellow mining shuttle for an exploration scene on a moonbase.",
+      "tags": [
+        "Yellow mining shuttle",
+        "moonbase",
+        "space exploration",
+        "sci-fi",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "meteor_half.glb",
+      "id": "meteor-half",
+      "label": "Half-buried meteor",
+      "summary": "Half-buried meteor for an exploration scene on a moonbase.",
+      "tags": [
+        "Half-buried meteor",
+        "moonbase",
+        "space exploration",
+        "sci-fi",
+        "low poly"
+      ],
+      "collision": "box"
+    }
+  ]
+}

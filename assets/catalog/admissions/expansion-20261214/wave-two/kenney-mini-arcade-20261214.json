@@ -1,0 +1,137 @@
+{
+  "sourcePageUrl": "https://kenney.nl/assets/mini-arcade",
+  "downloadUrl": "https://kenney.nl/download-link/6173736574732f6d696e692d617263616465",
+  "archiveSha256": "2acfe5cb44d392e834f77cf5488528c7cd45427cdf5fb941ce99856276158c19",
+  "licenseEntry": "License.txt",
+  "licenseSha256": "f6042b6169407f419031ae0a0577c71d05b0033af5fa708cc77dce5731af886c",
+  "sourceId": "kenney-mini-arcade-20261214",
+  "namespace": "kenney.arcade",
+  "title": "Kenney Mini Arcade",
+  "publisher": "Kenney",
+  "authorAttribution": "Kenney (www.kenney.nl)",
+  "version": "1.2",
+  "downloadedAt": "2026-12-14",
+  "modelRoot": "Models/GLB format",
+  "storage": "gcs",
+  "format": "external-glb",
+  "atlas": "Textures/colormap.png",
+  "assets": [
+    {
+      "file": "column.glb",
+      "id": "column",
+      "label": "Column",
+      "summary": "Column for a colorful amusement arcade.",
+      "tags": [
+        "Column",
+        "arcade",
+        "game room",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "prizes.glb",
+      "id": "prizes",
+      "label": "Arcade prize display shelves",
+      "summary": "Arcade prize display shelves for a colorful amusement arcade.",
+      "tags": [
+        "Arcade prize display shelves",
+        "arcade",
+        "game room",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "air-hockey.glb",
+      "id": "air-hockey",
+      "label": "Air-hockey table",
+      "summary": "Air-hockey table for a colorful amusement arcade.",
+      "tags": [
+        "Air-hockey table",
+        "arcade",
+        "game room",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "wall-corner.glb",
+      "id": "wall-corner",
+      "label": "Dark arcade wall corner",
+      "summary": "Dark arcade wall corner for a colorful amusement arcade.",
+      "tags": [
+        "Dark arcade wall corner",
+        "arcade",
+        "game room",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "cash-register.glb",
+      "id": "cash-register",
+      "label": "Arcade checkout counter",
+      "summary": "Arcade checkout counter for a colorful amusement arcade.",
+      "tags": [
+        "Arcade checkout counter",
+        "arcade",
+        "game room",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "dance-machine.glb",
+      "id": "dance-machine",
+      "label": "Dance arcade cabinet",
+      "summary": "Dance arcade cabinet for a colorful amusement arcade.",
+      "tags": [
+        "Dance arcade cabinet",
+        "arcade",
+        "game room",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "arcade-machine.glb",
+      "id": "arcade-machine",
+      "label": "Green upright arcade cabinet",
+      "summary": "Green upright arcade cabinet for a colorful amusement arcade.",
+      "tags": [
+        "Green upright arcade cabinet",
+        "arcade",
+        "game room",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "basketball-game.glb",
+      "id": "basketball-game",
+      "label": "Basketball arcade cabinet",
+      "summary": "Basketball arcade cabinet for a colorful amusement arcade.",
+      "tags": [
+        "Basketball arcade cabinet",
+        "arcade",
+        "game room",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "vending-machine.glb",
+      "id": "vending-machine",
+      "label": "Vending machine",
+      "summary": "Vending machine for a colorful amusement arcade.",
+      "tags": [
+        "Vending machine",
+        "arcade",
+        "game room",
+        "stylized"
+      ],
+      "collision": "box"
+    }
+  ]
+}

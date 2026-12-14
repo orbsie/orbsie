@@ -20,6 +20,7 @@ import {
   MAX_ANIMATION_SOURCE_BYTES,
   retainCatalogAnimationClips,
 } from "./lib/catalog-animation-derivative.mjs";
+import { hasCatalogCc0License } from "./lib/catalog-cc0-license.mjs";
 import { inspectCatalogGlb } from "./lib/catalog-glb-inspection.mjs";
 
 const MAX_ARCHIVE_BYTES = 50 * 1024 * 1024;
@@ -80,7 +81,7 @@ const packSchema = z
     version: shortText,
     downloadedAt: z.iso.date(),
     archiveSha256: digest,
-    modelRoot: entryPath,
+    modelRoot: z.union([entryPath, z.literal(".")]),
     licenseEntry: entryPath,
     licenseSha256: digest,
     storage: z.literal("gcs").optional(),
@@ -143,7 +144,9 @@ if (hash(archive) !== pack.archiveSha256)
   throw Error("Source archive hash does not match the reviewed record.");
 
 const entry = (filename, directory) =>
-  [pack.modelRoot, directory, filename].filter(Boolean).join("/");
+  [pack.modelRoot === "." ? undefined : pack.modelRoot, directory, filename]
+    .filter(Boolean)
+    .join("/");
 const wanted = new Set([pack.licenseEntry]);
 const ids = new Set();
 for (const asset of pack.assets) {
@@ -185,10 +188,7 @@ function sourceBytes(path) {
   return Buffer.from(bytes);
 }
 const license = sourceBytes(pack.licenseEntry);
-if (
-  hash(license) !== pack.licenseSha256 ||
-  !/Creative Commons Zero[^\r\n]*CC0/i.test(license.toString("utf8"))
-)
+if (hash(license) !== pack.licenseSha256 || !hasCatalogCc0License(license))
   throw Error("The exact CC0 license bytes must match the reviewed record.");
 
 const sourceReport = (path, bytes) => ({

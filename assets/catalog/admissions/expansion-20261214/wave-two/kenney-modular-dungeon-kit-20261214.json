@@ -1,0 +1,286 @@
+{
+  "sourcePageUrl": "https://kenney.nl/assets/modular-dungeon-kit",
+  "downloadUrl": "https://kenney.nl/download-link/6173736574732f6d6f64756c61722d64756e67656f6e2d6b6974",
+  "archiveSha256": "dd0aa6776db8912283cdca60161dee6a8839bbda3558eba2ea501419eb5b4623",
+  "licenseEntry": "License.txt",
+  "licenseSha256": "41a49bdd304040502cabcedf73f27a1beeecc548c86f71822f288600d39d2601",
+  "sourceId": "kenney-modular-dungeon-kit-20261214",
+  "namespace": "kenney.crypt",
+  "title": "Kenney Modular Dungeon Kit",
+  "publisher": "Kenney",
+  "authorAttribution": "Kenney (www.kenney.nl)",
+  "version": "2.1",
+  "downloadedAt": "2026-12-14",
+  "modelRoot": "Models/GLB format",
+  "storage": "gcs",
+  "format": "external-glb",
+  "atlas": "Textures/colormap.png",
+  "assets": [
+    {
+      "file": "room-corner.glb",
+      "id": "room-corner",
+      "label": "Dungeon room corner",
+      "summary": "Dungeon room corner for modular dungeon layouts.",
+      "tags": [
+        "Dungeon room corner",
+        "dungeon",
+        "corridor",
+        "stone",
+        "modular"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "stairs-wide.glb",
+      "id": "stairs-wide",
+      "label": "Dungeon stairs wide",
+      "summary": "Dungeon stairs wide for modular dungeon layouts.",
+      "tags": [
+        "Dungeon stairs wide",
+        "dungeon",
+        "corridor",
+        "stone",
+        "modular"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "corridor-corner.glb",
+      "id": "corridor-corner",
+      "label": "Dungeon corridor corner",
+      "summary": "Dungeon corridor corner for modular dungeon layouts.",
+      "tags": [
+        "Dungeon corridor corner",
+        "dungeon",
+        "corridor",
+        "stone",
+        "modular"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "corridor-end.glb",
+      "id": "corridor-end",
+      "label": "Dungeon corridor end",
+      "summary": "Dungeon corridor end for modular dungeon layouts.",
+      "tags": [
+        "Dungeon corridor end",
+        "dungeon",
+        "corridor",
+        "stone",
+        "modular"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "template-detail.glb",
+      "id": "template-detail",
+      "label": "Rounded dungeon pillar",
+      "summary": "Rounded dungeon pillar for modular dungeon layouts.",
+      "tags": [
+        "Rounded dungeon pillar",
+        "dungeon",
+        "corridor",
+        "stone",
+        "modular"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "room-large.glb",
+      "id": "room-large",
+      "label": "Dungeon room large",
+      "summary": "Dungeon room large for modular dungeon layouts.",
+      "tags": [
+        "Dungeon room large",
+        "dungeon",
+        "corridor",
+        "stone",
+        "modular"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "template-floor-big.glb",
+      "id": "template-floor-big",
+      "label": "Dungeon floor with central column",
+      "summary": "Dungeon floor with central column for modular dungeon layouts.",
+      "tags": [
+        "Dungeon floor with central column",
+        "dungeon",
+        "corridor",
+        "stone",
+        "modular"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "corridor-intersection.glb",
+      "id": "corridor-intersection",
+      "label": "Dungeon corridor intersection",
+      "summary": "Dungeon corridor intersection for modular dungeon layouts.",
+      "tags": [
+        "Dungeon corridor intersection",
+        "dungeon",
+        "corridor",
+        "stone",
+        "modular"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "corridor-junction.glb",
+      "id": "corridor-junction",
+      "label": "Dungeon corridor junction",
+      "summary": "Dungeon corridor junction for modular dungeon layouts.",
+      "tags": [
+        "Dungeon corridor junction",
+        "dungeon",
+        "corridor",
+        "stone",
+        "modular"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "template-wall-corner.glb",
+      "id": "template-wall-corner",
+      "label": "Thin dungeon support corner",
+      "summary": "Thin dungeon support corner for modular dungeon layouts.",
+      "tags": [
+        "Thin dungeon support corner",
+        "dungeon",
+        "corridor",
+        "stone",
+        "modular"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "room-small.glb",
+      "id": "room-small",
+      "label": "Dungeon room small",
+      "summary": "Dungeon room small for modular dungeon layouts.",
+      "tags": [
+        "Dungeon room small",
+        "dungeon",
+        "corridor",
+        "stone",
+        "modular"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "corridor-transition.glb",
+      "id": "corridor-transition",
+      "label": "Dungeon corridor transition",
+      "summary": "Dungeon corridor transition for modular dungeon layouts.",
+      "tags": [
+        "Dungeon corridor transition",
+        "dungeon",
+        "corridor",
+        "stone",
+        "modular"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "template-wall-detail-a.glb",
+      "id": "template-wall-detail-a",
+      "label": "Dungeon wall with inset column",
+      "summary": "Dungeon wall with inset column for modular dungeon layouts.",
+      "tags": [
+        "Dungeon wall with inset column",
+        "dungeon",
+        "corridor",
+        "stone",
+        "modular"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "template-wall-half.glb",
+      "id": "template-wall-half",
+      "label": "Half dungeon wall section",
+      "summary": "Half dungeon wall section for modular dungeon layouts.",
+      "tags": [
+        "Half dungeon wall section",
+        "dungeon",
+        "corridor",
+        "stone",
+        "modular"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "corridor-wide-corner.glb",
+      "id": "corridor-wide-corner",
+      "label": "Dungeon corridor wide corner",
+      "summary": "Dungeon corridor wide corner for modular dungeon layouts.",
+      "tags": [
+        "Dungeon corridor wide corner",
+        "dungeon",
+        "corridor",
+        "stone",
+        "modular"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "room-wide.glb",
+      "id": "room-wide",
+      "label": "Dungeon room wide",
+      "summary": "Dungeon room wide for modular dungeon layouts.",
+      "tags": [
+        "Dungeon room wide",
+        "dungeon",
+        "corridor",
+        "stone",
+        "modular"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "corridor-wide-end.glb",
+      "id": "corridor-wide-end",
+      "label": "Dungeon corridor wide end",
+      "summary": "Dungeon corridor wide end for modular dungeon layouts.",
+      "tags": [
+        "Dungeon corridor wide end",
+        "dungeon",
+        "corridor",
+        "stone",
+        "modular"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "template-wall-top.glb",
+      "id": "template-wall-top",
+      "label": "Plain dungeon wall cap",
+      "summary": "Plain dungeon wall cap for modular dungeon layouts.",
+      "tags": [
+        "Plain dungeon wall cap",
+        "dungeon",
+        "corridor",
+        "stone",
+        "modular"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "corridor-wide-intersection.glb",
+      "id": "corridor-wide-intersection",
+      "label": "Dungeon corridor wide intersection",
+      "summary": "Dungeon corridor wide intersection for modular dungeon layouts.",
+      "tags": [
+        "Dungeon corridor wide intersection",
+        "dungeon",
+        "corridor",
+        "stone",
+        "modular"
+      ],
+      "collision": "visual-only"
+    }
+  ]
+}

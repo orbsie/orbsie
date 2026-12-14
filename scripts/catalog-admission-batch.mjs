@@ -8,6 +8,7 @@ import {
   catalogSnapshotSchema,
   catalogSourceSchema,
 } from "../src/lib/catalog-release-format.mjs";
+import { hasCatalogCc0License } from "./lib/catalog-cc0-license.mjs";
 import { catalogShapeFingerprint } from "./lib/catalog-shape-fingerprint.mjs";
 
 const MAX_PACKS = 24;
@@ -281,16 +282,7 @@ async function run() {
       source.license.textSha256,
       32 * 1024,
     );
-    const licenseText = license.toString("utf8");
-    if (
-      !/Creative Commons Zero[^\r\n]*CC0/i.test(licenseText) &&
-      !/^Creative Commons Legal Code\s+CC0 1\.0 Universal\b/.test(
-        licenseText,
-      ) &&
-      !/(?:^|\n)License:\r?\nCC0 1\.0 Universal \(CC0 1\.0\)[ \t]*\r?\nPublic Domain Dedication\r?\nhttps:\/\/creativecommons\.org\/publicdomain\/zero\/1\.0\/(?:\r?\n|$)/.test(
-        licenseText,
-      )
-    )
+    if (!hasCatalogCc0License(license))
       throw Error(`Expected preserved CC0 license for ${source.sourceId}.`);
     const approvedPack = packs.get(source.sourceId) ?? {
       source,

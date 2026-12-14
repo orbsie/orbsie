@@ -1,0 +1,436 @@
+{
+  "sourcePageUrl": "https://kenney.nl/assets/platformer-kit",
+  "downloadUrl": "https://kenney.nl/download-link/6173736574732f706c6174666f726d65722d6b6974",
+  "archiveSha256": "899605d237367688c6b42e41fff2206c0fb8d626163158294556353f7baa7c1b",
+  "licenseEntry": "License.txt",
+  "licenseSha256": "e1185354d8f0f055c325c7204602326c8cf0c47ee5ae1db7ed16f0465b91bb9a",
+  "sourceId": "kenney-platformer-kit-20261214",
+  "namespace": "kenney.platformer",
+  "title": "Kenney Platformer Kit",
+  "publisher": "Kenney",
+  "authorAttribution": "Kenney (www.kenney.nl)",
+  "version": "4.1",
+  "downloadedAt": "2026-12-14",
+  "modelRoot": "Models/GLB format",
+  "storage": "gcs",
+  "format": "external-glb",
+  "atlas": "Textures/colormap.png",
+  "assets": [
+    {
+      "file": "key.glb",
+      "id": "key",
+      "label": "Key",
+      "summary": "Key for a stylized arcade platformer.",
+      "tags": [
+        "Key",
+        "platformer",
+        "arcade",
+        "low poly"
+      ],
+      "collision": "none"
+    },
+    {
+      "file": "saw.glb",
+      "id": "saw",
+      "label": "Saw",
+      "summary": "Saw for a stylized arcade platformer.",
+      "tags": [
+        "Saw",
+        "platformer",
+        "arcade",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "bomb.glb",
+      "id": "bomb",
+      "label": "Bomb",
+      "summary": "Bomb for a stylized arcade platformer.",
+      "tags": [
+        "Bomb",
+        "platformer",
+        "arcade",
+        "low poly"
+      ],
+      "collision": "none"
+    },
+    {
+      "file": "flag.glb",
+      "id": "flag",
+      "label": "Flag",
+      "summary": "Flag for a stylized arcade platformer.",
+      "tags": [
+        "Flag",
+        "platformer",
+        "arcade",
+        "low poly"
+      ],
+      "collision": "none"
+    },
+    {
+      "file": "lock.glb",
+      "id": "lock",
+      "label": "Lock",
+      "summary": "Lock for a stylized arcade platformer.",
+      "tags": [
+        "Lock",
+        "platformer",
+        "arcade",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "pipe.glb",
+      "id": "pipe",
+      "label": "Pipe",
+      "summary": "Pipe for a stylized arcade platformer.",
+      "tags": [
+        "Pipe",
+        "platformer",
+        "arcade",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "sign.glb",
+      "id": "sign",
+      "label": "Sign",
+      "summary": "Sign for a stylized arcade platformer.",
+      "tags": [
+        "Sign",
+        "platformer",
+        "arcade",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "star.glb",
+      "id": "star",
+      "label": "Star",
+      "summary": "Star for a stylized arcade platformer.",
+      "tags": [
+        "Star",
+        "platformer",
+        "arcade",
+        "low poly"
+      ],
+      "collision": "none"
+    },
+    {
+      "file": "arrow.glb",
+      "id": "arrow",
+      "label": "Wooden direction marker",
+      "summary": "Wooden direction marker for a stylized arcade platformer.",
+      "tags": [
+        "Wooden direction marker",
+        "platformer",
+        "arcade",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "brick.glb",
+      "id": "brick",
+      "label": "Brick",
+      "summary": "Brick for a stylized arcade platformer.",
+      "tags": [
+        "Brick",
+        "platformer",
+        "arcade",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "heart.glb",
+      "id": "heart",
+      "label": "Heart",
+      "summary": "Heart for a stylized arcade platformer.",
+      "tags": [
+        "Heart",
+        "platformer",
+        "arcade",
+        "low poly"
+      ],
+      "collision": "none"
+    },
+    {
+      "file": "jewel.glb",
+      "id": "jewel",
+      "label": "Jewel",
+      "summary": "Jewel for a stylized arcade platformer.",
+      "tags": [
+        "Jewel",
+        "platformer",
+        "arcade",
+        "low poly"
+      ],
+      "collision": "none"
+    },
+    {
+      "file": "plant.glb",
+      "id": "plant",
+      "label": "Plant",
+      "summary": "Plant for a stylized arcade platformer.",
+      "tags": [
+        "Plant",
+        "platformer",
+        "arcade",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "poles.glb",
+      "id": "poles",
+      "label": "Poles",
+      "summary": "Poles for a stylized arcade platformer.",
+      "tags": [
+        "Poles",
+        "platformer",
+        "arcade",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "arrows.glb",
+      "id": "arrows",
+      "label": "Multi-direction wooden signpost",
+      "summary": "Multi-direction wooden signpost for a stylized arcade platformer.",
+      "tags": [
+        "Multi-direction wooden signpost",
+        "platformer",
+        "arcade",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "spring.glb",
+      "id": "spring",
+      "label": "Spring",
+      "summary": "Spring for a stylized arcade platformer.",
+      "tags": [
+        "Spring",
+        "platformer",
+        "arcade",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "stones.glb",
+      "id": "stones",
+      "label": "Stones",
+      "summary": "Stones for a stylized arcade platformer.",
+      "tags": [
+        "Stones",
+        "platformer",
+        "arcade",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "mushrooms.glb",
+      "id": "mushrooms",
+      "label": "Mushrooms",
+      "summary": "Mushrooms for a stylized arcade platformer.",
+      "tags": [
+        "Mushrooms",
+        "platformer",
+        "arcade",
+        "low poly"
+      ],
+      "collision": "none"
+    },
+    {
+      "file": "coin-bronze.glb",
+      "id": "coin-bronze",
+      "label": "Bronze platformer coin",
+      "summary": "Bronze platformer coin for a stylized arcade platformer.",
+      "tags": [
+        "Bronze platformer coin",
+        "platformer",
+        "arcade",
+        "low poly"
+      ],
+      "collision": "none"
+    },
+    {
+      "file": "fence-broken.glb",
+      "id": "fence-broken",
+      "label": "Fence broken",
+      "summary": "Fence broken for a stylized arcade platformer.",
+      "tags": [
+        "Fence broken",
+        "platformer",
+        "arcade",
+        "low poly"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "flowers-tall.glb",
+      "id": "flowers-tall",
+      "label": "Flowers tall",
+      "summary": "Flowers tall for a stylized arcade platformer.",
+      "tags": [
+        "Flowers tall",
+        "platformer",
+        "arcade",
+        "low poly"
+      ],
+      "collision": "none"
+    },
+    {
+      "file": "hedge-corner.glb",
+      "id": "hedge-corner",
+      "label": "L-shaped game hedge module",
+      "summary": "L-shaped game hedge module for a stylized arcade platformer.",
+      "tags": [
+        "L-shaped game hedge module",
+        "platformer",
+        "arcade",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "conveyor-belt.glb",
+      "id": "conveyor-belt",
+      "label": "Conveyor belt",
+      "summary": "Conveyor belt for a stylized arcade platformer.",
+      "tags": [
+        "Conveyor belt",
+        "platformer",
+        "arcade",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "door-large-open.glb",
+      "id": "door-large-open",
+      "label": "Large dark stone arch",
+      "summary": "Large dark stone arch for a stylized arcade platformer.",
+      "tags": [
+        "Large dark stone arch",
+        "platformer",
+        "arcade",
+        "low poly"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "crate-item-strong.glb",
+      "id": "crate-item-strong",
+      "label": "Metal-braced item crate",
+      "summary": "Metal-braced item crate for a stylized arcade platformer.",
+      "tags": [
+        "Metal-braced item crate",
+        "platformer",
+        "arcade",
+        "low poly"
+      ],
+      "collision": "none"
+    },
+    {
+      "file": "platform-fortified.glb",
+      "id": "platform-fortified",
+      "label": "Plank platform with braces",
+      "summary": "Plank platform with braces for a stylized arcade platformer.",
+      "tags": [
+        "Plank platform with braces",
+        "platformer",
+        "arcade",
+        "low poly"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "block-grass-corner-low.glb",
+      "id": "block-grass-corner-low",
+      "label": "Low rounded grass corner tile",
+      "summary": "Low rounded grass corner tile for a stylized arcade platformer.",
+      "tags": [
+        "Low rounded grass corner tile",
+        "platformer",
+        "arcade",
+        "low poly"
+      ],
+      "collision": "none"
+    },
+    {
+      "file": "hedge.glb",
+      "id": "hedge",
+      "label": "Straight game hedge module",
+      "summary": "Straight game hedge module for a stylized arcade platformer.",
+      "tags": [
+        "Straight game hedge module",
+        "platformer",
+        "arcade",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "tree-snow.glb",
+      "id": "tree-snow",
+      "label": "Snow-capped broadleaf tree",
+      "summary": "Snow-capped broadleaf tree for a stylized arcade platformer.",
+      "tags": [
+        "Snow-capped broadleaf tree",
+        "platformer",
+        "arcade",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "crate-item.glb",
+      "id": "crate-item",
+      "label": "Crate item",
+      "summary": "Crate item for a stylized arcade platformer.",
+      "tags": [
+        "Crate item",
+        "platformer",
+        "arcade",
+        "low poly"
+      ],
+      "collision": "none"
+    },
+    {
+      "file": "ladder-long.glb",
+      "id": "ladder-long",
+      "label": "Ladder long",
+      "summary": "Ladder long for a stylized arcade platformer.",
+      "tags": [
+        "Ladder long",
+        "platformer",
+        "arcade",
+        "low poly"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "spike-block.glb",
+      "id": "spike-block",
+      "label": "Spike block",
+      "summary": "Spike block for a stylized arcade platformer.",
+      "tags": [
+        "Spike block",
+        "platformer",
+        "arcade",
+        "low poly"
+      ],
+      "collision": "box"
+    }
+  ]
+}

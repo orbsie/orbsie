@@ -1,0 +1,241 @@
+{
+  "sourcePageUrl": "https://kenney.nl/assets/modular-space-kit",
+  "downloadUrl": "https://kenney.nl/download-link/6173736574732f6d6f64756c61722d73706163652d6b6974",
+  "archiveSha256": "f394f7fd9eaf29c9de7e090e55b69926f699841af33b0b116f5cc0088de8a4dc",
+  "licenseEntry": "License.txt",
+  "licenseSha256": "38d94a4c79768cf5dc65e55b85f2dedd9f4bad35e325db1d0e5898fc1b7c5bbb",
+  "sourceId": "kenney-modular-space-kit-20261214",
+  "namespace": "kenney.space",
+  "title": "Kenney Modular Space Kit",
+  "publisher": "Kenney",
+  "authorAttribution": "Kenney (www.kenney.nl)",
+  "version": "1.0",
+  "downloadedAt": "2026-12-14",
+  "modelRoot": "Models/GLB format",
+  "storage": "gcs",
+  "format": "external-glb",
+  "atlas": "Textures/colormap.png",
+  "assets": [
+    {
+      "file": "cables.glb",
+      "id": "cables",
+      "label": "Loose yellow and blue cables",
+      "summary": "Loose yellow and blue cables for modular science-fiction interiors.",
+      "tags": [
+        "Loose yellow and blue cables",
+        "space station",
+        "sci-fi",
+        "modular"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "gate-lasers.glb",
+      "id": "gate-lasers",
+      "label": "Sci-fi gate with orange laser bars",
+      "summary": "Sci-fi gate with orange laser bars for modular science-fiction interiors.",
+      "tags": [
+        "Sci-fi gate with orange laser bars",
+        "space station",
+        "sci-fi",
+        "modular"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "room-corner.glb",
+      "id": "room-corner",
+      "label": "Space room corner",
+      "summary": "Space room corner for modular science-fiction interiors.",
+      "tags": [
+        "Space room corner",
+        "space station",
+        "sci-fi",
+        "modular"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "stairs-wide.glb",
+      "id": "stairs-wide",
+      "label": "Space stairs wide",
+      "summary": "Space stairs wide for modular science-fiction interiors.",
+      "tags": [
+        "Space stairs wide",
+        "space station",
+        "sci-fi",
+        "modular"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "corridor-corner.glb",
+      "id": "corridor-corner",
+      "label": "Space corridor corner",
+      "summary": "Space corridor corner for modular science-fiction interiors.",
+      "tags": [
+        "Space corridor corner",
+        "space station",
+        "sci-fi",
+        "modular"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "gate.glb",
+      "id": "gate",
+      "label": "Open sci-fi gate frame",
+      "summary": "Open sci-fi gate frame for modular science-fiction interiors.",
+      "tags": [
+        "Open sci-fi gate frame",
+        "space station",
+        "sci-fi",
+        "modular"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "corridor-end.glb",
+      "id": "corridor-end",
+      "label": "Space corridor end",
+      "summary": "Space corridor end for modular science-fiction interiors.",
+      "tags": [
+        "Space corridor end",
+        "space station",
+        "sci-fi",
+        "modular"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "room-large.glb",
+      "id": "room-large",
+      "label": "Space room large",
+      "summary": "Space room large for modular science-fiction interiors.",
+      "tags": [
+        "Space room large",
+        "space station",
+        "sci-fi",
+        "modular"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "corridor-intersection.glb",
+      "id": "corridor-intersection",
+      "label": "Space corridor intersection",
+      "summary": "Space corridor intersection for modular science-fiction interiors.",
+      "tags": [
+        "Space corridor intersection",
+        "space station",
+        "sci-fi",
+        "modular"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "corridor-junction.glb",
+      "id": "corridor-junction",
+      "label": "Space corridor junction",
+      "summary": "Space corridor junction for modular science-fiction interiors.",
+      "tags": [
+        "Space corridor junction",
+        "space station",
+        "sci-fi",
+        "modular"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "room-small.glb",
+      "id": "room-small",
+      "label": "Space room small",
+      "summary": "Space room small for modular science-fiction interiors.",
+      "tags": [
+        "Space room small",
+        "space station",
+        "sci-fi",
+        "modular"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "corridor-transition.glb",
+      "id": "corridor-transition",
+      "label": "Space corridor transition",
+      "summary": "Space corridor transition for modular science-fiction interiors.",
+      "tags": [
+        "Space corridor transition",
+        "space station",
+        "sci-fi",
+        "modular"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "template-floor-layer-hole.glb",
+      "id": "template-floor-layer-hole",
+      "label": "Sci-fi scaffold with floor opening",
+      "summary": "Sci-fi scaffold with floor opening for modular science-fiction interiors.",
+      "tags": [
+        "Sci-fi scaffold with floor opening",
+        "space station",
+        "sci-fi",
+        "modular"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "corridor-wide-corner.glb",
+      "id": "corridor-wide-corner",
+      "label": "Space corridor wide corner",
+      "summary": "Space corridor wide corner for modular science-fiction interiors.",
+      "tags": [
+        "Space corridor wide corner",
+        "space station",
+        "sci-fi",
+        "modular"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "template-floor-layer-raised.glb",
+      "id": "template-floor-layer-raised",
+      "label": "Raised sci-fi scaffold platform",
+      "summary": "Raised sci-fi scaffold platform for modular science-fiction interiors.",
+      "tags": [
+        "Raised sci-fi scaffold platform",
+        "space station",
+        "sci-fi",
+        "modular"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "room-wide.glb",
+      "id": "room-wide",
+      "label": "Space room wide",
+      "summary": "Space room wide for modular science-fiction interiors.",
+      "tags": [
+        "Space room wide",
+        "space station",
+        "sci-fi",
+        "modular"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "corridor-wide-end.glb",
+      "id": "corridor-wide-end",
+      "label": "Space corridor wide end",
+      "summary": "Space corridor wide end for modular science-fiction interiors.",
+      "tags": [
+        "Space corridor wide end",
+        "space station",
+        "sci-fi",
+        "modular"
+      ],
+      "collision": "visual-only"
+    }
+  ]
+}

@@ -1,0 +1,370 @@
+{
+  "sourcePageUrl": "https://kenney.nl/assets/castle-kit",
+  "downloadUrl": "https://kenney.nl/download-link/6173736574732f636173746c652d6b6974",
+  "archiveSha256": "921f3f73927bb23106cae34bc21d5ab4b033a9fc120475e96f714a406e3169df",
+  "licenseEntry": "License.txt",
+  "licenseSha256": "aac944f18106b3a3e29c6fdeec02523d4cab4c735abc01f5a8fa88a79ae173ef",
+  "sourceId": "kenney-castle-kit-20261214",
+  "namespace": "kenney.castle",
+  "title": "Kenney Castle Kit",
+  "publisher": "Kenney",
+  "authorAttribution": "Kenney (www.kenney.nl)",
+  "version": "2.0",
+  "downloadedAt": "2026-12-14",
+  "modelRoot": "Models/GLB format",
+  "storage": "gcs",
+  "format": "external-glb",
+  "atlas": "Textures/colormap.png",
+  "assets": [
+    {
+      "file": "door.glb",
+      "id": "door",
+      "label": "Arched blue-trim door insert",
+      "summary": "Arched blue-trim door insert for a sandy medieval fortress.",
+      "tags": [
+        "Arched blue-trim door insert",
+        "castle",
+        "fortress",
+        "medieval",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "gate.glb",
+      "id": "gate",
+      "label": "Barred arched gate panel",
+      "summary": "Barred arched gate panel for a sandy medieval fortress.",
+      "tags": [
+        "Barred arched gate panel",
+        "castle",
+        "fortress",
+        "medieval",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "metal-gate.glb",
+      "id": "metal-gate",
+      "label": "Metal gate rails",
+      "summary": "Metal gate rails for a sandy medieval fortress.",
+      "tags": [
+        "Metal gate rails",
+        "castle",
+        "fortress",
+        "medieval",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "tower-base.glb",
+      "id": "tower-base",
+      "label": "Tower base",
+      "summary": "Tower base for a sandy medieval fortress.",
+      "tags": [
+        "Tower base",
+        "castle",
+        "fortress",
+        "medieval",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "bridge-draw.glb",
+      "id": "bridge-draw",
+      "label": "Wooden drawbridge deck",
+      "summary": "Wooden drawbridge deck for a sandy medieval fortress.",
+      "tags": [
+        "Wooden drawbridge deck",
+        "castle",
+        "fortress",
+        "medieval",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "rocks-large.glb",
+      "id": "rocks-large",
+      "label": "Dark castle boulder cluster",
+      "summary": "Dark castle boulder cluster for a sandy medieval fortress.",
+      "tags": [
+        "Dark castle boulder cluster",
+        "castle",
+        "fortress",
+        "medieval",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "ground-hills.glb",
+      "id": "ground-hills",
+      "label": "Grassy castle mound",
+      "summary": "Grassy castle mound for a sandy medieval fortress.",
+      "tags": [
+        "Grassy castle mound",
+        "castle",
+        "fortress",
+        "medieval",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "flag-banner-long.glb",
+      "id": "flag-banner-long",
+      "label": "Long hanging castle banner",
+      "summary": "Long hanging castle banner for a sandy medieval fortress.",
+      "tags": [
+        "Long hanging castle banner",
+        "castle",
+        "fortress",
+        "medieval",
+        "stylized"
+      ],
+      "collision": "none"
+    },
+    {
+      "file": "stairs-stone-square.glb",
+      "id": "stairs-stone-square",
+      "label": "Stone stair block",
+      "summary": "Stone stair block for a sandy medieval fortress.",
+      "tags": [
+        "Stone stair block",
+        "castle",
+        "fortress",
+        "medieval",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "wall-corner-half-tower.glb",
+      "id": "wall-corner-half-tower",
+      "label": "Half-tower wall junction",
+      "summary": "Half-tower wall junction for a sandy medieval fortress.",
+      "tags": [
+        "Half-tower wall junction",
+        "castle",
+        "fortress",
+        "medieval",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "tree-log.glb",
+      "id": "tree-log",
+      "label": "Tree log",
+      "summary": "Tree log for a sandy medieval fortress.",
+      "tags": [
+        "Tree log",
+        "castle",
+        "fortress",
+        "medieval",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "siege-ballista.glb",
+      "id": "siege-ballista",
+      "label": "Siege ballista",
+      "summary": "Siege ballista for a sandy medieval fortress.",
+      "tags": [
+        "Siege ballista",
+        "castle",
+        "fortress",
+        "medieval",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "tower-hexagon-base.glb",
+      "id": "tower-hexagon-base",
+      "label": "Tower hexagon base",
+      "summary": "Tower hexagon base for a sandy medieval fortress.",
+      "tags": [
+        "Tower hexagon base",
+        "castle",
+        "fortress",
+        "medieval",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "bridge-straight-pillar.glb",
+      "id": "bridge-straight-pillar",
+      "label": "Stone bridge support pier",
+      "summary": "Stone bridge support pier for a sandy medieval fortress.",
+      "tags": [
+        "Stone bridge support pier",
+        "castle",
+        "fortress",
+        "medieval",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "bridge-straight.glb",
+      "id": "bridge-straight",
+      "label": "Stone bridge arch module",
+      "summary": "Stone bridge arch module for a sandy medieval fortress.",
+      "tags": [
+        "Stone bridge arch module",
+        "castle",
+        "fortress",
+        "medieval",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "tower-hexagon-mid.glb",
+      "id": "tower-hexagon-mid",
+      "label": "Hexagonal tower middle",
+      "summary": "Hexagonal tower middle for a sandy medieval fortress.",
+      "tags": [
+        "Hexagonal tower middle",
+        "castle",
+        "fortress",
+        "medieval",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "wall-corner-slant.glb",
+      "id": "wall-corner-slant",
+      "label": "Slanted castle parapet corner",
+      "summary": "Slanted castle parapet corner for a sandy medieval fortress.",
+      "tags": [
+        "Slanted castle parapet corner",
+        "castle",
+        "fortress",
+        "medieval",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "flag-wide.glb",
+      "id": "flag-wide",
+      "label": "Wide castle crest flag",
+      "summary": "Wide castle crest flag for a sandy medieval fortress.",
+      "tags": [
+        "Wide castle crest flag",
+        "castle",
+        "fortress",
+        "medieval",
+        "stylized"
+      ],
+      "collision": "none"
+    },
+    {
+      "file": "tree-trunk.glb",
+      "id": "tree-trunk",
+      "label": "Cut tree stump",
+      "summary": "Cut tree stump for a sandy medieval fortress.",
+      "tags": [
+        "Cut tree stump",
+        "castle",
+        "fortress",
+        "medieval",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "wall-corner.glb",
+      "id": "wall-corner",
+      "label": "Wall corner",
+      "summary": "Wall corner for a sandy medieval fortress.",
+      "tags": [
+        "Wall corner",
+        "castle",
+        "fortress",
+        "medieval",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "siege-catapult.glb",
+      "id": "siege-catapult",
+      "label": "Siege catapult",
+      "summary": "Siege catapult for a sandy medieval fortress.",
+      "tags": [
+        "Siege catapult",
+        "castle",
+        "fortress",
+        "medieval",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "flag.glb",
+      "id": "flag",
+      "label": "Blue castle pole flag",
+      "summary": "Blue castle pole flag for a sandy medieval fortress.",
+      "tags": [
+        "Blue castle pole flag",
+        "castle",
+        "fortress",
+        "medieval",
+        "stylized"
+      ],
+      "collision": "none"
+    },
+    {
+      "file": "wall-doorway.glb",
+      "id": "wall-doorway",
+      "label": "Wall doorway",
+      "summary": "Wall doorway for a sandy medieval fortress.",
+      "tags": [
+        "Wall doorway",
+        "castle",
+        "fortress",
+        "medieval",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "tower-hexagon-roof.glb",
+      "id": "tower-hexagon-roof",
+      "label": "Blue hexagonal tower roof",
+      "summary": "Blue hexagonal tower roof for a sandy medieval fortress.",
+      "tags": [
+        "Blue hexagonal tower roof",
+        "castle",
+        "fortress",
+        "medieval",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "siege-ram.glb",
+      "id": "siege-ram",
+      "label": "Siege ram",
+      "summary": "Siege ram for a sandy medieval fortress.",
+      "tags": [
+        "Siege ram",
+        "castle",
+        "fortress",
+        "medieval",
+        "stylized"
+      ],
+      "collision": "box"
+    }
+  ]
+}

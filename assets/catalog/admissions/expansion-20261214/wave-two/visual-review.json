@@ -1,0 +1,2598 @@
+{
+  "reviewer": "Codex visual review with independent product review",
+  "browserReportSha256": "f85d3245cec7f3d7bfa1b24ca0605d4fd6e5921da7e06f536ab33aeda4a6bf4b",
+  "decisions": [
+    {
+      "id": "kaykit.prototype.wall",
+      "sha256": "c95452f5efaae7408e09e97e26da67fd20d2fab2071e1ef4ea58ef5b4557577a",
+      "evidenceSourceId": "kaykit-prototype-bits-20261214",
+      "evidenceSha256": "9e9477ad223f7c8f30ce6a97963ebfe1aaf533bcc869888de31b47c748ed387b",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kaykit.prototype.box-a",
+      "sha256": "31e9adaf5635ee311f3bacd0aa04e40241d64698d7e7baafa6886025a4ded076",
+      "evidenceSourceId": "kaykit-prototype-bits-20261214",
+      "evidenceSha256": "9e9477ad223f7c8f30ce6a97963ebfe1aaf533bcc869888de31b47c748ed387b",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kaykit.prototype.can-a",
+      "sha256": "2b9a614233e604272cb9427cefb78d85e9bdde710a43b8dafdb08cfd9a5249d8",
+      "evidenceSourceId": "kaykit-prototype-bits-20261214",
+      "evidenceSha256": "9e9477ad223f7c8f30ce6a97963ebfe1aaf533bcc869888de31b47c748ed387b",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kaykit.prototype.floor",
+      "sha256": "8bf12489691c622038108f99f9986c6ed76b01e246b8afbd4959e9c06e69974f",
+      "evidenceSourceId": "kaykit-prototype-bits-20261214",
+      "evidenceSha256": "9e9477ad223f7c8f30ce6a97963ebfe1aaf533bcc869888de31b47c748ed387b",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kaykit.prototype.coin-a",
+      "sha256": "4d780842c9c4811622f32acb611507a9c9c651ad6c14ff13b6ce253cf27d7579",
+      "evidenceSourceId": "kaykit-prototype-bits-20261214",
+      "evidenceSha256": "9e9477ad223f7c8f30ce6a97963ebfe1aaf533bcc869888de31b47c748ed387b",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kaykit.prototype.door-a",
+      "sha256": "f899bdce7f025050119876d9379a573622912b89d21670299b21dea9acdd2540",
+      "evidenceSourceId": "kaykit-prototype-bits-20261214",
+      "evidenceSha256": "9e9477ad223f7c8f30ce6a97963ebfe1aaf533bcc869888de31b47c748ed387b",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kaykit.prototype.target",
+      "sha256": "84945e83b9a6ec289f8b98049192ac3f0ad1a2d4bcc479c8e14840781d5fb45f",
+      "evidenceSourceId": "kaykit-prototype-bits-20261214",
+      "evidenceSha256": "9e9477ad223f7c8f30ce6a97963ebfe1aaf533bcc869888de31b47c748ed387b",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kaykit.prototype.barrel-a",
+      "sha256": "ed9952b09c15e8497fc9b40a69472de7d6b456b2627e77e145b341361807dfbc",
+      "evidenceSourceId": "kaykit-prototype-bits-20261214",
+      "evidenceSha256": "9e9477ad223f7c8f30ce6a97963ebfe1aaf533bcc869888de31b47c748ed387b",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kaykit.prototype.pillar-a",
+      "sha256": "a8b964640d325197e4ed49020211b74f41cf736317300d907c37fe459d4b4c8e",
+      "evidenceSourceId": "kaykit-prototype-bits-20261214",
+      "evidenceSha256": "9e9477ad223f7c8f30ce6a97963ebfe1aaf533bcc869888de31b47c748ed387b",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kaykit.prototype.dummy-base",
+      "sha256": "d205df449aa22b7c88194e826c4d9a8dadd109ca631186f0076744db627c6e6b",
+      "evidenceSourceId": "kaykit-prototype-bits-20261214",
+      "evidenceSha256": "9e9477ad223f7c8f30ce6a97963ebfe1aaf533bcc869888de31b47c748ed387b",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kaykit.prototype.pallet-large",
+      "sha256": "cad872762f3cb71f4c0b6ebba0307d100b4bbb52ca35d9d4e4c811654d046170",
+      "evidenceSourceId": "kaykit-prototype-bits-20261214",
+      "evidenceSha256": "9e9477ad223f7c8f30ce6a97963ebfe1aaf533bcc869888de31b47c748ed387b",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kaykit.prototype.table-medium",
+      "sha256": "a02e5a3a1ae2d4cb993a9fca302a6cf64d929117a3a21a5468f164803b99f522",
+      "evidenceSourceId": "kaykit-prototype-bits-20261214",
+      "evidenceSha256": "9e9477ad223f7c8f30ce6a97963ebfe1aaf533bcc869888de31b47c748ed387b",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kaykit.prototype.primitive-beam",
+      "sha256": "b86bc1de9e12128a019dc088e578a65dd4c3bde5c4a892e477e00f9bd2baa52d",
+      "evidenceSourceId": "kaykit-prototype-bits-20261214",
+      "evidenceSha256": "9e9477ad223f7c8f30ce6a97963ebfe1aaf533bcc869888de31b47c748ed387b",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kaykit.prototype.cube-prototype-small",
+      "sha256": "b00dc61dfc70a3ce0c548a427a28ae69cfb4b36a90a0c688edc42c0c3a7118f2",
+      "evidenceSourceId": "kaykit-prototype-bits-20261214",
+      "evidenceSha256": "9e9477ad223f7c8f30ce6a97963ebfe1aaf533bcc869888de31b47c748ed387b",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kaykit.prototype.box-b",
+      "sha256": "4b4da3075e00ecadb9374aa9936fd57c4c303c8c2fb705740ec3ab5fc97bcf6b",
+      "evidenceSourceId": "kaykit-prototype-bits-20261214",
+      "evidenceSha256": "9e9477ad223f7c8f30ce6a97963ebfe1aaf533bcc869888de31b47c748ed387b",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kaykit.prototype.pillar-b",
+      "sha256": "c492b032aa4e7e28bdda9c8749d2cf4ad2a27583deaf953ca0755d3c2608a489",
+      "evidenceSourceId": "kaykit-prototype-bits-20261214",
+      "evidenceSha256": "9e9477ad223f7c8f30ce6a97963ebfe1aaf533bcc869888de31b47c748ed387b",
+      "decision": "reject",
+      "notes": "Withheld as a close visual variant or a redundant basic component in this cohort."
+    },
+    {
+      "id": "kaykit.prototype.pallet-small",
+      "sha256": "e9f94a7ecc0b3691b70d15dfd5f1386e9890fd8936a05bc48ab880b3eef79134",
+      "evidenceSourceId": "kaykit-prototype-bits-20261214",
+      "evidenceSha256": "9e9477ad223f7c8f30ce6a97963ebfe1aaf533bcc869888de31b47c748ed387b",
+      "decision": "reject",
+      "notes": "Withheld as a close visual variant or a redundant basic component in this cohort."
+    },
+    {
+      "id": "kaykit.prototype.primitive-cube",
+      "sha256": "57cf19347a1f2836dd2508cbf676ce12ef17f3fa59ea39847c1dd8827ba90426",
+      "evidenceSourceId": "kaykit-prototype-bits-20261214",
+      "evidenceSha256": "9e9477ad223f7c8f30ce6a97963ebfe1aaf533bcc869888de31b47c748ed387b",
+      "decision": "reject",
+      "notes": "Withheld as a close visual variant or a redundant basic component in this cohort."
+    },
+    {
+      "id": "kaykit.prototype.wall-decorated",
+      "sha256": "e600420ed4d10fa844963748ac566d669701056ff62eb4c4eaa92ee465d5daa4",
+      "evidenceSourceId": "kaykit-prototype-bits-20261214",
+      "evidenceSha256": "9e9477ad223f7c8f30ce6a97963ebfe1aaf533bcc869888de31b47c748ed387b",
+      "decision": "reject",
+      "notes": "Withheld as a close visual variant or a redundant basic component in this cohort."
+    },
+    {
+      "id": "kaykit.prototype.floor-prototype",
+      "sha256": "94eec91e9781851e2117466c9754a043c80e29fe9de7caee47e0248cf7f15ecf",
+      "evidenceSourceId": "kaykit-prototype-bits-20261214",
+      "evidenceSha256": "9e9477ad223f7c8f30ce6a97963ebfe1aaf533bcc869888de31b47c748ed387b",
+      "decision": "reject",
+      "notes": "Withheld as a close visual variant or a redundant basic component in this cohort."
+    },
+    {
+      "id": "kaykit.prototype.target-pieces-a",
+      "sha256": "2730dc06219dbcc965337399368f22235abff53cc3806ac9b2605bff117687fb",
+      "evidenceSourceId": "kaykit-prototype-bits-20261214",
+      "evidenceSha256": "9e9477ad223f7c8f30ce6a97963ebfe1aaf533bcc869888de31b47c748ed387b",
+      "decision": "reject",
+      "notes": "Withheld as a close visual variant or a redundant basic component in this cohort."
+    },
+    {
+      "id": "kaykit.prototype.door-a-decorated",
+      "sha256": "48173abb6c18f851f25ba1028a3536a24c204cac67b214ca85f3e61acfb72f99",
+      "evidenceSourceId": "kaykit-prototype-bits-20261214",
+      "evidenceSha256": "9e9477ad223f7c8f30ce6a97963ebfe1aaf533bcc869888de31b47c748ed387b",
+      "decision": "reject",
+      "notes": "Withheld as a close visual variant or a redundant basic component in this cohort."
+    },
+    {
+      "id": "kaykit.prototype.table-medium-decorated",
+      "sha256": "b6099786a8aaab4e1230092ae44ad05a244d88719a0608cda03e4e01bee2a64f",
+      "evidenceSourceId": "kaykit-prototype-bits-20261214",
+      "evidenceSha256": "9e9477ad223f7c8f30ce6a97963ebfe1aaf533bcc869888de31b47c748ed387b",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kaykit.prototype.box-c",
+      "sha256": "d3789aa256be6a412c7013262fee6b392c8503d32ea88c0b34b298974fdbc546",
+      "evidenceSourceId": "kaykit-prototype-bits-20261214",
+      "evidenceSha256": "9e9477ad223f7c8f30ce6a97963ebfe1aaf533bcc869888de31b47c748ed387b",
+      "decision": "reject",
+      "notes": "Withheld as a close visual variant or a redundant basic component in this cohort."
+    },
+    {
+      "id": "kaykit.prototype.door-b",
+      "sha256": "9cc8e6d74e804b87fe1746986dad309daed6b4e1e982a64ea0ada422b6c34dda",
+      "evidenceSourceId": "kaykit-prototype-bits-20261214",
+      "evidenceSha256": "9e9477ad223f7c8f30ce6a97963ebfe1aaf533bcc869888de31b47c748ed387b",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kaykit.prototype.wall-doorway",
+      "sha256": "8f3b837a8e0d890532424f82bf712466bee8762241a8b95033dad66fbebf4d31",
+      "evidenceSourceId": "kaykit-prototype-bits-20261214",
+      "evidenceSha256": "9e9477ad223f7c8f30ce6a97963ebfe1aaf533bcc869888de31b47c748ed387b",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kaykit.prototype.target-pieces-b",
+      "sha256": "f2046ec600ddc69d0e3c593f942dca619841eb0dc99f5852a6ec310d722f0b93",
+      "evidenceSourceId": "kaykit-prototype-bits-20261214",
+      "evidenceSha256": "9e9477ad223f7c8f30ce6a97963ebfe1aaf533bcc869888de31b47c748ed387b",
+      "decision": "reject",
+      "notes": "Withheld as a close visual variant or a redundant basic component in this cohort."
+    },
+    {
+      "id": "kaykit.prototype.primitive-doorway",
+      "sha256": "44476aeef04cd60e8a4c7c4d4e05739385b67e14692c7b307d7ab3ee92e87444",
+      "evidenceSourceId": "kaykit-prototype-bits-20261214",
+      "evidenceSha256": "9e9477ad223f7c8f30ce6a97963ebfe1aaf533bcc869888de31b47c748ed387b",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kaykit.prototype.table-medium-long",
+      "sha256": "f796285b2c70e63b9c42fa260e5286184aaf20e20194a5be1a1ac4321bedf2bb",
+      "evidenceSourceId": "kaykit-prototype-bits-20261214",
+      "evidenceSha256": "9e9477ad223f7c8f30ce6a97963ebfe1aaf533bcc869888de31b47c748ed387b",
+      "decision": "reject",
+      "notes": "Withheld as a close visual variant or a redundant basic component in this cohort."
+    },
+    {
+      "id": "kaykit.prototype.pallet-small-decorated-a",
+      "sha256": "fc62b33fc1f564d25c475fe209c31e768a247e2825d8b9fed4829c7ca0767498",
+      "evidenceSourceId": "kaykit-prototype-bits-20261214",
+      "evidenceSha256": "9e9477ad223f7c8f30ce6a97963ebfe1aaf533bcc869888de31b47c748ed387b",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.castle.door",
+      "sha256": "449d694249cecf40ea9f5165d529cf9a30f33498b57c00f79eaf94c6f3071d04",
+      "evidenceSourceId": "kenney-castle-kit-20261214",
+      "evidenceSha256": "0df7c7c3903152cf45efba709dab8f45e5424acb198026f5f142ce34cee23d78",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.castle.gate",
+      "sha256": "19e4aad29307fea3d044a2eb1b840027a010702803ee1cff435dbf813e6411a4",
+      "evidenceSourceId": "kenney-castle-kit-20261214",
+      "evidenceSha256": "0df7c7c3903152cf45efba709dab8f45e5424acb198026f5f142ce34cee23d78",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.castle.metal-gate",
+      "sha256": "5799ec70148e4911fff267c46435635883c18cc3ed095d7f10bbbfd566f6d4a2",
+      "evidenceSourceId": "kenney-castle-kit-20261214",
+      "evidenceSha256": "0df7c7c3903152cf45efba709dab8f45e5424acb198026f5f142ce34cee23d78",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.castle.tower-base",
+      "sha256": "96f63df0a218c296407c83940a0b928a76c5a73b41425f8bbfed411260d2ffd7",
+      "evidenceSourceId": "kenney-castle-kit-20261214",
+      "evidenceSha256": "0df7c7c3903152cf45efba709dab8f45e5424acb198026f5f142ce34cee23d78",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.castle.tree-large",
+      "sha256": "519e91c31bd38bfe9651e39e9a0045ff1461468811260cb14fc164c6aec30896",
+      "evidenceSourceId": "kenney-castle-kit-20261214",
+      "evidenceSha256": "0df7c7c3903152cf45efba709dab8f45e5424acb198026f5f142ce34cee23d78",
+      "decision": "reject",
+      "notes": "Withheld as a close visual variant or a redundant basic component in this cohort."
+    },
+    {
+      "id": "kenney.castle.bridge-draw",
+      "sha256": "84a009cc8414c29e9c3de8bcf08e0dd1b5e216663db866a44845224210929e3d",
+      "evidenceSourceId": "kenney-castle-kit-20261214",
+      "evidenceSha256": "0df7c7c3903152cf45efba709dab8f45e5424acb198026f5f142ce34cee23d78",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.castle.rocks-large",
+      "sha256": "7341f22fcda2ef3822733c82cfbf3bf572559dc21ba029db3049da491dacf3d3",
+      "evidenceSourceId": "kenney-castle-kit-20261214",
+      "evidenceSha256": "0df7c7c3903152cf45efba709dab8f45e5424acb198026f5f142ce34cee23d78",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.castle.ground-hills",
+      "sha256": "0bc0e4f6b286d8ed7f84ddadaf8522a1c39a7594d318fffb63e1aae275adcd09",
+      "evidenceSourceId": "kenney-castle-kit-20261214",
+      "evidenceSha256": "0df7c7c3903152cf45efba709dab8f45e5424acb198026f5f142ce34cee23d78",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.castle.flag-banner-long",
+      "sha256": "cecbe93ef5411629a7c32975e82f2b60e41e05ff52317eec5c15714aa7a72994",
+      "evidenceSourceId": "kenney-castle-kit-20261214",
+      "evidenceSha256": "0df7c7c3903152cf45efba709dab8f45e5424acb198026f5f142ce34cee23d78",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.castle.stairs-stone-square",
+      "sha256": "828115c797bdddceb185ebc5ad9d8abf33f864069c9ef2f3ad418d5d35400fa4",
+      "evidenceSourceId": "kenney-castle-kit-20261214",
+      "evidenceSha256": "0df7c7c3903152cf45efba709dab8f45e5424acb198026f5f142ce34cee23d78",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.castle.wall-corner-half-tower",
+      "sha256": "08b71998fc3b43960a5033916daaf77a3a7a43da8ca9b978a1a16d8c0f0231e1",
+      "evidenceSourceId": "kenney-castle-kit-20261214",
+      "evidenceSha256": "0df7c7c3903152cf45efba709dab8f45e5424acb198026f5f142ce34cee23d78",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.castle.siege-ballista-demolished",
+      "sha256": "1f02b30c88d947734ba670a0a80e1362bed6b1e7af7a30a155f7f6877e672eac",
+      "evidenceSourceId": "kenney-castle-kit-20261214",
+      "evidenceSha256": "0df7c7c3903152cf45efba709dab8f45e5424acb198026f5f142ce34cee23d78",
+      "decision": "reject",
+      "notes": "Withheld as a close visual variant or a redundant basic component in this cohort."
+    },
+    {
+      "id": "kenney.castle.tree-log",
+      "sha256": "60e709073212e7c2e5f7359d43e82b4e516deafa97f9be7fcd54328327d8032e",
+      "evidenceSourceId": "kenney-castle-kit-20261214",
+      "evidenceSha256": "0df7c7c3903152cf45efba709dab8f45e5424acb198026f5f142ce34cee23d78",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.castle.rocks-small",
+      "sha256": "2604aa79128586afd185e0446a8aaa2fe075e99a7e496cce13ffed0c5a1466c4",
+      "evidenceSourceId": "kenney-castle-kit-20261214",
+      "evidenceSha256": "0df7c7c3903152cf45efba709dab8f45e5424acb198026f5f142ce34cee23d78",
+      "decision": "reject",
+      "notes": "Withheld as a close visual variant or a redundant basic component in this cohort."
+    },
+    {
+      "id": "kenney.castle.stairs-stone",
+      "sha256": "a02674fa80bdab6bfc3a9ec5e420d3a7011fe5ae2dd8e1c2906c38c3343c0c88",
+      "evidenceSourceId": "kenney-castle-kit-20261214",
+      "evidenceSha256": "0df7c7c3903152cf45efba709dab8f45e5424acb198026f5f142ce34cee23d78",
+      "decision": "reject",
+      "notes": "Withheld as a close visual variant or a redundant basic component in this cohort."
+    },
+    {
+      "id": "kenney.castle.siege-ballista",
+      "sha256": "a989bd48eca753b40f5462bd1039e0e10ee87cd0892cacfe97b7e40d68374092",
+      "evidenceSourceId": "kenney-castle-kit-20261214",
+      "evidenceSha256": "0df7c7c3903152cf45efba709dab8f45e5424acb198026f5f142ce34cee23d78",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.castle.wall-corner-half",
+      "sha256": "1aa6c40776dbdd9fbbf4530f6eaab425b39d7bed761dca38234183a983db16fc",
+      "evidenceSourceId": "kenney-castle-kit-20261214",
+      "evidenceSha256": "0df7c7c3903152cf45efba709dab8f45e5424acb198026f5f142ce34cee23d78",
+      "decision": "reject",
+      "notes": "Withheld as a close visual variant or a redundant basic component in this cohort."
+    },
+    {
+      "id": "kenney.castle.flag-banner-short",
+      "sha256": "6e301eca0eaf9b4019a89b7b10e9bda62256ca248a9c859a4b368d20f8ae5f9b",
+      "evidenceSourceId": "kenney-castle-kit-20261214",
+      "evidenceSha256": "0df7c7c3903152cf45efba709dab8f45e5424acb198026f5f142ce34cee23d78",
+      "decision": "reject",
+      "notes": "Withheld as a close visual variant or a redundant basic component in this cohort."
+    },
+    {
+      "id": "kenney.castle.tower-hexagon-base",
+      "sha256": "181a1dcd9c2cb05168b41d2452bf8394e8e7644ba441ce22c8a201bc1ec15ab2",
+      "evidenceSourceId": "kenney-castle-kit-20261214",
+      "evidenceSha256": "0df7c7c3903152cf45efba709dab8f45e5424acb198026f5f142ce34cee23d78",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.castle.bridge-straight-pillar",
+      "sha256": "d51559160928d3e8d54d605fc2d814fb47a267757db4d3ca51d444f90db6f448",
+      "evidenceSourceId": "kenney-castle-kit-20261214",
+      "evidenceSha256": "0df7c7c3903152cf45efba709dab8f45e5424acb198026f5f142ce34cee23d78",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.castle.tree-small",
+      "sha256": "259aad96dafbe85280a25ccb401d6cd6ab43d589287e6b1e1b6224e6bd91561a",
+      "evidenceSourceId": "kenney-castle-kit-20261214",
+      "evidenceSha256": "0df7c7c3903152cf45efba709dab8f45e5424acb198026f5f142ce34cee23d78",
+      "decision": "reject",
+      "notes": "Withheld as a close visual variant or a redundant basic component in this cohort."
+    },
+    {
+      "id": "kenney.castle.flag-pennant",
+      "sha256": "dddfe5727767da59cea7f65549872b3ef4492c504a64c2cf1f9d289b85df44e1",
+      "evidenceSourceId": "kenney-castle-kit-20261214",
+      "evidenceSha256": "0df7c7c3903152cf45efba709dab8f45e5424acb198026f5f142ce34cee23d78",
+      "decision": "reject",
+      "notes": "Withheld as a close visual variant or a redundant basic component in this cohort."
+    },
+    {
+      "id": "kenney.castle.bridge-straight",
+      "sha256": "fde86bb3b85d755e5e231395cb5d34a68c97c03f223a16e92b7a657118dfaa24",
+      "evidenceSourceId": "kenney-castle-kit-20261214",
+      "evidenceSha256": "0df7c7c3903152cf45efba709dab8f45e5424acb198026f5f142ce34cee23d78",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.castle.tower-hexagon-mid",
+      "sha256": "00be2b3c7644aa1459aacc1e2f5111189e5bb0a4a7b472fba81eb21a1f55feac",
+      "evidenceSourceId": "kenney-castle-kit-20261214",
+      "evidenceSha256": "0df7c7c3903152cf45efba709dab8f45e5424acb198026f5f142ce34cee23d78",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.castle.wall-corner-slant",
+      "sha256": "330b9d05ef23fdb83f0eaad5c957d3b55bd937ff838a52fa1a9118531f48e8f1",
+      "evidenceSourceId": "kenney-castle-kit-20261214",
+      "evidenceSha256": "0df7c7c3903152cf45efba709dab8f45e5424acb198026f5f142ce34cee23d78",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.castle.siege-catapult-demolished",
+      "sha256": "075275cbc9d6c17f20dcf069723cc0a21d35e464694f4dd6d935ddea2950eda0",
+      "evidenceSourceId": "kenney-castle-kit-20261214",
+      "evidenceSha256": "0df7c7c3903152cf45efba709dab8f45e5424acb198026f5f142ce34cee23d78",
+      "decision": "reject",
+      "notes": "Withheld as a close visual variant or a redundant basic component in this cohort."
+    },
+    {
+      "id": "kenney.castle.flag-wide",
+      "sha256": "afc81888601c30909274378c3bcf7e813e7644c2ef3873cfef4134c9b8d85f29",
+      "evidenceSourceId": "kenney-castle-kit-20261214",
+      "evidenceSha256": "0df7c7c3903152cf45efba709dab8f45e5424acb198026f5f142ce34cee23d78",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.castle.tree-trunk",
+      "sha256": "5dd3bf3fb4e5e5048194a5d08c6d28653c882a2b7ecc31f982c29a647d029b87",
+      "evidenceSourceId": "kenney-castle-kit-20261214",
+      "evidenceSha256": "0df7c7c3903152cf45efba709dab8f45e5424acb198026f5f142ce34cee23d78",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.castle.wall-corner",
+      "sha256": "ba025131b6fa01ff5ddb68573ca79c0c3ec56b3798dac488a948d48e3230b097",
+      "evidenceSourceId": "kenney-castle-kit-20261214",
+      "evidenceSha256": "0df7c7c3903152cf45efba709dab8f45e5424acb198026f5f142ce34cee23d78",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.castle.siege-catapult",
+      "sha256": "f84ae5a172ef5e0cc49be77c571b7b4140fce947ed1d7bff2f6207f9a455159f",
+      "evidenceSourceId": "kenney-castle-kit-20261214",
+      "evidenceSha256": "0df7c7c3903152cf45efba709dab8f45e5424acb198026f5f142ce34cee23d78",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.castle.tower-hexagon-roof-secondary",
+      "sha256": "70ed3e5b3036f305c47be49810c0b44ce01b5c8e790040547b88bb0ac8fe9a09",
+      "evidenceSourceId": "kenney-castle-kit-20261214",
+      "evidenceSha256": "0df7c7c3903152cf45efba709dab8f45e5424acb198026f5f142ce34cee23d78",
+      "decision": "reject",
+      "notes": "Withheld as a close visual variant or a redundant basic component in this cohort."
+    },
+    {
+      "id": "kenney.castle.flag",
+      "sha256": "96e513fecb1674576ab8a4ab4ef0993284a27df0c9a932dd732c81c0c33839e2",
+      "evidenceSourceId": "kenney-castle-kit-20261214",
+      "evidenceSha256": "0df7c7c3903152cf45efba709dab8f45e5424acb198026f5f142ce34cee23d78",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.castle.wall-doorway",
+      "sha256": "1c83e86612ae7b11f5dae480d55ca25acce823a5953f0e0d3032be63bc6d4bb4",
+      "evidenceSourceId": "kenney-castle-kit-20261214",
+      "evidenceSha256": "0df7c7c3903152cf45efba709dab8f45e5424acb198026f5f142ce34cee23d78",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.castle.tower-hexagon-roof",
+      "sha256": "d8cbb43af7e8bacccb8c7091d9edd951a6f6c552faee50ffc2d2aa4a0eeca73a",
+      "evidenceSourceId": "kenney-castle-kit-20261214",
+      "evidenceSha256": "0df7c7c3903152cf45efba709dab8f45e5424acb198026f5f142ce34cee23d78",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.castle.siege-ram-demolished",
+      "sha256": "29e8d50f407ae4836501ef994732d6c5a3c43f9ebc1e17dd7efe5172908319e6",
+      "evidenceSourceId": "kenney-castle-kit-20261214",
+      "evidenceSha256": "0df7c7c3903152cf45efba709dab8f45e5424acb198026f5f142ce34cee23d78",
+      "decision": "reject",
+      "notes": "Withheld as a close visual variant or a redundant basic component in this cohort."
+    },
+    {
+      "id": "kenney.castle.siege-ram",
+      "sha256": "ae1cdb53b967daa8e0d3e85e2acd9d7a8430b8410d2dfd209941b75012717ea3",
+      "evidenceSourceId": "kenney-castle-kit-20261214",
+      "evidenceSha256": "0df7c7c3903152cf45efba709dab8f45e5424acb198026f5f142ce34cee23d78",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.furniture.bear",
+      "sha256": "fd87c08f81dcd652b1f7f61afae9d1f040fa1322ac4ddda6f543ed423b954aed",
+      "evidenceSourceId": "kenney-furniture-kit-20261214",
+      "evidenceSha256": "d1a264b89c0c9f97541a8ac79cb8674cccb1f36edc293dab7ca31fad91c279fd",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.furniture.desk",
+      "sha256": "0164fe828f028b321730fb8c74502e353583f751be74da1682d42fff7d3c5a42",
+      "evidenceSourceId": "kenney-furniture-kit-20261214",
+      "evidenceSha256": "d1a264b89c0c9f97541a8ac79cb8674cccb1f36edc293dab7ca31fad91c279fd",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.furniture.wall",
+      "sha256": "69273d5d623bddfce41d12d4e5eeb5621ea04f1edcbd8f35c00a60c2fd3258b7",
+      "evidenceSourceId": "kenney-furniture-kit-20261214",
+      "evidenceSha256": "d1a264b89c0c9f97541a8ac79cb8674cccb1f36edc293dab7ca31fad91c279fd",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.furniture.bench",
+      "sha256": "ba05a6d23a5a5a44da016757632070e47ff7587ce10e2f6d6d52328b4cf5489b",
+      "evidenceSourceId": "kenney-furniture-kit-20261214",
+      "evidenceSha256": "d1a264b89c0c9f97541a8ac79cb8674cccb1f36edc293dab7ca31fad91c279fd",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.furniture.books",
+      "sha256": "b8dc56e5d29f6fc1f4727fccb1b9642627fee9942c48060a00034e98df02701c",
+      "evidenceSourceId": "kenney-furniture-kit-20261214",
+      "evidenceSha256": "d1a264b89c0c9f97541a8ac79cb8674cccb1f36edc293dab7ca31fad91c279fd",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.furniture.chair",
+      "sha256": "c8a11eec93e89e31250ba91afc1b8d56c3bec7ae86640fd1239f595ff4180883",
+      "evidenceSourceId": "kenney-furniture-kit-20261214",
+      "evidenceSha256": "d1a264b89c0c9f97541a8ac79cb8674cccb1f36edc293dab7ca31fad91c279fd",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.furniture.dryer",
+      "sha256": "d8b727612fdfc141c0b56360f75b897f1b71d3420c8c0942b5ec626bd3c8303c",
+      "evidenceSourceId": "kenney-furniture-kit-20261214",
+      "evidenceSha256": "d1a264b89c0c9f97541a8ac79cb8674cccb1f36edc293dab7ca31fad91c279fd",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.furniture.radio",
+      "sha256": "1ba93d6ba6f049750853b4652b92f286f2898e527695a0705b75cc7615897fed",
+      "evidenceSourceId": "kenney-furniture-kit-20261214",
+      "evidenceSha256": "d1a264b89c0c9f97541a8ac79cb8674cccb1f36edc293dab7ca31fad91c279fd",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.furniture.table",
+      "sha256": "ff1a94498d023957f4bc3ff6f55a7a82977d336dbf01a573b3364f03afe5ff61",
+      "evidenceSourceId": "kenney-furniture-kit-20261214",
+      "evidenceSha256": "d1a264b89c0c9f97541a8ac79cb8674cccb1f36edc293dab7ca31fad91c279fd",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.furniture.laptop",
+      "sha256": "5fa8a1f4a71ab8d82ef64da77a6973ffd350c6d4557516069a4ffd4bb8d808af",
+      "evidenceSourceId": "kenney-furniture-kit-20261214",
+      "evidenceSha256": "d1a264b89c0c9f97541a8ac79cb8674cccb1f36edc293dab7ca31fad91c279fd",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.furniture.pillow",
+      "sha256": "6fae7c190d0b676ef3efd35e5178cef21dffb5c80e1257d8b537ad424da0e5f6",
+      "evidenceSourceId": "kenney-furniture-kit-20261214",
+      "evidenceSha256": "d1a264b89c0c9f97541a8ac79cb8674cccb1f36edc293dab7ca31fad91c279fd",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.furniture.stairs",
+      "sha256": "b442f997583e417fcb32ec89470ecc441b0556f416d3afe00e3f18c806e556a0",
+      "evidenceSourceId": "kenney-furniture-kit-20261214",
+      "evidenceSha256": "d1a264b89c0c9f97541a8ac79cb8674cccb1f36edc293dab7ca31fad91c279fd",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.furniture.toilet",
+      "sha256": "16165cfd03c56c2cb443b800570810a22ef770f65e7a468f6761d9dc14eaaeae",
+      "evidenceSourceId": "kenney-furniture-kit-20261214",
+      "evidenceSha256": "d1a264b89c0c9f97541a8ac79cb8674cccb1f36edc293dab7ca31fad91c279fd",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.furniture.bathtub",
+      "sha256": "54c405c7035aab63dc41e709dc3c50fc5bcfbc4cddc91ffc54188075a6d25d01",
+      "evidenceSourceId": "kenney-furniture-kit-20261214",
+      "evidenceSha256": "d1a264b89c0c9f97541a8ac79cb8674cccb1f36edc293dab7ca31fad91c279fd",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.furniture.doorway",
+      "sha256": "08983e299822140d580eb55d4b4e4e4552c37bb6e88571e41d2b7b5d2eef987e",
+      "evidenceSourceId": "kenney-furniture-kit-20261214",
+      "evidenceSha256": "d1a264b89c0c9f97541a8ac79cb8674cccb1f36edc293dab7ca31fad91c279fd",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.furniture.speaker",
+      "sha256": "78230b9fb382a937cb19e4bf7556ee9402d33ac80b1baaee2d2eb89493cfa1fc",
+      "evidenceSourceId": "kenney-furniture-kit-20261214",
+      "evidenceSha256": "d1a264b89c0c9f97541a8ac79cb8674cccb1f36edc293dab7ca31fad91c279fd",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.furniture.toaster",
+      "sha256": "38c1fb7b122be9997758c8ee855d87f28014cf282f24d66d39f4e8d8b236d2af",
+      "evidenceSourceId": "kenney-furniture-kit-20261214",
+      "evidenceSha256": "d1a264b89c0c9f97541a8ac79cb8674cccb1f36edc293dab7ca31fad91c279fd",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.furniture.bed-bunk",
+      "sha256": "a3eccbc4a04340dd84878d959e15eede76f517fb8d4de6862ca46877c88d764e",
+      "evidenceSourceId": "kenney-furniture-kit-20261214",
+      "evidenceSha256": "d1a264b89c0c9f97541a8ac79cb8674cccb1f36edc293dab7ca31fad91c279fd",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.furniture.paneling",
+      "sha256": "69234bb71f54b0241ef6b78c3c7aa8aa855aae745475645f9adec4895296a96c",
+      "evidenceSourceId": "kenney-furniture-kit-20261214",
+      "evidenceSha256": "d1a264b89c0c9f97541a8ac79cb8674cccb1f36edc293dab7ca31fad91c279fd",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.furniture.trashcan",
+      "sha256": "e0ccc1fe50cbd05386477fdff527171d1cf7c0de2ba7ff3233f8d9561feb2561",
+      "evidenceSourceId": "kenney-furniture-kit-20261214",
+      "evidenceSha256": "d1a264b89c0c9f97541a8ac79cb8674cccb1f36edc293dab7ca31fad91c279fd",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.furniture.coat-rack",
+      "sha256": "0f56540d57367ea6fea6b9aedf305d4fc58abeec8ff3b039dbff44360d819c76",
+      "evidenceSourceId": "kenney-furniture-kit-20261214",
+      "evidenceSha256": "d1a264b89c0c9f97541a8ac79cb8674cccb1f36edc293dab7ca31fad91c279fd",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.furniture.stool-bar",
+      "sha256": "a86167a9f92401a61fec7e509ad089ecc552d0f299743add3aeb919acb24e341",
+      "evidenceSourceId": "kenney-furniture-kit-20261214",
+      "evidenceSha256": "d1a264b89c0c9f97541a8ac79cb8674cccb1f36edc293dab7ca31fad91c279fd",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.furniture.hood-large",
+      "sha256": "e9b60fa02bba74d99103e8ba9d7ca99fbd99299bc57c4f5f84b2add2a6a3afcc",
+      "evidenceSourceId": "kenney-furniture-kit-20261214",
+      "evidenceSha256": "d1a264b89c0c9f97541a8ac79cb8674cccb1f36edc293dab7ca31fad91c279fd",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.furniture.side-table",
+      "sha256": "8227810584f7d37582e4e9ec821c56f1dc54b99c88a8dc74242ea3b7402bc472",
+      "evidenceSourceId": "kenney-furniture-kit-20261214",
+      "evidenceSha256": "d1a264b89c0c9f97541a8ac79cb8674cccb1f36edc293dab7ca31fad91c279fd",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.furniture.cabinet-bed",
+      "sha256": "b651fafb9e2c8e4adcb8cad3d10dc94404b46fe039b26e66b2c9020df4e5301d",
+      "evidenceSourceId": "kenney-furniture-kit-20261214",
+      "evidenceSha256": "d1a264b89c0c9f97541a8ac79cb8674cccb1f36edc293dab7ca31fad91c279fd",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.furniture.ceiling-fan",
+      "sha256": "5fdf7b3c4328875462c9887c6b1f2fad08126ea42e758cf86534639b9ea72044",
+      "evidenceSourceId": "kenney-furniture-kit-20261214",
+      "evidenceSha256": "d1a264b89c0c9f97541a8ac79cb8674cccb1f36edc293dab7ca31fad91c279fd",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.furniture.kitchen-bar",
+      "sha256": "792c3d31e60c8a8d8c7a28cf7d1efe004c5a601adc1b163a8799dde32c1b559d",
+      "evidenceSourceId": "kenney-furniture-kit-20261214",
+      "evidenceSha256": "d1a264b89c0c9f97541a8ac79cb8674cccb1f36edc293dab7ca31fad91c279fd",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.furniture.rug-doormat",
+      "sha256": "bd888e41853342cdc0d34d3f09b99cedc50a144f47b514943b65cdb9a2cfd802",
+      "evidenceSourceId": "kenney-furniture-kit-20261214",
+      "evidenceSha256": "d1a264b89c0c9f97541a8ac79cb8674cccb1f36edc293dab7ca31fad91c279fd",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.furniture.floor-corner",
+      "sha256": "7a3ed4473bd7dc71a7fac74a77c548412ed01caf9fd21be605bc8bbda824f8ff",
+      "evidenceSourceId": "kenney-furniture-kit-20261214",
+      "evidenceSha256": "d1a264b89c0c9f97541a8ac79cb8674cccb1f36edc293dab7ca31fad91c279fd",
+      "decision": "reject",
+      "notes": "Withheld as a close visual variant or a redundant basic component in this cohort."
+    },
+    {
+      "id": "kenney.furniture.lounge-chair",
+      "sha256": "ddfe6bc4b3451bca61666d7b614552d6ed2a03d82fc76244b72ae3155874dc6c",
+      "evidenceSourceId": "kenney-furniture-kit-20261214",
+      "evidenceSha256": "d1a264b89c0c9f97541a8ac79cb8674cccb1f36edc293dab7ca31fad91c279fd",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.furniture.plant-small1",
+      "sha256": "2b9c022feb47be857b2c4fdc29f36522766ba9b70c578c31d7c05d71b4377d15",
+      "evidenceSourceId": "kenney-furniture-kit-20261214",
+      "evidenceSha256": "d1a264b89c0c9f97541a8ac79cb8674cccb1f36edc293dab7ca31fad91c279fd",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.furniture.potted-plant",
+      "sha256": "5b760eda2766f75fda36b2c5df652a1662f82981ef64cd8fa7fe7bcd386b3a15",
+      "evidenceSourceId": "kenney-furniture-kit-20261214",
+      "evidenceSha256": "d1a264b89c0c9f97541a8ac79cb8674cccb1f36edc293dab7ca31fad91c279fd",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.furniture.bookcase-closed",
+      "sha256": "9d210448de5e1179541da895450bbc7a39f4cd673d677654cd6b134e4ea0e047",
+      "evidenceSourceId": "kenney-furniture-kit-20261214",
+      "evidenceSha256": "d1a264b89c0c9f97541a8ac79cb8674cccb1f36edc293dab7ca31fad91c279fd",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.furniture.bathroom-cabinet",
+      "sha256": "9db540227acaaedbbadc6a085f4a00460b73944e608afaad4770e53238a3b7f8",
+      "evidenceSourceId": "kenney-furniture-kit-20261214",
+      "evidenceSha256": "d1a264b89c0c9f97541a8ac79cb8674cccb1f36edc293dab7ca31fad91c279fd",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.furniture.lamp-round-floor",
+      "sha256": "50fe1b5b588edf15bfa9cc880f71a02a4fda6036350b24733d0ef4de5cc5e908",
+      "evidenceSourceId": "kenney-furniture-kit-20261214",
+      "evidenceSha256": "d1a264b89c0c9f97541a8ac79cb8674cccb1f36edc293dab7ca31fad91c279fd",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.furniture.computer-keyboard",
+      "sha256": "9d9135789de2120e9f41ce3f0a56dd1b15f40adcc7888739bb842a2d820da322",
+      "evidenceSourceId": "kenney-furniture-kit-20261214",
+      "evidenceSha256": "d1a264b89c0c9f97541a8ac79cb8674cccb1f36edc293dab7ca31fad91c279fd",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.furniture.television-antenna",
+      "sha256": "00eea4123b3efc7f8050fd3eaac0a83de3053c9e6cead18dc739260a429b2bb7",
+      "evidenceSourceId": "kenney-furniture-kit-20261214",
+      "evidenceSha256": "d1a264b89c0c9f97541a8ac79cb8674cccb1f36edc293dab7ca31fad91c279fd",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.furniture.cardboard-box-closed",
+      "sha256": "4af079dca52960912764574950f0549ff2ae1224b3db1528718629473a2d5d81",
+      "evidenceSourceId": "kenney-furniture-kit-20261214",
+      "evidenceSha256": "d1a264b89c0c9f97541a8ac79cb8674cccb1f36edc293dab7ca31fad91c279fd",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.furniture.bed-double",
+      "sha256": "c49b33e7d797d2ba1111895587dba7ff63b17a712eb9b4ceeb40a598f73e476c",
+      "evidenceSourceId": "kenney-furniture-kit-20261214",
+      "evidenceSha256": "d1a264b89c0c9f97541a8ac79cb8674cccb1f36edc293dab7ca31fad91c279fd",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.furniture.desk-corner",
+      "sha256": "a6a77ba0083d5ecd34ad50f738867b03ed7b7f469429bb1acc78f423bcc3f034",
+      "evidenceSourceId": "kenney-furniture-kit-20261214",
+      "evidenceSha256": "d1a264b89c0c9f97541a8ac79cb8674cccb1f36edc293dab7ca31fad91c279fd",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.furniture.hood-modern",
+      "sha256": "f5ac7dbadd1d98813c48315e56fa6ab2e8783870b1fb7be30825177bbf2b2afe",
+      "evidenceSourceId": "kenney-furniture-kit-20261214",
+      "evidenceSha256": "d1a264b89c0c9f97541a8ac79cb8674cccb1f36edc293dab7ca31fad91c279fd",
+      "decision": "reject",
+      "notes": "Withheld as a close visual variant or a redundant basic component in this cohort."
+    },
+    {
+      "id": "kenney.furniture.table-cloth",
+      "sha256": "64de52b5c4370724c29feefd68a65b157c55c88592e2096987bbce007ae80bcb",
+      "evidenceSourceId": "kenney-furniture-kit-20261214",
+      "evidenceSha256": "d1a264b89c0c9f97541a8ac79cb8674cccb1f36edc293dab7ca31fad91c279fd",
+      "decision": "reject",
+      "notes": "Withheld as a close visual variant or a redundant basic component in this cohort."
+    },
+    {
+      "id": "kenney.furniture.wall-corner",
+      "sha256": "0e6521caee1f9282784c52e0f651084e49f575b091ad97bf25540b8049757aef",
+      "evidenceSourceId": "kenney-furniture-kit-20261214",
+      "evidenceSha256": "d1a264b89c0c9f97541a8ac79cb8674cccb1f36edc293dab7ca31fad91c279fd",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.furniture.doorway-open",
+      "sha256": "cf05e165ea26dbbeaab4dc6296c143ef5f5a001e2ab5af9cd4fd65739408317e",
+      "evidenceSourceId": "kenney-furniture-kit-20261214",
+      "evidenceSha256": "d1a264b89c0c9f97541a8ac79cb8674cccb1f36edc293dab7ca31fad91c279fd",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.furniture.plant-small2",
+      "sha256": "d7c8ff42c66dd4f9238a73570549813d1ca6c5f6f661d7af9cb764c4fce314b9",
+      "evidenceSourceId": "kenney-furniture-kit-20261214",
+      "evidenceSha256": "d1a264b89c0c9f97541a8ac79cb8674cccb1f36edc293dab7ca31fad91c279fd",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.furniture.bench-cushion",
+      "sha256": "5186ad938f8b9eff255361fd1fdc48a81f08c318161cde27c93753ab95a2d354",
+      "evidenceSourceId": "kenney-furniture-kit-20261214",
+      "evidenceSha256": "d1a264b89c0c9f97541a8ac79cb8674cccb1f36edc293dab7ca31fad91c279fd",
+      "decision": "reject",
+      "notes": "Withheld as a close visual variant or a redundant basic component in this cohort."
+    },
+    {
+      "id": "kenney.furniture.chair-cushion",
+      "sha256": "33544228984857f2cb502b58452fed72157335f9b1caf29e96da5c9094c53fdc",
+      "evidenceSourceId": "kenney-furniture-kit-20261214",
+      "evidenceSha256": "d1a264b89c0c9f97541a8ac79cb8674cccb1f36edc293dab7ca31fad91c279fd",
+      "decision": "reject",
+      "notes": "Withheld as a close visual variant or a redundant basic component in this cohort."
+    },
+    {
+      "id": "kenney.furniture.rug-rectangle",
+      "sha256": "a989d2d59c04e3071e0c90388b113a9a8f339ce1814ef984c51cb6dcd7c8e0eb",
+      "evidenceSourceId": "kenney-furniture-kit-20261214",
+      "evidenceSha256": "d1a264b89c0c9f97541a8ac79cb8674cccb1f36edc293dab7ca31fad91c279fd",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.furniture.speaker-small",
+      "sha256": "34db09984703282822f3f57fc9a31bfdfa6a8f6bf8251893d0c907e7ee6601b2",
+      "evidenceSourceId": "kenney-furniture-kit-20261214",
+      "evidenceSha256": "d1a264b89c0c9f97541a8ac79cb8674cccb1f36edc293dab7ca31fad91c279fd",
+      "decision": "reject",
+      "notes": "Withheld as a close visual variant or a redundant basic component in this cohort."
+    },
+    {
+      "id": "kenney.furniture.stairs-corner",
+      "sha256": "250d3c51e10fa250c30954b8a3d6bb0d011362be34ba85a50f5bebdd4184e0dc",
+      "evidenceSourceId": "kenney-furniture-kit-20261214",
+      "evidenceSha256": "d1a264b89c0c9f97541a8ac79cb8674cccb1f36edc293dab7ca31fad91c279fd",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.arcade.floor",
+      "sha256": "907e5482e26748a55c220085266c28c9341c75f90c307285c72eb9ff9bd75c30",
+      "evidenceSourceId": "kenney-mini-arcade-20261214",
+      "evidenceSha256": "382108dc64700ebb22ef26363df12dfe3378a26ba8369e117f12cb88acc083eb",
+      "decision": "reject",
+      "notes": "Withheld as a close visual variant or a redundant basic component in this cohort."
+    },
+    {
+      "id": "kenney.arcade.column",
+      "sha256": "c0026191191349cb24a2af1517b3ecdf81863835192741d80f63f20e3c7a01a4",
+      "evidenceSourceId": "kenney-mini-arcade-20261214",
+      "evidenceSha256": "382108dc64700ebb22ef26363df12dfe3378a26ba8369e117f12cb88acc083eb",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.arcade.prizes",
+      "sha256": "da9a8382f0346b5e4f229794ffb5cebd38e51aead474e72b29f73a0cfd75cd0c",
+      "evidenceSourceId": "kenney-mini-arcade-20261214",
+      "evidenceSha256": "382108dc64700ebb22ef26363df12dfe3378a26ba8369e117f12cb88acc083eb",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.arcade.air-hockey",
+      "sha256": "42c0bbccbe7cfcaf1805b663d509142880a9ca6dc01345548cb6fa5da8ab9132",
+      "evidenceSourceId": "kenney-mini-arcade-20261214",
+      "evidenceSha256": "382108dc64700ebb22ef26363df12dfe3378a26ba8369e117f12cb88acc083eb",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.arcade.wall-corner",
+      "sha256": "a366c13861780adb55ecf10163dde2d0006664534d2ace0e78925d3c89fe59b7",
+      "evidenceSourceId": "kenney-mini-arcade-20261214",
+      "evidenceSha256": "382108dc64700ebb22ef26363df12dfe3378a26ba8369e117f12cb88acc083eb",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.arcade.cash-register",
+      "sha256": "a97225100758f531f6190b35a5ba123efb65b76fdc922c2bb61063f6560ca159",
+      "evidenceSourceId": "kenney-mini-arcade-20261214",
+      "evidenceSha256": "382108dc64700ebb22ef26363df12dfe3378a26ba8369e117f12cb88acc083eb",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.arcade.dance-machine",
+      "sha256": "3e47032a26bea58edddfb4ef95f2d6edc4a3e69d2ec94dcb05ccda5ec2d968a7",
+      "evidenceSourceId": "kenney-mini-arcade-20261214",
+      "evidenceSha256": "382108dc64700ebb22ef26363df12dfe3378a26ba8369e117f12cb88acc083eb",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.arcade.arcade-machine",
+      "sha256": "c39bbf64050bb103636bf48268b761561ae525737688f2b9ac2a967e7852be4c",
+      "evidenceSourceId": "kenney-mini-arcade-20261214",
+      "evidenceSha256": "382108dc64700ebb22ef26363df12dfe3378a26ba8369e117f12cb88acc083eb",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.arcade.basketball-game",
+      "sha256": "36820c180cbe2f82a03a1fc6f8a9651437b27345c69a8a30574b76c9ad525e0b",
+      "evidenceSourceId": "kenney-mini-arcade-20261214",
+      "evidenceSha256": "382108dc64700ebb22ef26363df12dfe3378a26ba8369e117f12cb88acc083eb",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.arcade.vending-machine",
+      "sha256": "a1ef4723e638aae1c7687b2b244597c9f3778aeab154510622b2c211a52bb609",
+      "evidenceSourceId": "kenney-mini-arcade-20261214",
+      "evidenceSha256": "382108dc64700ebb22ef26363df12dfe3378a26ba8369e117f12cb88acc083eb",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.mini-market.fence",
+      "sha256": "e6d44dfde3d00eafe05ab9f3852eb418d5340ef2d78d9b415f721846242f9a83",
+      "evidenceSourceId": "kenney-mini-market-20261214",
+      "evidenceSha256": "75086faf19240cb1611de6aed4a239f96837cf3e2cde52feca2b5f00daa97f29",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.mini-market.column",
+      "sha256": "a88b33198874068df9c1a7d2d92db84f19342f1b8b10075ab0c2aaf1bde1cb9a",
+      "evidenceSourceId": "kenney-mini-market-20261214",
+      "evidenceSha256": "75086faf19240cb1611de6aed4a239f96837cf3e2cde52feca2b5f00daa97f29",
+      "decision": "reject",
+      "notes": "Withheld as a close visual variant or a redundant basic component in this cohort."
+    },
+    {
+      "id": "kenney.mini-market.freezer",
+      "sha256": "b992a6d1f943075846508db7be2336c3c9daed78c4dbad173f7dfc8ab86119ad",
+      "evidenceSourceId": "kenney-mini-market-20261214",
+      "evidenceSha256": "75086faf19240cb1611de6aed4a239f96837cf3e2cde52feca2b5f00daa97f29",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.mini-market.mannequin",
+      "sha256": "6b7def63578dff07c782cfd9ec628d44df3fd1844e307181da21c11c5cd2d6af",
+      "evidenceSourceId": "kenney-mini-market-20261214",
+      "evidenceSha256": "75086faf19240cb1611de6aed4a239f96837cf3e2cde52feca2b5f00daa97f29",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.mini-market.hand-truck",
+      "sha256": "ecfbe5f82452b83e27606395e8554e3a43edb0a434f4dff318c01f14708021ee",
+      "evidenceSourceId": "kenney-mini-market-20261214",
+      "evidenceSha256": "75086faf19240cb1611de6aed4a239f96837cf3e2cde52feca2b5f00daa97f29",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.mini-market.shelf-bags",
+      "sha256": "ca2cef5e9bc8f2c11f265cedee6f0bf629c0c8fd783a9d2ce11b98f4f6333277",
+      "evidenceSourceId": "kenney-mini-market-20261214",
+      "evidenceSha256": "75086faf19240cb1611de6aed4a239f96837cf3e2cde52feca2b5f00daa97f29",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.mini-market.wall-corner",
+      "sha256": "d1007814af468331053f323f63e4297859253f8b102e711781e70d35bbff4056",
+      "evidenceSourceId": "kenney-mini-market-20261214",
+      "evidenceSha256": "75086faf19240cb1611de6aed4a239f96837cf3e2cde52feca2b5f00daa97f29",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.mini-market.bottle-return",
+      "sha256": "49369cf117b2fc237a0ed4dadf12452208f92dddcf6c20b5f232aa7a1fe76fd8",
+      "evidenceSourceId": "kenney-mini-market-20261214",
+      "evidenceSha256": "75086faf19240cb1611de6aed4a239f96837cf3e2cde52feca2b5f00daa97f29",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.mini-market.clothing-rack",
+      "sha256": "d318aa303b2d9529b8407e9ae643347ab0a5427a1cd10d9e0483bf3a023617d6",
+      "evidenceSourceId": "kenney-mini-market-20261214",
+      "evidenceSha256": "75086faf19240cb1611de6aed4a239f96837cf3e2cde52feca2b5f00daa97f29",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.mini-market.display-bread",
+      "sha256": "a76b1b8c3c6aea96af805ae3e6fdee8e221e35e74e0a3579bf62bb25f9a4dc64",
+      "evidenceSourceId": "kenney-mini-market-20261214",
+      "evidenceSha256": "75086faf19240cb1611de6aed4a239f96837cf3e2cde52feca2b5f00daa97f29",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.mini-market.shopping-basket",
+      "sha256": "f7d95c38d81fd161a1297b1face22b66a603a04e1f286b7a9e003a0baffcf977",
+      "evidenceSourceId": "kenney-mini-market-20261214",
+      "evidenceSha256": "75086faf19240cb1611de6aed4a239f96837cf3e2cde52feca2b5f00daa97f29",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.mini-market.freezers-standing",
+      "sha256": "9966d5f76ba88507e5a6e4bd060c13824ef134e00428613b1d662fe4c26087ff",
+      "evidenceSourceId": "kenney-mini-market-20261214",
+      "evidenceSha256": "75086faf19240cb1611de6aed4a239f96837cf3e2cde52feca2b5f00daa97f29",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.mini-market.cash-register-self",
+      "sha256": "89306ed404e85e384ec96a3d182c9f48ebb9ae60a7e547918d3fa23bc09f3b8a",
+      "evidenceSourceId": "kenney-mini-market-20261214",
+      "evidenceSha256": "75086faf19240cb1611de6aed4a239f96837cf3e2cde52feca2b5f00daa97f29",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.mini-market.wall",
+      "sha256": "1449e4b2433aeae9653419d0e43e2cd6e366692e07485b43bfad91d6e6a31493",
+      "evidenceSourceId": "kenney-mini-market-20261214",
+      "evidenceSha256": "75086faf19240cb1611de6aed4a239f96837cf3e2cde52feca2b5f00daa97f29",
+      "decision": "reject",
+      "notes": "Withheld as a close visual variant or a redundant basic component in this cohort."
+    },
+    {
+      "id": "kenney.crypt.room-corner",
+      "sha256": "599a7791ea111d6b1e342b6181cc8be7d1e99824cac9f35caa76ed8f75754f29",
+      "evidenceSourceId": "kenney-modular-dungeon-kit-20261214",
+      "evidenceSha256": "2214fb7dc70d1bc6a39cdbac85aa2613648047ed7e27cfd7350f73021032ff5b",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.crypt.stairs-wide",
+      "sha256": "1bc9b78436b8e8f9ad57d361a4918d0ff016def6f1fad59c530b4c3d66472c52",
+      "evidenceSourceId": "kenney-modular-dungeon-kit-20261214",
+      "evidenceSha256": "2214fb7dc70d1bc6a39cdbac85aa2613648047ed7e27cfd7350f73021032ff5b",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.crypt.corridor-corner",
+      "sha256": "34f4939bd24bb3766131a0958455d2f4df0a22d11c2f524e7cab38e5ca8f7abb",
+      "evidenceSourceId": "kenney-modular-dungeon-kit-20261214",
+      "evidenceSha256": "2214fb7dc70d1bc6a39cdbac85aa2613648047ed7e27cfd7350f73021032ff5b",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.crypt.template-corner",
+      "sha256": "aea01508d61b2725e6403f27bab51ba5c383845d247740aa16683edd6a749369",
+      "evidenceSourceId": "kenney-modular-dungeon-kit-20261214",
+      "evidenceSha256": "2214fb7dc70d1bc6a39cdbac85aa2613648047ed7e27cfd7350f73021032ff5b",
+      "decision": "reject",
+      "notes": "Withheld as a close visual variant or a redundant basic component in this cohort."
+    },
+    {
+      "id": "kenney.crypt.stairs",
+      "sha256": "7a66eb1462800e5c12324a3698e4b8e7302de7b721b20bb27e86b719fff6ac3b",
+      "evidenceSourceId": "kenney-modular-dungeon-kit-20261214",
+      "evidenceSha256": "2214fb7dc70d1bc6a39cdbac85aa2613648047ed7e27cfd7350f73021032ff5b",
+      "decision": "reject",
+      "notes": "Withheld as a close visual variant or a redundant basic component in this cohort."
+    },
+    {
+      "id": "kenney.crypt.corridor-end",
+      "sha256": "2b27988e9770aebfdee0f43362d359fd76718e8796eabc156d0d48a0ee215b2f",
+      "evidenceSourceId": "kenney-modular-dungeon-kit-20261214",
+      "evidenceSha256": "2214fb7dc70d1bc6a39cdbac85aa2613648047ed7e27cfd7350f73021032ff5b",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.crypt.template-detail",
+      "sha256": "eb3689becd4fc27adb8f95f7cf77286aecbf4d96c44b83d0f496349859c24bb5",
+      "evidenceSourceId": "kenney-modular-dungeon-kit-20261214",
+      "evidenceSha256": "2214fb7dc70d1bc6a39cdbac85aa2613648047ed7e27cfd7350f73021032ff5b",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.crypt.room-large-variation",
+      "sha256": "e67c19e28a183a8fb11cf3e48d2343c43fe4d30bebb8a3995952730f39b19b3a",
+      "evidenceSourceId": "kenney-modular-dungeon-kit-20261214",
+      "evidenceSha256": "2214fb7dc70d1bc6a39cdbac85aa2613648047ed7e27cfd7350f73021032ff5b",
+      "decision": "reject",
+      "notes": "Withheld as a close visual variant or a redundant basic component in this cohort."
+    },
+    {
+      "id": "kenney.crypt.room-large",
+      "sha256": "00bcb1d3032f4939c77217c4934eb77f9f746015a60292601d3382c7a74cf3da",
+      "evidenceSourceId": "kenney-modular-dungeon-kit-20261214",
+      "evidenceSha256": "2214fb7dc70d1bc6a39cdbac85aa2613648047ed7e27cfd7350f73021032ff5b",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.crypt.template-floor-big",
+      "sha256": "9c8e794312ee934cdf0b9bc7863fc0c90a97d85585b431fb6cddbfad61f79f8e",
+      "evidenceSourceId": "kenney-modular-dungeon-kit-20261214",
+      "evidenceSha256": "2214fb7dc70d1bc6a39cdbac85aa2613648047ed7e27cfd7350f73021032ff5b",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.crypt.corridor-intersection",
+      "sha256": "e6418545ab66f2e7b0510b4e03bddd3d574e6d7a662d5d0bb749d9da1f638e72",
+      "evidenceSourceId": "kenney-modular-dungeon-kit-20261214",
+      "evidenceSha256": "2214fb7dc70d1bc6a39cdbac85aa2613648047ed7e27cfd7350f73021032ff5b",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.crypt.corridor-junction",
+      "sha256": "6792cd1fc7a0ab48dfc9b04ce58ade15fffc3a9c9adaa3f5e6bc9d8fc5d157f0",
+      "evidenceSourceId": "kenney-modular-dungeon-kit-20261214",
+      "evidenceSha256": "2214fb7dc70d1bc6a39cdbac85aa2613648047ed7e27cfd7350f73021032ff5b",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.crypt.room-small-variation",
+      "sha256": "89c069b84e98e17caf5c0c6884a57e20ebc223db4ce88f03d76022a65ed24c8e",
+      "evidenceSourceId": "kenney-modular-dungeon-kit-20261214",
+      "evidenceSha256": "2214fb7dc70d1bc6a39cdbac85aa2613648047ed7e27cfd7350f73021032ff5b",
+      "decision": "reject",
+      "notes": "Withheld as a close visual variant or a redundant basic component in this cohort."
+    },
+    {
+      "id": "kenney.crypt.template-wall-corner",
+      "sha256": "a4ddf797a23df44398f465dfb4c1e7ed04e20537fe6b4137b7955030fdb5dcb3",
+      "evidenceSourceId": "kenney-modular-dungeon-kit-20261214",
+      "evidenceSha256": "2214fb7dc70d1bc6a39cdbac85aa2613648047ed7e27cfd7350f73021032ff5b",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.crypt.room-small",
+      "sha256": "14afb81fa99cf089a907eba62739f4164cc055e36e40481d5acf55316cd62828",
+      "evidenceSourceId": "kenney-modular-dungeon-kit-20261214",
+      "evidenceSha256": "2214fb7dc70d1bc6a39cdbac85aa2613648047ed7e27cfd7350f73021032ff5b",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.crypt.corridor-transition",
+      "sha256": "439417fee27da7bf0dd750a6c80d0f9d38ed51b92d72b6929e8988cae7ef4bfb",
+      "evidenceSourceId": "kenney-modular-dungeon-kit-20261214",
+      "evidenceSha256": "2214fb7dc70d1bc6a39cdbac85aa2613648047ed7e27cfd7350f73021032ff5b",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.crypt.template-wall-detail-a",
+      "sha256": "163e02d243229f02654b76f5e85d54d021e7ac5decc6751082013032081ffb19",
+      "evidenceSourceId": "kenney-modular-dungeon-kit-20261214",
+      "evidenceSha256": "2214fb7dc70d1bc6a39cdbac85aa2613648047ed7e27cfd7350f73021032ff5b",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.crypt.template-wall-half",
+      "sha256": "a4be48a729dfd82f2b36f055020526500f6f1809f7fef45adf8abd888672e642",
+      "evidenceSourceId": "kenney-modular-dungeon-kit-20261214",
+      "evidenceSha256": "2214fb7dc70d1bc6a39cdbac85aa2613648047ed7e27cfd7350f73021032ff5b",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.crypt.room-wide-variation",
+      "sha256": "925da7692a8b4e7c29e94ad6f814529fdff7d0e0e79df02fed150186842dfc3b",
+      "evidenceSourceId": "kenney-modular-dungeon-kit-20261214",
+      "evidenceSha256": "2214fb7dc70d1bc6a39cdbac85aa2613648047ed7e27cfd7350f73021032ff5b",
+      "decision": "reject",
+      "notes": "Withheld as a close visual variant or a redundant basic component in this cohort."
+    },
+    {
+      "id": "kenney.crypt.corridor-wide-corner",
+      "sha256": "d81f69bc507a63504486ae05f74723e156da2f13f519791ea14dce34b661fc1f",
+      "evidenceSourceId": "kenney-modular-dungeon-kit-20261214",
+      "evidenceSha256": "2214fb7dc70d1bc6a39cdbac85aa2613648047ed7e27cfd7350f73021032ff5b",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.crypt.room-wide",
+      "sha256": "87b7fcfbe72895e59688166da367d81ed0535e4028ccb6f11b37a8bb898247d5",
+      "evidenceSourceId": "kenney-modular-dungeon-kit-20261214",
+      "evidenceSha256": "2214fb7dc70d1bc6a39cdbac85aa2613648047ed7e27cfd7350f73021032ff5b",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.crypt.corridor-wide-end",
+      "sha256": "8ccc293afb21b33f5bb3ca0ef19ecee2637967dca6e011cb1fe99455c3b97c9a",
+      "evidenceSourceId": "kenney-modular-dungeon-kit-20261214",
+      "evidenceSha256": "2214fb7dc70d1bc6a39cdbac85aa2613648047ed7e27cfd7350f73021032ff5b",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.crypt.template-wall-stairs",
+      "sha256": "3efd61a266c62052e36d11a39a8275ee5063a1d9ab33f21ead4bdabf7aeaaa11",
+      "evidenceSourceId": "kenney-modular-dungeon-kit-20261214",
+      "evidenceSha256": "2214fb7dc70d1bc6a39cdbac85aa2613648047ed7e27cfd7350f73021032ff5b",
+      "decision": "reject",
+      "notes": "Withheld as a close visual variant or a redundant basic component in this cohort."
+    },
+    {
+      "id": "kenney.crypt.template-wall-top",
+      "sha256": "023989e1b7427d202cd8468c59d589a10f1dd80cdb241134e0c3b9886f858b69",
+      "evidenceSourceId": "kenney-modular-dungeon-kit-20261214",
+      "evidenceSha256": "2214fb7dc70d1bc6a39cdbac85aa2613648047ed7e27cfd7350f73021032ff5b",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.crypt.corridor-wide-intersection",
+      "sha256": "3ac6088baab8a1d70f750483e3d70751db43e751691f638a9309f221038e4cc5",
+      "evidenceSourceId": "kenney-modular-dungeon-kit-20261214",
+      "evidenceSha256": "2214fb7dc70d1bc6a39cdbac85aa2613648047ed7e27cfd7350f73021032ff5b",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.space.cables",
+      "sha256": "9f3d8d18620d3053e11e4a7fd9dfcabcd5e59e585088f512fca170c5b6dcc511",
+      "evidenceSourceId": "kenney-modular-space-kit-20261214",
+      "evidenceSha256": "365e4a5539483fd8dbf27bd4a44310c02cb455c515e430055987390b2aeab0fb",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.space.gate-lasers",
+      "sha256": "bf601a017aaf335b2ba0b83ba341dd06b51048f77e746054853ef0bc1ad9115a",
+      "evidenceSourceId": "kenney-modular-space-kit-20261214",
+      "evidenceSha256": "365e4a5539483fd8dbf27bd4a44310c02cb455c515e430055987390b2aeab0fb",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.space.room-corner",
+      "sha256": "41c5205dabe5aab15448f4624826734e64eec747f4cdc98f2c1d7459105ed60b",
+      "evidenceSourceId": "kenney-modular-space-kit-20261214",
+      "evidenceSha256": "365e4a5539483fd8dbf27bd4a44310c02cb455c515e430055987390b2aeab0fb",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.space.stairs-wide",
+      "sha256": "ba3ea52c8483d207cc206c0493c22327d903cb63df502683e87b8da536743966",
+      "evidenceSourceId": "kenney-modular-space-kit-20261214",
+      "evidenceSha256": "365e4a5539483fd8dbf27bd4a44310c02cb455c515e430055987390b2aeab0fb",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.space.corridor-corner",
+      "sha256": "0cbe983fc3898f965d5f380558e945f76340b61ae53c82dea7b8fabe87cc56f9",
+      "evidenceSourceId": "kenney-modular-space-kit-20261214",
+      "evidenceSha256": "365e4a5539483fd8dbf27bd4a44310c02cb455c515e430055987390b2aeab0fb",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.space.template-corner",
+      "sha256": "7275ccd29e326432233a6734e3a4a452f205b127d16ca35665d52d8961b314e1",
+      "evidenceSourceId": "kenney-modular-space-kit-20261214",
+      "evidenceSha256": "365e4a5539483fd8dbf27bd4a44310c02cb455c515e430055987390b2aeab0fb",
+      "decision": "reject",
+      "notes": "Withheld as a close visual variant or a redundant basic component in this cohort."
+    },
+    {
+      "id": "kenney.space.gate",
+      "sha256": "e5a02553280069b53cba8ee395f6168d62a45679831f9b4fe156243c458a2781",
+      "evidenceSourceId": "kenney-modular-space-kit-20261214",
+      "evidenceSha256": "365e4a5539483fd8dbf27bd4a44310c02cb455c515e430055987390b2aeab0fb",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.space.stairs",
+      "sha256": "d5c194e7fb42ab8a70e07df7c59eb8a0afad840c891b68c5fdb900ff6033d50e",
+      "evidenceSourceId": "kenney-modular-space-kit-20261214",
+      "evidenceSha256": "365e4a5539483fd8dbf27bd4a44310c02cb455c515e430055987390b2aeab0fb",
+      "decision": "reject",
+      "notes": "Withheld as a close visual variant or a redundant basic component in this cohort."
+    },
+    {
+      "id": "kenney.space.corridor-end",
+      "sha256": "1ac34f42839e20418c03e3d4f60051583d3290c3c3ad3244ea1a5ada6fcd443b",
+      "evidenceSourceId": "kenney-modular-space-kit-20261214",
+      "evidenceSha256": "365e4a5539483fd8dbf27bd4a44310c02cb455c515e430055987390b2aeab0fb",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.space.template-detail",
+      "sha256": "07e4c6f0a7a9dfbf889d235e3ac942da28fa5fa73039beefb7363aba0575cca1",
+      "evidenceSourceId": "kenney-modular-space-kit-20261214",
+      "evidenceSha256": "365e4a5539483fd8dbf27bd4a44310c02cb455c515e430055987390b2aeab0fb",
+      "decision": "reject",
+      "notes": "Withheld as a close visual variant or a redundant basic component in this cohort."
+    },
+    {
+      "id": "kenney.space.room-large-variation",
+      "sha256": "e85c5d507c054f1a2f94dc3da7a13bb072cb70250f9cff23df5226ee85d5d909",
+      "evidenceSourceId": "kenney-modular-space-kit-20261214",
+      "evidenceSha256": "365e4a5539483fd8dbf27bd4a44310c02cb455c515e430055987390b2aeab0fb",
+      "decision": "reject",
+      "notes": "Withheld as a close visual variant or a redundant basic component in this cohort."
+    },
+    {
+      "id": "kenney.space.room-large",
+      "sha256": "2dfd6bdb5eab50e9b5c613c53acb440c1bd4326ff503f045836633c3d0bcd473",
+      "evidenceSourceId": "kenney-modular-space-kit-20261214",
+      "evidenceSha256": "365e4a5539483fd8dbf27bd4a44310c02cb455c515e430055987390b2aeab0fb",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.space.template-floor-big",
+      "sha256": "dcb52c08656c82dbd71636fe5dfbe9626b173802f3a4983946b97b03def478ea",
+      "evidenceSourceId": "kenney-modular-space-kit-20261214",
+      "evidenceSha256": "365e4a5539483fd8dbf27bd4a44310c02cb455c515e430055987390b2aeab0fb",
+      "decision": "reject",
+      "notes": "Withheld as a close visual variant or a redundant basic component in this cohort."
+    },
+    {
+      "id": "kenney.space.corridor-intersection",
+      "sha256": "97763257c858f763ca0efeb3de0796467969569cadd2ef2e420cfa7443384b96",
+      "evidenceSourceId": "kenney-modular-space-kit-20261214",
+      "evidenceSha256": "365e4a5539483fd8dbf27bd4a44310c02cb455c515e430055987390b2aeab0fb",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.space.corridor-junction",
+      "sha256": "c13170e3e73ce73cd2423211ed1e7533ae108c2283fbb860689aafa03e1a946b",
+      "evidenceSourceId": "kenney-modular-space-kit-20261214",
+      "evidenceSha256": "365e4a5539483fd8dbf27bd4a44310c02cb455c515e430055987390b2aeab0fb",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.space.room-small-variation",
+      "sha256": "3292a09c1e856de530adca6298f019a13454b2c89a11cbc9a25082396245bd01",
+      "evidenceSourceId": "kenney-modular-space-kit-20261214",
+      "evidenceSha256": "365e4a5539483fd8dbf27bd4a44310c02cb455c515e430055987390b2aeab0fb",
+      "decision": "reject",
+      "notes": "Withheld as a close visual variant or a redundant basic component in this cohort."
+    },
+    {
+      "id": "kenney.space.template-floor-detail",
+      "sha256": "99d23264a0d8b9b526bcdb21b8a86a5d49c373d8c796d5d1590e71184851caa4",
+      "evidenceSourceId": "kenney-modular-space-kit-20261214",
+      "evidenceSha256": "365e4a5539483fd8dbf27bd4a44310c02cb455c515e430055987390b2aeab0fb",
+      "decision": "reject",
+      "notes": "Withheld as a close visual variant or a redundant basic component in this cohort."
+    },
+    {
+      "id": "kenney.space.room-small",
+      "sha256": "c7250093c60acdccc118d63ad410a0c6ccbcb2a758b978920fffe2ab3e96e82d",
+      "evidenceSourceId": "kenney-modular-space-kit-20261214",
+      "evidenceSha256": "365e4a5539483fd8dbf27bd4a44310c02cb455c515e430055987390b2aeab0fb",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.space.corridor-transition",
+      "sha256": "38771e7343eb2f5fc572c8e098e8597a553c5f856c24c0be1a023b6bf0e91992",
+      "evidenceSourceId": "kenney-modular-space-kit-20261214",
+      "evidenceSha256": "365e4a5539483fd8dbf27bd4a44310c02cb455c515e430055987390b2aeab0fb",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.space.template-floor-layer-hole",
+      "sha256": "2aea7a8ad87ff0869c31a50876160785ec2b6425b73664c5cf5c63de052a8542",
+      "evidenceSourceId": "kenney-modular-space-kit-20261214",
+      "evidenceSha256": "365e4a5539483fd8dbf27bd4a44310c02cb455c515e430055987390b2aeab0fb",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.space.room-wide-variation",
+      "sha256": "60f1982c1ce52fd01d27c9b112f41c50c1a2f266435dc8ac6093ad7587b22e10",
+      "evidenceSourceId": "kenney-modular-space-kit-20261214",
+      "evidenceSha256": "365e4a5539483fd8dbf27bd4a44310c02cb455c515e430055987390b2aeab0fb",
+      "decision": "reject",
+      "notes": "Withheld as a close visual variant or a redundant basic component in this cohort."
+    },
+    {
+      "id": "kenney.space.corridor-wide-corner",
+      "sha256": "9016c73582d01eeae4712e00a664ff61ff6316c1389596469ca458fdae2f2b87",
+      "evidenceSourceId": "kenney-modular-space-kit-20261214",
+      "evidenceSha256": "365e4a5539483fd8dbf27bd4a44310c02cb455c515e430055987390b2aeab0fb",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.space.template-floor-layer-raised",
+      "sha256": "e963f676a87f1b995aba8b8f371026e32a87fa28f0a58e7a9baf9714052eea03",
+      "evidenceSourceId": "kenney-modular-space-kit-20261214",
+      "evidenceSha256": "365e4a5539483fd8dbf27bd4a44310c02cb455c515e430055987390b2aeab0fb",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.space.room-wide",
+      "sha256": "192ff7e95a6b6cb84d80f061185690a28863b9a8bfed74534ad40f105f587337",
+      "evidenceSourceId": "kenney-modular-space-kit-20261214",
+      "evidenceSha256": "365e4a5539483fd8dbf27bd4a44310c02cb455c515e430055987390b2aeab0fb",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.space.corridor-wide-end",
+      "sha256": "8bd04fb3cd776ab99259d637460c476f0830c34cd70799bb2df1069f0a9b451e",
+      "evidenceSourceId": "kenney-modular-space-kit-20261214",
+      "evidenceSha256": "365e4a5539483fd8dbf27bd4a44310c02cb455c515e430055987390b2aeab0fb",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.pirate.hole",
+      "sha256": "c0fef7c9229f7ba6769bf0f1c123d002669c50ed6ccd303b24a019e4b5e6d064",
+      "evidenceSourceId": "kenney-pirate-kit-20261214",
+      "evidenceSha256": "73e89520cf761f8e4e1fa8a5a851a50e480c0af63639ecf308373c83086dec97",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.pirate.barrel",
+      "sha256": "9aacc45631516be160155a875d7809e8daa7022bacfcb043441002ae63ef166a",
+      "evidenceSourceId": "kenney-pirate-kit-20261214",
+      "evidenceSha256": "73e89520cf761f8e4e1fa8a5a851a50e480c0af63639ecf308373c83086dec97",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.pirate.rocks-a",
+      "sha256": "a28304bda8a7b8134446c0fb35834187d3f20dca1e6765bdaa1957b17e2ed84a",
+      "evidenceSourceId": "kenney-pirate-kit-20261214",
+      "evidenceSha256": "73e89520cf761f8e4e1fa8a5a851a50e480c0af63639ecf308373c83086dec97",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.pirate.palm-bend",
+      "sha256": "01626acd9bb19995d89d2011b8e4fa730ff35d80af78c129316c2bf0e355c339",
+      "evidenceSourceId": "kenney-pirate-kit-20261214",
+      "evidenceSha256": "73e89520cf761f8e4e1fa8a5a851a50e480c0af63639ecf308373c83086dec97",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.pirate.mast-ropes",
+      "sha256": "335ff97440968a9185e56cc3b43d6fa8c5d718eb77abcec0407717e3ac9d4f74",
+      "evidenceSourceId": "kenney-pirate-kit-20261214",
+      "evidenceSha256": "73e89520cf761f8e4e1fa8a5a851a50e480c0af63639ecf308373c83086dec97",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.pirate.ship-ghost",
+      "sha256": "029c9f32764917c19e1deb6372b6e86f9aab0599b7cb0722099bd9a4e3f3bb2f",
+      "evidenceSourceId": "kenney-pirate-kit-20261214",
+      "evidenceSha256": "73e89520cf761f8e4e1fa8a5a851a50e480c0af63639ecf308373c83086dec97",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.pirate.cannon-ball",
+      "sha256": "4cc90cc90c8dcb11b72b409c48066ad6376d7770981331f11f253601df0c9bc3",
+      "evidenceSourceId": "kenney-pirate-kit-20261214",
+      "evidenceSha256": "73e89520cf761f8e4e1fa8a5a851a50e480c0af63639ecf308373c83086dec97",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.pirate.castle-door",
+      "sha256": "8953b27753fda8c6ed8f354a25a32153fa2e58116d83da54c259cf9f20e0b53d",
+      "evidenceSourceId": "kenney-pirate-kit-20261214",
+      "evidenceSha256": "73e89520cf761f8e4e1fa8a5a851a50e480c0af63639ecf308373c83086dec97",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.pirate.grass-patch",
+      "sha256": "1493f29fc970540bdf8116627b1fd4d14337d7331a22e0dc8fab6bcb45940d01",
+      "evidenceSourceId": "kenney-pirate-kit-20261214",
+      "evidenceSha256": "73e89520cf761f8e4e1fa8a5a851a50e480c0af63639ecf308373c83086dec97",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.pirate.tool-paddle",
+      "sha256": "562fdae8df70ceeed2e7401f580c314f66e626e3eed5a4baac299daa88648019",
+      "evidenceSourceId": "kenney-pirate-kit-20261214",
+      "evidenceSha256": "73e89520cf761f8e4e1fa8a5a851a50e480c0af63639ecf308373c83086dec97",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.pirate.bottle-large",
+      "sha256": "5ce50cc2accdb923f1f97597d3c3fc59d9e1bc39fe15fe551a785c52e61aaba0",
+      "evidenceSourceId": "kenney-pirate-kit-20261214",
+      "evidenceSha256": "73e89520cf761f8e4e1fa8a5a851a50e480c0af63639ecf308373c83086dec97",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.pirate.crate-bottles",
+      "sha256": "91afd2eb9dcb5c0c87a63422ab39eda4ea41926d029da3e07c919522d7c1598b",
+      "evidenceSourceId": "kenney-pirate-kit-20261214",
+      "evidenceSha256": "73e89520cf761f8e4e1fa8a5a851a50e480c0af63639ecf308373c83086dec97",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.pirate.platform-planks",
+      "sha256": "067f504ff033a8e71399ff323c15f7ac14dd5c7cd1a62090e92b46f54a06034d",
+      "evidenceSourceId": "kenney-pirate-kit-20261214",
+      "evidenceSha256": "73e89520cf761f8e4e1fa8a5a851a50e480c0af63639ecf308373c83086dec97",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.pirate.tower-base-door",
+      "sha256": "545d967f4bd64b0c501b2a4ddb8d58de8e90322edd5e16debe908fc787a26431",
+      "evidenceSourceId": "kenney-pirate-kit-20261214",
+      "evidenceSha256": "73e89520cf761f8e4e1fa8a5a851a50e480c0af63639ecf308373c83086dec97",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.pirate.flag-high-pennant",
+      "sha256": "bedc59e9512a0a1711362684b919182e4353707b0589715092febb289060a862",
+      "evidenceSourceId": "kenney-pirate-kit-20261214",
+      "evidenceSha256": "73e89520cf761f8e4e1fa8a5a851a50e480c0af63639ecf308373c83086dec97",
+      "decision": "reject",
+      "notes": "Withheld as a close visual variant or a redundant basic component in this cohort."
+    },
+    {
+      "id": "kenney.pirate.patch-grass-foliage",
+      "sha256": "7c24f840d9ded5e7feea1f1bfbbc77edbebb9c7367f29988551f0562b511470a",
+      "evidenceSourceId": "kenney-pirate-kit-20261214",
+      "evidenceSha256": "73e89520cf761f8e4e1fa8a5a851a50e480c0af63639ecf308373c83086dec97",
+      "decision": "reject",
+      "notes": "Withheld as a close visual variant or a redundant basic component in this cohort."
+    },
+    {
+      "id": "kenney.pirate.structure-fence-sides",
+      "sha256": "0b0cc3b92e59b7fb957a6b185fe1bcd7d85fbac13c8102914cc9ab8936651a2e",
+      "evidenceSourceId": "kenney-pirate-kit-20261214",
+      "evidenceSha256": "73e89520cf761f8e4e1fa8a5a851a50e480c0af63639ecf308373c83086dec97",
+      "decision": "reject",
+      "notes": "Withheld as a close visual variant or a redundant basic component in this cohort."
+    },
+    {
+      "id": "kenney.pirate.mast",
+      "sha256": "e1d3e9cd34b3d548ea9c089fbf2d5b9c7fff1be8099a054b8c689488b88f4003",
+      "evidenceSourceId": "kenney-pirate-kit-20261214",
+      "evidenceSha256": "73e89520cf761f8e4e1fa8a5a851a50e480c0af63639ecf308373c83086dec97",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.pirate.crate",
+      "sha256": "c41151fc2a950dd3afaaa78a9b400d925469462181c0dcf3748e663239b27861",
+      "evidenceSourceId": "kenney-pirate-kit-20261214",
+      "evidenceSha256": "73e89520cf761f8e4e1fa8a5a851a50e480c0af63639ecf308373c83086dec97",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.pirate.bottle",
+      "sha256": "21a6a79802549f99d8f144c5d7c3b073e88222483a6b46d1c8096e55846f6fa5",
+      "evidenceSourceId": "kenney-pirate-kit-20261214",
+      "evidenceSha256": "73e89520cf761f8e4e1fa8a5a851a50e480c0af63639ecf308373c83086dec97",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.pirate.rocks-b",
+      "sha256": "9ec83ab86e640d9ddcf175b2f49672dc694bba0e9ad076cf1c32733a970271cc",
+      "evidenceSourceId": "kenney-pirate-kit-20261214",
+      "evidenceSha256": "73e89520cf761f8e4e1fa8a5a851a50e480c0af63639ecf308373c83086dec97",
+      "decision": "reject",
+      "notes": "Withheld as a close visual variant or a redundant basic component in this cohort."
+    },
+    {
+      "id": "kenney.pirate.platform",
+      "sha256": "bc5389a8976d59c99b6c185172644d28af89ca5b962fe7b10ae3a1a975181dbb",
+      "evidenceSourceId": "kenney-pirate-kit-20261214",
+      "evidenceSha256": "73e89520cf761f8e4e1fa8a5a851a50e480c0af63639ecf308373c83086dec97",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.pirate.flag-high",
+      "sha256": "710f8735815d2580f13247f2b1295a7b876f70d342f370a094d053ba99e8b588",
+      "evidenceSourceId": "kenney-pirate-kit-20261214",
+      "evidenceSha256": "73e89520cf761f8e4e1fa8a5a851a50e480c0af63639ecf308373c83086dec97",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.pirate.tower-base",
+      "sha256": "4cf6d13b2d85f1373419750f99c0d7774b7a3718cf6219ee84e38a76ec2a86b5",
+      "evidenceSourceId": "kenney-pirate-kit-20261214",
+      "evidenceSha256": "73e89520cf761f8e4e1fa8a5a851a50e480c0af63639ecf308373c83086dec97",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.pirate.castle-gate",
+      "sha256": "e6c7468b060bb51e096249f2d0994766414fb7a1a73c4dcef01501422634d70f",
+      "evidenceSourceId": "kenney-pirate-kit-20261214",
+      "evidenceSha256": "73e89520cf761f8e4e1fa8a5a851a50e480c0af63639ecf308373c83086dec97",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.pirate.grass-plant",
+      "sha256": "b1a63fee7e6f987c4009d157286a000292a4086cdafe825b467159379f4d6c74",
+      "evidenceSourceId": "kenney-pirate-kit-20261214",
+      "evidenceSha256": "73e89520cf761f8e4e1fa8a5a851a50e480c0af63639ecf308373c83086dec97",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.pirate.patch-grass",
+      "sha256": "e4d0adda1d2811698fa31423d07e8dc6d6287f756d44795af1eb5442ccb56c98",
+      "evidenceSourceId": "kenney-pirate-kit-20261214",
+      "evidenceSha256": "73e89520cf761f8e4e1fa8a5a851a50e480c0af63639ecf308373c83086dec97",
+      "decision": "reject",
+      "notes": "Withheld as a close visual variant or a redundant basic component in this cohort."
+    },
+    {
+      "id": "kenney.pirate.tool-shovel",
+      "sha256": "25d8133af7063d384c020c609f85fa7a1ffc162597edef78039bb6f7b80aacd4",
+      "evidenceSourceId": "kenney-pirate-kit-20261214",
+      "evidenceSha256": "73e89520cf761f8e4e1fa8a5a851a50e480c0af63639ecf308373c83086dec97",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.pirate.cannon-mobile",
+      "sha256": "35ce9e6abaad4dad4de19b0aa235401ed3adb1c81d1cc59dd60731308afd54e3",
+      "evidenceSourceId": "kenney-pirate-kit-20261214",
+      "evidenceSha256": "73e89520cf761f8e4e1fa8a5a851a50e480c0af63639ecf308373c83086dec97",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.pirate.structure-fence",
+      "sha256": "9df7a628f9d8513c2d2f6689795ad9ecd3282df798cb7869efbcb4ff655ce373",
+      "evidenceSourceId": "kenney-pirate-kit-20261214",
+      "evidenceSha256": "73e89520cf761f8e4e1fa8a5a851a50e480c0af63639ecf308373c83086dec97",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.pirate.ship-pirate-large",
+      "sha256": "912d4c8eeb4bada7dca1328e70b99eebc46a9f13a2f0e7486ed2d7eb110d4b2d",
+      "evidenceSourceId": "kenney-pirate-kit-20261214",
+      "evidenceSha256": "73e89520cf761f8e4e1fa8a5a851a50e480c0af63639ecf308373c83086dec97",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.pirate.palm-detailed-bend",
+      "sha256": "1c1ccac93351c4a191223d8419ba25870b7893723583854b97b525beff544cda",
+      "evidenceSourceId": "kenney-pirate-kit-20261214",
+      "evidenceSha256": "73e89520cf761f8e4e1fa8a5a851a50e480c0af63639ecf308373c83086dec97",
+      "decision": "reject",
+      "notes": "Withheld as a close visual variant or a redundant basic component in this cohort."
+    },
+    {
+      "id": "kenney.pirate.grass",
+      "sha256": "2b79e2e4ad8ecb8c417216a5ee8bb17027365729738a67efc53272ceab31727a",
+      "evidenceSourceId": "kenney-pirate-kit-20261214",
+      "evidenceSha256": "73e89520cf761f8e4e1fa8a5a851a50e480c0af63639ecf308373c83086dec97",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.pirate.cannon",
+      "sha256": "e863a9574fbf46b6f660984559414d46a211bd7381ed6e14b9d8d80f5e8d10d5",
+      "evidenceSourceId": "kenney-pirate-kit-20261214",
+      "evidenceSha256": "73e89520cf761f8e4e1fa8a5a851a50e480c0af63639ecf308373c83086dec97",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.pirate.rocks-c",
+      "sha256": "ac4348e859056efbf5aab580425f939591e423dc89011f6b0e858c4ed00d6b4b",
+      "evidenceSourceId": "kenney-pirate-kit-20261214",
+      "evidenceSha256": "73e89520cf761f8e4e1fa8a5a851a50e480c0af63639ecf308373c83086dec97",
+      "decision": "reject",
+      "notes": "Withheld as a close visual variant or a redundant basic component in this cohort."
+    },
+    {
+      "id": "kenney.pirate.castle-wall",
+      "sha256": "f1211f7cf9df6c66c20a95b4e566c2f3817e008bdd949794daa009f0cd583998",
+      "evidenceSourceId": "kenney-pirate-kit-20261214",
+      "evidenceSha256": "73e89520cf761f8e4e1fa8a5a851a50e480c0af63639ecf308373c83086dec97",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.pirate.flag-pennant",
+      "sha256": "59da122cc719c6af8066851633f86878be7297cae271f3dd78c040ec9a0de413",
+      "evidenceSourceId": "kenney-pirate-kit-20261214",
+      "evidenceSha256": "73e89520cf761f8e4e1fa8a5a851a50e480c0af63639ecf308373c83086dec97",
+      "decision": "reject",
+      "notes": "Withheld as a close visual variant or a redundant basic component in this cohort."
+    },
+    {
+      "id": "kenney.pirate.patch-sand-foliage",
+      "sha256": "f15c1d6b4ad15425d8b009bce7b2fbd7636d8328b07a6ec84f8abf8dd4af2914",
+      "evidenceSourceId": "kenney-pirate-kit-20261214",
+      "evidenceSha256": "73e89520cf761f8e4e1fa8a5a851a50e480c0af63639ecf308373c83086dec97",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.pirate.ship-pirate-medium",
+      "sha256": "2612695cf5d74385211ef52f970b2b151472d810bb45d8e03bd0d528dddc2ff3",
+      "evidenceSourceId": "kenney-pirate-kit-20261214",
+      "evidenceSha256": "73e89520cf761f8e4e1fa8a5a851a50e480c0af63639ecf308373c83086dec97",
+      "decision": "reject",
+      "notes": "Withheld as a close visual variant or a redundant basic component in this cohort."
+    },
+    {
+      "id": "kenney.pirate.tower-complete-large",
+      "sha256": "2f584a8b978bcb2669029152adb2dcf0a619343025d79840bdd5a1ae211fef97",
+      "evidenceSourceId": "kenney-pirate-kit-20261214",
+      "evidenceSha256": "73e89520cf761f8e4e1fa8a5a851a50e480c0af63639ecf308373c83086dec97",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.platformer.key",
+      "sha256": "8d8ec781d56c461e7d482fcbe32fbfdbaa294fac7ce1841d77206a4dfc06af86",
+      "evidenceSourceId": "kenney-platformer-kit-20261214",
+      "evidenceSha256": "6f8a45262d2f6d1c4e565255010693d874643fb2e1bfbefd52cc7bd2331bc1f2",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.platformer.saw",
+      "sha256": "8b09b5b04e3a817ae8bb693360d659faeba5649667bf7c358bf445cdfdd6cab2",
+      "evidenceSourceId": "kenney-platformer-kit-20261214",
+      "evidenceSha256": "6f8a45262d2f6d1c4e565255010693d874643fb2e1bfbefd52cc7bd2331bc1f2",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.platformer.bomb",
+      "sha256": "de3023236693a96a1c91ec05f5556da6de1402fcfa9bb1c6cd7b97e8e30d3d56",
+      "evidenceSourceId": "kenney-platformer-kit-20261214",
+      "evidenceSha256": "6f8a45262d2f6d1c4e565255010693d874643fb2e1bfbefd52cc7bd2331bc1f2",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.platformer.flag",
+      "sha256": "ef06885c5917343b1b36cd0afc64889a4bb9929728791b7feab43ef8c083e0f2",
+      "evidenceSourceId": "kenney-platformer-kit-20261214",
+      "evidenceSha256": "6f8a45262d2f6d1c4e565255010693d874643fb2e1bfbefd52cc7bd2331bc1f2",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.platformer.lock",
+      "sha256": "6b4efc7442636d01f9dc4cae3880da6e6d5c6fcd29f8abdacbe6adc8a058e493",
+      "evidenceSourceId": "kenney-platformer-kit-20261214",
+      "evidenceSha256": "6f8a45262d2f6d1c4e565255010693d874643fb2e1bfbefd52cc7bd2331bc1f2",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.platformer.pipe",
+      "sha256": "0a7f6ba2c28eeb2b7540368a1981f32bd2e6efb3768ecf16254a90db13ec8966",
+      "evidenceSourceId": "kenney-platformer-kit-20261214",
+      "evidenceSha256": "6f8a45262d2f6d1c4e565255010693d874643fb2e1bfbefd52cc7bd2331bc1f2",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.platformer.sign",
+      "sha256": "8bbc92b8a2caaa9a2d2c1b9423152a798eece3dd61de19637a797933c76ff191",
+      "evidenceSourceId": "kenney-platformer-kit-20261214",
+      "evidenceSha256": "6f8a45262d2f6d1c4e565255010693d874643fb2e1bfbefd52cc7bd2331bc1f2",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.platformer.star",
+      "sha256": "0aaa86f4a5a094bf92a943fb6c670345e54aa848c18825ca9d4d5832c8dcbd0b",
+      "evidenceSourceId": "kenney-platformer-kit-20261214",
+      "evidenceSha256": "6f8a45262d2f6d1c4e565255010693d874643fb2e1bfbefd52cc7bd2331bc1f2",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.platformer.arrow",
+      "sha256": "39f318c9ebda17e1a3a0ad91d51e09e2254965ad6dc030fa24ec20d893190742",
+      "evidenceSourceId": "kenney-platformer-kit-20261214",
+      "evidenceSha256": "6f8a45262d2f6d1c4e565255010693d874643fb2e1bfbefd52cc7bd2331bc1f2",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.platformer.brick",
+      "sha256": "791436d1ae54aa54557afcd50f8306cb19fce3a7eba4ff7f3214a11792725578",
+      "evidenceSourceId": "kenney-platformer-kit-20261214",
+      "evidenceSha256": "6f8a45262d2f6d1c4e565255010693d874643fb2e1bfbefd52cc7bd2331bc1f2",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.platformer.heart",
+      "sha256": "d9690cb3d1d1009b29167bd06fefaf0aa4ee26688ad128b78679aded6a3a3a1c",
+      "evidenceSourceId": "kenney-platformer-kit-20261214",
+      "evidenceSha256": "6f8a45262d2f6d1c4e565255010693d874643fb2e1bfbefd52cc7bd2331bc1f2",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.platformer.jewel",
+      "sha256": "9f15b8cad9be08a9a49581ae546de83e581dcc27edccb48d2f6c8ae7025817e9",
+      "evidenceSourceId": "kenney-platformer-kit-20261214",
+      "evidenceSha256": "6f8a45262d2f6d1c4e565255010693d874643fb2e1bfbefd52cc7bd2331bc1f2",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.platformer.plant",
+      "sha256": "d9b121d73c4452f30606f0dd91ec87b7a778ebe235897594bec172dcb5bb8155",
+      "evidenceSourceId": "kenney-platformer-kit-20261214",
+      "evidenceSha256": "6f8a45262d2f6d1c4e565255010693d874643fb2e1bfbefd52cc7bd2331bc1f2",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.platformer.poles",
+      "sha256": "9ee3dbf491923649227b5d2a509a325ba8e3adde56a5f020c62fd40a6e1e1738",
+      "evidenceSourceId": "kenney-platformer-kit-20261214",
+      "evidenceSha256": "6f8a45262d2f6d1c4e565255010693d874643fb2e1bfbefd52cc7bd2331bc1f2",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.platformer.rocks",
+      "sha256": "1f2e3b37ad084ce59a5324e12e2abc1ac7cb71ad6cf5b4fe8703ab9aa8940372",
+      "evidenceSourceId": "kenney-platformer-kit-20261214",
+      "evidenceSha256": "6f8a45262d2f6d1c4e565255010693d874643fb2e1bfbefd52cc7bd2331bc1f2",
+      "decision": "reject",
+      "notes": "Withheld as a close visual variant or a redundant basic component in this cohort."
+    },
+    {
+      "id": "kenney.platformer.arrows",
+      "sha256": "e91bb7abb292f18b085a7da3901bf3f3fd65f6f3189079c887067eb06bd628c7",
+      "evidenceSourceId": "kenney-platformer-kit-20261214",
+      "evidenceSha256": "6f8a45262d2f6d1c4e565255010693d874643fb2e1bfbefd52cc7bd2331bc1f2",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.platformer.barrel",
+      "sha256": "3d3feab8d07dfccee816ddaf662becef31f7dd257f07464284706d056139f2d9",
+      "evidenceSourceId": "kenney-platformer-kit-20261214",
+      "evidenceSha256": "6f8a45262d2f6d1c4e565255010693d874643fb2e1bfbefd52cc7bd2331bc1f2",
+      "decision": "reject",
+      "notes": "Withheld as a close visual variant or a redundant basic component in this cohort."
+    },
+    {
+      "id": "kenney.platformer.spring",
+      "sha256": "ebd0ea8fa189eb19033070257f76b4a22ded4e9bc1bca16ed813488c232b51dc",
+      "evidenceSourceId": "kenney-platformer-kit-20261214",
+      "evidenceSha256": "6f8a45262d2f6d1c4e565255010693d874643fb2e1bfbefd52cc7bd2331bc1f2",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.platformer.stones",
+      "sha256": "f7330878f591f9b4c237ca3d85f407e944649adce587c066ac6f3514cdabe172",
+      "evidenceSourceId": "kenney-platformer-kit-20261214",
+      "evidenceSha256": "6f8a45262d2f6d1c4e565255010693d874643fb2e1bfbefd52cc7bd2331bc1f2",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.platformer.mushrooms",
+      "sha256": "903e721e00bfbc8fb0b46228f11ed055be01428008917f28910d1c11da6d5f0b",
+      "evidenceSourceId": "kenney-platformer-kit-20261214",
+      "evidenceSha256": "6f8a45262d2f6d1c4e565255010693d874643fb2e1bfbefd52cc7bd2331bc1f2",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.platformer.coin-bronze",
+      "sha256": "83670ae04088f440a8c1ff9e1e7b7617e20b706c059672d09caaa4904339cfe1",
+      "evidenceSourceId": "kenney-platformer-kit-20261214",
+      "evidenceSha256": "6f8a45262d2f6d1c4e565255010693d874643fb2e1bfbefd52cc7bd2331bc1f2",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.platformer.fence-broken",
+      "sha256": "0c631d2815bec3e8c1f6d08becaff06e2933cda6fcc372630d206d5393c63599",
+      "evidenceSourceId": "kenney-platformer-kit-20261214",
+      "evidenceSha256": "6f8a45262d2f6d1c4e565255010693d874643fb2e1bfbefd52cc7bd2331bc1f2",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.platformer.flowers-tall",
+      "sha256": "1568408cbb3e1a822886167a87d70c7f0223e40d31aab6d7e8796db3eca8af04",
+      "evidenceSourceId": "kenney-platformer-kit-20261214",
+      "evidenceSha256": "6f8a45262d2f6d1c4e565255010693d874643fb2e1bfbefd52cc7bd2331bc1f2",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.platformer.hedge-corner",
+      "sha256": "e3b7d576e8926c7545f291b3a3925cb183c8e8e61c89efe964b1ba55a4abf697",
+      "evidenceSourceId": "kenney-platformer-kit-20261214",
+      "evidenceSha256": "6f8a45262d2f6d1c4e565255010693d874643fb2e1bfbefd52cc7bd2331bc1f2",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.platformer.conveyor-belt",
+      "sha256": "30600d6b51495d242413e29c3479e4006a9c42acf968498cd61b615d3463b96d",
+      "evidenceSourceId": "kenney-platformer-kit-20261214",
+      "evidenceSha256": "6f8a45262d2f6d1c4e565255010693d874643fb2e1bfbefd52cc7bd2331bc1f2",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.platformer.ladder-broken",
+      "sha256": "1bc39801e12972fd642a118a167fa01ca2b39944aa43f808c45869845812266c",
+      "evidenceSourceId": "kenney-platformer-kit-20261214",
+      "evidenceSha256": "6f8a45262d2f6d1c4e565255010693d874643fb2e1bfbefd52cc7bd2331bc1f2",
+      "decision": "reject",
+      "notes": "Withheld as a close visual variant or a redundant basic component in this cohort."
+    },
+    {
+      "id": "kenney.platformer.door-large-open",
+      "sha256": "ff13d688dfe9320470d365aaca64b68c0765cdfedf9b16459c472d10648e728b",
+      "evidenceSourceId": "kenney-platformer-kit-20261214",
+      "evidenceSha256": "6f8a45262d2f6d1c4e565255010693d874643fb2e1bfbefd52cc7bd2331bc1f2",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.platformer.tree-pine-small",
+      "sha256": "92f3235715f1d8a7528ff862042f92c26416963304bd7a94d809c9d251a0e01f",
+      "evidenceSourceId": "kenney-platformer-kit-20261214",
+      "evidenceSha256": "6f8a45262d2f6d1c4e565255010693d874643fb2e1bfbefd52cc7bd2331bc1f2",
+      "decision": "reject",
+      "notes": "Withheld as a close visual variant or a redundant basic component in this cohort."
+    },
+    {
+      "id": "kenney.platformer.spike-block-wide",
+      "sha256": "caf713e0b20bb807a6228eca24ecf60402b78ae59bb8ad25733688cb5d455667",
+      "evidenceSourceId": "kenney-platformer-kit-20261214",
+      "evidenceSha256": "6f8a45262d2f6d1c4e565255010693d874643fb2e1bfbefd52cc7bd2331bc1f2",
+      "decision": "reject",
+      "notes": "Withheld as a close visual variant or a redundant basic component in this cohort."
+    },
+    {
+      "id": "kenney.platformer.crate-item-strong",
+      "sha256": "ad54b63a0c2b175d0c72137fa575518f3725a3ddcc829749260310bde7a34e9c",
+      "evidenceSourceId": "kenney-platformer-kit-20261214",
+      "evidenceSha256": "6f8a45262d2f6d1c4e565255010693d874643fb2e1bfbefd52cc7bd2331bc1f2",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.platformer.platform-fortified",
+      "sha256": "53a2bafb0daeada93230c5fbb25b5bf028195a4c0f99f8cd66c57318f91ae175",
+      "evidenceSourceId": "kenney-platformer-kit-20261214",
+      "evidenceSha256": "6f8a45262d2f6d1c4e565255010693d874643fb2e1bfbefd52cc7bd2331bc1f2",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.platformer.block-grass-corner-low",
+      "sha256": "c973af34536ffec423820e54141749e6472449bf7209a40949a3adc54c532cad",
+      "evidenceSourceId": "kenney-platformer-kit-20261214",
+      "evidenceSha256": "6f8a45262d2f6d1c4e565255010693d874643fb2e1bfbefd52cc7bd2331bc1f2",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.platformer.hedge",
+      "sha256": "275e973361e25e15091892260f9888208255196850619de9915cbe56507a0a4c",
+      "evidenceSourceId": "kenney-platformer-kit-20261214",
+      "evidenceSha256": "6f8a45262d2f6d1c4e565255010693d874643fb2e1bfbefd52cc7bd2331bc1f2",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.platformer.flowers",
+      "sha256": "1b1be7ae4a7ef3c7e9261995cd2d8eab26de4b4c622f228bc30d3ac790205610",
+      "evidenceSourceId": "kenney-platformer-kit-20261214",
+      "evidenceSha256": "6f8a45262d2f6d1c4e565255010693d874643fb2e1bfbefd52cc7bd2331bc1f2",
+      "decision": "reject",
+      "notes": "Withheld as a close visual variant or a redundant basic component in this cohort."
+    },
+    {
+      "id": "kenney.platformer.door-open",
+      "sha256": "5cf2951ee1e26a25ed5085f5e6e5b0979408161a1409120daf715d40c2fd50c4",
+      "evidenceSourceId": "kenney-platformer-kit-20261214",
+      "evidenceSha256": "6f8a45262d2f6d1c4e565255010693d874643fb2e1bfbefd52cc7bd2331bc1f2",
+      "decision": "reject",
+      "notes": "Withheld as a close visual variant or a redundant basic component in this cohort."
+    },
+    {
+      "id": "kenney.platformer.tree-snow",
+      "sha256": "6b8e3777c566f278e01b23b2cbc005a345ad4d1b76603770e85df01a95f37ed9",
+      "evidenceSourceId": "kenney-platformer-kit-20261214",
+      "evidenceSha256": "6f8a45262d2f6d1c4e565255010693d874643fb2e1bfbefd52cc7bd2331bc1f2",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.platformer.crate-item",
+      "sha256": "99e426ba8b78031f24d6a55cbb81b78e7a45cf1cdcf18878c9486618e126ac8c",
+      "evidenceSourceId": "kenney-platformer-kit-20261214",
+      "evidenceSha256": "6f8a45262d2f6d1c4e565255010693d874643fb2e1bfbefd52cc7bd2331bc1f2",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.platformer.ladder-long",
+      "sha256": "25afba47ba90e1d2db2d017b3a910923bcdb1a7bbc299c957eeb6a078e3a904c",
+      "evidenceSourceId": "kenney-platformer-kit-20261214",
+      "evidenceSha256": "6f8a45262d2f6d1c4e565255010693d874643fb2e1bfbefd52cc7bd2331bc1f2",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.platformer.spike-block",
+      "sha256": "03674d5cf2b0b9d3de78dfc945afe5ff89cd52501dd9e165c35f19be70e27501",
+      "evidenceSourceId": "kenney-platformer-kit-20261214",
+      "evidenceSha256": "6f8a45262d2f6d1c4e565255010693d874643fb2e1bfbefd52cc7bd2331bc1f2",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.moonbase.rail",
+      "sha256": "ce9c3ece35b86e97c21463f491acbe824e4af4220e621db5d7a8f067bc2868fb",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "eaf7aaae2d6b91def6e4aca14d9c2ceb53e9bda7127c20d0b2156b7ddaf13557",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.moonbase.rock",
+      "sha256": "dbc02af619e176d10676ceb0e788d0bf8838731bef0d50972f11c7bf5d1f4922",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "eaf7aaae2d6b91def6e4aca14d9c2ceb53e9bda7127c20d0b2156b7ddaf13557",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.moonbase.alien",
+      "sha256": "c041e8ed0eff82f0b25b944a8107f1268ddbec9c2c93afedc4ee0e8b047d983d",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "eaf7aaae2d6b91def6e4aca14d9c2ceb53e9bda7127c20d0b2156b7ddaf13557",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.moonbase.bones",
+      "sha256": "d42d859e91beb903a09c4eecf4ccb169ae77b84e475a6b773d6ecf30644371be",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "eaf7aaae2d6b91def6e4aca14d9c2ceb53e9bda7127c20d0b2156b7ddaf13557",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.moonbase.rover",
+      "sha256": "9784549775017e540ab84e6fc0eb8a1902dbeff9ba4285cecb97c086d2937fa5",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "eaf7aaae2d6b91def6e4aca14d9c2ceb53e9bda7127c20d0b2156b7ddaf13557",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.moonbase.barrel",
+      "sha256": "8a95781be23b35ebb39ad90278affc03140c75d4d055027e98be0313de084451",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "eaf7aaae2d6b91def6e4aca14d9c2ceb53e9bda7127c20d0b2156b7ddaf13557",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.moonbase.crater",
+      "sha256": "8b872ebe7358e1d5f08c600ed43f61d4d0dbbd03274a718424c599778915b175",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "eaf7aaae2d6b91def6e4aca14d9c2ceb53e9bda7127c20d0b2156b7ddaf13557",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.moonbase.meteor",
+      "sha256": "83c75071d3a48955ff3f719992f7d69dc13e915da988878bff441fd3dbb472f8",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "eaf7aaae2d6b91def6e4aca14d9c2ceb53e9bda7127c20d0b2156b7ddaf13557",
+      "decision": "reject",
+      "notes": "Withheld as a close visual variant or a redundant basic component in this cohort."
+    },
+    {
+      "id": "kenney.moonbase.stairs",
+      "sha256": "882aa6dfcef829638863f232181d82fda48c800cf508265314a6aade7f53f429",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "eaf7aaae2d6b91def6e4aca14d9c2ceb53e9bda7127c20d0b2156b7ddaf13557",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.moonbase.barrels",
+      "sha256": "5eefdb7cb192863ac6b6709293e196ae97e7cceb29c6ab754850a738f3b2379b",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "eaf7aaae2d6b91def6e4aca14d9c2ceb53e9bda7127c20d0b2156b7ddaf13557",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.moonbase.chimney",
+      "sha256": "92db1a53b46eea2f2f045fe1dcc1493b4674309f76909e4ecf1078576070b14b",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "eaf7aaae2d6b91def6e4aca14d9c2ceb53e9bda7127c20d0b2156b7ddaf13557",
+      "decision": "reject",
+      "notes": "Withheld as a close visual variant or a redundant basic component in this cohort."
+    },
+    {
+      "id": "kenney.moonbase.corridor",
+      "sha256": "1e3a98e6e0b8f34a7b16b60e7f8d655c920b78881285d05e091893acf91fc6b9",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "eaf7aaae2d6b91def6e4aca14d9c2ceb53e9bda7127c20d0b2156b7ddaf13557",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.moonbase.structure",
+      "sha256": "0cd503971ffb2773c9f7f5e54526612b08a625d518be3aac927d993f532d27f7",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "eaf7aaae2d6b91def6e4aca14d9c2ceb53e9bda7127c20d0b2156b7ddaf13557",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.moonbase.desk-chair",
+      "sha256": "978e7f4b3b18a684b3a63b9b171cb7bee0ebf80124fa800fa873ae73f710aadb",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "eaf7aaae2d6b91def6e4aca14d9c2ceb53e9bda7127c20d0b2156b7ddaf13557",
+      "decision": "reject",
+      "notes": "Withheld as a close visual variant or a redundant basic component in this cohort."
+    },
+    {
+      "id": "kenney.moonbase.weapon-gun",
+      "sha256": "f8e0edea00355789f9fac087e40c7a710468cf6a6c1c22a86426d44883f438b5",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "eaf7aaae2d6b91def6e4aca14d9c2ceb53e9bda7127c20d0b2156b7ddaf13557",
+      "decision": "reject",
+      "notes": "Withheld as a close visual variant or a redundant basic component in this cohort."
+    },
+    {
+      "id": "kenney.moonbase.astronaut-a",
+      "sha256": "9db62dd9790beadc1b8e45cf9623e99ade21751bb23f16dfe1b8cfb05a54f3b5",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "eaf7aaae2d6b91def6e4aca14d9c2ceb53e9bda7127c20d0b2156b7ddaf13557",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.moonbase.pipe-corner",
+      "sha256": "49a91fcf92d22aa54858a3172f1bbe77040a8a6f63903570361efdd665738615",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "eaf7aaae2d6b91def6e4aca14d9c2ceb53e9bda7127c20d0b2156b7ddaf13557",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.moonbase.gate-complex",
+      "sha256": "6c0914bd5886928760fab54fc602aafd1441314a7c08c9cd30fad2a3f9191b90",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "eaf7aaae2d6b91def6e4aca14d9c2ceb53e9bda7127c20d0b2156b7ddaf13557",
+      "decision": "reject",
+      "notes": "Withheld as a close visual variant or a redundant basic component in this cohort."
+    },
+    {
+      "id": "kenney.moonbase.terrain-ramp",
+      "sha256": "9171061212ee5aa9a74393c9f657a89a5b19d675766a43c88d5d91df6e507dea",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "eaf7aaae2d6b91def6e4aca14d9c2ceb53e9bda7127c20d0b2156b7ddaf13557",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.moonbase.craft-cargo-a",
+      "sha256": "b9676e838c605699e164c4c1779262bf47db1562a1504ceb29764828cbaa80c2",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "eaf7aaae2d6b91def6e4aca14d9c2ceb53e9bda7127c20d0b2156b7ddaf13557",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.moonbase.rocket-base-a",
+      "sha256": "cd1e61105d70a6d8ae4d5245b7c8655e6f13c879af9e4db7195191d64f01e2bd",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "eaf7aaae2d6b91def6e4aca14d9c2ceb53e9bda7127c20d0b2156b7ddaf13557",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.moonbase.supports-high",
+      "sha256": "48a8aa7818e0f3731aa7bd825f2030089bc16340fcebdf2a4bf60ef4a933a4da",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "eaf7aaae2d6b91def6e4aca14d9c2ceb53e9bda7127c20d0b2156b7ddaf13557",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.moonbase.turret-double",
+      "sha256": "a707823a86f895f6418df2340f2e231d7d88be6c2069d3245433299cec1f9f9c",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "eaf7aaae2d6b91def6e4aca14d9c2ceb53e9bda7127c20d0b2156b7ddaf13557",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.moonbase.hangar-round-a",
+      "sha256": "cf64a33cc795f897971990433c46097d43529ae3ef0dce8ba719761c54dd6a3d",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "eaf7aaae2d6b91def6e4aca14d9c2ceb53e9bda7127c20d0b2156b7ddaf13557",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.moonbase.machine-barrel",
+      "sha256": "ecd46823928292bbb01718966bd4602a71e37a09320f3ba232d9044e909ce4ed",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "eaf7aaae2d6b91def6e4aca14d9c2ceb53e9bda7127c20d0b2156b7ddaf13557",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.moonbase.satellite-dish",
+      "sha256": "db27a561b66fabda45a6ce2bcf41d650852e89e15bb9f63b68133ad1293aed8b",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "eaf7aaae2d6b91def6e4aca14d9c2ceb53e9bda7127c20d0b2156b7ddaf13557",
+      "decision": "reject",
+      "notes": "Withheld as a close visual variant or a redundant basic component in this cohort."
+    },
+    {
+      "id": "kenney.moonbase.platform-corner",
+      "sha256": "45419d060b17700ce3709b05fa5dbdf08eee0b69f452d2c99cf1063ad7580cb7",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "eaf7aaae2d6b91def6e4aca14d9c2ceb53e9bda7127c20d0b2156b7ddaf13557",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.moonbase.monorail-track-corner-large",
+      "sha256": "4e8dd653707e27fe6dc293ffad5055a2376c6dbf85d905a2ee1bf902f119374f",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "eaf7aaae2d6b91def6e4aca14d9c2ceb53e9bda7127c20d0b2156b7ddaf13557",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.moonbase.astronaut-b",
+      "sha256": "6fa5b3e11cb3d117b28a0794b261ad9107f16ca6ce886b288493e22493d74d2d",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "eaf7aaae2d6b91def6e4aca14d9c2ceb53e9bda7127c20d0b2156b7ddaf13557",
+      "decision": "reject",
+      "notes": "Withheld as a close visual variant or a redundant basic component in this cohort."
+    },
+    {
+      "id": "kenney.moonbase.gate-simple",
+      "sha256": "9ed530a12b9bfc2da091dc1725010c9c54debf99ec261320119e2db2dc8d5cff",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "eaf7aaae2d6b91def6e4aca14d9c2ceb53e9bda7127c20d0b2156b7ddaf13557",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.moonbase.rail-corner",
+      "sha256": "2b1f172c03594f4c50485d0bbd24ead48b056bd9964416442f5fde95f130a00a",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "eaf7aaae2d6b91def6e4aca14d9c2ceb53e9bda7127c20d0b2156b7ddaf13557",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.moonbase.barrels-rail",
+      "sha256": "7483f36869ee61c67653a16f6d584d9d5340afc123d1539728062088407aa3ec",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "eaf7aaae2d6b91def6e4aca14d9c2ceb53e9bda7127c20d0b2156b7ddaf13557",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.moonbase.crater-large",
+      "sha256": "703f86c085371d5e53e39029a0c74e51cefccd02697ea5e00eb2b4235ed9011b",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "eaf7aaae2d6b91def6e4aca14d9c2ceb53e9bda7127c20d0b2156b7ddaf13557",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.moonbase.supports-low",
+      "sha256": "e1c9df6a3c85df038673699114665736030614e31fedb04b3c71b380f5adc432",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "eaf7aaae2d6b91def6e4aca14d9c2ceb53e9bda7127c20d0b2156b7ddaf13557",
+      "decision": "reject",
+      "notes": "Withheld as a close visual variant or a redundant basic component in this cohort."
+    },
+    {
+      "id": "kenney.moonbase.weapon-rifle",
+      "sha256": "266ffd12306a2afc2638e9a479687adf738fc3cd9e938ce8e3195ccb312a6b31",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "eaf7aaae2d6b91def6e4aca14d9c2ceb53e9bda7127c20d0b2156b7ddaf13557",
+      "decision": "reject",
+      "notes": "Withheld as a close visual variant or a redundant basic component in this cohort."
+    },
+    {
+      "id": "kenney.moonbase.craft-cargo-b",
+      "sha256": "8da33a720ed3b208938a969864d6b0a64a51b7715f71d102ecad0a5f71412b8c",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "eaf7aaae2d6b91def6e4aca14d9c2ceb53e9bda7127c20d0b2156b7ddaf13557",
+      "decision": "reject",
+      "notes": "Withheld as a close visual variant or a redundant basic component in this cohort."
+    },
+    {
+      "id": "kenney.moonbase.rock-crystals",
+      "sha256": "fbe5ce9cf6a036594b0eb4fc475633753bcd05780bf60bd82aa9c63fcbfd4e76",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "eaf7aaae2d6b91def6e4aca14d9c2ceb53e9bda7127c20d0b2156b7ddaf13557",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.moonbase.rocket-base-b",
+      "sha256": "a83b3c4db4c9ed5a367032e393433c815062b21faf1fc7b0075f73c3f60c6642",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "eaf7aaae2d6b91def6e4aca14d9c2ceb53e9bda7127c20d0b2156b7ddaf13557",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.moonbase.stairs-corner",
+      "sha256": "d5ac84da6811e50d50d000bd6fde0f18f9b2ad9b1dc2f127282e2a14ab717b82",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "eaf7aaae2d6b91def6e4aca14d9c2ceb53e9bda7127c20d0b2156b7ddaf13557",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.moonbase.turret-single",
+      "sha256": "ef27f43718c846297f90a0b20446b13c6a1f092cd995ea730f27d6e003efd1e0",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "eaf7aaae2d6b91def6e4aca14d9c2ceb53e9bda7127c20d0b2156b7ddaf13557",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.moonbase.hangar-round-b",
+      "sha256": "66dfd1e692f3951a0a4ceaf167f72e9d02e145c285ee53ebddc33fc3dea1c435",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "eaf7aaae2d6b91def6e4aca14d9c2ceb53e9bda7127c20d0b2156b7ddaf13557",
+      "decision": "reject",
+      "notes": "Withheld as a close visual variant or a redundant basic component in this cohort."
+    },
+    {
+      "id": "kenney.moonbase.corridor-corner",
+      "sha256": "950a19d62d5ae438f8ccc782d3710167740ccc33b615c48a8e7c2d558360a5ce",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "eaf7aaae2d6b91def6e4aca14d9c2ceb53e9bda7127c20d0b2156b7ddaf13557",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.moonbase.desk-chair-arms",
+      "sha256": "7564e5ce5bbb209242eb57128ed53356bbeee2806168923486f3ecd049a3fdcc",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "eaf7aaae2d6b91def6e4aca14d9c2ceb53e9bda7127c20d0b2156b7ddaf13557",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.moonbase.meteor-detailed",
+      "sha256": "f30379abd7d772a2fdc52ebb72ad2b5fc94768343cb8f6788614820f632c5e63",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "eaf7aaae2d6b91def6e4aca14d9c2ceb53e9bda7127c20d0b2156b7ddaf13557",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.moonbase.chimney-detailed",
+      "sha256": "2b7b4950f5a1430ccf7d3469c21b837dc52ec61538dcdbcf875529767d68d752",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "eaf7aaae2d6b91def6e4aca14d9c2ceb53e9bda7127c20d0b2156b7ddaf13557",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.moonbase.structure-closed",
+      "sha256": "1020c2f86d3653caf475690c632838ac54e4adc963abc7831c6056f71499bff3",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "eaf7aaae2d6b91def6e4aca14d9c2ceb53e9bda7127c20d0b2156b7ddaf13557",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.moonbase.terrain-ramp-large",
+      "sha256": "4655300cfdfb74242437010f45818ed953a368b5d2ca7524b0f80875ba14af2f",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "eaf7aaae2d6b91def6e4aca14d9c2ceb53e9bda7127c20d0b2156b7ddaf13557",
+      "decision": "reject",
+      "notes": "Withheld as a close visual variant or a redundant basic component in this cohort."
+    },
+    {
+      "id": "kenney.moonbase.machine-barrel-large",
+      "sha256": "3c156127373395cd45bfb7772936c56b06e4bcf33101da7a5030f17e5d8acae5",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "eaf7aaae2d6b91def6e4aca14d9c2ceb53e9bda7127c20d0b2156b7ddaf13557",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.moonbase.pipe-corner-diagonal",
+      "sha256": "1d4918d019dc182127e7c84042ea403b4aa79779b70bc0327a6aeb005af0ad09",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "eaf7aaae2d6b91def6e4aca14d9c2ceb53e9bda7127c20d0b2156b7ddaf13557",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.moonbase.platform-corner-open",
+      "sha256": "892e7aeb18aa9f9ad7bb7edf96fd3c158a844d1b3bdedb3fc244e590a2bdcc93",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "eaf7aaae2d6b91def6e4aca14d9c2ceb53e9bda7127c20d0b2156b7ddaf13557",
+      "decision": "reject",
+      "notes": "Withheld as a close visual variant or a redundant basic component in this cohort."
+    },
+    {
+      "id": "kenney.moonbase.satellite-dish-detailed",
+      "sha256": "143dd36b2c427e3201110967a18fd836bc7aa8002dbf3e44efa42c75fbb44ae5",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "eaf7aaae2d6b91def6e4aca14d9c2ceb53e9bda7127c20d0b2156b7ddaf13557",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.moonbase.monorail-track-corner-small",
+      "sha256": "32383cc5c0a5e2b50bcd6e12a8ef7388de70247920289f18eb09822a0e29ca46",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "eaf7aaae2d6b91def6e4aca14d9c2ceb53e9bda7127c20d0b2156b7ddaf13557",
+      "decision": "reject",
+      "notes": "Withheld as a close visual variant or a redundant basic component in this cohort."
+    },
+    {
+      "id": "kenney.moonbase.rail-end",
+      "sha256": "4f7650f3abf47055e0fcbbacc264d2d1872f2af483c0707b33248a08c792fc15",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "eaf7aaae2d6b91def6e4aca14d9c2ceb53e9bda7127c20d0b2156b7ddaf13557",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.moonbase.craft-miner",
+      "sha256": "de32320578886d2e73b1cd24b6161c9bd855e3a172bc2abcc8cb7bdd46352348",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "eaf7aaae2d6b91def6e4aca14d9c2ceb53e9bda7127c20d0b2156b7ddaf13557",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    },
+    {
+      "id": "kenney.moonbase.meteor-half",
+      "sha256": "ef611f9d1de4196023686a9977ea32cd15858f626d0d7dbb1240450edb92c4c2",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "eaf7aaae2d6b91def6e4aca14d9c2ceb53e9bda7127c20d0b2156b7ddaf13557",
+      "decision": "approve",
+      "notes": "Three angles show a distinct silhouette, material treatment and identifiable use in the source set."
+    }
+  ]
+}

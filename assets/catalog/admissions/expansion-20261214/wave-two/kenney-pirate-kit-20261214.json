@@ -1,0 +1,454 @@
+{
+  "sourcePageUrl": "https://kenney.nl/assets/pirate-kit",
+  "downloadUrl": "https://kenney.nl/download-link/6173736574732f7069726174652d6b6974",
+  "archiveSha256": "667ed2caf92954ddb98f7b7cede831fe99ab75063c26b25e23d32715bee9c943",
+  "licenseEntry": "License.txt",
+  "licenseSha256": "5e99246a5a65fa3420a1a1c7a8616f096202c78866f73d7aacfe73c0aab0ca36",
+  "sourceId": "kenney-pirate-kit-20261214",
+  "namespace": "kenney.pirate",
+  "title": "Kenney Pirate Kit",
+  "publisher": "Kenney",
+  "authorAttribution": "Kenney (www.kenney.nl)",
+  "version": "2.1",
+  "downloadedAt": "2026-12-14",
+  "modelRoot": "Models/GLB format",
+  "storage": "gcs",
+  "format": "external-glb",
+  "atlas": "Textures/colormap.png",
+  "assets": [
+    {
+      "file": "hole.glb",
+      "id": "hole",
+      "label": "Shallow sandy excavation",
+      "summary": "Shallow sandy excavation for a stylized harbor and coastal fortress.",
+      "tags": [
+        "Shallow sandy excavation",
+        "pirate",
+        "harbor",
+        "coastal",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "barrel.glb",
+      "id": "barrel",
+      "label": "Barrel",
+      "summary": "Barrel for a stylized harbor and coastal fortress.",
+      "tags": [
+        "Barrel",
+        "pirate",
+        "harbor",
+        "coastal",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "rocks-a.glb",
+      "id": "rocks-a",
+      "label": "Coastal rock cluster",
+      "summary": "Coastal rock cluster for a stylized harbor and coastal fortress.",
+      "tags": [
+        "Coastal rock cluster",
+        "pirate",
+        "harbor",
+        "coastal",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "palm-bend.glb",
+      "id": "palm-bend",
+      "label": "Bent coastal palm",
+      "summary": "Bent coastal palm for a stylized harbor and coastal fortress.",
+      "tags": [
+        "Bent coastal palm",
+        "pirate",
+        "harbor",
+        "coastal",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "mast-ropes.glb",
+      "id": "mast-ropes",
+      "label": "Timber ship mast with rope stays",
+      "summary": "Timber ship mast with rope stays for a stylized harbor and coastal fortress.",
+      "tags": [
+        "Timber ship mast with rope stays",
+        "pirate",
+        "harbor",
+        "coastal",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "ship-ghost.glb",
+      "id": "ship-ghost",
+      "label": "Green ghost ship",
+      "summary": "Green ghost ship for a stylized harbor and coastal fortress.",
+      "tags": [
+        "Green ghost ship",
+        "pirate",
+        "harbor",
+        "coastal",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "cannon-ball.glb",
+      "id": "cannon-ball",
+      "label": "Cannon ball",
+      "summary": "Cannon ball for a stylized harbor and coastal fortress.",
+      "tags": [
+        "Cannon ball",
+        "pirate",
+        "harbor",
+        "coastal",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "castle-door.glb",
+      "id": "castle-door",
+      "label": "Coastal fortress wall with timber door",
+      "summary": "Coastal fortress wall with timber door for a stylized harbor and coastal fortress.",
+      "tags": [
+        "Coastal fortress wall with timber door",
+        "pirate",
+        "harbor",
+        "coastal",
+        "low poly"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "grass-patch.glb",
+      "id": "grass-patch",
+      "label": "Grass patch",
+      "summary": "Grass patch for a stylized harbor and coastal fortress.",
+      "tags": [
+        "Grass patch",
+        "pirate",
+        "harbor",
+        "coastal",
+        "low poly"
+      ],
+      "collision": "none"
+    },
+    {
+      "file": "tool-paddle.glb",
+      "id": "tool-paddle",
+      "label": "Tool paddle",
+      "summary": "Tool paddle for a stylized harbor and coastal fortress.",
+      "tags": [
+        "Tool paddle",
+        "pirate",
+        "harbor",
+        "coastal",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "bottle-large.glb",
+      "id": "bottle-large",
+      "label": "Bottle large",
+      "summary": "Bottle large for a stylized harbor and coastal fortress.",
+      "tags": [
+        "Bottle large",
+        "pirate",
+        "harbor",
+        "coastal",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "crate-bottles.glb",
+      "id": "crate-bottles",
+      "label": "Crate of green bottles",
+      "summary": "Crate of green bottles for a stylized harbor and coastal fortress.",
+      "tags": [
+        "Crate of green bottles",
+        "pirate",
+        "harbor",
+        "coastal",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "platform-planks.glb",
+      "id": "platform-planks",
+      "label": "Loose wooden dock planks",
+      "summary": "Loose wooden dock planks for a stylized harbor and coastal fortress.",
+      "tags": [
+        "Loose wooden dock planks",
+        "pirate",
+        "harbor",
+        "coastal",
+        "low poly"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "tower-base-door.glb",
+      "id": "tower-base-door",
+      "label": "Round coastal tower base with door",
+      "summary": "Round coastal tower base with door for a stylized harbor and coastal fortress.",
+      "tags": [
+        "Round coastal tower base with door",
+        "pirate",
+        "harbor",
+        "coastal",
+        "low poly"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "mast.glb",
+      "id": "mast",
+      "label": "Mast",
+      "summary": "Mast for a stylized harbor and coastal fortress.",
+      "tags": [
+        "Mast",
+        "pirate",
+        "harbor",
+        "coastal",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "crate.glb",
+      "id": "crate",
+      "label": "Crate",
+      "summary": "Crate for a stylized harbor and coastal fortress.",
+      "tags": [
+        "Crate",
+        "pirate",
+        "harbor",
+        "coastal",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "bottle.glb",
+      "id": "bottle",
+      "label": "Bottle",
+      "summary": "Bottle for a stylized harbor and coastal fortress.",
+      "tags": [
+        "Bottle",
+        "pirate",
+        "harbor",
+        "coastal",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "platform.glb",
+      "id": "platform",
+      "label": "Platform",
+      "summary": "Platform for a stylized harbor and coastal fortress.",
+      "tags": [
+        "Platform",
+        "pirate",
+        "harbor",
+        "coastal",
+        "low poly"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "flag-high.glb",
+      "id": "flag-high",
+      "label": "Flag high",
+      "summary": "Flag high for a stylized harbor and coastal fortress.",
+      "tags": [
+        "Flag high",
+        "pirate",
+        "harbor",
+        "coastal",
+        "low poly"
+      ],
+      "collision": "none"
+    },
+    {
+      "file": "tower-base.glb",
+      "id": "tower-base",
+      "label": "Round coastal tower base",
+      "summary": "Round coastal tower base for a stylized harbor and coastal fortress.",
+      "tags": [
+        "Round coastal tower base",
+        "pirate",
+        "harbor",
+        "coastal",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "castle-gate.glb",
+      "id": "castle-gate",
+      "label": "Open coastal fortress gate",
+      "summary": "Open coastal fortress gate for a stylized harbor and coastal fortress.",
+      "tags": [
+        "Open coastal fortress gate",
+        "pirate",
+        "harbor",
+        "coastal",
+        "low poly"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "grass-plant.glb",
+      "id": "grass-plant",
+      "label": "Grass plant",
+      "summary": "Grass plant for a stylized harbor and coastal fortress.",
+      "tags": [
+        "Grass plant",
+        "pirate",
+        "harbor",
+        "coastal",
+        "low poly"
+      ],
+      "collision": "none"
+    },
+    {
+      "file": "tool-shovel.glb",
+      "id": "tool-shovel",
+      "label": "Tool shovel",
+      "summary": "Tool shovel for a stylized harbor and coastal fortress.",
+      "tags": [
+        "Tool shovel",
+        "pirate",
+        "harbor",
+        "coastal",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "cannon-mobile.glb",
+      "id": "cannon-mobile",
+      "label": "Cannon mobile",
+      "summary": "Cannon mobile for a stylized harbor and coastal fortress.",
+      "tags": [
+        "Cannon mobile",
+        "pirate",
+        "harbor",
+        "coastal",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "structure-fence.glb",
+      "id": "structure-fence",
+      "label": "Wooden dock shelter with rails",
+      "summary": "Wooden dock shelter with rails for a stylized harbor and coastal fortress.",
+      "tags": [
+        "Wooden dock shelter with rails",
+        "pirate",
+        "harbor",
+        "coastal",
+        "low poly"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "ship-pirate-large.glb",
+      "id": "ship-pirate-large",
+      "label": "Large wooden pirate ship",
+      "summary": "Large wooden pirate ship for a stylized harbor and coastal fortress.",
+      "tags": [
+        "Large wooden pirate ship",
+        "pirate",
+        "harbor",
+        "coastal",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "grass.glb",
+      "id": "grass",
+      "label": "Grass",
+      "summary": "Grass for a stylized harbor and coastal fortress.",
+      "tags": [
+        "Grass",
+        "pirate",
+        "harbor",
+        "coastal",
+        "low poly"
+      ],
+      "collision": "none"
+    },
+    {
+      "file": "cannon.glb",
+      "id": "cannon",
+      "label": "Cannon",
+      "summary": "Cannon for a stylized harbor and coastal fortress.",
+      "tags": [
+        "Cannon",
+        "pirate",
+        "harbor",
+        "coastal",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "castle-wall.glb",
+      "id": "castle-wall",
+      "label": "Coastal fortress wall segment",
+      "summary": "Coastal fortress wall segment for a stylized harbor and coastal fortress.",
+      "tags": [
+        "Coastal fortress wall segment",
+        "pirate",
+        "harbor",
+        "coastal",
+        "low poly"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "patch-sand-foliage.glb",
+      "id": "patch-sand-foliage",
+      "label": "Sandy coastal ground patch",
+      "summary": "Sandy coastal ground patch for a stylized harbor and coastal fortress.",
+      "tags": [
+        "Sandy coastal ground patch",
+        "pirate",
+        "harbor",
+        "coastal",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "tower-complete-large.glb",
+      "id": "tower-complete-large",
+      "label": "Coastal watchtower with blue roof",
+      "summary": "Coastal watchtower with blue roof for a stylized harbor and coastal fortress.",
+      "tags": [
+        "Coastal watchtower with blue roof",
+        "pirate",
+        "harbor",
+        "coastal",
+        "low poly"
+      ],
+      "collision": "box"
+    }
+  ]
+}
