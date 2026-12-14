@@ -93,7 +93,7 @@ export function generationFailureCopy(
       if (sceneFailure?.protocolSubreason === "structured-root-record")
         return "The model sent a progress or scene record in the wrong format. Your last working scene is safe.";
       if (sceneFailure?.protocolSubreason === "invalid-authoring-plan")
-        return "The model sent a plan that could not be used for this edit. Your last working scene is safe.";
+        return "The model sent a plan that could not be used for this build. Your last working scene is safe.";
       if (sceneFailure?.protocolSubreason === "edit-scope-rejected")
         return "The model tried to change something outside this edit. Your last working scene is safe.";
       if (sceneFailure?.protocolSubreason === "invalid-authoring-step")

@@ -1,0 +1,57 @@
+[
+  {
+    "receivedAt": "2026-12-14T00:33:52.464Z",
+    "report": {
+      "runId": "ad9f1493-f296-495f-acf5-63e9f4b92f08",
+      "phases": [
+        {
+          "phase": "admission",
+          "elapsedMs": 0
+        },
+        {
+          "phase": "provider-start",
+          "elapsedMs": 51
+        },
+        {
+          "phase": "response-headers",
+          "elapsedMs": 19644
+        },
+        {
+          "phase": "first-byte",
+          "elapsedMs": 19652
+        },
+        {
+          "phase": "finalization",
+          "elapsedMs": 19655
+        }
+      ],
+      "version": 1,
+      "provider": "free",
+      "renderer": "webgl",
+      "terminal": {
+        "reason": "parser-failure",
+        "failureCode": "parser",
+        "sceneFailure": {
+          "code": "INVALID_SCENE_PROTOCOL",
+          "issues": [],
+          "operation": 1,
+          "protocolSubreason": "invalid-authoring-plan"
+        }
+      },
+      "requestId": "37d30223-bd20-4500-991c-be93648bfa49",
+      "sessionId": "violet-maple-ub21ajzs17bqjsdpoq00rdmvkw",
+      "startedAt": "2026-12-14T00:33:32.682Z",
+      "durationMs": 19656,
+      "inputBytes": 615,
+      "outputBytes": 238,
+      "commandCount": 0,
+      "commandCounts": {},
+      "initialRevision": 0,
+      "coarseCapabilities": {
+        "touch": false,
+        "online": true,
+        "coarsePointer": false
+      }
+    }
+  }
+]
