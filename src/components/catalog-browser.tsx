@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { CatalogDraftMode } from "@/lib/catalog-draft";
+import type { CatalogPreviewCapture } from "./catalog-model-preview";
 import {
   CATALOG_STYLES,
   MAX_CATALOG_PREFERENCES,
@@ -99,18 +100,21 @@ async function requestCatalog<T>(
 type DraftAction = (
   reference: CatalogReference,
   mode: CatalogDraftMode,
+  capture?: CatalogPreviewCapture,
 ) => string | void;
 
 type BrowserProps = {
   onDraft?: DraftAction;
   selectedLabel?: string;
   allowReuse?: boolean;
+  allowReferenceCapture?: boolean;
 };
 
 export function CatalogBrowser({
   onDraft,
   selectedLabel,
   allowReuse = true,
+  allowReferenceCapture = true,
 }: BrowserProps) {
   const scopeId = useId();
   const [query, setQuery] = useState("");
@@ -129,6 +133,7 @@ export function CatalogBrowser({
   const [inspectRetry, setInspectRetry] = useState(0);
   const [actionError, setActionError] = useState("");
   const list = useRef<HTMLUListElement>(null);
+  const captureRef = useRef<(() => CatalogPreviewCapture) | null>(null);
 
   useEffect(() => setPreferences(loadPreferences()), []);
 
@@ -239,7 +244,21 @@ export function CatalogBrowser({
 
   function draft(mode: CatalogDraftMode) {
     if (!inspection) return;
-    setActionError(onDraft?.(inspection.reference, mode) ?? "");
+    let captured: CatalogPreviewCapture | undefined;
+    if (mode === "reference" && allowReferenceCapture) {
+      try {
+        const result = captureRef.current?.();
+        if (
+          result?.images.length &&
+          result.assetId === inspection.reference.variant.assetId &&
+          result.sha256 === inspection.reference.variant.sha256
+        )
+          captured = result;
+      } catch {
+        // The description is still available when GPU capture fails.
+      }
+    }
+    setActionError(onDraft?.(inspection.reference, mode, captured) ?? "");
   }
 
   return (
@@ -438,6 +457,9 @@ export function CatalogBrowser({
                 key={inspection.reference.variant.sha256}
                 asset={inspection.playback}
                 label={inspection.reference.descriptive.label}
+                captureRef={
+                  onDraft && allowReferenceCapture ? captureRef : undefined
+                }
               />
               <CatalogModelFacts
                 inspection={inspection}
@@ -471,6 +493,8 @@ export function CatalogBrowser({
                       ? "Adds an instruction to your prompt."
                       : "This draft requires original geometry."}{" "}
                     Visual reference asks for a new model from scratch.
+                    {allowReferenceCapture &&
+                      " Preview views are included when available and supported by your AI connection."}
                   </p>
                   {actionError && <p role="alert">{actionError}</p>}
                 </div>

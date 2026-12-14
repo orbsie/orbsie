@@ -12,6 +12,10 @@ import { PARAMETRIC_ASSEMBLY_STREAM_HEADER } from "./parametric-assembly-templat
 import { validatedClientRunId } from "./generation-observability";
 import { AUTHORING_NOTES_HEADER } from "./authoring-activity";
 import { isOpenAIAuthoringModel } from "./model-modes";
+import type { CatalogModel } from "./model-modes";
+import { openAIModelCapabilities, isOpenAIModel } from "./openai-model-catalog";
+import { modelCapabilities } from "./model-capabilities";
+import type { CatalogVisualReference } from "./catalog-visual-reference";
 import {
   EXTENDED_DURABLE_HEADER,
   EXTENDED_REPAIR_HEADER,
@@ -33,7 +37,32 @@ export type GenerationConnection = {
   restoreFinishedReviewOnly?: boolean;
   campaignScope?: CampaignFollowUpScope;
   campaignResume?: boolean;
+  /** Ephemeral input for this run only. */
+  catalogVisualReference?: CatalogVisualReference;
 };
+
+export function supportsCatalogReferenceImages(
+  provider: string | null | undefined,
+  model: string | null | undefined,
+  openRouterCatalog: readonly CatalogModel[] = [],
+): boolean {
+  if (!model) return false;
+  if (provider === "openai")
+    return (
+      isOpenAIModel(model) &&
+      openAIModelCapabilities(model).imageInput?.supported === true
+    );
+  if (provider !== "openrouter") return false;
+  const catalogCapability = openRouterCatalog.find(
+    (entry) => entry.id === model,
+  )?.capabilities?.imageInput;
+  return (
+    (
+      catalogCapability ??
+      modelCapabilities({ id: model }, "openrouter").imageInput
+    )?.supported === true
+  );
+}
 
 export function isGenerationReady(connection: GenerationConnection): boolean {
   if (connection.provider === "free") return true;

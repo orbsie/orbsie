@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import * as THREE from "three";
 import type { CatalogArticulationInstance } from "@/lib/catalog-articulation";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
@@ -16,6 +16,7 @@ import {
   createCatalogSurface,
 } from "@/lib/asset-texture";
 import { applyCatalogReflections } from "@/lib/catalog-reflections";
+import type { CatalogVisualReference } from "@/lib/catalog-visual-reference";
 import styles from "./catalog-browser.module.css";
 
 const views = [
@@ -25,12 +26,105 @@ const views = [
   { label: "Close-up", direction: [1, 0.6, 1], zoom: 1.65 },
 ] as const;
 
+export type CatalogPreviewCapture = Pick<
+  CatalogVisualReference,
+  "assetId" | "sha256" | "images"
+>;
+
+const referenceViews = [
+  { angle: "front", view: views[1] },
+  { angle: "three-quarter", view: views[0] },
+] as const;
+const referenceSize = 256;
+const maxImageLength = 64 * 1024;
+
+function aimPreview(
+  camera: THREE.PerspectiveCamera,
+  view: (typeof views)[number],
+) {
+  const [x, y, z] = view.direction;
+  camera.position
+    .set(x, y, z)
+    .normalize()
+    .multiplyScalar(3.6 / (Math.min(1, camera.aspect) * view.zoom));
+}
+
+function previewImages(renderer: THREE.WebGLRenderer, scene: THREE.Scene) {
+  if (renderer.getContext().isContextLost()) return [];
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = referenceSize;
+  const context = canvas.getContext("2d");
+  if (!context) return [];
+  const smaller = document.createElement("canvas");
+  const smallerContext = smaller.getContext("2d");
+  const camera = new THREE.PerspectiveCamera(35, 1, 0.02, 40);
+  const target = new THREE.WebGLRenderTarget(referenceSize, referenceSize);
+  target.texture.colorSpace = THREE.SRGBColorSpace;
+  const image = context.createImageData(referenceSize, referenceSize);
+  const pixels = new Uint8Array(image.data.length);
+  const rowBytes = referenceSize * 4;
+  const background = scene.background;
+  const previous = renderer.getRenderTarget();
+  const cubeFace = renderer.getActiveCubeFace();
+  const mipLevel = renderer.getActiveMipmapLevel();
+  const captures: CatalogVisualReference["images"] = [];
+  try {
+    scene.background = new THREE.Color("#eef2e9");
+    renderer.setRenderTarget(target);
+    for (const { angle, view } of referenceViews) {
+      aimPreview(camera, view);
+      camera.lookAt(0, 0, 0);
+      renderer.clear();
+      renderer.render(scene, camera);
+      renderer.readRenderTargetPixels(
+        target,
+        0,
+        0,
+        referenceSize,
+        referenceSize,
+        pixels,
+      );
+      const containsModel = pixels.some(
+        (value, offset) => offset % 4 !== 3 && value !== pixels[offset % 4],
+      );
+      if (!containsModel) continue;
+      for (let row = 0; row < referenceSize; row++) {
+        const start = (referenceSize - row - 1) * rowBytes;
+        image.data.set(
+          pixels.subarray(start, start + rowBytes),
+          row * rowBytes,
+        );
+      }
+      context.putImageData(image, 0, 0);
+      let encoded = canvas.toDataURL("image/png");
+      for (const size of [192, 128]) {
+        if (encoded.length <= maxImageLength || !smallerContext) break;
+        smaller.width = smaller.height = size;
+        smallerContext.drawImage(canvas, 0, 0, size, size);
+        encoded = smaller.toDataURL("image/png");
+      }
+      if (
+        encoded.startsWith("data:image/png;base64,") &&
+        encoded.length <= maxImageLength
+      )
+        captures.push({ angle, image: encoded });
+    }
+  } finally {
+    scene.background = background;
+    renderer.setRenderTarget(previous, cubeFace, mipLevel);
+    target.dispose();
+  }
+  return captures;
+}
+
 export function CatalogModelPreview({
   asset,
   label,
+  captureRef,
 }: {
   asset: PlaybackAsset;
   label: string;
+  captureRef?: RefObject<(() => CatalogPreviewCapture) | null>;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const viewport = useRef<HTMLDivElement>(null);
@@ -63,6 +157,7 @@ export function CatalogModelPreview({
     let animationFrame: number | undefined;
     const textures: THREE.Texture[] = [];
     const unavailable = () => {
+      if (captureRef) captureRef.current = null;
       if (!controller.signal.aborted) setStatus("error");
     };
     element.addEventListener("webglcontextlost", unavailable);
@@ -137,12 +232,7 @@ export function CatalogModelPreview({
       let currentView = 0;
       setView.current = (index) => {
         currentView = index;
-        const view = views[index];
-        const [x, y, z] = view.direction;
-        camera.position
-          .set(x, y, z)
-          .normalize()
-          .multiplyScalar(3.6 / (Math.min(1, camera.aspect) * view.zoom));
+        aimPreview(camera, views[index]);
         orbit.update();
         draw();
       };
@@ -157,6 +247,12 @@ export function CatalogModelPreview({
       observer = new ResizeObserver(resize);
       observer.observe(container);
       resize();
+      if (captureRef)
+        captureRef.current = () => ({
+          assetId: asset.id,
+          sha256: asset.sha256,
+          images: previewImages(gl, scene),
+        });
       setStatus("ready");
       if (articulation) {
         let lastTime = performance.now();
@@ -194,6 +290,7 @@ export function CatalogModelPreview({
     void load().catch(unavailable);
     return () => {
       controller.abort();
+      if (captureRef) captureRef.current = null;
       setView.current = null;
       element.removeEventListener("webglcontextlost", unavailable);
       if (animationFrame !== undefined) cancelAnimationFrame(animationFrame);
@@ -208,7 +305,7 @@ export function CatalogModelPreview({
       renderer?.dispose();
       renderer?.forceContextLoss();
     };
-  }, [asset, attempt]);
+  }, [asset, attempt, captureRef]);
 
   return (
     <div>

@@ -136,6 +136,7 @@ import {
   canUseImplicitFree,
   isCampaignConnectionReady,
   isGenerationReady,
+  supportsCatalogReferenceImages,
   type GenerationConnection,
 } from "@/lib/generation-connection";
 import { committed, projectSchema, type Project } from "@/lib/protocol";
@@ -145,7 +146,12 @@ import {
   catalogDraftInstruction,
   catalogDraftScopeKey,
   removeCatalogDraft,
+  type CatalogDraftMode,
 } from "@/lib/catalog-draft";
+import {
+  validateCatalogVisualReference,
+  type CatalogVisualReference,
+} from "@/lib/catalog-visual-reference";
 import { createSceneBinding } from "@/lib/scene-binding";
 import {
   classifyOpenRouterOAuthCallback,
@@ -872,7 +878,12 @@ export default function Orbsie() {
       : undefined;
   const [prompt, setPrompt] = useState("");
   const [catalogOpen, setCatalogOpen] = useState(false);
-  const catalogDraft = useRef<{ scopeKey: string; text: string }>(null);
+  const catalogDraft = useRef<{
+    scopeKey: string;
+    text: string;
+    mode: CatalogDraftMode;
+    visualReference?: CatalogVisualReference;
+  }>(null);
   const [followUp, setFollowUpState] = useState<FollowUp | null>(null);
   const followUpRef = useRef<FollowUp | null>(null);
   const setFollowUp = useCallback((entry: FollowUp | null) => {
@@ -1351,6 +1362,8 @@ export default function Orbsie() {
     groundedAuthoringProgress: false,
     authoringPlan: false,
     authoringCheckpoints: false,
+    freeGenerationProvider: null as string | null,
+    freeGenerationModel: null as string | null,
   });
   const [extendedAuthoring, setExtendedAuthoring] = useState(false);
   const [email, setEmail] = useState("");
@@ -2478,10 +2491,54 @@ export default function Orbsie() {
   });
   useLayoutEffect(() => {
     const draft = catalogDraft.current;
-    if (!draft || draft.scopeKey === catalogScopeKey) return;
+    if (!draft) return;
+    if (draft.scopeKey === catalogScopeKey) {
+      if (!prompt.includes(draft.text.trimStart())) catalogDraft.current = null;
+      return;
+    }
     catalogDraft.current = null;
     setPrompt((current) => removeCatalogDraft(current, draft.text));
-  }, [catalogScopeKey]);
+  }, [catalogScopeKey, prompt]);
+  const scopedCatalogDraft =
+    catalogDraft.current?.scopeKey === catalogScopeKey &&
+    prompt.includes(catalogDraft.current.text.trimStart())
+      ? catalogDraft.current
+      : undefined;
+  const openRouterImageCatalog =
+    modelsProvider === "openrouter" ? models : modelCatalogCache.openrouter;
+  const canSendCatalogImages = (candidate: Connection) =>
+    candidate.provider === "free"
+      ? supportsCatalogReferenceImages(
+          capabilities.freeGenerationProvider,
+          capabilities.freeGenerationModel,
+          openRouterImageCatalog,
+        )
+      : supportsCatalogReferenceImages(
+          candidate.provider,
+          candidate.model,
+          openRouterImageCatalog,
+        );
+  const catalogCampaign =
+    Boolean(campaignDefinition) || classifyBuildScope(prompt) === "campaign";
+  let catalogPreviewStatus: string | undefined;
+  if (scopedCatalogDraft?.mode === "reference") {
+    const displayedConnection =
+      !isGenerationReady(connection) &&
+      canUseImplicitFree(connection.provider, explicitOpenAI) &&
+      trial.enabled
+        ? { provider: "free", model: "", key: "" }
+        : connection;
+    if (catalogCampaign || s.building)
+      catalogPreviewStatus = "Catalog description added for this draft.";
+    else if (!scopedCatalogDraft.visualReference)
+      catalogPreviewStatus =
+        "Catalog description added. Preview views were unavailable.";
+    else if (canSendCatalogImages(displayedConnection))
+      catalogPreviewStatus = "Catalog preview views attached to this draft.";
+    else
+      catalogPreviewStatus =
+        "Catalog description added. Preview views require a supported model.";
+  }
   const total = playProject.entities.filter(
     (e) => e.stage === "ready" && e.behavior?.type === "collect",
   ).length;
@@ -3626,6 +3683,24 @@ export default function Orbsie() {
           requestScope.id !== activeScope.id)
       )
         selectCampaignEditScope(requestScope, { selected: selectedId ?? null });
+      const activeCatalogDraft = catalogDraft.current;
+      const catalogVisualReference = activeCatalogDraft?.visualReference;
+      const latest = useOrb.getState();
+      const attachCatalogReference =
+        activeCatalogDraft &&
+        catalogVisualReference &&
+        !wantsCampaign &&
+        !requestScope &&
+        !latest.project.campaign &&
+        !sending &&
+        !retrying &&
+        latest.project.id === catalogVisualReference.projectId &&
+        latest.project.revision === catalogVisualReference.revision &&
+        latest.selected === catalogVisualReference.selectedId &&
+        selectedId === catalogVisualReference.selectedId &&
+        instruction.includes(activeCatalogDraft.text.trimStart()) &&
+        textarea.current?.value.includes(activeCatalogDraft.text.trimStart()) &&
+        canSendCatalogImages(selectedConnection);
       submittedPrompt.current = instruction;
       if (sending) {
         sending = {
@@ -3659,7 +3734,9 @@ export default function Orbsie() {
           instruction,
           campaignResume
             ? { ...selectedConnection, campaignResume }
-            : selectedConnection,
+            : attachCatalogReference
+              ? { ...selectedConnection, catalogVisualReference }
+              : selectedConnection,
           journal,
           retryFeedback,
           sending ? (selectedId ?? null) : undefined,
@@ -5387,6 +5464,11 @@ export default function Orbsie() {
                 }
               }}
             />
+            {catalogPreviewStatus && (
+              <p className="composer-reference-status" role="status">
+                {catalogPreviewStatus}
+              </p>
+            )}
             <div className="composer-bottom">
               {isGenerationReady(connection) &&
               connection.provider !== "free" ? (
@@ -5867,6 +5949,7 @@ export default function Orbsie() {
       {catalogOpen && !publicView && (
         <CatalogDialog
           selectedLabel={selected?.label}
+          allowReferenceCapture={!catalogCampaign && !s.building}
           allowReuse={
             deriveAssetPolicy(
               catalogDraft.current
@@ -5877,7 +5960,7 @@ export default function Orbsie() {
             ).requestAssetPolicy !== "new-only"
           }
           onClose={() => setCatalogOpen(false)}
-          onDraft={(reference, mode) => {
+          onDraft={(reference, mode, capture) => {
             const previous = catalogDraft.current;
             const promptBeforeCatalog = previous
               ? removeCatalogDraft(prompt, previous.text)
@@ -5887,8 +5970,33 @@ export default function Orbsie() {
               catalogDraftInstruction(reference, mode, selected?.id);
             if (promptBeforeCatalog.length + text.length > 4000)
               return "Shorten your draft to make room for the model instruction.";
+            let visualReference: CatalogVisualReference | undefined;
+            if (capture && mode === "reference") {
+              const scope = {
+                projectId: s.project.id,
+                revision: s.project.revision,
+                selectedId: selected?.id,
+              };
+              try {
+                visualReference = validateCatalogVisualReference(
+                  { version: 1, ...scope, ...capture },
+                  {
+                    ...scope,
+                    assetId: reference.variant.assetId,
+                    sha256: reference.variant.sha256,
+                  },
+                );
+              } catch {
+                // Keep the catalog description when a captured view fails validation.
+              }
+            }
             dictation.cancel();
-            catalogDraft.current = { scopeKey: catalogScopeKey, text };
+            catalogDraft.current = {
+              scopeKey: catalogScopeKey,
+              text,
+              mode,
+              visualReference,
+            };
             setPrompt(promptBeforeCatalog + text);
             setCatalogOpen(false);
             window.requestAnimationFrame(() => textarea.current?.focus());

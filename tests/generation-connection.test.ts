@@ -3,7 +3,9 @@ import {
   companionOrigin,
   generationRequest,
   isGenerationReady,
+  supportsCatalogReferenceImages,
 } from "../src/lib/generation-connection";
+import { openAIModelCapabilities } from "../src/lib/openai-model-catalog";
 it.each([
   "https://example.com",
   "http://localhost:41000",
@@ -99,4 +101,31 @@ it("sends only a validated client run correlation header", () => {
     "X-Orbsie-Catalog-Runtime-Profile": "orbsie.catalog-articulation/v1",
     "X-Orbsie-Catalog-Material-Profile": "orbsie.catalog-surface/v1",
   });
+});
+
+it("requires a model catalog or provider contract for catalog reference images", () => {
+  expect(supportsCatalogReferenceImages("openai", "gpt-6-astra")).toBe(true);
+  expect(supportsCatalogReferenceImages("openai", "unknown")).toBe(false);
+  expect(supportsCatalogReferenceImages("openrouter", "unknown")).toBe(false);
+  expect(supportsCatalogReferenceImages("chatgpt-hosted", "gpt-6-astra")).toBe(
+    false,
+  );
+  const deepSeek = "deepseek/deepseek-v4.1-flash-1017";
+  expect(supportsCatalogReferenceImages("openrouter", deepSeek)).toBe(true);
+  expect(
+    supportsCatalogReferenceImages("openrouter", deepSeek, [
+      {
+        id: deepSeek,
+        name: "DeepSeek",
+        inputPrice: null,
+        outputPrice: null,
+        cachedInputPrice: null,
+        qualityRank: null,
+        capabilities: {
+          ...openAIModelCapabilities(),
+          imageInput: { supported: false, source: "catalog" },
+        },
+      },
+    ]),
+  ).toBe(false);
 });

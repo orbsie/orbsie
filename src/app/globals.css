@@ -281,6 +281,11 @@ p {
 .prompt-form textarea::placeholder {
   color: #87988d;
 }
+.composer-reference-status {
+  margin: 6px 0 0;
+  color: var(--ink);
+  font-size: 0.78rem;
+}
 .composer-bottom {
   display: flex;
   align-items: center;

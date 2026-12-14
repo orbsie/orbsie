@@ -4983,6 +4983,27 @@ export const useOrb = create<State>((setState, getState) => ({
         }
       }
       {
+        const reference = connection.catalogVisualReference;
+        const catalogVisualReference =
+          reference &&
+          !resumesBuild &&
+          !stateBeforeRun.project.campaign &&
+          reference.projectId === stateBeforeRun.project.id &&
+          reference.revision === stateBeforeRun.project.revision &&
+          (stateBeforeRun.phase === "landing" ||
+            (reference.projectId === project.id &&
+              reference.revision === project.revision)) &&
+          reference.selectedId === selected &&
+          assetPolicy.requestAssetPolicy === "new-only" &&
+          prompt.includes(
+            `catalog asset ${reference.assetId}, SHA-256 ${reference.sha256}`,
+          )
+            ? {
+                ...reference,
+                projectId: project.id,
+                revision: project.revision,
+              }
+            : undefined;
         const connectionVisionKey = `${connection.provider}:${connection.model}`;
         const canCaptureEditImage =
           !initial &&
@@ -5024,33 +5045,48 @@ export const useOrb = create<State>((setState, getState) => ({
           return;
         }
         diagnostic.phase("provider-start");
-        const request = generationRequest(
-          connection,
-          {
-            prompt,
-            project: compactSceneGeometry(project),
-            selected,
-            localModeling: false,
-            browserModeling,
-            authoringReview: reviewEnabled,
-            ...(editScreenshot ? { reviewImage: editScreenshot } : {}),
-            ...(planRequested ? { authoringPlan: true } : {}),
-            ...(checkpointsRequested ? { authoringCheckpoints: true } : {}),
-            ...(checkpointsRequested && resumedBuild
-              ? { authoringResume: { completedStepIds } }
-              : {}),
-            modelingFeedback:
-              getState().modelingFeedback?.projectId === project.id
-                ? getState().modelingFeedback
-                : undefined,
-            generationFeedback: retryFeedback,
-            assemblyFit,
-          },
-          { clientRunId: runId, authoringNotes: true },
-        );
+        const payload = {
+          prompt,
+          project: compactSceneGeometry(project),
+          selected,
+          localModeling: false,
+          browserModeling,
+          authoringReview: reviewEnabled,
+          reviewImage: editScreenshot,
+          catalogVisualReference,
+          ...(planRequested ? { authoringPlan: true } : {}),
+          ...(checkpointsRequested ? { authoringCheckpoints: true } : {}),
+          ...(checkpointsRequested && resumedBuild
+            ? { authoringResume: { completedStepIds } }
+            : {}),
+          modelingFeedback:
+            getState().modelingFeedback?.projectId === project.id
+              ? getState().modelingFeedback
+              : undefined,
+          generationFeedback: retryFeedback,
+          assemblyFit,
+        };
+        const requestOptions = { clientRunId: runId, authoringNotes: true };
+        let request = generationRequest(connection, payload, requestOptions);
+        const encoder = new TextEncoder();
+        if (
+          catalogVisualReference &&
+          typeof request.init.body === "string" &&
+          encoder.encode(request.init.body).byteLength > 512 * 1024
+        ) {
+          request = generationRequest(
+            connection,
+            { ...payload, catalogVisualReference: undefined },
+            requestOptions,
+          );
+          setState({
+            notice:
+              "Catalog description used because the request is too large for preview views.",
+          });
+        }
         if (typeof request.init.body === "string")
           diagnostic.noteInputBytes(
-            new TextEncoder().encode(request.init.body).byteLength,
+            encoder.encode(request.init.body).byteLength,
           );
         const requestStartedAt = Date.now();
         const response = await fetch(request.url, { ...request.init, signal });
