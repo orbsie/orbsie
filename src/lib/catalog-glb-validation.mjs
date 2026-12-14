@@ -1,3 +1,4 @@
+import { CATALOG_DETAIL_LIMITS } from "./catalog-detail-family.mjs";
 import {
   CATALOG_SURFACE_PROFILE,
   MAX_CATALOG_SURFACE_DECODED_BYTES,
@@ -274,7 +275,13 @@ function validateContainers(json, binary) {
   return { bufferViews, accessors };
 }
 
-function validateMaterials(json, binary, bufferViews, surfaceProfile) {
+function validateMaterials(
+  json,
+  binary,
+  bufferViews,
+  surfaceProfile,
+  detailLimits,
+) {
   const materials = array(json.materials ?? [], "materials");
   const textures = array(json.textures ?? [], "textures");
   const images = array(json.images ?? [], "images");
@@ -388,6 +395,22 @@ function validateMaterials(json, binary, bufferViews, surfaceProfile) {
   );
   if (!textures.length && (images.length || textureIndices.size))
     reject("image and material texture references must be complete.");
+  if (detailLimits) {
+    const set = materialTextureSets[0];
+    const distinct = new Set([
+      set?.baseColor,
+      set?.normal,
+      set?.metallicRoughness,
+    ]);
+    if (
+      !hasPbrMaps ||
+      textures.length !== 3 ||
+      images.length !== 3 ||
+      distinct.size !== 3 ||
+      distinct.has(undefined)
+    )
+      reject("detail tiers require three distinct embedded opaque PBR maps.");
+  }
   if (surfaceProfile && !textures.length)
     reject("surface profiles require embedded textures.");
   if (!textures.length)
@@ -518,6 +541,11 @@ function validateMaterials(json, binary, bufferViews, surfaceProfile) {
     const image = object(images[index], `images[${index}]`);
     if (Object.hasOwn(image, "uri"))
       reject("external and data URI images are unsupported.");
+    const maxEdge = detailLimits
+      ? colorSources.has(index) && !dataSources.has(index)
+        ? detailLimits.colorEdge
+        : detailLimits.dataEdge
+      : 1024;
     const jpeg =
       image.mimeType === "image/jpeg" &&
       (hasPbrMaps || surfaceProfile) &&
@@ -540,10 +568,11 @@ function validateMaterials(json, binary, bufferViews, surfaceProfile) {
     );
     if (jpeg) {
       const dimensions = catalogJpegDimensions(imageBytes);
-      if (!dimensions?.every((axis) => axis > 0 && axis <= 1024))
+      if (!dimensions?.every((axis) => axis > 0 && axis <= maxEdge))
         reject(
-          "embedded JPEG must have valid baseline dimensions within 1024px.",
+          `embedded JPEG must have valid baseline dimensions within ${maxEdge}px.`,
         );
+      if (detailLimits) decodedBytes += dimensions[0] * dimensions[1] * 4;
       if (surfaceProfile) {
         if (
           dimensions.some(
@@ -574,11 +603,14 @@ function validateMaterials(json, binary, bufferViews, surfaceProfile) {
       pngView.getUint32(12, false) !== 0x49484452 ||
       width < 1 ||
       height < 1 ||
-      width > 1024 ||
-      height > 1024 ||
-      width * height > 1024 * 1024
+      width > maxEdge ||
+      height > maxEdge ||
+      width * height > maxEdge * maxEdge
     )
-      reject("embedded PNG dimensions are invalid or exceed the 1024px limit.");
+      reject(
+        `embedded PNG dimensions are invalid or exceed the ${maxEdge}px limit.`,
+      );
+    if (detailLimits) decodedBytes += width * height * 4;
     if (surfaceProfile) {
       const region = index === maskSource || index === emitterSource;
       const limit = region
@@ -608,7 +640,9 @@ function validateMaterials(json, binary, bufferViews, surfaceProfile) {
       }
     }
   }
-  if (decodedBytes > MAX_CATALOG_SURFACE_DECODED_BYTES)
+  if (detailLimits && decodedBytes > detailLimits.rgbaBytes)
+    reject("catalog detail tier exceeds its decoded texture budget.");
+  if (surfaceProfile && decodedBytes > MAX_CATALOG_SURFACE_DECODED_BYTES)
     reject("surface profile exceeds the aggregate decoded texture budget.");
   if (maskSize && emitterSize && maskSize !== emitterSize)
     reject("combined cutout and emissive maps require matching dimensions.");
@@ -617,6 +651,7 @@ function validateMaterials(json, binary, bufferViews, surfaceProfile) {
     ...(materialProfile ? { materialProfile, materialImages } : {}),
     materialTextureSets,
     pbr: hasPbrMaps,
+    ...(detailLimits ? { detailTextureBytes: decodedBytes } : {}),
     textureCount: textureIndices.size,
     embeddedTextures: true,
   };
@@ -945,6 +980,17 @@ export function inspectCatalogGlbDocument(bytes, options = {}) {
   if (options.runtimeProfile !== undefined && !articulation)
     reject("runtime profile is unsupported.");
   const surfaceProfile = options.materialProfile === CATALOG_SURFACE_PROFILE;
+  const detailLimits =
+    options.detailTier === undefined
+      ? undefined
+      : Object.hasOwn(CATALOG_DETAIL_LIMITS, options.detailTier)
+        ? CATALOG_DETAIL_LIMITS[options.detailTier]
+        : undefined;
+  if (
+    options.detailTier !== undefined &&
+    (!detailLimits || articulation || surfaceProfile)
+  )
+    reject("detail tier is unsupported for this asset.");
   if (
     options.materialProfile !== undefined &&
     (!surfaceProfile || articulation)
@@ -957,6 +1003,7 @@ export function inspectCatalogGlbDocument(bytes, options = {}) {
     binary,
     bufferViews,
     surfaceProfile,
+    detailLimits,
   );
   const geometry = validateGeometry(
     json,
@@ -1064,6 +1111,9 @@ export function inspectCatalogGlbDocument(bytes, options = {}) {
   return {
     runtimeProfile,
     selectedNodes,
+    ...(detailLimits
+      ? { detailTextureBytes: materialData.detailTextureBytes }
+      : {}),
     ...(materialData.materialProfile
       ? {
           materialProfile: materialData.materialProfile,

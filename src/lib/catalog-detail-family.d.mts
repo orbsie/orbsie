@@ -33,3 +33,13 @@ export function catalogDetailBinding(
   family: CatalogDetailFamily | undefined,
   asset: { id: string; path: string; sha256: string; sizeBytes: number },
 ): CatalogDetailVariant | undefined;
+
+export function expandCatalogDetailAssets<
+  T extends {
+    id: string;
+    path: string;
+    sha256: string;
+    sizeBytes: number;
+    detailFamily?: CatalogDetailFamily;
+  },
+>(asset: T): readonly T[];

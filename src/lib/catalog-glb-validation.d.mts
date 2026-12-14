@@ -1,3 +1,4 @@
+import type { CatalogDetailTier } from "./catalog-detail-family.mjs";
 import type { CatalogMaterialProfile } from "./catalog-material-profile.mjs";
 import type { CatalogRuntimeProfile } from "./catalog-runtime-profile.mjs";
 
@@ -7,6 +8,7 @@ export function inspectCatalogGlbDocument(
   options?: {
     runtimeProfile?: string;
     materialProfile?: string;
+    detailTier?: CatalogDetailTier;
     defaultClip?: string | null;
     nodeIndices?: readonly number[];
     editableNodeIndices?: readonly number[];
@@ -14,6 +16,7 @@ export function inspectCatalogGlbDocument(
 ): {
   runtimeProfile?: CatalogRuntimeProfile;
   materialProfile?: CatalogMaterialProfile;
+  detailTextureBytes?: number;
   materialImages?: {
     mask?: Uint8Array;
     emitter?: Uint8Array;

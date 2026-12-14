@@ -108,3 +108,24 @@ export function catalogDetailBinding(family, asset) {
       variant.sha256 === asset.sha256,
   );
 }
+
+/** Canonical search/provenance records can resolve all their physical payloads. */
+export function expandCatalogDetailAssets(asset) {
+  if (!asset.detailFamily) return [asset];
+  const bound = catalogDetailBinding(asset.detailFamily, asset);
+  if (bound?.tier !== "mobile")
+    throw new Error(
+      "Catalog detail family does not match its canonical model.",
+    );
+  return asset.detailFamily.variants.map((variant) =>
+    variant.tier === "mobile"
+      ? asset
+      : Object.freeze({
+          ...asset,
+          id: variant.assetId,
+          path: variant.path,
+          sizeBytes: variant.sizeBytes,
+          sha256: variant.sha256,
+        }),
+  );
+}

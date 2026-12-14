@@ -76,6 +76,7 @@ export async function inspectCatalogGlb(bytes, options) {
     runtimeProfile,
     materialProfile,
     materialImages,
+    detailTextureBytes,
   } = inspectCatalogGlbDocument(bytes, options);
   let source;
   const sources = [];
@@ -129,6 +130,7 @@ export async function inspectCatalogGlb(bytes, options) {
   return {
     gltf,
     bounds: validateBounds(source.bounds),
+    ...(detailTextureBytes === undefined ? {} : { detailTextureBytes }),
     ...(profile ? { runtimeProfile: profile } : {}),
     ...(materialProfile ? { materialProfile } : {}),
   };
