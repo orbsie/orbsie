@@ -546,9 +546,16 @@ function materialInvariant(entity: Entity) {
     surfaceSlots: _slots,
     geometrySourceId: _source,
     geometry,
+    light,
     ...rest
   } = entity;
-  return { ...rest, geometry: geometryShape(geometry) };
+  return {
+    ...rest,
+    geometry: geometryShape(geometry),
+    light: light
+      ? { intensity: light.intensity, distance: light.distance }
+      : undefined,
+  };
 }
 
 function decalTarget(entity: Entity | undefined) {
@@ -870,8 +877,15 @@ export function assertAuthoringEditCommand(
         geometryShape(current?.geometry),
         geometryShape(command.geometry),
       );
+    const materialLight =
+      command.type === "set_light" &&
+      current?.light &&
+      command.light &&
+      current.light.intensity === command.light.intensity &&
+      current.light.distance === command.light.distance;
     if (
       !materialGeometry &&
+      !materialLight &&
       command.type !== "set_material" &&
       command.type !== "set_surface" &&
       command.type !== "make_instance_unique"

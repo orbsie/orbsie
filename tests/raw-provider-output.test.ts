@@ -43,6 +43,18 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+it("captures the final bounded catalog/compaction round without admitting arbitrary rounds", async () => {
+  for (const round of [4, 5, 6]) {
+    const capture = createRawProviderOutput({ ...options, round });
+    expect(capture).toBeDefined();
+    capture!.append(new TextEncoder().encode("retained fixture"));
+    await capture!.finish(true);
+  }
+  expect(query).toHaveBeenCalledTimes(3);
+  expect(createRawProviderOutput({ ...options, round: 7 })).toBeUndefined();
+  expect(createRawProviderOutput({ ...options, round: 0 })).toBeUndefined();
+});
+
 it("correlates exact API generation and review boundaries under one request ID each", async () => {
   const project = blankProject();
   const prompt = "Build a moonlit lantern";
@@ -351,7 +363,7 @@ describe("raw provider output", () => {
     expect(
       createRawProviderOutput({ ...options, requestId: "not-a-uuid" }),
     ).toBeUndefined();
-    expect(createRawProviderOutput({ ...options, round: 4 })).toBeUndefined();
+    expect(createRawProviderOutput({ ...options, round: 7 })).toBeUndefined();
     expect(
       createRawProviderOutput({ ...options, format: "unexpected" as never }),
     ).toBeUndefined();

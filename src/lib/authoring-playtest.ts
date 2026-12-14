@@ -22,6 +22,7 @@ import { GameSession, type GameSessionInput } from "./game-session";
 import { createVerificationRigidBodySession } from "./game-rigid-body-loader";
 import {
   gameObjectPairKey,
+  stepGameProgram,
   type GameProgramEntry,
   type GameProgramState,
 } from "./game-program";
@@ -540,6 +541,12 @@ async function verifyGameScenarios(
 
     const candidateSession = createSession();
     candidateSession.sync(project.id, project.game, 0, options.entry);
+    const lightClickEffects = new Map<string, boolean>();
+    const lightTargets = scenario.checks.flatMap((check) =>
+      check.type === "light-intensity" && check.inputDependent
+        ? project.entities.filter(({ id }) => id === check.entityId)
+        : [],
+    );
     const needsInputResponse = scenario.checks.some(
       (check) => check.type === "input-response",
     );
@@ -961,8 +968,31 @@ async function verifyGameScenarios(
                   isReadyRenderable(
                     candidateSession.effectiveEntity(clickTarget),
                   );
-                if (routeClick && delivered)
+                if (delivered) {
                   stateAtClick = candidateSession.state;
+                  if (stateAtClick && project.game && lightTargets.length) {
+                    // Compare the same pre-click state with and without this
+                    // one input. Timers have already advanced in both states.
+                    const clicked = stepGameProgram(
+                      project.game,
+                      stateAtClick,
+                      { type: "click", entityId },
+                    );
+                    for (const target of lightTargets) {
+                      lightClickEffects.set(
+                        target.id,
+                        resolvedEntityLightIntensity(
+                          target,
+                          stateAtClick.entityOverrides[target.id],
+                        ) !==
+                          resolvedEntityLightIntensity(
+                            target,
+                            clicked.entityOverrides[target.id],
+                          ),
+                      );
+                    }
+                  }
+                }
                 clickDelivery.called = true;
                 clickDelivery.delivered = delivered;
                 return delivered;
@@ -1297,16 +1327,19 @@ async function verifyGameScenarios(
           status =
             !target?.light || !state
               ? "inconclusive"
-              : checkComparison(
-                    resolvedEntityLightIntensity(
-                      target,
-                      state.entityOverrides[check.entityId],
-                    ),
-                    check.comparison,
-                    check.value,
-                  )
-                ? "passed"
-                : "failed";
+              : check.inputDependent &&
+                  lightClickEffects.get(check.entityId) !== true
+                ? "failed"
+                : checkComparison(
+                      resolvedEntityLightIntensity(
+                        target,
+                        state.entityOverrides[check.entityId],
+                      ),
+                      check.comparison,
+                      check.value,
+                    )
+                  ? "passed"
+                  : "failed";
           break;
         }
         case "variable":

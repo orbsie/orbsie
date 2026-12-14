@@ -42,6 +42,7 @@ const checkSchema = z.discriminatedUnion("type", [
     type: z.literal("light-intensity"),
     entityId,
     ...numericExpectation,
+    inputDependent: z.boolean().optional(),
   }),
   z.strictObject({ type: z.literal("jump") }),
   z.strictObject({

@@ -29,10 +29,6 @@ export const interactionPrefabSchema = z.discriminatedUnion("kind", [
     kind: z.literal("lamp"),
     light: entityLightSchema,
     initialOn: z.boolean().default(false),
-    offColor: z
-      .string()
-      .regex(/^#[0-9a-fA-F]{6}$/)
-      .default("#514f48"),
   }),
   z.strictObject({
     ...switchFields,
@@ -163,12 +159,8 @@ export function compileInteractionPrefab(
           entityId: target.id,
           intensity: spec.light.intensity,
         },
-        { type: "set_color", entityId: target.id, color: spec.light.color },
       ];
-      off = [
-        { type: "set_light", entityId: target.id, intensity: 0 },
-        { type: "set_color", entityId: target.id, color: spec.offColor },
-      ];
+      off = [{ type: "set_light", entityId: target.id, intensity: 0 }];
       rule("initial", { type: "start" }, initial ? on : off);
       verification = gameVerificationPlanSchema.parse({
         version: 1,
@@ -180,6 +172,7 @@ export function compileInteractionPrefab(
               { type: "input-response" },
               {
                 type: "light-intensity",
+                inputDependent: true,
                 entityId: target.id,
                 comparison: "eq",
                 value: initial ? 0 : spec.light.intensity,
@@ -197,6 +190,7 @@ export function compileInteractionPrefab(
             checks: [
               {
                 type: "light-intensity",
+                inputDependent: true,
                 entityId: target.id,
                 comparison: "eq",
                 value: initial ? spec.light.intensity : 0,

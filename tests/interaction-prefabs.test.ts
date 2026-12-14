@@ -1,3 +1,8 @@
+import {
+  assertAuthoringEditCommand,
+  assertAuthoringEditResult,
+  deriveAuthoringEditScope,
+} from "../src/lib/authoring-edit-scope";
 import { describe, expect, it } from "vitest";
 import {
   compileInteractionPrefab,
@@ -109,6 +114,75 @@ describe("portable interaction prefabs", () => {
       status: "failed",
     });
   });
+  it("rejects autonomous lamp timing even when an unrelated click changes a variable", async () => {
+    const { project, verification } = bind(lamp);
+    const fake = projectSchema.parse({
+      ...project,
+      game: {
+        ...project.game,
+        rules: [
+          ...project.game!.rules.map((rule) => ({
+            ...rule,
+            actions: rule.actions.filter(({ type }) => type !== "set_light"),
+          })),
+          {
+            id: "fake-on",
+            trigger: { type: "start" },
+            actions: [{ type: "set_light", entityId: "lamp", intensity: 4 }],
+          },
+          {
+            id: "fake-off",
+            trigger: { type: "timer", seconds: 4 / 60 },
+            actions: [{ type: "set_light", entityId: "lamp", intensity: 0 }],
+          },
+        ],
+      },
+    });
+    const result = await runGameVerification(
+      fake,
+      verification!,
+      AbortSignal.timeout(3000),
+    );
+    expect(result.status).toBe("failed");
+    for (const test of result.cases)
+      expect(test.checks).toContainEqual({
+        type: "light-intensity",
+        status: "failed",
+      });
+  });
+  it("changes the lamp hue in a scoped material edit without changing its switch rules", () => {
+    const { project } = bind(lamp);
+    const original = project.entities.find(({ id }) => id === "lamp")!;
+    const scope = deriveAuthoringEditScope(
+      "Change this color to warm orange",
+      "lamp",
+      project,
+    );
+    const light = { ...original.light!, color: "#ff8c38" };
+    expect(() =>
+      assertAuthoringEditCommand(scope, project, {
+        type: "set_light",
+        id: "lamp",
+        light,
+      }),
+    ).not.toThrow();
+    const changed = projectSchema.parse({
+      ...project,
+      revision: project.revision + 1,
+      entities: project.entities.map((entity) =>
+        entity === original ? { ...entity, light } : entity,
+      ),
+    });
+    expect(() => assertAuthoringEditResult(scope, changed)).not.toThrow();
+    expect(changed.game).toEqual(project.game);
+    expect(() =>
+      assertAuthoringEditCommand(scope, project, {
+        type: "set_light",
+        id: "lamp",
+        light: { ...light, distance: 25 },
+      }),
+    ).toThrow();
+  });
   it("starts on when requested and restores that state after a full switch cycle", async () => {
     const { project, verification } = bind({ ...lamp, initialOn: true });
     const proof = await runGameVerification(
@@ -195,7 +269,10 @@ describe("portable interaction prefabs", () => {
       })),
     };
     expect(projectSchema.safeParse(tooMany).success).toBe(false);
-    const noLight = { ...project, entities: project.entities.map(({ light: _light, ...entity }) => entity) };
+    const noLight = {
+      ...project,
+      entities: project.entities.map(({ light: _light, ...entity }) => entity),
+    };
     expect(projectSchema.safeParse(noLight).success).toBe(false);
   });
   it("does not emit light from a hidden target or change the saved initial state", () => {

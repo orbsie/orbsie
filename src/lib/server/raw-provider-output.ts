@@ -1,6 +1,7 @@
 import { Buffer } from "node:buffer";
 import { randomUUID } from "node:crypto";
 import { validatedGenerationRequestId } from "../generation-observability";
+import { MAX_GENERATION_PROVIDER_ROUNDS } from "../generation-rounds";
 
 const MAX_CAPTURE_BYTES = 10 * 1024 * 1024;
 const REJECTED_RESPONSE_READ_TIMEOUT_MS = 750;
@@ -131,7 +132,7 @@ export function createRawProviderOutput({
     !sources.includes(source) ||
     !Number.isInteger(round) ||
     round < 1 ||
-    round > 3 ||
+    round > MAX_GENERATION_PROVIDER_ROUNDS ||
     !formats.includes(format) ||
     !stages.includes(stage)
   )

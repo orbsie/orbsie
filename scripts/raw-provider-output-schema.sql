@@ -2,7 +2,7 @@ CREATE TABLE IF NOT EXISTS public.orbsie_raw_provider_outputs (
  id uuid PRIMARY KEY,
  request_id uuid NOT NULL,
  source text NOT NULL CHECK(source IN ('generation','review','hosted-generation','hosted-review')),
- round smallint NOT NULL CHECK(round BETWEEN 1 AND 3),
+ round smallint NOT NULL CHECK(round BETWEEN 1 AND 6),
  format text NOT NULL CHECK(format IN ('sse','json','text','ndjson','other')),
  observed_bytes bigint NOT NULL CHECK(observed_bytes >= 0),
  captured_bytes integer NOT NULL CHECK(captured_bytes BETWEEN 0 AND 2097152),
@@ -48,3 +48,11 @@ BEGIN
      CHECK(captured_bytes BETWEEN 0 AND capture_limit AND captured_bytes = least(observed_bytes, capture_limit));
  END IF;
 END $capture_limits$;
+
+-- One initial response, at most three admitted catalog lookups, and two
+-- separately admitted output continuations. Preserve all existing captures.
+ALTER TABLE public.orbsie_raw_provider_outputs
+ DROP CONSTRAINT IF EXISTS orbsie_raw_provider_outputs_round_check;
+ALTER TABLE public.orbsie_raw_provider_outputs
+ ADD CONSTRAINT orbsie_raw_provider_outputs_round_check
+ CHECK(round BETWEEN 1 AND 6);
