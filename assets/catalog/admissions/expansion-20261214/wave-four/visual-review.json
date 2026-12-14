@@ -1,5 +1,5 @@
 {
-  "reviewer": "Codex visual review",
+  "reviewer": "Codex visual review with independent product review",
   "browserReportSha256": "dd3a45f997f9331dafffb099d94ca9e9c16db515c238c265c4e1d07381deaa3f",
   "decisions": [
     {
@@ -591,8 +591,8 @@
       "sha256": "a4cb6bea1c699730b07e86fda2d8885df24e1cadf98bd4d2dc4461be5cda71fc",
       "evidenceSourceId": "kenney-factory-kit-20261214",
       "evidenceSha256": "7227cbaec0b3d7e0eec5c7d2d003e0a716e519a689d8694139d4a12e5d307bb3",
-      "decision": "approve",
-      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+      "decision": "reject",
+      "notes": "Withheld as a same-family colour, size, level-of-detail, or assembly variant."
     },
     {
       "id": "kenney.factory.warning-traffic",
@@ -1151,8 +1151,8 @@
       "sha256": "b69e0736dbc442f8b7337ace31f8662a0e493e2db178a0ba9e25bdbb9cfe031d",
       "evidenceSourceId": "kenney-survival-kit-20261214",
       "evidenceSha256": "9890538b23ecda15d40efdfcbd33b3542a5934414c34c0bc712b85c7c4cfee32",
-      "decision": "approve",
-      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+      "decision": "reject",
+      "notes": "Withheld as a same-family colour, size, level-of-detail, or assembly variant."
     },
     {
       "id": "kenney.survival.patch-grass",

@@ -163,10 +163,10 @@
     {
       "file": "railroad-straight-bend-large.glb",
       "id": "railroad-straight-bend-large",
-      "label": "Railroad straight bend large",
-      "summary": "Railroad straight bend large for a modular model railroad scene.",
+      "label": "Broad vertical railway bend",
+      "summary": "Broad vertical railway bend for a modular model railroad scene.",
       "tags": [
-        "Railroad straight bend large",
+        "Broad vertical railway bend",
         "railroad",
         "train",
         "tracks",
@@ -227,10 +227,10 @@
     {
       "file": "spline-track.glb",
       "id": "spline-track",
-      "label": "Spline track",
-      "summary": "Spline track for a modular model railroad scene.",
+      "label": "Straight rail pair",
+      "summary": "Straight rail pair for a modular model railroad scene.",
       "tags": [
-        "Spline track",
+        "Straight rail pair",
         "railroad",
         "train",
         "tracks",
@@ -243,10 +243,10 @@
     {
       "file": "track-single.glb",
       "id": "track-single",
-      "label": "Track single",
-      "summary": "Track single for a modular model railroad scene.",
+      "label": "Single-sleeper track module",
+      "summary": "Single-sleeper track module for a modular model railroad scene.",
       "tags": [
-        "Track single",
+        "Single-sleeper track module",
         "railroad",
         "train",
         "tracks",

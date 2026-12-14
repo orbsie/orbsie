@@ -369,22 +369,6 @@
       "collision": "box"
     },
     {
-      "file": "floor-old.glb",
-      "id": "floor-old",
-      "label": "Weathered plank floor tile",
-      "summary": "Weathered plank floor tile for a stylized wilderness campsite.",
-      "tags": [
-        "Weathered plank floor tile",
-        "wilderness campsite",
-        "forest",
-        "camp",
-        "survival",
-        "low poly",
-        "stylized"
-      ],
-      "collision": "box"
-    },
-    {
       "file": "tent-canvas.glb",
       "id": "tent-canvas",
       "label": "Yellow canvas A-frame tent",

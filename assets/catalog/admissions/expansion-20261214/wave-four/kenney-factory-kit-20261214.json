@@ -289,22 +289,6 @@
       "collision": "box"
     },
     {
-      "file": "catwalk-cross.glb",
-      "id": "catwalk-cross",
-      "label": "Catwalk cross",
-      "summary": "Catwalk cross for an industrial workshop or factory floor.",
-      "tags": [
-        "Catwalk cross",
-        "factory",
-        "workshop",
-        "machinery",
-        "industrial",
-        "low poly",
-        "stylized"
-      ],
-      "collision": "visual-only"
-    },
-    {
       "file": "warning-traffic.glb",
       "id": "warning-traffic",
       "label": "Three-lamp factory signal",

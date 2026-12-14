@@ -1,7 +1,7 @@
 {
   "total": {
-    "verified": 1530,
-    "distinct": 1528,
+    "verified": 1528,
+    "distinct": 1526,
     "animated": 135
   },
   "counts": {
@@ -35,9 +35,9 @@
       "distinct": 108,
       "animated": 108
     },
-    "review-approved-static-wave-four": {
-      "verified": 138,
-      "distinct": 138,
+    "review-approved-static-wave-four-v2": {
+      "verified": 136,
+      "distinct": 136,
       "animated": 0
     }
   },

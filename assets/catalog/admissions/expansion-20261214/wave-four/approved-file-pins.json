@@ -8,7 +8,7 @@
     "locallyShapeChecked": 665
   },
   "rendered": 193,
-  "visuallyApproved": 138,
+  "visuallyApproved": 136,
   "published": 0,
   "packs": [
     {
@@ -634,7 +634,7 @@
         },
         "notes": "Mesh buffers and transforms are unchanged. The bundled PNG atlas was downsampled to at most 256\u00d7256 with nearest-neighbor filtering (Sharp 0.35.4); both resources are embedded in each GLB. Redundant default UV transform declarations were removed."
       },
-      "manifestSha256": "846a6a1bc9c9fc41b8e3ef4f13999f3c03ad1268c8c5c8bf92311d6448dae87d",
+      "manifestSha256": "4cf646cebde8dd0c24455debd6783e2830a43475e65c2306d841e0a86ace26e9",
       "assets": [
         {
           "id": "kenney.factory.cone",
@@ -943,24 +943,6 @@
           ]
         },
         {
-          "id": "kenney.factory.catwalk-cross",
-          "sha256": "a4cb6bea1c699730b07e86fda2d8885df24e1cadf98bd4d2dc4461be5cda71fc",
-          "sizeBytes": 29500,
-          "archiveEntry": "Models/GLB format/catwalk-cross.glb",
-          "sourceFiles": [
-            {
-              "path": "Models/GLB format/catwalk-cross.glb",
-              "sizeBytes": 21080,
-              "sha256": "9d566e8de315a62ef66e5a86d0cd97e0f75eaaa380a0a57680e3a06b1506d996"
-            },
-            {
-              "path": "Models/GLB format/Textures/colormap.png",
-              "sizeBytes": 11813,
-              "sha256": "35d7bd6900dde0208429eeaec87fa17fbf024ed59f3f4eab54bc92802eba9dd7"
-            }
-          ]
-        },
-        {
           "id": "kenney.factory.warning-traffic",
           "sha256": "b85dda379871e0715c94493d18857efca4b1c05511cdddf7c937ce6c57f41c89",
           "sizeBytes": 26592,
@@ -1083,7 +1065,7 @@
         },
         "notes": "Mesh buffers and transforms are unchanged. The bundled PNG atlas was downsampled to at most 256\u00d7256 with nearest-neighbor filtering (Sharp 0.35.4); both resources are embedded in each GLB. Redundant default UV transform declarations were removed."
       },
-      "manifestSha256": "14ce2cf4fa5e6c4adbe2ed72b2489b59b1f4bfef9624553dc85788eef7a9b7c8",
+      "manifestSha256": "80a308ba86b935c91fe62c3643dddfdc84e3e26e6cde7e75e50412685496033f",
       "assets": [
         {
           "id": "kenney.winter.reindeer",
@@ -1694,7 +1676,7 @@
         },
         "notes": "Mesh buffers and transforms are unchanged. The bundled PNG atlas was downsampled to at most 256\u00d7256 with nearest-neighbor filtering (Sharp 0.35.4); both resources are embedded in each GLB. Redundant default UV transform declarations were removed."
       },
-      "manifestSha256": "57be54215b2f3b62869dc031947d14f03a80a926601e50ca28c42edeb905ad3b",
+      "manifestSha256": "ff52a2a2b55eefb96cdbaefd65b1f7a71943b8d14345b00bbd090ed390503a89",
       "assets": [
         {
           "id": "kenney.survival.tent",
@@ -2093,24 +2075,6 @@
           ]
         },
         {
-          "id": "kenney.survival.floor-old",
-          "sha256": "b69e0736dbc442f8b7337ace31f8662a0e493e2db178a0ba9e25bdbb9cfe031d",
-          "sizeBytes": 13792,
-          "archiveEntry": "Models/GLB format/floor-old.glb",
-          "sourceFiles": [
-            {
-              "path": "Models/GLB format/floor-old.glb",
-              "sizeBytes": 10056,
-              "sha256": "a66581f16641c7da6c67de84f64c36c35c5b18367640e44aada5a9c6a62487aa"
-            },
-            {
-              "path": "Models/GLB format/Textures/colormap.png",
-              "sizeBytes": 7440,
-              "sha256": "6ca023be9f12e8c2358fcf94320c8a894b4c05a3dd0bad1f5c268312053caca1"
-            }
-          ]
-        },
-        {
           "id": "kenney.survival.tent-canvas",
           "sha256": "3c63248ab4de7c7a548acf3cc09b35bff2d09cbe88599eef6f4391b21ce2b1ad",
           "sizeBytes": 20600,
@@ -2341,7 +2305,7 @@
         },
         "notes": "Mesh buffers and transforms are unchanged. The bundled PNG atlas was downsampled to at most 256\u00d7256 with nearest-neighbor filtering (Sharp 0.35.4); both resources are embedded in each GLB. Redundant default UV transform declarations were removed."
       },
-      "manifestSha256": "3dc267a288440abd014ab6b631d0a70749c01e28494bf0c7055a45e45a418c05",
+      "manifestSha256": "e0ef1f1cf1684d51be72fe66cda2c8b40e1b0cb0346b5247d4f928ac524e12a9",
       "assets": [
         {
           "id": "kenney.railroad.railroad-curve",
