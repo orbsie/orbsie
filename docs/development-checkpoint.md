@@ -1,5 +1,17 @@
 # Development checkpoint
 
+## Latest integration — 2026-12-14
+
+Current main `bad5f6a8` plus pending starter work. Integrated final texture tiers, safe planar LOD/static instancing, 50 independently reviewed focal candidates, typed character-route/shuttle/planet-surface prefabs, and Astra `search_scene_kits`. Optimized build passed; disconnected source reconstruction228files passed; release integration168tests/13suites passed; release CLI6passed. Generatedplayer/workers/source rebuilt andcommitted. Finalbrowser parts+reference andcombinedstorybook3renderers passed in docs/evidence/catalog-final-*. **No liveprovider calls.**
+
+Development catalog is fully promoted to `2026-12-14.catalog-quality-c3` / `9e013254ac78d576f9de9e4558c89d85044dc3d2bd88669ee00b40897413f146`:1407supplemental+123bundled=1530records/1528distinct/135animated. Prod stilloldpointer. First442prodobjectsuploaded; session67400 sequentiallyuploadingnext285thenfinal138prod. Logs /dev/shm/orbsie-catalog-{next285,final138}-prod-upload.log. Rootimmutablewrite retry nowboundedcreate-only+read, digestalwaysverified.
+
+Protectedcandidate sourcebad5f6a8 deployed at https://orbsie-lq8hpd12c-grappeggias-projects.vercel.app / dpl_3s6wN1DHcehhKZQnogaQwsK7L8m5. **No productionalias promotion yet.** ConfigGET200directOpenAI/gpt-6-astra. Protectedfree-access browserfixture session74634 running, log /dev/shm/orbsie-catalog-protected-free-fixture.log; privatebypass /tmp/orbsie-delight-bypass.private.env, neverprint. Localbuiltserver3148 session45098usescorrectorigin. Rootsourcebuildlog /dev/shm/orbsie-catalog-final-build.log; reconstruction /dev/shm/orbsie-catalog-source-rebuild.log.
+
+Activeworkers: catalog_browser builds12actualtypedstartercompositions+onebatchbrowserfixture fromreviewedguides; ownsnewcatalog-scene-kit-starters.ts/tests/script. PMcatalog_acceptance independentfit/visual/playreview docs/catalog-starter-composition-review-20261214.md. catalog_generation isREAD-ONLYcheckingolderopenclientcompatibility: newcorecommands vsoldprodtab, recommendcapability/reload-before-charge mitigation. Otherworkerscompleted. Rootshouldintegrate startercompactlayoutintoexistingsearch_scene_kits tool, notentireproject >8KiB; restartbuildonlyafteractualappchanges. Thisnewstarterworkclosesguide-only gap; don'tclaimall12assembledyet.
+
+Latestreview: exactly50of62focalcandidatesaccepted,17animated,124closeviews+34sourceposes. Main41cfbb66 integratedledger. Expandedfrozenretrieval31/56top5answerableroles vsinitial22/29;95%gateunmet,heldoutsuntouched. Nooverfittinglabelrelaxation. Implementationsummary docs/catalog-implementation-status-20261214.md. Newpaidallowancecanbeaskedonlywhenconcretefinalcandidateisreviewable; previousallowanceexhausted. NoGAclaim/physicaldeviceproof.
+
 ## Current task and authorization
 
 Implement the full [catalog quality plan](catalog-quality-plan-20261214.md); owner said “continue.” The explicit override in prompt.md permits Codex implementation/testing below 20% quota. **No new paid model calls**: the original eight-call allowance is exhausted. All current acceptance is deterministic source/browser fixtures, not live prompt quality. Keep direct OpenAI Astra low, 65,536 output with compaction; never add OpenRouter or worker provider credentials.

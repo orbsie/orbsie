@@ -1,0 +1,12 @@
+{
+  "origin": "https://orbsie-lq8hpd12c-grappeggias-projects.vercel.app",
+  "source": "bad5f6a8",
+  "deployment": "dpl_3s6wN1DHcehhKZQnogaQwsK7L8m5",
+  "status": 200,
+  "provider": "openai",
+  "model": "gpt-6-astra",
+  "reasoning": "low",
+  "maxOutputTokens": 65536,
+  "compaction": true,
+  "modelCalls": 0
+}
