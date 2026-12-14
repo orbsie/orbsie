@@ -1,0 +1,31 @@
+{
+  "assetId": "assetquest.mushroom.fly-agaric-basic",
+  "sha256": "3bb6e9fcabd6b4f88587305943a7f1012eb570fb47f7f6bdd66299b3ac7640f4",
+  "images": [
+    {
+      "angle": "front",
+      "width": 256,
+      "height": 256,
+      "bytes": 15596
+    },
+    {
+      "angle": "three-quarter",
+      "width": 256,
+      "height": 256,
+      "bytes": 18931
+    }
+  ],
+  "interceptedGenerationRequests": 6,
+  "providerRequests": 0,
+  "errors": [],
+  "checks": [
+    "A pending free-access submission keeps its live reference",
+    "The landing attachment matches the new request's exact project and revision",
+    "Changing selected entities removes the old instruction and attachment",
+    "A model without verified image support receives the description",
+    "Removing and restoring the instruction does not restore its images",
+    "Exact model placement carries no images",
+    "A failed capture leaves the description and original-only instruction",
+    "Campaign drafts show the description-only fallback"
+  ]
+}

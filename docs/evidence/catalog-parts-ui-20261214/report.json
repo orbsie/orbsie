@@ -1,0 +1,23 @@
+{
+  "modelId": "kenney.cube-pets.animal-fox",
+  "sha256": "9fe47f0284e42aaafc227802b0245e463056a5a52af817add3c99caec85526a9",
+  "part": {
+    "id": "node-3",
+    "name": "tail"
+  },
+  "results": [
+    {
+      "viewport": "desktop",
+      "tintPixels": 5811,
+      "scalePixels": 3826
+    },
+    {
+      "viewport": "phone",
+      "tintPixels": 3469,
+      "scalePixels": 1548
+    }
+  ],
+  "interceptedRequests": 1,
+  "providerRequests": 0,
+  "errors": []
+}
