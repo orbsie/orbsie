@@ -35,6 +35,7 @@ import {
   Upload,
   X,
   Link2,
+  LibraryBig,
   MousePointer2,
   Sun,
   ArrowLeft,
@@ -139,6 +140,8 @@ import {
 } from "@/lib/generation-connection";
 import { committed, projectSchema, type Project } from "@/lib/protocol";
 import { resolveEditorCatalogForProjects } from "@/lib/editor-catalog";
+import { deriveAssetPolicy } from "@/lib/asset-policy";
+import { catalogDraftInstruction } from "@/lib/catalog-draft";
 import { createSceneBinding } from "@/lib/scene-binding";
 import {
   classifyOpenRouterOAuthCallback,
@@ -199,6 +202,11 @@ import {
   type ChatGPTStartupRestoreResult,
 } from "../lib/chatgpt-startup-restore";
 import type { ChatGPTPresetLabel } from "../lib/chatgpt-model-presets";
+const CatalogDialog = dynamic(
+  () => import("./catalog-browser").then((module) => module.CatalogDialog),
+  { ssr: false },
+);
+
 const World = dynamic(() => import("./world"), {
   ssr: false,
   loading: () => (
@@ -859,6 +867,8 @@ export default function Orbsie() {
         )
       : undefined;
   const [prompt, setPrompt] = useState("");
+  const [catalogOpen, setCatalogOpen] = useState(false);
+  const catalogDraft = useRef<{ projectId: string; text: string }>(null);
   const [followUp, setFollowUpState] = useState<FollowUp | null>(null);
   const followUpRef = useRef<FollowUp | null>(null);
   const setFollowUp = useCallback((entry: FollowUp | null) => {
@@ -2455,6 +2465,12 @@ export default function Orbsie() {
   }, []);
   const landing = s.phase === "landing";
   const selected = editableEntities.find((e) => e.id === s.selected);
+  const previousCatalogDraft = catalogDraft.current;
+  const promptBeforeCatalog =
+    previousCatalogDraft?.projectId === s.project.id &&
+    prompt.endsWith(previousCatalogDraft.text)
+      ? prompt.slice(0, -previousCatalogDraft.text.length)
+      : prompt;
   const total = playProject.entities.filter(
     (e) => e.stage === "ready" && e.behavior?.type === "collect",
   ).length;
@@ -5413,6 +5429,16 @@ export default function Orbsie() {
                 </button>
               )}
               <div className="composer-actions">
+                <button
+                  type="button"
+                  className="dictation-button"
+                  aria-label="Browse model catalog"
+                  aria-haspopup="dialog"
+                  title="Browse model catalog"
+                  onClick={() => setCatalogOpen(true)}
+                >
+                  <LibraryBig size={17} />
+                </button>
                 {!landing && (
                   <button
                     type="button"
@@ -5823,6 +5849,29 @@ export default function Orbsie() {
             <X size={15} />
           </button>
         </div>
+      )}
+      {catalogOpen && !publicView && (
+        <CatalogDialog
+          selectedLabel={selected?.label}
+          allowReuse={
+            deriveAssetPolicy(promptBeforeCatalog, selected?.id, {
+              entities: editableEntities,
+            }).requestAssetPolicy !== "new-only"
+          }
+          onClose={() => setCatalogOpen(false)}
+          onDraft={(reference, mode) => {
+            const text =
+              (promptBeforeCatalog ? "\n\n" : "") +
+              catalogDraftInstruction(reference, mode, Boolean(selected));
+            if (promptBeforeCatalog.length + text.length > 4000)
+              return "Shorten your draft to make room for the model instruction.";
+            dictation.cancel();
+            catalogDraft.current = { projectId: s.project.id, text };
+            setPrompt(promptBeforeCatalog + text);
+            setCatalogOpen(false);
+            window.requestAnimationFrame(() => textarea.current?.focus());
+          }}
+        />
       )}
       <dialog
         ref={dialog}
