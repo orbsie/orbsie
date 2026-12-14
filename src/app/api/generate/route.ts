@@ -5,6 +5,8 @@ import {
 import { AUTHORING_NOTES_HEADER } from "@/lib/authoring-activity";
 import { CATALOG_PLAYBACK_STREAM_HEADER } from "@/lib/asset-playback-catalog";
 import { isRecommendedModel } from "@/lib/model-modes";
+import { OPENAI_DEFAULT_MODEL } from "@/lib/openai-model-catalog";
+import { MAX_ADDITIONAL_GENERATION_ROUNDS } from "@/lib/generation-rounds";
 import { PARAMETRIC_ASSEMBLY_STREAM_HEADER } from "@/lib/parametric-assembly-templates";
 import { ensureCatalogRelease } from "@/lib/server/catalog-release";
 import { requireGenerationModel } from "../../../lib/server/model-preflight";
@@ -385,6 +387,20 @@ export async function POST(request: Request) {
         validatedReviewImage = undefined;
       }
     }
+    const claimOutputContinuation = authoringAdmission
+      ? (authoringAdmission.claimInitialContinuation ?? (async () => false))
+      : free
+        ? identity
+          ? (signal: AbortSignal) => claimTrialContinuation(identity!, signal)
+          : async () => false
+        : async () => true;
+    const enableCatalogLookup =
+      connection.provider === "openai" &&
+      admittedModelId === OPENAI_DEFAULT_MODEL &&
+      catalogModel.capabilities?.tools?.supported === true &&
+      outputFormat !== "ndjson" &&
+      (!authoringAdmission ||
+        authoringAdmission.claimInitialContinuation !== undefined);
     const stream = await generateCommands({
       ...parsed.data,
       ...connection,
@@ -413,13 +429,16 @@ export async function POST(request: Request) {
           : deepSeek && !free && !authoringAdmission
             ? async () => true
             : undefined,
-      claimOutputContinuation: authoringAdmission
-        ? (authoringAdmission.claimInitialContinuation ?? (async () => false))
-        : free
-          ? identity
-            ? (signal) => claimTrialContinuation(identity!, signal)
-            : async () => false
-          : async () => true,
+      claimOutputContinuation,
+      ...(enableCatalogLookup
+        ? {
+            catalogTools: true,
+            claimCatalogContinuation: claimOutputContinuation,
+            ...(authoringAdmission
+              ? { catalogLookupRounds: MAX_ADDITIONAL_GENERATION_ROUNDS }
+              : {}),
+          }
+        : {}),
       observability: providerObservation,
       retainTrace:
         process.env.ORBSIE_RAW_PROVIDER_LOGS === "1" ? after : undefined,

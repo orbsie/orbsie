@@ -3829,6 +3829,7 @@ export const useOrb = create<State>((setState, getState) => ({
     let authoringRunId: string | undefined;
     let remainingReviewCalls = AUTHORING_RUN_REVIEW_SLOTS;
     let compactionAttempts = 0;
+    let catalogLookupAttempts = 0;
     let continuationPaused = false;
     let authoringRunExpiresAt: number | undefined;
     let extendedReviewSignal: AbortSignal | undefined;
@@ -4848,7 +4849,7 @@ export const useOrb = create<State>((setState, getState) => ({
       const outcome = await runAuthoringReviewWorkflow({
         project: () => committed(getState().project, baseline),
         ...(extendedReviewSignal ? { deadline: extendedReviewSignal } : {}),
-        ...(extendedReviewSignal || compactionAttempts
+        ...(extendedReviewSignal || compactionAttempts || catalogLookupAttempts
           ? { reviewSlots: remainingReviewCalls }
           : {}),
         isCurrent: currentAt,
@@ -5183,7 +5184,8 @@ export const useOrb = create<State>((setState, getState) => ({
             typeof record === "object" &&
             "type" in record &&
             (record.type === "generation_compaction" ||
-              record.type === "generation_continuation_paused")
+              record.type === "generation_continuation_paused" ||
+              record.type === "generation_catalog_lookup")
           ) {
             if (!currentAt()) return false;
             const parsed = generationContinuationNoticeSchema.safeParse(record);
@@ -5193,6 +5195,25 @@ export const useOrb = create<State>((setState, getState) => ({
               !continuationPaused
             ) {
               const notice = parsed.data;
+              if (
+                notice.type === "generation_catalog_lookup" &&
+                notice.attempt === catalogLookupAttempts + 1 &&
+                !lastAppliedCommand &&
+                !compactionAttempts &&
+                notice.remainingReviewCalls ===
+                  (authoringRunId ? remainingReviewCalls - 1 : undefined)
+              ) {
+                catalogLookupAttempts = notice.attempt;
+                remainingReviewCalls =
+                  notice.remainingReviewCalls ?? remainingReviewCalls;
+                endInitialWait();
+                if (notice.attempt === 1)
+                  publishActivity(
+                    "planning",
+                    "Looking up models in the catalog…",
+                  );
+                return true;
+              }
               if (
                 notice.type === "generation_compaction" &&
                 notice.attempt === compactionAttempts + 1 &&

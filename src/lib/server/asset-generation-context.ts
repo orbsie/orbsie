@@ -23,8 +23,9 @@ const indexes = new WeakMap<
 >();
 
 /** Capture a search index for the active immutable selection. */
-export function activeCatalogSearchIndex(): CatalogRetrievalIndex {
-  const { search } = activeCatalogRelease();
+export function activeCatalogSearchIndex(
+  { search }: ReturnType<typeof activeCatalogRelease> = activeCatalogRelease(),
+): CatalogRetrievalIndex {
   let index = indexes.get(search);
   if (!index) {
     index = createAssetRetrievalIndex(search);

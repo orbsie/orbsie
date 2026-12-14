@@ -1,3 +1,4 @@
+import { MAX_GENERATION_PROVIDER_ROUNDS } from "./generation-rounds";
 import {
   safeSceneFailureDetails,
   sceneFailureDetailsForRecord,
@@ -435,7 +436,7 @@ export function createGenerationObservation(
       if (
         !Number.isInteger(round) ||
         round < 1 ||
-        round > 3 ||
+        round > MAX_GENERATION_PROVIDER_ROUNDS ||
         !usage ||
         typeof usage !== "object"
       )

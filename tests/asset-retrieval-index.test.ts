@@ -113,6 +113,33 @@ describe("asset retrieval index", () => {
     ).toBe("asset.prop.crossing");
   });
 
+  it("covers separate asset roles through curated alternate names", () => {
+    const candidates = [
+      { id: "fixture.props.sofa", label: "Sofa", keywords: ["seat"] },
+      { id: "fixture.props.wrench", label: "Wrench", keywords: ["tool"] },
+      {
+        id: "fixture.props.life-jacket",
+        label: "Life jacket",
+        keywords: ["water"],
+      },
+      {
+        id: "fixture.props.gate-latch",
+        label: "Gate latch",
+        keywords: ["hardware"],
+      },
+      {
+        id: "fixture.props.cupboard",
+        label: "Cupboard",
+        keywords: ["cabinet"],
+      },
+    ].map((candidate) => ({ ...candidate, summary: "", useFor: [] }));
+    const index = createAssetRetrievalIndex(candidates);
+    expect(index.search("settee; spanner; life vest; gate catch", 4)).toEqual(
+      expect.arrayContaining(candidates.slice(0, 4)),
+    );
+    expect(index.search("sofa", 1)).toEqual([candidates[0]]);
+  });
+
   it("returns no results for irrelevant or non-useful queries", () => {
     const index = createAssetRetrievalIndex(assetPromptCatalog);
 

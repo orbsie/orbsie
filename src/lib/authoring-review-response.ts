@@ -1,3 +1,4 @@
+import { MAX_CATALOG_LOOKUP_ROUNDS } from "./generation-rounds";
 import { z } from "zod";
 import {
   modelCommandSchemaForCapabilities,
@@ -82,17 +83,25 @@ export const authoringRepairNoticeSchema = z.strictObject({
   remainingReviewCalls: z.literal(EXTENDED_AUTHORING_RUN_REVIEW_SLOTS - 1),
 });
 
+const remainingReviewCallsSchema = z
+  .number()
+  .int()
+  .min(1)
+  .max(EXTENDED_AUTHORING_RUN_REVIEW_SLOTS - 1)
+  .optional();
+
 export const generationContinuationNoticeSchema = z.discriminatedUnion("type", [
+  z.strictObject({
+    type: z.literal("generation_catalog_lookup"),
+    version: z.literal(1),
+    attempt: z.number().int().min(1).max(MAX_CATALOG_LOOKUP_ROUNDS),
+    remainingReviewCalls: remainingReviewCallsSchema,
+  }),
   z.strictObject({
     type: z.literal("generation_compaction"),
     version: z.literal(1),
     attempt: z.union([z.literal(1), z.literal(2)]),
-    remainingReviewCalls: z
-      .number()
-      .int()
-      .min(1)
-      .max(EXTENDED_AUTHORING_RUN_REVIEW_SLOTS - 1)
-      .optional(),
+    remainingReviewCalls: remainingReviewCallsSchema,
   }),
   z.strictObject({
     type: z.literal("generation_continuation_paused"),

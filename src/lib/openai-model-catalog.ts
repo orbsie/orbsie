@@ -20,7 +20,9 @@ export function isOpenAIModel(id: string): id is OpenAIModelID {
 }
 
 /** Chat Completions capabilities for the documented model aliases we serve. */
-export function openAIModelCapabilities(): ModelCapabilities {
+export function openAIModelCapabilities(
+  id: OpenAIModelID = OPENAI_DEFAULT_MODEL,
+): ModelCapabilities {
   const contract = (supported: boolean) => ({
     supported,
     source: "provider-contract" as const,
@@ -32,7 +34,7 @@ export function openAIModelCapabilities(): ModelCapabilities {
     structuredOutput: contract(true),
     jsonObject: contract(true),
     jsonSchema: contract(true),
-    tools: contract(false),
+    tools: contract(id === OPENAI_DEFAULT_MODEL),
   };
 }
 
@@ -58,7 +60,7 @@ export function openAIModelCatalog(response: unknown): CatalogModel[] {
   return OPENAI_MODEL_IDS.filter((id) => available.has(id)).map((id) => ({
     id,
     name: names[id],
-    capabilities: openAIModelCapabilities(),
+    capabilities: openAIModelCapabilities(id),
     inputPrice: null,
     cachedInputPrice: null,
     outputPrice: null,

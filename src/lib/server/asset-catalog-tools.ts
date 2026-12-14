@@ -1,4 +1,9 @@
-import { findCatalogAsset, type AssetPromptMetadata } from "../asset-catalog";
+import {
+  activeCatalogRelease,
+  findCatalogAsset,
+  type AssetPromptMetadata,
+  type CatalogAsset,
+} from "../asset-catalog";
 import { activeCatalogSearchIndex } from "./asset-generation-context";
 
 export const CATALOG_TOOL_MAX_ARGUMENT_BYTES = 4 * 1024;
@@ -11,6 +16,9 @@ const MAX_SIZE_METERS = 1_000;
 const MAX_SUMMARY_CHARACTERS = 180;
 const MAX_MATERIALS = 24;
 const MAX_MATERIAL_NAME_CHARACTERS = 80;
+const MAX_SHORTLIST = 12;
+const assetStyles = ["stylized", "realistic"] as const;
+type AssetStyle = (typeof assetStyles)[number];
 
 type ChatCompletionFunctionTool = {
   readonly type: "function";
@@ -68,6 +76,29 @@ export const catalogToolDefinitions = [
             description:
               "Optional allowed asset ID; matches only assets from its same source kit.",
           },
+          style: {
+            type: "string",
+            enum: assetStyles,
+            description:
+              "Optional descriptive style, inferred from the asset's kit and tags.",
+          },
+          maxTriangles: {
+            type: "integer",
+            minimum: 1,
+            maximum: 1_000_000,
+            description: "Maximum admitted triangle count for one model.",
+          },
+          maxModelBytes: {
+            type: "integer",
+            minimum: 1,
+            maximum: 10_000_000,
+            description: "Maximum admitted GLB download size for one model.",
+          },
+          requireAnimationClips: {
+            type: "boolean",
+            description:
+              "Require measured source animation clips. This does not imply support for playback or interactions.",
+          },
         },
         ["query"],
       ),
@@ -98,11 +129,20 @@ export const catalogToolDefinitions = [
 export const catalogToolInstruction =
   "Use search_assets for short object-role queries and inspect_asset for exact approved IDs. Search can filter by per-axis maximum size in meters and same kit, and returns up to six results. You may use IDs returned by search_assets in kind asset via assetId. Use at most one batch of two catalog tool calls. Pause only between complete NDJSON lines and before commit_revision. Inspect IDs from the supplied context, current world, or search results. Use the returned bounds and origin to calculate placement. If no suitable match appears, author procedural geometry.";
 
+/** Native tools run before a new structured scene envelope begins. */
+export function catalogLookupInstruction(rounds: number) {
+  return `If an approved reusable mesh would help, identify the required object roles and query short role phrases with search_assets. Separate different roles with semicolons. Use inspect_asset to check dimensions, materials and resource cost for exact IDs in the supplied scene or search results. Tools are optional and limited to ${rounds} rounds of one call each. Make all tool calls before any scene content. After the last lookup, open one complete commands envelope and author the scene. Use exact asset IDs supplied in context or returned by search. If a lookup returns no match or an error, proceed from available context or author procedural geometry. A tagged use, collider, or source animation count does not verify gameplay behavior.`;
+}
+
 type SearchArguments = {
   query: string;
   limit?: number;
   maxSizeMeters?: readonly [number, number, number];
   sameKitAs?: string;
+  style?: AssetStyle;
+  maxTriangles?: number;
+  maxModelBytes?: number;
+  requireAnimationClips?: boolean;
 };
 
 type InspectArguments = { assetId: string };
@@ -148,11 +188,30 @@ function isSearchArguments(value: unknown): value is SearchArguments {
   if (!isRecord(value)) return false;
   if (
     Object.keys(value).some(
-      (key) => !["query", "limit", "maxSizeMeters", "sameKitAs"].includes(key),
+      (key) =>
+        ![
+          "query",
+          "limit",
+          "maxSizeMeters",
+          "sameKitAs",
+          "style",
+          "maxTriangles",
+          "maxModelBytes",
+          "requireAnimationClips",
+        ].includes(key),
     )
   )
     return false;
-  const { query, limit, maxSizeMeters, sameKitAs } = value;
+  const {
+    query,
+    limit,
+    maxSizeMeters,
+    sameKitAs,
+    style,
+    maxTriangles,
+    maxModelBytes,
+    requireAnimationClips,
+  } = value;
   if (
     typeof query !== "string" ||
     query.trim().length === 0 ||
@@ -197,7 +256,24 @@ function isSearchArguments(value: unknown): value is SearchArguments {
       sameKitAs.length > MAX_ASSET_ID_LENGTH)
   )
     return false;
-  return true;
+  return (
+    (style === undefined ||
+      assetStyles.some((candidate) => candidate === style)) &&
+    boundedOptionalInteger(maxTriangles, 1_000_000) &&
+    boundedOptionalInteger(maxModelBytes, 10_000_000) &&
+    (requireAnimationClips === undefined ||
+      typeof requireAnimationClips === "boolean")
+  );
+}
+
+function boundedOptionalInteger(value: unknown, max: number) {
+  return (
+    value === undefined ||
+    (typeof value === "number" &&
+      Number.isSafeInteger(value) &&
+      value > 0 &&
+      value <= max)
+  );
 }
 
 function isInspectArguments(value: unknown): value is InspectArguments {
@@ -211,22 +287,37 @@ function isInspectArguments(value: unknown): value is InspectArguments {
   );
 }
 
-function sizeMeters(assetId: string): [number, number, number] | undefined {
-  const asset = findCatalogAsset(assetId);
-  if (!asset) return;
+function sizeMeters(asset: CatalogAsset) {
   return asset.bounds.size.map(
     (component) => component * asset.scale.sourceToRuntime,
-  ) as [number, number, number];
+  );
+}
+
+function descriptiveStyle(asset: CatalogAsset): AssetStyle | undefined {
+  if (
+    asset.sourceId.startsWith("poly-haven") ||
+    asset.tags.includes("realistic")
+  )
+    return "realistic";
+  if (
+    /^(kenney|kaykit|quaternius|assetquest)[.-]/.test(asset.id) ||
+    asset.tags.includes("stylized") ||
+    asset.tags.includes("low-poly")
+  )
+    return "stylized";
 }
 
 function compactSearchResult(candidate: AssetPromptMetadata) {
-  const size = sizeMeters(candidate.id);
-  if (!size) return;
+  const asset = findCatalogAsset(candidate.id);
+  if (!asset) return;
   return {
     id: candidate.id,
     label: candidate.label.slice(0, 120),
     summary: candidate.summary.slice(0, MAX_SUMMARY_CHARACTERS),
-    sizeMeters: size,
+    sizeMeters: sizeMeters(asset),
+    style: descriptiveStyle(asset),
+    triangles: asset.gltf.triangles,
+    sizeBytes: asset.sizeBytes,
     recommendedCollider: candidate.collision,
   };
 }
@@ -247,6 +338,7 @@ function inspectFacts(assetId: string) {
     label: asset.label.slice(0, 120),
     sizeMeters: size,
     boundsMeters: { min, max },
+    style: descriptiveStyle(asset),
     origin: asset.bounds.origin.slice(0, 180),
     sourceUnits: asset.scale.units.slice(0, 80),
     sourceToRuntime: scale,
@@ -271,8 +363,10 @@ function inspectFacts(assetId: string) {
 export function createCatalogToolSession(
   initialCandidates: readonly AssetPromptMetadata[],
   existingAssetIds: readonly string[] = [],
-): { execute(name: string, argumentsJSON: string): string } {
-  const searchIndex = activeCatalogSearchIndex();
+) {
+  const release = activeCatalogRelease();
+  const searchIndex = activeCatalogSearchIndex(release);
+  const discovered = new Map<string, AssetPromptMetadata>();
   const inspectableIds = new Set<string>();
   for (const candidate of initialCandidates) {
     if (findCatalogAsset(candidate.id)) inspectableIds.add(candidate.id);
@@ -299,28 +393,36 @@ export function createCatalogToolSession(
         if (!asset) return false;
         if (kitSourceId !== undefined && asset.sourceId !== kitSourceId)
           return false;
-        if (args.maxSizeMeters) {
-          const size = asset.bounds.size.map(
-            (component) => component * asset.scale.sourceToRuntime,
-          );
-          if (
-            size.some(
-              (component, axis) => component > args.maxSizeMeters![axis],
-            )
-          )
-            return false;
-        }
-        return true;
+        const { maxSizeMeters } = args;
+        return (
+          (!maxSizeMeters ||
+            sizeMeters(asset).every(
+              (size, axis) => size <= maxSizeMeters[axis],
+            )) &&
+          (args.style === undefined ||
+            descriptiveStyle(asset) === args.style) &&
+          (args.maxTriangles === undefined ||
+            asset.gltf.triangles <= args.maxTriangles) &&
+          (args.maxModelBytes === undefined ||
+            asset.sizeBytes <= args.maxModelBytes) &&
+          (!args.requireAnimationClips || asset.gltf.animationCount > 0)
+        );
       },
     );
     const results = candidates.flatMap((candidate) => {
       const result = compactSearchResult(candidate);
       return result ? [result] : [];
     });
-    const payload = JSON.stringify({ results });
+    const payload = JSON.stringify({
+      catalogVersion: release.version,
+      results,
+    });
     if (utf8Length(payload) > MAX_RESULT_BYTES)
       return errorResult("result_too_large");
-    for (const candidate of candidates) inspectableIds.add(candidate.id);
+    for (const candidate of candidates) {
+      inspectableIds.add(candidate.id);
+      discovered.set(candidate.id, candidate);
+    }
     return payload;
   }
 
@@ -333,19 +435,29 @@ export function createCatalogToolSession(
 
   return {
     execute(name: string, argumentsJSON: string): string {
-      if (name === "search_assets") {
-        const parsed = readArguments(argumentsJSON, isSearchArguments);
-        return parsed.ok
-          ? search(parsed.value)
-          : errorResult("invalid_arguments");
+      try {
+        if (name === "search_assets") {
+          const parsed = readArguments(argumentsJSON, isSearchArguments);
+          return parsed.ok
+            ? search(parsed.value)
+            : errorResult("invalid_arguments");
+        }
+        if (name === "inspect_asset") {
+          const parsed = readArguments(argumentsJSON, isInspectArguments);
+          return parsed.ok
+            ? inspect(parsed.value)
+            : errorResult("invalid_arguments");
+        }
+        return errorResult("unknown_tool");
+      } catch {
+        return errorResult("retrieval_failed");
       }
-      if (name === "inspect_asset") {
-        const parsed = readArguments(argumentsJSON, isInspectArguments);
-        return parsed.ok
-          ? inspect(parsed.value)
-          : errorResult("invalid_arguments");
-      }
-      return errorResult("unknown_tool");
+    },
+
+    continuationShortlist(initial: readonly AssetPromptMetadata[]) {
+      const entries = new Map(discovered);
+      for (const asset of initial) entries.set(asset.id, asset);
+      return [...entries.values()].slice(0, MAX_SHORTLIST);
     },
   };
 }

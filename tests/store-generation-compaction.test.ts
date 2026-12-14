@@ -230,6 +230,49 @@ describe("generation continuation records", () => {
     },
   );
 
+  it.each([false, true])(
+    "applies the same review balance after a catalog lookup and optional compaction (%s)",
+    async (compaction) => {
+      const phases: string[] = [];
+      const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
+        if (url === "/api/generate")
+          return response(
+            [
+              {
+                type: "generation_catalog_lookup",
+                version: 1,
+                attempt: 1,
+                remainingReviewCalls: 2,
+              },
+              update,
+              ...(compaction ? [compact(1, 1)] : []),
+              commit,
+            ],
+            reviewHeaders,
+          );
+        expect(url).toBe("/api/generate/review");
+        const body = JSON.parse(String(init?.body));
+        phases.push(body.phase);
+        return reviewReply(
+          body.project,
+          body.phase === "review" ? { ...update, color: "#336644" } : undefined,
+          body.phase === "review" ? 1 : 0,
+        );
+      });
+      vi.stubGlobal("fetch", fetcher);
+      const saved = await useOrb.getState().run(prompt, review);
+      expect(saved).toMatchObject({ projectId: before.id });
+      expect(phases).toEqual(
+        compaction ? ["final-review"] : ["review", "final-review"],
+      );
+      expect(useOrb.getState().authoringActivity).toContainEqual(
+        expect.objectContaining({
+          message: "Looking up models in the catalog…",
+        }),
+      );
+    },
+  );
+
   it("charges a legacy Extended repair before the next compaction", async () => {
     const legacy = {
       type: "authoring_repair",

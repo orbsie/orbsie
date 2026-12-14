@@ -159,6 +159,39 @@ describe("bounded asset catalog tools", () => {
     });
   });
 
+  it("uses measured device-cost and clip filters without implying gameplay support", () => {
+    const session = createCatalogToolSession([]);
+    const bridgeId = "kenney.nature.bridge-wood";
+    const bridge = findCatalogAsset(bridgeId)!;
+    expect(
+      execute(session, "search_assets", {
+        query: bridgeId,
+        style: "stylized",
+        maxTriangles: bridge.gltf.triangles,
+        maxModelBytes: bridge.sizeBytes,
+      }).results,
+    ).toMatchObject([
+      {
+        id: bridgeId,
+        style: "stylized",
+        triangles: bridge.gltf.triangles,
+        sizeBytes: bridge.sizeBytes,
+      },
+    ]);
+    for (const filters of [
+      { maxTriangles: bridge.gltf.triangles - 1 },
+      { maxModelBytes: bridge.sizeBytes - 1 },
+      { requireAnimationClips: true },
+      { style: "realistic" },
+    ])
+      expect(
+        execute(session, "search_assets", {
+          query: bridgeId,
+          ...filters,
+        }),
+      ).toMatchObject({ catalogVersion: expect.any(String), results: [] });
+  });
+
   it("allows inspection of exact world references and rejects malformed calls", () => {
     const existing = assetPromptCatalog[0];
     const hidden = assetPromptCatalog[1];

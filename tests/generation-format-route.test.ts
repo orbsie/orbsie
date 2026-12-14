@@ -2,6 +2,7 @@ const deps = vi.hoisted(() => ({
   preflight: vi.fn(),
   generate: vi.fn(),
   claim: vi.fn(async () => 2),
+  claimContinuation: vi.fn(),
   identity: vi.fn(() => ({ cookie: "synthetic-cookie", buckets: [] })),
   afterResponse: vi.fn(),
 }));
@@ -21,11 +22,16 @@ vi.mock("../src/lib/server/generation", async () => ({
 vi.mock("@/lib/server/trial", async () => ({
   ...(await vi.importActual("@/lib/server/trial")),
   claimTrial: deps.claim,
+  claimTrialContinuation: deps.claimContinuation,
   trialIdentity: deps.identity,
   trialProviderAvailable: vi.fn(async () => true),
 }));
 
 import { afterEach, expect, it, vi } from "vitest";
+import {
+  OPENAI_DEFAULT_MODEL,
+  openAIModelCapabilities,
+} from "../src/lib/openai-model-catalog";
 import { generationRequest } from "../src/lib/generation-connection";
 import { generationFeedbackForFailure } from "../src/lib/generation-feedback";
 import { blankProject } from "../src/lib/protocol";
@@ -42,10 +48,11 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.clearAllMocks();
   deps.claim.mockResolvedValue(2);
+  deps.claimContinuation.mockReset();
 });
 
 function request(
-  provider: "free" | "openrouter",
+  provider: "free" | "openrouter" | "openai",
   extra: Record<string, unknown> = {},
   extraHeaders: Record<string, string> = {},
 ) {
@@ -62,7 +69,12 @@ function request(
     },
     body: JSON.stringify({
       provider,
-      model: provider === "free" ? undefined : "openai/gpt-5.6-luna",
+      model:
+        provider === "free"
+          ? undefined
+          : provider === "openai"
+            ? OPENAI_DEFAULT_MODEL
+            : "openai/gpt-5.6-luna",
       key: provider === "free" ? undefined : "synthetic-provider-key",
       prompt: "A tiny orb",
       project: blankProject(),
@@ -131,6 +143,56 @@ it.each(["free", "openrouter"] as const)(
     expect(deps.generate.mock.calls[0][0]).not.toHaveProperty("catalogTools");
   },
 );
+
+it.each([true, false])(
+  "requires sponsored OpenAI shared-capacity admission for each lookup follow-up (%s)",
+  async (admitted) => {
+    vi.stubEnv("FREE_GENERATION_PROVIDER", "openai");
+    vi.stubEnv("OPENAI_API_KEY", "synthetic-shared-openai-key");
+    deps.preflight.mockResolvedValue({
+      id: OPENAI_DEFAULT_MODEL,
+      capabilities: openAIModelCapabilities(),
+    });
+    deps.generate.mockResolvedValue(new ReadableStream<Uint8Array>());
+    deps.claimContinuation.mockResolvedValue(admitted);
+    const response = await POST(
+      request("free", { claimCatalogContinuation: true }),
+    );
+    expect(response.status).toBe(200);
+    expect(deps.claim).toHaveBeenCalledOnce();
+    expect(deps.claimContinuation).not.toHaveBeenCalled();
+    const options = deps.generate.mock.calls[0][0];
+    expect(options).toMatchObject({
+      provider: "openai",
+      model: OPENAI_DEFAULT_MODEL,
+      outputFormat: "json-object",
+      catalogTools: true,
+    });
+    const signal = new AbortController().signal;
+    expect(await options.claimCatalogContinuation(signal)).toBe(admitted);
+    expect(deps.claimContinuation).toHaveBeenCalledExactlyOnceWith(
+      deps.identity.mock.results[0].value,
+      signal,
+    );
+    expect(deps.claim).toHaveBeenCalledOnce();
+  },
+);
+
+it("enables catalog lookup for admitted direct Astra without using the sponsored ledger", async () => {
+  deps.preflight.mockResolvedValue({
+    id: OPENAI_DEFAULT_MODEL,
+    capabilities: openAIModelCapabilities(),
+  });
+  deps.generate.mockResolvedValue(new ReadableStream<Uint8Array>());
+  expect((await POST(request("openai"))).status).toBe(200);
+  const options = deps.generate.mock.calls[0][0];
+  expect(options.catalogTools).toBe(true);
+  expect(
+    await options.claimCatalogContinuation(new AbortController().signal),
+  ).toBe(true);
+  expect(deps.claim).not.toHaveBeenCalled();
+  expect(deps.claimContinuation).not.toHaveBeenCalled();
+});
 
 it.each([
   {

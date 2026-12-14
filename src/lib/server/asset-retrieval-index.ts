@@ -86,6 +86,47 @@ function tokenize(value: string): string[] {
     .filter((token) => token.length > 0 && !STOP_WORDS.has(token));
 }
 
+// Curated object names. Exact names retain their full ranking weight.
+const ASSET_ROLE_ALIASES = [
+  ["sofa", "couch", "settee"],
+  ["armchair", "easy chair"],
+  ["bookshelf", "bookcase"],
+  ["nightstand", "bedside table"],
+  ["stool", "backless seat"],
+  ["cabinet", "cupboard"],
+  ["chandelier", "ceiling candelabra"],
+  ["cardboard box", "carton"],
+  ["hand truck", "sack truck", "dolly"],
+  ["gate latch", "gate catch"],
+  ["wrench", "spanner"],
+  ["spade", "shovel"],
+  ["hand saw", "handsaw"],
+  ["measuring tape", "tape measure"],
+  ["gamepad", "game controller", "joypad"],
+  ["life jacket", "life vest", "buoyancy aid"],
+  ["boat", "watercraft"],
+  ["drawbridge", "lifting bridge"],
+  ["mushroom", "toadstool"],
+  ["bush", "shrub"],
+  ["campfire", "fire pit", "firepit"],
+  ["taxi", "taxicab"],
+  ["intersection", "road junction", "crossroads"],
+  ["shopfront", "storefront"],
+  ["railway", "railroad"],
+  ["space station", "orbital station"],
+  ["trash can", "rubbish bin", "garbage can"],
+] as const;
+
+const roleAliases = new Map<string, readonly string[]>();
+for (const names of ASSET_ROLE_ALIASES) {
+  const phrases = names.map((name) => tokenize(name).join(" "));
+  for (const phrase of phrases)
+    roleAliases.set(
+      phrase,
+      phrases.filter((alias) => alias !== phrase),
+    );
+}
+
 function queryRoleSegments(segments: readonly string[]): {
   id: number;
   tokens: string[];
@@ -184,7 +225,7 @@ function addPhrase(
 }
 
 /**
- * Build a reusable lexical index for asset prompt metadata. Searches read only
+ * Build a reusable index for exact phrases and curated aliases for asset prompt metadata. Searches read only
  * postings for their query terms, and return a stable, bounded shortlist.
  */
 export function createAssetRetrievalIndex<T extends AssetSearchCandidate>(
@@ -248,6 +289,12 @@ export function createAssetRetrievalIndex<T extends AssetSearchCandidate>(
       return [];
     }
 
+    const exactIndex = exactIds.get(query.trim().toLowerCase());
+    if (exactIndex !== undefined) {
+      const asset = candidates[exactIndex];
+      return include === undefined || include(asset) ? [asset] : [];
+    }
+
     const textSegments =
       query.length > MAX_QUERY_CHARACTERS
         ? [
@@ -303,15 +350,25 @@ export function createAssetRetrievalIndex<T extends AssetSearchCandidate>(
           start + MAX_PHRASE_TOKENS,
         );
         for (let end = start + 1; end <= endLimit; end += 1) {
-          const phrasePostings = phrases.get(
-            role.tokens.slice(start, end).join(" "),
-          );
-          if (!phrasePostings) continue;
-          for (const phrasePosting of phrasePostings) {
-            const match = matchFor(phrasePosting.candidateIndex);
-            const score = phraseScore(phrasePosting);
-            match.exactSubject = Math.max(match.exactSubject, score);
+          const phrase = role.tokens.slice(start, end).join(" ");
+          for (const posting of phrases.get(phrase) ?? []) {
+            const match = matchFor(posting.candidateIndex);
+            match.exactSubject = Math.max(
+              match.exactSubject,
+              phraseScore(posting),
+            );
             match.roleMask |= 1 << role.id;
+          }
+          for (const alias of roleAliases.get(phrase) ?? []) {
+            for (const posting of phrases.get(alias) ?? []) {
+              const match = matchFor(posting.candidateIndex);
+              match.subjectTerms.add(phrase);
+              match.exactSubject = Math.max(
+                match.exactSubject,
+                Math.floor(phraseScore(posting) * 0.7),
+              );
+              match.roleMask |= 1 << role.id;
+            }
           }
         }
       }

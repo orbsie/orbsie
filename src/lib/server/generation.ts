@@ -47,10 +47,16 @@ import {
 import {
   catalogToolDefinitions,
   catalogToolInstruction,
+  catalogLookupInstruction,
   createCatalogToolSession,
 } from "./asset-catalog-tools";
 import {
+  catalogLookupRoundLimit,
+  catalogToolBudgetUnavailable,
   createCatalogProviderTurn,
+  MAX_CATALOG_HISTORY_BYTES,
+  MIN_CATALOG_CONTINUATION_TOKENS,
+  type CatalogToolHistory,
   invalidCatalogToolTurn,
 } from "./catalog-provider-turn";
 import { authoringHistory } from "../authoring-history";
@@ -113,7 +119,11 @@ import {
 } from "../surface-materials";
 import { completeGenerationSurfaces } from "./complete-generation-surfaces";
 import { isRecommendedModel, openrouterProviderRouting } from "../model-modes";
-import { isOpenAIModel } from "../openai-model-catalog";
+import { isOpenAIModel, OPENAI_DEFAULT_MODEL } from "../openai-model-catalog";
+import {
+  MAX_ADDITIONAL_GENERATION_ROUNDS,
+  MAX_CATALOG_LOOKUP_ROUNDS,
+} from "../generation-rounds";
 import {
   OPENAI_CHAT_COMPLETIONS_URL,
   openAICompletionParameters,
@@ -445,7 +455,6 @@ const MAX_PROVIDER_REQUEST_BYTES = 512 * 1024;
 const MAX_SELECTED_SURFACE_SLOTS = 4;
 const MAX_REJECTED_COMMAND_CONTEXT_BYTES = 24 * 1024;
 const MAX_SCENE_RECORDS = 250;
-const MAX_ADDITIONAL_GENERATION_ROUNDS = 2;
 const MAX_SCENE_COMMAND_CHARS = 100_000;
 const MAX_PROVIDER_EVENT_CHARS = 200_000;
 const PROVIDER_FINISH_GRACE_MS = 1_000;
@@ -538,7 +547,7 @@ export function buildProviderMessages({
   surfaceSlotEditing = false,
   streamAssemblyParameters = true,
   deepSeekCorePass,
-  catalogTools,
+  catalogInstruction,
   observability,
   assetCatalog = providerCatalogShortlist(project, assetPolicy, observability),
   reviewImage,
@@ -563,7 +572,7 @@ export function buildProviderMessages({
   surfaceSlotEditing?: boolean;
   streamAssemblyParameters?: boolean;
   deepSeekCorePass?: boolean;
-  catalogTools?: boolean;
+  catalogInstruction?: string;
   assetCatalog?: readonly AssetPromptMetadata[];
   reviewImage?: SceneReviewImage;
   customPartShapeInspection?: Awaited<ReturnType<typeof inspectFollowUpShape>>;
@@ -679,7 +688,7 @@ export function buildProviderMessages({
           ? authoringCheckpointInstructionForFormat(outputFormat)
           : "",
         authoringNotes ? authoringNoteInstructionForFormat(outputFormat) : "",
-        catalogTools ? catalogToolInstruction : "",
+        catalogInstruction,
       ]
         .filter(Boolean)
         .join(" "),
@@ -716,6 +725,7 @@ export async function generateCommands({
   authoringNotes = false,
   surfaceSlotEditing = false,
   catalogTools = false,
+  catalogLookupRounds = MAX_CATALOG_LOOKUP_ROUNDS,
   streamCatalogPlayback = false,
   streamAssemblyParameters = true,
   reviewImage,
@@ -727,6 +737,7 @@ export async function generateCommands({
   campaignPlan,
   claimGenerationContinuation,
   claimOutputContinuation,
+  claimCatalogContinuation,
   reasoningEffort,
   keepaliveIntervalMs = STREAM_KEEPALIVE_INTERVAL_MS,
 }: {
@@ -749,8 +760,9 @@ export async function generateCommands({
   authoringResume?: AuthoringResume;
   authoringNotes?: boolean;
   surfaceSlotEditing?: boolean;
-  /** Set by the connected Gateway route after checking the admitted model. */
+  /** Server-owned capability and per-request ceiling for model-directed lookup. */
   catalogTools?: boolean;
+  catalogLookupRounds?: number;
   streamCatalogPlayback?: boolean;
   streamAssemblyParameters?: boolean;
   /** A server-preflight capability snapshot; never supplied by the client. */
@@ -770,6 +782,8 @@ export async function generateCommands({
   claimGenerationContinuation?: ClaimContinuation;
   /** Reserve inference capacity for each output-limit continuation. */
   claimOutputContinuation?: ClaimContinuation;
+  /** Reserve one provider inference within the already accepted user prompt. */
+  claimCatalogContinuation?: ClaimContinuation;
   reasoningEffort?: "low" | "medium" | "high" | "xhigh";
   keepaliveIntervalMs?: number;
 }) {
@@ -788,6 +802,7 @@ export async function generateCommands({
   if (process.env.ORBSIE_GENERATION_CONTINUATIONS === "0") {
     claimGenerationContinuation = undefined;
     claimOutputContinuation = undefined;
+    claimCatalogContinuation = undefined;
   }
   const claimCompaction =
     provider === "openrouter" || directOpenAI
@@ -883,11 +898,20 @@ export async function generateCommands({
   const validatedGenerationFeedback = generationFeedback
     ? generationFeedbackSchema.parse(generationFeedback)
     : undefined;
+  const nativeCatalogLookups =
+    directOpenAI &&
+    model === OPENAI_DEFAULT_MODEL &&
+    capabilities?.tools?.supported === true &&
+    outputFormat !== "ndjson" &&
+    Boolean(claimCatalogContinuation) &&
+    maxTokens > MIN_CATALOG_CONTINUATION_TOKENS
+      ? Math.min(catalogLookupRoundLimit(), catalogLookupRounds)
+      : 0;
+  const legacyCatalogLookup =
+    provider === "gateway" && outputFormat === "ndjson" && !lifecycle;
   const useCatalogTools =
-    provider === "gateway" &&
     catalogTools &&
-    outputFormat === "ndjson" &&
-    !lifecycle &&
+    (nativeCatalogLookups > 0 || legacyCatalogLookup) &&
     !validatedReviewImage &&
     assetPolicy.requestAssetPolicy === "catalog-allowed";
   const assetCatalog = providerCatalogShortlist(
@@ -924,7 +948,11 @@ export async function generateCommands({
     surfaceSlotEditing,
     streamAssemblyParameters,
     deepSeekCorePass,
-    catalogTools: useCatalogTools,
+    catalogInstruction: useCatalogTools
+      ? nativeCatalogLookups
+        ? catalogLookupInstruction(nativeCatalogLookups)
+        : catalogToolInstruction
+      : undefined,
     assetCatalog,
     reviewImage: validatedReviewImage,
     observability: observation,
@@ -954,7 +982,12 @@ export async function generateCommands({
       ? { provider: openRouterRoutingWithRequiredParameters }
       : {}),
     ...(responseFormat ? { response_format: responseFormat } : {}),
-    ...(catalogSession ? { tools: catalogToolDefinitions } : {}),
+    ...(catalogSession
+      ? {
+          tools: catalogToolDefinitions,
+          ...(directOpenAI ? { parallel_tool_calls: false } : {}),
+        }
+      : {}),
     ...(catalogSession || deepSeekCorePass || directOpenAI
       ? { stream_options: { include_usage: true } }
       : {}),
@@ -1175,8 +1208,8 @@ export async function generateCommands({
           return;
         }
       };
-      const catalogTurn = catalogSession
-        ? createCatalogProviderTurn()
+      let catalogTurn = catalogSession
+        ? createCatalogProviderTurn(directOpenAI)
         : undefined;
       let continued = false;
       let records = "",
@@ -1845,14 +1878,21 @@ export async function generateCommands({
           throw new ProviderStreamError(record.error, finishReason);
         const deltaRecord = objectRecord(choice?.delta);
         if (catalogTurn) {
-          if (!continued) catalogTurn.observe(record.usage, deltaRecord);
-          else if (
-            deltaRecord?.tool_calls != null &&
-            (!Array.isArray(deltaRecord.tool_calls) ||
-              deltaRecord.tool_calls.length > 0)
-          )
-            throw invalidCatalogToolTurn();
-        }
+          const finalUsage =
+            !directOpenAI ||
+            (finishReason === "tool_calls" &&
+              Array.isArray(record.choices) &&
+              record.choices.length === 0)
+              ? record.usage
+              : undefined;
+          catalogTurn.observe(finalUsage, deltaRecord);
+        } else if (
+          catalogSession &&
+          deltaRecord?.tool_calls != null &&
+          (!Array.isArray(deltaRecord.tool_calls) ||
+            deltaRecord.tool_calls.length > 0)
+        )
+          throw invalidCatalogToolTurn();
         if (typeof deltaRecord?.refusal === "string") refusalSeen = true;
         if (
           streamPlanning &&
@@ -1869,7 +1909,10 @@ export async function generateCommands({
         )
           enqueueAuthoringNote("Planning the scene…");
         const delta = deltaRecord?.content;
-        if (typeof delta === "string") {
+        if (
+          typeof delta === "string" &&
+          !(directOpenAI && catalogTurn?.hasCalls)
+        ) {
           if (structuredOutput) {
             await readEnvelope(() => envelopeDecoder!.push(delta));
           } else {
@@ -2076,41 +2119,123 @@ export async function generateCommands({
           firstRoundFailed = true;
           firstRoundError = error;
         }
-        if (
+        let remainingCatalogTokens = maxTokens;
+        let lookupRounds = 0;
+        let catalogCalls = 0;
+        let catalogDurationMs = 0;
+        const catalogHistory: CatalogToolHistory[number][] = [];
+        const catalogCallIds = new Set<string>();
+        while (
           !firstRoundFailed &&
           catalogTurn &&
           catalogSession &&
           (finishReason === "tool_calls" ||
-            (catalogTurn.hasCalls && finishReason !== "length"))
+            (catalogTurn.hasCalls &&
+              (directOpenAI || finishReason !== "length")))
         ) {
-          // Resume at a command boundary with the same cursor and working scene.
+          streamSignal.throwIfAborted();
           if (
             finishReason !== "tool_calls" ||
             refusalSeen ||
             records.trim() ||
-            pendingCommit
+            pendingCommit ||
+            (directOpenAI && providerRecordCount > 0)
           )
             throw invalidCatalogToolTurn();
-          const started = performance.now();
-          const continuation = catalogTurn.continuation(
-            maxTokens,
-            catalogSession.execute,
+
+          remainingCatalogTokens = catalogTurn.remainingTokens(
+            remainingCatalogTokens,
           );
-          const continuationBody = JSON.stringify({
-            ...requestBody,
-            max_tokens: continuation.maxTokens,
-            tool_choice: "none",
-            messages: [...messages, ...continuation.messages],
-          });
+          const started = performance.now();
+          let nextHistory: CatalogToolHistory[number][];
+          let toolChoice = "none";
+          let fallback = false;
+          try {
+            const { messages: exchange, callCount } = catalogTurn.exchange(
+              catalogSession.execute,
+            );
+            nextHistory = [...catalogHistory, ...exchange];
+            if (
+              directOpenAI &&
+              (encoder.encode(JSON.stringify(nextHistory)).byteLength >
+                MAX_CATALOG_HISTORY_BYTES ||
+                exchange[0].tool_calls.some(({ id }) => catalogCallIds.has(id)))
+            )
+              throw invalidCatalogToolTurn();
+            for (const { id } of exchange[0].tool_calls) catalogCallIds.add(id);
+            catalogCalls += callCount;
+            if (lookupRounds + 1 < nativeCatalogLookups) toolChoice = "auto";
+          } catch (error) {
+            if (
+              !directOpenAI ||
+              !(error instanceof SceneProtocolError) ||
+              error.protocolSubreason !== "catalog-tool-turn-invalid"
+            )
+              throw error;
+            fallback = true;
+            nextHistory = catalogHistory;
+          }
+          function serializeCatalogContinuation() {
+            return JSON.stringify({
+              ...requestBody,
+              ...(directOpenAI
+                ? { max_completion_tokens: remainingCatalogTokens }
+                : { max_tokens: remainingCatalogTokens }),
+              tool_choice: toolChoice,
+              messages: [
+                ...messages,
+                ...nextHistory,
+                ...(fallback
+                  ? [
+                      {
+                        role: "system",
+                        content:
+                          "Catalog lookup is unavailable. Begin a fresh complete commands envelope for the same scene and instruction. Use the supplied shortlist or make procedural geometry. Continue without catalog tools.",
+                      },
+                    ]
+                  : []),
+              ],
+            });
+          }
+          let continuationBody = serializeCatalogContinuation();
+          if (
+            encoder.encode(continuationBody).byteLength >
+              MAX_PROVIDER_REQUEST_BYTES &&
+            directOpenAI
+          ) {
+            fallback = true;
+            toolChoice = "none";
+            nextHistory = [];
+            continuationBody = serializeCatalogContinuation();
+          }
           if (
             encoder.encode(continuationBody).byteLength >
             MAX_PROVIDER_REQUEST_BYTES
           )
             throw invalidCatalogToolTurn();
-          observation?.noteCatalogTools(
-            continuation.callCount,
-            performance.now() - started,
-          );
+          catalogDurationMs += performance.now() - started;
+          if (directOpenAI) {
+            const admitted = await claimCatalogContinuation!(
+              streamSignal,
+            ).catch(() => false);
+            streamSignal.throwIfAborted();
+            if (!admitted) throw catalogToolBudgetUnavailable();
+            const notice = encoder.encode(
+              JSON.stringify({
+                type: "generation_catalog_lookup",
+                version: 1,
+                attempt: lookupRounds + 1,
+                ...(typeof admitted === "object"
+                  ? { remainingReviewCalls: admitted.remainingReviewCalls }
+                  : {}),
+              }) + "\n",
+            );
+            observation?.noteOutputBytes(notice.byteLength);
+            emitToEditor(notice);
+          }
+          lookupRounds++;
+          catalogHistory.splice(0, catalogHistory.length, ...nextHistory);
+          observation?.noteCatalogTools(catalogCalls, catalogDurationMs);
           observation?.phase("catalog-tool-continuation");
           streamSignal.throwIfAborted();
           const followUp = await fetchProvider(continuationBody, streamSignal);
@@ -2126,8 +2251,12 @@ export async function generateCommands({
           }
           continued = true;
           records = "";
+          if (structuredOutput) envelopeDecoder = newEnvelopeDecoder();
+          catalogTurn =
+            toolChoice === "auto" ? createCatalogProviderTurn(true) : undefined;
           finishReason = await readProviderRound(followUp.body);
-          if (finishReason === "tool_calls") throw invalidCatalogToolTurn();
+          if (!catalogTurn && finishReason === "tool_calls")
+            throw invalidCatalogToolTurn();
         }
         if (!firstRoundFailed) {
           try {
@@ -2140,6 +2269,7 @@ export async function generateCommands({
 
         async function readContinuation(body: ReadableStream<Uint8Array>) {
           continued = true;
+          catalogTurn = undefined;
           records = "";
           pendingCommit = undefined;
           repairedPendingCommit = false;
@@ -2191,6 +2321,10 @@ export async function generateCommands({
             const compactedMessages = buildProviderMessages({
               ...messageOptions,
               project: working,
+              catalogInstruction: undefined,
+              assetCatalog:
+                catalogSession?.continuationShortlist(assetCatalog) ??
+                assetCatalog,
               reviewImage: undefined,
               assemblyFit: undefined,
               modelingFeedback: undefined,
@@ -2216,6 +2350,8 @@ export async function generateCommands({
             });
             const compactedBody = JSON.stringify({
               ...requestBody,
+              tools: undefined,
+              parallel_tool_calls: undefined,
               messages: compactedMessages,
             });
             if (
