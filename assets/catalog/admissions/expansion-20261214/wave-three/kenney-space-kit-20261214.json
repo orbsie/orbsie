@@ -60,10 +60,10 @@
     {
       "file": "rocket_finsA.glb",
       "id": "rocket-fins-a",
-      "label": "Rocket fins a",
-      "summary": "Rocket fins a for a compact lunar outpost.",
+      "label": "Capped rocket stage with gray fins",
+      "summary": "Capped rocket stage with gray fins for a compact lunar outpost.",
       "tags": [
-        "Rocket fins a",
+        "Capped rocket stage with gray fins",
         "moonbase",
         "space exploration",
         "sci-fi",
@@ -212,20 +212,6 @@
       "collision": "box"
     },
     {
-      "file": "rocket_finsB.glb",
-      "id": "rocket-fins-b",
-      "label": "Rocket fins b",
-      "summary": "Rocket fins b for a compact lunar outpost.",
-      "tags": [
-        "Rocket fins b",
-        "moonbase",
-        "space exploration",
-        "sci-fi",
-        "low poly"
-      ],
-      "collision": "box"
-    },
-    {
       "file": "structure_diagonal.glb",
       "id": "structure-diagonal",
       "label": "Structure diagonal",
@@ -340,10 +326,10 @@
     {
       "file": "rocket_fuelA.glb",
       "id": "rocket-fuel-a",
-      "label": "Rocket fuel a",
-      "summary": "Rocket fuel a for a compact lunar outpost.",
+      "label": "Open octagonal rocket collar",
+      "summary": "Open octagonal rocket collar for a compact lunar outpost.",
       "tags": [
-        "Rocket fuel a",
+        "Open octagonal rocket collar",
         "moonbase",
         "space exploration",
         "sci-fi",

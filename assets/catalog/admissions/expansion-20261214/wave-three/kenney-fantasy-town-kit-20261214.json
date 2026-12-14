@@ -187,10 +187,10 @@
     {
       "file": "wall-arch-top.glb",
       "id": "wall-arch-top",
-      "label": "Stone arch upper half",
-      "summary": "Stone arch upper half for small fantasy villages.",
+      "label": "Quarter masonry arch module",
+      "summary": "Quarter masonry arch module for small fantasy villages.",
       "tags": [
-        "Stone arch upper half",
+        "Quarter masonry arch module",
         "village",
         "fantasy",
         "storybook",

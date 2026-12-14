@@ -1,0 +1,340 @@
+{
+  "sourcePageUrl": "https://kenney.nl/assets/train-kit",
+  "downloadUrl": "https://kenney.nl/download-link/6173736574732f747261696e2d6b6974",
+  "archiveSha256": "cf50d77e8cbacbf38dd50826d4bce5392db8e4f67373d3c4e583b0ed0e474475",
+  "licenseEntry": "License.txt",
+  "licenseSha256": "8ad3a0453dc1416d54e9af692dafe875a24069d577fe64edb193d3c8d868881a",
+  "sourceId": "kenney-train-kit-20261214",
+  "namespace": "kenney.railroad",
+  "title": "Kenney Train Kit",
+  "publisher": "Kenney",
+  "authorAttribution": "Kenney (www.kenney.nl)",
+  "version": "1.1",
+  "downloadedAt": "2026-12-14",
+  "modelRoot": "Models/GLB format",
+  "storage": "gcs",
+  "format": "external-glb",
+  "atlas": "Textures/colormap.png",
+  "assets": [
+    {
+      "file": "railroad-curve.glb",
+      "id": "railroad-curve",
+      "label": "Railroad curve",
+      "summary": "Railroad curve for a modular model railroad scene.",
+      "tags": [
+        "Railroad curve",
+        "railroad",
+        "train",
+        "tracks",
+        "transport",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "track-detailed.glb",
+      "id": "track-detailed",
+      "label": "Track detailed",
+      "summary": "Track detailed for a modular model railroad scene.",
+      "tags": [
+        "Track detailed",
+        "railroad",
+        "train",
+        "tracks",
+        "transport",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "train-diesel-a.glb",
+      "id": "train-diesel-a",
+      "label": "Orange rounded diesel engine",
+      "summary": "Orange rounded diesel engine for a modular model railroad scene.",
+      "tags": [
+        "Orange rounded diesel engine",
+        "railroad",
+        "train",
+        "tracks",
+        "transport",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "train-connector.glb",
+      "id": "train-connector",
+      "label": "Black inter-car connector frame",
+      "summary": "Black inter-car connector frame for a modular model railroad scene.",
+      "tags": [
+        "Black inter-car connector frame",
+        "railroad",
+        "train",
+        "tracks",
+        "transport",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "train-carriage-box.glb",
+      "id": "train-carriage-box",
+      "label": "Open-top freight wagon",
+      "summary": "Open-top freight wagon for a modular model railroad scene.",
+      "tags": [
+        "Open-top freight wagon",
+        "railroad",
+        "train",
+        "tracks",
+        "transport",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "train-locomotive-a.glb",
+      "id": "train-locomotive-a",
+      "label": "Green steam locomotive",
+      "summary": "Green steam locomotive for a modular model railroad scene.",
+      "tags": [
+        "Green steam locomotive",
+        "railroad",
+        "train",
+        "tracks",
+        "transport",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "train-tram-classic.glb",
+      "id": "train-tram-classic",
+      "label": "Classic trolley tram",
+      "summary": "Classic trolley tram for a modular model railroad scene.",
+      "tags": [
+        "Classic trolley tram",
+        "railroad",
+        "train",
+        "tracks",
+        "transport",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "train-electric-bullet-a.glb",
+      "id": "train-electric-bullet-a",
+      "label": "Blue bullet-train nose car",
+      "summary": "Blue bullet-train nose car for a modular model railroad scene.",
+      "tags": [
+        "Blue bullet-train nose car",
+        "railroad",
+        "train",
+        "tracks",
+        "transport",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "railroad-corner-large-ramp.glb",
+      "id": "railroad-corner-large-ramp",
+      "label": "Wide rising railway corner",
+      "summary": "Wide rising railway corner for a modular model railroad scene.",
+      "tags": [
+        "Wide rising railway corner",
+        "railroad",
+        "train",
+        "tracks",
+        "transport",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "railroad-straight-bend-large.glb",
+      "id": "railroad-straight-bend-large",
+      "label": "Railroad straight bend large",
+      "summary": "Railroad straight bend large for a modular model railroad scene.",
+      "tags": [
+        "Railroad straight bend large",
+        "railroad",
+        "train",
+        "tracks",
+        "transport",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "train-tram-modern.glb",
+      "id": "train-tram-modern",
+      "label": "Modern blue tram",
+      "summary": "Modern blue tram for a modular model railroad scene.",
+      "tags": [
+        "Modern blue tram",
+        "railroad",
+        "train",
+        "tracks",
+        "transport",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "railroad-corner-large.glb",
+      "id": "railroad-corner-large",
+      "label": "Railroad corner large",
+      "summary": "Railroad corner large for a modular model railroad scene.",
+      "tags": [
+        "Railroad corner large",
+        "railroad",
+        "train",
+        "tracks",
+        "transport",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "train-electric-bullet-b.glb",
+      "id": "train-electric-bullet-b",
+      "label": "Blue bullet-train passenger car",
+      "summary": "Blue bullet-train passenger car for a modular model railroad scene.",
+      "tags": [
+        "Blue bullet-train passenger car",
+        "railroad",
+        "train",
+        "tracks",
+        "transport",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "spline-track.glb",
+      "id": "spline-track",
+      "label": "Spline track",
+      "summary": "Spline track for a modular model railroad scene.",
+      "tags": [
+        "Spline track",
+        "railroad",
+        "train",
+        "tracks",
+        "transport",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "track-single.glb",
+      "id": "track-single",
+      "label": "Track single",
+      "summary": "Track single for a modular model railroad scene.",
+      "tags": [
+        "Track single",
+        "railroad",
+        "train",
+        "tracks",
+        "transport",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "train-diesel-box-a.glb",
+      "id": "train-diesel-box-a",
+      "label": "Green boxy diesel locomotive",
+      "summary": "Green boxy diesel locomotive for a modular model railroad scene.",
+      "tags": [
+        "Green boxy diesel locomotive",
+        "railroad",
+        "train",
+        "tracks",
+        "transport",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "railroad-corner-small-ramp.glb",
+      "id": "railroad-corner-small-ramp",
+      "label": "Tight rising railway corner",
+      "summary": "Tight rising railway corner for a modular model railroad scene.",
+      "tags": [
+        "Tight rising railway corner",
+        "railroad",
+        "train",
+        "tracks",
+        "transport",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "railroad-straight-bump-down.glb",
+      "id": "railroad-straight-bump-down",
+      "label": "Dipping straight railway track",
+      "summary": "Dipping straight railway track for a modular model railroad scene.",
+      "tags": [
+        "Dipping straight railway track",
+        "railroad",
+        "train",
+        "tracks",
+        "transport",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "train-carriage-container-blue.glb",
+      "id": "train-carriage-container-blue",
+      "label": "Blue container freight wagon",
+      "summary": "Blue container freight wagon for a modular model railroad scene.",
+      "tags": [
+        "Blue container freight wagon",
+        "railroad",
+        "train",
+        "tracks",
+        "transport",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "railroad-damaged-corner-small-ramp.glb",
+      "id": "railroad-damaged-corner-small-ramp",
+      "label": "Broken rising railway bend",
+      "summary": "Broken rising railway bend for a modular model railroad scene.",
+      "tags": [
+        "Broken rising railway bend",
+        "railroad",
+        "train",
+        "tracks",
+        "transport",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    }
+  ]
+}

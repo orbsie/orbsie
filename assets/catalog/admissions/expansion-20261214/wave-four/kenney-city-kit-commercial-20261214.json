@@ -1,0 +1,212 @@
+{
+  "sourcePageUrl": "https://kenney.nl/assets/city-kit-commercial",
+  "downloadUrl": "https://kenney.nl/download-link/6173736574732f636974792d6b69742d636f6d6d65726369616c",
+  "archiveSha256": "f8b09b081c2bb88bcc126e2dec1cb40fd0dad7e7e591b6c26aaefe96fb35276b",
+  "licenseEntry": "License.txt",
+  "licenseSha256": "c38cee408d022e57e44e49f1cd655c2fe0dc881a07b881276b795215cdc0de69",
+  "sourceId": "kenney-city-kit-commercial-20261214",
+  "namespace": "kenney.office",
+  "title": "Kenney City Kit (Commercial)",
+  "publisher": "Kenney",
+  "authorAttribution": "Kenney (www.kenney.nl)",
+  "version": "2.1",
+  "downloadedAt": "2026-12-14",
+  "modelRoot": "Models/GLB format",
+  "storage": "gcs",
+  "format": "external-glb",
+  "atlas": "Textures/colormap.png",
+  "assets": [
+    {
+      "file": "building-a.glb",
+      "id": "building-a",
+      "label": "Three-story corner office",
+      "summary": "Three-story corner office for a contemporary low-poly business district.",
+      "tags": [
+        "Three-story corner office",
+        "commercial district",
+        "urban",
+        "city",
+        "architecture",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "detail-awning-wide.glb",
+      "id": "detail-awning-wide",
+      "label": "Wide green upright awning",
+      "summary": "Wide green upright awning for a contemporary low-poly business district.",
+      "tags": [
+        "Wide green upright awning",
+        "commercial district",
+        "urban",
+        "city",
+        "architecture",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "building-skyscraper-a.glb",
+      "id": "building-skyscraper-a",
+      "label": "Blue glass office tower",
+      "summary": "Blue glass office tower for a contemporary low-poly business district.",
+      "tags": [
+        "Blue glass office tower",
+        "commercial district",
+        "urban",
+        "city",
+        "architecture",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "building-skyscraper-b.glb",
+      "id": "building-skyscraper-b",
+      "label": "Slender blue high-rise",
+      "summary": "Slender blue high-rise for a contemporary low-poly business district.",
+      "tags": [
+        "Slender blue high-rise",
+        "commercial district",
+        "urban",
+        "city",
+        "architecture",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "low-detail-building-b.glb",
+      "id": "low-detail-building-b",
+      "label": "Low-detail spired skyline tower",
+      "summary": "Low-detail spired skyline tower for a contemporary low-poly business district.",
+      "tags": [
+        "Low-detail spired skyline tower",
+        "commercial district",
+        "urban",
+        "city",
+        "architecture",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "building-c.glb",
+      "id": "building-c",
+      "label": "Wide low-rise commercial block",
+      "summary": "Wide low-rise commercial block for a contemporary low-poly business district.",
+      "tags": [
+        "Wide low-rise commercial block",
+        "commercial district",
+        "urban",
+        "city",
+        "architecture",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "detail-overhang-wide.glb",
+      "id": "detail-overhang-wide",
+      "label": "Wide gray storefront canopy",
+      "summary": "Wide gray storefront canopy for a contemporary low-poly business district.",
+      "tags": [
+        "Wide gray storefront canopy",
+        "commercial district",
+        "urban",
+        "city",
+        "architecture",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "building-d.glb",
+      "id": "building-d",
+      "label": "Compact shop with rooftop setback",
+      "summary": "Compact shop with rooftop setback for a contemporary low-poly business district.",
+      "tags": [
+        "Compact shop with rooftop setback",
+        "commercial district",
+        "urban",
+        "city",
+        "architecture",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "building-e.glb",
+      "id": "building-e",
+      "label": "Stepped shop row",
+      "summary": "Stepped shop row for a contemporary low-poly business district.",
+      "tags": [
+        "Stepped shop row",
+        "commercial district",
+        "urban",
+        "city",
+        "architecture",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "detail-parasol-a.glb",
+      "id": "detail-parasol-a",
+      "label": "Green round cafe parasol",
+      "summary": "Green round cafe parasol for a contemporary low-poly business district.",
+      "tags": [
+        "Green round cafe parasol",
+        "commercial district",
+        "urban",
+        "city",
+        "architecture",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "building-skyscraper-e.glb",
+      "id": "building-skyscraper-e",
+      "label": "Vertical-rib office tower",
+      "summary": "Vertical-rib office tower for a contemporary low-poly business district.",
+      "tags": [
+        "Vertical-rib office tower",
+        "commercial district",
+        "urban",
+        "city",
+        "architecture",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "building-h.glb",
+      "id": "building-h",
+      "label": "Dark storefront apartment block",
+      "summary": "Dark storefront apartment block for a contemporary low-poly business district.",
+      "tags": [
+        "Dark storefront apartment block",
+        "commercial district",
+        "urban",
+        "city",
+        "architecture",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    }
+  ]
+}

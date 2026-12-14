@@ -130,10 +130,10 @@
     {
       "file": "wallCornerRond.glb",
       "id": "wall-corner-rond",
-      "label": "Wall corner rond",
-      "summary": "Wall corner rond for a furnished low-poly interior.",
+      "label": "Rounded wall corner",
+      "summary": "Rounded wall corner for a furnished low-poly interior.",
       "tags": [
-        "Wall corner rond",
+        "Rounded wall corner",
         "furniture",
         "cozy",
         "interior",

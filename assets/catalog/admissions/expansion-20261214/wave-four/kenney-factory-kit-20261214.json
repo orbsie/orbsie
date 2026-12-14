@@ -1,0 +1,388 @@
+{
+  "sourcePageUrl": "https://kenney.nl/assets/factory-kit",
+  "downloadUrl": "https://kenney.nl/download-link/6173736574732f666163746f72792d6b6974",
+  "archiveSha256": "7e31fb2308e90304672bd15cd18fa9d9f02c03731a8cbc57a8e3e1c181dfb0a7",
+  "licenseEntry": "License.txt",
+  "licenseSha256": "61e86565dd297e143ad631594980eda0a17fc81a4cd7c6d71acf2f5e0cad30b6",
+  "sourceId": "kenney-factory-kit-20261214",
+  "namespace": "kenney.factory",
+  "title": "Kenney Factory Kit",
+  "publisher": "Kenney",
+  "authorAttribution": "Kenney (www.kenney.nl)",
+  "version": "3.0",
+  "downloadedAt": "2026-12-14",
+  "modelRoot": "Models/GLB format",
+  "storage": "gcs",
+  "format": "external-glb",
+  "atlas": "Textures/colormap.png",
+  "assets": [
+    {
+      "file": "cone.glb",
+      "id": "cone",
+      "label": "Cone",
+      "summary": "Cone for an industrial workshop or factory floor.",
+      "tags": [
+        "Cone",
+        "factory",
+        "workshop",
+        "machinery",
+        "industrial",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "cog-a.glb",
+      "id": "cog-a",
+      "label": "Toothed machine gear",
+      "summary": "Toothed machine gear for an industrial workshop or factory floor.",
+      "tags": [
+        "Toothed machine gear",
+        "factory",
+        "workshop",
+        "machinery",
+        "industrial",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "machine.glb",
+      "id": "machine",
+      "label": "Open factory processing cabinet",
+      "summary": "Open factory processing cabinet for an industrial workshop or factory floor.",
+      "tags": [
+        "Open factory processing cabinet",
+        "factory",
+        "workshop",
+        "machinery",
+        "industrial",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "box-large.glb",
+      "id": "box-large",
+      "label": "Box large",
+      "summary": "Box large for an industrial workshop or factory floor.",
+      "tags": [
+        "Box large",
+        "factory",
+        "workshop",
+        "machinery",
+        "industrial",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "crane-lift.glb",
+      "id": "crane-lift",
+      "label": "Vertical crane lifting post",
+      "summary": "Vertical crane lifting post for an industrial workshop or factory floor.",
+      "tags": [
+        "Vertical crane lifting post",
+        "factory",
+        "workshop",
+        "machinery",
+        "industrial",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "machine-bed.glb",
+      "id": "machine-bed",
+      "label": "Curved low machine cover",
+      "summary": "Curved low machine cover for an industrial workshop or factory floor.",
+      "tags": [
+        "Curved low machine cover",
+        "factory",
+        "workshop",
+        "machinery",
+        "industrial",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "robot-arm-a.glb",
+      "id": "robot-arm-a",
+      "label": "Segmented robotic arm",
+      "summary": "Segmented robotic arm for an industrial workshop or factory floor.",
+      "tags": [
+        "Segmented robotic arm",
+        "factory",
+        "workshop",
+        "machinery",
+        "industrial",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "screen-flat.glb",
+      "id": "screen-flat",
+      "label": "Flat industrial display panel",
+      "summary": "Flat industrial display panel for an industrial workshop or factory floor.",
+      "tags": [
+        "Flat industrial display panel",
+        "factory",
+        "workshop",
+        "machinery",
+        "industrial",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "catwalk-corner.glb",
+      "id": "catwalk-corner",
+      "label": "Catwalk corner",
+      "summary": "Catwalk corner for an industrial workshop or factory floor.",
+      "tags": [
+        "Catwalk corner",
+        "factory",
+        "workshop",
+        "machinery",
+        "industrial",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "warning-orange.glb",
+      "id": "warning-orange",
+      "label": "Orange factory beacon",
+      "summary": "Orange factory beacon for an industrial workshop or factory floor.",
+      "tags": [
+        "Orange factory beacon",
+        "factory",
+        "workshop",
+        "machinery",
+        "industrial",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "hopper-high-round.glb",
+      "id": "hopper-high-round",
+      "label": "Raised round feed hopper",
+      "summary": "Raised round feed hopper for an industrial workshop or factory floor.",
+      "tags": [
+        "Raised round feed hopper",
+        "factory",
+        "workshop",
+        "machinery",
+        "industrial",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "arrow-basic-rounded.glb",
+      "id": "arrow-basic-rounded",
+      "label": "Arrow basic rounded",
+      "summary": "Arrow basic rounded for an industrial workshop or factory floor.",
+      "tags": [
+        "Arrow basic rounded",
+        "factory",
+        "workshop",
+        "machinery",
+        "industrial",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "indicator-special-area.glb",
+      "id": "indicator-special-area",
+      "label": "Orange painted zone indicator",
+      "summary": "Orange painted zone indicator for an industrial workshop or factory floor.",
+      "tags": [
+        "Orange painted zone indicator",
+        "factory",
+        "workshop",
+        "machinery",
+        "industrial",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "conveyor-bars-fence-slope.glb",
+      "id": "conveyor-bars-fence-slope",
+      "label": "Sloped conveyor railing",
+      "summary": "Sloped conveyor railing for an industrial workshop or factory floor.",
+      "tags": [
+        "Sloped conveyor railing",
+        "factory",
+        "workshop",
+        "machinery",
+        "industrial",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "box-long.glb",
+      "id": "box-long",
+      "label": "Box long",
+      "summary": "Box long for an industrial workshop or factory floor.",
+      "tags": [
+        "Box long",
+        "factory",
+        "workshop",
+        "machinery",
+        "industrial",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "scanner-low.glb",
+      "id": "scanner-low",
+      "label": "Low factory scanner arch",
+      "summary": "Low factory scanner arch for an industrial workshop or factory floor.",
+      "tags": [
+        "Low factory scanner arch",
+        "factory",
+        "workshop",
+        "machinery",
+        "industrial",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "crane-magnet.glb",
+      "id": "crane-magnet",
+      "label": "Circular crane magnet prop",
+      "summary": "Circular crane magnet prop for an industrial workshop or factory floor.",
+      "tags": [
+        "Circular crane magnet prop",
+        "factory",
+        "workshop",
+        "machinery",
+        "industrial",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "catwalk-cross.glb",
+      "id": "catwalk-cross",
+      "label": "Catwalk cross",
+      "summary": "Catwalk cross for an industrial workshop or factory floor.",
+      "tags": [
+        "Catwalk cross",
+        "factory",
+        "workshop",
+        "machinery",
+        "industrial",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "warning-traffic.glb",
+      "id": "warning-traffic",
+      "label": "Three-lamp factory signal",
+      "summary": "Three-lamp factory signal for an industrial workshop or factory floor.",
+      "tags": [
+        "Three-lamp factory signal",
+        "factory",
+        "workshop",
+        "machinery",
+        "industrial",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "hopper-high-square.glb",
+      "id": "hopper-high-square",
+      "label": "Square feed hopper",
+      "summary": "Square feed hopper for an industrial workshop or factory floor.",
+      "tags": [
+        "Square feed hopper",
+        "factory",
+        "workshop",
+        "machinery",
+        "industrial",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "conveyor-bars-fence.glb",
+      "id": "conveyor-bars-fence",
+      "label": "Straight conveyor railing",
+      "summary": "Straight conveyor railing for an industrial workshop or factory floor.",
+      "tags": [
+        "Straight conveyor railing",
+        "factory",
+        "workshop",
+        "machinery",
+        "industrial",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "screen-hanging-small.glb",
+      "id": "screen-hanging-small",
+      "label": "Small hanging machine screen",
+      "summary": "Small hanging machine screen for an industrial workshop or factory floor.",
+      "tags": [
+        "Small hanging machine screen",
+        "factory",
+        "workshop",
+        "machinery",
+        "industrial",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "indicator-special-arrow.glb",
+      "id": "indicator-special-arrow",
+      "label": "Orange painted direction indicator",
+      "summary": "Orange painted direction indicator for an industrial workshop or factory floor.",
+      "tags": [
+        "Orange painted direction indicator",
+        "factory",
+        "workshop",
+        "machinery",
+        "industrial",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    }
+  ]
+}

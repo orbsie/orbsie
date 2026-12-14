@@ -1,0 +1,292 @@
+{
+  "sourcePageUrl": "https://kenney.nl/assets/city-kit-industrial",
+  "downloadUrl": "https://kenney.nl/download-link/6173736574732f636974792d6b69742d696e647573747269616c",
+  "archiveSha256": "5b381164e5760f3830a2dbee43b972deee38b2a695d091b56e238ab2910c96d2",
+  "licenseEntry": "License.txt",
+  "licenseSha256": "60a8c5c31191256ec9779dc18745dea6d69c46f4b29703459ce064c1765a59ea",
+  "sourceId": "kenney-city-kit-industrial-20261214",
+  "namespace": "kenney.industrial",
+  "title": "Kenney City Kit (Industrial)",
+  "publisher": "Kenney",
+  "authorAttribution": "Kenney (www.kenney.nl)",
+  "version": "2.0",
+  "downloadedAt": "2026-12-14",
+  "modelRoot": "Models/GLB format",
+  "storage": "gcs",
+  "format": "external-glb",
+  "atlas": "Textures/colormap.png",
+  "assets": [
+    {
+      "file": "building-a.glb",
+      "id": "building-a",
+      "label": "Industrial office block",
+      "summary": "Industrial office block for a modular industrial neighborhood.",
+      "tags": [
+        "Industrial office block",
+        "factory area",
+        "industrial",
+        "urban",
+        "architecture",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "water-tower.glb",
+      "id": "water-tower",
+      "label": "Water tower",
+      "summary": "Water tower for a modular industrial neighborhood.",
+      "tags": [
+        "Water tower",
+        "factory area",
+        "industrial",
+        "urban",
+        "architecture",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "chimney-basic.glb",
+      "id": "chimney-basic",
+      "label": "Slim factory smokestack",
+      "summary": "Slim factory smokestack for a modular industrial neighborhood.",
+      "tags": [
+        "Slim factory smokestack",
+        "factory area",
+        "industrial",
+        "urban",
+        "architecture",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "solar-panel-flat.glb",
+      "id": "solar-panel-flat",
+      "label": "Flat blue solar panel",
+      "summary": "Flat blue solar panel for a modular industrial neighborhood.",
+      "tags": [
+        "Flat blue solar panel",
+        "factory area",
+        "industrial",
+        "urban",
+        "architecture",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "detail-tank-large.glb",
+      "id": "detail-tank-large",
+      "label": "Circular industrial reservoir",
+      "summary": "Circular industrial reservoir for a modular industrial neighborhood.",
+      "tags": [
+        "Circular industrial reservoir",
+        "factory area",
+        "industrial",
+        "urban",
+        "architecture",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "shipping-container-a.glb",
+      "id": "shipping-container-a",
+      "label": "Orange shipping container",
+      "summary": "Orange shipping container for a modular industrial neighborhood.",
+      "tags": [
+        "Orange shipping container",
+        "factory area",
+        "industrial",
+        "urban",
+        "architecture",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "windmill.glb",
+      "id": "windmill",
+      "label": "Industrial wind turbine",
+      "summary": "Industrial wind turbine for a modular industrial neighborhood.",
+      "tags": [
+        "Industrial wind turbine",
+        "factory area",
+        "industrial",
+        "urban",
+        "architecture",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "building-b.glb",
+      "id": "building-b",
+      "label": "Industrial plant with rooftop equipment",
+      "summary": "Industrial plant with rooftop equipment for a modular industrial neighborhood.",
+      "tags": [
+        "Industrial plant with rooftop equipment",
+        "factory area",
+        "industrial",
+        "urban",
+        "architecture",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "detail-tank.glb",
+      "id": "detail-tank",
+      "label": "Horizontal industrial storage tank",
+      "summary": "Horizontal industrial storage tank for a modular industrial neighborhood.",
+      "tags": [
+        "Horizontal industrial storage tank",
+        "factory area",
+        "industrial",
+        "urban",
+        "architecture",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "chimney-large.glb",
+      "id": "chimney-large",
+      "label": "Tapered cooling tower",
+      "summary": "Tapered cooling tower for a modular industrial neighborhood.",
+      "tags": [
+        "Tapered cooling tower",
+        "factory area",
+        "industrial",
+        "urban",
+        "architecture",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "building-c.glb",
+      "id": "building-c",
+      "label": "Low workshop with a tank yard",
+      "summary": "Low workshop with a tank yard for a modular industrial neighborhood.",
+      "tags": [
+        "Low workshop with a tank yard",
+        "factory area",
+        "industrial",
+        "urban",
+        "architecture",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "solar-panel-landscape.glb",
+      "id": "solar-panel-landscape",
+      "label": "Framed landscape solar panel",
+      "summary": "Framed landscape solar panel for a modular industrial neighborhood.",
+      "tags": [
+        "Framed landscape solar panel",
+        "factory area",
+        "industrial",
+        "urban",
+        "architecture",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "building-e.glb",
+      "id": "building-e",
+      "label": "Factory with paired silos",
+      "summary": "Factory with paired silos for a modular industrial neighborhood.",
+      "tags": [
+        "Factory with paired silos",
+        "factory area",
+        "industrial",
+        "urban",
+        "architecture",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "building-f.glb",
+      "id": "building-f",
+      "label": "Factory with tall flue",
+      "summary": "Factory with tall flue for a modular industrial neighborhood.",
+      "tags": [
+        "Factory with tall flue",
+        "factory area",
+        "industrial",
+        "urban",
+        "architecture",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "building-g.glb",
+      "id": "building-g",
+      "label": "Connected industrial hall",
+      "summary": "Connected industrial hall for a modular industrial neighborhood.",
+      "tags": [
+        "Connected industrial hall",
+        "factory area",
+        "industrial",
+        "urban",
+        "architecture",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "building-h.glb",
+      "id": "building-h",
+      "label": "Double warehouse with loading bays",
+      "summary": "Double warehouse with loading bays for a modular industrial neighborhood.",
+      "tags": [
+        "Double warehouse with loading bays",
+        "factory area",
+        "industrial",
+        "urban",
+        "architecture",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "building-i.glb",
+      "id": "building-i",
+      "label": "Gabled industrial warehouse",
+      "summary": "Gabled industrial warehouse for a modular industrial neighborhood.",
+      "tags": [
+        "Gabled industrial warehouse",
+        "factory area",
+        "industrial",
+        "urban",
+        "architecture",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    }
+  ]
+}

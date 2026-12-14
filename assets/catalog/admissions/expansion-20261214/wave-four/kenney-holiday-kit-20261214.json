@@ -1,0 +1,532 @@
+{
+  "sourcePageUrl": "https://kenney.nl/assets/holiday-kit",
+  "downloadUrl": "https://kenney.nl/download-link/6173736574732f686f6c696461792d6b6974",
+  "archiveSha256": "fde4d514d7297388d98058e8933ff614e071886f7ce57f9aea4b00d7698dd769",
+  "licenseEntry": "License.txt",
+  "licenseSha256": "6010f677d95f3ab7935faf873d8f4eb96ad1e5f02fd0e4659c9d92852b768d6a",
+  "sourceId": "kenney-holiday-kit-20261214",
+  "namespace": "kenney.winter",
+  "title": "Kenney Holiday Kit",
+  "publisher": "Kenney",
+  "authorAttribution": "Kenney (www.kenney.nl)",
+  "version": "2.0",
+  "downloadedAt": "2026-12-14",
+  "modelRoot": "Models/GLB format",
+  "storage": "gcs",
+  "format": "external-glb",
+  "atlas": "Textures/colormap.png",
+  "assets": [
+    {
+      "file": "reindeer.glb",
+      "id": "reindeer",
+      "label": "Red-nosed reindeer figure",
+      "summary": "Red-nosed reindeer figure for a stylized winter holiday village.",
+      "tags": [
+        "Red-nosed reindeer figure",
+        "winter village",
+        "snow",
+        "holiday",
+        "cabin",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "sled-long.glb",
+      "id": "sled-long",
+      "label": "Long wooden runner sled",
+      "summary": "Long wooden runner sled for a stylized winter holiday village.",
+      "tags": [
+        "Long wooden runner sled",
+        "winter village",
+        "snow",
+        "holiday",
+        "cabin",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "nutcracker.glb",
+      "id": "nutcracker",
+      "label": "Festive nutcracker figure",
+      "summary": "Festive nutcracker figure for a stylized winter holiday village.",
+      "tags": [
+        "Festive nutcracker figure",
+        "winter village",
+        "snow",
+        "holiday",
+        "cabin",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "bench-short.glb",
+      "id": "bench-short",
+      "label": "Bench short",
+      "summary": "Bench short for a stylized winter holiday village.",
+      "tags": [
+        "Bench short",
+        "winter village",
+        "snow",
+        "holiday",
+        "cabin",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "cabin-fence.glb",
+      "id": "cabin-fence",
+      "label": "Cabin fence",
+      "summary": "Cabin fence for a stylized winter holiday village.",
+      "tags": [
+        "Cabin fence",
+        "winter village",
+        "snow",
+        "holiday",
+        "cabin",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "floor-stone.glb",
+      "id": "floor-stone",
+      "label": "Floor stone",
+      "summary": "Floor stone for a stylized winter holiday village.",
+      "tags": [
+        "Floor stone",
+        "winter village",
+        "snow",
+        "holiday",
+        "cabin",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "rocks-large.glb",
+      "id": "rocks-large",
+      "label": "Rocks large",
+      "summary": "Rocks large for a stylized winter holiday village.",
+      "tags": [
+        "Rocks large",
+        "winter village",
+        "snow",
+        "holiday",
+        "cabin",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "snow-bunker.glb",
+      "id": "snow-bunker",
+      "label": "Low sculpted snow cover",
+      "summary": "Low sculpted snow cover for a stylized winter holiday village.",
+      "tags": [
+        "Low sculpted snow cover",
+        "winter village",
+        "snow",
+        "holiday",
+        "cabin",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "snowflake-a.glb",
+      "id": "snowflake-a",
+      "label": "Faceted blue snowflake ornament",
+      "summary": "Faceted blue snowflake ornament for a stylized winter holiday village.",
+      "tags": [
+        "Faceted blue snowflake ornament",
+        "winter village",
+        "snow",
+        "holiday",
+        "cabin",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "snowman-hat.glb",
+      "id": "snowman-hat",
+      "label": "Snowman with top hat",
+      "summary": "Snowman with top hat for a stylized winter holiday village.",
+      "tags": [
+        "Snowman with top hat",
+        "winter village",
+        "snow",
+        "holiday",
+        "cabin",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "train-tender.glb",
+      "id": "train-tender",
+      "label": "Holiday train coal tender",
+      "summary": "Holiday train coal tender for a stylized winter holiday village.",
+      "tags": [
+        "Holiday train coal tender",
+        "winter village",
+        "snow",
+        "holiday",
+        "cabin",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "festivus-pole.glb",
+      "id": "festivus-pole",
+      "label": "Festivus pole on a low stand",
+      "summary": "Festivus pole on a low stand for a stylized winter holiday village.",
+      "tags": [
+        "Festivus pole on a low stand",
+        "winter village",
+        "snow",
+        "holiday",
+        "cabin",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "cabin-wall-low.glb",
+      "id": "cabin-wall-low",
+      "label": "Low log cabin wall",
+      "summary": "Low log cabin wall for a stylized winter holiday village.",
+      "tags": [
+        "Low log cabin wall",
+        "winter village",
+        "snow",
+        "holiday",
+        "cabin",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "cabin-window-a.glb",
+      "id": "cabin-window-a",
+      "label": "Green cabin shutter window",
+      "summary": "Green cabin shutter window for a stylized winter holiday village.",
+      "tags": [
+        "Green cabin shutter window",
+        "winter village",
+        "snow",
+        "holiday",
+        "cabin",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "lights-colored.glb",
+      "id": "lights-colored",
+      "label": "Festive string of colored bulbs",
+      "summary": "Festive string of colored bulbs for a stylized winter holiday village.",
+      "tags": [
+        "Festive string of colored bulbs",
+        "winter village",
+        "snow",
+        "holiday",
+        "cabin",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "present-a-cube.glb",
+      "id": "present-a-cube",
+      "label": "Red-ribbon cube gift",
+      "summary": "Red-ribbon cube gift for a stylized winter holiday village.",
+      "tags": [
+        "Red-ribbon cube gift",
+        "winter village",
+        "snow",
+        "holiday",
+        "cabin",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "gingerbread-man.glb",
+      "id": "gingerbread-man",
+      "label": "Gingerbread cookie figure",
+      "summary": "Gingerbread cookie figure for a stylized winter holiday village.",
+      "tags": [
+        "Gingerbread cookie figure",
+        "winter village",
+        "snow",
+        "holiday",
+        "cabin",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "kwanzaa-kikombe.glb",
+      "id": "kwanzaa-kikombe",
+      "label": "Kwanzaa kikombe cup",
+      "summary": "Kwanzaa kikombe cup for a stylized winter holiday village.",
+      "tags": [
+        "Kwanzaa kikombe cup",
+        "winter village",
+        "snow",
+        "holiday",
+        "cabin",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "lantern-hanging.glb",
+      "id": "lantern-hanging",
+      "label": "Hanging winter lantern",
+      "summary": "Hanging winter lantern for a stylized winter holiday village.",
+      "tags": [
+        "Hanging winter lantern",
+        "winter village",
+        "snow",
+        "holiday",
+        "cabin",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "sock-green-cane.glb",
+      "id": "sock-green-cane",
+      "label": "Green stocking with candy cane",
+      "summary": "Green stocking with candy cane for a stylized winter holiday village.",
+      "tags": [
+        "Green stocking with candy cane",
+        "winter village",
+        "snow",
+        "holiday",
+        "cabin",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "candy-cane-green.glb",
+      "id": "candy-cane-green",
+      "label": "Green-striped candy cane",
+      "summary": "Green-striped candy cane for a stylized winter holiday village.",
+      "tags": [
+        "Green-striped candy cane",
+        "winter village",
+        "snow",
+        "holiday",
+        "cabin",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "hanukkah-dreidel.glb",
+      "id": "hanukkah-dreidel",
+      "label": "Wooden Hanukkah dreidel",
+      "summary": "Wooden Hanukkah dreidel for a stylized winter holiday village.",
+      "tags": [
+        "Wooden Hanukkah dreidel",
+        "winter village",
+        "snow",
+        "holiday",
+        "cabin",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "train-locomotive.glb",
+      "id": "train-locomotive",
+      "label": "Red holiday toy locomotive",
+      "summary": "Red holiday toy locomotive for a stylized winter holiday village.",
+      "tags": [
+        "Red holiday toy locomotive",
+        "winter village",
+        "snow",
+        "holiday",
+        "cabin",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "wreath-decorated.glb",
+      "id": "wreath-decorated",
+      "label": "Wreath with red bow",
+      "summary": "Wreath with red bow for a stylized winter holiday village.",
+      "tags": [
+        "Wreath with red bow",
+        "winter village",
+        "snow",
+        "holiday",
+        "cabin",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "cabin-roof-chimney.glb",
+      "id": "cabin-roof-chimney",
+      "label": "Green cabin roof corner with chimney",
+      "summary": "Green cabin roof corner with chimney for a stylized winter holiday village.",
+      "tags": [
+        "Green cabin roof corner with chimney",
+        "winter village",
+        "snow",
+        "holiday",
+        "cabin",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "trainset-rail-bend.glb",
+      "id": "trainset-rail-bend",
+      "label": "Curved holiday toy rail",
+      "summary": "Curved holiday toy rail for a stylized winter holiday village.",
+      "tags": [
+        "Curved holiday toy rail",
+        "winter village",
+        "snow",
+        "holiday",
+        "cabin",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "cabin-corner-bottom.glb",
+      "id": "cabin-corner-bottom",
+      "label": "Cabin corner bottom",
+      "summary": "Cabin corner bottom for a stylized winter holiday village.",
+      "tags": [
+        "Cabin corner bottom",
+        "winter village",
+        "snow",
+        "holiday",
+        "cabin",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "tree-decorated-snow.glb",
+      "id": "tree-decorated-snow",
+      "label": "Snowy decorated holiday tree",
+      "summary": "Snowy decorated holiday tree for a stylized winter holiday village.",
+      "tags": [
+        "Snowy decorated holiday tree",
+        "winter village",
+        "snow",
+        "holiday",
+        "cabin",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "cabin-doorway-center.glb",
+      "id": "cabin-doorway-center",
+      "label": "Cabin doorway center",
+      "summary": "Cabin doorway center for a stylized winter holiday village.",
+      "tags": [
+        "Cabin doorway center",
+        "winter village",
+        "snow",
+        "holiday",
+        "cabin",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "cabin-overhang-doorway.glb",
+      "id": "cabin-overhang-doorway",
+      "label": "Cabin overhang doorway",
+      "summary": "Cabin overhang doorway for a stylized winter holiday village.",
+      "tags": [
+        "Cabin overhang doorway",
+        "winter village",
+        "snow",
+        "holiday",
+        "cabin",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "train-wagon-flat-short.glb",
+      "id": "train-wagon-flat-short",
+      "label": "Short holiday flatcar",
+      "summary": "Short holiday flatcar for a stylized winter holiday village.",
+      "tags": [
+        "Short holiday flatcar",
+        "winter village",
+        "snow",
+        "holiday",
+        "cabin",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "lantern.glb",
+      "id": "lantern",
+      "label": "Tall winter lamppost",
+      "summary": "Tall winter lamppost for a stylized winter holiday village.",
+      "tags": [
+        "Tall winter lamppost",
+        "winter village",
+        "snow",
+        "holiday",
+        "cabin",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    }
+  ]
+}

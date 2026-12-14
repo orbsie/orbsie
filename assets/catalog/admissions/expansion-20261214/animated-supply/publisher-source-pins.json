@@ -316,5 +316,91 @@
     "locallyVisuallyApproved": 4,
     "withheld": "The alternate rogue outfit is counted in the same model family."
   },
-  "modernQuaterniusPolicy": "Later releases can use Quaternius Asset License terms that restrict standalone redistribution. Continue to require asset-specific CC0 terms and matching license bytes."
+  "modernQuaterniusPolicy": "Later releases can use Quaternius Asset License terms that restrict standalone redistribution. Continue to require asset-specific CC0 terms and matching license bytes.",
+  "withheldMoonRockDetailSource": {
+    "assetId": "moon_rock_01",
+    "name": "Moon Rock 01",
+    "authors": {
+      "Greg Zaal": "Photography",
+      "Rico Cilliers": "Photography",
+      "Jenelle van Heerden": "Processing",
+      "Dario Barresi": "Processing"
+    },
+    "sourcePageUrl": "https://polyhaven.com/a/moon_rock_01",
+    "licensePageUrl": "https://polyhaven.com/license",
+    "cc0LegalCodeUrl": "https://creativecommons.org/publicdomain/zero/1.0/legalcode.txt",
+    "filesApiUrl": "https://api.polyhaven.com/files/moon_rock_01",
+    "filesApiSha256": "17397dd1615a8a87953d596b0313c5ad718677e34638c456c243769a08577773",
+    "filesHash": "aeafdd7205404cd16f9db4c4c6c767b2dce3634f",
+    "resolution": "2K",
+    "upstreamFiles": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/moon_rock_01/moon_rock_01_2k.gltf",
+      "md5": "bd5ed0a3da1ee52b638828d1759f8bb9",
+      "size": 7088,
+      "include": {
+        "textures/moon_rock_01_nor_gl_2k.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/moon_rock_01/moon_rock_01_nor_gl_2k.jpg",
+          "md5": "00231373421b81aabb666b30953cbce2",
+          "size": 2202559
+        },
+        "textures/moon_rock_01_diff_2k.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/moon_rock_01/moon_rock_01_diff_2k.jpg",
+          "md5": "22bd679e7be2fc245186415e0b391038",
+          "size": 928294
+        },
+        "textures/moon_rock_01_arm_2k.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/moon_rock_01/moon_rock_01_arm_2k.jpg",
+          "md5": "86d5c399545dd56a9829f480d44de409",
+          "size": 1129038
+        },
+        "moon_rock_01.bin": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/moon_rock_01/moon_rock_01.bin",
+          "md5": "5dc30dc1be5e8dd5fff64dd824cad828",
+          "size": 448168
+        }
+      }
+    },
+    "archiveFileName": "polyhaven-moon-rock-01-2k-source.zip",
+    "archiveSha256": "d5ba58cc3550c51894fa3ce9c3590f2efbc7857e806a85c4f02466c57ef4f7a9",
+    "licenseSha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
+    "archiveSizeBytes": 4606524,
+    "sourceMembers": [
+      {
+        "path": "LICENSE.txt",
+        "sizeBytes": 7048,
+        "sha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499"
+      },
+      {
+        "path": "source/model.gltf",
+        "sizeBytes": 7088,
+        "sha256": "d3cbe420cfb38d68aaf2c54433b734fb13a637ed1a8c6429137308483af12e04"
+      },
+      {
+        "path": "source/moon_rock_01.bin",
+        "sizeBytes": 448168,
+        "sha256": "c6671327046efd27ab1a97c4c716412f209a063184e65f0376e3be6583e8f52a"
+      },
+      {
+        "path": "source/textures/moon_rock_01_arm_2k.jpg",
+        "sizeBytes": 1129038,
+        "sha256": "52da39356a69a827ad2abf6634a029079659bb29647daa1feccd97f59a3e8fa6"
+      },
+      {
+        "path": "source/textures/moon_rock_01_diff_2k.jpg",
+        "sizeBytes": 928294,
+        "sha256": "9b2c7498bc62c00d8c8c4c8a52bcabbfbd6018464fdc6871af439513cf160c74"
+      },
+      {
+        "path": "source/textures/moon_rock_01_nor_gl_2k.jpg",
+        "sizeBytes": 2202559,
+        "sha256": "9aaedd37f18031a7717207947cb5a211f91db21fe769d977ca0c13919bd36405"
+      },
+      {
+        "path": "upstream-provenance.json",
+        "sizeBytes": 1803,
+        "sha256": "ddc1dd2a798d71f2fd691e8cd0ff1066b130d50b78dbee876eade7d1648a374b"
+      }
+    ],
+    "releaseDisposition": "The ordinary derivative is excluded from local staged releases. All device detail profiles belong to one semantic model."
+  }
 }

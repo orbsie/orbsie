@@ -1,0 +1,1550 @@
+{
+  "reviewer": "Codex visual review",
+  "browserReportSha256": "dd3a45f997f9331dafffb099d94ca9e9c16db515c238c265c4e1d07381deaa3f",
+  "decisions": [
+    {
+      "id": "kenney.office.building-a",
+      "sha256": "bb3c1cebe6d9bb647cf76f1b6c900b591688da8e6374284f9ffacf087b2792e8",
+      "evidenceSourceId": "kenney-city-kit-commercial-20261214",
+      "evidenceSha256": "10fd5cc5b4549d45f7a28d47938022d2e7704d46b992a7e186e13343790f41d0",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.office.detail-awning-wide",
+      "sha256": "ce59c31a263b58aa002fc23374a462706d535ba8ec12a24f9c48dfcc20eca65a",
+      "evidenceSourceId": "kenney-city-kit-commercial-20261214",
+      "evidenceSha256": "10fd5cc5b4549d45f7a28d47938022d2e7704d46b992a7e186e13343790f41d0",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.office.building-skyscraper-a",
+      "sha256": "193de0976e06dc4ba39b1bee78b9ccbaf4db4bb628a4c78d87a6709d87bbe219",
+      "evidenceSourceId": "kenney-city-kit-commercial-20261214",
+      "evidenceSha256": "10fd5cc5b4549d45f7a28d47938022d2e7704d46b992a7e186e13343790f41d0",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.office.low-detail-building-a",
+      "sha256": "71b12acc9310652c5128220f0c24e58639d196a17e1eab1c3f3e4eece8fc6757",
+      "evidenceSourceId": "kenney-city-kit-commercial-20261214",
+      "evidenceSha256": "10fd5cc5b4549d45f7a28d47938022d2e7704d46b992a7e186e13343790f41d0",
+      "decision": "reject",
+      "notes": "Withheld as a same-family colour, size, level-of-detail, or assembly variant."
+    },
+    {
+      "id": "kenney.office.building-b",
+      "sha256": "bde77d7d406be5dba305e686d00d8176b66a2c4d605117ad78951a3a574621fb",
+      "evidenceSourceId": "kenney-city-kit-commercial-20261214",
+      "evidenceSha256": "10fd5cc5b4549d45f7a28d47938022d2e7704d46b992a7e186e13343790f41d0",
+      "decision": "reject",
+      "notes": "Withheld as a same-family colour, size, level-of-detail, or assembly variant."
+    },
+    {
+      "id": "kenney.office.detail-awning",
+      "sha256": "6e38acdde94d13f3e5a2409186c84518568c0c9d3d0ce3df5b5026a3b74e3614",
+      "evidenceSourceId": "kenney-city-kit-commercial-20261214",
+      "evidenceSha256": "10fd5cc5b4549d45f7a28d47938022d2e7704d46b992a7e186e13343790f41d0",
+      "decision": "reject",
+      "notes": "Withheld as a same-family colour, size, level-of-detail, or assembly variant."
+    },
+    {
+      "id": "kenney.office.building-skyscraper-b",
+      "sha256": "2c31cf9b49e185fe85aa24d0feafae77b5e0999b487490dfac37362f8648b73d",
+      "evidenceSourceId": "kenney-city-kit-commercial-20261214",
+      "evidenceSha256": "10fd5cc5b4549d45f7a28d47938022d2e7704d46b992a7e186e13343790f41d0",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.office.low-detail-building-b",
+      "sha256": "2b851ac3f18a8c0286493544cae75f28212d2a58438c52420cfdc9643759d10b",
+      "evidenceSourceId": "kenney-city-kit-commercial-20261214",
+      "evidenceSha256": "10fd5cc5b4549d45f7a28d47938022d2e7704d46b992a7e186e13343790f41d0",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.office.building-c",
+      "sha256": "a87c067d1c7656ba8dd6106f3c3181e8ea3f35fbeb6abb7753b9d3f55b7402ff",
+      "evidenceSourceId": "kenney-city-kit-commercial-20261214",
+      "evidenceSha256": "10fd5cc5b4549d45f7a28d47938022d2e7704d46b992a7e186e13343790f41d0",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.office.detail-overhang-wide",
+      "sha256": "dffd7b352737476289070a6abbe1b97526f93b42eecc026eab5b209a43015f36",
+      "evidenceSourceId": "kenney-city-kit-commercial-20261214",
+      "evidenceSha256": "10fd5cc5b4549d45f7a28d47938022d2e7704d46b992a7e186e13343790f41d0",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.office.building-skyscraper-c",
+      "sha256": "1c70afe97d637ea6652a55b8785961f87b0ffb832cbbbcf4c16ffce765d34839",
+      "evidenceSourceId": "kenney-city-kit-commercial-20261214",
+      "evidenceSha256": "10fd5cc5b4549d45f7a28d47938022d2e7704d46b992a7e186e13343790f41d0",
+      "decision": "reject",
+      "notes": "Withheld as a same-family colour, size, level-of-detail, or assembly variant."
+    },
+    {
+      "id": "kenney.office.low-detail-building-c",
+      "sha256": "1f53957acee1b6921351bd1b9b46e41a38377593d766e8a6c1e5a9315bb88989",
+      "evidenceSourceId": "kenney-city-kit-commercial-20261214",
+      "evidenceSha256": "10fd5cc5b4549d45f7a28d47938022d2e7704d46b992a7e186e13343790f41d0",
+      "decision": "reject",
+      "notes": "Withheld as a same-family colour, size, level-of-detail, or assembly variant."
+    },
+    {
+      "id": "kenney.office.building-d",
+      "sha256": "d6e9cdc9747380013fc2a3677d00ed0fa5510d1990dbf93188d738838277240b",
+      "evidenceSourceId": "kenney-city-kit-commercial-20261214",
+      "evidenceSha256": "10fd5cc5b4549d45f7a28d47938022d2e7704d46b992a7e186e13343790f41d0",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.office.detail-overhang",
+      "sha256": "40d07535e6a23746bf2f6fa4846cda846f63f697eb0eb306653a2caed34e5d6b",
+      "evidenceSourceId": "kenney-city-kit-commercial-20261214",
+      "evidenceSha256": "10fd5cc5b4549d45f7a28d47938022d2e7704d46b992a7e186e13343790f41d0",
+      "decision": "reject",
+      "notes": "Withheld as a same-family colour, size, level-of-detail, or assembly variant."
+    },
+    {
+      "id": "kenney.office.building-skyscraper-d",
+      "sha256": "30616cbf5cf1e934be1b8154248f68c3fbafb9d7cda99cdb34b0ed63b375b854",
+      "evidenceSourceId": "kenney-city-kit-commercial-20261214",
+      "evidenceSha256": "10fd5cc5b4549d45f7a28d47938022d2e7704d46b992a7e186e13343790f41d0",
+      "decision": "reject",
+      "notes": "Withheld as a same-family colour, size, level-of-detail, or assembly variant."
+    },
+    {
+      "id": "kenney.office.low-detail-building-d",
+      "sha256": "470c9506c003169779cc799eaf343cfe341c891e86d02fe838fba363a400f68f",
+      "evidenceSourceId": "kenney-city-kit-commercial-20261214",
+      "evidenceSha256": "10fd5cc5b4549d45f7a28d47938022d2e7704d46b992a7e186e13343790f41d0",
+      "decision": "reject",
+      "notes": "Withheld as a same-family colour, size, level-of-detail, or assembly variant."
+    },
+    {
+      "id": "kenney.office.building-e",
+      "sha256": "371001ff1f95c35c2f74f69d99eec89ca32070999ef2a776cb1c73d73d824b55",
+      "evidenceSourceId": "kenney-city-kit-commercial-20261214",
+      "evidenceSha256": "10fd5cc5b4549d45f7a28d47938022d2e7704d46b992a7e186e13343790f41d0",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.office.detail-parasol-a",
+      "sha256": "aa12f430dc400cf13f2f2bfa91fa2e6c53617b094607f1c0b4edcf4595355777",
+      "evidenceSourceId": "kenney-city-kit-commercial-20261214",
+      "evidenceSha256": "10fd5cc5b4549d45f7a28d47938022d2e7704d46b992a7e186e13343790f41d0",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.office.building-skyscraper-e",
+      "sha256": "a57721a8d63aad0db4bb252eec44f9c4f969a25ded9a1d76f6260ff48a973412",
+      "evidenceSourceId": "kenney-city-kit-commercial-20261214",
+      "evidenceSha256": "10fd5cc5b4549d45f7a28d47938022d2e7704d46b992a7e186e13343790f41d0",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.office.low-detail-building-e",
+      "sha256": "4d055af6c790dda983b5bf8e3a47ffd66c5112b085dfc412caf258d8df444346",
+      "evidenceSourceId": "kenney-city-kit-commercial-20261214",
+      "evidenceSha256": "10fd5cc5b4549d45f7a28d47938022d2e7704d46b992a7e186e13343790f41d0",
+      "decision": "reject",
+      "notes": "Withheld as a same-family colour, size, level-of-detail, or assembly variant."
+    },
+    {
+      "id": "kenney.office.building-f",
+      "sha256": "7f87ad8ff63ce865993bb85b5462d23a4c2b7e0c532c2cdaff02bca9a688f560",
+      "evidenceSourceId": "kenney-city-kit-commercial-20261214",
+      "evidenceSha256": "10fd5cc5b4549d45f7a28d47938022d2e7704d46b992a7e186e13343790f41d0",
+      "decision": "reject",
+      "notes": "Withheld as a same-family colour, size, level-of-detail, or assembly variant."
+    },
+    {
+      "id": "kenney.office.detail-parasol-b",
+      "sha256": "6c34edb70c0e737a2a4e0843a80c32ad5242516e8f7e5f9e82b56a27bf079ca6",
+      "evidenceSourceId": "kenney-city-kit-commercial-20261214",
+      "evidenceSha256": "10fd5cc5b4549d45f7a28d47938022d2e7704d46b992a7e186e13343790f41d0",
+      "decision": "reject",
+      "notes": "Withheld as a same-family colour, size, level-of-detail, or assembly variant."
+    },
+    {
+      "id": "kenney.office.low-detail-building-f",
+      "sha256": "e450bc26c1af8aacc4d2c709fc7664e507deddfe235ad70d5ba5d7d67d21977a",
+      "evidenceSourceId": "kenney-city-kit-commercial-20261214",
+      "evidenceSha256": "10fd5cc5b4549d45f7a28d47938022d2e7704d46b992a7e186e13343790f41d0",
+      "decision": "reject",
+      "notes": "Withheld as a same-family colour, size, level-of-detail, or assembly variant."
+    },
+    {
+      "id": "kenney.office.building-g",
+      "sha256": "ad7c7d94b014e9191c2a3e32860d329eeb149b1bcfbcd48e7de3ff7b299db7e6",
+      "evidenceSourceId": "kenney-city-kit-commercial-20261214",
+      "evidenceSha256": "10fd5cc5b4549d45f7a28d47938022d2e7704d46b992a7e186e13343790f41d0",
+      "decision": "reject",
+      "notes": "Withheld as a same-family colour, size, level-of-detail, or assembly variant."
+    },
+    {
+      "id": "kenney.office.low-detail-building-g",
+      "sha256": "98f4dde9befd468e87d796cf62b55ab0d4c05297424b93f91e5902fb728598ec",
+      "evidenceSourceId": "kenney-city-kit-commercial-20261214",
+      "evidenceSha256": "10fd5cc5b4549d45f7a28d47938022d2e7704d46b992a7e186e13343790f41d0",
+      "decision": "reject",
+      "notes": "Withheld as a same-family colour, size, level-of-detail, or assembly variant."
+    },
+    {
+      "id": "kenney.office.building-h",
+      "sha256": "448b0b0a8e69b4a1293315213ada04001822e38111aa47863c01de2754128ee1",
+      "evidenceSourceId": "kenney-city-kit-commercial-20261214",
+      "evidenceSha256": "10fd5cc5b4549d45f7a28d47938022d2e7704d46b992a7e186e13343790f41d0",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.office.low-detail-building-h",
+      "sha256": "8882695fa881cca88ccdce0a7e6a8f710c53e637e12a1dc8de0c1d387fe3f790",
+      "evidenceSourceId": "kenney-city-kit-commercial-20261214",
+      "evidenceSha256": "10fd5cc5b4549d45f7a28d47938022d2e7704d46b992a7e186e13343790f41d0",
+      "decision": "reject",
+      "notes": "Withheld as a same-family colour, size, level-of-detail, or assembly variant."
+    },
+    {
+      "id": "kenney.industrial.building-a",
+      "sha256": "d2162574e6d7c5fa3e7107519ae362ba74f21e6649ecd104ec0df97c0264d360",
+      "evidenceSourceId": "kenney-city-kit-industrial-20261214",
+      "evidenceSha256": "40322f677028bb229b4b9b2cfdc4100d7b3d7b158efe8b871afe4ec7b499c607",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.industrial.water-tower",
+      "sha256": "5c18e6f69ac0419267dfd6277e46a743615351f59a78ec6eff19169a5f7e4e31",
+      "evidenceSourceId": "kenney-city-kit-industrial-20261214",
+      "evidenceSha256": "40322f677028bb229b4b9b2cfdc4100d7b3d7b158efe8b871afe4ec7b499c607",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.industrial.windmill-low",
+      "sha256": "bd41c4502d9b56784511aebcb2515f859f5c120a6b41c1f67b0b33e4cf8c33e1",
+      "evidenceSourceId": "kenney-city-kit-industrial-20261214",
+      "evidenceSha256": "40322f677028bb229b4b9b2cfdc4100d7b3d7b158efe8b871afe4ec7b499c607",
+      "decision": "reject",
+      "notes": "Withheld as a same-family colour, size, level-of-detail, or assembly variant."
+    },
+    {
+      "id": "kenney.industrial.chimney-basic",
+      "sha256": "dcc6ee82542409be7e50f5ae0eb693677d5073cc73dbcc56977c59aaa5a27554",
+      "evidenceSourceId": "kenney-city-kit-industrial-20261214",
+      "evidenceSha256": "40322f677028bb229b4b9b2cfdc4100d7b3d7b158efe8b871afe4ec7b499c607",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.industrial.solar-panel-flat",
+      "sha256": "a3b33ccb9770ecd6f41ce4610c5b8059f6c54ea99d07f07fc694160c81dd5228",
+      "evidenceSourceId": "kenney-city-kit-industrial-20261214",
+      "evidenceSha256": "40322f677028bb229b4b9b2cfdc4100d7b3d7b158efe8b871afe4ec7b499c607",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.industrial.detail-tank-large",
+      "sha256": "59c14f1ae57446c3c034c3907ef50e887bfdc07f84cd4a27d2e800814ebf84be",
+      "evidenceSourceId": "kenney-city-kit-industrial-20261214",
+      "evidenceSha256": "40322f677028bb229b4b9b2cfdc4100d7b3d7b158efe8b871afe4ec7b499c607",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.industrial.shipping-container-a",
+      "sha256": "13694e18772accbfb14814333f6378b44a350b25f28e712c0ad60877e216db1e",
+      "evidenceSourceId": "kenney-city-kit-industrial-20261214",
+      "evidenceSha256": "40322f677028bb229b4b9b2cfdc4100d7b3d7b158efe8b871afe4ec7b499c607",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.industrial.windmill",
+      "sha256": "78990b5c5cfbe2593a5003a9c8cf38413aaef5e3d0b6922993e988a3b536153e",
+      "evidenceSourceId": "kenney-city-kit-industrial-20261214",
+      "evidenceSha256": "40322f677028bb229b4b9b2cfdc4100d7b3d7b158efe8b871afe4ec7b499c607",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.industrial.building-b",
+      "sha256": "b29805a9c0d556fa33c37e88ede820d76c60219a40592e27fbe6246a29576d16",
+      "evidenceSourceId": "kenney-city-kit-industrial-20261214",
+      "evidenceSha256": "40322f677028bb229b4b9b2cfdc4100d7b3d7b158efe8b871afe4ec7b499c607",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.industrial.detail-tank",
+      "sha256": "a7f623ae25b1dbb7a48780b14947a3ee8c67cec2fbe5829b0aea1bc3cbda434b",
+      "evidenceSourceId": "kenney-city-kit-industrial-20261214",
+      "evidenceSha256": "40322f677028bb229b4b9b2cfdc4100d7b3d7b158efe8b871afe4ec7b499c607",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.industrial.chimney-large",
+      "sha256": "098c051f96926b250c51f89b871a59ccb086fc5d8bbfcb283458ae23192ed0e1",
+      "evidenceSourceId": "kenney-city-kit-industrial-20261214",
+      "evidenceSha256": "40322f677028bb229b4b9b2cfdc4100d7b3d7b158efe8b871afe4ec7b499c607",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.industrial.solar-panel-landscape-group",
+      "sha256": "6f734631de141fee1fa7a33315236c34f2be4602d1f2f4c879140ed87f53c897",
+      "evidenceSourceId": "kenney-city-kit-industrial-20261214",
+      "evidenceSha256": "40322f677028bb229b4b9b2cfdc4100d7b3d7b158efe8b871afe4ec7b499c607",
+      "decision": "reject",
+      "notes": "Withheld as a same-family colour, size, level-of-detail, or assembly variant."
+    },
+    {
+      "id": "kenney.industrial.building-c",
+      "sha256": "4adc49ae7d057c1925dd47b8f120971767b0b0c8f9cf075f4f4a14c40b943204",
+      "evidenceSourceId": "kenney-city-kit-industrial-20261214",
+      "evidenceSha256": "40322f677028bb229b4b9b2cfdc4100d7b3d7b158efe8b871afe4ec7b499c607",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.industrial.chimney-medium",
+      "sha256": "072cce068c7b5b60de065e769c6b6175a19ea6b150a5dfb17e5aade9c6fe55e8",
+      "evidenceSourceId": "kenney-city-kit-industrial-20261214",
+      "evidenceSha256": "40322f677028bb229b4b9b2cfdc4100d7b3d7b158efe8b871afe4ec7b499c607",
+      "decision": "reject",
+      "notes": "Withheld as a same-family colour, size, level-of-detail, or assembly variant."
+    },
+    {
+      "id": "kenney.industrial.solar-panel-landscape",
+      "sha256": "4595cb7c94a6f44620ef86915bd18231a0e4c23f68667c1a8ae2d88009ae7e21",
+      "evidenceSourceId": "kenney-city-kit-industrial-20261214",
+      "evidenceSha256": "40322f677028bb229b4b9b2cfdc4100d7b3d7b158efe8b871afe4ec7b499c607",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.industrial.building-d",
+      "sha256": "f862f29f90f533e4c7b2dd07bade9ca8b300b246aaae6577a71d70c717165ebe",
+      "evidenceSourceId": "kenney-city-kit-industrial-20261214",
+      "evidenceSha256": "40322f677028bb229b4b9b2cfdc4100d7b3d7b158efe8b871afe4ec7b499c607",
+      "decision": "reject",
+      "notes": "Withheld as a same-family colour, size, level-of-detail, or assembly variant."
+    },
+    {
+      "id": "kenney.industrial.chimney-small",
+      "sha256": "06c84e3f70beced7064f174ed55b0944611fb95f80ed8d85e8db1c97fec1a8b1",
+      "evidenceSourceId": "kenney-city-kit-industrial-20261214",
+      "evidenceSha256": "40322f677028bb229b4b9b2cfdc4100d7b3d7b158efe8b871afe4ec7b499c607",
+      "decision": "reject",
+      "notes": "Withheld as a same-family colour, size, level-of-detail, or assembly variant."
+    },
+    {
+      "id": "kenney.industrial.solar-panel-portrait-group",
+      "sha256": "2e971edc9bd7daf4c31d710085574ff465be2f9ae2fe71b8d80afdc532a2c5ee",
+      "evidenceSourceId": "kenney-city-kit-industrial-20261214",
+      "evidenceSha256": "40322f677028bb229b4b9b2cfdc4100d7b3d7b158efe8b871afe4ec7b499c607",
+      "decision": "reject",
+      "notes": "Withheld as a same-family colour, size, level-of-detail, or assembly variant."
+    },
+    {
+      "id": "kenney.industrial.building-e",
+      "sha256": "1c790422a5e20adf2cfb64add818e77ae8e35954f50348ed1f8364b5094ab285",
+      "evidenceSourceId": "kenney-city-kit-industrial-20261214",
+      "evidenceSha256": "40322f677028bb229b4b9b2cfdc4100d7b3d7b158efe8b871afe4ec7b499c607",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.industrial.solar-panel-portrait",
+      "sha256": "55830a00c0d6a4c373b6e5843a143e75658b83587bbb8d2f4654805bbae27f71",
+      "evidenceSourceId": "kenney-city-kit-industrial-20261214",
+      "evidenceSha256": "40322f677028bb229b4b9b2cfdc4100d7b3d7b158efe8b871afe4ec7b499c607",
+      "decision": "reject",
+      "notes": "Withheld as a same-family colour, size, level-of-detail, or assembly variant."
+    },
+    {
+      "id": "kenney.industrial.building-f",
+      "sha256": "87dc6852ddc1edd361f0bfce2745b740b0561ccc0246096003c87ef5a260b72f",
+      "evidenceSourceId": "kenney-city-kit-industrial-20261214",
+      "evidenceSha256": "40322f677028bb229b4b9b2cfdc4100d7b3d7b158efe8b871afe4ec7b499c607",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.industrial.building-g",
+      "sha256": "9824eab34d371b9df17fedf8226c28adc1800abfbf488f17f40fd83b7acc3c14",
+      "evidenceSourceId": "kenney-city-kit-industrial-20261214",
+      "evidenceSha256": "40322f677028bb229b4b9b2cfdc4100d7b3d7b158efe8b871afe4ec7b499c607",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.industrial.building-h",
+      "sha256": "92306143b7dd1f6391f61f6ba96b56bd43f31d190b58627fd7fed41e9f2c487b",
+      "evidenceSourceId": "kenney-city-kit-industrial-20261214",
+      "evidenceSha256": "40322f677028bb229b4b9b2cfdc4100d7b3d7b158efe8b871afe4ec7b499c607",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.industrial.building-i",
+      "sha256": "1a92f590797d9415332abcaa1c8d237e9ab015e53a43fc809791b38dca8bdc1f",
+      "evidenceSourceId": "kenney-city-kit-industrial-20261214",
+      "evidenceSha256": "40322f677028bb229b4b9b2cfdc4100d7b3d7b158efe8b871afe4ec7b499c607",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.factory.cone",
+      "sha256": "84e747117ad9d8badcf3444a14163cb9c898a2e3f2da14a87df946927686f338",
+      "evidenceSourceId": "kenney-factory-kit-20261214",
+      "evidenceSha256": "7227cbaec0b3d7e0eec5c7d2d003e0a716e519a689d8694139d4a12e5d307bb3",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.factory.oopi",
+      "sha256": "e66a9c187f50853400f1825382f9743b47b0722919168911cf756c5ec47f179a",
+      "evidenceSourceId": "kenney-factory-kit-20261214",
+      "evidenceSha256": "7227cbaec0b3d7e0eec5c7d2d003e0a716e519a689d8694139d4a12e5d307bb3",
+      "decision": "reject",
+      "notes": "Withheld as a same-family colour, size, level-of-detail, or assembly variant."
+    },
+    {
+      "id": "kenney.factory.cog-a",
+      "sha256": "2d91688e0d707f1f03869218c5f60b95f6c8b2a48d6d4b3813f2c632812514d9",
+      "evidenceSourceId": "kenney-factory-kit-20261214",
+      "evidenceSha256": "7227cbaec0b3d7e0eec5c7d2d003e0a716e519a689d8694139d4a12e5d307bb3",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.factory.machine",
+      "sha256": "8dbabab75ca629a589863e0d8cc914d71638d437b9900ab11eecd4f34c6fad20",
+      "evidenceSourceId": "kenney-factory-kit-20261214",
+      "evidenceSha256": "7227cbaec0b3d7e0eec5c7d2d003e0a716e519a689d8694139d4a12e5d307bb3",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.factory.box-large",
+      "sha256": "880533b5704007ff272b6a836a97a84f538e5b952fe4c1d6bfd8285b6fad6758",
+      "evidenceSourceId": "kenney-factory-kit-20261214",
+      "evidenceSha256": "7227cbaec0b3d7e0eec5c7d2d003e0a716e519a689d8694139d4a12e5d307bb3",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.factory.crane-lift",
+      "sha256": "70df8a02c5ac0719372aa80b045a7887831f9f4a4091f0df750f00a766a0410f",
+      "evidenceSourceId": "kenney-factory-kit-20261214",
+      "evidenceSha256": "7227cbaec0b3d7e0eec5c7d2d003e0a716e519a689d8694139d4a12e5d307bb3",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.factory.machine-bed",
+      "sha256": "313493d2bd0748770b073e5ef2ac0c0354d9f857b00fe87e4ca13b0a586e44d0",
+      "evidenceSourceId": "kenney-factory-kit-20261214",
+      "evidenceSha256": "7227cbaec0b3d7e0eec5c7d2d003e0a716e519a689d8694139d4a12e5d307bb3",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.factory.robot-arm-a",
+      "sha256": "cac9b52dba9b1fe54237f3c2004eae0f6534ab100ee94c0bc68d67b0743e5f95",
+      "evidenceSourceId": "kenney-factory-kit-20261214",
+      "evidenceSha256": "7227cbaec0b3d7e0eec5c7d2d003e0a716e519a689d8694139d4a12e5d307bb3",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.factory.screen-flat",
+      "sha256": "6125d5f582155385f2c52d36933a9e72cf79c3247b2f1d0b1185e1d1a71e5b76",
+      "evidenceSourceId": "kenney-factory-kit-20261214",
+      "evidenceSha256": "7227cbaec0b3d7e0eec5c7d2d003e0a716e519a689d8694139d4a12e5d307bb3",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.factory.scanner-high",
+      "sha256": "47bf39501756f74cd4a93838087acd2247ec0142cb79f9ddb937684af3dd814b",
+      "evidenceSourceId": "kenney-factory-kit-20261214",
+      "evidenceSha256": "7227cbaec0b3d7e0eec5c7d2d003e0a716e519a689d8694139d4a12e5d307bb3",
+      "decision": "reject",
+      "notes": "Withheld as a same-family colour, size, level-of-detail, or assembly variant."
+    },
+    {
+      "id": "kenney.factory.catwalk-corner",
+      "sha256": "1012db7494fd4c9ff6eb5e7b7a1536698aa18a0b37847a017051d194e8d4e0d9",
+      "evidenceSourceId": "kenney-factory-kit-20261214",
+      "evidenceSha256": "7227cbaec0b3d7e0eec5c7d2d003e0a716e519a689d8694139d4a12e5d307bb3",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.factory.warning-orange",
+      "sha256": "2ed305702331ff70444c35cfbb15c1b67d3fceb7aaad966e3a0173d8e283434b",
+      "evidenceSourceId": "kenney-factory-kit-20261214",
+      "evidenceSha256": "7227cbaec0b3d7e0eec5c7d2d003e0a716e519a689d8694139d4a12e5d307bb3",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.factory.hopper-high-round",
+      "sha256": "210d8d08032f219202c3e34c49e26ac6738551cb02b53bcae6366d888ddb885f",
+      "evidenceSourceId": "kenney-factory-kit-20261214",
+      "evidenceSha256": "7227cbaec0b3d7e0eec5c7d2d003e0a716e519a689d8694139d4a12e5d307bb3",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.factory.machine-fortified",
+      "sha256": "1b706e6d5967c5a10015d05d01e8acef90d94ddcc7e632618253058fc2bfc63a",
+      "evidenceSourceId": "kenney-factory-kit-20261214",
+      "evidenceSha256": "7227cbaec0b3d7e0eec5c7d2d003e0a716e519a689d8694139d4a12e5d307bb3",
+      "decision": "reject",
+      "notes": "Withheld as a same-family colour, size, level-of-detail, or assembly variant."
+    },
+    {
+      "id": "kenney.factory.arrow-basic-rounded",
+      "sha256": "e114a539a76c05eb04146ad2955b529f0836919b20207440b1afb886d8a18e87",
+      "evidenceSourceId": "kenney-factory-kit-20261214",
+      "evidenceSha256": "7227cbaec0b3d7e0eec5c7d2d003e0a716e519a689d8694139d4a12e5d307bb3",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.factory.indicator-special-area",
+      "sha256": "8e10b2beb4b9103f94a0790c0771497474bb77d510a81648ce24dd3169b8e2e6",
+      "evidenceSourceId": "kenney-factory-kit-20261214",
+      "evidenceSha256": "7227cbaec0b3d7e0eec5c7d2d003e0a716e519a689d8694139d4a12e5d307bb3",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.factory.machine-connection-hole",
+      "sha256": "5a33bc7f35953578218bac238afdeaa8f8f43a4fe355a6c121d9b06ae461da06",
+      "evidenceSourceId": "kenney-factory-kit-20261214",
+      "evidenceSha256": "7227cbaec0b3d7e0eec5c7d2d003e0a716e519a689d8694139d4a12e5d307bb3",
+      "decision": "reject",
+      "notes": "Withheld as a same-family colour, size, level-of-detail, or assembly variant."
+    },
+    {
+      "id": "kenney.factory.conveyor-bars-fence-slope",
+      "sha256": "f4fb1505b2b37646c889f8d8ee079288f84c54ba530a81fc268e3fe55db5b2f1",
+      "evidenceSourceId": "kenney-factory-kit-20261214",
+      "evidenceSha256": "7227cbaec0b3d7e0eec5c7d2d003e0a716e519a689d8694139d4a12e5d307bb3",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.factory.cog-b",
+      "sha256": "305b15250d8b4819337b919ee124257b28d84cd1477696bed163ef5894b84ccf",
+      "evidenceSourceId": "kenney-factory-kit-20261214",
+      "evidenceSha256": "7227cbaec0b3d7e0eec5c7d2d003e0a716e519a689d8694139d4a12e5d307bb3",
+      "decision": "reject",
+      "notes": "Withheld as a same-family colour, size, level-of-detail, or assembly variant."
+    },
+    {
+      "id": "kenney.factory.box-long",
+      "sha256": "454a5906a5cee6d2ac7e032532a8f61d6d64601d5434eb8182c453d84bcc4bd8",
+      "evidenceSourceId": "kenney-factory-kit-20261214",
+      "evidenceSha256": "7227cbaec0b3d7e0eec5c7d2d003e0a716e519a689d8694139d4a12e5d307bb3",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.factory.scanner-low",
+      "sha256": "31e98d7368f2551665b23f790ce50622581ed203bce3cf38d112f6c9ded098c8",
+      "evidenceSourceId": "kenney-factory-kit-20261214",
+      "evidenceSha256": "7227cbaec0b3d7e0eec5c7d2d003e0a716e519a689d8694139d4a12e5d307bb3",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.factory.crane-magnet",
+      "sha256": "91392ed016abc8b1db61d415779c263e2678d17f8c216ea91e67021793e4e27a",
+      "evidenceSourceId": "kenney-factory-kit-20261214",
+      "evidenceSha256": "7227cbaec0b3d7e0eec5c7d2d003e0a716e519a689d8694139d4a12e5d307bb3",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.factory.catwalk-cross",
+      "sha256": "a4cb6bea1c699730b07e86fda2d8885df24e1cadf98bd4d2dc4461be5cda71fc",
+      "evidenceSourceId": "kenney-factory-kit-20261214",
+      "evidenceSha256": "7227cbaec0b3d7e0eec5c7d2d003e0a716e519a689d8694139d4a12e5d307bb3",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.factory.warning-traffic",
+      "sha256": "b85dda379871e0715c94493d18857efca4b1c05511cdddf7c937ce6c57f41c89",
+      "evidenceSourceId": "kenney-factory-kit-20261214",
+      "evidenceSha256": "7227cbaec0b3d7e0eec5c7d2d003e0a716e519a689d8694139d4a12e5d307bb3",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.factory.hopper-high-square",
+      "sha256": "45ceff5c9aa17a94dde32318d31651bb5227da8c7c363c27791023011118baa1",
+      "evidenceSourceId": "kenney-factory-kit-20261214",
+      "evidenceSha256": "7227cbaec0b3d7e0eec5c7d2d003e0a716e519a689d8694139d4a12e5d307bb3",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.factory.conveyor-bars-fence",
+      "sha256": "58ca9b1a0cf41afd00746d11cd7d4859f0a82c0890762cf80b3597fae2759236",
+      "evidenceSourceId": "kenney-factory-kit-20261214",
+      "evidenceSha256": "7227cbaec0b3d7e0eec5c7d2d003e0a716e519a689d8694139d4a12e5d307bb3",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.factory.screen-hanging-small",
+      "sha256": "b5314ad45e6cabf47724c323c23679bc051d773c842f2039f08b2e6ae1a04204",
+      "evidenceSourceId": "kenney-factory-kit-20261214",
+      "evidenceSha256": "7227cbaec0b3d7e0eec5c7d2d003e0a716e519a689d8694139d4a12e5d307bb3",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.factory.indicator-special-arrow",
+      "sha256": "c8e652a41412f5627031408ee21fe5440bdf3044a5a62ecf2820a83a0e17bb8a",
+      "evidenceSourceId": "kenney-factory-kit-20261214",
+      "evidenceSha256": "7227cbaec0b3d7e0eec5c7d2d003e0a716e519a689d8694139d4a12e5d307bb3",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.winter.reindeer",
+      "sha256": "d674501599cd5d42a52d2ef651c550066eed3dcf455963254d4214916fd178da",
+      "evidenceSourceId": "kenney-holiday-kit-20261214",
+      "evidenceSha256": "313ecb9b3e2e76c5ff6dd070e33f00c1cacf8b1fccdff8d84e527f1ce928d82c",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.winter.sled-long",
+      "sha256": "f8c3f867b9398bf2d5ac4970995cde537e13be3a1ca246b615df668abe4df6dc",
+      "evidenceSourceId": "kenney-holiday-kit-20261214",
+      "evidenceSha256": "313ecb9b3e2e76c5ff6dd070e33f00c1cacf8b1fccdff8d84e527f1ce928d82c",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.winter.nutcracker",
+      "sha256": "f352bdca7e1eb7cda55dd4e9c220b5fc8b08ab82346b30e37fb5a07c1cbeff51",
+      "evidenceSourceId": "kenney-holiday-kit-20261214",
+      "evidenceSha256": "313ecb9b3e2e76c5ff6dd070e33f00c1cacf8b1fccdff8d84e527f1ce928d82c",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.winter.bench-short",
+      "sha256": "9695faf0fd40a2164c2977ee3e85b059e2227b162a720eda93c75486fba2f182",
+      "evidenceSourceId": "kenney-holiday-kit-20261214",
+      "evidenceSha256": "313ecb9b3e2e76c5ff6dd070e33f00c1cacf8b1fccdff8d84e527f1ce928d82c",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.winter.cabin-fence",
+      "sha256": "a2367c3735b16e0b03cfe24bc83041c4303e0b82fcbc5e7fcde73319ffb17f0c",
+      "evidenceSourceId": "kenney-holiday-kit-20261214",
+      "evidenceSha256": "313ecb9b3e2e76c5ff6dd070e33f00c1cacf8b1fccdff8d84e527f1ce928d82c",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.winter.floor-stone",
+      "sha256": "4adcf478955c73091fcc34cd315f3733f557b1b04ced20b926ca93fca901f1ea",
+      "evidenceSourceId": "kenney-holiday-kit-20261214",
+      "evidenceSha256": "313ecb9b3e2e76c5ff6dd070e33f00c1cacf8b1fccdff8d84e527f1ce928d82c",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.winter.rocks-large",
+      "sha256": "f7b5f9830f1d5ac2fa7b7fac7645cbc65b17bc389e6fed114f396be2b5201d41",
+      "evidenceSourceId": "kenney-holiday-kit-20261214",
+      "evidenceSha256": "313ecb9b3e2e76c5ff6dd070e33f00c1cacf8b1fccdff8d84e527f1ce928d82c",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.winter.snow-bunker",
+      "sha256": "3c0a6944ad4e07e190b931f383f480a5843a1dc6fa5fbb0f1086b91f834f2290",
+      "evidenceSourceId": "kenney-holiday-kit-20261214",
+      "evidenceSha256": "313ecb9b3e2e76c5ff6dd070e33f00c1cacf8b1fccdff8d84e527f1ce928d82c",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.winter.snowflake-a",
+      "sha256": "0569b572a873c8b7595b71e6e68b4c96373ef0c4e2a85ada50307e823a41b111",
+      "evidenceSourceId": "kenney-holiday-kit-20261214",
+      "evidenceSha256": "313ecb9b3e2e76c5ff6dd070e33f00c1cacf8b1fccdff8d84e527f1ce928d82c",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.winter.snowman-hat",
+      "sha256": "2b35b1e803a2780c1ba61c84cccd5ee16b1aa919903c25626c92ee9547a03217",
+      "evidenceSourceId": "kenney-holiday-kit-20261214",
+      "evidenceSha256": "313ecb9b3e2e76c5ff6dd070e33f00c1cacf8b1fccdff8d84e527f1ce928d82c",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.winter.train-tender",
+      "sha256": "3b5bec2157a2bca4db71431e67c7d8c896528d63828494441d9921f28e33a709",
+      "evidenceSourceId": "kenney-holiday-kit-20261214",
+      "evidenceSha256": "313ecb9b3e2e76c5ff6dd070e33f00c1cacf8b1fccdff8d84e527f1ce928d82c",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.winter.festivus-pole",
+      "sha256": "3fb026cff423e45b42a81c118dd1df9ef23d42c5fd6770f8b76f88c5784b7532",
+      "evidenceSourceId": "kenney-holiday-kit-20261214",
+      "evidenceSha256": "313ecb9b3e2e76c5ff6dd070e33f00c1cacf8b1fccdff8d84e527f1ce928d82c",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.winter.cabin-wall-low",
+      "sha256": "0095b5a5bb94ae3102718cd0f9853aed44654eafe709469adff4a6a3fce21c46",
+      "evidenceSourceId": "kenney-holiday-kit-20261214",
+      "evidenceSha256": "313ecb9b3e2e76c5ff6dd070e33f00c1cacf8b1fccdff8d84e527f1ce928d82c",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.winter.cabin-window-a",
+      "sha256": "02cda1d3a5c11f62191d772cb07fdd20252c75fd5be311db07648bd21f990400",
+      "evidenceSourceId": "kenney-holiday-kit-20261214",
+      "evidenceSha256": "313ecb9b3e2e76c5ff6dd070e33f00c1cacf8b1fccdff8d84e527f1ce928d82c",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.winter.lights-colored",
+      "sha256": "3eccdfa205f96a4ec59422ca3ac2f87bc8325d48bad5584fd6b0fdcc7134eb15",
+      "evidenceSourceId": "kenney-holiday-kit-20261214",
+      "evidenceSha256": "313ecb9b3e2e76c5ff6dd070e33f00c1cacf8b1fccdff8d84e527f1ce928d82c",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.winter.present-a-cube",
+      "sha256": "63e35a2d2f2def8f2143a267755c4ec663ddf9e1f9a5806070a7e771e35fd40d",
+      "evidenceSourceId": "kenney-holiday-kit-20261214",
+      "evidenceSha256": "313ecb9b3e2e76c5ff6dd070e33f00c1cacf8b1fccdff8d84e527f1ce928d82c",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.winter.gingerbread-man",
+      "sha256": "218c7b32c72f3a4b68489651419cab8465b4b75fe52a104332f9a8019b7a3a88",
+      "evidenceSourceId": "kenney-holiday-kit-20261214",
+      "evidenceSha256": "313ecb9b3e2e76c5ff6dd070e33f00c1cacf8b1fccdff8d84e527f1ce928d82c",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.winter.kwanzaa-kikombe",
+      "sha256": "917f87c291fcff8e4164616f5ca8791977ed3ba2d3b0441ca2038468012d5a55",
+      "evidenceSourceId": "kenney-holiday-kit-20261214",
+      "evidenceSha256": "313ecb9b3e2e76c5ff6dd070e33f00c1cacf8b1fccdff8d84e527f1ce928d82c",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.winter.lantern-hanging",
+      "sha256": "0b2016d94af07b96a9c987bacb67cfd60151a18718d480afe1e104f090d82a68",
+      "evidenceSourceId": "kenney-holiday-kit-20261214",
+      "evidenceSha256": "313ecb9b3e2e76c5ff6dd070e33f00c1cacf8b1fccdff8d84e527f1ce928d82c",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.winter.sock-green-cane",
+      "sha256": "357cbd8bd495d4447f33451f677449907edb03648676a5a85a2e3f2a2055b412",
+      "evidenceSourceId": "kenney-holiday-kit-20261214",
+      "evidenceSha256": "313ecb9b3e2e76c5ff6dd070e33f00c1cacf8b1fccdff8d84e527f1ce928d82c",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.winter.candy-cane-green",
+      "sha256": "96ee7b0dc03def7e9a346ffe5fb2c88d3f3595af923fab3074d86b213805f2d3",
+      "evidenceSourceId": "kenney-holiday-kit-20261214",
+      "evidenceSha256": "313ecb9b3e2e76c5ff6dd070e33f00c1cacf8b1fccdff8d84e527f1ce928d82c",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.winter.hanukkah-dreidel",
+      "sha256": "af640d6f2d1f713672704969c15720eb1f84f477fbf467fb25601157b226dc3b",
+      "evidenceSourceId": "kenney-holiday-kit-20261214",
+      "evidenceSha256": "313ecb9b3e2e76c5ff6dd070e33f00c1cacf8b1fccdff8d84e527f1ce928d82c",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.winter.train-locomotive",
+      "sha256": "8b0ac30a50bb956a9f4a1065ec37938c85bec1f211e7169f38edf2230c892d08",
+      "evidenceSourceId": "kenney-holiday-kit-20261214",
+      "evidenceSha256": "313ecb9b3e2e76c5ff6dd070e33f00c1cacf8b1fccdff8d84e527f1ce928d82c",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.winter.wreath-decorated",
+      "sha256": "2db31e3af518bf59e4c1a3e772dec4b4ab067660f984af383a53e4ad7a81a769",
+      "evidenceSourceId": "kenney-holiday-kit-20261214",
+      "evidenceSha256": "313ecb9b3e2e76c5ff6dd070e33f00c1cacf8b1fccdff8d84e527f1ce928d82c",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.winter.cabin-roof-chimney",
+      "sha256": "95fde49aec639fa9e768f2e1d1aafe26a382bb433847e80b2efd06618f1af354",
+      "evidenceSourceId": "kenney-holiday-kit-20261214",
+      "evidenceSha256": "313ecb9b3e2e76c5ff6dd070e33f00c1cacf8b1fccdff8d84e527f1ce928d82c",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.winter.trainset-rail-bend",
+      "sha256": "3aad04490014a22ed64ae414abd6a0cc7554af5b47fda7ad6b0fd56cf0793ab2",
+      "evidenceSourceId": "kenney-holiday-kit-20261214",
+      "evidenceSha256": "313ecb9b3e2e76c5ff6dd070e33f00c1cacf8b1fccdff8d84e527f1ce928d82c",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.winter.cabin-corner-bottom",
+      "sha256": "2b63732ad4c82ac67e591367e9431e6d017be698d4378006d80a1e3b3cca2b7e",
+      "evidenceSourceId": "kenney-holiday-kit-20261214",
+      "evidenceSha256": "313ecb9b3e2e76c5ff6dd070e33f00c1cacf8b1fccdff8d84e527f1ce928d82c",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.winter.tree-decorated-snow",
+      "sha256": "ba2bb95195baf556b626c7df61212623d3989a60d6be01c63708d42dac4e9ce8",
+      "evidenceSourceId": "kenney-holiday-kit-20261214",
+      "evidenceSha256": "313ecb9b3e2e76c5ff6dd070e33f00c1cacf8b1fccdff8d84e527f1ce928d82c",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.winter.cabin-doorway-center",
+      "sha256": "212e56d6f914fb532b3639d99092d89322259d27a1091a14ced40a98fe3af2d2",
+      "evidenceSourceId": "kenney-holiday-kit-20261214",
+      "evidenceSha256": "313ecb9b3e2e76c5ff6dd070e33f00c1cacf8b1fccdff8d84e527f1ce928d82c",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.winter.cabin-overhang-doorway",
+      "sha256": "63a21100b5474e1a3f52301bd09a26b0c0dcf23e543f348aeeb73b0762f1dd83",
+      "evidenceSourceId": "kenney-holiday-kit-20261214",
+      "evidenceSha256": "313ecb9b3e2e76c5ff6dd070e33f00c1cacf8b1fccdff8d84e527f1ce928d82c",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.winter.train-wagon-flat-short",
+      "sha256": "47d4862bc274c63f4fe9021b42ef19d9e0f3344bc175264ce433fe18d77cecf9",
+      "evidenceSourceId": "kenney-holiday-kit-20261214",
+      "evidenceSha256": "313ecb9b3e2e76c5ff6dd070e33f00c1cacf8b1fccdff8d84e527f1ce928d82c",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.winter.sled",
+      "sha256": "a47007f81f3cb22a8bd5ea9f4dfabb5947ab9476a2650d7b65796b01ced8c9b0",
+      "evidenceSourceId": "kenney-holiday-kit-20261214",
+      "evidenceSha256": "313ecb9b3e2e76c5ff6dd070e33f00c1cacf8b1fccdff8d84e527f1ce928d82c",
+      "decision": "reject",
+      "notes": "Withheld as a same-family colour, size, level-of-detail, or assembly variant."
+    },
+    {
+      "id": "kenney.winter.bench",
+      "sha256": "720449652c510dae71b3b7087f0195a3603c76b93df51d640039a5bb2305eabe",
+      "evidenceSourceId": "kenney-holiday-kit-20261214",
+      "evidenceSha256": "313ecb9b3e2e76c5ff6dd070e33f00c1cacf8b1fccdff8d84e527f1ce928d82c",
+      "decision": "reject",
+      "notes": "Withheld as a same-family colour, size, level-of-detail, or assembly variant."
+    },
+    {
+      "id": "kenney.winter.wreath",
+      "sha256": "657192d92f9b74035f67b3b7369004bfc0e3aff2d0246176330a1221ebb2083b",
+      "evidenceSourceId": "kenney-holiday-kit-20261214",
+      "evidenceSha256": "313ecb9b3e2e76c5ff6dd070e33f00c1cacf8b1fccdff8d84e527f1ce928d82c",
+      "decision": "reject",
+      "notes": "Withheld as a same-family colour, size, level-of-detail, or assembly variant."
+    },
+    {
+      "id": "kenney.winter.lantern",
+      "sha256": "933ca2465e2fbf4d0e37660497a1251467d5447c7765ce0bc727ec0bdcf63ce1",
+      "evidenceSourceId": "kenney-holiday-kit-20261214",
+      "evidenceSha256": "313ecb9b3e2e76c5ff6dd070e33f00c1cacf8b1fccdff8d84e527f1ce928d82c",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.winter.snowman",
+      "sha256": "bc4a90a8fe2e86316b4d96c53632a079bc7a0ab77ca95c98f62494ba23b89c87",
+      "evidenceSourceId": "kenney-holiday-kit-20261214",
+      "evidenceSha256": "313ecb9b3e2e76c5ff6dd070e33f00c1cacf8b1fccdff8d84e527f1ce928d82c",
+      "decision": "reject",
+      "notes": "Withheld as a same-family colour, size, level-of-detail, or assembly variant."
+    },
+    {
+      "id": "kenney.survival.tent",
+      "sha256": "e6552f5a3385d2787f0dcd10b4d14cc8ae95daca68aea03deb7cad436eaa5e73",
+      "evidenceSourceId": "kenney-survival-kit-20261214",
+      "evidenceSha256": "9890538b23ecda15d40efdfcbd33b3542a5934414c34c0bc712b85c7c4cfee32",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.survival.bucket",
+      "sha256": "813b28c07dbace8977006e6172d93a4290d9c070e56ca94137f30462ef15d1df",
+      "evidenceSourceId": "kenney-survival-kit-20261214",
+      "evidenceSha256": "9890538b23ecda15d40efdfcbd33b3542a5934414c34c0bc712b85c7c4cfee32",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.survival.rock-a",
+      "sha256": "c647bb4bd7411ce67600f75d6d1116563ee7f8700f494355a78297bf2fb79bc8",
+      "evidenceSourceId": "kenney-survival-kit-20261214",
+      "evidenceSha256": "9890538b23ecda15d40efdfcbd33b3542a5934414c34c0bc712b85c7c4cfee32",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.survival.fish-large",
+      "sha256": "c31242fe39bbdb0b327437ce222de3a36b1fa5f5ca234022ce4fed429285ae2b",
+      "evidenceSourceId": "kenney-survival-kit-20261214",
+      "evidenceSha256": "9890538b23ecda15d40efdfcbd33b3542a5934414c34c0bc712b85c7c4cfee32",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.survival.floor-hole",
+      "sha256": "5c2dd559cbab98b2a8b5e1b509d92d5c64c466fab4ce7f6f136c977f19192f54",
+      "evidenceSourceId": "kenney-survival-kit-20261214",
+      "evidenceSha256": "9890538b23ecda15d40efdfcbd33b3542a5934414c34c0bc712b85c7c4cfee32",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.survival.barrel-open",
+      "sha256": "8517fe8eb6939ba87be1f01757fda1ec0c8e16689fc6947e55275bcf730bbc20",
+      "evidenceSourceId": "kenney-survival-kit-20261214",
+      "evidenceSha256": "9890538b23ecda15d40efdfcbd33b3542a5934414c34c0bc712b85c7c4cfee32",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.survival.grass-large",
+      "sha256": "d8618ad13b5e0929cb9b25e18c0a1a2c4646a81666a887a724c2dbcb3c8b062e",
+      "evidenceSourceId": "kenney-survival-kit-20261214",
+      "evidenceSha256": "9890538b23ecda15d40efdfcbd33b3542a5934414c34c0bc712b85c7c4cfee32",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.survival.bottle-large",
+      "sha256": "db6fb2454cdb32329d3384aa46e480222c0d2675ac0566b548e903ca6bb984b7",
+      "evidenceSourceId": "kenney-survival-kit-20261214",
+      "evidenceSha256": "9890538b23ecda15d40efdfcbd33b3542a5934414c34c0bc712b85c7c4cfee32",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.survival.bedroll-frame",
+      "sha256": "b8f0ab93a4b676b253a2424b017fff78511c10b3c5f621172900254b92faf93a",
+      "evidenceSourceId": "kenney-survival-kit-20261214",
+      "evidenceSha256": "9890538b23ecda15d40efdfcbd33b3542a5934414c34c0bc712b85c7c4cfee32",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.survival.fence-doorway",
+      "sha256": "0490078e3d1f6199077e970653e0b694b5f87ccdc24c6e1d63f4cf380b095b9f",
+      "evidenceSourceId": "kenney-survival-kit-20261214",
+      "evidenceSha256": "9890538b23ecda15d40efdfcbd33b3542a5934414c34c0bc712b85c7c4cfee32",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.survival.box-large-open",
+      "sha256": "7947b80eb0ed42e52a10ab1f9752604518f551d643f43382db15a346365ba2e9",
+      "evidenceSourceId": "kenney-survival-kit-20261214",
+      "evidenceSha256": "9890538b23ecda15d40efdfcbd33b3542a5934414c34c0bc712b85c7c4cfee32",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.survival.resource-planks",
+      "sha256": "07efa1cd745dedf99982c7a976f4bb7aa4c4a819240688344e2e61706250fa16",
+      "evidenceSourceId": "kenney-survival-kit-20261214",
+      "evidenceSha256": "9890538b23ecda15d40efdfcbd33b3542a5934414c34c0bc712b85c7c4cfee32",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.survival.signpost-single",
+      "sha256": "ec85c10ca9cfa5d2244f3dad14336c3d3311d892d76150f9f773e4c93a55ad4b",
+      "evidenceSourceId": "kenney-survival-kit-20261214",
+      "evidenceSha256": "9890538b23ecda15d40efdfcbd33b3542a5934414c34c0bc712b85c7c4cfee32",
+      "decision": "reject",
+      "notes": "Withheld as a same-family colour, size, level-of-detail, or assembly variant."
+    },
+    {
+      "id": "kenney.survival.workbench-anvil",
+      "sha256": "5ee49a601d4721de61c6328a0c02ec6fe132344dfbdb59a377b6f19b548445ae",
+      "evidenceSourceId": "kenney-survival-kit-20261214",
+      "evidenceSha256": "9890538b23ecda15d40efdfcbd33b3542a5934414c34c0bc712b85c7c4cfee32",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.survival.structure-canvas",
+      "sha256": "7979bce39878bdb92c3febaed5ab3936a3c1b1c2cf44bf778b3ba88e54dab481",
+      "evidenceSourceId": "kenney-survival-kit-20261214",
+      "evidenceSha256": "9890538b23ecda15d40efdfcbd33b3542a5934414c34c0bc712b85c7c4cfee32",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.survival.tent-canvas-half",
+      "sha256": "55a3fc8c6eef61620b5477b124c98eecefabfcde615a2625c536838ecc88dbb0",
+      "evidenceSourceId": "kenney-survival-kit-20261214",
+      "evidenceSha256": "9890538b23ecda15d40efdfcbd33b3542a5934414c34c0bc712b85c7c4cfee32",
+      "decision": "reject",
+      "notes": "Withheld as a same-family colour, size, level-of-detail, or assembly variant."
+    },
+    {
+      "id": "kenney.survival.tree-autumn-tall",
+      "sha256": "a9f5b0d6c4181fa1ce44243731eb25eb36c2c857885769b282dfdead78bd7278",
+      "evidenceSourceId": "kenney-survival-kit-20261214",
+      "evidenceSha256": "9890538b23ecda15d40efdfcbd33b3542a5934414c34c0bc712b85c7c4cfee32",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.survival.patch-grass-large",
+      "sha256": "75d838ad9b44eced26b7cc11772e91ebbfe64465bdab0cea702d207a532108b9",
+      "evidenceSourceId": "kenney-survival-kit-20261214",
+      "evidenceSha256": "9890538b23ecda15d40efdfcbd33b3542a5934414c34c0bc712b85c7c4cfee32",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.survival.tool-axe-upgraded",
+      "sha256": "b4d4f70b42c692eb2a91c7993cb95d8481711402087b6180836a16d89563c515",
+      "evidenceSourceId": "kenney-survival-kit-20261214",
+      "evidenceSha256": "9890538b23ecda15d40efdfcbd33b3542a5934414c34c0bc712b85c7c4cfee32",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.survival.metal-panel-narrow",
+      "sha256": "dd22d90737badf703a9e8d9920a8bdb8728872f896562fd2ea57ee9dd1340b62",
+      "evidenceSourceId": "kenney-survival-kit-20261214",
+      "evidenceSha256": "9890538b23ecda15d40efdfcbd33b3542a5934414c34c0bc712b85c7c4cfee32",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.survival.campfire-fishing-stand",
+      "sha256": "6f2eaaeaec37d887e37d3b43744dc6f8600370df1bdd8dddb0e569facb795c8a",
+      "evidenceSourceId": "kenney-survival-kit-20261214",
+      "evidenceSha256": "9890538b23ecda15d40efdfcbd33b3542a5934414c34c0bc712b85c7c4cfee32",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.survival.grass",
+      "sha256": "fe5a0050da71cfd007bbe1410e5a113bab991a79cf45c7b205fe712c7c088464",
+      "evidenceSourceId": "kenney-survival-kit-20261214",
+      "evidenceSha256": "9890538b23ecda15d40efdfcbd33b3542a5934414c34c0bc712b85c7c4cfee32",
+      "decision": "reject",
+      "notes": "Withheld as a same-family colour, size, level-of-detail, or assembly variant."
+    },
+    {
+      "id": "kenney.survival.barrel",
+      "sha256": "e7c6d41f732affc1df5cfd5f30d310613eb973b82771acf0cf3a9a0019fe42ee",
+      "evidenceSourceId": "kenney-survival-kit-20261214",
+      "evidenceSha256": "9890538b23ecda15d40efdfcbd33b3542a5934414c34c0bc712b85c7c4cfee32",
+      "decision": "reject",
+      "notes": "Withheld as a same-family colour, size, level-of-detail, or assembly variant."
+    },
+    {
+      "id": "kenney.survival.bottle",
+      "sha256": "b13c907d1fe83faa466f0ffb6fd7a7c6ad401b3d71c70feca568008a363812b9",
+      "evidenceSourceId": "kenney-survival-kit-20261214",
+      "evidenceSha256": "9890538b23ecda15d40efdfcbd33b3542a5934414c34c0bc712b85c7c4cfee32",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.survival.rock-b",
+      "sha256": "8882a911d644c345a1aca1cb6bf8c1076687a5a90258db79cf33ba1e4ad727d3",
+      "evidenceSourceId": "kenney-survival-kit-20261214",
+      "evidenceSha256": "9890538b23ecda15d40efdfcbd33b3542a5934414c34c0bc712b85c7c4cfee32",
+      "decision": "reject",
+      "notes": "Withheld as a same-family colour, size, level-of-detail, or assembly variant."
+    },
+    {
+      "id": "kenney.survival.signpost",
+      "sha256": "a41cc7c7a84370b61c0f46044e53ad518679abdfeb31d246ff0a3afaeb037bbd",
+      "evidenceSourceId": "kenney-survival-kit-20261214",
+      "evidenceSha256": "9890538b23ecda15d40efdfcbd33b3542a5934414c34c0bc712b85c7c4cfee32",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.survival.tool-axe",
+      "sha256": "92860089040a408d487d13d029a12a4a411fa4adde2be0ca86f20385b8e3c014",
+      "evidenceSourceId": "kenney-survival-kit-20261214",
+      "evidenceSha256": "9890538b23ecda15d40efdfcbd33b3542a5934414c34c0bc712b85c7c4cfee32",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.survival.box-large",
+      "sha256": "e50fff2439639e2f56507ae532ff37b1838997034f465b3ece054bfbcfacd466",
+      "evidenceSourceId": "kenney-survival-kit-20261214",
+      "evidenceSha256": "9890538b23ecda15d40efdfcbd33b3542a5934414c34c0bc712b85c7c4cfee32",
+      "decision": "reject",
+      "notes": "Withheld as a same-family colour, size, level-of-detail, or assembly variant."
+    },
+    {
+      "id": "kenney.survival.floor-old",
+      "sha256": "b69e0736dbc442f8b7337ace31f8662a0e493e2db178a0ba9e25bdbb9cfe031d",
+      "evidenceSourceId": "kenney-survival-kit-20261214",
+      "evidenceSha256": "9890538b23ecda15d40efdfcbd33b3542a5934414c34c0bc712b85c7c4cfee32",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.survival.patch-grass",
+      "sha256": "d43893b127f578869be25e17252e48294e409d5b249a8cb16d60f8ac9fa63ace",
+      "evidenceSourceId": "kenney-survival-kit-20261214",
+      "evidenceSha256": "9890538b23ecda15d40efdfcbd33b3542a5934414c34c0bc712b85c7c4cfee32",
+      "decision": "reject",
+      "notes": "Withheld as a same-family colour, size, level-of-detail, or assembly variant."
+    },
+    {
+      "id": "kenney.survival.tent-canvas",
+      "sha256": "3c63248ab4de7c7a548acf3cc09b35bff2d09cbe88599eef6f4391b21ce2b1ad",
+      "evidenceSourceId": "kenney-survival-kit-20261214",
+      "evidenceSha256": "9890538b23ecda15d40efdfcbd33b3542a5934414c34c0bc712b85c7c4cfee32",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.survival.campfire-pit",
+      "sha256": "ac654e34918083a30fa511f4791ed5c7ce55fd044a2a032fe849a775e7f30684",
+      "evidenceSourceId": "kenney-survival-kit-20261214",
+      "evidenceSha256": "9890538b23ecda15d40efdfcbd33b3542a5934414c34c0bc712b85c7c4cfee32",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.survival.bedroll-packed",
+      "sha256": "87e7a3037a08672fd769ecb83e8e29775eba882636b8e07bed11d81297b76a6d",
+      "evidenceSourceId": "kenney-survival-kit-20261214",
+      "evidenceSha256": "9890538b23ecda15d40efdfcbd33b3542a5934414c34c0bc712b85c7c4cfee32",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.survival.fence-fortified",
+      "sha256": "38db6a29f468d10657b04c5051ef3b1b36f638b51c8597110814d235aa2f121f",
+      "evidenceSourceId": "kenney-survival-kit-20261214",
+      "evidenceSha256": "9890538b23ecda15d40efdfcbd33b3542a5934414c34c0bc712b85c7c4cfee32",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.survival.structure-floor",
+      "sha256": "3a24ca7deae2b6e45642aa34105611e77b53da4f5ad8f7e96bbfc9b4c2751df2",
+      "evidenceSourceId": "kenney-survival-kit-20261214",
+      "evidenceSha256": "9890538b23ecda15d40efdfcbd33b3542a5934414c34c0bc712b85c7c4cfee32",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.survival.workbench-grind",
+      "sha256": "86f13c6645a170de0ed6f158c027ff1233e75d163e12feca285998e2b14085ed",
+      "evidenceSourceId": "kenney-survival-kit-20261214",
+      "evidenceSha256": "9890538b23ecda15d40efdfcbd33b3542a5934414c34c0bc712b85c7c4cfee32",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.survival.tree-autumn-trunk",
+      "sha256": "b5be230eccefc5e718b7414a5fe06a8bcbf274da0de02398ec2890e59389423b",
+      "evidenceSourceId": "kenney-survival-kit-20261214",
+      "evidenceSha256": "9890538b23ecda15d40efdfcbd33b3542a5934414c34c0bc712b85c7c4cfee32",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.survival.resource-stone-large",
+      "sha256": "d412fe8351a907ec8430d4180919792736474ea0e20dd1d18b7b78d80504638d",
+      "evidenceSourceId": "kenney-survival-kit-20261214",
+      "evidenceSha256": "9890538b23ecda15d40efdfcbd33b3542a5934414c34c0bc712b85c7c4cfee32",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.survival.metal-panel-screws-half",
+      "sha256": "db425538de97f89f770d023d1633a4cf90d4b11d8bd321a4589de13694cfb5ce",
+      "evidenceSourceId": "kenney-survival-kit-20261214",
+      "evidenceSha256": "9890538b23ecda15d40efdfcbd33b3542a5934414c34c0bc712b85c7c4cfee32",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.survival.fence",
+      "sha256": "2fbad3a098c0bc5cb67d5a962a975db596abc662fde28c7edfc472481fd54a2b",
+      "evidenceSourceId": "kenney-survival-kit-20261214",
+      "evidenceSha256": "9890538b23ecda15d40efdfcbd33b3542a5934414c34c0bc712b85c7c4cfee32",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.survival.floor",
+      "sha256": "3b3538d8be87066299879cb8dfc4f8d6c79f71234c5862df8d051c77c2e16c44",
+      "evidenceSourceId": "kenney-survival-kit-20261214",
+      "evidenceSha256": "9890538b23ecda15d40efdfcbd33b3542a5934414c34c0bc712b85c7c4cfee32",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.railroad.railroad-curve",
+      "sha256": "cac83aa4b3e9fc390499aeb4124a9eb2fd31e6ca6d42d93f8bb2bd24347f5ffa",
+      "evidenceSourceId": "kenney-train-kit-20261214",
+      "evidenceSha256": "30b6bc81ed53ade7ee1dfe18cf21ece10c8f667e0d5b833e83c1bcec124aad66",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.railroad.spline-segment",
+      "sha256": "7a57c8538a811b5fb0963eb3b2df4fa3e91285198ef801c546207b0df10b5bb4",
+      "evidenceSourceId": "kenney-train-kit-20261214",
+      "evidenceSha256": "30b6bc81ed53ade7ee1dfe18cf21ece10c8f667e0d5b833e83c1bcec124aad66",
+      "decision": "reject",
+      "notes": "Withheld as a same-family colour, size, level-of-detail, or assembly variant."
+    },
+    {
+      "id": "kenney.railroad.track-detailed",
+      "sha256": "a6a11643a311646acd9eba38d0b58e514fdc9d1e9ead3f9c3593384085b2144a",
+      "evidenceSourceId": "kenney-train-kit-20261214",
+      "evidenceSha256": "30b6bc81ed53ade7ee1dfe18cf21ece10c8f667e0d5b833e83c1bcec124aad66",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.railroad.train-diesel-a",
+      "sha256": "381072ffbd164442204205691ea0dc9a3d000a326d1b619e74515d585d66abb7",
+      "evidenceSourceId": "kenney-train-kit-20261214",
+      "evidenceSha256": "30b6bc81ed53ade7ee1dfe18cf21ece10c8f667e0d5b833e83c1bcec124aad66",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.railroad.train-connector",
+      "sha256": "a5cb2e8faaeeedabcc11bc230cfeebbccbe049435f7cead2cc76ba1a022bb48e",
+      "evidenceSourceId": "kenney-train-kit-20261214",
+      "evidenceSha256": "30b6bc81ed53ade7ee1dfe18cf21ece10c8f667e0d5b833e83c1bcec124aad66",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.railroad.train-carriage-box",
+      "sha256": "fc83481e06b321d2bb62809d8d7b55ea552cbc7f84db71e7a522c584c401865e",
+      "evidenceSourceId": "kenney-train-kit-20261214",
+      "evidenceSha256": "30b6bc81ed53ade7ee1dfe18cf21ece10c8f667e0d5b833e83c1bcec124aad66",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.railroad.train-locomotive-a",
+      "sha256": "9f53ab341895c01855ff7b0bb3cc40ce155d08ba6d49a032aedd0eff74b7888b",
+      "evidenceSourceId": "kenney-train-kit-20261214",
+      "evidenceSha256": "30b6bc81ed53ade7ee1dfe18cf21ece10c8f667e0d5b833e83c1bcec124aad66",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.railroad.train-tram-classic",
+      "sha256": "ee86a5e45a09b0ee119b347052687a985a8ab24cf2d094ed5292350e3e6ea24b",
+      "evidenceSourceId": "kenney-train-kit-20261214",
+      "evidenceSha256": "30b6bc81ed53ade7ee1dfe18cf21ece10c8f667e0d5b833e83c1bcec124aad66",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.railroad.train-electric-bullet-a",
+      "sha256": "fee5abb09d2b2db28792e4237b2241abb39bfe5f4409e6f2d013e75784fbac0a",
+      "evidenceSourceId": "kenney-train-kit-20261214",
+      "evidenceSha256": "30b6bc81ed53ade7ee1dfe18cf21ece10c8f667e0d5b833e83c1bcec124aad66",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.railroad.railroad-corner-large-ramp",
+      "sha256": "af98131f45053b0695f9ac538d2c0407fe19739abf6f3914cb8c262fe563055d",
+      "evidenceSourceId": "kenney-train-kit-20261214",
+      "evidenceSha256": "30b6bc81ed53ade7ee1dfe18cf21ece10c8f667e0d5b833e83c1bcec124aad66",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.railroad.railroad-straight-bend-large",
+      "sha256": "f375018129439b066ebb770ebf5b1da1860d4da899b7439eec4f40ab1184a083",
+      "evidenceSourceId": "kenney-train-kit-20261214",
+      "evidenceSha256": "30b6bc81ed53ade7ee1dfe18cf21ece10c8f667e0d5b833e83c1bcec124aad66",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.railroad.railroad-rail-corner-large-ramp",
+      "sha256": "1830b1c9886409dd8c7b58cea49f54216026b01f0884996603363972fab11cc3",
+      "evidenceSourceId": "kenney-train-kit-20261214",
+      "evidenceSha256": "30b6bc81ed53ade7ee1dfe18cf21ece10c8f667e0d5b833e83c1bcec124aad66",
+      "decision": "reject",
+      "notes": "Withheld as a same-family colour, size, level-of-detail, or assembly variant."
+    },
+    {
+      "id": "kenney.railroad.railroad-damaged-corner-large-ramp",
+      "sha256": "c64ecdc67fd7efb4d0947bc01bd117b5089248c7cd399acb6dceee705b633f0a",
+      "evidenceSourceId": "kenney-train-kit-20261214",
+      "evidenceSha256": "30b6bc81ed53ade7ee1dfe18cf21ece10c8f667e0d5b833e83c1bcec124aad66",
+      "decision": "reject",
+      "notes": "Withheld as a same-family colour, size, level-of-detail, or assembly variant."
+    },
+    {
+      "id": "kenney.railroad.train-diesel-b",
+      "sha256": "8b841c45218eac61655cba80ec872be3f1b2fc32135bdbe92a7c005b2d603720",
+      "evidenceSourceId": "kenney-train-kit-20261214",
+      "evidenceSha256": "30b6bc81ed53ade7ee1dfe18cf21ece10c8f667e0d5b833e83c1bcec124aad66",
+      "decision": "reject",
+      "notes": "Withheld as a same-family colour, size, level-of-detail, or assembly variant."
+    },
+    {
+      "id": "kenney.railroad.train-tram-modern",
+      "sha256": "400f615d890bd073ae98fca4358c74fe0033a5267b910189fdab41cb222992a2",
+      "evidenceSourceId": "kenney-train-kit-20261214",
+      "evidenceSha256": "30b6bc81ed53ade7ee1dfe18cf21ece10c8f667e0d5b833e83c1bcec124aad66",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.railroad.train-locomotive-b",
+      "sha256": "a3302567e727ea778642c25a3851120ee7a9fd191dff2a2c8e65922630d9b7cf",
+      "evidenceSourceId": "kenney-train-kit-20261214",
+      "evidenceSha256": "30b6bc81ed53ade7ee1dfe18cf21ece10c8f667e0d5b833e83c1bcec124aad66",
+      "decision": "reject",
+      "notes": "Withheld as a same-family colour, size, level-of-detail, or assembly variant."
+    },
+    {
+      "id": "kenney.railroad.train-carriage-coal",
+      "sha256": "d742e9d8d691b54198d8778b152adfaf903e80cfa60d1aeb8d4697769df9e855",
+      "evidenceSourceId": "kenney-train-kit-20261214",
+      "evidenceSha256": "30b6bc81ed53ade7ee1dfe18cf21ece10c8f667e0d5b833e83c1bcec124aad66",
+      "decision": "reject",
+      "notes": "Withheld as a same-family colour, size, level-of-detail, or assembly variant."
+    },
+    {
+      "id": "kenney.railroad.spline-track-damaged",
+      "sha256": "094560864829e3ccbe78a6867e203ad6f8f890424c040adc4a824a51678f6545",
+      "evidenceSourceId": "kenney-train-kit-20261214",
+      "evidenceSha256": "30b6bc81ed53ade7ee1dfe18cf21ece10c8f667e0d5b833e83c1bcec124aad66",
+      "decision": "reject",
+      "notes": "Withheld as a same-family colour, size, level-of-detail, or assembly variant."
+    },
+    {
+      "id": "kenney.railroad.railroad-corner-large",
+      "sha256": "e27cca07005310c94ccdf768bf31d733f4ea8d6b4d5ff258e32665e747ffa691",
+      "evidenceSourceId": "kenney-train-kit-20261214",
+      "evidenceSha256": "30b6bc81ed53ade7ee1dfe18cf21ece10c8f667e0d5b833e83c1bcec124aad66",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.railroad.track-single-detailed",
+      "sha256": "1cd7dd3b3ff6afd119dbb29d4d9f86ca4cf58ddf0dbafd19626afc39d163b50e",
+      "evidenceSourceId": "kenney-train-kit-20261214",
+      "evidenceSha256": "30b6bc81ed53ade7ee1dfe18cf21ece10c8f667e0d5b833e83c1bcec124aad66",
+      "decision": "reject",
+      "notes": "Withheld as a same-family colour, size, level-of-detail, or assembly variant."
+    },
+    {
+      "id": "kenney.railroad.railroad-straight-bend",
+      "sha256": "db040344a2b23a00b10ca4c4a86d409424721bbbb570635df8597ace49b3eb92",
+      "evidenceSourceId": "kenney-train-kit-20261214",
+      "evidenceSha256": "30b6bc81ed53ade7ee1dfe18cf21ece10c8f667e0d5b833e83c1bcec124aad66",
+      "decision": "reject",
+      "notes": "Withheld as a same-family colour, size, level-of-detail, or assembly variant."
+    },
+    {
+      "id": "kenney.railroad.train-electric-bullet-b",
+      "sha256": "a82d01e4214a3a471b5d9d8c76d6c0f9221dda4dd85c5aa1c20b44e24a89bc12",
+      "evidenceSourceId": "kenney-train-kit-20261214",
+      "evidenceSha256": "30b6bc81ed53ade7ee1dfe18cf21ece10c8f667e0d5b833e83c1bcec124aad66",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.railroad.railroad-rail-corner-large",
+      "sha256": "22fc8f0df52edcf4251e9f8229d97a77aec470259ed5c8150ce584bff67ed8ad",
+      "evidenceSourceId": "kenney-train-kit-20261214",
+      "evidenceSha256": "30b6bc81ed53ade7ee1dfe18cf21ece10c8f667e0d5b833e83c1bcec124aad66",
+      "decision": "reject",
+      "notes": "Withheld as a same-family colour, size, level-of-detail, or assembly variant."
+    },
+    {
+      "id": "kenney.railroad.railroad-damaged-corner-large",
+      "sha256": "6d8c72e86762a684c427d234d8122b1a3fb721951688c5b1faf26d5471f1a88b",
+      "evidenceSourceId": "kenney-train-kit-20261214",
+      "evidenceSha256": "30b6bc81ed53ade7ee1dfe18cf21ece10c8f667e0d5b833e83c1bcec124aad66",
+      "decision": "reject",
+      "notes": "Withheld as a same-family colour, size, level-of-detail, or assembly variant."
+    },
+    {
+      "id": "kenney.railroad.spline-track",
+      "sha256": "ba3f9a4631bedcffb71e039518e1744bdf18fdde3a575fdb81519f9311511929",
+      "evidenceSourceId": "kenney-train-kit-20261214",
+      "evidenceSha256": "30b6bc81ed53ade7ee1dfe18cf21ece10c8f667e0d5b833e83c1bcec124aad66",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.railroad.track-single",
+      "sha256": "7044b009630a3c66822dd5d2dd41f4b186b422e4b6ed6e36fdde78d8742f2fac",
+      "evidenceSourceId": "kenney-train-kit-20261214",
+      "evidenceSha256": "30b6bc81ed53ade7ee1dfe18cf21ece10c8f667e0d5b833e83c1bcec124aad66",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.railroad.train-tram-round",
+      "sha256": "7812923d187623c8a560e6e6bb947b7c43bf59197a43a15454ad0eb0219abf25",
+      "evidenceSourceId": "kenney-train-kit-20261214",
+      "evidenceSha256": "30b6bc81ed53ade7ee1dfe18cf21ece10c8f667e0d5b833e83c1bcec124aad66",
+      "decision": "reject",
+      "notes": "Withheld as a same-family colour, size, level-of-detail, or assembly variant."
+    },
+    {
+      "id": "kenney.railroad.train-diesel-box-a",
+      "sha256": "9021dd4d851f723f273e5de7a135a92cbf351d693dbe45c8ef1d7e91a3845ea3",
+      "evidenceSourceId": "kenney-train-kit-20261214",
+      "evidenceSha256": "30b6bc81ed53ade7ee1dfe18cf21ece10c8f667e0d5b833e83c1bcec124aad66",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.railroad.train-locomotive-c",
+      "sha256": "c901ee99f9bab029563e93cb33fc69c1da42b4e582eb0b87d37e9ea897331f22",
+      "evidenceSourceId": "kenney-train-kit-20261214",
+      "evidenceSha256": "30b6bc81ed53ade7ee1dfe18cf21ece10c8f667e0d5b833e83c1bcec124aad66",
+      "decision": "reject",
+      "notes": "Withheld as a same-family colour, size, level-of-detail, or assembly variant."
+    },
+    {
+      "id": "kenney.railroad.train-electric-bullet-c",
+      "sha256": "b06b029a5c6828bd85e52fcc31f15ad0cb40af8d38088c5f514563f4b7872e3a",
+      "evidenceSourceId": "kenney-train-kit-20261214",
+      "evidenceSha256": "30b6bc81ed53ade7ee1dfe18cf21ece10c8f667e0d5b833e83c1bcec124aad66",
+      "decision": "reject",
+      "notes": "Withheld as a same-family colour, size, level-of-detail, or assembly variant."
+    },
+    {
+      "id": "kenney.railroad.railroad-corner-small-ramp",
+      "sha256": "3513ef99ecedce201f7bdd0648f71cea3ead8fceb2572e410e8577948d82ebc3",
+      "evidenceSourceId": "kenney-train-kit-20261214",
+      "evidenceSha256": "30b6bc81ed53ade7ee1dfe18cf21ece10c8f667e0d5b833e83c1bcec124aad66",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.railroad.railroad-straight-bump-down",
+      "sha256": "c5a63a62206b5e0c2eb7d3e09474053cf2759028a73a1ae25fee911b63ed3b75",
+      "evidenceSourceId": "kenney-train-kit-20261214",
+      "evidenceSha256": "30b6bc81ed53ade7ee1dfe18cf21ece10c8f667e0d5b833e83c1bcec124aad66",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.railroad.train-carriage-container-blue",
+      "sha256": "b63f55b91734d49b3041047de3666b56895cf30d3dd25f8f7c44f9016a96fd92",
+      "evidenceSourceId": "kenney-train-kit-20261214",
+      "evidenceSha256": "30b6bc81ed53ade7ee1dfe18cf21ece10c8f667e0d5b833e83c1bcec124aad66",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.railroad.railroad-rail-corner-small-ramp",
+      "sha256": "3154019158bb7a8332127bd44b0fc47566cbaf18eebc6e19ca7377f288af76e6",
+      "evidenceSourceId": "kenney-train-kit-20261214",
+      "evidenceSha256": "30b6bc81ed53ade7ee1dfe18cf21ece10c8f667e0d5b833e83c1bcec124aad66",
+      "decision": "reject",
+      "notes": "Withheld as a same-family colour, size, level-of-detail, or assembly variant."
+    },
+    {
+      "id": "kenney.railroad.railroad-damaged-corner-small-ramp",
+      "sha256": "d4aeeb6a0b36d6fa5b2559bae44920e940932d3e46b7efedfcd233a745e65def",
+      "evidenceSourceId": "kenney-train-kit-20261214",
+      "evidenceSha256": "30b6bc81ed53ade7ee1dfe18cf21ece10c8f667e0d5b833e83c1bcec124aad66",
+      "decision": "approve",
+      "notes": "Three views support the model\u2019s stated silhouette and recognizable setting role."
+    },
+    {
+      "id": "kenney.railroad.track",
+      "sha256": "e0b206c30777673db155cc552189074c9e3166c2dc1707f3e7effce9f3a93059",
+      "evidenceSourceId": "kenney-train-kit-20261214",
+      "evidenceSha256": "30b6bc81ed53ade7ee1dfe18cf21ece10c8f667e0d5b833e83c1bcec124aad66",
+      "decision": "reject",
+      "notes": "Withheld as a same-family colour, size, level-of-detail, or assembly variant."
+    },
+    {
+      "id": "kenney.railroad.train-diesel-box-b",
+      "sha256": "3e76ee66c8e55b1f1c9875a68608f66388eac509dfd71f83e3f58d24b4d910b8",
+      "evidenceSourceId": "kenney-train-kit-20261214",
+      "evidenceSha256": "30b6bc81ed53ade7ee1dfe18cf21ece10c8f667e0d5b833e83c1bcec124aad66",
+      "decision": "reject",
+      "notes": "Withheld as a same-family colour, size, level-of-detail, or assembly variant."
+    }
+  ]
+}

@@ -1,0 +1,2709 @@
+{
+  "schemaVersion": 1,
+  "baseline": {
+    "sha256": "c3b4db47ba0c6fee44b70231539624ab4ba50e8374d886fc79aa9addfa84412a",
+    "activeSnapshot": "2026-12-01.realistic-props-c2",
+    "activeSnapshotSha256": "3810cfa3e6164f6935b31c2cba2501a04326fc737bdfd233d2251d64d41f7196",
+    "activeModels": 665,
+    "locallyShapeChecked": 665
+  },
+  "rendered": 193,
+  "visuallyApproved": 138,
+  "published": 0,
+  "packs": [
+    {
+      "source": {
+        "sourceId": "kenney-city-kit-commercial-20261214",
+        "title": "Kenney City Kit (Commercial)",
+        "publisher": "Kenney",
+        "authorAttribution": "Kenney (www.kenney.nl)",
+        "sourcePageUrl": "https://kenney.nl/assets/city-kit-commercial",
+        "downloadUrl": "https://kenney.nl/download-link/6173736574732f636974792d6b69742d636f6d6d65726369616c",
+        "license": {
+          "spdx": "CC0-1.0",
+          "name": "Creative Commons Zero 1.0 Universal",
+          "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "textFile": "assets/catalog/licenses/kenney-city-kit-commercial-20261214-LICENSE.txt",
+          "textSha256": "c38cee408d022e57e44e49f1cd655c2fe0dc881a07b881276b795215cdc0de69",
+          "storage": "gcs",
+          "commercialUse": true,
+          "redistribution": true,
+          "attributionRequired": false,
+          "attributionRecommended": true
+        },
+        "version": "2.1",
+        "downloadedAt": "2026-12-14",
+        "archive": {
+          "fileName": "kenney-city-kit-commercial.zip",
+          "sha256": "f8b09b081c2bb88bcc126e2dec1cb40fd0dad7e7e591b6c26aaefe96fb35276b",
+          "sizeBytes": 4096974,
+          "storedInRepository": false,
+          "entryRoot": "Models/GLB format/"
+        },
+        "notes": "Mesh buffers and transforms are unchanged. The bundled PNG atlas was downsampled to at most 256\u00d7256 with nearest-neighbor filtering (Sharp 0.35.4); both resources are embedded in each GLB. Redundant default UV transform declarations were removed."
+      },
+      "manifestSha256": "b7e0796ac19531888167be530b4d266230cbd0d67f50d0256118d18ddedb0b3f",
+      "assets": [
+        {
+          "id": "kenney.office.building-a",
+          "sha256": "bb3c1cebe6d9bb647cf76f1b6c900b591688da8e6374284f9ffacf087b2792e8",
+          "sizeBytes": 116100,
+          "archiveEntry": "Models/GLB format/building-a.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/building-a.glb",
+              "sizeBytes": 108936,
+              "sha256": "5cf220f90ee3f21e7abe38055ca409a48aa8ef1d5ffab6e2deb99e5a5e1ed5e0"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 11002,
+              "sha256": "191bec3889aaaca5018380038fecc129ebb5c2182879a099b7b538b3fa050b5d"
+            }
+          ]
+        },
+        {
+          "id": "kenney.office.detail-awning-wide",
+          "sha256": "ce59c31a263b58aa002fc23374a462706d535ba8ec12a24f9c48dfcc20eca65a",
+          "sizeBytes": 12688,
+          "archiveEntry": "Models/GLB format/detail-awning-wide.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/detail-awning-wide.glb",
+              "sizeBytes": 5544,
+              "sha256": "d37ba34be414cef84db966e548e2c558088aec3fdf68763565b9caf95c11ac5f"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 11002,
+              "sha256": "191bec3889aaaca5018380038fecc129ebb5c2182879a099b7b538b3fa050b5d"
+            }
+          ]
+        },
+        {
+          "id": "kenney.office.building-skyscraper-a",
+          "sha256": "193de0976e06dc4ba39b1bee78b9ccbaf4db4bb628a4c78d87a6709d87bbe219",
+          "sizeBytes": 118500,
+          "archiveEntry": "Models/GLB format/building-skyscraper-a.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/building-skyscraper-a.glb",
+              "sizeBytes": 111336,
+              "sha256": "d8339bbb75944ff91d1ec9a70ec6dead71bd98b94a42d3dd0fc1f3b107ddbe85"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 11002,
+              "sha256": "191bec3889aaaca5018380038fecc129ebb5c2182879a099b7b538b3fa050b5d"
+            }
+          ]
+        },
+        {
+          "id": "kenney.office.building-skyscraper-b",
+          "sha256": "2c31cf9b49e185fe85aa24d0feafae77b5e0999b487490dfac37362f8648b73d",
+          "sizeBytes": 145644,
+          "archiveEntry": "Models/GLB format/building-skyscraper-b.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/building-skyscraper-b.glb",
+              "sizeBytes": 138480,
+              "sha256": "3a383e8a0a8819023d30b2aee1c6f40fa6bc28990227a306a86e531f36c6b8d5"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 11002,
+              "sha256": "191bec3889aaaca5018380038fecc129ebb5c2182879a099b7b538b3fa050b5d"
+            }
+          ]
+        },
+        {
+          "id": "kenney.office.low-detail-building-b",
+          "sha256": "2b851ac3f18a8c0286493544cae75f28212d2a58438c52420cfdc9643759d10b",
+          "sizeBytes": 23484,
+          "archiveEntry": "Models/GLB format/low-detail-building-b.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/low-detail-building-b.glb",
+              "sizeBytes": 16336,
+              "sha256": "ef2ab63731c38a469df7f993c26b0e8137746f90ac20ed9485d61f48aa50fbdb"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 11002,
+              "sha256": "191bec3889aaaca5018380038fecc129ebb5c2182879a099b7b538b3fa050b5d"
+            }
+          ]
+        },
+        {
+          "id": "kenney.office.building-c",
+          "sha256": "a87c067d1c7656ba8dd6106f3c3181e8ea3f35fbeb6abb7753b9d3f55b7402ff",
+          "sizeBytes": 109952,
+          "archiveEntry": "Models/GLB format/building-c.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/building-c.glb",
+              "sizeBytes": 102788,
+              "sha256": "f6887608a95a165503561730252c30506938803731c6546efca12bd47b1666bd"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 11002,
+              "sha256": "191bec3889aaaca5018380038fecc129ebb5c2182879a099b7b538b3fa050b5d"
+            }
+          ]
+        },
+        {
+          "id": "kenney.office.detail-overhang-wide",
+          "sha256": "dffd7b352737476289070a6abbe1b97526f93b42eecc026eab5b209a43015f36",
+          "sizeBytes": 13864,
+          "archiveEntry": "Models/GLB format/detail-overhang-wide.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/detail-overhang-wide.glb",
+              "sizeBytes": 6716,
+              "sha256": "e94c5d603936a225c8d37650044cebdae99c112c49273dc19a3ee3fb2dca2bf0"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 11002,
+              "sha256": "191bec3889aaaca5018380038fecc129ebb5c2182879a099b7b538b3fa050b5d"
+            }
+          ]
+        },
+        {
+          "id": "kenney.office.building-d",
+          "sha256": "d6e9cdc9747380013fc2a3677d00ed0fa5510d1990dbf93188d738838277240b",
+          "sizeBytes": 102324,
+          "archiveEntry": "Models/GLB format/building-d.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/building-d.glb",
+              "sizeBytes": 95160,
+              "sha256": "40605608e9aca0c98e294acff4af0f74afa417a51d589be490ca98f33ce4c2f5"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 11002,
+              "sha256": "191bec3889aaaca5018380038fecc129ebb5c2182879a099b7b538b3fa050b5d"
+            }
+          ]
+        },
+        {
+          "id": "kenney.office.building-e",
+          "sha256": "371001ff1f95c35c2f74f69d99eec89ca32070999ef2a776cb1c73d73d824b55",
+          "sizeBytes": 135372,
+          "archiveEntry": "Models/GLB format/building-e.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/building-e.glb",
+              "sizeBytes": 128208,
+              "sha256": "edbe5b49858a3c83e72d3cf496129c06082ef3a3d6005769f8883138e275b456"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 11002,
+              "sha256": "191bec3889aaaca5018380038fecc129ebb5c2182879a099b7b538b3fa050b5d"
+            }
+          ]
+        },
+        {
+          "id": "kenney.office.detail-parasol-a",
+          "sha256": "aa12f430dc400cf13f2f2bfa91fa2e6c53617b094607f1c0b4edcf4595355777",
+          "sizeBytes": 17468,
+          "archiveEntry": "Models/GLB format/detail-parasol-a.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/detail-parasol-a.glb",
+              "sizeBytes": 10320,
+              "sha256": "70e636bea8dc67c3bfd19b163333e824356118458c8c401017322ec43c10a7f7"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 11002,
+              "sha256": "191bec3889aaaca5018380038fecc129ebb5c2182879a099b7b538b3fa050b5d"
+            }
+          ]
+        },
+        {
+          "id": "kenney.office.building-skyscraper-e",
+          "sha256": "a57721a8d63aad0db4bb252eec44f9c4f969a25ded9a1d76f6260ff48a973412",
+          "sizeBytes": 109040,
+          "archiveEntry": "Models/GLB format/building-skyscraper-e.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/building-skyscraper-e.glb",
+              "sizeBytes": 101880,
+              "sha256": "21b58a2f2b18d6a7cf8915e8b947bdb6a6a0706da6cffb5a01677c29f03b5935"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 11002,
+              "sha256": "191bec3889aaaca5018380038fecc129ebb5c2182879a099b7b538b3fa050b5d"
+            }
+          ]
+        },
+        {
+          "id": "kenney.office.building-h",
+          "sha256": "448b0b0a8e69b4a1293315213ada04001822e38111aa47863c01de2754128ee1",
+          "sizeBytes": 134532,
+          "archiveEntry": "Models/GLB format/building-h.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/building-h.glb",
+              "sizeBytes": 127384,
+              "sha256": "6881613ce218bb33a0f56137d4d33b00d307c47e518fbb21ccba1083efbea896"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 11002,
+              "sha256": "191bec3889aaaca5018380038fecc129ebb5c2182879a099b7b538b3fa050b5d"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "source": {
+        "sourceId": "kenney-city-kit-industrial-20261214",
+        "title": "Kenney City Kit (Industrial)",
+        "publisher": "Kenney",
+        "authorAttribution": "Kenney (www.kenney.nl)",
+        "sourcePageUrl": "https://kenney.nl/assets/city-kit-industrial",
+        "downloadUrl": "https://kenney.nl/download-link/6173736574732f636974792d6b69742d696e647573747269616c",
+        "license": {
+          "spdx": "CC0-1.0",
+          "name": "Creative Commons Zero 1.0 Universal",
+          "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "textFile": "assets/catalog/licenses/kenney-city-kit-industrial-20261214-LICENSE.txt",
+          "textSha256": "60a8c5c31191256ec9779dc18745dea6d69c46f4b29703459ce064c1765a59ea",
+          "storage": "gcs",
+          "commercialUse": true,
+          "redistribution": true,
+          "attributionRequired": false,
+          "attributionRecommended": true
+        },
+        "version": "2.0",
+        "downloadedAt": "2026-12-14",
+        "archive": {
+          "fileName": "kenney-city-kit-industrial.zip",
+          "sha256": "5b381164e5760f3830a2dbee43b972deee38b2a695d091b56e238ab2910c96d2",
+          "sizeBytes": 5045077,
+          "storedInRepository": false,
+          "entryRoot": "Models/GLB format/"
+        },
+        "notes": "Mesh buffers and transforms are unchanged. The bundled PNG atlas was downsampled to at most 256\u00d7256 with nearest-neighbor filtering (Sharp 0.35.4); both resources are embedded in each GLB. Redundant default UV transform declarations were removed."
+      },
+      "manifestSha256": "cc9d274d47db0e576d5a51ed1b23714ba0c68a89b8c8e64b9e89bf1f65600662",
+      "assets": [
+        {
+          "id": "kenney.industrial.building-a",
+          "sha256": "d2162574e6d7c5fa3e7107519ae362ba74f21e6649ecd104ec0df97c0264d360",
+          "sizeBytes": 186152,
+          "archiveEntry": "Models/GLB format/building-a.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/building-a.glb",
+              "sizeBytes": 177316,
+              "sha256": "0e6ef8eb1e1bdbb9d06b5496b5daf3066e00eaf74b3fcd61b74072116a1c86cf"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 11986,
+              "sha256": "950f4f891ebd05a2affac810e6eeb0fea1511bc39039b65a3cbf2e17d17bc6a2"
+            }
+          ]
+        },
+        {
+          "id": "kenney.industrial.water-tower",
+          "sha256": "5c18e6f69ac0419267dfd6277e46a743615351f59a78ec6eff19169a5f7e4e31",
+          "sizeBytes": 102716,
+          "archiveEntry": "Models/GLB format/water-tower.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/water-tower.glb",
+              "sizeBytes": 93836,
+              "sha256": "11ac7ae19f32ce889bfe7a9c8e78c8ce8c77b7a76b52fd4ffa439a022ea2ef40"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 11986,
+              "sha256": "950f4f891ebd05a2affac810e6eeb0fea1511bc39039b65a3cbf2e17d17bc6a2"
+            }
+          ]
+        },
+        {
+          "id": "kenney.industrial.chimney-basic",
+          "sha256": "dcc6ee82542409be7e50f5ae0eb693677d5073cc73dbcc56977c59aaa5a27554",
+          "sizeBytes": 17924,
+          "archiveEntry": "Models/GLB format/chimney-basic.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/chimney-basic.glb",
+              "sizeBytes": 9036,
+              "sha256": "e677e15aa89365aaeca4809ed3b48ab113a169191f6cc77fa7bb0d3195597674"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 11986,
+              "sha256": "950f4f891ebd05a2affac810e6eeb0fea1511bc39039b65a3cbf2e17d17bc6a2"
+            }
+          ]
+        },
+        {
+          "id": "kenney.industrial.solar-panel-flat",
+          "sha256": "a3b33ccb9770ecd6f41ce4610c5b8059f6c54ea99d07f07fc694160c81dd5228",
+          "sizeBytes": 22796,
+          "archiveEntry": "Models/GLB format/solar-panel-flat.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/solar-panel-flat.glb",
+              "sizeBytes": 13964,
+              "sha256": "0b10fa196480181d22734e4971f068e2909fb5835fab1857d26748e39b3b6bb1"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 11986,
+              "sha256": "950f4f891ebd05a2affac810e6eeb0fea1511bc39039b65a3cbf2e17d17bc6a2"
+            }
+          ]
+        },
+        {
+          "id": "kenney.industrial.detail-tank-large",
+          "sha256": "59c14f1ae57446c3c034c3907ef50e887bfdc07f84cd4a27d2e800814ebf84be",
+          "sizeBytes": 56336,
+          "archiveEntry": "Models/GLB format/detail-tank-large.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/detail-tank-large.glb",
+              "sizeBytes": 47452,
+              "sha256": "2fbf65dfbae114235dec65cc8730a870cf7d29dd76f9473218e96ee83e9f5f43"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 11986,
+              "sha256": "950f4f891ebd05a2affac810e6eeb0fea1511bc39039b65a3cbf2e17d17bc6a2"
+            }
+          ]
+        },
+        {
+          "id": "kenney.industrial.shipping-container-a",
+          "sha256": "13694e18772accbfb14814333f6378b44a350b25f28e712c0ad60877e216db1e",
+          "sizeBytes": 45520,
+          "archiveEntry": "Models/GLB format/shipping-container-a.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/shipping-container-a.glb",
+              "sizeBytes": 36624,
+              "sha256": "7b2d5ca874c8e659ee6cfd1614f0470b70410b2ddc7620ac83b8954dedeb861d"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 11986,
+              "sha256": "950f4f891ebd05a2affac810e6eeb0fea1511bc39039b65a3cbf2e17d17bc6a2"
+            }
+          ]
+        },
+        {
+          "id": "kenney.industrial.windmill",
+          "sha256": "78990b5c5cfbe2593a5003a9c8cf38413aaef5e3d0b6922993e988a3b536153e",
+          "sizeBytes": 55152,
+          "archiveEntry": "Models/GLB format/windmill.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/windmill.glb",
+              "sizeBytes": 46292,
+              "sha256": "554360a370ab56e3f5affa943971d8bd845245ed97003f1fe58a49ae999f820e"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 11986,
+              "sha256": "950f4f891ebd05a2affac810e6eeb0fea1511bc39039b65a3cbf2e17d17bc6a2"
+            }
+          ]
+        },
+        {
+          "id": "kenney.industrial.building-b",
+          "sha256": "b29805a9c0d556fa33c37e88ede820d76c60219a40592e27fbe6246a29576d16",
+          "sizeBytes": 220876,
+          "archiveEntry": "Models/GLB format/building-b.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/building-b.glb",
+              "sizeBytes": 212040,
+              "sha256": "2ae65bd9166449f0bef438fbefb75d57451cb15c16659d7f22a7d895296a46af"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 11986,
+              "sha256": "950f4f891ebd05a2affac810e6eeb0fea1511bc39039b65a3cbf2e17d17bc6a2"
+            }
+          ]
+        },
+        {
+          "id": "kenney.industrial.detail-tank",
+          "sha256": "a7f623ae25b1dbb7a48780b14947a3ee8c67cec2fbe5829b0aea1bc3cbda434b",
+          "sizeBytes": 40328,
+          "archiveEntry": "Models/GLB format/detail-tank.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/detail-tank.glb",
+              "sizeBytes": 31436,
+              "sha256": "9e955732e4ef9ccff4a4d6967d29d8a7d2f9ed16c903923f2568216d9f0b50d2"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 11986,
+              "sha256": "950f4f891ebd05a2affac810e6eeb0fea1511bc39039b65a3cbf2e17d17bc6a2"
+            }
+          ]
+        },
+        {
+          "id": "kenney.industrial.chimney-large",
+          "sha256": "098c051f96926b250c51f89b871a59ccb086fc5d8bbfcb283458ae23192ed0e1",
+          "sizeBytes": 29808,
+          "archiveEntry": "Models/GLB format/chimney-large.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/chimney-large.glb",
+              "sizeBytes": 20932,
+              "sha256": "fd88d6c971ffb27f5ee5b0df9f7c23ac82f9b6d32e85d3e2066f90a62f92f59f"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 11986,
+              "sha256": "950f4f891ebd05a2affac810e6eeb0fea1511bc39039b65a3cbf2e17d17bc6a2"
+            }
+          ]
+        },
+        {
+          "id": "kenney.industrial.building-c",
+          "sha256": "4adc49ae7d057c1925dd47b8f120971767b0b0c8f9cf075f4f4a14c40b943204",
+          "sizeBytes": 184684,
+          "archiveEntry": "Models/GLB format/building-c.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/building-c.glb",
+              "sizeBytes": 175844,
+              "sha256": "94eb05acef8d8e4c1d817eb12e1c2a1287ffed625879170663a8c4f48786b465"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 11986,
+              "sha256": "950f4f891ebd05a2affac810e6eeb0fea1511bc39039b65a3cbf2e17d17bc6a2"
+            }
+          ]
+        },
+        {
+          "id": "kenney.industrial.solar-panel-landscape",
+          "sha256": "4595cb7c94a6f44620ef86915bd18231a0e4c23f68667c1a8ae2d88009ae7e21",
+          "sizeBytes": 30596,
+          "archiveEntry": "Models/GLB format/solar-panel-landscape.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/solar-panel-landscape.glb",
+              "sizeBytes": 21776,
+              "sha256": "719ae34e0d312e8b2e94d813da2c4147e7b0fcbc4c4a5304fc32e88b4d97402c"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 11986,
+              "sha256": "950f4f891ebd05a2affac810e6eeb0fea1511bc39039b65a3cbf2e17d17bc6a2"
+            }
+          ]
+        },
+        {
+          "id": "kenney.industrial.building-e",
+          "sha256": "1c790422a5e20adf2cfb64add818e77ae8e35954f50348ed1f8364b5094ab285",
+          "sizeBytes": 138232,
+          "archiveEntry": "Models/GLB format/building-e.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/building-e.glb",
+              "sizeBytes": 129400,
+              "sha256": "d61fed5e9502af9c698367ab69d5bc50b673375929e51c22af247dfb1db6cd16"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 11986,
+              "sha256": "950f4f891ebd05a2affac810e6eeb0fea1511bc39039b65a3cbf2e17d17bc6a2"
+            }
+          ]
+        },
+        {
+          "id": "kenney.industrial.building-f",
+          "sha256": "87dc6852ddc1edd361f0bfce2745b740b0561ccc0246096003c87ef5a260b72f",
+          "sizeBytes": 143756,
+          "archiveEntry": "Models/GLB format/building-f.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/building-f.glb",
+              "sizeBytes": 134916,
+              "sha256": "05a91ab02f424ca4f4819c1749e014bc4404cdf2a75242190c066bb24b59cde7"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 11986,
+              "sha256": "950f4f891ebd05a2affac810e6eeb0fea1511bc39039b65a3cbf2e17d17bc6a2"
+            }
+          ]
+        },
+        {
+          "id": "kenney.industrial.building-g",
+          "sha256": "9824eab34d371b9df17fedf8226c28adc1800abfbf488f17f40fd83b7acc3c14",
+          "sizeBytes": 115776,
+          "archiveEntry": "Models/GLB format/building-g.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/building-g.glb",
+              "sizeBytes": 106940,
+              "sha256": "d09d0d53e85989870f39087435f3c8fc788fe68e87589439fa6bf227c2e4a611"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 11986,
+              "sha256": "950f4f891ebd05a2affac810e6eeb0fea1511bc39039b65a3cbf2e17d17bc6a2"
+            }
+          ]
+        },
+        {
+          "id": "kenney.industrial.building-h",
+          "sha256": "92306143b7dd1f6391f61f6ba96b56bd43f31d190b58627fd7fed41e9f2c487b",
+          "sizeBytes": 72480,
+          "archiveEntry": "Models/GLB format/building-h.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/building-h.glb",
+              "sizeBytes": 63644,
+              "sha256": "5a6a6c6824467972ba00b5a3c3cbb19da6e96673bc4e42daf1f09cfd4d2ed0e1"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 11986,
+              "sha256": "950f4f891ebd05a2affac810e6eeb0fea1511bc39039b65a3cbf2e17d17bc6a2"
+            }
+          ]
+        },
+        {
+          "id": "kenney.industrial.building-i",
+          "sha256": "1a92f590797d9415332abcaa1c8d237e9ab015e53a43fc809791b38dca8bdc1f",
+          "sizeBytes": 82684,
+          "archiveEntry": "Models/GLB format/building-i.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/building-i.glb",
+              "sizeBytes": 73848,
+              "sha256": "12d9be598becf2b6d3758d23aba6c573ca2701fca5e77870d2ee5645647765ca"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 11986,
+              "sha256": "950f4f891ebd05a2affac810e6eeb0fea1511bc39039b65a3cbf2e17d17bc6a2"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "source": {
+        "sourceId": "kenney-factory-kit-20261214",
+        "title": "Kenney Factory Kit",
+        "publisher": "Kenney",
+        "authorAttribution": "Kenney (www.kenney.nl)",
+        "sourcePageUrl": "https://kenney.nl/assets/factory-kit",
+        "downloadUrl": "https://kenney.nl/download-link/6173736574732f666163746f72792d6b6974",
+        "license": {
+          "spdx": "CC0-1.0",
+          "name": "Creative Commons Zero 1.0 Universal",
+          "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "textFile": "assets/catalog/licenses/kenney-factory-kit-20261214-LICENSE.txt",
+          "textSha256": "61e86565dd297e143ad631594980eda0a17fc81a4cd7c6d71acf2f5e0cad30b6",
+          "storage": "gcs",
+          "commercialUse": true,
+          "redistribution": true,
+          "attributionRequired": false,
+          "attributionRecommended": true
+        },
+        "version": "3.0",
+        "downloadedAt": "2026-12-14",
+        "archive": {
+          "fileName": "kenney-factory-kit.zip",
+          "sha256": "7e31fb2308e90304672bd15cd18fa9d9f02c03731a8cbc57a8e3e1c181dfb0a7",
+          "sizeBytes": 4511890,
+          "storedInRepository": false,
+          "entryRoot": "Models/GLB format/"
+        },
+        "notes": "Mesh buffers and transforms are unchanged. The bundled PNG atlas was downsampled to at most 256\u00d7256 with nearest-neighbor filtering (Sharp 0.35.4); both resources are embedded in each GLB. Redundant default UV transform declarations were removed."
+      },
+      "manifestSha256": "846a6a1bc9c9fc41b8e3ef4f13999f3c03ad1268c8c5c8bf92311d6448dae87d",
+      "assets": [
+        {
+          "id": "kenney.factory.cone",
+          "sha256": "84e747117ad9d8badcf3444a14163cb9c898a2e3f2da14a87df946927686f338",
+          "sizeBytes": 15436,
+          "archiveEntry": "Models/GLB format/cone.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/cone.glb",
+              "sizeBytes": 7028,
+              "sha256": "deb6ea20fe61bc094f0e64a3d6891b029ff552c5ab00bf57b763798624228e41"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 11813,
+              "sha256": "35d7bd6900dde0208429eeaec87fa17fbf024ed59f3f4eab54bc92802eba9dd7"
+            }
+          ]
+        },
+        {
+          "id": "kenney.factory.cog-a",
+          "sha256": "2d91688e0d707f1f03869218c5f60b95f6c8b2a48d6d4b3813f2c632812514d9",
+          "sizeBytes": 22064,
+          "archiveEntry": "Models/GLB format/cog-a.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/cog-a.glb",
+              "sizeBytes": 13660,
+              "sha256": "71fac911b6f760a97af12fe81814186e84b8d8f8b380f211afe8175baba96a12"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 11813,
+              "sha256": "35d7bd6900dde0208429eeaec87fa17fbf024ed59f3f4eab54bc92802eba9dd7"
+            }
+          ]
+        },
+        {
+          "id": "kenney.factory.machine",
+          "sha256": "8dbabab75ca629a589863e0d8cc914d71638d437b9900ab11eecd4f34c6fad20",
+          "sizeBytes": 34020,
+          "archiveEntry": "Models/GLB format/machine.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/machine.glb",
+              "sizeBytes": 25620,
+              "sha256": "a39e3042bcb7789274428357383317d70e1c31906e5301c99e7d9e90ac584863"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 11813,
+              "sha256": "35d7bd6900dde0208429eeaec87fa17fbf024ed59f3f4eab54bc92802eba9dd7"
+            }
+          ]
+        },
+        {
+          "id": "kenney.factory.box-large",
+          "sha256": "880533b5704007ff272b6a836a97a84f538e5b952fe4c1d6bfd8285b6fad6758",
+          "sizeBytes": 15896,
+          "archiveEntry": "Models/GLB format/box-large.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/box-large.glb",
+              "sizeBytes": 7496,
+              "sha256": "f5c7a7b4d7ec48c2695dc5241d62a38dbb54b487e6be0f089548582c91bacdfd"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 11813,
+              "sha256": "35d7bd6900dde0208429eeaec87fa17fbf024ed59f3f4eab54bc92802eba9dd7"
+            }
+          ]
+        },
+        {
+          "id": "kenney.factory.crane-lift",
+          "sha256": "70df8a02c5ac0719372aa80b045a7887831f9f4a4091f0df750f00a766a0410f",
+          "sizeBytes": 40184,
+          "archiveEntry": "Models/GLB format/crane-lift.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/crane-lift.glb",
+              "sizeBytes": 31836,
+              "sha256": "060197cd67598ed4359ecbcb0af980d4505992213c1ab6cc9f56812dff7bbf07"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 11813,
+              "sha256": "35d7bd6900dde0208429eeaec87fa17fbf024ed59f3f4eab54bc92802eba9dd7"
+            }
+          ]
+        },
+        {
+          "id": "kenney.factory.machine-bed",
+          "sha256": "313493d2bd0748770b073e5ef2ac0c0354d9f857b00fe87e4ca13b0a586e44d0",
+          "sizeBytes": 60552,
+          "archiveEntry": "Models/GLB format/machine-bed.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/machine-bed.glb",
+              "sizeBytes": 52136,
+              "sha256": "17dc8afaa1cd627d1cdb59691b5921ba85846a0b7aeb9c3c6d885fe27db77878"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 11813,
+              "sha256": "35d7bd6900dde0208429eeaec87fa17fbf024ed59f3f4eab54bc92802eba9dd7"
+            }
+          ]
+        },
+        {
+          "id": "kenney.factory.robot-arm-a",
+          "sha256": "cac9b52dba9b1fe54237f3c2004eae0f6534ab100ee94c0bc68d67b0743e5f95",
+          "sizeBytes": 58704,
+          "archiveEntry": "Models/GLB format/robot-arm-a.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/robot-arm-a.glb",
+              "sizeBytes": 50592,
+              "sha256": "ad3f766791adadd1cfb5ccc27d2b2ac8787848282f2a15b3c407f350dc281b68"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 11813,
+              "sha256": "35d7bd6900dde0208429eeaec87fa17fbf024ed59f3f4eab54bc92802eba9dd7"
+            }
+          ]
+        },
+        {
+          "id": "kenney.factory.screen-flat",
+          "sha256": "6125d5f582155385f2c52d36933a9e72cf79c3247b2f1d0b1185e1d1a71e5b76",
+          "sizeBytes": 19924,
+          "archiveEntry": "Models/GLB format/screen-flat.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/screen-flat.glb",
+              "sizeBytes": 11524,
+              "sha256": "5d4ff7eace6f6c1164f00e4d68d615e1e5b61b34b7e6d826537dd1968c8c2a88"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 11813,
+              "sha256": "35d7bd6900dde0208429eeaec87fa17fbf024ed59f3f4eab54bc92802eba9dd7"
+            }
+          ]
+        },
+        {
+          "id": "kenney.factory.catwalk-corner",
+          "sha256": "1012db7494fd4c9ff6eb5e7b7a1536698aa18a0b37847a017051d194e8d4e0d9",
+          "sizeBytes": 58004,
+          "archiveEntry": "Models/GLB format/catwalk-corner.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/catwalk-corner.glb",
+              "sizeBytes": 49600,
+              "sha256": "aa797b48556a723f96c415c8608a2ededd0d1a4bdce735231047cde8762b7de1"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 11813,
+              "sha256": "35d7bd6900dde0208429eeaec87fa17fbf024ed59f3f4eab54bc92802eba9dd7"
+            }
+          ]
+        },
+        {
+          "id": "kenney.factory.warning-orange",
+          "sha256": "2ed305702331ff70444c35cfbb15c1b67d3fceb7aaad966e3a0173d8e283434b",
+          "sizeBytes": 24536,
+          "archiveEntry": "Models/GLB format/warning-orange.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/warning-orange.glb",
+              "sizeBytes": 16136,
+              "sha256": "07974e9e78c2b2d2ed8198461a7fbac86d1744490ab687817543a07f163aa7d0"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 11813,
+              "sha256": "35d7bd6900dde0208429eeaec87fa17fbf024ed59f3f4eab54bc92802eba9dd7"
+            }
+          ]
+        },
+        {
+          "id": "kenney.factory.hopper-high-round",
+          "sha256": "210d8d08032f219202c3e34c49e26ac6738551cb02b53bcae6366d888ddb885f",
+          "sizeBytes": 25044,
+          "archiveEntry": "Models/GLB format/hopper-high-round.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/hopper-high-round.glb",
+              "sizeBytes": 16644,
+              "sha256": "b07d0f43ce8e2c007cc298abcefd577672625edd3323ef3a99c6d8dec6521975"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 11813,
+              "sha256": "35d7bd6900dde0208429eeaec87fa17fbf024ed59f3f4eab54bc92802eba9dd7"
+            }
+          ]
+        },
+        {
+          "id": "kenney.factory.arrow-basic-rounded",
+          "sha256": "e114a539a76c05eb04146ad2955b529f0836919b20207440b1afb886d8a18e87",
+          "sizeBytes": 13524,
+          "archiveEntry": "Models/GLB format/arrow-basic-rounded.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/arrow-basic-rounded.glb",
+              "sizeBytes": 5120,
+              "sha256": "317b24b0852264ca12b2d278bde3d177ca02ff0e8f4da32c79fe95f0b9036259"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 11813,
+              "sha256": "35d7bd6900dde0208429eeaec87fa17fbf024ed59f3f4eab54bc92802eba9dd7"
+            }
+          ]
+        },
+        {
+          "id": "kenney.factory.indicator-special-area",
+          "sha256": "8e10b2beb4b9103f94a0790c0771497474bb77d510a81648ce24dd3169b8e2e6",
+          "sizeBytes": 11432,
+          "archiveEntry": "Models/GLB format/indicator-special-area.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/indicator-special-area.glb",
+              "sizeBytes": 3036,
+              "sha256": "e25844c88fbda7565f672021540a98506ec66e63d7091b446c0b6e5a70953d00"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 11813,
+              "sha256": "35d7bd6900dde0208429eeaec87fa17fbf024ed59f3f4eab54bc92802eba9dd7"
+            }
+          ]
+        },
+        {
+          "id": "kenney.factory.conveyor-bars-fence-slope",
+          "sha256": "f4fb1505b2b37646c889f8d8ee079288f84c54ba530a81fc268e3fe55db5b2f1",
+          "sizeBytes": 37728,
+          "archiveEntry": "Models/GLB format/conveyor-bars-fence-slope.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/conveyor-bars-fence-slope.glb",
+              "sizeBytes": 29328,
+              "sha256": "72a256a0536c9c22710e2b4aa75fd70148acb60103e4dd919b5b9e21ddfb93e9"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 11813,
+              "sha256": "35d7bd6900dde0208429eeaec87fa17fbf024ed59f3f4eab54bc92802eba9dd7"
+            }
+          ]
+        },
+        {
+          "id": "kenney.factory.box-long",
+          "sha256": "454a5906a5cee6d2ac7e032532a8f61d6d64601d5434eb8182c453d84bcc4bd8",
+          "sizeBytes": 15896,
+          "archiveEntry": "Models/GLB format/box-long.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/box-long.glb",
+              "sizeBytes": 7492,
+              "sha256": "6a6d7bfed3058809a9833606a6a3e78a156b6f3d898fba59fc054c62b5499c94"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 11813,
+              "sha256": "35d7bd6900dde0208429eeaec87fa17fbf024ed59f3f4eab54bc92802eba9dd7"
+            }
+          ]
+        },
+        {
+          "id": "kenney.factory.scanner-low",
+          "sha256": "31e98d7368f2551665b23f790ce50622581ed203bce3cf38d112f6c9ded098c8",
+          "sizeBytes": 30592,
+          "archiveEntry": "Models/GLB format/scanner-low.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/scanner-low.glb",
+              "sizeBytes": 22192,
+              "sha256": "0baa337bc3c653522ce01baa09cc02b8810640225e823fe735dc8e4167a7913b"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 11813,
+              "sha256": "35d7bd6900dde0208429eeaec87fa17fbf024ed59f3f4eab54bc92802eba9dd7"
+            }
+          ]
+        },
+        {
+          "id": "kenney.factory.crane-magnet",
+          "sha256": "91392ed016abc8b1db61d415779c263e2678d17f8c216ea91e67021793e4e27a",
+          "sizeBytes": 25308,
+          "archiveEntry": "Models/GLB format/crane-magnet.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/crane-magnet.glb",
+              "sizeBytes": 16912,
+              "sha256": "9ed1d4690e03fd4cafcd30d182b2319cc6c743794a50108332cab9d76a083f6e"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 11813,
+              "sha256": "35d7bd6900dde0208429eeaec87fa17fbf024ed59f3f4eab54bc92802eba9dd7"
+            }
+          ]
+        },
+        {
+          "id": "kenney.factory.catwalk-cross",
+          "sha256": "a4cb6bea1c699730b07e86fda2d8885df24e1cadf98bd4d2dc4461be5cda71fc",
+          "sizeBytes": 29500,
+          "archiveEntry": "Models/GLB format/catwalk-cross.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/catwalk-cross.glb",
+              "sizeBytes": 21080,
+              "sha256": "9d566e8de315a62ef66e5a86d0cd97e0f75eaaa380a0a57680e3a06b1506d996"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 11813,
+              "sha256": "35d7bd6900dde0208429eeaec87fa17fbf024ed59f3f4eab54bc92802eba9dd7"
+            }
+          ]
+        },
+        {
+          "id": "kenney.factory.warning-traffic",
+          "sha256": "b85dda379871e0715c94493d18857efca4b1c05511cdddf7c937ce6c57f41c89",
+          "sizeBytes": 26592,
+          "archiveEntry": "Models/GLB format/warning-traffic.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/warning-traffic.glb",
+              "sizeBytes": 18192,
+              "sha256": "b231e97424839b252e80555bc97d7360d2f04006cb3919675725a297bae049cd"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 11813,
+              "sha256": "35d7bd6900dde0208429eeaec87fa17fbf024ed59f3f4eab54bc92802eba9dd7"
+            }
+          ]
+        },
+        {
+          "id": "kenney.factory.hopper-high-square",
+          "sha256": "45ceff5c9aa17a94dde32318d31651bb5227da8c7c363c27791023011118baa1",
+          "sizeBytes": 19704,
+          "archiveEntry": "Models/GLB format/hopper-high-square.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/hopper-high-square.glb",
+              "sizeBytes": 11308,
+              "sha256": "ebb427e3ab2bc1fabca3a0deadca1f65164943630c073f61d1a01029edb37f01"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 11813,
+              "sha256": "35d7bd6900dde0208429eeaec87fa17fbf024ed59f3f4eab54bc92802eba9dd7"
+            }
+          ]
+        },
+        {
+          "id": "kenney.factory.conveyor-bars-fence",
+          "sha256": "58ca9b1a0cf41afd00746d11cd7d4859f0a82c0890762cf80b3597fae2759236",
+          "sizeBytes": 37684,
+          "archiveEntry": "Models/GLB format/conveyor-bars-fence.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/conveyor-bars-fence.glb",
+              "sizeBytes": 29288,
+              "sha256": "a74427df45a69d714759bd76cd23014d3db8d8964e3222984078ea76cfcaadcb"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 11813,
+              "sha256": "35d7bd6900dde0208429eeaec87fa17fbf024ed59f3f4eab54bc92802eba9dd7"
+            }
+          ]
+        },
+        {
+          "id": "kenney.factory.screen-hanging-small",
+          "sha256": "b5314ad45e6cabf47724c323c23679bc051d773c842f2039f08b2e6ae1a04204",
+          "sizeBytes": 17180,
+          "archiveEntry": "Models/GLB format/screen-hanging-small.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/screen-hanging-small.glb",
+              "sizeBytes": 8776,
+              "sha256": "64cec276939dfd7925a73d399e1b32a643fe65a937bc1aab86d98677eebff760"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 11813,
+              "sha256": "35d7bd6900dde0208429eeaec87fa17fbf024ed59f3f4eab54bc92802eba9dd7"
+            }
+          ]
+        },
+        {
+          "id": "kenney.factory.indicator-special-arrow",
+          "sha256": "c8e652a41412f5627031408ee21fe5440bdf3044a5a62ecf2820a83a0e17bb8a",
+          "sizeBytes": 10896,
+          "archiveEntry": "Models/GLB format/indicator-special-arrow.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/indicator-special-arrow.glb",
+              "sizeBytes": 2500,
+              "sha256": "3cd514de3e283705df2baccf7cea62a70ba64e87311252fe26788be4377c0d49"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 11813,
+              "sha256": "35d7bd6900dde0208429eeaec87fa17fbf024ed59f3f4eab54bc92802eba9dd7"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "source": {
+        "sourceId": "kenney-holiday-kit-20261214",
+        "title": "Kenney Holiday Kit",
+        "publisher": "Kenney",
+        "authorAttribution": "Kenney (www.kenney.nl)",
+        "sourcePageUrl": "https://kenney.nl/assets/holiday-kit",
+        "downloadUrl": "https://kenney.nl/download-link/6173736574732f686f6c696461792d6b6974",
+        "license": {
+          "spdx": "CC0-1.0",
+          "name": "Creative Commons Zero 1.0 Universal",
+          "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "textFile": "assets/catalog/licenses/kenney-holiday-kit-20261214-LICENSE.txt",
+          "textSha256": "6010f677d95f3ab7935faf873d8f4eb96ad1e5f02fd0e4659c9d92852b768d6a",
+          "storage": "gcs",
+          "commercialUse": true,
+          "redistribution": true,
+          "attributionRequired": false,
+          "attributionRecommended": true
+        },
+        "version": "2.0",
+        "downloadedAt": "2026-12-14",
+        "archive": {
+          "fileName": "kenney-holiday-kit.zip",
+          "sha256": "fde4d514d7297388d98058e8933ff614e071886f7ce57f9aea4b00d7698dd769",
+          "sizeBytes": 4482244,
+          "storedInRepository": false,
+          "entryRoot": "Models/GLB format/"
+        },
+        "notes": "Mesh buffers and transforms are unchanged. The bundled PNG atlas was downsampled to at most 256\u00d7256 with nearest-neighbor filtering (Sharp 0.35.4); both resources are embedded in each GLB. Redundant default UV transform declarations were removed."
+      },
+      "manifestSha256": "14ce2cf4fa5e6c4adbe2ed72b2489b59b1f4bfef9624553dc85788eef7a9b7c8",
+      "assets": [
+        {
+          "id": "kenney.winter.reindeer",
+          "sha256": "d674501599cd5d42a52d2ef651c550066eed3dcf455963254d4214916fd178da",
+          "sizeBytes": 89888,
+          "archiveEntry": "Models/GLB format/reindeer.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/reindeer.glb",
+              "sizeBytes": 83656,
+              "sha256": "b13c2155cb93f1dfcc0f818b4321501374611e1b3260ed4f395e2aec617815be"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 12777,
+              "sha256": "015fcc1664be7576f468a98bc4f5f329ef8b3c9caef0d85b2a4dc0ca69516863"
+            }
+          ]
+        },
+        {
+          "id": "kenney.winter.sled-long",
+          "sha256": "f8c3f867b9398bf2d5ac4970995cde537e13be3a1ca246b615df668abe4df6dc",
+          "sizeBytes": 27396,
+          "archiveEntry": "Models/GLB format/sled-long.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/sled-long.glb",
+              "sizeBytes": 21156,
+              "sha256": "ab8ffe424e2b577edb60ef8f7b73e01cf448276b532d72b6ff7640a6a49aa1d5"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 12777,
+              "sha256": "015fcc1664be7576f468a98bc4f5f329ef8b3c9caef0d85b2a4dc0ca69516863"
+            }
+          ]
+        },
+        {
+          "id": "kenney.winter.nutcracker",
+          "sha256": "f352bdca7e1eb7cda55dd4e9c220b5fc8b08ab82346b30e37fb5a07c1cbeff51",
+          "sizeBytes": 80756,
+          "archiveEntry": "Models/GLB format/nutcracker.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/nutcracker.glb",
+              "sizeBytes": 74528,
+              "sha256": "a69d1e71903ef07d70d9b44ef7a17d855af784a9125069890a157e8abbd0a1e5"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 12777,
+              "sha256": "015fcc1664be7576f468a98bc4f5f329ef8b3c9caef0d85b2a4dc0ca69516863"
+            }
+          ]
+        },
+        {
+          "id": "kenney.winter.bench-short",
+          "sha256": "9695faf0fd40a2164c2977ee3e85b059e2227b162a720eda93c75486fba2f182",
+          "sizeBytes": 22196,
+          "archiveEntry": "Models/GLB format/bench-short.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/bench-short.glb",
+              "sizeBytes": 15972,
+              "sha256": "b08d4e8863532f2867f5a41221e20639cb30ed517b764560617b0b7186c3ee3d"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 12777,
+              "sha256": "015fcc1664be7576f468a98bc4f5f329ef8b3c9caef0d85b2a4dc0ca69516863"
+            }
+          ]
+        },
+        {
+          "id": "kenney.winter.cabin-fence",
+          "sha256": "a2367c3735b16e0b03cfe24bc83041c4303e0b82fcbc5e7fcde73319ffb17f0c",
+          "sizeBytes": 13496,
+          "archiveEntry": "Models/GLB format/cabin-fence.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/cabin-fence.glb",
+              "sizeBytes": 7280,
+              "sha256": "18f99ef86a3703cc3bd4109d3141e26f481b566ebf29f2efbb472c13d5511152"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 12777,
+              "sha256": "015fcc1664be7576f468a98bc4f5f329ef8b3c9caef0d85b2a4dc0ca69516863"
+            }
+          ]
+        },
+        {
+          "id": "kenney.winter.floor-stone",
+          "sha256": "4adcf478955c73091fcc34cd315f3733f557b1b04ced20b926ca93fca901f1ea",
+          "sizeBytes": 12472,
+          "archiveEntry": "Models/GLB format/floor-stone.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/floor-stone.glb",
+              "sizeBytes": 6240,
+              "sha256": "ea4cb3ff2999afc8eb1f5f35f3e6816b08ed7dc19d89a2495f03f1ffe7464ff7"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 12777,
+              "sha256": "015fcc1664be7576f468a98bc4f5f329ef8b3c9caef0d85b2a4dc0ca69516863"
+            }
+          ]
+        },
+        {
+          "id": "kenney.winter.rocks-large",
+          "sha256": "f7b5f9830f1d5ac2fa7b7fac7645cbc65b17bc389e6fed114f396be2b5201d41",
+          "sizeBytes": 76240,
+          "archiveEntry": "Models/GLB format/rocks-large.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/rocks-large.glb",
+              "sizeBytes": 70008,
+              "sha256": "c00f2dfa322bb7a724f027f4f762e06c12488391c953e0dcd15251ae5e4362c3"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 12777,
+              "sha256": "015fcc1664be7576f468a98bc4f5f329ef8b3c9caef0d85b2a4dc0ca69516863"
+            }
+          ]
+        },
+        {
+          "id": "kenney.winter.snow-bunker",
+          "sha256": "3c0a6944ad4e07e190b931f383f480a5843a1dc6fa5fbb0f1086b91f834f2290",
+          "sizeBytes": 32740,
+          "archiveEntry": "Models/GLB format/snow-bunker.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/snow-bunker.glb",
+              "sizeBytes": 26504,
+              "sha256": "29ba05b4e0b593f31056118b8ce76d9cdaf0f8cb13ae505d6c58920cc2041bf2"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 12777,
+              "sha256": "015fcc1664be7576f468a98bc4f5f329ef8b3c9caef0d85b2a4dc0ca69516863"
+            }
+          ]
+        },
+        {
+          "id": "kenney.winter.snowflake-a",
+          "sha256": "0569b572a873c8b7595b71e6e68b4c96373ef0c4e2a85ada50307e823a41b111",
+          "sizeBytes": 30428,
+          "archiveEntry": "Models/GLB format/snowflake-a.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/snowflake-a.glb",
+              "sizeBytes": 24204,
+              "sha256": "efe937959a3841eb4207affe010186b262701a8c9eb17c3157688e66a5c15e99"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 12777,
+              "sha256": "015fcc1664be7576f468a98bc4f5f329ef8b3c9caef0d85b2a4dc0ca69516863"
+            }
+          ]
+        },
+        {
+          "id": "kenney.winter.snowman-hat",
+          "sha256": "2b35b1e803a2780c1ba61c84cccd5ee16b1aa919903c25626c92ee9547a03217",
+          "sizeBytes": 62512,
+          "archiveEntry": "Models/GLB format/snowman-hat.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/snowman-hat.glb",
+              "sizeBytes": 56284,
+              "sha256": "3734abb86420eda3278012beccc7344afc39161415c10422a20a6ae5fa4e338f"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 12777,
+              "sha256": "015fcc1664be7576f468a98bc4f5f329ef8b3c9caef0d85b2a4dc0ca69516863"
+            }
+          ]
+        },
+        {
+          "id": "kenney.winter.train-tender",
+          "sha256": "3b5bec2157a2bca4db71431e67c7d8c896528d63828494441d9921f28e33a709",
+          "sizeBytes": 34720,
+          "archiveEntry": "Models/GLB format/train-tender.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/train-tender.glb",
+              "sizeBytes": 28492,
+              "sha256": "084ec30cea55b6492e6a38848f8f352e5727c887a165384591b6ef5695d02af9"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 12777,
+              "sha256": "015fcc1664be7576f468a98bc4f5f329ef8b3c9caef0d85b2a4dc0ca69516863"
+            }
+          ]
+        },
+        {
+          "id": "kenney.winter.festivus-pole",
+          "sha256": "3fb026cff423e45b42a81c118dd1df9ef23d42c5fd6770f8b76f88c5784b7532",
+          "sizeBytes": 13508,
+          "archiveEntry": "Models/GLB format/festivus-pole.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/festivus-pole.glb",
+              "sizeBytes": 7284,
+              "sha256": "23cf274b464fa68652b823e2bf45e06a10ebcc79a44d7ab673b13ef6a96796fe"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 12777,
+              "sha256": "015fcc1664be7576f468a98bc4f5f329ef8b3c9caef0d85b2a4dc0ca69516863"
+            }
+          ]
+        },
+        {
+          "id": "kenney.winter.cabin-wall-low",
+          "sha256": "0095b5a5bb94ae3102718cd0f9853aed44654eafe709469adff4a6a3fce21c46",
+          "sizeBytes": 10936,
+          "archiveEntry": "Models/GLB format/cabin-wall-low.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/cabin-wall-low.glb",
+              "sizeBytes": 4716,
+              "sha256": "60bbc8dd385a493d81cd324db3f9634d69b3884baf779b410d2401abcea72afe"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 12777,
+              "sha256": "015fcc1664be7576f468a98bc4f5f329ef8b3c9caef0d85b2a4dc0ca69516863"
+            }
+          ]
+        },
+        {
+          "id": "kenney.winter.cabin-window-a",
+          "sha256": "02cda1d3a5c11f62191d772cb07fdd20252c75fd5be311db07648bd21f990400",
+          "sizeBytes": 28096,
+          "archiveEntry": "Models/GLB format/cabin-window-a.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/cabin-window-a.glb",
+              "sizeBytes": 21872,
+              "sha256": "70feaa3b92ecade532f93af5afc695d43be2d51b2399651b2e18b4a050cd4cb4"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 12777,
+              "sha256": "015fcc1664be7576f468a98bc4f5f329ef8b3c9caef0d85b2a4dc0ca69516863"
+            }
+          ]
+        },
+        {
+          "id": "kenney.winter.lights-colored",
+          "sha256": "3eccdfa205f96a4ec59422ca3ac2f87bc8325d48bad5584fd6b0fdcc7134eb15",
+          "sizeBytes": 84392,
+          "archiveEntry": "Models/GLB format/lights-colored.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/lights-colored.glb",
+              "sizeBytes": 78172,
+              "sha256": "edaa6ff8c504257e6f58b7cf3c5498d35ebc11a7a3b1d81cd10abaef87c01dff"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 12777,
+              "sha256": "015fcc1664be7576f468a98bc4f5f329ef8b3c9caef0d85b2a4dc0ca69516863"
+            }
+          ]
+        },
+        {
+          "id": "kenney.winter.present-a-cube",
+          "sha256": "63e35a2d2f2def8f2143a267755c4ec663ddf9e1f9a5806070a7e771e35fd40d",
+          "sizeBytes": 25128,
+          "archiveEntry": "Models/GLB format/present-a-cube.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/present-a-cube.glb",
+              "sizeBytes": 18944,
+              "sha256": "6b41be140855d42aeda4bde41fa4eaaea19fb1f2d36289cd10fcd742f2003423"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 12777,
+              "sha256": "015fcc1664be7576f468a98bc4f5f329ef8b3c9caef0d85b2a4dc0ca69516863"
+            }
+          ]
+        },
+        {
+          "id": "kenney.winter.gingerbread-man",
+          "sha256": "218c7b32c72f3a4b68489651419cab8465b4b75fe52a104332f9a8019b7a3a88",
+          "sizeBytes": 20032,
+          "archiveEntry": "Models/GLB format/gingerbread-man.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/gingerbread-man.glb",
+              "sizeBytes": 13808,
+              "sha256": "cea459983f5c02a70c2ad95e445b4b289ee100503637e8e57f943bab277a8fdd"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 12777,
+              "sha256": "015fcc1664be7576f468a98bc4f5f329ef8b3c9caef0d85b2a4dc0ca69516863"
+            }
+          ]
+        },
+        {
+          "id": "kenney.winter.kwanzaa-kikombe",
+          "sha256": "917f87c291fcff8e4164616f5ca8791977ed3ba2d3b0441ca2038468012d5a55",
+          "sizeBytes": 23684,
+          "archiveEntry": "Models/GLB format/kwanzaa-kikombe.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/kwanzaa-kikombe.glb",
+              "sizeBytes": 17456,
+              "sha256": "d6419802357df26ac1c8a314367ec9275fef22d9096ab1c5e92ae724a4cfb0d5"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 12777,
+              "sha256": "015fcc1664be7576f468a98bc4f5f329ef8b3c9caef0d85b2a4dc0ca69516863"
+            }
+          ]
+        },
+        {
+          "id": "kenney.winter.lantern-hanging",
+          "sha256": "0b2016d94af07b96a9c987bacb67cfd60151a18718d480afe1e104f090d82a68",
+          "sizeBytes": 22176,
+          "archiveEntry": "Models/GLB format/lantern-hanging.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/lantern-hanging.glb",
+              "sizeBytes": 15952,
+              "sha256": "1d7e3bfce9373db6f0a5115df399397f265ae9b7ebef694717ac29d5978337c7"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 12777,
+              "sha256": "015fcc1664be7576f468a98bc4f5f329ef8b3c9caef0d85b2a4dc0ca69516863"
+            }
+          ]
+        },
+        {
+          "id": "kenney.winter.sock-green-cane",
+          "sha256": "357cbd8bd495d4447f33451f677449907edb03648676a5a85a2e3f2a2055b412",
+          "sizeBytes": 27060,
+          "archiveEntry": "Models/GLB format/sock-green-cane.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/sock-green-cane.glb",
+              "sizeBytes": 20824,
+              "sha256": "9f6df4ebffe482db3d43f9d747c5b8d5512e1574f2ab8f59a71a7b084633905d"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 12777,
+              "sha256": "015fcc1664be7576f468a98bc4f5f329ef8b3c9caef0d85b2a4dc0ca69516863"
+            }
+          ]
+        },
+        {
+          "id": "kenney.winter.candy-cane-green",
+          "sha256": "96ee7b0dc03def7e9a346ffe5fb2c88d3f3595af923fab3074d86b213805f2d3",
+          "sizeBytes": 14220,
+          "archiveEntry": "Models/GLB format/candy-cane-green.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/candy-cane-green.glb",
+              "sizeBytes": 7996,
+              "sha256": "fce9b61f00a92ccef1e4d4cf4108a94cef3df8727f68b47506e13fc55db20d1d"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 12777,
+              "sha256": "015fcc1664be7576f468a98bc4f5f329ef8b3c9caef0d85b2a4dc0ca69516863"
+            }
+          ]
+        },
+        {
+          "id": "kenney.winter.hanukkah-dreidel",
+          "sha256": "af640d6f2d1f713672704969c15720eb1f84f477fbf467fb25601157b226dc3b",
+          "sizeBytes": 11984,
+          "archiveEntry": "Models/GLB format/hanukkah-dreidel.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/hanukkah-dreidel.glb",
+              "sizeBytes": 5760,
+              "sha256": "95f8f70252aa2e3da35586453aa3e422b74c365d6ac643de846ea177d6de6f65"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 12777,
+              "sha256": "015fcc1664be7576f468a98bc4f5f329ef8b3c9caef0d85b2a4dc0ca69516863"
+            }
+          ]
+        },
+        {
+          "id": "kenney.winter.train-locomotive",
+          "sha256": "8b0ac30a50bb956a9f4a1065ec37938c85bec1f211e7169f38edf2230c892d08",
+          "sizeBytes": 77244,
+          "archiveEntry": "Models/GLB format/train-locomotive.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/train-locomotive.glb",
+              "sizeBytes": 71020,
+              "sha256": "9d3457ce856a07f9793194d00042260fb215f9352889131aa9687fa1905e45c9"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 12777,
+              "sha256": "015fcc1664be7576f468a98bc4f5f329ef8b3c9caef0d85b2a4dc0ca69516863"
+            }
+          ]
+        },
+        {
+          "id": "kenney.winter.wreath-decorated",
+          "sha256": "2db31e3af518bf59e4c1a3e772dec4b4ab067660f984af383a53e4ad7a81a769",
+          "sizeBytes": 99644,
+          "archiveEntry": "Models/GLB format/wreath-decorated.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/wreath-decorated.glb",
+              "sizeBytes": 93416,
+              "sha256": "643709c4bc32d4a14e1aaddbf82b09e3136a8988be4c171be129531b3b167ab3"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 12777,
+              "sha256": "015fcc1664be7576f468a98bc4f5f329ef8b3c9caef0d85b2a4dc0ca69516863"
+            }
+          ]
+        },
+        {
+          "id": "kenney.winter.cabin-roof-chimney",
+          "sha256": "95fde49aec639fa9e768f2e1d1aafe26a382bb433847e80b2efd06618f1af354",
+          "sizeBytes": 17296,
+          "archiveEntry": "Models/GLB format/cabin-roof-chimney.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/cabin-roof-chimney.glb",
+              "sizeBytes": 11068,
+              "sha256": "fdee44be5069104ff9e8bd0b57a35411948b1fbc8a390d6907902c652eaed562"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 12777,
+              "sha256": "015fcc1664be7576f468a98bc4f5f329ef8b3c9caef0d85b2a4dc0ca69516863"
+            }
+          ]
+        },
+        {
+          "id": "kenney.winter.trainset-rail-bend",
+          "sha256": "3aad04490014a22ed64ae414abd6a0cc7554af5b47fda7ad6b0fd56cf0793ab2",
+          "sizeBytes": 18900,
+          "archiveEntry": "Models/GLB format/trainset-rail-bend.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/trainset-rail-bend.glb",
+              "sizeBytes": 12672,
+              "sha256": "778bf160a7254d9296a6975d7c4927ffcb40ef88e6f34aae595e40129b7f9d36"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 12777,
+              "sha256": "015fcc1664be7576f468a98bc4f5f329ef8b3c9caef0d85b2a4dc0ca69516863"
+            }
+          ]
+        },
+        {
+          "id": "kenney.winter.cabin-corner-bottom",
+          "sha256": "2b63732ad4c82ac67e591367e9431e6d017be698d4378006d80a1e3b3cca2b7e",
+          "sizeBytes": 11348,
+          "archiveEntry": "Models/GLB format/cabin-corner-bottom.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/cabin-corner-bottom.glb",
+              "sizeBytes": 5124,
+              "sha256": "2702a769c258d3ce68d56b34c0ac6c9458e390dfe301379e4a58e02d9408b6aa"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 12777,
+              "sha256": "015fcc1664be7576f468a98bc4f5f329ef8b3c9caef0d85b2a4dc0ca69516863"
+            }
+          ]
+        },
+        {
+          "id": "kenney.winter.tree-decorated-snow",
+          "sha256": "ba2bb95195baf556b626c7df61212623d3989a60d6be01c63708d42dac4e9ce8",
+          "sizeBytes": 91424,
+          "archiveEntry": "Models/GLB format/tree-decorated-snow.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/tree-decorated-snow.glb",
+              "sizeBytes": 85204,
+              "sha256": "1d21821506f5bed1ebf65c965ebe827470738116763cb5b0e37f7537d62773f1"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 12777,
+              "sha256": "015fcc1664be7576f468a98bc4f5f329ef8b3c9caef0d85b2a4dc0ca69516863"
+            }
+          ]
+        },
+        {
+          "id": "kenney.winter.cabin-doorway-center",
+          "sha256": "212e56d6f914fb532b3639d99092d89322259d27a1091a14ced40a98fe3af2d2",
+          "sizeBytes": 10320,
+          "archiveEntry": "Models/GLB format/cabin-doorway-center.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/cabin-doorway-center.glb",
+              "sizeBytes": 4096,
+              "sha256": "afdc6cfaeee2af0ea15e75fffaa2bf8a512bfe1fccc97032f313a4c27edccbf5"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 12777,
+              "sha256": "015fcc1664be7576f468a98bc4f5f329ef8b3c9caef0d85b2a4dc0ca69516863"
+            }
+          ]
+        },
+        {
+          "id": "kenney.winter.cabin-overhang-doorway",
+          "sha256": "63a21100b5474e1a3f52301bd09a26b0c0dcf23e543f348aeeb73b0762f1dd83",
+          "sizeBytes": 26224,
+          "archiveEntry": "Models/GLB format/cabin-overhang-doorway.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/cabin-overhang-doorway.glb",
+              "sizeBytes": 20000,
+              "sha256": "93a667533de980085f384e5db9b8cc2022b6fec0023b02bc6ceb776bb3c0e894"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 12777,
+              "sha256": "015fcc1664be7576f468a98bc4f5f329ef8b3c9caef0d85b2a4dc0ca69516863"
+            }
+          ]
+        },
+        {
+          "id": "kenney.winter.train-wagon-flat-short",
+          "sha256": "47d4862bc274c63f4fe9021b42ef19d9e0f3344bc175264ce433fe18d77cecf9",
+          "sizeBytes": 38060,
+          "archiveEntry": "Models/GLB format/train-wagon-flat-short.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/train-wagon-flat-short.glb",
+              "sizeBytes": 31832,
+              "sha256": "0430567fc638f3aa30607eb79467669f2e002927620b6c1a54aa82e97922fb7f"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 12777,
+              "sha256": "015fcc1664be7576f468a98bc4f5f329ef8b3c9caef0d85b2a4dc0ca69516863"
+            }
+          ]
+        },
+        {
+          "id": "kenney.winter.lantern",
+          "sha256": "933ca2465e2fbf4d0e37660497a1251467d5447c7765ce0bc727ec0bdcf63ce1",
+          "sizeBytes": 23884,
+          "archiveEntry": "Models/GLB format/lantern.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/lantern.glb",
+              "sizeBytes": 17636,
+              "sha256": "42c4851862b3ea223c49e387c10353b4ee3cfb95dc178020bcabd123d0abeb85"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 12777,
+              "sha256": "015fcc1664be7576f468a98bc4f5f329ef8b3c9caef0d85b2a4dc0ca69516863"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "source": {
+        "sourceId": "kenney-survival-kit-20261214",
+        "title": "Kenney Survival Kit",
+        "publisher": "Kenney",
+        "authorAttribution": "Kenney (www.kenney.nl)",
+        "sourcePageUrl": "https://kenney.nl/assets/survival-kit",
+        "downloadUrl": "https://kenney.nl/download-link/6173736574732f737572766976616c2d6b6974",
+        "license": {
+          "spdx": "CC0-1.0",
+          "name": "Creative Commons Zero 1.0 Universal",
+          "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "textFile": "assets/catalog/licenses/kenney-survival-kit-20261214-LICENSE.txt",
+          "textSha256": "62c8356876481204fa4d40dc59183dfed777adf987d7f2a1390fffe8a699f3ff",
+          "storage": "gcs",
+          "commercialUse": true,
+          "redistribution": true,
+          "attributionRequired": false,
+          "attributionRecommended": true
+        },
+        "version": "2.0",
+        "downloadedAt": "2026-12-14",
+        "archive": {
+          "fileName": "kenney-survival-kit.zip",
+          "sha256": "c3586341b5932c87eb43d75d915434f47daed168b17ed36a03e8ca9977c7443e",
+          "sizeBytes": 1948174,
+          "storedInRepository": false,
+          "entryRoot": "Models/GLB format/"
+        },
+        "notes": "Mesh buffers and transforms are unchanged. The bundled PNG atlas was downsampled to at most 256\u00d7256 with nearest-neighbor filtering (Sharp 0.35.4); both resources are embedded in each GLB. Redundant default UV transform declarations were removed."
+      },
+      "manifestSha256": "57be54215b2f3b62869dc031947d14f03a80a926601e50ca28c42edeb905ad3b",
+      "assets": [
+        {
+          "id": "kenney.survival.tent",
+          "sha256": "e6552f5a3385d2787f0dcd10b4d14cc8ae95daca68aea03deb7cad436eaa5e73",
+          "sizeBytes": 17756,
+          "archiveEntry": "Models/GLB format/tent.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/tent.glb",
+              "sizeBytes": 14020,
+              "sha256": "2c1c5fcc213929af0904a84921084361599ffab5077423a44d3d72a81d8c87c6"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 7440,
+              "sha256": "6ca023be9f12e8c2358fcf94320c8a894b4c05a3dd0bad1f5c268312053caca1"
+            }
+          ]
+        },
+        {
+          "id": "kenney.survival.bucket",
+          "sha256": "813b28c07dbace8977006e6172d93a4290d9c070e56ca94137f30462ef15d1df",
+          "sizeBytes": 11564,
+          "archiveEntry": "Models/GLB format/bucket.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/bucket.glb",
+              "sizeBytes": 7816,
+              "sha256": "ff173908480929067cd634d5edfedba038428f1503db487521492975fa5c8274"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 7440,
+              "sha256": "6ca023be9f12e8c2358fcf94320c8a894b4c05a3dd0bad1f5c268312053caca1"
+            }
+          ]
+        },
+        {
+          "id": "kenney.survival.rock-a",
+          "sha256": "c647bb4bd7411ce67600f75d6d1116563ee7f8700f494355a78297bf2fb79bc8",
+          "sizeBytes": 14556,
+          "archiveEntry": "Models/GLB format/rock-a.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/rock-a.glb",
+              "sizeBytes": 10812,
+              "sha256": "343bab63ea4c51a5b6c881a9d546f165789cfc26e1f60c517d59e4baa384c82a"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 7440,
+              "sha256": "6ca023be9f12e8c2358fcf94320c8a894b4c05a3dd0bad1f5c268312053caca1"
+            }
+          ]
+        },
+        {
+          "id": "kenney.survival.fish-large",
+          "sha256": "c31242fe39bbdb0b327437ce222de3a36b1fa5f5ca234022ce4fed429285ae2b",
+          "sizeBytes": 35476,
+          "archiveEntry": "Models/GLB format/fish-large.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/fish-large.glb",
+              "sizeBytes": 31728,
+              "sha256": "c8fc10fdf493cc21751bd5846ea5639268ecc064a82f3a050ee915fdbe2c45e3"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 7440,
+              "sha256": "6ca023be9f12e8c2358fcf94320c8a894b4c05a3dd0bad1f5c268312053caca1"
+            }
+          ]
+        },
+        {
+          "id": "kenney.survival.floor-hole",
+          "sha256": "5c2dd559cbab98b2a8b5e1b509d92d5c64c466fab4ce7f6f136c977f19192f54",
+          "sizeBytes": 20172,
+          "archiveEntry": "Models/GLB format/floor-hole.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/floor-hole.glb",
+              "sizeBytes": 16432,
+              "sha256": "2969344bdaef5b481d91a656064a61a7819d12859278ec7d62c21f075582eef4"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 7440,
+              "sha256": "6ca023be9f12e8c2358fcf94320c8a894b4c05a3dd0bad1f5c268312053caca1"
+            }
+          ]
+        },
+        {
+          "id": "kenney.survival.barrel-open",
+          "sha256": "8517fe8eb6939ba87be1f01757fda1ec0c8e16689fc6947e55275bcf730bbc20",
+          "sizeBytes": 35516,
+          "archiveEntry": "Models/GLB format/barrel-open.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/barrel-open.glb",
+              "sizeBytes": 31772,
+              "sha256": "f24ab1c5ab3685fc758f7e7298bf4f255f039fc6dfc7463711fbe90c4c011a41"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 7440,
+              "sha256": "6ca023be9f12e8c2358fcf94320c8a894b4c05a3dd0bad1f5c268312053caca1"
+            }
+          ]
+        },
+        {
+          "id": "kenney.survival.grass-large",
+          "sha256": "d8618ad13b5e0929cb9b25e18c0a1a2c4646a81666a887a724c2dbcb3c8b062e",
+          "sizeBytes": 22600,
+          "archiveEntry": "Models/GLB format/grass-large.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/grass-large.glb",
+              "sizeBytes": 18848,
+              "sha256": "68d23ba79b8b8c7a8fc5da6c4b688cce6d9a739720fbf9c3134e5388e91d6f07"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 7440,
+              "sha256": "6ca023be9f12e8c2358fcf94320c8a894b4c05a3dd0bad1f5c268312053caca1"
+            }
+          ]
+        },
+        {
+          "id": "kenney.survival.bottle-large",
+          "sha256": "db6fb2454cdb32329d3384aa46e480222c0d2675ac0566b548e903ca6bb984b7",
+          "sizeBytes": 14232,
+          "archiveEntry": "Models/GLB format/bottle-large.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/bottle-large.glb",
+              "sizeBytes": 10484,
+              "sha256": "be7c0c52633c76bb7d00fd23878726d40651e5b38a87f2d4c4a03b0b2ead749a"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 7440,
+              "sha256": "6ca023be9f12e8c2358fcf94320c8a894b4c05a3dd0bad1f5c268312053caca1"
+            }
+          ]
+        },
+        {
+          "id": "kenney.survival.bedroll-frame",
+          "sha256": "b8f0ab93a4b676b253a2424b017fff78511c10b3c5f621172900254b92faf93a",
+          "sizeBytes": 13892,
+          "archiveEntry": "Models/GLB format/bedroll-frame.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/bedroll-frame.glb",
+              "sizeBytes": 10152,
+              "sha256": "e1b311123e23b7bc5b724a818baaa45aab8401599781564aa4b0621aefcfcfbf"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 7440,
+              "sha256": "6ca023be9f12e8c2358fcf94320c8a894b4c05a3dd0bad1f5c268312053caca1"
+            }
+          ]
+        },
+        {
+          "id": "kenney.survival.fence-doorway",
+          "sha256": "0490078e3d1f6199077e970653e0b694b5f87ccdc24c6e1d63f4cf380b095b9f",
+          "sizeBytes": 17292,
+          "archiveEntry": "Models/GLB format/fence-doorway.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/fence-doorway.glb",
+              "sizeBytes": 13588,
+              "sha256": "f52756aa5150704dba49ef4d4d179a20dfd333e4ce9a914a5e9b0088cf2db933"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 7440,
+              "sha256": "6ca023be9f12e8c2358fcf94320c8a894b4c05a3dd0bad1f5c268312053caca1"
+            }
+          ]
+        },
+        {
+          "id": "kenney.survival.box-large-open",
+          "sha256": "7947b80eb0ed42e52a10ab1f9752604518f551d643f43382db15a346365ba2e9",
+          "sizeBytes": 20808,
+          "archiveEntry": "Models/GLB format/box-large-open.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/box-large-open.glb",
+              "sizeBytes": 17068,
+              "sha256": "b9a243c7c9aaaf211251ba6ad74f3221bd233613d91e228d7207200db01f40f7"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 7440,
+              "sha256": "6ca023be9f12e8c2358fcf94320c8a894b4c05a3dd0bad1f5c268312053caca1"
+            }
+          ]
+        },
+        {
+          "id": "kenney.survival.resource-planks",
+          "sha256": "07efa1cd745dedf99982c7a976f4bb7aa4c4a819240688344e2e61706250fa16",
+          "sizeBytes": 12624,
+          "archiveEntry": "Models/GLB format/resource-planks.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/resource-planks.glb",
+              "sizeBytes": 8884,
+              "sha256": "d3804257474a3baab7ac067be91de5c3d6d18d5803775dc876cb6d9442c30873"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 7440,
+              "sha256": "6ca023be9f12e8c2358fcf94320c8a894b4c05a3dd0bad1f5c268312053caca1"
+            }
+          ]
+        },
+        {
+          "id": "kenney.survival.workbench-anvil",
+          "sha256": "5ee49a601d4721de61c6328a0c02ec6fe132344dfbdb59a377b6f19b548445ae",
+          "sizeBytes": 33804,
+          "archiveEntry": "Models/GLB format/workbench-anvil.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/workbench-anvil.glb",
+              "sizeBytes": 30084,
+              "sha256": "a6253df726c1eba7cbaddf7e31cd5a4adfac31309894bf647e4b803d9d75c275"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 7440,
+              "sha256": "6ca023be9f12e8c2358fcf94320c8a894b4c05a3dd0bad1f5c268312053caca1"
+            }
+          ]
+        },
+        {
+          "id": "kenney.survival.structure-canvas",
+          "sha256": "7979bce39878bdb92c3febaed5ab3936a3c1b1c2cf44bf778b3ba88e54dab481",
+          "sizeBytes": 15024,
+          "archiveEntry": "Models/GLB format/structure-canvas.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/structure-canvas.glb",
+              "sizeBytes": 11276,
+              "sha256": "f450f215599f8962b63737825c7d55d7be498742551ba21e5633d6459b194134"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 7440,
+              "sha256": "6ca023be9f12e8c2358fcf94320c8a894b4c05a3dd0bad1f5c268312053caca1"
+            }
+          ]
+        },
+        {
+          "id": "kenney.survival.tree-autumn-tall",
+          "sha256": "a9f5b0d6c4181fa1ce44243731eb25eb36c2c857885769b282dfdead78bd7278",
+          "sizeBytes": 23496,
+          "archiveEntry": "Models/GLB format/tree-autumn-tall.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/tree-autumn-tall.glb",
+              "sizeBytes": 19748,
+              "sha256": "4d06aab26b6a4decf3888d637b6d3bb5199ecace33cb914fac1afdc2718ab2f9"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 7440,
+              "sha256": "6ca023be9f12e8c2358fcf94320c8a894b4c05a3dd0bad1f5c268312053caca1"
+            }
+          ]
+        },
+        {
+          "id": "kenney.survival.patch-grass-large",
+          "sha256": "75d838ad9b44eced26b7cc11772e91ebbfe64465bdab0cea702d207a532108b9",
+          "sizeBytes": 7240,
+          "archiveEntry": "Models/GLB format/patch-grass-large.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/patch-grass-large.glb",
+              "sizeBytes": 3508,
+              "sha256": "458f467382babd3f0d075a8bef781119c8fead62f806366a274cbc0e7e65b3a1"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 7440,
+              "sha256": "6ca023be9f12e8c2358fcf94320c8a894b4c05a3dd0bad1f5c268312053caca1"
+            }
+          ]
+        },
+        {
+          "id": "kenney.survival.tool-axe-upgraded",
+          "sha256": "b4d4f70b42c692eb2a91c7993cb95d8481711402087b6180836a16d89563c515",
+          "sizeBytes": 16868,
+          "archiveEntry": "Models/GLB format/tool-axe-upgraded.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/tool-axe-upgraded.glb",
+              "sizeBytes": 13132,
+              "sha256": "18ffed02c818a25bc0a87609ccebdf3c55e238131efa2c50bdd6991fc6a2d8f2"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 7440,
+              "sha256": "6ca023be9f12e8c2358fcf94320c8a894b4c05a3dd0bad1f5c268312053caca1"
+            }
+          ]
+        },
+        {
+          "id": "kenney.survival.metal-panel-narrow",
+          "sha256": "dd22d90737badf703a9e8d9920a8bdb8728872f896562fd2ea57ee9dd1340b62",
+          "sizeBytes": 17440,
+          "archiveEntry": "Models/GLB format/metal-panel-narrow.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/metal-panel-narrow.glb",
+              "sizeBytes": 13700,
+              "sha256": "48a1589691274a4c6280a2873900e714e0f8f5e7c8ef877096af7bf56c2797d0"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 7440,
+              "sha256": "6ca023be9f12e8c2358fcf94320c8a894b4c05a3dd0bad1f5c268312053caca1"
+            }
+          ]
+        },
+        {
+          "id": "kenney.survival.campfire-fishing-stand",
+          "sha256": "6f2eaaeaec37d887e37d3b43744dc6f8600370df1bdd8dddb0e569facb795c8a",
+          "sizeBytes": 13928,
+          "archiveEntry": "Models/GLB format/campfire-fishing-stand.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/campfire-fishing-stand.glb",
+              "sizeBytes": 10188,
+              "sha256": "7bb233454f69921f0eecfd8b5122eb19f0aae0d3740daa58075deab8cde461de"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 7440,
+              "sha256": "6ca023be9f12e8c2358fcf94320c8a894b4c05a3dd0bad1f5c268312053caca1"
+            }
+          ]
+        },
+        {
+          "id": "kenney.survival.bottle",
+          "sha256": "b13c907d1fe83faa466f0ffb6fd7a7c6ad401b3d71c70feca568008a363812b9",
+          "sizeBytes": 14212,
+          "archiveEntry": "Models/GLB format/bottle.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/bottle.glb",
+              "sizeBytes": 10468,
+              "sha256": "23f847b8812838830df686fb8b472fa225693a3b85c526f2796f7b0790831a9a"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 7440,
+              "sha256": "6ca023be9f12e8c2358fcf94320c8a894b4c05a3dd0bad1f5c268312053caca1"
+            }
+          ]
+        },
+        {
+          "id": "kenney.survival.signpost",
+          "sha256": "a41cc7c7a84370b61c0f46044e53ad518679abdfeb31d246ff0a3afaeb037bbd",
+          "sizeBytes": 9664,
+          "archiveEntry": "Models/GLB format/signpost.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/signpost.glb",
+              "sizeBytes": 5924,
+              "sha256": "6d33757888c4ec9249610266ca8d60532b1138ae28fd37e93fa843ec4856fd25"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 7440,
+              "sha256": "6ca023be9f12e8c2358fcf94320c8a894b4c05a3dd0bad1f5c268312053caca1"
+            }
+          ]
+        },
+        {
+          "id": "kenney.survival.tool-axe",
+          "sha256": "92860089040a408d487d13d029a12a4a411fa4adde2be0ca86f20385b8e3c014",
+          "sizeBytes": 12352,
+          "archiveEntry": "Models/GLB format/tool-axe.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/tool-axe.glb",
+              "sizeBytes": 8612,
+              "sha256": "de5c6cc51cdb5bcfad8bd7128b7ff0e37a34e6f4f8deddec82bb8634c25cc20d"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 7440,
+              "sha256": "6ca023be9f12e8c2358fcf94320c8a894b4c05a3dd0bad1f5c268312053caca1"
+            }
+          ]
+        },
+        {
+          "id": "kenney.survival.floor-old",
+          "sha256": "b69e0736dbc442f8b7337ace31f8662a0e493e2db178a0ba9e25bdbb9cfe031d",
+          "sizeBytes": 13792,
+          "archiveEntry": "Models/GLB format/floor-old.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/floor-old.glb",
+              "sizeBytes": 10056,
+              "sha256": "a66581f16641c7da6c67de84f64c36c35c5b18367640e44aada5a9c6a62487aa"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 7440,
+              "sha256": "6ca023be9f12e8c2358fcf94320c8a894b4c05a3dd0bad1f5c268312053caca1"
+            }
+          ]
+        },
+        {
+          "id": "kenney.survival.tent-canvas",
+          "sha256": "3c63248ab4de7c7a548acf3cc09b35bff2d09cbe88599eef6f4391b21ce2b1ad",
+          "sizeBytes": 20600,
+          "archiveEntry": "Models/GLB format/tent-canvas.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/tent-canvas.glb",
+              "sizeBytes": 16864,
+              "sha256": "efc4bca46a22e4cc4fe391aeafba161c24bc39bfa75e192c57eaacaf686f9717"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 7440,
+              "sha256": "6ca023be9f12e8c2358fcf94320c8a894b4c05a3dd0bad1f5c268312053caca1"
+            }
+          ]
+        },
+        {
+          "id": "kenney.survival.campfire-pit",
+          "sha256": "ac654e34918083a30fa511f4791ed5c7ce55fd044a2a032fe849a775e7f30684",
+          "sizeBytes": 30176,
+          "archiveEntry": "Models/GLB format/campfire-pit.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/campfire-pit.glb",
+              "sizeBytes": 26468,
+              "sha256": "a78ce38de408456649146077e1917d70bb39f7c87c3c7370276d809d2409b0ab"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 7440,
+              "sha256": "6ca023be9f12e8c2358fcf94320c8a894b4c05a3dd0bad1f5c268312053caca1"
+            }
+          ]
+        },
+        {
+          "id": "kenney.survival.bedroll-packed",
+          "sha256": "87e7a3037a08672fd769ecb83e8e29775eba882636b8e07bed11d81297b76a6d",
+          "sizeBytes": 17424,
+          "archiveEntry": "Models/GLB format/bedroll-packed.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/bedroll-packed.glb",
+              "sizeBytes": 13680,
+              "sha256": "980c222917e8564c68aa184af025d701612c7395e8ad8ef55b5b00785637a98f"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 7440,
+              "sha256": "6ca023be9f12e8c2358fcf94320c8a894b4c05a3dd0bad1f5c268312053caca1"
+            }
+          ]
+        },
+        {
+          "id": "kenney.survival.fence-fortified",
+          "sha256": "38db6a29f468d10657b04c5051ef3b1b36f638b51c8597110814d235aa2f121f",
+          "sizeBytes": 17332,
+          "archiveEntry": "Models/GLB format/fence-fortified.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/fence-fortified.glb",
+              "sizeBytes": 13592,
+              "sha256": "c50f420e9ebf0f1383a9f95766d47f377b19852651760b8223219cc2be850ece"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 7440,
+              "sha256": "6ca023be9f12e8c2358fcf94320c8a894b4c05a3dd0bad1f5c268312053caca1"
+            }
+          ]
+        },
+        {
+          "id": "kenney.survival.structure-floor",
+          "sha256": "3a24ca7deae2b6e45642aa34105611e77b53da4f5ad8f7e96bbfc9b4c2751df2",
+          "sizeBytes": 22940,
+          "archiveEntry": "Models/GLB format/structure-floor.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/structure-floor.glb",
+              "sizeBytes": 19236,
+              "sha256": "43271d5b1f55c0c832408293454e49c04d8d5d2ed41acdfb9de7fc9d26a5a275"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 7440,
+              "sha256": "6ca023be9f12e8c2358fcf94320c8a894b4c05a3dd0bad1f5c268312053caca1"
+            }
+          ]
+        },
+        {
+          "id": "kenney.survival.workbench-grind",
+          "sha256": "86f13c6645a170de0ed6f158c027ff1233e75d163e12feca285998e2b14085ed",
+          "sizeBytes": 28412,
+          "archiveEntry": "Models/GLB format/workbench-grind.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/workbench-grind.glb",
+              "sizeBytes": 24704,
+              "sha256": "93aa1468ee12b16bd2a554e65eab2beebe7e14cf52ed5a35a9530c6123292773"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 7440,
+              "sha256": "6ca023be9f12e8c2358fcf94320c8a894b4c05a3dd0bad1f5c268312053caca1"
+            }
+          ]
+        },
+        {
+          "id": "kenney.survival.tree-autumn-trunk",
+          "sha256": "b5be230eccefc5e718b7414a5fe06a8bcbf274da0de02398ec2890e59389423b",
+          "sizeBytes": 10672,
+          "archiveEntry": "Models/GLB format/tree-autumn-trunk.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/tree-autumn-trunk.glb",
+              "sizeBytes": 6928,
+              "sha256": "72815ab1b66d91c3f00f309d3715a10a3b202ef8fc86bef35ad6722a47d01aed"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 7440,
+              "sha256": "6ca023be9f12e8c2358fcf94320c8a894b4c05a3dd0bad1f5c268312053caca1"
+            }
+          ]
+        },
+        {
+          "id": "kenney.survival.resource-stone-large",
+          "sha256": "d412fe8351a907ec8430d4180919792736474ea0e20dd1d18b7b78d80504638d",
+          "sizeBytes": 16412,
+          "archiveEntry": "Models/GLB format/resource-stone-large.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/resource-stone-large.glb",
+              "sizeBytes": 12664,
+              "sha256": "6faf73c4998d253f944c0f2372cbd770b2780dd45248221537bf9983d55e0323"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 7440,
+              "sha256": "6ca023be9f12e8c2358fcf94320c8a894b4c05a3dd0bad1f5c268312053caca1"
+            }
+          ]
+        },
+        {
+          "id": "kenney.survival.metal-panel-screws-half",
+          "sha256": "db425538de97f89f770d023d1633a4cf90d4b11d8bd321a4589de13694cfb5ce",
+          "sizeBytes": 32012,
+          "archiveEntry": "Models/GLB format/metal-panel-screws-half.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/metal-panel-screws-half.glb",
+              "sizeBytes": 28272,
+              "sha256": "eb8834be52b9766a6a553799dfacaaff63e7fac191b9392c154725ff102faa91"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 7440,
+              "sha256": "6ca023be9f12e8c2358fcf94320c8a894b4c05a3dd0bad1f5c268312053caca1"
+            }
+          ]
+        },
+        {
+          "id": "kenney.survival.fence",
+          "sha256": "2fbad3a098c0bc5cb67d5a962a975db596abc662fde28c7edfc472481fd54a2b",
+          "sizeBytes": 10164,
+          "archiveEntry": "Models/GLB format/fence.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/fence.glb",
+              "sizeBytes": 6428,
+              "sha256": "5d8050e39c8b83b5835ea38b9b17429b4a03e289b566a1db771b7e1d9c6e4050"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 7440,
+              "sha256": "6ca023be9f12e8c2358fcf94320c8a894b4c05a3dd0bad1f5c268312053caca1"
+            }
+          ]
+        },
+        {
+          "id": "kenney.survival.floor",
+          "sha256": "3b3538d8be87066299879cb8dfc4f8d6c79f71234c5862df8d051c77c2e16c44",
+          "sizeBytes": 13780,
+          "archiveEntry": "Models/GLB format/floor.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/floor.glb",
+              "sizeBytes": 10044,
+              "sha256": "f55838210cf23836db136de661ac260f7f667c277ed134a0faa8c2ca811db9ac"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 7440,
+              "sha256": "6ca023be9f12e8c2358fcf94320c8a894b4c05a3dd0bad1f5c268312053caca1"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "source": {
+        "sourceId": "kenney-train-kit-20261214",
+        "title": "Kenney Train Kit",
+        "publisher": "Kenney",
+        "authorAttribution": "Kenney (www.kenney.nl)",
+        "sourcePageUrl": "https://kenney.nl/assets/train-kit",
+        "downloadUrl": "https://kenney.nl/download-link/6173736574732f747261696e2d6b6974",
+        "license": {
+          "spdx": "CC0-1.0",
+          "name": "Creative Commons Zero 1.0 Universal",
+          "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "textFile": "assets/catalog/licenses/kenney-train-kit-20261214-LICENSE.txt",
+          "textSha256": "8ad3a0453dc1416d54e9af692dafe875a24069d577fe64edb193d3c8d868881a",
+          "storage": "gcs",
+          "commercialUse": true,
+          "redistribution": true,
+          "attributionRequired": false,
+          "attributionRecommended": true
+        },
+        "version": "1.1",
+        "downloadedAt": "2026-12-14",
+        "archive": {
+          "fileName": "kenney-train-kit.zip",
+          "sha256": "cf50d77e8cbacbf38dd50826d4bce5392db8e4f67373d3c4e583b0ed0e474475",
+          "sizeBytes": 5266588,
+          "storedInRepository": false,
+          "entryRoot": "Models/GLB format/"
+        },
+        "notes": "Mesh buffers and transforms are unchanged. The bundled PNG atlas was downsampled to at most 256\u00d7256 with nearest-neighbor filtering (Sharp 0.35.4); both resources are embedded in each GLB. Redundant default UV transform declarations were removed."
+      },
+      "manifestSha256": "3dc267a288440abd014ab6b631d0a70749c01e28494bf0c7055a45e45a418c05",
+      "assets": [
+        {
+          "id": "kenney.railroad.railroad-curve",
+          "sha256": "cac83aa4b3e9fc390499aeb4124a9eb2fd31e6ca6d42d93f8bb2bd24347f5ffa",
+          "sizeBytes": 47688,
+          "archiveEntry": "Models/GLB format/railroad-curve.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/railroad-curve.glb",
+              "sizeBytes": 41392,
+              "sha256": "2b82b46bf369a755e569f3990445b3189ad0e65c5d8ce23616d5ccfc25e54be9"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 12684,
+              "sha256": "e264660f3fc9ecbd642bdb7fb7b7dc10755a061560a66651baf48274c729af09"
+            }
+          ]
+        },
+        {
+          "id": "kenney.railroad.track-detailed",
+          "sha256": "a6a11643a311646acd9eba38d0b58e514fdc9d1e9ead3f9c3593384085b2144a",
+          "sizeBytes": 19532,
+          "archiveEntry": "Models/GLB format/track-detailed.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/track-detailed.glb",
+              "sizeBytes": 13228,
+              "sha256": "b56cab0c6cf54ea1e3e3dbdffc06995b7a432db41ee39bf063d54b171f937351"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 12684,
+              "sha256": "e264660f3fc9ecbd642bdb7fb7b7dc10755a061560a66651baf48274c729af09"
+            }
+          ]
+        },
+        {
+          "id": "kenney.railroad.train-diesel-a",
+          "sha256": "381072ffbd164442204205691ea0dc9a3d000a326d1b619e74515d585d66abb7",
+          "sizeBytes": 162676,
+          "archiveEntry": "Models/GLB format/train-diesel-a.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/train-diesel-a.glb",
+              "sizeBytes": 156432,
+              "sha256": "20c6c7c23c005e8cda1c1e922473c0fc9c93fc7c1d1bc5a637d640424f811cc3"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 12684,
+              "sha256": "e264660f3fc9ecbd642bdb7fb7b7dc10755a061560a66651baf48274c729af09"
+            }
+          ]
+        },
+        {
+          "id": "kenney.railroad.train-connector",
+          "sha256": "a5cb2e8faaeeedabcc11bc230cfeebbccbe049435f7cead2cc76ba1a022bb48e",
+          "sizeBytes": 11236,
+          "archiveEntry": "Models/GLB format/train-connector.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/train-connector.glb",
+              "sizeBytes": 4940,
+              "sha256": "9d9d5154308e9298c0904be683d7471d23ab80bf00523f1d82326258ab7c2a4e"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 12684,
+              "sha256": "e264660f3fc9ecbd642bdb7fb7b7dc10755a061560a66651baf48274c729af09"
+            }
+          ]
+        },
+        {
+          "id": "kenney.railroad.train-carriage-box",
+          "sha256": "fc83481e06b321d2bb62809d8d7b55ea552cbc7f84db71e7a522c584c401865e",
+          "sizeBytes": 105012,
+          "archiveEntry": "Models/GLB format/train-carriage-box.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/train-carriage-box.glb",
+              "sizeBytes": 98768,
+              "sha256": "6b594f3f7ef779879043219e2ee79eb37523427e2100855296a0c9662b36689c"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 12684,
+              "sha256": "e264660f3fc9ecbd642bdb7fb7b7dc10755a061560a66651baf48274c729af09"
+            }
+          ]
+        },
+        {
+          "id": "kenney.railroad.train-locomotive-a",
+          "sha256": "9f53ab341895c01855ff7b0bb3cc40ce155d08ba6d49a032aedd0eff74b7888b",
+          "sizeBytes": 160752,
+          "archiveEntry": "Models/GLB format/train-locomotive-a.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/train-locomotive-a.glb",
+              "sizeBytes": 154620,
+              "sha256": "8dfe9d20667c1534652286149fb0e1639ff48975a4187d3ad2fd956add0bba2a"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 12684,
+              "sha256": "e264660f3fc9ecbd642bdb7fb7b7dc10755a061560a66651baf48274c729af09"
+            }
+          ]
+        },
+        {
+          "id": "kenney.railroad.train-tram-classic",
+          "sha256": "ee86a5e45a09b0ee119b347052687a985a8ab24cf2d094ed5292350e3e6ea24b",
+          "sizeBytes": 149748,
+          "archiveEntry": "Models/GLB format/train-tram-classic.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/train-tram-classic.glb",
+              "sizeBytes": 143536,
+              "sha256": "2f64db140f523985f29714c6b4e5844b15a0c789b2d486963d7eba3f9b1ac194"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 12684,
+              "sha256": "e264660f3fc9ecbd642bdb7fb7b7dc10755a061560a66651baf48274c729af09"
+            }
+          ]
+        },
+        {
+          "id": "kenney.railroad.train-electric-bullet-a",
+          "sha256": "fee5abb09d2b2db28792e4237b2241abb39bfe5f4409e6f2d013e75784fbac0a",
+          "sizeBytes": 120844,
+          "archiveEntry": "Models/GLB format/train-electric-bullet-a.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/train-electric-bullet-a.glb",
+              "sizeBytes": 114608,
+              "sha256": "523bba3b09d7e6c30d4040316f3f8ecaf8441943cbca82855769438c40c3b2c0"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 12684,
+              "sha256": "e264660f3fc9ecbd642bdb7fb7b7dc10755a061560a66651baf48274c729af09"
+            }
+          ]
+        },
+        {
+          "id": "kenney.railroad.railroad-corner-large-ramp",
+          "sha256": "af98131f45053b0695f9ac538d2c0407fe19739abf6f3914cb8c262fe563055d",
+          "sizeBytes": 57700,
+          "archiveEntry": "Models/GLB format/railroad-corner-large-ramp.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/railroad-corner-large-ramp.glb",
+              "sizeBytes": 51400,
+              "sha256": "df5d8b73750426e432301fda7764b003902838791cea119cfce7ce9e6576cecc"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 12684,
+              "sha256": "e264660f3fc9ecbd642bdb7fb7b7dc10755a061560a66651baf48274c729af09"
+            }
+          ]
+        },
+        {
+          "id": "kenney.railroad.railroad-straight-bend-large",
+          "sha256": "f375018129439b066ebb770ebf5b1da1860d4da899b7439eec4f40ab1184a083",
+          "sizeBytes": 57648,
+          "archiveEntry": "Models/GLB format/railroad-straight-bend-large.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/railroad-straight-bend-large.glb",
+              "sizeBytes": 51348,
+              "sha256": "f60ad048cfc81d25710149ce8f67e5c181709d14faa0d5715b6fe6b62820f6b5"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 12684,
+              "sha256": "e264660f3fc9ecbd642bdb7fb7b7dc10755a061560a66651baf48274c729af09"
+            }
+          ]
+        },
+        {
+          "id": "kenney.railroad.train-tram-modern",
+          "sha256": "400f615d890bd073ae98fca4358c74fe0033a5267b910189fdab41cb222992a2",
+          "sizeBytes": 141324,
+          "archiveEntry": "Models/GLB format/train-tram-modern.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/train-tram-modern.glb",
+              "sizeBytes": 135128,
+              "sha256": "a4c82a34554adfc27a2847832d82d1cb75f3e1ff98ad2cbaf7aad35bb292aecc"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 12684,
+              "sha256": "e264660f3fc9ecbd642bdb7fb7b7dc10755a061560a66651baf48274c729af09"
+            }
+          ]
+        },
+        {
+          "id": "kenney.railroad.railroad-corner-large",
+          "sha256": "e27cca07005310c94ccdf768bf31d733f4ea8d6b4d5ff258e32665e747ffa691",
+          "sizeBytes": 57644,
+          "archiveEntry": "Models/GLB format/railroad-corner-large.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/railroad-corner-large.glb",
+              "sizeBytes": 51344,
+              "sha256": "be0ed13b14aa6753f707a50b6986f09f38a0a42eac5d87fd0f56176d3cbf70a5"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 12684,
+              "sha256": "e264660f3fc9ecbd642bdb7fb7b7dc10755a061560a66651baf48274c729af09"
+            }
+          ]
+        },
+        {
+          "id": "kenney.railroad.train-electric-bullet-b",
+          "sha256": "a82d01e4214a3a471b5d9d8c76d6c0f9221dda4dd85c5aa1c20b44e24a89bc12",
+          "sizeBytes": 132064,
+          "archiveEntry": "Models/GLB format/train-electric-bullet-b.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/train-electric-bullet-b.glb",
+              "sizeBytes": 125828,
+              "sha256": "471759f93fe13e2abe27dba78e23adadea3d73a83bc7641b27154baf6a5eb4bf"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 12684,
+              "sha256": "e264660f3fc9ecbd642bdb7fb7b7dc10755a061560a66651baf48274c729af09"
+            }
+          ]
+        },
+        {
+          "id": "kenney.railroad.spline-track",
+          "sha256": "ba3f9a4631bedcffb71e039518e1744bdf18fdde3a575fdb81519f9311511929",
+          "sizeBytes": 11244,
+          "archiveEntry": "Models/GLB format/spline-track.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/spline-track.glb",
+              "sizeBytes": 4944,
+              "sha256": "75940a354bda3a39ed12beaf657912ead4d78e0d83ee5cb1379f0c79de00e25b"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 12684,
+              "sha256": "e264660f3fc9ecbd642bdb7fb7b7dc10755a061560a66651baf48274c729af09"
+            }
+          ]
+        },
+        {
+          "id": "kenney.railroad.track-single",
+          "sha256": "7044b009630a3c66822dd5d2dd41f4b186b422e4b6ed6e36fdde78d8742f2fac",
+          "sizeBytes": 12408,
+          "archiveEntry": "Models/GLB format/track-single.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/track-single.glb",
+              "sizeBytes": 6104,
+              "sha256": "cd73c5b63845659d77f1dfe82a0dc54e8dbacebf3b62d1e9971b3a931994f104"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 12684,
+              "sha256": "e264660f3fc9ecbd642bdb7fb7b7dc10755a061560a66651baf48274c729af09"
+            }
+          ]
+        },
+        {
+          "id": "kenney.railroad.train-diesel-box-a",
+          "sha256": "9021dd4d851f723f273e5de7a135a92cbf351d693dbe45c8ef1d7e91a3845ea3",
+          "sizeBytes": 162300,
+          "archiveEntry": "Models/GLB format/train-diesel-box-a.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/train-diesel-box-a.glb",
+              "sizeBytes": 156056,
+              "sha256": "396a7d723d748efb249f16083e9ec5bf9a017a4eab3ed16a30facd3faea8d4b1"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 12684,
+              "sha256": "e264660f3fc9ecbd642bdb7fb7b7dc10755a061560a66651baf48274c729af09"
+            }
+          ]
+        },
+        {
+          "id": "kenney.railroad.railroad-corner-small-ramp",
+          "sha256": "3513ef99ecedce201f7bdd0648f71cea3ead8fceb2572e410e8577948d82ebc3",
+          "sizeBytes": 41164,
+          "archiveEntry": "Models/GLB format/railroad-corner-small-ramp.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/railroad-corner-small-ramp.glb",
+              "sizeBytes": 34864,
+              "sha256": "721411ab71bb1b9c323262f3b84490059a7bd803087697f85f3e078dcbd725f1"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 12684,
+              "sha256": "e264660f3fc9ecbd642bdb7fb7b7dc10755a061560a66651baf48274c729af09"
+            }
+          ]
+        },
+        {
+          "id": "kenney.railroad.railroad-straight-bump-down",
+          "sha256": "c5a63a62206b5e0c2eb7d3e09474053cf2759028a73a1ae25fee911b63ed3b75",
+          "sizeBytes": 44448,
+          "archiveEntry": "Models/GLB format/railroad-straight-bump-down.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/railroad-straight-bump-down.glb",
+              "sizeBytes": 38148,
+              "sha256": "fa84c60144cf402c69762db62c85f077d1e1406caf96e69df822a45ecb2fb885"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 12684,
+              "sha256": "e264660f3fc9ecbd642bdb7fb7b7dc10755a061560a66651baf48274c729af09"
+            }
+          ]
+        },
+        {
+          "id": "kenney.railroad.train-carriage-container-blue",
+          "sha256": "b63f55b91734d49b3041047de3666b56895cf30d3dd25f8f7c44f9016a96fd92",
+          "sizeBytes": 122384,
+          "archiveEntry": "Models/GLB format/train-carriage-container-blue.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/train-carriage-container-blue.glb",
+              "sizeBytes": 116192,
+              "sha256": "3e76c5367080f8b82efc4ab8ecf50af15c01e5b41e96576515ede0a76a6257e2"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 12684,
+              "sha256": "e264660f3fc9ecbd642bdb7fb7b7dc10755a061560a66651baf48274c729af09"
+            }
+          ]
+        },
+        {
+          "id": "kenney.railroad.railroad-damaged-corner-small-ramp",
+          "sha256": "d4aeeb6a0b36d6fa5b2559bae44920e940932d3e46b7efedfcd233a745e65def",
+          "sizeBytes": 42724,
+          "archiveEntry": "Models/GLB format/railroad-damaged-corner-small-ramp.glb",
+          "sourceFiles": [
+            {
+              "path": "Models/GLB format/railroad-damaged-corner-small-ramp.glb",
+              "sizeBytes": 36424,
+              "sha256": "dc8f3437ebeea8e3af451998c898b9987ed759fed56fad7f60eff37e02767972"
+            },
+            {
+              "path": "Models/GLB format/Textures/colormap.png",
+              "sizeBytes": 12684,
+              "sha256": "e264660f3fc9ecbd642bdb7fb7b7dc10755a061560a66651baf48274c729af09"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

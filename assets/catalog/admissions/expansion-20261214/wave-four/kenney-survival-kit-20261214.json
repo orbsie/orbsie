@@ -1,0 +1,564 @@
+{
+  "sourcePageUrl": "https://kenney.nl/assets/survival-kit",
+  "downloadUrl": "https://kenney.nl/download-link/6173736574732f737572766976616c2d6b6974",
+  "archiveSha256": "c3586341b5932c87eb43d75d915434f47daed168b17ed36a03e8ca9977c7443e",
+  "licenseEntry": "License.txt",
+  "licenseSha256": "62c8356876481204fa4d40dc59183dfed777adf987d7f2a1390fffe8a699f3ff",
+  "sourceId": "kenney-survival-kit-20261214",
+  "namespace": "kenney.survival",
+  "title": "Kenney Survival Kit",
+  "publisher": "Kenney",
+  "authorAttribution": "Kenney (www.kenney.nl)",
+  "version": "2.0",
+  "downloadedAt": "2026-12-14",
+  "modelRoot": "Models/GLB format",
+  "storage": "gcs",
+  "format": "external-glb",
+  "atlas": "Textures/colormap.png",
+  "assets": [
+    {
+      "file": "tent.glb",
+      "id": "tent",
+      "label": "Bare timber tent frame",
+      "summary": "Bare timber tent frame for a stylized wilderness campsite.",
+      "tags": [
+        "Bare timber tent frame",
+        "wilderness campsite",
+        "forest",
+        "camp",
+        "survival",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "bucket.glb",
+      "id": "bucket",
+      "label": "Bucket",
+      "summary": "Bucket for a stylized wilderness campsite.",
+      "tags": [
+        "Bucket",
+        "wilderness campsite",
+        "forest",
+        "camp",
+        "survival",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "rock-a.glb",
+      "id": "rock-a",
+      "label": "Rock a",
+      "summary": "Rock a for a stylized wilderness campsite.",
+      "tags": [
+        "Rock a",
+        "wilderness campsite",
+        "forest",
+        "camp",
+        "survival",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "fish-large.glb",
+      "id": "fish-large",
+      "label": "Large red-finned fish prop",
+      "summary": "Large red-finned fish prop for a stylized wilderness campsite.",
+      "tags": [
+        "Large red-finned fish prop",
+        "wilderness campsite",
+        "forest",
+        "camp",
+        "survival",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "floor-hole.glb",
+      "id": "floor-hole",
+      "label": "Timber floor frame with opening",
+      "summary": "Timber floor frame with opening for a stylized wilderness campsite.",
+      "tags": [
+        "Timber floor frame with opening",
+        "wilderness campsite",
+        "forest",
+        "camp",
+        "survival",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "barrel-open.glb",
+      "id": "barrel-open",
+      "label": "Open red salvage barrel",
+      "summary": "Open red salvage barrel for a stylized wilderness campsite.",
+      "tags": [
+        "Open red salvage barrel",
+        "wilderness campsite",
+        "forest",
+        "camp",
+        "survival",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "grass-large.glb",
+      "id": "grass-large",
+      "label": "Grass large",
+      "summary": "Grass large for a stylized wilderness campsite.",
+      "tags": [
+        "Grass large",
+        "wilderness campsite",
+        "forest",
+        "camp",
+        "survival",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "bottle-large.glb",
+      "id": "bottle-large",
+      "label": "Bottle large",
+      "summary": "Bottle large for a stylized wilderness campsite.",
+      "tags": [
+        "Bottle large",
+        "wilderness campsite",
+        "forest",
+        "camp",
+        "survival",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "bedroll-frame.glb",
+      "id": "bedroll-frame",
+      "label": "Folding wooden cot frame",
+      "summary": "Folding wooden cot frame for a stylized wilderness campsite.",
+      "tags": [
+        "Folding wooden cot frame",
+        "wilderness campsite",
+        "forest",
+        "camp",
+        "survival",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "fence-doorway.glb",
+      "id": "fence-doorway",
+      "label": "Palisade doorway frame",
+      "summary": "Palisade doorway frame for a stylized wilderness campsite.",
+      "tags": [
+        "Palisade doorway frame",
+        "wilderness campsite",
+        "forest",
+        "camp",
+        "survival",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "box-large-open.glb",
+      "id": "box-large-open",
+      "label": "Open long supply box",
+      "summary": "Open long supply box for a stylized wilderness campsite.",
+      "tags": [
+        "Open long supply box",
+        "wilderness campsite",
+        "forest",
+        "camp",
+        "survival",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "resource-planks.glb",
+      "id": "resource-planks",
+      "label": "Loose salvage planks",
+      "summary": "Loose salvage planks for a stylized wilderness campsite.",
+      "tags": [
+        "Loose salvage planks",
+        "wilderness campsite",
+        "forest",
+        "camp",
+        "survival",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "workbench-anvil.glb",
+      "id": "workbench-anvil",
+      "label": "Timber anvil workbench",
+      "summary": "Timber anvil workbench for a stylized wilderness campsite.",
+      "tags": [
+        "Timber anvil workbench",
+        "wilderness campsite",
+        "forest",
+        "camp",
+        "survival",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "structure-canvas.glb",
+      "id": "structure-canvas",
+      "label": "Orange fabric shelter frame",
+      "summary": "Orange fabric shelter frame for a stylized wilderness campsite.",
+      "tags": [
+        "Orange fabric shelter frame",
+        "wilderness campsite",
+        "forest",
+        "camp",
+        "survival",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "tree-autumn-tall.glb",
+      "id": "tree-autumn-tall",
+      "label": "Tall orange conifer",
+      "summary": "Tall orange conifer for a stylized wilderness campsite.",
+      "tags": [
+        "Tall orange conifer",
+        "wilderness campsite",
+        "forest",
+        "camp",
+        "survival",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "patch-grass-large.glb",
+      "id": "patch-grass-large",
+      "label": "Patch grass large",
+      "summary": "Patch grass large for a stylized wilderness campsite.",
+      "tags": [
+        "Patch grass large",
+        "wilderness campsite",
+        "forest",
+        "camp",
+        "survival",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "tool-axe-upgraded.glb",
+      "id": "tool-axe-upgraded",
+      "label": "Double-bit chopping axe prop",
+      "summary": "Double-bit chopping axe prop for a stylized wilderness campsite.",
+      "tags": [
+        "Double-bit chopping axe prop",
+        "wilderness campsite",
+        "forest",
+        "camp",
+        "survival",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "metal-panel-narrow.glb",
+      "id": "metal-panel-narrow",
+      "label": "Metal panel narrow",
+      "summary": "Metal panel narrow for a stylized wilderness campsite.",
+      "tags": [
+        "Metal panel narrow",
+        "wilderness campsite",
+        "forest",
+        "camp",
+        "survival",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "campfire-fishing-stand.glb",
+      "id": "campfire-fishing-stand",
+      "label": "Timber rack spanning a campfire",
+      "summary": "Timber rack spanning a campfire for a stylized wilderness campsite.",
+      "tags": [
+        "Timber rack spanning a campfire",
+        "wilderness campsite",
+        "forest",
+        "camp",
+        "survival",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "bottle.glb",
+      "id": "bottle",
+      "label": "Bottle",
+      "summary": "Bottle for a stylized wilderness campsite.",
+      "tags": [
+        "Bottle",
+        "wilderness campsite",
+        "forest",
+        "camp",
+        "survival",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "signpost.glb",
+      "id": "signpost",
+      "label": "Signpost",
+      "summary": "Signpost for a stylized wilderness campsite.",
+      "tags": [
+        "Signpost",
+        "wilderness campsite",
+        "forest",
+        "camp",
+        "survival",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "tool-axe.glb",
+      "id": "tool-axe",
+      "label": "Small woodcutting axe prop",
+      "summary": "Small woodcutting axe prop for a stylized wilderness campsite.",
+      "tags": [
+        "Small woodcutting axe prop",
+        "wilderness campsite",
+        "forest",
+        "camp",
+        "survival",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "floor-old.glb",
+      "id": "floor-old",
+      "label": "Weathered plank floor tile",
+      "summary": "Weathered plank floor tile for a stylized wilderness campsite.",
+      "tags": [
+        "Weathered plank floor tile",
+        "wilderness campsite",
+        "forest",
+        "camp",
+        "survival",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "tent-canvas.glb",
+      "id": "tent-canvas",
+      "label": "Yellow canvas A-frame tent",
+      "summary": "Yellow canvas A-frame tent for a stylized wilderness campsite.",
+      "tags": [
+        "Yellow canvas A-frame tent",
+        "wilderness campsite",
+        "forest",
+        "camp",
+        "survival",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "campfire-pit.glb",
+      "id": "campfire-pit",
+      "label": "Stone-ring campfire bed",
+      "summary": "Stone-ring campfire bed for a stylized wilderness campsite.",
+      "tags": [
+        "Stone-ring campfire bed",
+        "wilderness campsite",
+        "forest",
+        "camp",
+        "survival",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "bedroll-packed.glb",
+      "id": "bedroll-packed",
+      "label": "Rolled orange bedroll",
+      "summary": "Rolled orange bedroll for a stylized wilderness campsite.",
+      "tags": [
+        "Rolled orange bedroll",
+        "wilderness campsite",
+        "forest",
+        "camp",
+        "survival",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "fence-fortified.glb",
+      "id": "fence-fortified",
+      "label": "Pointed timber palisade",
+      "summary": "Pointed timber palisade for a stylized wilderness campsite.",
+      "tags": [
+        "Pointed timber palisade",
+        "wilderness campsite",
+        "forest",
+        "camp",
+        "survival",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "structure-floor.glb",
+      "id": "structure-floor",
+      "label": "Elevated timber deck",
+      "summary": "Elevated timber deck for a stylized wilderness campsite.",
+      "tags": [
+        "Elevated timber deck",
+        "wilderness campsite",
+        "forest",
+        "camp",
+        "survival",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "workbench-grind.glb",
+      "id": "workbench-grind",
+      "label": "Manual grinding workbench",
+      "summary": "Manual grinding workbench for a stylized wilderness campsite.",
+      "tags": [
+        "Manual grinding workbench",
+        "wilderness campsite",
+        "forest",
+        "camp",
+        "survival",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "tree-autumn-trunk.glb",
+      "id": "tree-autumn-trunk",
+      "label": "Roughly broken tree stump",
+      "summary": "Roughly broken tree stump for a stylized wilderness campsite.",
+      "tags": [
+        "Roughly broken tree stump",
+        "wilderness campsite",
+        "forest",
+        "camp",
+        "survival",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "resource-stone-large.glb",
+      "id": "resource-stone-large",
+      "label": "Resource stone large",
+      "summary": "Resource stone large for a stylized wilderness campsite.",
+      "tags": [
+        "Resource stone large",
+        "wilderness campsite",
+        "forest",
+        "camp",
+        "survival",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "metal-panel-screws-half.glb",
+      "id": "metal-panel-screws-half",
+      "label": "Half-width riveted salvage panel",
+      "summary": "Half-width riveted salvage panel for a stylized wilderness campsite.",
+      "tags": [
+        "Half-width riveted salvage panel",
+        "wilderness campsite",
+        "forest",
+        "camp",
+        "survival",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "fence.glb",
+      "id": "fence",
+      "label": "Fence",
+      "summary": "Fence for a stylized wilderness campsite.",
+      "tags": [
+        "Fence",
+        "wilderness campsite",
+        "forest",
+        "camp",
+        "survival",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "floor.glb",
+      "id": "floor",
+      "label": "Floor",
+      "summary": "Floor for a stylized wilderness campsite.",
+      "tags": [
+        "Floor",
+        "wilderness campsite",
+        "forest",
+        "camp",
+        "survival",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    }
+  ]
+}

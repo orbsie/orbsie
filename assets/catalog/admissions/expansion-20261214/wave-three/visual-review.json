@@ -1,5 +1,5 @@
 {
-  "reviewer": "Codex visual review",
+  "reviewer": "Codex visual review with independent product review",
   "browserReportSha256": "3c5e3f70122c5beadf4e01de27e2b67637b370708f4f8590c74b987f98a42f3c",
   "decisions": [
     {
@@ -2239,8 +2239,8 @@
       "sha256": "61d9a66dc0665a91d3f12922566894b91a325a7642f9f31105ec825eeb2b4952",
       "evidenceSourceId": "kenney-space-kit-20261214",
       "evidenceSha256": "a8a6d6c0b1217e06a1c41052e06b21ba9d8e8f0d0e86190e86dae1be33c83d5c",
-      "decision": "approve",
-      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
     },
     {
       "id": "kenney.moonbase.craft-speeder-a",
@@ -2591,8 +2591,8 @@
       "sha256": "94d901c774898eabdf5a2f6d61c61205da38cf97d8de8f0c16407db94947c9f8",
       "evidenceSourceId": "kenney-pirate-kit-20261214",
       "evidenceSha256": "0b1aec0173240f6fb03e23003ceeae872cb5c7b5afe053bba5f1301a50b4992a",
-      "decision": "approve",
-      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
     },
     {
       "id": "kenney.pirate.tower-top",

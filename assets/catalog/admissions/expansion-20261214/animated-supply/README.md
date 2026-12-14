@@ -1,6 +1,6 @@
 # Additional animated catalog supply
 
-The 126-candidate browser review approved 108 animated additions and one realistic static lunar rock for local staging. The animated selections include 104 Gobkit creatures and four KayKit adventurers. Seventeen creature colour, age, costume or near-shape variants were withheld. All accepted models have exact source and derivative pins and explicit visual decisions. [Review decisions](visual-review.json) · [Approved file pins](approved-file-pins.json)
+The 126-candidate browser review approved 108 animated additions for local staging. The animated selections include 104 Gobkit creatures and four KayKit adventurers. Seventeen creature color, age, costume or near-shape variants were withheld. The lunar rock passed ordinary visual review and was reserved for one detail family across texture profiles. All accepted models have exact source and derivative pins and explicit visual decisions. [Review decisions](visual-review.json) · [Approved file pins](approved-file-pins.json)
 
 Gobkit's free API listed 453 models, including 412 rigged assets, with explicit CC0 terms for bundled use and commercial redistribution. This cohort downloaded 12 official ZIPs containing 120 individually skinned creatures and recorded each ZIP and its included license. The GLBs include named source clips. Some bundled README files still describe an old combined-track layout, so the stager uses the actual GLB animation names. [Free asset license and pack list](https://gobkit.com/freebies) · [Public free asset API](https://gobkit.com/api/free)
 

@@ -117,10 +117,10 @@
     {
       "file": "structure-platform-dock.glb",
       "id": "structure-platform-dock",
-      "label": "Wooden dock platform with rails",
-      "summary": "Wooden dock platform with rails for harbor and coastal scenes.",
+      "label": "Wooden dock platform with mooring posts",
+      "summary": "Wooden dock platform with mooring posts for harbor and coastal scenes.",
       "tags": [
-        "Wooden dock platform with rails",
+        "Wooden dock platform with mooring posts",
         "pirate",
         "harbor",
         "coastal",
@@ -155,20 +155,6 @@
         "low poly"
       ],
       "collision": "box"
-    },
-    {
-      "file": "structure-platform.glb",
-      "id": "structure-platform",
-      "label": "Open timber harbor deck",
-      "summary": "Open timber harbor deck for harbor and coastal scenes.",
-      "tags": [
-        "Open timber harbor deck",
-        "pirate",
-        "harbor",
-        "coastal",
-        "low poly"
-      ],
-      "collision": "visual-only"
     },
     {
       "file": "tower-top.glb",

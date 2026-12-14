@@ -8,7 +8,7 @@
     "locallyShapeChecked": 665
   },
   "rendered": 325,
-  "visuallyApproved": 179,
+  "visuallyApproved": 177,
   "published": 0,
   "packs": [
     {
@@ -1074,7 +1074,7 @@
         },
         "notes": "Mesh buffers and transforms are unchanged. The bundled PNG atlas was downsampled to at most 256\u00d7256 with nearest-neighbor filtering (Sharp 0.35.4); both resources are embedded in each GLB. Redundant default UV transform declarations were removed."
       },
-      "manifestSha256": "3fbfd9e5e907075d17343edcd600e84798b2265c2aaaa7ed25ab86f38c6da58b",
+      "manifestSha256": "a6c7b94e3d1aabfe8e75d43d29b840470f7e5cfd6842af1ebbb5062398d526ee",
       "assets": [
         {
           "id": "kenney.fantasy-town.overhang",
@@ -1595,7 +1595,7 @@
         },
         "notes": "The original GLBs were verified and copied byte for byte."
       },
-      "manifestSha256": "d90d1b9c81a246e2ed073cf51b0a956bd583620e8a3f0b42d9ec0a556dbcafa5",
+      "manifestSha256": "1e2e15d14aa8340a178f891ba7f353900db760dfb736b4db40e56c392f4ba402",
       "assets": [
         {
           "id": "kenney.furniture.rug-round",
@@ -2471,7 +2471,7 @@
         },
         "notes": "Mesh buffers and transforms are unchanged. The bundled PNG atlas was downsampled to at most 256\u00d7256 with nearest-neighbor filtering (Sharp 0.35.4); both resources are embedded in each GLB. Redundant default UV transform declarations were removed."
       },
-      "manifestSha256": "39b60ead57a316210f5881e9573b02873893eeca9a5a8808403c93fd3c1f94d1",
+      "manifestSha256": "3344cfbdecd4b654d5a3b2b4336296aa24195a81be7a2403856af26b94c02ae8",
       "assets": [
         {
           "id": "kenney.pirate.flag-pirate",
@@ -2654,24 +2654,6 @@
           ]
         },
         {
-          "id": "kenney.pirate.structure-platform",
-          "sha256": "94d901c774898eabdf5a2f6d61c61205da38cf97d8de8f0c16407db94947c9f8",
-          "sizeBytes": 30300,
-          "archiveEntry": "Models/GLB format/structure-platform.glb",
-          "sourceFiles": [
-            {
-              "path": "Models/GLB format/structure-platform.glb",
-              "sizeBytes": 24248,
-              "sha256": "250e85e6021c47a1244603bba3924f04dbc4b0ab171fb589fb9eacc952609904"
-            },
-            {
-              "path": "Models/GLB format/Textures/colormap.png",
-              "sizeBytes": 10061,
-              "sha256": "451e1d7a53b8e76f4b2ee58742e241509fee5f82cf2cee6e3f7aca86ba718abe"
-            }
-          ]
-        },
-        {
           "id": "kenney.pirate.tower-top",
           "sha256": "630b16a1f409a70a0b6cf41251e24f8fdff66e58676aef8c624be0e459332c8b",
           "sizeBytes": 35520,
@@ -2722,7 +2704,7 @@
         },
         "notes": "The original GLBs were verified and copied byte for byte."
       },
-      "manifestSha256": "955a034615fa1e9aadd70803925a483f4abb660ed5fbcafeb66b92064d2eb1c2",
+      "manifestSha256": "15e1e7f35def2c8f166afb02f47c31d745c1754ef675f0c1e961ca828382ca40",
       "assets": [
         {
           "id": "kenney.moonbase.craft-racer",
@@ -2903,19 +2885,6 @@
               "path": "Models/GLTF format/desk_computer.glb",
               "sizeBytes": 6972,
               "sha256": "a2a6c536db930352553d56833870956ec2790e8c6a71d4a2f93358cce36d12e3"
-            }
-          ]
-        },
-        {
-          "id": "kenney.moonbase.rocket-fins-b",
-          "sha256": "61d9a66dc0665a91d3f12922566894b91a325a7642f9f31105ec825eeb2b4952",
-          "sizeBytes": 15960,
-          "archiveEntry": "Models/GLTF format/rocket_finsB.glb",
-          "sourceFiles": [
-            {
-              "path": "Models/GLTF format/rocket_finsB.glb",
-              "sizeBytes": 15960,
-              "sha256": "61d9a66dc0665a91d3f12922566894b91a325a7642f9f31105ec825eeb2b4952"
             }
           ]
         },

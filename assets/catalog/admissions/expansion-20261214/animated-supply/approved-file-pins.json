@@ -8,7 +8,7 @@
     "locallyShapeChecked": 665
   },
   "rendered": 126,
-  "visuallyApproved": 109,
+  "visuallyApproved": 108,
   "published": 0,
   "packs": [
     {
@@ -2847,7 +2847,7 @@
         },
         "notes": "Source mesh data and transforms are unchanged. The derivative retains the selected source animation clips and their original sampled transforms, removing unused animation buffers. The complete scene rig was uniformly rescaled by \u00d70.2 for the catalog. The same scene-root transform applies to its animation."
       },
-      "manifestSha256": "d36fcdb79fa7f3a6ab6f301dd02ddb9049babcbebebee314b0659b5a9d158d1e",
+      "manifestSha256": "90ef9b81e7b1528923acef1de0a4c146bd3b61273cf8cf306c4caff0b7581680",
       "assets": [
         {
           "id": "gobkit.animal013.barnowl",
@@ -4622,7 +4622,7 @@
         },
         "notes": "Source mesh data and transforms are unchanged. The derivative retains the selected source animation clips and their original sampled transforms, removing unused animation buffers."
       },
-      "manifestSha256": "171c744ea4e0a419a0fd1a7961bbb8db5e904f191874dde581882020386ec04f",
+      "manifestSha256": "9149ae8b09f40dad0c4612fcf679659c76c15eb574647c3ffadedc5d19e2a73a",
       "assets": [
         {
           "id": "kaykit.adventurers.barbarian",
@@ -4763,74 +4763,6 @@
             ],
             "defaultClip": "clip-0"
           }
-        }
-      ]
-    },
-    {
-      "source": {
-        "sourceId": "poly-haven-moon-rock-01",
-        "title": "Poly Haven Moon Rock 01",
-        "publisher": "Poly Haven",
-        "authorAttribution": "Greg Zaal (Photography), Rico Cilliers (Photography), Jenelle van Heerden (Processing), Dario Barresi (Processing)",
-        "sourcePageUrl": "https://polyhaven.com/a/moon_rock_01",
-        "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/moon_rock_01/moon_rock_01_1k.gltf",
-        "license": {
-          "spdx": "CC0-1.0",
-          "name": "Creative Commons Zero 1.0 Universal",
-          "url": "https://creativecommons.org/publicdomain/zero/1.0/",
-          "textFile": "assets/catalog/licenses/poly-haven-moon-rock-01-LICENSE.txt",
-          "textSha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
-          "storage": "gcs",
-          "commercialUse": true,
-          "redistribution": true,
-          "attributionRequired": false,
-          "attributionRecommended": true
-        },
-        "version": "1K glTF, files aeafdd7205404cd16f9db4c4c6c767b2dce3634f",
-        "downloadedAt": "2026-12-14",
-        "archive": {
-          "fileName": "poly-haven-moon-rock-01-04acb0c7.zip",
-          "sha256": "04acb0c77e02bf6d6eb7fb039b8f54d29a2203ea9904b315cdb441fd086152a1",
-          "sizeBytes": 1616405,
-          "storedInRepository": false,
-          "entryRoot": "source/"
-        },
-        "notes": "Static glTF 2.0 mesh buffers and transforms are preserved. Embedded base-color JPEG uses a maximum 512px edge. The normal and packed metallic-roughness maps use opaque lossless PNG at a maximum 256px edge. AO shares the packed texture when present."
-      },
-      "manifestSha256": "fabde38d74e82b9cff99bac19a1164fd331a383a1fb2834bf556e5d1f8e5a552",
-      "assets": [
-        {
-          "id": "polyhaven.realistic.moon-rock-01",
-          "sha256": "3b20b31b877510f7ea4693cbedb3f8ddc02cad8f816f18ba903026b0c97b89db",
-          "sizeBytes": 660776,
-          "archiveEntry": "source/model.gltf",
-          "sourceFiles": [
-            {
-              "path": "source/model.gltf",
-              "sizeBytes": 7088,
-              "sha256": "004cc353fa0c29572a9ba40535f3716c297466fdf2c650d36deaf9e27eed5ce7"
-            },
-            {
-              "path": "source/moon_rock_01.bin",
-              "sizeBytes": 448168,
-              "sha256": "c6671327046efd27ab1a97c4c716412f209a063184e65f0376e3be6583e8f52a"
-            },
-            {
-              "path": "source/textures/moon_rock_01_nor_gl_1k.jpg",
-              "sizeBytes": 645714,
-              "sha256": "0b58d5009e7b317698eaff224bcf01c912c11ffc52203a728940e5e46a7494e9"
-            },
-            {
-              "path": "source/textures/moon_rock_01_diff_1k.jpg",
-              "sizeBytes": 276354,
-              "sha256": "1cdcb7dea183431326751abc03d30f89f1c51e99ce5b851401d51bd38f606c0b"
-            },
-            {
-              "path": "source/textures/moon_rock_01_arm_1k.jpg",
-              "sizeBytes": 330395,
-              "sha256": "168cbef24f61a6602068d634f858a297bfa7b3675a43be6230e0daf2e8953cf9"
-            }
-          ]
         }
       ]
     }

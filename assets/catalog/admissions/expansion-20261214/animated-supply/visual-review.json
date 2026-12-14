@@ -1,5 +1,5 @@
 {
-  "reviewer": "Codex visual and native-motion review",
+  "reviewer": "Codex visual and native-motion review with independent product review",
   "browserReportSha256": "84d4d1e1b3e018b6835cddd7be65049163aace2c0e1eea7e99cf74f6bab7e2b3",
   "decisions": [
     {
@@ -1007,8 +1007,8 @@
       "sha256": "3b20b31b877510f7ea4693cbedb3f8ddc02cad8f816f18ba903026b0c97b89db",
       "evidenceSourceId": "poly-haven-moon-rock-01",
       "evidenceSha256": "d270f2de51a65a4c7fcf9aa7b78aaf0236050a5c5fd780195d0462461c72b70e",
-      "decision": "approve",
-      "notes": "Three views show a distinct broad lunar rock with readable surface detail."
+      "decision": "reject",
+      "notes": "Retained as a source and visual witness for the separate detail family, which will have one model ID across all texture profiles."
     }
   ]
 }

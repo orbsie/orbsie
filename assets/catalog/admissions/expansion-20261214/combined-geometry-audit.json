@@ -1,0 +1,67 @@
+{
+  "total": {
+    "verified": 1530,
+    "distinct": 1528,
+    "animated": 135
+  },
+  "counts": {
+    "baseline": {
+      "verified": 665,
+      "distinct": 663,
+      "animated": 0
+    },
+    "review-approved-static-v2": {
+      "verified": 165,
+      "distinct": 165,
+      "animated": 0
+    },
+    "review-approved-animation-v3": {
+      "verified": 27,
+      "distinct": 27,
+      "animated": 27
+    },
+    "review-approved-static-wave-two-v2": {
+      "verified": 250,
+      "distinct": 250,
+      "animated": 0
+    },
+    "review-approved-static-wave-three-v2": {
+      "verified": 177,
+      "distinct": 177,
+      "animated": 0
+    },
+    "review-approved-motion-supply-v3": {
+      "verified": 108,
+      "distinct": 108,
+      "animated": 108
+    },
+    "review-approved-static-wave-four": {
+      "verified": 138,
+      "distinct": 138,
+      "animated": 0
+    }
+  },
+  "duplicates": [
+    {
+      "id": "kenney.conveyor.floor",
+      "cohort": "baseline",
+      "duplicateOf": "kenney.conveyor.floor-large",
+      "match": "triangle"
+    },
+    {
+      "id": "quaternius.scifi.short-wall-white-plate-2-corner-outer",
+      "cohort": "baseline",
+      "duplicateOf": "quaternius.scifi.short-wall-white-plate-2-corner-inner",
+      "match": "triangle"
+    }
+  ],
+  "baseline": {
+    "sha256": "c3b4db47ba0c6fee44b70231539624ab4ba50e8374d886fc79aa9addfa84412a",
+    "activeSnapshot": "2026-12-01.realistic-props-c2",
+    "activeSnapshotSha256": "3810cfa3e6164f6935b31c2cba2501a04326fc737bdfd233d2251d64d41f7196",
+    "activeModels": 665,
+    "locallyShapeChecked": 665
+  },
+  "localOnly": true,
+  "fingerprintModel": "World-space active triangles and vertex sets, normalized for origin and uniform scale, with exact derivative and source model hashes."
+}
